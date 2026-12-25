@@ -1,0 +1,114 @@
+[
+ {
+  "name": "akira",
+  "query": "",
+  "user": "operator-1",
+  "status": 200,
+  "type": "application/json",
+  "body": "{\"open\":false,\"realm\":\"test\",\"merchant\":null,\"reviewerPreview\":true,\"payoutOpen\":true,\"portDayOnly\":true,\"limits\":{\"capDefaultMinor\":3000,\"capMaxMinor\":30000,\"thresholdMinor\":1000,\"minChargeMinor\":50,\"graceDays\":14,\"payoutMinMinor\":3000,\"payerTerms\":\"akira-payer-1\",\"payoutTerms\":\"akira-payout-1\",\"payoutStripeMonthlyMinor\":200,\"payoutStripePerPayoutMinor\":250,\"payoutStripeBps\":25,\"payoutBankFeeMinor\":0,\"bankFromMinor\":50000,\"brokerFeeBps\":1600,\"brokerFeeMinMinor\":0,\"brokerFeeTiers\":[{\"upToMinor\":null,\"bps\":1600}],\"brokerFeePayer\":\"seller\"},\"me\":{\"balanceMinor\":0,\"offset\":true,\"capMinor\":0,\"usageThisMonthMinor\":0,\"unpaidMinor\":0,\"method\":null,\"restricted\":false,\"payoutMinMinor\":null,\"payoutAgreed\":false,\"payoutQuote\":null},\"payouts\":[],\"openLines\":[],\"statements\":[{\"id\":\"00000000-0000-4000-8000-0000000000a1\",\"cause\":\"month\",\"month\":\"2026-11\",\"lineCount\":1,\"totalMinor\":1200,\"offsetMinor\":0,\"collectMinor\":1200,\"state\":\"open\",\"dueAt\":1799280000000,\"attempts\":0,\"createdAt\":1796439600000,\"paidAt\":null,\"waiting\":null}],\"titleOpen\":true,\"careOpen\":false,\"trades\":[],\"titles\":[],\"ownerScope\":\"owner-v1:812013465f7337bffb6a1a34d26c876028986710dee160be1d6df187de85c26e\"}"
+ },
+ {
+  "name": "akira",
+  "query": "",
+  "user": "user-2",
+  "status": 200,
+  "type": "application/json",
+  "body": "{\"open\":false}"
+ },
+ {
+  "name": "akira",
+  "query": "",
+  "user": null,
+  "status": 200,
+  "type": "application/json",
+  "body": "{\"open\":false,\"signedIn\":false}"
+ },
+ {
+  "name": "akira",
+  "query": "?export=2026-11",
+  "user": "operator-1",
+  "status": 200,
+  "type": "text/csv; charset=utf-8",
+  "body": "payout_id,owner_ref,net_minor\n00000000-0000-4000-8000-0000000000b1,maker-1,5000\n"
+ },
+ {
+  "name": "akira",
+  "query": "?export=2026-11",
+  "user": "user-2",
+  "status": 404,
+  "type": "application/json",
+  "body": "{\"error\":\"見つかりません。\"}"
+ },
+ {
+  "name": "akira",
+  "query": "?payouts=2026-11",
+  "user": "operator-1",
+  "status": 200,
+  "type": "application/json",
+  "body": "{\"month\":\"2026-11\",\"payouts\":[{\"id\":\"00000000-0000-4000-8000-0000000000b1\",\"ownerRef\":\"maker-1\",\"rail\":\"bank_manual\",\"state\":\"pending\",\"attempt\":1,\"amountMinor\":5000,\"costShareMinor\":0,\"netMinor\":5000,\"actualFeeMinor\":null}],\"next\":null}"
+ },
+ {
+  "name": "akira",
+  "query": "?statements=2026-11",
+  "user": "operator-1",
+  "status": 200,
+  "type": "application/json",
+  "body": "{\"month\":\"2026-11\",\"statements\":[{\"id\":\"00000000-0000-4000-8000-0000000000a1\",\"cause\":\"month\",\"month\":\"2026-11\",\"lineCount\":1,\"totalMinor\":1200,\"offsetMinor\":0,\"collectMinor\":1200,\"state\":\"open\",\"dueAt\":1799280000000,\"attempts\":0,\"createdAt\":1796439600000,\"paidAt\":null,\"ownerId\":\"operator-1\"},{\"id\":\"00000000-0000-4000-8000-0000000000a2\",\"cause\":\"month\",\"month\":\"2026-11\",\"lineCount\":1,\"totalMinor\":1200,\"offsetMinor\":0,\"collectMinor\":1200,\"state\":\"open\",\"dueAt\":1799366400000,\"attempts\":0,\"createdAt\":1796439600000,\"paidAt\":null,\"ownerId\":\"user-2\"}],\"next\":null}"
+ },
+ {
+  "name": "akira",
+  "query": "?statement=00000000-0000-4000-8000-0000000000a1",
+  "user": "operator-1",
+  "status": 200,
+  "type": "application/json",
+  "body": "{\"statement\":{\"id\":\"00000000-0000-4000-8000-0000000000a1\",\"cause\":\"month\",\"month\":\"2026-11\",\"lineCount\":1,\"totalMinor\":1200,\"offsetMinor\":0,\"collectMinor\":1200,\"state\":\"open\",\"dueAt\":1799280000000,\"attempts\":0,\"createdAt\":1796439600000,\"paidAt\":null},\"lines\":[]}"
+ },
+ {
+  "name": "teikibin",
+  "query": "",
+  "user": "operator-1",
+  "status": 200,
+  "type": "application/json",
+  "body": "{\"open\":true,\"reviewerPreview\":true,\"signedIn\":true,\"person\":null,\"months\":[],\"planPriceMinor\":null,\"planTermsVersion\":\"2026-12-04\",\"planFromMonth\":\"2026-12\",\"ownerScope\":\"owner-v1:812013465f7337bffb6a1a34d26c876028986710dee160be1d6df187de85c26e\"}"
+ },
+ {
+  "name": "teikibin",
+  "query": "",
+  "user": "alice",
+  "status": 200,
+  "type": "application/json",
+  "body": "{\"open\":false,\"signedIn\":true,\"ownerScope\":\"owner-v1:cbf108e85d3427d5540e743a7b1971509d0174f89459bf5d3329feea18ca2a6f\"}"
+ },
+ {
+  "name": "teikibin",
+  "query": "",
+  "user": null,
+  "status": 200,
+  "type": "application/json",
+  "body": "{\"open\":false,\"signedIn\":false}"
+ },
+ {
+  "name": "teikibin",
+  "query": "?export=2026-11",
+  "user": "operator-1",
+  "status": 200,
+  "type": "text/csv; charset=utf-8",
+  "body": "﻿月,受け取り番号,金額（円）\r\n2026-11,STP6-MC5M,4000\r\n"
+ },
+ {
+  "name": "teikibin",
+  "query": "?export=2026-11",
+  "user": "alice",
+  "status": 404,
+  "type": "application/json",
+  "body": "{\"error\":\"見つかりません。\"}"
+ },
+ {
+  "name": "teikibin",
+  "query": "?payouts=2026-11",
+  "user": "operator-1",
+  "status": 200,
+  "type": "application/json",
+  "body": "{\"month\":\"2026-11\",\"lines\":[{\"month\":\"2026-11\",\"code\":\"STP6-MC5M\",\"form\":\"cash\",\"feeMinor\":0,\"dividendMinor\":4000,\"deductionMinor\":0,\"cashMinor\":4000,\"goodsMinor\":0,\"paidPlan\":false,\"payoutState\":\"pending\",\"payoutRef\":null,\"paidAt\":null,\"goodsState\":\"none\",\"goodsRef\":null,\"assignedAt\":null}],\"next\":null,\"totals\":{\"lines\":1,\"feeMinor\":0,\"dividendMinor\":4000,\"deductionMinor\":0,\"cashMinor\":4000,\"goodsMinor\":0,\"payouts\":{\"pending\":{\"count\":1,\"cashMinor\":4000},\"held\":{\"count\":0,\"cashMinor\":0},\"paid\":{\"count\":0,\"cashMinor\":0}},\"goods\":{\"pending\":0,\"assigned\":0}},\"ownerScope\":\"owner-v1:812013465f7337bffb6a1a34d26c876028986710dee160be1d6df187de85c26e\"}"
+ }
+]

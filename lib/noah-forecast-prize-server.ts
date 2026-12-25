@@ -18,6 +18,7 @@ export function noahForecastPrizeDependencies(db: D1Database): NoahForecastPrize
   const pool = readPoolConfig(config);
   return {
     open: true,
+    portDaySeed: config.NOAH_PORT_DAY_SEED,
     ledger: pool ? createPointsLedger(db, pool) : null,
     isOperator: async (request) => {
       const access = noahReviewerAccess(requestUser, config.NOAH_REVIEWER_USER_IDS, config.NOAH_REVIEWER_OWNER_SCOPES);

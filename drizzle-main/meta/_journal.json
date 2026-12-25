@@ -512,6 +512,55 @@
       "when": 4102444800065,
       "tag": "0095_noah_hand_dispatches",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "6",
+      "when": 4102444800066,
+      "tag": "0096_noah_identity_seals",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "6",
+      "when": 4102444800067,
+      "tag": "0097_eve_build_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "6",
+      "when": 4102444800068,
+      "tag": "0098_noah_compute_express",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "6",
+      "when": 4102444800069,
+      "tag": "0099_noah_bunshin",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "6",
+      "when": 4102444800070,
+      "tag": "0100_noah_reward_lens_sets",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "6",
+      "when": 4102444800071,
+      "tag": "0101_noah_port_days",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "6",
+      "when": 4102444800072,
+      "tag": "0102_noah_income_evidence",
+      "breakpoints": true
     }
   ]
 }

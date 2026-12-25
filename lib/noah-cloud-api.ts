@@ -207,8 +207,8 @@ export function createNoahCloudApi(deps: Dependencies) {
       if (action === 'status') {
         const state = await call({ action });
         const history = preview ? [] : personal ? await personalWorks(deps.db, owner, personal.id) : (await jobs.list(owner)).filter(job => !job.noahRemote?.cloud?.personalAgentId && job.noahRemote?.cloud?.projectId === project && (consultation ? job.noahRemote.cloud.purpose === 'eve-engineering' : job.noahRemote.cloud.runtimePurpose !== NOAH_EVE_ADVICE_PURPOSE)).slice(0, 20).map(view);
-        const trial = await pilot?.status(scope).catch(() => null);
-        return json({ ...state, ownerScope: scope, jobs: history, profile: { key: profile, ...NOAH_CLOUD_PROFILES[profile] }, ...(trial ? { firstEarning: { availableMs: trial.availableMs, usedMs: trial.usedMs } } : {}) });
+        const trial = await pilot?.status(scope, now()).catch(() => null);
+        return json({ ...state, ownerScope: scope, jobs: history, profile: { key: profile, ...NOAH_CLOUD_PROFILES[profile] }, ...(trial ? { firstEarning: { availableMs: trial.availableMs, usedMs: trial.usedMs, waits: !!deps.freeRuntime, ended: ['bank_confirmed', 'cancelled'].includes(trial.stage) } } : {}) });
       }
       if (['connect', 'start'].includes(String(action))) {
         try { await deps.authorize(owner, project, action === 'connect' ? 'connect' : 'run', await noahCloudDigest(JSON.stringify(NOAH_CLOUD_PROFILES[profile])), input.confirm === true); }
@@ -292,7 +292,14 @@ export function createNoahCloudApi(deps: Dependencies) {
           if (!deps.receiptKey || (await call({ action: 'status', checkTrial: true })).trialProtocol !== 1) {
             throw new NoahAgentError('試行用のクラウド計測を準備しています。', 503);
           }
-          trial = await pilot.reserve(scope, input.jobId, deps.freeRuntime ? 'free' : 'managed', now());
+          try {
+            // 取り置き無しで受け付けた依頼の送り直しには、後から枠を付けない（同じ依頼の中身が変わらないようにする）。
+            if (!work || await pilot.reserved(scope, input.jobId)) trial = await pilot.reserve(scope, input.jobId, deps.freeRuntime ? 'free' : 'managed', now());
+          } catch (error) {
+            // 速い計算を使い切っても、最初の入金の前なら、試しは終わらない。順番を待つ無料の計算（services/noah-cloud-agents/worker.mjs の
+            // ニューロンの確かめ）で続ける（W-noah-free-paid-2）。最初の入金の後も、日常の利用はこの無料の分で続く。無料でないクラウドは、今までどおり断る。
+            if (!(deps.freeRuntime && error instanceof NoahAgentError && error.status === 429)) throw error;
+          }
         }
         if (!work) {
           const created = createNoahRemoteWork(input.jobId, { connectionId: input.connectionId, familyKey: project, digest: NOAH_CLOUD_PROFILES[profile].sha256, agentName: language ? 'Eve' : entry!.card.name, host: 'Noahクラウド', tool: 'cloud-agent', toolSha256: NOAH_CLOUD_PROFILES[profile].sha256, toolsSha256: NOAH_CLOUD_PROFILES[profile].sha256, args: { prompt: input.prompt }, inputSha256: hash }, now());

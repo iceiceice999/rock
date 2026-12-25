@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir, totalmem } from 'node:os';
 import { join } from 'node:path';
 import { chooseOperationModel, isEveOperation } from '../lib/eve-operation-model.ts';
+import { handoffStep, handoffTimeoutMs } from '../lib/eve-handoff.ts';
 import { eveShelfCurrent } from '../lib/eve-shelf-current.ts';
 import { fileURLToPath } from 'node:url';
 import { evePersonalReviewPlan } from '../lib/eve-personal-build.ts';
@@ -44,7 +45,14 @@ function command(provider, args, cwd, signal, input, limit = 120000) {
   return new Promise((resolve, reject) => {
     const proc = execFile(executable(provider), args, {
       cwd, signal, timeout: input ? limit : 5000, maxBuffer: 1024 * 1024,
-    }, (err, out) => err ? reject(Error(provider + ' の応答を確認できません。再送せず停止しました。')) : resolve(out));
+    }, (err, out) => {
+      if (!err) return resolve(out);
+      const failure = Error(provider + ' の応答を確認できません。再送せず停止しました。');
+      // Only say why nothing came back: the CLI is missing, or it ran out of time.
+      if (typeof err.code === 'string') failure.code = err.code;
+      else if (err.killed && !signal.aborted) failure.name = 'TimeoutError';
+      reject(failure);
+    });
     proc.stdin.on('error', () => {});
     proc.stdin.end(input);
   });
@@ -124,10 +132,10 @@ async function draft(target, messages, schema, signal) {
   return result.message?.content;
 }
 
-// Read readiness before each call. Only Agent design can continue locally after silence.
+// Read readiness before each call. An outside engine that stays silent hands the same step to a seat model once.
 export function operationRunner(policy = {}, {
   available = inventory, run = draft, shelf = eveShelfCurrent,
-  trace = row => console.error(JSON.stringify(row)),
+  trace = row => console.error(JSON.stringify(row)), timeouts,
 } = {}) {
   const select = async (operation, signal) => {
     signal.throwIfAborted();
@@ -136,7 +144,7 @@ export function operationRunner(policy = {}, {
     signal.throwIfAborted();
     return target;
   };
-  async function inferFields(messages, signal, fields, operation, recordSelection, agentDesign = false) {
+  async function inferFields(messages, signal, fields, operation, recordSelection) {
     let target = await select(operation, signal);
     trace(target);
     recordSelection?.(target);
@@ -147,25 +155,23 @@ export function operationRunner(policy = {}, {
     try {
       signal.throwIfAborted();
       let raw;
-      if (agentDesign && operation === 'plan' && ['codex','claude'].includes(target.provider)) {
-        // A deadline for this design attempt only. An owner stop cancels both routes.
-        const deadline = AbortSignal.timeout(55000);
-        try {
-          raw = await run(target, messages, schema, AbortSignal.any([signal, deadline]));
-        } catch (error) {
-          signal.throwIfAborted();
-          if (!deadline.aborted && error?.name !== 'TimeoutError') throw error;
-        }
-        signal.throwIfAborted();
-        if (raw == null || (typeof raw === 'string' && !raw.trim())) {
-          const from = target.provider;
-          const local = { ...policy, localOnly: true, codex: false, claude: false, huihui: false };
-          target = chooseOperationModel('plan', local, await available(local, signal), await shelf(Date.now()));
-          signal.throwIfAborted();
-          if (target.provider !== 'local' || !target.digest) throw Error('端末の設計モデルがありません。');
-          trace({ ...target, fallbackFrom: from, reason: 'no-response' });
-          raw = await run(target, messages, schema, signal);
-        }
+      if (['codex','claude'].includes(target.provider)) {
+        const outside = target;
+        ({ reply: raw } = await handoffStep({
+          stepId: operation, signal, timeoutMs: handoffTimeoutMs(operation, timeouts),
+          first: { engine: outside.provider, run: each => run(outside, messages, schema, each) },
+          async next() {
+            // Never the unfiltered build: the owner chooses that one by name.
+            const local = { ...policy, localOnly: true, codex: false, claude: false, huihui: false };
+            target = chooseOperationModel(operation, local, await available(local, signal), await shelf(Date.now()));
+            if (target.provider !== 'local' || !target.digest) throw Error('端末のモデルがありません。');
+            return { engine: target.model, run: each => run(target, messages, schema, each) };
+          },
+          onSwitch({ from, cause, message }) {
+            trace({ ...target, fallbackFrom: from, cause, message });
+            recordSelection?.({ ...target, reason: message + target.reason });
+          },
+        }));
       } else raw = await run(target, messages, schema, signal);
       signal.throwIfAborted();
       const parts = JSON.parse(raw);
@@ -191,7 +197,7 @@ export function operationRunner(policy = {}, {
     const { parts } = await inferFields([
       { role: 'system', content: '目的に合うAgentを設計する。nameは名前、summaryは目的と起動条件、inputは渡す情報、roleは処理の手順、outcomeは成果物と受取先、acceptanceは検証できる合格条件。各項目は短い文章で、名前は100文字以内、手順と成果は各180文字以内。外部操作をしない。/no_think' },
       { role: 'user', content: goal.trim() },
-    ], signal, ['name','summary','input','role','outcome','acceptance'], 'plan', undefined, true);
+    ], signal, ['name','summary','input','role','outcome','acceptance'], 'plan');
     const { role, ...description } = parts;
     const plan = evePersonalReviewPlan({ ...description, steps: [{ role, output: description.outcome }] });
     if (!plan) throw Error('設計案の形式を確認できません。');

@@ -1,0 +1,296 @@
+[
+  {
+    "id": "2026-12-18-unknown",
+    "date": "2026-12-18",
+    "time": null,
+    "sha256": null,
+    "why": "文字は手元に無い",
+    "topics": [
+      {
+        "n": 1,
+        "title": "本人の名義で仕事を受ける",
+        "area": "earn",
+        "to": "ticket",
+        "ref": "codex/tasks/350-noah-dove-server.md",
+        "why": ""
+      },
+      {
+        "n": 2,
+        "title": "登録情報の受け取り方",
+        "area": "noah-connect",
+        "to": "ticket",
+        "ref": "codex/tasks/343-land-identity-seal-370.md",
+        "why": ""
+      },
+      {
+        "n": 3,
+        "title": "工程ごとにモデルを選ぶ",
+        "area": "eve",
+        "to": "ticket",
+        "ref": "codex/tasks/341-land-clean-prs.md",
+        "why": ""
+      }
+    ]
+  },
+  {
+    "id": "2026-12-19-unknown",
+    "date": "2026-12-19",
+    "time": null,
+    "sha256": null,
+    "why": "文字は手元に無い",
+    "topics": [
+      {
+        "n": 1,
+        "title": "工程に合うモデルの設計",
+        "area": "eve",
+        "to": "ticket",
+        "ref": "codex/tasks/341-land-clean-prs.md",
+        "why": ""
+      },
+      {
+        "n": 2,
+        "title": "モデルの自動切り替えの案",
+        "area": "safety",
+        "to": "drop",
+        "ref": "",
+        "why": "自動で回す案は作らない。"
+      },
+      {
+        "n": 3,
+        "title": "同意済みの話者を端末で照合する",
+        "area": "device",
+        "to": "ticket",
+        "ref": "codex/tasks/346-land-who-spoke-383.md",
+        "why": ""
+      }
+    ]
+  },
+  {
+    "id": "2026-12-20-unknown",
+    "date": "2026-12-20",
+    "time": null,
+    "sha256": null,
+    "why": "文字は手元に無い",
+    "topics": [
+      {
+        "n": 1,
+        "title": "将来の電力需要と電池",
+        "area": "compute",
+        "to": "hold",
+        "ref": "",
+        "why": "元の録音と設計段階の対応を確かめる。"
+      }
+    ]
+  },
+  {
+    "id": "2026-12-21-unknown",
+    "date": "2026-12-21",
+    "time": null,
+    "sha256": null,
+    "why": "文字は手元に無い",
+    "topics": [
+      {
+        "n": 1,
+        "title": "日常利用と料金の決定",
+        "area": "money",
+        "to": "ticket",
+        "ref": "codex/tasks/348-hold-and-close-list.md",
+        "why": ""
+      },
+      {
+        "n": 2,
+        "title": "私的な話",
+        "area": "",
+        "to": "private",
+        "ref": "",
+        "why": ""
+      }
+    ]
+  },
+  {
+    "id": "2026-12-22-unknown",
+    "date": "2026-12-22",
+    "time": null,
+    "sha256": null,
+    "why": "文字は手元に無い",
+    "topics": [
+      {
+        "n": 1,
+        "title": "詳細の冒頭に成果を表示する",
+        "area": "noah-detail",
+        "to": "ticket",
+        "ref": "codex/tasks/324-noah-detail-outcome.md",
+        "why": ""
+      },
+      {
+        "n": 2,
+        "title": "給付の候補を自分で探す",
+        "area": "earn",
+        "to": "ticket",
+        "ref": "codex/tasks/325-noah-benefit-finder.md",
+        "why": ""
+      },
+      {
+        "n": 3,
+        "title": "5人の試行に必要な資料",
+        "area": "earn",
+        "to": "ticket",
+        "ref": "codex/tasks/326-noah-pilot-seniors.md",
+        "why": ""
+      },
+      {
+        "n": 4,
+        "title": "eSIMを実回線で確認する手順",
+        "area": "esim",
+        "to": "ticket",
+        "ref": "codex/tasks/327-esim-endorse-live.md",
+        "why": ""
+      },
+      {
+        "n": 5,
+        "title": "売り場が許す操作を確認する",
+        "area": "earn",
+        "to": "ticket",
+        "ref": "codex/tasks/352-earn-venue-terms.md",
+        "why": ""
+      },
+      {
+        "n": 6,
+        "title": "仕事を作る最初の型",
+        "area": "earn",
+        "to": "hold",
+        "ref": "",
+        "why": "最初に試す型は未決定。"
+      }
+    ]
+  },
+  {
+    "id": "2026-12-23-unknown",
+    "date": "2026-12-23",
+    "time": null,
+    "sha256": null,
+    "why": "文字は手元に無い",
+    "topics": [
+      {
+        "n": 1,
+        "title": "本人用エージェントに考えを取り込む",
+        "area": "eve",
+        "to": "ticket",
+        "ref": "codex/tasks/328-noah-bunshin-intake.md",
+        "why": ""
+      },
+      {
+        "n": 2,
+        "title": "期日後に開く予測の封",
+        "area": "ops",
+        "to": "ticket",
+        "ref": "codex/tasks/355-sealed-forecast.md",
+        "why": ""
+      },
+      {
+        "n": 3,
+        "title": "印と集まりの使い道",
+        "area": "brand",
+        "to": "hold",
+        "ref": "",
+        "why": "用途と内容が決まってから作業票にする。"
+      }
+    ]
+  },
+  {
+    "id": "2026-12-25-1338",
+    "date": "2026-12-25",
+    "time": "13:38",
+    "sha256": "77f36622ae29a851d6d7e8b30c4845e52c592978deb26bebd257dd66c682bff3",
+    "topics": [
+      {
+        "n": 1,
+        "title": "会社のように動く時の役の置き場所",
+        "area": "eve",
+        "to": "timeline",
+        "ref": "2026-12-25-eve-9e6002",
+        "why": ""
+      },
+      {
+        "n": 2,
+        "title": "設計の席を無検閲にするかの比べ",
+        "area": "eve",
+        "to": "ticket",
+        "ref": "codex/tasks/362-eve-design-seat-trial.md",
+        "why": ""
+      },
+      {
+        "n": 3,
+        "title": "仕事ごとに合うモデルを当てる",
+        "area": "eve",
+        "to": "timeline",
+        "ref": "2026-12-23-eve-2629b5",
+        "why": ""
+      },
+      {
+        "n": 4,
+        "title": "稼ぐ役を端末の中で動かし続ける",
+        "area": "earn",
+        "to": "ticket",
+        "ref": "codex/tasks/353-eve-next-work.md",
+        "why": ""
+      },
+      {
+        "n": 5,
+        "title": "予算から決める毎日の投稿と反応の見直し",
+        "area": "earn",
+        "to": "ticket",
+        "ref": "codex/tasks/363-eve-publicity-x.md",
+        "why": ""
+      }
+    ]
+  },
+  {
+    "id": "2026-12-25-1550",
+    "date": "2026-12-25",
+    "time": "15:50",
+    "sha256": "10f45c77f7217a9091d8e9cff8b741bdd1e0751a5468e789be7ac1c21e881e6c",
+    "topics": [
+      {
+        "n": 1,
+        "title": "毎回の承認を減らす。聞かずにやっていい安全な操作を、先に委任状で許可する",
+        "area": "noah-connect",
+        "to": "ticket",
+        "ref": "codex/tasks/369-eve-earn-button.md",
+        "why": ""
+      },
+      {
+        "n": 2,
+        "title": "承認が出たら止まらないモデルへ切り替えて通す案",
+        "area": "safety",
+        "to": "hold",
+        "ref": "",
+        "why": "作らない。断られた工程・戻せない操作・お金は本人を待つ（12-19・12-23）"
+      },
+      {
+        "n": 3,
+        "title": "画像生成の役を外部LLMに任せる案",
+        "area": "eve",
+        "to": "hold",
+        "ref": "",
+        "why": "画像生成の役はリポジトリに無い。どのサービスかは本人に聞く"
+      },
+      {
+        "n": 4,
+        "title": "イブは設計だけ。工程ごとに合うエンジンへ振り分ける",
+        "area": "eve",
+        "to": "ticket",
+        "ref": "codex/tasks/370-eve-engine-router.md",
+        "why": ""
+      },
+      {
+        "n": 5,
+        "title": "私的な話",
+        "area": "",
+        "to": "private",
+        "ref": "",
+        "why": ""
+      }
+    ]
+  }
+]

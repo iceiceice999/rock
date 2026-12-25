@@ -1,8 +1,8 @@
-// アカウントメニューのneuronカード文言。日本語の元の文の後に、英語・中国語・韓国語・スペイン語・アラビア語。
+// アカウントメニューのニューロンのカードの文言。日本語の画面の呼び名は「ニューロン」、英語は neuron（R-noah-neuron-01）。日本語の元の文の後に、英語・中国語・韓国語・スペイン語・アラビア語。
 export const NOAH_NEURON_MENU_MESSAGES = {
-  neuron: ['neuron', 'neuron', '뉴런', 'neuron', 'نيورون'],
+  ニューロン: ['neuron', 'neuron', '뉴런', 'neuron', 'نيورون'],
   相棒: ['Companion', '相棒', '동반자', 'Compañero', 'الرفيق'],
-  '{remaining} / {limit} neuron': [
+  '{remaining} / {limit} ニューロン': [
     '{remaining} / {limit} neurons',
     '{remaining} / {limit} neuron',
     '{remaining} / {limit} neuron',
@@ -10,14 +10,14 @@ export const NOAH_NEURON_MENU_MESSAGES = {
     '{remaining} / {limit} نيورون',
   ],
   残高は未取得: ['Balance unavailable', '余额未获取', '잔액을 불러오지 못했습니다', 'Saldo no disponible', 'الرصيد غير متاح'],
-  neuron残高の内訳は未取得です: [
+  ニューロン残高の内訳は未取得です: [
     'Neuron balance breakdown unavailable',
     '无法获取 neuron 余额明细',
     '뉴런 잔액 내역을 불러올 수 없습니다',
     'No se puede obtener el desglose del saldo de neuronas',
     'تعذّر الحصول على تفاصيل رصيد النيورون',
   ],
-  neuronの丸の色について: [
+  ニューロンの丸の色について: [
     'About neuron dot colors',
     '关于 neuron 圆点颜色',
     '뉴런 점 색상 안내',
@@ -38,21 +38,14 @@ export const NOAH_NEURON_MENU_MESSAGES = {
     'Los colores significan:',
     'معاني الألوان:',
   ],
-  '永久neuron = 緑': [
-    'Permanent neuron = green',
-    '永久 neuron = 绿色',
-    '영구 뉴런 = 초록색',
-    'Neuron permanente = verde',
-    'النيورون الدائم = أخضر',
-  ],
-  '期限付きneuron = オレンジ': [
+  '期限付きニューロン = オレンジ': [
     'Expiring neuron = orange',
     '限时 neuron = 橙色',
     '기간 만료형 뉴런 = 주황색',
     'Neuron con vencimiento = naranja',
     'النيورون محدد المدة = برتقالي',
   ],
-  '確認できた今日のクラウド枠だけを期限付きneuronとして表示しています。': [
+  '確認できた今日のクラウド枠だけを期限付きニューロンとして表示しています。': [
     'Only the confirmed cloud allowance for today is shown as expiring neuron.',
     '仅将已确认的今日云端额度显示为限时 neuron。',
     '확인된 오늘의 클라우드 한도만 기간 만료형 뉴런으로 표시합니다.',
@@ -66,7 +59,10 @@ export const NOAH_NEURON_MENU_MESSAGES = {
     'Aún no hay datos de saldo, por eso se muestran puntos neutros.',
     'لم تتوفر بيانات الرصيد بعد، لذا تُعرض نقاط محايدة.',
   ],
-  neuronを増やす: ['Get more neuron', '增加 neuron', '뉴런 늘리기', 'Obtener más neuron', 'الحصول على مزيد من النيورون'],
+  // 月の枠を配る仕組み（W-noah-neuron-1）が入るまで、「増やす」とは書かない（R-noah-neuron-01・03）。
+  'eSIM で月の枠が付きます': ['Monthly neurons with eSIM', 'eSIM 将附带每月额度', 'eSIM에 월간 한도 포함', 'Cupo mensual con eSIM', 'حصة شهرية مع eSIM'],
+  '（準備中）': [' (in preparation)', '（准备中）', ' (준비 중)', ' (en preparación)', ' (قيد الإعداد)'],
+  '戻る数 {count} ニューロン': ['{count} neurons return', '恢复 {count} 神经元', '{count} 뉴런 회복', 'Se recuperan {count} neuronas', 'تعود {count} نيورون'],
   eSIMへ: ['To eSIM', '前往 eSIM', 'eSIM으로', 'Ir a eSIM', 'إلى eSIM'],
   計算資源共有: ['Shared compute', '共享计算资源', '계산 자원 공유', 'Cómputo compartido', 'الحوسبة المشتركة'],
   実績と計算枠を確認: [

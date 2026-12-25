@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  EVE_NEED_DAILY_BUILDS, EVE_SHARED_BUILD_MIN_PEOPLE, EveNeedRequestError, eveNeedBuildPlan, eveNeedGroups, eveNeedOffer, eveNeedRequest,
+  EVE_NEED_DAILY_BUILDS, EVE_NEED_PERSONAL_PER_DAY, EVE_SHARED_BUILD_MIN_PEOPLE, EveNeedRequestError, eveNeedBuildPlan, eveNeedGroups, eveNeedOffer, eveNeedRequest,
 } from '../lib/eve-need-birth.ts';
 
 const DAY = 86_400_000;
@@ -67,18 +67,18 @@ void test('本人がやりたい工程からは作らない。台帳の空いた
   assert.deepEqual(plan.today.map((item) => [item.action, item.kind, item.key]), [['build-shared', 'ledger', 'meal-plan']]);
 });
 
-void test('1 日の枠を超えた物と、1 人 1 日 2 つ目からは、次の日へ回す。本人が押した物が残った手間より先', () => {
+void test('1 日の枠を超えた物と、1 人 1 日の数を超えた物は、次の日へ回す。本人が押した物が残った手間より先', () => {
   const requests = Array.from({ length: EVE_NEED_DAILY_BUILDS + 5 }, (_, i) => ask(`p${i}`, [`負${i}`]));
   const plan = eveNeedBuildPlan({ requests, now: NOW });
   assert.equal(plan.today.length, EVE_NEED_DAILY_BUILDS);
   assert.equal(plan.later.length, 5);
   const same = eveNeedBuildPlan({
-    requests: [ask('a', ['猫']), ask('a', ['献立'])],
+    requests: Array.from({ length: EVE_NEED_PERSONAL_PER_DAY + 1 }, (_, i) => ask('a', [`別の負${i}`])),
     leftovers: [{ material: 'shopping-list', ownerMinutes: 10, repeats: 8, keepForSelf: false, person: 'a' }],
     now: NOW,
   });
-  assert.equal(same.today.length, 1);
-  assert.equal(same.today[0].kind, 'gap');
+  assert.equal(same.today.length, EVE_NEED_PERSONAL_PER_DAY);
+  assert.ok(same.today.every(item => item.kind === 'gap'));
   assert.equal(same.later.length, 2);
 });
 

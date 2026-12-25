@@ -88,6 +88,18 @@ export function noahToolFieldLabel({ field, type, required }: NoahToolField): st
   return `${field}${kind ? `（${kind}${required ? '' : '・任意'}）` : required ? '' : '（任意）'}`;
 }
 
+/** 型の言葉 → 辞書の鍵（lib/noah-i18n-detail-top.ts）。「数」「一覧」は、ほかの画面で別の意味に使うので、鍵を分ける。 */
+const FIELD_WORD: Record<string, string> = { 文字: '型の文字', 数: '型の数', 'はい・いいえ': '型のはい・いいえ', 一覧: '型の一覧', まとまり: '型のまとまり', 任意: '型の任意' };
+/** noahToolFieldLabel が作った「項目名（型・任意）」の、型の言葉だけを、画面の言葉にする。項目名と、提供者が書いた知らない型は、そのまま。 */
+export function noahToolFieldText(label: string, locale: string, t: (text: string) => string): string {
+  const match = locale === 'ja' ? null : /^(.+)（([^（）]+)）$/u.exec(label);
+  if (!match) return label;
+  const optional = match[2] === '任意' || match[2].endsWith('・任意');
+  const kind = optional ? match[2].slice(0, -2).replace(/・$/u, '') : match[2];
+  const word = (text: string) => (Object.hasOwn(FIELD_WORD, text) ? t(FIELD_WORD[text]) : text);
+  return `${match[1]} (${[kind && word(kind), optional && word('任意')].filter(Boolean).join(', ')})`;
+}
+
 export const NOAH_CONNECT_NOTE = 'Noah とこの Agent をつなぎます。';
 export const NOAH_REQUEST_NOTE = 'やってほしい事を書いて送ります。';
 

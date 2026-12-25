@@ -7,9 +7,12 @@ import * as workspace from '../../../lib/noah-workspace.ts';
 import * as eveParticipant from '../../../lib/noah-eve-participant.ts';
 import * as eveLocalChat from '../../../lib/eve-chat-local.ts';
 import * as noahHands from '../../../lib/noah-hands.ts';
+import * as earningVenues from '../../../lib/noah-earning-venues.ts';
+import * as noahAllowance from '../../../lib/noah-allowance.ts';
 import * as modelCatalog from '../../../lib/noah-model-catalog.mjs';
 import * as eveModelSource from '../../../lib/eve-model-source.ts';
 import * as evePersonalBuild from '../../../lib/eve-personal-build.ts';
+import * as eveCrew from '../../../lib/eve-crew.ts';
 import * as eveShelfSelect from '../../../lib/eve-shelf-select.ts';
 import * as collection from '../../../lib/noah-collection.ts';
 import * as importParts from '../../../lib/noah-intake-import-parts.ts';
@@ -164,13 +167,13 @@ export function screen(options = {}) {
   });
   // 画面が裏の間は読み直さない、の試験のため（試験が、hidden を書き換える）。
   context.document = { hidden:false, querySelector(){ return null; }, querySelectorAll(){ return []; }, addEventListener(){}, removeEventListener(){}, ...options.document };
-  if(options.document)context.document=Object.assign(options.document,{addEventListener:options.document.addEventListener??(()=>{}),removeEventListener:options.document.removeEventListener??(()=>{})});
+  if(options.document)context.document=Object.assign(options.document,{addEventListener:options.document.addEventListener??(()=>{}),removeEventListener:options.document.removeEventListener??(()=>{}),querySelectorAll:options.document.querySelectorAll??(()=>[])});
   const windowEvents = new EventTarget();
   context.window = {
     localStorage: options.localStorage,
     sessionStorage: { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => { storage.set(key, String(value)); }, removeItem: (key) => { storage.delete(key); } },
     location: { hostname: options.hostname ?? 'noah.test', assign: (href) => { visits.push(String(href)); }, replace: (href) => { visits.push(String(href)); }, href: `https://noah.test/noah${options.search??''}`, hash: '', search: options.search ?? '', origin: 'https://noah.test' },
-    history: {state:null,replaceState(_state,_title,href){ const url=new URL(href,'https://noah.test'); context.window.location.href=url.href;context.window.location.search=url.search;}},
+    history: {state:null,pushState(...args){ context.window.history.replaceState(...args); },replaceState(_state,_title,href){ const url=new URL(href,'https://noah.test'); context.window.location.href=url.href;context.window.location.search=url.search;}},
     addEventListener: windowEvents.addEventListener.bind(windowEvents),
     removeEventListener: windowEvents.removeEventListener.bind(windowEvents),
     dispatchEvent: windowEvents.dispatchEvent.bind(windowEvents),
@@ -179,6 +182,7 @@ export function screen(options = {}) {
     // 画面の幅（頼んだ画面の幅の区分に使う）。既定は、スマホの幅。
     innerWidth: options.width ?? 390,
     scrollTo: options.scrollTo,
+    scrollBy: options.scrollBy ?? (() => {}),
     setTimeout: context.setTimeout, clearTimeout: context.clearTimeout,
   };
   if (options.notifications) {
@@ -270,6 +274,8 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-eve-participant') return eveParticipant;
       if (id === '@/lib/eve-chat-local') return eveLocalChat;
       if (id === '@/lib/noah-hands') return noahHands;
+      if (id === '@/lib/noah-earning-venues') return earningVenues;
+      if (id === '@/lib/noah-allowance') return noahAllowance;
       if (id === '@/lib/noah-form') return noahform;
       if (id === '@/lib/noah-ask-view') return noahaskview;
       if (id === '@/lib/noah-ready-view') return noahreadyview;
@@ -277,15 +283,20 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-model-catalog.mjs') return modelCatalog;
       if (id === '@/lib/eve-model-source') return { ...eveModelSource, modelDirectory: () => eveModelSource.modelDirectory(context.fetch) };
       // 作る時の ID は crypto.subtle（別の thread）で計算する。通信と同じく、終わるまで flush が待つ仕事として数える。
+      if (id === '@/lib/eve-crew') return eveCrew;
       if (id === '@/lib/eve-personal-build') return { ...evePersonalBuild, evePersonalBuildId: (...args) => pending(evePersonalBuild.evePersonalBuildId(...args)) };
       if (id === '@/lib/eve-shelf-select') return eveShelfSelect;
-      if (id === '@/lib/owner-intent') return load('lib/owner-intent.ts');
+      if (id === '@/lib/owner-intent' || id === './owner-intent.ts') return load('lib/owner-intent.ts');
       // 続けて任せる Agent の決まりの数と確かめの印（作業票 290）。通信も保存もしない式だけなので、本物をそのまま渡す。
       if (id === '@/lib/noah-standing-contract' || id === './noah-standing-contract.ts') return load('lib/noah-standing-contract.ts');
       // 任せ方の決まり（作業票 298）。通信も保存もしない式だけなので、本物をそのまま渡す。
       if (id === '@/lib/noah-scam-guard') return load('lib/noah-scam-guard.ts');
       if (id === '@/components/noah-scam-guard') return load('components/noah-scam-guard.tsx');
       if (id === '@/lib/noah-trust') return trustRules;
+      if (id === '@/lib/noah-bunshin') return load('lib/noah-bunshin.ts');
+      if (id === '@/lib/noah-bunshin-client') return load('lib/noah-bunshin-client.ts');
+      if (id === './noah-i18n-bunshin.ts') return load('lib/noah-i18n-bunshin.ts');
+      if (id === '@/components/noah-bunshin-settings') return load('components/noah-bunshin-settings.tsx');
       if (id === '@/lib/noah-i18n-trust') return trustText;
       if (id === '@/components/noah-trust-settings') return load('components/noah-trust-settings.tsx');
       if (id === '@/lib/noah-detail-preview') return load('lib/noah-detail-preview.ts');
@@ -293,10 +304,10 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-project-view') return load('lib/noah-project-view.ts');
       // 読み込み中に遊ぶ点のトラのゲーム。通信も保存もしない計算だけなので、本物をそのまま渡す。
       if (id === '@/lib/noah-tiger-reward') return load('lib/noah-tiger-reward.ts');
-      // 寄港日の計算（満月の式だけ。通信も保存もしない）。本物をそのまま渡す。
-      if (id === '@/lib/noah-port-day') return load('lib/noah-port-day.ts');
       // 応援の決まりとお礼の式（作業票 284。計算だけ）。本物をそのまま渡す。
+      if (id === '@/lib/noah-esim-price') return load('lib/noah-esim-price.ts');
       if (id === '@/lib/noah-support') return load('lib/noah-support.ts');
+      if (id === '@/lib/noah-identity-seal') return load('lib/noah-identity-seal.ts');
       if (id === './noah-cloud-contract.ts' || id === '@/lib/noah-cloud-contract') return load('lib/noah-cloud-contract.ts');
       if (id === '@/lib/noah-tiger-game' || id === './noah-tiger-game.ts') return load('lib/noah-tiger-game.ts');
       // 戻る操作と画面の移り方の式（spec-128）。履歴の書き換えは、この台の window.history に対して行う。
@@ -304,6 +315,8 @@ export function screen(options = {}) {
       // 保存先を待たずに描く頁の式と、保存先ができるのを待つ約束（docs/noah/spec-251-first-result.md の 2.1・2.2）。通信しないので、本物をそのまま渡す（この台ごとに、新しい状態）。
       if (id === '@/lib/noah-open-pages') return load('lib/noah-open-pages.ts');
       if (id === '@/lib/noah-browser-start') return load('lib/noah-browser-start.ts');
+      // ホームの「場所を見る」案内の段と、部品の見つけ方（docs/precedents/rulings/noah-home.md の R-noah-home-05）。式だけなので、本物をそのまま渡す。
+      if (id === '@/lib/noah-home-guide') return load('lib/noah-home-guide.ts');
       if (id === '@/lib/noah-home-first-page-key') return load('lib/noah-home-first-page-key.ts');
 
       // 成人向け・顔の差し替えの紹介かどうかを決める式（通信も保存もしない）。本物をそのまま渡す。
@@ -314,6 +327,8 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-market-view' || id === './noah-market-view.ts') return marketView;
       // 掲載中の詳細の一番上の箱と、売り買いの段階の式（作業票 297。通信も保存もしない）。本物をそのまま渡す。
       if (id === '@/lib/noah-detail-top') return load('lib/noah-detail-top.ts');
+      // 詳細の「この Agent のデータを取りますか」の式（W-noah-detail-4。通信も保存もしない）。本物をそのまま渡す。
+      if (id === '@/lib/noah-detail-export') return load('lib/noah-detail-export.ts');
       if (id === '@/lib/noah-market-phase') return load('lib/noah-market-phase.ts');
       if (id === 'react-dom') return { createPortal: children => children };
       if (id === '@/lib/noah-detail-share') return detailShare;
@@ -326,6 +341,11 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-wish-store') return wishStore;
       if (id === '@/lib/noah-make-on-miss') return load('lib/noah-make-on-miss.ts');
       if (id === '@/lib/noah-make-entry') return makeEntry;
+      // 1 回押しで作る流れの式（札・4 段・Jev の判定）。通信しないので、本物をそのまま渡す。
+      if (id === '@/lib/eve-make-handoff' || id === './eve-make-handoff.ts') return load('lib/eve-make-handoff.ts');
+      if (id === '@/lib/noah-in-place-make') return load('lib/noah-in-place-make.ts');
+      if (id === '@/lib/eve-one-tap') return load('lib/eve-one-tap.ts');
+      if (id === '@/lib/jev-trial') return load('lib/jev-trial.ts');
       if (id === '@/lib/noah-x-likes') return xLikes;
       if (id === '@/lib/noah-wish-voice') return wishVoice;
       if (id === '@/lib/noah-character') return characterFaces;
@@ -476,5 +496,5 @@ export function screen(options = {}) {
     render();
     return api;
   }
-  return { mount, calls, visits, storage, time: () => clock };
+  return { mount, calls, visits, storage, time: () => clock, location: () => context.window.location, dispatch: (event) => windowEvents.dispatchEvent(event) };
 }

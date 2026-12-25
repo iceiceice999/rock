@@ -103,7 +103,9 @@ export function useNoahHowtoCard(initial = false): { show: boolean; dismiss: () 
   };
 }
 
-export default function NoahHowtoCard({ onClose }: { onClose: () => void }) {
+export default function NoahHowtoCard({ onClose, onShowPlaces }: { onClose: () => void;
+  /** ホームの本物の場所を指す案内（components/noah-home-guide.tsx）を開く。無い時は、ボタンを出さない。 */
+  onShowPlaces?: () => void }) {
   const { t } = useNoahLocale();
   const titleId = useId();
   // Agent のカードは <article> なので、使い方のカードは <section> にする（一覧の中の <article> を「Agent のカード」として数える所と混ざらないように）。
@@ -120,6 +122,7 @@ export default function NoahHowtoCard({ onClose }: { onClose: () => void }) {
         <span><strong>{t(title)}</strong>{t(text)}</span>
       </li>)}
     </ol>
+    {onShowPlaces && <button type="button" className={styles.places} onClick={onShowPlaces}>{t('場所を見る')}</button>}
     <Link className={styles.more} href="/noah/help" prefetch={false}>{t('使い方を見る')}</Link>
   </section>;
 }

@@ -6,6 +6,7 @@
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { akiraAgentRef, akiraAmount, akiraBrokerFeeTiered, akiraLineageSplit, akiraMonthOf } from './noah-akira.ts';
+import { AKIRA_MAX_AMOUNT_MINOR } from './noah-akira-config.ts';
 import type { AkiraTradeRow, NoahAkiraStore } from './noah-akira-store.ts';
 import type { NoahMarketPartyReader } from './noah-market-related-parties.ts';
 import { noahMarketRelatedParties } from './noah-market-related-parties.ts';
@@ -18,6 +19,14 @@ const FACTS_MONTHS = 12;
 const NOTE_MIN = 10;
 /** 16% の遺伝子の作者の分を受け取る人の上限（行の中身は 2,000 字まで。lib/noah-akira-store.ts の addLine）。 */
 export const AKIRA_LINEAGE_OWNERS_MAX = 20;
+
+/** 丸ごとの売り買いの代金。上限（99,999,999 円）を超える額は 409 で断る（行を書かない）。形の違う額は、今までどおり 400。 */
+export function akiraTitlePrice(value: unknown): number {
+  if (typeof value === 'number' && Number.isInteger(value) && value > AKIRA_MAX_AMOUNT_MINOR) {
+    throw new NoahAgentError('この額の売り買いは、今は受けられません。', 409);
+  }
+  return akiraAmount(value);
+}
 
 type Actor = 'seller' | 'buyer' | 'operator';
 type Action = 'title.agree' | 'title.deposit.sent' | 'title.deposit.received' | 'title.balance.sent' | 'title.balance.received' | 'title.cancel' | 'title.freeze';
@@ -181,7 +190,7 @@ export function createNoahAkiraTitle(store: NoahAkiraStore, deps: {
   async function offer(ownerId: string, input: { agentRef: unknown; priceMinor: unknown; depositMinor: unknown; terms: unknown }, extra: AkiraTitleOfferExtra = {}) {
     if (typeof input.agentRef !== 'string') throw new NoahAgentError('Agent を確かめてください。', 400);
     const agentRef = akiraAgentRef(input.agentRef.trim());
-    const priceMinor = akiraAmount(input.priceMinor);
+    const priceMinor = akiraTitlePrice(input.priceMinor);
     const depositMinor = input.depositMinor === 0 ? 0 : akiraAmount(input.depositMinor);
     if (depositMinor > priceMinor) throw new NoahAgentError('手付は、値段より少なくしてください。', 400);
     if (input.terms !== AKIRA_TITLE_TERMS) throw new NoahAgentError('同意の文が新しくなりました。画面を更新して、もう一度確かめてください。', 409);
@@ -218,7 +227,7 @@ export function createNoahAkiraTitle(store: NoahAkiraStore, deps: {
   async function quote(ownerId: string, input: { agentRef: unknown; priceMinor: unknown; depositMinor: unknown }) {
     if (typeof input.agentRef !== 'string') throw new NoahAgentError('Agent を確かめてください。', 400);
     const agentRef = akiraAgentRef(input.agentRef.trim());
-    const priceMinor = akiraAmount(input.priceMinor);
+    const priceMinor = akiraTitlePrice(input.priceMinor);
     const depositMinor = input.depositMinor === 0 ? 0 : akiraAmount(input.depositMinor);
     if (depositMinor > priceMinor) throw new NoahAgentError('手付は、値段より少なくしてください。', 400);
     if ((await store.titleOwner(agentRef)) !== ownerId) throw new NoahAgentError('この Agent の名義の持ち主ではありません。', 403);

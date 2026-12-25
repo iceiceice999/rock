@@ -21,7 +21,7 @@ const UNITS: Record<EveUsageUnit, { name: string; counter: string; per: string }
   modelCalls: { name: 'モデルの呼び出し', counter: '回', per: 'モデルの呼び出し' },
   inputTokens: { name: '入力のトークン', counter: 'トークン', per: '入力' },
   outputTokens: { name: '出力のトークン', counter: 'トークン', per: '出力' },
-  neurons: { name: 'neuron', counter: 'neuron', per: '' },
+  neurons: { name: 'ニューロン', counter: 'ニューロン', per: '' },
 };
 const ORDER_LABELS: Record<string, string> = {
   rebuilds: '作り替えた回数',
@@ -37,10 +37,10 @@ const count = (value: number) => value.toLocaleString('ja-JP');
 const yen = (value: number) => `${value < 0 ? '−' : ''}${Math.abs(value).toLocaleString('ja-JP', { maximumFractionDigits: 1 })} 円`;
 const day = (at: number) => new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', year: 'numeric', month: 'numeric', day: 'numeric' }).format(new Date(at));
 const amount = (unit: EveUsageUnit, value: number) => `${count(value)} ${UNITS[unit].counter}`;
-/** 「仕事 1 件あたり」「道具の呼び出し 1 回あたり」「入力 1,000 トークンあたり」「1,000 neuron あたり」。 */
+/** 「仕事 1 件あたり」「道具の呼び出し 1 回あたり」「入力 1,000 トークンあたり」「1,000 ニューロンあたり」。 */
 function per(row: EveUnitEarnings) {
-  const { per: lead, counter } = UNITS[row.unit];
-  return `${lead ? `${lead} ` : ''}${amount(row.unit, row.scale)}${/[a-z]$/u.test(counter) ? ' ' : ''}あたり`;
+  const { per: lead } = UNITS[row.unit];
+  return `${lead ? `${lead} ` : ''}${amount(row.unit, row.scale)}あたり`;
 }
 
 /** 大きく出す値（金額だけ。何あたりかは項目名に書く）。組が無ければ算定不能、量が 0 なら割らない。 */

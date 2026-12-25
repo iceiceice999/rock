@@ -11,8 +11,9 @@
 import { env, waitUntil } from 'cloudflare:workers';
 import { database, requestUser } from './fund-store';
 import { createNoahHandsApi } from './noah-hands-api';
-import { createRegistrationExecutor, createSourcesReadExecutor, readVenuePublicPage, registrationDestinationLevel, registrationOwnerSetting, type RegistrationStartCall } from './noah-hands-executors';
+import { createRegistrationExecutor, createSourcesReadExecutor, readVenuePublicPage, registrationDestinationLevel, registrationHandoff, registrationOwnerSetting, type RegistrationStartCall } from './noah-hands-executors';
 import { canonicalJson, sha256Hex } from './noah-connect-requirements';
+import { noahRewardOrder } from './noah-reward-lens-server';
 import { createNoahHandsRunner, type StandingHands } from './noah-hands-runner';
 import { createNoahHandsStore } from './noah-hands-store';
 import { personalAgents } from './noah-personal-agents';
@@ -32,7 +33,8 @@ type Config = Record<string, string | undefined>;
 const config = () => env as unknown as Config;
 export const noahHandsOpen = () => config().NOAH_HANDS === 'on';
 const day = () => new Date().toISOString().slice(0, 10);
-const rule = (hand: HandName, destination: string) => noahHandRule(hand, destination, day());
+/** 相手の決まり。登録先の段（known）を渡すと、本人確認の書類が要る登録は、いつも本人に渡る。 */
+const ruleFor = (known: readonly { id: string; level: HandLevel }[]) => (hand: HandName, destination: string) => noahHandRule(hand, destination, day(), known.find((d) => d.id === destination)?.level);
 /** Dove（応募を本人のパソコンへ渡す）の部品。どれかが欠けたら null。 */
 export function noahDoveParts(db: D1Database) {
   if (!noahHandsOpen() || config().NOAH_DOVE !== 'on') return null;
@@ -89,7 +91,9 @@ export function noahHandsRunner(db: D1Database): StandingHands | undefined {
   const read = config().NOAH_WORK_SHARE_PUBLIC_READ === 'true' ? readVenuePublicPage : null;
   return createNoahHandsRunner({
     open: true, store: createNoahHandsStore({ db }), now: Date.now,
-    ...(dove ? { rule } : {}),
+    // 登録の手は Dove と別なので、決まりはいつも渡す（応募の手は、Dove が閉じている間は unbound で止まる）。
+    rule: ruleFor(known),
+    rewardOrder: (owner) => noahRewardOrder(owner, db),
     executors: {
       ...(dove ? { 'earn.proposal.send': createProposalDispatchExecutor(dove) } : {}),
       'earn.sources.read': createSourcesReadExecutor({ readPage: read }),
@@ -128,7 +132,7 @@ export function noahHandsService() {
     const dove = noahDoveParts(db);
     return createNoahHandsApi({
       open: true, authenticate: requestUser, store: createNoahHandsStore({ db }), ...(dove ? {
-        rule, dispatch: dove.store, dispatchCipher: dove.cipher,
+        rule: ruleFor(destinations(providers)), dispatch: dove.store, dispatchCipher: dove.cipher,
         // 続けて任せるの組み立ては、この file を読む。輪にならないよう、使う時に読む。
         settled: async (ref: HandDispatchRef, state: 'sent' | 'failed') => {
           const { settleOwnerProposal } = await import('./noah-hands-device-server');
@@ -142,6 +146,7 @@ export function noahHandsService() {
         },
       },
       destinations: () => destinations(providers),
+      handoff: (id) => { const provider = providers.find((p) => p.id === id); return provider ? registrationHandoff(provider) : null; },
       registrationKey: (() => {
         const token = c.NOAH_REGISTRATION_AGENT_TOKEN;
         return typeof token === 'string' && token.length >= 32 ? (owner: string, jobId: string) => registrationJobKey(token, owner, jobId) : undefined;

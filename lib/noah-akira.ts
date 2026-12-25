@@ -1,5 +1,6 @@
 /** アキラ決済の帳簿の計算。保存・通信を行わない。 */
 import { NoahAgentError } from './noah-agent-upload.ts';
+import type { OperatorRevenueKind } from './noah-fee-policy.ts';
 import {
   AKIRA_BPS_DENOMINATOR, AKIRA_MAX_AMOUNT_MINOR, isAkiraBrokerTiers,
   type AkiraBrokerTier, type AkiraPayoutBearer, type AkiraPspBearer,
@@ -28,6 +29,29 @@ export type AkiraEntryKind = (typeof AKIRA_ENTRY_KINDS)[number];
 export type AkiraMoveKind = (typeof AKIRA_MOVE_KINDS)[number];
 export type AkiraStatementCause = (typeof AKIRA_STATEMENT_CAUSES)[number];
 export type AkiraRail = (typeof AKIRA_RAILS)[number];
+/**
+ * 行の種類ごとの、会社が受け取る名目（R-noah-fees-02）。null は、会社が受け取ってはいけない種類。
+ * - purchase: 作者のいない行（会社の製品）だけが、会社の代金になる。作者のいる行の会社の取り分は 0（R-noah-fees-01）。
+ * - plan: eSIM の月額（docs/noah/akira-payment-design.md の 4.2「月額は eSIM」と 16 章の問 13）。DB の種類の名前は plan のまま。
+ * - agent_usage: 使った人から、作った人へ渡る代金。会社の取り分は 0 なので、作者のいる行だけを入口で受ける（R-noah-fees-01）。
+ * - cloud_usage: 会社へのクラウド代。2026-12-21 の決定で請求しない。前に書いた行と、計算の関数・試験は残す。
+ */
+export const AKIRA_LINE_REVENUE = Object.freeze({
+  purchase: 'product_price',
+  plan: 'esim_fee',
+  broker_fee: 'title_sale_fee',
+  agent_usage: null,
+  cloud_usage: null,
+} as const satisfies Record<AkiraLineKind, OperatorRevenueKind | null>);
+
+export const AKIRA_CHARGE_CLOSED = 'この請求は、2026-12-21 の決定で使わない事になりました。会社は、日常の利用に月額も従量も請求しません。';
+
+/** 入口で使う。会社に入る行なのに、受け取ってよい名目が無い種類を断る（作者のいる agent_usage は、会社の取り分が 0 なので通す）。運営の操作も断る。 */
+export function akiraAssertChargeable(kind: AkiraLineKind, creatorOwnerId: unknown): void {
+  if (kind === 'agent_usage' && typeof creatorOwnerId === 'string' && creatorOwnerId.trim()) return;
+  if (AKIRA_LINE_REVENUE[kind] === null) throw new NoahAgentError(AKIRA_CHARGE_CLOSED, 409);
+}
+
 type AkiraCollectionRail = 'akira_test' | 'stripe_card' | 'stripe_bank';
 type AkiraPayoutRail = 'akira_test' | 'stripe_connect' | 'bank_manual';
 
@@ -339,6 +363,9 @@ export function akiraLineageSplit(input: {
   };
 }
 
+/** 後払いの上限で止める種類（使った分・応援など）。 */
+export const akiraDeferredKind = (kind: AkiraLineKind) => kind === 'cloud_usage' || kind === 'agent_usage' || kind === 'purchase';
+
 export function akiraCanCharge(input: {
   open: boolean;
   restricted: boolean;
@@ -350,6 +377,8 @@ export function akiraCanCharge(input: {
   hasMethod: boolean;
   balanceMinor: number;
   offsetAllowed: boolean;
+  /** 請求が寄港日まで待つ時だけ渡す（W-noah-port-day-7）。上限で数える、まだ払っていない額（eSIM の月額を除く）。今回の額と合わせて、本人が決めた月の上限までにする。 */
+  capUnpaidMinor?: number;
 }) {
   if (!input.open) return { ok: false, reason: 'closed' } as const;
   if (input.restricted) return { ok: false, reason: 'payment_required' } as const;
@@ -358,6 +387,11 @@ export function akiraCanCharge(input: {
     const cap = integer(input.capMinor);
     if (cap === 0) return { ok: false, reason: 'cap_required' } as const;
     if (amountMinor > cap - integer(input.usageThisMonthMinor)) return { ok: false, reason: 'cap_exceeded' } as const;
+  }
+  // 月額（plan）は、契約で決まった額なので、上限で止めない（今の決まりのまま）。
+  if (input.capUnpaidMinor !== undefined && akiraDeferredKind(input.kind)) {
+    if (input.capMinor === 0) return { ok: false, reason: 'cap_required' } as const;
+    if (amountMinor > input.capMinor - integer(input.capUnpaidMinor)) return { ok: false, reason: 'cap_exceeded' } as const;
   }
   if (!input.hasMethod) {
     const available = input.offsetAllowed ? Math.max(0, integer(input.balanceMinor, Number.MIN_SAFE_INTEGER)) : 0;

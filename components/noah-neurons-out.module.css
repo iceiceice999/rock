@@ -1,0 +1,17 @@
+/* ニューロンが足りない時（docs/precedents/rulings/noah-neuron.md の R-noah-neuron-05）。手がすばやく出てボタンに当たり、当たった所でボタンが跳ね返る。
+   新しい色は足さない。長さは部品の NOAH_NEURON_BOUNCE_MS。手はボタンの角に置き、ボタンの字を隠さない。動きを減らす設定では、手と文だけを出して動かさない。 */
+.slap { position: relative; display: inline-block; max-width: 100%; }
+.hand { position: absolute; z-index: 1; inset-inline-end: -30px; inset-block-start: -20px; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--noah-theme-line, #e7e1ee); border-radius: 50%; background: var(--noah-theme-raised, #fff1e2); color: var(--noah-theme-link, #5c381d); pointer-events: none; }
+.text { grid-column: 1 / -1; margin: 12px 0; padding: 10px 14px; border: 1px solid var(--noah-theme-line, #e7e1ee); border-radius: 12px; background: var(--noah-theme-raised, #fff1e2); font-size: 14px; line-height: 1.7; }
+.text p { margin: 0; }
+.text p + p { margin-top: 4px; }
+.text a { display: inline-flex; align-items: center; min-height: 44px; color: var(--noah-theme-link, #83401a); }
+@media (max-width: 520px) { .hand { inset-inline-end: 4px; inset-block-start: -36px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .slap[data-bounce="1"] { animation: bounceBack var(--noah-bounce) ease-out; }
+  .slap[data-bounce="2"] { animation: bounceBackAgain var(--noah-bounce) ease-out; }
+  .hand { animation: handSlap var(--noah-bounce) ease-out; }
+}
+@keyframes bounceBack { 0%, 20% { transform: none; } 35% { transform: translate(-10px, 8px) rotate(-2deg) scale(.95); } 65% { transform: translate(5px, -4px) rotate(1deg); } 100% { transform: none; } }
+@keyframes bounceBackAgain { 0%, 20% { transform: none; } 35% { transform: translate(-10px, 8px) rotate(-2deg) scale(.95); } 65% { transform: translate(5px, -4px) rotate(1deg); } 100% { transform: none; } }
+@keyframes handSlap { 0% { transform: translate(60px, -40px) rotate(45deg) scale(1.6); opacity: 0; } 25% { transform: translate(-8px, 8px) rotate(-18deg) scale(1.1); opacity: 1; } 100% { transform: none; } }

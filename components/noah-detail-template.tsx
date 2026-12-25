@@ -72,7 +72,7 @@ export type NoahDetailUnavailable = { sourceHref?: string | null; eveHref: strin
 export default function NoahDetailTemplate({ id, name, provider, summary, artSummary, original, action, children, meta, feedbackId,
   icon, overviewTitle, intro, requestForm, detailsLabel, delivery, actionNote, facts, explain,
   cover, pin, assignedVideo, mediaId = id, category, privateAgent = false, previewOnly = false,
-  breadcrumb, media, documentation, topic, guide, usageCases, listingInfo, exchange, unavailable, market = false, top, marketPhase = 1,
+  breadcrumb, media, documentation, topic, guide, usageCases, listingInfo, exchange, unavailable, market = false, top, marketPhase = 1, dataExport,
 }: { id: string; name: string; provider?: string; summary?: string;
   /** 頭の絵を選ぶ元の説明（一覧のカードと同じ英語の説明）。無ければ summary。絵の中の字は、いつも summary（見せる説明）。 */
   artSummary?: string;
@@ -105,6 +105,8 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
   top?: NoahDetailTopConfig;
   /** 売り買いの段階（作業票 297）。市場のページ（market）に渡す。 */
   marketPhase?: 1 | 2;
+  /** 「この Agent のデータを取りますか」（R-noah-detail-06）。「操作の流れと道具」のすぐ下に置く。 */
+  dataExport?: ReactNode;
 }) {
   const theme = useNoahAppearance(), { t } = useNoahLocale();
   const more = useRef<HTMLDetailsElement>(null);
@@ -177,6 +179,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
         {children && <details ref={more} className={styles.templateMore} id="noah-detail-more" open>
           <summary>{detailsLabel ?? t('使い方を読む')}</summary><div>{children}</div>
         </details>}
+        {dataExport}
         {documentation}
         {listingInfo}
       </div>
@@ -229,6 +232,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
         {children && <details ref={more} className={styles.templateMore} id="noah-detail-more" open>
           <summary>{detailsLabel ?? t('使い方を読む')}</summary><div>{children}</div>
         </details>}
+        {dataExport}
         {documentation}
         <div id="noah-detail-feedback">{feedbackId ? <DetailFeedback key={feedbackId} id={feedbackId} onPage={setFeedbackPage} /> : feedbackSection}</div>
         <NoahMarketGlance agentRef={id} comment={latest ? { content: latest.content, createdAt: latest.createdAt } : null} version={top.version} />

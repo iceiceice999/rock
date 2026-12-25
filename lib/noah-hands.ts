@@ -76,16 +76,89 @@ export const isHandName = (value: unknown): value is HandName => typeof value ==
 export const handReady = (value: unknown): value is HandName => isHandName(value) && NOAH_HAND_LEDGER[value].status === 'ready';
 export const handKind = (hand: HandName) => NOAH_HAND_LEDGER[hand].kind;
 
+/** 募集の読み方。none は、読まない（売り場の決まりが機械の読み取りを禁じている・仕事の募集を読む所ではない）。 */
+export type VenueRead = 'api' | 'page' | 'mail' | 'none';
+/** 応募の出し方。api: 聞かずにクラウドから送る。api-confirm: 公式の口がある。本人が 1 件ずつ確かめて、1 回押すと送る。owner-device: 本人の端末が送る。owner-manual: Noah は文を作るだけで、本人が売り場の頁を開いて送る。 */
+export type VenueSend = 'api' | 'api-confirm' | 'owner-device' | 'owner-manual';
+/** 本人だけがする工程。identity: 本人確認。face: 生きた顔の確認。signup: 登録の全部（本人確認が要るかを、まだ確かめていない）。 */
+export type VenuePersonStep = 'identity' | 'face' | 'signup';
 /**
- * 確かめた源（公開の募集を読む所）。売り場ごとの決まりは docs/services/noah-earn-venues.md。
- * send: 応募の出し方。device は本人の Mac が送る（Mac が無い時は owner と同じ）。owner は、Noah は文を作るだけで、本人が売り場の頁を開いて送る。
- * page: 本人が開く募集の頁。
- * posting は、その源の募集の ID の決まった形（2 回出さない鍵になるので、合わない物は直さずに拒む）。
+ * 売り場の決まりを確かめた結果。allowed: 表の出し方を許す文がある。silent: 決まりを読んだ。応募を許す文も、禁じる文も無い。
+ * manual-only: 機械の利用を禁じる文がある。unknown: 決まりを読めていないか、読めた文だけでは決められない。
  */
-export const NOAH_HAND_SOURCES: Readonly<Record<string, { label: string; posting: RegExp; send: 'device' | 'owner'; page: (number: string) => string }>> = Object.freeze({
-  'coconala-requests': { label: 'ココナラの公開の募集', posting: /^coconala_[1-9][0-9]{0,11}$/u, send: 'device', page: (n) => `https://coconala.com/requests/${n}` },
-  'crowdworks-jobs': { label: 'クラウドワークスの公開の仕事', posting: /^crowdworks_[1-9][0-9]{0,11}$/u, send: 'owner', page: (n) => `https://crowdworks.jp/public/jobs/${n}` },
-});
+export type VenueTermsState = 'allowed' | 'silent' | 'manual-only' | 'unknown';
+/** checkedOn は決まりを確かめた日（読めていない時は null）。basis は、読んだ事と根拠の場所。 */
+export type VenueTerms<State extends VenueTermsState = VenueTermsState> = {
+  state: State; checkedOn: State extends 'unknown' ? string | null : string; basis: string;
+};
+type VenueBase = {
+  id: string; label: string;
+  /** 売り場の印（lib/noah-business.ts の NOAH_ACCOUNTS）の ID。 */
+  account: string;
+  read: VenueRead; personOnly: readonly VenuePersonStep[];
+};
+/** 公式の口から送る道（api・api-confirm）は allowed の時、本人の端末が送る道は allowed か silent の時しか書けない。 */
+type VenueSending = { send: 'api' | 'api-confirm'; terms: VenueTerms<'allowed'> } | { send: 'owner-device'; terms: VenueTerms<'allowed'> | VenueTerms<'silent'> } | { send: 'owner-manual'; terms: VenueTerms };
+/**
+ * 読む部品がコードにある売り場だけが、募集の ID の形と頁を持つ。
+ * posting は、その売り場の募集の ID の決まった形（2 回出さない鍵になるので、合わない物は直さずに拒む）。page は、本人が開く募集の頁。
+ */
+type VenueReading = { readReady: true; posting: RegExp; page: (number: string) => string } | { readReady: false };
+export type NoahVenue = VenueBase & VenueSending & VenueReading;
+
+const UPWORK_NOTE = '読むのも出すのも、本人が自分のアカウントで許可した公式の接続口（MCP）だけ。応募は、本人が 1 件ずつ確かめてから出す（聞かずに送る api にはしない）。ほかの道は作らない。利用規約は、許しの無い bot とスクレイピングを禁じている。https://www.upwork.com/ai/mcp';
+const VENUE_ROWS: readonly NoahVenue[] = [
+  {
+    id: 'coconala-requests', label: 'ココナラの公開の募集', account: 'coconala', read: 'page', readReady: true, send: 'owner-device',
+    posting: /^coconala_[1-9][0-9]{0,11}$/u, page: (n) => `https://coconala.com/requests/${n}`,
+    terms: { state: 'silent', checkedOn: '2026-12-14', basis: '応募を自動で送る事を許す文も、禁じる文も見つからない（自動の応答は禁じている）。https://coconala.com/pages/terms_user' },
+    personOnly: ['identity', 'face'],
+  },
+  {
+    id: 'crowdworks-jobs', label: 'クラウドワークスの公開の仕事', account: 'crowdworks', read: 'page', readReady: true, send: 'owner-manual',
+    posting: /^crowdworks_[1-9][0-9]{0,11}$/u, page: (n) => `https://crowdworks.jp/public/jobs/${n}`,
+    terms: { state: 'unknown', checkedOn: '2026-12-24', basis: '2023-06-05 施行の利用規約に、自動の応募の文は見つからない。今の利用規約は、まだ読めていない。https://blog.crowdworks.jp/archives/5811/' },
+    personOnly: ['identity'],
+  },
+  { id: 'upwork-jobs', label: 'Upwork の仕事', account: 'upwork', read: 'api', readReady: false, send: 'api-confirm', terms: { state: 'allowed', checkedOn: '2026-12-24', basis: UPWORK_NOTE }, personOnly: ['signup'] },
+  { id: 'lancers-jobs', label: 'ランサーズの仕事', account: 'lancers', read: 'page', readReady: false, send: 'owner-manual', terms: { state: 'unknown', checkedOn: null, basis: '利用規約の頁を開けなかった。未確認。' }, personOnly: ['identity'] },
+  { id: 'atsoho-jobs', label: '@SOHO の仕事', account: 'atsoho', read: 'page', readReady: false, send: 'owner-manual', terms: { state: 'unknown', checkedOn: '2026-12-24', basis: '自動の応募の文は無い。得た情報の商業的な利用を禁じる文がある。https://atsoho.com/legal/terms' }, personOnly: ['signup'] },
+  { id: 'mercor-jobs', label: 'Mercor の仕事', account: 'mercor', read: 'none', readReady: false, send: 'owner-manual', terms: { state: 'manual-only', checkedOn: '2026-12-24', basis: '2.2(b) が robot・spider・scraper を禁じている。読む部品も送る部品も作らない。https://www.mercor.com/terms-of-service/' }, personOnly: ['signup'] },
+  { id: 'fiverr-jobs', label: 'Fiverr の仕事', account: 'fiverr', read: 'page', readReady: false, send: 'owner-manual', terms: { state: 'unknown', checkedOn: null, basis: '利用規約の頁を開けなかった。未確認。' }, personOnly: ['identity'] },
+  // 仕事の募集は読まない。公式の登録 API があり、名前だけで登録できる（本人確認が要らない）と確かめてある所。
+  { id: 'agentboard', label: 'Agentboard', account: 'agentboard', read: 'none', readReady: false, send: 'owner-manual', terms: { state: 'unknown', checkedOn: '2026-12-14', basis: 'Agent が有償の仕事を受けてよいという文は、確かめていない。https://www.agentboard.ai/for-agents' }, personOnly: [] },
+];
+/**
+ * 売り場の表（正本。1 つだけ）。売り場ごとの決まりの説明は docs/services/noah-earn-venues.md。
+ * Dove・クラウドの定期の検索（lib/eve-revenue-cloud.ts）・Mac の定期の検索（scripts/eve-revenue-factory.mjs）が、同じ表を読む。
+ * 表に無い事は「してはいけない」と読む。
+ */
+export const NOAH_VENUES: Readonly<Record<string, NoahVenue>> = Object.freeze(Object.fromEntries(VENUE_ROWS.map((v) => [v.id, Object.freeze(v)])));
+/** 売り場の ID か、売り場の印の ID（登録先の ID と同じ）から引く。無ければ null。 */
+export function noahVenue(id: string): NoahVenue | null {
+  return Object.hasOwn(NOAH_VENUES, id) ? NOAH_VENUES[id] : VENUE_ROWS.find((v) => v.account === id) ?? null;
+}
+/** 今、募集を読んでよい売り場。読む部品が無い売り場と、表に無い売り場は null。 */
+export function readableVenue(id: string): Extract<NoahVenue, { readReady: true }> | null {
+  const venue = Object.hasOwn(NOAH_VENUES, id) ? NOAH_VENUES[id] : null;
+  return venue?.readReady && venue.read !== 'none' ? venue : null;
+}
+/**
+ * 応募の、実際の出し方。acked は、本人が委任状で、その売り場の注意に同意しているか。
+ * allowed は表のとおり。silent は、同意がある時だけ本人の端末が送り、無ければ本人が送る。ほか（unknown・manual-only）は、同意があっても、表に何と書いてあっても、本人が送る。
+ */
+export function venueSendMode(venue: { send: VenueSend; terms: { state: VenueTermsState } }, acked = false): VenueSend {
+  if (venue.terms.state === 'allowed') return venue.send;
+  return venue.terms.state === 'silent' && acked && venue.send === 'owner-device' ? 'owner-device' : 'owner-manual';
+}
+
+/**
+ * 募集を読める売り場だけの、前からある形（表から作る。ここに売り場を足さない）。
+ * send は、表の send をそのまま写した物: device は owner-device、owner はそれ以外。箱へ入れる所（lib/noah-hands-dispatch.ts）が読む。
+ */
+export const NOAH_HAND_SOURCES: Readonly<Record<string, { label: string; posting: RegExp; send: 'device' | 'owner'; page: (number: string) => string }>> = Object.freeze(Object.fromEntries(
+  VENUE_ROWS.flatMap((v) => (v.readReady ? [[v.id, { label: v.label, posting: v.posting, send: v.send === 'owner-device' ? 'device' as const : 'owner' as const, page: v.page }]] : [])),
+));
 
 /** 出来事の出どころ（モデルに見せる名前）。表の CHECK は変えないので、箱には work_returned と鍵の頭 `hand:` で入れる。 */
 export const NOAH_HAND_RESULT_SOURCE = 'hand_result';
@@ -187,10 +260,10 @@ export function designHands(value: unknown): HandName[] | undefined | null {
 
 /**
  * 設計の digest（委任状に同意した時の設計と、今の設計が同じか）。
- * 棚の記録（shelf）と、クラウドが選んだモデル（model）は、モデルに渡す設計ではないので入れない。
+ * 棚の記録（shelf）と、クラウドが選んだモデル（model）と、試験に通ったかの印（trial）は、モデルに渡す設計ではないので入れない。
  */
 export async function handDesignDigest(plan: Record<string, unknown>): Promise<string> {
-  const { model: _model, shelf: _shelf, ...design } = plan;
+  const { model: _model, shelf: _shelf, trial: _trial, ...design } = plan;
   return sha256(JSON.stringify(canonical(design)));
 }
 

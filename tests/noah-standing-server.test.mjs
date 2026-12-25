@@ -66,7 +66,7 @@ void test('start の返事の読み方（仕様書 6.4 の表）。文は、今�
   const texts = {
     busy: 'クラウドの利用枠が埋まっています。時間をおいて再試行してください。',
     allQuota: '今日の無料のクラウドの枠を使い切りました。', ownerQuota: '今日のあなたの無料のクラウドの枠を使い切りました。',
-    trialDone: '初回利用を完了しました。', trialFree: '無料AI枠の上限です。', trialPrep: '準備に使えるAI枠の上限です。', trialStop: 'この案件は停止中です。',
+    trialDone: '初回利用を完了しました。', trialFree: '無料AI枠の上限です。', trialStop: 'この案件は停止中です。',
     trialReuse: 'この実行枠は再利用できません。', trialLate: 'この実行枠の受付期限を過ぎました。',
     reconnect: 'もう一度接続してください。', version: 'Agentの配布版が更新されました。画面を読み直してください。',
     wait: '前の依頼が終わるか、停止するまで待ってください。', missing: '自分のAgentが見つかりません。',
@@ -82,7 +82,6 @@ void test('start の返事の読み方（仕様書 6.4 の表）。文は、今�
     [429, { error: texts.ownerQuota + '明日の9時に戻ります。' }, { kind: 'not-started', why: 'quota' }],
     [429, { error: texts.trialDone + '着金と次のプラン' }, { kind: 'attention', why: 'trial' }],
     [429, { error: texts.trialFree }, { kind: 'attention', why: 'trial' }],
-    [429, { error: texts.trialPrep }, { kind: 'attention', why: 'trial' }],
     [429, { error: texts.trialStop }, { kind: 'attention', why: 'trial' }],
     [409, { error: texts.trialReuse }, { kind: 'attention', why: 'trial' }],
     [409, { error: texts.trialLate, trialNotStarted: true }, { kind: 'attention', why: 'trial' }],

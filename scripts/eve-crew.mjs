@@ -1,11 +1,15 @@
-// 役割表のモデルを1つ呼ぶ。別のモデルへの切り替えと再送はしない。
+// 役割表のモデルを1つ呼ぶ。断られた時と理由の分からない失敗では、別のモデルへ回さない。
+// 外のモデル（codex）から返事が無い時だけ、計画に書いた端末内の通常版で、同じ工程を1回続ける。
 import { CREW_WORK, CREW_WORK_LABEL, crewEngine } from '../lib/eve-crew.ts';
+import { WORK_OPERATION } from '../lib/eve-operation-model.ts';
+import { EVE_HANDOFF_TIMEOUTS, handoffStep, handoffTimeoutMs } from '../lib/eve-handoff.ts';
 import { parseEveJson } from '../lib/eve-language-run.ts';
 import { cliDraft, commandWithin, inventory, REFUSAL } from './eve-operation.mjs';
 import { selectedModel, selectEngine } from './eve-language-local.mjs';
 
-const operations = { design:'plan', code:'code', write:'synthesize', search:'synthesize', chores:'extract' };
 const LIMIT = 590000;
+// A crew step has ten minutes in all, so code may wait longer here than in a one-shot command.
+export const CREW_HANDOFF_TIMEOUTS = { ...EVE_HANDOFF_TIMEOUTS, code:300000 };
 const bare = digest => String(digest).replace(/^sha256:/u, '');
 
 export async function seatEngine(crew, work, options = {}) {
@@ -16,10 +20,13 @@ export async function seatEngine(crew, work, options = {}) {
   if (provider === 'codex') {
     if ((await list({ codex:true }, signal)).codex !== true)
       throw Error('Codexにログインしていません。この端末で先にログインしてください。');
-    return { ...row, model, digest:null };
+    // Pinned with the plan, so the owner approves the model that may continue. None installed: the step just stops.
+    const fallback = await selectEngine(WORK_OPERATION[work], 'auto', { ...options, longOutput:true })
+      .then(picked => ({ model:picked.model, digest:picked.digest }), () => null);
+    return { ...row, model, digest:null, fallback };
   }
   if (model === 'auto') {
-    const picked = await selectEngine(operations[work], 'auto', { ...options, longOutput:true });
+    const picked = await selectEngine(WORK_OPERATION[work], 'auto', { ...options, longOutput:true });
     return { ...row, model:picked.model, digest:picked.digest, reason:row.reason + '。' + picked.reason };
   }
   const live = await list({ localOnly:true, huihui:provider === 'huihui' }, signal);
@@ -36,7 +43,9 @@ export async function seatEngine(crew, work, options = {}) {
 export function engineMatches(crew, work, engine) {
   const known = crewEngine(crew.seats[work]);
   if (!known || engine.work !== work || engine.seat !== crew.seats[work] || engine.provider !== known.provider) return false;
-  if (known.provider === 'codex') return engine.digest === null && engine.model === 'codex';
+  if (known.provider === 'codex') return engine.digest === null && engine.model === 'codex' &&
+    (engine.fallback == null || (engine.fallback.model !== 'huihui' &&
+      engine.fallback.digest === selectedModel(engine.fallback.model).digest));
   if (known.model === 'auto' ? engine.model === 'huihui' : engine.model !== known.model) return false;
   return engine.seat.startsWith('ollama/') ? /^[0-9a-f]{64}$/u.test(engine.digest)
     : engine.digest === selectedModel(engine.model).digest;
@@ -92,15 +101,25 @@ async function localReply(engine, messages, schema, signal, { list = inventory, 
   return schema ? parseEveJson(text) : text;
 }
 
-export function crewChat(engine, { signal: parent, invoke = commandWithin(LIMIT), ...options } = {}) {
+export function crewChat(engine, { signal: parent, invoke = commandWithin(LIMIT), timeouts = CREW_HANDOFF_TIMEOUTS, onSwitch, ...options } = {}) {
+  let active = engine;
   return async (messages, schema) => {
     const signal = AbortSignal.any([AbortSignal.timeout(LIMIT), ...(parent ? [parent] : [])]);
     let reply;
-    if (engine.provider === 'codex') {
+    if (active.provider === 'codex') {
       const shape = schema ?? { type:'object', properties:{ 回答:{ type:'string' } }, required:['回答'], additionalProperties:false };
-      reply = parseEveJson(await cliDraft('codex', messages, shape, signal, invoke));
-      if (!schema) reply = reply?.回答;
-    } else reply = await localReply(engine, messages, schema, signal, options);
+      const { fallback } = engine;
+      const local = fallback && { ...engine, provider:'local', ...fallback };
+      const result = await handoffStep({
+        stepId:engine.work, signal, timeoutMs:handoffTimeoutMs(WORK_OPERATION[engine.work], timeouts),
+        first:{ engine:'codex', run:each => cliDraft('codex', messages, shape, each, invoke) },
+        next:() => local && { engine:local.model, run:each => localReply(local, messages, schema, each, options) },
+        // The rest of this step stays on the model that answered.
+        onSwitch:row => { active = local; onSwitch?.(row); },
+      });
+      reply = result.switched ? result.reply : parseEveJson(result.reply);
+      if (!result.switched && !schema) reply = reply?.回答;
+    } else reply = await localReply(active, messages, schema, signal, options);
     if (typeof reply === 'string' && reply.length < 400 && REFUSAL.test(reply)) throw refused();
     return reply;
   };

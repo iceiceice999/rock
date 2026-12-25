@@ -191,3 +191,88 @@ void test('目的に合うカードがない時はその目的と戻り方を示
   await page.click('稼ぎたい');
   assert.doesNotMatch(page.text(),/まだありません/);
 });
+
+// ここから docs/precedents/rulings/noah-home.md の W-noah-home-1・3・5。
+const ownerA = 'owner-v1:' + 'a'.repeat(64);
+const covers = [1, 2].map(n => ({ ...video, id: 'cover-' + n, feedbackId: 'cover-' + n, name: 'Cover ' + n, homeVideo: true }));
+function resultsHome({ ownerScope = null, asks = [], askStatus = 200, props = {}, askOwner = ownerScope, matchMedia } = {}) {
+  const items = [...covers, plainCard];
+  const ui = screen({ matchMedia, modules: { './noah-home-signals': { NoahHomeSignals: () => null, noahSearchSettled: () => {} } },
+    fetch: async ({ url }) => {
+      if (url === '/api/noah/combinations') return { body: [] };
+      if (url === '/api/noah/profile/companion') return { body: { ownerScope: null, available: false } };
+      if (url === '/api/noah/ask') return { status: askStatus, body: { asks, ownerScope: askOwner } };
+      if (url.startsWith('/api/noah/ask/')) return { body: { ...asks.find(ask => url.endsWith('/' + ask.id)), ownerScope: askOwner, result: { text: '届いた中身' } } };
+      return { body: { items, nextCursor: null, total: items.length, ownerScope } };
+    } });
+  const page = ui.mount('components/noah-pin-home.tsx', { showFirstJobs: true, mobileHome: true, view: 'discover', packages: 'PACKAGE ROW', ...props });
+  const mark = () => page.nodes().find(node => node.props?.['data-noah-results'])?.props['data-noah-results'];
+  return { ui, page, mark };
+}
+const done = { id: 'job-1', state: 'succeeded', finishedAt: 1000, tool: 'lookup', mode: 'cloud', host: 'example.test', stopRequested: false };
+const inOrder = (text, words) => { const at = words.map(word => text.indexOf(word)); assert.ok(at.every((value, n) => value >= 0 && (n === 0 || value > at[n - 1])), JSON.stringify([words, at])); };
+
+void test('つないでいない人・成果 0 件・読めない時は、成果の枠を出さず 1 行だけで、動く表紙が先。一覧と検索は使える', async () => {
+  for (const options of [{}, { ownerScope: ownerA }, { ownerScope: ownerA, askStatus: 503 }, { ownerScope: ownerA, asks: [done], askOwner: 'owner-v1:' + 'b'.repeat(64) }]) {
+    const { ui, page, mark } = resultsHome(options);
+    await page.flush();
+    assert.equal(mark(), 'line', JSON.stringify(options));
+    assert.doesNotMatch(page.text(), /成果のタイムライン|すべての仕事|届いた中身/);
+    inOrder(page.text(), ['Cover 1', 'Cover 2', 'Plain Agent']);
+    await page.click('稼ぎたい');
+    assert.equal(discover(ui).at(-1).get('topic'), 'greed');
+  }
+});
+
+void test('成果が 1 件ある本人は、成果 → 動く表紙 → 棚 → ほかのカードの順。スマホでも成果が先', async () => {
+  const { page, mark } = resultsHome({ ownerScope: ownerA, asks: [done] });
+  await page.flush();
+  assert.equal(mark(), 'list');
+  inOrder(page.text(), ['届いた中身', 'Cover 1', 'Cover 2', 'PACKAGE ROW', 'Plain Agent']);
+  assert.equal(page.text().split('PACKAGE ROW').length, 2, '棚は 1 回だけ');
+  const phone = resultsHome({ ownerScope: ownerA, asks: [done], matchMedia: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }) });
+  await phone.page.flush();
+  inOrder(phone.page.text(), ['届いた中身', 'Cover 1']);
+});
+
+const purposes = page => page.nodes().filter(node => node.props?.['data-noah-purpose'] !== undefined);
+const phoneMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+for (const { name, matchMedia } of [{ name: 'PC' }, { name: 'スマホ', matchMedia: phoneMedia }]) void test(`何をするサイトかの 1 文は、使い方のカードを閉じた人にも、どの言葉でも出る（${name}）`, async () => {
+  for (const [locale, text] of [['ja', '頼むと、Agent が仕事をして、成果がここに届く。'], ['en', 'Ask, and an agent delivers the results here.']]) {
+    const { page } = home({ items: [plainCard], locale, matchMedia, props: { mobileHome: true, view: 'discover', initialHowto: false } });
+    await page.flush();
+    assert.deepEqual(purposes(page).map(node => page.text(node)), [text], locale);
+  }
+});
+
+void test('成果の所が無い表示（検索・ジャンルや提供元・道具の一覧・活動記録）では、「ここに届く」の 1 文も出さない', async () => {
+  const slots = page => page.nodes().filter(node => node.props?.id === 'noah-results').length;
+  for (const options of [{ props: { searchQuery: '献立', mobileHome: true } }, { search: '?collectionTopic=greed', props: { mobileHome: true } }, { search: '?collectionSource=noah', props: { mobileHome: true } },
+    { search: '?tab=tools', props: { mobileHome: false } }, { search: '?tab=activity', props: { mobileHome: true, activity: '本人の活動' } }]) {
+    const { page } = home({ items: [plainCard], ...options });
+    await page.flush();
+    assert.deepEqual([purposes(page).length, slots(page)], [0, 0], JSON.stringify(options));
+  }
+  const { page } = home({ items: [plainCard], props: { mobileHome: true } });
+  await page.flush();
+  await page.click('稼ぎたい');
+  assert.deepEqual([purposes(page).length, slots(page)], [0, 0]);
+  await page.click('すべて');
+  assert.deepEqual([purposes(page).length, slots(page)], [1, 1]);
+});
+
+void test('並びは「おすすめ順・出た順・この 1 か月」。値段の順は無い。選ぶと order=month で読み直す', async () => {
+  const { ui, page } = home({ items: [plainCard], props: { mobileHome: true } });
+  await page.flush();
+  const sort = page.find('select').find(node => node.props['aria-label'] === '並び');
+  assert.deepEqual(page.nodes(sort).filter(node => node.type === 'option').map(node => [node.props.value, page.text(node)]), [['hot', 'おすすめ順'], ['new', '出た順'], ['month', 'この 1 か月']]);
+  await page.change(sort, 'month');
+  assert.equal(discover(ui).at(-1).get('order'), 'month');
+  assert.equal(discover(ui).at(-1).has('homeVideos'), false, '動く表紙を一番上に集めるのは、おすすめ順の時だけ');
+  // 検索の結果でも、同じ並べ方を選べる。
+  const searching = home({ items: [plainCard], props: { mobileHome: true, searchQuery: '文章' } });
+  await searching.page.flush();
+  await searching.page.change(searching.page.find('select').find(node => node.props['aria-label'] === '並び'), 'month');
+  assert.equal(discover(searching.ui).at(-1).get('order'), 'month');
+  assert.equal(discover(searching.ui).at(-1).get('q'), '文章');
+});

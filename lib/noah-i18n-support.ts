@@ -8,7 +8,7 @@ export const NOAH_SUPPORT_MESSAGES = {
   '自由': ['Other', '自定', '직접 입력', 'Otro', 'مبلغ آخر'],
   '金額（円）': ['Amount (yen)', '金额（日元）', '금액(엔)', 'Importe (yenes)', 'المبلغ (ين)'],
   '{amount} を応援する': ['Support with {amount}', '支持 {amount}', '{amount} 응원하기', 'Apoyar con {amount}', 'ادعم بمبلغ {amount}'],
-  '寄港日（{date}）にまとめて請求します': ['Billed together on Port Day ({date})', '将在靠港日（{date}）合并收费', '기항일({date})에 모아서 청구합니다', 'Se cobra todo junto el Día de puerto ({date})', 'يُحصَّل المبلغ مجمّعًا في يوم الميناء ({date})'],
+  '次の月の寄港日に、まとめて請求します。日は、近づいたら知らせます': ['Billed together on next month’s Port Day. We will tell you the date when it is near.', '将在下个月的靠港日合并收费。日期临近时会通知你。', '다음 달 기항일에 모아서 청구합니다. 날짜는 가까워지면 알려 드립니다.', 'Se cobra todo junto el Día de puerto del próximo mes. Te avisaremos de la fecha cuando se acerque.', 'يُحصَّل المبلغ مجمّعًا في يوم الميناء من الشهر القادم. سنخبرك بالتاريخ عند اقترابه.'],
   '会社の取り分 0 円。決済の会社の実費は、作った人の受け取りから引きます': ['Company share: ¥0. The payment processor fee comes out of what the maker receives.', '公司抽成 0 日元。支付公司的实际费用从作者的收入中扣除。', '회사 몫 0엔. 결제 회사의 실비는 만든 사람의 수령액에서 뺍니다.', 'Parte de la empresa: 0 ¥. La comisión del procesador se descuenta de lo que recibe quien lo creó.', 'حصة الشركة 0 ين. تُخصم رسوم شركة الدفع مما يستلمه الصانع.'],
   'お礼に、ニューロン {neurons} が届きます。お金は戻りません': ['As thanks, you get {neurons} neurons. Money is not returned.', '作为谢礼，你会收到 {neurons} 神经元。款项不退还。', '감사의 뜻으로 뉴런 {neurons}이 도착합니다. 돈은 돌려받지 않습니다.', 'Como agradecimiento recibes {neurons} neuronas. El dinero no se devuelve.', 'شكرًا لك، ستصلك {neurons} نيورون. لا تُرد الأموال.'],
   '請求の前なら、取り消せます': ['You can cancel before it is billed.', '收费前可以取消。', '청구 전이면 취소할 수 있습니다.', 'Puedes cancelarlo antes del cobro.', 'يمكنك الإلغاء قبل التحصيل.'],

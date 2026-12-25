@@ -3,7 +3,8 @@ import test from 'node:test';
 import {
   noahPuzzleDay, noahPuzzleDraw, noahPuzzleFor, noahPuzzlePeriod, NOAH_PUZZLE_FULL,
 } from '../lib/noah-puzzle.ts';
-import { noahIsPortDay, noahPortPeriod } from '../lib/noah-port-day.ts';
+import { readFileSync } from 'node:fs';
+import { noahMoonPeriod } from '../lib/noah-moon-period.ts';
 
 const order = ['a', 'b', 'c', 'd'];
 
@@ -80,15 +81,14 @@ void test('every period from 2026-12 to 2028-12 is 29 or 30 whole days, joined e
   let previous = null;
   let count = 0;
   while (at < stop) {
-    const period = noahPortPeriod(at);
+    const period = noahMoonPeriod(at);
     const days = (period.endsAt - period.startsAt) / DAY;
     assert.ok(days === 29 || days === 30, `period ${period.index} is ${days} days`);
     assert.ok(days >= 22);
     assert.equal(period.startsAt % DAY, 0);
-    assert.equal(noahIsPortDay(period.startsAt), true);
-    assert.equal(noahPortPeriod(period.startsAt - 1).index, period.index - 1);
-    assert.equal(noahPortPeriod(period.startsAt - 1).endsAt, period.startsAt);
-    assert.equal(noahPortPeriod(period.startsAt).index, period.index);
+    assert.equal(noahMoonPeriod(period.startsAt - 1).index, period.index - 1);
+    assert.equal(noahMoonPeriod(period.startsAt - 1).endsAt, period.startsAt);
+    assert.equal(noahMoonPeriod(period.startsAt).index, period.index);
     assert.equal(noahPuzzlePeriod(period.startsAt).dayIndex, 1);
     assert.equal(noahPuzzlePeriod(period.endsAt - 1).dayIndex, days);
     if (previous) {
@@ -100,4 +100,10 @@ void test('every period from 2026-12 to 2028-12 is 29 or 30 whole days, joined e
     at = period.endsAt;
   }
   assert.ok(count >= 25 && count <= 27, `periods: ${count}`);
+});
+
+void test('the puzzle period does not follow the port day, because its end is shown on the screen', () => {
+  // 期間の終わり（endsAt）は画面に出る。寄港日とそろえると、お金の動く日が前もって分かってしまう（R-noah-port-day-02）。
+  assert.doesNotMatch(readFileSync(new URL('../lib/noah-puzzle.ts', import.meta.url), 'utf8'), /noah-port-day/u);
+  assert.doesNotMatch(readFileSync(new URL('../lib/noah-moon-period.ts', import.meta.url), 'utf8'), /^import/mu);
 });

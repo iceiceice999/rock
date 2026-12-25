@@ -1,4 +1,6 @@
 import { noahInPlaceCanSharePage, noahInPlaceTool, noahInPlaceUpdate, type NoahInPlaceTool } from '../../../lib/noah-in-place-state.ts';
+import { noahInPlaceMakeDesk } from '../../../lib/noah-in-place-make.ts';
+import { noahSearchQueryFromUrl } from '../../../lib/noah-need-signals.ts';
 import { chrome } from './chrome.ts';
 import type { OfficeUpdate, PageSnapshot, PanelRequest, PanelState } from './contract.ts';
 
@@ -7,6 +9,7 @@ type Capture = {
   href: string;
   documentId?: string;
   page?: PageSnapshot;
+  search?: string;
   tool: NoahInPlaceTool;
   times: Partial<Record<NoahInPlaceTool['state'], number>>;
 };
@@ -14,7 +17,7 @@ type Capture = {
 const targets = new Map<number, Capture>();
 const toolFor = () => noahInPlaceTool({ id: crypto.randomUUID(), name: '画面を読む', origin: '端末内' });
 const stateFor = (capture?: Capture): PanelState => ({
-  canShare: Boolean(capture?.href), tool: capture?.tool ?? toolFor(), page: capture?.page,
+  canShare: Boolean(capture?.href), tool: capture?.tool ?? toolFor(), page: capture?.page, search: capture?.search,
 });
 
 function publish(windowId: number) {
@@ -46,6 +49,7 @@ function invalidate(windowId: number, reason: string) {
   closeOffice(capture);
   capture.href = '';
   capture.page = undefined;
+  capture.search = undefined;
   if (capture.tool.state === 'entered' || capture.tool.state === 'refused') capture.tool = toolFor();
   update(capture, 'refused', '画面の読み取りを止めました。', null, reason);
   if (wanted) remember(capture);
@@ -61,7 +65,7 @@ async function stillActive(capture: Capture) {
 async function share(windowId: number): Promise<PanelState> {
   const target = targets.get(windowId);
   if (!target?.href || target.tool.state === 'working') return stateFor(target);
-  const capture: Capture = { tabId: target.tabId, href: target.href, tool: toolFor(), times: { before: Date.now() } };
+  const capture: Capture = { tabId: target.tabId, href: target.href, tool: toolFor(), times: { before: Date.now() }, search: target.search };
   closeOffice(target);
   targets.set(windowId, capture);
   update(capture, 'working', '題名と見出しを読んでいます。', null);
@@ -109,7 +113,9 @@ chrome.action.onClicked.addListener((tab) => {
   const previous = targets.get(tab.windowId);
   if (previous) closeOffice(previous);
   const href = tab.url && noahInPlaceCanSharePage(tab.url) ? tab.url : '';
-  if (tab.id !== undefined) targets.set(tab.windowId, { tabId: tab.id, href, tool: toolFor(), times: {} });
+  if (tab.id !== undefined) targets.set(tab.windowId, { tabId: tab.id, href, tool: toolFor(), times: {},
+    // 読むのは、本人がこのボタンを押した時の頁の URL だけ。言葉は保存しない。
+    search: href ? noahSearchQueryFromUrl(href) ?? undefined : undefined });
   else targets.delete(tab.windowId);
   publish(tab.windowId);
   void chrome.sidePanel.open?.({ windowId: tab.windowId }).catch(() => undefined);
@@ -143,4 +149,11 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   }
   if (type === 'stop') invalidate(windowId, '本人が停止しました。');
   if (type === 'stop' || type === 'context') respond(stateFor(targets.get(windowId)));
+});
+
+// Noah の画面（https://avoado.si だけ）が、札の番号で言葉を 1 回だけ受け取る。ほかの求めには答えない。
+const makeDesk = noahInPlaceMakeDesk(chrome.storage.session);
+chrome.runtime.onMessageExternal.addListener((message, sender, respond) => {
+  void makeDesk(message, sender).then(respond);
+  return true;
 });

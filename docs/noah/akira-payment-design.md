@@ -504,6 +504,7 @@ function akiraBrokerFee(priceMinor: number, bps: number, minMinor: number) {
 | 1 | アキラ決済が閉じている | 足さない | `closed` |
 | 2 | その人が止められている（`restricted_at` がある。支払いの期限を過ぎた明細がある時に付く） | 足さない | `payment_required` |
 | 3 | 行が、使った分（`cloud_usage`・`agent_usage`）で、月の上限が 0 | 足さない | `cap_required` |
+| 3a | 行が、使った分か応援などの後払いで、「まだ入金になっていない額＋今回の額」が、月の上限を超える（`portDayOnly` の時。2026-12-25、W-noah-port-day-7。数える事と書く事を 1 つの文でする） | 足さない | `cap_exceeded` |
 | 4 | 行が、使った分で、「その月の、使った分の合計＋今回の額」が、月の上限を超える | 足さない | `cap_exceeded` |
 | 5 | 支払い方法の登録が無く、相殺に使える残高が「まだ入金になっていない額＋今回の額」より少ない | 足さない | `method_required` |
 | 6 | それ以外 | 足す | — |
@@ -514,6 +515,7 @@ function akiraBrokerFee(priceMinor: number, bps: number, minMinor: number) {
 - 「まだ入金になっていない額」（`unpaidMinor`）は、その人の `open` と `billed` の行の合計です。月と種類を問いません。
 - 月額（`plan`）と仲介の手数料（`broker_fee`）の行には、3 と 4 を当てません。本人が、その額に、別に同意しているからです。
 - その場の買い物（`instant` の行）は、この表を通りません。
+- 2026-12-25（R-noah-fees-01・02。2026-12-21 の本人決定）: 会社へのクラウド代（`cloud_usage`）は、入口から足せません。運営の `line.add`・`usage.add` も 409 を返します。`care.charge` も、代金の全部が会社に入るので 409 です。月額（`plan`）は eSIM だけで、`line.add` の番号も `plan:esim…:<本人>:<月>` の形です。`line.add` で足しても、`plan.accrue` と同じ道で書きます（契約の日に集め、寄港日を待たず、後払いの上限に入れない。`detail` に本人の同意の `terms`・`agreedAt` が無い時は 409）。作者のいない買い切りは、会社が回す Agent の代金だけです。作者のいる `agent_usage`（使った人から作った人へ渡る代金。会社の取り分 0）は、今までどおり足せます。計算の関数と、前に書いた行は残します。名目と率の正本は `lib/noah-fee-policy.ts` で、`NOAH_AKIRA_RULES` では率を変えられません。
 
 ## 7. 規則
 
@@ -535,7 +537,7 @@ function akiraBrokerFee(priceMinor: number, bps: number, minMinor: number) {
 | R14 | 決済の実費は、決済会社の記録の実額。見積りで書かない（`akira_test` を除く） | 実額が読めない間は、明細を入金にしない |
 | R15 | 作者の分が受け取り残高に入るのは、その行の明細が入金になった後だけ | — |
 | R16 | 払い出しは月 1 回。額は 6.4 の式。最低額（3,000 円。受け取る人が、これより高くできる）より少ない時と、負の残高の人には払わない | 繰り越す |
-| R16a | 寄港日（2026-12-13、[設計](pass-cabin-ark-20261213.md)の 5.1）。お金が実際に動くのは、満月の日と次の日（48 時間）だけ。払い出しの実行と、月の終わりの請求の集金は、寄港日にだけ行う（`portDayOnly`）。下書きと、しきい値の請求・すぐ払うは、いつでも。月の明細の期限（14 日）は、その寄港日から数える。月の明細が寄港日を待つ間に、その後の未請求がしきい値に届いた人は、寄港日でなくても月の明細を集める。寄港日に 1 回も集金が動かなかった月は、次の寄港日に、まとめて集める | 実行は止める（次の寄港日を返す） |
+| R16a | 寄港日（2026-12-13、[設計](pass-cabin-ark-20261213.md)の 5.1）。お金が実際に動くのは、月に 1 回の 48 時間だけ。日は毎月、秘密の種から乱数で決め、開く 72 時間前（候補）まで外へ返さない（2026-12-25、R-noah-port-day-02）。種 `NOAH_PORT_DAY_SEED` が無い時は、払い出しを開けない。払い出しの実行・送金・銀行振込の表と、月の終わりの請求の集金は、寄港日にだけ行う（`portDayOnly`）。下書き・すぐ払う・その場の買い物・返金は、いつでも。しきい値（1,000 円）の請求と、失敗した請求のやり直しも、寄港日だけ（2026-12-25、W-noah-port-day-7）。eSIM の月額（`esim`・`esim-…`）は、契約の日に集める。1 人の失敗で、ほかの人の集金を止めない（`failed` に理由を返す）。利用を止めるのは、期限を過ぎ、次の寄港日のやり直しも失敗した後。月の明細の期限（14 日）は、集めた寄港日から数える（集める前は、いちばん遅い寄港日から数えた仮の期限を表に持ち、画面には日を出さない）。知らせた月の日は表 `noah_port_days` に残す。寄港日に 1 回も集金が動かなかった月は、次の寄港日に、まとめて集める | 実行は止める（知らせた後だけ、次の寄港日を返す） |
 | R16b | 実費を持つ人（2026-12-13、同 5.4）。会社の取り分が 0% の行は、決済の実費を受け取る側が持つ（`pspBearerZeroTake`。閉じた時は会社）。取り分がある行は、今のまま | — |
 | R16c | 16% の内訳（2026-12-13、同 5.5）。名義を売った時の 16% の半分（`brokerLineageShareBps`）を、遺伝子の作者へ代ごとに半分ずつ渡す（5 代前まで）。最低 5,000 円は外した。祖先の作者を引く記録が名義とつながるまでは、行の `detail.lineage` に額を記録するだけで、帳簿は会社の行のまま | — |
 | R17 | 払い出しの前に、残高を預かり口へ移す。失敗したら戻す | — |
@@ -620,7 +622,7 @@ function akiraBrokerFee(priceMinor: number, bps: number, minMinor: number) {
 | `brokerFeeMinMinor` | 名義の仲介の手数料の最低額 | 5,000 円 | 同じ |
 | `bankFromMinor` | この額から、「今すぐ払う」に銀行振込を出す | 50,000 円 | 2026-12-06 の決定（問 11） |
 | `testFeeBps` | 試験用の決済会社の、見本の実費の率 | 360（3.6%） | Stripe の料金。本物のお金では使わない |
-| `payerTerms` | 支払い方法の保存の、同意の文の版 | `akira-payer-1` | — |
+| `payerTerms` | 支払い方法の保存の、同意の文の版。保存した版と違う人のカードへは、同意し直すまで請求しない | `akira-payer-2`（寄港日にまとめて請求する文） | 2026-12-25 |
 | `instantRail` | その場の買い物の集金の道 | `akira_test`（作り物の決済会社。お金は動かない） | 2026-12-05 の決定「まずテスト台帳で」。`stripe_card` にするのは、[task 219](../../codex/tasks/219-akira-instant-stripe.md) と、本番の前の紙の後 |
 | `creditOpen` | 定期便の現金と作った人の分の取り込みを、開けるか | `false` | 「入れる」と決めた（問 9）。開けるのは、本番の前の紙の 4 段目 |
 | `titleOpen` | 名義の売り買いを開けるか | `false` | 質問表の Q35 の答えと、本人の「はい」の後 |
@@ -661,7 +663,7 @@ realm の決まり方: `SKY_PAYMENTS_MODE` が `live` で、`NOAH_AKIRA_LIVE` �
 | 運営 | GET | `?ready=1`・`?trades=1` | 本番の準備の確かめ（値そのものは返さない）。進行中の名義の売り買い |
 | 運営 | POST | `line.add`・`close`・`collect`・`collect.due`・`statement.void`・`refund`・`reconcile`・`adjust` | 行・締め・集金・返金・突き合わせ・直し |
 | 運営 | POST | `payout.preview`・`payout.run`・`payout.send`・`payout.check`・`payout.paid`・`payout.fail`・`payout.retry`・`payout.hold`・`payout.unhold`・`payout.manual`・`payout.fee` | 払い出し |
-| 運営 | POST | `plan.accrue`・`usage.add`・`credit.teikibin`・`credit`・`title.record`・`title.resolve` | 月額と使った分の行、取り込み、名義 |
+| 運営 | POST | `plan.accrue`（eSIM の月額だけ。鍵は `esim`・`esim-…`）・`usage.add`（`agent_usage` だけ。`cloud_usage` は 409）・`credit.teikibin`・`credit`・`title.record`・`title.resolve` | 月額と使った分の行、取り込み、名義 |
 
 運営の操作は、全部、審査者だけです。
 

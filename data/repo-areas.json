@@ -210,6 +210,9 @@
         "scripts/amc-*",
         "scripts/templates/amc-*",
         "scripts/*mission-control*",
+        "scripts/stuck-report.mjs",
+        "tests/stuck-report.test.mjs",
+        "tests/fixtures/stuck-report/**",
         "toolkits/amc-agent/**",
         "tests/amc-*",
         "tests/jennifer-*",
@@ -367,6 +370,7 @@
         "app/api/llm/**",
         "data/eve-*",
         "data/eve-*/**",
+        "data/eve/**",
         "data/llm-capabilities.json",
         "scripts/eve-*",
         "scripts/check-llm-architecture.mjs",
@@ -400,13 +404,13 @@
           "name": "Agent の組み立て（部品・組み合わせ・Agent Engineering）",
           "words": [
             "agent", "part", "parts", "combination", "combinations", "engineering", "build", "glue", "score", "catalog", "smith", "object",
-            "adapt", "si", "conversation", "language"
+            "adapt", "si", "conversation", "language", "accuracy", "gap"
           ],
           "design": [
             "docs/services/eve-agent-build.md", "docs/services/eve-si.md", "docs/services/eve-si-design.md",
-            "docs/services/agent-engineering-rules.md"
+            "docs/services/agent-engineering-rules.md", "docs/services/eve-build-record.md"
           ],
-          "also": ["エージェント", "ビルド", "部品"]
+          "also": ["エージェント", "ビルド", "部品", "精度", "Eve の穴"]
         },
         {
           "id": "llm",
@@ -586,8 +590,8 @@
           "ownerRole": "DEV05",
           "name": "自動入力と登録の代行（ブラウザ・iOS・Android）",
           "words": ["autofill", "registration", "register", "registered", "browser", "identity", "ios", "signin"],
-          "design": ["docs/services/noah-autofill-everywhere.md", "docs/services/noah-registration-agent.md"],
-          "also": ["オートフィル"]
+          "design": ["docs/services/noah-autofill-everywhere.md", "docs/services/noah-registration-agent.md", "docs/services/noah-identity-seal.md"],
+          "also": ["オートフィル", "投函口", "パスポート", "本人確認の書類"]
         },
         {
           "id": "publish",
@@ -644,7 +648,7 @@
             "docs/products/compute.md", "docs/noah/compute-pool-design.md", "docs/noah/compute-pool-next-20261206.md",
             "docs/services/noah-compute-pool.md"
           ],
-          "also": ["計算共有", "計算枠", "おすそわけ", "タンク"]
+          "also": ["計算共有", "計算枠", "おすそわけ", "タンク", "速い便", "もっと速く", "express"]
         },
         {
           "id": "deep",
@@ -701,11 +705,39 @@
           "design": ["docs/services/noah-agent-execution.md", "docs/services/noah-result-data.md", "docs/services/noah-work-share.md", "docs/services/noah-hands.md", "docs/services/noah-dove.md", "docs/services/noah-proposal-scoring.md", "docs/services/noah-earn-venues.md"]
         },
         {
+          "id": "reward-lens",
+          "name": "Dove の選び方（稼ぎ方を見る組）",
+          "words": [
+            "reward-lens"
+          ],
+          "design": [
+            "docs/services/noah-reward-lens.md",
+            "codex/tasks/299-noah-reward-lens.md"
+          ],
+          "also": [
+            "Dove の選び方"
+          ]
+        },
+        {
           "id": "trust",
           "ownerRole": "DEV03",
           "name": "任せ方（種類ごとに、たずねる・知らせる・任せる。許可を待つ事）",
           "words": ["trust", "scam"],
           "design": ["docs/services/noah-trust.md", "docs/services/noah-scam-guard.md"]
+        },
+        {
+          "id": "bunshin",
+          "name": "分身（本人の代わりに、前に決めた事を答える）",
+          "words": [
+            "bunshin"
+          ],
+          "design": [
+            "docs/services/noah-bunshin.md",
+            "docs/noah/proxy-agent-design-20261224.md"
+          ],
+          "also": [
+            "分身"
+          ]
         },
         {
           "id": "community",
@@ -1208,6 +1240,7 @@
         "data/system-*",
         "data/runtime-*",
         "data/execution-*",
+        "data/sealed-forecasts.json",
         "scripts/**",
         "tests/release-*",
         "tests/operator-*",
@@ -1217,6 +1250,7 @@
         "tests/helpers/**",
         "tests/undici-*",
         "tests/operations*",
+        "tests/sealed-forecast.test.mjs",
         "tests/dependency-*",
         "tests/*-security*",
         "tests/discover-*",
@@ -1376,6 +1410,9 @@
         "docs/timeline/**",
         "scripts/spec-timeline.mjs",
         "tests/spec-timeline.test.mjs",
+        "tests/voice-minutes.test.mjs",
+        "scripts/voice-minutes.mjs",
+        "data/voice-minutes.json",
         "docs/structure/**",
         "docs/history/**",
         "docs/product-*.md",

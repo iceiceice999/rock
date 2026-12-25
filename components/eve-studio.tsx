@@ -6,6 +6,7 @@ import type { EveChatPlan } from '@/lib/eve-chat';
 import type { AgentFeedbackPage } from '@/lib/noah-feedback';
 import { eveCloudBuildModels, NOAH_EVE_HERMES_PROJECT, type EveCloudBuildModel } from '@/lib/eve-personal-build';
 import { useNoahLocale } from './noah-locale';
+import { NoahNeuronSlap, NoahNeuronsOutText, useNoahNeuronGate } from './noah-neurons-out';
 import styles from './noah-engineering-eve.module.css';
 
 type Model = EveCloudBuildModel;
@@ -13,7 +14,7 @@ type Row = {model: Model; text?: string; error?: string; seconds?: number; jobId
 type Reply = {ownerScope?: string; error?: string; connection?: {id: string; state: string}; job?: {id: string; state: string; error?: string; result?: {text: string}}};
 const modelName = (model: Model) => model === eveCloudBuildModels[0] ? 'GPT-OSS 20B' : model === eveCloudBuildModels[1] ? 'GPT-OSS 120B' : 'Qwen 3.8 27B';
 
-function example(plan: EveChatPlan) {
+export function example(plan: EveChatPlan) {
   const topic = [plan.name, plan.summary, plan.input].join(' ');
   if (/ニュース|news/i.test(topic)) return '架空のニュース3件です。\n1. 青空社が省電力チップを発表。消費電力を20%削減。https://example.org/a\n2. 南研究所が日本語音声データを公開。https://example.org/b\n3. 港市が自動運転バスの試験を開始。https://example.org/c';
   if (/問い合わせ|分類|classif/i.test(topic)) return '注文した本が予定日を過ぎても届きません。配送状況を確認したいです。';
@@ -21,16 +22,50 @@ function example(plan: EveChatPlan) {
   return '会議メモです。佐藤さんは12月20日までに見積書を直す。田中さんは会場を予約する。予約期限は未定。';
 }
 
-async function trialRequest(owner: string, trialModel: Model, signal: AbortSignal, action?: Record<string,unknown>, jobId?: string) {
-  const target = {projectId:NOAH_EVE_HERMES_PROJECT,trialModel};
+/** 試す相手。設計案をモデルで試す時は trialModel、作った自分用 Agent そのものを試す時は personalAgentId。 */
+type TrialTarget = {trialModel: Model} | {personalAgentId: string};
+async function trialRequest(owner: string, who: TrialTarget, signal: AbortSignal, action?: Record<string,unknown>, jobId?: string) {
+  const target = {projectId:NOAH_EVE_HERMES_PROJECT,...who};
   const url = '/api/noah/cloud-agents' + (action ? '' : '?' + new URLSearchParams({...target,...(jobId ? {jobId} : {})}));
   const response = await fetch(url, {cache:'no-store', signal:AbortSignal.any([signal,AbortSignal.timeout(30000)]),
     ...(action ? {method:'POST',headers:{'Content-Type':'application/json',[OWNER_SCOPE_HEADER]:owner},
       body:JSON.stringify({...target,...action,confirm:true})} : {})});
   const data = await response.json() as Reply;
-  if (!response.ok) throw Error(data.error || 'クラウドに接続できません。');
+  if (!response.ok) throw Object.assign(Error(data.error || 'クラウドに接続できません。'), {status: response.status});
   if (data.ownerScope !== owner) throw Error('利用者が変わりました。画面を読み直してください。');
   return data;
+}
+
+/** 接続して 1 回頼み、返った文章を受け取る。試運転と、1 回押しで作った後の試しが使う。onJob は、結果を後で確かめ直せる依頼の番号（無くなった時は undefined）。 */
+export async function trialText({owner,who,signal,plan,prompt,jobId,onJob}: {
+  owner: string; who: TrialTarget; signal: AbortSignal; plan?: EveChatPlan; prompt: string; jobId?: string; onJob: (id?: string)=>void;
+}) {
+  const started=Date.now();
+  const wait=async()=>{
+    await new Promise(resolve=>setTimeout(resolve,1500));
+    signal.throwIfAborted();
+    if(Date.now()-started>120000) throw Error('時間がかかっています。結果を再確認できます。');
+  };
+  let job;
+  if(!jobId) {
+    let {connection}=await trialRequest(owner,who,signal,{action:'connect',id:crypto.randomUUID()});
+    while(connection?.state==='preparing'){
+      await wait();
+      connection=(await trialRequest(owner,who,signal)).connection;
+    }
+    if(connection?.state!=='connected') throw Error('試運転の接続を確認してください。');
+    jobId=crypto.randomUUID();onJob(jobId);
+    job=(await trialRequest(owner,who,signal,{action:'start',connectionId:connection.id,jobId,...(plan ? {trialPlan:plan} : {}),prompt})).job;
+  } else job=(await trialRequest(owner,who,signal,undefined,jobId)).job;
+  while(job?.id===jobId && ['queued','running'].includes(job.state)){
+    await wait();
+    job=(await trialRequest(owner,who,signal,undefined,jobId)).job;
+  }
+  if(!job || job.id!==jobId || job.state!=='returned' || !job.result?.text?.trim()){
+    if(job && !['running','queued','unknown'].includes(job.state)) onJob(undefined);
+    throw Error(job?.error || '結果を確認できませんでした。');
+  }
+  return job.result.text;
 }
 
 export function EveTrial({owner, plan, disabled, selected, onSelect, onDraft, onReview, onPending}: {
@@ -38,6 +73,7 @@ export function EveTrial({owner, plan, disabled, selected, onSelect, onDraft, on
   onDraft:(text:string)=>void; onReview:(reviewed:boolean)=>void;
 }) {
   const {t}=useNoahLocale();
+  const neurons=useNoahNeuronGate();
   const [sample,setSample]=useState(()=>example(plan));
   const [rows,setRows]=useState<Row[]>([]);
   const [pending,setPending]=useState('');
@@ -47,6 +83,10 @@ export function EveTrial({owner, plan, disabled, selected, onSelect, onDraft, on
   useEffect(()=>()=>{if(active.current){active.current.abort();onPending?.(false);}},[onPending]);
   async function run(models:readonly Model[], resume?:Row) {
     if(active.current || disabled || !sample.trim()) return;
+    const place=models.length>1 ? 'compare' : 'trial';
+    // 結果の読み直し（jobId がある時）は、新しく計算しないので止めない。
+    if(!resume?.jobId && neurons.stop(place)) return;
+    neurons.clear();
     const controller=new AbortController();
     active.current=controller;onPending?.(true);
     const signal=controller.signal;
@@ -58,35 +98,13 @@ export function EveTrial({owner, plan, disabled, selected, onSelect, onDraft, on
         if(signal.aborted)return;
         setPending(modelName(model));
         try {
-          const wait=async()=>{
-            await new Promise(resolve=>setTimeout(resolve,1500));
-            signal.throwIfAborted();
-            if(Date.now()-started>120000) throw Error('時間がかかっています。結果を再確認できます。');
-          };
-          let job;
-          if(!jobId) {
-            let {connection}=await trialRequest(owner,model,signal,{action:'connect',id:crypto.randomUUID()});
-            while(connection?.state==='preparing'){
-              await wait();
-              connection=(await trialRequest(owner,model,signal)).connection;
-            }
-            if(connection?.state!=='connected') throw Error('試運転の接続を確認してください。');
-            jobId=crypto.randomUUID();
-            job=(await trialRequest(owner,model,signal,{action:'start',connectionId:connection.id,jobId,trialPlan:plan,prompt:sample.trim()})).job;
-          } else job=(await trialRequest(owner,model,signal,undefined,jobId)).job;
-          while(job?.id===jobId && ['queued','running'].includes(job.state)){
-            await wait();
-            job=(await trialRequest(owner,model,signal,undefined,jobId)).job;
-          }
-          if(!job || job.id!==jobId || job.state!=='returned' || !job.result?.text?.trim()){
-            if(job && !['running','queued','unknown'].includes(job.state)) jobId=undefined;
-            throw Error(job?.error || '結果を確認できませんでした。');
-          }
-          const row={model,text:job.result.text,seconds:resume ? undefined : Math.round((Date.now()-started)/100)/10};
+          const text=await trialText({owner,who:{trialModel:model},signal,plan,prompt:sample.trim(),jobId,onJob:id=>{jobId=id;}});
+          const row={model,text,seconds:resume ? undefined : Math.round((Date.now()-started)/100)/10};
           setRows(prev=>[...prev.filter(r=>r.model!==model),row]);
         }catch(e){
           if(signal.aborted) return;
           const error=e instanceof Error ? e.message : '試運転を確認できません。';
+          if(neurons.refused(place,error)) break;
           setRows(prev=>[...prev.filter(r=>r.model!==model),{model,jobId,error}]);
           if(jobId || error.includes('利用者が変わり')) break;
         }
@@ -105,9 +123,11 @@ export function EveTrial({owner, plan, disabled, selected, onSelect, onDraft, on
       </select>
     </label>
     <div className={styles.actions}>
-      <button type="button" className={rows.length ? undefined : styles.primary} disabled={disabled||!!pending||!sample.trim()} onClick={()=>void run([selected??eveCloudBuildModels[0]])}>{t('接続して試す')}</button>
-      <button type="button" disabled={disabled||!!pending||!sample.trim()} onClick={()=>void run(eveCloudBuildModels)}>{t('20Bと120Bを比較')}</button>
+      <NoahNeuronSlap refusal={neurons.refusal} place="trial"><button type="button" className={rows.length ? undefined : styles.primary} disabled={disabled||!!pending||!sample.trim()} onClick={()=>void run([selected??eveCloudBuildModels[0]])}>{t('接続して試す')}</button></NoahNeuronSlap>
+      <NoahNeuronSlap refusal={neurons.refusal} place="compare"><button type="button" disabled={disabled||!!pending||!sample.trim()} onClick={()=>void run(eveCloudBuildModels)}>{t('20Bと120Bを比較')}</button></NoahNeuronSlap>
     </div>
+    <NoahNeuronsOutText refusal={neurons.refusal} place="trial" />
+    <NoahNeuronsOutText refusal={neurons.refusal} place="compare" />
     {pending && <output>{pending} · {t('試運転中…')}</output>}
     {rows.length>0 && <p>{t('合格条件')} · {plan.acceptance}</p>}
     <div className={styles.comparison}>{rows.map(row=><section key={row.model}>

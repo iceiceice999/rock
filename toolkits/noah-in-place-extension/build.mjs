@@ -6,7 +6,9 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const output = path.resolve(process.argv[2] ?? path.join(here, 'dist'));
 const esbuild = createRequire(import.meta.url)('esbuild');
-const settings = { bundle: true, target: 'chrome114', logLevel: 'warning', legalComments: 'none' };
+// Noah の側の設定 EVE_MAKE_ONE_TAP を開けた後に配る版だけ、NOAH_IN_PLACE_ONE_TAP=true で組み立てる。既定は閉（前の「作る」のまま）。
+const define = { NOAH_IN_PLACE_ONE_TAP: String(process.env.NOAH_IN_PLACE_ONE_TAP === 'true') };
+const settings = { define, bundle: true, target: 'chrome114', logLevel: 'warning', legalComments: 'none' };
 
 await mkdir(output, { recursive: true });
 await esbuild.build({ ...settings, entryPoints: [path.join(here, 'src/background.ts')], outfile: path.join(output, 'background.js'), format: 'esm' });
