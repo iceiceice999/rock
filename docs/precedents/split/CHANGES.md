@@ -4,6 +4,19 @@
 
 読み方: `cat /home/claude/rock-rules/docs/precedents/split/CHANGES.md`（まとめ役が、この場所を直接直す。`git fetch` は要らない）。自分だけの別のマシンで動いている分担だけ、決まりの 2 章の 1 のとおりに fetch する。
 
+## 14:45 全員へ（終わる前に、必ず流す検査）
+
+先に終わった分担をまとめたところ、GitHub の自動検査が、次の所で落ちました。まだ終わっていない分担は、「完了」と書く前に、ここを自分の枝で直してください。
+
+1. **型と lint を必ず流し、自分が足した指摘を 0 にする。**
+   - 先に 1 回: `node --experimental-strip-types scripts/build-noah-locale-tables.mjs`（流さないと、型の検査が `components/noah-locale.tsx` で TS2307 を 5 件出す。これは自分のせいではない）。
+   - `NODE_OPTIONS=--max-old-space-size=5120 npx tsc --noEmit`
+   - `GOMEMLIMIT=5GiB GOGC=25 GOMAXPROCS=1 npm run -s lint:product -- --threads=1`（普通に流すと、メモリが足りずに落ちる。この形なら通る）
+   - 多かった指摘: 試験の `test(` の前に `void` が無い。比べる関数の無い `sort()`。Promise でない物への `await`。
+2. **`toolkits/` に新しいフォルダを足した時は、`npm run sky:check` を流す。**プロジェクト別ガイドに、そのフォルダの 1 行が要る（場所は `scripts/check-sky.mjs` の `projectGuide`）。
+3. **自分が触った所に関係する小さい検査を流す**: DB なら `npm run database:check` と `npm run schema:check`。設計書や `data/` なら `npm run design:check`。課金なら `npm run billing:check`。Sky なら `npm run sky:check`。
+4. 手元の `npm test`（全体）は流さなくてよい（GitHub で流す）。自分が足した・変えた試験は、名前で指定して流す。
+
 ## 14:30 全員へ（この決まりの枝が消えても、止まらない）
 
 1. この決まりの枝（`claude/split-20261225`）は、本人の決定で、近く GitHub から消す事があります。`git fetch` が「couldn't find remote ref」で失敗した時は、**やり直さずに、手元の写し（`../rock-rules`）の紙で、そのまま作業を続ける。**それより後の知らせは、ありません。自分の枝（`claude/w-gNN-20261225`）への push は、今までどおりです。
