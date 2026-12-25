@@ -1,11 +1,38 @@
 import type { EveChatCandidate, EveChatMessage, EveChatPlan } from './eve-chat.ts';
-import type { EveCloudBuildModel } from './eve-personal-build.ts';
+import { isEveCloudBuildModel, isEveLocalBuildModel, type EveCloudBuildModel, type EveLocalBuildModel } from './eve-personal-build.ts';
+import { isNoahUnfilteredModelName } from './noah-model-catalog.mjs';
 import type { EngineeringStarter } from './noah-engineering-eve.ts';
 import type { EveUsageRow } from './eve-design-usage.ts';
 export type EveLocalMessage = EveChatMessage & { id: string; participantRequestId?: string; plan?: EveChatPlan | null; candidates?: EveChatCandidate[]; /** この返事までに使った計算の記録（数だけ。W-eve-engine-router-6）。クラウドへは送らない。 */ usage?: EveUsageRow[] };
 /** 仕事ごとに本人が選んだモデル。無い仕事は、今までの選び方のまま。 */
 export type EveRoleModels = { design?: EveCloudBuildModel; build?: EveCloudBuildModel; run?: EveCloudBuildModel };
-export type EveLocalChat = { id: string; owner: string; revision: number; updatedAt: number; title: string; draft: string; assist?: boolean; starter?: EngineeringStarter; models?: EveRoleModels; messages: EveLocalMessage[] };
+export type EveLocalChat = { id: string; owner: string; revision: number; updatedAt: number; title: string; draft: string; assist?: boolean; starter?: EngineeringStarter; models?: EveRoleModels; /** 設計案ごとに本人が選んだビルド用のモデル（鍵は設計案の番号。W-eve-engine-router-4）。読み直しても、設計案ごとの選択が残る。 */ designModels?: Record<string, string>; messages: EveLocalMessage[] };
+/** 1 つの会話で覚える、設計案ごとの選択の数の上限（候補。会話の発言の上限と同じ）。超えたら、古い順に落とす。 */
+export const EVE_DESIGN_MODELS_MAX = 100;
+/**
+ * 設計案ごとの選択として保存してよいモデルか。通常版のクラウドのモデルと、通常版の端末のモデルだけ。
+ * 無検閲のモデルは保存しない（使うたびに、本人がその場で選ぶ: R-eve-local-llm-06）。MCP の道具も保存しない（道具の定義が変わる事があるので、選び直す）。
+ */
+export function eveDesignModelSavable(model: unknown): model is EveCloudBuildModel | EveLocalBuildModel {
+  return (isEveCloudBuildModel(model) || isEveLocalBuildModel(model)) && !isNoahUnfilteredModelName(model);
+}
+/** その設計案に保存してある選択。保存してよいモデルでなければ、無い物として扱う（壊れた保存・古い名前で、画面を落とさない）。 */
+export function eveDesignModel(chat: { designModels?: unknown } | null | undefined, designId: string): EveCloudBuildModel | EveLocalBuildModel | undefined {
+  const saved = chat?.designModels;
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved) || !Object.hasOwn(saved, designId)) return undefined;
+  const model = (saved as Record<string, unknown>)[designId];
+  return eveDesignModelSavable(model) ? model : undefined;
+}
+/** 設計案 1 つの選択を、足す・替える・消す。保存してよいモデルでない時は、その設計案の選択を消す。空になったら undefined。 */
+export function eveDesignModelsWith(old: unknown, designId: string, model: unknown): Record<string, string> | undefined {
+  const next: Record<string, string> = {};
+  if (old && typeof old === 'object' && !Array.isArray(old))
+    for (const [id, value] of Object.entries(old)) if (id !== designId && eveDesignModelSavable(value)) next[id] = value;
+  if (designId && eveDesignModelSavable(model)) next[designId] = model;
+  const ids = Object.keys(next);
+  for (const id of ids.slice(0, Math.max(0, ids.length - EVE_DESIGN_MODELS_MAX))) delete next[id];
+  return Object.keys(next).length ? next : undefined;
+}
 export type EveLocalSummary = Pick<EveLocalChat, 'id' | 'owner' | 'updatedAt' | 'title'>;
 export type EveLocalDesignSummary = { chatId: string; id: string; name: string; updatedAt: number };
 export const newEveChat = (owner: string): EveLocalChat => ({ id: crypto.randomUUID(), owner, revision: 0, updatedAt: Date.now(), title: '新しい相談', draft: '', messages: [] });

@@ -14,7 +14,7 @@ import { CREW_WORK, CREW_WORK_LABEL, EVE_OPERATIONS, EVE_WEB_ROLES, OPERATION_WO
 import { ENGINE_BASIS_TEXT, ENGINE_OWNER_TEXT, ENGINE_REASON_SOURCE, ENGINE_REASON_TEXTS, ENGINE_SPONSORED_WORD, engineReasonJa, engineReasonLine } from '../lib/eve-engine-reason.ts';
 import { EVE_STEP_CANDIDATES_MAX, EVE_STEP_CONNECTED_TEXT, EVE_STEP_TOGETHER_TEXT, chooseStepEngine, eveModelCompute, evePlanStepEngines, evePlanStepOperation, eveWebRoleReason, eveWebStepCandidates } from '../lib/eve-step-engine.ts';
 import { EVE_USAGE_ROWS_MAX, EVE_USAGE_TEXTS, eveBuildUsage, eveDesignTurnUsage, eveDesignUsage, eveDesignUsageRows, eveLargestModel, eveRunUsage, eveUsageAdd, eveUsageLine, eveUsageRow, eveUsageRows } from '../lib/eve-design-usage.ts';
-import { eveCloudBuildModels, eveCloudModels } from '../lib/eve-personal-build.ts';
+import { eveCloudBuildModels, eveCloudModels, eveLocalBuildModels, eveManualModel } from '../lib/eve-personal-build.ts';
 import { NOAH_CLOUD_MODEL, NOAH_CLOUD_QWEN_MODEL, NOAH_CLOUD_REASONING_MODEL, noahCloudNeurons } from '../lib/noah-cloud-contract.ts';
 import { isNoahUnfilteredModelName } from '../lib/noah-model-catalog.mjs';
 import { NOAH_LOCALES } from '../lib/noah-i18n-core.ts';
@@ -423,9 +423,9 @@ void test('使った計算の1行の画面: 記録が無ければ出さず、あ
 
 // ---- 設計の画面の通し（相談 → 手順の行 → 試運転 → ビルド）
 const plan = { name: '議事録', summary: '担当者のタスクを整理', input: 'メモ', outcome: 'タスク', acceptance: '担当者がある', steps: [{ agentId: null, role: '担当者を抜き出す', output: '一覧' }, { agentId: null, role: '優先順位を付ける', output: '計画' }] };
-function eve({ trial = '結果の文', failTrial = false } = {}) {
-  const storage = new Map(), jobs = new Map();
-  const ui = screen({ now: Date.UTC(2026, 11, 25), modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
+function eve({ trial = '結果の文', failTrial = false, chats = [], search, now = Date.UTC(2026, 11, 25) } = {}) {
+  const storage = new Map(chats.map(chat => [chat.id, structuredClone(chat)])), jobs = new Map();
+  const ui = screen({ now, search, modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
     '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({ list: async owner => [...storage.values()].filter(c => c.owner === owner), get: async (owner, id) => storage.get(id)?.owner === owner ? storage.get(id) : null,
       save: async chat => { const next = { ...chat, revision: chat.revision + 1 }; storage.set(chat.id, structuredClone(next)); return next; } }) },
   }, fetch({ method, body, url }) {
@@ -555,4 +555,102 @@ void test('足した行は折り返し、押す所を足していない（390px�
   await table.page.flush();
   assert.equal(table.page.find('select').length, EVE_WEB_ROLES.length);
   assert.equal(table.page.nodes().filter(node => node.props['data-eve-role-works'] || node.props['data-eve-role-reason']).length, EVE_WEB_ROLES.length * 2);
+});
+
+// ---- W-eve-engine-router-4 の残り（設計案ごとに別々に持つ・LLM の一覧）
+void test('設計案ごとの選択として保存するのは通常版のモデルだけ。無検閲のモデルとMCPの道具は保存しない', () => {
+  const { eveDesignModel, eveDesignModelSavable, eveDesignModelsWith, EVE_DESIGN_MODELS_MAX } = local;
+  for (const model of [...eveCloudModels, ...eveLocalBuildModels.filter(id => id !== eveManualModel)]) assert.equal(eveDesignModelSavable(model), true, model);
+  assert.ok(isNoahUnfilteredModelName(eveManualModel));
+  for (const model of [eveManualModel, 'claude', 'codex', 'unknown', '', null, undefined, 7, { owner: 'o', tool: {} }]) assert.equal(eveDesignModelSavable(model), false);
+  // 足す・替える・消す。保存できない物を選んだ時は、その設計案の選択を消す。
+  let models = eveDesignModelsWith(undefined, 'a', large);
+  models = eveDesignModelsWith(models, 'b', small);
+  assert.deepEqual(models, { a: large, b: small });
+  assert.deepEqual(eveDesignModelsWith(models, 'a', small), { b: small, a: small });
+  for (const gone of [undefined, eveManualModel, { owner: 'o' }, 'claude']) assert.deepEqual(eveDesignModelsWith(models, 'a', gone), { b: small });
+  assert.equal(eveDesignModelsWith({ a: large }, 'a', undefined), undefined);
+  // 壊れた保存・古い名前・無検閲の名前は読まない。投げない。
+  for (const broken of [null, 'x', 7, [large], { a: eveManualModel, b: 7, c: 'claude' }]) assert.equal(eveDesignModelsWith(broken, '', undefined), undefined);
+  assert.equal(eveDesignModel({ designModels: { a: large } }, 'a'), large);
+  for (const [chat, id] of [[null, 'a'], [{}, 'a'], [{ designModels: { a: eveManualModel } }, 'a'], [{ designModels: { a: 'codex' } }, 'a'], [{ designModels: [large] }, '0'],
+    [{ designModels: { a: large } }, 'constructor'], [{ designModels: { a: large } }, '__proto__'], [{ designModels: 'x' }, 'a']]) assert.equal(eveDesignModel(chat, id), undefined);
+  // 上限を超えたら、古い順に落とす。新しく選んだ物は残る。
+  let many;
+  for (let index = 0; index < EVE_DESIGN_MODELS_MAX + 7; index++) many = eveDesignModelsWith(many, 'design-' + index, index % 2 ? small : large);
+  assert.equal(Object.keys(many).length, EVE_DESIGN_MODELS_MAX);
+  assert.ok(!('design-0' in many) && ('design-' + (EVE_DESIGN_MODELS_MAX + 6)) in many);
+});
+
+void test('設計の画面: 設計案2つに違うモデルを選べて、読み直しても設計案ごとに残る', async () => {
+  const s = eve();
+  await ask(s);
+  await ask(s, 'もっと短く');
+  const [a, b] = s.saved().messages.filter(message => message.plan).map(message => message.id);
+  const option = (page, design, label) => page.nodes(page.nodes().find(node => node.props.id === 'eve-build-model-' + design))
+    .find(node => node.type === 'button' && page.text(node).startsWith(label));
+  const shown = (page, design) => page.text(page.nodes().find(node => node.props.id === 'eve-build-model-' + design + '-choice'));
+  await s.page.press(option(s.page, a, 'GPT-OSS 120B'));
+  await s.page.press(option(s.page, b, 'GPT-OSS 20B'));
+  await s.page.flush();
+  assert.deepEqual(s.saved().designModels, { [a]: large, [b]: small });
+  assert.deepEqual([shown(s.page, a), shown(s.page, b)], ['GPT-OSS 120B', 'GPT-OSS 20B']);
+  // 読み直しても（頁を開き直しても）、設計案ごとの選択が残り、その設計案のビルドに使われる。
+  const reopened = eve({ chats: [s.saved()], search: '?eveChat=' + s.saved().id });
+  await reopened.page.flush();
+  assert.deepEqual([shown(reopened.page, a), shown(reopened.page, b)], ['GPT-OSS 120B', 'GPT-OSS 20B']);
+  const builds = reopened.page.find('button', 'この設計で自分用Agentを作る');
+  assert.equal(builds.length, 2);
+  await reopened.page.press(builds[1]);
+  await reopened.page.flush();
+  assert.equal(reopened.ui.calls.find(call => call.url === '/api/noah/personal-agents').body.buildModel, small);
+  const again = eve({ chats: [s.saved()], search: '?eveChat=' + s.saved().id });
+  await again.page.flush();
+  await again.page.press(again.page.find('button', 'この設計で自分用Agentを作る')[0]);
+  await again.page.flush();
+  assert.equal(again.ui.calls.find(call => call.url === '/api/noah/personal-agents').body.buildModel, large);
+  // 自動選択へ戻すと、その設計案の選択だけが消える。
+  await s.page.press(option(s.page, a, '自動選択（おすすめ）'));
+  await s.page.flush();
+  assert.deepEqual(s.saved().designModels, { [b]: small });
+  // 役割表で手順づくりを替えると、表の選択が先になり、設計案ごとの選択（保存した分も）は消える。
+  const buildRole = s.page.nodes(s.page.nodes().find(node => node.props.className === 'roles')).filter(node => node.type === 'select')[EVE_WEB_ROLES.indexOf('build')];
+  await s.page.change(buildRole, large);
+  await s.page.flush();
+  assert.equal(s.saved().designModels, undefined);
+  assert.equal(s.saved().models.build, large);
+  assert.deepEqual([shown(s.page, a), shown(s.page, b)], ['GPT-OSS 120B', 'GPT-OSS 120B']);
+});
+
+void test('「モデルを繋ぐ」の一覧: 選べるモデルに提供元と準備の状況を出し、接続済みのMCPを並べる。書きかけの文は残る', async () => {
+  // 一覧へ渡す札の期限は、本物の時計で見る（lib/eve-model-source.ts）。だから、この試験だけ本物の時刻で始める。
+  const s = eve({ now: Date.now() });
+  await ask(s);
+  await s.page.change(s.page.find('textarea')[0], '書きかけの文');
+  await s.page.click('モデルを繋ぐ');
+  await s.page.flush();
+  const key = 'noah.eve.timeline-model';
+  const visit = JSON.parse(s.ui.storage.get(key));
+  assert.deepEqual(visit.available.map(row => row.id), [...eveCloudBuildModels]);
+  for (const row of visit.available) assert.equal(row.provider, 'OpenAI · Cloudflare Workers AI');
+  // 一覧へ渡す物に、書きかけの文は入れない。文は、会話と一緒に端末へ保存してある。
+  assert.ok(!s.ui.storage.get(key).includes('書きかけ'));
+  assert.equal(s.saved().draft, '書きかけの文');
+  const token = new URL(s.ui.visits.at(-1), 'https://noah.test').searchParams.get('evePick');
+  const connections = [{ id: 'c1', agentId: 'agent-1', name: '文章の道具', state: 'connected', revision: 1 }, { id: 'c2', agentId: 'agent-2', name: '切れた道具', state: 'failed', revision: 1 }];
+  const timeline = screen({ storage: Object.fromEntries(s.ui.storage), fetch: () => ({ body: { ownerScope: scope, connections } }) });
+  const list = timeline.mount('components/noah-timeline-models.tsx', { token, onClose() {} });
+  await list.flush();
+  const status = list.nodes().filter(node => 'data-llm-status' in node.props).map(node => list.text(node));
+  assert.deepEqual(status, ['OpenAI · Cloudflare Workers AI · 準備完了', 'OpenAI · Cloudflare Workers AI · 準備完了', 'MCP · 接続済み']);
+  assert.ok(list.text().includes('文章の道具') && !list.text().includes('切れた道具'));
+  // 形の合わない提供元（長すぎる・文字列でない）は出さない。選ぶ動きは、今までと同じ。
+  const odd = { ...visit, available: [{ id: small, label: 'GPT-OSS 20B', provider: 'x'.repeat(81) }, { id: large, label: 'GPT-OSS 120B', provider: 7 }] };
+  const other = screen({ storage: { [key]: JSON.stringify(odd) }, fetch: () => ({ body: { ownerScope: scope, connections: [] } }) });
+  const plain = other.mount('components/noah-timeline-models.tsx', { token, onClose() {} });
+  await plain.flush();
+  assert.equal(plain.nodes().filter(node => 'data-llm-status' in node.props).length, 0);
+  await list.click('GPT-OSS 120B');
+  assert.deepEqual(JSON.parse(timeline.storage.get(key)).selection, { model: large });
+  assert.match(timeline.visits.at(-1), /^\/noah\/engineering\?/);
 });

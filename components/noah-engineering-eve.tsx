@@ -13,7 +13,7 @@ import { NOAH_UNFILTERED_CONSENT, NOAH_UNFILTERED_NOTICE, noahModel } from '@/li
 import { eveManualModel, eveCloudBuildModels, eveLocalBuildModels, evePersonalBuildModel, evePersonalBuildId, evePersonalReviewPlan, isEveCloudBuildModel, isEveLocalBuildModel, readEveDeviceBuild, readEveExportPlan, type EveBuildModel, type EveCloudBuildModel, type EveLocalBuildModel } from '@/lib/eve-personal-build';
 import { NOAH_HAND_LEDGER, isHandName } from '@/lib/noah-hands';
 import { eveChatContext, eveChatWorkload, parseEveChatReply, type EveChatReply, validEveMessages, evePlanDraft, eveCandidateHref, type EveChatCandidate, type EveChatPlan } from '@/lib/eve-chat';
-import { eveLocalStore, newEveChat, type EveRoleModels, type EveLocalChat, type EveLocalSummary, type EveLocalMessage } from '@/lib/eve-chat-local';
+import { eveDesignModel, eveDesignModelsWith, eveLocalStore, newEveChat, type EveRoleModels, type EveLocalChat, type EveLocalSummary, type EveLocalMessage } from '@/lib/eve-chat-local';
 import { startNoahWishVoice } from '@/lib/noah-wish-voice';
 import type { LocalSpeechConstructor } from '@/lib/mini-local-speech';
 import { NOAH_WISH_EVE_KEY } from '@/lib/noah-wish-store';
@@ -309,7 +309,8 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const [conversationModels, setConversationModels] = useState<Record<string, Choice | undefined>>({});
   const conversationModel = !chat ? undefined : Object.hasOwn(conversationModels, chat.id) ? conversationModels[chat.id] : chat.models?.build;
   const runModelFor = (id: string) => Object.hasOwn(runModels, id) ? runModels[id] : chat?.models?.run;
-  const modelForDesign = (id: string) => Object.hasOwn(buildModels, id) ? buildModels[id] : conversationModel;
+  // 設計案ごとの選択は、この頁で選んだ物 → 会話と一緒に保存した物 → 会話の選択、の順に読む（W-eve-engine-router-4）。
+  const modelForDesign = (id: string) => Object.hasOwn(buildModels, id) ? buildModels[id] : eveDesignModel(chat, id) ?? conversationModel;
   const [localInventory, setLocalInventory] = useState<{ owner: string; models: DeviceModel[] }>();
   const [revision, refresh] = useState(0);
   const [deviceError, setDeviceError] = useState('');
@@ -404,7 +405,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       if (!await persist({ ...active, draft }) || current.current?.id !== active.id || !mounted.current) return;
       const token = crypto.randomUUID();
       const available = [...(ready ? eveCloudBuildModels : []), ...device.models.filter(usable).map(m => m.id)]
-        .map(id => ({ id, label: buildModelNames[id] }));
+        .map(id => ({ id, label: buildModelNames[id], provider: isEveCloudBuildModel(id) ? 'OpenAI · Cloudflare Workers AI' : 'Qwen · Ollama' }));
       window.sessionStorage.setItem(timelineVisitKey, JSON.stringify({ token, owner: active.owner, chat: active.id,
         design, available, expires: eventTime() + 30 * 60 * 1000 }));
       window.location.assign('/noah?q=LLM&evePick=' + token + '#timeline-llm');
@@ -559,6 +560,16 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     try { await task; return true; }
     catch (err) { setStorageError(err instanceof Error ? err.message : '会話を端末へ保存できません。書き出して保管してください。'); return false; }
   }
+  // 設計案ごとに選んだモデルを、会話と一緒に保存する（W-eve-engine-router-4）。読み直しても、設計案ごとに別々の選択が残る。
+  // 保存するのは通常版のモデルだけ。無検閲のモデルか MCP の道具を選んだ時と、自動選択へ戻した時は、保存してある選択を消す。
+  useEffect(() => {
+    const active = current.current;
+    if (!active) return;
+    let designModels = active.designModels;
+    for (const [id, choice] of Object.entries(buildModels))
+      if (active.messages.some(message => message.id === id && message.plan)) designModels = eveDesignModelsWith(designModels, id, choice);
+    if (JSON.stringify(designModels ?? {}) !== JSON.stringify(active.designModels ?? {})) void persist({ ...active, designModels });
+  }, [buildModels]);
   /** 使った計算の記録（数だけ）を、その設計案に足す（W-eve-engine-router-6）。同じ番号の記録は 1 回分。設計案がもう無い時は、何もしない。 */
   async function noteUsage(designId: string, row: EveUsageRow | null) {
     const active = current.current;
@@ -576,7 +587,9 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       setConversationModels(old => Object.fromEntries(Object.entries(old).filter(([id]) => id !== active.id)));
     }
     if (models.run !== active.models?.run) setRunModels(keep);
-    void persist({ ...active, draft, models });
+    // 役割表で手順づくりを替えた時は、この会話の設計案ごとの選択（保存した分も）を、表の選択に合わせる。
+    const { designModels, ...rest } = active;
+    void persist({ ...rest, draft, models, ...(models.build !== active.models?.build || !models.build ? {} : { designModels }) });
   }
   function openExisting(file?: File) {
     try { onExistingAgent?.(draft, file); }

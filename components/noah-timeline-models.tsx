@@ -90,9 +90,10 @@ export default function NoahTimelineModels({ token, card, onClose }: { token: st
     <div id="noah-llm-choices" popover="auto" className={styles.modelPanel} aria-label={t('ビルド用LLM')}>
       {error && <p role="alert">{t(error)}</p>}
       {visit?.available.map(model => <button type="button" className={styles.modelOption} key={model.id}
-        onClick={() => select({ model: model.id })}>{model.label}</button>)}
+        onClick={() => select({ model: model.id })}><span>{model.label}{typeof model.provider === 'string' && model.provider.length <= 80 &&
+          <small data-llm-status="">{model.provider} · {t('準備完了')}</small>}</span></button>)}
       {connections.map(c => <button type="button" className={styles.modelOption} key={c.id}
-        onClick={() => select({ connectionId: c.id })}>{c.name} <small>MCP</small></button>)}
+        onClick={() => select({ connectionId: c.id })}>{c.name} <small data-llm-status="">MCP · {t('接続済み')}</small></button>)}
       <button type="button" className={styles.modelBack} onClick={() => window.history.back()}>{t('相談に戻る')}</button>
     </div>
     {card && <dialog ref={dialog} className={styles.modelDialog} aria-label={card.name} onClose={onClose}>
