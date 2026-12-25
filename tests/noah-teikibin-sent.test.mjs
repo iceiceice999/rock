@@ -13,7 +13,11 @@ import {
   teikibinPeopleNotice,
   teikibinTransferRef,
 } from '../lib/noah-teikibin.ts';
+import { parseAkiraRules } from '../lib/noah-akira-config.ts';
+import { createNoahAkiraLines } from '../lib/noah-akira-lines.ts';
+import { createNoahAkiraStore } from '../lib/noah-akira-store.ts';
 import * as ownerIntent from '../lib/owner-intent.ts';
+import { AKIRA_SQL } from './fixtures/noah/akira.mjs';
 import { screen } from './fixtures/noah/screen.mjs';
 import { REVIEWER, TEIKIBIN_MIGRATIONS, teikibinFixture } from './fixtures/noah/teikibin.mjs';
 import { SENT_PORT_DAY as PORT_DAY, TEIKIBIN_LEGACY_MIGRATIONS, sentClosedReplies } from './fixtures/noah/teikibin-sent-closed.mjs';
@@ -66,6 +70,16 @@ async function ledger(t, names = ['alice', 'bob', 'carol'], options = {}) {
   const state = (name) => ({ ...f.sql.prepare('SELECT l.payout_state AS state, l.payout_ref AS ref FROM noah_teikibin_lines l JOIN noah_teikibin_people p ON p.id=l.person_id WHERE p.code=? AND l.month=?').get(codes[name], MONTH) });
   const sorted = Object.values(codes).sort(ascending);
   return { f, codes, sorted, ask, paid, returned, table, marks, state };
+}
+
+/** 受け取り残高への取り込み（アキラ決済）を、同じ DB につないだ台。 */
+async function creditLedger(t, names = ['alice', 'bob']) {
+  const l = await ledger(t, names);
+  l.f.sql.exec(AKIRA_SQL.replaceAll('--> statement-breakpoint', ''));
+  const store = createNoahAkiraStore({ db: l.f.db, now: l.f.deps.now, rules: parseAkiraRules(JSON.stringify({ creditOpen: true })), realm: 'test' });
+  const lines = createNoahAkiraLines(store, { db: l.f.db, now: l.f.deps.now, teikibin: { planDeductionFor: l.f.store.planDeductionFor, markPaid: l.f.store.markPaid } });
+  const balances = () => Object.fromEntries(l.f.sql.prepare("SELECT m.to_account AS account, SUM(m.amount_minor) AS cash FROM noah_akira_moves m JOIN noah_akira_entries e ON e.id=m.entry_id WHERE e.state='posted' GROUP BY m.to_account").all().map((row) => [row.account, row.cash]));
+  return { ...l, lines, balances };
 }
 
 // ---------------------------------------------------------------------------
@@ -509,6 +523,31 @@ void test('the transfer number is short and plain: letters, digits and a few sig
   assert.equal((await ask(REVIEWER, { action: 'returned', month: MONTH, code: codes.alice })).status, 400);
   assert.equal((await ask(REVIEWER, { action: 'returned', month: MONTH, code: codes.alice, payoutRef: 'B23-456', reason: '口座が違う' })).status, 400);
   assert.equal((await ask(REVIEWER, { action: 'paid', month: MONTH, code: codes.alice, payoutRef: 'gmo-1', amount: 1 })).status, 400);
+});
+
+void test('a full-width akira number is refused on every path, so a person paid by bank is never credited to the balance as well', async (t) => {
+  // 保存する時に半角へそろう形の全部（全角の英字・全角のコロン・前後の空白）。
+  const forms = (code) => [`akira:${MONTH}:${code}`, `ａｋｉｒａ：${MONTH}:${code}`, `akira：${MONTH}:${code}`, `　ａkira:${MONTH}:${code} `];
+  // 印の表がある時（新しい決まりの道）と、無い時（前の決まりの道）。
+  for (const options of [{}, { migrations: TEIKIBIN_LEGACY_MIGRATIONS }]) {
+    const l = await ledger(t, ['alice', 'bob'], options);
+    for (const value of forms(l.codes.alice)) {
+      const refused = await l.paid('alice', value);
+      assert.deepEqual([refused.status, refused.body.error], [400, 'この番号は使えません。'], value);
+    }
+    assert.deepEqual(l.state('alice'), { state: 'pending', ref: null });
+  }
+  // 残高へ入れた行に、同じ番号を運営が送っても、その行は返さない（前の決まりの送り直しの道）。
+  const l = await ledger(t, ['alice', 'bob']);
+  const long = `akira:${MONTH}:${'a'.repeat(60)}`; // 新しい決まりの 64 文字を超え、前の決まり（120 文字まで）には入る番号
+  l.f.sql.prepare("UPDATE noah_teikibin_lines SET payout_state='paid', payout_ref=?, paid_by='op', paid_at=1 WHERE month=? AND person_id=(SELECT id FROM noah_teikibin_people WHERE code=?)").run(long, MONTH, l.codes.alice);
+  for (const value of [long, long.replace('akira:', 'ａｋｉｒａ：')]) assert.equal((await l.paid('alice', value)).status, 400);
+  // 取り込みまで通す: 全角の番号で印を付けようとして断られ、ふつうの番号で印を付けた人は、残高に入らない。
+  const credit = await creditLedger(t);
+  assert.equal((await credit.paid('alice', forms(credit.codes.alice)[1])).status, 400);
+  assert.equal((await credit.paid('alice', 'bank-0001')).status, 200);
+  await credit.lines.creditTeikibin(MONTH, REVIEWER);
+  assert.equal(credit.balances()['person:alice'] ?? 0, 0);
 });
 
 void test('returning a transfer needs an operator, the same origin, the owner scope and JSON, like every other write', async (t) => {

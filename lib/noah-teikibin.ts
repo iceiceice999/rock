@@ -240,6 +240,13 @@ export function teikibinTransferRef(value: unknown): string {
 }
 
 /**
+ * 受け取り残高へ入れた行の番号（akira:月:受け取り番号）の頭か。残高への取り込みだけが書く番号なので、運営が打つ番号では使わせない
+ * （使えると、銀行で送った人が「取り込みの途中で止まった行」に見えて、残高にも同じ額が入る）。
+ * 保存する時と同じにそろえてから（NFKC・前後の空白を除く）見る。全角の「ａｋｉｒａ：」も、保存すると半角になるため。
+ */
+export const teikibinBalanceRef = (value: unknown): boolean => typeof value === 'string' && value.normalize('NFKC').trim().startsWith('akira:');
+
+/**
  * 人数の上限（TEIKIBIN_LIMITS.people）に近づいた時の、運営への知らせ（W-noah-distribution-4）。上限そのものは変えない。
  * 数えるのは、締めが数える人と同じ（受け取りの確かめが済んで、止めていない人）。知らせる割合は候補の数（8 割）。
  * 届いていない間は null（運営の画面の返事は、今までと 1 文字も変わらない）。

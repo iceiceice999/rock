@@ -25,6 +25,7 @@ import {
   TEIKIBIN_SOURCES,
   teikibinAgreedPrice,
   teikibinAmount,
+  teikibinBalanceRef,
   teikibinBps,
   teikibinCode,
   teikibinCursor,
@@ -293,7 +294,8 @@ export function createNoahTeikibinApi(deps: TeikibinApiDependencies) {
       case 'paid': {
         // 「送った」の印。済んだ振込の記録なので、寄港日の外でも書ける（お金は、もう出ている）。
         exactly(input, ['month', 'code', 'payoutRef']);
-        if (typeof input.payoutRef === 'string' && input.payoutRef.trim().startsWith('akira:')) throw new NoahAgentError('この番号は使えません。', 400);
+        // 受け取り残高の番号は、下の 3 つの道（印の表が無い時・新しい決まり・前の決まりの送り直し）のどれでも使えない。
+        if (teikibinBalanceRef(input.payoutRef)) throw new NoahAgentError('この番号は使えません。', 400);
         const month = teikibinMonth(input.month, now()), code = teikibinCode(input.code);
         // 印の表（0110）が無い間は、番号の検査も今までどおり（今ある口の返事を変えない）。
         if (!(await store.sentReady())) return json({ line: await store.markPaid(owner, month, code, teikibinReference(input.payoutRef)) });
