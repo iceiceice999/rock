@@ -13,7 +13,7 @@ import { noahInfluencerKind } from './noah-create-influencer';
 import { NOAH_CREATE_IG_PUBLISH_SCOPE, noahCreateInstagramPorts } from './noah-create-instagram';
 import { NOAH_CREATE_FIRST_BLUEPRINT, noahCreateKindFor } from './noah-create-kinds';
 import { NOAH_CREATE_OFFICIAL_RULES, noahCreateOfficialGate } from './noah-create-official-rules';
-import { createNoahCreateStore, type NoahCreateDb } from './noah-create-store';
+import { createNoahCreateReplyStore, createNoahCreateStore, type NoahCreateDb } from './noah-create-store';
 import { noahProfileStore } from './noah-profile-server';
 import { noahSnsCipher, noahSnsTokenAad } from './noah-sns-accounts';
 import type { NoahSnsAccountWithToken } from './noah-sns-core';
@@ -66,7 +66,8 @@ export function noahCreateApi() {
         trust: ({ ownerId, category }) => noahCreateTrust(category, {
           open: config.NOAH_TRUST === 'on', level: async () => (await createNoahTrustStore({ db: database() }).setting(ownerId, category))?.level ?? null,
         }),
-        // replyStore と told は、保存先ができた後に、親がここでつなぐ。無い間は、返事をしない。
+        replyStore: createNoahCreateReplyStore(database() as unknown as NoahCreateDb),
+        // told（出した後に知らせる口）は、知らせを保存して届ける本物ができるまでつながない。無い間、任せ方が「知らせる」の人の投稿と返事は出ない（守る側。仮の決め）。
         notify: notReady,
         // Broker と Wallet の門は、まだつないでいない。投げる間、芯は計画も投稿もしない。
         authorize: notReady,
