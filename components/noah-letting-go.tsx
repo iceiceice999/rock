@@ -18,8 +18,8 @@ import shared from './noah-print-queue-recovery.module.css';
 import own from './noah-letting-go.module.css';
 
 type Pending = { tool: string; args: Record<string, unknown>; token: string; lines: string[]; after: 'move' | 'restore' };
-type Head = { bundles: Bundle[]; bundleCount: number; cloudOnlyCount: number; model: string | null };
-const EMPTY_HEAD: Head = { bundles: [], bundleCount: 0, cloudOnlyCount: 0, model: null };
+type Head = { bundles: Bundle[]; bundleCount: number; cloudOnlyCount: number; cloudOnlyBytes: number; model: string | null };
+const EMPTY_HEAD: Head = { bundles: [], bundleCount: 0, cloudOnlyCount: 0, cloudOnlyBytes: 0, model: null };
 const SKIP_TEXT: Record<string, string> = {
   'changed-since-report': '見た後に変わった',
   'other-disk': '別のディスクには移さない',
@@ -27,6 +27,10 @@ const SKIP_TEXT: Record<string, string> = {
   'not-in-report': '判定に無い',
   'original-place-taken': '元の場所に別の物がある',
   'not-in-candidates': '候補フォルダに無い',
+  'place-gone': '置き場所のディスクが外れた',
+  'move-failed': '動かせなかった',
+  'drive-shared': 'ほかの人と共有しているので動かさない',
+  'drive-not-confirmed': 'Google ドライブの持ち主を確かめられない',
 };
 
 function focusOnMount(node: HTMLElement | null) {
@@ -80,6 +84,7 @@ export default function NoahLettingGo() {
   const [bulkUnderstood, setBulkUnderstood] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
   const [batches, setBatches] = useState<Batch[]>([]);
+  const [thingsOpen, setThingsOpen] = useState(false);
   const polling = useRef(false);
   const queue = useRef(createCallQueue()).current;
 
@@ -139,6 +144,7 @@ export default function NoahLettingGo() {
       setConnected(true);
       const [found, profile] = [await call(TOOL_NAMES.places, {}), await call(TOOL_NAMES.profile, {})];
       setPlaces(found.places ?? []);
+      setThingsOpen(found.features?.things === true);
       setFolders((found.places ?? []).filter((place) => place.kind === 'home' && /Documents|Downloads|Desktop/.test(place.folder)).map((place) => place.folder));
       if (profile.profile) {
         setCardName(profile.profile.name);
@@ -169,7 +175,7 @@ export default function NoahLettingGo() {
       const incoming = status.items ?? [];
       setItems((current) => merge(current, incoming));
       since = status.next ?? since;
-      setHead((current) => ({ ...current, bundles: status.bundles ?? [], bundleCount: status.bundleCount ?? 0, cloudOnlyCount: status.cloudOnlyCount ?? 0 }));
+      setHead((current) => ({ ...current, bundles: status.bundles ?? [], bundleCount: status.bundleCount ?? 0, cloudOnlyCount: status.cloudOnlyCount ?? 0, cloudOnlyBytes: status.cloudOnlyBytes ?? 0 }));
       setProgress({ done: status.done ?? 0, total: status.total ?? 0, perHour: status.perHour ?? null });
       if (status.status === 'running' || status.more) {
         if (!status.more) await new Promise((done) => setTimeout(done, 1_500));
@@ -186,7 +192,7 @@ export default function NoahLettingGo() {
     }
   }
 
-  const look = (override?: string) =>
+  const look = (downloadCloud = false) =>
     guarded(async () => {
       if (!allFolders.length) throw new Error('見る場所を 1 つ以上選んでください。');
       if (!cardFilled) throw new Error('先に「今のわたし」を 1 行以上書いて、保存してください。今の人生が分からないと、いらない物も決められません。');
@@ -196,7 +202,7 @@ export default function NoahLettingGo() {
       setPending(null);
       setProblem(null);
       setHead(EMPTY_HEAD);
-      const started = await call(TOOL_NAMES.scan, { folders: allFolders, model: override ?? model });
+      const started = await call(TOOL_NAMES.scan, { folders: allFolders, model, ...(downloadCloud ? { downloadCloud: true } : {}) });
       if (started.status === 'model-missing' || started.status === 'ollama-not-running' || started.status === 'model-not-local') {
         setProblem({ status: started.status, recommend: started.recommend ?? null, sizeGB: started.sizeGB ?? null, message: started.message ?? '' });
         // A model on Ollama's cloud is never used; the choice goes back to the one that fits this PC (277 J-1).
@@ -255,7 +261,7 @@ export default function NoahLettingGo() {
     [call, reportId],
   );
 
-  const chosenItems = items.filter((item) => item.category === CATEGORIES.letGo && !unchosen.includes(item.id));
+  const chosenItems = items.filter((item) => item.category === CATEGORIES.letGo && !item.fixed && !unchosen.includes(item.id));
 
   const prepareMove = () =>
     guarded(async () => {
@@ -278,16 +284,29 @@ export default function NoahLettingGo() {
       });
     });
 
-  const prepareRestore = (batch: Batch) =>
+  const prepareRestore = (batch: Batch, one?: { id: string; rel: string }) =>
     guarded(async () => {
-      const args = { folder: batch.root, batch: batch.batch };
+      const args = { folder: batch.root, batch: batch.batch, ...(one ? { itemIds: [one.id] } : {}) };
       const approval = await queue(() => prepareMcpTool(LOCAL_SERVER_ID, TOOL_NAMES.restore, args));
       setPending({
         tool: TOOL_NAMES.restore,
         args,
         token: approval.approvalToken,
         after: 'restore',
-        lines: [`${day(batch.movedAt)} に移した ${batch.count} 件を、元の場所へ戻します。`, '元の場所に別の物がある時は、戻さずに知らせます。'],
+        lines: [one ? `「${one.rel}」を、元の場所へ戻します。` : `${day(batch.movedAt)} に移した ${batch.count} 件を、元の場所へ戻します。`, '元の場所に別の物がある時は、戻さずに知らせます。'],
+      });
+    });
+
+  const prepareRestoreAll = () =>
+    guarded(async () => {
+      const args = { folders: [...new Set(batches.map((batch) => batch.root))] };
+      const approval = await queue(() => prepareMcpTool(LOCAL_SERVER_ID, TOOL_NAMES.restoreAll, args));
+      setPending({
+        tool: TOOL_NAMES.restoreAll,
+        args,
+        token: approval.approvalToken,
+        after: 'restore',
+        lines: [`移した ${batches.reduce((sum, batch) => sum + batch.count, 0)} 件を、全部、元の場所へ戻します。`, '元の場所に別の物がある時は、上書きせずに知らせます。'],
       });
     });
 
@@ -303,7 +322,7 @@ export default function NoahLettingGo() {
       setPending(null);
       const result = readResult(await queue(() => executeApprovedMcpTool(LOCAL_SERVER_ID, current.tool, current.args, current.token)));
       const skipped = (result.skipped ?? []).filter((item) => !item.reason.startsWith('category-'));
-      setNotice([result.message ?? result.status, ...skipped.slice(0, 5).map((item) => `移していない: ${SKIP_TEXT[item.reason] ?? item.reason}`)].join(' '));
+      setNotice([result.message ?? result.status, ...skipped.slice(0, 5).map((item) => `${current.after === 'move' ? '移していない' : '戻していない'}: ${item.rel ? `${item.rel}（${SKIP_TEXT[item.reason] ?? item.reason}）` : SKIP_TEXT[item.reason] ?? item.reason}`)].join(' '));
       if (current.after === 'move') {
         const moved = new Set((result.moved ?? []).map((item) => item.id));
         setItems((list) => list.filter((item) => !moved.has(item.id)));
@@ -344,7 +363,7 @@ export default function NoahLettingGo() {
             onFolders={setFolders}
             onExtraFolder={setExtraFolder}
             onModel={setModel}
-            onLook={(override) => void look(override)}
+            onLook={() => void look()}
             onStop={() => void stop()}
           />
         </>
@@ -361,6 +380,8 @@ export default function NoahLettingGo() {
           bundles={head.bundles}
           bundleCount={head.bundleCount}
           cloudOnlyCount={head.cloudOnlyCount}
+          cloudOnlyBytes={head.cloudOnlyBytes}
+          onDownloadCloud={() => void look(true)}
           unchosen={unchosen}
           bulkUnderstood={bulkUnderstood}
           pendingOpen={Boolean(pending)}
@@ -402,6 +423,11 @@ export default function NoahLettingGo() {
       {batches.length > 0 && (
         <section className={plain.section} aria-label="移した物">
           <h2>移した物</h2>
+          <div className={shared.actions}>
+            <button type="button" className={`${overview.starterAction} ${shared.secondary}`} disabled={busy || Boolean(pending)} onClick={() => void prepareRestoreAll()}>
+              全部戻す
+            </button>
+          </div>
           <ul className={own.items}>
             {batches.map((batch) => (
               <li key={`${batch.root}-${batch.batch}`}>
@@ -417,16 +443,31 @@ export default function NoahLettingGo() {
                     Finder で開く
                   </button>
                   <button type="button" className={`${overview.starterAction} ${shared.secondary}`} disabled={busy || Boolean(pending)} onClick={() => void prepareRestore(batch)}>
-                    元に戻す内容を確かめる
+                    このまとまりを元に戻す
                   </button>
                 </div>
+                <details className={shared.disclosure}>
+                  <summary>1 件ずつ戻す</summary>
+                  <ul className={own.items}>
+                    {(batch.items ?? []).map((entry) => (
+                      <li key={entry.id}>
+                        <span className={own.path}>{entry.rel}</span>
+                        <div className={shared.actions}>
+                          <button type="button" className={`${overview.starterAction} ${shared.secondary}`} disabled={busy || Boolean(pending)} onClick={() => void prepareRestore(batch, entry)}>
+                            元に戻す
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
               </li>
             ))}
           </ul>
         </section>
       )}
 
-      {connected && <LettingGoThings call={call} />}
+      {connected && thingsOpen && <LettingGoThings call={call} />}
     </section>
   );
 }

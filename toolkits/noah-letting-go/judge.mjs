@@ -11,7 +11,7 @@
  * the person saw.
  */
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { lstat, readFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import {
   AGENT_VERSION,
@@ -26,6 +26,8 @@ import {
   datesIn,
   earlyScore,
   extensionOf,
+  guardFor,
+  hasOrderWords,
   hexToLetters,
   isReobtainableType,
   normaliseProfile,
@@ -34,16 +36,22 @@ import {
   questionFor,
   reasonFor,
   summarise,
+  verdictOf,
 } from './record.mjs';
-import { DEFAULT_LIMITS, findDuplicates, spotlightFacts, walkRoots } from './scan.mjs';
+import { DEFAULT_LIMITS, findDuplicates, sha256File, spotlightFacts, walkRoots } from './scan.mjs';
+import { driveOwners, isGoogleDrivePath } from './drive.mjs';
 import { contentKind, pageImage, readExcerpt } from './extract.mjs';
 import { EXCERPT_FIRST, EXCERPT_REVIEW, askQuestions } from './model.mjs';
 import {
   ensureState,
+  keptFiles,
   loadProfile,
+  loadRound,
   localDate,
   profileFingerprint,
   recentDecisions,
+  roundKey,
+  saveRound,
   saveProfile,
   stateDirectory,
   tmpDirectory,
@@ -54,7 +62,7 @@ export { loadProfile, localDate, saveProfile, stateDirectory };
 
 /** A picture goes with the question when the model can see and the words are few (277 C). */
 export const FEW_WORDS = 200;
-const SECOND_LOOK_BASES = new Set(['undecided', 'unread', 'conflict-keep-vs-discard', 'conflict-discard-vs-keep']);
+const SECOND_LOOK_BASES = new Set(['undecided', 'duplicate', 'unread', 'conflict-keep-vs-discard', 'conflict-discard-vs-keep']);
 const DISPLAY_ORDER = [CATEGORIES.letGo, CATEGORIES.unsure, CATEGORIES.keep, CATEGORIES.protect, CATEGORIES.unjudged];
 /** One reply of the connector is cut at 1,000,000 bytes; a page of items stays well below. */
 export const PAGE_ITEMS = 100;
@@ -82,17 +90,20 @@ export function signalsFor(file, excerpt, today, duplicateOf = null) {
     datesAllPast: allDatesPast(dates, today),
     duplicateOf,
     reobtainableType: isReobtainableType(file.name),
+    orders: hasOrderWords(excerpt.text),
   };
 }
 
 /** One report item from a file and the model's answer (or none). The fixed table decides. */
-export function makeItem(subject, { answer = null, needsModel = false, client = null } = {}) {
+export function makeItem(subject, { answer = null, needsModel = false, client = null, malformed = false } = {}) {
   const { excerpt, signals, facts = {} } = subject;
   const answers = answer?.answers ?? null;
   const withImage = Boolean(answer?.withImage);
   // A picture the model looked at counts as reading the content.
   const readable = excerpt.readable || withImage;
-  const split = classify({ protectWords: signals.protectWords, duplicateOf: signals.duplicateOf, answers, readable, reobtainableType: signals.reobtainableType });
+  const split = subject.kept
+    ? { category: CATEGORIES.keep, basis: 'person-keep' }
+    : classify({ protectWords: signals.protectWords, guard: subject.guard, duplicateOf: signals.duplicateOf, answers, readable, reobtainableType: signals.reobtainableType, orders: signals.orders, malformed });
   const basis = needsModel && client && !answers && split.category === CATEGORIES.unjudged ? 'model-failed' : split.basis;
   const item = {
     id: itemId(subject),
@@ -106,6 +117,7 @@ export function makeItem(subject, { answer = null, needsModel = false, client = 
     lastOpenedAt: facts.lastOpenedAt ?? null,
     downloadedFrom: facts.downloadedFrom ?? [],
     cloudOnly: subject.cloudOnly,
+    ...(subject.owner ? { owner: subject.owner } : {}),
     read: { kind: excerpt.kind, method: excerpt.method, readable },
     signals,
     answers,
@@ -150,6 +162,7 @@ async function writeCache(dir, key, value) {
  * @param {object} [input.profile]  the 「今のわたし」 card; read from the state folder when absent
  * @param {object[]} [input.decisions]  the person's earlier decisions; read from the state folder when absent
  * @param {(item: object) => void} [input.onItem]  called when an item is decided, and again when the second look changes it
+ * @param {boolean} [input.downloadCloud]  the person chose to read files that are only in the cloud (reading downloads them)
  * @param {() => boolean} [input.shouldStop]  true ends the look; the report holds what was looked at
  */
 export async function lookOver({
@@ -167,6 +180,7 @@ export async function lookOver({
   shouldStop = () => false,
   onWalk,
   remember = true,
+  downloadCloud = false,
 } = {}) {
   if (!Array.isArray(roots) || !roots.length) throw new Error('ROOTS_MISSING');
   const card = normaliseProfile(profile ?? (await loadProfile({ dir })));
@@ -174,8 +188,32 @@ export async function lookOver({
   const today = localDate(now);
   const tmpDir = tmpDirectory(dir);
   if (client?.vision) await ensureState(dir, 'tmp');
-  const walk = await (deps.walkRoots ?? walkRoots)(roots, { limits });
-  onWalk?.({ total: walk.files.length, bundles: (walk.bundles ?? []).slice(0, 50), bundleCount: (walk.bundles ?? []).length, cloudOnlyCount: walk.files.filter((file) => file.cloudOnly).length });
+  // A look over the limit is a round of several looks; this one starts after the files already looked at.
+  const seen = await loadRound(roots, { dir });
+  const walk = await (deps.walkRoots ?? walkRoots)(roots, { limits, isSeen: (file) => seen.size > 0 && seen.has(roundKey(file)) });
+  const cloudFiles = downloadCloud ? [] : walk.files.filter((file) => file.cloudOnly);
+  const cloud = { cloudOnlyCount: cloudFiles.length, cloudOnlyBytes: cloudFiles.reduce((sum, file) => sum + file.size, 0) };
+  onWalk?.({ total: walk.files.length, bundles: (walk.bundles ?? []).slice(0, 50), bundleCount: (walk.bundles ?? []).length, ...cloud });
+  const kept = await keptFiles({ dir });
+  const keptById = new Map(kept.map((row) => [row.id, row]));
+  const isKept = async (file) => {
+    if (keptById.has(itemId(file))) return true;
+    // The same file under another name or in another folder.
+    const twins = kept.filter((row) => row.sha256 && row.size === file.size);
+    if (!twins.length || file.cloudOnly) return false;
+    const sha256 = file.sha256 ?? (await sha256File(file.path).catch(() => null));
+    return twins.some((row) => row.sha256 === sha256);
+  };
+  const owners = deps.driveOwners ?? driveOwners({ dir });
+  const uid = deps.uid !== undefined ? deps.uid : process.getuid?.() ?? null;
+  // An external drive that was pulled out: the files left on it are not looked at.
+  const gone = new Set();
+  const rootGone = async (root) => {
+    if (deps.walkRoots) return false;
+    const there = await lstat(root).then(() => true, () => false);
+    if (!there) gone.add(root);
+    return !there;
+  };
   const duplicates = await (deps.findDuplicates ?? findDuplicates)(walk.files, { limits });
   // How a kept copy is named to the person: the searched folder's name and the place inside it, never the full path.
   const shownPath = new Map(walk.files.map((file) => [file.path, `${basename(file.root)}/${file.rel}`]));
@@ -200,12 +238,20 @@ export async function lookOver({
   let modelFailures = 0;
   let remembered = 0;
   let stopped = false;
-  const modelDown = () => modelFailures >= 3 && modelFailures === modelCalls;
+  let failuresInARow = 0;
+  const modelDown = () => failuresInARow >= 3;
   const ask = async (subject, options) => {
     modelCalls++;
     const answer = await askQuestions(client, subject, card, today, { decisions: examples, ...options });
-    if (!answer || answer.error) modelFailures++;
-    return answer && !answer.error ? answer : null;
+    // No answer at all is a stopped AI; an answer in another shape is not.
+    if (answer?.error) {
+      modelFailures++;
+      failuresInARow++;
+      return null;
+    }
+    failuresInARow = 0;
+    if (!answer) modelFailures++;
+    return answer ?? { malformed: true };
   };
 
   for (const [index, file] of order.entries()) {
@@ -213,23 +259,34 @@ export async function lookOver({
       stopped = true;
       break;
     }
+    // The AI on this Mac stopped: the look stops here, and never goes to a cloud AI (W-noah-letting-go-4).
+    if (modelDown()) break;
     onProgress?.({ done: index, total: order.length });
+    if (gone.has(file.root)) continue;
     const facts = await (deps.spotlightFacts ?? spotlightFacts)(file.path, { platform });
     const copyOf = duplicateOf(file);
-    const askable = Boolean(client) && !copyOf && !protectWordsIn(file.rel).length && !isReobtainableType(file.name);
+    const wasKept = kept.length > 0 && (await isKept(file));
+    const owner = isGoogleDrivePath(file.path) ? await owners.ownerOf(file.path) : null;
+    const guard = guardFor({ ...file, owner }, { lastOpenedAt: facts.lastOpenedAt, now, uid });
+    const settled = wasKept || Boolean(guard);
+    const cloudOnly = file.cloudOnly && !downloadCloud;
+    const askable = Boolean(client) && !settled && !cloudOnly && !protectWordsIn(file.rel).length && !isReobtainableType(file.name);
     // A model that can see reads an image file from its picture; the text recognizer is skipped (277 C).
     let image = null;
     let excerpt;
-    if (file.cloudOnly) excerpt = { kind: 'cloud-only', text: '', readable: false, method: 'not-downloaded' };
+    if (settled) excerpt = { kind: contentKind(file.name), text: '', readable: false, method: 'not-needed' };
+    else if (cloudOnly) excerpt = { kind: 'cloud-only', text: '', readable: false, method: 'not-downloaded' };
     else if (isReobtainableType(file.name)) excerpt = { kind: 'other', text: '', readable: false, method: 'installer' };
     else if (askable && client.vision && contentKind(file.name) === 'image' && (image = await picture(file))) excerpt = { kind: 'image', text: '', readable: true, method: 'picture' };
     else excerpt = await (deps.readExcerpt ?? readExcerpt)(file.path, file.name, { platform });
+    if (!excerpt.readable && !settled && !cloudOnly && (await rootGone(file.root))) continue;
     const signals = signalsFor(file, excerpt, today, copyOf);
-    const subject = { ...file, facts, excerpt, signals, siblings: (namesByFolder.get(dirname(file.path)) ?? []).filter((name) => name !== file.name) };
+    const subject = { ...file, cloudOnly, owner, guard, kept: wasKept, facts, excerpt, signals, siblings: (namesByFolder.get(dirname(file.path)) ?? []).filter((name) => name !== file.name) };
     // The model is asked only when its answer can change the split.
     const needsModel = askable && !signals.protectWords.length;
     let answer = null;
     let reviewed = false;
+    let malformed = false;
     if (needsModel) {
       const key = cacheKey(file, { tag, profile: card });
       const cached = remember ? await readCache(dir, key) : null;
@@ -238,12 +295,17 @@ export async function lookOver({
         reviewed = cached.reviewed === true;
         remembered++;
       } else if (!modelDown()) {
-        if (!image && !file.cloudOnly && client.vision && excerpt.text.length < FEW_WORDS) image = await picture(file);
-        answer = await ask(subject, { images: image ? [image.jpegBase64] : [], excerptChars: EXCERPT_FIRST });
+        if (!image && client.vision && excerpt.text.length < FEW_WORDS) image = await picture(file);
+        // What could not be read is not asked: a name alone decides nothing (R-noah-letting-go-02).
+        if (excerpt.readable || image) answer = await ask(subject, { images: image ? [image.jpegBase64] : [], excerptChars: EXCERPT_FIRST });
+        if (answer?.malformed) {
+          malformed = true;
+          answer = null;
+        }
         if (answer && remember) await writeCache(dir, key, { answer, reviewed: false });
       }
     }
-    const item = { ...makeItem(subject, { answer, needsModel, client }), ...(reviewed ? { reviewed: true } : {}) };
+    const item = { ...makeItem(subject, { answer, needsModel: needsModel && (excerpt.readable || Boolean(image)), client, malformed }), ...(reviewed ? { reviewed: true } : {}) };
     subjects.set(item.id, subject);
     items.push(item);
     onItem?.(item);
@@ -262,13 +324,20 @@ export async function lookOver({
     if (subject.cloudOnly) continue;
     const image = client.vision ? await picture(subject) : null;
     const answer = await ask(subject, { images: image ? [image.jpegBase64] : [], excerptChars: EXCERPT_REVIEW });
-    if (!answer) continue;
+    if (!answer || answer.malformed) continue;
     if (remember) await writeCache(dir, cacheKey(subject, { tag, profile: card }), { answer, reviewed: true });
     const second = { ...makeItem(subject, { answer, needsModel: true, client }), reviewed: true };
     items[index] = second;
     if (second.category !== item.category || second.basis !== item.basis) onItem?.(second);
   }
   onProgress?.({ done: items.length, total: order.length });
+
+  // The round goes on while files over the limit wait; a finished round starts from the top next time.
+  const modelStopped = modelDown();
+  if (!stopped && !modelStopped && !gone.size) {
+    if (walk.truncated) await saveRound(roots, new Set([...seen, ...walk.files.map(roundKey)]), { dir });
+    else if (seen.size) await saveRound(roots, [], { dir });
+  }
 
   const report = {
     schema: REPORT_SCHEMA,
@@ -285,12 +354,14 @@ export async function lookOver({
     skipped: walk.skipped.slice(0, 50),
     bundles: (walk.bundles ?? []).slice(0, 50),
     bundleCount: (walk.bundles ?? []).length,
-    cloudOnlyCount: walk.files.filter((file) => file.cloudOnly).length,
+    ...cloud,
+    placesGone: [...gone].map((root) => basename(root)),
+    driveBusy: owners.busy === true,
     total: order.length,
     modelCalls,
     modelFailures,
     remembered,
-    modelStopped: modelDown(),
+    modelStopped,
     summary: summarise(items),
     items,
   };
@@ -328,6 +399,9 @@ export function publicItem(item) {
     what: item.what ?? '',
     evidence: item.evidence ?? '',
     reason: item.reason,
+    verdict: verdictOf(item).verdict,
+    // Google に確かめられない物は、候補に出しても移さない（W-noah-letting-go-5）。
+    fixed: item.owner === 'unknown',
     question: item.question,
     later: item.later === true,
     cloudOnly: item.cloudOnly,
@@ -360,6 +434,7 @@ export function reportHead(report) {
     bundles: report.bundles ?? [],
     bundleCount: report.bundleCount ?? 0,
     cloudOnlyCount: report.cloudOnlyCount ?? 0,
+    cloudOnlyBytes: report.cloudOnlyBytes ?? 0,
     modelCalls: report.modelCalls,
     modelFailures: report.modelFailures,
     summary: report.summary,

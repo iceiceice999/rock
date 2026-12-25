@@ -27,12 +27,15 @@ export type Item = {
   evidence: string;
   reason: string;
   question: string;
+  verdict: 'candidate' | 'unsure' | 'keep' | 'unread';
+  /** Google に持ち主を確かめられない物。候補に出ても移さない。 */
+  fixed: boolean;
   later: boolean;
   cloudOnly: boolean;
   readable: boolean;
 };
 export type Bundle = { rel: string; kind: string };
-export type Batch = { root: string; batch: string; movedAt: string; count: number; askToEmpty: boolean };
+export type Batch = { root: string; batch: string; movedAt: string; count: number; askToEmpty: boolean; items: { id: string; rel: string }[] };
 export type DoctorRow = { name: string; ok: boolean | null; detail: string };
 export type DoctorModel = {
   running: boolean;
@@ -76,6 +79,8 @@ export type ToolResult = {
   bundles?: Bundle[];
   bundleCount?: number;
   cloudOnlyCount?: number;
+  cloudOnlyBytes?: number;
+  features?: { things?: boolean };
   recommend?: string | null;
   sizeGB?: number | null;
   item?: Item;
@@ -83,7 +88,7 @@ export type ToolResult = {
   mime?: string;
   dataBase64?: string;
   moved?: { id: string }[];
-  skipped?: { id: string; reason: string }[];
+  skipped?: { id: string; rel?: string; reason: string }[];
   batches?: Batch[];
   restored?: { id: string }[];
   farewell?: string[];
@@ -161,4 +166,11 @@ export function createCallQueue() {
       next();
     });
   };
+}
+
+/** 件数と一緒に見せる大きさ（雲の上だけにある物を、落とすか決めるため）。 */
+export function sizeText(bytes: number) {
+  if (bytes >= 1e9) return `約 ${(bytes / 1e9).toFixed(1)} GB`;
+  if (bytes >= 1e6) return `約 ${Math.round(bytes / 1e6)} MB`;
+  return `約 ${Math.max(1, Math.round(bytes / 1e3))} KB`;
 }

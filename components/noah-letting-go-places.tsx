@@ -25,7 +25,7 @@ type Props = {
   onFolders: (folders: string[]) => void;
   onExtraFolder: (value: string) => void;
   onModel: (value: string) => void;
-  onLook: (model?: string) => void;
+  onLook: () => void;
   onStop: () => void;
   canLook: boolean;
 };
@@ -66,7 +66,7 @@ export function LettingGoPlaces(props: Props) {
           <input type="radio" name="noah-letting-go-model" checked={model === 'auto'} onChange={() => props.onModel('auto')} />
           <span>
             自動（この PC に合う物）
-            <span className={own.path}>メモリーに合う Gemma 4 を、入っている物から選びます。</span>
+            <span className={own.path}>空いているメモリーに合う一番大きい物を、入っている物から選びます。大きいモデルは、あなたが下で選んだ時だけ使います。</span>
           </span>
         </label>
         {installed.map((name) => (
@@ -89,14 +89,9 @@ export function LettingGoPlaces(props: Props) {
             {stopping ? '止めています…' : '止める（見終えた分は残ります）'}
           </button>
         ) : (
-          <>
-            <button type="button" className={styles.primary} disabled={busy || !props.canLook} onClick={() => props.onLook()}>
-              見分ける（ファイルは動かしません）
-            </button>
-            <button type="button" className={`${overview.starterAction} ${shared.secondary}`} disabled={busy || !props.canLook} onClick={() => props.onLook('none')}>
-              AI を使わずに見る（写しとインストーラーだけ）
-            </button>
-          </>
+          <button type="button" className={styles.primary} disabled={busy || !props.canLook} onClick={() => props.onLook()}>
+            見分ける（ファイルは動かしません）
+          </button>
         )}
       </div>
       {progress && (

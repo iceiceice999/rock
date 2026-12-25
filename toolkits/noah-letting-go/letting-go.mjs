@@ -5,11 +5,12 @@
  *
  *   node letting-go.mjs profile                       今のわたし を見る
  *   node letting-go.mjs profile --set card.json       今のわたし を書く
- *   node letting-go.mjs look <folder...> [--model auto|ollama:<名前>|none] [--max 5000] [--json | --counts]
+ *   node letting-go.mjs look <folder...> [--model auto|ollama:<名前>|none] [--max 2000] [--download-cloud] [--json | --counts]
  *                                                     --counts は件数だけ（名前・理由・決め手・問いを出さない。手伝う人が使う）
  *   node letting-go.mjs move <reportId> <itemId,itemId...> [--confirm "move N files"]
  *   node letting-go.mjs moves <folder...>
  *   node letting-go.mjs restore <folder> <batch> [itemId,itemId...]
+ *   node letting-go.mjs restore-all <folder...>           全部戻す
  *   node letting-go.mjs bench [--model <名前>] [--json]       評価の組（40 件）で判定の AI を測る
  *   node letting-go.mjs doctor [--json]                      この PC でできる事を調べる
  */
@@ -18,7 +19,9 @@ import { CATEGORY_LABELS } from './record.mjs';
 import { modelProblem } from './tools/files.mjs';
 import { countsText, loadProfile, lookOver, publicItem, reportPage, saveProfile } from './judge.mjs';
 import { DEFAULT_MODEL, modelClient } from './model.mjs';
-import { listMoves, moveToCandidates, restoreBatch } from './move.mjs';
+import { listMoves, moveToCandidates, restoreAll, restoreBatch } from './move.mjs';
+import { DEFAULT_LIMITS } from './scan.mjs';
+import { withLock } from './lock.mjs';
 import { benchText, loadCases, runBench } from './bench.mjs';
 import { doctorText, runDoctor } from './doctor.mjs';
 
@@ -70,22 +73,25 @@ async function main(argv) {
   }
   if (command === 'look') {
     const model = option(args, '--model', DEFAULT_MODEL);
-    const max = Number(option(args, '--max', '5000'));
+    const max = Number(option(args, '--max', String(DEFAULT_LIMITS.maxFiles)));
+    const downloadCloud = flag(args, '--download-cloud');
     const json = flag(args, '--json');
     const counts = flag(args, '--counts');
     if (!args.length) throw new Error('見るフォルダを書いてください。');
     const started = Date.now();
     const client = await modelClient(model);
-    const report = await lookOver({
+    const report = await withLock(() => lookOver({
       roots: args,
       client,
-      limits: { maxFiles: max, maxDepth: 12, hashMaxBytes: 2 * 1024 ** 3 },
+      limits: { ...DEFAULT_LIMITS, maxFiles: Math.min(max, DEFAULT_LIMITS.maxFiles) },
+      downloadCloud,
       onProgress: ({ done, total }) => {
         if (done % 25 === 0 || done === total) process.stderr.write(`\r${done}/${total}`);
       },
-    });
+    }));
+    if (report.status === 'already-running') throw new Error(report.message);
     process.stderr.write('\n');
-    if (report.modelStopped) process.stderr.write('モデルが動いていないため、途中から決まった処理だけで分けました。Ollama を起動してから、もう一度試してください。\n');
+    if (report.modelStopped) process.stderr.write('この Mac の AI を起動してください。AI が止まったため、見分けを止めました。\n');
     if (counts) return process.stdout.write(`${countsText(report, (Date.now() - started) / 1000)}\n`);
     return json ? print(report.items.map(publicItem)) : printReport(reportPage(report, { limit: 100 }));
   }
@@ -115,7 +121,8 @@ async function main(argv) {
     const [root, batch, ids] = args;
     return print(await restoreBatch({ root, batch, itemIds: ids ? ids.split(',') : undefined }));
   }
-  process.stderr.write('使い方: profile | look <folder...> [--counts] | move <reportId> <ids> | moves <folder...> | restore <folder> <batch> | bench [--model <名前>] | doctor\n');
+  if (command === 'restore-all') return print(await restoreAll({ roots: args }));
+  process.stderr.write('使い方: profile | look <folder...> [--counts] | move <reportId> <ids> | moves <folder...> | restore <folder> <batch> | restore-all <folder...> | bench [--model <名前>] | doctor\n');
   process.exitCode = 2;
 }
 

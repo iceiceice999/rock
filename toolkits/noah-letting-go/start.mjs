@@ -24,7 +24,7 @@ import { createInterface } from 'node:readline/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { APP_NAME, modelSizeGB, pickModel } from './record.mjs';
-import { memoryGB, ollamaStatus } from './model.mjs';
+import { availableMemoryGB, memoryGB, ollamaStatus } from './model.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const run = promisify(execFile);
@@ -77,7 +77,8 @@ export async function runStart({
   exists = existsOnDisk,
   isTTY = Boolean(process.stdin.isTTY),
   prompt,
-  totalGB = memoryGB(),
+  totalGB,
+  availableGB,
   createApp,
   packRoot = resolve(here, '..'),
   sleep = (ms) => new Promise((done) => setTimeout(done, ms)),
@@ -123,12 +124,13 @@ export async function runStart({
         status = await ollamaStatus({ env, fetchImpl });
       }
       say(status.running ? '    Ollama が動きました。' : '    Ollama が 20 秒で動きませんでした。Ollama を開いてから、もう一度このファイルを開いてください。');
-    } else say('3/6 判定の AI を動かす Ollama が入っていません。https://ollama.com/download から入れてください。入れなくても、同じ物の写しとインストーラーだけは見分けます。');
+    } else say('3/6 判定の AI を動かす Ollama が入っていません。https://ollama.com/download から入れてください。AI が無い間は、見分けません。');
   }
 
   // 4. The model for this PC
   if (status.running) {
-    const pick = pickModel({ totalGB, installed: status.installed });
+    const free = availableGB ?? (totalGB === undefined ? await availableMemoryGB({ platform }) : null);
+    const pick = pickModel({ totalGB: totalGB ?? memoryGB(), availableGB: free, installed: status.installed });
     if (pick.use) {
       started.model = pick.use;
       say(`4/6 判定の AI は ${pick.use} です（この PC の中で動きます）。${pick.better ? `もっと合う ${pick.better}（約 ${modelSizeGB(pick.better)} GB）も入れられます。` : ''}`);
@@ -151,7 +153,7 @@ export async function runStart({
         } else say(`    入れませんでした。後で「ollama pull ${pick.recommend}」で入れられます。`);
       } else say(`4/6 この PC には ${pick.recommend}（約 ${size} GB）が合います。ターミナルで「ollama pull ${pick.recommend}」を動かしてください。`);
     }
-  } else say('4/6 判定の AI を使わずに起動します（写しとインストーラーだけを見分けます）。');
+  } else say('4/6 この Mac の AI を起動してください。AI が動くまで、見分けは始まりません。');
 
   // 5. The agent
   const build = createApp ?? (async () => (await import('./app.mjs')).createLettingGoApp());

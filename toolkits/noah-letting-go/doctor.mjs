@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { modelSizeGB, notLocalMessage, pickModel } from './record.mjs';
 import { pageImage, readExcerpt } from './extract.mjs';
-import { memoryGB, modelCapabilities, modelClient, ollamaStatus } from './model.mjs';
+import { availableMemoryGB, memoryGB, modelCapabilities, modelClient, ollamaStatus } from './model.mjs';
 import { spotlightFacts } from './scan.mjs';
 import { ensureState, stateDirectory, tmpDirectory } from './state.mjs';
 
@@ -38,13 +38,16 @@ export async function runDoctor({
   env = process.env,
   fetchImpl = fetch,
   exec,
-  totalGB = memoryGB(),
+  totalGB,
+  availableGB,
   nodeVersion = process.versions.node,
   samples = SAMPLES,
   dir = stateDirectory(env),
   askTimeoutMs = 40_000,
   clock = () => performance.now(),
 } = {}) {
+  const memory = totalGB ?? memoryGB();
+  const free = availableGB ?? (totalGB === undefined ? await availableMemoryGB({ platform, ...(exec ? { exec } : {}) }) : null);
   const rows = [];
   const add = (name, ok, detail) => rows.push({ name, ok, detail });
   const mac = platform === 'darwin';
@@ -52,14 +55,14 @@ export async function runDoctor({
 
   add('Node の版', Number(nodeVersion.split('.')[0]) >= 20, `${nodeVersion}（20 以上が要ります）`);
   add('OS', true, `${platform} ${release()}`);
-  add('メモリー', true, `${totalGB} GB`);
+  add('メモリー', true, `${memory} GB${free === null ? '' : `（今空いているのは ${free} GB）`}`);
   const status = await ollamaStatus({ env, fetchImpl });
   add('Ollama', status.running, status.running ? `動いています（${status.version}）` : '動いていません。https://ollama.com/download から入れて、起動してください');
   add('入っているモデル', status.running ? status.installed.length > 0 : false, status.installed.length ? status.installed.join('、') : 'ありません');
   // A model on Ollama's cloud would send the file out; it is named here and never used (277 J-1).
   const remote = status.remote ?? [];
   if (remote.length) add('クラウドの AI', true, `Ollama に、クラウドで動く AI が ${remote.length} 個あります（${remote.slice(0, 3).join('、')}）。この Agent は使いません。`);
-  const pick = pickModel({ totalGB, installed: status.installed });
+  const pick = pickModel({ totalGB: memory, availableGB: free, installed: status.installed });
   const capabilities = pick.use ? await modelCapabilities(pick.use, { env, fetchImpl }) : [];
   const vision = capabilities.includes('vision');
   add(

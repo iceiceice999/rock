@@ -92,6 +92,39 @@ export async function appendDecision(entry, { dir = stateDirectory() } = {}) {
   await appendPrivateLine(join(dir, 'decisions.jsonl'), entry);
 }
 
+/**
+ * The person's latest word on each file: Map(item id -> decision row). A file
+ * the person kept is not shown as a candidate again (W-noah-letting-go-7).
+ */
+export async function keptFiles({ dir = stateDirectory() } = {}) {
+  const latest = new Map();
+  for (const row of await readLines(join(dir, 'decisions.jsonl'))) if (typeof row?.id === 'string') latest.set(row.id, row);
+  return [...latest.values()].filter((row) => row.decision === 'keep');
+}
+
+/**
+ * The files an unfinished round already looked at, for the same folders.
+ * One look has an upper limit; the files over it wait for the next look.
+ */
+function roundPath(dir, roots) {
+  return join(dir, 'rounds', `${createHash('sha256').update([...roots].sort().join('\n')).digest('hex').slice(0, 24)}.json`);
+}
+export function roundKey(file) {
+  return createHash('sha256').update(`${file.path}|${file.size}|${file.mtimeMs}`).digest('hex').slice(0, 24);
+}
+export async function loadRound(roots, { dir = stateDirectory() } = {}) {
+  try {
+    const value = JSON.parse(await readFile(roundPath(dir, roots), 'utf8'));
+    return new Set(Array.isArray(value?.seen) ? value.seen : []);
+  } catch {
+    return new Set();
+  }
+}
+export async function saveRound(roots, seen, { dir = stateDirectory() } = {}) {
+  await ensureState(dir, 'rounds');
+  await writePrivate(roundPath(dir, roots), { seen: [...seen] });
+}
+
 /** The work folder for pictures (extract.mjs pageImage). */
 export function tmpDirectory(dir = stateDirectory()) {
   return join(dir, 'tmp');

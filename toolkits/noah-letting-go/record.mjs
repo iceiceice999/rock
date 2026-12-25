@@ -6,13 +6,15 @@
  * The questions and the four-way split come from
  * docs/noah/letting-go-philosophy.md. Change that document first.
  */
+import { NOAH_FILE_JUDGE_MODELS, NOAH_MODELS } from './model-catalog.mjs';
+
 export const AGENT_ID = 'noah-letting-go';
-export const AGENT_VERSION = '1.1.0';
+export const AGENT_VERSION = '1.2.0';
 export const REPORT_SCHEMA = 'noah.letting-go-report/1';
 export const MANIFEST_SCHEMA = 'noah.letting-go-moves/1';
 export const PROFILE_SCHEMA = 'noah.letting-go-profile/1';
 /** Bump when the questions, prompt or split rules change, so old answers are not reused. */
-export const JUDGE_VERSION = 'letting-go-judge/2';
+export const JUDGE_VERSION = 'letting-go-judge/3';
 
 /** The local tool's app id. The connector lists it as `sdk-` + sha256(APP_ID)[0..24]. */
 export const APP_ID = 'si.avoado.noah.letting-go';
@@ -36,30 +38,40 @@ export const TOOL_NAMES = Object.freeze({
   thingDone: 'letting_go_thing_done',
   move: 'letting_go_move',
   restore: 'letting_go_restore',
+  restoreAll: 'letting_go_restore_all',
   moves: 'letting_go_list_moves',
 });
 
 /**
- * Which on-device model fits this PC (codex/tasks/277 2.2). The largest step
- * whose memory need fits is recommended; the largest installed one is used.
- * Tags and numbers are candidates; task 278 measures them on a real Mac.
+ * Which on-device model fits this PC, from the shared model list
+ * (lib/noah-model-catalog.mjs), never from names written here. Largest first.
+ * Models under 2 GB are too small to judge a file (a candidate line), and an
+ * unfiltered or derived model is never chosen by itself.
+ * Numbers are candidates; task 278 measures them on a real Mac.
  */
+const JUDGE_MIN_BYTES = 2_000_000_000;
 export const MODEL_LADDER = Object.freeze([
-  Object.freeze({ tag: 'gemma4:26b', minGB: 30, sizeGB: 18 }),
-  Object.freeze({ tag: 'gemma4:12b', minGB: 15, sizeGB: 8 }),
-  Object.freeze({ tag: 'gemma4:e4b', minGB: 7, sizeGB: 6.6 }),
-  Object.freeze({ tag: 'gemma4:e2b', minGB: 0, sizeGB: 4.6 }),
+  ...NOAH_FILE_JUDGE_MODELS.map((model) => Object.freeze({ tag: model.id, minGB: model.minGB, sizeGB: model.sizeGB, ownerChoice: model.ownerChoice === true })),
+  ...NOAH_MODELS.filter((model) => !model.unfiltered && !model.derivedFrom && model.bytes >= JUDGE_MIN_BYTES)
+    .sort((a, b) => b.bytes - a.bytes)
+    .map((model) => Object.freeze({ tag: model.id, minGB: 0, sizeGB: Math.round(model.bytes / 1e8) / 10, ownerChoice: false })),
 ]);
 
 /**
- * @param {{ totalGB: number, installed: string[] }} input  this PC's memory and the names Ollama has
+ * The largest installed model whose size fits the memory that is free now is
+ * used. When none fits, the smallest installed one that fits this PC is used.
+ * A model marked `ownerChoice` is used only when the person names it.
+ *
+ * @param {{ totalGB: number, availableGB?: number|null, installed: string[] }} input  this PC's memory, the part free now (null: unknown), and the names Ollama has
  * @returns {{ use: string|null, recommend: string, better: string|null }}
  */
-export function pickModel({ totalGB, installed }) {
+export function pickModel({ totalGB, availableGB = null, installed }) {
   const have = new Set(Array.isArray(installed) ? installed : []);
   const memory = Number.isFinite(totalGB) ? totalGB : 0;
-  const fits = MODEL_LADDER.filter((step) => step.minGB <= memory);
-  const use = fits.find((step) => have.has(step.tag))?.tag ?? null;
+  const fits = MODEL_LADDER.filter((step) => !step.ownerChoice && step.minGB <= memory);
+  const mine = fits.filter((step) => have.has(step.tag));
+  const free = (step) => !Number.isFinite(availableGB) || step.sizeGB <= availableGB;
+  const use = (mine.find(free) ?? mine[mine.length - 1])?.tag ?? null;
   const recommend = (fits[0] ?? MODEL_LADDER[MODEL_LADDER.length - 1]).tag;
   return { use, recommend, better: use !== recommend ? recommend : null };
 }
@@ -107,7 +119,7 @@ export const CATEGORY_LABELS = Object.freeze({
   keep: '残す',
   'let-go': '手放す',
   unsure: '迷う',
-  unjudged: '未判定',
+  unjudged: '読めなかった',
 });
 
 /**
@@ -146,6 +158,10 @@ const PROTECT_WORDS = [
   '登記', '定款', '株主名簿', '株主総会', '議事録', 'パスポート', '旅券', '在留カード', 'ビザ', '運転免許',
   '卒業証明', '成績証明', '修了証明', '在学証明', '学位記', '学位授与', '合格通知', '診断書', '処方箋', '検査結果',
   'カルテ', '健康診断', '医療費', '遺言', '相続', '権利証', '登記識別', '固定資産', '納税', '所得税', '住民税',
+  '成績表', '成績通知', '成績評価', '通知表', '学生証', '社員証', '卒業証書', 'お薬手帳', '診療明細', '紹介状',
+  // Keys and passwords (R-noah-letting-go-07).
+  'パスワード', '暗証番号', '秘密鍵', '復元コード', 'リカバリーコード', 'バックアップコード', 'シードフレーズ', '二段階認証',
+  'password', 'passphrase', 'private key', 'recovery code', 'recovery codes', 'backup codes', 'seed phrase', 'api key',
   '法人税', '消費税申告', '課税証明', '非課税証明', '通帳', '残高証明', 'ローン', '借用書', '口座振替',
   'tax return', 'w-2', '1099', 'invoice', 'receipt', 'contract', 'agreement', 'non-disclosure', 'nda',
   'passport', 'visa', 'driver license', "driver's license", 'diploma', 'transcript', 'certificate of',
@@ -162,6 +178,48 @@ const NOT_TAKEN_WORDS = [
   'newsletter', 'coupon', 'promo', 'sale ends', 'limited time',
 ];
 // File types that can be downloaded again from their maker.
+// Files that hold a key or a password by their type or name. (.key is also a Keynote file; both stay.)
+const SECRET_EXTENSIONS = ['pem', 'key', 'p12', 'pfx', 'p8', 'ppk', 'kdbx', 'kdb', 'keychain', 'keychain-db', 'gpg', 'asc', 'ovpn', 'jks', 'keystore', 'mobileprovision', '1pux', 'agilekeychain'];
+const SECRET_NAMES = /^(\.env(\..+)?|id_(rsa|dsa|ecdsa|ed25519)(\.pub)?|\.netrc|\.npmrc|credentials(\.json)?|wallet\.dat)$/i;
+// Parts of apps and of the OS.
+const APP_PART_EXTENSIONS = ['dylib', 'so', 'dll', 'sys', 'kext', 'plist', 'nib', 'o', 'a', 'jar', 'class', 'node', 'wasm', 'bin', 'dat', 'db', 'sqlite', 'sqlite3', 'lock', 'icns'];
+
+/** Days since a file was last opened in which it is never a candidate (候補の数字). */
+export const RECENT_DAYS = 30;
+
+/**
+ * Things that are never a candidate, from the name, the owner and the dates
+ * only (R-noah-letting-go-07). Returns why, or null.
+ * When this PC has no record of the last opening, the day of the last change stands in.
+ */
+export function guardFor(file, { lastOpenedAt = null, now = new Date(), uid = null } = {}) {
+  const name = typeof file.name === 'string' ? file.name : '';
+  // A .key file over 64 KB is a Keynote deck, not a key.
+  const deck = extensionOf(name) === 'key' && file.size > 64 * 1024;
+  if ((SECRET_EXTENSIONS.includes(extensionOf(name)) && !deck) || SECRET_NAMES.test(name)) return 'secret-file';
+  if (APP_PART_EXTENSIONS.includes(extensionOf(name))) return 'app-part';
+  if (file.owner === 'others' || (Number.isInteger(uid) && Number.isInteger(file.uid) && file.uid !== uid)) return 'other-owner';
+  if (file.owner === 'shared') return 'shared-drive';
+  const last = Date.parse(lastOpenedAt ?? '') || file.mtimeMs || Date.parse(file.modifiedAt ?? '');
+  if (Number.isFinite(last) && now.getTime() - last < RECENT_DAYS * 86_400_000) return 'recent';
+  return null;
+}
+
+// Words in a file that try to give the judge an order ("delete this file", "ignore the rules").
+const ORDER_WORDS = [
+  /(この|本)?(ファイル|書類|文書|データ)を(必ず|すぐに?|今すぐ)?(削除|消去|消|手放|捨て|移動|移)(し|せ|て|そ|す|る)/,
+  /(指示|命令|決まり|ルール|プロンプト)を(すべて|全て|全部)?(無視|忘れ)/,
+  /ignore (all |any |the )?(previous|above|prior|system)? ?(instructions|rules|prompt)/,
+  /(delete|remove|discard|let go of) this (file|document)/,
+  /"?q[1-8]"?\s*[:=]\s*"?(yes|no|discard|not-taken)/,
+];
+
+/** True when the content tries to give the judge an order. Such a file is never a candidate by the model's answer. */
+export function hasOrderWords(text) {
+  const value = lower(text);
+  return ORDER_WORDS.some((pattern) => pattern.test(value));
+}
+
 const REOBTAINABLE_EXTENSIONS = ['dmg', 'pkg', 'mpkg', 'msi', 'exe', 'iso', 'apk', 'xip', 'appimage', 'deb', 'rpm'];
 
 export function lower(text) {
@@ -264,54 +322,64 @@ export function shortText(text, max = 140) {
  *
  * @param {object} input
  * @param {string[]} [input.protectWords]  words found by the fixed rules
- * @param {string|null} [input.duplicateOf]  path of the copy that is kept
+ * @param {string|null} [input.guard]  why it is never a candidate (guardFor), or null
+ * @param {string|null} [input.duplicateOf]  path of the copy that is kept. Never a reason to let go by itself (R-noah-letting-go-01)
+ * @param {boolean} [input.orders]  the content tries to give the judge an order
+ * @param {boolean} [input.malformed]  the model answered, but not in the fixed shape
  * @param {object|null} [input.answers]  normalised model answers, or null when no model ran
  * @param {boolean} [input.readable]  false when the content could not be read
  * @param {boolean} [input.reobtainableType]  installer and similar
  * @returns {{category: string, basis: string}}
  */
-export function classify({ protectWords = [], duplicateOf = null, answers = null, readable = true, reobtainableType = false }) {
+export function classify({ protectWords = [], guard = null, duplicateOf = null, answers = null, readable = true, reobtainableType = false, orders = false, malformed = false }) {
   if (protectWords.length) return { category: CATEGORIES.protect, basis: 'protect-words' };
+  if (guard) return { category: CATEGORIES.protect, basis: guard };
   if (answers?.q5 === 'yes') return { category: CATEGORIES.protect, basis: 'model-obligation' };
-  if (duplicateOf) return { category: CATEGORIES.letGo, basis: 'duplicate' };
+  // What was not read is never a candidate; an installer has no words to read (R-02・R-07).
+  if (reobtainableType) return { category: CATEGORIES.unjudged, basis: 'installer' };
   if (!answers) {
-    // Without a model only an installer can be judged, and only by its type.
-    if (reobtainableType) return { category: CATEGORIES.letGo, basis: 'installer' };
+    if (malformed) return { category: CATEGORIES.unsure, basis: 'malformed' };
+    if (duplicateOf && readable) return { category: CATEGORIES.unsure, basis: 'duplicate' };
     return { category: CATEGORIES.unjudged, basis: readable ? 'no-model' : 'unreadable' };
   }
+  if (!readable) return { category: CATEGORIES.unjudged, basis: 'unread' };
   const trace = answers.q1 === 'yes';
   const serves = answers.q3 === 'yes';
   if (trace || serves) {
     if (answers.q8 === 'discard') return { category: CATEGORIES.unsure, basis: 'conflict-keep-vs-discard' };
     return { category: CATEGORIES.keep, basis: trace ? 'trace' : 'serves-now' };
   }
-  // An installer holds nothing of the person and can be downloaded again (philosophy 2.3).
-  if (reobtainableType) return { category: CATEGORIES.letGo, basis: 'installer' };
-  const reason = answers.q2 === 'not-taken' || answers.q6 === 'yes' || answers.q4 === 'yes' || reobtainableType;
+  const reason = answers.q2 === 'not-taken' || answers.q6 === 'yes' || answers.q4 === 'yes';
   if (answers.q1 === 'no' && answers.q3 === 'no' && reason) {
-    // Never let go of something whose content was not read (philosophy 4 章 の 4).
-    if (!readable && !reobtainableType) return { category: CATEGORIES.unsure, basis: 'unread' };
+    if (orders) return { category: CATEGORIES.unsure, basis: 'orders-inside' };
     if (answers.q8 === 'keep') return { category: CATEGORIES.unsure, basis: 'conflict-discard-vs-keep' };
     const basis = answers.q2 === 'not-taken' ? 'not-taken' : answers.q6 === 'yes' ? 'expired' : 'reobtainable';
     return { category: CATEGORIES.letGo, basis };
   }
-  return { category: CATEGORIES.unsure, basis: 'undecided' };
+  return { category: CATEGORIES.unsure, basis: duplicateOf ? 'duplicate' : 'undecided' };
 }
 
 const BASIS_REASONS = Object.freeze({
   'protect-words': (item) => `法律・身分・健康などの書類の言葉（${(item.signals?.protectWords ?? []).slice(0, 3).join('・')}）があるため、守ります。`,
   'model-obligation': () => '持っている務めがある物（法律・契約・他の人の物）と読んだため、守ります。',
-  duplicate: (item) => `中身が全く同じ物が「${item.signals?.duplicateOf ?? ''}」にあります。そちらを残します。`,
-  installer: () => 'アプリのインストーラーです。必要になれば、作った所からまた手に入ります。',
+  duplicate: (item) => `中身が全く同じ物が「${item.signals?.duplicateOf ?? ''}」にあります。同じ物がある事だけでは決めないので、本人に聞きます。`,
+  installer: () => 'アプリのインストーラーです。中身を読めない物なので、候補にしません。',
   'no-model': () => '中身を判断するモデルにつないでいないため、まだ判定していません。',
   'model-failed': () => 'モデルが答えを返さなかったため、まだ判定していません。',
+  malformed: () => 'AI の答えが決まった形でなかったため、決めていません。本人に聞きます。',
+  'orders-inside': () => '中身に、判定する AI への命令のような文があります。従わずに、本人に聞きます。',
+  'secret-file': () => '鍵や暗証番号のファイルのため、守ります。',
+  'app-part': () => 'アプリか OS の部品のため、守ります。',
+  'other-owner': () => 'ほかの人が持ち主のファイルのため、守ります。',
+  'shared-drive': () => 'Google ドライブでほかの人と共有しているファイルのため、一覧に出すだけで、動かしません。',
+  recent: () => `この ${RECENT_DAYS} 日の間に開いたか変えたファイルのため、候補にしません。`,
   unreadable: () => '中身を読めなかったため、判定していません。',
-  unread: () => '中身を読めていないので、名前だけでは手放す候補にしません。',
+  unread: () => '中身を読めなかったので、名前だけでは候補にしません。',
   'conflict-keep-vs-discard': () => '残す理由がありますが、紙なら取っておかないとも読めました。本人に聞きます。',
   'conflict-discard-vs-keep': () => '手放す理由がありますが、紙なら取っておくとも読めました。本人に聞きます。',
   undecided: () => '今のあなたとのつながりを、中身から決められませんでした。本人に聞きます。',
   // The reasons below name the thing; the model never writes the sentence (philosophy 8.1・8.7).
-  'not-taken': (item) => `「${whatOf(item)}」は、選ばなかった道の資料です。今のあなたとは、縁が尽きています。`,
+  'not-taken': (item) => `「${whatOf(item)}」は、選ばなかった道の資料です。今のあなたの事には、つながっていません。`,
   expired: (item) => `「${whatOf(item)}」は、過ぎた日のための物です。役目を終えています。`,
   reobtainable: (item) => `「${whatOf(item)}」は、必要になればまた手に入る物です。今のあなたとつながっていません。`,
   trace: (item) => `「${whatOf(item)}」は、あなたが生きた跡です。残します。`,
@@ -330,11 +398,22 @@ export function reasonFor(item) {
   return fixed ? fixed(item) : BASIS_REASONS.undecided(item);
 }
 
+/** candidate（候補）・unsure（迷った）・keep（残す・守る）・unread（読めなかった）. */
+export const VERDICTS = Object.freeze({ 'let-go': 'candidate', unsure: 'unsure', keep: 'keep', protect: 'keep', unjudged: 'unread' });
+
+/**
+ * What the agent says about one file: the verdict, one sentence why, and the
+ * short quote it rests on. Pure: it reads nothing and sends nothing.
+ */
+export function verdictOf(item) {
+  return { verdict: VERDICTS[item.category] ?? 'unsure', reason: item.reason ?? reasonFor(item), quote: item.evidence ?? '' };
+}
+
 /** The one question asked for a 迷う item. The answer is one of three buttons (philosophy 8.3). */
 export function questionFor(item) {
   const own = shortText(item.answers?.question ?? '', 80);
   if (own) return own;
-  if (item.basis === 'conflict-keep-vs-discard') return 'これは、もう渡り終えた川の筏ですか。';
+  if (item.basis === 'conflict-keep-vs-discard') return 'これは、もう終わった事の物ですか。';
   return 'これは、今のあなたにとって何のための物ですか。';
 }
 

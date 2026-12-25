@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BULK_MOVE_THRESHOLD, CATEGORIES, QUESTIONS } from '@/toolkits/noah-letting-go/record.mjs';
 import type { Bundle, Counts, Item } from './noah-letting-go-types';
-import { day } from './noah-letting-go-types';
+import { day, sizeText } from './noah-letting-go-types';
 import styles from './noah-project-detail.module.css';
 import plain from './noah-detail-plain.module.css';
 import overview from './noah-detail-overview.module.css';
@@ -24,6 +24,7 @@ type Props = {
   bundles: Bundle[];
   bundleCount: number;
   cloudOnlyCount: number;
+  cloudOnlyBytes: number;
   unchosen: string[];
   bulkUnderstood: boolean;
   pendingOpen: boolean;
@@ -33,6 +34,7 @@ type Props = {
   onReveal: (id: string) => void;
   onPreview: (id: string) => Promise<string | null>;
   onPrepareMove: () => void;
+  onDownloadCloud: () => void;
 };
 
 /** A small picture of the first page, asked for once when the row comes into view (G-6, E-3). */
@@ -75,7 +77,7 @@ function Row({ item, props, chosen }: { item: Item; props: Props; chosen: boolea
       <div className={own.body}>
         {item.category === CATEGORIES.letGo ? (
           <label className={shared.choice}>
-            <input type="checkbox" checked={chosen} disabled={!ready} onChange={(event) => props.onToggle(item.id, event.target.checked)} />
+            <input type="checkbox" checked={chosen && !item.fixed} disabled={!ready || item.fixed} onChange={(event) => props.onToggle(item.id, event.target.checked)} />
             <span className={own.name}>{item.what || item.name}</span>
           </label>
         ) : (
@@ -87,6 +89,7 @@ function Row({ item, props, chosen }: { item: Item; props: Props; chosen: boolea
           {item.cloudOnly ? ' · 雲の上だけ（開いていません）' : ''}
         </span>
         <span>{item.reason}</span>
+        {item.fixed && <span className={own.question}>Google ドライブの持ち主と共有を確かめられないので、一覧に出すだけで、移しません。</span>}
         {item.evidence && <span className={own.path}>決め手:「{item.evidence}」</span>}
         {item.category === CATEGORIES.unsure && !item.later && (
           <>
@@ -100,7 +103,7 @@ function Row({ item, props, chosen }: { item: Item; props: Props; chosen: boolea
         <div className={shared.actions}>
           {item.category === CATEGORIES.letGo && (
             <button type="button" className={`${overview.starterAction} ${shared.secondary}`} disabled={disabled} onClick={() => props.onDecide(item.id, 'keep')}>
-              やっぱり残す
+              残す
             </button>
           )}
           {item.category === CATEGORIES.unsure && !item.later && (
@@ -115,6 +118,11 @@ function Row({ item, props, chosen }: { item: Item; props: Props; chosen: boolea
                 まだ決めない
               </button>
             </>
+          )}
+          {item.category === CATEGORIES.unjudged && (
+            <button type="button" className={`${overview.starterAction} ${shared.secondary}`} disabled={disabled} onClick={() => props.onDecide(item.id, 'keep')}>
+              残す
+            </button>
           )}
           {item.category === CATEGORIES.keep && (
             <button type="button" className={`${overview.starterAction} ${shared.secondary}`} disabled={disabled} onClick={() => props.onDecide(item.id, 'let-go')}>
@@ -154,25 +162,24 @@ function Group({ title, items, props, open = false }: { title: string; items: It
   );
 }
 
-/** The results, in the order 手放す → 迷う → 今のあなたとつながっている物 → 未判定 (G-6). No sizes or freed GB (philosophy 8.4). */
+/** The results in three groups: 候補・迷った・読めなかった (W-noah-letting-go-7). What stays is only counted below them. No freed GB (philosophy 8.4). */
 export function LettingGoResults(props: Props) {
   const { items, counts } = props;
   const of = (category: string) => items.filter((item) => item.category === category);
   const unsure = of(CATEGORIES.unsure);
   const letGo = of(CATEGORIES.letGo);
   const unchosen = new Set(props.unchosen);
-  const chosenCount = letGo.filter((item) => !unchosen.has(item.id)).length;
+  const chosenCount = letGo.filter((item) => !item.fixed && !unchosen.has(item.id)).length;
   const ready = Boolean(props.reportId) && !props.running;
   return (
     <section className={plain.section} aria-label="見分けた結果">
       <h2>3. 見分けた結果</h2>
       {counts && (
         <ul className={own.summary}>
-          <li data-category="let-go"><strong>{counts['let-go']}</strong> 手放す</li>
-          <li data-category="unsure"><strong>{counts.unsure}</strong> 迷う</li>
-          <li data-category="keep"><strong>{counts.keep}</strong> 残す</li>
-          <li data-category="protect"><strong>{counts.protect}</strong> 守る</li>
-          <li data-category="unjudged"><strong>{counts.unjudged}</strong> 未判定</li>
+          <li data-category="let-go"><strong>{counts['let-go']}</strong> 候補</li>
+          <li data-category="unsure"><strong>{counts.unsure}</strong> 迷った</li>
+          <li data-category="unjudged"><strong>{counts.unjudged}</strong> 読めなかった</li>
+          <li data-category="keep"><strong>{counts.keep + counts.protect}</strong> そのまま残す</li>
         </ul>
       )}
       {!ready && items.length > 0 && <p className={styles.muted}>決める・Finder で見る・移すは、見分けが終わるか、止めた後にできます。</p>}
@@ -189,14 +196,21 @@ export function LettingGoResults(props: Props) {
         </details>
       )}
       {props.cloudOnlyCount > 0 && (
-        <p className={own.question}>雲の上だけにある {props.cloudOnlyCount} 件は開いていません。見分けたい時は、Finder でそのフォルダを右クリックして「今すぐダウンロード」を選んでから、もう一度見てください。</p>
+        <p className={own.question}>雲の上だけにある {props.cloudOnlyCount} 件（{sizeText(props.cloudOnlyBytes)}）は、まだ PC に落ちていないので、開いていません。</p>
       )}
-      <Group title="手放す" items={letGo} props={props} open />
-      <Group title="迷う" items={unsure.filter((item) => !item.later)} props={props} open />
-      <Group title="まだ決めない" items={unsure.filter((item) => item.later)} props={props} />
-      <Group title="今のあなたとつながっている物 · 残す" items={of(CATEGORIES.keep)} props={props} />
-      <Group title="今のあなたとつながっている物 · 守る" items={of(CATEGORIES.protect)} props={props} />
-      <Group title="未判定" items={of(CATEGORIES.unjudged)} props={props} />
+      {props.cloudOnlyCount > 0 && (
+        <div className={shared.actions}>
+          <button type="button" className={`${overview.starterAction} ${shared.secondary}`} disabled={props.busy || props.pendingOpen || props.running} onClick={props.onDownloadCloud}>
+            この {props.cloudOnlyCount} 件を落として、もう一度見分ける
+          </button>
+        </div>
+      )}
+      <Group title="候補" items={letGo} props={props} open />
+      <Group title="迷った" items={unsure.filter((item) => !item.later)} props={props} open />
+      <Group title="読めなかった" items={of(CATEGORIES.unjudged)} props={props} />
+      <Group title="迷った · まだ決めない" items={unsure.filter((item) => item.later)} props={props} />
+      <Group title="そのまま残す物" items={of(CATEGORIES.keep)} props={props} />
+      <Group title="動かさない物（書類・鍵・最近開いた物など）" items={of(CATEGORIES.protect)} props={props} />
       {letGo.length > 0 && (
         <div className={shared.actions}>
           {chosenCount > BULK_MOVE_THRESHOLD && (
@@ -218,7 +232,7 @@ export function LettingGoResults(props: Props) {
           ))}
         </ol>
         <p className={styles.muted}>
-          法律・身分・健康・他の人の物は、AI が何と言っても「守る」にします。中身を読めていない物は、名前だけで「手放す」にしません。迷った物は、あなたが決めます。判定の AI: {props.modelSpec ?? 'なし'}（この PC の中）。
+          法律・身分・健康・他の人の物は、AI が何と言っても「守る」にします。中身を読めなかった物は、候補に入れません。大きさ・日付・同じ物がある事だけでも、候補にしません。迷った物は、あなたが決めます。判定の AI: {props.modelSpec ?? 'なし'}（この PC の中）。
         </p>
       </details>
     </section>

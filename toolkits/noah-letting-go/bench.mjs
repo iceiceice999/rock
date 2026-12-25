@@ -39,7 +39,7 @@ export async function runBench({ data, client, clock = () => performance.now(), 
     const started = clock();
     const answer = needsModel ? await askQuestions(client, subject, card, today, { decisions: [] }) : null;
     const seconds = needsModel ? (clock() - started) / 1000 : null;
-    const item = makeItem(subject, { answer: answer && !answer.error ? answer : null, needsModel, client });
+    const item = makeItem(subject, { answer: answer && !answer.error ? answer : null, needsModel, client, malformed: needsModel && answer === null });
     const result = {
       id: example.id,
       category: item.category,

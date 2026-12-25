@@ -3,10 +3,10 @@
  * list of moved batches, and back. Nothing is ever deleted.
  */
 import { TOOL_NAMES } from '../record.mjs';
-import { listMoves, moveToCandidates, restoreBatch } from '../move.mjs';
+import { listMoves, moveToCandidates, restoreAll, restoreBatch } from '../move.mjs';
 import { checkFolders, expandHome, foldersSchema, outputSchema, price } from '../places.mjs';
 
-export function addMoveTools(sky, { dir, folderOptions }) {
+export function addMoveTools(sky, { dir, folderOptions, options = {} }) {
   return sky
     .tool({
       name: TOOL_NAMES.move,
@@ -27,7 +27,7 @@ export function addMoveTools(sky, { dir, folderOptions }) {
       permissions: ['move_files'],
       price,
       timeoutSeconds: 55,
-      handler: (args) => moveToCandidates({ reportId: args.reportId, itemIds: args.itemIds, confirmation: args.confirmation, dir }),
+      handler: (args) => moveToCandidates({ reportId: args.reportId, itemIds: args.itemIds, confirmation: args.confirmation, dir, ...(options.owners ? { owners: options.owners } : {}) }),
     })
     .tool({
       name: TOOL_NAMES.moves,
@@ -39,7 +39,7 @@ export function addMoveTools(sky, { dir, folderOptions }) {
       permissions: ['read_files'],
       price,
       timeoutSeconds: 30,
-      handler: (args) => checkFolders(args.folders, folderOptions) ?? listMoves({ roots: args.folders.map((path) => expandHome(path, folderOptions.home)) }),
+      handler: (args) => checkFolders(args.folders, folderOptions) ?? listMoves({ roots: args.folders.map((path) => expandHome(path, folderOptions.home)), dir }),
     })
     .tool({
       name: TOOL_NAMES.restore,
@@ -56,6 +56,18 @@ export function addMoveTools(sky, { dir, folderOptions }) {
       permissions: ['move_files'],
       price,
       timeoutSeconds: 55,
-      handler: (args) => checkFolders([args.folder], folderOptions) ?? restoreBatch({ root: expandHome(args.folder, folderOptions.home), batch: args.batch, itemIds: args.itemIds }),
+      handler: (args) => checkFolders([args.folder], folderOptions) ?? restoreBatch({ root: expandHome(args.folder, folderOptions.home), batch: args.batch, itemIds: args.itemIds, dir }),
+    })
+    .tool({
+      name: TOOL_NAMES.restoreAll,
+      title: '全部戻す',
+      description: '見たフォルダの「_手放す候補」にある物を、全部、元の場所へ戻します。元の場所に別の物がある時は、上書きせずに知らせます。',
+      inputSchema: { type: 'object', properties: { folders: foldersSchema }, required: ['folders'], additionalProperties: false },
+      outputSchema,
+      sideEffects: ['local_write'],
+      permissions: ['move_files'],
+      price,
+      timeoutSeconds: 55,
+      handler: (args) => checkFolders(args.folders, folderOptions) ?? restoreAll({ roots: args.folders.map((path) => expandHome(path, folderOptions.home)), dir }),
     });
 }

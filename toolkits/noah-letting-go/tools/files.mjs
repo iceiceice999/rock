@@ -8,6 +8,8 @@ import { loadProfile, loadReport, reportPage, saveProfile } from '../judge.mjs';
 import { DEFAULT_MODEL, modelClient } from '../model.mjs';
 import { checkFolders, expandHome, foldersSchema, outputSchema, price, usualPlaces } from '../places.mjs';
 import { doctorText, runDoctor } from '../doctor.mjs';
+import { BUSY_MESSAGE, takeLock } from '../lock.mjs';
+import { DEFAULT_LIMITS } from '../scan.mjs';
 
 /**
  * The person-facing words when no model can be used (277 D-3, G-4, J-1, K-1).
@@ -20,10 +22,15 @@ export function modelProblem(error) {
   const sizeGB = error?.sizeGB ?? modelSizeGB(recommend);
   const fit = !recommend ? '' : Number.isFinite(sizeGB) ? `この PC には ${recommend}（約 ${sizeGB} GB）が合います。` : `選んだ AI は ${recommend} です。`;
   if (error?.code === 'OLLAMA_NOT_RUNNING')
-    return { status: 'ollama-not-running', writes: 'none', recommend, sizeGB: sizeGB ?? null, message: `判定の AI を動かす Ollama が動いていないか、答えません。${fit}Ollama を起動するか、「Noah 手放す物を見分ける.command」を開き直してください。` };
+    return { status: 'ollama-not-running', writes: 'none', recommend, sizeGB: sizeGB ?? null, message: `この Mac の AI を起動してください。判定の AI を動かす Ollama が動いていないか、答えません。${fit}Ollama を起動するか、「Noah 手放す物を見分ける.command」を開き直してください。` };
   if (error?.code === 'MODEL_MISSING')
     return { status: 'model-missing', writes: 'none', recommend, sizeGB: sizeGB ?? null, message: `${Number.isFinite(sizeGB) || !recommend ? fit : `選んだ AI（${recommend}）は、この PC の Ollama に入っていません。`}ターミナルで「ollama pull ${recommend}」を動かすか、「Noah 手放す物を見分ける.command」を開き直してください。` };
   return { status: 'model-not-allowed', writes: 'none', message: String(error?.message ?? error).slice(0, 120) };
+}
+
+/** 部屋の物の写真は、パソコンの中の物の受入が通った後に開ける（R-noah-letting-go-06）。既定は閉じている。 */
+export function thingsOpen(options = {}, env = process.env) {
+  return options.things ?? env.NOAH_LETTING_GO_THINGS === '1';
 }
 
 export function addFileTools(sky, { dir, folderOptions, options, jobs }) {
@@ -55,7 +62,7 @@ export function addFileTools(sky, { dir, folderOptions, options, jobs }) {
       timeoutSeconds: 10,
       handler: async () => {
         const places = await usualPlaces(folderOptions);
-        return { status: 'listed', writes: 'none', message: `見られる場所は ${places.length} か所です。`, places };
+        return { status: 'listed', writes: 'none', message: `見られる場所は ${places.length} か所です。`, places, features: { things: thingsOpen(options) } };
       },
     })
     .tool({
@@ -76,13 +83,14 @@ export function addFileTools(sky, { dir, folderOptions, options, jobs }) {
     .tool({
       name: TOOL_NAMES.scan,
       title: 'いらない物を見分ける',
-      description: '選んだフォルダのファイルを読み、手放す・迷う・残す・守るに分ける見分けを、裏で始めます。ファイルは動かしません。雲の上だけにあるファイルは開きません。結果は「見分けの進み具合」で、来た順に読みます。',
+      description: '選んだフォルダのファイルを読み、手放す・迷う・残す・守るに分ける見分けを、裏で始めます。ファイルは動かしません。雲の上だけにあるファイルは、本人が選んだ時だけ落として読みます。1 回に 2,000 件まで見て、残りは次の回に見ます。結果は「見分けの進み具合」で、来た順に読みます。',
       inputSchema: {
         type: 'object',
         properties: {
           folders: foldersSchema,
           model: { type: 'string', description: `判定に使う AI。既定は "${DEFAULT_MODEL}"（この PC に合う物を、この PC の中の Ollama から選ぶ）。"ollama:<名前>" で指定。"none" で決まった処理だけ` },
-          maxFiles: { type: 'integer', minimum: 1, maximum: 20000 },
+          maxFiles: { type: 'integer', minimum: 1, maximum: DEFAULT_LIMITS.maxFiles },
+          downloadCloud: { type: 'boolean', description: '雲の上だけにあるファイルも、落として読む。本人が選んだ時だけ true' },
         },
         required: ['folders'],
         additionalProperties: false,
@@ -102,10 +110,14 @@ export function addFileTools(sky, { dir, folderOptions, options, jobs }) {
         } catch (error) {
           return modelProblem(error);
         }
+        const release = await takeLock({ dir });
+        if (!release) return { status: 'already-running', writes: 'none', message: BUSY_MESSAGE };
         const { jobId } = jobs.start({
           roots: args.folders.map((path) => expandHome(path, folderOptions.home)),
           client,
-          limits: { maxFiles: args.maxFiles ?? 5000, maxDepth: 12, hashMaxBytes: 2 * 1024 ** 3 },
+          limits: { ...DEFAULT_LIMITS, maxFiles: args.maxFiles ?? DEFAULT_LIMITS.maxFiles },
+          downloadCloud: args.downloadCloud === true,
+          release,
           deps: options.deps,
           now: options.now,
           platform: folderOptions.platform,
