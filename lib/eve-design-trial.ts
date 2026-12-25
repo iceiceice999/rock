@@ -87,7 +87,7 @@ export function checkDesign(goal: TrialGoal, plan: TrialPlan): TrialCheck {
 // 実行環境が出す英語の失敗文は、返答の一部を含む事がある。控えには残さない。
 export function trialReason(message: unknown, goal: string) {
   const text = String(message);
-  return !text || /^[A-Za-z]+ [a-z]|is not valid JSON/u.test(text) || text.includes(goal)
+  return !text || /^[A-Za-z]+ [a-z]/u.test(text) || text.includes('is not valid JSON') || text.includes(goal)
     ? 'モデルの応答を確認できませんでした。' : text.slice(0, 200);
 }
 
