@@ -70,3 +70,90 @@ with tempfile.TemporaryDirectory() as directory:
         assert b'LOCAL PULL\n' in peer.sent
         assert b'LOCAL ACK a1234567 1\n' in peer.sent
     assert len(list(eve.ROOT.rglob('*.json'))) == 1
+
+
+# Editing the last result: every version stays, ten edits at most, and only the number survives a reconnect.
+import json
+import subprocess
+import last_result
+
+calls = []
+
+
+def fake_run(args, input=None, **options):
+    data = json.loads(input)
+    script = Path(args[-1]).name
+    calls.append((script, data))
+    if script == "focus-cli.mjs":
+        reply = None
+    elif script == "eve-code.mjs":
+        assert isinstance(data["previous"], str)
+        reply = dict(task="code", model="local", content=f"<html>{len(calls)}</html>")
+    elif data["previous"]["edits"] >= 10:
+        reply = dict(task="refused", message="直せる回数の上限です。新しく作ってください。")
+    elif data["previous"]["kind"] == "agent":
+        assert data["confirm"] is True and data["port"] == 8123
+        reply = dict(task="agent", id=data["utterance"], name="整える（2版）", edits=data["previous"]["edits"] + 1)
+    else:
+        reply = dict(task="none", edits=data["previous"]["edits"] + 1)
+    return subprocess.CompletedProcess(args, 0, json.dumps(reply), "")
+
+
+real_run = subprocess.run
+subprocess.run = fake_run
+try:
+    with tempfile.TemporaryDirectory() as directory:
+        folder = Path(directory)
+        previous, _ = eve.generate("カウンターを作って", "", folder)
+        first = previous["id"]
+        for _ in range(10):
+            previous, _ = eve.generate("色を変えて", previous, folder)
+        assert previous["edits"] == 10 and len(list(folder.glob("*.html"))) == 11
+        assert (folder / first).read_text() == "<html>1</html>"
+        try:
+            eve.generate("色を変えて", previous, folder)
+            raise SystemExit("The eleventh edit was accepted")
+        except last_result.Refused:
+            pass
+        assert len(list(folder.glob("*.html"))) == 11
+        # Kept on the Mac: number, kind and count. Not the request or the content.
+        assert json.loads((folder / last_result.STATE).read_text()) == dict(kind="code", id=previous["id"], edits=10)
+        assert (folder / last_result.STATE).stat().st_mode & 0o077 == 0
+        # After a reconnect nothing is continued until the owner asks for it.
+        assert last_result.resume("色を変えて", "", folder) == ""
+        assert last_result.resume("続きから直して", "", folder)["content"] == previous["content"]
+
+        agent = "12345678-1234-1234-1234-123456789abc"
+        version = "22345678-1234-1234-1234-123456789abc"
+        last_result.remember(folder, dict(kind="agent", id=agent, edits=0, request="secret"))
+        made, said = eve.generate("続きから直して", "", folder, 8123, version)
+        assert (made["kind"], made["id"], made["edits"]) == ("agent", version, 1) and said == "つくった: 整える（2版）"
+        assert calls[-1][1]["previous"]["id"] == agent
+        for broken in ("{", "[]", '{"kind":"code","id":"../x.html","edits":0}', '{"kind":"agent","id":"x","edits":0}'):
+            (folder / last_result.STATE).write_text(broken)
+            assert last_result.resume("続きから直して", "", folder) == ""
+finally:
+    subprocess.run = real_run
+
+
+# A refusal says why, saves nothing and leaves the last result in place. Each utterance has its own number.
+class Refusing(Pool):
+    def submit(self, fn, *args):
+        result = super().submit(fn, *args)
+        if fn == eve.generate:
+            result = Future()
+            result.set_exception(last_result.Refused("上限です。"))
+        return result
+
+
+spoken.clear()
+turn = [b"EVE READY 24 240 135 0 1", b"EVE START", *([b"EVE PCM"] * 12), b"EVE END", b"", b"EVE BUILD"]
+peer, pool = Peer(turn * 2 + [b""]), Refusing()
+try:
+    eve.session(peer, pool, api_port=8123)
+except StopIteration:
+    pass
+builds = [args for fn, args in pool.calls if fn == eve.generate]
+assert len(builds) == 2 and builds[0][3] == 8123 and builds[0][4] != builds[1][4]
+assert peer.sent.count(b"EVE FAIL\n") == 2 and b"EVE SAVED\n" not in peer.sent
+assert spoken == ["上限です。"] * 2
