@@ -52,7 +52,7 @@ export const NOAH_SNS_MESSAGES = {
   '相手の会社から: {code}': ['From the platform: {code}', '平台返回：{code}', '플랫폼 응답: {code}', 'Respuesta de la plataforma: {code}', 'من المنصة: {code}'],
   '自分で試す（自分に送った DM にも反応する）': ['Self-test (also respond to DMs you send yourself)', '自测（也回应自己发给自己的私信）', '직접 시험(내가 나에게 보낸 DM에도 반응)', 'Probar yo mismo (también responde a los MD que te envías)', 'اختبار ذاتي (الرد أيضًا على الرسائل التي ترسلها لنفسك)'],
   'つなぎ直す': ['Reconnect', '重新连接', '다시 연결', 'Volver a conectar', 'إعادة الربط'],
-  '{name} を外しますか？このアカウントのルールは全部止まります。': ['Disconnect {name}? All rules for this account will stop.', '要断开 {name} 吗？此账号的规则会全部停止。', '{name} 연결을 해제할까요? 이 계정의 규칙이 모두 멈춥니다.', '¿Desconectar {name}? Todas las reglas de esta cuenta se detendrán.', 'هل تريد فصل {name}؟ ستتوقف كل قواعد هذا الحساب.'],
+  '{name} を外しますか？このアカウントのルールは全部止まります。予約した投稿は、下書きに戻ります。': ['Disconnect {name}? All rules for this account will stop. Scheduled posts will go back to drafts.', '要断开 {name} 吗？此账号的规则会全部停止。已预约的帖子会退回草稿。', '{name} 연결을 해제할까요? 이 계정의 규칙이 모두 멈춥니다. 예약한 게시물은 초안으로 돌아갑니다.', '¿Desconectar {name}? Todas las reglas de esta cuenta se detendrán. Las publicaciones programadas volverán a borrador.', 'هل تريد فصل {name}؟ ستتوقف كل قواعد هذا الحساب. وستعود المنشورات المجدولة إلى مسودات.'],
   '外す': ['Disconnect', '断开', '연결 해제', 'Desconectar', 'فصل'],
   'サインインするとつなげます': ['Sign in to connect', '登录后可连接', '로그인하면 연결할 수 있습니다', 'Inicia sesión para conectar', 'سجّل الدخول للربط'],
   'ルール': ['Rules', '规则', '규칙', 'Reglas', 'القواعد'],

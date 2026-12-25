@@ -296,7 +296,7 @@ void test('a share carries its photo and text, and resending the same number kee
 void test('the same share arriving twice at once is one item and keeps the winning photo', async (t) => {
   const { store, photos, keyFor, send } = await shareIn(t), key = await keyFor('owner-a');
   // 2 件とも「まだ無い」と読んだ後に入れる形にして、保存の層だけで 1 件になる事を見る。
-  const detail = store.detail;
+  const detail = store.detail.bind(store);
   store.detail = async () => null;
   const share = { requestId: crypto.randomUUID(), text: '同時', image: new Uint8Array(PNG) };
   const responses = await Promise.all([send(key, share), send(key, share)]);
@@ -308,7 +308,7 @@ void test('the same share arriving twice at once is one item and keeps the winni
 
   const input = parseNoahInboxInput({ title: '保存の層' }), id = crypto.randomUUID();
   const results = await Promise.all([store.createOnce('owner-b', { ...input, id }), store.createOnce('owner-b', { ...input, id })]);
-  assert.deepEqual(results.map(({ created }) => created).sort(), [false, true]);
+  assert.deepEqual(results.map(({ created }) => created).sort((a, b) => Number(a) - Number(b)), [false, true]);
   assert.equal(await store.count('owner-b'), 1);
 });
 

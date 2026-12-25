@@ -34,7 +34,7 @@ const rows = (table) => table.split('\n').filter((line) => line.startsWith('|'))
 
 void test('会社ごとの 5 項目がそろい、どれも中身と「公式の文書で確かめた日」の欄がある', () => {
   for (const company of COMPANIES) {
-    const bundle = section(doc, `### 申請の束: ${company}`);
+    const bundle = section(doc, '### 申請の束: ' + String(company));
     for (const item of ITEMS) {
       const body = section(bundle, `#### ${item}`), checked = body.match(/^公式の文書で確かめた日: (\S+?)(?:（.*）)?$/mu);
       assert.ok(checked, `${company} / ${item}: 確かめた日の欄`);
@@ -49,9 +49,10 @@ void test('コードが求める権限は、全部、その会社の「権限ご
   const config = { NOAH_GOOGLE_CLIENT_ID: 'fixture', NOAH_GOOGLE_CLIENT_SECRET: 'fixture', NOAH_X_SNS_CLIENT_ID: 'fixture', NOAH_X_SNS_CLIENT_SECRET: 'fixture' };
   const adapters = [['Meta（Instagram・Threads）', instagramAdapter], ['Meta（Instagram・Threads）', threadsAdapter], ['X', xAdapter],
     ['Google（YouTube・Gmail）', createYouTubeAdapter()], ['Google（YouTube・Gmail）', mailAdapter], ['Slack', slackAdapter]];
-  for (const [company, adapter] of adapters) {
+  for (const [name, adapter] of adapters) {
+    const company = typeof name === 'string' ? name : '';
     const scopes = new URL(await adapter.connectUrl('fixture-state', config, redirect)).searchParams.get('scope').split(/[\s,]+/u);
-    const listed = rows(section(section(doc, `### 申請の束: ${company}`), '#### 権限ごとの使い道')).map(([scope]) => scope.replaceAll('`', ''));
+    const listed = rows(section(section(doc, '### 申請の束: ' + String(company)), '#### 権限ごとの使い道')).map(([scope]) => scope.replaceAll('`', ''));
     assert.ok(scopes.length > 0);
     for (const scope of scopes) assert.ok(listed.includes(scope), `${adapter.provider}: ${scope}`);
   }

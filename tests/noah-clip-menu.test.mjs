@@ -102,7 +102,7 @@ void test('受け取り箱の 3 件から今日の分ができ、元のリンク
   const result = noahClipImport(empty(), pass(items));
   const menu = noahClipMenu(result.library.clips, { minutes: 15, day, shelf: '運動' });
   assert.equal(menu.used, 3);
-  assert.deepEqual(menu.steps.map((step) => step.url).sort(), items.map((item) => item.url).sort());
+  assert.deepEqual(menu.steps.map((step) => step.url).sort((a, b) => a.localeCompare(b)), items.map((item) => item.url).sort((a, b) => a.localeCompare(b)));
   assert.deepEqual(noahClipStore.read(noahClipStore.write(result.library, day), day), result.library);
   assert.equal(menu.steps.some((step) => 'reps' in step), false, '回数は推測しない');
 });

@@ -166,6 +166,16 @@ export default function NoahSns() {
     return () => { alive = false; };
   }, [data.signedIn]);
 
+  /** 予約投稿の一覧と、開いている欄の元を読み直す。読めなければ、今の表示を残す。 */
+  const reloadPosts = async () => {
+    const latest = await fetchSnsPosts();
+    if (latest.status === 'error') return false;
+    setPosts(latest);
+    // 返事が届かなかった操作が、実は通っていた時に、続きから直せるようにする。送り始めた物の欄は閉じる。
+    setPostForm((old) => { const found = old && latest.posts.find((post) => post.id === old.id); return !found ? old : isOpenPost(found) ? { ...old, saved: found } : null; });
+    return true;
+  };
+
   /** 書く操作（同じ本人の印をつけて送る）。成功なら返り値、失敗なら null（理由は aria-live に出す）。 */
   const send = useCallback(async <TValue,>(path: string, body: unknown, method: 'POST' | 'PUT' = 'POST'): Promise<(TValue & { error?: string; field?: string }) | null> => {
     if (!data.ownerScope) { setAnnounce({ text: 'サインインしてください。', tone: 'error' }); return null; }
@@ -278,7 +288,7 @@ export default function NoahSns() {
     {data.status === 'ready' && <>
       {!data.signedIn && <div className={styles.notice}><ShieldCheck size={20} aria-hidden="true" /><div><strong>{t('サインインすると、SNS をつないでルールを動かせます。')}</strong><p>{t('型を見て、どんな事ができるかは今すぐ確かめられます。')}</p></div><a className={styles.primary} href={noahEsimAccessHref('/noah/sns')}>{t('サインインする')}</a></div>}
       {data.signedIn && !data.available && <div className={styles.notice} data-tone="warning"><Clock size={20} aria-hidden="true" /><div><strong>{t('準備中')}</strong><p>{t('保存の場所を用意しています。ルールの形を作って、試す事はできます。')}</p></div></div>}
-      <ConnectSection t={t} data={data} busy={busy} send={send} reload={load} setAnnounce={setAnnounce} setupProvider={setupProvider} />
+      <ConnectSection t={t} data={data} busy={busy} send={send} reload={load} reloadPosts={reloadPosts} setAnnounce={setAnnounce} setupProvider={setupProvider} />
       <section className={styles.section} aria-labelledby="sns-wish">
         <div className={styles.sectionHead}><h2 id="sns-wish">{t('やりたい事を一言で')}</h2><p>{t('型に当たれば、欄が埋まった下書きを開けます。型が無い時は、Eve に下書きを頼めます。')}</p></div>
         <form className={styles.wishForm} onSubmit={findWish}>
@@ -336,7 +346,7 @@ export default function NoahSns() {
           </button></li>
         </ul>
       </section>
-      {data.signedIn && posts.status === 'open' && (postForm || posts.posts.length > 0) && <PostsSection t={t} locale={locale} data={data} posts={posts} setPosts={setPosts} form={postForm} setForm={setPostForm} />}
+      {data.signedIn && posts.status === 'open' && (postForm || posts.posts.length > 0) && <PostsSection t={t} locale={locale} data={data} posts={posts} setPosts={setPosts} reloadPosts={reloadPosts} form={postForm} setForm={setPostForm} />}
       {data.signedIn && <RulesSection t={t} locale={locale} data={data} busy={busy} send={send} reload={load} setAnnounce={setAnnounce}
         edit={(rule) => open({ ruleId: rule.id, revision: rule.revision, provider: rule.provider, accountId: rule.accountId, spec: rule.spec, note: rule.state === 'approved' || rule.state === 'paused' ? '直して保存すると、このルールは止まります。もう一度「動かす」まで、送りません。' : null, wasApproved: rule.state === 'approved' })} />}
       {data.signedIn && <EventsSection t={t} locale={locale} data={data} />}
@@ -347,7 +357,7 @@ export default function NoahSns() {
 type Send = <TValue>(path: string, body: unknown, method?: 'POST' | 'PUT') => Promise<(TValue & { error?: string; field?: string }) | null>;
 type Announce = (value: { text: string; tone: 'ok' | 'error' } | null) => void;
 
-function ConnectSection({ t, data, busy, send, reload, setAnnounce, setupProvider }: { t: T; data: Data; busy: boolean; send: Send; reload: () => Promise<void>; setAnnounce: Announce; setupProvider: NoahSnsProvider | null }) {
+function ConnectSection({ t, data, busy, send, reload, reloadPosts, setAnnounce, setupProvider }: { t: T; data: Data; busy: boolean; send: Send; reload: () => Promise<void>; reloadPosts: () => Promise<boolean>; setAnnounce: Announce; setupProvider: NoahSnsProvider | null }) {
   const [openWaiting, setOpenWaiting] = useState<NoahSnsProvider | null>(null);
   const waitingId = useId();
   return <section className={styles.section} aria-labelledby="sns-connect">
@@ -372,7 +382,7 @@ function ConnectSection({ t, data, busy, send, reload, setAnnounce, setupProvide
             <label className={styles.switchRow}><input type="checkbox" checked={account.selfTest} disabled={busy} onChange={async (event) => { const ok = await send('/api/noah/sns/accounts', { action: 'self-test', provider: p.provider, accountId: account.accountId, value: event.target.checked, revision: account.revision }); if (ok) { setAnnounce({ text: event.target.checked ? '自分で送った DM でも試せるようにしました。' : '自分で試すを切りました。', tone: 'ok' }); await reload(); } }} /><span>{t('自分で試す（自分に送った DM にも反応する）')}</span></label>
             <div className={styles.row}>
               {account.status === 'error' && <a className={styles.secondary} href={`/api/noah/sns/${p.provider}/connect`}>{t('つなぎ直す')}</a>}
-              <button type="button" className={styles.danger} disabled={busy} onClick={async () => { if (!window.confirm(t('{name} を外しますか？このアカウントのルールは全部止まります。', { name: t(p.label) }))) return; const ok = await send('/api/noah/sns/accounts', { action: 'disconnect', provider: p.provider, accountId: account.accountId }); if (ok) { setAnnounce({ text: 'アカウントを外しました。', tone: 'ok' }); await reload(); } }}>{t('外す')}</button>
+              <button type="button" className={styles.danger} disabled={busy} onClick={async () => { if (!window.confirm(t('{name} を外しますか？このアカウントのルールは全部止まります。予約した投稿は、下書きに戻ります。', { name: t(p.label) }))) return; const ok = await send('/api/noah/sns/accounts', { action: 'disconnect', provider: p.provider, accountId: account.accountId }); if (ok) { setAnnounce({ text: 'アカウントを外しました。', tone: 'ok' }); await Promise.all([reload(), reloadPosts()]); } }}>{t('外す')}</button>
             </div>
           </div> : p.status === 'ready' && data.signedIn && data.available ? <a className={styles.primary} href={`/api/noah/sns/${p.provider}/connect`}>{t('つなぐ')}</a>
             : p.status === 'ready' ? <p className={styles.badge} data-tone="muted">{data.signedIn ? t('準備中') : t('サインインするとつなげます')}</p>
@@ -427,7 +437,7 @@ const isOpenPost = (post: PostView) => post.state === 'draft' || post.state === 
 const formOf = (post: PostView): PostForm => ({ id: post.id, saved: post, provider: post.provider, accountId: post.accountId, body: post.body, localTime: post.localTime, timeZone: post.timeZone });
 
 /** 予約投稿（R-eve-sns-extension-03）。欄を書く → サーバーが整えた中身を見る → 本人が 1 回「予約する」。中身を変えたら、もう一度押す。 */
-function PostsSection({ t, locale, data, posts, setPosts, form, setForm }: { t: T; locale: string; data: Data; posts: PostsData; setPosts: Dispatch<SetStateAction<PostsData>>; form: PostForm | null; setForm: Dispatch<SetStateAction<PostForm | null>> }) {
+function PostsSection({ t, locale, data, posts, setPosts, reloadPosts, form, setForm }: { t: T; locale: string; data: Data; posts: PostsData; setPosts: Dispatch<SetStateAction<PostsData>>; reloadPosts: () => Promise<boolean>; form: PostForm | null; setForm: Dispatch<SetStateAction<PostForm | null>> }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ text: string; tone: 'ok' | 'error' } | null>(null);
   const [problem, setProblem] = useState<{ field: string; message: string } | null>(null);
@@ -446,14 +456,6 @@ function PostsSection({ t, locale, data, posts, setPosts, form, setForm }: { t: 
   };
   const focusOn = (key: string) => requestAnimationFrame(() => document.getElementById(key)?.focus());
   const change = (patch: Partial<PostForm>) => { setForm((old) => old && { ...old, ...patch }); setProblem(null); setNotice(null); };
-  const refresh = async () => {
-    const latest = await fetchSnsPosts();
-    if (latest.status === 'error') return false;
-    setPosts(latest);
-    // 返事が届かなかった操作が、実は通っていた時に、続きから直せるようにする。送り始めた物の欄は閉じる。
-    setForm((old) => { const found = old && latest.posts.find((post) => post.id === old.id); return !found ? old : isOpenPost(found) ? { ...old, saved: found } : null; });
-    return true;
-  };
   const command = async (body: Record<string, unknown>): Promise<PostView | null> => {
     if (sending.current || !data.ownerScope) return null;
     sending.current = true; setBusy(true); setNotice(null); setProblem(null);
@@ -468,7 +470,7 @@ function PostsSection({ t, locale, data, posts, setPosts, form, setForm }: { t: 
         }
         message = result.error ?? '今はできません。少し後で、もう一度お試しください。'; field = result.field ?? '';
       } catch { /* 下で、今の状態を読み直す。 */ }
-      await refresh();
+      await reloadPosts();
       if (['accountId', 'body', 'localTime'].includes(field)) setProblem({ field, message }); else setNotice({ text: message, tone: 'error' });
       return null;
     } finally { sending.current = false; setBusy(false); }
@@ -499,7 +501,7 @@ function PostsSection({ t, locale, data, posts, setPosts, form, setForm }: { t: 
 
   return <section className={styles.section} aria-labelledby="sns-posts" data-noah-sns-posts>
     <div className={styles.sectionHead}><h2 id="sns-posts" tabIndex={-1} className={styles.focusHead}>{t('決めた時刻に投稿する')}</h2>
-      <button type="button" className={styles.secondary} disabled={busy} onClick={async () => { if (!await refresh()) setNotice({ text: '読み込めませんでした。', tone: 'error' }); }}><RotateCcw size={18} aria-hidden="true" />{t('読み直す')}</button>
+      <button type="button" className={styles.secondary} disabled={busy} onClick={async () => { if (!await reloadPosts()) setNotice({ text: '読み込めませんでした。', tone: 'error' }); }}><RotateCcw size={18} aria-hidden="true" />{t('読み直す')}</button>
       <p>{t('中身を見て、1 回「予約する」を押すと、その時刻に 1 回だけ出します。1 時間より遅れた時は、出さずに知らせます。')}</p></div>
     <output className={styles.live} aria-live="polite" data-tone={notice?.tone}>{notice ? t(notice.text) : ''}</output>
     {form && <div className={styles.editor}>

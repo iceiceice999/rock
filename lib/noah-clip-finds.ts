@@ -37,7 +37,7 @@ export function noahClipFindCandidates(finds: readonly NoahClipFind[], options: 
     try { parsed = parseNoahInboxInput({ url: find.url, title: find.title, text: '見つけた理由: ' + reason }); } catch { rejected += 1; continue; }
     if (candidates.length >= room) { overLimit += 1; continue; }
     known.add(key);
-    candidates.push({ ...parsed, source: `sns:find:${find.place}` });
+    candidates.push({ ...parsed, source: `sns:find:${find.place}` as NoahClipFindCandidate['source'] });
   }
   return { candidates, duplicates, rejected, overLimit };
 }

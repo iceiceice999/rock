@@ -106,7 +106,7 @@ void test('Eve の下書きは、core の検査を通った物だけが開く', 
   assert.equal(noahSnsEveDraft(eve({ hours: { start: 18, end: 9 } }), line).spec.condition.hours.timeZone, 'Asia/Tokyo');
   for (const bad of [null, {}, '', 'だれが使いますか？', '[]', 'null', eve({ state: 'approved' }), eve({ kinds: ['comment'] }), eve({ action: 'reply' }), eve({ dmTexts: ['連絡は a@example.com へ'] }), eve({ name: '' }), 'x'.repeat(5000)]) {
     const refused = noahSnsEveDraft(bad, line);
-    assert.equal(refused.ok, false, String(bad).slice(0, 80));
+    assert.equal(refused.ok, false, (JSON.stringify(bad) ?? '').slice(0, 80));
     assert.ok(refused.message);
   }
   // X の決まり（返事を求める言葉）も通す。

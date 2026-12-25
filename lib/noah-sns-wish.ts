@@ -136,7 +136,7 @@ export function noahSnsWishPlan(value: string, views: readonly NoahSnsWishView[]
 /** 本人が願いに書いたリンク。Eve の下書きに入れてよいのは、これだけ。「https://…を送って」の、続きの日本語は外す。 */
 export function noahSnsWishLinks(value: string): string[] {
   const links = noahSnsLinksIn(value).flatMap((found) => {
-    const bare = found.replace(/[^\x21-\x7e].*$/su, '').replace(/[.,!?;:)\]}'"]+$/u, '');
+    const bare = found.replace(/[^\x21-\x7e][\s\S]*$/u, '').replace(/[.,!?;:)\]}'"]+$/u, '');
     const link = /^[a-z][a-z0-9+.-]*:\/\//iu.test(bare) ? bare : `https://${bare}`;
     try { return new URL(link).protocol === 'https:' ? [link] : []; } catch { return []; }
   });
