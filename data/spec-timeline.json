@@ -246,6 +246,20 @@
       "date": "2026-12-25",
       "time": null,
       "area": "eve",
+      "title": "Eveが世界に与えた変化を証拠から可視化する",
+      "detail": "本人のWork台帳から仕事の接続と応答・検査・受領を分けて表示。外部の前後差分は未計測。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "Eveが世界に与えた変化を証拠から可視化する"
+      },
+      "status": "code",
+      "evidence": "components/noah-world-impact.tsx",
+      "id": "2026-12-25-eve-51b8c9"
+    },
+    {
+      "date": "2026-12-25",
+      "time": null,
+      "area": "eve",
       "title": "設計をQwenへ引き継ぐ",
       "detail": "Macの設計で許可済みのCodex・Claudeが無応答なら端末内に一度引き継ぐ。Webでは本人が設計だけ切り替える。",
       "source": {
