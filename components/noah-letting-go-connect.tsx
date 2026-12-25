@@ -2,6 +2,7 @@
 
 import { APP_NAME } from '@/toolkits/noah-letting-go/record.mjs';
 import type { DoctorModel, DoctorRow } from './noah-letting-go-types';
+import { ON_THIS_MAC } from './noah-letting-go-types';
 import styles from './noah-project-detail.module.css';
 import plain from './noah-detail-plain.module.css';
 import overview from './noah-detail-overview.module.css';
@@ -13,6 +14,7 @@ export function LettingGoConnect({ busy, onConnect }: { busy: boolean; onConnect
   return (
     <>
       <h2>PC につなぐ</h2>
+      <p className={own.promise}>{ON_THIS_MAC}</p>
       <p>この Agent は、ファイルのある PC の中で、ファイルを読んで見分けます。ファイルのある PC のブラウザで、この画面を開いてください（スマホからは PC のファイルに届きません）。</p>
       <ol className={`${plain.steps} ${own.steps}`}>
         <li>
@@ -41,11 +43,13 @@ export function LettingGoConnect({ busy, onConnect }: { busy: boolean; onConnect
 const MARK: Record<string, string> = { true: 'できる', false: 'できない', null: '使わない' };
 
 /** After connecting: the promise line and what this PC can do (G-1, G-2). */
-export function LettingGoConnected({ version, model, rows }: { version: string; model: DoctorModel | null; rows: DoctorRow[] | null }) {
+export function LettingGoConnected({ version, model, using, rows }: { version: string; model: DoctorModel | null; using: string | null; rows: DoctorRow[] | null }) {
+  const name = using?.replace(/^ollama:/, '') ?? model?.use;
   return (
     <>
-      <p className={own.promise}>
-        ファイルの中身は、この PC の外へ出ません。判定の AI: {model ? (model.use ? `${model.use}（この PC の中）` : 'まだありません') : '調べています…'}
+      <p className={own.promise}>{ON_THIS_MAC}</p>
+      <p className={styles.muted}>
+        判定の AI: {name ? `${name}（この PC の中）` : rows ? (model?.message ?? 'まだありません') : '調べています…'}
       </p>
       <p className={styles.muted}>
         接続中: {APP_NAME} {version}

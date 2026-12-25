@@ -11,7 +11,7 @@
  *   node letting-go.mjs moves <folder...>
  *   node letting-go.mjs restore <folder> <batch> [itemId,itemId...]
  *   node letting-go.mjs restore-all <folder...>           全部戻す
- *   node letting-go.mjs bench [--model <名前>] [--json]       評価の組（40 件）で判定の AI を測る
+ *   node letting-go.mjs bench [--model <名前>] [--json]       評価の組（20 件）で判定の AI を測る
  *   node letting-go.mjs doctor [--json]                      この PC でできる事を調べる
  */
 import { readFile } from 'node:fs/promises';

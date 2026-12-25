@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { BULK_MOVE_THRESHOLD, CATEGORIES, QUESTIONS } from '@/toolkits/noah-letting-go/record.mjs';
-import type { Bundle, Counts, Item } from './noah-letting-go-types';
-import { DRIVE_NOTE, day, sizeText } from './noah-letting-go-types';
+import type { Bundle, Counts, DriveNotice, Item } from './noah-letting-go-types';
+import { day, driveText, sizeText } from './noah-letting-go-types';
 import styles from './noah-project-detail.module.css';
 import plain from './noah-detail-plain.module.css';
 import overview from './noah-detail-overview.module.css';
@@ -25,6 +25,9 @@ type Props = {
   bundleCount: number;
   cloudOnlyCount: number;
   cloudOnlyBytes: number;
+  drive: DriveNotice | null;
+  /** True for a file that is only listed: it cannot be chosen for a move (R-noah-letting-go-10). */
+  listOnly: (item: Item) => boolean;
   unchosen: string[];
   bulkUnderstood: boolean;
   pendingOpen: boolean;
@@ -65,6 +68,7 @@ function Thumb({ item, reportId, onPreview }: { item: Item; reportId: string | n
 function Row({ item, props, chosen }: { item: Item; props: Props; chosen: boolean }) {
   const [note, setNote] = useState('');
   const ready = Boolean(props.reportId) && !props.running;
+  const listOnly = props.listOnly(item);
   const disabled = props.busy || props.pendingOpen || !ready;
   const finder = (
     <button type="button" className={`${overview.starterAction} ${shared.secondary}`} disabled={disabled || item.cloudOnly} onClick={() => props.onReveal(item.id)}>
@@ -77,7 +81,7 @@ function Row({ item, props, chosen }: { item: Item; props: Props; chosen: boolea
       <div className={own.body}>
         {item.category === CATEGORIES.letGo ? (
           <label className={shared.choice}>
-            <input type="checkbox" checked={chosen && !item.fixed} disabled={!ready || item.fixed} onChange={(event) => props.onToggle(item.id, event.target.checked)} />
+            <input type="checkbox" checked={chosen && !listOnly} disabled={!ready || listOnly} onChange={(event) => props.onToggle(item.id, event.target.checked)} />
             <span className={own.name}>{item.what || item.name}</span>
           </label>
         ) : (
@@ -89,7 +93,11 @@ function Row({ item, props, chosen }: { item: Item; props: Props; chosen: boolea
           {item.cloudOnly ? ' · 雲の上だけ（開いていません）' : ''}
         </span>
         <span>{item.reason}</span>
-        {item.fixed && <span className={own.question}>{DRIVE_NOTE}</span>}
+        {listOnly && (
+          <span className={own.question}>
+            {item.fixed && props.drive?.permission !== 'none' ? 'Google ドライブの物で、持ち主と共有を確かめられなかったので、一覧に出すだけで移しません。' : 'Google ドライブの物なので、今は一覧に出すだけで移しません。'}
+          </span>
+        )}
         {item.evidence && <span className={own.path}>決め手:「{item.evidence}」</span>}
         {item.category === CATEGORIES.unsure && (
           <>
@@ -107,7 +115,7 @@ function Row({ item, props, chosen }: { item: Item; props: Props; chosen: boolea
           </button>
           {item.category === CATEGORIES.unsure && (
             <button type="button" className={`${overview.starterAction} ${shared.secondary}`} disabled={disabled} onClick={() => props.onDecide(item.id, 'let-go', note)}>
-              役目は終わった（候補に入れる）
+              候補に入れる
             </button>
           )}
           {item.category === CATEGORIES.unsure && !item.later && (
@@ -157,11 +165,13 @@ export function LettingGoResults(props: Props) {
   // Other people's and shared files are shown by name only; the agent never moves them (W-noah-letting-go-5).
   const others = items.filter((item) => item.basis === 'other-owner' || item.basis === 'shared-drive');
   const unchosen = new Set(props.unchosen);
-  const chosenCount = letGo.filter((item) => !item.fixed && !unchosen.has(item.id)).length;
+  const movable = letGo.filter((item) => !props.listOnly(item));
+  const chosenCount = movable.filter((item) => !unchosen.has(item.id)).length;
   const ready = Boolean(props.reportId) && !props.running;
   return (
     <section className={plain.section} aria-label="見分けた結果">
       <h2>3. 見分けた結果</h2>
+      <p className={own.question}>メールの箱の中は見ていません</p>
       {counts && (
         <ul className={own.summary}>
           <li data-category="let-go"><strong>{counts['let-go']}</strong> 候補</li>
@@ -207,10 +217,11 @@ export function LettingGoResults(props: Props) {
         </div>
       )}
       {items.length > 0 && <p className={styles.muted}>「残す」を押した物は、次から候補に出しません。その記録は、この PC の中にだけ置きます。</p>}
+      {props.drive && movable.length < letGo.length && <p className={own.question}>{driveText(props.drive)}</p>}
       <Group title="候補" items={letGo} props={props} open />
       <Group title="迷った" items={[...unsure.filter((item) => !item.later), ...unsure.filter((item) => item.later)]} props={props} open />
       <Group title="読めなかった" items={of(CATEGORIES.unjudged)} props={props} />
-      {letGo.length > 0 && (
+      {movable.length > 0 && (
         <div className={shared.actions}>
           {chosenCount > BULK_MOVE_THRESHOLD && (
             <label className={shared.choice}>

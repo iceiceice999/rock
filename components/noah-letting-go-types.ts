@@ -35,18 +35,39 @@ export type Item = {
   readable: boolean;
 };
 export type Bundle = { rel: string; kind: string };
-export type Batch = { root: string; batch: string; movedAt: string; count: number; askToEmpty: boolean; items: { id: string; rel: string }[] };
+export type Batch = { root: string; batch: string; movedAt: string; count: number; askToEmpty: boolean; items: { id: string; rel: string }[]; /** Google ドライブのまとまり。日付のフォルダは無い。 */ drive?: boolean };
 export type DoctorRow = { name: string; ok: boolean | null; detail: string };
+/** 7B より小さいモデル。本人が選んだ時だけ使う（R-noah-letting-go-03）。 */
+export type SmallModel = { tag: string; sizeGB: number; installed: boolean };
 export type DoctorModel = {
+  status: 'ready' | 'missing' | 'insufficient' | 'not-running';
+  message: string | null;
+  hint: string | null;
+  compared: boolean;
+  note: string | null;
+  smaller: SmallModel[];
+  usingSmaller: boolean;
+  memoryTight: boolean;
   running: boolean;
   version: string | null;
   installed: string[];
   remote?: string[];
   use: string | null;
-  recommend: string;
+  recommend: string | null;
   better: string | null;
   sizeGB: number | null;
   vision: boolean;
+};
+/** Google ドライブの許可の状態（toolkits/noah-letting-go/drive.mjs の driveNotice）。canAsk は、許可を受け取る入口ができるまで false。 */
+export type DriveNotice = {
+  permission: 'none' | 'read' | 'write';
+  next: 'read' | 'write' | null;
+  why: string | null;
+  canAsk: boolean;
+  message: string;
+  status?: string;
+  waiting?: number;
+  needsFolder?: string[];
 };
 export type Counts = Record<'let-go' | 'unsure' | 'keep' | 'protect' | 'unjudged', number>;
 export type Thing = {
@@ -83,6 +104,8 @@ export type ToolResult = {
   features?: { things?: boolean };
   recommend?: string | null;
   sizeGB?: number | null;
+  smaller?: SmallModel[];
+  drive?: DriveNotice;
   item?: Item;
   rows?: DoctorRow[];
   mime?: string;
@@ -168,8 +191,13 @@ export function createCallQueue() {
   };
 }
 
-/** Google の許可を受け取る入口はまだ無いので、Google ドライブの物は移らない（W-noah-letting-go-5）。 */
-export const DRIVE_NOTE = 'Google ドライブの物は、持ち主と共有を確かめられないので、今は一覧に出すだけで移しません。';
+/** 始める画面に出す文（W-noah-letting-go-7）。 */
+export const ON_THIS_MAC = '中身は、この Mac の中だけで読みます。外の会社の AI は、その会社の機械の中で動くので、使うと中身を送る事になります。だから使いません。';
+
+/** Google ドライブの許可の状態と、次の許可を何に使うか（R-noah-letting-go-10）。 */
+export function driveText({ message, next, why }: DriveNotice) {
+  return why && !message.includes(why) ? `${message}${next === 'write' ? '書く' : '読む'}許可は、${why}。` : message;
+}
 
 /** Google ドライブの中のフォルダか。Mac の側の isGoogleDrivePath（drive.mjs）と同じ場所を、画面が知る書き方（~/）でも見る。 */
 export function inGoogleDrive(folder: string) {
@@ -179,6 +207,13 @@ export function inGoogleDrive(folder: string) {
     /^\/Volumes\/GoogleDrive(-[^/]+)?(\/|$)/.test(path) ||
     /^(~|\/Users\/[^/]+)\/(My Drive|マイドライブ|Google Drive|Google ドライブ)( ?\([^/)]*\))?(\/|$)/.test(path)
   );
+}
+
+/** 選んだフォルダのうち、Google ドライブだけにある名前（Item の rootName と比べる）。ほかの場所にも同じ名前がある時は入れない。 */
+export function driveRootNames(folders: string[]) {
+  const nameOf = (folder: string) => folder.normalize('NFC').split('/').filter(Boolean).pop() ?? '';
+  const others = new Set(folders.filter((folder) => !inGoogleDrive(folder)).map(nameOf));
+  return folders.filter(inGoogleDrive).map(nameOf).filter((name) => !others.has(name));
 }
 
 /** 件数と一緒に見せる大きさ（雲の上だけにある物を、落とすか決めるため）。 */

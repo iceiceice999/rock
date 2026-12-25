@@ -13,8 +13,10 @@ import { NOAH_FILE_JUDGE_MODELS, NOAH_MODELS } from '../lib/noah-model-catalog.m
 import { createLettingGoApp } from '../toolkits/noah-letting-go/app.mjs';
 import { lookOver, saveProfile } from '../toolkits/noah-letting-go/judge.mjs';
 import { decide } from '../toolkits/noah-letting-go/decide.mjs';
-import { isGoogleDrivePath } from '../toolkits/noah-letting-go/drive.mjs';
+import { driveNotice, isGoogleDrivePath } from '../toolkits/noah-letting-go/drive.mjs';
 import { writeMove } from '../toolkits/noah-letting-go/journal.mjs';
+import { allowedFolder } from '../toolkits/noah-letting-go/places.mjs';
+import { modelProblem } from '../toolkits/noah-letting-go/tools/files.mjs';
 import { addMoveTools } from '../toolkits/noah-letting-go/tools/move.mjs';
 import { screen } from './fixtures/noah/screen.mjs';
 import { byName, fakeModel, fixture } from './noah-letting-go-fixtures.mjs';
@@ -315,19 +317,145 @@ void test('on the Mac, the list holds every folder in the record, each once, and
   assert.deepEqual((await moves.handler({})).batches, []);
 });
 
-void test('Google Drive: the page says, where it is chosen and on the row, that its files are only listed for now', async () => {
-  const note = 'Google ドライブの物は、持ち主と共有を確かめられないので、今は一覧に出すだけで移しません。';
-  const drive = '~/Library/CloudStorage/GoogleDrive-sample/My Drive';
-  const places = () => ({ status: 'listed', places: [{ label: '書類', kind: 'home', folder: '~/Documents' }, { label: 'Google ドライブ（sample）', kind: 'cloud', folder: drive }] });
-  const { page } = await openPage({ look: false, answer: { [TOOL_NAMES.places]: places } });
-  assert.ok(!page.text().includes(note), 'not shown when Google Drive is not chosen');
-  const box = page.nodes().filter((node) => node.type === 'input' && node.props.type === 'checkbox')[1];
-  box.props.onChange({ target: { checked: true } });
+const DRIVE = '~/Library/CloudStorage/GoogleDrive-sample/My Drive';
+/** Connected with Google Drive among the places, and Google Drive chosen (with or without the usual folder). */
+async function openDrive({ permission, items, answer = {}, alsoDocuments = true }) {
+  const notice = driveNotice(permission);
+  const places = () => ({ status: 'listed', drive: notice, places: [{ label: '書類', kind: 'home', folder: '~/Documents' }, { label: 'Google ドライブ（sample）', kind: 'cloud', folder: DRIVE }] });
+  const opened = await openPage({ look: false, items, answer: { [TOOL_NAMES.places]: places, [TOOL_NAMES.scan]: () => ({ status: 'started', jobId: `job-${'a'.repeat(24)}`, model: 'fake:judge', drive: notice }), ...answer } });
+  const { page } = opened;
+  assert.ok(!page.text().includes(notice.message), 'not shown when Google Drive is not chosen');
+  const box = (index) => page.nodes().filter((node) => node.type === 'input' && node.props.type === 'checkbox')[index];
+  box(1).props.onChange({ target: { checked: true } });
   await page.flush();
-  assert.ok(page.text().includes(note));
-  const listed = await openPage({ items: [item('a', CATEGORIES.letGo, { fixed: true }), item('b', CATEGORIES.letGo)] });
-  assert.ok(listed.page.text(listed.row('a')).includes(note));
-  assert.ok(!listed.page.text(listed.row('b')).includes(note));
+  if (!alsoDocuments) {
+    box(0).props.onChange({ target: { checked: false } });
+    await page.flush();
+  }
+  return { ...opened, notice };
+}
+const checkbox = (page, row) => page.nodes(row).find((node) => node.type === 'input' && node.props.type === 'checkbox');
+const buttons = (page, part) => page.nodes(part).filter((node) => node.type === 'button').map((node) => page.text(node));
+
+void test('R-10: without the permission to write, what is in Google Drive is only listed, with the words of the Mac and what the permission is for', async () => {
+  for (const permission of ['none', 'read']) {
+    const fixed = permission === 'none';
+    const items = [item('a', CATEGORIES.letGo, { rootName: 'My Drive', fixed }), item('b', CATEGORIES.letGo)];
+    const { page, row, notice } = await openDrive({ permission, items });
+    assert.ok(page.text().includes(notice.message), permission);
+    assert.ok(page.text().includes(notice.why), 'what the next permission is used for');
+    await page.click('見分ける（');
+    assert.equal(checkbox(page, row('a')).props.disabled, true);
+    assert.equal(checkbox(page, row('a')).props.checked, false);
+    assert.match(page.text(row('a')), /一覧に出すだけで移しません/u);
+    assert.equal(checkbox(page, row('b')).props.disabled, false);
+    assert.doesNotMatch(page.text(row('b')), /Google/u);
+    assert.ok(buttons(page).includes('選んだ 1 件を移す内容を確かめる'));
+    // There is no way in that gets a permission yet (canAsk is false).
+    assert.equal(notice.canAsk, false);
+    assert.ok(!buttons(page).some((text) => text.includes('許可')));
+
+    const only = await openDrive({ permission, items: items.slice(0, 1), alsoDocuments: false });
+    await only.page.click('見分ける（');
+    assert.ok(only.row('a'), 'the candidate is listed');
+    assert.ok(!buttons(only.page).some((text) => text.includes('移す')), 'and there is nothing to move');
+  }
+});
+
+void test('R-10: with the permission to write, a file in Google Drive can be chosen; one Google could not confirm cannot', async () => {
+  const { page, row } = await openDrive({ permission: 'write', items: [item('a', CATEGORIES.letGo, { rootName: 'My Drive' }), item('b', CATEGORIES.letGo, { rootName: 'My Drive', fixed: true })] });
+  await page.click('見分ける（');
+  assert.equal(checkbox(page, row('a')).props.disabled, false);
+  assert.equal(checkbox(page, row('b')).props.disabled, true);
+  assert.match(page.text(row('b')), /確かめられなかった/u);
+  assert.ok(buttons(page).includes('選んだ 1 件を移す内容を確かめる'));
+});
+
+void test('when the candidate folder is not in Google Drive yet, the page says where to make it', async () => {
+  const message = '0 件を移しました。フォルダを作ってから、もう一度押してください。';
+  const drive = { ...driveNotice('write'), status: 'drive-folder-needed', waiting: 0, needsFolder: ['/Users/n/My Drive'], message };
+  const { page } = await openPage({ answer: { [TOOL_NAMES.move]: () => ({ status: 'drive-folder-needed', message, moved: [], skipped: [{ id: id('a'), rel: 'a.pdf', reason: 'drive-no-folder' }], drive }) } });
+  await page.click('選んだ 1 件を移す内容');
+  await page.click('承認して実行');
+  assert.match(page.text(), /フォルダを作る場所: \/Users\/n\/My Drive/u);
+});
+
+void test('a batch in Google Drive has no Finder button, and can still be moved back', async () => {
+  const batches = [{ ...BATCHES[0], root: '/Users/n/My Drive', drive: true, askToEmpty: true }, BATCHES[1]];
+  const { page } = await openPage({ look: false, answer: { [TOOL_NAMES.moves]: () => ({ status: 'listed', batches }) } });
+  const rows = page.nodes(movedList(page)).filter((node) => node.type === 'li' && buttons(page, node).includes('このまとまりを元に戻す'));
+  assert.equal(rows.length, 2);
+  assert.doesNotMatch(page.text(rows[0]), /Finder/u);
+  assert.ok(!page.text(rows[0]).includes(batches[0].batch), 'there is no folder of the batch');
+  assert.ok(buttons(page, rows[1]).includes('Finder で開く'));
+});
+
+const ON_THIS_MAC = '中身は、この Mac の中だけで読みます。外の会社の AI は、その会社の機械の中で動くので、使うと中身を送る事になります。だから使いません。';
+void test('W-7: the start says the content is read only in this Mac and why, before and after connecting; the results say no mail box was opened', async () => {
+  const { page, results } = await openPage();
+  assert.ok(page.text().includes(ON_THIS_MAC), 'after connecting');
+  assert.ok(page.text(results()).includes('メールの箱の中は見ていません'));
+  const before = screen({ fetch: async () => ({ status: 500 }), modules: { [RECORD_ID]: record, '@/lib/device': {}, '@/lib/mcp-hub': {} } }).mount('components/noah-letting-go.tsx');
+  await before.flush();
+  assert.ok(before.text().includes(ON_THIS_MAC), 'before connecting');
+});
+
+void test('R-11: no code of the tools opens a mail box: no mail server, and the folders of mail apps are refused', () => {
+  for (const folder of ['toolkits/noah-letting-go/', 'toolkits/noah-letting-go/tools/'])
+    for (const name of readdirSync(new URL(folder, ROOT)).filter((file) => file.endsWith('.mjs')))
+      assert.doesNotMatch(read(`${folder}${name}`), /\bimaps?\b|\bpop3s?\b|node:(net|tls)\b|gmail|Library\/Mail|com\.apple\.mail|\.emlx|Envelope Index/iu, `${folder}${name}`);
+  const home = '/Users/n';
+  for (const path of ['Library/Mail', 'Library/Mail/V10', 'Library/Containers/com.apple.mail', 'Library/Group Containers/mail']) assert.equal(allowedFolder(`${home}/${path}`, { home, platform: 'darwin' }), false, path);
+});
+
+const doctorModel = (extra) => ({ running: true, version: '1', installed: [], use: null, recommend: null, better: null, sizeGB: null, vision: false, status: 'ready', message: null, hint: null, compared: false, note: null, smaller: [], usingSmaller: false, memoryTight: false, ...extra });
+const radio = (page, label) => page.nodes(page.nodes().find((node) => node.type === 'label' && page.text(node).startsWith(label))).find((node) => node.type === 'input');
+
+void test('R-03: when no 7B model runs here, the page says so, and a small one is used only after the person picks it', async () => {
+  const smaller = [{ tag: 'own:4b', sizeGB: 3, installed: true }, { tag: 'own:2b', sizeGB: 2, installed: false }];
+  const insufficient = 'この Mac では、足りるモデルが動きません。小さいモデルを使うかどうかは、あなたが選べます。';
+  const doctor = () => ({ status: 'checked', rows: [], model: doctorModel({ status: 'insufficient', message: 'この Mac では、足りるモデルが動きません', hint: '小さいモデルを使うかどうかは、あなたが選べます。', installed: ['own:4b'], smaller }) });
+  const scan = (args) => (args.model === 'auto' ? { status: 'model-insufficient', message: insufficient, smaller } : { status: 'started', jobId: `job-${'a'.repeat(24)}`, model: args.model });
+  const { page, sent, results } = await openPage({ look: false, answer: { [TOOL_NAMES.doctor]: doctor, [TOOL_NAMES.scan]: scan } });
+  assert.ok(page.text().includes(insufficient));
+  assert.ok(page.text().includes('まだ入っていません。ターミナルで「ollama pull own:2b」'));
+  assert.equal(page.nodes().filter((node) => node.type === 'label' && page.text(node).includes('own:4b')).length, 1, 'listed once');
+  assert.equal(radio(page, '自動').props.checked, true);
+  assert.equal(radio(page, 'own:4b').props.checked, false, 'nothing is picked for the person');
+  await page.click('見分ける（');
+  assert.equal(results(), undefined);
+  assert.equal(radio(page, 'own:4b').props.checked, false);
+  assert.ok(page.text().includes(insufficient));
+  await page.change(radio(page, 'own:4b'), 'on');
+  await page.click('見分ける（');
+  assert.deepEqual(sent.filter((call) => call.tool === TOOL_NAMES.scan).map((call) => call.args.model), ['auto', 'ollama:own:4b']);
+  assert.ok(results());
+  assert.match(page.text(), /判定の AI: own:4b（この PC の中）/u);
+});
+
+void test('R-03: when the AI of this Mac is not running, the page says so and no look starts', async () => {
+  const message = 'この Mac の AI を起動してください';
+  const { page, sent, results } = await openPage({ look: false, answer: {
+    [TOOL_NAMES.doctor]: () => ({ status: 'checked', rows: [], model: doctorModel({ running: false, status: 'not-running', message }) }),
+    [TOOL_NAMES.scan]: () => ({ status: 'ollama-not-running', message: `${message}。` }),
+  } });
+  assert.ok(page.text().includes(message));
+  await page.click('見分ける（');
+  assert.ok(page.text().includes(message));
+  assert.equal(results(), undefined);
+  assert.ok(!sent.some((call) => call.tool === TOOL_NAMES.scanStatus));
+});
+
+void test('the automatic choice says how it is made, and that nothing was compared yet', async () => {
+  const { page } = await openPage({ look: false, answer: { [TOOL_NAMES.doctor]: () => ({ status: 'checked', rows: [], model: doctorModel({ use: 'own:9b', installed: ['own:9b'], note: 'まだ比べていません', memoryTight: true }) }) } });
+  assert.match(page.text(), /この PC で動く物の中から、比べて一番当たった物を使います。/u);
+  assert.match(page.text(), /今使う物: own:9b（まだ比べていません）。今空いているメモリーより大きい/u);
+  assert.doesNotMatch(page.text(), /小さいモデル（あなたが選んだ時/u);
+});
+
+void test('the scan tool answers model-insufficient with the small ones, and starts nothing', () => {
+  const smaller = [{ tag: 'own:4b', sizeGB: 3, installed: true }];
+  assert.deepEqual(modelProblem(Object.assign(new Error('足りるモデルが動きません。'), { code: 'MODEL_INSUFFICIENT', smaller })), { status: 'model-insufficient', writes: 'none', smaller, message: '足りるモデルが動きません。' });
 });
 
 void test('the page knows the same Google Drive folders as the Mac', () => {
@@ -343,6 +471,7 @@ void test('the page knows the same Google Drive folders as the Mac', () => {
 void test('every reason the Mac gives for not moving a file has words on the page', async () => {
   const reasons = new Set(read('toolkits/noah-letting-go/move.mjs').split('\n').filter((line) => /\breason:/u.test(line)).flatMap((line) => [...line.slice(line.indexOf('reason:')).matchAll(/(?<!=== )'([a-z]+(?:-[a-z]+)*)'/gu)].map((match) => match[1])));
   for (const known of ['missing', 'drive-not-confirmed', 'drive-shared', 'place-gone', 'original-place-taken', 'other-disk']) assert.ok(reasons.has(known), known);
+  for (const reason of ['drive-write-needed', 'drive-no-folder', 'drive-folder-shared', 'drive-refused', 'drive-no-answer', 'original-folder-gone']) reasons.add(reason);
   for (const category of Object.values(CATEGORIES)) if (category !== CATEGORIES.letGo) reasons.add(`category-${category}`);
   for (const reason of reasons) {
     const { page } = await openPage({ answer: { [TOOL_NAMES.move]: () => ({ status: 'nothing-moved', message: '0 件。', moved: [], skipped: [{ id: id('a'), rel: 'a.pdf', reason }] }) } });

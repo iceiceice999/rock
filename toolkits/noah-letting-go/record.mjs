@@ -14,7 +14,7 @@ export const REPORT_SCHEMA = 'noah.letting-go-report/1';
 export const MANIFEST_SCHEMA = 'noah.letting-go-moves/1';
 export const PROFILE_SCHEMA = 'noah.letting-go-profile/1';
 /** Bump when the questions, prompt or split rules change, so old answers are not reused. */
-export const JUDGE_VERSION = 'letting-go-judge/4';
+export const JUDGE_VERSION = 'letting-go-judge/5';
 
 /** The local tool's app id. The connector lists it as `sdk-` + sha256(APP_ID)[0..24]. */
 export const APP_ID = 'si.avoado.noah.letting-go';
@@ -68,27 +68,6 @@ export function judgeLadder(fileJudges, reviewed) {
     .sort((a, b) => b.sizeGB - a.sizeGB);
 }
 export const MODEL_LADDER = Object.freeze(judgeLadder(NOAH_FILE_JUDGE_MODELS, NOAH_MODELS));
-
-/**
- * The largest installed model whose size fits the memory that is free now is
- * used. When none fits, the smallest installed one that fits this PC is used.
- * `recommend` is chosen the same way among all of them, installed or not.
- * A model marked `ownerChoice` is used only when the person names it.
- *
- * @param {{ totalGB: number, availableGB?: number|null, installed: string[] }} input  this PC's memory, the part free now (null: unknown), and the names Ollama has
- * @returns {{ use: string|null, recommend: string, better: string|null }}
- */
-export function pickModel({ totalGB, availableGB = null, installed }) {
-  const have = new Set(Array.isArray(installed) ? installed : []);
-  const memory = Number.isFinite(totalGB) ? totalGB : 0;
-  const fits = MODEL_LADDER.filter((step) => !step.ownerChoice && step.minGB <= memory);
-  const mine = fits.filter((step) => have.has(step.tag));
-  const free = (step) => !Number.isFinite(availableGB) || step.sizeGB <= availableGB;
-  const use = (mine.find(free) ?? mine[mine.length - 1])?.tag ?? null;
-  const roomy = fits.find(free);
-  const recommend = (roomy ?? fits[fits.length - 1] ?? MODEL_LADDER[MODEL_LADDER.length - 1]).tag;
-  return { use, recommend, better: use === recommend || (use && !roomy) ? null : recommend };
-}
 
 /** True for an Ollama tag that runs on Ollama's cloud (the local Ollama forwards the request to ollama.com). */
 export function isCloudModelTag(tag) {

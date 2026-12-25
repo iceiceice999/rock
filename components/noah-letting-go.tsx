@@ -9,8 +9,8 @@ import { LettingGoConnect, LettingGoConnected } from './noah-letting-go-connect'
 import { LettingGoPlaces, type ModelProblem, type Progress } from './noah-letting-go-places';
 import { LettingGoResults, type Decision } from './noah-letting-go-results';
 import { LettingGoThings } from './noah-letting-go-things';
-import type { Batch, Bundle, Counts, DoctorModel, DoctorRow, Item, Place } from './noah-letting-go-types';
-import { createCallQueue, day, daysSince, lines, messageOf, readResult } from './noah-letting-go-types';
+import type { Batch, Bundle, Counts, DoctorModel, DoctorRow, DriveNotice, Item, Place, SmallModel } from './noah-letting-go-types';
+import { createCallQueue, day, daysSince, driveRootNames, lines, messageOf, readResult } from './noah-letting-go-types';
 import styles from './noah-project-detail.module.css';
 import plain from './noah-detail-plain.module.css';
 import overview from './noah-detail-overview.module.css';
@@ -18,8 +18,8 @@ import shared from './noah-print-queue-recovery.module.css';
 import own from './noah-letting-go.module.css';
 
 type Pending = { tool: string; args: Record<string, unknown>; token: string; lines: string[]; after: 'move' | 'restore' };
-type Head = { bundles: Bundle[]; bundleCount: number; cloudOnlyCount: number; cloudOnlyBytes: number; model: string | null };
-const EMPTY_HEAD: Head = { bundles: [], bundleCount: 0, cloudOnlyCount: 0, cloudOnlyBytes: 0, model: null };
+type Head = { bundles: Bundle[]; bundleCount: number; cloudOnlyCount: number; cloudOnlyBytes: number; model: string | null; driveNames: string[] };
+const EMPTY_HEAD: Head = { bundles: [], bundleCount: 0, cloudOnlyCount: 0, cloudOnlyBytes: 0, model: null, driveNames: [] };
 const SKIP_TEXT: Record<string, string> = {
   'changed-since-report': '見た後に変わった',
   'other-disk': '別のディスクには移さない',
@@ -32,6 +32,12 @@ const SKIP_TEXT: Record<string, string> = {
   'move-failed': '動かせなかった',
   'drive-shared': 'ほかの人の物か、ほかの人と共有している物なので動かさない',
   'drive-not-confirmed': 'Google ドライブの物は、持ち主と共有を確かめられないので、今は移さない',
+  'drive-write-needed': '移すための書く許可がまだ無い',
+  'drive-no-folder': `Google ドライブに「${CANDIDATE_DIR}」のフォルダが無い`,
+  'drive-folder-shared': '候補フォルダがほかの人と共有されている',
+  'drive-refused': 'Google が断った',
+  'drive-no-answer': 'Google の返事が無く、移ったか確かめられない',
+  'original-folder-gone': '元のフォルダが無いか、ごみ箱にある',
   'category-keep': '「残す」になっている',
   'category-unsure': '「迷った」になっている',
   'category-protect': '守る物なので動かさない',
@@ -40,6 +46,12 @@ const SKIP_TEXT: Record<string, string> = {
 
 function focusOnMount(node: HTMLElement | null) {
   node?.focus();
+}
+
+/** What the person must know about the AI before a look: it is not running, or no 7B model runs here (R-noah-letting-go-03). */
+function problemOf(model: DoctorModel | null): ModelProblem | null {
+  if (!model?.message || (model.status !== 'not-running' && model.status !== 'insufficient')) return null;
+  return { status: model.status, recommend: null, sizeGB: null, message: `${model.message}。${model.hint ?? ''}` };
 }
 
 /** Replaces items by id (an item the second look changed comes again) and keeps the order they came in. */
@@ -79,6 +91,8 @@ export default function NoahLettingGo() {
   const [cardUpdatedAt, setCardUpdatedAt] = useState<string | null>(null);
   const [model, setModel] = useState('auto');
   const [problem, setProblem] = useState<ModelProblem | null>(null);
+  const [smaller, setSmaller] = useState<SmallModel[]>([]);
+  const [drive, setDrive] = useState<DriveNotice | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
   const [stopping, setStopping] = useState(false);
   const [progress, setProgress] = useState<Progress | null>(null);
@@ -158,6 +172,7 @@ export default function NoahLettingGo() {
       setConnected(true);
       const [found, profile] = [await call(TOOL_NAMES.places, {}), await call(TOOL_NAMES.profile, {})];
       setPlaces(found.places ?? []);
+      setDrive(found.drive ?? null);
       setThingsOpen(found.features?.things === true);
       const usual = (found.places ?? []).filter((place) => place.kind === 'home' && /Documents|Downloads|Desktop/.test(place.folder)).map((place) => place.folder);
       setFolders(usual);
@@ -171,7 +186,12 @@ export default function NoahLettingGo() {
       await loadMoves().catch((reason: unknown) => setError(messageOf(reason)));
       // What this PC can do; it asks the model one short question, so it runs beside the rest.
       void call(TOOL_NAMES.doctor, {}).then(
-        (result) => setDoctor({ rows: result.rows ?? [], model: (result.model as DoctorModel | undefined) ?? null }),
+        (result) => {
+          const found = (result.model as DoctorModel | undefined) ?? null;
+          setDoctor({ rows: result.rows ?? [], model: found });
+          setSmaller(found?.smaller ?? []);
+          setProblem(problemOf(found));
+        },
         () => setDoctor({ rows: [], model: null }),
       );
     });
@@ -221,7 +241,8 @@ export default function NoahLettingGo() {
       setProblem(null);
       setHead(EMPTY_HEAD);
       const started = await call(TOOL_NAMES.scan, { folders: allFolders, model, ...(downloadCloud ? { downloadCloud: true } : {}) });
-      if (started.status === 'model-missing' || started.status === 'ollama-not-running' || started.status === 'model-not-local') {
+      if (started.status === 'model-missing' || started.status === 'ollama-not-running' || started.status === 'model-not-local' || started.status === 'model-insufficient') {
+        if (started.smaller) setSmaller(started.smaller);
         setProblem({ status: started.status, recommend: started.recommend ?? null, sizeGB: started.sizeGB ?? null, message: started.message ?? '' });
         // A model on Ollama's cloud is never used; the choice goes back to the one that fits this PC (277 J-1).
         if (started.status === 'model-not-local') setModel('auto');
@@ -229,8 +250,11 @@ export default function NoahLettingGo() {
       }
       if (started.status !== 'started' || !started.jobId) throw new Error(started.message ?? '見分けを始められませんでした。');
       listed.current = allFolders;
+      // The doctor's answer may have come after the press; the AI runs now.
+      setProblem(null);
+      if (started.drive) setDrive(started.drive);
       setJobId(started.jobId);
-      setHead({ ...EMPTY_HEAD, model: typeof started.model === 'string' ? started.model : null });
+      setHead({ ...EMPTY_HEAD, model: typeof started.model === 'string' ? started.model : null, driveNames: driveRootNames(allFolders) });
       setProgress({ done: 0, total: 0, perHour: null });
       await poll(started.jobId);
       await loadMoves();
@@ -279,7 +303,9 @@ export default function NoahLettingGo() {
     [call, reportId],
   );
 
-  const chosenItems = items.filter((item) => item.category === CATEGORIES.letGo && !item.fixed && !unchosen.includes(item.id));
+  // Without the permission to write, what is in Google Drive is only listed (R-noah-letting-go-10). The Mac checks it once more.
+  const listOnly = (item: Item) => item.fixed || (drive?.permission !== 'write' && head.driveNames.includes(item.rootName.normalize('NFC')));
+  const chosenItems = items.filter((item) => item.category === CATEGORIES.letGo && !listOnly(item) && !unchosen.includes(item.id));
 
   const prepareMove = () =>
     guarded(async () => {
@@ -340,7 +366,10 @@ export default function NoahLettingGo() {
       setPending(null);
       const result = readResult(await queue(() => executeApprovedMcpTool(LOCAL_SERVER_ID, current.tool, current.args, current.token)));
       const skipped = result.skipped ?? [];
-      setNotice([result.message ?? result.status, ...skipped.slice(0, 5).map((item) => `${current.after === 'move' ? '移していない' : '戻していない'}: ${item.rel ? `${item.rel}（${SKIP_TEXT[item.reason] ?? item.reason}）` : SKIP_TEXT[item.reason] ?? item.reason}`)].join(' '));
+      const needsFolder = result.drive?.needsFolder ?? [];
+      // 「フォルダを作って」 is said once in the notice; it is not the state of the permission.
+      if (result.drive && result.drive.status !== 'drive-folder-needed') setDrive(result.drive);
+      setNotice([result.message ?? result.status, ...(needsFolder.length ? [`フォルダを作る場所: ${needsFolder.join('、')}`] : []), ...skipped.slice(0, 5).map((item) => `${current.after === 'move' ? '移していない' : '戻していない'}: ${item.rel ? `${item.rel}（${SKIP_TEXT[item.reason] ?? item.reason}）` : SKIP_TEXT[item.reason] ?? item.reason}`)].join(' '));
       if (current.after === 'move') {
         const moved = new Set((result.moved ?? []).map((item) => item.id));
         setItems((list) => list.filter((item) => !moved.has(item.id)));
@@ -354,7 +383,7 @@ export default function NoahLettingGo() {
 
       {connected && (
         <>
-          <LettingGoConnected version={version} model={doctor?.model ?? null} rows={doctor ? doctor.rows : null} />
+          <LettingGoConnected version={version} model={doctor?.model ?? null} using={head.model} rows={doctor ? doctor.rows : null} />
           <LettingGoCard
             busy={busy}
             name={cardName}
@@ -372,7 +401,10 @@ export default function NoahLettingGo() {
             folders={folders}
             extraFolder={extraFolder}
             model={model}
+            auto={doctor?.model ?? null}
             installed={doctor?.model?.installed ?? []}
+            smaller={smaller}
+            drive={drive}
             problem={problem}
             staleDays={age !== null && age >= CARD_STALE_DAYS ? age : null}
             progress={progress}
@@ -399,6 +431,8 @@ export default function NoahLettingGo() {
           cloudOnlyCount={head.cloudOnlyCount}
           cloudOnlyBytes={head.cloudOnlyBytes}
           onDownloadCloud={() => void look(true)}
+          drive={drive}
+          listOnly={listOnly}
           unchosen={unchosen}
           bulkUnderstood={bulkUnderstood}
           pendingOpen={Boolean(pending)}
@@ -452,13 +486,15 @@ export default function NoahLettingGo() {
                   {day(batch.movedAt)} に {batch.count} 件
                 </span>
                 <span className={own.path}>
-                  {batch.root}/{CANDIDATE_DIR}/{batch.batch}
+                  {batch.root}/{CANDIDATE_DIR}{batch.drive ? '' : `/${batch.batch}`}
                 </span>
-                {batch.askToEmpty && <span className={own.question}>移してから 30 日たちました。要る物が残っていないか、Finder で確かめてください。要る物は、下から元に戻せます。</span>}
+                {batch.askToEmpty && <span className={own.question}>移してから 30 日たちました。要る物が残っていないか、{batch.drive ? 'Google ドライブ' : 'Finder'} で確かめてください。要る物は、下から元に戻せます。</span>}
                 <div className={shared.actions}>
-                  <button type="button" className={`${overview.starterAction} ${shared.secondary}`} disabled={busy || Boolean(pending)} onClick={() => void revealBatch(batch)}>
-                    Finder で開く
-                  </button>
+                  {!batch.drive && (
+                    <button type="button" className={`${overview.starterAction} ${shared.secondary}`} disabled={busy || Boolean(pending)} onClick={() => void revealBatch(batch)}>
+                      Finder で開く
+                    </button>
+                  )}
                   <button type="button" className={`${overview.starterAction} ${shared.secondary}`} disabled={busy || Boolean(pending)} onClick={() => void prepareRestore(batch)}>
                     このまとまりを元に戻す
                   </button>

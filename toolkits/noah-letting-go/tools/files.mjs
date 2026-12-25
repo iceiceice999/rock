@@ -26,6 +26,8 @@ export function modelProblem(error) {
     return { status: 'ollama-not-running', writes: 'none', recommend, sizeGB: sizeGB ?? null, message: `この Mac の AI を起動してください。判定の AI を動かす Ollama が動いていないか、答えません。${fit}Ollama を起動するか、「Noah 手放す物を見分ける.command」を開き直してください。` };
   if (error?.code === 'MODEL_MISSING')
     return { status: 'model-missing', writes: 'none', recommend, sizeGB: sizeGB ?? null, message: `${Number.isFinite(sizeGB) || !recommend ? fit : `選んだ AI（${recommend}）は、この PC の Ollama に入っていません。`}ターミナルで「ollama pull ${recommend}」を動かすか、「Noah 手放す物を見分ける.command」を開き直してください。` };
+  // The page offers `smaller`; nothing is chosen for the person (R-noah-letting-go-03).
+  if (error?.code === 'MODEL_INSUFFICIENT') return { status: 'model-insufficient', writes: 'none', smaller: error.smaller ?? [], message: error.message };
   return { status: 'model-not-allowed', writes: 'none', message: String(error?.message ?? error).slice(0, 120) };
 }
 
