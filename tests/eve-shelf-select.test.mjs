@@ -106,20 +106,21 @@ void test('S9: readEveShelfChoice accepts only exact, valid records', () => {
   assert.equal(readEveShelfChoice('x'), null);
 });
 
-// W-company-role-5（R-company-role-04）: 自社の物も、同じ試験と同じ順で選ぶ。ほかの会社を締め出さない。お金で並びが変わる所には札を付ける。
+// W-company-role-5（R-company-role-04 の守り 2〜4。守り 1 の持ち出しは tests/noah-agent-ledger-export.test.mjs）。
+// S10・S11: 掲載料の無い行どうしは、自社の物もほかの会社の物も、同じ試験と同じ順で選ぶ。S12: 掲載料で先に使った時は、理由の行に出す（R-eve-model-shelf-04）。S13: 会社の名前だけで外さない。
 const OWN = { ownerKind: 'own', providerRef: 'avokado' }, OTHER = { ownerKind: 'provider', providerRef: 'other-co' }, THIRD = { ownerKind: 'provider', providerRef: 'aaa-co' };
 const record30 = (accepted, unit, ms) => ({ accepted30d: accepted, attempts30d: accepted, costMilliYen30d: accepted * unit, medianMs30d: ms });
 /** 先頭を選んでは外して、選ばれる順の全部を出す。 */
-const order = (rows) => {
+const order = (rows, sponsorOpen = false) => {
   let rest = shelfCandidates(ledger(rows), 'plan', 'cloud', '2026-12-15'); const names = [];
   for (;;) {
-    const { chosen } = chooseShelfModel(rest, { sponsorOpen: false });
+    const { chosen } = chooseShelfModel(rest, { sponsorOpen });
     if (!chosen) return names;
     names.push(chosen.modelRef); rest = rest.filter((c) => c !== chosen);
   }
 };
 
-void test('S10: swapping which rows are ours never changes the order of choice', () => {
+void test('S10: among rows with no sponsor contract, swapping which rows are ours never changes the order of choice, sponsor setting open or closed', () => {
   const sets = {
     cost: [record30(25, 300, 1000), record30(25, 100, 5000), record30(25, 200, 2000)],
     speed: [record30(25, 100, 3000), record30(25, 100, 2000), record30(25, 100, 1000)],
@@ -131,8 +132,10 @@ void test('S10: swapping which rows are ours never changes the order of choice',
   const expected = { cost: [M120, 'model-x', M20], speed: ['model-x', M120, M20], 'few records': [M120, 'model-x', M20], 'no records': [M120, 'model-x', M20] };
   for (const [name, values] of Object.entries(sets)) for (const kinds of owners) {
     const rows = models.map((model, i) => row('plan', model, { exam: exam('plan-v1'), ...values[i], ...kinds[i] }));
-    assert.deepEqual(order(rows), expected[name], `${name}: ${kinds.map((k) => k.providerRef).join(",")}`);
-    assert.deepEqual(order([...rows].reverse()), expected[name]);
+    for (const sponsorOpen of [false, true]) {
+      assert.deepEqual(order(rows, sponsorOpen), expected[name], `${name}: ${kinds.map((k) => k.providerRef).join(",")} ${sponsorOpen}`);
+      assert.deepEqual(order([...rows].reverse(), sponsorOpen), expected[name]);
+    }
   }
 });
 
@@ -165,4 +168,33 @@ void test('S12: whenever sponsorship changes the choice, the record and its text
     if (moved) { changed++; NOAH_ENGINEERING_EVE_MESSAGES[text].forEach((line, i) => assert.match(line, AD[i])); } else same++;
   }
   assert.ok(changed > 0 && same > 0);
+});
+
+void test('S13: a company name alone never removes a candidate; with equal results every company is counted and can come first', () => {
+  const companies = [OWN, OTHER, THIRD, ...['cloudflare-workers-ai', 'openai', 'google', 'meta'].map((providerRef) => ({ ownerKind: 'provider', providerRef })), { ownerKind: 'user', providerRef: 'my-lab' }];
+  const results = { 'no records': (ms) => ({ exam: exam('plan-v1', { medianMs: ms }) }), 'with records': (ms) => ({ exam: exam('plan-v1'), ...record30(25, 100, ms) }) };
+  for (const [name, result] of Object.entries(results)) for (const sponsorOpen of [false, true]) {
+    // Eve が実際に使う入口: 名前だけが違う 2 行は 2 つとも候補に残り、名前を入れ替えても、速い方が選ばれる。
+    for (const a of companies) for (const b of companies) {
+      if (a === b) continue;
+      const label = `${name}: ${a.providerRef} / ${b.providerRef} ${sponsorOpen}`;
+      const pick = (ms20, ms120) => eveShelfRunChoice(input({ sponsorOpen, ledger: ledger([row('plan', M20, { ...result(ms20), ...a }), row('plan', M120, { ...result(ms120), ...b })]) }));
+      for (const [choice, model] of [[pick(1000, 1000), M120], [pick(1000, 2000), M20], [pick(2000, 1000), M120]]) {
+        assert.equal(choice.model, model, label);
+        assert.equal(choice.record.considered, 2, label);
+        assert.equal(choice.record.band, 2, label);
+        assert.equal(choice.record.sponsored, false, label);
+      }
+    }
+    // 全部の会社を並べ、速さの順位を 1 つずつ回す。どの会社も抜けず、どの会社も 1 番目になる。モデルの名前に会社の名前が入っていても同じ。
+    const first = new Set();
+    for (let shift = 0; shift < companies.length; shift++) {
+      const ranked = companies.map((_, i) => companies[(i + shift) % companies.length]);
+      const rows = ranked.map((company, i) => row('plan', `@cf/${company.providerRef}/model`, { ...result((i + 1) * 1000), ...company }));
+      const names = rows.map((r) => r.modelRef);
+      assert.deepEqual(order(rows, sponsorOpen), names, `${name} ${shift} ${sponsorOpen}`);
+      first.add(names[0]);
+    }
+    assert.equal(first.size, companies.length);
+  }
 });

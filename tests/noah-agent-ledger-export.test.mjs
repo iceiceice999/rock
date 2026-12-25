@@ -1,4 +1,4 @@
-// 持ち主が、自分の Agent の名義と成績を 1 つの JSON で受け取る口（W-company-role-5・R-company-role-04）。
+// 持ち主が、自分の Agent の名義と成績を 1 つの JSON で受け取る口（W-company-role-5・R-company-role-04 の守り 1）。
 // 本物の表（drizzle 0028・0072・0103）と、本物の入口（lib/noah-personal-agents.ts）・画面の部品で確かめる。
 import test from 'node:test';
 import assert from 'node:assert/strict';
