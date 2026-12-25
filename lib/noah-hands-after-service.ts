@@ -4,7 +4,7 @@
  * 閉じている時は、入口は GET { open: false }・POST 404、見回りは D1 に触らない。
  */
 import { database, requestUser } from './fund-store';
-import { createNoahHandsAfterApi, noahAfterOwnerSettled, noahAfterSweep, type AfterTell } from './noah-hands-after-api';
+import { AFTER_REST_REASON, createNoahHandsAfterApi, noahAfterOwnerSettled, noahAfterSweep, type AfterTell } from './noah-hands-after-api';
 import { NOAH_AFTER_NOTICE, noahAfterDesk } from './noah-hands-after-server';
 import { createNoahHandsAfterStore } from './noah-hands-after-store';
 import { noahDoveParts, noahHandsOpen } from './noah-hands-server';
@@ -16,7 +16,7 @@ function parts() {
   const db = database(), dove = noahDoveParts(db), standing = noahStandingService();
   if (!dove || !standing.open) return null;
   const tell: AfterTell = { now: Date.now, enqueue: standing.enqueue, notice: (owner, agentId, key) => standing.handNotice(owner, agentId, NOAH_AFTER_NOTICE, key) };
-  return { db, cipher: dove.cipher, store: createNoahHandsAfterStore({ db }), tell };
+  return { db, cipher: dove.cipher, store: createNoahHandsAfterStore({ db }), tell, handNotice: standing.handNotice };
 }
 const closed = () => createNoahHandsAfterApi({ open: false, authenticate: requestUser, store: createNoahHandsAfterStore({ db: null }), cipher: null });
 
@@ -34,10 +34,14 @@ export async function sweepNoahHandsAfter(): Promise<number> {
   let service: ReturnType<typeof parts> = null;
   try { service = parts(); } catch { service = null; }
   if (!service) return 0;
-  const hands = createNoahHandsStore({ db: service.db });
+  const hands = createNoahHandsStore({ db: service.db }), { handNotice } = service;
+  const brake = (scope: string, now: number) => hands.setBrake({ id: crypto.randomUUID(), scope, reason: AFTER_REST_REASON, setBy: 'auto', now });
   return noahAfterSweep({
     ...service.tell, store: service.store, desk: noahAfterDesk,
-    rest: (source, now) => hands.setBrake({ id: crypto.randomUUID(), scope: `destination:${source}`, reason: 'after-unknown', setBy: 'auto', now }),
+    rest: (owner, source, now) => brake(`pair:${owner}:${source}`, now),
+    restVenue: (source, now) => brake(`destination:${source}`, now),
+    // 害の合図で止めた時と同じ知らせ（同じ相手・同じ日は 1 回）。
+    rested: (owner, agentId, key) => handNotice(owner, agentId, 'hands:brake', key),
     // 記録には、段・売り場・結果だけを出す（本人の id・文は出さない）。
     log: (line) => console.info(JSON.stringify({ event: 'noah-hands-after', ...line })),
   });

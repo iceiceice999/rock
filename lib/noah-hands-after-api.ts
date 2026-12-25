@@ -13,7 +13,8 @@ import { noahCloudId } from './noah-cloud-contract.ts';
 import { AFTER_KIND_HAND, NOAH_AFTER_LIMITS as L, type AfterDesk, type AfterWhy } from './noah-hands-after.ts';
 import type { AfterItemRef, AfterItemRow, NoahHandsAfterStore } from './noah-hands-after-store.ts';
 import { afterNoticeKey, afterPayloadAad, type AfterPayload } from './noah-hands-executors.ts';
-import { NOAH_HAND_LEDGER, NOAH_HAND_SOURCES, NOAH_VENUES, handEventKey } from './noah-hands.ts';
+import { NOAH_HANDS_LIMITS, NOAH_HAND_LEDGER, NOAH_HAND_SOURCES, NOAH_VENUES, handEventKey } from './noah-hands.ts';
+import { handBrakeNoticeKey } from './noah-hands-runner.ts';
 import type { NoahSnsCipher } from './noah-sns-accounts.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 
@@ -25,13 +26,15 @@ export type AfterTell = {
   notice?: (ownerId: string, agentId: string, key: string) => Promise<void>;
   now: () => number;
 };
+/** 見回りが掛けるブレーキの理由（noah_hand_brakes の reason）。 */
+export const AFTER_REST_REASON = 'after-unknown';
 const RESULT_TEXT = Object.freeze({
   ownerSent: '本人が、自分で送ったと答えました。',
   ownerDeclined: '本人が、これは送らないと決めました。',
   expired: '本人が送らないまま、期限が来ました。相手には届いていません。',
   seen: '売り場の記録で確かめました。相手に届いていました。',
   absent: '売り場の記録で確かめました。相手には届いていません。送り直していません。文は、本人が送る一覧に入れました。',
-  rest: '3 回確かめましたが、結果が分かりません。送り直していません。この売り場は休ませています。',
+  rest: '3 回確かめましたが、結果が分かりません。送り直していません。この本人の、この売り場への手を休ませています。',
 });
 /** 後から決まった結果を、Agent の次の回へ渡す（手の結果と同じ形の文。相手の文・返信の文・納品物は入れない）。 */
 export async function noahAfterSettled(deps: AfterTell, item: AfterItemRef, state: 'sent' | 'failed' | 'unknown', text: string, step: 'owner' | 'expired' | 'seen' | 'absent' | 'rest'): Promise<void> {
@@ -45,11 +48,15 @@ export async function noahAfterSettled(deps: AfterTell, item: AfterItemRef, stat
 
 /**
  * 見回り。1 回の合図で 50 行まで。進めた行の数を返す。
- * rest は、3 回確かめても分からない時に、その売り場だけを休ませる（ブレーキ destination:<売り場>）。ほかの売り場は続く。
+ * rest は、3 回確かめても分からない時に、その本人の、その売り場だけを休ませる（ブレーキ pair:<本人>:<売り場>）。ほかの本人と、ほかの売り場は続く。
+ * restVenue は、売り場そのものが止まっていそうな時（store.venueDown）だけ、その売り場の全員を休ませる（destination:<売り場>。時間が過ぎたら自動で外れる）。
  */
 export async function noahAfterSweep(deps: AfterTell & {
   store: NoahHandsAfterStore; desk: (source: string) => AfterDesk | null;
-  rest?: (source: string, now: number) => Promise<boolean>;
+  rest?: (ownerId: string, source: string, now: number) => Promise<boolean>;
+  restVenue?: (source: string, now: number) => Promise<boolean>;
+  /** 本人の手を休ませた事を、その本人に知らせる（知らせの符号は hands:brake。同じ鍵は 1 回だけ）。 */
+  rested?: (ownerId: string, agentId: string, key: string) => Promise<void>;
   log?: (line: Record<string, unknown>) => void;
 }): Promise<number> {
   const now = deps.now();
@@ -84,13 +91,19 @@ export async function noahAfterSweep(deps: AfterTell & {
       continue;
     }
     const checks = item.checks + 1;
-    if (!await deps.store.checked(item.callId, checks, checks < L.checkDelaysMs.length ? now + L.checkDelaysMs[checks] : null)) continue;
+    if (!await deps.store.checked(item.callId, checks, checks < L.checkDelaysMs.length ? now + L.checkDelaysMs[checks] : null, now)) continue;
     moved += 1;
     if (checks >= L.checkDelaysMs.length) {
-      // 3 回だめ: その売り場だけ休ませて、運営に知らせる（記録に 1 行）。外の売り場の失敗は、Agent の失敗に数えない。
-      const rested = await Promise.resolve(deps.rest?.(item.source, now)).catch(() => false);
-      deps.log?.({ stage: 'venue-rest', source: item.source, outcome: rested ? 'rested' : 'kept' });
+      // 3 回だめ: その本人の、その売り場だけ休ませて、本人に知らせる。1 人の 1 件は、売り場が止まった証拠にならない（ほかの本人は止めない）。
+      const rested = await Promise.resolve(deps.rest?.(item.ownerId, item.source, now)).catch(() => false);
+      deps.log?.({ stage: 'owner-rest', source: item.source, outcome: rested ? 'rested' : 'kept' });
       await tell(item, 'unknown', RESULT_TEXT.rest, 'rest');
+      if (rested) await deps.rested?.(item.ownerId, item.agentId, handBrakeNoticeKey(item.source, now)).catch(() => undefined);
+      // 違う本人でも続いて、届いた物が 0 の時だけ、売り場の全員を休ませる。運営には、範囲と理由の付いた記録の 1 行で知らせる。
+      if (await deps.store.venueDown(item.source, now)) {
+        const all = await Promise.resolve(deps.restVenue?.(item.source, now)).catch(() => false);
+        if (all) deps.log?.({ stage: 'venue-rest', source: item.source, scope: `destination:${item.source}`, reason: AFTER_REST_REASON, outcome: 'rested', until: now + NOAH_HANDS_LIMITS.venueRestMs });
+      }
     }
   }
   for (const item of due.lapsed) if (await deps.store.dropLapsed(item.callId, now)) moved += 1;

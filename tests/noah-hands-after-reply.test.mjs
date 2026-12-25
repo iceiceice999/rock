@@ -20,11 +20,14 @@ async function results(f) {
   return f.context().wokenBy.filter((w) => w.source === 'hand_result').map((w) => JSON.parse(w.text));
 }
 function tools(f, over = {}) {
-  const logs = [], rested = [];
+  const logs = [], rested = [], stopped = [];
+  const brake = (scope, now) => f.handsStore.setBrake({ id: f.uuid(), scope, reason: 'after-unknown', setBy: 'auto', now });
   const tell = { now: f.time, enqueue: f.engine.enqueue, notice: f.common.notice };
   const sweep = () => noahAfterSweep({
     ...tell, store: f.store, desk: f.common.desk, log: (line) => logs.push(line),
-    rest: async (source, now) => { rested.push(source); return f.handsStore.setBrake({ id: f.uuid(), scope: `destination:${source}`, reason: 'after-unknown', setBy: 'auto', now }); }, ...over,
+    rest: async (owner, source, now) => { rested.push([owner, source]); return brake(`pair:${owner}:${source}`, now); },
+    restVenue: async (source, now) => { stopped.push(source); return brake(`destination:${source}`, now); },
+    rested: (owner, agentId, key) => f.engine.handNotice(owner, agentId, 'hands:brake', key), ...over,
   });
   const api = (owner = OWNER, open = true) => createNoahHandsAfterApi({ open, authenticate: async () => owner, store: f.store, cipher: f.cipher, now: f.time, settled: (item, result) => noahAfterOwnerSettled(tell, item, result) });
   const get = async (owner) => (await api(owner)(new Request(`https://noah.test/api/noah/hands/after?agentId=${AGENT}`))).json();
@@ -34,7 +37,7 @@ function tools(f, over = {}) {
     }));
     return { status: r.status, body: await r.json() };
   };
-  return { sweep, api, get, post, logs, rested };
+  return { sweep, api, get, post, logs, rested, stopped };
 }
 
 void test('台帳: 返信の手は ready・外へ出す手。引数は source・order・message・text だけ。鍵は（受注の番号・相手の文の番号）', () => {
@@ -231,9 +234,9 @@ void test('確かめて「届いていない」と分かった時: Noah は送�
   assert.match(texts, /本人が、自分で送ったと答えました/u);
 });
 
-void test('売り場が止まった時: 1 分・5 分・30 分の 3 回まで確かめる。3 回だめなら、その売り場だけ休ませて、記録に 1 行。ほかの売り場は続く', async (t) => {
+void test('売り場が止まった時: 1 分・5 分・30 分の 3 回まで確かめる。3 回だめなら、その本人の、その売り場だけ休ませて、本人に知らせる。ほかの本人と、ほかの売り場は続く', async (t) => {
   const f = await sample(t);
-  const { sweep, logs, rested } = tools(f);
+  const { sweep, logs, rested, stopped } = tools(f);
   f.desk.sendResult = 'throw';
   f.desk.receiptResult = 'unknown';
   await f.round(reply(REPLY()));
@@ -249,10 +252,11 @@ void test('売り場が止まった時: 1 分・5 分・30 分の 3 回まで確
   assert.equal(await step(36 * MIN), 1);
   assert.deepEqual(f.items().map((i) => [i.state, i.checks, i.check_after]), [['unknown', 3, null]]);
   assert.deepEqual([f.desk.receipts, f.desk.sends, f.desk.delivered.length], [3, 1, 0]);
-  // その売り場だけ休む（ブレーキは destination:<売り場>）。記録には、段・売り場・結果だけ。
-  assert.deepEqual(rested, [SOURCE]);
-  assert.deepEqual(f.rows('noah_hand_brakes', 'cleared_at IS NULL').map((b) => [b.scope, b.set_by]), [[`destination:${SOURCE}`, 'auto']]);
-  assert.deepEqual(logs, [{ stage: 'venue-rest', source: SOURCE, outcome: 'rested' }]);
+  // その本人の、その売り場だけ休む（ブレーキは pair:<本人>:<売り場>）。1 人の 1 件では、売り場の全員は休ませない。記録には、段・売り場・結果だけ（本人の ID は出さない）。
+  assert.deepEqual([rested, stopped], [[[OWNER, SOURCE]], []]);
+  assert.deepEqual(f.rows('noah_hand_brakes', 'cleared_at IS NULL').map((b) => [b.scope, b.set_by]), [[`pair:${OWNER}:${SOURCE}`, 'auto']]);
+  assert.deepEqual(logs, [{ stage: 'owner-rest', source: SOURCE, outcome: 'rested' }]);
+  assert.equal(f.count('noah_standing_messages', "code = 'hands:brake'"), 1);
   // その後は、もう確かめない。送り直しもしない。
   assert.equal(await step(5 * HOUR), 0);
   assert.deepEqual([f.desk.receipts, f.desk.sends], [3, 1]);

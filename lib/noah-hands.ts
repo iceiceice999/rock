@@ -22,6 +22,8 @@ export const NOAH_HANDS_LIMITS = Object.freeze({
   recentCalls: 30,
   /** 同じ本人・同じ相手で、失敗か結果不明がこの数だけ続いたら、その組を止める（害の合図）。 */
   harmStreak: 3,
+  /** 見回りが自動で掛けた、売り場の全員のブレーキ（destination:<売り場>）が続く時間（候補）。過ぎたら、読む側が「外れた」と読む。 */
+  venueRestMs: 60 * 60_000,
   readMax: 4,
   proposalMinChars: 200,
   proposalMaxChars: 3000,

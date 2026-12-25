@@ -5,7 +5,7 @@
  * 2 回出さない守りは、表の一意の索引（同じ実行の同じ番・同じ本人と手と相手と対象）でする。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
-import { NOAH_HAND_NAMES, NOAH_HAND_LEDGER, isHandLevel, isHandName, type HandMandate, type HandName } from './noah-hands.ts';
+import { NOAH_HANDS_LIMITS, NOAH_HAND_NAMES, NOAH_HAND_LEDGER, isHandLevel, isHandName, type HandMandate, type HandName } from './noah-hands.ts';
 import type { HandCallState, HandDecision, HandPostingRecord } from './noah-hand-gate.ts';
 
 export class NoahHandsUnavailable extends NoahAgentError {
@@ -31,6 +31,12 @@ const IDENTITY_HANDS = NOAH_HAND_NAMES.filter((h) => NOAH_HAND_LEDGER[h].kind ==
 const inList = (names: readonly string[]) => names.map((n) => `'${n.replace(/'/gu, "''")}'`).join(', ');
 /** 実行の印が、まだその Agent に付いている時だけ書く（受け終えた実行の手を、後から足さない）。 */
 const RUNNING = 'EXISTS (SELECT 1 FROM noah_standing_agents g WHERE g.owner_id = ? AND g.agent_id = ? AND g.running_run_id = ?)';
+
+/**
+ * ブレーキが、今も掛かっているか（表の別名 b の行）。外していない行のうち、自動で掛けた売り場の全員のブレーキだけは、掛けた時刻から venueRestMs で外れる。
+ * 運営が掛けた物・本人だけの物（pair:）・本人の全部（owner:）・全体（all）は、外すまで続く。now は、今の時刻を表す SQL（? か、列の名前）。
+ */
+export const handBrakeOn = (now: string) => `b.cleared_at IS NULL AND NOT (b.set_by = 'auto' AND substr(b.scope, 1, 12) = 'destination:' AND b.set_at <= ${now} - ${String(NOAH_HANDS_LIMITS.venueRestMs)})`;
 
 const MANDATE_COLUMNS = 'id, owner_id, agent_id, design_digest, hands, level, destinations, future, sends_per_day, signups_per_month, mode, acks, text_version, agreed_at, expires_at, revoked_at';
 const CALL_COLUMNS = 'id, owner_id, agent_id, run_id, seq, hand, destination, target_key, args_digest, mandate_id, decision, reason, state, created_at, settled_at';
@@ -143,8 +149,8 @@ export function createNoahHandsStore(deps: { db: D1Database | null | undefined }
       return write(async () => {
         const kind = isHandName(call.hand) ? NOAH_HAND_LEDGER[call.hand as HandName].kind : 'read';
         let extra = ` AND EXISTS (SELECT 1 FROM noah_mandates m WHERE m.id = ? AND m.owner_id = ? AND m.revoked_at IS NULL AND m.expires_at > ?)
-          AND NOT EXISTS (SELECT 1 FROM noah_hand_brakes b WHERE b.cleared_at IS NULL AND b.scope IN (${guard.brakeScopes.map(() => '?').join(', ')}))`;
-        const args: unknown[] = [guard.mandateId, call.ownerId, guard.now, ...guard.brakeScopes];
+          AND NOT EXISTS (SELECT 1 FROM noah_hand_brakes b WHERE ${handBrakeOn('?')} AND b.scope IN (${guard.brakeScopes.map(() => '?').join(', ')}))`;
+        const args: unknown[] = [guard.mandateId, call.ownerId, guard.now, guard.now, ...guard.brakeScopes];
         if (kind === 'send') {
           extra += ` AND (SELECT count(*) FROM noah_hand_calls c WHERE c.owner_id = ? AND c.agent_id = ? AND c.state <> 'skipped' AND c.hand IN (${inList(SEND_HANDS)}) AND c.created_at > ?) < ?`;
           args.push(call.ownerId, call.agentId, guard.sendsSince, guard.sendsPerDay);
@@ -217,15 +223,26 @@ export function createNoahHandsStore(deps: { db: D1Database | null | undefined }
         .bind(ownerId, destination, n))).map((r) => str(r.state) as HandCallState), []);
     },
     // ---------------- ブレーキ ----------------
-    async brakes(): Promise<HandBrakeRow[]> {
+    /** 今も掛かっているブレーキ（now で、時間が過ぎた自動の物を外して読む）。 */
+    async brakes(now: number): Promise<HandBrakeRow[]> {
       const d = readDb(); if (!d) return [];
-      return read(async () => (await all(d.prepare('SELECT id, scope, reason, set_by, set_at, cleared_at FROM noah_hand_brakes WHERE cleared_at IS NULL ORDER BY set_at, id LIMIT 500')))
+      return read(async () => (await all(d.prepare(`SELECT b.id, b.scope, b.reason, b.set_by, b.set_at, b.cleared_at FROM noah_hand_brakes b WHERE ${handBrakeOn('?')} ORDER BY b.set_at, b.id LIMIT 500`).bind(now)))
         .map((r) => ({ id: str(r.id), scope: str(r.scope), reason: str(r.reason), setBy: r.set_by === 'auto' ? 'auto' as const : 'operator' as const, setAt: Number(r.set_at), clearedAt: numOrNull(r.cleared_at) })), []);
     },
-    /** 掛ける。もう掛かっていれば何もしない。掛けた時 true。 */
+    /**
+     * 掛ける。もう掛かっていれば何もしない。掛けた時 true。
+     * 先に、同じ範囲の、時間が過ぎて外れた行に外した時刻を書く（もう一度掛けられるように）。運営が掛ける時は、時間で外れる行も置き換える（運営が掛けた物が、時間で外れないように）。
+     */
     async setBrake(input: { id: string; scope: string; reason: string; setBy: 'operator' | 'auto'; now: number }): Promise<boolean> {
-      return write(async () => changed(await db().prepare('INSERT INTO noah_hand_brakes (id, scope, reason, set_by, set_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING')
-        .bind(input.id, input.scope, input.reason, input.setBy, input.now).run()));
+      return write(async () => {
+        const d = db();
+        const [, set] = await d.batch([
+          d.prepare(`UPDATE noah_hand_brakes AS b SET cleared_at = ? WHERE b.scope = ? AND b.cleared_at IS NULL 
+            AND (NOT (${handBrakeOn('?')}) OR (? = 'operator' AND b.set_by = 'auto' AND substr(b.scope, 1, 12) = 'destination:'))`).bind(input.now, input.scope, input.now, input.setBy),
+          d.prepare('INSERT INTO noah_hand_brakes (id, scope, reason, set_by, set_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING').bind(input.id, input.scope, input.reason, input.setBy, input.now),
+        ]);
+        return changed(set);
+      });
     },
     async clearBrake(scope: string, now: number): Promise<boolean> {
       return write(async () => changed(await db().prepare('UPDATE noah_hand_brakes SET cleared_at = ? WHERE scope = ? AND cleared_at IS NULL').bind(now, scope).run()));

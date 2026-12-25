@@ -23,6 +23,9 @@ export const NOAH_AFTER_LIMITS = Object.freeze({
   checkDelaysMs: [60_000, 5 * 60_000, 30 * 60_000] as readonly number[],
   /** 送っている途中のまま、これだけ過ぎた行は、結果が分からない物として確かめる。 */
   sendingStaleMs: 10 * 60_000,
+  /** 売り場の全員を休ませる条件: この時間の中に、違う本人がこの人数以上、3 回確かめても分からず、届いた物が 0（続く時間は NOAH_HANDS_LIMITS.venueRestMs）。 */
+  venueDownWindowMs: 60 * 60_000,
+  venueDownOwners: 3,
   /** 売り場が払い出した日から、口座に入るまでに待つ日数。 */
   depositDays: 14,
   sweepRows: 50,

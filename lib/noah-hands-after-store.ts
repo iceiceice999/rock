@@ -5,7 +5,7 @@
  * 置くのは、文の暗号と、番号の HMAC だけ。相手の文・返信の文・納品物・生の番号を、暗号でない形で置かない。
  */
 import { NOAH_AFTER_LIMITS as L, AFTER_KIND_HAND, type AfterItemState, type AfterKind, type AfterWay, type AfterWhy } from './noah-hands-after.ts';
-import { NoahHandsUnavailable } from './noah-hands-store.ts';
+import { NoahHandsUnavailable, handBrakeOn } from './noah-hands-store.ts';
 
 const missing = (error: unknown) => error instanceof Error && /no such table: noah_(?:hand_|mandates)/u.test(error.message);
 async function read<T>(work: () => Promise<T>, empty: T): Promise<T> {
@@ -29,10 +29,13 @@ const itemOf = (r: Row): AfterItemRow => ({
   cipher: typeof r.payload_cipher === 'string' ? r.payload_cipher : null, sha256: str(r.payload_sha256), state: str(r.state) as AfterItemState,
   checks: Number(r.checks), checkAfter: r.check_after === null || r.check_after === undefined ? null : Number(r.check_after), createdAt: Number(r.created_at), expiresAt: Number(r.expires_at),
 });
-/** 生きている委任状があり、その売り場に掛かっているブレーキが無い（本人の一覧に出す前と、本人の答えを受ける前に見る）。bind は now の 1 つ。 */
-const LIVE = `EXISTS (SELECT 1 FROM noah_hand_calls c JOIN noah_mandates m ON m.id = c.mandate_id AND m.owner_id = c.owner_id
-    WHERE c.id = noah_hand_after_items.call_id AND c.owner_id = noah_hand_after_items.owner_id AND m.revoked_at IS NULL AND m.expires_at > ?
-      AND NOT EXISTS (SELECT 1 FROM noah_hand_brakes b WHERE b.cleared_at IS NULL
+/**
+ * 生きている委任状があり、その売り場に掛かっているブレーキが無い。bind は now の 1 つ。見るのは、本人の一覧に出す前だけ。
+ * 本人の答え（ownerReport）を受ける時は見ない: 本人が売り場でもう送った事は、委任状を止めた後でも・ブレーキの間でも、起きた事なので、そのまま受ける。
+ */
+const LIVE = `EXISTS (SELECT 1 FROM noah_hand_calls c JOIN noah_mandates m ON m.id = c.mandate_id AND m.owner_id = c.owner_id JOIN (SELECT ? AS at) n
+    WHERE c.id = noah_hand_after_items.call_id AND c.owner_id = noah_hand_after_items.owner_id AND m.revoked_at IS NULL AND m.expires_at > n.at
+      AND NOT EXISTS (SELECT 1 FROM noah_hand_brakes b WHERE ${handBrakeOn('n.at')}
         AND b.scope IN ('all', 'destination:' || c.destination, 'owner:' || c.owner_id, 'pair:' || c.owner_id || ':' || c.destination)))`;
 
 export type AfterPayment = {
@@ -92,9 +95,25 @@ export function createNoahHandsAfterStore(deps: { db: D1Database | null | undefi
       return write(async () => changes(await db().prepare(`UPDATE noah_hand_after_items SET state = 'waiting_owner', why = ?, check_after = NULL WHERE call_id = ? AND payload_cipher IS NOT NULL AND state IN (${from.map(() => '?').join(', ')})`)
         .bind(why, callId, ...from).run()) > 0);
     },
-    /** 確かめた回数を進める。3 回目の後は、もう確かめない（checkAfter が null）。 */
-    async checked(callId: string, checks: number, checkAfter: number | null): Promise<boolean> {
-      return write(async () => changes(await db().prepare(`UPDATE noah_hand_after_items SET checks = ?, check_after = ? WHERE call_id = ? AND state = 'unknown' AND checks < ?`).bind(checks, checkAfter, callId, checks).run()) > 0);
+    /** 確かめた回数を進める。3 回目の後は、もう確かめない（checkAfter が null）。その時は、確かめ終えた時刻を finished_at に置く（下の venueDown が数える）。 */
+    async checked(callId: string, checks: number, checkAfter: number | null, now: number): Promise<boolean> {
+      return write(async () => changes(await db().prepare(`UPDATE noah_hand_after_items SET checks = ?, check_after = ?, finished_at = ? WHERE call_id = ? AND state = 'unknown' AND checks < ?`)
+        .bind(checks, checkAfter, checkAfter === null ? now : null, callId, checks).run()) > 0);
+    },
+    /**
+     * 売り場そのものが止まっていそうか。直近の時間の中に、違う本人 venueDownOwners 人以上で「3 回確かめても分からない」が起き、その間に、その売り場で届いた物（sent）が 0 の時だけ true。
+     * 1 人の 1 件は、売り場が止まった証拠にならない。expires_at の条件は、古い行を読まないため（届いた時刻が中に入る行は、期限もその後にある）。
+     */
+    async venueDown(source: string, now: number): Promise<boolean> {
+      const d = readDb(); if (!d) return false;
+      const since = now - L.venueDownWindowMs;
+      return read(async () => {
+        const r = await d.prepare(`SELECT
+            (SELECT count(DISTINCT owner_id) FROM noah_hand_after_items WHERE state = 'unknown' AND expires_at > ? AND source = ? AND checks >= ? AND finished_at > ?) AS owners,
+            (SELECT count(*) FROM noah_hand_after_items WHERE state = 'sent' AND expires_at > ? AND source = ? AND finished_at > ?) AS sent`)
+          .bind(since, source, L.checkDelaysMs.length, since, since, source, since).first<Row>();
+        return Number(r?.owners ?? 0) >= L.venueDownOwners && Number(r?.sent ?? 0) === 0;
+      }, false);
     },
     async item(callId: string): Promise<AfterItemRow | null> {
       const d = readDb(); if (!d) return null;
@@ -134,7 +153,7 @@ export function createNoahHandsAfterStore(deps: { db: D1Database | null | undefi
       return write(async () => changes(await db().prepare(`UPDATE noah_hand_after_items SET state = 'unknown', check_after = ? WHERE call_id = ? AND state = 'sending' AND created_at <= ?`).bind(now, callId, now - L.sendingStaleMs).run()) > 0);
     },
     async dropLapsed(callId: string, now: number): Promise<boolean> {
-      return write(async () => changes(await db().prepare(`UPDATE noah_hand_after_items SET payload_cipher = NULL, check_after = NULL, finished_at = ? WHERE call_id = ? AND state = 'unknown' AND expires_at <= ?`).bind(now, callId, now).run()) > 0);
+      return write(async () => changes(await db().prepare(`UPDATE noah_hand_after_items SET payload_cipher = NULL, check_after = NULL, finished_at = coalesce(finished_at, ?) WHERE call_id = ? AND state = 'unknown' AND expires_at <= ?`).bind(now, callId, now).run()) > 0);
     },
     // ---------------- 照合が済んだ着金 ----------------
     async payment(ownerId: string, source: string, order: string): Promise<AfterPayment | null> {

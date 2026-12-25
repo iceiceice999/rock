@@ -11,7 +11,7 @@ import { boundedNoahBody } from './noah-agent-api.ts';
 import type { HandExecutor } from './noah-hands-runner.ts';
 import { NOAH_HAND_LEDGER, NOAH_HAND_SOURCES, handEventKey, sha256, type ProposalSendArgs } from './noah-hands.ts';
 import type { NoahSnsCipher } from './noah-sns-accounts.ts';
-import { NoahHandsUnavailable } from './noah-hands-store.ts';
+import { NoahHandsUnavailable, handBrakeOn } from './noah-hands-store.ts';
 
 export const NOAH_HAND_DISPATCH_CIPHER_INFO = 'noah-hand-dispatch-v1';
 export const NOAH_HAND_DISPATCH_LIMITS = Object.freeze({
@@ -56,9 +56,9 @@ const missing = (error: unknown) => error instanceof Error && /no such table: no
 const changes = (r: { meta?: { changes?: number } } | undefined) => Number(r?.meta?.changes ?? 0);
 
 /** 渡してよいか。手の記録・委任状・4 つの範囲のブレーキを、書き換えと同じ文で見る。bind は now の 1 つ。 */
-const LIVE = `EXISTS (SELECT 1 FROM noah_hand_calls c JOIN noah_mandates m ON m.id = c.mandate_id AND m.owner_id = c.owner_id
-    WHERE c.id = noah_hand_dispatches.call_id AND c.owner_id = noah_hand_dispatches.owner_id AND c.state = 'claimed' AND m.revoked_at IS NULL AND m.expires_at > ?
-      AND NOT EXISTS (SELECT 1 FROM noah_hand_brakes b WHERE b.cleared_at IS NULL
+const LIVE = `EXISTS (SELECT 1 FROM noah_hand_calls c JOIN noah_mandates m ON m.id = c.mandate_id AND m.owner_id = c.owner_id JOIN (SELECT ? AS at) n
+    WHERE c.id = noah_hand_dispatches.call_id AND c.owner_id = noah_hand_dispatches.owner_id AND c.state = 'claimed' AND m.revoked_at IS NULL AND m.expires_at > n.at
+      AND NOT EXISTS (SELECT 1 FROM noah_hand_brakes b WHERE ${handBrakeOn('n.at')}
         AND b.scope IN ('all', 'destination:' || c.destination, 'owner:' || c.owner_id, 'pair:' || c.owner_id || ':' || c.destination)))`;
 /** 上に加えて、端末がまだ外されていない事。bind は now・端末の ID。 */
 const PASS = `${LIVE}

@@ -128,7 +128,7 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
       // 委任状・ブレーキ・数は、手を 1 つ動かすたびに読み直す（途中で止めた後に、残りの手を通さない）。
       const now = deps.now(), day = today(now);
       const mandate = await store.mandate(owner, agentId);
-      const brakes = (await store.brakes()).map((b) => b.scope);
+      const brakes = (await store.brakes(now)).map((b) => b.scope);
       const hand = use.hand;
       const destination = handDestination(hand, args), target = handTarget(hand, args);
       const info = deps.destination(hand, destination);
@@ -166,7 +166,7 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
         // 同じ実行の同じ番がもうある（2 回受けた）→ 何もしない。そうでなければ、同時に来た物（止める・ブレーキ・同じ対象・数）が先に入った。
         if (await store.bySeq(runId, seq)) continue;
         const fresh = await store.mandate(owner, agentId);
-        const braked = (await store.brakes()).some((b) => brakeScopes.includes(b.scope));
+        const braked = (await store.brakes(deps.now())).some((b) => brakeScopes.includes(b.scope));
         const raced = target ? await store.previous(owner, hand, target.destination, target.targetKey) : null;
         const reason = !fresh || fresh.revokedAt !== null ? 'revoked' : fresh.expiresAt <= deps.now() ? 'expired' : braked ? 'brake' : raced ? 'already' : 'cap';
         const done = await skip(reason, 'skip', raced ?? undefined);
