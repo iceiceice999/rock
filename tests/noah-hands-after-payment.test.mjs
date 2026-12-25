@@ -2,7 +2,7 @@
 // 手元の記憶の中の D1 と、偽の売り場・偽の銀行だけで確かめる。実在の売り場・銀行への通信は 0。口座の番号は、どこにも入れない。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { afterFixture, sampleDesk, payArgs, handLine, reply, DDL, SAMPLE_PAYERS, proposal, SOURCE, KEY, TODAY, OWNER, OTHER, AGENT, NOW, MIN, DAY } from './fixtures/noah/hands-after.mjs';
+import { afterFixture, sampleDesk, payArgs, handLine, reply, DDL, SAMPLE_PAYERS, proposal, SOURCE, KEY, TODAY, OWNER, OTHER, AGENT, AGENT2, NOW, MIN, DAY } from './fixtures/noah/hands-after.mjs';
 import { NOAH_HAND_LEDGER, handArgs, handTarget, handDestination, designHands } from '../lib/noah-hands.ts';
 import { NOAH_AFTER_LIMITS, NOAH_VENUE_PAYERS, afterDigester, afterPaymentOutcome, depositRange, noahAfterHandRule, readPayout, reconcilePayment, validDeposit, validPayout } from '../lib/noah-hands-after.ts';
 import { createPaymentReadbackExecutor } from '../lib/noah-hands-executors.ts';
@@ -54,6 +54,14 @@ void test('照らし方: 額が同じで、払い出した日から 14 日の内
   }
   assert.equal(reconcilePayment(p, [DEPOSIT({ postedOn: '2026-12-24' })], SAMPLE_PAYERS, '2026-12-25').state, 'reconciled');
   assert.equal(NOAH_AFTER_LIMITS.depositDays, 14);
+  // 期間の端（今日が、期間の終わりより後の時）: 払い出した日と 14 日目は入る。前の日と 15 日目は入らない。月・年・うるう年をまたいでも同じ。
+  for (const [paidOn, last, after, before, today] of [
+    ['2026-12-10', '2026-12-24', '2026-12-25', '2026-12-09', '2027-01-20'], ['2026-12-20', '2027-01-03', '2027-01-04', '2026-12-19', '2027-01-20'],
+    ['2028-02-16', '2028-03-01', '2028-03-02', '2028-02-15', '2028-03-20'], ['2027-02-15', '2027-03-01', '2027-03-02', '2027-02-14', '2027-03-20'],
+  ]) {
+    const at = (postedOn) => reconcilePayment(PAYOUT({ paidOn }), [DEPOSIT({ postedOn })], SAMPLE_PAYERS, today).state;
+    assert.deepEqual([at(paidOn), at(last), at(after), at(before)], ['reconciled', 'reconciled', 'waiting', 'waiting'], paidOn);
+  }
   // 同じ額の着金が 2 つある時は、どちらかを決めない（付けない）。同じ番号が 2 回来た時は、1 つに数える。
   assert.equal(reconcilePayment(p, [DEPOSIT(), DEPOSIT({ reference: 'deposit-test-2' })], SAMPLE_PAYERS, TODAY).state, 'ambiguous');
   assert.equal(reconcilePayment(p, [DEPOSIT(), DEPOSIT()], SAMPLE_PAYERS, TODAY).state, 'reconciled');
@@ -108,6 +116,11 @@ void test('1 周: 応募を送った募集の入金を読み戻すと、照合�
     income: { minor: 3900, currency: 'JPY' }, grossMinor: 5000, feeMinor: 1100, receivedOn: '2026-12-12', at: new Date(row.reconciled_at).toISOString(),
   });
   assert.deepEqual(await f.store.payments(OTHER), []);
+  assert.deepEqual(afterPaymentOutcome(await f.store.payment(OWNER, SOURCE, 'coconala_100')), afterPaymentOutcome(paid));
+  // 表から読んだ行でない物（作った物・写した物・額を変えた物）には、「照合済み」を付けない。読んだ行は、書き換えられない。
+  const made = { source: SOURCE, order: 'coconala_100', grossYen: 5000, feeYen: 1100, bankYen: 3900, postedOn: '2026-12-12', reconciledAt: 1 };
+  for (const other of [made, { ...paid }, { ...paid, bankYen: 390000 }, structuredClone(paid)]) assert.throws(() => afterPaymentOutcome(other), /表から読んだ行だけ/u);
+  assert.throws(() => { paid.bankYen = 1; }, TypeError);
 });
 
 void test('採点の台帳へ、そのまま渡せる（setOutcome の income と同じ形）', async (t) => {
@@ -177,6 +190,14 @@ void test('1 つの着金は、1 つの受注にだけ付く。同じ額の受�
   assert.throws(() => f.sql.prepare('UPDATE noah_hand_payments SET bank_yen = 1, gross_yen = 1101').run(), /append-only/u);
   assert.throws(() => f.sql.prepare(`INSERT INTO noah_hand_payments (id, owner_id, agent_id, source, order_key, payout_digest, deposit_digest, gross_yen, fee_yen, bank_yen, paid_on, posted_on, call_id, reconciled_at)
     VALUES ('00000000-0000-4000-8000-0000000000fe', ?, ?, ?, 'coconala_555', ?, ?, 5000, 1000, 3900, '2026-12-10', '2026-12-12', ?, 1)`).run(OWNER, AGENT, SOURCE, '1'.repeat(64), '2'.repeat(64), a.call_id), /CHECK/u);
+  // 表の決まり: 足し算の合う行でも、口座に入った日が払い出した日より前・入った額が 0 円か 10 億円より上は、入らない。形の合う行は入る（ほかの列のせいで落ちていない）。
+  const put = (gross, fee, bank, paidOn, postedOn) => f.sql.prepare(`INSERT INTO noah_hand_payments (id, owner_id, agent_id, source, order_key, payout_digest, deposit_digest, gross_yen, fee_yen, bank_yen, paid_on, posted_on, call_id, reconciled_at)
+    VALUES (?, ?, ?, ?, 'coconala_556', ?, ?, ?, ?, ?, ?, ?, ?, 1)`).run('00000000-0000-4000-8000-0000000000fd', OWNER, AGENT, SOURCE, '3'.repeat(64), '4'.repeat(64), gross, fee, bank, paidOn, postedOn, a.call_id).changes;
+  assert.throws(() => put(5000, 1100, 3900, '2026-12-13', '2026-12-12'), /CHECK/u);
+  assert.throws(() => put(1100, 1100, 0, '2026-12-10', '2026-12-12'), /CHECK/u);
+  assert.throws(() => put(1100, 1200, -100, '2026-12-10', '2026-12-12'), /CHECK/u);
+  assert.throws(() => put(1_000_000_001, 0, 1_000_000_001, '2026-12-10', '2026-12-12'), /CHECK/u);
+  assert.equal(put(5000, 1100, 3900, '2026-12-12', '2026-12-12'), 1);
 });
 
 void test('同じ売り場の入金の記録を、2 つの受注に付けない。同じ額の着金が 2 つある時は、決めない', async (t) => {
@@ -259,6 +280,16 @@ void test('銀行が返した物に、形の合わない物が 1 つでもあれ
   // 形が合っていれば付く。中身まで同じ 2 行は、1 つに数える。
   f.bank.list = [DEPOSIT(), DEPOSIT()];
   assert.equal(answer(await f.box.payment(ctxOf(f), payArgs())).reconciled, true);
+});
+
+void test('今日は、日本の日付で決める: UTC ではまだ前の日でも、日本で日付が変われば、その日の払い出しと着金を照らす', async (t) => {
+  const f = await afterFixture(t, { desk: sampleDesk({ payouts: { coconala_100: PAYOUT({ paidOn: '2026-12-13' }) } }) });
+  f.bank.list = [DEPOSIT({ postedOn: '2026-12-13' })];
+  const at = async (iso) => answer(await f.box.payment(ctxOf(f, OWNER, Date.parse(iso)), payArgs()));
+  // 日本の 12/12 23:59。12/13 の払い出しは、まだ来ていない日。
+  assert.equal((await at('2026-12-12T14:59:59Z')).why, 'payout_later');
+  // 日本の 12/13 00:00（UTC は、まだ 12/12）。
+  assert.equal((await at('2026-12-12T15:00:00Z')).postedOn, '2026-12-13');
 });
 
 void test('円でない払い出しの記録は、額が整数でも、円の着金として置かない', async (t) => {
@@ -613,6 +644,10 @@ void test('本人の画面の入口: 出る着金は、照合が済んだ物だ�
   assert.deepEqual(await get(OWNER, false), { status: 200, body: { open: false } });
   const post = await api(OWNER, false)(new Request('https://noah.test/api/noah/hands/after', { method: 'POST', headers: { Origin: 'https://noah.test', 'Content-Type': 'application/json' }, body: '{}' }));
   assert.deepEqual([post.status, await post.json()], [404, { error: 'not_found' }]);
+  // 同じ本人でも、別の Agent の画面には出ない。
+  const another = await api(OWNER)(new Request(`https://noah.test/api/noah/hands/after?agentId=${AGENT2}`));
+  assert.deepEqual([another.status, (await another.json()).payments], [200, []]);
+  assert.equal((await f.store.payments(OWNER, { agentId: AGENT })).length, 1);
   // Agent の番号の形が違う時・本人が確かめられない時。
   assert.equal((await api(OWNER)(new Request('https://noah.test/api/noah/hands/after?agentId=x'))).status, 400);
   assert.equal((await createNoahHandsAfterApi({ open: true, authenticate: async () => { throw new Error('UNAUTHORIZED'); }, store: f.store, cipher: f.cipher })(new Request(`https://noah.test/api/noah/hands/after?agentId=${AGENT}`))).status, 401);
