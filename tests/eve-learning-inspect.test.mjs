@@ -24,7 +24,7 @@ const recordFrom = ({ spiderFindings, spiderComplete, textSha256 }) => ({
   modelUnfiltered: false, textSha256, completedAt: NOW - DAY,
 });
 
-test('hash は、消した後の文の hash。消す前の文の hash ではない', async () => {
+void test('hash は、消した後の文の hash。消す前の文の hash ではない', async () => {
   const result = await inspectLearningText(SOURCE);
   assert.equal(result.spiderComplete, true);
   assert.equal(result.spiderFindings, 0);
@@ -36,7 +36,7 @@ test('hash は、消した後の文の hash。消す前の文の hash ではな�
   assert.notEqual(result.textSha256, sha(SOURCE.normalize('NFKC')));
 });
 
-test('途中で止まった時は、hash も文も null', async () => {
+void test('途中で止まった時は、hash も文も null', async () => {
   for (const value of [null, undefined, 1, {}, 'あ'.repeat(PERSONAL_TEXT_LIMIT + 1), 'a@example.com '.repeat(3_000)]) {
     assert.deepEqual(await inspectLearningText(value), {
       spiderFindings: 0, spiderComplete: false, textSha256: null, text: null, version: PERSONAL_TEXT_INSPECTION_VERSION,
@@ -44,7 +44,7 @@ test('途中で止まった時は、hash も文も null', async () => {
   }
 });
 
-test('検知が残った時は、件数だけを返し、hash も文も null', async () => {
+void test('検知が残った時は、件数だけを返し、hash も文も null', async () => {
   const result = await inspectLearningText(REMAINS);
   assert.ok(result.spiderFindings > 0);
   assert.equal(result.spiderComplete, false);
@@ -52,20 +52,20 @@ test('検知が残った時は、件数だけを返し、hash も文も null', a
   assert.equal(result.text, null);
 });
 
-test('空の文は、検査が終わっていても材料にしない', async () => {
+void test('空の文は、検査が終わっていても材料にしない', async () => {
   for (const value of ['', ' \n\t　', '\u200b']) {
     const result = await inspectLearningText(value);
     assert.deepEqual([result.spiderComplete, result.spiderFindings, result.textSha256, result.text], [true, 0, null, null]);
   }
 });
 
-test('検査が最後まで終わった記録は、門を通る', async () => {
+void test('検査が最後まで終わった記録は、門を通る', async () => {
   const record = readLearningRecord(recordFrom(await inspectLearningText(SOURCE)));
   assert.ok(record);
   assert.equal(decideLearning(record, [consent], new Set(), NOW).eligible, true);
 });
 
-test('検査が途中で落ちた記録は、門を通らない', async () => {
+void test('検査が途中で落ちた記録は、門を通らない', async () => {
   for (const value of [null, 'あ'.repeat(PERSONAL_TEXT_LIMIT + 1), REMAINS]) {
     const stopped = recordFrom(await inspectLearningText(value));
     // textSha256 が null なので、記録として読めない。
