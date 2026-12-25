@@ -45,8 +45,8 @@ const json = (body: unknown, status = 200) => Response.json(body, { status, head
 /** 着せる所。agent: の後は、Agent の家族の鍵（noah_intake_families.id。3〜400 字。'mcp-registry:ac.mizan/registry' や 'bulk:ns@host' の形）。空白と制御文字は入れない。 */
 const SLOT = /^(?:companion|agent:[\x21-\x7e]{3,400})$/u;
 const ID = /^[a-z0-9][a-z0-9-]{0,80}$/u;
-/** 券の配りの番号（理由ごと）。 */
-const REF = /^[a-z0-9][a-z0-9:._-]{2,119}$/u;
+/** 券の配りの番号（理由ごと）。gift: は自動で届く券、forecast-prize: は予測の賞（lib/noah-forecast-prize-api.ts）の番号なので、手の配りには使わせない。 */
+const REF = /^(?!gift:|forecast-prize:)[a-z0-9][a-z0-9:._-]{2,119}$/u;
 /** 自動で届く券。理由ごとに 1 人 1 回・1 枚ずつ（候補）。 */
 export const NOAH_TICKET_GIFTS = Object.freeze({ open: 'gift:first-open', result: 'gift:first-result', esim: 'gift:esim-start' });
 export const NOAH_TICKET_GIFT_COUNT = 1;
@@ -226,7 +226,7 @@ export function createNoahCharacterApi(deps: NoahCharacterDependencies) {
             || !Number.isSafeInteger(count) || (count as number) < 1 || (count as number) > 1000) return json({ error: 'invalid_request' }, 400);
           // ref（配りの番号）を付けると、同じ番号は 1 回だけ足す。画面や道具から配る時は、いつも付ける。
           if (ref !== undefined) {
-            if (typeof ref !== 'string' || !REF.test(ref) || ref.startsWith('gift:')) return json({ error: 'invalid_request' }, 400);
+            if (typeof ref !== 'string' || !REF.test(ref)) return json({ error: 'invalid_request' }, 400);
             const granted = await store.grantEggTicketsOnce(ownerId, [{ ref, count: count as number }], at, uuid);
             return json({ granted, tickets: await store.tickets(ownerId) });
           }

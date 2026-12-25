@@ -6,6 +6,9 @@ import { createNoahCharacterApi, NOAH_COIN_NEURONS } from '../lib/noah-character
 import { createNoahCharacterStore } from '../lib/noah-character-store.ts';
 
 const migration = readFileSync(new URL('../drizzle/0082_noah_characters.sql', import.meta.url), 'utf8');
+// 券の配りの印（noah_egg_ticket_grants）は 0087、しまった時刻の列は 0103 が足す。
+const later = ['0087_noah_forecast_prizes.sql', '0103_noah_character_stored.sql']
+  .map((name) => readFileSync(new URL(`../drizzle/${name}`, import.meta.url), 'utf8'));
 const base = 'https://noah.test';
 const REVIEWER = 'reviewer-1';
 // 2026-11-24（月の満ち欠けの 1 回りの 1 日目）から 2026-12-24 までが 1 つの期間。AT は、その 5 日目。
@@ -19,7 +22,9 @@ function setup(t, options = {}) {
   const first = schema();
   sql.exec(migration);
   assert.deepEqual(schema(), first, 'running the migration twice changes nothing');
+  for (const statement of later) sql.exec(statement);
   sql.exec('CREATE TABLE noah_connections(id TEXT PRIMARY KEY, owner_id TEXT, family_key TEXT)');
+  sql.exec('CREATE TABLE noah_asks(id TEXT PRIMARY KEY, owner_id TEXT, state TEXT)');
   const wrap = (query, args = []) => ({
     query, args,
     bind: (...values) => wrap(query, values),
@@ -43,7 +48,7 @@ function setup(t, options = {}) {
       } catch (error) { sql.exec('ROLLBACK'); throw error; }
     },
   };
-  const state = { at: AT, rand: 0.5, randCalls: 0, grants: [], open: options.open ?? true, granted: options.granted };
+  const state = { at: AT, rand: 0.5, randCalls: 0, grants: [], esim: new Set(), open: options.open ?? true, granted: options.granted };
   let ids = 0;
   const api = createNoahCharacterApi({
     db, now: () => state.at, uuid: () => `00000000-0000-4000-8000-${String(++ids).padStart(12, '0')}`,
@@ -55,16 +60,17 @@ function setup(t, options = {}) {
       return user;
     },
     reviewers: [REVIEWER],
+    hasEsim: async (owner) => { if (state.esimDown) throw Error('esim store is down'); return state.esim.has(owner); },
     ...(options.puzzleOrder ? { puzzleOrder: options.puzzleOrder } : {}),
     grantNeurons: async (owner, run, coins) => {
       state.grants.push({ owner, run, coins });
       return { granted: state.granted ?? coins * NOAH_COIN_NEURONS };
     },
   });
-  async function call(who, method, body) {
+  async function call(who, method, body, query = '') {
     const headers = { origin: base, 'content-type': 'application/json' };
     if (who) headers['x-test-user'] = who;
-    const response = await api(new Request(`${base}/api/noah/characters`, { method, headers, ...(body ? { body: JSON.stringify(body) } : {}) }));
+    const response = await api(new Request(`${base}/api/noah/characters${query}`, { method, headers, ...(body ? { body: JSON.stringify(body) } : {}) }));
     return { status: response.status, body: await response.json() };
   }
   const grantTickets = (who, count) => sql.prepare('INSERT INTO noah_egg_tickets VALUES(?,?,?) ON CONFLICT(owner_id) DO UPDATE SET tickets=excluded.tickets').run(who, count, AT);
@@ -328,4 +334,194 @@ void test('puzzle: an egg character listed in the puzzle order by mistake is ski
     f.state.at = Date.UTC(2027, month, 2);
     assert.equal((await f.call('u1', 'GET')).body.puzzle.characterId, 'byakko-01-pixel');
   }
+});
+
+const ticketsOf = (f, who) => f.sql.prepare('SELECT tickets FROM noah_egg_tickets WHERE owner_id=?').get(who)?.tickets ?? 0;
+const grantRows = (f, who) => f.sql.prepare('SELECT ref,tickets FROM noah_egg_ticket_grants WHERE owner_id=? ORDER BY ref').all(who).map((row) => [row.ref, row.tickets]);
+const WOODBLOCK = 'byakko-02-woodblock';
+
+void test('tickets: the same grant number adds its tickets once, one after another or at once', async (t) => {
+  const f = setup(t);
+  const give = (body = {}) => f.call(REVIEWER, 'POST', { action: 'tickets.grant', ownerId: 'u1', count: 3, reason: 'test', ref: 'campaign:2026-12', ...body });
+  assert.deepEqual((await give()).body, { granted: 3, tickets: 3 });
+  assert.deepEqual((await give()).body, { granted: 0, tickets: 3 });
+  assert.deepEqual((await give({ count: 9 })).body, { granted: 0, tickets: 3 }, 'the same number with another count adds nothing');
+  // 同時に 2 回（別の番号）。
+  const both = await Promise.all([give({ ref: 'campaign:2027-01' }), give({ ref: 'campaign:2027-01' })]);
+  assert.deepEqual(both.map((r) => r.status), [200, 200]);
+  assert.deepEqual(both.map((r) => r.body.granted).sort((a, b) => a - b), [0, 3]);
+  assert.equal(ticketsOf(f, 'u1'), 6);
+  // 番号は、人ごと。別の人には、同じ番号で 1 回配れる。
+  assert.deepEqual((await give({ ownerId: 'u2' })).body, { granted: 3, tickets: 3 });
+  assert.deepEqual(grantRows(f, 'u1'), [['campaign:2026-12', 3], ['campaign:2027-01', 3]]);
+});
+
+void test('tickets: a grant that stops halfway leaves no mark, so the same number can be sent again', async (t) => {
+  const f = setup(t, { failAt: 1 });
+  const grants = [{ ref: 'campaign:a', count: 2 }];
+  await assert.rejects(createNoahCharacterStore(f.db).grantEggTicketsOnce('u1', grants, AT, () => 'n1'), /Synthetic/);
+  assert.deepEqual([grantRows(f, 'u1'), ticketsOf(f, 'u1')], [[], 0]);
+});
+
+void test('tickets: a numbered grant is for reviewers only and refuses bad or reserved numbers', async (t) => {
+  const f = setup(t);
+  const give = (who, body) => f.call(who, 'POST', { action: 'tickets.grant', ownerId: 'u1', count: 1, reason: 'test', ref: 'campaign:a', ...body });
+  assert.equal((await give('u1')).status, 403);
+  assert.equal((await give(null)).status, 401);
+  for (const ref of ['', 'a', 'A:upper', 'has space', 5, null, 'x'.repeat(121), 'gift:first-open', 'forecast-prize:2026-12']) {
+    assert.equal((await give(REVIEWER, { ref })).status, 400, String(ref));
+  }
+  for (const body of [{ count: 0 }, { count: 1001 }, { count: 1.5 }, { count: '1' }, { reason: '' }, { ownerId: '' }]) {
+    assert.equal((await give(REVIEWER, body)).status, 400, JSON.stringify(body));
+  }
+  assert.deepEqual([grantRows(f, 'u1'), ticketsOf(f, 'u1')], [[], 0]);
+});
+
+void test('tickets.claim: one ticket for each reason, once, however often it is sent', async (t) => {
+  const f = setup(t);
+  const claim = async (who = 'u1', extra = {}) => (await f.call(who, 'POST', { action: 'tickets.claim', ...extra })).body;
+  assert.equal((await f.call(null, 'POST', { action: 'tickets.claim' })).status, 401);
+  assert.equal((await f.call('u1', 'GET')).body.gifts, 1);
+  // 同時に 2 回。枚数・相手・番号は、本人が送っても効かない。
+  const both = await Promise.all([claim('u1', { count: 500, ref: 'mine', ownerId: 'u2' }), claim()]);
+  assert.deepEqual(both.map((r) => r.granted).sort((a, b) => a - b), [0, 1]);
+  assert.deepEqual([ticketsOf(f, 'u1'), ticketsOf(f, 'u2')], [1, 0]);
+  assert.equal((await f.call('u1', 'GET')).body.gifts, 0);
+  // 成果を受け取るまで、成果の券は届かない。
+  f.sql.exec("INSERT INTO noah_asks VALUES('a1','u1','failed'),('a2','u1','running'),('a3','u2','succeeded')");
+  assert.deepEqual(await claim(), { granted: 0, tickets: 1 });
+  f.sql.exec("INSERT INTO noah_asks VALUES('a4','u1','succeeded'),('a5','u1','succeeded')");
+  assert.equal((await f.call('u1', 'GET')).body.gifts, 1);
+  assert.deepEqual(await claim(), { granted: 1, tickets: 2 });
+  // eSIM を読めない時は、届いていないままにする。読めたら届く。
+  f.state.esim.add('u1'); f.state.esimDown = true;
+  assert.deepEqual(await claim(), { granted: 0, tickets: 2 });
+  f.state.esimDown = false;
+  assert.deepEqual(await claim(), { granted: 1, tickets: 3 });
+  for (let i = 0; i < 3; i++) assert.deepEqual(await claim(), { granted: 0, tickets: 3 });
+  assert.deepEqual(grantRows(f, 'u1'), [['gift:esim-start', 1], ['gift:first-open', 1], ['gift:first-result', 1]]);
+  // 理由が全部そろっている人は、1 回で全部届く。
+  f.state.esim.add('u2');
+  assert.deepEqual(await claim('u2'), { granted: 3, tickets: 3 });
+});
+
+void test('store and restore: a stored character leaves the shelf and what it was worn on, and comes back the same', async (t) => {
+  const f = setup(t);
+  f.grantTickets('u1', 2); f.state.rand = 0.05;
+  await f.call('u1', 'POST', { action: 'egg.draw' });
+  f.sql.exec("INSERT INTO noah_connections VALUES ('c1','u1','fam.1')");
+  for (const slot of ['companion', 'agent:fam.1']) assert.equal((await f.call('u1', 'POST', { action: 'wear', slot, characterId: WOODBLOCK })).status, 200);
+  const row = () => f.sql.prepare("SELECT source,obtained_at,stored_at FROM noah_character_items WHERE owner_id='u1'").get();
+  const shelf = async () => { const c = (await f.call('u1', 'GET')).body.characters.find((x) => x.id === WOODBLOCK); return [c.owned, c.stored]; };
+  const obtained = row();
+  assert.deepEqual(await shelf(), [true, false]);
+  f.state.at += 1000;
+  const put = await f.call('u1', 'POST', { action: 'store', characterId: WOODBLOCK });
+  assert.deepEqual([put.status, put.body], [200, { stored: [WOODBLOCK], worn: {} }]);
+  assert.deepEqual(await shelf(), [true, true]);
+  // しまった物は着られない。もう一度しまっても、時刻は変わらない。
+  const wear = await f.call('u1', 'POST', { action: 'wear', slot: 'companion', characterId: WOODBLOCK });
+  assert.deepEqual([wear.status, wear.body], [409, { error: 'stored' }]);
+  f.state.at += 1000;
+  assert.equal((await f.call('u1', 'POST', { action: 'store', characterId: WOODBLOCK })).status, 200);
+  assert.equal(row().stored_at, AT + 1000);
+  // しまった物を引くと、かぶり。しまったまま。
+  const again = await f.call('u1', 'POST', { action: 'egg.draw' });
+  assert.deepEqual([again.body.characterId, again.body.duplicate, again.body.granted], [WOODBLOCK, true, 20 * NOAH_COIN_NEURONS]);
+  assert.deepEqual(await shelf(), [true, true]);
+  const back = await f.call('u1', 'POST', { action: 'restore', characterId: WOODBLOCK });
+  assert.deepEqual([back.status, back.body], [200, { stored: [], worn: {} }]);
+  assert.deepEqual(await shelf(), [true, false]);
+  assert.deepEqual({ ...row() }, { ...obtained }, 'the same row comes back');
+  assert.equal((await f.call('u1', 'POST', { action: 'wear', slot: 'companion', characterId: WOODBLOCK })).status, 200);
+});
+
+void test('store and restore: only what the person holds, and bad input is refused', async (t) => {
+  const f = setup(t);
+  f.grantTickets('u1', 1); f.state.rand = 0.05;
+  await f.call('u1', 'POST', { action: 'egg.draw' });
+  for (const action of ['store', 'restore']) {
+    assert.equal((await f.call(null, 'POST', { action, characterId: WOODBLOCK })).status, 401);
+    assert.equal((await f.call('u2', 'POST', { action, characterId: WOODBLOCK })).status, 403);
+    for (const characterId of [undefined, 7, '', 'Bad Id', "x' OR 1=1"]) {
+      assert.equal((await f.call('u1', 'POST', { action, characterId })).status, 400, String(characterId));
+    }
+  }
+  assert.equal(f.sql.prepare('SELECT stored_at FROM noah_character_items').get().stored_at, null);
+});
+
+void test('store: wearing and storing at once never leaves a stored character worn', async (t) => {
+  const f = setup(t);
+  f.grantTickets('u1', 1); f.state.rand = 0.05;
+  await f.call('u1', 'POST', { action: 'egg.draw' });
+  for (const order of [['store', 'wear'], ['wear', 'store']]) {
+    await f.call('u1', 'POST', { action: 'restore', characterId: WOODBLOCK });
+    await Promise.all(order.map((action) => f.call('u1', 'POST', { action, slot: 'companion', characterId: WOODBLOCK })));
+    const after = (await f.call('u1', 'GET')).body;
+    assert.deepEqual(after.worn, {}, order.join());
+    assert.equal(after.characters.find((c) => c.id === WOODBLOCK).stored, true);
+  }
+});
+
+void test('egg: two hatches at once with three tickets take one ticket for each written draw', async (t) => {
+  const f = setup(t);
+  f.grantTickets('u1', 3);
+  const answers = await Promise.all([f.call('u1', 'POST', { action: 'egg.draw' }), f.call('u1', 'POST', { action: 'egg.draw' })]);
+  const written = answers.filter((r) => r.status === 200).length;
+  assert.ok(written >= 1);
+  assert.ok(answers.every((r) => r.status === 200 || (r.status === 409 && r.body.error === 'retry')));
+  assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_egg_draws').get().n, written);
+  assert.equal(ticketsOf(f, 'u1'), 3 - written);
+});
+
+void test('lastDraw: the newest egg can be read again after the answer was lost, and only by its owner', async (t) => {
+  const f = setup(t);
+  assert.equal((await f.call('u1', 'GET')).body.lastDraw, null);
+  f.grantTickets('u1', 3);
+  // 時刻が同じでも、最後に書いた物が出る（3 回目は ★3 で、天井の数が 0 に戻る）。
+  for (const rand of [0.05, 0.05, 0]) {
+    f.state.rand = rand;
+    const draw = (await f.call('u1', 'POST', { action: 'egg.draw' })).body;
+    assert.deepEqual((await f.call('u1', 'GET')).body.lastDraw, { characterId: draw.characterId, duplicate: draw.duplicate, at: AT });
+  }
+  assert.equal((await f.call('u2', 'GET')).body.lastDraw, null);
+});
+
+void test('view=worn: only the person\'s own looks, and whether today\'s piece is left', async (t) => {
+  const f = setup(t);
+  const look = async (who) => (await f.call(who, 'GET', null, '?view=worn')).body;
+  assert.equal((await f.call(null, 'GET', null, '?view=worn')).status, 401);
+  assert.deepEqual(await look('u1'), { open: true, worn: {}, canDrawToday: true });
+  f.grantTickets('u1', 1); f.state.rand = 0.05;
+  await f.call('u1', 'POST', { action: 'egg.draw' });
+  await f.call('u1', 'POST', { action: 'wear', slot: 'companion', characterId: WOODBLOCK });
+  const mine = await look('u1');
+  assert.deepEqual(Object.keys(mine.worn), ['companion']);
+  assert.deepEqual(Object.keys(mine.worn.companion).sort(), ['holder', 'id', 'image', 'name']);
+  assert.equal(mine.worn.companion.id, WOODBLOCK);
+  assert.deepEqual((await look('u2')).worn, {});
+  // 読むだけでは引かない。引いたら false。日（UTC）が変わると、また true。
+  assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_puzzle_progress').get().n, 0);
+  await f.call('u1', 'POST', { action: 'puzzle.draw' });
+  assert.equal((await look('u1')).canDrawToday, false);
+  assert.equal((await look('u2')).canDrawToday, true);
+  f.state.at = Date.UTC(2026, 10, 28, 23, 59, 59);
+  assert.equal((await look('u1')).canDrawToday, false);
+  f.state.at = Date.UTC(2026, 10, 29);
+  assert.equal((await look('u1')).canDrawToday, true);
+  // その期間のキャラクターを、もう持っている時は false（しまっていても）。
+  const id = (await f.call('u1', 'GET')).body.puzzle.characterId;
+  f.sql.prepare("INSERT INTO noah_character_items(owner_id,character_id,source,obtained_at,stored_at) VALUES('u1',?,'puzzle',1,2)").run(id);
+  assert.equal((await look('u1')).canDrawToday, false);
+  assert.equal((await f.call('u1', 'GET')).body.puzzle.canDrawToday, false);
+});
+
+void test('closed: the new actions and the worn view answer as before and write nothing', async (t) => {
+  const f = setup(t, { open: false });
+  assert.deepEqual(await f.call('u1', 'GET', null, '?view=worn'), { status: 200, body: { open: false } });
+  for (const action of ['store', 'restore', 'tickets.claim', 'tickets.grant']) {
+    assert.deepEqual(await f.call(REVIEWER, 'POST', { action, ownerId: 'u1', count: 1, reason: 'x', ref: 'campaign:a', characterId: WOODBLOCK }), { status: 404, body: { error: 'not_found' } });
+  }
+  assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_egg_ticket_grants').get().n, 0);
+  assert.equal(f.state.randCalls, 0);
 });

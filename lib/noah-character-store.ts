@@ -35,7 +35,7 @@ export function createNoahCharacterStore(db: Db) {
     },
     /** 最後に引いたたまご（引いた時に通信が切れた人も、結果を後から見られる）。 */
     async lastDraw(owner: string) {
-      return sql('SELECT character_id,duplicate,created_at FROM noah_egg_draws WHERE owner_id=? ORDER BY created_at DESC,misses_before DESC LIMIT 1', owner)
+      return sql('SELECT character_id,duplicate,created_at FROM noah_egg_draws WHERE owner_id=? ORDER BY created_at DESC,rowid DESC LIMIT 1', owner)
         .first<{ character_id: string; duplicate: number; created_at: number }>();
     },
     /** つなげた事がある Agent（家族の鍵と名前。名前が読めない時は null）。 */

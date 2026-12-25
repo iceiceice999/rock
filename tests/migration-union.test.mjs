@@ -684,7 +684,7 @@ await test('fresh and current production D1 databases converge without losing re
   }
   assert.equal(Number((await db.prepare(
     'SELECT created_at FROM __drizzle_migrations ORDER BY created_at DESC LIMIT 1',
-  ).first()).created_at), 4102444800072);
+  ).first()).created_at), 4102444800073);
   // 速い便（0098）は noah_compute_pool_jobs に 2 列を足すだけ。既定は今のまま（ふつう・上乗せ 0）。
   {
     const columns = (await db.prepare('PRAGMA table_info(noah_compute_pool_jobs)').all()).results;
@@ -702,6 +702,16 @@ await test('fresh and current production D1 databases converge without losing re
     const before = (await db.prepare("SELECT sql FROM sqlite_master WHERE name='noah_compute_pool_jobs'").first()).sql;
     await migrate(drizzle(db), { migrationsFolder: mainFolder });
     assert.equal((await db.prepare("SELECT sql FROM sqlite_master WHERE name='noah_compute_pool_jobs'").first()).sql, before);
+  }
+  // しまう・戻す（0103）は noah_character_items に、空でもよい列を 1 つ足すだけ。もう一度流しても、定義は変わらない。
+  {
+    const stored = (await db.prepare('PRAGMA table_info(noah_character_items)').all()).results.find((column) => column.name === 'stored_at');
+    assert.deepEqual([stored?.type, stored?.notnull, stored?.dflt_value], ['INTEGER', 0, null]);
+    assert.equal(readMain('0103_noah_character_stored.sql').replace(/^--.*$/gm, '').trim(), 'ALTER TABLE noah_character_items ADD COLUMN stored_at INTEGER;');
+    const schema = async () => (await db.prepare('SELECT type,name,sql FROM sqlite_master ORDER BY type,name').all()).results;
+    const before = await schema();
+    await migrate(drizzle(db), { migrationsFolder: mainFolder });
+    assert.deepEqual(await schema(), before);
   }
   assert.equal(JSON.parse(readFileSync(mainFolder+'meta/_journal.json', 'utf8')).entries.find(e=>e.tag==='0031_owner_workspace_schema_recovery').when,4102444800003);
 });
