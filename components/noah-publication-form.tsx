@@ -2,7 +2,7 @@
 import { NoahText, useNoahLocale } from '@/components/noah-locale';
 
 import { useRef, useState } from 'react';
-import { NOAH_PUBLICATION_PRICE_CANDIDATE, noahPublicationAgentId, noahPublicationDraft, packageFromPublicationForm, type PublicationField } from '@/lib/noah-publication-form';
+import { noahPublicationAgentId, noahPublicationDraft, packageFromPublicationForm, type PublicationField } from '@/lib/noah-publication-form';
 import { SKY_PERMISSIONS, type SkyConnectionType, type SkyExecutionTarget, type SkyPermission, type SkyPricing } from '@/lib/sky-submission';
 import type { NoahUpload } from '@/lib/noah-agent-store';
 import type { SkyToolSourceKind } from '@/lib/sky-tool-package';
@@ -68,11 +68,11 @@ export default function NoahPublicationForm({upload,ownerScope,disabled,onDirty,
       <strong>{t(draft.earning.title)}</strong>
       <p>{t(draft.earning.reason)}</p>
       <p>{t(draft.earning.receiving)}</p>
-      {draft.earning.price && <p>{t(draft.earning.price, { price: NOAH_PUBLICATION_PRICE_CANDIDATE.toLocaleString('en-US') })}</p>}
+      <p>{t(draft.earning.purchase)}</p>
       <p>{t(draft.earning.take)}</p>
     </div>
     <label>{t('公開時の料金')}<select value={pricing} onChange={e=>change(setPricing,e.target.value as SkyPricing)}><option value="free">{t('無料で公開')}</option><option value="external_contract">{t('有料で公開（買い切り・外部契約）')}</option><option value="usage">{t('従量')}</option><option value="subscription">{t('定額')}</option></select></label>
-    <label>{t('料金・外部実費の説明')}<textarea value={priceNote} onChange={e=>change(setPriceNote,e.target.value)}/><small>{t('買い切りの金額と販売条件は、審査後に同じ公開工程の「価格と販売を管理」で設定します。定額・従量の市場決済は準備中です。')}</small></label>
+    <label>{t('料金・外部実費の説明')}<textarea value={priceNote} onChange={e=>change(setPriceNote,e.target.value)}/><small>{t('利用者が作った Agent の買い切りは、今の決済（Stripe）では売れません。定額・従量の市場決済は準備中です。')}</small></label>
     {draft.priceNoteShortened && <p>{t('登録した料金の説明が長いため、300文字までに短くしました。大事な条件が抜けていないか確かめてください。')}</p>}
     <label>{t('処理の制限時間（秒）')}<input type="number" min={1} max={86400} value={timeout} onChange={e=>change(setTimeoutValue,Number(e.target.value))}/></label>
     <label>{t('成果を合格とする条件')}<textarea value={success} onChange={e=>change(setSuccess,e.target.value)} placeholder={t('入力に対して、どんな結果なら正しいか')}/></label>

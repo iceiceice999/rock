@@ -222,3 +222,77 @@ void test('the care box: no charge is promised, and while care is closed it show
     assert.doesNotMatch(page.text(), /使った分だけ/u);
   }
 });
+
+// ---- W-noah-fees-2: Tool だけの率（Sky の 10%）と、利用者の Agent の 0% を、まぜない ----
+
+void test('fees-2: the Tool rate has a Tool name, the Noah settlement reads neither name, and no product code reads the old name', async () => {
+  const policy = await import('../lib/sky-marketplace-policy.ts');
+  assert.deepEqual([policy.SKY_TOOL_COMMISSION_BPS, policy.SKY_TOOL_COMMISSION_RATE, policy.SKY_TOOL_COMMISSION_LABEL], [1_000, 0.1, '10%']);
+  assert.deepEqual([policy.skyToolCommissionMinor(10_000), policy.skyToolProviderNetMinor(10_000), policy.skyToolCommissionMinor(9), policy.skyToolCommissionMinor(0)], [1_000, 9_000, 0, 0]);
+  for (const bad of [-1, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1]) assert.throws(() => policy.skyToolCommissionMinor(bad), /INVALID_GROSS_MINOR/u);
+  // 前の名前で残るのは、別の担当の試験が読む 1 つだけ。
+  assert.deepEqual(Object.keys(policy).filter((name) => !/^(?:SKY_TOOL_|skyTool)/u.test(name)), ['SKY_MARKETPLACE_COMMISSION_BPS']);
+  // Noah の精算（アキラ決済・応援・名義の手入れ）は、Sky の Tool の率も、Package の種類の見分けも読まない。
+  const settlement = readdirSync(new URL('../lib/', import.meta.url)).map(String)
+    .filter((file) => /^noah-(?:akira|support|title-care|teikibin)[\w-]*\.ts$/u.test(file) || file === 'noah-fee-policy.ts');
+  assert.ok(settlement.includes('noah-akira-store.ts') && settlement.includes('noah-support-store.ts') && settlement.length > 10);
+  for (const file of settlement)
+    assert.doesNotMatch(read(`lib/${file}`), /sky-marketplace-policy|sky-package-kind|SKY_TOOL_COMMISSION|skyTool(?:Commission|ProviderNet)Minor|marketplaceCommissionMinor|SKY_MARKETPLACE_COMMISSION/u, file);
+  // 製品のコードは、前の名前を読まない。
+  for (const folder of ['lib', 'app', 'components', 'services']) for (const entry of readdirSync(new URL(`../${folder}/`, import.meta.url), { recursive: true })) {
+    const file = String(entry);
+    if (!/\.(?:tsx?|mjs)$/u.test(file) || file.includes('node_modules') || file === 'sky-marketplace-policy.ts') continue;
+    assert.doesNotMatch(read(`${folder}/${file}`), /marketplaceCommissionMinor|marketplaceProviderNetMinor|SKY_MARKETPLACE_COMMISSION/u, `${folder}/${file}`);
+  }
+});
+
+void test('fees-2: the rate by kind comes from the two policies, and the screen text states the three decided numbers without reading as 0% for everything', async () => {
+  const { skyPackageTake, skyPackageTakeBps } = await import('../lib/sky-package-kind.ts');
+  const { SKY_TOOL_COMMISSION_BPS } = await import('../lib/sky-marketplace-policy.ts');
+  const { NOAH_FEE_RULE_TEXT, NOAH_LEDGER_FEE_BADGE, NOAH_SALE_KIND_TEXT, NOAH_STRIPE_TOOL_ONLY_TEXT } = await import('../lib/noah-fee-text.ts');
+  const { NOAH_HELP_MESSAGES } = await import('../lib/noah-i18n-help.ts');
+  assert.deepEqual([skyPackageTakeBps('agent'), skyPackageTakeBps('tool')], [USAGE_TAKE_BPS, SKY_TOOL_COMMISSION_BPS]);
+  assert.deepEqual(skyPackageTake({ kind: 'agent', basis: 'noah_public_record' }), { kind: 'agent', basis: 'noah_public_record', bps: 0 });
+  const percent = (bps) => `${String(bps / 100)}%`;
+  // 0% は、自分で作った Agent が使われた時・買い切りで売れた時だけ。丸ごと売る時は 16%。Tool は 10%。決済の実費は別。
+  assert.match(NOAH_FEE_RULE_TEXT, new RegExp(`自分で作ったAgentが使われた時・買い切りで売れた時、会社の手数料は${percent(USAGE_TAKE_BPS)}です（決済の会社の実費は別です）`, 'u'));
+  assert.match(NOAH_FEE_RULE_TEXT, new RegExp(`Agentを丸ごと売る時は、代金の${percent(TITLE_SALE_FEE_BPS)}です`, 'u'));
+  assert.match(NOAH_FEE_RULE_TEXT, new RegExp(`AgentでないToolは${percent(SKY_TOOL_COMMISSION_BPS)}です`, 'u'));
+  for (const text of [NOAH_FEE_RULE_TEXT, NOAH_STRIPE_TOOL_ONLY_TEXT]) {
+    const translations = NOAH_HELP_MESSAGES[text];
+    assert.equal(translations.length, 5);
+    for (const line of translations) assert.ok(line.trim().length > 20);
+  }
+  // テスト台帳の札は、0% が何の率かを、どの言葉でも言う。種類の文は、6 つの言葉がそろい、Tool の文だけが 10% を言う。
+  for (const line of [NOAH_LEDGER_FEE_BADGE, ...NOAH_HELP_MESSAGES[NOAH_LEDGER_FEE_BADGE]]) assert.match(line, /(?=.*Agent)(?=.*0\s?%)/u);
+  for (const side of Object.values(NOAH_SALE_KIND_TEXT)) for (const [kind, text] of Object.entries(side)) {
+    assert.equal(NOAH_HELP_MESSAGES[text].length, 5);
+    for (const line of [text, ...NOAH_HELP_MESSAGES[text]]) {
+      assert.equal(/10\s?%/u.test(line), kind === 'tool', line);
+      assert.doesNotMatch(line, /(?<!\d)0\s?%/u);
+    }
+  }
+  // Agent と分類された物の文: 登録すれば売れる、とは読ませない。今できる事（無料か応援・分類とタグの見直し）を言う。
+  const { NOAH_AGENT_LABEL_LINUX_USER_TEXT, NOAH_AGENT_LABEL_SELLER_TEXT } = await import('../lib/noah-fee-text.ts');
+  assert.ok(NOAH_SALE_KIND_TEXT.seller.unknown.endsWith(NOAH_AGENT_LABEL_SELLER_TEXT));
+  assert.doesNotMatch(NOAH_SALE_KIND_TEXT.seller.unknown, /先に、?(?:Agent|Noah)/u);
+  // 専用 Linux の画面が、断りの文を出す時に通す所（skyError）を通しても、訳が引ける。
+  const { skyError } = await import('../lib/sky-presentation.ts');
+  assert.equal(skyError(NOAH_AGENT_LABEL_LINUX_USER_TEXT).message, NOAH_AGENT_LABEL_LINUX_USER_TEXT);
+  // 送金の、次の寄港日を待つ文と、専用 Linux の使う人の文にも、6 つの言葉がある。
+  const waiting = /'(前の送金の頼みの結果を、[^']+)'/u.exec(read('lib/sky-linux-billing.ts'))?.[1] ?? '';
+  for (const text of [NOAH_AGENT_LABEL_LINUX_USER_TEXT, waiting]) {
+    assert.equal(NOAH_HELP_MESSAGES[text]?.length, 5, text);
+    for (const line of NOAH_HELP_MESSAGES[text]) assert.ok(line.trim().length > 10, line);
+  }
+  assert.doesNotMatch(read('components/sky-commerce.tsx'), /feeBadge\}>\{sandbox \? '手数料 0%'/u);
+  // 5 つの言葉の訳にも、3 つの数字が全部ある。
+  for (const line of NOAH_HELP_MESSAGES[NOAH_FEE_RULE_TEXT]) for (const number of ['0', '16', '10']) assert.match(line, new RegExp(`(?<!\\d)${number}\\s?%`, 'u'), line);
+  // 画面は、この文を使う。「何を売っても 0%」「すべて 0%」と読める文は無い。
+  const screens = ['components/sky-commerce.tsx', 'components/sky-marketplace.tsx', 'components/sky-service-help.tsx'];
+  for (const file of screens) assert.match(read(file), /NOAH_FEE_RULE_TEXT/u, file);
+  assert.match(read('components/sky-commerce.tsx'), /!sandbox && <p><NoahText text=\{NOAH_STRIPE_TOOL_ONLY_TEXT\} \/><\/p>/u);
+  const everything = /(?:何を売っても|なにを売っても|すべて|全部|どれでも|いつでも)[^。]{0,12}(?:手数料)?[^。]{0,6}0\s?[%％]|手数料は(?:すべて|全部|いつでも)?(?:かかりません|無料です|ありません)/u;
+  for (const file of screens) assert.doesNotMatch(read(file), everything, file);
+  for (const text of [NOAH_FEE_RULE_TEXT, NOAH_STRIPE_TOOL_ONLY_TEXT]) assert.doesNotMatch(text, everything);
+});

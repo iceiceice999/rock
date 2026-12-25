@@ -6,6 +6,8 @@
  * 読み取れる条件は「〇〇」を含む・N 文字以内／以上・N 行以内／以上だけ。条件の文に 1 か所でも読めない所があれば、
  * 合格にしないで unknown を返す（読めた所だけで合格にすると、確かめていない物を「使える」と言う事になるため）。
  */
+/** 設計として保存できる合格条件の長さ（lib/eve-chat.ts の設計案の決まりと同じ。試験で同じ事を確かめる）。 */
+export const JEV_TRIAL_ACCEPTANCE_MAX = 300;
 export type JevTrialNeed = { kind: 'include'; word: string } | { kind: 'refused' } | { kind: 'maxChars' | 'minChars' | 'maxLines' | 'minLines'; count: number };
 export type JevTrialVerdict = { verdict: 'pass' } | { verdict: 'fail'; missing: JevTrialNeed[] } | { verdict: 'unknown' };
 
@@ -53,6 +55,34 @@ export function jevTrialNeeds(acceptance: string): JevTrialNeed[] | null {
 export function jevTrialJoin(before: readonly JevTrialNeed[], now: readonly JevTrialNeed[]): JevTrialNeed[] {
   const seen = new Set<string>();
   return [...before, ...now].filter(need => { const key = JSON.stringify(need); return !seen.has(key) && seen.add(key); });
+}
+/** 語を、その語に無い かぎ で囲む。どの かぎ も使えない語は null。 */
+function quote(word: string) {
+  for (const [open, close] of [['「', '」'], ['『', '』'], ['"', '"'], ['“', '”']]) if (!word.includes(open) && !word.includes(close)) return open + word + close;
+  return null;
+}
+/** 条件を、jevTrialNeeds が同じ条件として読める、決まった書き方の文にする。書き表せない時は null。 */
+export function jevTrialWrite(needs: readonly JevTrialNeed[]): string | null {
+  const words = needs.flatMap(need => need.kind === 'include' ? [quote(need.word)] : []);
+  if (!words.length || words.includes(null) || needs.some(need => need.kind === 'refused')) return null;
+  const unit = { maxChars: '文字以内', minChars: '文字以上', maxLines: '行以内', minLines: '行以上' } as const;
+  const limits = needs.flatMap(need => need.kind === 'include' || need.kind === 'refused' ? [] : [String(need.count) + unit[need.kind] + '。']);
+  return words.join('と') + 'を含む。' + limits.join('');
+}
+/**
+ * 作り直した設計の合格条件に、前に読めた条件（before）が全部残るようにする（Eve が、線をゆるめられない）。
+ * 全部残っている時・前の条件が無い時・新しい条件が読めない時（どのみち合格にならない）は、そのまま返す。
+ * 1 つでも落ちている時は、前の条件と新しい条件を合わせて、決まった書き方で書き直す。
+ * こうして保存した Agent は、後からサーバーの Jev が見る時（lib/eve-trial-retry.ts）にも、前の条件で判定される。
+ * 書き表せない時は、読めない文にして返す（確かめられない物を、合格にしない）。
+ * 合わせた文が JEV_TRIAL_ACCEPTANCE_MAX を超える事がある。その時は設計として保存できないので、呼ぶ側が、作る前に理由を出して止める。
+ */
+export function jevTrialKeep(acceptance: string, before: readonly JevTrialNeed[]): string {
+  const now = jevTrialNeeds(acceptance);
+  if (!now || !before.length) return acceptance;
+  const have = new Set(now.map(need => JSON.stringify(need)));
+  if (before.every(need => have.has(JSON.stringify(need)))) return acceptance;
+  return jevTrialWrite(jevTrialJoin(before, now)) ?? acceptance + '（前の合格条件を書き表せないので、確かめられない）';
 }
 export function jevTrialVerdict(acceptance: string, output: string, before: readonly JevTrialNeed[] = []): JevTrialVerdict {
   const now = jevTrialNeeds(acceptance);

@@ -43,6 +43,9 @@ const dollars = (minor: number) =>
   new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'USD' }).format(
     minor / 100,
   );
+/** 会社の側で集金を保留している請求書か（lib/sky-linux-service.ts の linuxInvoiceHeld と同じ決まり）。払う口を出さない。 */
+const invoiceHeld = (i: LinuxWorkspace['invoices'][number]) =>
+  i.collectionHold !== undefined || i.allocations.some((a) => (a.zeroTakeMinor ?? 0) !== 0);
 export default function SkyLinuxService({ resultsOnly = false, embedded = false }: { resultsOnly?: boolean; embedded?: boolean } = {}) {
   const { t } = useNoahLocale();
   const [view, setView] = useState<View | null>(null),
@@ -604,12 +607,13 @@ export default function SkyLinuxService({ resultsOnly = false, embedded = false 
                     ? t('入金確認済み')
                     : i.state === 'reversed'
                       ? t('返金・異議の照合中')
-                      : t('未入金') })}
+                      : invoiceHeld(i) ? t('集金を保留中') : t('未入金') })}
                 </p>
                 <p>
                   {t('作者への精算対象 {amount}。実際の送金は入金と提供元の記録を照合して確定します。', { amount: dollars(i.allocations.reduce((s, a) => s + a.payableMinor, 0)) })}
                 </p>
-                {i.state === 'open' && (
+                {i.state === 'open' && invoiceHeld(i) && <p>{t('この請求は、会社の側で保留しています。今は、支払いは要りません。')}</p>}
+                {i.state === 'open' && !invoiceHeld(i) && (
                   <button
                     disabled={busy}
                     onClick={() => void payment(i.id, 'collect')}

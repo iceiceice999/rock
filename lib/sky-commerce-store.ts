@@ -183,5 +183,21 @@ export function skyCommerceStore(db: Database) {
       if (!item?.installable || item.manifestSha256 !== order.manifestSha256) return null;
       return JSON.parse(item.manifest) as SkyToolPackage;
     },
+    /**
+     * 注文に、決めた率（1 万分率）と、決めた根拠を写して残す（W-noah-fees-2 の条件 1）。1 つの注文に 1 行だけで、後から書き換えない。
+     * 払う額そのものは、注文の commission_minor（注文を作った文で一緒に入る）。この行は、なぜその率かの控え。
+     * この行が無い注文（この変更の前の注文）は、注文に写した額のまま払える。
+     */
+    async noteOrderTake(orderId: string, take: { kind: string; basis: string; bps: number }) {
+      await db.prepare(`INSERT OR IGNORE INTO sky_commerce_events (id,order_id,status,created_at)
+        SELECT ?,id,?,? FROM sky_commerce_orders WHERE id = ?`)
+        .bind(`fee-rule:${orderId}`, `take:${take.kind}:${String(take.bps)}:${take.basis}`, Date.now(), orderId).run();
+    },
+    async orderTake(orderId: string) {
+      const row = await db.prepare('SELECT status FROM sky_commerce_events WHERE id = ? AND order_id = ?')
+        .bind(`fee-rule:${orderId}`, orderId).first<{ status: string }>();
+      const match = row ? /^take:(agent|tool):(\d{1,5}):([a-z_]{1,40})$/u.exec(row.status) : null;
+      return match ? { kind: match[1] as 'agent' | 'tool', bps: Number(match[2]), basis: match[3] } : null;
+    },
   };
 }

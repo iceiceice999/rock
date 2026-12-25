@@ -10,6 +10,7 @@
  */
 import { chooseShelfModel } from './eve-model-shelf.ts';
 import { eveChatWorkload } from './eve-chat.ts';
+import { parseEveShelfFlags } from './eve-shelf-flags.ts';
 import { isNoahPersonalModel, type NoahPersonalModel } from './noah-cloud-contract.ts';
 import { SHELF_MONTH, SHELF_REF, SHELF_SHA256, shelfCandidates, type ShelfLedger } from './eve-shelf-ledger.ts';
 
@@ -24,6 +25,12 @@ export function parseEveShelfSelect(env: Record<string, string | undefined>): { 
   const value = env.EVE_SHELF_SELECT;
   const warnings = value !== undefined && value !== '' && value !== 'true' && value !== 'false' ? ['EVE_SHELF_SELECT は true か false です。閉じた物として扱います。'] : [];
   return { select: value === 'true', warnings };
+}
+/** 設定が開いている事を、設計の画面へ知らせる形。sponsor は EVE_SHELF_SPONSOR の状態。使う側は lib/eve-shelf-notice.ts。 */
+export type EveShelfNotice = { sponsor: boolean };
+/** 棚から選ぶ設定（EVE_SHELF_SELECT）が開いている時だけ返す。閉じている時は null。 */
+export function eveShelfNotice(env: Record<string, string | undefined>): EveShelfNotice | null {
+  return parseEveShelfSelect(env).select ? { sponsor: parseEveShelfFlags(env).sponsor } : null;
 }
 
 /**

@@ -172,7 +172,7 @@ void test('rate switch (task 220 step 6): a purchase line made at 10% before the
 void test('the seller screen: the sale badge and the received amount follow the Akira path (task 220 steps 4 and 5)', () => {
   const source = readFileSync(new URL('../components/sky-commerce.tsx', import.meta.url), 'utf8');
   // 買い切り販売の札は、アキラ決済の道だけ 0%。Stripe の道は 10% のまま。
-  assert.match(source, /<span className=\{styles\.feeBadge\}>\{sandbox \? '手数料 0%' : '手数料 10%'\}<\/span>/u);
+  assert.match(source, /<span className=\{styles\.feeBadge\}>\{sandbox \? <NoahText text=\{NOAH_LEDGER_FEE_BADGE\} \/> : '手数料 10%'\}<\/span>/u);
   // 値段の画面の受取分は、アキラ決済の道では「決済の実費を引く前」と書く（手順 4）。
   assert.match(source, /sandbox \? 'あなたの受取分（決済の実費を引く前）' : 'あなたの受取分'/u);
   // 売り手の受取分は、分け前レシートがあればその receive。無ければ 値段 − 取り分。

@@ -135,7 +135,18 @@ export function decideFallback(cause: StallCause, profile: StepProfile):
 }
 ```
 
+> **残り（2026-12-25。まだ決まっていない。コードは変えていない）:** `app/api/eve/route-plan/route.ts` は、計画を返すだけで、モデルを呼ばない。その答えを、実際に呼ぶ所へつなぐ前に、次の 2 つが要る。
+> - 一番小さい守り（案）: 工程を割り当てる前に、次の 2 つをする。`assignEngine` は変えない。
+>   1. サーバーが確かめた許可（本人の契約の接続があり、その回に許した）が無ければ、`codex-local` と `claude-search` の候補を空にする。
+>   2. 利用者が送った `chosen`・`consented`・`permitted` は捨てる。
+> - `decideFallback`（案）: 呼ぶ所へつなぐ時は、[lib/eve-handoff.ts](../../lib/eve-handoff.ts) の `silenceOf` を正本にする。429 は `stop`、つながらない（ECONNREFUSED など）と空の返事は 1 回だけ続ける。今は、429 が別の置き場へ回り、ECONNREFUSED は止まる。今ある試験の期待と [作業票 370](../../codex/tasks/370-eve-engine-router.md) も変わるので、別の票にする。
+
 ## 5. 節約の会計（訴求の数字）
+
+> **2026-12-25 の注:** 会計は 2 つあり、使う所が違う。
+> - 画面に出す物は、Web の Eve の [lib/eve-design-usage.ts](../../lib/eve-design-usage.ts)（W-eve-engine-router-6）。記録は、工程ごとの「使ったモデル・入れた字の数・出た字の数」。量は、字の数にモデルごとの単価を掛けた目安（ニューロン）。比べる相手は「全部の工程を、一番大きいモデルでやった時の見込み」で、画面には必ず「見込み」と書く。説明は [Web 版の役割表](../services/eve-language.md#crew-web-usage)。
+> - 下の `StepCost`・`tallySavings`（円の実費）は、[lib/eve-engine-router.ts](../../lib/eve-engine-router.ts) にある。実測の円の記録（作業・検収ごとのトークンの記録。作業票 309）にだけ使い、画面には出さない。
+> - 残り: `tallySavings` も、入れた量・出た量・単価表がある時は `lib/eve-design-usage.ts` の式を呼ぶ形にする。
 
 工程別の入出力トークンの記録は、既に `codex/tasks/309-amc-cloud.md`（2026-12-18 反映）が持っています。作り直しません。この章は、その記録を読んで「全部を一番強い 1 本（基準モデル）に投げた場合」と比べ、減った分を出す純粋関数だけを足します。
 

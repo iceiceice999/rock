@@ -106,4 +106,10 @@ export const NOAH_DETAIL_TOP_MESSAGES: Record<string, readonly [string, string, 
   'すべての成果を見る': ['See all results', '查看全部成果', '모든 성과 보기', 'Ver todos los resultados', 'عرض كل النتائج'],
   '次を作る時に、上の成果の名前と日付も渡す': ['Also pass the names and dates of the results above when building the next one', '制作下一个时，也传递上面成果的名称和日期', '다음 것을 만들 때 위 성과의 이름과 날짜도 전달', 'Pasar también los nombres y fechas de los resultados de arriba al crear el siguiente', 'مرّر أيضًا أسماء النتائج أعلاه وتواريخها عند إنشاء التالي'],
   '受け取った成果: {items}': ['Results I received: {items}', '我收到的成果：{items}', '받은 성과: {items}', 'Resultados que recibí: {items}', 'النتائج التي استلمتها: {items}'],
+  // 詳細の一番下の「つなぐ」（R-noah-detail-08）と、数の隣の質の言葉（R-noah-detail-13。components/noah-detail-top.tsx）。
+  'この Agent をつなぎますか': ['Connect this Agent?', '要连接此 Agent 吗？', '이 Agent를 연결할까요?', '¿Conectar este Agent?', 'هل تريد ربط هذا الـ Agent؟'],
+  'つながっています': ['Connected', '已连接', '연결되어 있습니다', 'Conectado', 'متصل'],
+  'Noah が確かめた事': ['Checked by Noah', 'Noah 已确认的事项', 'Noah가 확인한 사항', 'Comprobado por Noah', 'ما تحقق منه Noah'],
+  '応答を確認済み': ['Response checked', '已确认响应', '응답 확인됨', 'Respuesta comprobada', 'تم فحص الاستجابة'],
+  'Noah から動かした記録あり': ['Has been run from Noah', '有从 Noah 运行的记录', 'Noah에서 실행한 기록 있음', 'Ya se ha ejecutado desde Noah', 'سبق تشغيله من Noah'],
 };

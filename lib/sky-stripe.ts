@@ -1,4 +1,4 @@
-import { marketplaceCommissionMinor } from './sky-marketplace-policy.ts';
+import { skyToolCommissionMinor } from './sky-marketplace-policy.ts';
 
 import { SkyPaymentError } from './sky-payment-error.ts';
 
@@ -322,7 +322,7 @@ export function skyStripe(
         order.amountMinor > 99_999_999 ||
         !Number.isSafeInteger(order.commissionMinor) ||
         order.commissionMinor !==
-          marketplaceCommissionMinor(order.amountMinor) ||
+          skyToolCommissionMinor(order.amountMinor) ||
         !/^[a-z]{3}$/.test(order.currency) ||
         ![order.id, order.packageKey, order.name].every(
           (value) =>

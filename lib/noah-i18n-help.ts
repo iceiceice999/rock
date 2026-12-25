@@ -1,5 +1,92 @@
+import { NOAH_AGENT_LABEL_LINUX_USER_TEXT, NOAH_FEE_RULE_TEXT, NOAH_LEDGER_FEE_BADGE, NOAH_SALE_KIND_TEXT, NOAH_STRIPE_TOOL_ONLY_TEXT } from './noah-fee-text.ts';
+
 /** 使い方の頁（/noah/help）。en / zh-CN / ko / es / ar の順。 */
 export const NOAH_HELP_MESSAGES: Record<string, readonly [string, string, string, string, string]> = {
+  // 会社の手数料の決まりの文（R-noah-fees-01・R-noah-fees-03、W-noah-fees-2）。「何を売っても 0%」と読める訳にしない。
+  [NOAH_FEE_RULE_TEXT]: [
+    'When an Agent you made is used, or sold as a one-time purchase, the company fee is 0% (the payment processor’s actual cost is separate). When you sell a whole Agent, the fee is 16% of the price. A Tool that is not an Agent is 10%.',
+    '你自己制作的 Agent 被使用或以买断方式售出时，公司手续费为 0%（支付公司的实际费用另计）。整体出售 Agent 时，手续费为价款的 16%。不是 Agent 的 Tool 为 10%。',
+    '직접 만든 Agent가 사용되거나 일회성 구매로 판매될 때 회사 수수료는 0%입니다(결제 회사의 실비는 별도입니다). Agent를 통째로 판매할 때는 대금의 16%입니다. Agent가 아닌 Tool은 10%입니다.',
+    'Cuando se usa un Agent creado por ti, o se vende como compra única, la comisión de la empresa es del 0 % (el coste real del procesador de pagos es aparte). Cuando vendes un Agent completo, es el 16 % del precio. Un Tool que no es un Agent paga el 10 %.',
+    'عند استخدام Agent صنعته بنفسك أو بيعه بالشراء لمرة واحدة، تكون عمولة الشركة 0% (والتكلفة الفعلية لشركة الدفع تُحسب بشكل منفصل). عند بيع Agent كاملًا تكون العمولة 16% من الثمن. أما Tool الذي ليس Agent فعمولته 10%.',
+  ],
+  [NOAH_STRIPE_TOOL_ONLY_TEXT]: [
+    'With this payment method (Stripe), you can sell only a Tool that is not an Agent. One-time purchases of an Agent you made are not handled here.',
+    '通过此支付方式（Stripe）只能销售不是 Agent 的 Tool。你自己制作的 Agent 的买断销售不在此处理。',
+    '이 결제(Stripe)로 판매할 수 있는 것은 Agent가 아닌 Tool뿐입니다. 직접 만든 Agent의 일회성 구매는 여기에서 다루지 않습니다.',
+    'Con este método de pago (Stripe) solo puedes vender un Tool que no sea un Agent. La compra única de un Agent creado por ti no se gestiona aquí.',
+    'بهذه الطريقة للدفع (Stripe) يمكنك بيع Tool ليس Agent فقط. أما الشراء لمرة واحدة لـ Agent صنعته بنفسك فلا يُعالج هنا.',
+  ],
+  [NOAH_LEDGER_FEE_BADGE]: [
+    '0% fee on one-time Agent purchases', 'Agent 买断的手续费 0%', 'Agent 일회성 구매 수수료 0%', 'Comisión del 0 % en la compra única de Agents', 'عمولة 0% على الشراء لمرة واحدة لـ Agent',
+  ],
+  [NOAH_SALE_KIND_TEXT.seller.tool]: [
+    'This package is treated as a Tool that is not an Agent. The fee is 10%.',
+    '此 Package 按不是 Agent 的 Tool 处理。手续费为 10%。',
+    '이 Package는 Agent가 아닌 Tool로 취급합니다. 수수료는 10%입니다.',
+    'Este paquete se trata como un Tool que no es un Agent. La comisión es del 10 %.',
+    'تُعامَل هذه الحزمة على أنها Tool وليست Agent. العمولة 10%.',
+  ],
+  [NOAH_SALE_KIND_TEXT.seller.agent]: [
+    'This package is an Agent made by a user. It cannot be sold with this payment method (Stripe).',
+    '此 Package 是用户制作的 Agent。无法通过此支付方式（Stripe）销售。',
+    '이 Package는 이용자가 만든 Agent입니다. 이 결제(Stripe)로는 판매할 수 없습니다.',
+    'Este paquete es un Agent creado por un usuario. No se puede vender con este método de pago (Stripe).',
+    'هذه الحزمة Agent صنعه أحد المستخدمين. لا يمكن بيعها بهذه الطريقة للدفع (Stripe).',
+  ],
+  [NOAH_SALE_KIND_TEXT.seller.unknown]: [
+    'We cannot decide whether this package is an Agent or a Tool, so it cannot be sold with this payment method (Stripe). A package labeled as an Agent cannot be sold with the current payment method. An Agent registered in Noah can be offered for free or with support from users. To sell it as a Tool, review its categories and tags.',
+    '无法判断此 Package 是 Agent 还是 Tool，因此无法通过此支付方式（Stripe）销售。被归类为 Agent 的 Package 无法通过当前的支付方式销售。在 Noah 中登记的 Agent 可以免费提供，或以接受支持的方式提供。如果要作为 Tool 销售，请重新检查分类和标签。',
+    '이 Package가 Agent인지 Tool인지 정할 수 없어 이 결제(Stripe)로는 판매할 수 없습니다. Agent로 분류된 Package는 현재 결제로는 판매할 수 없습니다. Noah에 등록한 Agent는 무료 또는 응원으로 제공할 수 있습니다. Tool로 판매하려면 분류와 태그를 다시 확인해 주세요.',
+    'No podemos decidir si este paquete es un Agent o un Tool, así que no se puede vender con este método de pago (Stripe). Un paquete clasificado como Agent no se puede vender con el método de pago actual. Un Agent registrado en Noah se puede ofrecer gratis o con apoyo de los usuarios. Para venderlo como Tool, revisa sus categorías y etiquetas.',
+    'لا يمكننا تحديد ما إذا كانت هذه الحزمة Agent أم Tool، لذلك لا يمكن بيعها بهذه الطريقة للدفع (Stripe). لا يمكن بيع حزمة مصنّفة على أنها Agent بطريقة الدفع الحالية. يمكن تقديم Agent المسجّل في Noah مجانًا أو بدعم من المستخدمين. لبيعها على أنها Tool، راجع التصنيفات والوسوم.',
+  ],
+  [NOAH_SALE_KIND_TEXT.buyer.tool]: [
+    'This is a Tool that is not an Agent. The Noah fee is 10% and is included in the price.',
+    '这是不是 Agent 的 Tool。Noah 手续费为 10%，已包含在价格中。',
+    'Agent가 아닌 Tool입니다. Noah 수수료는 10%이며 가격에 포함됩니다.',
+    'Es un Tool que no es un Agent. La comisión de Noah es del 10 % y está incluida en el precio.',
+    'هذه Tool وليست Agent. عمولة Noah هي 10% ومشمولة في السعر.',
+  ],
+  [NOAH_SALE_KIND_TEXT.buyer.agent]: [
+    'This is an Agent made by a user. It cannot be bought with this payment method (Stripe).',
+    '这是用户制作的 Agent。无法通过此支付方式（Stripe）购买。',
+    '이용자가 만든 Agent입니다. 이 결제(Stripe)로는 구매할 수 없습니다.',
+    'Es un Agent creado por un usuario. No se puede comprar con este método de pago (Stripe).',
+    'هذا Agent صنعه أحد المستخدمين. لا يمكن شراؤه بهذه الطريقة للدفع (Stripe).',
+  ],
+  [NOAH_SALE_KIND_TEXT.buyer.unknown]: [
+    'We cannot decide whether this is an Agent or a Tool, so it cannot be bought with this payment method (Stripe).',
+    '无法判断这是 Agent 还是 Tool，因此无法通过此支付方式（Stripe）购买。',
+    'Agent인지 Tool인지 정할 수 없어 이 결제(Stripe)로는 구매할 수 없습니다.',
+    'No podemos decidir si es un Agent o un Tool, así que no se puede comprar con este método de pago (Stripe).',
+    'لا يمكننا تحديد ما إذا كان هذا Agent أم Tool، لذلك لا يمكن شراؤه بهذه الطريقة للدفع (Stripe).',
+  ],
+  // 専用 Linux で、Agent と分類された Package の有料の仕事を断る時に、使う人へ出す文（R-noah-fees-01）。
+  [NOAH_AGENT_LABEL_LINUX_USER_TEXT]: [
+    'Paid jobs for this Agent are not being accepted right now.',
+    '目前不接受此 Agent 的付费工作。',
+    '지금은 이 Agent의 유료 작업을 받지 않습니다.',
+    'Por ahora no se aceptan trabajos de pago para este Agent.',
+    'لا تُقبل حاليًا الأعمال المدفوعة لهذا Agent.',
+  ],
+  // 専用 Linux の送金で、同じ寄港日の中で 20 時間を過ぎた頼み（lib/sky-linux-billing.ts。W-noah-port-day-8）。
+  '前の送金の頼みの結果を、次の寄港日に確かめてから進めます。': [
+    'We will check the result of the earlier transfer request on the next port day, and then continue.',
+    '将在下一个寄港日确认上一次汇款请求的结果，然后再继续。',
+    '이전 송금 요청의 결과를 다음 입항일에 확인한 뒤 진행합니다.',
+    'Comprobaremos el resultado de la solicitud de transferencia anterior el próximo día de puerto y después continuaremos.',
+    'سنتحقق من نتيجة طلب التحويل السابق في يوم الميناء التالي، ثم نتابع.',
+  ],
+  // 専用 Linux の、集金を保留している請求書（components/sky-linux-service.tsx。W-noah-fees-2 の条件 2）。
+  '集金を保留中': ['Collection on hold', '收款已暂缓', '청구 보류 중', 'Cobro en espera', 'التحصيل معلّق'],
+  'この請求は、会社の側で保留しています。今は、支払いは要りません。': [
+    'The company has put this invoice on hold. You do not need to pay now.',
+    '此账单由公司方面暂缓处理。现在无需付款。',
+    '이 청구는 회사 쪽에서 보류하고 있습니다. 지금은 결제할 필요가 없습니다.',
+    'La empresa ha puesto esta factura en espera. Ahora no tienes que pagar.',
+    'وضعت الشركة هذه الفاتورة قيد الانتظار. لا يلزمك الدفع الآن.',
+  ],
   'Noahの使い方': ['How to use Noah', '如何使用 Noah', 'Noah 사용법', 'Cómo usar Noah', 'طريقة استخدام Noah'],
   'Noahは、仕事を任せられるAgentを見つけて、つないで、頼む所です。アプリを入れずに、ブラウザだけで使えます。': [
     'Noah is where you find agents that can do work for you, connect them, and ask them. It runs in your browser. You do not install an app.',

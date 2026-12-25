@@ -28,7 +28,15 @@
 
 `SKY_LINUX_BILLING_ENABLED=true`には既存`SKY_PAYMENTS_MODE,SKY_STRIPE_SECRET_KEY,SKY_STRIPE_WEBHOOK_SECRET,SKY_PAYMENT_ORIGIN`とserver-only `SKY_LINUX_CUSTOMERS_JSON`（本人ID→Stripe Customer ID）が必要です。restricted keyを使い、先にsandboxで受け入れます。`/api/sky/linux/payments`への署名Webhookは必須。APIで`collect/reconcile`を呼べますが、利用者の金額や作者IDは受け取りません。税・販売地域・登録を確定してから税設定を有効化します。
 
-請求月はUTC。最初/最後の月は確認済みのeSIM有効期間を秒で按分し、全月有効なら基本料16 USDです。CPUはuser+systemの実子process時間です。月額に含む月内CPU利用枠を差し引き、料金単位の端数を最終centで切上げます。月間上限には基本料と実行中の最悪予約額を含めます。成功したAgent利用料の作者分は既存10%手数料控除後。CPU費/基本料へ作者手数料を重ねません。試験用の数値を本番の価格として扱いません。
+`SKY_LINUX_BILLING_ENABLED=true` にする前に、次の順でそろえます。
+
+1. migration `0101_noah_port_days.sql` を本番に当てる。
+2. Sites と、この controller の両方に、同じ `NOAH_PORT_DAY_SEED` を置く。
+3. `NOAH_AKIRA` を開け、知らせの処理が動いて、その月の行が `noah_port_days` に残る事を確かめる。
+
+**1〜3 が無い間は、利用者からの集金だけが進み、作者への送金は 1 件も出ません。**毎日の処理の答えは正常に見え、運営の記録にも出ません。ほかに、開ける前に要る事が 6 つあります。[設計書の「請求の設定を開ける前に要る事」](../../docs/services/noah-agent-purchase.md#linux-billing-before-open)を先に読んでください。
+
+請求月はUTC。最初/最後の月は確認済みのeSIM有効期間を秒で按分し、全月有効なら基本料16 USDです。CPUはuser+systemの実子process時間です。月額に含む月内CPU利用枠を差し引き、料金単位の端数を最終centで切上げます。月間上限には基本料と実行中の最悪予約額を含めます。成功したAgent利用料の作者分にかける会社の取り分は、利用者が作ったAgentは0%、AgentでないToolは10%（2026-12-25。下の「作者の分と送金」）。CPU費/基本料へ作者手数料を重ねません。試験用の数値を本番の価格として扱いません。
 
 ## 管理Linux worker
 
@@ -36,7 +44,20 @@
 
 `SKY_LINUX_BROKER_ORIGIN`（exact HTTPS origin）、`SKY_LINUX_WORKSPACE_ID`、`SKY_LINUX_WORKER_KEY_ID`、`SKY_LINUX_WORKER_KEY_FILE`を専用userへ設定し、`node toolkits/sky-linux-service/worker.mjs`で一件だけclaim/実行します。秘密鍵はGit外で0600保存、worker user以外から読めないようにします。モデル子processへ鍵/他の仕事/host homeを渡さず、bubblewrapで選択runtime/model/promptとsystem libraryだけをread-only公開し、ネットワークを外します。namespaceが使えなければ失敗し、無制限実行しません。加えてOSサービス側のMemoryMax/TasksMax/CPUQuota/patch/backup/monitoringを受け入れてください。
 
-lease中も署名heartbeatで利用権を照合します。失効/通信断では固定workerの実PID/boot/開始時刻を照合して止めます。送信した最終receiptは`~/sky-private/service-outbox`へ保持し、応答消失時は同じreceiptを照合します。モデルを再実行して補いません。署名requestの`close-month`は終了済み月を締めます。未確定仕事がある月は締めません。月締め・収納・照合のcontrollerソースは`services/sky-linux-service/src/worker.ts`、設定例は同ディレクトリの`wrangler.example.jsonc`です。日次で前月までを処理し、未確定の仕事/入金/送金は保留します。両gateは既定無効で、timer/controllerは未配備です。
+lease中も署名heartbeatで利用権を照合します。失効/通信断では固定workerの実PID/boot/開始時刻を照合して止めます。送信した最終receiptは`~/sky-private/service-outbox`へ保持し、応答消失時は同じreceiptを照合します。モデルを再実行して補いません。署名requestの`close-month`は終了済み月を締めます。未確定仕事がある月は締めません。月締め・収納・照合のcontrollerソースは`services/sky-linux-service/src/worker.ts`、設定例は同ディレクトリの`wrangler.example.jsonc`です。日次で前月までを処理し、未確定の仕事/入金/送金は保留します。1 時間ごとの合図は、作者への送金だけを動かします（下の「作者の分と送金」）。両gateは既定無効で、timer/controllerは未配備です。
+
+## 作者の分と送金（2026-12-25。R-noah-fees-01・R-noah-port-day-03）
+
+- 仕事を受ける時に、包みの種類を Noah の記録から読み、会社の取り分の率を仕事に写します（`lib/sky-package-kind.ts`）。利用者が作った Agent は 0%、Agent でない Tool は 10%。種類が読めない時は、作者の分がある仕事を受けず、理由を返します。出品者が書けるタグや分類では、率を決めません。分類かタグが Agent なのに Noah の記録が無い包みは、有料の仕事を受けません。使う人には「このエージェントの有料の仕事は、今は受け付けていません。」と出します。
+- この決まりの前に終わった仕事は、前のまま 10% で締めます。さかのぼりません。
+- 月締めの精算（allocations）は、会社の取り分が 0% の分を `zeroTakeMinor` に分けて持ちます。この分の決済の実費は、受け取る側が持つ決まりです。会社が実費を払う形にしないため、集金の道が Stripe しか無い間は、**この分ができる仕事（利用者が作った有料の Agent）を、受ける時に断ります**（理由の文つき）。無料の Agent と、Agent でない Tool は、今までどおり受けます。この分を集金して、作者へ渡す道（会社の帳簿から、寄港日に、実費を引いて渡す）は、まだ無い機能です。
+- 断る前に受けた仕事などで、この分がある請求書ができた時は、保留の印（`collectionHold: 'zero_take'`）を付け、Stripe で集金しません（提供元へ何も送りません）。基本料と CPU 費も、その月は集金しません。保留の請求書は未払いに数えないので、利用者は止まりません。後の月は、今までどおり締めて集金します。集金の道が後からつながっても、印がある請求書は、自動では集金しません。運営が 1 つずつ解く決まりです（解く口は、まだありません）。前から入金済みの物があっても、Stripe の送金では、この分を送りません。
+- 作者への送金は、月に 1 回の寄港日にだけ出します。寄港日の種（`NOAH_PORT_DAY_SEED`）と表（`noah_port_days`）が無い所では、送金は出ません。月締め・収納の controller にも、同じ種を置いてください。取り消し（入金が返金・異議になった時に戻す）は、寄港日を待ちません。
+- 寄港日の確かめは、書かない読み方です。その月の日を決めて表に残すのは、知らせの処理だけです。知らせの処理は `NOAH_AKIRA` が開いている時だけ動くので、`NOAH_AKIRA` を開けるまでは、寄港日が来ず、作者への送金も出ません。
+- 寄港日の中の送金は、毎日の月締めと別の回で動きます（1 時間ごとの合図。`payLinuxCreators`）。入金済みで、まだ送っていない分がある請求書だけを選び、1 回 10 分（候補）まで回します。寄港日の外では、表を読むだけで戻ります。
+- 送金を頼んでよいのは、頼みの印を付けた 1 つの呼び出しだけです。入金の状態・受取口座・寄港日の残り時間（10 分。候補）は、印を付ける前に確かめ、提供元へ頼む直前に、寄港日をもう 1 回確かめます。1 人の作者で止まっても、ほかの作者へ進みます。
+- 結果が分からない時は、送り直さずに、提供元へ結果を聞きに行きます。聞くのは、寄港日の外でも、入金が返金になった後でも行います。あれば記録し、返金の後なら取り消します。提供元に無い事を確かめ、10 分（候補）が過ぎた時だけ、同じ寄港日の中で、同じ冪等キーでもう一度頼みます。20 時間を過ぎた頼みは、その寄港日の中では、自動では送りません（断りの文は「前の送金の頼みの結果を、次の寄港日に確かめてから進めます。」。人の照合は要りません）。次の寄港日に、提供元に無い事をもう一度確かめた時だけ、その寄港日の月の入った新しい冪等キーで頼みます。
+- 試験: `node --experimental-strip-types --test tests/sky-linux-payout-port-day.test.mjs`
 
 ## 電子契約とチェーン証明
 

@@ -2,8 +2,9 @@ import {
   linuxServiceStore,
   type LinuxServiceConfig,
 } from '../../../lib/sky-linux-service-store.ts';
+import { LINUX_PAYOUT_CRON } from '../../../lib/sky-linux-billing.ts';
 import { linuxPaymentHandler } from '../../../lib/sky-linux-payment-handler.ts';
-import type { LinuxWorkspace } from '../../../lib/sky-linux-service.ts';
+import { linuxInvoiceHeld, type LinuxWorkspace } from '../../../lib/sky-linux-service.ts';
 type Runtime = LinuxServiceConfig & { DB: D1Database; [key: string]: unknown };
 /** Operator-controlled billing scheduler. No author code or LLM executes in this controller. */
 export async function closeLinuxBillingMonths(env: Runtime, now = Date.now()) {
@@ -20,6 +21,7 @@ export async function closeLinuxBillingMonths(env: Runtime, now = Date.now()) {
   let processed = 0,
     held = 0;
   for (const row of rows.results) {
+    let stopped = false;
     try {
       const initial = JSON.parse(row.payload) as LinuxWorkspace,
         start = new Date(initial.acceptedAt);
@@ -47,23 +49,43 @@ export async function closeLinuxBillingMonths(env: Runtime, now = Date.now()) {
           )
         )
           continue;
-        if (!doc.payload.invoices.some((i) => i.period === period))
-          doc = await store.command(
-            row.ownerId,
-            doc.revision,
-            { action: 'close-month', period },
-            now,
-            true,
-          );
-        const invoice = doc.payload.invoices.find((i) => i.period === period)!;
-        if (invoice.state === 'open')
-          await billing.collect(row.ownerId, invoice.id);
-        await billing.reconcile(row.ownerId, invoice.id, true);
-        processed++;
+        // 使用量が決まっていない月は、締められない。利用者も止まっているので、後の月にも進まない（今までどおり）。
+        if (
+          doc.payload.jobs.some(
+            (j) => j.period === period && !j.receiptId && j.state !== 'cancelled',
+          )
+        ) {
+          stopped = true;
+          break;
+        }
+        // 1 つの月で止まっても、後の月は、その月のうちに締める（たまった月を、後でまとめて請求しないため）。
+        try {
+          if (!doc.payload.invoices.some((i) => i.period === period))
+            doc = await store.command(
+              row.ownerId,
+              doc.revision,
+              { action: 'close-month', period },
+              now,
+              true,
+            );
+          const invoice = doc.payload.invoices.find((i) => i.period === period)!;
+          // 集金を保留している請求書は、自動では集金しない。保留は、運営が 1 つずつ解く。
+          if (invoice.state === 'open' && linuxInvoiceHeld(invoice)) {
+            stopped = true;
+            continue;
+          }
+          if (invoice.state === 'open')
+            await billing.collect(row.ownerId, invoice.id);
+          await billing.reconcile(row.ownerId, invoice.id, true);
+          processed++;
+        } catch {
+          stopped = true;
+        }
       }
     } catch {
-      held++;
+      stopped = true;
     } finally {
+      if (stopped) held++;
       await env.DB.prepare(
         `UPDATE sky_linux_service_documents SET updated_at=? WHERE id=?`,
       )
@@ -73,6 +95,18 @@ export async function closeLinuxBillingMonths(env: Runtime, now = Date.now()) {
   }
   return { processed, held };
 }
+/**
+ * 寄港日の中の、作者への送金の回。毎日の月締めとは別に動く（月締めの 1 回 100 契約の上限に、送金を巻き込まない）。
+ * 寄港日の外では、寄港日の表を読むだけで戻る。2 つの設定のどちらかが閉じている時は、何も読まない。
+ */
+export async function payLinuxCreators(env: Runtime, clock: () => number = Date.now) {
+  if (
+    env.SKY_LINUX_SERVICE_ENABLED !== 'true' ||
+    env.SKY_LINUX_BILLING_ENABLED !== 'true'
+  )
+    return { open: false, done: 0, held: 0, left: 0 };
+  return linuxPaymentHandler(env.DB, env).payoutRun(clock);
+}
 export default {
   async fetch() {
     return Response.json({
@@ -81,10 +115,23 @@ export default {
     });
   },
   async scheduled(
-    _event: ScheduledController,
+    event: ScheduledController,
     env: Runtime,
     ctx: ExecutionContext,
   ) {
+    if (event.cron === LINUX_PAYOUT_CRON) {
+      ctx.waitUntil(
+        payLinuxCreators(env).then((result) => {
+          if (result.held || result.left)
+            console.error(
+              'Sky Linux creator payouts not finished in this run:',
+              result.held,
+              result.left,
+            );
+        }),
+      );
+      return;
+    }
     ctx.waitUntil(
       closeLinuxBillingMonths(env).then((result) => {
         if (result.held)
