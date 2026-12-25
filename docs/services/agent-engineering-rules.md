@@ -428,7 +428,7 @@
 
 （2026-12-04 の後の追記）3・5・6 は、上の表の行のとおり入れた。5 は、本番 D1 への migration を要らなくするため、R2 の 1 つの物に保存する。4 は、本人の決定を待っている。
 
-（2026-12-25 の追記）4 のうち、定義を広げる事は 2026-12-04 に決まった（16 章の 6・7）。流れの終わりは「証拠」である。上の表の 4 行目と、すぐ上の「本人の決定を待っている」は、決まる前の文として残す。収益型の組み合わせファイル（`eve-combination/1`）の出口は、同じ日の決定で、外の記録だけを数えるままである。
+（2026-12-25 の追記）4 のうち、定義を広げる事は 2026-12-04 に決まった（16 章の 6・7）。流れの終わりは「証拠」である。14 章の「作る順」の表の順 4（証拠の種類を広げる）の行と、すぐ上の「本人の決定を待っている」は、決まる前の文として残す。収益型の組み合わせファイル（`eve-combination/1`）の出口は、同じ日の決定で、外の記録だけを数えるままである。
 
 ## 15. 悪い使われ方と、先に置く手当て
 
@@ -541,8 +541,8 @@ node --experimental-strip-types --test --test-concurrency=2 tests/{noah-package-
 
 | 場面 | 確かめている試験 |
 | --- | --- |
-| 途中で止まる | `noah-package-run`「画面を閉じた後で別の巡回が再開する」「期限切れの巡回から画面へ引継ぎ」、`eve-language-parallel`「recover the pair only if…」、`eve-agent-engineering-order`「書き込みを送った後に実行の場が消え…」（相手が受けた回数・試行・依頼の行の 3 つを数える） |
-| 同じ仕事を 2 人が取りに来る | `noah-package-run`「画面を閉じた後で別の巡回が再開する」（2 つの巡回を同時に回す）、`eve-agent-engineering-order` の 2 本 |
+| 途中で止まる | `noah-package-run`「画面を閉じた後で別の巡回が再開する」「期限切れの巡回から画面へ引継ぎ」、`eve-language-parallel`「recover the pair only if…」、`eve-agent-engineering-order`「書き込みを送った後に実行の場が消え…」（相手が受けた回数・試行・依頼の行の 3 つを数える）「書き込みを「頼んだ」と保存した後、依頼の行が入る前に実行の場が消えた…」 |
+| 同じ仕事を 2 人が取りに来る | `noah-package-run`「画面を閉じた後で別の巡回が再開する」（2 つの巡回を同時に回す）、`eve-agent-engineering-order` の 3 本 |
 | 返事が分からない | `noah-patrol`「cleanup: a run that died before sending…」（依頼 1 件）、`eve-language-parallel`「an interrupted pair…」、`eve-agent-engineering-order`「書き込みを送った後に実行の場が消え…」（パッケージの通し） |
 | 合格の後に成果が変わる | `noah-package-run`「受領時に原本を読み直す」「工程間で原本が変わったら…」「受領済み原本の再利用には…」、`eve-language-parallel`「a clean stop validates both children…」 |
 | 本人の返事を待つ | `noah-package-run`「権限ゲートで巡回を止める」、`eve-agent-engineering-order`「本人の返事を待つ間は…」（同時に 2 回押しても 1 回） |

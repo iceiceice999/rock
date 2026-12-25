@@ -126,3 +126,40 @@ void test('書き込みを送った後に実行の場が消え、返事が分か
   assert.deepEqual([counts(), asks()], [[[1, 1, 1], [2, 2, 2]], 3]);
   assert.equal(w.work(RUN).status, 'review', '本人の受領は、別に残る');
 });
+
+void test('書き込みを「頼んだ」と保存した後、依頼の行が入る前に実行の場が消えた: 2 つの巡回が再開しても自動で頼み直さず、本人が押した時だけ 1 回送る', async (t) => {
+  const { w, run, counts, asks, act, sweepTwice } = await waitingForOwner(t);
+  // この道具は、本人が前に確かめてある（確かめ待ちで偶然に止まらない。自動で頼み直す作りなら、相手まで届く）。
+  const confirmed = JSON.stringify([{ name: 'save_note', sha256: run().steps[1].wait.toolSha256 }]);
+  assert.equal(w.f.sql.prepare('UPDATE noah_connections SET confirmed_tools_json=? WHERE id=?').run(confirmed, uuid(2)).changes, 1);
+
+  // 依頼の行を入れる書き込みの直前で、実行の場が消える（その書き込みは行われず、続きも二度と動かない）。
+  const { db } = w.f, batch = db.batch;
+  const gone = new Promise((resolve) => {
+    db.batch = (statements) => {
+      if (!statements.some((item) => item.query.includes('INTO noah_asks'))) return batch.call(db, statements);
+      db.batch = batch;
+      resolve('gone');
+      return new Promise(() => {});
+    };
+  });
+  assert.equal(await Promise.race([gone, act('confirm')]), 'gone');
+  assert.deepEqual([run().state, run().steps[1].attempts.map((item) => item.state)], ['running', ['running']], '仕事の側は「頼んだ」と保存済み');
+  assert.deepEqual([counts(), asks()], [[[1, 1, 1], [0, 1, 0]], 1], '依頼の行は無く、相手は受けていない');
+
+  // 2 つの巡回が同時に取りに来る。取れるのは 1 つで、結果は「分からない」。その後も、送らず、試行も増えない。
+  assert.equal(await sweepTwice(), 1);
+  const unknown = run();
+  assert.deepEqual([counts(), asks()], [[[1, 1, 1], [0, 1, 0]], 1]);
+  assert.deepEqual([unknown.state, unknown.steps[1].wait?.reason, unknown.steps[1].attempts.map((item) => item.state)], ['waiting', 'retry', ['unknown']]);
+  for (let round = 0; round < 3; round++) assert.equal(await sweepTwice(), 0);
+  assert.deepEqual([run(), counts(), asks()], [unknown, [[1, 1, 1], [0, 1, 0]], 1]);
+
+  // 本人が「もう一度」を押した時だけ、相手は 1 回受ける。
+  const again = await act('retry');
+  assert.equal(again.status, 200, JSON.stringify(again.body));
+  await again.run?.();
+  if (run().state === 'running') await sweepTwice();
+  assert.deepEqual([run().state, run().steps[1].attempts.map((item) => item.state)], ['succeeded', ['unknown', 'succeeded']]);
+  assert.deepEqual([counts(), asks()], [[[1, 1, 1], [1, 2, 1]], 2]);
+});
