@@ -307,8 +307,8 @@
       "sky_linux_service_receipts"
     ],
     "sourceOnlyStatus": "local synthetic schema; production tables unverified; no new production migration",
-    "migrationCount": 75,
-    "latestMigration": "0097_eve_build_events.sql",
+    "migrationCount": 76,
+    "latestMigration": "0098_noah_compute_express.sql",
     "accidentalDuplicateCount": 0,
     "publishedConvergenceDeclarations": 25,
     "marketplaceRelationGuardCount": 8,
@@ -930,7 +930,7 @@
         "tool_runs",
         "work_jobs"
       ],
-      "expectedAppliedThrough": "0097_eve_build_events.sql",
+      "expectedAppliedThrough": "0098_noah_compute_express.sql",
       "tableCount": 280,
       "sourceStatus": "VERIFIED",
       "deployment": {
