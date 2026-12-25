@@ -77,7 +77,7 @@ export default function NoahConnectButton({ agentId, listed, signedIn, ownerScop
   const {t}=useNoahLocale();
 
   const own = useNoahConnectShare();
-  const { busy, setBusy, error, setError, notice, setNotice, lockRef, operationRef: operation } = share ?? own;
+  const { busy, setBusy, error, setError, notice, setNotice, lockRef, operationRef } = share ?? own;
   const [confirmation, setConfirmation] = useState<boolean | null>(null);
   const confirmationId = useId();
   const cancel = useRef<HTMLButtonElement>(null);
@@ -111,7 +111,7 @@ export default function NoahConnectButton({ agentId, listed, signedIn, ownerScop
   }
   /** 応答を、画面へ映す。つながった時は、動く所を 3 秒だけ出す。 */
   function settle(reply: { status: number; body: Reply }, id: string | null) {
-    operation.current = null;
+    operationRef.current = null;
     const next = asConnection(reply.body) ?? reply.body.connection ?? null;
     if (next) onChange(next);
     if (reply.status === 401 && id) { clearFeedback(); openEsimGuide(id); return; }
@@ -132,7 +132,7 @@ export default function NoahConnectButton({ agentId, listed, signedIn, ownerScop
     }
   }
   const connect = (id: string) => run(async () => {
-    operation.current = id;
+    operationRef.current = id;
     const plan = await call(`/api/noah/connect-plan?${new URLSearchParams({ agent: agentId }).toString()}`);
     if (plan.status !== 200 || typeof plan.body.planSha256 !== 'string') { clearFeedback(); setError(plan.body.error ?? NOAH_READY_TEXT.offline); return; }
     if (inline) {
@@ -161,7 +161,7 @@ export default function NoahConnectButton({ agentId, listed, signedIn, ownerScop
     }
     if (view.action === 'connect') {
       onboarding?.beforeConnect(useExample);
-      const id = operation.current ?? crypto.randomUUID();
+      const id = operationRef.current ?? crypto.randomUUID();
       if (!signedIn) openEsimGuide(id); else void connect(id);
     } else if (view.action === 'retry' && connection) void retry(connection);
   }
