@@ -4386,6 +4386,28 @@ export const noahSupports = sqliteTable('noah_supports', {
   index('noah_supports_owner').on(t.ownerId, t.createdAt),
 ]);
 
+// 公益の Agent の印（運営が付ける。R-noah-payments-04）。DDL は drizzle/0103_noah_public_agents.sql。
+export const noahPublicAgents = sqliteTable('noah_public_agents', {
+  id: text('id').primaryKey().notNull(),
+  familyKey: text('family_key').notNull(),
+  reason: text('reason').notNull(),
+  markedBy: text('marked_by').notNull(),
+  markedAt: integer('marked_at').notNull(),
+  removedBy: text('removed_by'),
+  removedAt: integer('removed_at'),
+  removedReason: text('removed_reason'),
+}, (t) => [
+  uniqueIndex('noah_public_agents_active').on(t.familyKey).where(sql`${t.removedAt} IS NULL`),
+  check('noah_public_agents_id', sql`length(${t.id}) = 36`),
+  check('noah_public_agents_family', sql`length(${t.familyKey}) BETWEEN 3 AND 300`),
+  check('noah_public_agents_reason', sql`length(${t.reason}) BETWEEN 10 AND 400`),
+  check('noah_public_agents_marked_by', sql`length(${t.markedBy}) BETWEEN 1 AND 256`),
+  check('noah_public_agents_removed_by', sql`${t.removedBy} IS NULL OR length(${t.removedBy}) BETWEEN 1 AND 256`),
+  check('noah_public_agents_removed_reason', sql`${t.removedReason} IS NULL OR length(${t.removedReason}) BETWEEN 10 AND 400`),
+  check('noah_public_agents_removed_pair', sql`(${t.removedAt} IS NULL) = (${t.removedBy} IS NULL)`),
+  check('noah_public_agents_removed_why', sql`(${t.removedAt} IS NULL) = (${t.removedReason} IS NULL)`),
+]);
+
 // 予測の賞（作業票 287）。DDL は drizzle/0087_noah_forecast_prizes.sql。
 export const noahForecastPrizes = sqliteTable('noah_forecast_prizes', {
   month: text('month').notNull(),

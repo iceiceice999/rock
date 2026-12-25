@@ -189,6 +189,8 @@ export type AkiraSplitLine = {
   creatorOwnerId: string | null;
   takeBps: number;
   pspBearer: AkiraPspBearer;
+  /** 受け取る側が持つ実費の上限。実費を上乗せした応援の行だけに付く。超えた分は会社が持つ。 */
+  feeShareMaxMinor?: number;
 };
 
 export type AkiraSplitRow = {
@@ -217,11 +219,11 @@ export function akiraSplit({ lines, offsetMinor, collectMinor, feeMinor }: {
   const cardParts = akiraAllocate(collectMinor, amounts);
   const feeParts = akiraAllocate(feeMinor, cardParts);
   const rows = lines.map((line, i): AkiraSplitRow => {
-    const { id, amountMinor, creatorOwnerId, takeBps, pspBearer } = line;
+    const { id, amountMinor, creatorOwnerId, takeBps, pspBearer, feeShareMaxMinor } = line;
     const takeMinor = creatorOwnerId === null ? amountMinor : floorBps(amountMinor, takeBps);
     const feePartMinor = feeParts[i];
     const feeShareMinor = creatorOwnerId !== null && pspBearer === 'creator'
-      ? Math.min(feePartMinor, amountMinor - takeMinor)
+      ? Math.min(feePartMinor, amountMinor - takeMinor, feeShareMaxMinor === undefined ? AKIRA_MAX_AMOUNT_MINOR : integer(feeShareMaxMinor, 0, amountMinor))
       : 0;
     return {
       id, amountMinor, cardPartMinor: cardParts[i], feePartMinor, takeMinor, feeShareMinor,

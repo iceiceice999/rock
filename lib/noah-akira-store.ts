@@ -180,6 +180,13 @@ function lineDetail(row: Pick<AkiraLineRow, 'detail'>): Record<string, unknown> 
   }
 }
 
+/** 実費を上乗せした応援の行の、応援の額（作った人に必ず届く額）。ほかの行は null。 */
+function coveredSupportMinor(detail: Record<string, unknown>, amountMinor: number): number | null {
+  const value = detail.supportMinor;
+  return detail.support === true && detail.coverFee === true && typeof value === 'number' && Number.isSafeInteger(value)
+    && value >= 1 && value <= amountMinor ? value : null;
+}
+
 export function akiraLineView(row: AkiraLineRow, view: 'payer' | 'creator' | 'operator' = 'payer') {
   const detail = lineDetail(row);
   return {
@@ -411,6 +418,10 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     // 応援の行（作業票 284。detail.support が真の買い切りの行）は、決まりの率にかかわらず、会社の取り分 0。
     const support = input.kind === 'purchase' && detailObject.support === true;
     if (support && creatorOwnerId === null) throw new NoahAgentError('応援の行には、作った人が要ります。', 400);
+    // 応援する人が決済の実費を上乗せした行（R-noah-fees-04）。応援の額は 1 円から行の額まで。
+    if (detailObject.coverFee !== undefined && (!support || coveredSupportMinor(detailObject, input.amountMinor) === null)) {
+      throw new NoahAgentError('応援の額を確かめてください。', 400);
+    }
     const takeBps = creatorOwnerId === null ? 10_000 : support ? SUPPORT_TAKE_BPS : rules.takeBps;
     return {
       ownerId, kind: input.kind, amountMinor: akiraAmount(input.amountMinor), reference: akiraReference(input.reference),
@@ -631,10 +642,15 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
   }
 
   function splitLines(lines: readonly AkiraLineRow[]): AkiraSplitLine[] {
-    return lines.map(line => ({
-      id: line.id, kind: line.kind, amountMinor: line.amount_minor, creatorOwnerId: line.creator_owner_id,
-      takeBps: line.take_bps, pspBearer: line.psp_bearer,
-    }));
+    return lines.map((line) => {
+      // 実費を上乗せした応援は、作った人の受け取りが応援の額を下回らない（実費の実額が見込みを超えた分は会社が持つ）。
+      const supportMinor = coveredSupportMinor(lineDetail(line), line.amount_minor);
+      return {
+        id: line.id, kind: line.kind, amountMinor: line.amount_minor, creatorOwnerId: line.creator_owner_id,
+        takeBps: line.take_bps, pspBearer: line.psp_bearer,
+        ...(supportMinor === null ? {} : { feeShareMaxMinor: line.amount_minor - supportMinor }),
+      };
+    });
   }
 
   /**
