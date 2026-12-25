@@ -1,4 +1,4 @@
-// 棚の「選んだ理由」の 1 行と、広告枠の優先の柵（W-eve-model-shelf-5、R-eve-model-shelf-02・03・04）。
+// 棚の「選んだ理由」の 1 行・掲載枠の札と、掲載枠の優先の柵（W-eve-model-shelf-5、R-eve-model-shelf-02・03・04）。
 // 決まりを、実装と別の計算（下の fence）で確かめる。1 つずつの例は eve-model-shelf・eve-shelf-select の試験にある。
 // ここでは、段・費用・品質・例題の組を表にして全部回し、「どの組でも破れない」事を見る。
 import test from 'node:test';
@@ -19,7 +19,7 @@ import { NOAH_ENGINEERING_EVE_MESSAGES } from '../lib/noah-i18n-engineering-eve.
 
 const { eveShelfRunChoice, eveShelfReasonText, readEveShelfChoice } = shelfSelect;
 // 本人に見せる文そのもの。実装から読まずに、ここに書く（実装の文が消えたり変わったりしたら落ちる）。
-const adLine = (n) => `例題に通り、品質と費用が同じ幅の候補 ${n} 件のうち、広告枠の提供元を優先しました。`;
+const adLine = (n) => `例題に通り、品質と費用が同じ幅の候補 ${n} 件のうち、掲載枠の提供元を優先しました。`;
 const TIERS = [30, 50, 100];
 
 // ---- 選ぶ所（chooseShelfModel） ----
@@ -70,7 +70,7 @@ void test('理由の行: 優先が効いた選択には必ず付き、効かな�
     // 「優先が効いた」を、実装の印ではなく結果で決める: 誰も払っていない時と、選ばれた物が違う。
     const moved = open.chosen.modelRef !== unpaid.chosen.modelRef;
     assert.equal(open.sponsored, moved, label);
-    assert.equal(open.reasonJa.includes('広告枠'), moved, label);
+    assert.equal(open.reasonJa.includes('掲載枠'), moved, label);
     if (moved) {
       assert.equal(open.reasonJa, adLine(fence(rows).length), label);
       assert.ok(open.chosen.sponsorTier > 0, label);
@@ -78,7 +78,7 @@ void test('理由の行: 優先が効いた選択には必ず付き、効かな�
     // 掲載の段を見ない時は、払った提供元がいても、誰も払っていない時と同じ物を選び、行も付かない。
     assert.equal(closed.chosen.modelRef, unpaid.chosen.modelRef, label);
     assert.equal(closed.sponsored, false, label);
-    assert.ok(!closed.reasonJa.includes('広告枠'), label);
+    assert.ok(!closed.reasonJa.includes('掲載枠'), label);
     const key = moved ? open.chosen.sponsorTier : 'none';
     seen.set(key, seen.get(key) + 1);
   }
@@ -105,6 +105,26 @@ void test('柵: 同じ幅の外の候補は、どの段でも選ばれず、払�
   assert.ok(outsiders > 0);
 });
 
+void test('順番: 幅の中では 100 → 50 → 30 → 払っていない提供元の順。払っていない提供元も、候補から消えない', () => {
+  // 費用は、段の順の逆（払っていない物が一番安い）。名前の順でも決まらないようにする。
+  const all = [model('m-1', 100), model('m-4', 105, { sponsorTier: 30 }), model('m-3', 107, { sponsorTier: 50 }), model('m-2', 110, { sponsorTier: 100 })];
+  for (const rows of [all, [...all].reverse()]) {
+    const order = [];
+    let left = rows;
+    while (left.length) {
+      const choice = choose(left);
+      assert.equal(choice.band, left.length, '幅の中の候補は、払っていない物も含めて全部残る');
+      assert.equal(choice.sponsored, choice.chosen.sponsorTier > 0);
+      assert.equal(choice.reasonJa.includes('掲載枠'), choice.sponsored);
+      order.push(choice.chosen.sponsorTier);
+      left = left.filter((r) => r.modelRef !== choice.chosen.modelRef);
+    }
+    assert.deepEqual(order, [100, 50, 30, 0]);
+  }
+  // どの組でも、払った提供元がいる事で、残る候補の数は減らない。
+  for (const rows of tables()) assert.equal(choose(rows).band, choose(rows.map((r) => ({ ...r, sponsorTier: 0 }))).band);
+});
+
 void test('柵の境界: 基準がいくらでも、1.1 倍までは優先でき、それを 1 でも超えると段 100 でも優先できない', () => {
   for (const base of [1, 5, 9, 10, 11, 19, 20, 99, 100, 101, 105, 109, 1000, 12_345, 999_999]) {
     const limit = Math.floor((base * 11) / 10);
@@ -114,7 +134,7 @@ void test('柵の境界: 基準がいくらでも、1.1 倍までは優先でき
       assert.equal(at(limit).chosen.modelRef, 'm-paid', `${base} → ${limit}（段 ${sponsorTier}）`);
       assert.equal(at(limit).reasonJa, adLine(2));
       assert.equal(at(limit + 1).chosen.modelRef, 'm-base', `${base} → ${limit + 1}（段 ${sponsorTier}）`);
-      assert.ok(!at(limit + 1).reasonJa.includes('広告枠'));
+      assert.ok(!at(limit + 1).reasonJa.includes('掲載枠'));
     }
   }
   // 1 件あたりが 110 をほんの少し超える時（11001 ÷ 100 = 110.01）も、切り捨てて中に入れない。
@@ -140,18 +160,18 @@ const shown = (choice) => {
 /** 払った提供元の QWEN が 1.1 倍ちょうど。M20 が一番安い。 */
 const paidBook = (tier, unit = 110, values = {}) => ledger([row(M20, 'cheap-co', 100), row(M120, 'other-co', 105), row(QWEN, 'paid-co', unit, values)], [contract('paid-co', tier)]);
 
-void test('台帳から: 契約が効いた選択は、保存して読み直しても広告枠の行が付く。効かなければ付かない', () => {
+void test('台帳から: 契約が効いた選択は、保存して読み直しても掲載枠の行が付く。効かなければ付かない', () => {
   for (const tier of TIERS) {
     const paid = run(paidBook(tier));
     assert.equal(paid.model, QWEN);
     assert.equal(shown(paid), adLine(3));
     const over = run(paidBook(tier, 111));
     assert.equal(over.model, M20);
-    assert.ok(!shown(over).includes('広告枠'));
+    assert.ok(!shown(over).includes('掲載枠'));
     // 払った物が、もともと一番安い時は、優先は効いていない。
     const already = run(paidBook(tier, 90));
     assert.equal(already.model, QWEN);
-    assert.ok(!shown(already).includes('広告枠'));
+    assert.ok(!shown(already).includes('掲載枠'));
   }
   // 契約の期間の外の日は、契約が無いのと同じ。
   const ended = ledger([row(M20, 'cheap-co', 100), row(QWEN, 'paid-co', 110)], [contract('paid-co', 100, { startsOn: '2026-11-01', endsOn: '2026-12-01' })]);
@@ -164,7 +184,7 @@ void test('台帳から: 例題に通っていない・測っていない・古�
     for (const [name, value] of Object.entries(bad)) {
       const choice = run(paidBook(tier, 1, { exam: value }));
       assert.equal(choice.model, M20, `${name}（段 ${tier}）`);
-      assert.ok(!shown(choice).includes('広告枠'));
+      assert.ok(!shown(choice).includes('掲載枠'));
       // ほかに候補が無くても、払った物を出さず、今の動き（null）に戻る。
       assert.equal(run(ledger([row(QWEN, 'paid-co', 1, { exam: value })], [contract('paid-co', tier)])), null, `${name}だけ（段 ${tier}）`);
     }
@@ -198,7 +218,7 @@ void test('設定: EVE_SHELF_SELECT が閉なら、台帳を読まずに今の�
   for (const sponsor of [undefined, '', 'false', 'TRUE', '1']) {
     const choice = await server({ EVE_SHELF_SELECT: 'true', EVE_SHELF_SPONSOR: sponsor }, paidBook(100)).choose(plan, false);
     assert.equal(choice.model, M20);
-    assert.ok(!shown(choice).includes('広告枠'));
+    assert.ok(!shown(choice).includes('掲載枠'));
   }
   const open = await server({ EVE_SHELF_SELECT: 'true', EVE_SHELF_SPONSOR: 'true' }, paidBook(100)).choose(plan, false);
   assert.equal(open.model, QWEN);
@@ -234,25 +254,33 @@ async function detailPage(shelf, locale = 'ja') {
 }
 const controls = (page) => ['button', 'input', 'select', 'textarea', 'a', 'summary'].map((type) => page.find(type).length);
 
-void test('画面: 優先が効いた Agent の詳細にだけ、広告枠の行がそのまま出る。押す所は 1 つも増えない（切り替えが無い）', async () => {
+void test('画面: 優先が効いた Agent の詳細にだけ、掲載枠の行がそのまま出る。押す所は 1 つも増えない（切り替えが無い）', async () => {
   const paid = await detailPage(run(paidBook(100)).record);
   assert.ok(paid.text().includes(adLine(3)));
+  // 札は、選んだモデルの名前のとなり（同じ行）に 1 つ。優先が効いていない時は出ない。
+  const badges = (page) => page.nodes().filter((node) => node.props?.['data-shelf-sponsored'] !== undefined);
+  assert.deepEqual(badges(paid).map((node) => paid.text(node)), ['掲載枠']);
+  const line = paid.find('p').find((node) => paid.nodes(node).includes(badges(paid)[0]));
+  assert.ok(paid.text(line).includes(QWEN.split('/').at(-1)));
   const unpaid = await detailPage(run(paidBook(100), { sponsorOpen: false }).record);
   assert.ok(unpaid.text().includes('費用が一番小さい物を選びました。'));
-  assert.ok(!unpaid.text().includes('広告枠'));
+  assert.ok(!unpaid.text().includes('掲載枠'));
   const plain = await detailPage(null);
-  assert.ok(!plain.text().includes('広告枠'));
+  assert.ok(!plain.text().includes('掲載枠'));
+  assert.equal(badges(unpaid).length + badges(plain).length, 0);
   assert.deepEqual(controls(paid), controls(plain));
   assert.deepEqual(controls(unpaid), controls(plain));
   // 英語の画面でも、広告である事が分かる。
-  assert.match((await detailPage(run(paidBook(100)).record, 'en')).text(), /\bad(s|vert\w*)?\b/i);
+  const english = await detailPage(run(paidBook(100)).record, 'en');
+  assert.match(english.text(), /\bad(s|vert\w*)?\b/i);
+  assert.match(english.text(badges(english)[0]), /\bad\b/i);
 });
 
 void test('Eve の文: 本人が「だめ」と決めた、出し方の文（先に使う事があります）と切り替えの文（優先を使わない）が無い', () => {
-  // LLM のタブの「広告枠」の札（W-eve-model-shelf-6）は、検証の結果の札なので、ここでは止めない。
+  // LLM のタブの「掲載枠」の札（W-eve-model-shelf-6）は、検証の結果の札なので、ここでは止めない。
   const refused = /(広告枠|掲載枠|掲載料|スポンサー).*(先に使|使わない|使う事|オフ|切り替え)/;
   assert.deepEqual(Object.keys(NOAH_ENGINEERING_EVE_MESSAGES).filter((text) => refused.test(text)), []);
-  // Eve と自分用 Agent の画面は、広告枠の文を自分で持たない（出るのは、選んだ理由の 1 行だけ）。コメントは見ない。
+  // Eve と自分用 Agent の画面は、掲載枠の文を自分で持たない（出るのは、選んだ理由の 1 行だけ）。コメントは見ない。
   const dir = new URL('../components/', import.meta.url);
   const files = readdirSync(dir).filter((name) => /^(eve-.*|noah-engineering-eve|noah-personal-agents)\.tsx$/.test(name));
   assert.ok(files.includes('noah-personal-agents.tsx') && files.includes('noah-engineering-eve.tsx'));

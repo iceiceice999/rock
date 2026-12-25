@@ -82,11 +82,11 @@ void test('受入 5: LLM のタブの部品に、モデルごとの例題の合�
   assert.deepEqual(models.map((node) => node.props['data-shelf-model']), ['one', 'two']);
   const [one, two] = models.map((node) => page.text(node));
   assert.match(one, /モデル 1/);
-  assert.match(one, /広告枠/);
+  assert.match(one, /掲載枠/);
   assert.match(one, /例題（抽出）: 10 問中 8 問 合格 測った日 2026-12-20/);
   assert.match(one, /例題（分類）: まだ測っていない/);
   assert.match(two, /two.*まだ測っていない/s);
-  assert.doesNotMatch(two, /広告枠|問中/);
+  assert.doesNotMatch(two, /掲載枠|問中/);
   // 一覧に、押す所・切り替えは無い（R-eve-model-shelf-03）。
   assert.ok(models.every((node) => !page.nodes(node).some((n) => ['button', 'input', 'select', 'a'].includes(n.type))));
   assert.equal(page.find('input').length, 0);
@@ -104,12 +104,12 @@ void test('受入 5: 頁からタブの部品まで、今の台帳の結果が�
   assert.match(read('components/noah-pin-home.tsx'), /<NoahTimelineModels [^\n]*results=\{shelfResults\}/);
 });
 
-void test('今の台帳の全部のモデルが 1 回ずつ出て、工程の文が全部の言葉にある。広告枠の札は、広告だと分かる', () => {
+void test('今の台帳の全部のモデルが 1 回ずつ出て、工程の文が全部の言葉にある。掲載枠の札は、広告だと分かる', () => {
   const current = readShelfLedger(JSON.parse(read('data/eve-model-shelf/2026-12.json')));
   const results = eveShelfResults(current, ON);
   assert.deepEqual(names(results).sort(), [...new Set(current.rows.map((r) => r.modelRef))].sort());
   assert.equal(results.reduce((n, r) => n + r.steps.length, 0), current.rows.length);
-  const sources = ['例題での検証', 'まだ測っていない', '広告枠', '{total} 問中 {passed} 問 合格', '測った日 {date}', ...current.steps.map((s) => `例題（${s.nameJa}）`)];
+  const sources = ['例題での検証', 'まだ測っていない', '掲載枠', '{total} 問中 {passed} 問 合格', '測った日 {date}', ...current.steps.map((s) => `例題（${s.nameJa}）`)];
   for (const source of sources) {
     const texts = NOAH_ENGINEERING_EVE_MESSAGES[source];
     assert.equal(texts?.length, 5, source);
@@ -118,5 +118,5 @@ void test('今の台帳の全部のモデルが 1 回ずつ出て、工程の文
       for (const name of source.match(/\{\w+\}/g) ?? []) assert.ok(text.includes(name), text);
     }
   }
-  [/\bad\b/i, /广告/, /광고/, /anunci/i, /إعلان/].forEach((word, i) => assert.match(NOAH_ENGINEERING_EVE_MESSAGES['広告枠'][i], word));
+  [/\bad\b/i, /广告/, /광고/, /anunci/i, /إعلان/].forEach((word, i) => assert.match(NOAH_ENGINEERING_EVE_MESSAGES['掲載枠'][i], word));
 });

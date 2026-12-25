@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { NOAH_EVE_HERMES_PROJECT, type NoahPersonalModel } from '@/lib/noah-cloud-contract';
 import type { McpBuild } from '@/lib/eve-model-source';
 import type { EveDeviceBuild } from '@/lib/eve-personal-build';
-import { eveShelfReasonText, readEveShelfChoice, type EveShelfChoiceRecord } from '@/lib/eve-shelf-select';
+import { SHELF_PLACEMENT_BADGE, eveShelfReasonText, readEveShelfChoice, type EveShelfChoiceRecord } from '@/lib/eve-shelf-select';
 import { readOwnerScope } from '@/lib/owner-intent';
 import { useNoahLocale } from './noah-locale';
 import NoahCloudAgent from './noah-cloud-agent';
@@ -16,14 +16,14 @@ import detail from './noah-project-detail.module.css';
 
 type Agent = { id: string; name: string; summary: string; input: string; outcome: string; acceptance: string; build?: { model: NoahPersonalModel; instructions: string; source?: undefined } | EveDeviceBuild | McpBuild; model?: NoahPersonalModel; shelf?: EveShelfChoiceRecord; trial?: 'untested' | 'passed' };
 type View = { ownerScope: string; agents: Agent[] };
-/** Eve が棚から「つなげる LLM」を選んだ理由（task 249）。記録が読める時だけ出す。広告枠の文は lib/eve-shelf-select.ts の 1 か所だけ。 */
+/** Eve が棚から「つなげる LLM」を選んだ理由（task 249）。記録が読める時だけ出す。掲載枠の文と札の元は lib/eve-shelf-select.ts の 1 か所だけ。 */
 function NoahShelfChoice({ value }: { value: unknown }) {
   const { t } = useNoahLocale();
   const choice = readEveShelfChoice(value);
   if (!choice) return null;
   const reason = eveShelfReasonText(choice);
   return <div className={detail.summarySource}>
-    <p>{t('つなげたLLM')} <strong>{choice.modelRef.split('/').at(-1)}</strong></p>
+    <p>{t('つなげたLLM')} <strong>{choice.modelRef.split('/').at(-1)}</strong>{choice.sponsored && <> <small data-shelf-sponsored="">{t(SHELF_PLACEMENT_BADGE)}</small></>}</p>
     <p>{t(reason.source, reason.values)}</p>
     <p><small>{t('例題 {examSet}・棚 {month}', { examSet: choice.examSet, month: choice.month })}</small></p>
   </div>;

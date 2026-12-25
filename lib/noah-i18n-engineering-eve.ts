@@ -346,8 +346,8 @@ export const NOAH_ENGINEERING_EVE_MESSAGES = {
   "この見本を今後の検収から外します。": ["Remove this example from future reviews."],
   "この見本を削除する": ["Delete this example"],
   "この見本を外す": ["Remove this example"],
-  // Eve が棚から「つなげる LLM」を選んだ理由（task 249。文の元は lib/eve-shelf-select.ts の EVE_SHELF_REASON_TEXTS）。広告枠の文には、その言語の「広告」の語を必ず入れる。
-  "例題に通り、品質と費用が同じ幅の候補 {n} 件のうち、広告枠の提供元を優先しました。": ["Passed the test set. Among {n} candidates in the same quality and cost range, a provider with an ad placement was given priority.", "已通过测试题。在质量和费用处于同一范围的 {n} 个候选中，优先选择了购买广告位的提供方。", "예제를 통과했습니다. 품질과 비용이 같은 범위인 후보 {n}개 중 광고 자리를 구매한 제공자를 우선했습니다.", "Superó los ejemplos de prueba. Entre {n} candidatos con calidad y costo en el mismo rango, se dio prioridad a un proveedor con espacio de publicidad.", "اجتاز أمثلة الاختبار. من بين {n} من المرشحين ضمن نطاق الجودة والتكلفة نفسه، أُعطيت الأولوية لمزوّد لديه مساحة إعلان."],
+  // Eve が棚から「つなげる LLM」を選んだ理由（task 249。文の元は lib/eve-shelf-select.ts の EVE_SHELF_REASON_TEXTS）。掲載枠の文と札には、その言語の「広告」の語を必ず入れる。
+  "例題に通り、品質と費用が同じ幅の候補 {n} 件のうち、掲載枠の提供元を優先しました。": ["Passed the test set. Among {n} candidates in the same quality and cost range, a provider with an ad placement was given priority.", "已通过测试题。在质量和费用处于同一范围的 {n} 个候选中，优先选择了购买广告位的提供方。", "예제를 통과했습니다. 품질과 비용이 같은 범위인 후보 {n}개 중 광고 자리를 구매한 제공자를 우선했습니다.", "Superó los ejemplos de prueba. Entre {n} candidatos con calidad y costo en el mismo rango, se dio prioridad a un proveedor con espacio de publicidad.", "اجتاز أمثلة الاختبار. من بين {n} من المرشحين ضمن نطاق الجودة والتكلفة نفسه، أُعطيت الأولوية لمزوّد لديه مساحة إعلان."],
   "例題に通り、品質と費用が同じ幅の候補 {n} 件のうち、費用が一番小さい物を選びました。": ["Passed the test set. Chose the lowest-cost option among {n} candidates in the same quality and cost range.", "已通过测试题。在质量和费用处于同一范围的 {n} 个候选中，选择了费用最低的一个。", "예제를 통과했습니다. 품질과 비용이 같은 범위인 후보 {n}개 중 비용이 가장 낮은 것을 선택했습니다.", "Superó los ejemplos de prueba. Se eligió el de menor costo entre {n} candidatos con calidad y costo en el mismo rango.", "اجتاز أمثلة الاختبار. اختير الأقل تكلفة من بين {n} من المرشحين ضمن نطاق الجودة والتكلفة نفسه."],
   "例題に通り、品質が同じ幅の候補 {n} 件のうち、一番速い物を選びました。": ["Passed the test set. Chose the fastest option among {n} candidates in the same quality range.", "已通过测试题。在质量处于同一范围的 {n} 个候选中，选择了最快的一个。", "예제를 통과했습니다. 품질이 같은 범위인 후보 {n}개 중 가장 빠른 것을 선택했습니다.", "Superó los ejemplos de prueba. Se eligió el más rápido entre {n} candidatos con calidad en el mismo rango.", "اجتاز أمثلة الاختبار. اختير الأسرع من بين {n} من المرشحين ضمن نطاق الجودة نفسه."],
   "つなげたLLM": ["Connected LLM", "已连接的 LLM", "연결한 LLM", "LLM conectado", "نموذج LLM المتصل"],
@@ -355,7 +355,7 @@ export const NOAH_ENGINEERING_EVE_MESSAGES = {
   // LLM のタブの、例題での検証（W-eve-model-shelf-6）。工程の文は「例題（棚の台帳の nameJa）」。
   "例題での検証": ["Test results", "测试题验证结果", "예제 검증 결과", "Resultados de las pruebas", "نتائج الاختبار"],
   "まだ測っていない": ["Not measured yet", "尚未测试", "아직 측정하지 않음", "Aún sin medir", "لم يُختبر بعد"],
-  "広告枠": ["Ad placement", "广告位", "광고 게재", "Espacio publicitario (anuncio)", "مساحة إعلانية (إعلان)"],
+  "掲載枠": ["Ad placement", "广告位", "광고 게재", "Espacio publicitario (anuncio)", "مساحة إعلانية (إعلان)"],
   "{total} 問中 {passed} 問 合格": ["{passed} of {total} passed", "{total} 题中通过 {passed} 题", "{total}문제 중 {passed}문제 통과", "{passed} de {total} superadas", "اجتاز {passed} من {total}"],
   "測った日 {date}": ["Measured {date}", "测试日期 {date}", "측정일 {date}", "Medido el {date}", "تاريخ القياس {date}"],
   "例題（抽出）": ["Extraction test", "提取测试题", "추출 예제", "Prueba de extracción", "اختبار الاستخراج"],

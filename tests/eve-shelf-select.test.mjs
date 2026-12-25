@@ -83,12 +83,12 @@ void test('S8: a sponsored record always gets the ad-slot text; others never do'
   const base = eveShelfRunChoice(input()).record;
   for (const basis of ['cost', 'speed']) {
     const text = eveShelfReasonText({ ...base, sponsored: true, basis, band: 3 });
-    assert.ok(text.source.includes('広告枠'));
+    assert.ok(text.source.includes('掲載枠'));
     assert.equal(text.source, EVE_SHELF_REASON_TEXTS.sponsored);
     assert.deepEqual(text.values, { n: 3 });
   }
-  assert.ok(!eveShelfReasonText({ ...base, sponsored: false, basis: 'cost' }).source.includes('広告枠'));
-  assert.ok(!eveShelfReasonText({ ...base, sponsored: false, basis: 'speed' }).source.includes('広告枠'));
+  assert.ok(!eveShelfReasonText({ ...base, sponsored: false, basis: 'cost' }).source.includes('掲載枠'));
+  assert.ok(!eveShelfReasonText({ ...base, sponsored: false, basis: 'speed' }).source.includes('掲載枠'));
   assert.equal(eveShelfReasonText({ ...base, basis: 'cost' }).source, EVE_SHELF_REASON_TEXTS.cost);
   assert.equal(eveShelfReasonText({ ...base, basis: 'speed' }).source, EVE_SHELF_REASON_TEXTS.speed);
 });

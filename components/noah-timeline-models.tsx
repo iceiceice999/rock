@@ -61,7 +61,7 @@ function ShelfResults({ results, available }: { results: EveShelfResult[]; avail
     {results.map(result => <div className={styles.modelHint} key={result.modelRef + ' ' + result.place} data-shelf-model={result.modelRef}>
       <span><strong>{available?.find(model => model.id === result.modelRef)?.label ?? result.modelRef}</strong>
         {result.place === 'device' && <> · {t('端末')}</>}
-        {result.sponsored && <> · {t('広告枠')}</>}</span>
+        {result.sponsored && <> · {t('掲載枠')}</>}</span>
       {!result.measured ? <span>{t('まだ測っていない')}</span> : result.steps.map(step => <span key={step.stepRef}>
         {t('例題（' + step.nameJa + '）')}: {step.exam
           ? <>{t('{total} 問中 {passed} 問 合格', { total: step.exam.total, passed: step.exam.passed })} <time dateTime={step.exam.measuredOn}>{t('測った日 {date}', { date: step.exam.measuredOn })}</time></>
