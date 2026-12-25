@@ -286,15 +286,3 @@ export async function shelfSha256(text: string): Promise<string> {
 export function shelfDigest(value: unknown): Promise<string> {
   return shelfSha256(shelfCanonicalJson(value));
 }
-
-/**
- * 自社の専門家の行のうち、今の例題の全問に通った記録が無い物（W-eve-model-shelf-7）。
- * 通るまで棚に置かない。scripts/eve-shelf.mjs check と、リポジトリの台帳の試験が、これが空である事を確かめる。
- */
-export function shelfOwnProblems(ledger: ShelfLedger): string[] {
-  return ledger.rows.filter((row) => row.ownerKind === 'own').flatMap((row) => {
-    const step = ledger.steps.find((s) => s.stepRef === row.stepRef);
-    const passed = row.exam !== null && row.exam.examSetSha256 === step?.examSetSha256 && row.exam.passed === row.exam.total;
-    return passed ? [] : [`自社の行（工程「${row.stepRef}」・モデル「${row.modelRef}」）は、今の例題の全問に通った記録がありません。通るまで棚に置きません。`];
-  });
-}

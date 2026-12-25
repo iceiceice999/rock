@@ -24,7 +24,8 @@ import { parseArgs } from 'node:util';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readShelfLedger, shelfOwnProblems, shelfDigest, shelfDateJst, shelfRealDate, SHELF_REF, SHELF_MONTH } from '../lib/eve-shelf-ledger.ts';
+import { readShelfLedger, shelfDigest, shelfDateJst, shelfRealDate, SHELF_REF, SHELF_MONTH } from '../lib/eve-shelf-ledger.ts';
+import { readShelfOwnTraining, shelfOwnProblems } from '../lib/eve-shelf-own.ts';
 import { readShelfExamSet, readShelfExamRecord, runShelfExam, EVE_SHELF_EXAM_RULES } from '../lib/eve-shelf-exam.ts';
 import { closeShelfMonth, shelfMonthSample } from '../lib/eve-shelf-month.ts';
 import { eveCloudCostMilliYen } from '../lib/eve-step-shadow.ts';
@@ -69,7 +70,7 @@ const jsonFiles = (dir) => (existsSync(dir) ? readdirSync(dir).filter((name) => 
 
 function dirs(dataDir) {
   const data = resolve(dataDir ?? join(ROOT, 'data'));
-  return { ledgers: join(data, 'eve-model-shelf'), exams: join(data, 'eve-shelf-exams'), records: join(data, 'eve-shelf-exams', 'records') };
+  return { ledgers: join(data, 'eve-model-shelf'), exams: join(data, 'eve-shelf-exams'), records: join(data, 'eve-shelf-exams', 'records'), training: join(data, 'eve-shelf-own-training.json') };
 }
 function setName(name) {
   if (!SHELF_REF.test(name)) throw new UsageError('--set は、例題の組の名前（小文字の英数字とハイフン）にしてください。');
@@ -110,12 +111,15 @@ async function check(d) {
   for (const file of jsonFiles(d.records)) {
     try { readShelfExamRecord(readJson(join(d.records, file))); } catch (error) { problems.push(`records/${file}: ${error.message}`); }
   }
+  // 自社の専門家の、学習に使ったデータの出どころ。file が無い時は 0 件として扱う（自社の行があれば、下で止まる）。
+  let training = [];
+  try { if (existsSync(d.training)) training = readShelfOwnTraining(readJson(d.training)); } catch (error) { problems.push(`eve-shelf-own-training.json: ${error.message}`); }
   const currentText = existsSync(CURRENT_TS) ? readFileSync(CURRENT_TS, 'utf8') : '';
   for (const file of jsonFiles(d.ledgers)) {
     try {
       const ledger = readShelfLedger(readJson(join(d.ledgers, file)));
       if (`${ledger.month}.json` !== file) problems.push(`${file}: ファイル名と month（${ledger.month}）が違います。`);
-      problems.push(...shelfOwnProblems(ledger).map((problem) => `${file}: ${problem}`));
+      problems.push(...shelfOwnProblems(ledger, training).map((problem) => `${file}: ${problem}`));
       for (const step of ledger.steps) {
         const set = sets.get(step.examSet);
         if (!set) problems.push(`${file}: 工程「${step.stepRef}」の例題の組「${step.examSet}」がありません。`);

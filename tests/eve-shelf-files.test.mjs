@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { readShelfLedger, shelfDigest, shelfOwnProblems } from '../lib/eve-shelf-ledger.ts';
+import { readShelfLedger, shelfDigest } from '../lib/eve-shelf-ledger.ts';
+import { readShelfOwnTraining, shelfOwnProblems } from '../lib/eve-shelf-own.ts';
 import { readShelfExamSet } from '../lib/eve-shelf-exam.ts';
 import { eveChatWorkloads } from '../lib/eve-chat.ts';
 import { EVE_LEARNING_STEPS } from '../lib/eve-learning-contract.ts';
@@ -93,6 +94,7 @@ void test('F8: the learning steps, the shelf steps, the exam sets and the design
   for (const step of steps) assert.deepEqual(providers(step), providers(steps[0]), step);
 });
 
-void test('F9: a specialist of our own is on the shelf only after it passed every question', () => {
-  for (const { name, raw } of ledgers()) assert.deepEqual(shelfOwnProblems(readShelfLedger(raw)), [], name);
+void test('F9: a specialist of our own is on the shelf only after it passed every question, with the source of its training data', () => {
+  const training = readShelfOwnTraining(JSON.parse(readFileSync(new URL('../data/eve-shelf-own-training.json', import.meta.url), 'utf8')));
+  for (const { name, raw } of ledgers()) assert.deepEqual(shelfOwnProblems(readShelfLedger(raw), training), [], name);
 });
