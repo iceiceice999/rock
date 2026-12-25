@@ -4,6 +4,8 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { createNoahCharacterApi, NOAH_COIN_NEURONS } from '../lib/noah-character-api.ts';
 import { createNoahCharacterStore } from '../lib/noah-character-store.ts';
+import { screen } from './fixtures/noah/screen.mjs';
+import { loadRouteFixture } from './helpers/load-route-fixture.mjs';
 
 const migration = readFileSync(new URL('../drizzle/0082_noah_characters.sql', import.meta.url), 'utf8');
 // 券の配りの印（noah_egg_ticket_grants）は 0087、しまった時刻の列は 0103 が足す。
@@ -48,7 +50,7 @@ function setup(t, options = {}) {
       } catch (error) { sql.exec('ROLLBACK'); throw error; }
     },
   };
-  const state = { at: AT, rand: 0.5, randCalls: 0, grants: [], esim: new Set(), open: options.open ?? true, granted: options.granted };
+  const state = { at: AT, rand: 0.5, randCalls: 0, grants: [], esim: new Set(), esimTicket: options.esimTicket, open: options.open ?? true, granted: options.granted };
   let ids = 0;
   const api = createNoahCharacterApi({
     db, now: () => state.at, uuid: () => `00000000-0000-4000-8000-${String(++ids).padStart(12, '0')}`,
@@ -61,6 +63,7 @@ function setup(t, options = {}) {
     },
     reviewers: [REVIEWER],
     hasEsim: async (owner) => { if (state.esimDown) throw Error('esim store is down'); return state.esim.has(owner); },
+    get esimTicket() { return state.esimTicket; },
     ...(options.puzzleOrder ? { puzzleOrder: options.puzzleOrder } : {}),
     grantNeurons: async (owner, run, coins) => {
       state.grants.push({ owner, run, coins });
@@ -328,6 +331,60 @@ void test('puzzle: two draws at once on the same day write one piece', async (t)
   assert.equal(row.pieces.toString(2).replaceAll('0', '').length, 1);
 });
 
+void test('acceptance: opening Home adds today\'s piece without a press, once, on two devices at once; nine pieces can be worn', async (t) => {
+  const f = setup(t);
+  // 本物の部品と、本物の入口をつなぐ。端末ごとに 1 つの画面。
+  const device = () => screen({
+    now: f.state.at, document: { hidden: false, visibilityState: 'visible' },
+    fetch: async ({ method, body }) => f.call('u1', method, method === 'POST' ? body : null, method === 'GET' ? '?view=worn' : ''),
+  });
+  const open = async (ui) => { const page = ui.mount('components/noah-daily-piece.tsx', {}); await page.flush(); return page; };
+  const count = () => f.sql.prepare("SELECT pieces,duplicates FROM noah_puzzle_progress WHERE owner_id='u1'").all()
+    .reduce((sum, row) => sum + row.duplicates + row.pieces.toString(2).replaceAll('0', '').length, 0);
+  const devices = [device(), device()];
+  const pages = await Promise.all(devices.map(open));
+  assert.equal(count(), 1);
+  assert.equal(pages.filter((page) => /ピース\d/u.test(page.text())).length, 1, 'one device shows the notice, the other stays quiet');
+  await open(devices[0]); await open(device());
+  assert.equal(count(), 1, 'the second time on the same day adds nothing');
+  // 券もお金も使わずに、毎日開くだけで 9 枚そろい、着せられる。
+  let id = null;
+  for (let day = 14; day <= 22 && !id; day++) {
+    f.state.at = Date.UTC(2026, 10, 23 + day, 3);
+    await open(device());
+    const { puzzle } = (await f.call('u1', 'GET')).body;
+    if (puzzle.completed) id = puzzle.characterId;
+  }
+  assert.ok(id);
+  assert.deepEqual([ticketsOf(f, 'u1'), f.sql.prepare('SELECT COUNT(*) AS n FROM noah_egg_draws').get().n], [0, 0]);
+  const worn = await f.call('u1', 'POST', { action: 'wear', slot: 'companion', characterId: id });
+  assert.deepEqual([worn.status, worn.body.worn], [200, { companion: id }]);
+});
+
+void test('puzzle: a request from yesterday that arrives late cannot open a second piece today', async (t) => {
+  const f = setup(t);
+  const store = createNoahCharacterStore(f.db);
+  const save = (day, duplicate) => store.savePuzzlePiece({ owner: 'u1', period: 1, characterId: 'byakko-01-pixel', before: 1, pieces: 1, duplicate, day, completed: false, now: AT });
+  assert.equal(await save('2026-11-27', false), true);
+  assert.equal(await save('2026-11-29', true), true); // かぶりなので、ピースの数は変わらない。
+  assert.equal(await save('2026-11-28', true), false, 'the late one is not written');
+  assert.equal(await save('2026-11-29', true), false, 'today is still used up');
+  assert.deepEqual({ ...f.sql.prepare('SELECT pieces,duplicates,last_day FROM noah_puzzle_progress').get() }, { pieces: 1, duplicates: 1, last_day: '2026-11-29' });
+});
+
+void test('puzzle: tickets and hatched eggs never add a piece or another draw', async (t) => {
+  const f = setup(t);
+  f.grantTickets('u1', 5);
+  const pieces = async () => (await f.call('u1', 'GET')).body.puzzle.pieces;
+  assert.equal((await f.call('u1', 'POST', { action: 'egg.draw' })).status, 200);
+  assert.equal(await pieces(), 0);
+  assert.equal((await f.call('u1', 'POST', { action: 'puzzle.draw' })).status, 200);
+  const after = await pieces();
+  for (let i = 0; i < 4; i++) assert.equal((await f.call('u1', 'POST', { action: 'egg.draw' })).status, 200);
+  assert.equal((await f.call('u1', 'POST', { action: 'puzzle.draw' })).status, 409);
+  assert.equal(await pieces(), after);
+});
+
 void test('puzzle: an egg character listed in the puzzle order by mistake is skipped', async (t) => {
   const f = setup(t, { puzzleOrder: ['byakko-02-woodblock', 'byakko-01-pixel', 'byakko-10-synth-record'] });
   for (const month of [0, 1, 2, 3]) {
@@ -393,16 +450,52 @@ void test('tickets.claim: one ticket for each reason, once, however often it is 
   f.sql.exec("INSERT INTO noah_asks VALUES('a4','u1','succeeded'),('a5','u1','succeeded')");
   assert.equal((await f.call('u1', 'GET')).body.gifts, 1);
   assert.deepEqual(await claim(), { granted: 1, tickets: 2 });
+  for (let i = 0; i < 3; i++) assert.deepEqual(await claim(), { granted: 0, tickets: 2 });
+  assert.deepEqual(grantRows(f, 'u1'), [['gift:first-open', 1], ['gift:first-result', 1]]);
+  // 理由が 2 つそろっている人は、1 回で両方届く。
+  assert.deepEqual(await claim('u2'), { granted: 2, tickets: 2 });
+});
+
+void test('tickets.claim: starting an eSIM gives no ticket and leaves no mark unless its own switch is on', async (t) => {
+  for (const options of [{}, { esimTicket: false }, { esimTicket: 'on' }]) {
+    const f = setup(t, options);
+    f.state.esim.add('u1');
+    f.sql.exec("INSERT INTO noah_asks VALUES('a1','u1','succeeded')");
+    assert.equal((await f.call('u1', 'GET')).body.gifts, 2);
+    for (const granted of [2, 0]) assert.deepEqual((await f.call('u1', 'POST', { action: 'tickets.claim' })).body, { granted, tickets: 2 });
+    assert.equal((await f.call('u1', 'GET')).body.gifts, 0);
+    assert.deepEqual(grantRows(f, 'u1'), [['gift:first-open', 1], ['gift:first-result', 1]]);
+  }
+});
+
+void test('tickets.claim: once the eSIM switch is on, the ticket comes once, also to a person who started before', async (t) => {
+  const f = setup(t);
+  const claim = async (call) => (await call('u1', 'POST', { action: 'tickets.claim' })).body;
+  f.state.esim.add('u1');
+  assert.deepEqual(await claim(f.call), { granted: 1, tickets: 1 });
+  f.state.esimTicket = true;
   // eSIM を読めない時は、届いていないままにする。読めたら届く。
-  f.state.esim.add('u1'); f.state.esimDown = true;
-  assert.deepEqual(await claim(), { granted: 0, tickets: 2 });
+  f.state.esimDown = true;
+  assert.deepEqual(await claim(f.call), { granted: 0, tickets: 1 });
   f.state.esimDown = false;
-  assert.deepEqual(await claim(), { granted: 1, tickets: 3 });
-  for (let i = 0; i < 3; i++) assert.deepEqual(await claim(), { granted: 0, tickets: 3 });
-  assert.deepEqual(grantRows(f, 'u1'), [['gift:esim-start', 1], ['gift:first-open', 1], ['gift:first-result', 1]]);
-  // 理由が全部そろっている人は、1 回で全部届く。
-  f.state.esim.add('u2');
-  assert.deepEqual(await claim('u2'), { granted: 3, tickets: 3 });
+  assert.equal((await f.call('u1', 'GET')).body.gifts, 1);
+  const both = await Promise.all([claim(f.call), claim(f.call)]);
+  assert.deepEqual(both.map((r) => r.granted).sort((a, b) => a - b), [0, 1]);
+  assert.deepEqual(await claim(f.call), { granted: 0, tickets: 2 });
+  assert.deepEqual(grantRows(f, 'u1'), [['gift:esim-start', 1], ['gift:first-open', 1]]);
+  // eSIM を始めていない人には、開けていても届かない。
+  assert.deepEqual((await f.call('u2', 'POST', { action: 'tickets.claim' })).body, { granted: 1, tickets: 1 });
+});
+
+void test('the eSIM ticket switch is closed unless NOAH_CHARACTER_ESIM_TICKET is exactly on', () => {
+  for (const [value, expected] of [[undefined, false], ['', false], ['off', false], ['true', false], ['ON', false], ['on', true]]) {
+    const env = { NOAH_CHARACTERS: 'on', ...(value === undefined ? {} : { NOAH_CHARACTER_ESIM_TICKET: value }) };
+    const server = loadRouteFixture(new URL('../lib/noah-character-server.ts', import.meta.url), new Map([
+      ['cloudflare:workers', { env }], ['./esim-cloud-access', {}], ['./fund-store', { database: () => ({}) }],
+      ['./noah-cloud-api', {}], ['./noah-cloud-contract', {}], ['./noah-reviewer', { noahReviewerAccess: () => ({}) }],
+    ]));
+    assert.equal(server.noahCharacterDependencies().esimTicket, expected, String(value));
+  }
 });
 
 void test('store and restore: a stored character leaves the shelf and what it was worn on, and comes back the same', async (t) => {

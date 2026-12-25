@@ -132,7 +132,9 @@ export function createNoahCharacterStore(db: Db) {
       return (results[0]?.meta.changes ?? 0) === 1;
     },
     /**
-     * パズルの 1 枚。同じ日に 2 回目は書かない。読んだ時と同じピースの数の時だけ書く。
+     * パズルの 1 枚。1 日 1 枚は、この 1 文で決まる（1 人・1 期間に 1 行で、最後に引いた日より後の日だけ書ける）。
+     * 2 つの端末で同時に引いても、日付が変わる時に前の日の要求が遅れて届いても、2 枚にならない。
+     * 読んだ時と同じピースの数の時だけ書く。
      * そろったら、持ち物に足す（source は puzzle）。書いたら true。
      */
     async savePuzzlePiece(input: {
@@ -144,7 +146,7 @@ export function createNoahCharacterStore(db: Db) {
         sql(`INSERT INTO noah_puzzle_progress(owner_id,period_index,character_id,pieces,duplicates,last_day,completed_at)
           VALUES(?,?,?,?,?,?,?) ON CONFLICT(owner_id,period_index) DO UPDATE SET pieces=excluded.pieces,
           duplicates=noah_puzzle_progress.duplicates+excluded.duplicates, last_day=excluded.last_day, completed_at=excluded.completed_at
-          WHERE noah_puzzle_progress.last_day<>excluded.last_day AND noah_puzzle_progress.pieces=? AND noah_puzzle_progress.pieces<>511`,
+          WHERE noah_puzzle_progress.last_day<excluded.last_day AND noah_puzzle_progress.pieces=? AND noah_puzzle_progress.pieces<>511`,
           owner, period, characterId, input.pieces, input.duplicate ? 1 : 0, day, input.completed ? now : null, input.before),
         sql(`INSERT INTO noah_character_items(owner_id,character_id,source,obtained_at)
           SELECT ?,?,'puzzle',? WHERE ?=1 AND EXISTS(SELECT 1 FROM noah_puzzle_progress WHERE owner_id=? AND period_index=? AND last_day=? AND pieces=?)

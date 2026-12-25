@@ -35,6 +35,8 @@ export type NoahCharacterDependencies = {
   reviewers: readonly string[];
   /** ニューロンを足す（トラのゲームのごほうびと同じ道）。足せた分だけを返す。使えない時は granted 0。 */
   grantNeurons: NoahCharacterGrant;
+  /** eSIM を始めた時の券を配るか（NOAH_CHARACTER_ESIM_TICKET=on の時だけ true）。無ければ閉。開ける前の条件は docs/services/noah-characters.md。 */
+  esimTicket?: boolean;
   /** eSIM を始めているか。無い・読めない時は、eSIM の券を配らない。 */
   hasEsim?: (owner: string) => Promise<boolean>;
   characters?: NoahCharacter[]; banners?: NoahBanner[]; puzzleOrder?: string[];
@@ -47,7 +49,7 @@ const SLOT = /^(?:companion|agent:[\x21-\x7e]{3,400})$/u;
 const ID = /^[a-z0-9][a-z0-9-]{0,80}$/u;
 /** 券の配りの番号（理由ごと）。gift: は自動で届く券、forecast-prize: は予測の賞（lib/noah-forecast-prize-api.ts）の番号なので、手の配りには使わせない。 */
 const REF = /^(?!gift:|forecast-prize:)[a-z0-9][a-z0-9:._-]{2,119}$/u;
-/** 自動で届く券。理由ごとに 1 人 1 回・1 枚ずつ（候補）。 */
+/** 自動で届く券。理由ごとに 1 人 1 回・1 枚ずつ（候補）。esim は、esimTicket が開いている時だけ届く（既定は閉）。 */
 export const NOAH_TICKET_GIFTS = Object.freeze({ open: 'gift:first-open', result: 'gift:first-result', esim: 'gift:esim-start' });
 export const NOAH_TICKET_GIFT_COUNT = 1;
 
@@ -90,7 +92,8 @@ export function createNoahCharacterApi(deps: NoahCharacterDependencies) {
       const granted = await store.grantedRefs(owner, Object.values(NOAH_TICKET_GIFTS));
       const [result, esim] = await Promise.all([
         granted.has(NOAH_TICKET_GIFTS.result) ? false : check(store.hasResult(owner)),
-        granted.has(NOAH_TICKET_GIFTS.esim) ? false : check(deps.hasEsim?.(owner)),
+        // 閉じている間は、eSIM を読まず、印も書かない（後で開けた時に、1 回だけ届く）。
+        deps.esimTicket !== true || granted.has(NOAH_TICKET_GIFTS.esim) ? false : check(deps.hasEsim?.(owner)),
       ]);
       return [...(granted.has(NOAH_TICKET_GIFTS.open) ? [] : [NOAH_TICKET_GIFTS.open]), ...(result ? [NOAH_TICKET_GIFTS.result] : []), ...(esim ? [NOAH_TICKET_GIFTS.esim] : [])];
     } catch { return []; }
