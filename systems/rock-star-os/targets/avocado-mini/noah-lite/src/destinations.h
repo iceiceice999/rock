@@ -4,6 +4,8 @@
 // Agent の仕事の行き先の表。端末から外へ出る通信は、この表の行を通してだけ出る。
 // ホスト名と URL の頭を、ほかのファイルに書かない（tests/noah-cardputer.test.mjs が確かめる）。
 // 行を足すと、端末が通信する相手が増える。位置を調べるための行き先は足さない。
+// 今は試験の中だけ（R-esim-design-04・R-esim-design-14）。端末の eSIM と、端末が配る Wi-Fi は、まだ使えない。
+// 仮の決め: 表に無い行き先へ出ない事と、回線が eSIM の時に Eve・Noah の受け口だけを使う事。
 namespace destinations {
 enum class Work { Noah, Requests, Trial, Clock };
 enum class Line { Wifi, Esim };
