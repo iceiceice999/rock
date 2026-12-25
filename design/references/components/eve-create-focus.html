@@ -26,7 +26,9 @@ summary{display:flex;align-items:center;gap:8px;padding:8px 4px}summary::before{
 small,.note,.why{font-size:13px;color:var(--muted)}small{display:block}
 textarea#q{flex:1;width:100%;min-width:0;min-height:44px;padding:10px 0;border:0;background:transparent;resize:none;font-size:17px;line-height:1.5;field-sizing:content;max-height:200px}
 textarea#q:focus-visible{outline:none}::placeholder{color:var(--muted);opacity:1}
-.go,.go:hover,body:not([data-scene=plan]) .send,body:not([data-scene=plan]) .send:hover{background:#a14206;border-color:#a14206;color:#fff}
+/* 強い色は、どの場面でも送る所だけ。「試してみる」は、枠と太字で 2 番目に見せる。 */
+.send,.send:hover{background:#a14206;border-color:#a14206;color:#fff}
+.go{border-color:currentColor;font-weight:700}
 .fig{--w:92px;display:inline-flex;align-items:center;gap:calc(var(--w)*.08)}
 .eve{position:relative;flex:none;width:var(--w);aspect-ratio:152/184;overflow:hidden}
 .eve img{position:absolute;top:-100%;left:0;width:1600%;max-width:none;height:200%;image-rendering:pixelated}
@@ -53,7 +55,7 @@ dt{font-size:13px;color:var(--muted)}dd{margin-bottom:8px}
 .band{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:8px 0;background:var(--bg)}.band .fig{--w:36px}.band .steps{justify-content:flex-start;flex:1}.band button{border:0;color:var(--link);padding-inline:4px}
 .msgs{display:grid;gap:22px;padding:20px 0 28px;font-size:16px}.msgs .me{justify-self:end;max-width:86%;padding:12px 18px;border-radius:18px;background:#f5f1ec}
 form{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:end;gap:6px;padding:9px;border:2px solid var(--text);border-radius:32px;background:var(--panel)}form:focus-within{outline:3px solid var(--glow);outline-offset:2px}
-form button{width:46px;height:46px;padding:0;border-radius:50%;border-color:transparent}.mic{background:#f5f1ec}body[data-scene=plan] .send{border-color:var(--line)}
+form button{width:46px;height:46px;padding:0;border-radius:50%;border-color:transparent}.mic{background:#f5f1ec}
 .hero+form{margin-top:28px}body[data-scene=before] form{padding:12px}body[data-scene=before] textarea#q{font-size:19px}
 body:not([data-scene=before]) form{position:sticky;bottom:12px;z-index:2;margin-top:auto}
 .ex{margin:14px auto 0;width:min(100%,460px)}.ex button{width:100%;border:0;color:var(--muted);font-size:14px}.ex .n{display:none}.ex button:hover{color:var(--text)}.gone{visibility:hidden}
