@@ -62,8 +62,6 @@ export default function NoahAkiraOperator() {
   const [refundFee, setRefundFee] = useState(true);
   const [record, setRecord] = useState({ agentRef: '', ownerId: '', cause: 'operator', note: '' });
 
-  const [publicMark, setPublicMark] = useState({ agentRef: '', reason: '' });
-
   const readAudit = useCallback(async () => {
     const response = await fetch('/api/noah/akira?audit=1', { cache: 'no-store' });
     if (response.status === 404) { setMissing(true); return; }
@@ -113,7 +111,6 @@ export default function NoahAkiraOperator() {
         setDraft(null);
         setRefundLine(''); setRefundReason(''); setVoidReason('');
         setAdjust({ from: 'company', to: '', amount: '', reference: '', note: '' });
-        setPublicMark({ agentRef: '', reason: '' });
         setTradeReason(''); setRefundFee(true); setRecord({ agentRef: '', ownerId: '', cause: 'operator', note: '' });
         if (trades) await readTrades();
         setBankRecord({ ref: '', fee: '' }); setFailReason(''); setManualOwner(''); setShare({ owner: '', entry: '', note: '' });
@@ -369,16 +366,6 @@ export default function NoahAkiraOperator() {
         </label>
         <button type="button" className={styles.secondary} disabled={busy || !record.agentRef.trim() || !record.ownerId.trim() || Array.from(record.note.trim()).length < 10}
           onClick={() => setDraft({ title: '名義の記録を足す', body: { action: 'title.record', agentRef: record.agentRef.trim(), ownerId: record.ownerId.trim(), cause: record.cause, note: record.note }, lines: [`Agent ${record.agentRef.trim()} の名義を、${record.ownerId.trim()} にします。前の記録は消しません。`, `理由: ${record.note}`] })}>名義の記録を足す</button>
-      </section>
-
-      <section className={styles.box}>
-        <h2>公益の Agent の印</h2>
-        <p>印を付けた Agent では、応援する人が決済の実費も払い、応援の額を全部、作った人の残高に入れる形を選べます。会社の取り分は 0 円のままです。印は、税の扱いを表しません。</p>
-        <label className={styles.field}><span>Agent の番号（版を含まない）</span><input value={publicMark.agentRef} onChange={(event) => setPublicMark({ ...publicMark, agentRef: event.target.value })} /></label>
-        <label className={styles.field}><span>理由（10 字以上）</span><input value={publicMark.reason} onChange={(event) => setPublicMark({ ...publicMark, reason: event.target.value })} /></label>
-        {([['public.mark', '公益の印を付ける'], ['public.unmark', '公益の印を外す']] as const).map(([action, title]) => <button key={action} type="button" className={styles.secondary}
-          disabled={busy || !publicMark.agentRef.trim() || Array.from(publicMark.reason.trim()).length < 10}
-          onClick={() => setDraft({ title, body: { action, agentRef: publicMark.agentRef.trim(), reason: publicMark.reason.trim() }, lines: [`Agent ${publicMark.agentRef.trim()}`, `理由: ${publicMark.reason.trim()}`, '前の印の記録は消しません。'] })}>{title}</button>)}
       </section>
 
       <section className={styles.box}>

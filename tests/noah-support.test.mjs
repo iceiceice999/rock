@@ -8,12 +8,11 @@ import { readPoolConfig, POOL_SYSTEM } from '../lib/noah-compute-pool-config.ts'
 import { createPointsLedger } from '../lib/noah-compute-points.ts';
 import { ownerScopeFor } from '../lib/owner-intent.ts';
 import {
-  NOAH_SUPPORT_MAX_MINOR, NOAH_SUPPORT_THANKS_DAILY_CAP, noahSupportAmountOk, noahSupportChargeMinor, noahSupportThanksNeurons, NOAH_SUPPORT_PSP_BPS, parseNoahSupportFlag,
+  NOAH_SUPPORT_MAX_MINOR, NOAH_SUPPORT_THANKS_DAILY_CAP, noahSupportAmountOk, noahSupportThanksNeurons, parseNoahSupportFlag,
 } from '../lib/noah-support.ts';
 
 const POOL_SQL = readFileSync(new URL('../drizzle/0067_noah_compute_pool.sql', import.meta.url), 'utf8');
 const SUPPORT_SQL = readFileSync(new URL('../drizzle/0086_noah_supports.sql', import.meta.url), 'utf8');
-const PUBLIC_SQL = readFileSync(new URL('../drizzle/0103_noah_public_agents.sql', import.meta.url), 'utf8');
 const POOL = readPoolConfig({ NOAH_COMPUTE_POOL: 'on' });
 const AGENT = 'tool-agent-1';
 const CREATOR = 'creator-1';
@@ -27,11 +26,10 @@ function facts(map = { [AGENT]: CREATOR }) {
 }
 
 function supportFixture(t, options = {}) {
-  const f = akiraFixture(t, { agentFacts: facts(options.makers), support: options.support === undefined ? { open: true, pool: POOL } : options.support, testRules: options.testRules });
+  const f = akiraFixture(t, { agentFacts: facts(options.makers), support: options.support === undefined ? { open: true, pool: POOL } : options.support });
   f.sql.exec(POOL_SQL.replaceAll('--> statement-breakpoint', ''));
   if (options.table !== false) f.sql.exec(SUPPORT_SQL.replaceAll('--> statement-breakpoint', ''));
-  if (options.publicTable !== false) f.sql.exec(PUBLIC_SQL.replaceAll('--> statement-breakpoint', ''));
-  const give = (who, amount, agentRef = AGENT, id = request(), extra = {}) => f.post(who, { action: 'support.create', request: id, agentRef, amount, ...extra });
+  const give = (who, amount, agentRef = AGENT, id = request()) => f.post(who, { action: 'support.create', request: id, agentRef, amount });
   const ready = async (who, capMinor = 3_000) => {
     f.method(who);
     assert.equal((await f.post(who, { action: 'settings', capMinor })).status, 200);
@@ -340,202 +338,4 @@ void test('rate switch (2026-12-11 decision): new creator lines take 0%; a line 
   assert.equal(b['person:maker-a'], 270);
   assert.ok(b['person:maker-b'] > 270 && b['person:maker-b'] < 300);
   assert.equal(Object.values(b).reduce((a, c) => a + c, 0), 0);
-});
-
-// 公益の Agent の印と、応援を全部作った人へ渡す道（R-noah-payments-04、W-noah-payments-5 の 1 段目）。
-const REASON = '学校で無料で使える教材の Agent のため';
-const mark = (f, action = 'public.mark', agentRef = AGENT, reason = REASON) => f.operator({ action, agentRef, reason });
-
-void test('public mark: only the operator, only with a maker, once at a time; the history stays', async (t) => {
-  const f = supportFixture(t, { makers: { [AGENT]: CREATOR, 'company-agent': 'eve' } });
-  for (const who of [FAN, CREATOR]) assert.equal((await f.post(who, { action: 'public.mark', agentRef: AGENT, reason: REASON })).status, 404);
-  for (const ref of ['company-agent', 'outside-agent']) assert.equal((await mark(f, 'public.mark', ref)).status, 409, ref);
-  assert.equal((await mark(f, 'public.mark', AGENT, '短い')).status, 400);
-  assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_public_agents').get().n, 0);
-  const both = await Promise.all([mark(f), mark(f)]);
-  assert.deepEqual(both.map((r) => r.status), [200, 200]);
-  assert.deepEqual(both.map((r) => r.body.duplicate).sort((a, b) => Number(a) - Number(b)), [false, true]);
-  assert.equal((await f.call(FAN, 'GET', `?support=${AGENT}`)).body.publicGood, true);
-  assert.equal((await mark(f, 'public.unmark')).body.duplicate, false);
-  assert.equal((await mark(f, 'public.unmark')).body.duplicate, true);
-  assert.equal((await f.call(FAN, 'GET', `?support=${AGENT}`)).body.publicGood, false);
-  assert.equal((await mark(f)).status, 200);
-  const rows = f.sql.prepare('SELECT marked_by, removed_by FROM noah_public_agents ORDER BY rowid').all().map((r) => ({ ...r }));
-  assert.deepEqual(rows, [{ marked_by: REVIEWER, removed_by: REVIEWER }, { marked_by: REVIEWER, removed_by: null }]);
-});
-
-void test('public mark: closed while support is closed or the table is missing, and ordinary support still works', async (t) => {
-  const closed = supportFixture(t, { support: { open: false, pool: POOL } });
-  assert.equal((await mark(closed)).status, 404);
-  const f = supportFixture(t, { publicTable: false });
-  await f.ready(FAN);
-  assert.equal((await mark(f)).status, 404);
-  assert.equal((await f.give(FAN, 100)).status, 200);
-  assert.equal((await f.give(FAN, 100, AGENT, request(), { coverFee: true })).status, 409);
-  assert.equal((await f.call(FAN, 'GET', `?support=${AGENT}`)).body.publicGood, false);
-});
-
-void test('covering the fee on a public Agent: the maker receives at least the support, the company takes 0, and the books balance', async (t) => {
-  const { AKIRA_DECIDED } = await import('../lib/noah-akira-config.ts');
-  assert.equal(NOAH_SUPPORT_PSP_BPS, AKIRA_DECIDED.testFeeBps);
-  for (const [amount, charged] of [[1, 2], [999, 1_037], [28_900, 29_980]]) {
-    assert.equal(noahSupportChargeMinor(amount, true), charged);
-    const f = supportFixture(t);
-    await f.ready(FAN, 30_000);
-    assert.equal((await mark(f)).status, 200);
-    const id = request();
-    const created = await f.give(FAN, amount, AGENT, id, { coverFee: true });
-    assert.equal(created.status, 200, JSON.stringify(created.body));
-    assert.deepEqual([created.body.support.amountMinor, created.body.support.chargedMinor, created.body.summary.totalMinor], [amount, charged, amount]);
-    assert.equal(created.body.support.thanksNeurons, noahSupportThanksNeurons(amount));
-    // 送り直しは、印が外れた後でも 1 回分。切り替えが違えば断る。
-    await mark(f, 'public.unmark');
-    assert.equal((await f.give(FAN, amount, AGENT, id, { coverFee: true })).body.duplicate, true);
-    assert.equal((await f.give(FAN, amount, AGENT, id)).status, 409);
-    const line = f.sql.prepare('SELECT * FROM noah_akira_lines').get();
-    assert.deepEqual([line.amount_minor, line.take_bps, line.psp_bearer], [charged, 0, 'creator']);
-    // 1 円の時は最小の請求額（50 円）に届くよう、ほかの作った人の使った分と一緒の明細にする。
-    if (amount === 1) assert.equal((await f.operator({ action: 'line.add', ownerId: FAN, kind: 'agent_usage', amount: 300, reference: 'use-1', label: 'use', month: '2026-12', creatorOwnerId: 'creator-2' })).status, 200);
-    f.advance(40 * DAY);
-    await f.operator({ action: 'close', month: '2026-12' });
-    const statement = f.sql.prepare('SELECT id FROM noah_akira_statements').get();
-    assert.equal((await f.operator({ action: 'collect', statement: statement.id, rail: 'akira_test' })).status, 200);
-    const balances = f.balances();
-    assert.ok(balances[`person:${CREATOR}`] >= amount, `${amount}: ${balances[`person:${CREATOR}`]}`);
-    assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM noah_akira_moves WHERE line_id=? AND kind='market_take'").get(line.id).n, 0);
-    assert.equal(Object.values(balances).reduce((a, b) => a + b, 0), 0);
-  }
-});
-
-void test('covering the fee: even when the real fee is above the estimate, the maker never receives less than the support', async () => {
-  const { akiraSplit } = await import('../lib/noah-akira.ts');
-  for (const amount of [1, 2, 26, 27, 500, 99_999, NOAH_SUPPORT_MAX_MINOR]) {
-    const amountMinor = noahSupportChargeMinor(amount, true);
-    const line = { kind: 'purchase', creatorOwnerId: 'm', takeBps: 0, pspBearer: 'creator' };
-    const split = akiraSplit({
-      lines: [{ ...line, id: 'covered', amountMinor, feeShareMaxMinor: amountMinor - amount }, { ...line, id: 'plain', amountMinor: 1_000 }],
-      offsetMinor: 0, collectMinor: amountMinor + 1_000, feeMinor: Math.ceil((amountMinor + 1_000) * 0.1),
-    });
-    const [covered, plain] = split.rows;
-    assert.ok(covered.creatorNetMinor >= amount, `${amount}: ${covered.creatorNetMinor}`);
-    if (amount >= 500) assert.equal(covered.creatorNetMinor, amount, '実額が見込みを超えた分は、作った人から引かない');
-    assert.equal(plain.feeShareMinor, plain.feePartMinor, 'ほかの行の実費の持ち方は、今までと同じ');
-    assert.equal(split.takeMinor, 0);
-    assert.equal(split.creatorsMinor + split.companyNetMinor + split.feeMinor, split.totalMinor);
-  }
-});
-
-/** 印を付けた Agent へ、実費を上乗せした 1,000 円の応援（請求 1,038 円）を 1 件、入金まで進める。 */
-async function collectedCoveredSupport(t, options) {
-  const f = supportFixture(t, options);
-  await f.ready(FAN);
-  assert.equal((await mark(f)).status, 200);
-  const created = await f.give(FAN, 1_000, AGENT, request(), { coverFee: true });
-  assert.deepEqual([created.status, created.body.support?.chargedMinor], [200, 1_038]);
-  f.advance(40 * DAY);
-  assert.equal((await f.operator({ action: 'close', month: '2026-12' })).status, 200);
-  const statement = f.sql.prepare('SELECT id FROM noah_akira_statements').get();
-  assert.equal((await f.operator({ action: 'collect', statement: statement.id, rail: 'akira_test' })).status, 200);
-  return { ...f, line: f.sql.prepare('SELECT id FROM noah_akira_lines').get().id };
-}
-const booksTotal = (balances) => Object.values(balances).reduce((a, b) => a + b, 0);
-
-void test('covering the fee, through the store: a real fee above the estimate is paid by the company, not the maker', async (t) => {
-  // 実費 10% は 104 円、見込みは 38 円。超えた 66 円は会社が持つ。
-  const f = await collectedCoveredSupport(t, { testRules: { testFeeBps: 1_000 } });
-  const balances = f.balances();
-  assert.equal(balances[`person:${CREATOR}`], 1_000);
-  assert.equal(balances.company, -66);
-  assert.equal(booksTotal(balances), 0);
-});
-
-// 今の決まりどおり、返金の時の実費は受け取る側が持つ（R-noah-payments-03）。変える時は決まりを先に直す。
-void test('refunding a covered support: under the current rule the receiving side bears the fee (R-noah-payments-03)', async (t) => {
-  const f = await collectedCoveredSupport(t);
-  const paid = f.balances();
-  assert.equal(paid[`person:${CREATOR}`], 1_001);
-  assert.equal(booksTotal(paid), 0);
-  // 試験の集金（akira_test）は運営の返金の入口が断るため、帳簿の返金を直接呼ぶ。
-  assert.equal((await f.store.refundLine(f.line, REVIEWER)).line.state, 'refunded');
-  const balances = f.balances();
-  assert.equal(balances[`person:${CREATOR}`], -37);
-  assert.equal(booksTotal(balances), 0);
-});
-
-void test('covering the fee: refused without the mark or with a wrong value; the monthly cap counts the real charge', async (t) => {
-  const f = supportFixture(t);
-  await f.ready(FAN, 1_000);
-  assert.equal((await f.give(FAN, 100, AGENT, request(), { coverFee: true })).status, 409);
-  await mark(f);
-  for (const coverFee of ['true', 1, null]) assert.equal((await f.give(FAN, 100, AGENT, request(), { coverFee })).status, 400);
-  assert.equal((await f.give(FAN, 990, AGENT, request(), { coverFee: true })).status, 409, '応援 990 円の請求は 1,027 円');
-  assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_akira_lines').get().n, 0);
-  assert.equal((await f.give(FAN, 990, AGENT, request(), { coverFee: false })).status, 200);
-  assert.equal(f.sql.prepare('SELECT detail FROM noah_akira_lines').get().detail, '{"support":true}', '切の時の行は、今までと同じ');
-  for (const detail of [{ coverFee: true }, { support: true, coverFee: true }, { support: true, coverFee: true, supportMinor: 11 }, { support: true, coverFee: true, supportMinor: 0 }]) {
-    await assert.rejects(f.store.addLine({ ownerId: FAN, kind: 'purchase', amountMinor: 10, reference: 'direct', label: '応援', month: '2026-12', creatorOwnerId: CREATOR, detail }), /応援の額を確かめてください/u);
-  }
-});
-
-void test('the support panel: the fee switch shows only on a public Agent, is off by default, and sends coverFee only when on', async () => {
-  const { screen } = await import('./fixtures/noah/screen.mjs');
-  const summary = { totalMinor: 0, people: 0, mineMinor: 0, mine: [], canSupport: true, reason: null, maxMinor: NOAH_SUPPORT_MAX_MINOR, publicGood: true, ownerScope: 'owner-v1:test' };
-  const mount = async (body) => {
-    const ui = screen({ fetch: async (call) => ({ body: call.method === 'GET' ? body : { summary: body } }) });
-    const page = ui.mount('components/noah-support-line.tsx', { agentRef: AGENT });
-    await page.flush();
-    await page.click('応援する');
-    return { ui, page, box: () => page.find('input').find((node) => node.props.type === 'checkbox') };
-  };
-  assert.equal((await mount({ ...summary, publicGood: false })).box(), undefined);
-  const { ui, page, box } = await mount(summary);
-  const submit = async () => { await page.submit(page.find('form')[0]); await page.flush(); };
-  assert.equal(box().props.checked, false);
-  assert.match(page.text(), /公益の Agent/u);
-  assert.match(page.text(), /作った人の受け取りから引きます/u);
-  assert.doesNotMatch(page.text(), /請求額は/u);
-  await submit();
-  await page.click('応援する');
-  box().props.onChange({ target: { checked: true } });
-  await page.flush();
-  assert.match(page.text(), /請求額は .*104 です（応援 .*100・決済の実費の見込み .*4）/u);
-  await submit();
-  assert.deepEqual(ui.calls.filter((call) => call.method === 'POST').map((call) => [call.body.amount, call.body.coverFee]), [[100, undefined], [100, true]]);
-  await page.click('応援する');
-  assert.equal(box().props.checked, false, '送った後は、切に戻る');
-});
-
-void test('no text about public Agents promises a tax treatment', async () => {
-  const { NOAH_SUPPORT_MESSAGES } = await import('../lib/noah-i18n-support.ts');
-  const texts = [...Object.keys(NOAH_SUPPORT_MESSAGES), ...Object.values(NOAH_SUPPORT_MESSAGES).flat()];
-  for (const text of texts) assert.doesNotMatch(text, /控除|非課税|免税|税|\btax|deduct|세금|공제|impuest|deducib|ضريب/iu, text);
-});
-
-void test('after the mark is removed, new support goes back to the ordinary path; only the operator can remove it', async (t) => {
-  const f = supportFixture(t);
-  await f.ready(FAN);
-  await mark(f);
-  for (const who of [FAN, CREATOR]) assert.equal((await f.post(who, { action: 'public.unmark', agentRef: AGENT, reason: REASON })).status, 404);
-  assert.equal((await f.call(FAN, 'GET', `?support=${AGENT}`)).body.publicGood, true);
-  assert.equal((await mark(f, 'public.unmark')).status, 200);
-  assert.equal((await f.give(FAN, 500, AGENT, request(), { coverFee: true })).status, 409);
-  const plain = await f.give(FAN, 500);
-  assert.deepEqual([plain.status, plain.body.support.amountMinor, plain.body.support.chargedMinor], [200, 500, 500]);
-  const line = f.sql.prepare('SELECT amount_minor, take_bps, psp_bearer, detail FROM noah_akira_lines').get();
-  assert.deepEqual({ ...line }, { amount_minor: 500, take_bps: 0, psp_bearer: 'creator', detail: '{"support":true}' });
-});
-
-void test('the public Agent migration: both copies match, only adds, and running it twice changes nothing', async () => {
-  const { DatabaseSync } = await import('node:sqlite');
-  assert.equal(readFileSync(new URL('../drizzle-main/0103_noah_public_agents.sql', import.meta.url), 'utf8'), PUBLIC_SQL);
-  const statements = PUBLIC_SQL.split('--> statement-breakpoint').map((part) => part.replace(/^\s*--.*$/gmu, '').trim());
-  assert.equal(statements.length, 2);
-  for (const statement of statements) assert.match(statement, /^CREATE (TABLE|UNIQUE INDEX) IF NOT EXISTS /u);
-  const db = new DatabaseSync(':memory:');
-  const schema = () => db.prepare('SELECT type, name, sql FROM sqlite_master ORDER BY type, name').all().map((row) => ({ ...row }));
-  db.exec(PUBLIC_SQL);
-  const first = schema();
-  db.exec(PUBLIC_SQL);
-  assert.deepEqual(schema(), first);
-  db.close();
 });

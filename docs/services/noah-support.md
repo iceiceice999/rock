@@ -15,5 +15,4 @@
 - Wallet: アキラ決済の後払い。円で残高を買って貯める形は作らない。応援に、値上がり・分け前・お金が戻る約束は付けない。
 - hardware profile依存: phone でも可。
 - 失敗時: 支払い方法・月の上限が無い時は 409。お礼の計算枠（`NOAH_COMPUTE_POOL`）が閉じている時は、応援は `charged` のまま、お礼は開いた後に渡す。
-- 公益の Agent（2026-12-25、R-noah-payments-04 の 1 段目）: 運営が `public.mark`（`agentRef`・`reason` 10〜400 字）で印を付け、`public.unmark` で外す。表は `noah_public_agents`（`drizzle/0103_noah_public_agents.sql`。外した行も残る）。作った人がいない Agent と会社が回す Agent には付けられない（409）。印が付いた Agent への `support.create` だけ、`coverFee: true` を受ける。請求額は ceil(応援の額 ÷ (1 − 3.6%))、作った人の受け取りは応援の額以上。実費の実額が見込みを超えた分は、会社が持つ。お礼と合計は応援の額で数え、月の上限は請求額で数える。既定は切り。画面にも返事にも、税の扱いは書かない。
 - 記録: `noah_supports`（だれが・どの Agent に・いくら・どの行・状態・お礼の数と渡した数）。表: `drizzle/0086_noah_supports.sql`。「使える範囲」の門（応援の合計で範囲を広げる）は、Cabin（作業票 285）と一緒に作る。この PR は、合計を返す所まで。

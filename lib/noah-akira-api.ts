@@ -23,7 +23,6 @@ import { createNoahMarketPartyReader } from './noah-market-related-parties.ts';
 import { createNoahTitleCare } from './noah-title-care.ts';
 import { noahTitleDoneHook } from './noah-title-control.ts';
 import { createNoahSupportStore, noahSupportView } from './noah-support-store.ts';
-import { createNoahPublicAgents } from './noah-public-agents.ts';
 import type { PoolConfig } from './noah-compute-pool-config.ts';
 import {
   AKIRA_LIMITS, akiraLineView, createNoahAkiraStore, type AkiraStoreDependencies,
@@ -324,8 +323,8 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
     if (typeof action === 'string' && action.startsWith('support.') && action !== 'support.settle') {
       if (!(await supportOpen())) return json({ error: NOT_FOUND }, 404);
       if (action === 'support.create') {
-        exactly(input, ['request', 'agentRef', 'amount'], ['coverFee']);
-        const created = await support.create(owner, { request: input.request, agentRef: input.agentRef, amount: input.amount, coverFee: input.coverFee });
+        exactly(input, ['request', 'agentRef', 'amount']);
+        const created = await support.create(owner, { request: input.request, agentRef: input.agentRef, amount: input.amount });
         return json({ support: noahSupportView(created.support), duplicate: created.duplicate, summary: await supportSummary(created.support.family_key, owner) });
       }
       if (action === 'support.cancel') {
@@ -367,16 +366,6 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
         exactly(input, []);
         if (!(await supportOpen())) return json({ error: NOT_FOUND }, 404);
         return json(await support.settle());
-      case 'public.mark':
-      case 'public.unmark': {
-        // 公益の Agent の印（R-noah-payments-04）。付けるのも外すのも運営だけ。応援が閉じている間は 404。
-        exactly(input, ['agentRef', 'reason']);
-        const marks = createNoahPublicAgents({ db: deps.db, now: () => deps.now() });
-        if (!(await supportOpen()) || !(await marks.ready())) return json({ error: NOT_FOUND }, 404);
-        if (action === 'public.unmark') return json(await marks.unmark(owner, input));
-        if (!(await support.creatorOf(String(input.agentRef).trim()))) throw new NoahAgentError('作った人がいない Agent と、会社が回す Agent には、公益の印を付けられません。', 409);
-        return json(await marks.mark(owner, input));
-      }
       case 'close':
         exactly(input, ['month']);
         return json(await store.closeMonth(akiraMonth(input.month), { actor: owner }));
