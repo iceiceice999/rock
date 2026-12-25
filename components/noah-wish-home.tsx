@@ -92,7 +92,9 @@ export function newNoahWishDraft(): NoahWishDraft {
 function WishForm({ inputId, question, hint = '甘いもの食べたい', draft, onSubmit }: { inputId?: string; question?: string; hint?: string; draft?: NoahWishDraft; onSubmit: (text: string) => void }) {
   const [text, setTyped] = useState(() => draft?.read() ?? ''), [listening, setListening] = useState(false), [notice, setNotice] = useState('');
   const input = useRef<HTMLInputElement>(null), stop = useRef<(() => void) | null>(null), heard = useRef('');
-  useEffect(() => () => stop.current?.(), []);
+  /** 部品が消えた後か。消える時に止めた声では、頼まない（聞いた字は、欄の外の置き場 draft に残る）。 */
+  const gone = useRef(false);
+  useEffect(() => { gone.current = false; return () => { gone.current = true; stop.current?.(); }; }, []);
   function setText(value: string) {
     setTyped(value);
     draft?.write(value);
@@ -116,11 +118,15 @@ function WishForm({ inputId, question, hint = '甘いもの食べたい', draft,
       stop.current = await startNoahWishVoice(speech.SpeechRecognition ?? speech.webkitSpeechRecognition, {
         heard: (value) => { heard.current = value; setText(value); },
         ended: (message) => {
-          setListening(false); stop.current = null;
+          stop.current = null;
+          if (gone.current) return;
+          setListening(false);
           if (message) { setNotice(message); input.current?.focus(); }
           else send(heard.current);
         },
       });
+      // 用意を待つ間に部品が消えていたら、聞き始めずに止める。
+      if (gone.current) { stop.current?.(); return; }
       setListening(true);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : '');

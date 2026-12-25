@@ -12,6 +12,7 @@ export const NOAH_HOWTO_MESSAGES: Record<string, readonly [string, string, strin
   'この 1 か月': ['Past month', '最近一个月', '최근 한 달', 'Último mes', 'الشهر الأخير'],
   'ランキング': ['Ranking', '排行榜', '랭킹', 'Ranking', 'الترتيب'],
   'まだ順位がありません。サインインしてつないだ人の数で、順位が決まります。': ['No ranking yet. It follows how many signed-in people have connected.', '还没有排名。排名按登录后连接的人数决定。', '아직 순위가 없습니다. 로그인하고 연결한 사람 수로 순위가 정해집니다.', 'Aún no hay clasificación. Depende de cuántas personas se han conectado tras iniciar sesión.', 'لا يوجد ترتيب بعد. يُحدَّد الترتيب بعدد الأشخاص الذين سجّلوا الدخول واتصلوا.'],
+  '詳細の「つないだ人」とは、数え方が違います。': ['The “connected” count on the detail page is counted differently.', '详情页的“已连接”人数，计算方式不同。', '상세 화면의 「연결한 사람」과는 세는 방법이 다릅니다.', 'El número de «conectados» de la página de detalle se cuenta de otra forma.', 'عدد «المتصلين» في صفحة التفاصيل يُحسب بطريقة مختلفة.'],
   'シルバ: 銘柄情報': ['Silva: timeline listings', 'Silva：时间线项目', '실바: 타임라인 종목', 'Silva: fichas de la cronología', 'سيلفا: قوائم الخط الزمني'],
   '場所を見る': ['Show me where', '查看位置', '위치 보기', 'Ver dónde está', 'أرني المكان'],
   'ここを押すと、この Agent の画面へ行きます。': ['Press here to go to this agent’s page.', '点这里，进入这个 Agent 的页面。', '여기를 누르면 이 Agent의 화면으로 갑니다.', 'Pulsa aquí para ir a la página de este agente.', 'اضغط هنا للانتقال إلى صفحة هذا الوكيل.'],
