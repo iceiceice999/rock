@@ -374,7 +374,7 @@ void test('外から来た記号とリンクを、表にそのまま出さない
 
 void test('GITHUB_TOKEN は GitHub だけに送り、どこにも書かない', () => folder(async ({ out, text }) => {
   const secret = 'test-secret-value';
-  const net = network(url => { if (url.includes('api.github.com')) throw Error('失敗 ' + secret); return reply([]); });
+  const net = network(url => { if (new URL(url).host === 'api.github.com') throw Error('失敗 ' + secret); return reply([]); });
   const result = await start(out, { ...net, env:{ GITHUB_TOKEN:secret }, sources:file(hf('good'), row('github-abliteration')) });
   assert.deepEqual(net.calls.map(call => call.init.headers.authorization), [undefined, 'Bearer ' + secret]);
   assert.ok(!(text('watch.md') + text('watch.json') + result.text).includes(secret));

@@ -2,6 +2,7 @@
 // 新着モデルの候補の表を作るコマンド。決まったホストへ GET だけを送り、--out で渡されたフォルダだけに書く。
 // モデルの重みは取らない。読む道は、一覧とフィードと、モデルの詳しい情報の JSON だけ。
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -128,7 +129,7 @@ async function run(values, options) {
   const candidates = new Map(merged.map(candidate => [candidate.id, candidate]));
   for (const { id } of picks) {
     try {
-      const body = await receive(path.join(models, encodeURIComponent(id.toLowerCase()) + '.json'), 'https://' + HUB + '/api/models/' + id + '?blobs=true');
+      const body = await receive(path.join(models, createHash('sha256').update(id.toLowerCase()).digest('hex').slice(0, 40) + '.json'), 'https://' + HUB + '/api/models/' + id + '?blobs=true');
       candidates.set(id, shaped(() => applyDetail(candidates.get(id), json(body), now)));
       details.got++;
     } catch { details.failed++; }
