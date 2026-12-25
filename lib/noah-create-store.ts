@@ -2,6 +2,7 @@
  * 「仕事を作る」の保存（W-noah-job-create-2）。表は drizzle/0103_noah_create.sql。決まりは lib/noah-create.ts の NoahCreateStore。
  * 表がまだ無い時（本番で migration を当てる前）は、読む関数は「空」を返し、書く関数は 503 を返す。
  */
+import { NOAH_CREATE_UNKNOWN } from './noah-create.ts';
 import type { NoahCreatePost, NoahCreateRun, NoahCreateStage, NoahCreateStore } from './noah-create.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 
@@ -18,14 +19,15 @@ async function write<T>(work: () => Promise<T>): Promise<T> {
   try { return await work(); } catch (error) { if (missing(error)) throw new NoahAgentError('「仕事を作る」は準備中です。', 503); throw error; }
 }
 
-type Progress = Pick<NoahCreateRun, 'cycle' | 'plan' | 'planBase' | 'plannedAt' | 'nextIndex' | 'metrics' | 'readAt' | 'failures'>;
-const progressOf = ({ cycle, plan, planBase, plannedAt, nextIndex, metrics, readAt, failures }: NoahCreateRun): string => JSON.stringify({ cycle, plan, planBase, plannedAt, nextIndex, metrics, readAt, failures } satisfies Progress);
+type Progress = Pick<NoahCreateRun, 'cycle' | 'plan' | 'planBase' | 'plannedAt' | 'nextIndex' | 'metrics' | 'readAt' | 'failures' | 'emptyPlans'>;
+const progressOf = ({ cycle, plan, planBase, plannedAt, nextIndex, metrics, readAt, failures, emptyPlans }: NoahCreateRun): string => JSON.stringify({ cycle, plan, planBase, plannedAt, nextIndex, metrics, readAt, failures, emptyPlans } satisfies Progress);
+const nullable = (value: unknown) => (value === null || value === undefined ? null : Number(value));
 const runOf = (row: Row): NoahCreateRun => ({
   ...JSON.parse(String(row.progress_json)) as Progress,
   id: String(row.id), ownerId: String(row.owner_id), blueprintId: String(row.blueprint_id), state: row.state as NoahCreateRun['state'], stage: row.stage as NoahCreateStage,
   leaseUntil: Number(row.lease_until), nextAdvanceAt: Number(row.next_advance_at), noticePending: Number(row.notice_pending) === 1, createdAt: Number(row.created_at), revision: Number(row.revision),
+  stoppedAt: nullable(row.stopped_at), stopReason: (row.stop_reason ?? null) as NoahCreateRun['stopReason'], linkLost: row.link_lost === null ? null : String(row.link_lost),
 });
-const nullable = (value: unknown) => (value === null || value === undefined ? null : Number(value));
 const postOf = (row: Row): NoahCreatePost => ({
   ownerId: String(row.owner_id), postId: String(row.post_id), runId: String(row.run_id), cycle: Number(row.cycle), state: row.state as NoahCreatePost['state'],
   draft: row.draft_json === null ? null : JSON.parse(String(row.draft_json)), publishAt: Number(row.publish_at), nextAttemptAt: Number(row.next_attempt_at), attempts: Number(row.attempts),
@@ -33,6 +35,8 @@ const postOf = (row: Row): NoahCreatePost => ({
   reasons: JSON.parse(String(row.reasons_json)),
 });
 const ACTIVE = "EXISTS (SELECT 1 FROM noah_create_runs r WHERE r.id = noah_create_posts.run_id AND r.state = 'active')";
+/** 出た物と、出たかもしれない物。1 日の数に入れる。 */
+const MAY_BE_OUT = `(state IN ('publishing', 'published') OR (state = 'needs-owner' AND reasons_json = '${JSON.stringify([NOAH_CREATE_UNKNOWN])}'))`;
 
 export function createNoahCreateStore(db: NoahCreateDb): NoahCreateStore {
   const posts = async (query: string, ...args: unknown[]) => read(async () => (await db.prepare(query).bind(...args).all()).results.map(postOf), []);
@@ -40,19 +44,19 @@ export function createNoahCreateStore(db: NoahCreateDb): NoahCreateStore {
   const one = async (query: string, ...args: unknown[]) => read(async () => { const row = await db.prepare(query).bind(...args).first(); return row ? runOf(row) : null; }, null);
   const changed = async (query: string, ...args: unknown[]) => write(async () => (await db.prepare(query).bind(...args).run()).meta.changes > 0);
   return {
-    createRun: (run) => changed(`INSERT INTO noah_create_runs (id, owner_id, blueprint_id, state, stage, progress_json, lease_until, next_advance_at, notice_pending, created_at, revision)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
-    run.id, run.ownerId, run.blueprintId, run.state, run.stage, progressOf(run), run.leaseUntil, run.nextAdvanceAt, run.noticePending ? 1 : 0, run.createdAt, run.revision),
+    createRun: (run) => changed(`INSERT INTO noah_create_runs (id, owner_id, blueprint_id, state, stage, progress_json, lease_until, next_advance_at, notice_pending, stopped_at, stop_reason, link_lost, created_at, revision)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+    run.id, run.ownerId, run.blueprintId, run.state, run.stage, progressOf(run), run.leaseUntil, run.nextAdvanceAt, run.noticePending ? 1 : 0, run.stoppedAt, run.stopReason, run.linkLost, run.createdAt, run.revision),
     run: (runId) => one('SELECT * FROM noah_create_runs WHERE id = ?', runId),
     latestRun: (ownerId, blueprintId) => one('SELECT * FROM noah_create_runs WHERE owner_id = ? AND blueprint_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1', ownerId, blueprintId),
     async saveRun(run) {
-      const saved = await changed(`UPDATE noah_create_runs SET state = ?, stage = ?, progress_json = ?, lease_until = ?, next_advance_at = ?, notice_pending = ?, revision = revision + 1
-        WHERE id = ? AND revision = ? AND state <> 'stopped'`, run.state, run.stage, progressOf(run), run.leaseUntil, run.nextAdvanceAt, run.noticePending ? 1 : 0, run.id, run.revision);
+      const saved = await changed(`UPDATE noah_create_runs SET state = ?, stage = ?, progress_json = ?, lease_until = ?, next_advance_at = ?, notice_pending = ?, stopped_at = ?, stop_reason = ?, link_lost = ?, revision = revision + 1
+        WHERE id = ? AND revision = ? AND state <> 'stopped'`, run.state, run.stage, progressOf(run), run.leaseUntil, run.nextAdvanceAt, run.noticePending ? 1 : 0, run.stoppedAt, run.stopReason, run.linkLost, run.id, run.revision);
       return saved ? { ...run, revision: run.revision + 1 } : null;
     },
-    stopRun: (ownerId, runId) => write(async () => {
+    stopRun: (ownerId, runId, at) => write(async () => {
       const [stopped] = await db.batch([
-        db.prepare(`UPDATE noah_create_runs SET state = 'stopped', stage = 'stopped', lease_until = 0, notice_pending = 0, revision = revision + 1 WHERE id = ? AND owner_id = ? AND state <> 'stopped'`).bind(runId, ownerId),
+        db.prepare(`UPDATE noah_create_runs SET state = 'stopped', stage = 'stopped', lease_until = 0, notice_pending = 0, stopped_at = ?, stop_reason = 'owner', revision = revision + 1 WHERE id = ? AND owner_id = ? AND state <> 'stopped'`).bind(at, runId, ownerId),
         db.prepare(`UPDATE noah_create_posts SET state = 'stopped' WHERE owner_id = ? AND run_id = ? AND state = 'scheduled'`).bind(ownerId, runId),
       ]);
       return stopped.meta.changes > 0;
@@ -70,7 +74,7 @@ export function createNoahCreateStore(db: NoahCreateDb): NoahCreateStore {
     },
     posts: (runId) => posts('SELECT * FROM noah_create_posts WHERE run_id = ? ORDER BY publish_at', runId),
     countPlanned: (ownerId, from, to, exceptPostId) => read(async () => Number((await db.prepare(`SELECT count(*) AS n FROM noah_create_posts
-      WHERE owner_id = ? AND publish_at >= ? AND publish_at < ? AND post_id <> ? AND state IN ('scheduled', 'publishing', 'published')`).bind(ownerId, from, to, exceptPostId).first())?.n ?? 0), 0),
+      WHERE owner_id = ? AND publish_at >= ? AND publish_at < ? AND post_id <> ? AND (state = 'scheduled' OR ${MAY_BE_OUT})`).bind(ownerId, from, to, exceptPostId).first())?.n ?? 0), 0),
     duePosts: (now, limit) => posts(`SELECT * FROM noah_create_posts WHERE state = 'scheduled' AND publish_at <= ? AND next_attempt_at <= ? AND ${ACTIVE} ORDER BY publish_at, rowid LIMIT ?`, now, now, limit),
     stalePosts: (before, limit) => posts(`SELECT * FROM noah_create_posts WHERE state = 'publishing' AND claimed_at <= ? ORDER BY claimed_at LIMIT ?`, before, limit),
     /** 印を取る所と、自分より先の数を数える所を、1 つの取引にする（同時の 2 つが、両方とも上限を通らない・両方とも落ちない）。 */
@@ -78,7 +82,7 @@ export function createNoahCreateStore(db: NoahCreateDb): NoahCreateStore {
       const [claimed, counted] = await db.batch([
         db.prepare(`UPDATE noah_create_posts SET state = 'publishing', claim_id = ?, claimed_at = ?, attempts = attempts + 1
           WHERE owner_id = ? AND post_id = ? AND state = 'scheduled' AND next_attempt_at <= ? AND ${ACTIVE} RETURNING *`).bind(claimId, now, ownerId, postId, now),
-        db.prepare(`SELECT count(*) AS n FROM noah_create_posts WHERE owner_id = ? AND post_id <> ? AND claimed_at >= ? AND state IN ('publishing', 'published')`).bind(ownerId, postId, dayStart),
+        db.prepare(`SELECT count(*) AS n FROM noah_create_posts WHERE owner_id = ? AND post_id <> ? AND claimed_at >= ? AND ${MAY_BE_OUT}`).bind(ownerId, postId, dayStart),
       ]);
       const row = claimed.results?.[0];
       return row ? { post: postOf(row), postedToday: Number(counted.results?.[0]?.n) } : null;

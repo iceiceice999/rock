@@ -5032,10 +5032,14 @@ export const noahCreateRuns = sqliteTable('noah_create_runs', {
   leaseUntil: integer('lease_until').notNull(),
   nextAdvanceAt: integer('next_advance_at').notNull(),
   noticePending: integer('notice_pending').notNull().default(0),
+  stoppedAt: integer('stopped_at'),
+  stopReason: text('stop_reason'),
+  linkLost: text('link_lost'),
   createdAt: integer('created_at').notNull(),
   revision: integer('revision').notNull(),
 }, (t) => [
   uniqueIndex('noah_create_runs_live').on(t.ownerId, t.blueprintId).where(sql`${t.state} <> 'stopped'`),
+  index('noah_create_runs_owner').on(t.ownerId, t.blueprintId, t.createdAt),
   index('noah_create_runs_due').on(t.state, t.nextAdvanceAt),
   index('noah_create_runs_notice').on(t.noticePending).where(sql`${t.noticePending} = 1`),
   check('noah_create_runs_id', sql`length(${t.id}) BETWEEN 1 AND 64`),
@@ -5045,6 +5049,8 @@ export const noahCreateRuns = sqliteTable('noah_create_runs', {
   check('noah_create_runs_stage', sql`length(${t.stage}) BETWEEN 1 AND 40`),
   check('noah_create_runs_notice_flag', sql`${t.noticePending} IN (0, 1)`),
   check('noah_create_runs_revision', sql`${t.revision} >= 1`),
+  check('noah_create_runs_stop_reason', sql`${t.stopReason} IS NULL OR ${t.stopReason} IN ('owner', 'instagram-link')`),
+  check('noah_create_runs_link_lost', sql`${t.linkLost} IS NULL OR length(${t.linkLost}) BETWEEN 1 AND 200`),
 ]);
 
 export const noahCreatePosts = sqliteTable('noah_create_posts', {

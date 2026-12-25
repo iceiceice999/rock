@@ -21,6 +21,7 @@ const PROFILE = ['setting', 'look', 'voice'] as const;
 export type NoahInfluencerMaterial = { caption: string; assets: readonly { kind: 'image' | 'video'; url: string }[]; sponsored: boolean; likeness: { realPerson: boolean; copiedWork: boolean } };
 export type NoahInfluencerPorts = {
   link: NoahCreateKind['link'];
+  linkMark?: NoahCreateKind['linkMark'];
   /** Eve。最初は metrics が null。直す時は、前の計画と、読んだ数字を渡す。 */
   plan(input: { ownerId: string; blueprintId: string; previous: NoahCreatePlan | null; metrics: readonly NoahCreateMetric[] | null }): Promise<NoahCreatePlan>;
   material(input: { ownerId: string; postId: string; profile: Readonly<Record<string, string>>; item: NoahCreatePlanItem }): Promise<NoahInfluencerMaterial>;
@@ -45,10 +46,15 @@ export function noahInfluencerDraft(postId: string, material: NoahInfluencerMate
   };
 }
 
-/** お金や体の約束の文は出さない（今ある SNS の「いつも入れない言葉」を使う）。 */
+/** 金額（算用数字・漢数字・通貨の記号）。 */
+const AMOUNT = /[¥$€]\d|\d[\d,.]*(?:円|万|千円|億|ドル|yen|usd)|[一二三四五六七八九十百千万億]+(?:円|ドル)/u;
+const EARN = /稼[いがぎぐげご]|収入|収益|月収|年収|日給|月給|儲[かけ]|もうか|もうけ|earn|income|profit/u;
+const CERTAIN = /(?:絶対|必ず|確実|100%).{0,12}(?:稼[いがぎぐげご]|儲[かけ]|もうか|もうけ)/u;
+/** お金や体の約束の文は出さない（今ある SNS の「いつも入れない言葉」と、金額と稼ぎの話が同じ文にある物）。 */
 export function noahInfluencerGuard(draft: Pick<NoahCreateMade, 'caption'>): string[] {
   const text = noahSnsFold(draft.caption);
-  return NOAH_SNS_NEVER.some((word) => text.includes(noahSnsFold(word))) ? ['promise'] : [];
+  const promised = draft.caption.split(/[。！？!?\n]/u).map(noahSnsFold).some((line) => CERTAIN.test(line) || (AMOUNT.test(line) && EARN.test(line)));
+  return promised || NOAH_SNS_NEVER.some((word) => text.includes(noahSnsFold(word))) ? ['promise'] : [];
 }
 
 export function noahInfluencerKind(ports: NoahInfluencerPorts): NoahCreateKind {
@@ -59,8 +65,13 @@ export function noahInfluencerKind(ports: NoahInfluencerPorts): NoahCreateKind {
   return {
     id: NOAH_CREATE_INFLUENCER,
     link: ports.link,
+    ...(ports.linkMark ? { linkMark: ports.linkMark } : {}),
     plan: async (input) => profiled(await ports.plan({ ...input, previous: null, metrics: null })),
-    make: async ({ ownerId, postId, plan, item }) => noahInfluencerDraft(postId, await ports.material({ ownerId, postId, profile: plan.profile, item }), item),
+    make: async ({ ownerId, blueprintId, postId, plan, item: planned }) => {
+      // 紹介の設計図の投稿は、計画や作る口が広告と言わなくても、全部を広告として扱う。
+      const item = { ...planned, sponsored: planned.sponsored || blueprintId.startsWith('affiliate:') };
+      return noahInfluencerDraft(postId, await ports.material({ ownerId, postId, profile: plan.profile, item }), item);
+    },
     guard: noahInfluencerGuard,
     publish: ports.publish,
     ...(ports.find ? { find: ports.find } : {}),

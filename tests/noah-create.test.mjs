@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import * as core from '../lib/noah-create.ts';
+import { checkNoahCreateDraft } from '../lib/noah-create-check.ts';
 import * as influencer from '../lib/noah-create-influencer.ts';
 import * as instagram from '../lib/noah-create-instagram.ts';
 import * as kinds from '../lib/noah-create-kinds.ts';
@@ -39,15 +40,17 @@ let newStore = noahCreateMemoryStore;
 function world(over = {}) {
   let clock = START, n = 0;
   const w = {
-    link: 'linked', registration: [], notices: [], sent: [], planCalls: [], made: [], readCalls: [], replies: [],
+    link: 'linked', mark: 'acct:1', decision: { ok: true }, acts: [], registration: [], notices: [], sent: [], planCalls: [], made: [], readCalls: [], replies: [],
     plan: daily(2), answers: [], store: newStore(),
     advanceClock: (ms) => { clock += ms; }, to: (ms) => { clock = ms; }, now: () => clock,
   };
   const ports = {
     link: async () => { if (w.link instanceof Error) throw w.link; return w.link; },
-    plan: async (input) => { w.planCalls.push(input); if (w.plan instanceof Error) throw w.plan; return structuredClone(w.plan); },
+    linkMark: async () => w.mark,
+    plan: async (input) => { w.planCalls.push(input); await w.duringPlan?.(); if (w.plan instanceof Error) throw w.plan; return structuredClone(w.plan); },
     material: async ({ postId, item }) => { w.made.push(postId); await w.duringMake?.(); return { caption: item.brief, assets: [{ kind: 'image', url: `https://media.example/${w.made.length}.png` }], sponsored: false, likeness: { realPerson: false, copiedWork: false }, ...w.material }; },
     publish: async ({ ownerId, draft }) => {
+      w.tried = (w.tried ?? 0) + 1;
       const answer = w.answers.shift();
       if (typeof answer === 'function') return answer(draft);
       if (answer) return answer;
@@ -56,13 +59,14 @@ function world(over = {}) {
     },
     find: async ({ draft }) => { const i = w.sent.findIndex((post) => post.postId === draft.postId); return i < 0 ? { found: false } : { found: true, externalId: `ext-${i + 1}` }; },
     read: async ({ posts }) => { w.readCalls.push(posts); return posts.map(({ postId }) => ({ postId, views: 120, followers: 8 })); },
-    replies: { prepare: async (input) => { w.replies.push(['prepare', input.runId]); }, stop: async (input) => { w.replies.push(['stop', input.runId]); } },
+    replies: { prepare: async (input) => { await w.duringPrepare?.(); w.replies.push(['prepare', input.runId]); }, stop: async (input) => { w.replies.push(['stop', input.runId]); } },
     ...over.ports,
   };
   const kind = influencer.noahInfluencerKind(ports);
   w.engine = () => createNoahCreateEngine({
     open: true, store: w.store, kindFor: kinds.noahCreateKindFor([kind]), registrationMissing: async () => w.registration,
-    notify: async (notice) => { if (w.notifyFails) throw new Error('push'); w.notices.push(notice); }, now: () => clock, uuid: () => `id-${++n}`, ...over.deps,
+    notify: async (notice) => { if (w.notifyFails) throw new Error('push'); w.notices.push(notice); },
+    authorize: async (act) => { w.acts.push(act); await w.duringAuthorize?.(act); if (w.decision instanceof Error) throw w.decision; return w.decision; }, now: () => clock, uuid: () => `id-${++n}`, ...over.deps,
   });
   w.e = w.engine();
   /** 始めて、計画し、先の分を作る。 */
@@ -253,9 +257,9 @@ void on('一覧を読んだ後、印を取る前に、仕事が止まった時�
   const w = world(), id = await w.ready(), claim = (postId) => w.store.claimPost({ ownerId: 'owner-1', postId, claimId: 'c', now: w.now(), dayStart: 0 });
   w.to(w.first + DAY);
   const [one, two] = await w.store.duePosts(w.now(), 10);
-  await w.store.saveRun({ ...(await w.store.run(id)), state: 'paused' });
+  await w.store.saveRun({ ...(await w.store.run(id)), state: 'paused', stoppedAt: w.now(), stopReason: 'instagram-link' });
   assert.equal(await claim(one.postId), null);
-  await w.store.saveRun({ ...(await w.store.run(id)), state: 'active' });
+  await w.store.saveRun({ ...(await w.store.run(id)), state: 'active', stoppedAt: null, stopReason: null });
   assert.equal((await claim(one.postId)).postedToday, 0);
   assert.equal(await claim(one.postId), null);
   assert.equal((await claim(two.postId)).postedToday, 1);
@@ -291,8 +295,8 @@ void on('検査に落ちた物は予約されず、出ず、本人に見せる',
   const cases = [
     [{ likeness: { realPerson: true, copiedWork: false } }, 'likeness'],
     [{ likeness: { realPerson: false, copiedWork: true } }, 'likeness'],
-    [{ caption: '【PR】この本はおすすめです' }, 'ad-label'],
     [{ caption: 'これで必ず儲かる' }, 'promise'],
+    [{ caption: '月収30万円の働き方' }, 'promise'],
   ];
   for (const [material, reason] of cases) {
     const w = world(); w.material = material;
@@ -310,6 +314,9 @@ void on('表示: AI の表示はいつも付く。広告の時は広告の表示
   const material = { caption: '新しい本です', assets: [{ kind: 'image', url: 'https://media.example/a.png' }], sponsored: false, likeness: { realPerson: false, copiedWork: false } };
   const plain = influencer.noahInfluencerDraft('p1', material, { sponsored: false });
   assert.ok(plain.aiLabel && plain.caption.includes('AI') && !plain.adLabel && !plain.sponsored);
+  // 広告と言っていないのに、本文に広告の印がある物は、検査で止まる。
+  const hidden = influencer.noahInfluencerDraft('p1', { ...material, caption: '【PR】この本はおすすめです' }, { sponsored: false });
+  assert.deepEqual(checkNoahCreateDraft(hidden, { postedToday: 0, dailyPostLimit: 3 }), { ok: false, failed: ['ad-label'] });
   const ad = influencer.noahInfluencerDraft('p1', material, { sponsored: true });
   assert.ok(ad.sponsored && ad.adLabel && ad.caption.startsWith('【PR】'));
 });
@@ -373,11 +380,127 @@ void on('計画を作る口が止まった時は、間をあけてやり直す�
   assert.equal(new Set(w.made).size, 2);
 });
 
+void on('計画の途中・返事のルールを用意する途中で止めたら、返事のルールは残らない', async () => {
+  for (const when of ['duringPlan', 'duringPrepare']) {
+    const w = world(), id = (await w.e.start('owner-1', BP)).run.id;
+    w[when] = () => w.e.stop('owner-1', BP);
+    assert.equal(await w.e.advance(id), 'closed');
+    assert.equal(w.replies.at(-1)[0], 'stop', when);
+    assert.equal(w.replies.some(([what]) => what === 'prepare'), when === 'duringPrepare');
+    assert.equal((await w.store.run(id)).state, 'stopped');
+  }
+});
+
+void on('印を取った後、出す前に止めたら、出ない', async () => {
+  const w = world(), id = await w.ready();
+  w.to(w.first);
+  w.duringAuthorize = () => w.e.stop('owner-1', BP);
+  await w.e.publishDue();
+  assert.equal(w.tried ?? 0, 0);
+  assert.ok((await w.posts(id)).every((post) => post.state === 'stopped'));
+  const run = await w.store.run(id);
+  assert.deepEqual([run.stoppedAt, run.stopReason], [w.first, 'owner']);
+});
+
+void on('相手の側で許可が外された時: つなぎ直すまで、何回押しても、止めて始め直しても、送らない。知らせは 1 件', async () => {
+  const w = world(), id = await w.ready();
+  w.to(w.first);
+  w.answers.push({ ok: false, kind: 'auth', code: 'ig-190' });
+  await w.e.publishDue();
+  assert.equal(w.tried, 1);
+  assert.equal((await w.store.run(id)).stopReason, 'instagram-link');
+  for (let i = 0; i < 3; i += 1) {
+    assert.deepEqual(await w.e.start('owner-1', BP), { ok: false, reason: 'missing', missing: ['instagram-link'] });
+    await w.e.publishDue(); await w.e.advanceDue();
+  }
+  assert.deepEqual([w.tried, w.notices.length], [1, 1]);
+  w.mark = 'acct:2';
+  const again = await w.e.start('owner-1', BP);
+  assert.deepEqual([again.ok, again.run.id, again.run.stoppedAt, again.run.linkLost], [true, id, null, null]);
+  assert.equal((await w.e.publishDue()).published, 1);
+
+  const x = world(); await x.ready(); x.to(x.first);
+  x.answers.push({ ok: false, kind: 'auth', code: 'ig-190' });
+  await x.e.publishDue(); await x.e.stop('owner-1', BP);
+  assert.equal((await x.e.start('owner-1', BP)).ok, false);
+});
+
+void on('門: 計画・作る・出す・直すの直前に毎回通す。断られた時も、確かめられない時も、その操作をしない', async () => {
+  const w = world(), id = await w.ready();
+  w.to(w.first); await w.e.publishDue();
+  w.to(w.first + DAY); await w.e.publishDue();
+  w.to(w.first + 2 * DAY + MINUTE); await w.e.advance(id);
+  assert.deepEqual(w.acts.map((act) => act.action), ['plan', 'make', 'make', 'publish', 'publish', 'revise']);
+  assert.ok(w.acts.every((act) => act.ownerId === 'owner-1' && act.runId === id && act.blueprintId === BP));
+  assert.equal(w.acts[3].draft.postId, w.sent[0].postId);
+
+  for (const [decision, state, reasons] of [[{ ok: false, reason: 'budget' }, 'needs-owner', ['denied:budget']], [new Error('down'), 'scheduled', []], [undefined, 'scheduled', []]]) {
+    const x = world(), run = await x.ready();
+    x.to(x.first); x.decision = decision;
+    await x.e.publishDue();
+    const [post] = await x.posts(run);
+    assert.deepEqual([x.tried ?? 0, post.state, post.reasons], [0, state, reasons]);
+
+    const y = world(); y.decision = decision;
+    const planning = (await y.e.start('owner-1', BP)).run.id;
+    assert.equal(await y.e.advance(planning), 'failed');
+    assert.equal(y.planCalls.length, 0);
+    y.decision = { ok: true }; y.advanceClock(HOUR); await y.e.advance(planning);
+    y.decision = decision;
+    assert.equal(await y.e.advance(planning), 'failed');
+    assert.equal(y.made.length, 0);
+  }
+});
+
+void on('出たか分からない物も、1 日の数に入る', async () => {
+  const w = world({ deps: { dailyPostLimit: 1 }, ports: { find: undefined } });
+  w.plan = daily(1);
+  const id = await w.ready();
+  w.to(w.first);
+  w.answers.push({ ok: false, kind: 'unknown', code: 'network' });
+  await w.e.publishDue(); w.advanceClock(core.NOAH_CREATE_STALE_MS); await w.e.publishDue();
+  const [post] = await w.posts(id);
+  assert.deepEqual(post.reasons, [core.NOAH_CREATE_UNKNOWN]);
+  const day = noahCreateDayStart(w.now());
+  assert.equal(await w.store.countPlanned('owner-1', day, day + DAY, 'other'), 1);
+  await w.store.addPost({ ...post, postId: 'other', state: 'scheduled', publishAt: w.now(), nextAttemptAt: w.now(), attempts: 0, claimId: null, claimedAt: null, reasons: [] });
+  await w.e.publishDue();
+  assert.equal(w.tried, 1);
+  assert.deepEqual((await w.posts(id)).find((item) => item.postId === 'other').reasons, ['rate-limit']);
+});
+
+void on('1 件も出なかった計画は、決まった回数まで直し、その後は本人に見せて待つ。直って出れば、数え直す', async () => {
+  const w = world(); w.plan = daily(1); w.material = { likeness: { realPerson: true, copiedWork: false } };
+  const id = await w.ready();
+  for (let i = 0; i < 24 * 20; i += 1) { w.advanceClock(HOUR); await w.e.publishDue(); await w.e.advanceDue(); }
+  assert.equal(w.planCalls.length, 1 + core.NOAH_CREATE_EMPTY_PLANS);
+  assert.equal(w.readCalls.length, 0);
+  assert.equal((await w.e.view('owner-1', BP)).stage, 'needs-owner');
+  assert.equal((await w.store.run(id)).state, 'active');
+
+  const x = world(); x.plan = daily(1); x.material = { likeness: { realPerson: true, copiedWork: false } };
+  const run = await x.ready();
+  await x.e.advance(run); x.material = undefined;
+  for (let i = 0; i < 24 * 4; i += 1) { x.advanceClock(HOUR); await x.e.publishDue(); await x.e.advanceDue(); }
+  assert.ok(x.sent.length > 0);
+  assert.equal((await x.store.run(run)).emptyPlans, 0);
+});
+
+void test('お金の約束の文: 金額と稼ぎの話が同じ文にある物・言い切る物を止め、ふつうの文は止めない', () => {
+  for (const caption of ['絶対に儲かる方法', '必ず稼げるよ', 'これだけで月収 30万円！', '毎月１０万円の収入になります', '¥50,000 稼いだ話', '三十万円を稼ぐ']) assert.deepEqual(influencer.noahInfluencerGuard({ caption }), ['promise'], caption);
+  for (const caption of ['この本は 1,200円です', '今日は必ず水を飲む', '1200円の本。収入の話も載っています', '10 年使える道具']) assert.deepEqual(influencer.noahInfluencerGuard({ caption }), [], caption);
+});
+
+void test('紹介の設計図の投稿は、計画も作る口も広告と言わなくても、広告の表示が付く', async () => {
+  const w = world();
+  assert.ok((await w.posts(await w.ready())).every((post) => post.draft.sponsored && post.draft.adLabel && post.draft.caption.startsWith('【PR】')));
+});
+
 void test('保存: migration は 2 回流しても同じ。表が無い時、読む側は空、書く側は 503。別の人の番号は混ざらない', async () => {
   const db = sqliteDb(), shape = () => JSON.stringify(db.sql.prepare('SELECT type, name, sql FROM sqlite_master ORDER BY name').all());
   const before = shape(); db.sql.exec(DDL);
   assert.equal(shape(), before);
-  assert.doesNotMatch(DDL.replace(/--.*$/gmu, ''), /\b(?:DROP|DELETE|ALTER|INSERT)\b/iu);
+  assert.doesNotMatch(DDL.replace(/--.*$/gmu, ''), /\b(?:DROP|DELETE|ALTER|INSERT|UPDATE|REPLACE|TRIGGER)\b/iu);
   assert.equal(readFileSync(new URL('../drizzle-main/0103_noah_create.sql', import.meta.url), 'utf8'), DDL);
   const empty = createNoahCreateStore(sqliteDb(false));
   assert.equal(await empty.latestRun('o', BP), null);
@@ -386,16 +509,21 @@ void test('保存: migration は 2 回流しても同じ。表が無い時、読
   const other = createNoahCreateStore(db), w = world();
   const run = (await w.e.start('owner-1', BP)).run;
   assert.equal(await other.createRun(run), true);
+  const plan = db.sql.prepare('EXPLAIN QUERY PLAN SELECT * FROM noah_create_runs WHERE owner_id = ? AND blueprint_id = ? ORDER BY created_at DESC LIMIT 1').all('o', BP);
+  assert.match(plan[0].detail, /noah_create_runs_owner/u);
   assert.equal(await other.createRun({ ...run, id: 'second' }), false);
-  assert.equal(await other.stopRun('owner-2', run.id), false);
+  assert.equal(await other.stopRun('owner-2', run.id, 5), false);
   assert.equal((await other.run(run.id)).state, 'active');
+  assert.equal(await other.stopRun('owner-1', run.id, 5), true);
+  const stopped = await other.run(run.id);
+  assert.deepEqual([stopped.stoppedAt, stopped.stopReason], [5, 'owner']);
 });
 
 void test('切り替え: 既定は閉じている。閉じている間は始めず、出さず、止める事だけはできる', async () => {
   for (const env of [{}, { NOAH_CREATE: '' }, { NOAH_CREATE: '1' }, { NOAH_CREATE: 'ON' }]) assert.equal(core.parseNoahCreateFlag(env), false);
   assert.equal(core.parseNoahCreateFlag({ NOAH_CREATE: 'on' }), true);
   const w = world(); await w.ready();
-  const closed = createNoahCreateEngine({ open: false, store: w.store, kindFor: () => null, registrationMissing: async () => [], notify: async () => {}, now: w.now });
+  const closed = createNoahCreateEngine({ open: false, store: w.store, kindFor: () => null, registrationMissing: async () => [], notify: async () => {}, authorize: async () => ({ ok: true }), now: w.now });
   assert.deepEqual(await closed.start('owner-2', BP), { ok: false, reason: 'closed' });
   w.to(w.first);
   assert.equal((await closed.publishDue()).published, 0);
@@ -471,16 +599,17 @@ function ig(answer, over = {}) {
   const calls = [];
   const ports = instagram.noahCreateInstagramPorts({
     config: { ...config, ...over.config }, now: () => START, wait: async () => {},
-    account: async (ownerId) => ({ ownerId, provider: 'instagram', accountId: '178', status: 'active', sending: 'on', tokenExpiresAt: null, scopes, token: { accessToken: 'synthetic-token' }, ...over.account }),
+    account: async (ownerId) => ({ ownerId, provider: 'instagram', accountId: '178', status: 'active', sending: 'on', revision: 1, tokenExpiresAt: null, scopes, token: { accessToken: 'synthetic-token' }, ...over.account }),
     fetch: async (url, init) => { const path = new URL(url).pathname.split('/').slice(2).join('/'); calls.push({ path, method: init.method, auth: init.headers.Authorization }); const [status, body] = answer(path, calls); return new Response(JSON.stringify(body), { status }); },
   });
   return { ports, calls };
 }
+const yes = async () => true;
 const happy = (path) => path === '178/media' ? [200, { id: 'box1' }] : path === 'box1' ? [200, { status_code: 'FINISHED' }] : [200, { id: 'media9' }];
 
 void test('インスタの口: 入れ物 → できたか → 出す。設定が閉じている・許可が無い時は、何も送らない', async () => {
   const ok = ig(happy);
-  assert.deepEqual(await ok.ports.publish({ ownerId: 'o', draft }), { ok: true, externalId: 'media9' });
+  assert.deepEqual(await ok.ports.publish({ ownerId: 'o', draft, stillAllowed: yes }), { ok: true, externalId: 'media9' });
   assert.deepEqual(ok.calls.map((call) => call.path), ['178/media', 'box1', '178/media_publish']);
   assert.ok(ok.calls.every((call) => call.auth === 'Bearer synthetic-token'));
   for (const [over, link] of [
@@ -489,14 +618,14 @@ void test('インスタの口: 入れ物 → できたか → 出す。設定が
   ]) {
     const closed = ig(happy, over);
     assert.equal(await closed.ports.link('o'), link);
-    assert.equal((await closed.ports.publish({ ownerId: 'o', draft })).kind, 'auth');
+    assert.equal((await closed.ports.publish({ ownerId: 'o', draft, stillAllowed: yes })).kind, 'auth');
     assert.equal(closed.calls.length, 0);
   }
 });
 
 void test('インスタの口: 出ていないと言い切れる時だけ retry。最後の 1 回で返事が無い時は unknown', async () => {
   const at = (where, status, body) => (path) => (path === where ? [status, body] : happy(path));
-  const kindOf = async (answer) => (await ig(answer).ports.publish({ ownerId: 'o', draft })).kind;
+  const kindOf = async (answer) => (await ig(answer).ports.publish({ ownerId: 'o', draft, stillAllowed: yes })).kind;
   assert.equal(await kindOf(at('178/media', 503, {})), 'retry');
   assert.equal(await kindOf(at('178/media', 400, { error: { code: 190 } })), 'auth');
   assert.equal(await kindOf(at('178/media', 400, { error: { code: 100 } })), 'rejected');
@@ -516,4 +645,43 @@ void test('インスタの口: 数字を読む。読めない数は 0 ではな�
   const posts = [{ postId: 'p1', externalId: 'm1' }, { postId: 'p2', externalId: 'm2' }];
   const { ports } = ig((path) => path === 'me' ? [200, { followers_count: 12 }] : path === 'm1/insights' ? [200, { data: [{ values: [{ value: 34 }] }] }] : [400, { error: { code: 100 } }]);
   assert.deepEqual(await ports.read({ ownerId: 'o', posts }), [{ postId: 'p1', views: 34, followers: 12 }, { postId: 'p2', views: null, followers: 12 }]);
+});
+
+void test('インスタの口: 入れ物を待つ間に止まったら、最後の 1 回を送らない', async () => {
+  for (const stillAllowed of [async () => false, async () => { throw new Error('down'); }]) {
+    const { ports, calls } = ig(happy);
+    assert.equal((await ports.publish({ ownerId: 'o', draft, stillAllowed })).kind, 'retry');
+    assert.ok(calls.every((call) => call.path !== '178/media_publish'));
+  }
+  const { ports } = ig(happy);
+  assert.equal(await ports.linkMark('o'), '178:1');
+  assert.doesNotMatch(await ports.linkMark('o'), /synthetic-token/u);
+  assert.equal(await ig(happy, { config: { NOAH_CREATE: undefined } }).ports.linkMark('o'), null);
+});
+
+void test('芯とインスタの口をつないで 1 周する（通信は偽物）。待つ間に止めた投稿は、相手へ出ない', async () => {
+  let w, stopWhileWaiting = false;
+  const media = [];
+  const { ports, calls } = ig((path) => {
+    if (path === '178/media') return [200, { id: `box${calls.length}` }];
+    if (path.startsWith('box')) return [200, { status_code: 'FINISHED' }];
+    if (path === '178/media_publish') { media.push(`media${media.length + 1}`); return [200, { id: media.at(-1) }]; }
+    if (path === 'me') return [200, { followers_count: 12 }];
+    return [200, { data: [{ values: [{ value: 34 }] }] }];
+  });
+  const publish = async (input) => { if (stopWhileWaiting) await w.e.stop('owner-1', BP); return ports.publish(input); };
+  w = world({ ports: { link: ports.link, linkMark: ports.linkMark, publish, find: ports.find, read: ports.read } });
+  const id = await w.ready();
+  w.to(w.first); assert.equal((await w.e.publishDue()).published, 1);
+  w.to(w.first + DAY); assert.equal((await w.e.publishDue()).published, 1);
+  w.to(w.first + 2 * DAY + MINUTE);
+  assert.equal(await w.e.advance(id), 'revised');
+  assert.deepEqual(w.planCalls[1].metrics.map((item) => [item.views, item.followers]), [[34, 12], [34, 12]]);
+  assert.deepEqual((await w.posts(id)).map((post) => post.externalId), ['media1', 'media2']);
+  assert.equal(await w.e.advance(id), 'made');
+  w.to((await w.posts(id)).find((post) => post.state === 'scheduled').publishAt);
+  stopWhileWaiting = true;
+  await w.e.publishDue();
+  assert.equal(media.length, 2);
+  assert.ok((await w.posts(id)).slice(2).every((post) => post.state === 'stopped'));
 });

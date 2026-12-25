@@ -70,7 +70,7 @@ export function noahCreateInstagramPorts(deps: NoahCreateInstagramDeps) {
     return { ok: false, kind: 'rejected', code };
   }
 
-  async function publish({ ownerId, draft }: { ownerId: string; draft: NoahCreateMade }): Promise<NoahCreatePublishResult> {
+  async function publish({ ownerId, draft, stillAllowed }: { ownerId: string; draft: NoahCreateMade; stillAllowed: () => Promise<boolean> }): Promise<NoahCreatePublishResult> {
     const account = await opened(ownerId);
     if (account.link !== 'linked') return { ok: false, kind: 'auth', code: account.link };
     const image = draft.assets[0];
@@ -91,6 +91,8 @@ export function noahCreateInstagramPorts(deps: NoahCreateInstagramDeps) {
         if (status === 'ERROR' || status === 'EXPIRED') return { ok: false, kind: 'rejected', code: 'container' };
       }
       if (status !== 'FINISHED') return { ok: false, kind: 'retry', code: 'container-wait' };
+      // 入れ物を待つ間に、本人が止めたかもしれない。
+      if (!await stillAllowed()) return { ok: false, kind: 'retry', code: 'stopped' };
     } catch { return { ok: false, kind: 'retry', code: 'network' }; }
     try {
       const result = await call(account.token, `${account.accountId}/media_publish`, { creation_id: creation });
@@ -130,5 +132,11 @@ export function noahCreateInstagramPorts(deps: NoahCreateInstagramDeps) {
     return metrics;
   }
 
-  return { link: async (ownerId: string) => (await opened(ownerId)).link, publish, find, read };
+  /** つなぎ直すと、アカウントの revision が進む。鍵は入れない。 */
+  async function linkMark(ownerId: string): Promise<string | null> {
+    const account = open() ? await deps.account(ownerId) : null;
+    return account ? `${account.accountId}:${account.revision}` : null;
+  }
+
+  return { link: async (ownerId: string) => (await opened(ownerId)).link, linkMark, publish, find, read };
 }

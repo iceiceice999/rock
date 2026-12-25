@@ -39,6 +39,10 @@ export const NOAH_CREATE_HORIZON_MS = 3 * DAY;
 export const NOAH_CREATE_MAKE_BATCH = 3;
 /** 数字を読んで計画を直す間（候補）。 */
 export const NOAH_CREATE_REVISE_MS = 7 * DAY;
+/** 1 件も出なかった計画を、続けて何回まで直すか（候補）。超えたら、本人に見せて待つ。 */
+export const NOAH_CREATE_EMPTY_PLANS = 3;
+/** 出たかどうか分からないまま、本人に見せる物の理由。出たかもしれないので、1 日の数に入れる。 */
+export const NOAH_CREATE_UNKNOWN = 'result-unknown';
 /** 計画の作業を、1 つの場所だけがする印の長さ（候補）。 */
 const LEASE_MS = 10 * MINUTE;
 const TICK_POSTS = 50, TICK_WORKERS = 10, TICK_RUNS = 20;
@@ -93,6 +97,12 @@ export type NoahCreateRun = {
   cycle: number; plan: NoahCreatePlan | null; planBase: number; plannedAt: number; nextIndex: number;
   metrics: readonly NoahCreateMetric[]; readAt: number | null;
   leaseUntil: number; nextAdvanceAt: number; failures: number;
+  /** 続けて、1 件も出なかった計画の数。 */
+  emptyPlans: number;
+  /** 止まった時刻と理由（paused と stopped）。動いている間は null。 */
+  stoppedAt: number | null; stopReason: 'owner' | 'instagram-link' | null;
+  /** 相手の側で許可が切れていた連携の印。同じ印のままの連携では、続けない・始め直さない。 */
+  linkLost: string | null;
   /** 本人への知らせが、まだ届いていない。 */
   noticePending: boolean;
   createdAt: number; revision: number;
@@ -115,12 +125,20 @@ type Live = NoahCreatePost & { draft: NoahCreateMade };
 export type NoahCreateKind = {
   id: string;
   link(ownerId: string): Promise<NoahCreateLink>;
+  /**
+   * 今の連携の印。つなぎ直すと変わる物を返す（鍵そのものは返さない）。
+   * 相手の側で許可が外された事は、手元の記録（link）からは分からない。この印が変わるまで、同じ鍵で送り直さない。
+   */
+  linkMark?(ownerId: string): Promise<string | null>;
   plan(input: { ownerId: string; blueprintId: string }): Promise<NoahCreatePlan>;
-  make(input: { ownerId: string; postId: string; plan: NoahCreatePlan; item: NoahCreatePlanItem }): Promise<NoahCreateMade>;
+  make(input: { ownerId: string; blueprintId: string; postId: string; plan: NoahCreatePlan; item: NoahCreatePlanItem }): Promise<NoahCreateMade>;
   /** 4 つの検査のほかに、この種類だけで止める物。止める理由を返す。 */
   guard?(draft: NoahCreateMade): readonly string[];
-  /** 自分で時間を切り、NOAH_CREATE_STALE_MS より短い時間で必ず返す。 */
-  publish(input: { ownerId: string; draft: NoahCreateMade }): Promise<NoahCreatePublishResult>;
+  /**
+   * 自分で時間を切り、NOAH_CREATE_STALE_MS より短い時間で必ず返す。
+   * 何回かに分けて送る時は、最後に出す直前に stillAllowed を確かめ、false なら出さずに retry を返す。
+   */
+  publish(input: { ownerId: string; draft: NoahCreateMade; stillAllowed: () => Promise<boolean> }): Promise<NoahCreatePublishResult>;
   /** 出たかを相手の側で確かめる。「無い」と言い切れない時は unknown。口が無ければ、分からない物は本人に見せる。 */
   find?(input: { ownerId: string; draft: NoahCreateMade; since: number }): Promise<NoahCreateFindResult>;
   read(input: { ownerId: string; posts: readonly { postId: string; externalId: string }[] }): Promise<readonly NoahCreateMetric[]>;
@@ -142,7 +160,7 @@ export type NoahCreateStore = {
   /** revision が同じ時だけ保存し、1 つ進める。 */
   saveRun(run: NoahCreateRun): Promise<NoahCreateRun | null>;
   /** run を止め、予約の全部を止める。revision に関係なく、必ず勝つ。 */
-  stopRun(ownerId: string, runId: string): Promise<boolean>;
+  stopRun(ownerId: string, runId: string, at: number): Promise<boolean>;
   runsToAdvance(now: number, limit: number): Promise<NoahCreateRun[]>;
   runsToNotify(limit: number): Promise<NoahCreateRun[]>;
   /** revision が同じ時だけ。知らせている間に、もう一度止まった時の知らせを消さない。 */
@@ -150,7 +168,7 @@ export type NoahCreateStore = {
   /** run が active の時だけ足す。同じ番号がもう有れば exists。 */
   addPost(post: NoahCreatePost): Promise<'added' | 'exists' | 'closed'>;
   posts(runId: string): Promise<NoahCreatePost[]>;
-  /** その人の、予定の時刻が [from, to) の、予約・出しているところ・出した物の数（run をまたぐ。postId は除く）。 */
+  /** その人の、予定の時刻が [from, to) の、予約・出しているところ・出した物・出たか分からない物の数（run をまたぐ。postId は除く）。 */
   countPlanned(ownerId: string, from: number, to: number, exceptPostId: string): Promise<number>;
   /** active の run の、時刻が来た予約。早い順。 */
   duePosts(now: number, limit: number): Promise<NoahCreatePost[]>;
@@ -158,7 +176,7 @@ export type NoahCreateStore = {
   stalePosts(before: number, limit: number): Promise<NoahCreatePost[]>;
   /**
    * 予約 → 出しているところ。run が active で、まだ予約の時だけ。取れるのは 1 つの場所だけ。
-   * postedToday は、dayStart から後に印が付いた、自分より先の物（出しているところ・出した物）の数。
+   * postedToday は、dayStart から後に印が付いた、自分より先の物（出しているところ・出した物・出たか分からない物）の数。
    */
   claimPost(input: { ownerId: string; postId: string; claimId: string; now: number; dayStart: number }): Promise<{ post: NoahCreatePost; postedToday: number } | null>;
   /** 自分の印の時だけ書く。run が止まっていて、予約へ戻す時は、stopped にする。 */
@@ -168,6 +186,9 @@ export type NoahCreateStore = {
 };
 
 export type NoahCreateNotice = { key: string; ownerId: string; runId: string; reason: 'instagram-link' };
+/** 確かめる操作。publish は外へ出す。plan・make・revise は費用が出る事がある。 */
+export type NoahCreateAct = { action: 'plan' | 'make' | 'publish' | 'revise'; ownerId: string; runId: string; blueprintId: string; postId: string | null; draft: NoahCreateMade | null };
+export type NoahCreateDecision = { ok: true } | { ok: false; reason: string };
 export type NoahCreateDeps = {
   /** parseNoahCreateFlag の結果。閉じている時は、始めない・作らない・出さない。止める事だけはできる。 */
   open: boolean;
@@ -176,6 +197,8 @@ export type NoahCreateDeps = {
   kindFor(blueprintId: string): NoahCreateKind | null;
   registrationMissing(ownerId: string): Promise<readonly string[]>;
   notify(notice: NoahCreateNotice): Promise<void>;
+  /** Broker と Wallet の門。操作の直前に、毎回通す。断られた時も、確かめられない時（投げた時）も、その操作はしない。 */
+  authorize(act: NoahCreateAct): Promise<NoahCreateDecision>;
   /** この仕事の、照合の記録。読む口が無い時・読めない時は null。 */
   receipts?(input: { ownerId: string; runId: string }): Promise<readonly NoahCreateReceipt[] | null>;
   check?: (draft: NoahCreateDraft, context: NoahCreateCheckContext) => NoahCreateCheckResult;
@@ -247,6 +270,8 @@ export type NoahCreateStart =
 /** late は、出た物のうち予定から 5 分より遅れた数。maxDelayMs は一番大きい遅れ。more は、まだ残りがある。 */
 export type NoahCreateTick = { published: number; late: number; maxDelayMs: number; retried: number; skipped: number; needsOwner: number; unknown: number; paused: number; more: boolean };
 
+class Denied extends Error {}
+
 export function createNoahCreateEngine(deps: NoahCreateDeps) {
   const { store } = deps;
   const now = deps.now ?? Date.now, uuid = deps.uuid ?? (() => crypto.randomUUID());
@@ -259,11 +284,11 @@ export function createNoahCreateEngine(deps: NoahCreateDeps) {
     } catch { /* noticePending のまま残り、次の tick で送り直す。 */ }
   }
   /** 連携が切れた。止めて、本人に知らせる。ほかの場所が先に止めていたら何もしない。 */
-  async function pause(runId: string): Promise<boolean> {
+  async function pause(runId: string, linkLost: string | null = null): Promise<boolean> {
     for (let turn = 0; turn < 5; turn += 1) {
       const run = await store.run(runId);
       if (!run || run.state !== 'active') return false;
-      const saved = await store.saveRun({ ...run, state: 'paused', stage: 'needs-owner', leaseUntil: 0, noticePending: true });
+      const saved = await store.saveRun({ ...run, state: 'paused', stage: 'needs-owner', leaseUntil: 0, noticePending: true, stoppedAt: now(), stopReason: 'instagram-link', linkLost });
       if (saved) { await sendNotice(saved); return true; }
     }
     return false;
@@ -274,20 +299,22 @@ export function createNoahCreateEngine(deps: NoahCreateDeps) {
     if (!deps.open) return { ok: false, reason: 'closed' };
     const kind = deps.kindFor(blueprintId);
     if (!kind) return { ok: false, reason: 'not-marked' };
-    const [link, registrationMissing] = await Promise.all([kind.link(ownerId), deps.registrationMissing(ownerId)]);
-    const missing = noahCreateMissing({ instagramLinked: link === 'linked', registrationMissing });
+    const [link, mark, registrationMissing, before] = await Promise.all([kind.link(ownerId), kind.linkMark?.(ownerId) ?? null, deps.registrationMissing(ownerId), store.latestRun(ownerId, blueprintId)]);
+    // 手元の記録では有効でも、相手に断られた連携のままなら、つなぎ直すまで始めない。
+    const refused = before !== null && before.linkLost !== null && before.linkLost === mark;
+    const missing = noahCreateMissing({ instagramLinked: link === 'linked' && !refused, registrationMissing });
     if (missing.length) return { ok: false, reason: 'missing', missing };
     for (let turn = 0; turn < 5; turn += 1) {
       const latest = await store.latestRun(ownerId, blueprintId);
       if (latest?.state === 'active') return { ok: true, run: latest, created: false };
       if (latest?.state === 'paused') {
-        const resumed = await store.saveRun({ ...latest, state: 'active', stage: latest.plan ? 'scheduled' : 'planning', nextAdvanceAt: 0, failures: 0, noticePending: false });
+        const resumed = await store.saveRun({ ...latest, state: 'active', stage: latest.plan ? 'scheduled' : 'planning', nextAdvanceAt: 0, failures: 0, noticePending: false, stoppedAt: null, stopReason: null, linkLost: null });
         if (resumed) return { ok: true, run: resumed, created: false };
         continue;
       }
       const run: NoahCreateRun = {
         id: uuid(), ownerId, blueprintId, state: 'active', stage: 'planning', cycle: 0, plan: null, planBase: 0, plannedAt: 0, nextIndex: 0,
-        metrics: [], readAt: null, leaseUntil: 0, nextAdvanceAt: 0, failures: 0, noticePending: false, createdAt: now(), revision: 1,
+        metrics: [], readAt: null, leaseUntil: 0, nextAdvanceAt: 0, failures: 0, emptyPlans: 0, stoppedAt: null, stopReason: null, linkLost: null, noticePending: false, createdAt: now(), revision: 1,
       };
       if (await store.createRun(run)) return { ok: true, run, created: true };
     }
@@ -298,12 +325,24 @@ export function createNoahCreateEngine(deps: NoahCreateDeps) {
   async function stop(ownerId: string, blueprintId: string): Promise<{ stopped: boolean; repliesStopped: boolean }> {
     const run = await store.latestRun(ownerId, blueprintId);
     if (!run) return { stopped: false, repliesStopped: false };
-    const stopped = await store.stopRun(ownerId, run.id);
+    const stopped = await store.stopRun(ownerId, run.id, now());
     const replies = deps.kindFor(blueprintId)?.replies;
     let repliesStopped = true;
     // 返事を止められなくても、予約はもう止まっている。呼ぶ側は false を見て、もう一度呼ぶ。
     if (replies) try { await replies.stop({ ownerId, runId: run.id }); } catch { repliesStopped = false; }
     return { stopped, repliesStopped };
+  }
+
+  /** 門を通す。断られたら Denied、確かめられない時はその誤りを投げる。 */
+  async function cleared(run: NoahCreateRun, action: 'plan' | 'make' | 'revise', postId: string | null = null) {
+    const decision = await deps.authorize({ action, ownerId: run.ownerId, runId: run.id, blueprintId: run.blueprintId, postId, draft: null });
+    if (decision?.ok !== true) throw new Denied();
+  }
+  const isActive = async (runId: string) => (await store.run(runId))?.state === 'active';
+  /** 返事のルールを用意している間に本人が止めていたら、できたルールも止める。 */
+  async function undoReplies(kind: NoahCreateKind, run: NoahCreateRun) {
+    if (!kind.replies || (await store.run(run.id))?.state !== 'stopped') return;
+    for (let turn = 0; turn < 3; turn += 1) try { return await kind.replies.stop({ ownerId: run.ownerId, runId: run.id }); } catch { /* もう一度 */ }
   }
 
   /**
@@ -332,9 +371,16 @@ export function createNoahCreateEngine(deps: NoahCreateDeps) {
 
       if (!run.plan) {
         if (!await save({ stage: 'planning' })) return 'closed';
+        await cleared(run, 'plan');
         const plan = noahCreatePlan(await kind.plan({ ownerId: run.ownerId, blueprintId: run.blueprintId }), dailyPostLimit);
-        await kind.replies?.prepare({ ownerId: run.ownerId, runId: run.id, plan });
-        return await save({ ...done, plan, cycle: 1, nextIndex: 0, planBase: noahCreateDayStart(now()), plannedAt: now(), stage: 'making' }) ? 'planned' : 'closed';
+        // 計画を作っている間に止まっていたら、返事のルールは作らない。
+        if (!await save({ stage: 'planning' })) return 'closed';
+        let kept = false;
+        try {
+          await kind.replies?.prepare({ ownerId: run.ownerId, runId: run.id, plan });
+          kept = await save({ ...done, plan, cycle: 1, nextIndex: 0, planBase: noahCreateDayStart(now()), plannedAt: now(), stage: 'making' });
+        } finally { if (!kept) await undoReplies(kind, run); }
+        return kept ? 'planned' : 'closed';
       }
 
       const plan = run.plan;
@@ -352,22 +398,23 @@ export function createNoahCreateEngine(deps: NoahCreateDeps) {
       const out = posts.filter((post) => post.state === 'published' && post.externalId);
       const waiting = posts.some((post) => post.state === 'scheduled' || post.state === 'publishing');
       const usedUp = index >= plan.items.length && !waiting && out.every((post) => post.publishedAt! + DAY <= now());
-      if (out.length && (usedUp || now() - run.plannedAt >= NOAH_CREATE_REVISE_MS)) {
+      if (out.length ? usedUp || now() - run.plannedAt >= NOAH_CREATE_REVISE_MS : usedUp && run.emptyPlans < NOAH_CREATE_EMPTY_PLANS) {
         if (!await save({ stage: 'reading' })) return 'closed';
         // 直した後に出た、1 つ前の計画の残りも読む。
         const recent = every.filter((post) => post.cycle >= run.cycle - 1 && post.state === 'published' && post.externalId);
-        const metrics = await kind.read({ ownerId: run.ownerId, posts: recent.map((post) => ({ postId: post.postId, externalId: post.externalId! })) });
+        const metrics = !recent.length ? [] : await kind.read({ ownerId: run.ownerId, posts: recent.map((post) => ({ postId: post.postId, externalId: post.externalId! })) });
         if (!await save({ stage: 'revising', metrics, readAt: now() })) return 'closed';
+        await cleared(run, 'revise');
         const next = noahCreatePlan(await kind.revise({ ownerId: run.ownerId, blueprintId: run.blueprintId, plan, metrics }), dailyPostLimit);
         // もう予約した分はそのまま出す。新しい計画は、その次の日から始める（同じ日に重ねない）。
         const planBase = noahCreateDayStart(Math.max(now(), ...posts.filter((post) => post.state === 'scheduled').map((post) => post.publishAt)));
-        return await save({ ...done, plan: next, cycle: run.cycle + 1, nextIndex: 0, planBase, plannedAt: now(), stage: 'making' }) ? 'revised' : 'closed';
+        return await save({ ...done, plan: next, cycle: run.cycle + 1, nextIndex: 0, planBase, plannedAt: now(), emptyPlans: out.length ? 0 : run.emptyPlans + 1, stage: 'making' }) ? 'revised' : 'closed';
       }
       await save({ ...done, stage: index >= plan.items.length && !waiting && !out.length ? 'needs-owner' : 'scheduled', nextAdvanceAt: now() + HOUR });
       return 'idle';
-    } catch {
-      const failures = run.failures + 1;
-      await save({ leaseUntil: 0, failures, nextAdvanceAt: now() + backoff(failures) });
+    } catch (error) {
+      const failures = run.failures + 1, denied = error instanceof Denied;
+      await save({ leaseUntil: 0, failures, nextAdvanceAt: now() + (denied ? HOUR : backoff(failures)), ...(denied ? { stage: 'needs-owner' as const } : {}) });
       return 'failed';
     }
   }
@@ -381,8 +428,9 @@ export function createNoahCreateEngine(deps: NoahCreateDeps) {
       claimId: null, claimedAt: null, externalId: null, publishedAt: null, reasons: ['late'],
     };
     if (now() > publishAt + NOAH_CREATE_LATE_MS) return await store.addPost(base) !== 'closed';
+    await cleared(run, 'make', postId);
     // 番号は、作る側に決めさせない。
-    const draft: NoahCreateMade = { ...await kind.make({ ownerId: run.ownerId, postId, plan, item }), postId };
+    const draft: NoahCreateMade = { ...await kind.make({ ownerId: run.ownerId, blueprintId: run.blueprintId, postId, plan, item }), postId };
     await checking();
     const day = noahCreateDayStart(publishAt);
     const reasons = problems(kind, draft, await store.countPlanned(run.ownerId, day, day + DAY, postId));
@@ -405,7 +453,7 @@ export function createNoahCreateEngine(deps: NoahCreateDeps) {
     } else if (result.found === false) {
       if (await settle({ state: 'scheduled', nextAttemptAt: now() })) tick.retried += 1;
     } else if (!kind?.find || now() > post.publishAt + NOAH_CREATE_LATE_MS) {
-      if (await settle({ state: 'needs-owner', reasons: ['result-unknown'] })) tick.needsOwner += 1;
+      if (await settle({ state: 'needs-owner', reasons: [NOAH_CREATE_UNKNOWN] })) tick.needsOwner += 1;
     } else tick.unknown += 1;
   }
 
@@ -422,22 +470,30 @@ export function createNoahCreateEngine(deps: NoahCreateDeps) {
     const live = claimed.post as Live;
     // 印を取ってから連携を確かめる。確かめる口が止まっている間も、必ず間をあけるので、ほかの人の投稿の場所をふさがない。
     const run = await store.run(live.runId), kind = run ? deps.kindFor(run.blueprintId) : null;
-    let link: NoahCreateLink | null = null;
-    try { link = kind ? await kind.link(ownerId) : null; } catch { /* 下で間をあける */ }
+    let link: NoahCreateLink | null = null, mark: string | null = null;
+    try { if (kind) { mark = await kind.linkMark?.(ownerId) ?? null; link = await kind.link(ownerId); } } catch { link = null; /* 下で間をあける */ }
     if (!run || !kind || !link) {
       if (await settle({ state: 'scheduled', nextAttemptAt: now() + backoff(live.attempts) })) tick.retried += 1;
       return;
     }
     if (link !== 'linked') {
-      await settle({ state: 'scheduled', nextAttemptAt: now() });
+      // 先に仕事を止める。予約へ戻すのが先だと、ほかの場所がもう一度送ろうとする。
       if (await pause(run.id)) tick.paused += 1;
+      await settle({ state: 'scheduled', nextAttemptAt: now() });
       return;
     }
     // 作った時に通っていても、出す直前にもう一度確かめる。
     const reasons = problems(kind, live.draft, claimed.postedToday);
     if (reasons.length) { if (await settle({ state: 'needs-owner', reasons })) tick.needsOwner += 1; return; }
+    let decision: NoahCreateDecision | null = null;
+    try { decision = await deps.authorize({ action: 'publish', ownerId, runId: run.id, blueprintId: run.blueprintId, postId, draft: live.draft }); } catch { /* 確かめられない時は出さず、間をあける */ }
+    if (!decision) { if (await settle({ state: 'scheduled', nextAttemptAt: now() + backoff(live.attempts) })) tick.retried += 1; return; }
+    if (decision.ok !== true) { if (await settle({ state: 'needs-owner', reasons: [`denied:${decision.reason}`.slice(0, 80)] })) tick.needsOwner += 1; return; }
+    // 印を取った後に、本人が止めたかもしれない。出す直前に読み直す（止まっていれば、settlePost が stopped にする）。
+    const stillAllowed = () => isActive(run.id);
+    if (!await stillAllowed().catch(() => false)) { await settle({ state: 'scheduled', nextAttemptAt: now() + backoff(live.attempts) }); return; }
     let result: NoahCreatePublishResult;
-    try { result = await kind.publish({ ownerId, draft: live.draft }); } catch { result = { ok: false, kind: 'unknown', code: 'threw' }; }
+    try { result = await kind.publish({ ownerId, draft: live.draft, stillAllowed }); } catch { result = { ok: false, kind: 'unknown', code: 'threw' }; }
     if (result.ok) {
       const publishedAt = now(), delay = Math.max(0, publishedAt - live.publishAt);
       await settle({ state: 'published', externalId: result.externalId, publishedAt });
@@ -447,8 +503,8 @@ export function createNoahCreateEngine(deps: NoahCreateDeps) {
     } else if (result.kind === 'retry') {
       if (await settle({ state: 'scheduled', nextAttemptAt: now() + backoff(live.attempts) })) tick.retried += 1;
     } else if (result.kind === 'auth') {
+      if (await pause(run.id, mark)) tick.paused += 1;
       await settle({ state: 'scheduled', nextAttemptAt: now() });
-      if (await pause(run.id)) tick.paused += 1;
     } else if (result.kind === 'rejected') {
       if (await settle({ state: 'needs-owner', reasons: [`rejected:${result.code}`.slice(0, 80)] })) tick.needsOwner += 1;
     } else tick.unknown += 1; // 印のまま残す。NOAH_CREATE_STALE_MS の後に、出たかを確かめる。
@@ -514,6 +570,7 @@ export function noahCreateMemoryStore(): NoahCreateStore {
   const copy = <T>(value: T): T => structuredClone(value);
   const active = (post: NoahCreatePost) => runs.get(post.runId)?.state === 'active';
   const all = () => [...posts.values()];
+  const mayBeOut = (post: NoahCreatePost) => post.state === 'publishing' || post.state === 'published' || (post.state === 'needs-owner' && post.reasons.includes(NOAH_CREATE_UNKNOWN));
   return {
     async createRun(run) {
       if (runs.has(run.id) || [...runs.values()].some((item) => item.ownerId === run.ownerId && item.blueprintId === run.blueprintId && item.state !== 'stopped')) return false;
@@ -531,10 +588,10 @@ export function noahCreateMemoryStore(): NoahCreateStore {
       runs.set(run.id, next);
       return copy(next);
     },
-    async stopRun(ownerId, runId) {
+    async stopRun(ownerId, runId, at) {
       const run = runs.get(runId);
       if (!run || run.ownerId !== ownerId || run.state === 'stopped') return false;
-      runs.set(runId, { ...run, state: 'stopped', stage: 'stopped', leaseUntil: 0, noticePending: false, revision: run.revision + 1 });
+      runs.set(runId, { ...run, state: 'stopped', stage: 'stopped', leaseUntil: 0, noticePending: false, stoppedAt: at, stopReason: 'owner', revision: run.revision + 1 });
       for (const [id, post] of posts) if (post.runId === runId && post.state === 'scheduled') posts.set(id, { ...post, state: 'stopped' });
       return true;
     },
@@ -551,7 +608,7 @@ export function noahCreateMemoryStore(): NoahCreateStore {
     },
     async posts(runId) { return copy(all().filter((post) => post.runId === runId)); },
     async countPlanned(ownerId, from, to, exceptPostId) {
-      return all().filter((post) => post.ownerId === ownerId && post.postId !== exceptPostId && post.publishAt >= from && post.publishAt < to && ['scheduled', 'publishing', 'published'].includes(post.state)).length;
+      return all().filter((post) => post.ownerId === ownerId && post.postId !== exceptPostId && post.publishAt >= from && post.publishAt < to && (post.state === 'scheduled' || mayBeOut(post))).length;
     },
     async duePosts(now, limit) {
       return copy(all().filter((post) => post.state === 'scheduled' && post.publishAt <= now && post.nextAttemptAt <= now && active(post)).sort((a, b) => a.publishAt - b.publishAt).slice(0, limit));
@@ -562,7 +619,7 @@ export function noahCreateMemoryStore(): NoahCreateStore {
     async claimPost({ ownerId, postId, claimId, now, dayStart }) {
       const post = posts.get(key(ownerId, postId));
       if (!post || post.state !== 'scheduled' || post.nextAttemptAt > now || !active(post)) return null;
-      const postedToday = all().filter((item) => item.ownerId === ownerId && (item.state === 'publishing' || item.state === 'published') && item.claimedAt! >= dayStart).length;
+      const postedToday = all().filter((item) => item.ownerId === ownerId && mayBeOut(item) && item.claimedAt! >= dayStart).length;
       const next: NoahCreatePost = { ...post, state: 'publishing', claimId, claimedAt: now, attempts: post.attempts + 1 };
       posts.set(key(ownerId, postId), next);
       return { post: copy(next), postedToday };

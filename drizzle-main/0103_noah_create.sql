@@ -12,11 +12,18 @@ CREATE TABLE IF NOT EXISTS noah_create_runs (
   lease_until INTEGER NOT NULL,
   next_advance_at INTEGER NOT NULL,
   notice_pending INTEGER NOT NULL DEFAULT 0 CHECK (notice_pending IN (0, 1)),
+  -- 止まった時刻と理由（paused と stopped）。動いている間は NULL。
+  stopped_at INTEGER,
+  stop_reason TEXT CHECK (stop_reason IS NULL OR stop_reason IN ('owner', 'instagram-link')),
+  -- 相手の側で許可が切れていた連携の印（アカウントの番号と版。鍵ではない）。つなぎ直すと、印が変わる。
+  link_lost TEXT CHECK (link_lost IS NULL OR length(link_lost) BETWEEN 1 AND 200),
   created_at INTEGER NOT NULL,
   revision INTEGER NOT NULL CHECK (revision >= 1)
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS noah_create_runs_live ON noah_create_runs(owner_id, blueprint_id) WHERE state <> 'stopped';
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS noah_create_runs_owner ON noah_create_runs(owner_id, blueprint_id, created_at);
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS noah_create_runs_due ON noah_create_runs(state, next_advance_at);
 --> statement-breakpoint
