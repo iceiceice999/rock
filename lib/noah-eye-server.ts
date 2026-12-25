@@ -8,8 +8,9 @@ import { noahProfileStore } from './noah-profile-server';
 import { noahIsOperator, type NoahOperatorConfig } from './noah-operator';
 import { closedNoahEye, createNoahEyeService } from './noah-eye-api';
 import { createNoahEyeStore } from './noah-eye-store';
+import { loadNoahDataView } from './noah-data-inventory';
 
-type Config = NoahOperatorConfig & { NOAH_EYE_PUBLISH?: string; DB?: D1Database };
+type Config = NoahOperatorConfig & { NOAH_EYE_PUBLISH?: string; DB?: D1Database; BUCKET?: R2Bucket };
 
 /** 段 2 が開いているか（app/noah/layout.tsx が、開いている時だけ印 <meta name="noah-eye-publish"> を置く）。読めない時は閉じた物として扱う。 */
 export function noahEyePublishOpen(): boolean {
@@ -23,6 +24,7 @@ export function noahEyeService() {
     return createNoahEyeService({
       open: true,
       store: createNoahEyeStore({ db: config.DB }),
+      data: () => loadNoahDataView({ bucket: config.BUCKET, db: config.DB, now: Date.now() }),
       owner: async request => {
         // 運営者の画面（「運転」・/eye/operations）と同じ確かめ方（Noah と同じ本人。もう一度のログインは求めない）。
         const owner = await revenueAccount(request).catch(() => null);

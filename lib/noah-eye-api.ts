@@ -3,6 +3,7 @@
  *
  * 読む口（誰でも）: GET ?path=/eye（住所そのもの）か ?page=/noah … その頁に公開中の操作だけ。誰が作ったか・どの鍵かは返さない。ブラウザが 30 秒まで持ってよい。
  * 立場を聞く口: GET ?who=1 … 運営者・鍵を持つ人・どちらでもない（理由つき）。運営者には全部の行と鍵の一覧、鍵を持つ人にはその鍵の行だけ。
+ * データの台帳: GET ?data=1 … 運営者だけ（R-noah-eye-14）。鍵を持つ人も、ほかの人も 404。
  * 書く口: POST … 運営者（今ある運営者の確かめ。lib/noah-operator.ts）か、使える鍵を見出し X-Noah-Eye-Key で送った人だけ。
  *   同じ Noah から（Origin が同じ・Sec-Fetch-Site が cross-site でない）・JSON だけ・64KiB まで。運営者は OWNER_SCOPE_HEADER も合う事。
  *   鍵を持つ人は文字と並びの 6 つの型だけ、書き込みの上限つき、自分の鍵の行だけ取り下げられる。
@@ -19,6 +20,7 @@ import {
 import type { EyeActor, EyeKeyRow, NoahEyeStore } from './noah-eye-store.ts';
 import { eyePageOf } from './eye/noah-parts.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
+import type { NoahDataView } from './noah-data-inventory.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 export type NoahEyeOwner = { owner: string; name: string | null };
@@ -28,6 +30,8 @@ export type NoahEyeServiceDeps = {
   /** 運営者なら本人と表示名、そうでなければ null（今ある確かめ方。lib/noah-operator.ts）。例外を出さない事。 */
   owner: (request: Request) => Promise<NoahEyeOwner | null>;
   store: NoahEyeStore;
+  /** 「データ」の欄の行（lib/noah-data-inventory.ts）。運営者と確かめた後にだけ呼ぶ。 */
+  data?: () => Promise<NoahDataView[]>;
   now?: () => number;
   uuid?: () => string;
   newKey?: () => string;
@@ -71,6 +75,7 @@ export function createNoahEyeService(deps: NoahEyeServiceDeps) {
       if (!eyePageValid(page) || page === '*') return json({ error: 'page' }, 400);
       return json({ open: true, ops: await store.published(page) }, 200, PUBLIC);
     }
+    if (url.searchParams.get('data') === '1') return deps.data && await deps.owner(request) ? json({ rows: await deps.data() }) : json({ error: 'not_found' }, 404);
     if (url.searchParams.get('who') !== '1') return json({ error: 'not_found' }, 404);
     const at = now();
     const owner = await deps.owner(request);

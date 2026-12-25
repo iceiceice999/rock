@@ -19,6 +19,7 @@ import { parseEyeRequest } from './ask.ts';
 import { EYE_PAGES, EYE_PART_STRINGS, EYE_REPO, eyeAllParts, eyeFind, eyeIsDetail, eyePageName, eyePageOf, eyePagePart, eyePartOf, eyeSpider, eyeTourTarget, type EyePart } from './noah-parts.ts';
 import { EYE_KEY_TYPES, type EyeKeyProblem, type EyeKeyView, type EyePublishedOp, type EyeRole, type EyeRowView } from './publish.ts';
 import { eyeRemote } from './remote.ts';
+import { EYE_DATA_CSS, drawEyeData } from './data-panel.ts';
 import { EYE_ROOT_ATTRIBUTE, eyeHref, eyeNormalHref, isEyePath, type EyeAudience } from './flag.ts';
 import { noahShortPageDestination } from '../../services/sky-web/noah-page-routes.mjs';
 
@@ -155,6 +156,19 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
   const el = (tag: string, c?: string, x?: string | null) => { const e = doc.createElement(tag); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
   /** 子を足す（文字は Text の節として。HTML として読まない）。 */
   const put = (parent: Node, ...kids: Array<Node | string>) => { for (const kid of kids) parent.appendChild(typeof kid === 'string' ? doc.createTextNode(kid) : kid); };
+  /* ── 「データ」の欄（R-noah-eye-14）。運営者だけ。鍵の欄の前に足す。中身はサーバーが運営者にだけ返す（lib/eye/data-panel.ts） ── */
+  const dataTab = el('button', '', 'データ') as HTMLButtonElement, dataPane = el('div', 'pane');
+  dataTab.type = 'button'; dataTab.dataset.tab = 'dat'; dataTab.hidden = true; dataTab.setAttribute('aria-pressed', 'false');
+  dataPane.id = 'p-dat'; dataPane.hidden = true;
+  $('[data-tab="key"]').before(dataTab); $('#panel').appendChild(dataPane); root.appendChild(el('style', '', EYE_DATA_CSS));
+  let dataTurn = 0;
+  /** 運営者の時だけ、押す所を出す。運営者でなくなったら、出ていた行も消す。 */
+  function showDataTab() { dataTab.hidden = role !== 'owner'; if (role !== 'owner') { dataTurn++; dataPane.textContent = ''; } }
+  function showData(tab: string, opened: boolean) {
+    dataPane.hidden = tab !== 'dat' || role !== 'owner';
+    if (dataPane.hidden || !opened) return;
+    const turn = ++dataTurn; void drawEyeData(dataPane, () => turn === dataTurn && role === 'owner');
+  }
   /* fills every fixed word from the current language (the foot keeps its words as one text node after the key) */
   function paint() {
     $$('[data-s]').forEach(e => { e.textContent = t(e.dataset.s ?? ''); });
@@ -167,6 +181,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     loc.textContent = role === 'owner' ? (ownerName ? t('loc.owner', { name: ownerName }) : t('loc.ownerNoName')) : role === 'key-publish' ? t('loc.keyNow') : role === 'key-approval' ? t('loc.keyWait') : t('localShort');
     loc.classList.toggle('live', role !== 'none');
     const keyTab = root.querySelector<HTMLElement>('[data-tab="key"]'); if (keyTab) keyTab.hidden = role !== 'owner';
+    showDataTab();
     drawPages();
     if (dev) {
       $$('[data-aud]').forEach(b => { const a = pool[b.dataset.aud as EyeAudience]; b.textContent = a.label; b.setAttribute('aria-pressed', String(a === A)); });
@@ -654,6 +669,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     $('#bChg').setAttribute('aria-pressed', String(!same && tab === 'chg')); $('#bStr').setAttribute('aria-pressed', String(!same && tab !== 'chg'));
     if (!same && tab === 'chg' && role !== 'none') void refresh();
     if (!same) { drawTree(); spider(); if (tab === 'key') drawKeys(); }
+    showData(tab, !same);
   }
   const closePanel = () => { $('#panel').hidden = true; $('#bChg').setAttribute('aria-pressed', 'false'); $('#bStr').setAttribute('aria-pressed', 'false'); };
   $('#bChg').onclick = () => panel('chg'); $('#bStr').onclick = () => panel('str'); $('#px').onclick = closePanel;
