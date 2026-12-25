@@ -9,6 +9,7 @@ import {
   type BunshinLine, type BunshinSourceKind, type BunshinStatementKind,
 } from './noah-bunshin.ts';
 import { bunshinExtract, bunshinRelate, type BunshinGenerate } from './noah-bunshin-model.ts';
+import { createBunshinShadow } from './noah-bunshin-shadow.ts';
 import type { BunshinCheck, BunshinOwner, BunshinPut, BunshinSource, BunshinStatement, NoahBunshinStore } from './noah-bunshin-store.ts';
 
 export type NoahBunshinDeps = {
@@ -23,6 +24,8 @@ const keys = {
   ingest: ['kind', 'onlyOwner', 'givenKind', 'body', 'recordedAt', 'audience', 'consent'],
   'statement.set': ['statementId', 'op', 'audience', 'allowPrivate', 'revision'],
   'check.answer': ['checkId', 'answer', 'revision'], 'check.next': [],
+  ask: ['pairId', 'topic', 'question', 'undo', 'reversible'],
+  verdict: ['questionId', 'verdict', 'note', 'revision'], withdraw: ['questionId', 'revision'],
 } as const;
 const json = (value: unknown, status = 200) => Response.json(value, { status, headers: { 'Cache-Control': 'no-store' } });
 const fail = (message: string, status = 400): never => { throw new NoahAgentError(message, status); };
@@ -48,6 +51,7 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
   const now = deps.now ?? Date.now;
   const uuid = deps.uuid ?? (() => crypto.randomUUID());
   const newCode = deps.code ?? (() => Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join(''));
+  const shadow = createBunshinShadow({ store, cipher, generate, uuid, notify, compare: compareNew });
   const textOf = (row: BunshinStatement) => row.text_cipher
     ? cipher.open<string>(row.owner_id, 'statement:' + row.id, row.text_cipher) : Promise.resolve('');
 
@@ -169,7 +173,8 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
     }));
     const settings = await store.owner(owner);
     const limits = { sourceChars: L.sourceChars, questionChars: L.questionChars, undoChars: L.undoChars, noteChars: L.noteChars, labelChars: L.labelChars };
-    if (!settings) return { open: true, ownerScope, limits, pairs, me: null };
+    const asked = await shadow.asked(owner);
+    if (!settings) return { open: true, ownerScope, limits, pairs, asked, me: null };
     const isFrozen = settings.state === 'frozen';
     const found = !isFrozen ? await store.statements(owner) : [];
     const summary = await Promise.all((isFrozen ? [] : await store.recent(owner)).map(async (row) => ({
@@ -183,7 +188,8 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
     const one = check && found.find(({ id }) => id === check.statement_id);
     const two = check?.other_id ? found.find(({ id }) => id === check.other_id) : null;
     const last = !isFrozen ? await store.lastSource(owner) : null;
-    return { open: true, ownerScope, limits, pairs, me: {
+    return { open: true, ownerScope, limits, pairs, asked, me: {
+      ...(isFrozen ? { waiting: [], rates: [] } : await shadow.ownerView(owner, time)),
       state: settings.state, restReason: settings.rest_reason, minRate: settings.min_rate, revision: settings.revision,
       answerDecided: false, answerProvisional: false, revokeWindowMs: settings.revoke_window_ms,
       reading: Boolean(found.some(({ state }) => state === 'new') || (!isFrozen && await store.pending(owner))),
@@ -346,6 +352,7 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
     const where = { id: pair.id, owner_id: pair.owner_id, revision: pair.revision };
     if (!await store.atomic([{ table: 'pairs', where, fields: { state: 'ended', end_reason: pair.owner_id === owner ? 'owner' : 'asker',
       ended_at: time, invite_sha256: null, revision: pair.revision + 1 } }], [{ table: 'pairs', where }])) return changed();
+    await store.expireQuestions(time, pair.id);
   }
 
   async function ownerSettings(row: BunshinOwner, action: string, input: Record<string, unknown>, time: number) {
@@ -388,7 +395,11 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
         Object.keys(input).some((key) => key !== 'action' && !(keys[action] as readonly string[]).includes(key))) return fail('操作と項目を確認してください。');
       let inviteCode: string | undefined;
       let result: Awaited<ReturnType<typeof ingest>> | undefined;
-      if (action === 'accept') await acceptPair(owner, input, time);
+      let asked: Awaited<ReturnType<typeof shadow.ask>> | undefined;
+      if (action === 'ask') asked = await shadow.ask(owner, asId(input.pairId), input, time);
+      else if (action === 'verdict') await shadow.verdict(owner, asId(input.questionId), input, time);
+      else if (action === 'withdraw') await shadow.withdraw(owner, asId(input.questionId), input.revision, time);
+      else if (action === 'accept') await acceptPair(owner, input, time);
       else if (action === 'pair.end') await endPair(owner, input, time);
       else if (action === 'create') {
         if (input.consent !== true) return fail('同意を確認してください。');
@@ -409,7 +420,7 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
           default: await ownerSettings(state, action, input, time);
         }
       }
-      return json({ ...await view(owner, scope, time), ...(inviteCode ? { inviteCode } : {}), ...(result ? { ingest: result } : {}) });
+      return json({ ...await view(owner, scope, time), ...(inviteCode ? { inviteCode } : {}), ...(result ? { ingest: result } : {}), ...(asked ? { asked } : {}) });
     } catch (error) {
       if (error instanceof NoahAgentError) return json({ error: error.message }, error.status);
       if (error instanceof SyntaxError) return json({ error: '入力を確認してください。' }, 400);
@@ -420,7 +431,7 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
 
   async function tick() {
     const time = now();
-    await Promise.allSettled([store.expirePairs(time), store.restIdle(time)]);
+    await Promise.allSettled([store.expirePairs(time), store.restIdle(time), store.expireQuestions(time)]);
     let processed = 0;
     for (const source of await store.due()) {
       const done = await processSource(source, time).catch(() => false);

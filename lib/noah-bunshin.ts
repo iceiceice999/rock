@@ -119,3 +119,83 @@ export function bunshinLag(rows: { receivedAt: number; processedAt: number }[]) 
   return { count: elapsed.length, medianMs: elapsed[Math.ceil(elapsed.length * 0.5) - 1] ?? null,
     p95Ms: elapsed[Math.ceil(elapsed.length * 0.95) - 1] ?? null };
 }
+
+export const bunshinTopics = ['work', 'plan', 'publish', 'money', 'contract', 'irreversible'] as const;
+export type BunshinTopic = typeof bunshinTopics[number];
+export type BunshinReason = 'unknown' | 'conflict' | 'stale' | 'topic' | 'not_reversible' | 'gate' | 'busy' | 'reading' | 'resting';
+export type BunshinEvidence = { statementId: string; kind: BunshinStatementKind; freshness: BunshinFreshness; saidAt: number; quote: string };
+export type BunshinJudgement = {
+  topic: BunshinTopic; reversible: 'yes' | 'no' | 'unsure'; covers: 'all' | 'part' | 'none';
+  supports: BunshinEvidence[]; against: BunshinEvidence[];
+};
+export type BunshinDecision =
+  | { kind: 'decided'; value: 'ok' | 'no'; evidence: BunshinEvidence[] }
+  | { kind: 'provisional'; evidence: BunshinEvidence[] }
+  | { kind: 'ask'; reason: BunshinReason; evidence: BunshinEvidence[] };
+export type BunshinVerdict = 'ok' | 'no' | 'conditional';
+export type BunshinOutcome = 'hit' | 'miss' | 'over_ask' | 'right_ask';
+
+const topicWords = {
+  money: '¥ ￥ $ € 円 万円 ドル 払 振込 送金 購入 買う 買って 値段 価格 料金 課金 請求 口座 予算 報酬 給料 投資 出資 pay price budget',
+  contract: '契約 申込 申し込 規約 同意書 署名 サイン 解約 採用 雇 解雇 役員 株 持ち分 登記 提携 発注 受注 contract hire',
+  irreversible: '削除 消す 消して 消去 上書き 初期化 リセット 鍵 パスワード 秘密 身分証 パスポート 退会 閉鎖 廃止 delete drop force reset',
+  publish: '公開 投稿 出品 送信 送る 送って リリース デプロイ マージ 本番 配信 告知 発表 publish release deploy merge',
+} as const;
+const severity: Record<BunshinTopic, number> = { work: 0, plan: 0, publish: 1, money: 2, contract: 2, irreversible: 2 };
+
+export function bunshinTopicOfWords(text: string): BunshinTopic | null {
+  const normalized = text.normalize('NFKC').toLowerCase();
+  const topics = Object.keys(topicWords) as (keyof typeof topicWords)[];
+  return topics.find((topic) => topicWords[topic].split(' ').some((word) => normalized.includes(word.normalize('NFKC')))) ?? null;
+}
+
+export function bunshinStrictestTopic(topics: (BunshinTopic | null)[]): BunshinTopic {
+  let strongest: BunshinTopic | null = null;
+  for (const topic of topics) {
+    if (topic !== null && (strongest === null || severity[topic] > severity[strongest])) strongest = topic;
+  }
+  return strongest ?? 'irreversible';
+}
+
+export function bunshinRequiresOwner(topic: BunshinTopic) {
+  return severity[topic] === 2;
+}
+
+export function bunshinDecide(input: {
+  topic: BunshinTopic; judgement: BunshinJudgement; undo: string | null; reversibleClaim: boolean;
+  decidedOpen: boolean; provisionalOpen: boolean; openProvisionals: number;
+}): BunshinDecision {
+  const { topic, judgement: { supports, against, reversible, covers } } = input;
+  const ask = (reason: BunshinReason, evidence: BunshinEvidence[] = []): BunshinDecision => ({ kind: 'ask', reason, evidence });
+  if (bunshinRequiresOwner(topic)) return ask('topic');
+  if (supports.length && against.length) return ask('conflict', [...supports, ...against]);
+  if (against.length) {
+    const applicable = against.filter((row) => covers === 'all' && row.kind !== 'preference' && row.freshness !== 'stale');
+    if (applicable.length) return input.decidedOpen ? { kind: 'decided', value: 'no', evidence: applicable } : ask('gate', applicable);
+    return ask(against.some((row) => row.freshness === 'stale') ? 'stale' : 'unknown', against);
+  }
+  if (!supports.length) return ask('unknown');
+  if (supports.every((row) => row.freshness === 'stale')) return ask('stale', supports);
+  const applicable = supports.filter((row) => covers === 'all' && row.kind === 'decision' && row.freshness !== 'stale');
+  if (applicable.length) return input.decidedOpen ? { kind: 'decided', value: 'ok', evidence: applicable } : ask('gate', applicable);
+  const provisional = supports.filter((row) => covers !== 'none' &&
+    ((row.kind === 'decision' && row.freshness !== 'stale') || (row.kind === 'preference' && row.freshness === 'fresh')));
+  if (!provisional.length) return ask('stale', supports);
+  if (topic !== 'work' && topic !== 'plan') return ask('topic', provisional);
+  if (reversible !== 'yes' || !input.undo?.trim() || !input.reversibleClaim) return ask('not_reversible', provisional);
+  if (!input.provisionalOpen) return ask('gate', provisional);
+  if (input.openProvisionals >= NOAH_BUNSHIN_LIMITS.provisionalOpenMax) return ask('busy', provisional);
+  return { kind: 'provisional', evidence: provisional };
+}
+
+export function bunshinOutcome(predicted: { kind: BunshinDecision['kind']; value: 'ok' | 'no' | null }, verdict: BunshinVerdict): BunshinOutcome {
+  if (predicted.kind === 'ask') return verdict === 'ok' ? 'over_ask' : 'right_ask';
+  const predictsOk = predicted.kind === 'provisional' || predicted.value === 'ok';
+  return predictsOk === (verdict === 'ok') ? 'hit' : 'miss';
+}
+
+export function bunshinRate(rows: { outcome: 'hit' | 'miss' }[]) {
+  const recent = rows.slice(0, NOAH_BUNSHIN_LIMITS.rateWindow);
+  const hits = recent.filter((row) => row.outcome === 'hit').length;
+  return { samples: recent.length, hits, rate: recent.length ? Math.floor(100 * hits / recent.length) : null };
+}
