@@ -13,7 +13,7 @@
 - ✅（2026-12-25、PR #417）[329 分身に聞く（影の運転。予想だけ書き、答えるのは本人）・「知らない」の試験 40 問](329-noah-bunshin-shadow.md)（先に要る物: 328）
 - ✅（2026-12-25、PR #421）[330 分身の画面（操作の設定・実行中・6 つの言葉）](330-noah-bunshin-screen.md)（先に要る物: 329）
 - ✅ [331 前に決めた事を、分身が返す・自動で閉じる・鍵を無くした](331-noah-bunshin-decided.md)（[PR #423](https://github.com/iceiceice999/rock/pull/423)）
-- 未着手 [332 仮の OK と取り消し](332-noah-bunshin-provisional.md)（先に要る物: 331）
+- ✅ [332 仮の OK と取り消し](332-noah-bunshin-provisional.md)（[PR #426](https://github.com/iceiceice999/rock/pull/426)）
 - ✅（2026-12-24、PR #392）[340 SPIDER / secrets の誤検知（Chrome 拡張の公開鍵）を直す](340-spider-public-extension-key.md)（先に要る物: なし。いちばん先）
 - ✅（2026-12-25、最終 PR #375）[341 ぶつからない PR を main に入れる](341-land-clean-prs.md)（先に要る物: 340）
 - ✅（2026-12-25、PR #384）[342 PR #384（年表）を入れる](342-land-timeline-384.md)（先に要る物: 341）
