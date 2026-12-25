@@ -57,6 +57,8 @@ void test('325: unknown for all nine, browser-only matches, receipt/memo and com
   assert.equal(stored.size, 0);
   await click(keepLabel);
   await click('受け取った');
+  // 点検の後（R-noah-senior-11）: 通帳や通知で確かめたかを答えるまで、記録に入れられない。
+  await click('確かめた');
   await click('本人の記録に入れる');
   assert.equal(JSON.parse(stored.get('noah.benefit.received.v1')).length, 1);
   await click('窓口に持って行くメモ');
@@ -87,6 +89,7 @@ void test('W-noah-senior-1: a shared device keeps nothing unless the person choo
   const { ui, stored } = browser('on');
   const click = await toResults(ui.mount(componentFile, { catalog }));
   await click('受け取った');
+  await click('確かめた');
   await click('本人の記録に入れる');
   await click('窓口に持って行くメモ');
   assert.equal(stored.size, 0);
@@ -136,4 +139,60 @@ void test('W-noah-senior-1: no copy promises a payout, and no control applies or
   assert.doesNotMatch(page.text(), forbidden);
   assert.ok(page.nodes().some(node => node.props['data-benefit-match']));
   for (const button of page.find('button')) assert.doesNotMatch(page.text(button), /申し込|申請する|同意|送金|口座|取り分|手数料/u);
+});
+
+const confirmedCount = page => page.nodes().find(node => node.props['data-benefit-confirmed-count'] !== undefined)?.props['data-benefit-confirmed-count'];
+const firstButton = (page, label) => page.find('button', label).find(node => page.text(node) === label);
+
+void test('W-noah-senior-1 (R-11): only a receipt the person confirmed by passbook or notice enters the count', async () => {
+  const { ui, stored } = browser('on');
+  const page = ui.mount(componentFile, { catalog });
+  const click = await toResults(page);
+  await click(keepLabel);
+
+  // 確かめたかを答えるまで、記録に入れる所は押せない。
+  await click('受け取った');
+  assert.match(page.text(), /通帳や通知で、入金を確かめましたか/u);
+  assert.equal(firstButton(page, '本人の記録に入れる').props.disabled, true);
+  assert.equal(page.find('input').length, 0);
+
+  // 確かめていない物は、記録に残っても、数に入らない。金額も聞かない。
+  await click('まだ確かめていない');
+  assert.equal(page.find('input').length, 0);
+  await click('本人の記録に入れる');
+  assert.equal(confirmedCount(page), 0);
+  assert.match(page.text(), /入金の数に入れていません/u);
+  let saved = JSON.parse(stored.get('noah.benefit.received.v1'));
+  assert.deepEqual(saved.map(record => [record.confirmed, record.amount]), [[false, null]]);
+
+  // 同じ給付をもう一度押して確かめたと答えると、2 件にならずに 1 件のまま数に入る。金額は空でもよい。
+  await click('受け取った');
+  await click('確かめた');
+  await click('本人の記録に入れる');
+  assert.equal(confirmedCount(page), 1);
+  saved = JSON.parse(stored.get('noah.benefit.received.v1'));
+  assert.deepEqual(saved.map(record => [record.confirmed, record.amount]), [[true, null]]);
+
+  // 3 回目に金額を入れても、1 件のまま。
+  await click('受け取った');
+  await click('確かめた');
+  await page.change(page.find('input')[0], '12000');
+  await click('本人の記録に入れる');
+  assert.equal(confirmedCount(page), 1);
+  saved = JSON.parse(stored.get('noah.benefit.received.v1'));
+  assert.deepEqual(saved.map(record => [record.confirmed, record.amount]), [[true, 12000]]);
+  assert.equal(ui.calls.length, 0);
+  assert.doesNotMatch(page.text(), forbidden);
+});
+
+void test('W-noah-senior-1 (R-11): an invalid amount cannot be recorded', async () => {
+  const { ui } = browser('on');
+  const page = ui.mount(componentFile, { catalog });
+  const click = await toResults(page);
+  await click('受け取った');
+  await click('確かめた');
+  for (const bad of ['-1', '1.5', '1e400']) {
+    await page.change(page.find('input')[0], bad);
+    assert.equal(firstButton(page, '本人の記録に入れる').props.disabled, true, bad);
+  }
 });

@@ -10,6 +10,7 @@
 .date, .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
 .date > label { flex: 1 1 110px; min-width: 0; }
 .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 136px), 1fr)); gap: 8px; }
+.options > :is(p, label) { grid-column: 1 / -1; }
 .page label { display: grid; gap: 4px; min-width: 0; }
 .page :is(a, button, input) { box-sizing: border-box; min-height: 56px; min-width: 0; max-width: 100%; padding: 8px 12px; color: inherit; font: inherit; border: 1px solid var(--noah-theme-line); border-radius: 12px; background: var(--noah-theme-panel); }
 .page a { display: inline-flex; align-items: center; color: var(--noah-theme-link); }

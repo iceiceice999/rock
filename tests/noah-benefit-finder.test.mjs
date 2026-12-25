@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { BENEFIT_EMPTY_ANSWERS, BENEFIT_QUESTIONS, benefitAge, benefitMemo, findBenefits, mergeBenefitCatalogs, parseBenefitCatalog } from '../lib/noah-benefit-finder.ts';
+import { BENEFIT_EMPTY_ANSWERS, BENEFIT_QUESTIONS, benefitAge, benefitMemo, countBenefitReceipts, findBenefits, mergeBenefitCatalogs, parseBenefitCatalog, parseBenefitReceipts, recordBenefitReceipt } from '../lib/noah-benefit-finder.ts';
 
 const source = JSON.parse(readFileSync(new URL('../data/noah-benefits/jp-national.json', import.meta.url), 'utf8'));
 const today = '2026-12-24';
@@ -82,4 +82,43 @@ void test('326: the paper interview uses the same nine prompts in order', () => 
   const sheet = readFileSync(new URL('../docs/noah/pilot-seniors/interview-sheet.md', import.meta.url), 'utf8');
   assert.deepEqual([...sheet.matchAll(/^### \d+\. (.+)$/gmu)].map(match => match[1]), BENEFIT_QUESTIONS.map(q => q.text));
   assert.equal([...sheet.matchAll(/わからない/gu)].length, 9);
+});
+
+void test('W-noah-senior-1 (R-11): the receipt count holds only confirmed receipts, one per benefit', () => {
+  const catalog = parseBenefitCatalog(source);
+  const [first, second] = catalog.items.map(item => item.id);
+  const date = '2026-12-25';
+  let records = [];
+  assert.deepEqual(countBenefitReceipts(records), { confirmed: 0, unconfirmed: 0 });
+  // 確かめていない物は数に入らず、金額も持たない。
+  records = recordBenefitReceipt(records, { id: first, date, confirmed: false, amount: 50000 });
+  assert.deepEqual(records, [{ id: first, date, confirmed: false, amount: null }]);
+  assert.deepEqual(countBenefitReceipts(records), { confirmed: 0, unconfirmed: 1 });
+  // 同じ給付を何回押しても 1 件。
+  for (let press = 0; press < 3; press++) records = recordBenefitReceipt(records, { id: first, date, confirmed: true, amount: null });
+  assert.equal(records.length, 1);
+  assert.deepEqual(countBenefitReceipts(records), { confirmed: 1, unconfirmed: 0 });
+  records = recordBenefitReceipt(records, { id: second, date, confirmed: false, amount: null });
+  assert.deepEqual(countBenefitReceipts(records), { confirmed: 1, unconfirmed: 1 });
+  // 記録が重なって渡されても、数は増えない。
+  assert.deepEqual(countBenefitReceipts([...records, ...records]), { confirmed: 1, unconfirmed: 1 });
+});
+
+void test('W-noah-senior-1 (R-11): stored receipts without a confirmation are never counted', () => {
+  const catalog = parseBenefitCatalog(source);
+  const [first, second] = catalog.items.map(item => item.id);
+  // 点検の前の版が残した形（confirmed が無い・同じ給付が日付ごとに 2 行）。
+  const legacy = [
+    { id: first, date: '2026-12-24', amount: 30000 }, { id: first, date: '2026-12-25', amount: null },
+    { id: second, date: '2026-12-25', amount: 1000, confirmed: 'yes' },
+    { id: 'made-up', date: '2026-12-25', amount: 1, confirmed: true }, { id: second, date: '2026-02-30', confirmed: true, amount: 1 },
+    { id: second, date: '2026-12-25', confirmed: true, amount: -1 }, null, 'text',
+  ];
+  const records = parseBenefitReceipts(legacy, catalog);
+  assert.deepEqual(records.map(record => record.id).sort(), [first, second].sort());
+  assert.ok(records.every(record => record.confirmed === false && record.amount === null));
+  assert.deepEqual(countBenefitReceipts(records), { confirmed: 0, unconfirmed: 2 });
+  assert.deepEqual(parseBenefitReceipts('broken', catalog), []);
+  const kept = parseBenefitReceipts([{ id: first, date: '2026-12-25', confirmed: true, amount: 12000 }], catalog);
+  assert.deepEqual(kept, [{ id: first, date: '2026-12-25', confirmed: true, amount: 12000 }]);
 });
