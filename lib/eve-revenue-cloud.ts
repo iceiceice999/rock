@@ -252,6 +252,7 @@ export async function revenueTick(deps: RevenueDeps) {
               async () =>
                 (await deps.read())?.etag === lease &&
                 (await deps.profile(s.owner))?.revision === profile.revision,
+              s.owner,
             );
             s.pool = result.report;
             return prioritize(
