@@ -100,6 +100,20 @@ export function noahFamilyWrites(db: IntakeDependencies['db'], family: NoahProbe
   return statements;
 }
 
+/**
+ * noahFamilyWrites で系列へ写す前に、生まれを台帳に書く（作業票 201）。台帳の切り替えが閉じている時は、何も読まず、何も書かない。
+ * 新しく一覧に載る系列は、行を書いてから載せる。前から載っていて一覧から下がる系列は、下げる前に写す（後で載り直しても、姿が変わらない）。
+ * 書けない時は例外になる。呼んだ側は、その系列へ写さない。
+ */
+export async function noahFamilyBirths({ db, now, births }: Pick<IntakeDependencies, 'db' | 'now' | 'births'>, items: readonly { family: NoahProbeFamily; candidateId: string; state: NoahProbeWrite['state'] }[]): Promise<void> {
+  if (!births) return;
+  const mine = items.filter(({ family, candidateId }) => family.representative_id === candidateId), store = createNoahBirthStore({ db, now });
+  const leaving = mine.filter(({ family, state }) => family.family_listed === 1 && !probeListing(family, state).listed);
+  const newborn = mine.filter(({ family, state }) => family.family_listed !== 1 && probeListing(family, state).listed);
+  if (leaving.length) await store.copyListed({ families: leaving.map(({ family }) => family.family_id) });
+  if (newborn.length) await store.ensureFamilies(newborn.map(({ family }) => family.family_id));
+}
+
 export function createIntakeProbe(deps: IntakeDependencies) {
   const { db } = deps, now = deps.now ?? Date.now, budget = deps.budget ?? NOAH_PATROL_BUDGET;
   const origin = new URL(deps.origin ?? 'https://avoado.si').origin;
@@ -173,13 +187,7 @@ export function createIntakeProbe(deps: IntakeDependencies) {
     const at = now();
     const writes = going.map((item, index) => planNoahProbeWrite(noahCheckState(item.row), outcomes[index].outcome, { now: at, connected: item.family.connected === 1 }));
     // 新しく一覧に載る系列は、握手の結果を書く前に、生まれを台帳に書く。書けなければ、この回の結果は書かれず、載らない（取り置きが切れた後に、握手し直す）。
-    if (deps.births) {
-      const newborn = going.filter(({ family, row }, index) => family.representative_id === row.candidate_id && family.family_listed !== 1 && probeListing(family, writes[index].state).listed);
-      // 前から載っていて、この結果で一覧から下がる系列は、下げる前に台帳へ写す（後で載り直しても、姿が変わらない）。
-      const leaving = going.filter(({ family, row }, index) => family.representative_id === row.candidate_id && family.family_listed === 1 && !probeListing(family, writes[index].state).listed);
-      if (leaving.length) await createNoahBirthStore({ db, now }).copyListed({ families: leaving.map(({ family }) => family.family_id) });
-      if (newborn.length) await createNoahBirthStore({ db, now }).ensureFamilies(newborn.map(({ family }) => family.family_id));
-    }
+    await noahFamilyBirths(deps, going.map(({ family, row }, index) => ({ family, candidateId: row.candidate_id, state: writes[index].state })));
     const first: D1PreparedStatement[] = [];
     for (const [index, write] of writes.entries()) {
       const s = write.state, item = going[index];

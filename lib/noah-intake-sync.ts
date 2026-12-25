@@ -6,6 +6,7 @@ import { NOAH_PATROL_BUDGET } from './noah-intake-wake.ts';
 import { intakeStatement, type IntakeDb } from './noah-intake-db.ts';
 import { NOAH_PROBE } from './noah-probe.ts';
 import { createNoahBirthStore } from './noah-agent-birth-store.ts';
+import { createNoahBirthCensusStore } from './noah-agent-birth-census.ts';
 import type { NoahToolDef } from './noah-mouth-mcp-remote.ts';
 
 export type IntakeSource = {
@@ -261,6 +262,8 @@ export function createIntakeSync(deps: IntakeDependencies) {
           }
           if (full || source.last_success_at === null || Math.floor(source.last_success_at / 86400000) !== Math.floor(now() / 86400000)) await regroup(lease, end);
           await batch([prepare("UPDATE noah_intake_sources SET observed=?,checkpoint_at=?,last_full_at=CASE WHEN ?=1 THEN ? ELSE last_full_at END,sweep_started_at=NULL,updated_since=NULL,cursor=NULL,last_success_at=?,next_run_at=?,failure_count=0,error_code=NULL,lease_id=NULL,lease_until=0 WHERE id='mcp-registry'", source.observed, sweep, Number(full), sweep, now(), sweep + NOAH_REGISTRY.everyMs)], lease);
+          // 今いる個体の表（作業票 201 の 3.8）を、UTC の 1 日に 1 回だけ数え直す。巡回はもう終わっているので、失敗しても巡回の結果は変えない（次の巡回がやり直す）。
+          if (deps.births && now() < end) await createNoahBirthCensusStore({ db, now }).rollupIfDue().catch(() => null);
           return done(false);
         }
       }

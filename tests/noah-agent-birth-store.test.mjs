@@ -15,6 +15,8 @@ import { backfillNoahBirths } from '../scripts/noah-agent-births-backfill.mjs';
 import { checkNoahGenomes } from '../scripts/noah-genome-check.mjs';
 import { entry, fixture, markListed, page } from './fixtures/noah/intake.mjs';
 import { mcpServer, network, tool } from './fixtures/noah/mcp-server.mjs';
+import { familyId, hostOf, uuid, world as connectWorld } from './fixtures/noah/connect-world.mjs';
+import { noahToolSha256 } from '../lib/noah-form.ts';
 
 const DDL = readFileSync(new URL('../drizzle/0104_noah_agent_births.sql', import.meta.url), 'utf8');
 const id = (i) => `mcp-registry:test.provider/agent-${i}`, line = (i) => `p:${id(i)}`;
@@ -276,4 +278,93 @@ void test('写しの前に、一覧から下がる・入れ直される・取り
   await h.store.moderate('withdraw', id(8), revision());
   await h.store.moderate('restore', id(8), revision());
   assert.deepEqual([listed(h).includes(id(8)), old(h, 8)], [true, ['', born(h, 8)]]);
+});
+
+void test('全件の巡回で見えなくなった系列も、取り下げる前に、前からいる個体として写す。写せなければ、取り下げない', async (t) => {
+  const f = await legacy(t, 20), gone = f.entries.pop(), before = listed(f);
+  f.hooks.fail = (query) => /INSERT INTO noah_agent_births/u.test(query);
+  assert.ok((await f.store.sync()).error);
+  assert.deepEqual([listed(f), rows(f).length, f.candidate(20).state], [before, 0, 'active']);
+  f.hooks.fail = undefined;
+  // 取り下げを書く時には、もう行がある。
+  let early = false;
+  f.hooks.beforeBatch = (statements) => { early ||= statements.some(({ query }) => /SET state='withdrawn'/u.test(query)) && !rows(f).some((row) => row.line === line(20)); };
+  nextDay(f);
+  assert.equal((await f.store.sync()).error, undefined);
+  f.hooks.beforeBatch = undefined;
+  const row = rows(f).find((item) => item.line === line(20)), saved = JSON.stringify(rows(f));
+  assert.deepEqual([early, listed(f).includes(id(20)), f.candidate(20).state, row.seed, row.born, rows(f).length], [false, false, 'withdrawn', '', '2026-12-03', 20]);
+  // 台帳に戻って、載り直しても、同じ行のまま。
+  f.entries.push(gone); nextDay(f);
+  await f.store.sync(); handshook(f, 20); nextDay(f);
+  assert.equal((await f.store.sync()).error, undefined);
+  assert.deepEqual([listed(f).includes(id(20)), JSON.stringify(rows(f))], [true, saved]);
+});
+
+// ここから: 利用者の操作から始まる道（つなぐ・頼む）。切り替えは、系列が載った後に開ける（open）。
+const definition = tool('lookup', true, { inputSchema: { type: 'object', required: ['query'], properties: { query: { type: 'string' } } } });
+async function user(t) {
+  const server = mcpServer({ tools: [definition] }), w = await connectWorld(t, { [hostOf(1)]: server }), a = w.as('owner-a');
+  w.f.sql.exec(DDL);
+  assert.equal((await a.connect(familyId(1), uuid(1))).body.state, 'connected');
+  const toolSha256 = await noahToolSha256({ name: definition.name, description: definition.description, inputSchema: definition.inputSchema, readOnly: true });
+  return { w, server, open: () => { w.f.deps.births = true; },
+    connect: (n) => w.as(`owner-${n}`).connect(familyId(1), uuid(n)),
+    ask: (n) => { w.f.advance(1000); return w.as('owner-a').ask({ id: uuid(n), connectionId: uuid(1), form: { tool: 'lookup', toolSha256, input: { query: 'q' } } }); },
+    /** 系列と握手の表の、並びのくじ以外。 */
+    state: () => { const { shuffle: _shuffle, ...family } = w.family(1); return { family, check: { ...w.check(1) } }; } };
+}
+const failBirths = (f) => { f.hooks.fail = (query) => /INSERT INTO noah_agent_births/u.test(query); };
+const touchedBirths = (f) => f.queries.concat(f.batches.flat()).some((query) => query.includes('noah_agent_births'));
+
+for (const status of [401, 402]) void test(`利用者の握手が ${status} を受けて下げる系列も、下げる前に、前からいる個体として写す`, async (t) => {
+  const u = await user(t), closed = await user(t), stuck = await user(t);
+  u.open(); stuck.open();
+  for (const one of [u, closed, stuck]) { one.server.options.status = status; one.w.f.advance(3600_000); }
+  let early = false;
+  u.w.f.hooks.beforeBatch = () => { early ||= u.w.family(1).listed === 0 && rows(u.w.f).length === 0; };
+  const reply = await u.connect(2);
+  assert.equal(reply.body.state, 'failed');
+  assert.deepEqual([early, u.w.family(1).listed, rows(u.w.f).map((row) => [row.line, row.born, row.seed])], [false, 0, [[line(1), '2026-12-01', '']]]);
+  // 切り替えが閉じている時は、台帳に触らず、系列と握手の表に書く値は同じ。
+  assert.equal((await closed.connect(2)).body.error, reply.body.error);
+  assert.deepEqual([closed.state(), touchedBirths(closed.w.f)], [u.state(), false]);
+  // 台帳に書けない時は、下げない。握手の表も前のまま。本人への答えは同じ。
+  const before = stuck.state();
+  failBirths(stuck.w.f);
+  assert.equal((await stuck.connect(2)).body.error, reply.body.error);
+  assert.deepEqual([stuck.state(), stuck.w.family(1).listed, rows(stuck.w.f).length], [before, 1, 0]);
+  // 載り直しても、行は同じ（新しい種（たね）がつかない）。
+  const saved = JSON.stringify(rows(u.w.f));
+  u.server.options.status = undefined;
+  u.w.f.advance(31 * 24 * 3600_000);
+  assert.equal(await u.w.patrol(), 1);
+  assert.deepEqual([u.w.family(1).listed, JSON.stringify(rows(u.w.f))], [1, saved]);
+});
+
+void test('一覧から外れていた系列が、頼んで動いて載る時も、台帳に行ができてから載る。行ができなければ、載らない', async (t) => {
+  const u = await user(t), closed = await user(t), stuck = await user(t);
+  for (const one of [u, closed, stuck]) {
+    // 切り替えを開ける前に、応答が 2 回続けて無くて、一覧から外れていた。
+    one.server.options.status = 503;
+    for (let round = 0; round < 2; round += 1) { one.w.f.advance(31 * 24 * 3600_000); assert.equal(await one.w.patrol(), 1); }
+    one.server.options.status = undefined;
+    assert.equal(one.w.family(1).listed, 0);
+  }
+  u.open(); stuck.open();
+  let early = false;
+  u.w.f.hooks.beforeBatch = () => { early ||= u.w.family(1).listed === 1 && rows(u.w.f).length === 0; };
+  await u.ask(10);
+  assert.deepEqual([early, u.w.asked().at(-1).state, u.w.family(1).listed, rows(u.w.f).map((row) => row.line)], [false, 'succeeded', 1, [line(1)]]);
+  assert.match(rows(u.w.f)[0].seed, /^[0-9a-f]{32}$/u);
+  await closed.ask(10);
+  assert.deepEqual([closed.state(), touchedBirths(closed.w.f)], [u.state(), false]);
+  // 台帳に書けない時: 依頼は成功のまま、一覧には載らない。次の名寄せが、台帳に書いてから載せる。
+  failBirths(stuck.w.f);
+  await stuck.ask(10);
+  assert.deepEqual([stuck.w.asked().at(-1).state, stuck.w.family(1).listed, stuck.w.check(1).level, rows(stuck.w.f).length], ['succeeded', 0, 2, 0]);
+  stuck.w.f.hooks.fail = undefined;
+  nextDay(stuck.w.f);
+  assert.equal((await stuck.w.sync()).error, undefined);
+  assert.deepEqual([stuck.w.family(1).listed, rows(stuck.w.f).length], [1, 1]);
 });

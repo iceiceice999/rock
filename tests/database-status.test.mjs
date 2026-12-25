@@ -19,7 +19,7 @@ void test('database status inventories every boundary and keeps production readb
     project.tasks.map(({ id, status }) => [id, status]),
   );
   assert.equal(report.summary.boundaryCount, 6);
-  assert.equal(report.summary.tableCount, 370);
+  assert.equal(report.summary.tableCount, 371);
   for (const table of ['distribution_assignments','distribution_lots','distribution_addresses','distribution_plans','distribution_occurrences']) {
     assert.deepEqual(report.boundaries.filter(boundary=>boundary.tables.includes(table)).map(b=>b.id),['operator-dock-d1'],table);
   }
@@ -33,8 +33,8 @@ void test('database status inventories every boundary and keeps production readb
       .deploymentStatus,
     'OWNER_ACCESS_BLOCKED',
   );
-  assert.equal(report.webSchema.tableCount, 293);
-  assert.equal(report.webSchema.migrationCount, 82);
+  assert.equal(report.webSchema.tableCount, 294);
+  assert.equal(report.webSchema.migrationCount, 83);
   for (const name of ['cloud_usage_records', 'cloud_admission_probes', 'cloud_execution_timings']) {
     assert.ok(report.webSchema.tables.includes(name), name);
   }
@@ -96,9 +96,11 @@ void test('database status inventories every boundary and keeps production readb
   }
   // 生まれの記録の台帳（drizzle/0104_noah_agent_births.sql）は、Web D1 の表。
   assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes('noah_agent_births')).map(boundary => boundary.id), ['web-d1']);
+  // 今いる個体の表（drizzle/0105_noah_agent_census.sql）は、Web D1 の表。
+  assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes('noah_agent_census')).map(boundary => boundary.id), ['web-d1']);
   // 合わせて生んだ記録（drizzle/0103_noah_gene_births.sql）は、Web D1 の表。
   assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes('noah_gene_births')).map(boundary => boundary.id), ['web-d1']);
-  assert.equal(report.webSchema.latestMigration, '0104_noah_agent_births.sql');
+  assert.equal(report.webSchema.latestMigration, '0105_noah_agent_census.sql');
   assert.equal(report.webSchema.accidentalDuplicateCount, 0);
   assert.equal(report.webSchema.publishedConvergenceDeclarations, 25);
   assert.equal(report.webSchema.marketplaceRelationGuardCount, 8);
@@ -106,7 +108,7 @@ void test('database status inventories every boundary and keeps production readb
     report.webSchema.domains.map(({ id, tableCount }) => [id, tableCount]),
     [
       ['core', 41],
-      ['sky', 215],
+      ['sky', 216],
       ['marketplace', 7],
       ['csv', 5],
       ['business', 25],
