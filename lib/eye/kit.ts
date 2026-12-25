@@ -160,7 +160,7 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
   const dataTab = el('button', '', 'データ') as HTMLButtonElement, dataPane = el('div', 'pane');
   dataTab.type = 'button'; dataTab.dataset.tab = 'dat'; dataTab.hidden = true; dataTab.setAttribute('aria-pressed', 'false');
   dataPane.id = 'p-dat'; dataPane.hidden = true;
-  $('[data-tab="key"]').before(dataTab); $('#panel').appendChild(dataPane); root.appendChild(el('style', '', EYE_DATA_CSS));
+  { const keyTab = $('[data-tab="key"]'); keyTab.parentNode!.insertBefore(dataTab, keyTab); } $('#panel').appendChild(dataPane); root.appendChild(el('style', '', EYE_DATA_CSS));
   let dataTurn = 0;
   /** 運営者の時だけ、押す所を出す。運営者でなくなったら、出ていた行も消す。 */
   function showDataTab() { dataTab.hidden = role !== 'owner'; if (role !== 'owner') { dataTurn++; dataPane.textContent = ''; } }

@@ -7,7 +7,11 @@ import { d1 } from './fixtures/noah/sns.mjs';
 import { NOAH_DATA_FEW, NOAH_DATA_INVENTORY, loadNoahDataView, noahDataMissing, noahDataView } from '../lib/noah-data-inventory.ts';
 import { noahHomeSignalKey } from '../lib/noah-home-signals.ts';
 import { closedNoahEye, createNoahEyeService } from '../lib/noah-eye-api.ts';
+import { createNoahEyeStore } from '../lib/noah-eye-store.ts';
 import { drawEyeData, eyeDataLines } from '../lib/eye/data-panel.ts';
+import { startEyeKit } from '../lib/eye/kit.ts';
+import { eyeKeyHash, eyeNewKey } from '../lib/eye/publish.ts';
+import { eyeShown, installEyeDom } from './fixtures/noah/eye-dom.mjs';
 
 const NOW = Date.UTC(2026, 11, 25, 5, 0, 0); // 日本の 14 時
 const ROOT = new URL('../', import.meta.url), source = path => readFileSync(new URL(path, ROOT), 'utf8');
@@ -97,20 +101,75 @@ const BEFORE = [
   'eve/need-requests/', 'noah-external/v1/', 'noah-private/inbox/', 'noah-private/profile-handle/', 'noah-private/profile-link/', 'noah-private/profile-share/',
   'noah-private/v1/', 'noah-public-activity/v1/', 'noah-seal/v1/', 'noah/covers/', 'noah/drafts/', 'noah/pin-review/', 'noah/private/', 'noah/releases/',
 ];
+/**
+ * 台帳を作る前からある D1 の表（db/schema.ts。まだ台帳に入れていない。2026-12-25）。
+ * 新しい表が人のデータを集める物なら、ここではなく lib/noah-data-inventory.ts の台帳に足す。そうでない表だけ、ここに足す。
+ */
+const BEFORE_D1 = new Set(`
+  a2a_live_usage_snapshots a2a_price_quote_consent_events a2a_usage_receipts agent_delegation_artifacts agent_delegation_broker_authorizations
+  agent_delegation_budget_pools agent_delegation_budget_reservations agent_delegation_events agent_delegation_inputs agent_delegations
+  automation_fund_memberships automation_funds book_records cloud_admission_probes cloud_execution_timings cloud_usage_records coconala_team_cases
+  csv_billing_accounts csv_job_events csv_jobs csv_monthly_fees csv_trial_payments devices esim_cloud_access_keys esim_device_entitlements
+  esim_device_gateway_challenges esim_device_gateway_keys esim_device_install_challenges esim_device_install_receipts esim_go_profile_status_events
+  esim_ios_install_declarations esim_provider_orders esim_provider_profile_bindings esim_provider_webhook_inbox eve_build_events eve_conversations
+  eve_device_commands eve_device_jobs eve_device_presence eve_fund_forecasts eve_learning_batches eve_learning_consents eve_learning_decisions
+  eve_memory_terms eve_messages eve_model_shelf eve_runtime_presence eve_step_prices eve_step_shadow fund_plans jennifer_passkey_challenges
+  jennifer_passkey_credentials jennifer_passkey_events jennifer_passkey_sessions jennifer_plan_revisions jennifer_task_attempts job_events jobs
+  marketplace_approvals marketplace_assets marketplace_events marketplace_positions marketplace_proposals marketplace_receipts marketplace_reservations
+  mercari_revenue_plans noah_agent_availability noah_agent_comments noah_agent_crowns noah_agent_drafts noah_agent_invite_claims noah_agent_invites
+  noah_agent_parents noah_agent_uploads noah_akira_care noah_akira_care_log noah_akira_collections noah_akira_entries noah_akira_lines
+  noah_akira_listings noah_akira_moves noah_akira_party_marks noah_akira_payouts noah_akira_people noah_akira_statements noah_akira_titles
+  noah_akira_trades noah_akira_wants noah_ark_children noah_ark_rings noah_asks noah_board_follows noah_board_pins noah_boards noah_bunshin_checks
+  noah_bunshin_gates noah_bunshin_owners noah_bunshin_pairs noah_bunshin_questions noah_bunshin_sources noah_bunshin_statements noah_cabin_listings
+  noah_cabin_series noah_cabin_trades noah_cabins noah_character_items noah_character_worn noah_compute_chain_payloads noah_compute_delegation_fences
+  noah_compute_devices noah_compute_jobs noah_compute_point_entries noah_compute_point_gifts noah_compute_point_lots noah_compute_point_ops
+  noah_compute_pool_hosts noah_compute_pool_jobs noah_compute_pool_lots noah_compute_pool_runs noah_compute_review_events noah_compute_review_jobs
+  noah_compute_review_quota_adjustments noah_compute_subscriptions noah_connections noah_discovery_candidates noah_discovery_sources
+  noah_discovery_versions noah_draft_objects noah_draft_storage_scans noah_egg_draws noah_egg_pity noah_egg_ticket_grants noah_egg_tickets noah_eye_keys
+  noah_eye_ops noah_feed_preferences noah_first_earning_receipts noah_first_earning_runs noah_first_earnings noah_forecast_prizes noah_hand_brakes
+  noah_hand_calls noah_hand_devices noah_hand_dispatches noah_hand_postings noah_hand_runs noah_identity_handovers noah_identity_seals noah_inbox_items
+  noah_inbox_keys noah_instances noah_intake_candidates noah_intake_checks noah_intake_families noah_intake_sources noah_league_forecasts
+  noah_link_page_stats noah_maintenance_requests noah_mandates noah_package_connections noah_package_evidence noah_package_steps noah_packages
+  noah_pin_hidden noah_pin_rollups noah_pin_stats noah_point_accounts noah_point_markets noah_point_orders noah_port_days noah_probe_hosts
+  noah_puzzle_progress noah_recommendation_settings noah_result_contributions noah_reward_lens_sets noah_reward_scenarios noah_runner_commands
+  noah_runner_devices noah_shelf_daily noah_shelf_seen noah_sns_accounts noah_sns_events noah_sns_model_usage noah_sns_provider_quota noah_sns_rules
+  noah_sns_x_opt_outs noah_standing_agents noah_standing_events noah_standing_memory noah_standing_messages noah_standing_timers noah_supports
+  noah_teikibin_contributions noah_teikibin_corrections noah_teikibin_entries noah_teikibin_entry_origins noah_teikibin_lines noah_teikibin_months
+  noah_teikibin_people noah_teikibin_plan_consents noah_trial_channel_packages noah_trial_channels noah_trial_entries noah_trial_reach
+  noah_trial_reports noah_trust_requests noah_trust_settings noah_work_contributions noah_work_decisions noah_work_lots noah_work_members
+  noah_work_orders noah_work_tasks noah_x_like_jobs noah_x_like_subscriptions remote_ai_rate_cards remote_ai_text_executions remote_ai_text_inputs
+  remote_ai_text_send_claims rockstar_a2a_broker_devices rockstar_a2a_broker_enrollment_challenges rockstar_account_enrollments
+  rockstar_account_passwords rockstar_account_rate_limits rockstar_account_sessions rockstar_accounts rockstar_device_authorizations
+  rockstar_device_sessions rockstar_entitlement_events rockstar_entitlement_issuer_deliveries rockstar_entitlement_issuer_rate_limits
+  rockstar_service_entitlements rockstar_service_setups sim_bindings sky_a2a_agent_connections sky_activation_codes sky_agent_settings sky_campus_edges
+  sky_campus_items sky_campus_profiles sky_campus_reports sky_campus_tag_events sky_campus_tags sky_cloud_monthly_events sky_cloud_monthly_invoices
+  sky_cloud_monthly_items sky_code_commits sky_code_repositories sky_commerce_events sky_commerce_offers sky_commerce_orders sky_commerce_sellers
+  sky_communities sky_community_editions sky_community_installs sky_community_keys sky_community_members sky_connections sky_developer_tokens
+  sky_feature_additions sky_feed_history_events sky_feed_personalization_settings sky_hosted_monthly_events sky_hosted_monthly_tests sky_hub_plugins
+  sky_library_items sky_linux_service_documents sky_linux_service_receipts sky_monthly_sandbox_invoices sky_monthly_sandbox_quotes
+  sky_monthly_sandbox_usage sky_package_runtime_bindings sky_provider_connections sky_recurring_charges sky_recurring_contracts
+  sky_remote_ai_rate_limits sky_social_follows sky_social_posts sky_social_profiles sky_social_reactions sky_tool_events sky_tool_grants
+  sky_tool_package_reviews sky_tool_packages sky_tool_submissions sky_x_accounts sky_x_feed_state sky_x_oauth_states tool_controls tool_runs work_jobs
+`.trim().split(/\s+/u));
 /** コードにある R2 の鍵の頭（「noah…/名前/」「eve…/名前/」で始まる文字。鍵の版などは、その後ろ）。 */
 const r2Places = text => [...text.matchAll(/['"`]((?:noah|eve)[a-z-]*\/[a-z0-9-]+\/)([^'"`$\s]*)/gu)].map(([, head, rest]) => ({ store: 'R2', name: head + rest }));
-/** 台帳の 4 つの仕組みの名前で始まる D1 の表。 */
-const d1Places = text => [...text.matchAll(/sqliteTable\(\s*['"]((?:noah_pain_|noah_home_signal|noah_collect|eve_revenue)[a-z0-9_]*)['"]/gu)].map(([, name]) => ({ store: 'D1', name }));
-const unlisted = places => noahDataMissing(places).filter(place => !(place.store === 'R2' && BEFORE.some(name => place.name.startsWith(name))));
+/** D1 の表の全部。名前では絞らない（絞ると、新しい名前の表を見落とす）。 */
+const d1Places = text => [...text.matchAll(/sqliteTable\(\s*(?:['"`]([^'"`]+)['"`])?/gu)].map(([, name]) => ({ store: 'D1', name: name ?? '（名前を読み取れない表）' }));
+const unlisted = places => noahDataMissing(places).filter(place => place.store === 'R2' ? !BEFORE.some(name => place.name.startsWith(name)) : !BEFORE_D1.has(place.name));
 
 void test('置き場所の一覧と台帳: 台帳に無い置き場所が増えたら気づく', () => {
-  const files = ['lib', 'app/api'].flatMap(dir => readdirSync(new URL(dir, ROOT), { recursive: true }).filter(name => /\.tsx?$/u.test(name)).map(name => `${dir}/${name}`));
+  const files = ['lib', 'app/api'].flatMap(dir => readdirSync(new URL(dir, ROOT), { recursive: true }).filter(name => /\.tsx?$/u.test(name)).map(name => `${dir}/${String(name)}`));
   const found = files.filter(file => file !== 'lib/noah-data-inventory.ts').flatMap(file => r2Places(source(file)));
   for (const name of ['noah/home-signals/', 'noah/collection/', 'noah-private/eve-revenue/']) assert.ok(found.some(place => place.name.startsWith(name)), `読み取り方が ${name} を見つける`);
-  assert.deepEqual(unlisted([...found, ...d1Places(source('db/schema.ts'))]), [], 'lib/noah-data-inventory.ts の台帳に 1 行足してください');
+  assert.deepEqual(unlisted(found), [], '新しい R2 の置き場所があります。lib/noah-data-inventory.ts の NOAH_DATA_INVENTORY に 1 行足してください');
+  const tables = d1Places(source('db/schema.ts'));
+  for (const name of ['noah_pain_records', 'noah_eye_ops', 'tool_runs']) assert.ok(tables.some(place => place.name === name), `読み取り方が ${name} を見つける`);
+  assert.deepEqual(unlisted(tables).map(place => place.name), [], '新しい D1 の表があります。人のデータを集める表なら、lib/noah-data-inventory.ts の NOAH_DATA_INVENTORY に 1 行足す。そうでなければ、この試験の BEFORE_D1 に足す');
   // 気づける事そのもの
   assert.deepEqual(unlisted(r2Places("put(`noah/voice-notes/v1/${id}.json`)")), [{ store: 'R2', name: 'noah/voice-notes/v1/' }]);
   assert.deepEqual(unlisted(d1Places("sqliteTable('noah_pain_records', {}) sqliteTable(\n  'noah_pain_notes', {})")), [{ store: 'D1', name: 'noah_pain_notes' }]);
+  assert.deepEqual(unlisted(d1Places("sqliteTable('noah_voice_notes', {}) sqliteTable(NAME, {}) sqliteTable('noah_eye_ops', {})")).map(place => place.name),
+    ['noah_voice_notes', '（名前を読み取れない表）'], '今までに無い名前の表も、名前を式で書いた表も、素通りさせない');
 });
 
 void test('運営者だけ: 運営者には行、鍵を持つ人・だれでもない人・閉じている時は、数える前に断る', async () => {
@@ -149,14 +208,121 @@ void test('欄: 台帳の全部の行を描く。運営者でなくなった後�
   assert.match(failed.textContent, /読めませんでした/);
 });
 
-void test('Eye の本体: panel の並びに「データ」があり、最初は隠れていて、出すのは運営者の時だけ', () => {
-  const kit = source('lib/eye/kit.ts');
-  assert.match(kit, /el\('button', '', 'データ'\)/);
-  assert.match(kit, /dataTab\.dataset\.tab = 'dat'; dataTab\.hidden = true/);
-  assert.match(kit, /\$\('\[data-tab="key"\]'\)\.before\(dataTab\)/);
-  assert.match(kit, /function showDataTab\(\) \{ dataTab\.hidden = role !== 'owner'/);
-  assert.match(kit, /dataPane\.hidden = tab !== 'dat' \|\| role !== 'owner'/);
-  assert.match(kit.slice(kit.indexOf('function panel(tab: string)'), kit.indexOf('const closePanel')), /showData\(tab, !same\)/);
-  // 台帳の中身は、ブラウザへ配る file に入れない（型だけを読む）。
+/* ── Eye の本体（lib/eye/kit.ts）を丸ごと動かす。通信の先は、本物の入口（lib/noah-eye-api.ts）と、記憶の中の D1。 ── */
+const EYE_DDL = source('drizzle/0093_noah_eye.sql');
+const SECRET_BUCKET = {
+  [noahHomeSignalKey('2026-12-25')]: { homeOpen: 1234, homeCard: 1, search: 8, searchZero: 2, zeroTopics: {}, query: 'secret-query' },
+  'noah/pain-ledger/v1.json': { records: people(6, { body: 'secret-body' }) },
+  'noah/collection/v1/github.json': { collectedAt: NOW, items: Array.from({ length: 12 }, () => ({ name: 'secret-name', author: 'secret-author' })) },
+};
+async function eye(t, { signedIn = false, keyMode = null, key = '', open = true, publish = true, audience = 'guest' } = {}) {
+  const sql = new DatabaseSync(':memory:'); t.after(() => sql.close()); sql.exec(EYE_DDL);
+  const store = createNoahEyeStore({ db: d1(sql).db });
+  if (keyMode) {
+    key = eyeNewKey();
+    await store.insertKey({ id: '00000000-0000-4000-8000-000000000001', keyHash: await eyeKeyHash(key), label: 'Invited', audience, mode: keyMode, createdBy: 'secret-owner', createdAt: NOW, expiresAt: NOW + 86_400_000, revokedAt: null, lastUsedAt: null });
+  }
+  const world = { signedIn, dataAsked: 0, hold: /** @type {Promise<void> | null} */ (null) };
+  const service = createNoahEyeService({
+    open, store, now: () => NOW, owner: async () => world.signedIn ? { owner: 'secret-owner', name: 'Noelle' } : null,
+    data: () => loadNoahDataView({ now: NOW, db: null, bucket: bucket(SECRET_BUCKET) }),
+  });
+  let waiting = 0;
+  const dom = installEyeDom({ url: 'https://noah.test/eye', fetch: async (path, init) => {
+    const url = new URL(path, 'https://noah.test'), data = url.searchParams.has('data');
+    waiting++;
+    try {
+      if (data) world.dataAsked++;
+      const answer = await service.handle(new Request(url, { method: init.method, headers: init.headers, body: init.body }));
+      if (data && world.hold) { waiting--; try { await world.hold; } finally { waiting++; } } // 答えが遅れて届く時
+      return answer;
+    } finally { waiting--; }
+  } });
+  t.after(() => dom.restore());
+  const kit = startEyeKit({ audience, door: false, path: '/noah', publish, key, navigate() {}, exit() {} });
+  t.after(() => kit.stop());
+  const root = dom.document.querySelector('#eye-host').shadowRoot, $ = text => root.querySelector(text);
+  /** 通信が全部終わって、描き終わるまで待つ。 */
+  const settle = async () => { for (let calm = 0; calm < 10; calm++) { await new Promise(done => setImmediate(done)); if (waiting) calm = 0; } };
+  const press = node => { assert.ok(eyeShown(node), '見えている物だけを押せる'); node.click(); };
+  const tab = () => root.querySelectorAll('#panel [data-tab]').find(node => node.textContent === 'データ');
+  /** 横の欄のうち、見えている物。 */
+  const panes = () => root.querySelectorAll('#panel .pane').filter(eyeShown);
+  /** 隠れている物も入れた、横の欄の全部の文字。 */
+  const everything = () => root.querySelectorAll('.pane').map(node => node.textContent).join('\n');
+  return { world, root, $, settle, press, tab, panes, everything };
+}
+const hasRows = text => NOAH_DATA_INVENTORY.some(item => text.includes(item.item) || text.includes(item.purpose));
+
+void test('Eye の本体: 運営者には「データ」が鍵の欄の前に出て、押すと台帳の全部の行が出る', async t => {
+  const { world, root, $, settle, press, tab, panes, everything } = await eye(t, { signedIn: true });
+  assert.ok(tab(), '押す所がある');
+  assert.equal(tab().hidden, true, '立場が分かるまでは隠れている');
+  await settle();
+  press($('#bChg')); await settle();
+  const order = root.querySelectorAll('#panel [data-tab]').filter(eyeShown), keyTab = $('[data-tab="key"]');
+  assert.ok(order.includes(tab()), '「データ」が出ている');
+  assert.ok(order.includes(keyTab), '鍵の欄も出ている');
+  assert.equal(order.indexOf(tab()), order.indexOf(keyTab) - 1, '「データ」は鍵の欄のすぐ前');
+  assert.equal(world.dataAsked, 0, '押すまでは、台帳を取りに行かない');
+  assert.equal(hasRows(everything()), false);
+
+  press(tab()); await settle();
+  assert.equal(world.dataAsked, 1);
+  assert.equal(tab().getAttribute('aria-pressed'), 'true');
+  assert.equal(panes().length, 1, 'ほかの欄は隠れる');
+  const text = panes()[0].textContent;
+  for (const item of NOAH_DATA_INVENTORY) for (const part of [item.source, item.item, item.purpose, item.expires, ...item.places.map(place => place.name)]) assert.ok(text.includes(part), part);
+  assert.match(text, /1,234 件・最後に入った時: 2026-12-25/);
+  assert.match(text, /12 件・最後に入った時: 2026-12-25 14:00/);
+  assert.doesNotMatch(root.textContent, /secret/, '人の番号・本文・検索した言葉は、Eye のどこにも無い');
+
+  press(keyTab); await settle();
+  assert.equal(panes().length, 1);
+  assert.equal(hasRows(panes()[0].textContent), false, 'ほかの欄を開くと、台帳は見えない');
+});
+
+for (const [who, options, loc] of /** @type {[string, object, boolean][]} */ ([
+  ['訪問者', {}, false], ['すぐ公開の鍵の人', { keyMode: 'publish' }, true], ['承認待ちの鍵の人', { keyMode: 'approval' }, true], ['違う鍵の人', { key: `ek1.${'k'.repeat(43)}` }, false],
+  ['公開の設定が閉じている時の運営者', { signedIn: true, open: false }, false], ['頁に公開の印が無い時の運営者', { signedIn: true, publish: false }, false],
+])) void test(`Eye の本体: ${who}には「データ」が出ず、無理に押しても、台帳を取りに行かず、行も出ない`, async t => {
+  const { world, root, $, settle, press, tab, panes, everything } = await eye(t, options);
+  await settle();
+  assert.equal($('.loc').classList.contains('live'), loc, '立場が、思った通りに読めている');
+  press($('#bChg')); await settle();
+  assert.equal(panes().length, 1, '横の欄は開いている');
+  assert.equal(eyeShown(tab()), false);
+  tab().click(); await settle();
+  assert.equal(eyeShown(tab()), false);
+  assert.equal(panes().length, 0);
+  assert.equal(world.dataAsked, 0);
+  assert.equal(hasRows(everything()), false);
+  assert.doesNotMatch(root.textContent, /secret/);
+});
+
+void test('Eye の本体: 運営者でなくなったら、押す所が隠れ、出ていた行も消える', async t => {
+  const { world, $, settle, press, tab, everything } = await eye(t, { signedIn: true });
+  await settle(); press($('#bChg')); await settle(); press(tab()); await settle();
+  assert.equal(hasRows(everything()), true);
+  world.signedIn = false;
+  press($('[data-tab="chg"]')); await settle(); // 「変更」の欄を開くと、立場を読み直す
+  assert.equal(eyeShown(tab()), false);
+  assert.equal(hasRows(everything()), false, '隠すだけでなく、行そのものを消す');
+});
+
+void test('Eye の本体: 台帳の答えが、運営者でなくなった後に届いても、行を出さない', async t => {
+  const { world, $, settle, press, tab, everything } = await eye(t, { signedIn: true });
+  await settle(); press($('#bChg')); await settle();
+  let release; world.hold = new Promise(done => { release = done; });
+  press(tab()); await settle();
+  assert.equal(world.dataAsked, 1);
+  world.signedIn = false;
+  press($('[data-tab="chg"]')); await settle();
+  assert.equal(eyeShown(tab()), false);
+  release(); await settle();
+  assert.equal(hasRows(everything()), false);
+});
+
+void test('Eye の本体: 台帳の中身は、ブラウザへ配る file に入れない（型だけを読む）', () => {
   assert.doesNotMatch(source('lib/eye/data-panel.ts'), /^import (?!type)/mu);
 });
