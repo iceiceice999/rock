@@ -36,7 +36,7 @@
 │<br>
 ○ 2026-12-08　**入口ページは商品ページを参考に組み立てる**　— 大きい画像と短い説明を使い、見本を順に差し替える。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L96)<br>
 │<br>
-◐ 2026-12-08　**入口のページを Apple の製品ページのような形で作る**　— 要素は 1 個ずつ本人が変える。内容だけ avokado にして、デザインは手本と同じ。会話だけに残っていた決定。下書きと、部品を 1 個ずつ替える道具がある（作業票 380）。手本との照合と、出す事は、まだ。　〔設計書だけ: `design/avokado-entrance/README.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L260)<br>
+◐ 2026-12-08　**入口のページを Apple の製品ページのような形で作る**　— 要素は 1 個ずつ本人が変える。内容だけ avokado にして、デザインは手本と同じ。会話だけに残っていた決定。下書きと、部品を 1 個ずつ替える道具がある（作業票 390）。手本との照合と、出す事は、まだ。　〔設計書だけ: `design/avokado-entrance/README.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L260)<br>
 │<br>
 ◐ 2026-12-06　**共通アカウントメニューからコンテストを外し Eve の末尾へ**　— 「コンテストに参加しませんか？」を Eve ページの最後に置く。　〔設計書だけ: `docs/structure/04-eve-noa-amc-sky.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L319)<br>
 │<br>

@@ -206,8 +206,13 @@ export function outsideLoads(html) {
 }
 
 const そろえる = (t) => t.normalize('NFKC').toLowerCase();
+/** 消した後につながって、また同じ形になる物が残らないよう、変わらなくなるまでくり返す。 */
+export function 残らず替える(text, pattern, to) {
+  for (let before = null; before !== text;) { before = text; text = text.replace(pattern, to); }
+  return text;
+}
 /** 様式・プログラム・注釈・タグを外した、読める字だけ。 */
-const 読める字 = (html) => もどす(html.replace(/<!--[\s\S]*?-->|<(style|script)\b[\s\S]*?<\/\1\s*>/gi, ' ').replace(/<[^>]*>/g, ''));
+const 読める字 = (html) => もどす(残らず替える(残らず替える(html, /<!--[\s\S]*?-->|<(style|script)\b[\s\S]*?<\/\1\s*>/gi, ' '), /<[^>]*>/g, ''));
 const 日付か = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v);
 
 /** 手本の会社の名前と、許していない端末の名前。 */
@@ -379,11 +384,11 @@ export const 動きの印 = {
   M28: [[触る, /\.m \.hl-card:active \.m img[^{}]*\{ transform: scale\([^}]*\}/], [触る, /\.m \.tile\.in:active[^{}]*\{ transform: scale\([^}]*\}/]],
   M29: [/:root:not\(\.m\) \*[^{}]*\{ animation: none !important; transition: none !important; \}/],
 };
-const 注釈を外す = (html) => html.replace(/<!--[\s\S]*?-->/g, '').replace(/<(style|script)\b[\s\S]*?<\/\1\s*>/gi, (b) => b.replace(/\/\*[\s\S]*?\*\//g, ''));
+const 注釈を外す = (html) => 残らず替える(html, /<!--[\s\S]*?-->/g, '').replace(/<(style|script)\b[\s\S]*?<\/\1\s*>/gi, (b) => b.replace(/\/\*[\s\S]*?\*\//g, ''));
 /** ページに印が全部そろっている動きの番号。 */
 function ある動き(html) {
   const code = 注釈を外す(html);
-  const 中 = (at) => [...code.matchAll(new RegExp(at.replace(/[()]/g, '\\$&'), 'g'))].map((m) => 囲みの中(code, m.index)).join('\n');
+  const 中 = (at) => [...code.matchAll(new RegExp(at.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'))].map((m) => 囲みの中(code, m.index)).join('\n');
   const 囲み = { [乗せる]: 中(乗せる), [触る]: 中(触る) };
   const out = new Set(Object.entries(動きの印).filter(([, marks]) => marks.every((m) => (Array.isArray(m) ? m[1].test(囲み[m[0]]) : m.test(code)))).map(([n]) => n));
   // 近くで読む映像は、進む映像の全部に付いていて、2 つの箱にある事。

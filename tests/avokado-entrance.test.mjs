@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import vm from 'node:vm';
-import { inspect, outsideLoads, readSlots, readParts, innerInHtml, mismatches, readmeMark, 決まった文, 載せない文, 書かない言葉, 手本の名前, 端末の名前, 許す言葉, 種類の一覧, 箱の番号, 動きの印, 手本の名前を探す, 住所を探す, 連絡先を探す, 知らないリンク } from '../design/avokado-entrance/check.mjs';
+import { inspect, outsideLoads, readSlots, readParts, innerInHtml, mismatches, readmeMark, 決まった文, 載せない文, 書かない言葉, 手本の名前, 端末の名前, 許す言葉, 種類の一覧, 箱の番号, 動きの印, 手本の名前を探す, 住所を探す, 連絡先を探す, 知らないリンク, 残らず替える } from '../design/avokado-entrance/check.mjs';
 import { setSlot, undoSlot, setLocal, rebuild, checkSlots, checkLocal, statusText, readNames } from '../design/avokado-entrance/slot.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -179,7 +179,7 @@ void test('外の画像・外の書体・外のプログラムが 0。読み込�
 
 void test('決まった 2 つの文が、部品として 1 個ずつある。載せない 1 文と、書かない言葉が無い（R-09）', () => {
   const html = read('index.html');
-  const plain = readParts(html).parts.map((p) => ({ 番号: p.row.番号, 文: html.slice(p.node.tagEnd, p.node.innerEnd).replace(/<[^>]*>/g, '').trim() }));
+  const plain = readParts(html).parts.map((p) => ({ 番号: p.row.番号, 文: 残らず替える(html.slice(p.node.tagEnd, p.node.innerEnd), /<[^>]*>/g, '').trim() }));
   const at = 決まった文.map((w) => plain.filter((p) => p.文 === w).map((p) => p.番号));
   assert.deepEqual(at, [['S-03-5'], ['S-03-1']], '「なぜ」の節にある');
   assert.equal(載せない文.length > 0 && 書かない言葉.length === 2, true);
