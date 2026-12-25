@@ -24,8 +24,11 @@ const FILLER = /できた文章|文章|本文|出力|成果|結果|全体|かつ
 /** 意味が変わる言葉。1 つでもあれば、読まない。 */
 const UNSURE = /または|又は|もしくは|あるいは|ない|以外|\b(?:or|not|except|without)\b/iu;
 
-/** 作れないという短い返事。語が入っていても、できた物ではない。 */
-const REFUSAL = /(?:作れ|作成でき|生成でき|対応でき|お答えでき|お手伝いでき|お応えでき)(?:ません|ない)|\b(?:I|we) (?:can(?:no|['’])t|am unable to|are unable to|'m unable to)\b/iu;
+/**
+ * 断りの短い返事。語が入っていても、できた物ではない。
+ * 正しい断りの文（お断りのメールなど）との見分けは、機械では付かない。だから短い断りの文は、どちらも通さない（安全な側）。
+ */
+const REFUSAL = /できません|できない|作れません|作れない|しかねます|\b(?:unable to|can ?not|can['’]t|could ?not|couldn['’]t)\b/iu;
 const REFUSAL_CHARS = 120;
 
 function words(match: RegExpMatchArray): JevTrialNeed[] {

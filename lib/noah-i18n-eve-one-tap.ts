@@ -40,4 +40,6 @@ export const NOAH_EVE_ONE_TAP_MESSAGES = {
   '自分用 Agent の数が上限に達しているので、作れません。': ['You have reached the maximum number of personal agents, so no more can be built.', '个人 Agent 数量已达上限，无法创建。', '개인용 Agent 수가 상한에 도달해 만들 수 없습니다.', 'Alcanzaste el máximo de agentes personales, así que no se puede crear otro.', 'بلغت الحد الأقصى للوكلاء الشخصيين، لذا لا يمكن إنشاء المزيد.'],
   '試した結果を確かめられませんでした。もう一度試してください。': ['The test result could not be verified. Please test again.', '无法确认测试结果，请再测试一次。', '시험 결과를 확인할 수 없었습니다. 다시 시험해 주세요.', 'No se pudo verificar el resultado de la prueba. Prueba de nuevo.', 'تعذر التحقق من نتيجة الاختبار. اختبر مرة أخرى.'],
   'まだ使えません（試験に通っていません）': ['Not ready to use yet (it has not passed the test)', '还不能使用（未通过测试）', '아직 사용할 수 없습니다(시험을 통과하지 못함)', 'Aún no se puede usar (no ha superado la prueba)', 'غير جاهز للاستخدام بعد (لم يجتز الاختبار)'],
+  '短い断りの文は、今は機械で見分けられないので、通りません。': ['Short refusals cannot be told apart automatically yet, so they do not pass.', '目前无法自动区分简短的拒绝文字，因此不会通过。', '짧은 거절 문구는 아직 자동으로 구분할 수 없어 통과하지 못합니다.', 'Aún no se pueden distinguir automáticamente las negativas breves, así que no se aprueban.', 'لا يمكن بعد التمييز آليًا بين عبارات الرفض القصيرة، لذا لا تجتاز الاختبار.'],
+  '試しに使う': ['Try it out', '试用', '시험 삼아 사용', 'Usar a modo de prueba', 'استخدمه للتجربة'],
 } as const;

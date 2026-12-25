@@ -672,7 +672,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       const result = jevTrialVerdict(work.plan.acceptance, text, tapNeeds.current);
       if (result.verdict === 'pass') {
         // 「試験に通った」の印を付けてから開く。印は、サーバーが結果をもう一度見て付ける。
-        const passed = await buildAgent(work.designId, work.plan, undefined, true, work.jobId);
+        const passed = await markPassed(work.agentId, work.plan, work.jobId);
         if (!tapHere() || stop.signal.aborted) return;
         if (!passed?.id) return haltTap(3, remakes, passed?.error, 'trial');
         setTap({ done: 4, state: 'running', remakes });
@@ -818,7 +818,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     else if (built) setError(built.error?.message ?? '自分用Agentを保存できませんでした。');
   }
   /** 設計の番号から決まる番号で、自分用 Agent を 1 つ作る。同じ番号がもうあれば、今ある物が返る（2 つ作らない）。 */
-  async function buildAgent(designId: string, plan: EveChatPlan, mcpAskId?: string, auto = false, trialJobId?: string): Promise<{ id?: string; error?: Error } | undefined> {
+  async function buildAgent(designId: string, plan: EveChatPlan, mcpAskId?: string, auto = false): Promise<{ id?: string; error?: Error } | undefined> {
     const owner = current.current?.owner;
     if (!owner || sending.current) return;
     sending.current = true; setBusy(true); setBuildingId(designId); setError('');
@@ -833,7 +833,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       const local = isDeviceHost();
       if (localModel && !local) throw Error('指定した端末モデルを使うには、このMacのNoahを開いてください。');
       let deviceBuild;
-      if (!mcpAskId && !trialJobId && local && !isEveCloudBuildModel(buildModel)) {
+      if (!mcpAskId && local && !isEveCloudBuildModel(buildModel)) {
         const saved = await fetch('/api/noah/personal-agents?' + new URLSearchParams({ id }), {
           cache: 'no-store', signal: AbortSignal.timeout(15000),
         });
@@ -858,7 +858,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       if (localModel && !deviceBuild) throw Error('指定した端末モデルでビルドできませんでした。');
       const response = await fetch('/api/noah/personal-agents', {
         method: 'POST', headers,
-        body: JSON.stringify({ id, plan, confirm: true, deviceBuild, buildModel, mcpAskId, runModel, ...(auto ? { oneTap: true } : {}), ...(trialJobId ? { trialJobId } : {}) }), signal: AbortSignal.timeout(65000),
+        body: JSON.stringify({ id, plan, confirm: true, deviceBuild, buildModel, mcpAskId, runModel, ...(auto ? { oneTap: true } : {}) }), signal: AbortSignal.timeout(65000),
       });
       const result = await response.json() as { agent?: { id: string }; ownerScope?: string; error?: string };
       if (!response.ok) throw Object.assign(Error(result.error || '自分用Agentを保存できませんでした。'), { status: response.status });
@@ -866,6 +866,21 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       return { id };
     } catch (err) { return { error: err instanceof Error ? err : undefined }; }
     finally { sending.current = false; setBusy(false); setBuildingId(null); }
+  }
+  /** 作った Agent に「試験に通った」の印を付けてもらう。番号は、作った時の物を使う（その後にモデルを選び直していても、試した Agent は変わらない）。 */
+  async function markPassed(id: string, plan: EveChatPlan, trialJobId?: string): Promise<{ id?: string; error?: Error }> {
+    const owner = current.current?.owner;
+    try {
+      if (!owner || !trialJobId) throw Error('試した結果を確かめられませんでした。もう一度試してください。');
+      const response = await fetch('/api/noah/personal-agents', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: owner },
+        body: JSON.stringify({ id, plan, confirm: true, oneTap: true, trialJobId }), signal: AbortSignal.timeout(25000),
+      });
+      const result = await response.json() as { agent?: { id: string }; ownerScope?: string; error?: string };
+      if (!response.ok) throw Object.assign(Error(result.error || '試した結果を確かめられませんでした。もう一度試してください。'), { status: response.status });
+      if (result.ownerScope !== owner || result.agent?.id !== id) throw Error('保存先を確認できません。画面を読み直してください。');
+      return { id };
+    } catch (err) { return { error: err instanceof Error ? err : undefined }; }
   }
   async function savePlan(plan: EveChatPlan, candidates: EveChatCandidate[]) {
     if (!current.current || sending.current) return;

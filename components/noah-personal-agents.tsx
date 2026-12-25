@@ -55,7 +55,7 @@ export default function NoahPersonalAgents({ id }: { id: string | null }) {
       id={agent.id} name={agent.name} summary={agent.summary} privateAgent
       delivery={{ destination: 'work', example: agent.outcome }}
       facts={[t('本人用')]}
-      action={<a className={detail.primary} href="#noah-personal-use">{t('使う')}</a>}
+      action={<a className={detail.primary} href="#noah-personal-use">{t(agent.trial === 'untested' ? '試しに使う' : '使う')}</a>}
       intro={<section className={styles.postBuild} aria-label={t('Agentの作成後にできること')}>
         {agent.trial === 'untested' && <p data-eve-trial="untested"><strong>{t('まだ使えません（試験に通っていません）')}</strong></p>}
         <p>{t('作成済み')} · {t('実行モデル')} {agent.model?.split('/').at(-1)}</p>

@@ -23,6 +23,7 @@ export default function EveOneTapProgress({ view, disabled, onNext }: { view: Ev
       <strong>{t('まだ使えません')}</strong>
       {view.note && <p>{t(view.note)}</p>}
       {!!view.missing?.length && <ul>{view.missing.map((need, index) => <li key={index}>{t(...eveOneTapNeedText(need))}</li>)}</ul>}
+      {view.missing?.some(need => need.kind === 'refused') && <p>{t('短い断りの文は、今は機械で見分けられないので、通りません。')}</p>}
       {state === 'full' && <p>{t('言葉は残してあります。枠が空いたら押してください。')}</p>}
       {next && <button type="button" className={styles.primary} disabled={disabled} onClick={onNext}>{t(NEXT[next])}</button>}
     </div>}

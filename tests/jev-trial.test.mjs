@@ -40,3 +40,8 @@ void test('300 文字の意地悪な条件でも、50 ミリ秒以内に答え�
     assert.ok(performance.now() - started < 50, text.slice(0, 20));
   }
 });
+void test('短い断りは、頼んだ語が入っていても合格にならない（見直しの 4 つの例）', () => {
+  for (const [text, output] of [['「期限」を含む', '期限が書かれていないので、一覧にできません。'], ['「期限」を含む', '期限を含む一覧を作ることができません。'], ['「期限」を含む', '期限の一覧は、作成いたしかねます。'], ['includes "deadline"', 'Unable to produce the deadline list.'], ['includes "deadline"', 'I couldn’t find a deadline.']])
+    assert.deepEqual(jevTrialVerdict(text, output), { verdict: 'fail', missing: [{ kind: 'refused' }] }, output);
+  assert.equal(verdict('「期限」を含む', '期限: 1月10日。' + '担当は佐藤さん。'.repeat(20) + '会場は予約できません。'), 'pass', '長い成果の中の言葉では落とさない');
+});

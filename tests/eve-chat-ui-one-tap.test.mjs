@@ -20,13 +20,15 @@ const TOKEN = '11111111-1111-4111-8111-111111111111', EXTENSION = 'a'.repeat(32)
 const plan = { name: '期限一覧', summary: '請求書の期限をまとめる', input: '請求書の文。例：A社 1月10日、B社 1月20日', outcome: '期限の一覧', acceptance: '「期限」を含む。10行以内', steps: [{ agentId: null, role: '整理', output: '一覧' }] };
 const ticket = (over = {}) => JSON.stringify({ token: TOKEN, words, expiresAt: now + EVE_MAKE_TTL_MS, ...over });
 
-function setup({ open = true, extensionId = null, search = '?step=create&lang=ja&make=1', session = { [EVE_MAKE_KEY]: ticket() }, chat = [], build = [], trial = ['期限: 1月10日'], saved = [], locale, available = true, down = {}, hold = {}, confirmEvery = false } = {}) {
+function setup({ open = true, extensionId = null, search = '?step=create&lang=ja&make=1', session = { [EVE_MAKE_KEY]: ticket() }, chat = [], build = [], trial = ['期限: 1月10日'], saved = [], locale, available = true, down = {}, hold = {}, confirmEvery = false, device } = {}) {
   const store = new Map(saved.map(c => [c.id, c])), jobs = new Map();
   const next = (list) => (list.length > 1 ? list.shift() : list[0]);
-  const ui = screen({ now, search, storage: session, locale, modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
+  const ui = screen({ now, search, storage: session, locale, hostname: device ? 'localhost' : undefined, modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
     '@/components/eve-one-tap': { useEveOneTap: () => ({ open, extensionId: open ? extensionId : null }) },
     '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({ list: async owner => [...store.values()].filter(c => c.owner === owner), get: async (_owner, id) => store.get(id) ?? null, save: async value => { const row = { ...value, revision: value.revision + 1 }; store.set(value.id, structuredClone(row)); return row; } }) },
   }, fetch({ method, url, body }) {
+    const local = device?.({ method, url, body });
+    if (local) return local;
     if (url.startsWith('/api/noah/eve-chat')) {
       if (method === 'GET') return down.on ? { status: 503, body: {} } : { body: { ownerScope: scope, available } };
       if (confirmEvery && !body.confirm) return { status: 409, body: { confirmationRequired: true } };
@@ -216,7 +218,7 @@ void test('受入 2: 拡張から開いた時は、設定の拡張にだけ番�
 
 void test('足した文は、5 つの言葉に訳がある', () => {
   const needs = [{ kind: 'refused' }, { kind: 'include', word: 'x' }, ...['maxChars', 'minChars', 'maxLines', 'minLines'].map(kind => ({ kind, count: 1 }))].map(need => eveOneTapNeedText(need)[0]);
-  for (const text of [...EVE_ONE_TAP_STEPS, ...needs, EVE_ONE_TAP_BUSY, EVE_ONE_TAP_SAME, EVE_ONE_TAP_FULL, EVE_ONE_TAP_CROWDED, PERSONAL_AGENT_FULL, '出力を直してください。合格条件は変えません。', '合格条件の中身は変えずに、機械で確かめられる形で書いてください。', '言葉を受け取れませんでした。ここに書いてください。', '毎回の確認を選んでいるので、送る前に止めました。下で確かめてください。', '試した結果を確かめられませんでした。もう一度試してください。', 'まだ使えません（試験に通っていません）', 'この Agent を作る', 'この言葉を Eve のクラウドへ送って作ります。', 'まだ使えません', '直して作り直す', '続きから作る', 'もう一度試す']) assert.equal(NOAH_MESSAGES[text]?.length, 5, text);
+  for (const text of [...EVE_ONE_TAP_STEPS, ...needs, EVE_ONE_TAP_BUSY, EVE_ONE_TAP_SAME, EVE_ONE_TAP_FULL, EVE_ONE_TAP_CROWDED, PERSONAL_AGENT_FULL, '出力を直してください。合格条件は変えません。', '合格条件の中身は変えずに、機械で確かめられる形で書いてください。', '言葉を受け取れませんでした。ここに書いてください。', '毎回の確認を選んでいるので、送る前に止めました。下で確かめてください。', '試した結果を確かめられませんでした。もう一度試してください。', 'まだ使えません（試験に通っていません）', '試しに使う', '短い断りの文は、今は機械で見分けられないので、通りません。', 'この Agent を作る', 'この言葉を Eve のクラウドへ送って作ります。', 'まだ使えません', '直して作り直す', '続きから作る', 'もう一度試す']) assert.equal(NOAH_MESSAGES[text]?.length, 5, text);
   assert.equal(eveOneTapSample('メモだけ'), null);
   assert.equal(eveOneTapSample('Notes. Example: Ann owns it'), 'Ann owns it');
 });
@@ -296,4 +298,34 @@ void test('毎回の確認を選んだ人: 承諾は押した 1 回だけ。作�
   await no.page.click('編集に戻る');
   assert.equal(no.chats().length, 2); assert.equal(no.state(), undefined);
   assert.doesNotMatch(no.page.find('textarea').at(-1).props.value, /設計案の書き方/u);
+});
+
+void test('質問に答える間に、この Mac のモデルを選んでも、合格の印まで進む', async () => {
+  const { noahModel } = await import('../lib/noah-model-catalog.mjs');
+  const model = noahModel('qwen3:4b'), local = [];
+  const s = setup({ chat: [{ body: { ownerScope: scope, reply: 'どの請求書ですか？', plan: null, candidates: [] } }, { body: { ownerScope: scope, reply: '案です。', plan, candidates: [] } }],
+    device({ method, url, body }) {
+      if (url.startsWith('/__noah/models/build-agent')) { local.push(body); return { body: { ownerScope: scope, build: { source: 'device', model: model.id, digest: model.digest, instructions: '期限を並べる。' } } }; }
+      if (url.startsWith('/__noah/models')) return { body: { ownerScope: scope, models: [{ id: model.id, digest: model.digest, bytes: 10, license: 'x', sourceAvailable: true, prepared: true, state: 'ready' }] } };
+      if (method === 'GET' && url.startsWith('/api/noah/personal-agents?')) return { status: 404, body: {} };
+    } });
+  await s.page.flush();
+  assert.equal(s.state(), 'ask');
+  await s.page.click('Qwen 3 4B');
+  await s.page.change(s.page.find('textarea').at(-1), '全部');
+  await s.page.submit(s.page.find('form')[0]);
+  assert.equal(local.length, 1, '端末で作るのは 1 回');
+  assert.equal(s.builds()[0].body.buildModel, model.id);
+  assert.equal(s.marks()[0].body.id, s.builds()[0].body.id); assert.equal('buildModel' in s.marks()[0].body, false);
+  assert.equal(s.ui.visits.length, 1);
+});
+void test('止まった後に実行モデルを替えても、試した Agent に印が付く', async () => {
+  const s = setup({ trial: [{ status: 429, body: { error: '枠' } }, '期限: 1月10日'] }); await s.page.flush();
+  assert.equal(s.done(), 3);
+  await s.page.click('試してみる');
+  const select = s.page.find('select').find(node => s.page.text(node).includes('標準（試運転は20B）'));
+  await s.page.change(select, '@cf/openai/gpt-oss-120b');
+  await s.page.click('もう一度試す');
+  assert.equal(s.marks()[0].body.id, s.builds()[0].body.id);
+  assert.deepEqual(s.ui.visits, ['/noah/engineering?personal=' + s.builds()[0].body.id]);
 });
