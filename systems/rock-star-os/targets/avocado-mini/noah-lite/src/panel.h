@@ -1,6 +1,7 @@
 #pragma once
 #include <M5Cardputer.h>
 #include "hold.h"
+#include "taps.h"
 #include "local_focus.h"
 #include "vibrator.h"
 #include "approval.h"
@@ -21,6 +22,7 @@ static auto &speaker = M5Cardputer.Speaker;
 static Frame frame;
 static Mode mode = HOME;
 static Hold hold;
+static Taps taps;
 static uint32_t ping, started, painted;
 static bool wasDown, dirty = true;
 static char message[160];
@@ -395,11 +397,14 @@ static void tick() {
         }
         muteHold = true;
         hold.update(false, millis());
+        taps.update(down, false, millis());
         paint();
         return;
     }
     if (!down) muteHold = false;
     bool fire = hold.update(down && !muteHold, millis());
+    // Five presses take the same way in as the long press. Counted on the home screen only.
+    fire = taps.update(down, mode == HOME && !muteHold && !keys.del, millis()) || fire;
     if (mode == IMAGE && (press || keys.del)) change(HOME);
     else if (mode == TRANSFER && millis()-started > 5000) change(ERROR, "受信時間切れ");
     else if (mode == HOME && fire) {
