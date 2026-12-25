@@ -2,13 +2,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bunshinWorld, DAY, NOW, OTHER, OWNER } from './fixtures/noah/bunshin.mjs';
-import { NOAH_BUNSHIN_LIMITS as L } from '../lib/noah-bunshin.ts';
+import { bunshinWordsDate } from '../lib/noah-bunshin-client.ts';
+import { bunshinPointTime, bunshinSpeakerCount, NOAH_BUNSHIN_LIMITS as L, NOAH_BUNSHIN_POINTS_MARK as MARK } from '../lib/noah-bunshin.ts';
 
 const blue = '見本の箱は青い色にする';
 const red = '見本の箱は赤い色にする';
 const point = (id, quote, extra = {}) => ({ id, date: '2026-12-10', speaker: 'N', kind: '決定', quote, reading: null, replaces: [], chat: 'chat-1', ...extra });
 const give = (points, extra = {}) => ({ action: 'ingest', kind: 'conversation', consent: true, madeAt: NOW, ids: points.map(({ id }) => id), points, ...extra });
 const ref = ({ id, revision }) => ({ id, revision });
+const marks = (w) => w.rows('sources').filter(({ body_sha256 }) => body_sha256 === MARK).map(({ state, body_cipher }) => [state, body_cipher]);
 const live = (w) => w.rows('statements').filter(({ text_cipher }) => text_cipher !== null);
 const texts = (w) => Promise.all(live(w).map((row) => w.cipher.open(OWNER, 'statement:' + row.id, row.text_cipher)));
 const send = async (w, body, status = 200) => {
@@ -20,6 +22,12 @@ async function start(t, options) {
   const w = bunshinWorld(t, options);
   await send(w, { action: 'create', consent: true });
   return w;
+}
+async function fill(w, add, source, count) {
+  for (let i = 0; i < count; i++) {
+    const id = 'f'.repeat(24) + String(i).padStart(12, '0');
+    add.run(id, OWNER, source, await w.cipher.seal(OWNER, 'statement:' + id, '見本の言葉'));
+  }
 }
 const pressAll = (w, me, confirm = me.candidates.filter(({ batch }) => batch)) => send(w, { action: 'statement.batch', confirm: confirm.map(ref), reject: [] });
 
@@ -34,7 +42,8 @@ void test('論点の形（番号・日付・話し手・種類・原文・読み
   assert.equal(await w.cipher.open(OWNER, 'reading:' + first.statement_id, first.reading_cipher), reading);
   const stored = JSON.stringify(['sources', 'statements', 'statement_points'].map((table) => w.rows(table)));
   for (const text of [blue, reading]) assert.ok(!stored.includes(text));
-  assert.equal(w.rows('sources').length, 2);
+  assert.equal(w.rows('sources').filter(({ body_sha256 }) => body_sha256 !== MARK).length, 2);
+  assert.deepEqual(marks(w), [['done', null]]);
   assert.equal((await w.get()).body.me.candidates.find(({ text }) => text === blue).reading, reading);
 });
 
@@ -73,7 +82,7 @@ void test('100 件に対して、1 回押すだけで済む。違う物だけを
 void test('まとめて押せるのは会話の候補だけ。書き起こしと、ほかの人の行が混ざった会話は入らない', async (t) => {
   const extract = (quote) => ({ statements: [{ line: 1, quote, kind: 'decision' }] });
   const w = await start(t, { replies: [extract(blue), extract(red), extract('見本の棚は二段の形にする')] });
-  const ingest = (kind, body) => send(w, { action: 'ingest', kind, body, consent: true });
+  const ingest = (kind, body) => send(w, { action: 'ingest', kind, body, recordedAt: NOW, consent: true });
   await ingest('transcript', blue);
   await ingest('conversation', red + '\n相手: 別の人の見本の文です');
   const { me } = await ingest('conversation', '見本の棚は二段の形にする');
@@ -208,9 +217,10 @@ void test('いっぱいの時は、入る分だけ入れて、入らなかった
   const ids = Array.from({ length: L.statementsPerOwner }, (_, i) => 'p' + i);
   const { id: source } = await send(w, give([point('p0', blue)], { ids })).then(() => w.rows('sources')[0]);
   const add = w.sql.prepare(`INSERT INTO noah_bunshin_statements(id,owner_id,source_id,kind,text_cipher,said_at,state,created_at,updated_at)
-    VALUES (?,?,?,'decision','x',0,'candidate',0,0)`);
-  for (let i = 0; i < L.statementsPerOwner - 2; i++) add.run('f'.repeat(24) + String(i).padStart(12, '0'), OWNER, source);
-  await w.post(give([point('p0', blue), point('p1', red), point('p2', '見本の棚は二段の形にする')], { ids }));
+    VALUES (?,?,?,'decision',?,0,'candidate',0,0)`);
+  await fill(w, add, source, L.statementsPerOwner - 2);
+  const { ingest } = await send(w, give([point('p0', blue), point('p1', red), point('p2', '見本の棚は二段の形にする')], { ids }));
+  assert.deepEqual([ingest.state, ingest.statements, ingest.points], ['done', 1, { added: 1, updated: 0, removed: 0, left: 1 }]);
   assert.deepEqual(w.rows('statement_points').map(({ point_id }) => point_id), ['p0', 'p1']);
 });
 
@@ -227,4 +237,163 @@ void test('話し手が N でない・知らない欄・番号の一覧に無い
   ];
   for (const body of bad) await send(w, body, 400);
   assert.deepEqual(w.rows('statements'), before);
+});
+
+const question = '見本の箱を青い色にしていい？';
+const allow = [{ topic: 'work', reversible: 'yes', covers: 'all', supports: [{ n: 1, quote: blue }], against: [] }, { checks: [{ n: 1, says: 'allow' }] }];
+/** 辞書の言葉から、前に決めた事の OK を返せる所まで開けた本人。 */
+async function answering(t, points) {
+  const w = await start(t, { answerOpen: true });
+  const { inviteCode } = await send(w, { action: 'invite', label: '聞く人' });
+  const pair = (await w.postAs(OTHER, { action: 'accept', code: inviteCode, label: '本人' })).body.pairs[0].id;
+  await send(w, { action: 'settings', revision: (await w.get()).body.me.revision, answerDecided: true });
+  w.sql.prepare("INSERT INTO noah_bunshin_gates(owner_id,topic,decided_open,updated_at) VALUES (?,'work',1,?)").run(OWNER, NOW);
+  await pressAll(w, (await send(w, give(points, { audience: [pair] }))).me);
+  const ask = async (replies = []) => {
+    w.advance(11 * 60_000);
+    w.replies.push(...replies);
+    const reply = await w.postAs(OTHER, { action: 'ask', pairId: pair, topic: 'work', question, undo: null, reversible: false });
+    assert.equal(reply.status, 200, JSON.stringify(reply.body));
+    w.replies.length = 0;
+    const row = w.rows('questions').find(({ id }) => id === reply.body.asked.id);
+    return [row.answer_kind, row.answer_value ?? row.answer_reason];
+  };
+  return { w, pair, ask };
+}
+
+void test('辞書を分けて渡す途中は、直す前の古い文から OK を出さない。続きを渡せば終わる', async (t) => {
+  const { w, pair, ask } = await answering(t, [point('p1', blue)]);
+  assert.deepEqual(await ask(allow), ['decided', 'ok']);
+  const shelf = point('p2', '見本の棚は二段の形にする', { date: '2026-12-11' });
+  const next = { madeAt: NOW + 60_000, ids: ['p2', 'p1'], audience: [pair] };
+  const first = await send(w, give([shelf], next));
+  assert.deepEqual([first.me.reading, first.me.dictionary], [true, { count: 2, waiting: 1, madeAt: NOW + 60_000 }]);
+  await pressAll(w, first.me); // new の言葉が無くなっても、途中のまま。
+  assert.ok(w.rows('statements').every(({ state }) => state === 'active'));
+  // 画面を閉じて、日がたっても、合図が何回来ても、途中のまま。モデルにも渡らず、失敗にもならない。
+  const prompts = w.prompts.length;
+  for (let i = 0; i < 5; i++) { w.advance(DAY / 4); await w.service.tick(); }
+  assert.equal(w.prompts.length, prompts);
+  assert.deepEqual(marks(w).map(([state]) => state), ['pending']);
+  assert.deepEqual(await ask(allow), ['ask', 'reading']);
+  // 初めから渡し直しても、途中で切れれば途中のまま。残りが届いた時に終わる。
+  assert.equal((await send(w, give([shelf], next))).me.dictionary.waiting, 1);
+  const last = await send(w, give([point('p1', red)], next));
+  assert.deepEqual([last.me.reading, last.me.dictionary.waiting, last.ingest.points.updated], [false, 0, 1]);
+  assert.deepEqual(marks(w), [['done', null]]);
+  assert.ok(!(await texts(w)).includes(blue));
+});
+
+void test('最後の回の書き込みが落ちた時も、取り込みの途中のまま残り、前の文から OK を出さない', async (t) => {
+  const { w, pair, ask } = await answering(t, [point('p1', blue)]);
+  const body = give([point('p1', red)], { madeAt: NOW + 1, audience: [pair] });
+  const seal = w.cipher.seal.bind(w.cipher);
+  w.cipher.seal = async (owner, name, value) => {
+    if (value === red) throw new Error('write failed');
+    return seal(owner, name, value);
+  };
+  await send(w, body, 503);
+  w.cipher.seal = seal;
+  assert.deepEqual([await texts(w), (await w.get()).body.me.dictionary.waiting], [[blue], 1]);
+  assert.deepEqual(await ask(allow), ['ask', 'reading']);
+  assert.equal((await send(w, body)).me.reading, false);
+  assert.deepEqual(await texts(w), [red]);
+});
+
+void test('途中の辞書より古いファイルは断る。もっと新しいファイルは、初めから数え直す', async (t) => {
+  const w = await start(t);
+  const two = [point('p1', blue), point('p2', '見本の棚は二段の形にする')];
+  const ids = ['p1', 'p2'];
+  await send(w, give([two[0]], { ids, madeAt: NOW + 1 }));
+  assert.match((await send(w, give([two[1]], { ids }), 409)).error, /古いファイル/u);
+  assert.equal((await send(w, give([two[1]], { ids, madeAt: NOW + 2 }))).me.dictionary.waiting, 1);
+  assert.equal((await send(w, give([two[0]], { ids, madeAt: NOW + 2 }))).me.dictionary.waiting, 0);
+});
+
+void test('番号の一覧を空で渡すと、辞書の言葉が全部外れて、根拠にしない。同じファイルを渡し直せば戻る', async (t) => {
+  const { w, pair, ask } = await answering(t, [point('p1', blue, { reading: '青に決めた' })]);
+  assert.deepEqual(await ask(allow), ['decided', 'ok']);
+  const { madeAt } = (await w.get()).body.me.dictionary;
+  const gone = await send(w, give([], { madeAt }));
+  assert.deepEqual([gone.ingest.points.removed, gone.me.dictionary, gone.me.reading, gone.me.counts.active], [1, { count: 0, waiting: 0, madeAt }, false, 0]);
+  assert.deepEqual([live(w).length, w.rows('statement_points')[0].reading_cipher], [0, null]);
+  assert.deepEqual(await ask(allow), ['ask', 'unknown']);
+  assert.equal((await send(w, give([point('p1', blue)], { madeAt, audience: [pair] }))).me.counts.active, 1);
+});
+
+void test('途中で止まった辞書も、全部外せば、途中でなくなる', async (t) => {
+  const w = await start(t);
+  const { me } = await send(w, give([point('p1', blue)], { ids: ['p1', 'p2'] }));
+  assert.equal(me.dictionary.waiting, 1);
+  const { dictionary, reading } = (await send(w, give([], { madeAt: me.dictionary.madeAt }))).me;
+  assert.deepEqual([dictionary.count, dictionary.waiting, reading], [0, 0, false]);
+});
+
+void test('いっぱいで入らなかった言葉は、前の文も読みも残らない', async (t) => {
+  const w = await start(t);
+  await send(w, give([point('p0', blue, { reading: '青に決めた' })]));
+  // 使わなくなった（場所を取らない）辞書の言葉の文が直り、空きが無い時。
+  w.sql.exec("UPDATE noah_bunshin_statements SET state='superseded'");
+  const add = w.sql.prepare(`INSERT INTO noah_bunshin_statements(id,owner_id,source_id,kind,text_cipher,said_at,state,created_at,updated_at)
+    VALUES (?,?,?,'decision',?,0,'candidate',0,0)`);
+  await fill(w, add, 'e'.repeat(36), L.statementsPerOwner);
+  const { ingest } = await send(w, give([point('p0', red, { reading: '赤に直した' })], { madeAt: NOW + 1 }));
+  assert.deepEqual([ingest.state, ingest.points], ['done', { added: 0, updated: 0, removed: 0, left: 1 }]);
+  const [row] = w.rows('statements');
+  assert.deepEqual([row.state, row.text_cipher, w.rows('statement_points')[0].reading_cipher], ['withdrawn', null, null]);
+});
+
+void test('話し手の印が 2 種類以上ある会話は、まとめて押す物に入らない', async (t) => {
+  assert.deepEqual(['印の無い行', '1: あ\n1：い', '1: あ\n2: い', '１: あ\n1: い', '私: あ\n1: い', '私: あ\n自分: い'].map(bunshinSpeakerCount), [0, 1, 2, 1, 2, 1]);
+  const extract = (quote) => ({ statements: [{ line: 1, quote, kind: 'decision' }] });
+  const w = await start(t, { replies: [extract(blue), extract(red)] });
+  const paste = (body) => send(w, { action: 'ingest', kind: 'conversation', body, recordedAt: NOW, consent: true });
+  await paste(`1: ${blue}\n2: 見本の別の人の文です`);
+  const { me } = await paste(`1: ${red}`);
+  assert.deepEqual(me.candidates.map(({ text, batch }) => [text, batch !== null]), [[red, true], [blue, false]]);
+  const two = me.candidates.find(({ batch }) => !batch);
+  await send(w, { action: 'statement.batch', confirm: [ref(two)], reject: [] }, 409);
+  await send(w, { action: 'statement.set', statementId: two.id, revision: two.revision, op: 'confirm' }); // 1 つずつなら押せる。
+  // 話し手の数の行が無い材料は、分からないので入れない。
+  w.sql.exec('DELETE FROM noah_bunshin_source_speakers');
+  assert.ok((await w.get()).body.me.candidates.every(({ batch }) => batch === null));
+});
+
+void test('辞書が無い人が貼った会話でも、100 件を 1 回で押せる', async (t) => {
+  const w = await start(t);
+  const word = (n) => String.fromCodePoint(...Array.from({ length: 10 }, (_, i) => 0xac00 + n * 10 + i)); // 重ならない偽の文。
+  let me;
+  for (let i = 0; i < 5; i++) {
+    const words = Array.from({ length: 20 }, (_, n) => word(i * 20 + n));
+    w.replies.push({ statements: words.map((quote, n) => ({ line: n + 1, quote, kind: 'decision' })) });
+    ({ me } = await send(w, { action: 'ingest', kind: 'conversation', body: words.join('\n'), recordedAt: NOW - DAY, consent: true }));
+  }
+  assert.equal(me.candidates.length, 100);
+  assert.equal(new Set(me.candidates.map(({ batch }) => batch.day)).size, 1);
+  assert.equal((await pressAll(w, me)).me.counts.active, 100);
+});
+
+void test('会話と書き起こしは、話した日時が無ければ断る。今打った文は、空なら今になる', async (t) => {
+  const w = await start(t);
+  for (const kind of ['conversation', 'transcript']) {
+    assert.match((await send(w, { action: 'ingest', kind, body: '私: ' + blue, consent: true }, 400)).error, /話した日時/u);
+  }
+  await send(w, { action: 'ingest', kind: 'conversation', body: blue, recordedAt: null, consent: true }, 400);
+  assert.equal(w.rows('sources').length, 0);
+  await send(w, { action: 'ingest', kind: 'typed', body: blue, givenKind: 'decision', consent: true });
+  assert.equal(w.rows('statements')[0].said_at, NOW);
+});
+
+void test('辞書の日付は、端末の時間帯が違っても同じ日に見える', () => {
+  const before = process.env.TZ;
+  try {
+    for (const zone of ['UTC', 'Asia/Tokyo', 'America/Los_Angeles', 'Pacific/Kiritimati']) {
+      process.env.TZ = zone;
+      assert.equal(bunshinWordsDate(bunshinPointTime('2026-12-10'), 'ja', NOW), '12/10', zone);
+      assert.equal(bunshinWordsDate(bunshinPointTime('2026-01-01'), 'ja', NOW), '1/1', zone);
+      assert.equal(bunshinWordsDate(bunshinPointTime('2025-12-31'), 'ja', NOW), '2025/12/31', zone);
+    }
+  } finally {
+    if (before === undefined) delete process.env.TZ; else process.env.TZ = before;
+  }
 });

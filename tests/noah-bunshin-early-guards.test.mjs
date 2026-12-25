@@ -47,7 +47,7 @@ async function ask(w, pairId, input = {}, covers = 'part') {
 async function fill(w, total) {
   const seed = w.rows('statements')[0], columns = Object.keys(seed);
   const live = w.rows('statements').filter(({ state }) => ['candidate', 'new', 'active', 'held'].includes(state)).length;
-  const add = w.sql.prepare(`INSERT INTO noah_bunshin_statements (${columns}) VALUES (${columns.map(() => '?')})`);
+  const add = w.sql.prepare(`INSERT INTO noah_bunshin_statements (${String(columns)}) VALUES (${String(columns.map(() => '?'))})`);
   for (let i = live; i < total; i++) {
     const row = { ...seed, id: '11111111-0000-4000-9000-' + String(i).padStart(12, '0'), state: 'candidate', said_at: seed.said_at - 1 };
     row.text_cipher = await w.cipher.seal(OWNER, 'statement:' + row.id, '見本の言葉 ' + i);
@@ -105,7 +105,7 @@ void test('an empty source above the limit still finishes', async (t) => {
   const w = world(t);
   await prepare(w);
   await fill(w, NOAH_BUNSHIN_LIMITS.statementsPerOwner - 1);
-  await post(w, OWNER, { action: 'ingest', kind: 'transcript', body: '相手: 見本の箱は青い色にする', consent: true });
+  await post(w, OWNER, { action: 'ingest', kind: 'transcript', body: '相手: 見本の箱は青い色にする', recordedAt: w.now(), consent: true });
   w.sql.prepare("UPDATE noah_bunshin_sources SET state='pending',processed_at=NULL,body_cipher=? WHERE id=?")
     .run(await w.cipher.seal(OWNER, 'source:' + w.rows('sources').at(-1).id, { lines: [], typed: null }), w.rows('sources').at(-1).id);
   await fill(w, NOAH_BUNSHIN_LIMITS.statementsPerOwner + 1);
@@ -135,8 +135,10 @@ void test('an automatically closed topic cannot be opened early after panic or c
 void test('two real misses on the rate path keep the topic out of the early path after panic', async (t) => {
   const w = world(t);
   const pair = await prepare(w, 'rate');
-  for (const text of [question, '一覧の見出しは短い方で確定しますか？']) {
-    const row = await ask(w, pair, { question: text });
+  // 取り消した後の似た質問は、新しい「だめ」が勝って仮の OK にならないので、2 件とも先に出してから取り消す。
+  const rows = [];
+  for (const text of [question, '一覧の見出しは短い方で確定しますか？']) rows.push(await ask(w, pair, { question: text }));
+  for (const row of rows) {
     assert.equal(row.state, 'provisional');
     w.replies.push({ relations: [{ new: 1, old: 1, relation: 'unrelated' }] });
     await post(w, OWNER, { action: 'verdict', questionId: row.id, revision: row.revision, verdict: 'no' });

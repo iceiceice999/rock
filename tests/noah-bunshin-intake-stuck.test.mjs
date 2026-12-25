@@ -17,7 +17,7 @@ async function post(w, actor, payload) {
 }
 const create = (w, actor = OWNER) => post(w, actor, { action: 'create', consent: true });
 const typed = (w, body, actor = OWNER) => post(w, actor, { action: 'ingest', kind: 'typed', body, givenKind: 'decision', recordedAt: NOW, consent: true });
-const transcript = (w, body, actor = OWNER) => post(w, actor, { action: 'ingest', kind: 'transcript', body, consent: true });
+const transcript = (w, body, actor = OWNER) => post(w, actor, { action: 'ingest', kind: 'transcript', body, recordedAt: NOW, consent: true });
 const calls = (w) => w.rows('model_days').reduce((sum, row) => sum + row.calls, 0);
 const states = (w, owner = OWNER) => w.rows('statements').filter(({ owner_id }) => owner_id === owner).map(({ state }) => state);
 const changes = (w) => w.sql.prepare('SELECT total_changes() AS n').get().n;

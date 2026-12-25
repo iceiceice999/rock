@@ -40,6 +40,7 @@ type OwnerView = {
   check: { id: string; kind: 'aging' | 'conflict'; text: string; saidAt: number; otherText: string | null; otherSaidAt: number | null; revision: number } | null;
   lag: { count: number; medianMs: number | null; p95Ms: number | null };
   rates: { topic: BunshinTopic; decided: RateView; provisional: RateView; overAsk: number }[];
+  dictionary?: { count: number; waiting: number; madeAt: number };
   wordsUntil?: number | null; waiting: WaitingQuestion[]; lastSource?: SourceResult | null;
 };
 export type BunshinView = {
@@ -143,11 +144,16 @@ export function useBunshin() {
   return { view, pending, error, send };
 }
 
-/** 「12/23」の形。今年でない日は、年も出す。 */
+/** 言った日。辞書の日付は日本時間の 0 時なので、端末の時間帯に関係なく、日本の日付で出す。 */
+export function bunshinSaidDate(value: number, locale: string) {
+  return new Date(value).toLocaleDateString(locale, { timeZone: 'Asia/Tokyo' });
+}
+
+/** 「12/23」の形。今年でない日は、年も出す。日付と年は、日本の日付で見る。 */
 export function bunshinWordsDate(value: number, locale: string, now = Date.now()) {
-  const date = new Date(value);
-  return date.toLocaleDateString(locale, { month: 'numeric', day: 'numeric',
-    ...(date.getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' }) });
+  const year = (time: number) => new Date(time).toLocaleDateString('en', { timeZone: 'Asia/Tokyo', year: 'numeric' });
+  return new Date(value).toLocaleDateString(locale, { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric',
+    ...(year(value) === year(now) ? {} : { year: 'numeric' }) });
 }
 
 export const bunshinTopicLabel: Record<BunshinTopic, string> = {

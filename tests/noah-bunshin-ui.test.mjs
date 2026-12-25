@@ -61,10 +61,41 @@ void test('mixed material sends the selected pair and clears only after success'
   await page.change(byLabel(page, '話した事・決めた事を、ここに貼るか書いてください', 'textarea'), '私: 一覧の見出しは短くする');
   await check(page, '見本の相手');
   await check(page, 'この録音・会話は、入っている人の同意がある物です。');
+  assert.ok(btn(page, '分身に渡す').props.disabled); // 話した日時を入れるまで、渡せない。
+  await page.change(byLabel(page, '話した日時（必ず入れてください）', 'input'), '2026-12-20T10:00');
   await page.press(btn(page, '分身に渡す'));
   assert.deepEqual(sent(ui), [{ action: 'ingest', kind: 'transcript', onlyOwner: false, body: '私: 一覧の見出しは短くする',
-    audience: [id], consent: true }]);
+    recordedAt: new Date('2026-12-20T10:00').getTime(), audience: [id], consent: true }]);
   assert.equal(byLabel(page, '話した事・決めた事を、ここに貼るか書いてください', 'textarea').props.value, '');
+});
+
+void test('a chat export is sent as a conversation and also needs the time it was said', async () => {
+  const mock = settingsView();
+  const { ui, page } = await mount(settings, { body: mock }, { ...mock, ingest: { state: 'done', statements: 1, droppedLines: 0 } });
+  assert.ok(byLabel(page, '話した日時（空なら今）', 'input')); // 自分で書いた文は、空なら今。
+  await page.press(btn(page, '私と AI の会話の書き出し'));
+  await page.change(byLabel(page, '話した事・決めた事を、ここに貼るか書いてください', 'textarea'), '一覧の見出しは短くする');
+  await check(page, 'この録音・会話は、入っている人の同意がある物です。');
+  assert.ok(btn(page, '分身に渡す').props.disabled);
+  await page.change(byLabel(page, '話した日時（必ず入れてください）', 'input'), '2026-12-20T10:00');
+  await page.press(btn(page, '分身に渡す'));
+  assert.deepEqual(sent(ui), [{ action: 'ingest', kind: 'conversation', onlyOwner: false, body: '一覧の見出しは短くする',
+    recordedAt: new Date('2026-12-20T10:00').getTime(), audience: [], consent: true }]);
+});
+
+void test('all dictionary words are removed after one confirmation, and an unfinished intake shows only its count', async () => {
+  const { page: none } = await mount(settings, { body: settingsView({ dictionary: { count: 0, waiting: 0, madeAt: 0 } }) });
+  assert.equal(btn(none, '辞書から来た言葉を全部外す'), undefined);
+  const mock = settingsView({ dictionary: { count: 3, waiting: 2, madeAt: 7 } });
+  const { ui, page } = await mount(settings, { body: mock }, { ...settingsView({ dictionary: { count: 0, waiting: 0, madeAt: 7 } }),
+    ingest: { state: 'done', statements: 0, droppedLines: 0, points: { added: 0, updated: 0, removed: 3, left: 0 } } });
+  assert.match(page.text(), /辞書の取り込みが途中です。あと 2 個です。/);
+  await page.press(btn(page, '辞書から来た言葉を全部外す'));
+  assert.deepEqual(sent(ui), []);
+  await page.press(btn(page, '全部外す'));
+  assert.deepEqual(sent(ui), [{ action: 'ingest', kind: 'conversation', madeAt: 7, ids: [], points: [], consent: true }]);
+  assert.match(page.text(), /全部外しました（3 個）/);
+  assert.doesNotMatch(page.text(), /取り込みが途中です/);
 });
 
 void test('a failed ingest receipt keeps the material so the owner can retry', async () => {

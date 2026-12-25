@@ -88,7 +88,7 @@ void test('a timeout that lands before or in the middle of the revocation cannot
     const timeout = async () => { await w.service.tick(); settled = stored(w, row).state; };
     if (middle) {
       // 取り消しが行を読んだ後、書く前に、時間切れを確定させる。
-      const { seal } = w.cipher;
+      const seal = w.cipher.seal.bind(w.cipher);
       w.cipher.seal = async (owner, name, value) => {
         if (name === 'note:' + row.id && !settled) await timeout();
         return seal(owner, name, value);
@@ -125,7 +125,7 @@ void test('pressing revoke twice changes the record and notifies the asker only 
     if (expired) w.advance(DAY);
     const before = w.rows('owners')[0].revision;
     const replies = together ? await Promise.all([verdict(w, row), verdict(w, row)]) : [await verdict(w, row), await verdict(w, row)];
-    assert.deepEqual(replies.map(({ status }) => status).sort(), [200, 409], message);
+    assert.deepEqual(replies.map(({ status }) => status).sort((a, b) => a - b), [200, 409], message);
     await assertRevokedOnce(w, row, message);
     assert.equal(w.rows('owners')[0].revision, before + 1, message);
     // 新しい画面からもう 1 回押しても、変わらない。

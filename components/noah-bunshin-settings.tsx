@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { bunshinBatches, bunshinFreshnessLabel, bunshinKindLabel, bunshinTopicLabel, bunshinWordsDate, readBunshinPoints, useBunshin, type BunshinPairView, type CandidateView } from '@/lib/noah-bunshin-client';
+import { bunshinBatches, bunshinFreshnessLabel, bunshinKindLabel, bunshinSaidDate, bunshinTopicLabel, bunshinWordsDate, readBunshinPoints, useBunshin, type BunshinPairView, type CandidateView } from '@/lib/noah-bunshin-client';
 import { bunshinCanOpen, bunshinProvisionalTopics, NOAH_BUNSHIN_LIMITS, type BunshinStatementKind } from '@/lib/noah-bunshin';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-bunshin-settings.module.css';
@@ -12,6 +12,14 @@ const instructions = [
   '相手は、質問を何回もして、あなたの考えを探れるかもしれません。あなたは、来た質問を全部見られます。',
 ];
 const description = '分身は、あなたが前に話した言葉だけを根拠にして、あなたが招いた人の「進めていい？」に答えます。分身の返事は、あなたの承認ではありません。';
+// 材料の種類。まとめて確かめられるのは chat だけ（ほかの人の声が入った物は、1 つずつ）。
+const materials = {
+  own: { label: '私が書いた・私だけが話した', kind: 'typed', help: '' },
+  chat: { label: '私と AI の会話の書き出し', kind: 'conversation',
+    help: 'AI の返事は外して、あなたの行だけを貼ってください。印の無い行は、候補にして、あなたにまとめて確かめます。「名前:」や、2 種類以上の番号（「1:」「2:」）で始まる行がある時は、1 つずつ確かめます。' },
+  mixed: { label: 'ほかの人の声も入っている', kind: 'transcript',
+    help: 'あなたの行の頭に「私:」を付けてください。「名前:」で始まる行は、ほかの人の行として捨てます。印の無い行は、候補にして、あなたに 1 つずつ確かめます。' },
+} as const;
 const statusMessage = {
   pending: '読んでいます。少し後で、もう一度開いてください。', done: '{n} 個の言葉を取り込みました。',
   failed: '取り込めませんでした。もう一度渡してください。', empty: '決めた言葉が見つかりませんでした。', duplicate: 'この材料は、もう渡してあります。',
@@ -66,7 +74,7 @@ export default function NoahBunshinSettings() {
   const [invite, setInvite] = useState<{ code: string; expiresAt: number } | null>(null);
   const [code, setCode] = useState('');
   const [pairLabel, setPairLabel] = useState('');
-  const [method, setMethod] = useState<'own' | 'mixed'>('own');
+  const [method, setMethod] = useState<keyof typeof materials>('own');
   const [text, setText] = useState('');
   const [recorded, setRecorded] = useState('');
   const [given, setGiven] = useState(false);
@@ -76,16 +84,19 @@ export default function NoahBunshinSettings() {
   const [status, setStatus] = useState<{ key: string; count: number; dropped: number } | null>(null);
   const [words, setWords] = useState<Record<string, unknown>[] | null>(null);
   const [wordsStatus, setWordsStatus] = useState<{ key: string; counts: Record<string, number> } | null>(null);
+  const [confirmDetach, setConfirmDetach] = useState(false);
   const [confirmPanic, setConfirmPanic] = useState(false);
   if (!view) return null;
   const { me, limits, pairs } = view;
   const owned = pairs.filter((row) => row.side === 'owner');
   const active = owned.filter((row) => row.state === 'active');
-  const formattedDate = (value: number) => new Date(value).toLocaleDateString(locale);
+  const formattedDate = (value: number) => bunshinSaidDate(value, locale);
   const timestamp = (value: number) => new Date(value).toLocaleString(locale);
   const formatNumber = (value: number | null) => value === null ? '—' : value.toLocaleString(locale);
   const canSpecify = method === 'own' && Array.from(text.trim()).length >= 8 && Array.from(text.trim()).length <= 300;
   const chosen = audience.filter((id) => active.some((pair) => pair.id === id));
+  const needsDate = method !== 'own' && !recorded;
+  const dictionary = me?.dictionary;
   const disabled = pending || me?.state === 'frozen';
   const earlyGates = me?.gates?.filter((gate) => gate.earlyAvailable) ?? [];
   const last = me?.lastSource;
@@ -108,7 +119,7 @@ export default function NoahBunshinSettings() {
   }
 
   async function give() {
-    const result = await send({ action: 'ingest', kind: method === 'own' ? 'typed' : 'transcript', onlyOwner: method === 'own',
+    const result = await send({ action: 'ingest', kind: materials[method].kind, onlyOwner: method === 'own',
       body: text, ...(canSpecify && given ? { givenKind: kind } : {}), ...(recorded ? { recordedAt: new Date(recorded).getTime() } : {}),
       audience: chosen, consent: true });
     if (!result?.ingest) return;
@@ -139,6 +150,14 @@ export default function NoahBunshinSettings() {
     setWords(null);
     setMaterialConsent(false);
     setWordsStatus({ key: '辞書に合わせました。足した {added}・直した {updated}・使わなくした {removed}・いっぱいで入らなかった {left}', counts });
+  }
+
+  // 番号の一覧を空で渡すと、入口は、辞書から来た言葉を全部使わなくする。時刻は、最後に渡した辞書の物を使う（端末の時計に頼らない）。
+  async function detachWords() {
+    const points = (await send({ action: 'ingest', kind: 'conversation', madeAt: dictionary?.madeAt ?? 0, ids: [], points: [], consent: true }))?.ingest?.points;
+    if (!points) return;
+    setConfirmDetach(false);
+    setWordsStatus({ key: '辞書から来た言葉を、全部外しました（{removed} 個）。', counts: { removed: points.removed } });
   }
 
   const connectFields = <div className={styles.fields}>
@@ -205,12 +224,12 @@ export default function NoahBunshinSettings() {
       <div className={styles.section}>
         <h3>{t('今の考えを渡す')}</h3>
         <p>{t('自動ではつながりません。あなたがここに渡した言葉だけが入ります。')}</p>
-        <div className={styles.actions}>{([['own', '私が書いた・私だけが話した'], ['mixed', 'ほかの人の声も入っている']] as const).map(([mode, label]) =>
-          <button key={mode} type="button" disabled={disabled} aria-pressed={method === mode} onClick={() => { setMethod(mode); setGiven(false); }}>{t(label)}</button>)}</div>
-        {method === 'mixed' && <p>{t('あなたの行の頭に「私:」を付けてください。「名前:」で始まる行は、ほかの人の行として捨てます。印の無い行は、候補にして、あなたに 1 つずつ確かめます。')}</p>}
+        <div className={styles.actions}>{(Object.keys(materials) as (keyof typeof materials)[]).map((mode) =>
+          <button key={mode} type="button" disabled={disabled} aria-pressed={method === mode} onClick={() => { setMethod(mode); setGiven(false); }}>{t(materials[mode].label)}</button>)}</div>
+        {materials[method].help && <p>{t(materials[method].help)}</p>}
         <div className={styles.fields}>
           <label>{t('話した事・決めた事を、ここに貼るか書いてください')}<textarea value={text} maxLength={limits.sourceChars} onChange={(event) => setText(event.target.value)} /></label>
-          <label>{t('話した日時（空なら今）')}<input type="datetime-local" value={recorded} onChange={(event) => setRecorded(event.target.value)} /></label>
+          <label>{t(method === 'own' ? '話した日時（空なら今）' : '話した日時（必ず入れてください）')}<input type="datetime-local" required={method !== 'own'} value={recorded} onChange={(event) => setRecorded(event.target.value)} /></label>
           {method === 'own' && <label className={styles.check}><input type="checkbox" checked={given && canSpecify} disabled={!canSpecify}
             onChange={(event) => setGiven(event.target.checked)} />{t('この文を、そのまま 1 つの言葉として入れる')}</label>}
           {given && canSpecify && <label>{t('決めた事／止める事／好みや考え')}<select value={kind}
@@ -223,12 +242,21 @@ export default function NoahBunshinSettings() {
           </fieldset>
           <label className={styles.check}><input type="checkbox" checked={materialConsent} onChange={(event) => setMaterialConsent(event.target.checked)} />
             {t('この録音・会話は、入っている人の同意がある物です。')}</label>
-          <button type="button" disabled={disabled || !text.trim() || !materialConsent} onClick={() => void give()}>{t('分身に渡す')}</button>
+          <button type="button" disabled={disabled || !text.trim() || needsDate || !materialConsent} onClick={() => void give()}>{t('分身に渡す')}</button>
+          {!!dictionary?.waiting && <p data-bunshin-dictionary-waiting="">{t('辞書の取り込みが途中です。あと {n} 個です。終わるまで、分身は OK を返さずに、あなたに聞きます。同じファイルをもう一度渡すと、終わります。', { n: formatNumber(dictionary.waiting) })}</p>}
           <details><summary>{t('発言の辞書のファイルを渡す')}</summary><div className={styles.fields}>
             <p>{t('辞書を直したら、作り直したファイルを渡してください。直した言葉は直り、辞書に無くなった言葉は使わなくなります。')}</p>
             <label>{t('辞書から作ったファイル')}<input type="file" accept="application/json,.json" disabled={disabled}
               onChange={(event) => void readWords(event.target.files?.[0])} /></label>
             <button type="button" disabled={disabled || !words || !materialConsent} onClick={() => void giveWords()}>{t('辞書のファイルを分身に渡す')}</button>
+            {!!(dictionary?.count || dictionary?.waiting) && <button type="button" disabled={disabled} onClick={() => setConfirmDetach(true)}>{t('辞書から来た言葉を全部外す')}</button>}
+            {confirmDetach && <fieldset className={styles.fields} aria-label={t('辞書から来た言葉を全部外す')}>
+              <p>{t('辞書から来た言葉を、全部使わなくします。辞書そのものは変わりません。もう一度使うには、辞書のファイルを渡し直します。')}</p>
+              <div className={styles.actions}>
+                <button type="button" disabled={disabled} onClick={() => void detachWords()}>{t('全部外す')}</button>
+                <button type="button" disabled={pending} onClick={() => setConfirmDetach(false)}>{t('やめる')}</button>
+              </div>
+            </fieldset>}
             <div aria-live="polite">{wordsStatus && <p>{t(wordsStatus.key, Object.fromEntries(
               Object.entries(wordsStatus.counts).map(([name, value]) => [name, formatNumber(value)])))}</p>}</div>
           </div></details>

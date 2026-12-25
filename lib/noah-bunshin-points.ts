@@ -4,7 +4,7 @@ import { sha256Hex } from './noah-connect-requirements.ts';
 import type { NoahSnsCipher } from './noah-sns-accounts.ts';
 import type { BunshinOwner, BunshinPointRow, BunshinPut, BunshinStatement, NoahBunshinStore } from './noah-bunshin-store.ts';
 import {
-  bunshinOverlap, bunshinPointAllowed, bunshinPointKinds, bunshinPointTime, bunshinPrivate, NOAH_BUNSHIN_LIMITS as L, NOAH_BUNSHIN_POINTS as P,
+  bunshinOverlap, bunshinPointAllowed, bunshinPointKinds, bunshinPointTime, bunshinPrivate, NOAH_BUNSHIN_LIMITS as L, NOAH_BUNSHIN_POINTS as P, NOAH_BUNSHIN_POINTS_MARK as MARK,
   type BunshinPoint,
 } from './noah-bunshin.ts';
 
@@ -30,6 +30,8 @@ function readPoint(value: unknown, ids: Set<string>, now: number): BunshinPoint 
   return { ...row as BunshinPoint, saidAt };
 }
 
+type Intake = { madeAt: number; arrived: string[]; waiting: number };
+
 export function createBunshinPoints(deps: { store: NoahBunshinStore; cipher: NoahSnsCipher; uuid: () => string }) {
   const { store, cipher, uuid } = deps;
   const readingAad = (id: string) => 'reading:' + id;
@@ -37,6 +39,23 @@ export function createBunshinPoints(deps: { store: NoahBunshinStore; cipher: Noa
     ? cipher.open<string>(row.owner_id, 'statement:' + row.id, row.text_cipher) : Promise.resolve('');
   const readingOf = (row: BunshinPointRow | undefined) => row?.reading_cipher
     ? cipher.open<string>(row.owner_id, readingAad(row.statement_id), row.reading_cipher) : Promise.resolve(null);
+
+  // 「取り込みの途中」の印。ids の全部が届くまで pending の材料を 1 行置くので、判定の側は OK を返さずに本人に聞く（R-noah-proxy-11）。
+  async function intake(owner: string) {
+    const row = await store.matchingSource(owner, MARK);
+    return { row, value: row?.body_cipher ? await cipher.open<Intake>(owner, 'source:' + row.id, row.body_cipher) : null };
+  }
+  async function intakeFields(owner: string, id: string, madeAt: number, ids: string[], arrived: string[], now: number) {
+    const waiting = ids.length - arrived.length;
+    return waiting ? { state: 'pending', processed_at: null, body_cipher: await cipher.seal(owner, 'source:' + id, { madeAt, arrived, waiting } satisfies Intake) }
+      : { state: 'done', processed_at: now, body_cipher: null };
+  }
+
+  /** 画面に出す、写しの様子。件数と、最後に渡した辞書の時刻だけ。 */
+  async function status(owner: string) {
+    const [{ value }, rows, count] = await Promise.all([intake(owner), store.points(owner), store.pointCount(owner)]);
+    return { count, waiting: value?.waiting ?? 0, madeAt: Math.max(value?.madeAt ?? 0, ...rows.map((row) => row.made_at)) };
+  }
 
   /** 渡された論点に、写しを合わせる。ids は、今の辞書から渡す番号の全部。ids に無い番号は、写しでも使わなくなる。 */
   async function sync(settings: BunshinOwner, input: Record<string, unknown>, audience: string, now: number) {
@@ -48,11 +67,20 @@ export function createBunshinPoints(deps: { store: NoahBunshinStore; cipher: Noa
     const given = points.map((point) => readPoint(point, allowed, now));
     if (new Set(given.map(({ id }) => id)).size !== given.length) return wrong();
 
-    const removed = await store.keepPoints(owner, settings.revision, ids, madeAt, now);
-    if (removed === null) {
-      return (await store.points(owner)).some((row) => row.made_at > madeAt)
-        ? fail('前に渡した辞書より古いファイルです。道具を流し直してください。', 409) : changed();
-    }
+    const older = () => fail('前に渡した辞書より古いファイルです。道具を流し直してください。', 409);
+    const { row: mark, value: prior } = await intake(owner);
+    if (prior && prior.madeAt > madeAt) return older();
+    // 今回の分は、書き終わるまで届いた事にしない。途中で落ちても、印は残る。
+    const givenIds = new Set(given.map(({ id }) => id));
+    const arrived = prior?.madeAt === madeAt ? prior.arrived.filter((id) => allowed.has(id) && !givenIds.has(id)) : [];
+    const markId = mark?.id ?? uuid();
+    const started = await intakeFields(owner, markId, madeAt, ids, arrived, now);
+    const markWhere = { id: markId, owner_id: owner };
+    const removed = await store.keepPoints(owner, settings.revision, ids, madeAt, now, mark
+      ? { table: 'sources', where: markWhere, fields: { ...started, received_at: now } }
+      : { table: 'sources', fields: { ...started, id: markId, owner_id: owner, kind: 'conversation', body_sha256: MARK, consent: 1, recorded_at: now, received_at: now } },
+    mark && { ...markWhere, body_cipher: mark.body_cipher });
+    if (removed === null) return (await store.points(owner)).some((row) => row.made_at > madeAt) ? older() : changed();
     const known = new Map((await store.points(owner)).map((row) => [row.point_id, row]));
     const puts: BunshinPut[] = [];
     const guards: NonNullable<Parameters<typeof store.atomic>[1]> = [{ table: 'owners', where: { owner_id: owner, revision: settings.revision } }];
@@ -92,7 +120,8 @@ export function createBunshinPoints(deps: { store: NoahBunshinStore; cipher: Noa
       const needsRoom = !before || !live.has(before.state);
       if (needsRoom && !room) {
         left++;
-        // 入らなくても、前の文は残さない。
+        // 入らなくても、前の文と読みは残さない。
+        if (row?.reading_cipher) puts.push({ table: 'statement_points', where: { statement_id: row.statement_id, owner_id: owner }, fields: { reading_cipher: null, updated_at: now } });
         if (before?.text_cipher) {
           guards.push({ table: 'statements', where: { id: before.id, owner_id: owner, revision: before.revision } });
           puts.push({ table: 'statements', where: { id: before.id, owner_id: owner }, fields: {
@@ -130,6 +159,11 @@ export function createBunshinPoints(deps: { store: NoahBunshinStore; cipher: Noa
         ? { table: 'sources', fields: { ...receipt, id: source.id, owner_id: owner, kind: 'conversation', body_sha256: hash, audience, consent: 1, recorded_at: now } }
         : { table: 'sources', where: { id: source.id, owner_id: owner, statements: source.statements }, fields: receipt });
     }
+    if (given.length) {
+      const where = { ...markWhere, body_cipher: started.body_cipher };
+      guards.push({ table: 'sources', where });
+      puts.push({ table: 'sources', where, fields: await intakeFields(owner, markId, madeAt, ids, [...arrived, ...givenIds], now) });
+    }
     if (puts.length && !await store.atomic(puts, guards, store.remaining(owner, size))) return changed();
     return { state: 'done' as const, statements: added, droppedLines: 0, points: { added, updated, removed, left } };
   }
@@ -159,5 +193,5 @@ export function createBunshinPoints(deps: { store: NoahBunshinStore; cipher: Noa
     if (!await store.settleCandidates(settings.owner_id, settings.revision, confirm, reject, now)) return changed();
   }
 
-  return { sync, activate, settle, readingOf };
+  return { sync, status, activate, settle, readingOf };
 }

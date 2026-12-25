@@ -5028,6 +5028,14 @@ export const noahBunshinStatementPoints = sqliteTable('noah_bunshin_statement_po
   check('noah_bunshin_statement_points_rule_8', sql`made_at >= 0`),
 ]);
 
+export const noahBunshinSourceSpeakers = sqliteTable('noah_bunshin_source_speakers', {
+  sourceId: text('source_id').primaryKey().notNull(),
+  speakers: integer('speakers').notNull(),
+}, () => [
+  check('noah_bunshin_source_speakers_rule_1', sql`length(source_id) = 36`),
+  check('noah_bunshin_source_speakers_rule_2', sql`speakers >= 0`),
+]);
+
 // 入ったお金の出どころ（定期便の入金の元）と、「最初の入金」の証拠（売り場を問わない）。DDL は drizzle/0102_noah_income_evidence.sql。
 export const noahTeikibinEntryOrigins = sqliteTable('noah_teikibin_entry_origins', {
   entryId: text('entry_id').primaryKey().notNull().references(() => noahTeikibinEntries.id),

@@ -18,7 +18,7 @@ async function post(w, payload) {
   return result.body;
 }
 const typed = (w, pairId, body = statement) => post(w, { action: 'ingest', kind: 'typed', body, givenKind: 'decision', audience: [pairId], consent: true });
-const transcript = (body) => ({ action: 'ingest', kind: 'transcript', body, consent: true });
+const transcript = (body, recordedAt = NOW) => ({ action: 'ingest', kind: 'transcript', body, recordedAt, consent: true });
 
 /** 段階 2 まで開いた組。枠さえあれば、分身は OK を返せる。 */
 async function prepare(w) {
@@ -135,7 +135,7 @@ void test('比べ直しの途中で枠が切れた言葉は、次の日の tick 
   await post(w, { action: 'create', consent: true });
   await post(w, { action: 'ingest', kind: 'typed', body: statement, givenKind: 'decision', consent: true });
   w.advance(1000);
-  await post(w, transcript('私: 一覧の見出しは長い方にする'));
+  await post(w, transcript('私: 一覧の見出しは長い方にする', w.now()));
   assert.deepEqual(w.rows('statements').map(({ state }) => state), ['active', 'new']);
   w.advance(DAY);
   await w.service.tick();

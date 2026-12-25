@@ -52,3 +52,10 @@ CREATE TABLE IF NOT EXISTS noah_bunshin_statement_points (
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS noah_bunshin_statement_points_point ON noah_bunshin_statement_points(owner_id, point_id);
+--> statement-breakpoint
+-- 貼った会話の中の、話し手の種類の数（W-3）。行の頭の印（本人の印と、「1:」「2:」の番号）で数える。会話の材料 1 つに 1 行。
+-- 2 以上の材料と、行が無い材料は、「私の言葉です」をまとめて押す物に入れない。
+CREATE TABLE IF NOT EXISTS noah_bunshin_source_speakers (
+  source_id TEXT PRIMARY KEY NOT NULL CHECK (length(source_id) = 36),
+  speakers INTEGER NOT NULL CHECK (speakers >= 0)
+);

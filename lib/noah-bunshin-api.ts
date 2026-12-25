@@ -5,7 +5,7 @@ import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 import type { NoahSnsCipher } from './noah-sns-accounts.ts';
 import {
   bunshinApplyRelation, bunshinCanOpen, bunshinFreshness, bunshinGateTopics, bunshinRate, bunshinProvisionalTopics, bunshinJapanDay, bunshinKinds, bunshinLag, bunshinOverlap, bunshinParseLines, bunshinPickCheck,
-  bunshinPrivate, bunshinQuoteAllowed, bunshinWordsUntil, NOAH_BUNSHIN_CONSENT_VERSION, NOAH_BUNSHIN_LIMITS as L,
+  bunshinPrivate, bunshinQuoteAllowed, bunshinSpeakerCount, bunshinWordsUntil, NOAH_BUNSHIN_CONSENT_VERSION, NOAH_BUNSHIN_LIMITS as L,
   type BunshinGateTopic, type BunshinLine, type BunshinSourceKind, type BunshinStatementKind,
 } from './noah-bunshin.ts';
 import { bunshinExtract, bunshinRelate, type BunshinGenerate } from './noah-bunshin-model.ts';
@@ -270,6 +270,7 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
         aging: found.filter((row) => row.state === 'active' && bunshinFreshness(row.kind, row.said_at, row.confirmed_at, time) === 'aging').length,
         stale: found.filter((row) => row.state === 'active' && bunshinFreshness(row.kind, row.said_at, row.confirmed_at, time) === 'stale').length,
       },
+      ...(isFrozen ? {} : { dictionary: await points.status(owner) }),
       wordsUntil: bunshinWordsUntil(found), candidates, statements: summary,
       check: check && one ? { id: check.id, kind: check.kind, text: await textOf(one), saidAt: one.said_at, otherText: two ? await textOf(two) : null,
         otherSaidAt: two?.said_at ?? null, revision: check.revision } : null,
@@ -292,6 +293,8 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
     const body = input.body as string;
     const parts = body.split(/\r?\n/u);
     if (!body.trim() || length(body) > L.sourceChars || parts.length > L.sourceLines || parts.some((line) => length(line) > L.lineChars)) fail('材料が長すぎます。');
+    // 会話の書き出しと書き起こしは、前の日の物かもしれない。日時が無い物を今日の言葉にすると、古い考えが新しい考えに勝つので、断る。
+    if (input.recordedAt == null && input.kind !== 'typed') fail('話した日時を入れてください。');
     const recordedAt = input.recordedAt ?? time;
     if (typeof recordedAt !== 'number' || !Number.isSafeInteger(recordedAt) || recordedAt < 0 || recordedAt > time + 300_000) fail('記録した時刻を確認してください。');
     const kind = input.kind as BunshinSourceKind;
@@ -311,7 +314,7 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
       id, owner_id: owner, kind, given_kind: (given as BunshinStatementKind | undefined) ?? null, body_sha256: hash,
       body_cipher: await cipher.seal(owner, 'source:' + id, { lines, typed: given === undefined ? null : body.trim() }),
       audience, consent: 1, recorded_at: recordedAt as number, received_at: time, state: 'pending', dropped_lines: dropped,
-    } }], [{ table: 'owners', where: { owner_id: owner, revision: settings.revision } }]);
+    } }, ...(kind === 'conversation' ? [{ table: 'source_speakers' as const, fields: { source_id: id, speakers: bunshinSpeakerCount(body) } }] : [])], [{ table: 'owners', where: { owner_id: owner, revision: settings.revision } }]);
     if (!added) {
       const duplicate = await repeated();
       if (duplicate) return { ...sourceView(duplicate), state: 'duplicate' as const };

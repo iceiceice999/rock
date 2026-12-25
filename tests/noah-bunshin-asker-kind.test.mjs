@@ -6,6 +6,7 @@ import { bunshinWorld, OTHER, OWNER } from './fixtures/noah/bunshin.mjs';
 const statement = '一覧の見出しは短い方が読みやすいと思う';
 const question = '一覧の見出しを短い方に直していい？';
 const undo = '見出しを元に戻す';
+const byText = (a, b) => a.localeCompare(b);
 const STRANGER = 'bunshin-test-stranger';
 const askBody = (pairId, options = {}) => ({ action: 'ask', pairId, topic: 'work', question, undo, reversible: true, ...options });
 const supported = [
@@ -68,8 +69,8 @@ void test('a question that loses the race for the open slot still keeps exactly 
   };
   w.replies.push(reply, reply, reply, reply);
   await Promise.all(pairs.map((pair, index) => post(w, actors[index], askBody(pair))));
-  assert.deepEqual(w.rows('questions').map((row) => row.answer_reason ?? row.state).sort(), ['busy', 'provisional']);
-  assert.deepEqual(w.rows('question_askers').map((row) => row.question_id).sort(), w.rows('questions').map((row) => row.id).sort());
+  assert.deepEqual(w.rows('questions').map((row) => row.answer_reason ?? row.state).sort(byText), ['busy', 'provisional']);
+  assert.deepEqual(w.rows('question_askers').map((row) => row.question_id).sort(byText), w.rows('questions').map((row) => row.id).sort(byText));
 });
 
 void test('someone who was never invited gets no reply and leaves no trace', async (t) => {

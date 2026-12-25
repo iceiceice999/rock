@@ -1,5 +1,5 @@
 import { NoahAgentError } from './noah-agent-upload.ts';
-import { NOAH_BUNSHIN_LIMITS as L, type BunshinDecision, type BunshinGateTopic, type BunshinOutcome, type BunshinReason, type BunshinSourceKind, type BunshinTopic, type BunshinVerdict, type BunshinStatementKind, type BunshinStatementState } from './noah-bunshin.ts';
+import { NOAH_BUNSHIN_LIMITS as L, NOAH_BUNSHIN_POINTS_MARK as MARK, type BunshinDecision, type BunshinGateTopic, type BunshinOutcome, type BunshinReason, type BunshinSourceKind, type BunshinTopic, type BunshinVerdict, type BunshinStatementKind, type BunshinStatementState } from './noah-bunshin.ts';
 import { bunshinTickSize, NOAH_BUNSHIN_INTAKE as INTAKE } from './noah-bunshin-intake.ts';
 
 export type BunshinOwner = {
@@ -19,6 +19,7 @@ export type BunshinSource = {
 export type BunshinStatement = {
   id: string; owner_id: string; source_id: string; kind: BunshinStatementKind; state: BunshinStatementState; text_cipher: string | null;
   other_id: string | null; said_at: number; confirmed_at: number | null; private_forced: number; audience: string; revision: number;
+  created_at: number; updated_at: number;
 };
 export type BunshinCheck = {
   id: string; owner_id: string; kind: 'conflict' | 'aging'; statement_id: string; other_id: string | null;
@@ -50,14 +51,19 @@ export type BunshinPointRow = {
 
 type Value = string | number | null;
 type Fields = Record<string, Value>;
-type Table = 'owners' | 'pairs' | 'sources' | 'statements' | 'checks' | 'questions' | 'gates' | 'gate_openings' | 'question_askers' | 'statement_points';
+type Table = 'owners' | 'pairs' | 'sources' | 'statements' | 'checks' | 'questions' | 'gates' | 'gate_openings' | 'question_askers' | 'statement_points' | 'source_speakers';
 type Put = { table: Table; fields: Fields; where?: Fields; guard?: { sql: string; values: Value[] } };
 
 type QuestionNotice = { id: string; asker_id: string };
 const openProvisionals = "state IN ('provisional','settled','unseen') AND owner_verdict IS NULL";
 const noticeKinds = "answer_kind IN ('ask','provisional')";
 const live = "'candidate','new','active','held'";
-const batchSource = "m.kind='conversation' AND m.dropped_lines=0";
+// 貼った会話は、話し手の数の行があり、1 人だけの物に限る。行が無い物は、分からないので入れない。辞書の言葉は、辞書の側が話し手を選んでいる。
+const batchSource = `m.kind='conversation' AND m.dropped_lines=0 AND (
+  EXISTS (SELECT 1 FROM noah_bunshin_source_speakers k WHERE k.source_id=m.id AND k.speakers<2)
+  OR EXISTS (SELECT 1 FROM noah_bunshin_statement_points p WHERE p.statement_id=s.id))`;
+// 辞書の取り込みの途中の印は、読む本文が無い。モデルの列・受領票・速さには出さない。
+const notMark = `body_sha256<>'${MARK}'`;
 const missing = (error: unknown) => error instanceof Error && /no such table: noah_bunshin_/i.test(error.message);
 const changed = (result: D1Result) => (result.meta.changes ?? 0) > 0;
 
@@ -95,9 +101,11 @@ export function createNoahBunshinStore({ db }: { db: D1Database }) {
     const update = columns.map((key) => `${key} = ?`).join(',');
     return bind(`UPDATE ${table} SET ${update} WHERE ${where(put.where)}`, [...values, ...Object.values(put.where)]);
   }
+  const assertion = (table: Table, fields: Fields) => bind(
+    `SELECT CASE WHEN EXISTS (SELECT 1 FROM noah_bunshin_${table} WHERE ${where(fields)}) THEN 1 ELSE abs(-9223372036854775808) END`, Object.values(fields));
   async function atomic(puts: Put[], guards: { table: Table; where: Fields }[] = [], guard?: { sql: string; values: Value[] }) {
     try {
-      const assertions = guards.map((guard) => bind(`SELECT CASE WHEN EXISTS (SELECT 1 FROM noah_bunshin_${guard.table} WHERE ${where(guard.where)}) THEN 1 ELSE abs(-9223372036854775808) END`, Object.values(guard.where)));
+      const assertions = guards.map((guard) => assertion(guard.table, guard.where));
       if (guard) assertions.push(bind(`SELECT CASE WHEN ${guard.sql} THEN 1 ELSE abs(-9223372036854775808) END`, guard.values));
       const results = await db.batch([...assertions, ...puts.map(prepare)]);
       return results.slice(assertions.length).every(changed);
@@ -194,12 +202,12 @@ export function createNoahBunshinStore({ db }: { db: D1Database }) {
     seen: (owner: string, now: number) => write('UPDATE noah_bunshin_owners SET last_seen_at=? WHERE owner_id=? AND last_seen_at<=?', now, owner, now - 3_600_000),
     source: (id: string, owner: string) => first<BunshinSource>('SELECT * FROM noah_bunshin_sources WHERE id=? AND owner_id=?', id, owner),
     matchingSource: (owner: string, hash: string) => first<BunshinSource>('SELECT * FROM noah_bunshin_sources WHERE owner_id=? AND body_sha256=?', owner, hash),
-    lastSource: (owner: string) => first<BunshinSource>('SELECT * FROM noah_bunshin_sources WHERE owner_id=? ORDER BY received_at DESC, rowid DESC LIMIT 1', owner),
+    lastSource: (owner: string) => first<BunshinSource>(`SELECT * FROM noah_bunshin_sources WHERE owner_id=? AND ${notMark} ORDER BY received_at DESC, rowid DESC LIMIT 1`, owner),
     // 本人ごとに 1 件ずつ回す。最近順番が回った人は、その時刻に並び直す（合図をまたいでも、1 人が列を占めない）。
     // givenOnly は、モデルが要らない材料（種類つき）だけを見る。枠が無い回に使う。
     due: async (now: number, givenOnly = false) => {
       const free = `FROM noah_bunshin_sources s LEFT JOIN noah_bunshin_source_claims c ON c.source_id=s.id
-        WHERE s.state='pending' AND (c.claim_until IS NULL OR c.claim_until<=?)${givenOnly ? ' AND s.given_kind IS NOT NULL' : ''}`;
+        WHERE s.state='pending' AND s.${notMark} AND (c.claim_until IS NULL OR c.claim_until<=?)${givenOnly ? ' AND s.given_kind IS NOT NULL' : ''}`;
       const waiting = (await first<{ n: number }>(`SELECT COUNT(*) AS n ${free}`, now))?.n ?? 0;
       if (!waiting) return [];
       return rows<{ id: string; owner_id: string }>(`WITH served AS (
@@ -221,7 +229,7 @@ export function createNoahBunshinStore({ db }: { db: D1Database }) {
     releaseSource: (id: string, until: number, now: number) => write(
       'UPDATE noah_bunshin_source_claims SET claim_until=? WHERE source_id=? AND claim_until=?', now, id, until),
     pending: (owner: string) => first<{ id: string }>("SELECT id FROM noah_bunshin_sources WHERE owner_id=? AND state='pending' LIMIT 1", owner),
-    history: (owner: string) => rows<{ receivedAt: number; processedAt: number }>("SELECT received_at AS receivedAt,processed_at AS processedAt FROM noah_bunshin_sources WHERE owner_id=? AND state='done' ORDER BY received_at DESC LIMIT ?", owner, L.listRows),
+    history: (owner: string) => rows<{ receivedAt: number; processedAt: number }>(`SELECT received_at AS receivedAt,processed_at AS processedAt FROM noah_bunshin_sources WHERE owner_id=? AND state='done' AND ${notMark} ORDER BY received_at DESC LIMIT ?`, owner, L.listRows),
     // 数は、足す時に限る（remaining）。取り消しの「だめ」だけは上限を超えるので、ここで切ると、比べる相手がそろわず new のまま止まる。
     statements: (owner: string) => rows<BunshinStatement>(`SELECT * FROM noah_bunshin_statements WHERE owner_id=? AND state IN (${live}) ORDER BY said_at DESC, rowid DESC`, owner),
     recent: (owner: string) => rows<BunshinStatement>('SELECT * FROM noah_bunshin_statements WHERE owner_id=? AND text_cipher IS NOT NULL ORDER BY said_at DESC, rowid DESC LIMIT ?', owner, L.listRows),
@@ -248,8 +256,12 @@ export function createNoahBunshinStore({ db }: { db: D1Database }) {
     // 発言の辞書の写し（0103 の noah_bunshin_statement_points）。
     points: (owner: string) => rows<BunshinPointRow>('SELECT * FROM noah_bunshin_statement_points WHERE owner_id=?', owner),
     point: (statement: string, owner: string) => first<BunshinPointRow>('SELECT * FROM noah_bunshin_statement_points WHERE statement_id=? AND owner_id=?', statement, owner),
+    // 写しに文が残っている、辞書の言葉の数。
+    pointCount: async (owner: string) => (await first<{ n: number }>(`SELECT COUNT(*) n FROM noah_bunshin_statement_points p
+      JOIN noah_bunshin_statements s ON s.id=p.statement_id WHERE p.owner_id=? AND s.text_cipher IS NOT NULL`, owner))?.n ?? 0,
     // 辞書に無い番号の言葉を、全部やめる。前に渡した辞書より古い物では、何も変えない（null）。
-    keepPoints: async (owner: string, revision: number, ids: string[], madeAt: number, now: number) => {
+    // mark は「取り込みの途中」の印。同じ 1 回で書くので、番号の一覧だけが新しくなる時が無い。guard は、読んだ印が変わっていない事。
+    keepPoints: async (owner: string, revision: number, ids: string[], madeAt: number, now: number, mark: Put, guard: Fields | null) => {
       const gone = 'SELECT statement_id FROM noah_bunshin_statement_points WHERE owner_id=? AND point_id NOT IN (SELECT value FROM json_each(?))';
       const kept = JSON.stringify(ids);
       try {
@@ -263,11 +275,13 @@ export function createNoahBunshinStore({ db }: { db: D1Database }) {
           bind(`UPDATE noah_bunshin_statement_points SET reading_cipher=NULL,updated_at=?
             WHERE reading_cipher IS NOT NULL AND statement_id IN (${gone})`, [now, owner, kept]),
           bind('UPDATE noah_bunshin_statement_points SET made_at=? WHERE owner_id=?', [madeAt, owner]),
+          ...(guard ? [assertion('sources', guard)] : []),
+          prepare(mark),
         ]);
         return result[2].meta.changes ?? 0;
       } catch (error) {
         if (missing(error)) throw new NoahAgentError('setup-required', 503);
-        if (error instanceof Error && /integer overflow/i.test(error.message)) return null;
+        if (error instanceof Error && /integer overflow|UNIQUE constraint failed/i.test(error.message)) return null;
         throw error;
       }
     },

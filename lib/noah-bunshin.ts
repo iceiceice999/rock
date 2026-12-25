@@ -9,6 +9,7 @@ export type BunshinCheckInput = {
   id: string; kind: BunshinStatementKind; state: BunshinStatementState; otherId: string | null;
   saidAt: number; confirmedAt: number | null;
 };
+const ownNames = new Set(['私', '自分', 'me']);
 const hour = 3_600_000;
 const day = 24 * hour;
 const minute = 60_000;
@@ -47,6 +48,14 @@ export function bunshinOverlap(a: string, b: string): number {
   return Array.from(small).filter((part) => large.has(part)).length / small.size;
 }
 
+/** 同じ質問かを見る重なり。長い方で割るので、前の質問に別の事を足した文は、同じ質問にならない。 */
+export function bunshinSameness(a: string, b: string): number {
+  const left = pairs(a);
+  const right = pairs(b);
+  const larger = Math.max(left.size, right.size);
+  return larger === 0 ? 0 : Array.from(left).filter((part) => right.has(part)).length / larger;
+}
+
 export function bunshinParseLines(body: string, onlyOwner: boolean): { lines: BunshinLine[]; dropped: number } {
   const lines: BunshinLine[] = [];
   let dropped = 0;
@@ -55,7 +64,7 @@ export function bunshinParseLines(body: string, onlyOwner: boolean): { lines: Bu
     if (!value) continue;
     const mark = /^([^:：\n]{1,20})[:：]\s*(.*)$/u.exec(value);
     const name = mark?.[1].trim().normalize('NFKC').toLowerCase();
-    if (onlyOwner || name === '私' || name === '自分' || name === 'me') {
+    if (onlyOwner || (name && ownNames.has(name))) {
       const text = onlyOwner ? value : mark?.[2].trim();
       if (text) lines.push({ n: lines.length + 1, speaker: 'owner', text });
     } else if (!name || /^\d+$|^https?$/u.test(name)) {
@@ -67,6 +76,12 @@ export function bunshinParseLines(body: string, onlyOwner: boolean): { lines: Bu
   return { lines, dropped };
 }
 
+/** 材料の行の印から数えた、話し手の種類の数（本人の印と、数字の印）。2 以上なら、2 人以上の会話として扱う。 */
+export function bunshinSpeakerCount(body: string): number {
+  const marks = body.split(/\r?\n/u).map((line) => /^\s*([^:：\n]{1,20})[:：]/u.exec(line)?.[1].trim().normalize('NFKC').toLowerCase() ?? '');
+  return new Set(marks.flatMap((mark) => /^\d+$/u.test(mark) ? [String(Number(mark))] : ownNames.has(mark) ? ['owner'] : [])).size;
+}
+
 export function bunshinQuoteAllowed(quote: string, maxChars: number = NOAH_BUNSHIN_LIMITS.statementChars): boolean {
   const length = Array.from(quote).length;
   const normalized = quote.normalize('NFKC').toLowerCase();
@@ -76,6 +91,8 @@ export function bunshinQuoteAllowed(quote: string, maxChars: number = NOAH_BUNSH
 
 // 発言の辞書の論点（W-noah-proxy-3、R-noah-proxy-10）。渡す道具と入口が、同じ決まりで見る。数は候補。
 export const NOAH_BUNSHIN_POINTS = { perRequest: 40, quoteChars: 700, readingChars: 400, requestBytes: 48_000 } as const;
+/** 「辞書の取り込みの途中」を表す材料の行の、body_sha256 の値。本文の hash ではない（本人ごとに 1 行だけ置ける）。 */
+export const NOAH_BUNSHIN_POINTS_MARK = '0'.repeat(64);
 export const bunshinPointKinds = {
   決定: { point: 'decision', statement: 'decision' }, 指示: { point: 'instruction', statement: 'decision' }, 却下: { point: 'rejection', statement: 'boundary' },
 } as const;

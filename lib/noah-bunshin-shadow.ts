@@ -2,9 +2,9 @@ import { NoahAgentError } from './noah-agent-upload.ts';
 import { sha256Hex } from './noah-connect-requirements.ts';
 import type { NoahSnsCipher } from './noah-sns-accounts.ts';
 import { bunshinPredict, type BunshinGenerate } from './noah-bunshin-model.ts';
-import type { BunshinPut, BunshinQuestion, BunshinStatement, NoahBunshinStore } from './noah-bunshin-store.ts';
+import type { BunshinOwner, BunshinPut, BunshinQuestion, BunshinStatement, NoahBunshinStore } from './noah-bunshin-store.ts';
 import {
-  bunshinAskText, bunshinAutoClose, bunshinDecide, bunshinDecidedOpen, bunshinFreshness, bunshinGateTopics, bunshinOutcome, bunshinOverlap, bunshinPrivate, bunshinProvisionalTopics, bunshinRate, bunshinRequiresOwner,
+  bunshinAskText, bunshinAutoClose, bunshinDecide, bunshinDecidedOpen, bunshinFreshness, bunshinGateTopics, bunshinOutcome, bunshinOverlap, bunshinPrivate, bunshinProvisionalTopics, bunshinRate, bunshinRequiresOwner, bunshinSameness,
   bunshinStrictestTopic, bunshinTopicOfWords, bunshinTopics, bunshinWordsUntil, NOAH_BUNSHIN_LIMITS as L,
   type BunshinDecision, type BunshinEvidence, type BunshinGateTopic, type BunshinJudgement, type BunshinTopic, type BunshinVerdict,
 } from './noah-bunshin.ts';
@@ -14,6 +14,7 @@ const DAY = 86_400_000;
 const TEN_MINUTES = 600_000;
 const CORRECTED_MESSAGE = '本人が「違う」と言いました。止めて、本人と話してください。';
 const WAIT_MESSAGE = '本人に聞きました。分身は、まだ練習中です。';
+const BASIS_CHANGED = '根拠が変わりました。本人に聞いてください。';
 const CLOSED_PAIR = 'この相手には、今は聞けません。';
 const LIMITED = '今日は、もう聞けません。明日、聞いてください。';
 const conflict = () => new NoahAgentError('記録が変わりました。読み直してください。', 409);
@@ -32,15 +33,35 @@ const atLimit = (rows: BunshinQuestion[], now: number) => {
   return daily >= L.questionsPerPairDaily || recent >= L.questionsPerPair10Min;
 };
 type Quote = { quote: string; saidAt: number; freshness: string };
+type Seen = { id: string; kind: BunshinStatement['kind']; saidAt: number; text: string };
+type Asked = { text: string; undo: string | null; topic: BunshinTopic; reversibleClaim: boolean };
+// その相手への判定に使う言葉（使える言葉と、食い違いで保留の言葉）。
+const shareable = (word: BunshinStatement, pairId: string) => (word.state === 'active' || word.state === 'held') &&
+  word.private_forced === 0 && word.text_cipher !== null && (JSON.parse(word.audience) as string[]).includes(pairId);
+const basisIds = (row: BunshinQuestion) => (JSON.parse(row.evidence) as { statementId: string }[]).map(({ statementId }) => statementId);
+const touches = (word: string, texts: string[]) => texts.some((text) => bunshinOverlap(text, word) >= L.overlapMin);
+const firstTopicOf = (topic: BunshinTopic, text: string, undo: string | null) =>
+  bunshinStrictestTopic([topic, bunshinTopicOfWords(text), undo === null ? null : bunshinTopicOfWords(undo)]);
+// 根拠より新しいのに、賛成に挙がっていない言葉があるか（R-noah-proxy-11）。辞書の日付は日までなので、同じ時刻の「止める事」も新しい側に数える。
+const outrun = (seen: Seen[], cited: BunshinEvidence[], basis: BunshinEvidence[], question: string) => {
+  const newest = Math.max(...basis.map(({ saidAt }) => saidAt));
+  const texts = [question, ...seen.filter(({ id }) => basis.some(({ statementId }) => statementId === id)).map(({ text }) => text)];
+  return seen.some((word) => !cited.some(({ statementId }) => statementId === word.id) &&
+    (word.saidAt > newest || (word.saidAt === newest && word.kind === 'boundary')) && touches(word.text, texts));
+};
 // 根拠の言葉が今も全部使えて、古くない物が 1 つは残っているか（R-noah-proxy-11）。
 const basisLive = (row: BunshinQuestion, words: BunshinStatement[], now: number) => {
-  const basis = (JSON.parse(row.evidence) as { statementId: string }[]).map(({ statementId }) => words.find(({ id }) => id === statementId));
+  const basis = basisIds(row).map((statementId) => words.find(({ id }) => id === statementId));
   return basis.every((word) => word?.state === 'active' && !word.private_forced && (JSON.parse(word.audience) as string[]).includes(row.pair_id)) &&
     basis.some((word) => word && bunshinFreshness(word.kind, word.said_at, word.confirmed_at, now) !== 'stale');
 };
 // 分身が出したままの返事だけを見る。本人が答えた・取り消した行は、本人の答えとして残す。
 const standing = (row: BunshinQuestion) => row.state === 'given' ? row.outcome !== 'miss'
   : ['provisional', 'settled', 'unseen'].includes(row.state) && row.owner_verdict === null;
+// 本人が「だめ」と言った・取り消した行。
+const denied = (row: BunshinQuestion) => row.state === 'revoked' || row.owner_verdict === 'no' || (row.state === 'given' && row.outcome === 'miss');
+// 本人の答えから作った言葉。答えた時刻に、言った日と足した日がそろう。
+const ownWord = (row: BunshinQuestion, word: BunshinStatement) => word.said_at === row.verdict_at && word.created_at === row.verdict_at;
 
 export function createBunshinShadow(deps: {
   store: NoahBunshinStore; cipher: NoahSnsCipher; generate: BunshinGenerate | null; uuid: () => string; answerOpen: boolean; provisionalOpen: boolean;
@@ -78,29 +99,68 @@ export function createBunshinShadow(deps: {
     return null;
   }
 
-  // 前の返事の使い回し。読んでいる途中と、根拠が使えなくなった返事は、使い回さずに聞き直す（R-noah-proxy-11）。
-  async function reusable(rows: BunshinQuestion[], text: string, owner: string, now: number) {
-    const words = await store.statements(owner);
-    const reading = words.some((word) => word.state === 'new') || Boolean(await store.pending(owner));
-    return matchPrevious(rows.filter((row) => !standing(row) || (!reading && basisLive(row, words, now))), text);
+  const openText = (word: BunshinStatement) => cipher.open<string>(word.owner_id, 'statement:' + word.id, word.text_cipher!);
+
+  // 前の返事の使い回し。前の OK を返すのは、今聞いても同じ OK になる時だけ。迷う時は使い回さずに判定し直す（R-noah-proxy-07・11）。
+  async function reusable(rows: BunshinQuestion[], asked: Asked, owner: BunshinOwner, now: number) {
+    const words = await store.statements(owner.owner_id);
+    const pending = Boolean(await store.pending(owner.owner_id));
+    const gates = await store.gates(owner.owner_id);
+    // 分身が答えてよい切り替え・本人の設定・種類の門が、今も全部そろっているか。
+    const answering = (row: BunshinQuestion) => {
+      const gate = gates.find(({ topic }) => topic === row.topic_effective);
+      if (owner.state !== 'on') return false;
+      return row.answer_kind === 'decided'
+        ? (row.valid_until ?? 0) > now && bunshinDecidedOpen({ setting: answerOpen, owner: owner.answer_decided === 1, gate: gate?.decided_open === 1 })
+        : provisionalOpen && owner.answer_decided === 1 && owner.answer_provisional === 1 && gate?.provisional_open === 1;
+    };
+    // 返事（本人の答えなら、その答え）の後に、入った・使えるようになった・言った言葉が、質問か根拠と重なるか。
+    const overtaken = async (row: BunshinQuestion, question: string) => {
+      const since = row.verdict_at ?? row.created_at, basis = basisIds(row);
+      const texts = [question, asked.text, ...await Promise.all(words.filter((word) => basis.includes(word.id) && word.text_cipher).map(openText))];
+      for (const word of words) {
+        if (shareable(word, row.pair_id) && !basis.includes(word.id) && !ownWord(row, word) &&
+          Math.max(word.said_at, word.updated_at) > since && touches(await openText(word), texts)) return true;
+      }
+      return false;
+    };
+    for (const row of rows) {
+      if (row.state === 'withdrawn') continue;
+      const question = await questionOf(row);
+      if (bunshinOverlap(asked.text, question) < L.sameQuestion) continue;
+      if (denied(row)) return row; // 本人の「だめ」は、言い直しても残る。
+      const undo = await undoOf(row);
+      if (firstTopicOf(row.topic_asked, question, undo) !== asked.topic) continue;
+      if ((undo !== null && asked.undo === null) || (row.reversible_claim === 1 && !bunshinUndoImpossible(undo) && !asked.reversibleClaim)) continue;
+      const ownerOnly = bunshinRequiresOwner(bunshinStrictestTopic([asked.topic, row.topic_effective]));
+      if (row.state === 'waiting' || row.state === 'expired') { // まだ返事が無い行は、OK を運ばない。
+        if (!ownerOnly || question === asked.text) return row;
+        continue;
+      }
+      if (ownerOnly || bunshinSameness(asked.text, question) < L.sameQuestion) continue;
+      if (pending || words.some((word) => word.state === 'new' && !ownWord(row, word))) continue;
+      if (standing(row) ? !answering(row) || !basisLive(row, words, now)
+        : row.owner_verdict === 'ok' && !words.some((word) => ownWord(row, word))) continue; // 本人が、自分の答えの言葉をやめた後も使わない。
+      if (!await overtaken(row, question)) return row;
+    }
+    return null;
   }
 
   async function predict(owner: string, pairId: string, resting: boolean, firstTopic: BunshinTopic, text: string,
-    undo: string | null, reversibleClaim: boolean, now: number): Promise<{ topic: BunshinTopic; decision: BunshinDecision; judgement?: BunshinJudgement }> {
-    const answer = (reason: Extract<BunshinDecision, { kind: 'ask' }>['reason']) => ({ topic: firstTopic, decision: askOwner(reason) });
+    undo: string | null, reversibleClaim: boolean, now: number): Promise<{
+    topic: BunshinTopic; decision: BunshinDecision; judgement?: BunshinJudgement; read: BunshinStatement[]; seen: Seen[];
+  }> {
+    const answer = (reason: Extract<BunshinDecision, { kind: 'ask' }>['reason']) => ({ topic: firstTopic, decision: askOwner(reason), read: [], seen: [] });
     if (resting) return answer('resting');
     if (await store.pending(owner)) return answer('reading');
     const rows = await store.statements(owner);
     if (rows.some((row) => row.state === 'new')) return answer('reading');
     if (bunshinRequiresOwner(firstTopic)) return answer('topic');
-    const shareable = rows.filter((row) => (row.state === 'active' || row.state === 'held') && row.private_forced === 0 &&
-      row.text_cipher !== null && (JSON.parse(row.audience) as string[]).includes(pairId));
-    const candidates = await Promise.all(shareable.map(async (row) => ({
-      id: row.id, kind: row.kind, saidAt: row.said_at,
-      text: await cipher.open<string>(owner, 'statement:' + row.id, row.text_cipher!),
+    const candidates = await Promise.all(rows.filter((row) => shareable(row, pairId)).map(async (row) => ({
+      id: row.id, kind: row.kind, saidAt: row.said_at, text: await openText(row),
       freshness: bunshinFreshness(row.kind, row.said_at, row.confirmed_at, now), state: row.state,
     })));
-    return bunshinPredict({ generate, candidates, topic: firstTopic, question: text, undo, reversibleClaim });
+    return { ...await bunshinPredict({ generate, candidates, topic: firstTopic, question: text, undo, reversibleClaim }), read: rows, seen: candidates };
   }
 
   async function ask(asker: string, pairId: string, input: Record<string, unknown>, now: number) {
@@ -122,12 +182,13 @@ export function createBunshinShadow(deps: {
     }
     const since = now - L.sameQuestionMs;
     const snapshot = await store.questionWindow(pairId, since);
-    const previous = await reusable(snapshot, text, owner.owner_id, now);
+    // 戻し方の文にお金や外へ出す事が入っていれば、その種類として扱う。「戻せない」と書いた戻し方は、戻せる印があっても戻せない事として扱う。
+    const firstTopic = firstTopicOf(topic as BunshinTopic, text, undo);
+    const reversibleClaim = reversible && !bunshinUndoImpossible(undo);
+    const asked: Asked = { text, undo, topic: firstTopic, reversibleClaim };
+    const previous = await reusable(snapshot, asked, owner, now);
     if (previous) return { id: previous.id, repeated: true };
     if (atLimit(snapshot, now)) throw new NoahAgentError(LIMITED, 429);
-    // 戻し方の文にお金や外へ出す事が入っていれば、その種類として扱う。「戻せない」と書いた戻し方は、戻せる印があっても戻せない事として扱う。
-    const firstTopic = bunshinStrictestTopic([topic as BunshinTopic, bunshinTopicOfWords(text), undo === null ? null : bunshinTopicOfWords(undo)]);
-    const reversibleClaim = reversible && !bunshinUndoImpossible(undo);
     const prediction = await predict(owner.owner_id, pairId, owner.state === 'resting', firstTopic, text, undo, reversibleClaim, now);
     const id = uuid();
     const { decision, judgement } = prediction;
@@ -143,7 +204,8 @@ export function createBunshinShadow(deps: {
       ? bunshinEarlyBlock({ topic: prediction.topic, undo, reversibleClaim, openProvisionals }) : null;
     if (blocked) actual = askOwner(blocked);
     if ((actual.kind === 'provisional' || (actual.kind === 'decided' && actual.value === 'ok')) &&
-      await matchPrevious(await store.revokedQuestions(pairId), text)) actual = askOwner('conflict');
+      (outrun(prediction.seen, judgement?.supports ?? [], actual.evidence, text) ||
+        await matchPrevious(await store.revokedQuestions(pairId), text))) actual = askOwner('conflict');
     const baseGuards: NonNullable<Parameters<typeof store.atomic>[1]> = [
       { table: 'pairs', where: { id: pairId, revision: pair.revision, state: 'active' } },
       { table: 'owners', where: { owner_id: owner.owner_id, revision: owner.revision } },
@@ -160,8 +222,10 @@ export function createBunshinShadow(deps: {
         const gateField = actual.kind === 'decided' ? 'decided_open' : 'provisional_open';
         guards.push({ table: 'gates', where: { owner_id: owner.owner_id, topic: gate.topic, revision: gate.revision, [gateField]: 1 } });
         for (const row of current) if (row) guards.push({ table: 'statements', where: { id: row.id, revision: row.revision } });
-        consistency = { sql: consistency.sql + " AND NOT EXISTS (SELECT 1 FROM noah_bunshin_sources WHERE owner_id=? AND state='pending') AND NOT EXISTS (SELECT 1 FROM noah_bunshin_statements WHERE owner_id=? AND state='new')",
-          values: [...consistency.values, owner.owner_id, owner.owner_id] };
+        // 判定で読んだ言葉が、書く時まで 1 つも変わっていない時だけ書く。
+        const words = store.consistent(owner.owner_id, prediction.read);
+        consistency = { sql: consistency.sql + " AND " + words.sql + " AND NOT EXISTS (SELECT 1 FROM noah_bunshin_sources WHERE owner_id=? AND state='pending') AND NOT EXISTS (SELECT 1 FROM noah_bunshin_statements WHERE owner_id=? AND state='new')",
+          values: [...consistency.values, ...words.values, owner.owner_id, owner.owner_id] };
       }
     }
     const start = now - (now % DAY);
@@ -188,13 +252,16 @@ export function createBunshinShadow(deps: {
     const askerRow: BunshinPut = { table: 'question_askers', fields: { question_id: id, asker_kind: askerKind },
       guard: { sql: 'EXISTS (SELECT 1 FROM noah_bunshin_questions WHERE id=?)', values: [id] } };
     let added = await store.atomic([{ table: 'questions', fields: { ...fields, ...replyFields(actual) }, guard: capacity }, askerRow], guards, consistency);
-    if (!added && actual.kind === 'provisional') {
-      actual = askOwner('busy');
+    if (!added && actual.kind !== 'ask') {
+      // モデルを呼ぶ間に言葉が変わった・門や枠が閉じた時は、OK を書かずに本人に聞く。
+      const versions = (rows: BunshinStatement[]) => rows.map(({ id, revision }) => id + ':' + revision).join(',');
+      const moved = Boolean(await store.pending(owner.owner_id)) || versions(await store.statements(owner.owner_id)) !== versions(prediction.read);
+      actual = askOwner(moved ? 'reading' : actual.kind === 'provisional' ? 'busy' : 'gate');
       added = await store.atomic([{ table: 'questions', fields: { ...fields, ...replyFields(actual) } }, askerRow], baseGuards, baseConsistency);
     }
     if (!added) {
       const current = await store.questionWindow(pairId, since);
-      const same = await reusable(current, text, owner.owner_id, now);
+      const same = await reusable(current, asked, await store.owner(owner.owner_id) ?? owner, now);
       if (same) return { id: same.id, repeated: true };
       if (atLimit(current, now)) throw new NoahAgentError(LIMITED, 429);
       throw conflict();
@@ -366,17 +433,19 @@ export function createBunshinShadow(deps: {
 
   async function asked(asker: string, now: number) {
     const rows = await store.askedQuestions(asker);
-    const owners = [...new Set(rows.filter((row) => row.state === 'given' && (row.valid_until ?? 0) > now).map((row) => row.owner_id))];
+    const owners = [...new Set(rows.filter((row) => row.answer_kind !== 'ask').map((row) => row.owner_id))];
     const words = new Map(await Promise.all(owners.map(async (owner) => [owner, await store.statements(owner)] as const)));
     return Promise.all(rows.map(async (row) => {
       const given = row.answer_kind === 'decided';
+      const live = words.get(row.owner_id) ?? [];
+      const basisGone = row.answer_kind !== 'ask' && standing(row) && !basisLive(row, live, now);
       const pair = given ? await store.pair(row.pair_id, asker) : null;
       const expired = given && ((row.valid_until ?? 0) <= now || !pair || pair.state !== 'active' || pair.expires_at <= now ||
-        (standing(row) && !basisLive(row, words.get(row.owner_id) ?? [], now)));
+        basisGone);
       const provisional = row.answer_kind === 'provisional';
       const reasonText = row.shadow ? WAIT_MESSAGE : given ? row.outcome === 'miss' ? CORRECTED_MESSAGE
         : row.answer_value === 'ok' ? '前に決めた事です: 進めてよい。' : '前に決めた事です: だめ。'
-        : provisional ? ({
+        : provisional ? basisGone ? BASIS_CHANGED : ({
           provisional: '仮の OK です。{label} が {time} までに取り消す事があります。',
           confirmed: '本人が OK と言いました。',
           settled: '取り消されませんでした。本人の承認ではありません。',
@@ -385,12 +454,14 @@ export function createBunshinShadow(deps: {
         } as Partial<Record<BunshinQuestion['state'], string>>)[row.state] ?? bunshinAskText.unknown
         : bunshinAskText[row.answer_reason ?? 'unknown'];
       const basis = await quotesOf(row);
-      const quotes = given || provisional ? basis.quotes : [];
+      const sources = basisIds(row); // 引用と根拠は、同じ順に書いてある。消えた・置き換わった文の引用は出さない。
+      const quotes = given || provisional
+        ? basis.quotes.filter((_, index) => live.some((word) => word.id === sources[index] && shareable(word, row.pair_id))) : [];
       const wordsUntil = row.shadow ? null : basis.wordsUntil;
       return {
         id: row.id, pairId: row.pair_id, label: await label(row, asker, 'asker'), topic: row.topic_asked,
         question: await questionOf(row), undo: await undoOf(row), shadow: row.shadow === 1,
-        answer: { kind: row.answer_kind, value: row.answer_value, reasonText, quotes, wordsUntil, validUntil: row.valid_until, expired },
+        answer: { kind: row.answer_kind, value: row.answer_value, reasonText, quotes, wordsUntil, validUntil: row.valid_until, expired: expired || (provisional && basisGone) },
         state: row.state, ownerVerdict: row.owner_verdict, revokeUntil: row.revoke_until, undoState: row.undo_state,
         undoNote: row.undo_note_cipher ? await cipher.open<string>(row.owner_id, 'undo-note:' + row.id, row.undo_note_cipher) : null,
         ownerNote: row.owner_note_cipher ? await cipher.open<string>(row.owner_id, 'note:' + row.id, row.owner_note_cipher) : null,
