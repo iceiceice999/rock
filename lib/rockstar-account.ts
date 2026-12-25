@@ -1,4 +1,6 @@
-import { jenniferPasskeyStore } from './jennifer-passkey.ts';
+import { jenniferPasskeyStore, MEMBER_KEY_LABEL } from './jennifer-passkey.ts';
+
+export { MEMBER_KEY_LABEL };
 
 type Database = Pick<D1Database, 'prepare' | 'batch'>;
 type Mode = 'signup' | 'add' | 'recover' | 'login';
@@ -16,8 +18,6 @@ type Flow = {
 const TTL = 300_000;
 /** 候補: eSIM の会員 1 人が同時に持てる現物の鍵の数（R-esim-design-08。本人の決定ではない）。 */
 export const MEMBER_KEY_LIMIT = 3;
-/** jennifer_passkey_credentials.label で、現物の鍵とほかのパスキーを分ける。 */
-export const MEMBER_KEY_LABEL = 'eSIM member key';
 const CODE = /^rock_recovery_[A-Za-z0-9_-]{43}$/;
 const cookieName = (request: Request) =>
   new URL(request.url).protocol === 'https:'
@@ -264,6 +264,18 @@ export function rockstarAccountStore(db: Database) {
           )
           .run();
       }
+      if (memberProof && !memberKey)
+        // finish accepts an ordinary addition beside a member key only with this row.
+        await db
+          .prepare(`INSERT INTO jennifer_passkey_events(id,user_id,event_type,credential_id,details_json,created_at)
+          VALUES (?,?,'passkey_add_authorized','',?,?)`)
+          .bind(
+            'passkey-add:' + options.challengeId,
+            userId,
+            JSON.stringify({ proof: memberProof }),
+            now,
+          )
+          .run();
       const browserBinding = token();
       await db
         .prepare(
@@ -368,7 +380,9 @@ export function rockstarAccountStore(db: Database) {
           AND EXISTS (SELECT 1 FROM jennifer_passkey_challenges WHERE id = ? AND consumed_at IS NULL AND expires_at > ?)
           AND (? = 'recover' OR (SELECT COUNT(*) FROM jennifer_passkey_credentials WHERE user_id = ? AND revoked_at IS NULL) < 20)
           AND (? != 'add' OR COALESCE((SELECT revision FROM rockstar_accounts WHERE user_id = ?), 0) = ?)
-          AND (? = 0 OR (SELECT COUNT(*) FROM jennifer_passkey_credentials WHERE user_id = ? AND label = ? AND revoked_at IS NULL) < ?)`)
+          AND (? = 0 OR (SELECT COUNT(*) FROM jennifer_passkey_credentials WHERE user_id = ? AND label = ? AND revoked_at IS NULL) < ?)
+          AND (? = 0 OR NOT EXISTS (SELECT 1 FROM jennifer_passkey_credentials WHERE user_id = ? AND label = ? AND revoked_at IS NULL)
+            OR EXISTS (SELECT 1 FROM jennifer_passkey_events WHERE id = ? AND user_id = ? AND event_type = 'passkey_add_authorized'))`)
           .bind(
             now,
             nonce,
@@ -386,6 +400,11 @@ export function rockstarAccountStore(db: Database) {
             userId,
             MEMBER_KEY_LABEL,
             MEMBER_KEY_LIMIT,
+            pending.mode === 'add' && !memberKey ? 1 : 0,
+            userId,
+            MEMBER_KEY_LABEL,
+            'passkey-add:' + pending.id,
+            userId,
           ),
         pending.mode === 'recover'
           ? db
@@ -471,6 +490,14 @@ export function rockstarAccountStore(db: Database) {
             ...gatedArgs,
           ),
       );
+      if (memberKey)
+        // Additions begun before this key existed must be started again.
+        statements.push(
+          db
+            .prepare(`UPDATE rockstar_account_enrollments SET consumed_at = ?
+            WHERE user_id = ? AND mode = 'add' AND consumed_at IS NULL AND ${fence}`)
+            .bind(now, userId, ...args),
+        );
       const results = await db.batch(statements);
       if (memberKey && changed(results[0]) !== 1 && (await activeMemberKeys(userId)) >= MEMBER_KEY_LIMIT)
         throw new Error('MEMBER_KEY_LIMIT');

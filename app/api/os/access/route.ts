@@ -170,7 +170,7 @@ export async function POST(request: Request) {
         !esimMemberKeyEnabled(env as unknown as { ESIM_MEMBER_KEY_ENABLED?: string })
       )
         throw new Error('MEMBER_KEY_DISABLED');
-      const simProof = await verifiedSimProofDigest(request, env as unknown as SimProofEnvironment, input.simProof);
+      const simProof = await verifiedSimProofDigest(request, env as unknown as SimProofEnvironment, input.simProof, userId);
       const { cookie, ...options } = await store.begin(request, input, userId, Date.now(), simProof);
       return Response.json(options, {
         headers: { ...headers, 'Set-Cookie': cookie },
@@ -199,7 +199,7 @@ export async function POST(request: Request) {
     }
     if (input.action === 'stopMemberKey') {
       if (!userId) throw new Error('UNAUTHORIZED');
-      const simProof = await verifiedSimProofDigest(request, env as unknown as SimProofEnvironment, input.simProof);
+      const simProof = await verifiedSimProofDigest(request, env as unknown as SimProofEnvironment, input.simProof, userId);
       await store.stopMemberKey(request, userId, input.id, simProof);
       return Response.json({ stopped: true }, { headers });
     }

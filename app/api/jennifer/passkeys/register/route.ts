@@ -21,6 +21,11 @@ function failure(error: unknown) {
   const code = error instanceof Error ? error.message : 'PASSKEY_FAILED';
   if (code === 'ORIGIN') return Response.json({ error: code }, { status: 403, headers });
   if (code === 'UNAUTHORIZED') return Response.json({ error: code }, { status: 401, headers });
+  if (code === 'MEMBER_KEY_RECOVERY_REQUIRED')
+    return Response.json({
+      error: code,
+      message: '現物の鍵があるため、ここからは置き換えられません。現物の鍵でログインするか、アカウント画面で、保存した復旧コードを使って復旧してください。',
+    }, { status: 403, headers });
   if (code === 'PASSKEY_RATE_LIMITED') return Response.json({ error: code }, { status: 429, headers });
   if (['AUTH_UNAVAILABLE', 'PASSKEY_UNAVAILABLE'].includes(code))
     return Response.json({ error: 'AUTH_UNAVAILABLE' }, { status: 503, headers });

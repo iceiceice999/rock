@@ -9,6 +9,7 @@ import * as boundedStream from '../lib/bounded-stream.ts';
 import * as memberKey from '../lib/esim-member-key.ts';
 import * as passkeyModule from '../lib/jennifer-passkey.ts';
 import * as accountModule from '../lib/rockstar-account.ts';
+import { handleSimProof } from '../lib/sim-proof-http.ts';
 import { verifySimProof } from '../lib/sim-proof.ts';
 import { loadRouteFixture } from './helpers/load-route-fixture.mjs';
 
@@ -39,7 +40,11 @@ function fixture(t) {
     bind: (...values) => prepare(sql, values),
     async first() { return sqlite.prepare(sql).get(...args) ?? null; },
     async all() { return { results: sqlite.prepare(sql).all(...args) }; },
-    async run() { return { meta: { changes: Number(sqlite.prepare(sql).run(...args).changes) } }; },
+    async run() {
+      // Like D1, a SELECT inside a batch returns its rows.
+      if (/^\s*SELECT/.test(sql)) return { results: sqlite.prepare(sql).all(...args), meta: { changes: 0 } };
+      return { meta: { changes: Number(sqlite.prepare(sql).run(...args).changes) } };
+    },
   });
   let queue = Promise.resolve();
   const db = {
@@ -321,7 +326,7 @@ void test('the account API is closed by default, checks the real SIM proof and s
 
   const tables = f.sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all();
   const observed = JSON.stringify([
-    tables.map(({ name }) => f.sqlite.prepare(`SELECT * FROM ${name}`).all()),
+    tables.map(({ name }) => f.sqlite.prepare(`SELECT * FROM ${String(name)}`).all()),
     logs.map((log) => log.mock.calls.map((call) => call.arguments)),
   ]);
   const secrets = [
@@ -340,4 +345,177 @@ void test('the existing account screen tells the truth about the key section', (
   assert.match(screen, /access\?\.recoveryConfigured && <p>\{t\("鍵とeSIMを両方無くした時は/);
   assert.match(screen, /この画面からは、まだ確かめられません/);
   for (const source of [screen, dictionary]) assert.doesNotMatch(source, /抜かれない|ハッキングされない/);
+});
+
+// The real routes, called the way a browser holding the owner's session calls them.
+function browser(f, env, owner) {
+  const session = { 'oai-authenticated-user-id': owner };
+  const user = async (input) => {
+    const id = input.headers.get('oai-authenticated-user-id');
+    if (!id) throw new Error('UNAUTHORIZED');
+    return id;
+  };
+  const load = (path) => loadRouteFixture(new URL(path, import.meta.url), new Map([
+    ['cloudflare:workers', { env }],
+    ['@/lib/request-auth', { requestUser: user, requestGatewayUser: user }],
+    ['@/lib/rockstar-account', accountModule],
+    ['@/lib/esim-member-key', memberKey],
+    ['@/lib/jennifer-passkey', passkeyModule],
+    ['@/lib/bounded-stream', boundedStream],
+    ['@/lib/rockstar-password', { rockstarPasswordCookie: () => 'rockstar_account_access=; Max-Age=0' }],
+  ]));
+  const access = load('../app/api/os/access/route.ts');
+  const jennifer = load('../app/api/jennifer/passkeys/register/route.ts');
+  const call = async (route, body, cookie, headers = session) => {
+    const response = await route.POST(request(cookie, { body, headers }));
+    return { status: response.status, body: await response.json(), cookies: response.headers.getSetCookie() };
+  };
+  const verify = (route, started, credential, headers) => call(route,
+    { action: 'verify', challengeId: started.body.challengeId, credential }, jar(...started.cookies), headers);
+  return {
+    access: (body, cookie = '', headers) => call(access, body, cookie, headers),
+    accessVerify: (started, credential, headers) => verify(access, started, credential, headers),
+    register: (body) => call(jennifer, body, ''),
+    registerVerify: (started, credential) => verify(jennifer, started, credential),
+    bind: async (token) => (await handleSimProof(new Request(origin + '/api/devices/sim-proof', {
+      method: 'POST', headers: { origin, ...session }, body: JSON.stringify({ token }),
+    }), 'bind', env)).status,
+  };
+}
+const simCard = (number) => (jti) => new SignJWT({
+  jti, 'soracom-endorse-claim': { imsi: number, imei: number },
+}).setProtectedHeader({ alg: 'RS256', kid: 'fixture' }).setIssuer('https://soracom.io')
+  .setAudience('soracom-endorse-audience').setSubject('soracom-endorse')
+  .setIssuedAt(Math.floor(at / 1000) - 5).setExpirationTime(Math.floor(at / 1000) + 300).sign(simKey.privateKey);
+
+void test('a SIM bound beside an existing member key can neither add nor stop a key', async (t) => {
+  const f = fixture(t);
+  const web = browser(f, { DB: f.db, ...simEnv, ESIM_MEMBER_KEY_ENABLED: 'true' }, 'member-1');
+  const mine = simCard('001010000000001'), theirs = simCard('001010000000002');
+  const options = async (token, member = true) =>
+    web.access({ action: 'options', mode: 'add', memberKey: member, simProof: token });
+  const stop = async (id, token) => web.access({ action: 'stopMemberKey', id, simProof: token });
+  const refused = { error: 'MEMBER_KEY_PROOF_REQUIRED' };
+
+  assert.equal(await web.bind(await mine('bind')), 200);
+  const started = await options(await mine('first'));
+  const first = securityKey(started.body);
+  assert.equal((await web.accessVerify(started, first.credential)).status, 200);
+
+  // A stolen session binds a SIM of its own. The binding itself is still allowed.
+  assert.equal(await web.bind(await theirs('bind')), 200);
+  assert.deepEqual((await options(await theirs('add'))).body, refused);
+  assert.deepEqual((await options(await theirs('ordinary'), false)).body, refused);
+  assert.deepEqual((await stop(first.id, await theirs('stop'))).body, refused);
+  assert.deepEqual(f.members('member-1').map((key) => key.credential_id), [first.id]);
+
+  // The member's own SIM still works, and replacing the first key does not let the other SIM in.
+  const next = await options(await mine('second'));
+  const second = securityKey(next.body);
+  assert.equal((await web.accessVerify(next, second.credential)).status, 200);
+  assert.deepEqual((await stop(first.id, await mine('stop'))).body, { stopped: true });
+  assert.deepEqual((await stop(second.id, await theirs('later'))).body, refused);
+  assert.deepEqual((await options(await theirs('later add'))).body, refused);
+  assert.deepEqual(f.members('member-1').map((key) => key.credential_id), [second.id]);
+});
+
+void test('a gateway sign-in cannot replace member keys, including one added meanwhile', async (t) => {
+  const f = fixture(t);
+  const web = browser(f, { DB: f.db }, 'member-1');
+  const plain = await start(f, 'member-1', { member: false });
+  await finish(f, 'member-1', plain, securityKey(plain));
+  const early = await web.register({ action: 'options' });
+  const { key, cookie } = await add(f, 'member-1');
+  const active = () => f.sqlite.prepare(`SELECT credential_id FROM jennifer_passkey_credentials
+    WHERE user_id = 'member-1' AND revoked_at IS NULL ORDER BY credential_id`).all();
+  const before = active();
+  assert.equal(before.length, 2);
+  for (const started of [early, await web.register({ action: 'options' })]) {
+    const result = await web.registerVerify(started, securityKey(started.body).credential);
+    assert.equal(result.status, 403);
+    assert.equal(result.body.error, 'MEMBER_KEY_RECOVERY_REQUIRED');
+    assert.match(result.body.message, /復旧コード/);
+    assert.deepEqual(result.cookies, []);
+    assert.deepEqual(active(), before);
+  }
+  assert.equal(await f.passkeys.authenticateSession(request(cookie), at + 2), 'member-1');
+  assert.equal((await login(f, key, Date.now())).user, 'member-1');
+});
+
+void test('without a member key, a gateway sign-in still enrolls and then replaces the passkey', async (t) => {
+  const f = fixture(t);
+  const web = browser(f, { DB: f.db }, 'owner-1');
+  // Another person's member key changes nothing here.
+  await add(f, 'member-1');
+  const keys = [];
+  for (const event of ['first_enrollment', 'recovery_replaced_credentials']) {
+    const started = await web.register({ action: 'options' });
+    const key = securityKey(started.body);
+    const result = await web.registerVerify(started, key.credential);
+    assert.equal(result.status, 201);
+    assert.equal(await f.passkeys.authenticateSession(request(jar(result.cookies[0]))), 'owner-1');
+    assert.equal(f.sqlite.prepare('SELECT event_type AS type FROM jennifer_passkey_events WHERE credential_id = ?')
+      .get(key.id).type, event);
+    keys.push(key);
+  }
+  await assert.rejects(login(f, keys[0], Date.now()), /UNAUTHORIZED/);
+  assert.equal((await login(f, keys[1], Date.now())).user, 'owner-1');
+  assert.equal(f.members('member-1').length, 1);
+});
+
+void test('an addition begun before the member key cannot finish after it', async (t) => {
+  for (const existing of [false, true]) {
+    const f = fixture(t);
+    if (existing) {
+      const plain = await start(f, 'member-1', { member: false });
+      await finish(f, 'member-1', plain, securityKey(plain));
+    }
+    const ordinary = await start(f, 'member-1', { member: false, now: at + 2 });
+    const physical = await start(f, 'member-1', { sim: digest('held back'), now: at + 2 });
+    const { cookie } = await add(f, 'member-1', { sim: digest('owner'), now: at + 3 });
+    const late = (options) => finish(f, 'member-1', options, securityKey(options), at + 6);
+    await assert.rejects(late(ordinary), /CHALLENGE/);
+    await assert.rejects(late(physical), /CHALLENGE/);
+    // The same holds when the enrollment row is written just after the key is added.
+    f.sqlite.prepare('UPDATE rockstar_account_enrollments SET consumed_at = NULL WHERE id = ?').run(ordinary.challengeId);
+    await assert.rejects(late(ordinary), /CHALLENGE/);
+    assert.equal(f.members('member-1').length, 1);
+
+    // Proven with the member key, an ordinary passkey can still be added.
+    const proven = await start(f, 'member-1', { cookie, member: false, now: at + 7 });
+    await finish(f, 'member-1', proven, securityKey(proven), at + 8);
+    assert.equal(f.members('member-1').length, 1);
+    assert.equal((await f.account.listCredentials('member-1')).length, existing ? 3 : 2);
+  }
+});
+
+void test('with the switch closed and no member key, ordinary passkeys work as before', async (t) => {
+  const f = fixture(t);
+  const web = browser(f, { DB: f.db }, 'owner-1');
+  const begin = () => web.access({ action: 'options', mode: 'add' });
+  const first = await begin();
+  const together = [await begin(), await begin()];
+  const keys = [];
+  for (const started of [first, ...together]) {
+    assert.equal(started.status, 200);
+    const key = securityKey(started.body, { flags: 0x5d, transports: ['internal'] });
+    const result = await web.accessVerify(started, key.credential);
+    // The first one creates the account row, which ends the others, as before.
+    assert.equal(result.status, started === first ? 200 : 400);
+    if (result.status === 200) keys.push(key);
+  }
+  // Once the account exists, additions open side by side all finish.
+  for (const started of [await begin(), await begin()]) {
+    const key = securityKey(started.body, { flags: 0x5d, transports: ['internal'] });
+    assert.equal((await web.accessVerify(started, key.credential)).status, 200);
+    keys.push(key);
+  }
+  assert.equal(keys.length, 3);
+  for (const key of keys) {
+    const signIn = await web.access({ action: 'options', mode: 'login' }, '', {});
+    const result = await web.accessVerify(signIn, assertion(signIn.body, key), {});
+    assert.equal(result.status, 200);
+    assert.equal(await f.passkeys.authenticateSession(request(jar(result.cookies[0]))), 'owner-1');
+  }
+  assert.equal(f.members('owner-1').length, 0);
 });
