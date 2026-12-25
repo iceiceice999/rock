@@ -2,6 +2,7 @@
 // 見守り（作業の W-noah-safety-watch-5）を作る時は、ここに同じ形の試験を足す。
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { d1 } from './fixtures/noah/sns.mjs';
 import { guardNotices } from '../lib/noah-scam-guard.ts';
@@ -97,4 +98,22 @@ void test('同意の無い組と、解除した組への通知は 0 件（どち
     assert.deepEqual(stored(), []);
   }
   assert.equal(calls.length, 0);
+});
+
+// 受入の条件 5・7。見守りの作業票ができるまで、動きの記録を受け取る入口と切り替えを置かない。作らない 4 つの表と入口も置かない。
+void test('動きの記録を受け取る入口と、作らない 4 つ（居場所の履歴・生体での特定・思想の分類・公的機関への自動の知らせ）の表と入口が 0 件', () => {
+  const root = new URL('../', import.meta.url);
+  const routes = readdirSync(new URL('app/api/', root), { recursive: true }).map(String);
+  assert.ok(routes.length > 100);
+  const motion = /(?:^|[\\/])(?:home-watch|mimamori|motion|watch-over)(?:[\\/]|$)/i;
+  const line = /location[-_]?histor|whereabouts|geo[-_]?track|biometric|face[-_]?(?:id|match|recogn)|ideolog|political|police|law[-_]?enforcement|agency[-_]?report/i;
+  assert.deepEqual(routes.filter(path => motion.test(path) || line.test(path)), []);
+  const schema = readFileSync(new URL('db/schema.ts', root), 'utf8');
+  const tables = [...schema.matchAll(/sqliteTable\(\s*'([^']+)'/g)].map(match => match[1]);
+  assert.ok(tables.length > 100);
+  assert.deepEqual(tables.filter(name => line.test(name) || /home_watch|mimamori|motion/i.test(name)), []);
+  // 見守りの切り替え（既定: 閉）は、作業票ができた時に足す。それまで、どのコードも読まない。
+  for (const file of ['lib/noah-scam-guard-api.ts', 'lib/noah-scam-guard.ts', 'app/api/noah/scam-guard/route.ts', 'components/noah-scam-guard.tsx']) {
+    assert.doesNotMatch(readFileSync(new URL(file, root), 'utf8'), /NOAH_HOME_WATCH/);
+  }
 });
