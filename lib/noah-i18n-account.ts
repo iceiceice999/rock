@@ -449,12 +449,12 @@ export const NOAH_ACCOUNT_MESSAGES: Record<
     'Si pierdes las llaves y la eSIM, usa el código de recuperación guardado. Se desactivarán todos los métodos de acceso actuales.',
     'إذا فقدت المفاتيح وشريحة eSIM معًا، فاستخدم رمز الاسترداد المحفوظ. سيؤدي ذلك إلى إيقاف كل طرق الدخول الحالية.',
   ],
-  '現物の鍵の追加は、まだ始まっていません。': [
-    'Adding physical keys is not available yet.',
-    '暂时无法添加实体密钥。',
-    '실물 키 추가는 아직 시작되지 않았습니다.',
-    'Aún no se pueden añadir llaves físicas.',
-    'إضافة المفاتيح المادية غير متاحة بعد.',
+  '現物の鍵の追加は、今は使えません。': [
+    'Adding physical keys is not available.',
+    '目前无法添加实体密钥。',
+    '지금은 실물 키를 추가할 수 없습니다.',
+    'No es posible añadir llaves físicas en este momento.',
+    'إضافة المفاتيح المادية غير متاحة حاليًا.',
   ],
   '前に足した現物の鍵で本人確認してから、5分以内に操作してください。止める鍵そのものでは確認できません。': [
     'Verify with a physical key you added earlier, then try again within 5 minutes. You cannot use the key you are stopping.',
@@ -483,5 +483,12 @@ export const NOAH_ACCOUNT_MESSAGES: Record<
     '이미 중지된 키입니다. 페이지를 새로고침하세요.',
     'Esta llave ya está desactivada. Actualiza la página.',
     'تم إيقاف هذا المفتاح بالفعل. حدّث الصفحة.',
+  ],
+  'これは最後の現物の鍵です。止めると、この鍵ではログインできません。ほかのログイン方法が無い時、戻る道は、保存した復旧コードだけです。止める時は、もう一度「止める」を押してください。': [
+    'This is your last physical key. Once stopped, it can no longer sign you in. If you have no other sign-in method, your saved recovery code is the only way back. To stop it, press the same button again.',
+    '这是最后一把实体密钥。停用后将无法再用它登录。如果没有其他登录方式，只能使用保存的恢复代码恢复。如要停用，请再次点按该按钮。',
+    '마지막 실물 키입니다. 중지하면 이 키로 로그인할 수 없습니다. 다른 로그인 방법이 없으면 저장한 복구 코드로만 복구할 수 있습니다. 중지하려면 같은 버튼을 한 번 더 누르세요.',
+    'Esta es tu última llave física. Si la desactivas, ya no podrás acceder con ella. Si no tienes otro método de acceso, solo podrás volver con el código de recuperación guardado. Para desactivarla, pulsa el mismo botón otra vez.',
+    'هذا آخر مفتاح مادي لديك. بعد إيقافه لن تتمكن من الدخول به. إذا لم تكن لديك طريقة دخول أخرى، فرمز الاسترداد المحفوظ هو السبيل الوحيد للعودة. لإيقافه، اضغط الزر نفسه مرة أخرى.',
   ],
 };

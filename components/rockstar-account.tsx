@@ -36,11 +36,12 @@ function message(value: unknown) {
     ACCOUNT_BUSY: '認証の処理が混み合っています。少し待ってからお試しください。',
     PASSKEY_REAUTH_REQUIRED: '鍵を変更するには、パスキーでログインし直してから5分以内に操作してください。',
     CREDENTIAL_NOT_REMOVABLE: '最後のパスキーは削除できません。先に別のパスキーを追加してください。',
-    MEMBER_KEY_DISABLED: '現物の鍵の追加は、まだ始まっていません。',
+    MEMBER_KEY_DISABLED: '現物の鍵の追加は、今は使えません。',
     MEMBER_KEY_PROOF_REQUIRED: '前に足した現物の鍵で本人確認してから、5分以内に操作してください。止める鍵そのものでは確認できません。',
     MEMBER_KEY_LIMIT: '足せる本数の上限です。使わない鍵を止めてから足してください。',
     MEMBER_KEY_NOT_PHYSICAL: '挿す型のセキュリティキーではありません。端末やパスワード管理アプリのパスキーは、「パスキーを追加」から足せます。',
     MEMBER_KEY_NOT_FOUND: 'この鍵は、もう止まっています。ページを更新してください。',
+    MEMBER_KEY_LAST_CONFIRM: 'これは最後の現物の鍵です。止めると、この鍵ではログインできません。ほかのログイン方法が無い時、戻る道は、保存した復旧コードだけです。止める時は、もう一度「止める」を押してください。',
     ACCOUNT_ALREADY_SIGNED_IN: '今のデータを引き継いで、ログイン方法を追加してください。',
   };
   return messages[code] || (code.includes('CHALLENGE') ? '確認が期限切れか、使用済みです。最初からやり直してください。' : '認証を完了できませんでした。入力と通信状態を確認してお試しください。');
@@ -68,6 +69,7 @@ export default function RockstarAccount({ service = 'os' }: { service?: 'os' | '
   const [recoveryCode, setRecoveryCode] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [complete, setComplete] = useState(false);
+  const [warnedKey, setWarnedKey] = useState<string | null>(null);
   async function refresh() {
     const response = await fetch('/api/os/access', { cache: 'no-store', credentials: 'same-origin' });
     if (!response.ok) throw new Error('AUTH_UNAVAILABLE');
@@ -147,8 +149,13 @@ export default function RockstarAccount({ service = 'os' }: { service?: 'os' | '
   }
   async function stopMemberKey(id: string) {
     setBusy(true); setError('');
-    try { await post({ action: 'stopMemberKey', id }); await refresh(); }
-    catch (value) { setError(message(value)); }
+    const confirmLast = warnedKey === id;
+    setWarnedKey(null);
+    try { await post({ action: 'stopMemberKey', id, confirmLast }); await refresh(); }
+    catch (value) {
+      if (value instanceof Error && value.message === 'MEMBER_KEY_LAST_CONFIRM') setWarnedKey(id);
+      setError(message(value));
+    }
     finally { setBusy(false); }
   }
   return <main className={`${styles.page}${noah ? ` ${styles.noah}` : ''}`}>

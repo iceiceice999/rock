@@ -79,6 +79,7 @@ function failure(error: unknown) {
     'MEMBER_KEY_LIMIT',
     'MEMBER_KEY_NOT_PHYSICAL',
     'MEMBER_KEY_NOT_FOUND',
+    'MEMBER_KEY_LAST_CONFIRM',
   ];
   const safe = allowed.includes(code) ? code : 'AUTH_UNAVAILABLE';
   const status =
@@ -200,7 +201,7 @@ export async function POST(request: Request) {
     if (input.action === 'stopMemberKey') {
       if (!userId) throw new Error('UNAUTHORIZED');
       const simProof = await verifiedSimProofDigest(request, env as unknown as SimProofEnvironment, input.simProof, userId);
-      await store.stopMemberKey(request, userId, input.id, simProof);
+      await store.stopMemberKey(request, userId, input.id, simProof, Date.now(), input.confirmLast === true);
       return Response.json({ stopped: true }, { headers });
     }
     throw new Error('PASSKEY_INVALID');

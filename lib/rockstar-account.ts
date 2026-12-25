@@ -100,6 +100,14 @@ export function rockstarAccountStore(db: Database) {
       .first<{ count: number }>();
     return Number(row?.count ?? 0);
   }
+  async function isLastMemberKey(owner: string, id: string) {
+    const { results } = await db
+      .prepare(`SELECT credential_id AS id FROM jennifer_passkey_credentials
+      WHERE user_id = ? AND label = ? AND revoked_at IS NULL LIMIT 2`)
+      .bind(owner, MEMBER_KEY_LABEL)
+      .all<{ id: string }>();
+    return results.length === 1 && results[0].id === id;
+  }
   /**
    * simProof is the SHA-256 of a SIM proof already verified for this owner.
    * Without it, the request needs a session opened moments ago by another
@@ -123,23 +131,7 @@ export function rockstarAccountStore(db: Database) {
       if (changed(used) !== 1) throw new Error('MEMBER_KEY_PROOF_REQUIRED');
       return 'sim';
     }
-    let credentialId: string;
-    try {
-      credentialId = await passkeys.requireRecentSession(request, owner, now);
-    } catch (error) {
-      if (
-        error instanceof Error &&
-        ['UNAUTHORIZED', 'PASSKEY_REAUTH_REQUIRED'].includes(error.message)
-      )
-        throw new Error('MEMBER_KEY_PROOF_REQUIRED');
-      throw error;
-    }
-    const key = await db
-      .prepare(`SELECT credential_id FROM jennifer_passkey_credentials
-      WHERE credential_id = ? AND user_id = ? AND label = ? AND revoked_at IS NULL`)
-      .bind(credentialId, owner, MEMBER_KEY_LABEL)
-      .first();
-    if (!key || credentialId === stopping)
+    if ((await passkeys.requireMemberKeySession(request, owner, now)) === stopping)
       throw new Error('MEMBER_KEY_PROOF_REQUIRED');
     return 'key';
   }
@@ -558,18 +550,25 @@ export function rockstarAccountStore(db: Database) {
         .run();
     },
 
-    /** Stops a lost member key. The row stays, with the time it was stopped. */
+    /**
+     * Stops a lost member key. The row stays, with the time it was stopped.
+     * The last one needs confirmLast, so the screen can warn once beforehand.
+     */
     async stopMemberKey(
       request: Request,
       owner: string,
       id: unknown,
       simProof: string | null = null,
       now = Date.now(),
+      confirmLast = false,
     ) {
       origin(request);
       if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{16,1400}$/.test(id))
         throw new Error('PASSKEY_INVALID');
       await throttle(request, now);
+      // Asked before a single-use SIM proof is spent, so the same proof can be sent again.
+      if (simProof !== null && !confirmLast && (await isLastMemberKey(owner, id)))
+        throw new Error('MEMBER_KEY_LAST_CONFIRM');
       const proof = await requireMemberProof(request, owner, simProof, now, id);
       const nonce = 'member-key-stop:' + crypto.randomUUID();
       const fence = `EXISTS (SELECT 1 FROM jennifer_passkey_events WHERE id = ?)`;
@@ -577,7 +576,9 @@ export function rockstarAccountStore(db: Database) {
         db
           .prepare(`INSERT INTO jennifer_passkey_events(id,user_id,event_type,credential_id,details_json,created_at)
           SELECT ?,?,'member_key_stopped',?,?,? WHERE EXISTS (SELECT 1 FROM jennifer_passkey_credentials
-          WHERE credential_id = ? AND user_id = ? AND label = ? AND revoked_at IS NULL)`)
+          WHERE credential_id = ? AND user_id = ? AND label = ? AND revoked_at IS NULL)
+          AND (? = 1 OR (SELECT COUNT(*) FROM jennifer_passkey_credentials
+            WHERE user_id = ? AND label = ? AND revoked_at IS NULL) > 1)`)
           .bind(
             nonce,
             owner,
@@ -585,6 +586,9 @@ export function rockstarAccountStore(db: Database) {
             JSON.stringify({ proof }),
             now,
             id,
+            owner,
+            MEMBER_KEY_LABEL,
+            confirmLast ? 1 : 0,
             owner,
             MEMBER_KEY_LABEL,
           ),
@@ -602,7 +606,12 @@ export function rockstarAccountStore(db: Database) {
           WHERE user_id = ? AND consumed_at IS NULL AND ${fence}`)
           .bind(now, owner, nonce),
       ]);
-      if (changed(results[0]) !== 1) throw new Error('MEMBER_KEY_NOT_FOUND');
+      if (changed(results[0]) !== 1)
+        throw new Error(
+          !confirmLast && (await isLastMemberKey(owner, id))
+            ? 'MEMBER_KEY_LAST_CONFIRM'
+            : 'MEMBER_KEY_NOT_FOUND',
+        );
     },
   };
 }

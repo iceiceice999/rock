@@ -9,6 +9,8 @@ import * as boundedStream from '../lib/bounded-stream.ts';
 import * as memberKey from '../lib/esim-member-key.ts';
 import * as passkeyModule from '../lib/jennifer-passkey.ts';
 import * as accountModule from '../lib/rockstar-account.ts';
+import * as passwordModule from '../lib/rockstar-password.ts';
+import { NOAH_ACCOUNT_MESSAGES } from '../lib/noah-i18n-account.ts';
 import { handleSimProof } from '../lib/sim-proof-http.ts';
 import { verifySimProof } from '../lib/sim-proof.ts';
 import { loadRouteFixture } from './helpers/load-route-fixture.mjs';
@@ -35,6 +37,7 @@ function fixture(t) {
   for (const statement of read('0023_jennifer_schema_guard.sql').split('--> statement-breakpoint'))
     if (/CREATE (?:TABLE|(?:UNIQUE )?INDEX)/.test(statement) && /jennifer_passkey_/.test(statement)) sqlite.exec(statement);
   sqlite.exec(read('0028_rockstar_accounts.sql'));
+  sqlite.exec(read('0029_rockstar_password_accounts.sql'));
   sqlite.exec(read('0056_sim_bindings.sql'));
   const prepare = (sql, args = []) => ({
     bind: (...values) => prepare(sql, values),
@@ -227,8 +230,12 @@ void test('a stopped key keeps its row and time, loses its session and pending w
   await assert.rejects(finish(f, 'member-1', pending, securityKey(pending), at + 4), /CHALLENGE/);
   await assert.rejects(stop(kept.cookie, 'member-1', null, at + 5), /MEMBER_KEY_NOT_FOUND/);
   assert.equal((await login(f, kept.key, at + 5)).user, 'member-1');
-  // With the eSIM still in hand, even the only key can be stopped.
-  await f.account.stopMemberKey(request(), 'member-1', kept.key.id, digest('esim in hand'), at + 6);
+  // With the eSIM still in hand, even the only key can be stopped, after one warning.
+  // The refusal does not spend the proof, so the same one is sent again.
+  const last = (confirm) => f.account.stopMemberKey(request(), 'member-1', kept.key.id, digest('esim in hand'), at + 6, confirm);
+  await assert.rejects(last(), /MEMBER_KEY_LAST_CONFIRM/);
+  assert.equal(f.members('member-1').length, 1);
+  await last(true);
   assert.equal(f.members('member-1').length, 0);
 });
 
@@ -255,6 +262,12 @@ const simEnv = {
   SIM_PROOF_PUBLIC_KEYS_JSON: JSON.stringify({ fixture: await exportSPKI(simKey.publicKey) }),
 };
 const imsi = '001010000000340';
+// Stands in for the missing check that ties a SIM to an eSIM entitlement. The real module always refuses.
+const entitledMemberKey = {
+  ...memberKey,
+  verifiedSimProofDigest: (input, env, token, owner) =>
+    memberKey.verifiedSimProofDigest(input, env, token, owner, async () => true),
+};
 const simToken = (jti) => new SignJWT({
   jti, 'soracom-endorse-claim': { imsi, imei: '004400000000340' },
 }).setProtectedHeader({ alg: 'RS256', kid: 'fixture' }).setIssuer('https://soracom.io')
@@ -272,7 +285,7 @@ void test('the account API is closed by default, checks the real SIM proof and s
       return owner;
     } }],
     ['@/lib/rockstar-account', accountModule],
-    ['@/lib/esim-member-key', memberKey],
+    ['@/lib/esim-member-key', entitledMemberKey],
     ['@/lib/jennifer-passkey', passkeyModule],
     ['@/lib/bounded-stream', boundedStream],
     ['@/lib/rockstar-password', {
@@ -321,7 +334,11 @@ void test('the account API is closed by default, checks the real SIM proof and s
 
   // Closing the switch must not strand a lost key.
   delete env.ESIM_MEMBER_KEY_ENABLED;
-  const stopped = await post({ action: 'stopMemberKey', id: key.id, simProof: await simToken('stop') });
+  const stop = { action: 'stopMemberKey', id: key.id, simProof: await simToken('stop') };
+  assert.deepEqual(await post(stop), { status: 400, body: { error: 'MEMBER_KEY_LAST_CONFIRM' }, cookies: [] });
+  assert.deepEqual((await post({ ...stop, confirmLast: 'true' })).body, { error: 'MEMBER_KEY_LAST_CONFIRM' });
+  assert.equal(f.members('member-1').length, 1);
+  const stopped = await post({ ...stop, confirmLast: true });
   assert.deepEqual(stopped.body, { stopped: true });
 
   const tables = f.sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all();
@@ -344,11 +361,16 @@ void test('the existing account screen tells the truth about the key section', (
   assert.match(screen, /memberKeys\.enabled \|\| memberKeys\.keys\.length > 0/);
   assert.match(screen, /access\?\.recoveryConfigured && <p>\{t\("鍵とeSIMを両方無くした時は/);
   assert.match(screen, /この画面からは、まだ確かめられません/);
+  assert.match(screen, /confirmLast = warnedKey === id/);
+  const entrance = readFileSync(new URL('../components/jennifer-access.tsx', import.meta.url), 'utf8');
+  assert.match(entrance, /'MEMBER_KEY_RECOVERY_REQUIRED'\) return '[^']*復旧コード/);
+  for (const [, text] of screen.matchAll(/MEMBER_KEY_\w+: '([^']+)'/g))
+    assert.equal(NOAH_ACCOUNT_MESSAGES[text]?.filter(Boolean).length, 5, text);
   for (const source of [screen, dictionary]) assert.doesNotMatch(source, /抜かれない|ハッキングされない/);
 });
 
 // The real routes, called the way a browser holding the owner's session calls them.
-function browser(f, env, owner) {
+function browser(f, env, owner, memberKeyModule = memberKey) {
   const session = { 'oai-authenticated-user-id': owner };
   const user = async (input) => {
     const id = input.headers.get('oai-authenticated-user-id');
@@ -359,10 +381,10 @@ function browser(f, env, owner) {
     ['cloudflare:workers', { env }],
     ['@/lib/request-auth', { requestUser: user, requestGatewayUser: user }],
     ['@/lib/rockstar-account', accountModule],
-    ['@/lib/esim-member-key', memberKey],
+    ['@/lib/esim-member-key', memberKeyModule],
     ['@/lib/jennifer-passkey', passkeyModule],
     ['@/lib/bounded-stream', boundedStream],
-    ['@/lib/rockstar-password', { rockstarPasswordCookie: () => 'rockstar_account_access=; Max-Age=0' }],
+    ['@/lib/rockstar-password', passwordModule],
   ]));
   const access = load('../app/api/os/access/route.ts');
   const jennifer = load('../app/api/jennifer/passkeys/register/route.ts');
@@ -373,6 +395,7 @@ function browser(f, env, owner) {
   const verify = (route, started, credential, headers) => call(route,
     { action: 'verify', challengeId: started.body.challengeId, credential }, jar(...started.cookies), headers);
   return {
+    view: async () => (await access.GET(new Request(origin + '/api/os/access', { headers: session }))).json(),
     access: (body, cookie = '', headers) => call(access, body, cookie, headers),
     accessVerify: (started, credential, headers) => verify(access, started, credential, headers),
     register: (body) => call(jennifer, body, ''),
@@ -390,7 +413,7 @@ const simCard = (number) => (jti) => new SignJWT({
 
 void test('a SIM bound beside an existing member key can neither add nor stop a key', async (t) => {
   const f = fixture(t);
-  const web = browser(f, { DB: f.db, ...simEnv, ESIM_MEMBER_KEY_ENABLED: 'true' }, 'member-1');
+  const web = browser(f, { DB: f.db, ...simEnv, ESIM_MEMBER_KEY_ENABLED: 'true' }, 'member-1', entitledMemberKey);
   const mine = simCard('001010000000001'), theirs = simCard('001010000000002');
   const options = async (token, member = true) =>
     web.access({ action: 'options', mode: 'add', memberKey: member, simProof: token });
@@ -518,4 +541,113 @@ void test('with the switch closed and no member key, ordinary passkeys work as b
     assert.equal(await f.passkeys.authenticateSession(request(jar(result.cookies[0]))), 'owner-1');
   }
   assert.equal(f.members('owner-1').length, 0);
+});
+
+void test('a stolen session with its own SIM cannot add the first member key, even with the switch open', async (t) => {
+  const f = fixture(t);
+  const web = browser(f, { DB: f.db, ...simEnv, ESIM_MEMBER_KEY_ENABLED: 'true' }, 'member-1');
+  const theirs = simCard('001010000000003');
+  const refused = { error: 'MEMBER_KEY_PROOF_REQUIRED' };
+  const attempt = async (jti) =>
+    (await web.access({ action: 'options', mode: 'add', memberKey: true, simProof: await theirs(jti) })).body;
+  assert.equal(await web.bind(await theirs('bind')), 200);
+  assert.deepEqual(await attempt('first'), refused);
+
+  // Nor can that SIM act on a key, or start again once every key has been stopped.
+  const { key } = await add(f, 'member-1');
+  assert.deepEqual((await web.access({
+    action: 'stopMemberKey', id: key.id, simProof: await theirs('stop'), confirmLast: true,
+  })).body, refused);
+  assert.equal(f.members('member-1').length, 1);
+  await f.account.stopMemberKey(request(), 'member-1', key.id, digest('test only'), at + 2, true);
+  assert.deepEqual(await attempt('after'), refused);
+  assert.equal(f.members('member-1').length, 0);
+});
+
+const passwordBody = { action: 'password', mode: 'add', handle: 'member_one', password: 'fixture correct horse 2026' };
+const passwords = (f) => f.sqlite.prepare('SELECT * FROM rockstar_account_passwords').all();
+
+void test('a stolen session cannot add a password sign-in beside a member key', async (t) => {
+  const f = fixture(t);
+  const web = browser(f, { DB: f.db }, 'member-1');
+  const refused = { status: 403, body: { error: 'MEMBER_KEY_PROOF_REQUIRED' }, cookies: [] };
+  const plain = await start(f, 'member-1', { member: false });
+  const plainSession = await finish(f, 'member-1', plain, securityKey(plain));
+  const old = await add(f, 'member-1', { sim: digest('old'), now: at - TTL - 60_000 });
+  const other = await add(f, 'member-2');
+  for (const cookie of ['', jar(plainSession.cookie), old.cookie, other.cookie])
+    assert.deepEqual(await web.access(passwordBody, cookie), refused);
+  assert.equal(passwords(f).length, 0);
+
+  // Moments after the member key itself has signed in, it works.
+  const { cookie } = await login(f, old.key, Date.now());
+  assert.equal((await web.access(passwordBody, cookie)).status, 200);
+  assert.deepEqual(passwords(f).map((row) => row.user_id), ['member-1']);
+});
+
+void test('a password addition is refused when a member key appears or stops before it is written', async (t) => {
+  for (const change of ['added', 'stopped']) {
+    const f = fixture(t);
+    const held = change === 'stopped' ? await add(f, 'member-1') : null;
+    const accounts = () => f.sqlite.prepare('SELECT * FROM rockstar_accounts').all();
+    const before = accounts();
+    const racing = passwordModule.rockstarPasswordStore({
+      prepare: f.db.prepare,
+      async batch(statements) {
+        if (held) f.sqlite.prepare('UPDATE jennifer_passkey_credentials SET revoked_at = ?').run(at + 2);
+        else f.sqlite.prepare(`INSERT INTO jennifer_passkey_credentials
+          (credential_id,user_id,public_key_cose,sign_count,transports_json,label,device_type,backed_up,rp_id,created_at)
+          VALUES ('added-meanwhile-key','member-1','x',0,'[]',?,'singleDevice',0,'localhost',?)`).run(MEMBER_KEY_LABEL, at);
+        return f.db.batch(statements);
+      },
+    });
+    const input = { ...passwordBody };
+    delete input.action;
+    await assert.rejects(racing.enroll(request(held?.cookie), input, 'member-1', at + 2), /UNAUTHORIZED/);
+    assert.equal(passwords(f).length, 0);
+    // No account row is left behind holding a recovery code nobody was shown.
+    assert.deepEqual(accounts(), before);
+  }
+});
+
+void test('two keys stopping each other at once never remove the last one without its warning', async (t) => {
+  const f = fixture(t);
+  const a = await add(f, 'member-1');
+  const b = await add(f, 'member-1');
+  const outcomes = await Promise.allSettled([[a, b], [b, a]].map(([by, lost]) =>
+    f.account.stopMemberKey(request(by.cookie), 'member-1', lost.key.id, null, at + 3)));
+  assert.equal(outcomes.filter(({ status }) => status === 'fulfilled').length, 1);
+  assert.equal(f.members('member-1').length, 1);
+});
+
+void test('with the switch closed and no member key, the account answers as before', async (t) => {
+  const f = fixture(t);
+  const web = browser(f, { DB: f.db }, 'owner-1');
+  // Another person's member key changes nothing here.
+  await add(f, 'member-1');
+  const added = [];
+  for (let n = 0; n < 2; n += 1) {
+    const started = await web.access({ action: 'options', mode: 'add' });
+    const key = securityKey(started.body);
+    const result = await web.accessVerify(started, key.credential);
+    added.push({ key, cookie: jar(result.cookies[0]) });
+  }
+  const view = await web.view();
+  assert.equal(view.credentials.length, 2);
+  // Nothing for the screen to show: closed, and no key of this owner.
+  assert.equal(view.memberKeys.enabled, false);
+  assert.deepEqual(view.memberKeys.keys, []);
+
+  const [first, second] = added;
+  assert.deepEqual((await web.access({ action: 'revokeCredential', id: first.key.id })).body, { error: 'UNAUTHORIZED' });
+  assert.deepEqual((await web.access({ action: 'revokeCredential', id: first.key.id }, second.cookie)).body, { revoked: true });
+  assert.deepEqual((await web.access({ action: 'revokeCredential', id: second.key.id }, second.cookie)).body,
+    { error: 'CREDENTIAL_NOT_REMOVABLE' });
+
+  // A first password still needs no passkey session, and replaces neither owner nor keys.
+  const result = await web.access({ ...passwordBody, handle: 'owner_one' });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.recoveryCode, null);
+  assert.deepEqual(passwords(f).map((row) => row.user_id), ['owner-1']);
+  assert.equal((await web.view()).credentials.length, 1);
 });

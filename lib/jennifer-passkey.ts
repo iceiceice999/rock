@@ -634,6 +634,32 @@ export function jenniferPasskeyStore(db: Database) {
       return row.credentialId;
     },
 
+    /** The session must have been opened moments ago by a member key that is still active. */
+    async requireMemberKeySession(
+      request: Request,
+      userId: string,
+      now = Date.now(),
+    ) {
+      let credentialId: string;
+      try {
+        credentialId = await this.requireRecentSession(request, userId, now);
+      } catch (error) {
+        if (
+          error instanceof Error &&
+          ['UNAUTHORIZED', 'PASSKEY_REAUTH_REQUIRED'].includes(error.message)
+        )
+          throw new Error('MEMBER_KEY_PROOF_REQUIRED');
+        throw error;
+      }
+      const key = await db
+        .prepare(`SELECT credential_id FROM jennifer_passkey_credentials
+        WHERE credential_id = ? AND user_id = ? AND label = ? AND revoked_at IS NULL`)
+        .bind(credentialId, userId, MEMBER_KEY_LABEL)
+        .first();
+      if (!key) throw new Error('MEMBER_KEY_PROOF_REQUIRED');
+      return credentialId;
+    },
+
     hasCredential,
   };
 }
