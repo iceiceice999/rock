@@ -1,4 +1,5 @@
 import type { NoahSnsAdapter, NoahSnsConfig, NoahSnsEvent, NoahSnsFetch } from './noah-sns-core.ts';
+import { noahSnsOutbound } from './noah-sns-trust.ts';
 import { providerBearer, providerJson, providerRecord, providerSendError, providerText, providerToken } from './noah-sns-provider-http.ts';
 
 const api = 'https://youtube.googleapis.com/youtube/v3';
@@ -8,7 +9,7 @@ export const YOUTUBE_COMMENT_BUDGET = { readUnits: 2000, sendUnits: 8000, readCo
 const id = (v: unknown) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,120}$/u.test(v) ? v : '';
 const day = 24 * 60 * 60_000;
 
-export type YouTubeQuota = (input: { ownerId: string; accountId: string; operation: 'read' | 'send' }) => Promise<boolean>;
+export type YouTubeQuota = (input: { ownerId: string; accountId: string; operation: 'read' | 'send' | 'release' }) => Promise<boolean>;
 
 export function parseYouTubeComments(data: unknown, channelId: string, since: number): NoahSnsEvent[] {
   const items = providerRecord(data)?.items;
@@ -83,7 +84,7 @@ export function createYouTubeAdapter(quota?: YouTubeQuota): NoahSnsAdapter {
       return action === 'reply' && event.kind === 'comment' && !event.isSelf && age >= 0 && age < day
         ? { ok: true } : { ok: false, reason: 'window' };
     },
-    async send({ action, account, event, text }, { fetch }) {
+    async send({ action, account, event, text }, deps) {
       const token = providerToken(account.token);
       if (!token) return providerSendError(401, 'no-token');
       const length = Array.from(text.trim()).length;
@@ -93,10 +94,12 @@ export function createYouTubeAdapter(quota?: YouTubeQuota): NoahSnsAdapter {
       if (!quota || !await quota({ ownerId: account.ownerId, accountId: account.accountId, operation: 'send' })) {
         return providerSendError(429, 'quota');
       }
-      const response = await providerJson(fetch, `${api}/comments?part=snippet`, {
+      const response = await providerJson(noahSnsOutbound('sns.reply', deps), `${api}/comments?part=snippet`, {
         method: 'POST', headers: providerBearer(token),
         body: JSON.stringify({ snippet: { textOriginal: text, parentId: event.targetRef } }),
       });
+      // 本人の任せ方が通信の前に止めた時は、取った枠を返す。
+      if (deps.held?.()) await quota({ ownerId: account.ownerId, accountId: account.accountId, operation: 'release' });
       if (!response.ok && isProviderQuotaError(response.status, response.body)) return providerSendError(429, 'quota');
       const externalId = id(response.body?.id);
       return response.ok && externalId

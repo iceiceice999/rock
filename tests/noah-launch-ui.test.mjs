@@ -1,3 +1,4 @@
+import * as noahLinkVia from '../lib/noah-link-via.ts';
 import { japaneseNoahLocale } from './fixtures/noah/locale.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -70,6 +71,7 @@ function harness(reply, activity = false, props) {
       if (id === '@/components/noah-locale' || id === './noah-locale') return japaneseNoahLocale;
       if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx };
       if (id === '@/lib/noah-navigation') return { noahEsimAccessHref };
+      if (id === '@/lib/noah-link-via') return noahLinkVia;
       if (id === 'next/link') return { default: 'a' };
       if (id === 'next/navigation')
         return {

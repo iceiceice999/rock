@@ -10,6 +10,8 @@
  * 段 2（本番へ反映する）では、同じ EyeOp をそのまま保存できる形にしてある（id・時刻・頁・鍵・種類・中身・元の値）。
  */
 
+import { eyeIconValid } from './icons.ts';
+
 export const EYE_OPS_STORAGE_KEY = 'noah.eye.ops';
 export const EYE_OPS_VERSION = 1;
 /** 1 件の文字の上限（docs/services/noah-eye.md の 2 章）。 */
@@ -18,7 +20,7 @@ export const EYE_REQUEST_LIMIT = 600;
 /** この端末に残す操作の数の上限。古い物から消える。 */
 export const EYE_OPS_LIMIT = 300;
 
-export type EyeOpType = 'rename' | 'describe' | 'hide' | 'move' | 'layout' | 'appearance' | 'request';
+export type EyeOpType = 'rename' | 'describe' | 'hide' | 'move' | 'layout' | 'appearance' | 'icon' | 'request';
 
 export type EyeOp = {
   /** この端末の中で一意の番号。 */
@@ -28,17 +30,19 @@ export type EyeOp = {
   type: EyeOpType;
   /** 部品の鍵（eyeKey）。appearance は頁全体なので `page`。 */
   key: string;
-  /** 当てる頁（`/noah`・`/noah/agents/[id]` の実際の住所）。`*` はどの頁でも（カード・頭の帯など）。 */
+  /** 当てる頁（`/noah` など実際の住所。Agent の詳細は `<住所>#<Agent の番号>`、全部の詳細は EYE_ALL_DETAILS）。`*` はどの頁でも（カード・頭の帯など）。 */
   page: string;
   /** 部品の種類（card・tab・heading…）と、変える前の名前。表示と作業票のため。 */
   kind: string;
   name: string;
   /** 元のコードのファイル（分かる時）。推定の時は先頭に `≈ `。 */
   src: string;
-  /** rename・describe: 新しい文字。move: `front` | `end`。layout: 列の数。appearance: `light` | `dark`。request: 頼んだ文。 */
+  /** rename・describe: 新しい文字。move: `front` | `end`。layout: 列の数。appearance: `light` | `dark`。icon: 今ある絵の番号（lib/eye/icons.ts）。request: 頼んだ文。 */
   value?: string;
   /** 変える前の値（作業票と段 2 のため。当てる時は使わない）。 */
   before?: string;
+  /** 全員の画面へ出せない部品の種類（R-noah-eye-18。この端末で変えた時に、画面の印から決める）。ある時は、公開に入れない。 */
+  lock?: string;
 };
 
 export type EyeOpInput = Omit<EyeOp, 'id' | 'at'>;
@@ -49,16 +53,17 @@ export function eyeCleanText(value: string, limit = EYE_TEXT_LIMIT): string {
   return printable.replace(/\s+/g, ' ').trim().slice(0, limit);
 }
 
-const TYPES: readonly EyeOpType[] = ['rename', 'describe', 'hide', 'move', 'layout', 'appearance', 'request'];
+const TYPES: readonly EyeOpType[] = ['rename', 'describe', 'hide', 'move', 'layout', 'appearance', 'icon', 'request'];
 function validOp(value: unknown): value is EyeOp {
   if (!value || typeof value !== 'object') return false;
   const op = value as Record<string, unknown>;
   const text = (field: string, limit: number, optional = false) => (optional && op[field] === undefined) || (typeof op[field] === 'string' && (op[field] as string).length <= limit);
   if (!TYPES.includes(op.type as EyeOpType) || !text('id', 80) || typeof op.at !== 'number' || !text('key', 400) || !text('page', 400)
-    || !text('kind', 40) || !text('name', 400) || !text('src', 300) || !text('value', EYE_REQUEST_LIMIT, true) || !text('before', 2000, true)) return false;
+    || !text('kind', 40) || !text('name', 400) || !text('src', 300) || !text('value', EYE_REQUEST_LIMIT, true) || !text('before', 2000, true) || !text('lock', 40, true)) return false;
   if (op.type === 'move') return op.value === 'front' || op.value === 'end';
   if (op.type === 'layout') return /^[0-6]$/.test(String(op.value));
   if (op.type === 'appearance') return op.value === 'light' || op.value === 'dark';
+  if (op.type === 'icon') return eyeIconValid(op.value);
   if (op.type === 'rename' || op.type === 'describe') return typeof op.value === 'string' && op.value.length <= EYE_TEXT_LIMIT;
   return true;
 }
@@ -121,12 +126,26 @@ export class EyeOpsStore {
 }
 
 /** 1 つの部品の、あるべき形。 */
-export type EyeEffect = { text?: string; desc?: string; hidden?: boolean; order?: number; columns?: number };
+export type EyeEffect = { text?: string; desc?: string; hidden?: boolean; order?: number; columns?: number; icon?: string };
 export type EyePlan = { parts: Map<string, EyeEffect>; appearance?: 'light' | 'dark' };
+
+/* ── Agent の詳細の頁の名前（R-noah-eye-20）。`<詳細の住所>#<Agent の番号>`。普通の住所には # が入らないので、番号と混ざらない。/noah/agents の new と verified は、Agent の詳細ではない頁。
+   /noah と /noah/engineering は、同じ住所の `?` で詳細も開く。詳細の外枠が出ている時だけ # を付ける（eyePageIn）。/noah/engineering の詳細は本人だけの Agent なので、番号を書かず、「どの Agent か分からない」頁（`<住所>#`）にする。 ── */
+const DETAIL_PAGE = /^\/noah\/(?:agents\/(?!(?:new|verified)(?:#|$))[^/#]+|ready\/agent|discover\/agent)(?:#.+)?$|^\/noah#|^\/noah\/engineering#$/;
+/** 「全部の Agent の詳細」の頁の名前。運営者だけが公開できる。 */
+export const EYE_ALL_DETAILS = '/noah/agents#*';
+/** 番号を除いた頁の住所。 */
+export const eyeBasePage = (page: string) => page.split('#')[0];
+/** Agent の詳細の頁か（番号の有る名前・無い名前・「全部の詳細」）。 */
+export const eyeIsDetail = (page: string) => page === EYE_ALL_DETAILS || DETAIL_PAGE.test(page);
+/** 詳細の頁なのに、どの Agent か分からない名前か（番号の無い、前の形。または、番号が読めない `<住所>#`）。この名前の変更は、全員の画面に出さない。 */
+export const eyeAgentUnknown = (page: string) => eyeIsDetail(page) && !/#./.test(page);
+/** Agent の番号として受けてよいか。鍵の区切り（|）・住所の ? と #・空白・制御文字と、「全部」の印（*）は受けない。長さは、頁の名前の上限（200 字）の中に収める。 */
+export const eyeAgentIdValid = (id: string) => id !== '*' && /^[^|#?\s\p{Cc}]{1,170}$/u.test(id);
 
 /** 頁の住所が、操作の頁に当たるか。 */
 export function eyeOpOnPage(op: Pick<EyeOp, 'page'>, page: string): boolean {
-  return op.page === '*' || op.page === page;
+  return op.page === '*' || op.page === page || (op.page === EYE_ALL_DETAILS && eyeIsDetail(page));
 }
 
 /**
@@ -148,6 +167,7 @@ export function planEyeOps(ops: readonly EyeOp[], page: string, preview?: EyeOpI
       case 'move': effect(op.key).order = op.value === 'front' ? -1000 - ++front : 100000 + ++end; break;
       case 'layout': { const n = Number(op.value); const target = effect(op.key); if (n > 0) target.columns = n; else delete target.columns; break; }
       case 'appearance': appearance = op.value === 'light' ? 'light' : 'dark'; break;
+      case 'icon': if (eyeIconValid(op.value)) effect(op.key).icon = op.value; break;
       case 'request': break;
     }
   }
@@ -155,8 +175,11 @@ export function planEyeOps(ops: readonly EyeOp[], page: string, preview?: EyeOpI
   return { parts, appearance };
 }
 
-/** 鍵から見つけた部品。root は部品そのもの。title・desc は文字を変える所（無ければ文字は変えない）。 */
-export type EyeTarget = { root: Element; title?: readonly Element[]; desc?: readonly Element[] };
+/**
+ * 鍵から見つけた部品。root は部品そのもの。title・desc は文字を変える所（無ければ文字は変えない）。cover はアイコンを重ねる表紙。
+ * wordsOnly は、カードの鍵で見つけた Agent の詳細（R-noah-eye-20）。名前と説明だけを当て、隠す・並べるは当てない（詳細の頁が消えないように）。
+ */
+export type EyeTarget = { root: Element; title?: readonly Element[]; desc?: readonly Element[]; cover?: readonly Element[]; wordsOnly?: boolean };
 
 export type EyeApplierOptions = {
   /** 今の頁の住所（`/noah` など）。 */
@@ -167,16 +190,22 @@ export type EyeApplierOptions = {
   appearanceTargets?: () => readonly Element[];
   /** 名前を変えたカードの表紙を、サイトの描く仕組みで描き直す（文字を当てた後・戻した後に呼ぶ）。 */
   repaint?: (target: EyeTarget, name: string | null) => void;
+  /** アイコンの番号を、CSS の画像の文字にする（lib/eye/icon-image.ts）。まだ描けない時は null（元の絵のまま）。 */
+  icon?: (value: string, target: EyeTarget, cover: Element) => string | null;
   /** 要素の中の文字の節（既定は、子孫の Text を全部）。 */
   textNodes?: (element: Element) => Text[];
 };
 
 type TextMemo = { original: string; wrote: string };
 type StyleMemo = { value: string; priority: string; wrote: string };
-type Touch = { texts?: Map<Text, TextMemo>; hidden?: boolean; style?: Map<string, StyleMemo>; attribute?: { name: string; original: string | null; wrote: string } };
+type Touch = { texts?: Map<Text, TextMemo>; hidden?: boolean; icon?: boolean; style?: Map<string, StyleMemo>; attribute?: { name: string; original: string | null; wrote: string } };
 
 /** 隠した部品に付ける印。頁の CSS（lib/eye/page-css.ts）が `display:none` にする。 */
 export const EYE_HIDDEN_ATTRIBUTE = 'data-eye-gone';
+/** アイコンを変えた表紙に付ける印。絵は、表紙の要素を作り直さず、上に重ねた背景（EYE_ICON_CSS）で出す。 */
+export const EYE_ICON_ATTRIBUTE = 'data-eye-icon';
+const EYE_ICON_PROPERTY = '--eye-icon';
+export const EYE_ICON_CSS = `[${EYE_ICON_ATTRIBUTE}]::after{content:"";position:absolute;inset:0;background:var(${EYE_ICON_PROPERTY}) center/cover no-repeat}`;
 /** 文字を変えた部品に付ける、元の文字（部品を探し直す時に使う）。 */
 export const EYE_ORIGINAL_ATTRIBUTE = 'data-eye-o';
 
@@ -211,17 +240,21 @@ export class EyeApplier {
     const page = this.options.page();
     const plan = planEyeOps(this.store.ops, page, this.preview);
     const textNodes = this.options.textNodes ?? defaultTextNodes;
-    type Want = { text?: string; hidden?: boolean; style?: Map<string, string> };
+    type Want = { text?: string; hidden?: boolean; icon?: boolean; style?: Map<string, string> };
     const wanted = new Map<Element, Want>();
     const want = (element: Element) => { let value = wanted.get(element); if (!value) { value = {}; wanted.set(element, value); } return value; };
     const renamed: Array<{ target: EyeTarget; name: string }> = [];
     for (const [key, effect] of plan.parts) {
       for (const target of this.options.find(key)) {
-        if (effect.hidden) want(target.root).hidden = true;
-        if (effect.order !== undefined) (want(target.root).style ??= new Map()).set('order', String(effect.order));
-        if (effect.columns !== undefined) (want(target.root).style ??= new Map()).set('grid-template-columns', `repeat(${effect.columns},minmax(0,1fr))`);
-        if (effect.text !== undefined && target.title?.length) { for (const element of target.title) want(element).text = effect.text; renamed.push({ target, name: effect.text }); }
+        if (effect.hidden && !target.wordsOnly) want(target.root).hidden = true;
+        if (effect.order !== undefined && !target.wordsOnly) (want(target.root).style ??= new Map()).set('order', String(effect.order));
+        if (effect.columns !== undefined && !target.wordsOnly) (want(target.root).style ??= new Map()).set('grid-template-columns', `repeat(${effect.columns},minmax(0,1fr))`);
+        if (effect.text !== undefined && target.title?.length) { for (const element of target.title) want(element).text = effect.text; if (!target.wordsOnly) renamed.push({ target, name: effect.text }); }
         if (effect.desc !== undefined) for (const element of target.desc ?? []) want(element).text = effect.desc;
+        if (effect.icon !== undefined) for (const element of target.cover ?? []) {
+          const image = this.options.icon?.(effect.icon, target, element);
+          if (image) { const value = want(element); value.icon = true; (value.style ??= new Map()).set(EYE_ICON_PROPERTY, image); }
+        }
       }
     }
     if (plan.appearance) for (const element of this.options.appearanceTargets?.() ?? []) {
@@ -234,9 +267,10 @@ export class EyeApplier {
       const next = wanted.get(element);
       if (touch.texts && next?.text === undefined) { wrote += this.restoreTexts(touch); delete touch.texts; if (element.isConnected) element.removeAttribute(EYE_ORIGINAL_ATTRIBUTE); }
       if (touch.hidden && !next?.hidden) { if (element.isConnected) { element.removeAttribute(EYE_HIDDEN_ATTRIBUTE); wrote++; } delete touch.hidden; }
+      if (touch.icon && !next?.icon) { if (element.isConnected) { element.removeAttribute(EYE_ICON_ATTRIBUTE); wrote++; } delete touch.icon; }
       if (touch.style) for (const [property, memo] of touch.style) if (!next?.style?.has(property)) { wrote += this.restoreStyle(element, property, memo); touch.style.delete(property); }
       if (touch.attribute && !plan.appearance) { wrote += this.restoreAttribute(element, touch.attribute); delete touch.attribute; }
-      if (!element.isConnected || (!touch.texts && !touch.hidden && !touch.style?.size && !touch.attribute)) this.touched.delete(element);
+      if (!element.isConnected || (!touch.texts && !touch.hidden && !touch.icon && !touch.style?.size && !touch.attribute)) this.touched.delete(element);
     }
     // 2. あるべき形を当てる。
     for (const [element, next] of wanted) {
@@ -244,6 +278,7 @@ export class EyeApplier {
       if (next.text !== undefined) wrote += this.ensureText(element, touch, next.text, textNodes);
       if (next.hidden && !element.hasAttribute(EYE_HIDDEN_ATTRIBUTE)) { element.setAttribute(EYE_HIDDEN_ATTRIBUTE, ''); wrote++; }
       if (next.hidden) touch.hidden = true;
+      if (next.icon) { touch.icon = true; if (!element.hasAttribute(EYE_ICON_ATTRIBUTE)) { element.setAttribute(EYE_ICON_ATTRIBUTE, ''); wrote++; } }
       if (next.style) for (const [property, value] of next.style) wrote += this.ensureStyle(element, touch, property, value);
     }
     // 3. 表紙を描き直す（名前が変わった時と、戻した時だけ）。
@@ -265,6 +300,7 @@ export class EyeApplier {
     for (const [element, touch] of this.touched) {
       if (touch.texts) { this.restoreTexts(touch); if (element.isConnected) element.removeAttribute(EYE_ORIGINAL_ATTRIBUTE); }
       if (touch.hidden && element.isConnected) element.removeAttribute(EYE_HIDDEN_ATTRIBUTE);
+      if (touch.icon && element.isConnected) element.removeAttribute(EYE_ICON_ATTRIBUTE);
       for (const [property, memo] of touch.style ?? []) this.restoreStyle(element, property, memo);
       if (touch.attribute) this.restoreAttribute(element, touch.attribute);
     }

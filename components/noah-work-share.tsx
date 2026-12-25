@@ -165,7 +165,7 @@ export default function NoahWorkShare({ view }: { view: WorkShareView }) {
             <input name="human" type="number" inputMode="numeric" min={0} max={WORK_LIMITS.humanCapacity} required defaultValue={member?.humanCapacity ?? 5} key={`human-${member?.humanCapacity ?? 'new'}`} />
           </label>
           <p className={unified.meta}>{t('次の仕事をどれだけ受けるかは、参加している全員の空いている確認の件数と、みんなの計算で動いている端末で決めます。端末の計算は、みんなの計算に端末を登録した人に回ります。')}</p>
-          {(!member || !member.consentCurrent) && <fieldset className={styles.consent}>
+          {(!member || !member.consentCurrent) && <fieldset data-eye-lock="consent" className={styles.consent}>
             <legend>{t('参加する前に読んでください')}</legend>
             <ul>
               <li>{t('依頼者が「参加者に見せてよい」と答えた資料だけを見ます。個人情報や秘密を含む仕事は回しません。')}</li>

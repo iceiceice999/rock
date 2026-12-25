@@ -144,7 +144,7 @@ export default function NoahTeikibin() {
         : { action: 'plan', optIn: false },
     );
   return (
-    <main className={styles.page}>
+    <main data-eye-lock="money" className={styles.page}>
       {view.reviewerPreview && <p className={styles.preview}>{t('運営の確認用に表示しています（まだ一般には開いていません）')}</p>}
       <section className={styles.hero}>
         <h1>{t('あなたの定期便')}</h1>

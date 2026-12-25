@@ -3,7 +3,7 @@ import { NoahAgentError } from './noah-agent-upload.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 import { NOAH_EVE_HERMES_PROJECT, NOAH_CLOUD_PROFILES, noahCloudDigest, noahCloudId, noahNeuronsOut } from './noah-cloud-contract.ts';
 import { noahSearchTerms, noahSearchMatcher } from './noah-search-terms.ts';
-import { eveAgentModeMessages, eveKeptHands, eveWorkHands, validEveMessages, parseEveChatReply, type EveChatCandidate } from './eve-chat.ts';
+import { eveAgentModeMessages, eveChatHands, validEveMessages, parseEveChatReply, type EveChatCandidate } from './eve-chat.ts';
 import { isEveCloudBuildModel } from './eve-personal-build.ts';
 import { isEveParticipantAgent } from './noah-eve-participant.ts';
 import { noahExternalToolId, noahProjectHref } from './noah-page-routes.ts';
@@ -67,7 +67,7 @@ export function createEveChatApi(deps: Dependencies) {
       if (!result) return json({ error: '設計案を読み取れませんでした。もう一度送信してください。' }, 502);
       if (result.plan) {
         const { hands, ...plan } = result.plan;
-        const chosen = deps.hands?.() ? eveWorkHands(body.messages.at(-1).content) ?? hands ?? eveKeptHands(body.messages) : undefined;
+        const chosen = deps.hands?.() ? eveChatHands(body.messages, hands) : undefined;
         result.plan = chosen ? { ...plan, hands: chosen } : plan;
       }
       return json({ ...result, candidates, ownerScope });

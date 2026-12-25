@@ -21,7 +21,7 @@ export function createJobs({ dir, clock = () => Date.now() } = {}) {
   const jobs = new Map();
   let running = null;
 
-  function start({ roots, client, limits, deps, now, platform, remember }) {
+  function start({ roots, client, limits, deps, now, platform, remember, downloadCloud, release }) {
     if (running) return { jobId: running, already: true };
     const jobId = `job-${hexToLetters(randomUUID().replace(/-/g, '')).slice(0, 24)}`;
     const job = {
@@ -48,6 +48,7 @@ export function createJobs({ dir, clock = () => Date.now() } = {}) {
       ...(now ? { now } : {}),
       ...(platform ? { platform } : {}),
       ...(remember === undefined ? {} : { remember }),
+      ...(downloadCloud ? { downloadCloud } : {}),
       shouldStop: () => job.stop,
       onWalk: (walk) => {
         job.walk = walk;
@@ -68,16 +69,17 @@ export function createJobs({ dir, clock = () => Date.now() } = {}) {
         job.done = report.items.length;
         job.state = report.status === 'cancelled' ? 'cancelled' : 'judged';
         job.message = report.modelStopped
-          ? 'モデルが動いていないため、途中から決まった処理だけで分けました。Ollama を起動してから、もう一度見てください。'
+          ? 'この Mac の AI を起動してください。AI が止まったため、見分けを止めました。見終えた分は残っています。もう一度押すと、続きから見ます。'
           : job.state === 'cancelled'
             ? `止めました。見終えた ${report.items.length} 件を残しました。ファイルは動かしていません。`
-            : `${report.items.length} 件を見ました。ファイルは動かしていません。`;
+            : `${report.items.length} 件を見ました。ファイルは動かしていません。${report.truncated ? '1 回に見る数の上限まで見ました。もう一度押すと、続きを見ます。' : ''}${report.placesGone?.length ? `「${report.placesGone.join('」「')}」が外れたので、そこは途中で止めました。` : ''}${report.driveBusy ? 'Google ドライブは、混んでいて持ち主を確かめられませんでした。' : ''}`;
       })
       .catch((error) => {
         job.state = 'failed';
         job.message = `見分けられませんでした（${String(error?.message ?? error).slice(0, 80)}）。`;
       })
-      .finally(() => {
+      .finally(async () => {
+        await release?.();
         if (running === jobId) running = null;
       });
     return { jobId, already: false };
@@ -110,6 +112,7 @@ export function createJobs({ dir, clock = () => Date.now() } = {}) {
       bundles: job.walk?.bundles ?? [],
       bundleCount: job.walk?.bundleCount ?? 0,
       cloudOnlyCount: job.walk?.cloudOnlyCount ?? 0,
+      cloudOnlyBytes: job.walk?.cloudOnlyBytes ?? 0,
       message: job.message,
       ...(job.report ? { reportId: job.report.reportId, truncated: job.report.truncated } : {}),
     };

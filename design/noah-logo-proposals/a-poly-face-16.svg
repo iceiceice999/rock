@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" role="img" aria-labelledby="t d">
+  <title id="t">A 三角の面の白虎（16px）</title>
+  <desc id="d">16px 用に細部を減らした版</desc>
+  <rect width="16" height="16" rx="3" fill="#131313"/>
+  <polygon points="1,4 1,1 2,0 4,0 5,1 4,4" fill="#ffffff"/>
+  <polygon points="15,4 15,1 14,0 12,0 11,1 12,4" fill="#d3d3d3"/>
+  <polygon points="8,0 6,0 5,2 4,2 1,6 0,9 0,13 3,15 6,16 8,16" fill="#ffffff"/>
+  <polygon points="8,0 10,0 11,2 12,2 15,6 16,9 16,13 13,15 10,16 8,16" fill="#d3d3d3"/>
+  <g data-mark="forehead-stripes">
+    <rect x="5" y="2" width="6" height="1" fill="#131313"/>
+    <rect x="6" y="4" width="4" height="1" fill="#131313"/>
+    <rect x="7" y="6" width="2" height="1" fill="#131313"/>
+  </g>
+  <g data-mark="stripes">
+    <rect x="0" y="10" width="3" height="1" fill="#131313"/>
+    <rect x="0" y="11" width="4" height="1" fill="#ffffff"/>
+    <rect x="1" y="12" width="3" height="1" fill="#131313"/>
+    <rect x="13" y="10" width="3" height="1" fill="#131313"/>
+    <rect x="12" y="11" width="4" height="1" fill="#ffffff"/>
+    <rect x="12" y="12" width="3" height="1" fill="#131313"/>
+  </g>
+  <polygon points="7,9 2,6 3,10 6,10" fill="#131313"/>
+  <polygon points="9,9 14,6 13,10 10,10" fill="#131313"/>
+  <g data-mark="eye">
+    <polygon points="6,9 4,8 4,10 6,10" fill="#f47b20"/>
+    <polygon points="10,9 12,8 12,10 10,10" fill="#f47b20"/>
+  </g>
+  <polygon points="6,12 10,12 8,14" fill="#131313"/>
+</svg>

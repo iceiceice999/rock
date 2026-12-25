@@ -10,7 +10,7 @@ import { NOAH_RURI_MODEL, noahCosine, noahHashEmbedder, noahPackVectors, noahTex
 import { noahNeedRun } from '../lib/noah-need-engine.ts';
 import { noahNeedFrames } from '../lib/noah-need-frame.ts';
 import {
-  NOAH_FIT, noahBestFits, noahCardEmbedText, noahCardProfiles, noahEmbeddingFits, noahLexicalFits, noahNeedRoute, noahRoleChain,
+  NOAH_FIT, noahBestFits, noahCardEmbedText, noahCardProfiles, noahEmbeddingFits, noahLexicalFits, noahNeedRoute, noahRoleChain, NOAH_NEED_DEEP_HREF, noahNeedDeepExit,
 } from '../lib/noah-need-route.ts';
 import { NOAH_NEED_EVENT_SOURCES, noahNeedEvents } from '../lib/noah-need-sources.ts';
 
@@ -157,4 +157,28 @@ void test('1 回の計算: 流れ・道・ホームの 3 つ・Eve に頼む候�
   assert.deepEqual(JSON.stringify(again), JSON.stringify(result));
   const quiet = await noahNeedRun({ events, embedder, profiles, now: NOW, tzOffsetMinutes: 540, gapDeclined: [{ signature: menu.signature, at: NOW - DAY }] });
   assert.equal(quiet.gaps.some((gap) => gap.signature.includes('献立')), false, '断った候補は 30 日出さない');
+});
+
+void test('奥の入口: 「調べれば済む」型の時だけ、調べる出口として出す。段・カード・頼む役割は変えない（作業票 261 の 4）', async () => {
+  const { events, frames } = await frameOf([{ source: 'pain-entrance', text: '年金の仕組みがわからないので調べたい', at: jst(1, 20) }]);
+  const route = noahNeedRoute(frames[0], [], profiles, events);
+  assert.equal(route.deep, true);
+  assert.ok(route.steps.every((step) => step.key === null && step.name === null), '奥の入口は、道具のカードとして入らない');
+  const base = { recurrence: { period: null } };
+  const frame = (top, current) => ({ ...base, kind: { top }, stage: { current } });
+  assert.equal(noahNeedDeepExit(frame('unknown', null)), true);
+  assert.equal(noahNeedDeepExit(frame('find', 'notice')), true);
+  assert.equal(noahNeedDeepExit(frame('money', 'research')), true);
+  for (const [kind, stage] of [['forget', 'keep'], ['people', 'act'], ['worry', null], ['body', 'notice'], [null, null]]) assert.equal(noahNeedDeepExit(frame(kind, stage)), false, `${kind} ${stage}`);
+  assert.equal(NOAH_NEED_DEEP_HREF, '/noah/deep', '行き先の URL に、言葉を載せない');
+  assert.ok(cards.every((card) => !JSON.stringify(card).includes('/noah/deep')), '部品のカードに入れない');
+});
+
+void test('奥の入口: 店・場所・なくした物を探す時と、物の使い方の時は出さない。公の資料を調べる時は出す', async () => {
+  const exit = async (text) => {
+    const { events, frames } = await frameOf([{ source: 'pain-entrance', text, at: jst(1, 20) }]);
+    return noahNeedRoute(frames[0], [], profiles, events).deep;
+  };
+  for (const text of ['近くの歯医者を探したい', 'なくした鍵が見つからない', '近くの店で売っている牛乳パンを探したい', '洗濯機の使い方がわからない', '近くの年金事務所を探したい', '近くの法律事務所を探したい']) assert.equal(await exit(text), false, text);
+  for (const text of ['年金の仕組みがわからないので調べたい', 'この法律の根拠を知りたい', '統計の元の資料が見つからない', '税金の使い方を調べたい', '近くの保育園の統計を調べたい', '差別をなくしたいので調べたい']) assert.equal(await exit(text), true, text);
 });

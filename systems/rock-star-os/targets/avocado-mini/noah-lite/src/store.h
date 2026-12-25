@@ -31,6 +31,8 @@ struct WorkRecord {
     work::Book book;
     uint32_t crc;
 };
+// Records saved before the retry counter existed must stay readable.
+static_assert(sizeof(WorkRecord)==3332, "Work record layout changed");
 static_assert(512+sizeof(WorkRecord)<=4096, "Noah sector limit");
 
 class Store {

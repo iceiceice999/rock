@@ -2,7 +2,7 @@
  * Shared parts of the letting-go tests: a real .docx maker, fake models, a
  * fake Ollama, and a small home folder with the usual examples.
  */
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { crc32 } from 'node:zlib';
@@ -69,8 +69,8 @@ export function fakeModel() {
         // Only the user text: the system text quotes a pamphlet as an example (277 C).
         const text = messages.filter((m) => m.role === 'user').map((m) => m.content).join('\n');
         seen.push(text);
-        if (text.includes('テニスサークル')) return JSON.stringify({ what: 'テニスサークルの新歓のパンフレット', evidence: 'テニスサークル 新歓', q1: 'no', q2: 'not-taken', q3: 'no', q4: 'yes', q5: 'no', q6: 'yes', q8: 'discard', question: '' });
-        if (text.includes('私の修士論文')) return JSON.stringify({ what: '修士論文のメモ', evidence: '本人が書いた修士論文', q1: 'yes', q2: 'lived', q3: 'no', q4: 'no', q5: 'no', q6: 'no', q8: 'keep', question: '' });
+        if (text.includes('テニスの集まり')) return JSON.stringify({ what: 'テニスの集まりの案内', evidence: 'テニスの集まり 新入生歓迎', q1: 'no', q2: 'not-taken', q3: 'no', q4: 'yes', q5: 'no', q6: 'yes', q8: 'discard', question: '' });
+        if (text.includes('私の卒業論文')) return JSON.stringify({ what: '卒業論文のメモ', evidence: '本人が書いた卒業論文', q1: 'yes', q2: 'lived', q3: 'no', q4: 'no', q5: 'no', q6: 'no', q8: 'keep', question: '' });
         if (text.includes('税理士')) return JSON.stringify({ q1: 'no', q2: 'neither', q3: 'no', q4: 'yes', q5: 'no', q6: 'yes', q8: 'discard', reason: 'いらない', question: '' });
         if (text.includes('ピアノ教室')) return JSON.stringify({ q1: 'unknown', q2: 'unknown', q3: 'unknown', q4: 'unknown', q5: 'no', q6: 'no', q8: 'unknown', reason: '', question: 'ピアノは今も続けていますか。' });
         return 'すみません、JSON ではありません';
@@ -105,6 +105,9 @@ export function fakeOllama({ running = true, installed = ['gemma4:e4b'], capabil
   return { fetchImpl, requests };
 }
 
+/** Makes a file old. A file changed in the last 30 days is never a candidate (R-noah-letting-go-07). */
+export const age = (path, day = '2020-05-01T00:00:00Z') => utimes(path, new Date(day), new Date(day));
+
 export async function fixture(t) {
   const home = await mkdtemp(join(tmpdir(), 'noah-letting-go-'));
   t.after(() => rm(home, { recursive: true, force: true }));
@@ -114,14 +117,15 @@ export async function fixture(t) {
   await mkdir(join(docs, 'research'), { recursive: true });
   await mkdir(join(docs, 'Downloads'), { recursive: true });
   await mkdir(join(docs, 'tax'), { recursive: true });
-  await writeFile(join(docs, 'university', 'circles', 'tennis.docx'), docx('テニスサークル 新歓 説明会 2019年4月5日 部員募集'));
-  await writeFile(join(docs, 'research', 'thesis-notes.md'), '# 私の修士論文のメモ\nキャビテーションの泡の数値計算');
+  await writeFile(join(docs, 'university', 'circles', 'tennis.docx'), docx('テニスの集まり 新入生歓迎の案内 説明会 2019年4月5日 メンバー募集'));
+  await writeFile(join(docs, 'research', 'thesis-notes.md'), '# 私の卒業論文のメモ\n陶器の釉薬の色の比べ');
   await writeFile(join(docs, 'tax', '2023.txt'), '確定申告 2023年 控え 税理士へ送った物');
   await writeFile(join(docs, 'Downloads', 'Zoom.dmg'), 'installer bytes');
   await writeFile(join(docs, 'piano.txt'), 'ピアノ教室の月謝の表');
   const photo = 'same photo bytes '.repeat(50);
   await writeFile(join(docs, 'research', 'fieldtrip.jpg'), photo);
   await writeFile(join(docs, 'Downloads', 'fieldtrip copy.jpg'), photo);
+  for (const rel of ['university/circles/tennis.docx', 'research/thesis-notes.md', 'tax/2023.txt', 'Downloads/Zoom.dmg', 'piano.txt', 'research/fieldtrip.jpg', 'Downloads/fieldtrip copy.jpg']) await age(join(docs, rel));
   return { home, docs, state };
 }
 

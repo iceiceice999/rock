@@ -30,8 +30,9 @@ export function noahUsageExamples(cases: readonly NoahUsageCase[] = []): NoahUsa
 }
 
 /** Use the Agent's documented examples, published pin, or listing description. */
-export default function NoahUsageGuide({ name, topic, cases = [], pin, summary }: {
+export default function NoahUsageGuide({ name, topic, cases = [], pin, summary, agentId }: {
   name: string;
+  agentId?: string;
   topic: NoahPinTopic;
   cases?: readonly NoahUsageCase[];
   pin?: NoahPin;
@@ -40,7 +41,7 @@ export default function NoahUsageGuide({ name, topic, cases = [], pin, summary }
   const id = useId();
   const { t, locale } = useNoahLocale();
   const examples = noahGuideExamples(cases);
-  const art = <NoahAppIcon name={name} topic={topic} className={styles.icon} />;
+  const art = <NoahAppIcon name={name} topic={topic} className={styles.icon} agentId={agentId} />;
   return <section className={styles.guide} aria-labelledby={id}>
     <h2 id={id}>{locale === 'ja' ? 'こんな用途に使えます' : t('こんな事を頼めます')}</h2>
     <div className={examples.length > 1 ? styles.cards : undefined}>

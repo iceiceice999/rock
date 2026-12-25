@@ -35,7 +35,9 @@ async function fixture(t, { device = true, acks = ACK, entrust = true } = {}) {
     now: f.time, enqueue: f.engine.enqueue,
     harm: async (ref) => { if (await noahHandHarm(f.handsStore, { ownerId: ref.ownerId, destination: ref.destination, id: f.uuid(), now: f.time() })) await f.engine.handNotice(ref.ownerId, ref.agentId, 'hands:brake', handBrakeNoticeKey(ref.destination, f.time())); },
   };
-  const api = createNoahHandDeviceApi({ open: true, store, cipher, ...after });
+  // 登録エージェントが付いているか（端末へ渡す直前に読み直す）。初めは付いている。
+  const seat = { read: async () => true };
+  const api = createNoahHandDeviceApi({ open: true, store, cipher, registered: (owner, destination) => seat.read(owner, destination), ...after });
   const addDevice = async (owner = OWNER) => { const key = newHandDeviceKey(); await store.addDevice({ id: f.uuid(), ownerId: owner, name: 'Mac', keySha256: await sha256(key), now: f.time() }); return key; };
   const key = device ? await addDevice() : null;
   const call = async (body, bearer = key) => { const r = await api(new Request('https://noah.test/api/noah/hands/device', { method: 'POST', headers: { Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })); return { status: r.status, body: await r.json() }; };
@@ -43,7 +45,7 @@ async function fixture(t, { device = true, acks = ACK, entrust = true } = {}) {
   if (entrust) { await f.entrust(); await f.agree({ acks }); await f.read(['coconala_100', 'coconala_101', 'coconala_102', 'coconala_103']); }
   const calls = () => f.rows('noah_hand_calls', "hand = 'earn.proposal.send'");
   const boxes = () => f.rows('noah_hand_dispatches');
-  return { ...f, store, cipher, key, addDevice, call, sweep, calls, boxes };
+  return { ...f, store, cipher, key, addDevice, call, sweep, calls, boxes, seat };
 }
 
 void test('決まり: 読む手は通る・応募は silent・知らない相手への応募は unknown・確かめていない登録は本人に渡す', () => {
@@ -183,6 +185,26 @@ void test('本人が送る応募: Mac が無いココナラと、クラウドワ
   await none.handsStore.revoke(OWNER, AGENT, none.time());
   assert.equal((await none.store.ownerWaiting(OWNER, AGENT, none.time())).length, 0);
   none.advance(72 * HOUR); assert.deepEqual((await none.sweep()).map((s) => s.state), ['failed']);
+});
+
+void test('登録エージェントが外れた後: 待っている応募は渡さずに閉じる。読めない時は渡さず、待たせる。渡した後の報告は受ける（W-noah-registration-agent-4）', async (t) => {
+  const f = await fixture(t);
+  await f.round(reply(SEND(), SEND('coconala_101')));
+  const asked = [];
+  f.seat.read = async (...args) => { asked.push(args); throw new Error('unavailable'); };
+  assert.equal((await f.call({ action: 'take' })).body.job, null);
+  assert.deepEqual(asked, [[OWNER, 'coconala-requests']]);
+  assert.deepEqual(f.boxes().map((b) => b.state), ['waiting', 'waiting']);
+  f.seat.read = async () => true;
+  const { job } = (await f.call({ action: 'take' })).body;
+  // 渡した後に外れた: 同じ物をもう一度は渡さない。もう出た物の報告は、最後まで受ける。
+  f.seat.read = async () => false;
+  assert.equal((await f.call({ action: 'take' })).body.job, null);
+  assert.equal((await f.call({ action: 'report', callId: job.callId, result: 'sent' })).status, 200);
+  // まだ出ていない応募は、渡さずに閉じる。送っていないので failed。文の暗号も残さない。
+  assert.equal((await f.call({ action: 'take' })).body.job, null);
+  assert.deepEqual(f.calls().map((c) => c.state), ['sent', 'failed']);
+  assert.deepEqual(f.boxes().map((b) => [b.state, b.payload_cipher]), [['done', null], ['expired', null]]);
 });
 
 void test('パソコンを外すと、そのパソコンを待っていた応募も閉じる', async (t) => {

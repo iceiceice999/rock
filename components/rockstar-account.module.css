@@ -221,6 +221,10 @@
   padding: 12px 0;
   gap: 16px;
 }
+.credentials li button {
+  flex: none;
+  min-width: 44px;
+}
 .credentials small {
   display: block;
 }

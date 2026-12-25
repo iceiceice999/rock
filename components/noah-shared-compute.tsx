@@ -72,7 +72,7 @@ function priceLabel(plan: {amountMinor: number; currency: string}, locale: strin
   return money.format(plan.amountMinor / 10 ** digits);
 }
 function Consent({value, change, disabled, children}: {value: boolean; change: (value: boolean) => void; disabled?: boolean; children: ReactNode}) {
-  return <label className={styles.consent}><input type="checkbox" disabled={disabled} checked={value} onChange={event => change(event.target.checked)} />{children}</label>;
+  return <label data-eye-lock="consent" className={styles.consent}><input type="checkbox" disabled={disabled} checked={value} onChange={event => change(event.target.checked)} />{children}</label>;
 }
 
 export default function NoahSharedCompute() {
@@ -243,6 +243,8 @@ export default function NoahSharedCompute() {
     </div> : <>
       <NoahComputePool />
       {login ? <section className={styles.section}><p>{t('参加端末と計算の利用状況は、Noah用eSIMで接続すると確認できます。')}</p>
+        <p>{t('参加と依頼に Noah用eSIM が要るのは、計算枠と端末を、本人の物として確かめるためです。')}</p>
+        <p>{t('相談する・作る・つなぐ・自分の用事を動かす事は、eSIM が無くても無料で使えます。')}</p>
         <Link className={common.secondary} href={noahEsimAccessHref('/noah/shared-compute')}>{t('eSIMの利用案内')}</Link></section> :
       <div className={styles.groups}>
       <section className={styles.section} aria-labelledby="compute-plan">
@@ -330,7 +332,7 @@ export default function NoahSharedCompute() {
           <p>{board?.pilot?.active ? t('本人限定の無料試験です。もう一方の試験用アカウントから届く依頼を実行します。') : board && !board.canHostChain ? t('Eveの実機試験は登録された本人のアカウント限定です。') : t('提供する端末を登録し、参加プログラムから開始してください。')}</p>
         </> : <p>{t('他の利用者から届く英単語の一致数を、参加中の端末で分類します。')}</p>}
         <p>{t('端末の電力と通信を使い、発熱することがあります。提供者への報酬はありません。')}</p>
-        <p>{t('Android 11以降とLinuxに対応します。電源・温度・回線の条件を確認できる端末で、参加プログラムを開いている間だけ処理します。1回の起動は最大15分、30件、アプリの通信量256 KiBまでです。端末の提供は無料で、いつでも停止できます。提供停止後も月額契約は自動更新の設定に従います。')}</p>
+        <p data-eye-lock="price">{t('Android 11以降とLinuxに対応します。電源・温度・回線の条件を確認できる端末で、参加プログラムを開いている間だけ処理します。1回の起動は最大15分、30件、アプリの通信量256 KiBまでです。端末の提供は無料で、いつでも停止できます。提供停止後も月額契約は自動更新の設定に従います。')}</p>
         <label className={styles.field}>{t('参加する端末')}
           <select value={platform} onChange={event => { setPlatform(event.target.value === 'linux' ? 'linux' : 'android'); setAcceptedHost(''); }}>
             <option value="android">{t('Android 11以降')}</option><option value="linux">Linux</option>

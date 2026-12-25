@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { claim, finish, choose } from './amc-patrol.mjs';
 import { inventory } from './amc-owners.mjs';
 import { selectCloudModels } from './eve-cloud-model.mjs';
+import { autoEligible, findRepair, neverAuto } from './amc-repair.mjs';
 
 export const hash = (value) => createHash('sha256').update(value).digest('hex');
 const read = (path) => readFileSync(new URL(path, import.meta.url));
@@ -13,6 +14,7 @@ const rules = hash(
   Buffer.concat([
     read('./eve-cloud-model.mjs'),
     read('./amc-eve-patrol.mjs'),
+    read('./amc-repair.mjs'),
     read('../lib/eve-model-shelf.ts'),
   ]),
 );
@@ -107,7 +109,12 @@ export function excerpt(text, start = 0) {
 // Only a redundant, explicitly widened local primitive annotation can be
 // removed unattended. Verify the AST location and identical emitted JS too.
 export async function safeChange(path, text, window) {
-  if (!/\.tsx?$/.test(path) || !editable.test(path) || risky.test(path))
+  if (
+    !/\.tsx?$/.test(path) ||
+    !editable.test(path) ||
+    risky.test(path) ||
+    neverAuto(path, text)
+  )
     return null;
   const { default: ts } = await import('typescript');
   const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
@@ -300,7 +307,8 @@ export async function investigate(state, runtime, runId) {
   };
   const done = (result, summary) => close(state, task, info, result, summary);
   const next = paths[(offset + 1) % paths.length];
-  const source = paths.length ? sourceAt(path) : null;
+  // Tests may hand in the text of a file. Runs always read the commit.
+  const source = paths.length ? (runtime.sourceAt ?? sourceAt)(path) : null;
   if (!source) {
     state.cursor[unit] = { next };
     return done('blocked', '対象は推論に渡さない形式。個別の検証が必要。');
@@ -311,6 +319,9 @@ export async function investigate(state, runtime, runId) {
     prior.blob === blob && prior.next === path ? prior.start : 0,
   );
   info.lines = [window.first + 1, window.end];
+  // Kinds AMC may repair without a person. Empty unless the cloud run opens them.
+  const repairs =
+    runtime.environment === 'cloud' ? (runtime.repairs ?? []) : [];
   const fingerprint = hash(
     JSON.stringify([
       rules,
@@ -320,6 +331,7 @@ export async function investigate(state, runtime, runId) {
       blob,
       window.first,
       runtime.environment,
+      repairs,
       runtime.models.map((m) => m.sha256),
     ]),
   );
@@ -372,11 +384,30 @@ export async function investigate(state, runtime, runId) {
         ? 'Next.js redirect and permanentRedirect never return. No return statement needed.\n'
         : '') +
       window.body;
-    const fixed = eligible(task, path)
-      ? await safeChange(path, text, window)
-      : null;
     const canOffer =
       eligible(task, path) && Object.keys(state.patches).length < 40;
+    const unattended =
+      repairs.includes('annotation') &&
+      eligible(task, path) &&
+      autoEligible(task, path, 'annotation', text);
+    const fixed =
+      (await findRepair(
+        task,
+        path,
+        text,
+        window,
+        new Set(idx.paths.keys()),
+        repairs,
+      )) ??
+      (canOffer || unattended ? await safeChange(path, text, window) : null);
+    const automatic = Boolean(fixed && (fixed.kind || unattended));
+    // The day is full. Do not hand it to a person instead: the cursor stays
+    // here, so a later round finds the same candidate again.
+    if (automatic && runtime.repairsFull)
+      return done(
+        'checked',
+        '自動の直しの候補あり。1 日の上限に達したので、今日は出さない。',
+      );
     const base =
       (work !== 'writing'
         ? 'Review code. Assume imports resolve.'
@@ -466,8 +497,8 @@ export async function investigate(state, runtime, runId) {
     if (!edit) state.seen[seenKey] = now;
     if (!edit)
       return done('checked', '担当と独立検収が抜粋を照合し、変更不要と判断。');
-    if (fixed && runtime.environment === 'cloud')
-      return { kind: 'auto', edit, blob, info };
+    // Closed switch: the annotation fix waits for a person like any other edit.
+    if (automatic) return { kind: 'auto', edit, blob, info };
     task.paths = [path];
     state.patches[task.id] = { edit, blob, info, unit };
     return close(

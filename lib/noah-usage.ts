@@ -1,5 +1,7 @@
 import { NoahAgentError, noahSha256 } from './noah-agent-upload.ts';
 import { cloudTrigger, utcMonth, type CloudMonth, type CloudTriggerState } from './cloud-cost.ts';
+import type { NoahCompanyCredit } from './noah-company-credits.ts';
+export { noahCompanyCredits } from './noah-company-credits.ts';
 export type NoahUsageScope = 'personal' | 'publisher' | 'operator';
 export type NoahUsageSource = 'platform_agent' | 'local_agent' | 'model' | 'reported';
 export type UsageMetrics = { runs: number; succeeded: number; failed: number; other: number; durationMs: number | null; measuredDurationRuns: number; knownCostRuns: number };
@@ -10,6 +12,8 @@ export type NoahUsageReport = {
   sources: { source: NoahUsageSource; metrics: UsageMetrics; costs: { currency: string; amountMinor: number }[]; agents: UsageGroup[]; users: UsageGroup[]; recent: UsageRow[] }[];
   cloud?: NoahCloudUsageReport;
   cloudError?: string;
+  companyCredits?: NoahCompanyCredit[];
+  companyCreditsError?: string;
 };
 
 export type NoahCloudUsageReport = {

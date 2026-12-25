@@ -4,6 +4,8 @@
 
 ## 1. 申請が済んだ場所を「その場で出す」に上げる
 
+**2026-12-25 の状態（W-noah-deep-3）。**4 つの場所とも、申請や登録が済んだ記録がリポジトリに無いので、届き方も接続口も変えていない。e-Stat は、サーバーを通る形の設計だけを書いた: [noah-deep-estat.md](../../docs/services/noah-deep-estat.md)。本人の確かめが出るまで作らない。
+
 本人が済ませた場所から、1 つずつ作る。場所の一覧（`lib/noah-deep-places.ts`）の `reach` を `direct` に変え、接続口を足し、`why` と `next` と `credit` を直す。見本は `tests/fixtures/noah-deep/next-*.{json,xml}`（2026-12-11 の実際の応答）。
 
 | 場所 | 本人がする事 | 作り方 |
@@ -17,6 +19,14 @@ EDINET は、鍵が要り、言葉で探す口が無い。会社の名前から 
 
 ## 2. Android の「共有」から入る
 
+**2026-12-25 直した形（W-noah-deep-4）。下の 6 つの箇条書きの形では作らない。** 理由: `app/web-app-manifests.ts` には、もう受け取り箱への `share_target`（`/api/noah/inbox/share-target`）がある。1 つのアプリが持てる共有の受け口は 1 つなので、`/noah/share` を足すと、受け取り箱の共有が壊れる。
+
+- 共有の受け口は、受け取り箱のまま変えない。サービスワーカーも変えない。
+- 受け取り箱の、文の入った項目に「奥を見る」を足した。押すと、`noahHandoffPut` で、端末の中だけで `/noah/deep` へ渡す。文は URL に載らない。
+- ボタンの近くに「受け取り箱の文は、Noah のサーバーにあります。奥の入口でたずねた事は、サーバーに残りません。」と出す。
+
+初めの案（記録。作らない）:
+
 X やブラウザーの共有から、Noah を選ぶと、文が `/noah/deep` の欄に入る。
 
 - `app/web-app-manifests.ts` の `noahWebManifest()` に `share_target` を足す。`{ action: '/noah/share', method: 'POST', enctype: 'multipart/form-data', params: { title: 'title', text: 'text', url: 'url' } }`。GET にしない（言葉が URL に載るため）。
@@ -28,9 +38,13 @@ X やブラウザーの共有から、Noah を選ぶと、文が `/noah/deep` �
 
 ## 3. 画面の文を 6 つの言語にする
 
+**2026-12-25 実装した（W-noah-deep-5）。**試験は `tests/noah-i18n-deep.test.mjs`。
+
 `lib/noah-i18n-deep.ts` を作り、spec 9 章の文の 5 つの言語（en・zh-CN・ko・es・ar）を入れ、`lib/noah-i18n.ts` につなぐ。場所の `holds`・`why`・`next` も入れる。場所の名前と、相手から来た文は訳さない。
 
 ## 4. 「今きいていそうな物」の道に足す
+
+**2026-12-25 実装した（W-noah-deep-7）。**`noahNeedDeepExit` が、わからない・見つからない負か、調べている所の時だけ出す。道の段・カード・点は変えない。
 
 困りごとが「調べれば済む」型の時に、奥の入口を道として出す（[spec-176](../../docs/noah/spec-176-need-resolution.md)）。部品のカード（`data/noah-part-cards.json`）は、本番で動いた道具だけを載せる決まりなので、奥の入口はカードにせず、`lib/noah-need-route.ts` に「調べる」の役割の時の出口として足す。意味の近さの数（`data/noah-part-card-vectors.json`）は変えない。
 
@@ -44,6 +58,8 @@ X やブラウザーの共有から、Noah を選ぶと、文が `/noah/deep` �
 4. 拡張を切った時、arXiv が「入口を開く」になる。
 
 ## 6. mii の声
+
+**2026-12-25 設計を書いた: [noah-deep-voice.md](../../docs/services/noah-deep-voice.md)。コードはまだ無い。**
 
 mii は、同じ式（`lib/noah-deep-*.ts`）を使い、場所ごとの件数と、1 件目の題を声で読む。画面が無いので、資料の一覧は、スマホの Noah へ送る。設計を先に書く（[04](../../docs/structure/04-eve-noa-amc-sky.md) の 3 章の書式）。
 

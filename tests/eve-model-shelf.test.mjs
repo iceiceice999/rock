@@ -65,7 +65,7 @@ void test('sponsor tolerance: up to 1.1 times the reference only while the spons
   const open = chooseShelfModel([reference, cheap, exact], { sponsorOpen: true });
   assert.equal(open.chosen.modelRef, 'exact');
   assert.equal(open.sponsored, true);
-  assert.match(open.reasonJa, /広告枠/);
+  assert.match(open.reasonJa, /掲載枠/);
   assert.equal(open.band, 3);
   // 1.1 倍を 1 だけ超える物（111）は選ばれない。
   const over = model('over', { costMilliYen30d: 1110, sponsorTier: 100 }); // 111
@@ -88,18 +88,18 @@ void test('sponsor tolerance: up to 1.1 times the reference only while the spons
   assert.equal(sponsorCostCeiling(0), 0);
 });
 
-void test('inside the fences, tier 100 wins only when the sponsor setting is open, and says 広告枠', () => {
+void test('inside the fences, tier 100 wins only when the sponsor setting is open, and says 掲載枠', () => {
   const open = chooseShelfModel([reference, cheap, tier30, tier100], { sponsorOpen: true });
   assert.equal(open.chosen.modelRef, 'tier100');
   assert.equal(open.sponsored, true);
-  assert.match(open.reasonJa, /広告枠/);
-  assert.equal(open.reasonJa, '例題に通り、品質と費用が同じ幅の候補 4 件のうち、広告枠の提供元を優先しました。');
+  assert.match(open.reasonJa, /掲載枠/);
+  assert.equal(open.reasonJa, '例題に通り、品質と費用が同じ幅の候補 4 件のうち、掲載枠の提供元を優先しました。');
   assert.equal(open.band, 4);
   assert.equal(open.considered, 4);
   const closed = chooseShelfModel([reference, cheap, tier30, tier100], { sponsorOpen: false });
   assert.equal(closed.chosen.modelRef, 'cheap');
   assert.equal(closed.sponsored, false);
-  assert.doesNotMatch(closed.reasonJa, /広告枠/);
+  assert.doesNotMatch(closed.reasonJa, /掲載枠/);
   assert.equal(closed.reasonJa, '例題に通り、品質と費用が同じ幅の候補 4 件のうち、費用が一番小さい物を選びました。');
 });
 
@@ -108,7 +108,7 @@ void test('when the tier 100 model is already the cheapest, sponsored is false',
   const choice = chooseShelfModel([reference, cheap, tier30, cheapest], { sponsorOpen: true });
   assert.equal(choice.chosen.modelRef, 'tier100');
   assert.equal(choice.sponsored, false);
-  assert.doesNotMatch(choice.reasonJa, /広告枠/);
+  assert.doesNotMatch(choice.reasonJa, /掲載枠/);
 });
 
 void test('our own model is treated as tier 0 even when the input says 100', () => {

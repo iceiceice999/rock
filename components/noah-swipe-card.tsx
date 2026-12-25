@@ -54,7 +54,7 @@ export default function NoahSwipeCard({ card, href, ownerScope, onNext, fill = f
     {fill && blurb && <p className={styles.blurb} aria-hidden={card.pinVideo || card.marketplace?.cover?.type.startsWith('video/') ? true : undefined}>{blurb}</p>}
     {fill && <div className={styles.stage}><NoahCardPersona card={card} /></div>}
     <p className={styles.provider}><bdi>{noahCardOrigin(card)}</bdi>
-      {direct && !connected && <span className={styles.destination}>{t('依頼後、ホームの「成果のタイムライン」に届きます。')}</span>}</p>
+      {direct && !connected && <span data-eye-lock="where" className={styles.destination}>{t('依頼後、ホームの「成果のタイムライン」に届きます。')}</span>}</p>
     <div className={styles.actions}>
       <button type="button" disabled={busy} onClick={advance}><X size={18} aria-hidden="true" />{t(connected ? '次へ' : '見送る')}</button>
       {direct && ownerScope && !review && !connected && <NoahConnectButton agentId={card.id} listed signedIn ownerScope={ownerScope}
@@ -63,7 +63,7 @@ export default function NoahSwipeCard({ card, href, ownerScope, onNext, fill = f
           onBusy: value => { connecting.current = value; setBusy(value); },
         }} />}
       {connected ? <Link href={noahReadyDetailHref(card.id)}><Check size={18} aria-hidden="true" />{t('接続済み · 使う')}</Link>
-        : (needsDetails || !ownerScope) && <button type="button" onClick={connect}>{t(direct && !needsDetails ? '接続' : '接続を確認')}<ArrowRight size={18} aria-hidden="true" /></button>}
+        : (needsDetails || !ownerScope) && <button data-eye-lock="connect" type="button" onClick={connect}>{t(direct && !needsDetails ? '接続' : '接続を確認')}<ArrowRight size={18} aria-hidden="true" /></button>}
     </div>
     {review && !connected && <div className={styles.requirements} aria-live="polite">
       {direct && !ownerScope

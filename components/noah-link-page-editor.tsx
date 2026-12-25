@@ -1,6 +1,7 @@
 'use client';
 /**
  * リンクのページ（/u/<名前>）の編集。設計: docs/services/noah-link-page.md の 4 章の 6 つ。
+ * 今のリンクをまとめて貼って移す所は components/noah-link-paste.tsx（W-eve-link-page-7）。
  * 1. 名前（打つのを止めて 400 ミリ秒で空きを確かめる） 2. ひとこと 3. 載せる Agent 4. 順番 5. 住所のコピーとインスタの手順 6. 数。
  * 共有の設定（components/noah-profile-share.tsx）と同じ口・同じ revision を使う。保存のたびに、口が返した新しい状態を親へ渡す。
  */
@@ -9,6 +10,10 @@ import { Check, Copy, ExternalLink } from 'lucide-react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { NOAH_LINK_BIO_LIMIT, NOAH_LINK_PAGE_DEFAULTS, noahLinkTextLength, parseNoahLinkHandle, type NoahLinkPageOrder, type NoahLinkPageSettings } from '@/lib/noah-link-page';
 import type { NoahLinkStats } from '@/lib/noah-link-page-view';
+import type { NoahLinkAgents } from '@/lib/noah-link-agents';
+import type { NoahProfileLink } from '@/lib/noah-profile-links';
+import { noahManagementHref, noahOwnerManagementHref } from '@/lib/noah-management-routes';
+import NoahLinkPasteBox from './noah-link-paste';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-link-page-editor.module.css';
 
@@ -32,8 +37,10 @@ function localHandleCheck(input: string, current: string | undefined): HandleChe
   return { input, state: parsed.error === 'short' ? 'short' : parsed.error === 'long' ? 'long' : 'invalid' };
 }
 
-export default function NoahLinkPageEditor({ ownerScope, status, onChange }: {
+export default function NoahLinkPageEditor({ ownerScope, status, onChange, links = [], saveLinks }: {
   ownerScope: string; status: NoahLinkShareState; onChange: (next: NoahLinkShareState) => void;
+  /** 今のリンクと、その保存（プロフィールの画面が持つ保存を、そのまま使う）。 */
+  links?: readonly NoahProfileLink[]; saveLinks?: (links: NoahProfileLink[]) => Promise<boolean>;
 }) {
   const { t } = useNoahLocale();
   const ids = useId();
@@ -90,6 +97,19 @@ export default function NoahLinkPageEditor({ ownerScope, status, onChange }: {
     }).catch(() => { if (!controller.signal.aborted) setLoaded({ key: statsKey, state: 'error' }); });
     return () => controller.abort();
   }, [status.handle, ownerScope, statsKey]);
+
+  // 載せる Agent（自分の掲載中の物と、Agent が 0 の時の候補）。読めない時は、何も足さずに進む。
+  const pinnedKeys = (status.pinnedAgents ?? []).map(agent => agent.packageKey).join('\n');
+  const [agents, setAgents] = useState<NoahLinkAgents | null>(null);
+  useEffect(() => {
+    if (!status.handle) return;
+    const controller = new AbortController();
+    void fetch(`${endpoint}?agents=1`, { cache: 'no-store', signal: controller.signal }).then(async response => {
+      const data = await response.json() as { agents?: NoahLinkAgents | null; ownerScope?: string };
+      if (!controller.signal.aborted) setAgents(response.ok && data.ownerScope === ownerScope ? data.agents ?? null : null);
+    }).catch(() => { if (!controller.signal.aborted) setAgents(null); });
+    return () => controller.abort();
+  }, [status.handle, ownerScope, pinnedKeys]);
 
   async function send(kind: 'handle' | 'page' | 'pin', body: Record<string, unknown>, done: string) {
     if (busy) return;
@@ -181,12 +201,34 @@ export default function NoahLinkPageEditor({ ownerScope, status, onChange }: {
       <div className={styles.field}>
         <span className={styles.label}>{t('載せるAgent')}</span>
         <p className={styles.hint}>{t('自分の掲載中のAgentは、初めから載ります。ほかの人のAgentは、Agentの詳細の「自分のページに載せる」から足せます。合わせて12個までです。')}</p>
+        {agents?.own.length ? <ul className={styles.pinned} data-link-own-agents>{agents.own.map(agent => <li key={agent.id}>
+          <span><span dir="auto">{agent.name}</span>
+            {agent.money === 'free' && <small>{t('このAgentは無料です。使われても、お金は入りません。')}</small>}
+            {agent.money === 'paid' && <small>{t('自分のAgentが使われた時の受け取りは、今の作者の決まりのままです。')} <a className={styles.inline} href={noahManagementHref('cloud', 'money')}>{t('受け取りの説明を見る')}</a></small>}
+          </span>
+        </li>)}</ul> : null}
         {status.pinnedAgents?.length ? <ul className={styles.pinned}>{status.pinnedAgents.map(agent => <li key={agent.packageKey}>
           <span dir="auto">{agent.available ? agent.name : t('掲載が止まったAgent')}{!agent.available && <small>{t('ページには出ません')}</small>}</span>
           <button type="button" className={styles.secondary} disabled={busy !== ''} aria-label={`${t('外す')}: ${agent.available ? agent.name : t('掲載が止まったAgent')}`}
             onClick={() => void send('pin', { action: 'pin', packageKey: agent.packageKey, included: false }, '外しました')}>{t('外す')}</button>
         </li>)}</ul> : null}
+        {agents && agents.drafts.length + agents.others.length > 0 && <>
+          <p className={styles.label}>{t('このAgentを足す')}</p>
+          <ul className={styles.pinned} data-link-candidates>
+            {agents.drafts.map(agent => <li key={agent.id}>
+              <span><span dir="auto">{agent.name}</span><small>{t('自分で作ったAgentです。ストアに載せると、このページにも出ます。')}</small></span>
+              <a className={styles.secondary} href={noahOwnerManagementHref('publish')} aria-label={`${t('ストアに載せる')}: ${agent.name}`}>{t('ストアに載せる')}</a>
+            </li>)}
+            {agents.others.map(agent => <li key={agent.packageKey}>
+              <span dir="auto">{agent.name}</span>
+              <button type="button" className={styles.secondary} disabled={busy !== ''} aria-label={`${t('足す')}: ${agent.name}`}
+                onClick={() => void send('pin', { action: 'pin', packageKey: agent.packageKey, included: true }, '足しました')}>{t('足す')}</button>
+            </li>)}
+          </ul>
+        </>}
       </div>
+
+      {saveLinks && <NoahLinkPasteBox ownerScope={ownerScope} links={links} save={saveLinks} />}
 
       <div className={styles.field}>
         <span className={styles.label}>{t('数')}</span>
@@ -199,8 +241,16 @@ export default function NoahLinkPageEditor({ ownerScope, status, onChange }: {
         {stats.state === 'error' && <p className={styles.error} role="alert">{t('数を読み込めませんでした。')} <button type="button" className={styles.secondary} onClick={() => setStatsAttempt(n => n + 1)}>{t('読み直す')}</button></p>}
         {stats.state === 'ready' && stats.value && <dl className={styles.stats}>
           <div><dt>{t('開いた数')}</dt><dd>{stats.value[period].views}</dd></div>
-          {stats.value[period].items.map(item => <div key={item.key}><dt dir="auto">{item.label}</dt><dd>{item.count}</dd></div>)}
+          {stats.value[period].items.map(item => {
+            const agent = item.key.startsWith('agent:'), used = stats.value?.[period].uses?.[item.key];
+            return <div key={item.key}><dt dir="auto">{item.label}</dt><dd className={styles.steps3}>
+              {agent && <><span>{t('開いた数')} {stats.value?.[period].views}</span><span className={styles.arrow} aria-hidden="true">→</span></>}
+              <span>{t('押した')} {item.count}</span>
+              {agent && <><span className={styles.arrow} aria-hidden="true">→</span><span>{t('使われた')} {used ?? t('準備中')}</span></>}
+            </dd></div>;
+          })}
         </dl>}
+        {stats.state === 'ready' && stats.value && <p className={styles.hint}>{t('「使われた」は、このページから来た人の最初の依頼が受け付けられた数です。自分で使った分は入りません。')}</p>}
       </div>
     </>}
 

@@ -9,6 +9,7 @@ import { noahProfileStore } from '@/lib/noah-profile-server';
 import { eveShelfServer } from '@/lib/eve-shelf-server';
 import { eveOneTapConfig } from '@/lib/eve-one-tap-server';
 import { eveBuildRecorder } from '@/lib/eve-build-record-server';
+import { eveAgentRecordsPort } from '@/lib/eve-agent-records';
 import { noahHandsOpen } from '@/lib/noah-hands-server';
 
 function handle(request: Request) {
@@ -25,6 +26,8 @@ function handle(request: Request) {
     buildRecord: eveBuildRecorder(),
     handsOpen: noahHandsOpen(),
     oneTapOpen: eveOneTapConfig().open,
+    // 自分の Agent の名義と成績を受け取る口（W-company-role-5）。EVE_BUILD_RESULTS が閉なら undefined。
+    records: eveAgentRecordsPort(env as unknown as Record<string, string | undefined>, database()),
   })(request);
 }
 export const GET = handle;

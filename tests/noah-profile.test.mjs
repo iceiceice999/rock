@@ -109,10 +109,12 @@ void test('a profile with only an older consent receipt cannot be reused for the
   const resolve=registrationProfileResolver(f.store,f.authenticate),request=await f.request({});
   await assert.rejects(()=>resolve(request,providers()[0],{revision:1,fields:['contact']}),{status:409});
 });
-void test('selected document reaches resolver in memory, never as a public URL; stale profile is rejected',async()=>{
+void test('an ID image saved earlier is never put into a registration; stale profile is rejected',async()=>{
   const f=fixture();const p=await f.store.addDocument('alice',0,'identity.pdf','application/pdf',new TextEncoder().encode('%PDF-1.7\nsynthetic'),PROFILE_CONSENT_VERSION);
   const resolve=registrationProfileResolver(f.store,f.authenticate),provider=providers()[0],request=await f.request({});
-  const resolved=await resolve(request,provider,{revision:1,fields:['identity'],documentId:p.documents[0].id});assert.equal(resolved.documents.identity.type,'application/pdf');assert.match(Buffer.from(resolved.documents.identity.base64,'base64').toString(),/^%PDF/);assert.equal(resolved.values.identity,'identity.pdf');
+  await assert.rejects(()=>resolve(request,provider,{revision:1,fields:['identity']}),/あなたが直接出してください/);
+  await assert.rejects(()=>resolve(request,provider,{revision:1,fields:['identity'],documentId:p.documents[0].id}),{status:409});
+  const resolved=await resolve(request,provider,{revision:1,fields:[]});assert.deepEqual([resolved.values,resolved.documents],[{},{}]);
   await f.store.change('alice',1,p=>({...p,fields:{name:'changed'}}));await assert.rejects(()=>resolved.beforeSend(),{status:409});
 });
 
@@ -145,6 +147,8 @@ void test('profile screen persists through the API, records consent and keeps fi
  const f=fixture(),listeners=new Set(),document={hidden:false,addEventListener(_name,fn){listeners.add(fn);},removeEventListener(_name,fn){listeners.delete(fn);}};
  const ui=screen({document,modules:{'@/lib/owner-intent':ownerIntent},fetch:async r=>{
   if(r.url==='/api/noah/profile'){const response=await f.api.collection(await f.request(r.body));return {status:response.status,body:await response.json()};}
+  // 投函口（封をする箱）が開いていても、書類や顔の画像を選ぶ欄は無い（R-noah-registration-agent-02）。
+  if(r.url==='/api/noah/profile/seal')return {body:{available:true,ownerScope:await ownerScopeFor('alice'),keys:[{kid:'k1',jwk:{}}],consentVersion:'1',seals:[],handovers:[]}};
   if(r.url.startsWith('/api/noah/intake'))return {body:{items:[]}};
   if(r.url.startsWith('/api/noah/registration'))return {body:{providers:[]}};
   throw Error('Unexpected request');
@@ -154,7 +158,7 @@ void test('profile screen persists through the API, records consent and keeps fi
  const name=page.find('label').find(n=>page.text(n)==='氏名');
  assert.equal(page.nodes(name).find(n=>n.type==='input').props.autoComplete,'name');
  await page.submit(page.find('form')[0], {name:'Synthetic profile'});assert.match(page.text(),/保存済み/);const persisted=(await f.store.load('alice')).profile;assert.equal(persisted.fields.name,'Synthetic profile');assert.equal(persisted.consents.length,1);
- const picker=page.find('input').find(n=>n.props.type==='file');await page.press(picker);document.hidden=true;listeners.forEach(fn=>fn());await page.flush();assert.equal(page.find('input').filter(n=>n.props.type==='file').length,1,'file chooser must not unmount during background transition');
+ assert.match(page.text(),/封をして預ける/);assert.equal(page.find('input').filter(n=>n.props.type==='file').length,0);document.hidden=true;listeners.forEach(fn=>fn());await page.flush();
  document.hidden=false;listeners.forEach(fn=>fn());await page.flush();assert.match(page.text(),/Synthetic profile|保存済み/);
  await page.click('再利用を停止');assert.equal((await f.store.load('alice')).profile.reuseEnabled,false);
 });

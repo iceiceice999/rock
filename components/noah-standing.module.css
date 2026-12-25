@@ -23,6 +23,7 @@
 .messages{margin-top:20px}
 .message{padding:14px 0;border-top:1px solid var(--noah-theme-line, #eee9f2)}
 .message strong{display:block}
+.follows{margin-inline-start:12px;padding-inline-start:12px;border-inline-start:2px solid var(--noah-theme-line, #eee9f2)}
 .body,.question{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}
 .question{font-weight:600}
 .memory{margin-top:20px;border-top:1px solid var(--noah-theme-line, #eee9f2)}

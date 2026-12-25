@@ -71,3 +71,14 @@ void test('invalid automation key sends no automation request and leaves the exi
   await assert.rejects(w.scheduled({}, { ...keys, NOAH_AUTOMATION_WAKE_KEY: 'short' }), /Invalid Noah automation/);
   assert.deepEqual(calls, ['https://avoado.si/api/llm/free-cloud/tick']);
 });
+
+void test('a stage that failed inside a 200 answer is reported as a failed wake', async () => {
+  for (const stage of ['schedules', 'notifications']) {
+    const answer = { schedules: { processed: 0 }, notifications: { sent: 0 }, sns: null, [stage]: null };
+    const w = worker(async (url) => Response.json(url.endsWith('/api/noah/automation/tick') ? answer : { ok: true }));
+    await assert.rejects(w.scheduled({}, keys));
+  }
+  // Closed optional stages are null in normal operation and never fail the wake.
+  const quiet = worker(async () => Response.json({ schedules: { processed: 0 }, notifications: { sent: 0 }, sns: null, standing: null }));
+  await quiet.scheduled({}, keys);
+});

@@ -148,3 +148,15 @@ void test('empty cycles and completed IDs do not start the model, even in draft 
   assert.equal(f.calls.length,0);
   assert.equal(f.state().running,true);
 });
+void test('waiting for neurons starts nothing, shows the reason, and looks again only after the usual interval', async () => {
+  const f=fixture();
+  const reason='計算の枠が戻るまで待っています';
+  f.deps.rank=async()=>({cards:[],report:{via:'waiting',reason}});
+  f.deps.discover=async(_skills,_seen,_turn,rank)=>{await rank([]);};
+  await f.tick();
+  assert.equal(f.state().state,reason);
+  assert.equal(f.state().running,true);
+  assert.equal(f.state().turns,0);
+  assert.equal(f.state().due,f.deps.now()+900000);
+  assert.equal(f.calls.length,0);
+});

@@ -769,3 +769,84 @@ void test('画面で条件と上限を設定し、受領した成果を再入力
   assert.equal(page.find('textarea')[0].props.value, '# https://example.org/a\n本文');
   assert.equal(calls(w, 1).length, 1);
 });
+
+// 1 台で同時に動かせる数（NOAH_PLAN_LIMITS。W-mii-hardware-4）に、1 つ目の工程が当たった時: 終えずに待ち、空いたら同じ入力で始まる。
+void test('1 つ目の工程が、同時に動かせる数に来た時は、失敗にせず待つ。空くと、本人が入れた物で始まり、最後まで進む', async (t) => {
+  const { w } = await setup(t);
+  await connectUser(w, 1, 2);
+  // 数は、まだ決まっていないので、試験が仮の数を渡す。ほかの Agent が、その数だけ動いている（接続の行を写し、依頼の行を「動いている」で置く）。
+  const columns = w.f.sql.prepare('PRAGMA table_info(noah_connections)').all().map((column) => column.name);
+  const limit = 3;
+  for (let n = 1; n <= limit; n++) {
+    w.f.sql.prepare(`INSERT INTO noah_connections(${columns.join(',')}) SELECT ${columns.map((name) => (name === 'id' ? '?' : name === 'family_key' ? '?' : name)).join(',')} FROM noah_connections WHERE id=?`).run(uuid(600 + n), `busy-${n}`, uuid(11));
+    w.f.sql.prepare(`INSERT INTO noah_asks(id,owner_id,connection_id,work_id,request_sha256,mode,host,tool,tool_sha256,state,lease_until,revision,created_at,updated_at)
+      VALUES(?,?,?,?,?,'form','busy.example.com','lookup',?,'running',?,1,1,1)`).run(uuid(650 + n), USER, uuid(600 + n), uuid(670 + n), 'a'.repeat(64), 'a'.repeat(64), w.f.time() + 30_000);
+  }
+  const api = runs(w, USER, { planLimits: { open: true, source: null, deviceActive: { phone: limit, maicon: null } } });
+  const started = await api.start(await startBody(uuid(500), uuid(11)));
+  assert.deepEqual([started.status, started.body.state, started.body.steps[0].state, started.body.steps[0].attempts.length], [202, 'running', 'pending', 0], JSON.stringify(started.body));
+  assert.ok(JSON.stringify(started.body.steps[0].wait).includes(`この端末で同時に動かせるのは ${limit} 個までです`), JSON.stringify(started.body.steps[0].wait));
+  assert.equal(calls(w, 1).length, 0);
+  assert.equal(w.asked("owner_id=? AND id NOT LIKE '%-0000000006__'", USER).length, 0);
+  // 空いた後、画面の「進める」で始まる。
+  w.f.sql.prepare("UPDATE noah_asks SET state='succeeded',finished_at=1 WHERE host='busy.example.com'").run();
+  w.f.advance(NOAH_PACKAGE_RUN_LIMITS.crowdedMs);
+  const view = await settle(w, api, uuid(500));
+  assert.equal(view.state, 'succeeded', JSON.stringify(view));
+  assert.deepEqual(calls(w, 1).map((call) => call.arguments), [{ query: '保育園 申し込み' }]);
+});
+
+void test('画面: 終わった時だけ、最後の成果の題を看板として渡す。動いている間は渡さない', async (t) => {
+  const { w } = await setup(t);
+  await connectUser(w, 1, 2);
+  const detail = await detailOf(w), pending = [], seen = [];
+  const modules = { ...MODULES, './noah-work-panels': { NoahWorkPanels: (props) => { seen.push(props); return { type: 'work-panels', props: {}, key: null }; } } };
+  const page = screen({ modules, fetch: browserFor(w, USER, { waitUntil: (work) => { pending.push(work); } }), now: w.f.time() }).mount('components/noah-package-run.tsx', { detail });
+  await page.flush();
+  await page.change(page.find('textarea')[0], '保育園');
+  await page.submit(page.find('form')[0]);
+  assert.ok(seen.length);
+  for (let n = 0; n < 8 && seen.at(-1).run.state !== 'succeeded'; n += 1) { await Promise.all(pending.splice(0)); await page.tick(2_500); }
+  const running = seen.filter((props) => props.run.state !== 'succeeded'), done = seen.at(-1);
+  assert.ok(running.length && running.every((props) => props.sign === null));
+  assert.equal(done.run.state, 'succeeded');
+  assert.ok(done.sign.title);
+  assert.ok(page.nodes().findIndex((node) => node.type === 'work-panels') < page.nodes().findIndex((node) => node.type === 'ol'));
+});
+
+void test('画面: 押した直後、返事が来る前に「始めた」のコマが出て、記録のコマに替わる。閉じて開き直しても同じコマ（R-eve-work-panels-04・10）', async (t) => {
+  // 2 つ目の工程の前で、本人の確かめを待って止まるカード（どこまで進むかが、試験の速さで変わらない）。
+  const { w, post } = await setup(t);
+  await post({ action: 'put', package: card('pkg:run-note', { ref: { kind: 'family', familyId: familyId(2), tool: 'save_note' } }), revision: null });
+  const detail = await detailOf(w, 'pkg:run-note', REVIEWER), pending = [], base = browserFor(w, REVIEWER, { waitUntil: (work) => { pending.push(work); } });
+  let release, refuse = true;
+  const gate = () => new Promise((resolve) => { release = resolve; });
+  let hold = gate();
+  const fetch = async (request) => {
+    if (request.method !== 'POST' || request.url !== '/api/noah/package-runs') return base(request);
+    await hold;
+    return refuse ? { status: 429, body: { error: '混んでいます。' } } : base(request);
+  };
+  const ui = screen({ modules: MODULES, fetch, now: w.f.time() }), page = ui.mount('components/noah-package-run.tsx', { detail });
+  await page.flush();
+  await page.change(page.find('textarea')[0], '保育園');
+  const drawn = (view) => view.find('figure').map((node) => [node.props['data-scene'], node.props['data-state'], view.text(node)]);
+  const refused = page.submit(page.find('form')[0]);
+  assert.match(page.text(), /始めた/);
+  release(); await refused;
+  assert.deepEqual(drawn(page), [], '始められなかった仕事のコマは消す');
+  refuse = false; hold = gate();
+  const sending = page.submit(page.find('form')[0]);
+  assert.deepEqual(drawn(page).map(([scene, state]) => [scene, state]), [['make', 'now']]);
+  // 時刻の差は比べない（偽の時計は進まず、差がいつも 0 になるため）。確かめるのは、返事を止めたまま、押す 1 回だけで最初のコマが出る事。
+  release(); await sending;
+  assert.doesNotMatch(page.text(), /始めた/);
+  assert.ok(drawn(page).length);
+  await Promise.all(pending.splice(0));
+  const again = screen({ modules: MODULES, fetch, now: w.f.time() }).mount('components/noah-package-run.tsx', { detail });
+  await again.flush();
+  // 閉じている間に進んだ分も、記録から組み直す。開いたままの画面も、次の読み直しで同じコマになる。
+  assert.deepEqual(drawn(again).map(([scene, state]) => [scene, state]), [['owner', 'now'], ['make', 'done']]);
+  await page.tick(2_500);
+  assert.deepEqual(drawn(again), drawn(page));
+});

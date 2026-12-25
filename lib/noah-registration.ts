@@ -47,15 +47,15 @@ export function parseRegistrationProviders(raw?: string): ConfiguredRegistration
       const fields = v.fields.map(f => {
         if (!object(f) || typeof f.key !== 'string' || !/^[a-z][a-z0-9_]{0,39}$/.test(f.key) || ['constructor','prototype','__proto__'].includes(f.key) || keys.has(f.key) || !text(f.label, 80) || !['text','email','password','file'].includes(String(f.type)) || typeof f.required !== 'boolean' || !Number.isSafeInteger(f.maxLength) || Number(f.maxLength) < 1 || Number(f.maxLength) > 1024) throw Error('Invalid registration field');
         if (f.profileField !== undefined && ((!profileField(f.profileField) && f.profileField !== 'identityDocument') || f.type === 'password')) throw Error('Invalid profile mapping');
-        // seal（投函口の箱の部品）は、browser の登録先だけ。番号は text、画像は file。保存情報の項目とは重ねない。
-        if (f.seal !== undefined && (!browser || typeof f.seal !== 'string' || !['number','file1','file2'].includes(f.seal) || f.profileField !== undefined || (f.seal === 'number') !== (f.type === 'text'))) throw Error('Invalid seal mapping');
-        if ((f.type === 'file') !== (f.profileField === 'identityDocument' || f.seal === 'file1' || f.seal === 'file2')) throw Error('Invalid document mapping');
+        // seal（投函口の箱の部品）は、browser の登録先だけで、番号（text）だけ。画像の部品は無い。保存情報の項目とは重ねない。
+        if (f.seal !== undefined && (!browser || f.seal !== 'number' || f.profileField !== undefined || f.type !== 'text')) throw Error('Invalid seal mapping');
+        if ((f.type === 'file') !== (f.profileField === 'identityDocument')) throw Error('Invalid document mapping');
         keys.add(f.key);
         return { key: f.key, label: f.label, type: f.type as 'text' | 'email' | 'password' | 'file', ...(f.profileField ? {profileField:f.profileField as import('./noah-registration-contract.ts').RegistrationField['profileField']} : {}), ...(f.seal ? {seal:f.seal as RegistrationSealPart} : {}), required: f.required, maxLength: Number(f.maxLength) };
       });
       if (new Set(fields.flatMap(f => f.seal ? [f.seal] : [])).size !== fields.filter(f => f.seal).length) throw Error('Duplicate seal mapping');
-      // browser の登録先は、書類を保存情報（identityDocument）からは送らない。封（seal）の画像だけ。
-      if(browser&&fields.some(f=>f.type==='file'&&!f.seal))throw Error('Browser document upload is not enabled');
+      // browser の登録先には、書類の画像を送らない。画像を求める欄は、本人が登録先の画面で出す。
+      if(browser&&fields.some(f=>f.type==='file'))throw Error('Browser document upload is not enabled');
       let identityBasis: RegistrationIdentityBasis | undefined;
       if (v.identityBasis !== undefined) {
         const basis = v.identityBasis;

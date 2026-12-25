@@ -13,6 +13,7 @@
 //                               測定の記録を、その月の台帳の行の exam へ写す
 //   close --from <YYYY-MM> --to <YYYY-MM> [--shadow-rows <file>] [--records-dir <dir>]
 //                               前の月の台帳から、次の月の台帳を作る（表 eve_step_shadow から書き出した行を読む）
+//        [--build-rows <file>]  Eve が作り終えた成績（表 eve_build_results から書き出した行）も数える
 //   影の計算のまとめは、審査者の口 GET /api/noah/step-shadow（task 247・PR #268）が同じ表を出す。
 //
 //   どの命令も --data-dir <dir> で、data/ の代わりの置き場を使える（試験用）。
@@ -25,8 +26,9 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readShelfLedger, shelfDigest, shelfDateJst, shelfRealDate, SHELF_REF, SHELF_MONTH } from '../lib/eve-shelf-ledger.ts';
+import { readShelfOwnTraining, shelfOwnProblems } from '../lib/eve-shelf-own.ts';
 import { readShelfExamSet, readShelfExamRecord, runShelfExam, EVE_SHELF_EXAM_RULES } from '../lib/eve-shelf-exam.ts';
-import { closeShelfMonth, shelfMonthSample } from '../lib/eve-shelf-month.ts';
+import { closeShelfMonth, shelfBuildSample, shelfMonthSample } from '../lib/eve-shelf-month.ts';
 import { eveCloudCostMilliYen } from '../lib/eve-step-shadow.ts';
 import { NOAH_CLOUD_MODEL, NOAH_CLOUD_REASONING_MODEL, NOAH_CLOUD_YEN_PER_USD, noahCloudNeurons } from '../lib/noah-cloud-contract.ts';
 import { isNoahUnfilteredModelName } from '../lib/noah-model-catalog.mjs';
@@ -41,7 +43,7 @@ const USAGE = `使い方: node --experimental-strip-types scripts/eve-shelf.mjs 
   digest --set <名前>
   exam --set <名前> --model <名前> --place <cloud|device> --base-url <URL> --out <file> [--api-key-env <環境変数の名前>] [--allow-remote] [--measured-on <YYYY-MM-DD>] [--input-usd-per-million <数> --output-usd-per-million <数>]
   apply --month <YYYY-MM> --record <file> [--record <file> …]
-  close --from <YYYY-MM> --to <YYYY-MM> [--shadow-rows <file>] [--records-dir <dir>]
+  close --from <YYYY-MM> --to <YYYY-MM> [--shadow-rows <file>] [--build-rows <file>] [--records-dir <dir>]
   （どの命令も --data-dir <dir> で data/ の代わりの置き場を使える）`;
 
 class UsageError extends Error {}
@@ -56,7 +58,7 @@ const OPTIONS = {
     'input-usd-per-million': { type: 'string' }, 'output-usd-per-million': { type: 'string' },
   },
   apply: { month: { type: 'string' }, record: { type: 'string', multiple: true } },
-  close: { from: { type: 'string' }, to: { type: 'string' }, 'shadow-rows': { type: 'string' }, 'records-dir': { type: 'string' } },
+  close: { from: { type: 'string' }, to: { type: 'string' }, 'shadow-rows': { type: 'string' }, 'build-rows': { type: 'string' }, 'records-dir': { type: 'string' } },
 };
 
 const need = (values, name) => {
@@ -69,7 +71,7 @@ const jsonFiles = (dir) => (existsSync(dir) ? readdirSync(dir).filter((name) => 
 
 function dirs(dataDir) {
   const data = resolve(dataDir ?? join(ROOT, 'data'));
-  return { ledgers: join(data, 'eve-model-shelf'), exams: join(data, 'eve-shelf-exams'), records: join(data, 'eve-shelf-exams', 'records') };
+  return { ledgers: join(data, 'eve-model-shelf'), exams: join(data, 'eve-shelf-exams'), records: join(data, 'eve-shelf-exams', 'records'), training: join(data, 'eve-shelf-own-training.json') };
 }
 function setName(name) {
   if (!SHELF_REF.test(name)) throw new UsageError('--set は、例題の組の名前（小文字の英数字とハイフン）にしてください。');
@@ -97,6 +99,17 @@ function loadShadowRows(path) {
   return value.flatMap((item) => (item && typeof item === 'object' && Array.isArray(item.results) ? item.results : [item]));
 }
 
+/** Eve が作り終えた成績（表 eve_build_results）から書き出した行を、月の締めが数える形にする。file の形は --shadow-rows と同じ。 */
+function loadBuildSamples(path) {
+  if (!path) return [];
+  const value = readJson(resolve(path));
+  if (!Array.isArray(value)) throw new Stop('--build-rows の file は、行の配列か、wrangler d1 execute --json の形にしてください。');
+  const rows = value.flatMap((item) => (item && typeof item === 'object' && Array.isArray(item.results) ? item.results : [item]));
+  const samples = rows.map(shelfBuildSample).filter(Boolean);
+  if (rows.length !== samples.length) console.error(`数えなかった成績の行: ${rows.length - samples.length} 行（工程か実費の無い行・端末の行・形の合わない行）。`);
+  return samples;
+}
+
 async function check(d) {
   const problems = [];
   const sets = new Map();
@@ -110,11 +123,15 @@ async function check(d) {
   for (const file of jsonFiles(d.records)) {
     try { readShelfExamRecord(readJson(join(d.records, file))); } catch (error) { problems.push(`records/${file}: ${error.message}`); }
   }
+  // 自社の専門家の、学習に使ったデータの出どころ。file が無い時は 0 件として扱う（自社の行があれば、下で止まる）。
+  let training = [];
+  try { if (existsSync(d.training)) training = readShelfOwnTraining(readJson(d.training)); } catch (error) { problems.push(`eve-shelf-own-training.json: ${error.message}`); }
   const currentText = existsSync(CURRENT_TS) ? readFileSync(CURRENT_TS, 'utf8') : '';
   for (const file of jsonFiles(d.ledgers)) {
     try {
       const ledger = readShelfLedger(readJson(join(d.ledgers, file)));
       if (`${ledger.month}.json` !== file) problems.push(`${file}: ファイル名と month（${ledger.month}）が違います。`);
+      problems.push(...shelfOwnProblems(ledger, training).map((problem) => `${file}: ${problem}`));
       for (const step of ledger.steps) {
         const set = sets.get(step.examSet);
         if (!set) problems.push(`${file}: 工程「${step.stepRef}」の例題の組「${step.examSet}」がありません。`);
@@ -237,7 +254,7 @@ async function close(d, values) {
   const rows = values['shadow-rows'] ? loadShadowRows(resolve(values['shadow-rows'])) : [];
   const samples = rows.map(shelfMonthSample).filter(Boolean);
   if (rows.length !== samples.length) console.error(`読めなかった行: ${rows.length - samples.length} 行（工程・モデル・実費の無い行と、形の合わない行）。`);
-  const next = closeShelfMonth({ previous, toMonth: to, examSets, records, samples });
+  const next = closeShelfMonth({ previous, toMonth: to, examSets, records, samples: [...samples, ...loadBuildSamples(values['build-rows'])] });
   writeJson(target, next);
   console.log(`${to}.json を作りました。lib/eve-shelf-current.ts の読み込みの一覧に 1 行足してください。`);
 }

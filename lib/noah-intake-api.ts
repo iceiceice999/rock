@@ -32,6 +32,8 @@ export type IntakeApiDependencies = IntakeDependencies & {
   marketPhase?: NoahMarketPhase;
   /** 詳細のデータの書き出し（NOAH_DETAIL_EXPORT=on の時だけ true。lib/noah-detail-export.ts）。偽の時は、返事に何も足さない（画面は節を描かない）。 */
   detailExportOpen?: boolean;
+  /** 詳細の「この Agent のデータ」（NOAH_OPEN_DATA=on の時だけ true。lib/noah-pain-ledger.ts）。偽の時は、返事に何も足さない（画面は集計を引かない）。 */
+  openDataOpen?: boolean;
   /** 棚の、載せるかの見直し（lib/noah-shelf-store.ts の recheckIfDue）。無ければ行わない。失敗しても、合図の結果は変えない。 */
   shelfRecheck?: () => Promise<unknown>;
   packageSweep?: () => Promise<{ claimed: number; errors: number }>;
@@ -82,7 +84,7 @@ export function createIntakeApi(deps: IntakeApiDependencies) {
         if (lineage) try { lineageCast = deps.lineageCast?.(lineage, { id: detail.id, name: detail.name, summary: detail.summary }) ?? null; } catch { lineageCast = null; }
         // Pass（lib/noah-pass.ts）: 載せている Agent だけ。本人の番号と、その Agent の枚数だけを返す（ほかの人の名前は返さない）。本人が分からない時は、枚数だけ。
         const pass = detail.listed ? await readNoahPass(deps.db, detail.id, owner) : null;
-        return json({ ...detail, ...extra, ...(summaryJa ? { summaryJa } : {}), ...(lineage ? { lineage } : {}), ...(lineageCast ? { lineageCast } : {}), ...(pass ? { pass } : {}), ...(deps.cabinsOpen ? { cabins: true } : {}), ...(detail.listed && deps.marketPhase ? { marketPhase: deps.marketPhase } : {}), ...(detail.listed && deps.detailExportOpen ? { dataExport: true } : {}), ownerScope, accountSignedIn });
+        return json({ ...detail, ...extra, ...(summaryJa ? { summaryJa } : {}), ...(lineage ? { lineage } : {}), ...(lineageCast ? { lineageCast } : {}), ...(pass ? { pass } : {}), ...(deps.cabinsOpen ? { cabins: true } : {}), ...(detail.listed && deps.marketPhase ? { marketPhase: deps.marketPhase } : {}), ...(detail.listed && deps.detailExportOpen ? { dataExport: true } : {}), ...(detail.listed && deps.openDataOpen ? { openData: true } : {}), ownerScope, accountSignedIn });
       }
       if (!reviewer || request.headers.get('origin') !== url.origin) return json({ error: '同じNoahから操作してください。' }, 403);
       if (request.headers.get(OWNER_SCOPE_HEADER) !== ownerScope) return json({ error: 'アカウントが変わりました。再読込してください。' }, 409);

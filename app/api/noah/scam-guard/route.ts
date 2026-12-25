@@ -5,7 +5,7 @@ import { createScamGuardApi } from '@/lib/noah-scam-guard-api';
 async function handle(request: Request) {
   return createScamGuardApi({
     db: database(), authenticate: requestUser,
-    notify: async (guardian, source) => { await noahPushService().notifyOwner(guardian, source); },
+    notify: (guardian, source) => noahPushService().notifyOwnerDelivered(guardian, source),
   })(request);
 }
 export const GET = handle;

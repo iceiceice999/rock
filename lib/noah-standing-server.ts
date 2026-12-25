@@ -12,9 +12,12 @@ import { createNoahCloudApi } from './noah-cloud-api';
 import { NOAH_CLOUD_PROFILES, NOAH_EVE_HERMES_PROJECT, noahCloudDigest } from './noah-cloud-contract';
 import { noahCloudDependencies } from './noah-cloud-server';
 import { personalAgents } from './noah-personal-agents';
+import { noahFirstEarningStore } from './noah-first-earning';
 import { noahPlanSource } from './noah-plan-server';
 import { noahPushService } from './noah-push-server';
-import { noahHandsRunner } from './noah-hands-server';
+import { noahHandsRunner, noahRegistrationAfterParts } from './noah-hands-server';
+import { createRegistrationAfter } from './noah-registration-after';
+import { noahDigestedSince } from './noah-daily-digest-server';
 import { noahReviewerAccess } from './noah-reviewer';
 import { noahSnsCipher } from './noah-sns-accounts';
 import { createNoahStandingApi } from './noah-standing-api';
@@ -42,7 +45,8 @@ export function standingStartOutcome(status: number, body: unknown): StandingSta
     return { kind: 'admitted', state: job.state, ...(typeof job.result?.text === 'string' ? { text: job.result.text } : {}), ...(typeof job.error === 'string' ? { error: job.error } : {}) };
   }
   if ([409, 429].includes(status) && (b.trialNotStarted === true || TRIAL_TEXTS.some((text) => error.includes(text)))) return { kind: 'attention', why: 'trial' };
-  if (status === 429) return { kind: 'not-started', why: /無料のクラウドの枠を使い切りました/u.test(error) ? 'quota' : 'busy' };
+  // 続けて任せた回では、1 日の枠は先に別の文で断られる。「利用枠が埋まっています」は、同時に動かせる数がいっぱいの時だけ。
+  if (status === 429) return { kind: 'not-started', why: /今日の無料のクラウドの枠を使い切りました/u.test(error) ? 'quota-all' : /無料のクラウドの枠を使い切りました/u.test(error) ? 'quota' : /クラウドの利用枠が埋まっています/u.test(error) ? 'full' : 'busy' };
   if (status === 403 || (status === 409 && b.confirmationRequired === true)) return { kind: 'attention', why: 'authorize' };
   if (status === 409 && /もう一度接続してください|接続し直してください/u.test(error)) return { kind: 'attention', why: 'connection' };
   if (status === 409 && /配布版が更新されました/u.test(error)) return { kind: 'attention', why: 'version' };
@@ -94,21 +98,34 @@ export function standingCloudRuntime(base: CloudBase): StandingRuntime {
   };
 }
 
-/**
- * 閉じても続く人か（仕様書 3 章）: 有料の人か、運営の人。読めない時・例外の時は偽。
- * 有料かどうかは、本番の正式な読み方 noahPlanSource（lib/noah-plan-server.ts）で読む。eSIM の利用権か定期便の台帳の、どちらかが真なら真。
- */
-export function standingClosedRuns(config: Record<string, string | undefined>) {
+/** 運営の人か。読めない時は偽。 */
+export function standingStaff(config: Record<string, string | undefined>) {
   return async (owner: string): Promise<boolean> => {
     try {
       const access = noahReviewerAccess(async () => owner, config.NOAH_REVIEWER_USER_IDS, config.NOAH_REVIEWER_OWNER_SCOPES);
       await access.authenticate(new Request(`${ORIGIN}/`));
-      if (access.reviewers.includes(owner)) return true;
-    } catch { /* 運営かどうかが読めない時は、次の読み方へ */ }
-    try {
-      const source = noahPlanSource(config);
-      return (await source(owner)) === true;
+      return access.reviewers.includes(owner);
     } catch { return false; }
+  };
+}
+/** 最初の入金の前の試しの様子を読む。初回の売上の受付（NOAH_FIRST_EARNING）が閉じている時は渡さない（undefined。D1 も読まない）。 */
+export function standingTrial(base: { db: Pick<D1Database, 'prepare'>; firstEarning?: boolean }) {
+  if (!base.firstEarning) return undefined;
+  const store = noahFirstEarningStore(base.db);
+  return async (owner: string) => store.trial(await ownerScopeFor(owner));
+}
+/**
+ * 閉じても続く人か（仕様書 3 章・W-noah-standing-1）: 有料の人か、運営の人か、最初の入金の前の試しの人（trial が open）。
+ * 入金が確かめられた後は、有料でなければ偽。契約か試しの様子を読めない時は、例外をそのまま通す（「違う」と「分からない」を分ける。
+ * エンジンの checkClosed が受けて、closed_ok は変えず、その回は始めない。画面の入口は偽として見せる）。
+ * 有料かどうかは、本番の正式な読み方 noahPlanSource（lib/noah-plan-server.ts）で読む。eSIM の利用権か定期便の台帳の、どちらかが真なら真。
+ */
+export function standingClosedRuns(config: Record<string, string | undefined>, trial?: ReturnType<typeof standingTrial>) {
+  const staff = standingStaff(config);
+  return async (owner: string): Promise<boolean> => {
+    if (await staff(owner)) return true;
+    if ((await noahPlanSource(config)(owner)) === true) return true;
+    return !!trial && (await trial(owner)).state === 'open';
   };
 }
 
@@ -132,7 +149,7 @@ export function noahStandingService() {
     const db = base.db;
     const store = createNoahStandingStore({ db });
     const runtime = standingCloudRuntime(base);
-    const closedRuns = standingClosedRuns(config);
+    const trial = standingTrial(base), closedRuns = standingClosedRuns(config, trial);
     const agents = {
       async get(owner: string, id: string) {
         const record = await personalAgents(db).get(owner, id);
@@ -142,15 +159,18 @@ export function noahStandingService() {
     // 手（作業票 293）: NOAH_HANDS が閉じている時は undefined（本体の動きは今のまま）。
     const hands = noahHandsRunner(db);
     const engine = createNoahStandingEngine({
-      store, cipher, now: Date.now, agents, runtime, closedRuns, ...(hands ? { hands } : {}),
+      store, cipher, now: Date.now, agents, runtime, closedRuns, ...(hands ? { hands } : {}), digested: noahDigestedSince(db),
+      ...(trial ? { trialEndedAt: async (owner: string) => { const now = await trial(owner); return now.state === 'ended' ? now.at : null; } } : {}),
       notify: async (owner, source) => { if (!await noahPushService().notifyOwner(owner, source)) throw new Error('push-closed'); },
     });
+    // 登録の後（W-noah-registration-agent-8）: 手が開いている時だけ。済んだ売り場の出来事と、結果不明の知らせ。
+    const after = hands ? createRegistrationAfter({ db, now: Date.now, agents, engine, parts: noahRegistrationAfterParts(db) }) : null;
     const digestTarget = NOAH_EVE_HERMES_PROJECT;
     const handle = createNoahStandingApi({
-      open: true, authenticate: requestUser, store, engine, cipher, agents, inspect: (owner, agentId) => runtime.inspect(owner, agentId), closedRuns,
+      open: true, authenticate: requestUser, store, engine, cipher, agents, inspect: (owner, agentId) => runtime.inspect(owner, agentId), closedRuns, staff: standingStaff(config),
       authorize: (owner, digest) => base.authorize(owner, digestTarget, 'run', digest, false),
     });
-    return { open: true as const, handle, tick: engine.tick, enqueue: engine.enqueue, handNotice: engine.handNotice };
+    return { open: true as const, handle, tick: async () => { await after?.sweep().catch(() => 0); return engine.tick(); }, enqueue: engine.enqueue, handNotice: engine.handNotice };
   } catch {
     return closed();
   }

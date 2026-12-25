@@ -14,7 +14,7 @@ import { AKIRA_CHARGE_CLOSED, AKIRA_LINE_KINDS, akiraAgentRef, akiraAssertCharge
 import { createNoahAkiraCollect } from './noah-akira-collect.ts';
 import { createNoahAkiraTitle } from './noah-akira-title.ts';
 import { noahLineageCreators } from './noah-lineage-creators.ts';
-import type { AkiraStripe } from './noah-akira-stripe.ts';
+import type { AkiraProvider } from './noah-akira-provider.ts';
 import { createNoahAkiraPayout } from './noah-akira-payout.ts';
 import { akiraEsimPlanKey, akiraEsimPlanLine, createNoahAkiraLines, type AkiraTeikibinPort } from './noah-akira-lines.ts';
 import { parseNoahMarketRules, type NoahMarketRules } from './noah-market-config.ts';
@@ -23,6 +23,7 @@ import { createNoahMarketPartyReader } from './noah-market-related-parties.ts';
 import { createNoahTitleCare } from './noah-title-care.ts';
 import { noahTitleDoneHook } from './noah-title-control.ts';
 import { createNoahSupportStore, noahSupportView } from './noah-support-store.ts';
+import { createNoahSupporterStore } from './noah-supporter-store.ts';
 import type { PoolConfig } from './noah-compute-pool-config.ts';
 import {
   AKIRA_LIMITS, akiraLineView, createNoahAkiraStore, type AkiraStoreDependencies,
@@ -34,8 +35,8 @@ export type AkiraApiDependencies = Omit<AkiraStoreDependencies, 'realm'> & {
   authenticate: (request: Request) => Promise<string>;
   reviewers: string[];
   flags: AkiraFlags;
-  /** 決済会社（task 213）。鍵が無い・形が違う時は null（Stripe の操作は 409）。 */
-  stripe?: AkiraStripe | null;
+  /** 決済の会社（task 213。型は lib/noah-akira-provider.ts。鍵の名前 stripe は前からの呼び名）。鍵が無い・形が違う時は null（決済の操作は 409）。 */
+  stripe?: AkiraProvider | null;
   teikibin?: AkiraTeikibinPort;
   /** 売り場の設定（task 222。環境の値 NOAH_MARKET_RULES）。無い時は閉。 */
   market?: NoahMarketRules;
@@ -127,9 +128,14 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
   const support = createNoahSupportStore(store, { db: deps.db, now: () => deps.now(), facts: deps.agentFacts ?? null, pool: deps.support?.pool ?? null });
   // 応援は、NOAH_SUPPORT=on で、アキラ決済も開いていて、表がある時だけ開く。閉の時は、入口が 404（画面は何も出さない）。
   const supportOpen = async () => deps.support?.open === true && enabled() && (await support.ready());
+  // 応援した人に開く物（W-company-capital-4）。読めない時は null（基本の範囲のまま。応援は今までどおり使える）。
+  const supporter = createNoahSupporterStore({ db: deps.db, realm: store.realm, now: () => deps.now(), creatorOf: support.creatorOf });
   async function supportSummary(agentRef: unknown, owner: string | null) {
     if (owner) await support.settle();
-    return { ...(await support.summary(agentRef, owner)), ownerScope: owner ? await ownerScopeFor(owner) : null };
+    return {
+      ...(await support.summary(agentRef, owner)), supporter: await supporter.view(agentRef, owner).catch(() => null),
+      ownerScope: owner ? await ownerScopeFor(owner) : null,
+    };
   }
   const needCollect = () => {
     if (!collect) throw new NoahAgentError('決済の接続設定が完了していません。', 409);
@@ -170,7 +176,7 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
     if (!open && !(await store.ready())) return json({ open: false });
     if (query.has('akira_setup') && collect) {
       const sessionId = query.get('akira_setup') ?? '';
-      if (/^cs_[A-Za-z0-9_]{1,250}$/u.test(sessionId)) await collect.finishMethod(owner, sessionId).catch(() => false);
+      if (deps.stripe?.acceptsSetupRef(sessionId)) await collect.finishMethod(owner, sessionId).catch(() => false);
     }
     if (query.has('statement')) {
       if (collect) await collect.refreshStatement(recordId(query.get('statement'))).catch(() => null);
@@ -335,6 +341,20 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
       if (action === 'support.summary') {
         exactly(input, ['agentRef']);
         return json(await supportSummary(input.agentRef, owner));
+      }
+      if (action === 'support.perks') {
+        exactly(input, ['agentRef', 'monthlyRequest', 'nameListed']);
+        const agentRef = await supporter.setPerks(owner, { agentRef: input.agentRef, monthlyRequest: input.monthlyRequest, nameListed: input.nameListed });
+        return json({ summary: await supportSummary(agentRef, owner) });
+      }
+      if (action === 'support.request') {
+        exactly(input, ['request', 'agentRef', 'body']);
+        const sent = await supporter.request(owner, { request: input.request, agentRef: input.agentRef, body: input.body });
+        return json({ duplicate: sent.duplicate, summary: await supportSummary(sent.agentRef, owner) });
+      }
+      if (action === 'support.name') {
+        exactly(input, ['agentRef', 'name']);
+        return json({ summary: await supportSummary(await supporter.setName(owner, { agentRef: input.agentRef, name: input.name }), owner) });
       }
       throw new NoahAgentError('対応しない操作です。');
     }

@@ -101,6 +101,9 @@ void test('2 回出さない鍵は（売り場・募集の番号）。Agent が�
 void test('登録: 本人確認が要らないと確かめた所だけ通る。ほかは、項目の名前をそろえて本人に渡す', () => {
   assert.equal(noahHandRule('registration.start', AGENTBOARD_PROVIDER.id, TODAY, 'contact'), 'allowed');
   assert.equal(noahHandRule('registration.start', AGENTBOARD_PROVIDER.id, TODAY, 'document'), 'person', '書類が要る時は、表に何と書いてあっても本人');
+  // 求めるのが身分証の番号だけなら、表の personOnly で決める（R-noah-registration-agent-07）。
+  assert.equal(noahHandRule('registration.start', AGENTBOARD_PROVIDER.id, TODAY, 'document', true), 'allowed');
+  assert.equal(noahHandRule('registration.start', 'elsewhere', TODAY, 'document', true), 'person');
   for (const v of venues.filter((x) => x.id !== 'agentboard')) {
     assert.ok(v.personOnly.length > 0, v.id);
     for (const id of [v.id, v.account]) assert.equal(noahHandRule('registration.start', id, TODAY), 'person', id);

@@ -72,6 +72,13 @@ const ROLE_ACCEPT: Readonly<Record<NoahCardRole, string>> = Object.freeze({
   act: '本人が押すまで、申し込み・送信・支払いをしない',
 });
 
+/** マス 1 つの、部品の説明（何をするか）と、Jev が見る条件。材料は役割と分野だけ。 */
+export function eveCellBrief(key: EveCellKey): { title: string; does: string; accept: string } {
+  const [role, domain] = key.split(':') as [NoahCardRole, EveCellDomain];
+  const label = domain === 'any' ? '' : NOAH_NEED_DOMAIN_LABEL[domain];
+  return { title: `${label || '分野なし'} × ${NOAH_CARD_ROLE_LABEL[role]}`, does: eveNeedPartBrief(role, label), accept: ROLE_ACCEPT[role] };
+}
+
 /**
  * 作る順を決める。頼み（本人が「Eve に作ってもらう」を押した物）のうち、足りない役割（missing）が付いた物を数える。
  * 同じ人が同じマスを何度頼んでも、一番大きい 1 回だけ数える。30 日より前の頼みは数えない。
@@ -94,13 +101,12 @@ export function eveCellPlan(requests: readonly Pick<EveNeedRequest, 'person' | '
   const out: EveCellPlanItem[] = [];
   for (const [key, people] of perPerson) {
     const [role, domain] = key.split(':') as [NoahCardRole, EveCellDomain];
-    const label = domain === 'any' ? '' : NOAH_NEED_DOMAIN_LABEL[domain];
     out.push({
       key, role, domain,
       people: people.size,
       share: Math.round([...people.values()].reduce((sum, item) => sum + item.share, 0) * 1000) / 1000,
       unlocks: [...people.values()].filter((item) => item.alone).length,
-      brief: { title: `${label || '分野なし'} × ${NOAH_CARD_ROLE_LABEL[role]}`, does: eveNeedPartBrief(role, label), accept: ROLE_ACCEPT[role] },
+      brief: eveCellBrief(key),
     });
   }
   return out.sort((a, b) => b.share - a.share || b.unlocks - a.unlocks || b.people - a.people || a.key.localeCompare(b.key));

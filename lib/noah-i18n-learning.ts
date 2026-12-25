@@ -128,4 +128,5 @@ export const NOAH_LEARNING_MESSAGES: Record<string, readonly [string, string, st
   無検閲のモデルで作った成果です: ['It was made with an uncensored model', '这是用未审查模型生成的成果', '무검열 모델로 만든 성과입니다', 'Se hizo con un modelo sin censura', 'تم إنشاؤه بنموذج غير خاضع للرقابة'],
   評価用の問いと同じ本文です: ['The text is the same as an evaluation question', '正文与评估题目相同', '평가용 문제와 같은 본문입니다', 'El texto es igual a una pregunta de evaluación', 'النص مطابق لسؤال تقييم'],
   別の人の記録です: ['It is someone else’s record', '这是别人的记录', '다른 사람의 기록입니다', 'Es el registro de otra persona', 'إنه سجل شخص آخر'],
+  '研究機関としての許可が、まだありません': ['There is no permission as a research institution yet', '尚未获得作为研究机构的许可', '연구 기관으로서의 허가가 아직 없습니다', 'Aún no hay permiso como institución de investigación', 'لا يوجد إذن بصفة مؤسسة بحثية بعد'],
 };
