@@ -1,3 +1,7 @@
+## 2026-12-26
+- 見直しで残った小さい直し（稼ぐ Agent・続けて任せる）: 「また始める」で行を開ける文と、出来事を入れる文を、1 つのまとまりにした（押した事が消えない）。「稼ぐ」の出来事が失敗で消える時に、1 日 1 回までの知らせを出す。混雑のやり直しが 3 回目からの人を、待っているほかの人の後ろに並べる。期限で消える分は、1 回の合図に 100 人まで、知らせてから消す。受け付けた後に様子を読めない時は、「止めています」を出さずに読み直す。設定が閉じている時の知らせは、誘わない文にする（`lib/noah-standing-engine.ts`・`lib/noah-standing-store.ts`・`lib/eve-earn-agent.ts`・`components/eve-earn-plan.tsx`）。設定 `EVE_EARN_PHRASE` は閉じたまま（[PR #455](https://github.com/iceiceice999/rock/pull/455)）。
+- 見直しで残った小さい直し（ホーム・探して無ければ作る）: 声で話している途中に欄が作り直されても、途中までの言葉で頼まない（`components/noah-wish-home.tsx`）。ランキングは、切り替えられた時だけ「数え終えた」と覚える（`lib/noah-directory-rank.ts`）。順位がまだ無い時の文に、詳細の「つないだ人」とは数え方が違う事を足した。「ほかの画面で作っています」のタブでは、「モデルを繋ぐ」と端末用の試運転が、会話を保存しない（`components/noah-engineering-eve.tsx`）。ホームの直しは設定が無く、main に入った時から変わる（[PR #455](https://github.com/iceiceice999/rock/pull/455)）。
+
 ## 2026-12-25
 - Agent の手の中心: 応募の送り方（本人が送る・任せる）、委任状の範囲・期限の知らせ・延ばす、ブレーキ（`lib/noah-hands-rule.ts`・`lib/noah-hand-terms.ts`・`lib/noah-hand-gate.ts`）。設定 `NOAH_HANDS` は閉じたまま。migration `0140_noah_hand_applications`（足すだけ。本番には未適用。[PR #454](https://github.com/iceiceice999/rock/pull/454)）。
 - 受注の後の手: 返信・納品・入金の読み戻しと着金の照合（`lib/noah-hands-after-service.ts`・`lib/noah-hands-after-store.ts`）。売り場の公式の口がまだ無いので、返信と納品は全部、本人が送る一覧に入る。設定 `NOAH_HANDS`・`NOAH_DOVE`・`NOAH_STANDING` は閉じたまま。migration `0141_noah_hand_after`（足すだけ。本番には未適用。[PR #454](https://github.com/iceiceice999/rock/pull/454)）。

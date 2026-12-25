@@ -6,13 +6,13 @@
 
 ## 2026-12
 
-● 2026-12-25　**ほかの人の端末に計算を頼む芯**　— 閉じた芯と偽の相手の試験だけ。設定 EVE\_PEER\_COMPUTE は閉。先に端末の LLM の測定が要る。　〔コードあり: `lib/eve-peer-compute.ts`〕　[出どころ](../../CHANGELOG.md#L26)<br>
+● 2026-12-25　**ほかの人の端末に計算を頼む芯**　— 閉じた芯と偽の相手の試験だけ。設定 EVE\_PEER\_COMPUTE は閉。先に端末の LLM の測定が要る。　〔コードあり: `lib/eve-peer-compute.ts`〕　[出どころ](../../CHANGELOG.md#L30)<br>
 │<br>
 ● 2026-12-25　**鍵や本人の書類を使う工程は、ほかの人の端末へ出さない**　— 審議の読み。鍵らしい文字を含む依頼を断る。検査だけでは 0 件を約束できない。　〔コードあり: `docs/noah/memo-20261214-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L53)<br>
 │<br>
 ● 2026-12-25　**クラウドへ回した計算は、本人のニューロンから 1 回だけ引く**　— 審議の読み。会社の仕事の分は会社が持つ。設定 EVE\_REVENUE\_NEURONS は閉。先に Worker の配備が要る。　〔コードあり: `lib/noah-compute-neurons.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L54)<br>
 │<br>
-● 2026-12-25　**端末のモデルの取り込みを、続きから再開・照合する**　— 一部。本物のモデルと実機では未測定。本番にはつないでいない。　〔コードあり: `lib/noah-model-fetch.mjs`〕　[出どころ](../../CHANGELOG.md#L26)　（主な分野: Eve の仕様）<br>
+● 2026-12-25　**端末のモデルの取り込みを、続きから再開・照合する**　— 一部。本物のモデルと実機では未測定。本番にはつないでいない。　〔コードあり: `lib/noah-model-fetch.mjs`〕　[出どころ](../../CHANGELOG.md#L30)　（主な分野: Eve の仕様）<br>
 │<br>
 ● 2026-12-22　**Eveで制作と学習を分担し、モデルの条件を比較する**　— 端末内で設計、読み上げ、事前確認を行う。miiの距離計とeSIMは保存済みの記録で試験する。　〔コードあり: `lib/eve-workshop.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L151)　（主な分野: Eve の仕様）<br>
 │<br>

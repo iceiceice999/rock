@@ -44,6 +44,7 @@ Eveの相談、Agent Engineering、工程と検収、開発資金の画面の説
 
 ## 新しい記録（上が新しい）
 
+- 2026-12-26　「探して無ければ作る」の小さい直し: 「ほかの画面で作っています」と出ているタブでは、「モデルを繋ぐ」と端末用の試運転が、会話を保存しない（1 つ目のタブの作業を止めない）。設定 `EVE_MAKE_ONE_TAP` は閉じていて、まだ使えない（[PR #455](https://github.com/iceiceice999/rock/pull/455)）。
 - 2026-12-25　返信を送る手（`earn.reply.send`）と納品する手（`earn.delivery.submit`）のコードを足した（上の「できているかの表」の 2 行を「ある」に直した）。設定 `NOAH_HANDS`・`NOAH_DOVE`・`NOAH_STANDING` は閉じていて、まだ使えない。売り場の公式の口が無いので、どちらも本人が送る一覧に入る。表（0141）は本番に未適用（W-noah-job-fetch-3。[Agent の手](../services/noah-hands.md)。[PR #454](https://github.com/iceiceice999/rock/pull/454)）。
 - 2026-12-25　Web の Eve の設計案に、手順ごとの仕事の種類・モデル・選んだ理由と、使った計算の目安の 1 行が出る（設定は無く、main に入った時から）。今の Web は手順をまとめて 1 回で動かすので、出るモデルは「実行」のモデル 1 つ。モデルの棚から選ぶ設定 `EVE_SHELF_SELECT`・`EVE_SHELF_SPONSOR` は閉じていて、まだ使えない。本番では未確認（W-eve-engine-router-1・4・6・7。[手順ごとの表示](../services/eve-language.md#crew-web-steps)。[PR #451](https://github.com/iceiceice999/rock/pull/451)）。
 - 2026-12-25　Noah の検索で合う物が無い時に、Eve を 1 回押すと、設計・作る・試すまで進む流れを足した。2 つの画面で押しても Agent は 1 つ。試験に通っていない Agent には「もう一度試す」を出す。設定 `EVE_MAKE_ONE_TAP`・`EVE_MAKE_READY` は閉じていて、まだ使えない。今までどおり、相談の下書きで止まる。本物のスマホでは未確認（W-eve-search-to-build-3・9・10・12。[無ければ作る](../services/noah-make-on-miss.md)。[PR #451](https://github.com/iceiceice999/rock/pull/451)）。
