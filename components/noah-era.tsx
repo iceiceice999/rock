@@ -5,6 +5,7 @@
  */
 import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { noahEra, NOAH_ERA_STORAGE_KEY, parseNoahEra, type NoahEra } from '@/lib/noah-era';
+import { createNoahStillVideos } from './noah-era-still';
 
 const NoahEraOptions = createContext<{ splitOpen: boolean; paid: boolean }>({ splitOpen: false, paid: false });
 export function NoahEraProvider({ splitOpen, paid, children }: { splitOpen: boolean; paid: boolean; children: ReactNode }) {
@@ -30,14 +31,16 @@ export function useNoahEra(param: string | null): NoahEra {
  * 昭和の画面では、動画を自動で再生しない（作業票 280 の 2.2）。
  * 自分で動く動画（controls の無い、飾りの動画。autoPlay の属性・見えたら play() する部品のどちらも）は、殻（[data-era="showa"]）の中で再生が始まったら止める。
  * 本人が押して見る動画（controls が有る）は、止めない（機能を消さない）。play は泡立たないので、捕まえる側（capture）で聞く。
+ * 止めた動画には、表紙の 1 枚目の絵を出す（R-noah-home-11。止め方は components/noah-era-still.ts。絵がまだ無い動画は、1 枚目が読めた所で止める）。
  */
 export function useNoahEraStillVideos(era: NoahEra) {
   useEffect(() => {
     if (era !== 'showa') return;
-    const still = (target: EventTarget | null) => target instanceof HTMLVideoElement && !target.controls && !!target.closest('[data-era="showa"]');
-    const stop = (event: Event) => { if (still(event.target)) (event.target as HTMLVideoElement).pause(); };
-    document.querySelectorAll('video').forEach((video) => { if (still(video)) video.pause(); });
+    const still = (target: EventTarget | null): target is HTMLVideoElement => target instanceof HTMLVideoElement && !target.controls && !!target.closest('[data-era="showa"]');
+    const videos = createNoahStillVideos();
+    const stop = (event: Event) => { if (still(event.target)) videos.hold(event.target); };
+    document.querySelectorAll('video').forEach((video) => { if (still(video)) videos.hold(video); });
     document.addEventListener('play', stop, true);
-    return () => document.removeEventListener('play', stop, true);
+    return () => { document.removeEventListener('play', stop, true); videos.clear(); };
   }, [era]);
 }

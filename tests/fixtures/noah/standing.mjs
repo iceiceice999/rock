@@ -18,7 +18,7 @@ export const DIGEST = 'a'.repeat(64);
 export const PLAN = { name: '献立係', goal: '毎日の献立を考える', input: '冷蔵庫の中身', output: '献立', steps: [{ role: '考える', output: '献立' }], acceptance: ['3 品'] };
 export const MIN = 60_000, HOUR = 3_600_000, DAY = 86_400_000;
 
-export function standingFixture(t, { open = true, closed = [OWNER, OTHER], now = NOW, notify, spreadMs = 0, onStart = null } = {}) {
+export function standingFixture(t, { open = true, closed = [OWNER, OTHER], now = NOW, notify, preflight, spreadMs = 0, onStart = null } = {}) {
   const sql = new DatabaseSync(':memory:'); t.after(() => sql.close());
   const ddl = readFileSync(new URL('../../../drizzle/0083_noah_standing.sql', import.meta.url), 'utf8');
   sql.exec(ddl); sql.exec(ddl); // IF NOT EXISTS なので、2 回当てても壊れない。
@@ -57,6 +57,8 @@ export function standingFixture(t, { open = true, closed = [OWNER, OTHER], now =
     closedRuns: async (owner) => closedSet.has(owner),
     notify: notify ?? (async (owner, source) => { notices.push({ owner, source }); }),
     log: (line) => logs.push(line),
+    // 始める前の確かめ（W-eve-earn-phrase-3）。渡さない時は、本体に何も渡さない（今までと同じ）。
+    ...(preflight ? { preflight } : {}),
   });
   /** 続けて任せる（入口を通さず、保存だけ。入口の試験は tests/noah-standing-api.test.mjs）。 */
   async function entrust({ owner = OWNER, agentId = AGENT, request = '今日の献立を考えて', firstAt = clock + MIN, everyMs = DAY, untilAt = null, dailyRuns = 4, timeZone = 'Asia/Tokyo' } = {}) {

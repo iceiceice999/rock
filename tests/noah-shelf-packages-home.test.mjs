@@ -248,10 +248,12 @@ void test('ホーム: 列は NoahPinHome へ渡す（一覧の上に置く列と
 // スマホの表紙の格子（公開のホームの既定）では、表紙をヘッダーの直下に置いたまま、表紙の最初のまとまりの後に、格子の 2 列分の 1 段として入れる。
 // 格子は高さで段を取るので、2 列の高さがそろう所だけ: 最初の 4 枚が横長の動画で、5 枚目も横長の動画（2 列分で出す）なら 5 枚目の後、
 // 5 枚目がそうでなければ 4 枚目の後。そろう所が無い時は、格子には入れない（表紙の上にも置かない）。
-// PC は一覧の上（相棒の案内の次）。1 枚ずつの並びでは、願いの入口（1 枚目）の次の 1 枚で、単発の Agent より上。並びの中で絞ると外す。
+// PC は、2026-12-25 の決まり（docs/precedents/rulings/noah-home.md の R-noah-home-10）で、一覧の上から、一覧の中の「動く表紙の段の後」へ移した
+// （一覧より上に置くのは、1 文・成果・案内のカードの 3 つだけ）。動く表紙が無い時は、先頭の 6 枚（候補）の後。それより前は「PC は一覧の上（相棒の案内の次）」だった。
+// 1 枚ずつの並びでは、願いの入口（1 枚目）の次の 1 枚で、単発の Agent より上。並びの中で絞ると外す。
 // 並びは、公開のホームで「1枚ずつ見る」を選んだ時と同じ並べ方を、ここでは格子の印（mobileHome）を付けずに開いて見る
 // （「1枚ずつ見る」は window.scrollTo を呼ぶが、試験の台の window には無い。押した後の画面は、ブラウザーの写真で確かめる）。
-void test('ホームの列の置き場所: スマホの表紙の格子は表紙の最初のまとまりの後、PC は一覧の上、1 枚ずつの並びは願いの入口の次の 1 枚。並びの中で絞ると外す', async () => {
+void test('ホームの列の置き場所: スマホの表紙の格子は表紙の最初のまとまりの後、PC は動く表紙の段の後（一覧の上には置かない）、1 枚ずつの並びは願いの入口の次の 1 枚。並びの中で絞ると外す', async () => {
   // 横長（16:9）の動画。本番のホームの動画と同じ大きさ（576×324）。
   const wide = { url: 'https://media.test/a.mp4', poster: 'https://media.test/a.jpg', width: 576, height: 324, seconds: 6, source: 'other', sourceId: 'a', sourceUrl: 'https://media.test/a', ai: false };
   const agent = (n, video = false) => ({ id: `agent-${n}`, name: `Agent ${n}`, topic: 'work', shape: 0, summary: 'Agent purpose', host: null, external: true, provider: 'Example', savedIn: [],
@@ -285,16 +287,21 @@ void test('ホームの列の置き場所: スマホの表紙の格子は表紙�
   const none = await view(true, [agent(1), agent(2), agent(3)], { mobileHome: true });
   assert.ok(!none.text.includes('PACKAGE ROW') && !none.text.includes('PACKAGE PAGE'), none.text.slice(0, 160));
 
-  // 旧ホームの PC 表示も、列は一覧の上（格子の中には入れない）。
-  const pc = await view(false, [1, 2, 3, 4, 5].map((n) => agent(n, true)), { mobileHome: true });
-  assert.ok(at(pc.text, 'PACKAGE ROW') >= 0 && at(pc.text, 'PACKAGE ROW') < at(pc.text, 'Agent 1'), pc.text.slice(0, 160));
-  assert.equal(slot(pc.home).length, 0);
+  // 旧ホームの PC 表示: 列は、動く表紙の段の後（格子の全部の列を使う 1 段）。一覧の上には置かない（R-noah-home-10）。
+  const pc = await view(false, [1, 2, 3, 4, 5].map((n) => agent(n, true)).concat(agent(6)), { mobileHome: true });
+  assert.ok(at(pc.text, 'Agent 1') >= 0 && at(pc.text, 'Agent 5') < at(pc.text, 'PACKAGE ROW') && at(pc.text, 'PACKAGE ROW') < at(pc.text, 'Agent 6'), pc.text.slice(0, 160));
+  assert.equal(pc.text.split('PACKAGE ROW').length, 2, '列は 1 回だけ');
+  assert.equal(slot(pc.home).length, 1);
+  assert.equal(slot(pc.home)[0].props.style.gridColumn, '1 / -1', '格子の全部の列');
   assert.ok(!pc.text.includes('PACKAGE PAGE'));
 
-  // 正規の Discover ホーム: PC は最初の Agent の直前。スマホでは列を重ねない。
+  // 正規の Discover ホーム: PC は、動く表紙が無い時、先頭のカード（6 枚まで。候補）の後。一覧の上には置かない。スマホでは列を重ねない。
   const discoverPc = await view(false, [agent(1), agent(2)], { mobileHome: true, view: 'discover' });
-  assert.ok(at(discoverPc.text, 'PACKAGE ROW') >= 0 && at(discoverPc.text, 'PACKAGE ROW') < at(discoverPc.text, 'Agent 1'), discoverPc.text.slice(0, 160));
-  assert.equal(slot(discoverPc.home).length, 0);
+  assert.ok(at(discoverPc.text, 'Agent 1') >= 0 && at(discoverPc.text, 'Agent 2') < at(discoverPc.text, 'PACKAGE ROW'), discoverPc.text.slice(0, 160));
+  assert.equal(discoverPc.text.split('PACKAGE ROW').length, 2, '列は 1 回だけ');
+  assert.equal(slot(discoverPc.home).length, 1);
+  const discoverMany = await view(false, [1, 2, 3, 4, 5, 6, 7, 8].map((n) => agent(n)), { mobileHome: true, view: 'discover' });
+  assert.ok(at(discoverMany.text, 'Agent 6') < at(discoverMany.text, 'PACKAGE ROW') && at(discoverMany.text, 'PACKAGE ROW') < at(discoverMany.text, 'Agent 7'), discoverMany.text.slice(0, 200));
   const discoverPhone = await view(true, [agent(1), agent(2)], { mobileHome: true, view: 'discover' });
   assert.ok(!discoverPhone.text.includes('PACKAGE ROW') && !discoverPhone.text.includes('PACKAGE PAGE'), discoverPhone.text.slice(0, 160));
 

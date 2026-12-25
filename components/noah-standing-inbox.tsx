@@ -53,7 +53,7 @@ export default function NoahStandingInbox() {
       <h3>{t('あなたの番です')}</h3>
       {asks.map(message => <div key={message.id}>
         <strong>{nameOf(message.agentId)}</strong>
-        <StandingMessageItem message={message} answerChars={view.limits.answerChars} busy={pending} onAnswer={answer} />
+        <StandingMessageItem message={message} answerChars={view.limits.answerChars} busy={pending} closedRuns={view.closedRuns} onAnswer={answer} />
       </div>)}
     </div>}
     {!!view.agents.length && <ul className={styles.rows}>

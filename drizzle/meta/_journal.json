@@ -722,6 +722,27 @@
       "when": 4102444800095,
       "tag": "0126_noah_sns_posts",
       "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "6",
+      "when": 4102444800096,
+      "tag": "0142_noah_standing_purpose",
+      "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "6",
+      "when": 4102444800097,
+      "tag": "0143_noah_rank_counts",
+      "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "6",
+      "when": 4102444800098,
+      "tag": "0144_noah_teikibin_sent",
+      "breakpoints": true
     }
   ]
 }

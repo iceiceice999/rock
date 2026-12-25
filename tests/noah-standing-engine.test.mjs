@@ -2,7 +2,11 @@
 // 偽のクラウドと、手元の記憶の中の D1 だけで確かめる。本物のクラウドへは送らない。
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
 import { standingFixture, OWNER, OTHER, AGENT, AGENT2, NOW, MIN, HOUR, DAY, CONN, DIGEST } from './fixtures/noah/standing.mjs';
+import { createEveEarnAgent, eveEarnAgentId, eveEarnPreflight, EVE_EARN_DESIGN, EveEarnBlocked } from '../lib/eve-earn-agent.ts';
+import { eveEarnPlan } from '../lib/eve-earn-plan.ts';
+import { evePersonalPlan } from '../lib/eve-personal-build.ts';
 import { createNoahStandingStore } from '../lib/noah-standing-store.ts';
 import { createNoahStandingEngine } from '../lib/noah-standing-engine.ts';
 import { standingMemoryAad, standingNextUtcMidnight, standingSpread, standingTimerAad, NOAH_STANDING_LABEL, NOAH_STANDING_LIMITS } from '../lib/noah-standing-contract.ts';
@@ -955,4 +959,323 @@ void test('49. 待ちの順番: 最後に動いたのが古い人が先（来た
   await waiting(f, never);
   await f.engine.tick();
   assert.deepEqual(f.rt.starts.slice(2).map((s) => s.owner), [never, ranEarly, ranLate]);
+});
+
+// ---------------- 「稼ぎたい」は、続けて任せる Agent を 1 つ作って起こす（W-eve-earn-phrase-3。R-eve-goal-agent-07） ----------------
+// 印の列の migration（drizzle/0142_noah_standing_purpose.sql）を当て、「稼ぎたい」の中身（lib/eve-earn-agent.ts）を、同じ置き場・同じ本体の上に組む。
+const PURPOSE_DDL = readFileSync(new URL('../drizzle/0142_noah_standing_purpose.sql', import.meta.url), 'utf8');
+const EVERYTHING = { email: true, phone: true, address: true, bank: true, identity: true };
+const NOTHING = { email: false, phone: false, address: false, bank: false, identity: false };
+const person = (patch = {}) => ({ reuse: 'ok', has: NOTHING, roles: [], accounts: [], ...patch });
+function earnWorld(f, { connected = true, staff } = {}) {
+  for (const statement of PURPOSE_DDL.split('--> statement-breakpoint')) f.sql.exec(statement);
+  const cloud = { connected, connects: [], blocked: null };
+  const agent = createEveEarnAgent({
+    store: f.store, engine: f.engine, cipher: f.cipher, now: f.time, uuid: f.uuid,
+    records: {
+      get: async (owner, id) => f.agents.get(`${owner}:${id}`) ?? null,
+      create: async (owner, id, plan) => { if (!f.agents.has(`${owner}:${id}`)) f.agents.set(`${owner}:${id}`, { name: plan.name, revision: 1, plan }); return f.agents.get(`${owner}:${id}`); },
+    },
+    inspect: async () => (cloud.connected ? { connectionId: CONN, connected: true, digest: DIGEST } : { connectionId: null, connected: false, digest: DIGEST }),
+    connect: async (owner, agentId, id) => { if (cloud.blocked) throw new EveEarnBlocked(cloud.blocked); cloud.connects.push({ owner, agentId, id }); },
+    authorize: async () => { if (cloud.blocked) throw new EveEarnBlocked(cloud.blocked); },
+    ...(staff ? { staff } : {}),
+  });
+  /** 「また始める」（reopen）は、画面と同じく、見ていた行の版を付けて送る。 */
+  const send = async (owner = OWNER, sendId = 'day:2026-12-13', facts = person(), reopen = false) => agent.start(owner, { sendId, timeZone: 'Asia/Tokyo', facts, plan: eveEarnPlan(facts), ...(reopen ? { revision: earnRows(owner)[0].revision } : {}) }, reopen);
+  const earnRows = (owner = OWNER) => f.rows('noah_standing_agents', "owner_id = ? AND purpose = 'earn'", owner);
+  /** その本人の、n 番目の実行に渡した Standing context。 */
+  const contextOf = (owner, n = 0) => JSON.parse(f.rt.starts.filter((start) => start.owner === owner)[n].prompt.split('\n').find((line) => line.startsWith('Standing context: ')).slice('Standing context: '.length));
+  /** その本人の実行を、文を返して終わらせ、受け取らせる。 */
+  const settle = async (owner, text) => {
+    f.rt.jobs.set(f.rt.starts.findLast((start) => start.owner === owner).runId, { state: 'returned', text });
+    f.advance(MIN);
+    await f.engine.pump(owner);
+  };
+  return { agent, cloud, send, earnRows, contextOf, settle };
+}
+const nameOf = (facts) => { const [first] = eveEarnPlan(facts).options; return `${first.what} × ${first.where}`; };
+const sorted = (list) => [...list].sort((a, b) => a.localeCompare(b));
+
+void test('50. 「稼ぎたい」を 10 回・同時に 2 回送っても、「稼ぐ」の Agent は 1 つ。同じ番号の出来事は 1 行。実行は 1 回。稼ぐための別の表は無い', async (t) => {
+  const f = standingFixture(t), w = earnWorld(f);
+  const results = [];
+  for (let i = 0; i < 10; i += 1) results.push(await w.send());
+  results.push(...await Promise.all([w.send(), w.send()]));
+  assert.equal(results[0], 'started');
+  assert.ok(results.slice(1).every((result) => result === 'same'), results.join()); // 同じ番号の 2 回目からは、新しい実行が始まらないので same
+  assert.equal(w.earnRows().length, 1);
+  assert.equal(f.count('noah_standing_agents', 'owner_id = ?', OWNER), 1);
+  assert.equal(f.count('noah_standing_events', "owner_id = ? AND source = 'owner_message'", OWNER), 1, '同じ番号は 1 回だけ');
+  assert.equal(f.count('noah_standing_timers', "owner_id = ? AND state = 'active'", OWNER), 1, '目的を持つ予定は 1 つ');
+  assert.equal(f.rt.starts.length, 1, '運転が 1 つ始まり、試作が 1 つ始まる');
+  assert.equal(f.rt.starts[0].agentId, await eveEarnAgentId(OWNER));
+  // 初めての人が、同時に 2 回送った時も同じ（2 つのタブ）。
+  // 出来事を入れた方だけが「始める」と言い、もう片方は same（どちらが先に入れるかは、決まっていない）。
+  const both = await Promise.all([w.send(OTHER, 'say:a'), w.send(OTHER, 'say:a')]);
+  assert.equal(both.filter((result) => result === 'same').length, 1, both.join());
+  assert.equal(both.filter((result) => ['started', 'woken'].includes(result)).length, 1, both.join());
+  assert.equal(w.earnRows(OTHER).length, 1);
+  assert.equal(f.count('noah_standing_events', 'owner_id = ?', OTHER), 1);
+  assert.equal(f.count('noah_standing_timers', "owner_id = ? AND state = 'active'", OTHER), 1);
+  assert.equal(f.rt.starts.filter((start) => start.owner === OTHER).length, 1, '二重に始まった運転 0');
+  // 別の番号（別の時に、もう一度言った）は、もう 1 回分。Agent は増えない。
+  assert.equal(await w.send(OWNER, 'say:later'), 'woken');
+  assert.equal(f.count('noah_standing_events', "owner_id = ? AND source = 'owner_message'", OWNER), 2);
+  assert.equal(w.earnRows().length, 1);
+  // 稼ぐための別の表は、置き場にも migration にも無い（R-eve-goal-agent-07）。
+  assert.equal(f.count('sqlite_master', "name LIKE 'eve_earn%'"), 0);
+  const folder = new URL('../drizzle/', import.meta.url);
+  for (const name of readdirSync(folder).filter((file) => file.endsWith('.sql'))) assert.doesNotMatch(readFileSync(new URL(name, folder), 'utf8'), /eve_earn_runs/u, name);
+});
+
+void test('51. 1 人 1 つを、画面ではなく DB が守る。索引に当たった側は誤りにせず、今ある Agent を使う', async (t) => {
+  const f = standingFixture(t), w = earnWorld(f);
+  await f.entrust(); // 本人が自分で任せた、ふつうの Agent。印は空のまま。
+  assert.equal(f.agentRow().purpose, null);
+  // ほかの番号の「稼ぐ」の Agent が、もうある（後の作業が別の作り方をしても、1 人 1 つ）。
+  assert.equal(await f.store.enableEarnAgent({ ownerId: OWNER, agentId: AGENT2, connectionId: CONN, profileDigest: DIGEST, agentRevision: 1, timeZone: 'Asia/Tokyo', dailyRuns: 12, now: f.time() }), 'enabled');
+  assert.equal(await f.store.enableEarnAgent({ ownerId: OWNER, agentId: AGENT, connectionId: CONN, profileDigest: DIGEST, agentRevision: 1, timeZone: 'Asia/Tokyo', dailyRuns: 12, now: f.time() }), 'taken');
+  assert.equal(await f.store.enableEarnAgent({ ownerId: OWNER, agentId: await eveEarnAgentId(OWNER), connectionId: CONN, profileDigest: DIGEST, agentRevision: 1, timeZone: 'Asia/Tokyo', dailyRuns: 12, now: f.time() }), 'taken');
+  assert.equal(await f.store.enableEarnAgent({ ownerId: OWNER, agentId: AGENT2, connectionId: CONN, profileDigest: DIGEST, agentRevision: 1, timeZone: 'Asia/Tokyo', dailyRuns: 12, now: f.time() }), 'on');
+  assert.throws(() => f.sql.exec(`UPDATE noah_standing_agents SET purpose = 'earn' WHERE owner_id = '${OWNER}' AND agent_id = '${AGENT}'`), /UNIQUE constraint failed/u);
+  assert.throws(() => f.sql.exec(`UPDATE noah_standing_agents SET purpose = 'sell' WHERE owner_id = '${OWNER}' AND agent_id = '${AGENT}'`), /CHECK constraint failed/u);
+  assert.equal(f.agentRow().purpose, null, '当たった側の行は、変わらない');
+  // 「稼ぎたい」は、作らずに、今ある「稼ぐ」の Agent を起こす。
+  assert.equal(await w.send(), 'woken');
+  assert.deepEqual(w.earnRows().map((row) => row.agent_id), [AGENT2]);
+  assert.equal(f.count('noah_standing_agents', 'owner_id = ?', OWNER), 2);
+  assert.deepEqual(f.rows('noah_standing_events', "source = 'owner_message'").map((row) => row.agent_id), [AGENT2]);
+  // ほかの本人は、同じ番号の Agent でも、自分の 1 つを持てる（索引は本人ごと）。
+  assert.equal(await f.store.enableEarnAgent({ ownerId: OTHER, agentId: AGENT2, connectionId: CONN, profileDigest: DIGEST, agentRevision: 1, timeZone: 'Asia/Tokyo', dailyRuns: 12, now: f.time() }), 'enabled');
+});
+
+void test('52. 2 人が同時に動いても、目的・出来事・知らせが混ざらない。ほかの人の Agent に、出来事は入らない', async (t) => {
+  const f = standingFixture(t), w = earnWorld(f);
+  const writer = person({ has: { ...EVERYTHING, identity: false }, roles: ['writing'] }), maker = person({ roles: ['video'] });
+  assert.notEqual(nameOf(writer), nameOf(maker));
+  assert.deepEqual(await Promise.all([w.send(OWNER, 'say:1', writer), w.send(OTHER, 'say:1', maker)]), ['started', 'started']);
+  assert.deepEqual(sorted(f.rt.starts.map((start) => start.owner)), sorted([OWNER, OTHER]));
+  for (const [owner, facts, other] of [[OWNER, writer, maker], [OTHER, maker, writer]]) {
+    const context = w.contextOf(owner);
+    assert.ok(context.request.includes(`「${nameOf(facts)}」`), context.request);
+    assert.equal(context.request.includes(nameOf(other)), false);
+    assert.deepEqual(context.wokenBy.map((woke) => [woke.source, woke.text]), [['owner_message', '稼ぎたい']]);
+    assert.equal(f.rt.starts.find((start) => start.owner === owner).agentId, await eveEarnAgentId(owner));
+    assert.equal(f.count('noah_standing_events', 'owner_id = ?', owner), 1);
+  }
+  await w.settle(OWNER, '記事の構成を作りました。');
+  await w.settle(OTHER, '動画の構成を作りました。');
+  assert.deepEqual((await f.opened(OWNER)).map((message) => message.body), ['記事の構成を作りました。']);
+  assert.deepEqual((await f.opened(OTHER)).map((message) => message.body), ['動画の構成を作りました。']);
+  // 様子も、本人の物だけ。
+  const seen = await w.agent.view(OWNER, 'scope-a', []);
+  assert.equal(seen.earn.target, eveEarnPlan(writer).options[0].id);
+  assert.deepEqual([seen.earn.state, seen.earn.begun, seen.run.state], ['on', true, 'stopped']);
+  assert.ok(seen.earn.stops.length > 0, '試作が止まる所と理由が、必ず出る');
+  assert.deepEqual((await w.agent.view('user-nobody', 'scope-x', [])).earn, { ownerScope: 'scope-x', state: 'none', reason: null, target: null, begun: false, stops: [] });
+});
+
+void test('53. 登録情報の利用を止めた人だけが止まる。送った時も、端末を閉じている間の合図でも', async (t) => {
+  const stopped = new Set();
+  const check = eveEarnPreflight({ reuse: async (owner) => (stopped.has(owner) ? 'stopped' : 'ok') });
+  const f = standingFixture(t, { preflight: async (agent) => ((await f.store.earnAgent(agent.ownerId))?.agentId === agent.agentId ? check(agent) : null) });
+  const w = earnWorld(f);
+  await w.send(OWNER, 'say:1'); await w.send(OTHER, 'say:1');
+  await w.settle(OWNER, '一回目'); await w.settle(OTHER, '一回目');
+  await f.entrust({ agentId: AGENT }); // 止めた人の、ふつうの Agent（稼ぐ印なし）
+  stopped.add(OWNER);
+  const earnId = await eveEarnAgentId(OWNER);
+  await f.message(OWNER, earnId, '続きを'); await f.message(OTHER, await eveEarnAgentId(OTHER), '続きを'); await f.message(OWNER, AGENT, '卵がある');
+  const before = f.rt.starts.length;
+  f.advance(MIN);
+  await f.engine.tick(); await f.engine.tick();
+  const started = f.rt.starts.slice(before).map((start) => `${start.owner}:${start.agentId}`);
+  assert.deepEqual(sorted(started), sorted([`${OTHER}:${await eveEarnAgentId(OTHER)}`, `${OWNER}:${AGENT}`]), '止めた人の「稼ぐ」の Agent だけ、始まらない');
+  // 全員の合図は、本人 1 人につき 1 つずつ見る（W-noah-standing-2）。ふつうの Agent の回が終わると、「稼ぐ」の Agent の番になり、始めずに止める。
+  f.finish('卵料理です', f.rt.starts.findIndex((start) => start.owner === OWNER && start.agentId === AGENT));
+  await f.engine.tick();
+  assert.equal(f.rt.starts.length, before + 2);
+  assert.deepEqual([w.earnRows(OWNER)[0].state, w.earnRows(OWNER)[0].reason], ['attention', 'authorize']);
+  assert.equal(w.earnRows(OTHER)[0].state, 'on');
+  assert.equal(f.count('noah_standing_messages', "owner_id = ? AND kind = 'notice' AND code = 'attention:authorize'", OWNER), 1, '止まった事を、1 回知らせる');
+  // 送った時: 止めた人は、作らない・起こさない。動いている物は、確かめが要る状態にする。
+  const third = 'user-owner-3';
+  assert.equal(await w.send(third, 'say:1', person({ reuse: 'stopped' })), 'consent');
+  assert.equal(f.count('noah_standing_agents', 'owner_id = ?', third), 0);
+  assert.equal(f.agents.has(`${third}:${await eveEarnAgentId(third)}`), false, '自分用 Agent も作らない');
+  assert.equal(await w.send(OTHER, 'say:2', person({ reuse: 'stopped' })), 'consent');
+  assert.deepEqual([w.earnRows(OTHER)[0].state, w.earnRows(OTHER)[0].reason], ['attention', 'authorize']);
+  assert.equal(f.count('noah_standing_events', "owner_id = ? AND event_key = 'earn:say:2'", OTHER), 0);
+  // 同意し直した後も、一言では開けない。本人が「また始める」を押した時だけ。
+  assert.equal(await w.send(OTHER, 'say:3'), 'paused');
+  assert.equal(await w.send(OTHER, 'say:3', person(), true), 'resumed');
+  assert.equal(w.earnRows(OTHER)[0].state, 'on');
+});
+
+void test('54. 本人が止めた物・やめた物を、一言で勝手に開けない。「また始める」を 1 回押すと、同じ 1 つが動く', async (t) => {
+  const f = standingFixture(t), w = earnWorld(f);
+  await w.send(); await w.settle(OWNER, '一回目');
+  const earnId = await eveEarnAgentId(OWNER), row = () => w.earnRows()[0];
+  assert.ok(await f.store.updateAgent(OWNER, earnId, row().revision, { state: 'paused', reason: 'owner' }, f.time()));
+  const starts = f.rt.starts.length, events = f.count('noah_standing_events');
+  for (let i = 0; i < 3; i += 1) assert.equal(await w.send(OWNER, `say:p${i}`), 'paused');
+  assert.equal(f.count('noah_standing_events'), events, '止めている間は、出来事を入れない');
+  assert.equal(row().state, 'paused');
+  f.advance(MIN);
+  assert.equal(await w.send(OWNER, 'say:again', person(), true), 'resumed');
+  assert.deepEqual([row().state, row().reason, row().purpose], ['on', null, 'earn']);
+  assert.equal(f.rt.starts.length, starts + 1);
+  assert.equal(w.contextOf(OWNER, 1).lastResult, '一回目', '前の試作は、捨てない');
+  await w.settle(OWNER, '二回目');
+  // やめた（予定と待ちを片付けた）後も、同じ 1 つを始め直す。目的は置き直す。
+  assert.ok(await f.store.updateAgent(OWNER, earnId, row().revision, { state: 'paused', reason: 'stopped' }, f.time()));
+  await f.store.endTimers(OWNER, earnId, f.time());
+  assert.equal(await w.send(OWNER, 'say:q'), 'paused');
+  f.advance(MIN);
+  assert.equal(await w.send(OWNER, 'say:q', person(), true), 'resumed');
+  assert.equal(w.earnRows().length, 1);
+  assert.equal(f.count('noah_standing_timers', "owner_id = ? AND state = 'active' AND kind = 'schedule'", OWNER), 1);
+  assert.ok(w.contextOf(OWNER, 2).request.includes(nameOf(person())));
+});
+
+void test('55. 1 回の実行: 文だけを返す（外へ送る手を持たない）。見るだけの合図ではモデルを呼ばない。1 日の数は「稼ぐ」の印の上限', async (t) => {
+  const f = standingFixture(t), w = earnWorld(f);
+  await w.send();
+  const prompt = f.rt.starts[0].prompt;
+  assert.match(prompt, /The only permission is to return text\./u);
+  assert.doesNotMatch(prompt, /use: <hand>/u);
+  assert.equal('hands' in EVE_EARN_DESIGN, false);
+  assert.deepEqual(evePersonalPlan(EVE_EARN_DESIGN), EVE_EARN_DESIGN, '今ある自分用 Agent の設計と同じ形');
+  const { request } = w.contextOf(OWNER);
+  for (const line of ['始められる工程の中だけで作る', '応募・公開・登録・支払いをしたと書かない', '確かめていない事実と金額を書かない', '止まった工程と理由を書く', 'ここで止まる: ']) assert.ok(request.includes(line), line);
+  assert.equal(w.earnRows()[0].daily_runs, NOAH_STANDING_LIMITS.dailyRunsMax);
+  await w.settle(OWNER, '仕事案と下書きです。');
+  // 次の日の、見るだけの合図（きっかけ new）。新しい事が無ければ、実行は 0 回。
+  for (let day = 0; day < 5; day += 1) { f.advance(DAY); await f.engine.tick(); await f.engine.tick(); }
+  assert.equal(f.rt.starts.length, 1);
+  assert.equal(f.count('noah_standing_events', "owner_id = ? AND reason = 'no-new-work'", OWNER), 5);
+  // 1 日の上限まで動いたら、その日は止まる（上限を超えて起こさない）。
+  for (let i = 0; i < 14; i += 1) { await w.send(OWNER, `say:n${i}`); f.advance(MIN); await f.engine.pump(OWNER); if (f.rt.starts.length > 1 + i) await w.settle(OWNER, `回 ${i}`); }
+  assert.equal(f.rt.starts.filter((start) => start.owner === OWNER).length - 1 <= NOAH_STANDING_LIMITS.dailyRunsMax, true);
+  assert.equal(notice(f, 'quota') >= 1, true);
+});
+
+void test('56. 別の候補を押すと、今の試作の切れ目（次の回）から替わる。できた試作は残る。同じ候補を 2 回押しても 1 回分', async (t) => {
+  const f = standingFixture(t), w = earnWorld(f);
+  const facts = person({ has: { ...EVERYTHING, identity: false }, roles: ['writing'] }), plan = eveEarnPlan(facts);
+  const [first, second] = plan.options;
+  const swap = (optionId, sendId = 'say:s1') => w.agent.switchTo(OWNER, { sendId, timeZone: 'Asia/Tokyo', facts, plan, optionId });
+  assert.equal(await swap(second.id), 'none', '「稼ぐ」の Agent が無い時は、替える物が無い');
+  await w.send(OWNER, 'say:1', facts);
+  assert.equal(f.rt.starts.length, 1);
+  // 実行中に押す: 今の実行は、前の目的のまま終わる。
+  assert.equal(await swap(second.id), 'switched');
+  assert.equal(await swap(second.id), 'same');
+  assert.equal(await swap('gig:nothing:nowhere'), 'none');
+  assert.equal(f.rt.starts.length, 1, '実行中は、割り込まない');
+  assert.ok(w.contextOf(OWNER, 0).request.includes(`${first.what} × ${first.where}`));
+  await w.settle(OWNER, '一つ目の試作です。');
+  assert.equal(f.rt.starts.length, 2, '切れ目で、次の回が始まる');
+  const next = w.contextOf(OWNER, 1);
+  assert.ok(next.request.includes(`「${second.what} × ${second.where}」`), next.request);
+  assert.equal(next.request.includes(`「${first.what} × ${first.where}」`), false);
+  assert.equal(next.lastResult, '一つ目の試作です。');
+  assert.deepEqual((await f.opened()).filter((message) => message.kind === 'report').map((message) => message.body), ['一つ目の試作です。'], 'できた試作は、捨てない');
+  assert.equal(f.count('noah_standing_timers', "owner_id = ? AND state = 'active' AND kind = 'schedule'", OWNER), 1);
+  const seen = await w.agent.view(OWNER, 'scope', []);
+  assert.deepEqual([seen.earn.target, seen.earn.begun, seen.run.state], [second.id, true, 'running']);
+  // 待ちの予定の合図が、前の目的の依頼を持っていても、次の回は新しい目的で動く。
+  await w.settle(OWNER, '二つ目の試作です。');
+  f.advance(DAY); await f.engine.fireTimers({ ownerId: OWNER });
+  assert.equal(f.count('noah_standing_events', "owner_id = ? AND source = 'schedule' AND status = 'pending'", OWNER), 1);
+  assert.equal(await swap(first.id, 'say:s2'), 'switched');
+  assert.equal(f.count('noah_standing_events', "owner_id = ? AND source = 'schedule' AND status = 'pending'", OWNER), 0);
+  f.advance(MIN); await f.engine.pump(OWNER);
+  assert.ok(w.contextOf(OWNER, 2).request.includes(`「${first.what} × ${first.where}」`));
+  // 登録情報の利用を止めた人は、替えられない。
+  assert.equal(await w.agent.switchTo(OWNER, { sendId: 'say:s3', timeZone: 'Asia/Tokyo', facts: person({ reuse: 'stopped' }), plan, optionId: second.id }), 'consent');
+});
+
+void test('57. 動かす場所の用意・任せ方・数の上限で止まる時は、理由を返す。途中で止まっても、同じ番号で続きから進む', async (t) => {
+  const f = standingFixture(t), w = earnWorld(f, { connected: false });
+  // クラウドの用意ができるまで: 作らない（印の行は無い）。つなぐ求めは出る。
+  assert.equal(await w.send(), 'connecting');
+  assert.equal(await w.send(), 'connecting');
+  assert.equal(f.count('noah_standing_agents'), 0);
+  assert.equal(w.cloud.connects.length, 2);
+  assert.ok(w.cloud.connects.every((call) => call.owner === OWNER));
+  assert.equal(f.rt.starts.length, 0);
+  w.cloud.connected = true;
+  assert.equal(await w.send(), 'started');
+  assert.equal(w.earnRows().length, 1);
+  assert.equal(f.rt.starts.length, 1);
+  // 任せ方が「毎回の確認」・「任せない」の人は、作らない。
+  for (const why of ['confirm', 'denied']) {
+    w.cloud.blocked = why;
+    assert.equal(await w.send(`user-${why}`), why);
+    assert.equal(f.count('noah_standing_agents', 'owner_id = ?', `user-${why}`), 0);
+  }
+  w.cloud.blocked = null;
+  // 続けて任せられる数の上限（今ある決まり）を、超えない。
+  const busy = 'user-busy';
+  for (let i = 0; i < NOAH_STANDING_LIMITS.agentsPerOwner; i += 1) {
+    const id = `aaaaaaaa-aaaa-4aaa-8aaa-00000000000${i}`;
+    f.agents.set(`${busy}:${id}`, f.agents.get(`${OWNER}:${AGENT}`));
+    await f.entrust({ owner: busy, agentId: id });
+  }
+  assert.equal(await w.send(busy), 'full');
+  assert.equal(f.count('noah_standing_agents', "owner_id = ? AND purpose = 'earn'", busy), 0);
+  // 選べる稼ぎ方が無い時は、作らない。
+  assert.equal(await w.agent.start('user-empty', { sendId: 'say:1', timeZone: 'Asia/Tokyo', facts: person(), plan: { ...eveEarnPlan(person()), options: [] } }, false), 'none');
+  assert.equal(f.count('noah_standing_agents', 'owner_id = ?', 'user-empty'), 0);
+});
+
+void test('58. 印の列がまだ無い置き場（migration を当てる前）でも、今ある動きは同じ。「稼ぐ」の所だけが「無い」になる', async (t) => {
+  const f = standingFixture(t); // 0083・0115・0116 だけ。0142 は当てていない。
+  assert.equal(await f.store.purposeReady(), false);
+  assert.equal(await f.store.earnAgent(OWNER), null);
+  await assert.rejects(() => f.store.enableEarnAgent({ ownerId: OWNER, agentId: AGENT, connectionId: CONN, profileDigest: DIGEST, agentRevision: 1, timeZone: 'Asia/Tokyo', dailyRuns: 12, now: f.time() }), /準備中/u);
+  await f.entrust();
+  await f.message();
+  await f.engine.tick();
+  assert.equal(f.rt.starts.length, 1);
+  assert.deepEqual(Object.keys(await f.store.agent(OWNER, AGENT)).includes('purpose'), false, '今ある読み方は、印の列を読まない');
+  // 当てた後は、今ある行は印が空のまま。2 回目は、列がもうあるので何も変えない（migration の記録が 2 回目を止める）。
+  for (const statement of PURPOSE_DDL.split('--> statement-breakpoint')) f.sql.exec(statement);
+  assert.equal(await f.store.purposeReady(), true);
+  assert.equal(f.agentRow().purpose, null);
+  assert.equal(await f.store.earnAgent(OWNER), null);
+  const schema = () => JSON.stringify(f.rows('sqlite_master', "tbl_name = 'noah_standing_agents'").map((row) => row.sql));
+  const before = schema();
+  assert.throws(() => f.sql.exec(PURPOSE_DDL.split('--> statement-breakpoint')[0]), /duplicate column name/u);
+  f.sql.exec(PURPOSE_DDL.split('--> statement-breakpoint')[1]);
+  assert.equal(schema(), before);
+});
+
+void test('59. 千人分の「稼ぎたい」: 本人ごとに 1 つ。状態が混ざらず、二重に始まる運転が無い', async (t) => {
+  // 人数の上限（ownersOpen）は、この試験では掛けない（上限の試験は tests/eve-earn-run.test.mjs）。
+  const f = standingFixture(t, { closed: [] }), w = earnWorld(f, { staff: async () => true });
+  const owners = Array.from({ length: 1000 }, (_value, index) => `user-crowd-${index}`);
+  const kinds = [person(), person({ roles: ['writing'], has: EVERYTHING }), person({ roles: ['video'] }), person({ roles: ['code'], has: { ...EVERYTHING, identity: false } })];
+  // 100 人ずつ同時に。そのうち半分は、同じ番号で 2 回送る（送り直し）。
+  for (let from = 0; from < owners.length; from += 100) {
+    await Promise.all(owners.slice(from, from + 100).flatMap((owner, index) => {
+      const facts = kinds[(from + index) % kinds.length];
+      return [w.send(owner, 'say:1', facts), ...(index % 2 ? [w.send(owner, 'say:1', facts)] : [])];
+    }));
+  }
+  assert.equal(f.count('noah_standing_agents', "purpose = 'earn'"), 1000);
+  assert.equal(f.count('noah_standing_agents'), 1000);
+  assert.equal(Number(f.sql.prepare("SELECT max(n) AS most FROM (SELECT count(*) AS n FROM noah_standing_agents WHERE purpose = 'earn' GROUP BY owner_id)").get().most), 1);
+  assert.equal(f.count('noah_standing_events'), 1000, '同じ番号の出来事は、本人ごとに 1 行');
+  assert.equal(f.count('noah_standing_timers', "state = 'active'"), 1000);
+  assert.equal(f.rt.starts.length, 1000);
+  assert.equal(new Set(f.rt.starts.map((start) => start.runId)).size, 1000);
+  assert.equal(new Set(f.rt.starts.map((start) => start.owner)).size, 1000, '二重に始まった運転 0');
+  for (const index of [0, 1, 2, 3, 499, 998, 999]) {
+    const owner = owners[index], facts = kinds[index % kinds.length];
+    assert.ok(w.contextOf(owner).request.includes(`「${nameOf(facts)}」`), owner);
+    assert.equal(f.rt.starts.find((start) => start.owner === owner).agentId, await eveEarnAgentId(owner));
+  }
 });

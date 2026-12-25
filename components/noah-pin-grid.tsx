@@ -34,7 +34,7 @@ export function NoahInstantArt({ id }: { id: NoahInstantId }) {
 export type NoahPinView = NoahAgentCard & { homeVideo?: true };
 type BoardView = { id: string; name: string; visibility: 'private' | 'public'; pins: number; revision: number };
 
-export default function NoahPinGrid({ onPickModel, items, signedIn, waitingScope = false, ownerScope, onChange, onHide, jobs, lead, entries, entriesAfter = 0, mobileHome = false, insert, guideCard }: {
+export default function NoahPinGrid({ onPickModel, items, signedIn, waitingScope = false, ownerScope, onChange, onHide, jobs, lead, entries, entriesAfter = 0, mobileHome = false, inserts = [], guideCard }: {
   /** ホームの「場所を見る」案内が、1 段目で指すカードの id（lib/noah-home-guide.ts）。 */
   guideCard?: string;
   /** カードの並びの、いちばん前に置く key の付いた 1 つ（仕様書 250 の 2.4 の 2。初めての人への「使い方」のカード）。 */
@@ -43,8 +43,8 @@ export default function NoahPinGrid({ onPickModel, items, signedIn, waitingScope
   entries?: ReactNode;
   mobileHome?: boolean;
   entriesAfter?: number;
-  /** 格子の決まった所（after 枚目のカードの後。entries より前の所だけ）に入れる、key の付いた 1 つ（task 126 のパッケージの列）。 */
-  insert?: { after: number; node: ReactNode };
+  /** 格子の決まった所（after 枚目のカードの後。entries より前の所だけ）に入れる、key の付いた物（task 126 のパッケージの列など）。同じ所の物は、渡した順に並ぶ。 */
+  inserts?: { after: number; node: ReactNode }[];
   jobs?: (NoahFirstJob & { href: string })[];
   items: NoahPinView[]; signedIn: boolean; ownerScope: string | null;
   /** 保存先か本人の印（ownerScope）を、まだ待っている（docs/noah/spec-251-first-result.md の 2.4）。保存と「表示しない」は押せて、印が入ってから送る。 */
@@ -73,6 +73,8 @@ export default function NoahPinGrid({ onPickModel, items, signedIn, waitingScope
       const introduced = item.introduced ? <span title={t('Noah の中では、まだ頼めません。配布元で使えます。')} data-noah-introduced="">{t('紹介のみ')}</span> : null;
       const pick = onPickModel && !item.introduced && !item.marketplace ? () => onPickModel(item) : undefined;
       const lead = introduced && <>{introduced} · </>;
+      // 並びが「ランキング」の時の順位（R-noah-home-06）。絵には重ねず、題の下に字で書く。つないだ人がいないカードには無い。
+      const rank = item.rank ? <span className={styles.rank} data-noah-rank="">{t('{rank} 位', { rank: item.rank })}</span> : null;
       return <NoahAgentPin key={item.id} id={item.id} name={item.pinVideo ? item.name : pin?.title ?? item.name} topic={item.topic} shape={item.shape} guide={guided}
         summary={item.summary} caption={locale === 'ja' ? item.summaryJa ?? undefined : undefined} onSelect={pick}
         href={pick ? undefined : noahCardHref(item, Object.fromEntries(params)) ?? noahReadyDetailHref(item.id)} plain={plain}
@@ -82,6 +84,7 @@ export default function NoahPinGrid({ onPickModel, items, signedIn, waitingScope
         meta={item.marketplace ? <>{lead}{noahCardOrigin(item)} · {item.marketplace.label}</> : plain ? (item.notice ? <>{lead}{noahCardOrigin(item)}</> : introduced ?? undefined) : <>{lead}{noahCardOrigin(item)} · {runStatus}</>}
         menu={!item.external}
         actions={<>
+          {rank}
           {/* 保存と「その他」: PC はマウスを乗せた時（キーで選んだ時）だけ絵の上に。スマホは絵に何も重ねず、カードの右下の「…」から保存と「表示しない」
               （本人の決定 2026-11-25「乗せた時だけ出す」。11-26 にカードを 1 つの並びにした後も、全部のカードで同じ。絵の題に重ねない）。 */}
           {!item.external && <button type="button" className={styles.save} data-saved={saved || undefined} onClick={() => setSaving(item)} aria-label={`${item.name}${t(saved ? 'を保存済み' : 'を保存')}`}>
@@ -98,10 +101,10 @@ export default function NoahPinGrid({ onPickModel, items, signedIn, waitingScope
           {!plain && <NoahAgentSourceRatings sources={item.sources} detailHref={`${noahProjectHref(item.feedbackId ?? item.id)}#ratings`} />}
         </>} />;
   });
+  const insertsAt = (after: number) => inserts.filter(insert => insert.after === after).map(insert => insert.node);
+  const front = [...insertsAt(0), ...cards.slice(0, entriesAfter).flatMap((card, index) => [card, ...insertsAt(index + 1)])];
   return <>
-    <NoahAgentPinGrid mobileHome={mobileHome}>{lead}{insert && insert.after <= entriesAfter
-      ? [...cards.slice(0, insert.after), insert.node, ...cards.slice(insert.after, entriesAfter)]
-      : cards.slice(0, entriesAfter)}{entries}{cards.slice(entriesAfter)}</NoahAgentPinGrid>
+    <NoahAgentPinGrid mobileHome={mobileHome}>{lead}{front}{entries}{cards.slice(entriesAfter)}</NoahAgentPinGrid>
     {saving && <NoahSaveSheet pin={saving} signedIn={signedIn} waiting={!signedIn && waitingScope} ownerScope={ownerScope} onClose={() => setSaving(null)} onChange={savedIn => { onChange?.(saving.id, savedIn); setSaving(old => old ? { ...old, savedIn } : old); }} />}
   </>;
 }

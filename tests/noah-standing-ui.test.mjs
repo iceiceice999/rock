@@ -127,6 +127,21 @@ void test('start: the button stays disabled until the check is ticked, any chang
   assert.deepEqual(posts(ui.calls).map(call => call.body), [enable.body, { action: 'read', agentId }], '任せている Agent の画面を開いた時に、read を 1 回だけ送る');
 });
 
+void test('「稼ぐ」の Agent の知らせ: 次の日へ回した時の文は、閉じても続く人と、開いている間だけの人で分かれる。取り消した時の文も、6 つの言葉で出る', async () => {
+  const note = (code) => ({ id: `n-${code}`, agentId, kind: 'notice', code, title: '', body: '', question: null, choices: [], answer: null, state: 'new', revision: 1, createdAt: NOW - 60_000, askExpiresAt: null });
+  const show = async (closedRuns, locale) => {
+    const ui = screen({ now: NOW, locale, localStorage: memoryStore(), fetch: () => ({ body: view({ closedRuns, agents: [agent()], messages: [note('earn:full'), note('earn:expired')] }) }) });
+    const page = ui.mount('components/noah-standing.tsx', { personalAgentId: agentId, connectionId, prompt: '毎朝まとめて' });
+    await page.tick(0);
+    return page.nodes().filter(node => node.props['data-standing-kind'] === 'notice').map(node => page.text(node)).join('\n');
+  };
+  const open = await show(false), closed = await show(true);
+  assert.match(open, /今は始められませんでした。明日、Noah を開くと続きます。/u);
+  assert.match(closed, /今は始められませんでした。明日、続きます。/u);
+  for (const text of [open, closed]) assert.match(text, /1 日たっても始められなかったので、この回は取り消しました。/u);
+  for (const locale of ['en', 'zh-CN', 'ko', 'es', 'ar']) assert.doesNotMatch(await show(false, locale), /始められ|取り消し/u, locale);
+});
+
 void test('closedRuns true shows the other line; paused and attention show the reason from the one code table', async () => {
   const cases = [
     [view({ closedRuns: true, agents: [agent({ state: 'paused', reason: 'failures' })] }), /閉じても続きます。/, /止めています3 回続けて失敗したので、止めました。/, ['再開する', 'この Agent をやめる']],
@@ -319,4 +334,24 @@ void test('「今すぐ動かす」「始める」を押した直後、返事が
     if (ok) assert.match(page.text(), /今日 2 回目/);
     assert.equal(posts(ui.calls).filter(call => call.body.action === action).length, 1);
   }
+});
+
+void test('an ended earning Agent: changing the request says, before and after starting, that it leaves the earning goal', async () => {
+  const ended = agent({ state: 'paused', reason: 'stopped', schedule: null, earnRequest: '稼ぐ準備を進める' });
+  let state = view({ agents: [ended] });
+  const ui = screen({ now: NOW, localStorage: memoryStore(), fetch({ method, body }) {
+    if (method === 'GET') return { body: state };
+    if (body.action === 'enable') state = view({ agents: [agent()] });
+    return { body: body.action === 'enable' ? { ...state, result: { earnReleased: true } } : state };
+  } });
+  const page = ui.mount('components/noah-standing.tsx', { personalAgentId: agentId, connectionId, prompt: '稼ぐ準備を進める' });
+  await page.tick(0);
+  assert.doesNotMatch(page.text(), /稼ぐ目的から外れ/u, '同じ依頼なら、言わない');
+  await page.change(page.find('textarea')[0], '毎日の献立を考えて');
+  assert.match(page.text(), /この依頼で始めると、稼ぐ目的から外れます。/u);
+  await page.change(page.find('input').find(node => node.props.type === 'datetime-local'), '2026-11-22T09:00');
+  checkbox(page).props.onChange({ target: { checked: true } });
+  page.render();
+  await page.submit(page.find('form')[0]);
+  assert.match(page.text(), /依頼が変わったので、稼ぐ目的から外れました。/u);
 });

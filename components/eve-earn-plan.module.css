@@ -21,6 +21,14 @@
 .gains a svg { flex-shrink: 0; }
 .gains p { margin: 6px 14px 0; color: var(--noah-theme-text, #202024); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
 .promise { margin: 0; color: var(--noah-theme-muted, #62626a); font-size: 13px; line-height: 1.6; }
+/* 「稼ぐ」の Agent を、また始める・目的を替える所（W-eve-earn-phrase-3）。押す所は 44px 以上。 */
+.act { justify-self: start; min-width: 0; max-width: 100%; min-height: 48px; padding: 8px 16px; border: 1px solid var(--noah-theme-line, #e8e5ee); border-radius: 14px; background: var(--os-bg, #fff); color: var(--noah-theme-text, #202024); font: inherit; font-size: 15px; font-weight: 650; line-height: 1.4; overflow-wrap: anywhere; cursor: pointer; }
+.act:hover { background: var(--noah-theme-raised, #f7f7f9); }
+.act:disabled { opacity: 0.6; cursor: default; }
+.loose { display: grid; gap: 4px; margin: 0; font-size: 13px; line-height: 1.6; }
+.loose > div { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 8px; }
+.loose dt { color: var(--noah-theme-muted, #62626a); }
+.loose dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
 
 .sheet { min-width: 0; overflow-wrap: anywhere; }
 .sheet > button { max-width: 100%; min-height: 48px; font: inherit; text-align: left; }

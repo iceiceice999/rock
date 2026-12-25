@@ -27,7 +27,8 @@ export function profileEarnFacts(profile: ProfileUnlockInput, today: string): Ev
   const expiry = profile.fields.identityExpiry?.trim();
   if (!profile.reuseEnabled || profile.paused || !hasCurrentProfileConsent(profile)) {
     const stored = profile.documents.length > 0 || Object.values(profile.fields).some((value) => value?.trim());
-    return { reuse: stored ? 'stopped' : 'ok', has: { email: false, phone: false, address: false, bank: false, identity: false }, roles: [], accounts: [] };
+    // 全部の停止をした人は、登録情報が空でも止まる（eveEarnFacts と同じ）。
+    return { reuse: stored || profile.paused ? 'stopped' : 'ok', has: { email: false, phone: false, address: false, bank: false, identity: false }, roles: [], accounts: [] };
   }
   return {
     reuse: 'ok',

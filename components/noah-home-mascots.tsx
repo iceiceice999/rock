@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import Link from 'next/link';
 import { NOAH_PIN_TOPIC_LABELS, noahCardOrigin } from '@/lib/noah-pins';
 import { noahCardHref } from '@/lib/noah-project-view';
@@ -83,9 +83,11 @@ type MascotProps = {
   error?: string;
   loadingMore: boolean;
   onMore?: () => Promise<void>;
+  /** 文字の入口「シルバ: 銘柄情報」（R-noah-home-11。components/noah-pin-home.tsx の一覧の表示設定の中）が、シルバを押した時と同じ銘柄情報を開くための口。 */
+  sheetRef?: RefObject<(() => void) | null>;
 };
 
-export default function NoahHomeMascots({ eraParam, cards, loading, error, loadingMore, onMore }: MascotProps) {
+export default function NoahHomeMascots({ eraParam, cards, loading, error, loadingMore, onMore, sheetRef }: MascotProps) {
   const { locale, t } = useNoahLocale();
   const era = useNoahEra(eraParam);
   const allowed = useSyncExternalStore(subscribe, enabled, () => true);
@@ -114,9 +116,18 @@ export default function NoahHomeMascots({ eraParam, cards, loading, error, loadi
     };
   }, [visible, still]);
 
-  if (!visible) return null;
+  // 2 体が出ていない時（散歩を切った時・手が止まる前）も、銘柄情報の画面は置いておく（文字の入口から開ける。R-noah-home-11）。
+  useEffect(() => {
+    if (!sheetRef) return;
+    sheetRef.current = () => {
+      if (!dialog.current?.open) dialog.current?.showModal();
+      setOpen(true);
+    };
+    return () => { sheetRef.current = null; };
+  }, [sheetRef]);
+
   return <>
-    <div ref={layer} className={styles.layer} data-noah-home-mascots="">
+    {visible && <div ref={layer} className={styles.layer} data-noah-home-mascots="">
       <button type="button" className={`${styles.character} ${styles.byakko}`} data-noah-mascot="byakko"
         aria-label={t('シルバとタイムラインの銘柄を見る')} aria-haspopup="dialog" onClick={() => {
           dialog.current?.showModal();
@@ -128,7 +139,7 @@ export default function NoahHomeMascots({ eraParam, cards, loading, error, loadi
       <Link href="/noah/engineering" prefetch={false} className={`${styles.character} ${styles.eve}`} data-noah-mascot="eve" data-noah-guide="eve" aria-label={t('Eve を開く')}>
         <span className={styles.sprite} data-noah-mascot-art="" aria-hidden="true" /><span className={styles.name}>Eve</span>
       </Link>
-    </div>
+    </div>}
     <dialog ref={dialog} className={`${pinStyles.sheet} ${styles.sheet}`} aria-labelledby="noah-silva-title" onClose={() => setOpen(false)}>
       <header><h2 id="noah-silva-title">{t('タイムラインの銘柄')}</h2>
         <button type="button" onClick={() => dialog.current?.close()} aria-label={t('閉じる')}><span aria-hidden="true">×</span></button>

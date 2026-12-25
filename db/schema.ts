@@ -2725,6 +2725,27 @@ export const noahPinRollups = sqliteTable('noah_pin_rollups', {
 }, t => [
   check('noah_pin_rollups_id', sql`${t.id} = 'succeeded'`),
 ]);
+// ホームの並び「ランキング」の集計。DDL は drizzle/0143_noah_rank_counts.sql（数え方は lib/noah-directory-rank.ts）。人の ID は持たない。
+export const noahRankCounts = sqliteTable('noah_rank_counts', {
+  slot: text('slot').notNull(),
+  familyKey: text('family_key').notNull(),
+  people: integer('people').notNull(),
+}, t => [
+  primaryKey({ columns: [t.slot, t.familyKey] }),
+  check('noah_rank_counts_slot', sql`length(${t.slot}) BETWEEN 1 AND 32`),
+  check('noah_rank_counts_family', sql`length(${t.familyKey}) BETWEEN 1 AND 400`),
+  check('noah_rank_counts_people', sql`${t.people} >= 1`),
+]);
+export const noahRankRollups = sqliteTable('noah_rank_rollups', {
+  id: text('id').primaryKey().notNull(),
+  slot: text('slot').notNull(),
+  startedAt: integer('started_at').notNull(),
+  readySlot: text('ready_slot'),
+}, t => [
+  check('noah_rank_rollups_id', sql`${t.id} = 'connected'`),
+  check('noah_rank_rollups_slot', sql`length(${t.slot}) BETWEEN 1 AND 32`),
+  check('noah_rank_rollups_ready', sql`${t.readySlot} IS NULL OR length(${t.readySlot}) BETWEEN 1 AND 32`),
+]);
 // 棚の実績の集計と、見せた記録。DDL は drizzle/0052_noah_shelf_evidence.sql（docs/contracts/noah-shelf-v1.sql から移した。task 111）。
 // 集計と、全員を合わせた見せた記録に、本人の ID は無い。本人ごとの行は、履歴の利用に同意した本人の分と、本人が頼んだ「非表示」だけ。
 export const noahPackageEvidence = sqliteTable('noah_package_evidence', {
@@ -4298,6 +4319,8 @@ export const noahStandingAgents = sqliteTable('noah_standing_agents', {
   // drizzle/0116_noah_standing_digest.sql（W-noah-standing-9）
   digest: text('digest').notNull().default('day'),
   pauseWhenUnseen: integer('pause_when_unseen').notNull().default(0),
+  // 「稼ぐ」の印（drizzle/0142_noah_standing_purpose.sql。W-eve-earn-phrase-3）。空か 'earn'。今ある行は空のまま。
+  purpose: text('purpose'),
 }, t => [
   primaryKey({ columns: [t.ownerId, t.agentId] }),
   index('noah_standing_agents_running').on(t.runningRunId).where(sql`${t.runningRunId} IS NOT NULL`),
@@ -4309,6 +4332,9 @@ export const noahStandingAgents = sqliteTable('noah_standing_agents', {
   check('noah_standing_agents_state_values', sql`${t.state} IN ('on', 'paused', 'attention')`),
   check('noah_standing_agents_daily_runs', sql`${t.dailyRuns} BETWEEN 1 AND 12`),
   check('noah_standing_agents_running_pair', sql`(${t.runningRunId} IS NULL) = (${t.runningSince} IS NULL)`),
+  // 「稼ぐ」の印の Agent は、本人 1 人に 1 つ（R-eve-goal-agent-07）。
+  uniqueIndex('noah_standing_agents_earn').on(t.ownerId).where(sql`${t.purpose} = 'earn'`),
+  check('noah_standing_agents_purpose', sql`${t.purpose} IS NULL OR ${t.purpose} = 'earn'`),
 ]);
 export const noahStandingEvents = sqliteTable('noah_standing_events', {
   id: text('id').primaryKey().notNull(),
@@ -5329,6 +5355,42 @@ export const noahGenePermissions = sqliteTable('noah_gene_permissions', {
   updatedAt: integer('updated_at').notNull(),
 }, (t) => [
   check('noah_gene_permissions_allowed', sql`${t.allowed} IN (0, 1)`),
+]);
+
+// 定期便の「送った」の印と、戻ってきた振込の記録（W-noah-distribution-5）。DDL は drizzle/0144_noah_teikibin_sent.sql。
+// どちらも足すだけで、行は変えられず、消せない（DDL の trigger）。口座の番号・本人の確かめの情報は持たない。
+export const noahTeikibinSentMarks = sqliteTable('noah_teikibin_sent_marks', {
+  id: text('id').primaryKey().notNull(),
+  month: text('month').notNull(),
+  personId: text('person_id').notNull(),
+  attempt: integer('attempt').notNull(),
+  amountMinor: integer('amount_minor').notNull(),
+  transferRef: text('transfer_ref').notNull(),
+  markedBy: text('marked_by').notNull(),
+  markedAt: integer('marked_at').notNull(),
+}, t => [
+  foreignKey({ columns: [t.month, t.personId], foreignColumns: [noahTeikibinLines.month, noahTeikibinLines.personId] }),
+  uniqueIndex('noah_teikibin_sent_marks_attempt').on(t.month, t.personId, t.attempt),
+  uniqueIndex('noah_teikibin_sent_marks_ref').on(t.transferRef),
+  check('noah_teikibin_sent_marks_id', sql`length(${t.id}) BETWEEN 1 AND 64`),
+  check('noah_teikibin_sent_marks_month', sql`${t.month} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]'`),
+  check('noah_teikibin_sent_marks_attempt_range', sql`typeof(${t.attempt}) = 'integer' AND ${t.attempt} BETWEEN 1 AND 1000`),
+  check('noah_teikibin_sent_marks_amount', sql`typeof(${t.amountMinor}) = 'integer' AND ${t.amountMinor} BETWEEN 1 AND 1000000000`),
+  check('noah_teikibin_sent_marks_ref_length', sql`length(${t.transferRef}) BETWEEN 3 AND 120`),
+  check('noah_teikibin_sent_marks_by', sql`length(${t.markedBy}) BETWEEN 1 AND 256`),
+  check('noah_teikibin_sent_marks_at', sql`typeof(${t.markedAt}) = 'integer' AND ${t.markedAt} > 0`),
+]);
+
+export const noahTeikibinSentReturns = sqliteTable('noah_teikibin_sent_returns', {
+  markId: text('mark_id').primaryKey().notNull().references(() => noahTeikibinSentMarks.id),
+  returnedBy: text('returned_by').notNull(),
+  returnedAt: integer('returned_at').notNull(),
+  returnRef: text('return_ref').notNull(),
+}, t => [
+  uniqueIndex('noah_teikibin_sent_returns_ref').on(t.returnRef),
+  check('noah_teikibin_sent_returns_ref_length', sql`length(${t.returnRef}) BETWEEN 3 AND 64`),
+  check('noah_teikibin_sent_returns_by', sql`length(${t.returnedBy}) BETWEEN 1 AND 256`),
+  check('noah_teikibin_sent_returns_at', sql`typeof(${t.returnedAt}) = 'integer' AND ${t.returnedAt} > 0`),
 ]);
 
 export const noahRewardLensSets = sqliteTable('noah_reward_lens_sets', {
