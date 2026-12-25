@@ -226,7 +226,7 @@ export function NoahAskForm({ agentId, agentName, connectionId, ownerScope, host
     {missing ? <p className={styles.quiet}><NoahLoading/></p> : <div className={styles.quiet} role="alert"><p>{fetched?.error}</p><button type="button" className={styles.secondary} onClick={() => setAttempt((n) => n + 1)}>{t("読み直す")}</button></div>}
   </div>;
 
-  const panelRun = notice && receipt?.ownerScope === ownerScope ? noahPanelRunFromAsk(receipt, agentId ? { id: agentId, name: agentName ?? host } : null) : null;
+  const panelRun = notice && receipt?.ownerScope === ownerScope ? noahPanelRunFromAsk(receipt, agentId && agentName ? { id: agentId, name: agentName } : null) : null;
   const required = fields.filter((field) => field.required), optional = fields.filter((field) => !field.required);
   const field = (item: NoahFormField) => <Field key={item.name} id={`${id}-${item.name}`} field={item} value={current[item.name] ?? ''} error={problem?.field === item.name ? problem.message : ''} onChange={(value) => set(item.name, value)} />;
   // 細かい設定の中に誤りがある時は、開いて見せる。

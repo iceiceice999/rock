@@ -78,7 +78,7 @@ const single = [
 ];
 
 for (const [name, make] of single) {
-  void test(`${name}: 工程が分からない仕事は「作る」と「できた」の 2 コマだけで、同じ記録から同じコマになる`, () => {
+  void test(`${String(name)}: 工程が分からない仕事は「作る」と「できた」の 2 コマだけで、同じ記録から同じコマになる`, () => {
     for (const state of ENDED_WELL) {
       const out = noahWorkPanels(make(state));
       assert.deepEqual([...out.panels, out.final].map((panel) => panel.scene), ['make', 'done']);
@@ -87,7 +87,7 @@ for (const [name, make] of single) {
     for (const state of [...ENDED_WELL, ...ENDED_BADLY, ...NOT_ENDED]) assert.deepEqual(noahWorkPanels(make(state)), noahWorkPanels(make(state)));
   });
 
-  void test(`${name}: 終わっていない仕事に「できた」も済みの工程も出ない`, () => {
+  void test(`${String(name)}: 終わっていない仕事に「できた」も済みの工程も出ない`, () => {
     for (const state of NOT_ENDED) {
       const out = noahWorkPanels(make(state));
       assert.equal(out.final, null, state);
@@ -100,7 +100,7 @@ for (const [name, make] of single) {
     assert.equal(noahWorkPanels(make('your_turn')).panels[0].scene, 'owner');
   });
 
-  void test(`${name}: 失敗は「止まった」、結果が分からない状態は何も描かない`, () => {
+  void test(`${String(name)}: 失敗は「止まった」、結果が分からない状態は何も描かない`, () => {
     for (const state of ENDED_BADLY) assert.equal(noahWorkPanels(make(state)).final.scene, 'stopped', state);
     for (const state of UNREADABLE) assert.equal(make(state), null, String(state));
     assert.equal(make('succeeded', { delivery: 'missing_image' }), null);
@@ -293,7 +293,8 @@ void test('頭・目・持ち物の表が、キャラクターの属性を全部
       props.set(character.prop.id, look.item); eyes.set(character.gesture.id, look.eyes);
     }
   }
-  assert.deepEqual([...props.keys()].sort(), [...new Set(Object.values(NOAH_CHARACTER_PROPS).flat().map((item) => item.id))].sort());
+  const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  assert.deepEqual([...props.keys()].sort(byText), [...new Set(Object.values(NOAH_CHARACTER_PROPS).flat().map((item) => item.id))].sort(byText));
   assert.equal(new Set(eyes.values()).size, NOAH_CHARACTER_GESTURES.length);
   for (const [topic, items] of Object.entries(NOAH_CHARACTER_PROPS)) assert.equal(new Set(items.map((item) => props.get(item.id))).size, items.length, topic);
 });

@@ -188,7 +188,7 @@ export default function NoahResultTimeline({ ownerScope, waiting = false, onResu
         // 終わりの 1 枚だけ。この一覧の記録に Agent の名前は無いので、姿は決めない（host を名前にすると、同じ Agent が別の姿になる）。
         const panelRun = noahPanelRunFromAsk(job, null);
         return <li key={job.id}>
-          {panelRun && <NoahWorkPanels compact run={panelRun} sign={{ title: excerpt.title, count: excerpt.count, ...(excerpt.title === '届いた画像' ? { images: true as const } : {}) }} />}
+          {panelRun && <NoahWorkPanels compact run={panelRun} sign={{ title: excerpt.title, ...(job.result?.truncated ? {} : { count: excerpt.count }), ...(excerpt.title === '届いた画像' ? { images: true as const } : {}) }} />}
           <Link href={noahWorkHref(job.id) + '?from=results'}>
             <span className={styles.mark}><FileText size={17} aria-hidden="true" /></span>
             <div className={styles.content}>

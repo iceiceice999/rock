@@ -415,7 +415,7 @@ export default function NoahWorkList({
                 data-attention={group.label === '確認待ち'}
               >
                 {/* 漫画のコマ（R-eve-work-panels-01）: 一覧なので 1 枚だけを小さく。記録から毎回組み、新しく通信しない。看板は、本人の一覧の、終わった仕事だけ。 */}
-                {(() => { const panelRun = noahPanelRunFromAsk(ask, null); return panelRun && <NoahWorkPanels run={panelRun} compact sign={panelRun.state === 'succeeded' ? noahPanelSign(ask) : null} />; })()}
+                {(() => { const panelRun = noahPanelRunFromAsk(ask, null); return panelRun && <NoahWorkPanels run={panelRun} compact sign={panelRun.state === 'succeeded' ? noahPanelSign(results[ask.id] ? { ...ask, result: results[ask.id] } : ask) : null} />; })()}
                 <Link href={noahWorkHref(ask.id)}>
                   <div className={ui.taskHead}>
                     {ask.agentId ? <WorkPortrait ask={ask} agentId={ask.agentId}/> : <FileText size={25} />}

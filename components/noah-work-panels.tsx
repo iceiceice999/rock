@@ -153,7 +153,9 @@ const wholeNumber = (value: unknown): value is number => Number.isSafeInteger(va
 
 /** 成果の看板。題も件数も、文字としてだけ描く（リンクや HTML として読まない）。 */
 function Sign({ sign, copy }: { sign: NoahPanelSign; copy: Copy }) {
-  const title = sign.images ? copy.picturesTitle : typeof sign.title === 'string' ? noahPanelSignText(sign.title) : '';
+  // 題は、訳がある決まった言葉（「届いた一覧」など）なら、見る人の言葉にしてから切る。
+  const { t } = useNoahLocale();
+  const title = sign.images ? copy.picturesTitle : typeof sign.title === 'string' ? noahPanelSignText(t(sign.title)) : '';
   const count = wholeNumber(sign.count) ? (sign.images ? copy.pictures : copy.items)(sign.count) : '';
   if (!title && !count) return null;
   return <p className={styles.sign} data-noah-panel-sign>

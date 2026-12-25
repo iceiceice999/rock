@@ -20,13 +20,15 @@ const DONE = { state: 'succeeded', current: 1, steps: [step(0), step(1)] };
 const STOPPED = { state: 'failed', current: 1, steps: [step(0), step(1, 'failed')] };
 const RUNNING = { state: 'running', current: 1, steps: [step(0), step(1, 'running')] };
 const SIGN = { title: '保育園の一覧', count: 7 };
+/** 成果の題の決まった言葉の訳（試験用の 1 つ）。 */
+const RESULT_WORDS = { '届いた一覧': 'List received' };
 
 /** 本物の React で、サーバーの HTML にする。 */
 function html(props, locale = 'ja') {
   const nodeRequire = createRequire(import.meta.url), unit = { exports: {} };
   const code = ts.transpileModule(SOURCE, { compilerOptions: { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
   const load = (id) => id === '@/lib/noah-work-panels' ? workPanels
-    : id === './noah-locale' ? { useNoahLocale: () => ({ locale }) }
+    : id === './noah-locale' ? { useNoahLocale: () => ({ locale, t: (text) => (locale === 'ja' ? text : RESULT_WORDS[text] ?? text) }) }
     : id.endsWith('.module.css') ? { default: new Proxy({}, { get: (_, name) => String(name) }) } : nodeRequire(id);
   // oxlint-disable-next-line no-implied-eval, no-new-func -- 試験の中だけで、この部品のファイルを動かす。
   new Function('exports', 'require', 'module', code)(unit.exports, load, unit);
@@ -239,4 +241,11 @@ void test('CSS: 動きは 1 回・5 秒。動きを減らす設定の分岐が�
   assert.ok(declared.includes('reel 5s linear 1 both'));
   assert.doesNotMatch(CSS, /infinite/u);
   assert.match(CSS, /\.play \{[^}]*min-width: 44px;[^}]*min-height: 44px;/u);
+});
+
+void test('看板の決まった題は見る人の言葉で出し、成果から取った名前は訳さない（R-05）', () => {
+  const english = words(html({ run: DONE, sign: { title: '届いた一覧', count: 2 } }, 'en'));
+  assert.match(english, /List received/u);
+  assert.ok(!english.includes('届いた一覧'));
+  assert.match(words(html({ run: DONE, sign: SIGN }, 'en')), /保育園の一覧/u);
 });
