@@ -21,7 +21,7 @@ function validDay(value) {
 }
 
 function safeText(text, allowEmpty = false) {
-  return typeof text === 'string' && (allowEmpty || text.length > 0) && text.length <= 500 &&
+  return typeof text === 'string' && (allowEmpty || text.length > 0) &&
     text === text.trim().normalize('NFC') && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(text) &&
     !/[@＠]|\p{Nd}{6,}|\b(?:https?|ftp|file|data|mailto):|\b[a-z][a-z\d+.-]*:\/\/|\b(?:[a-z\d-]+\.)+[a-z]{2,}\b/iu.test(text.normalize('NFKC'));
 }
@@ -125,7 +125,7 @@ export async function forecastCommand(args, { ledger, vault, today, input }) {
     const { sealed, opened, prev } = checkLedger(entries);
     if (command === 'seal') {
       ensure(validDay(values.due) && values.due >= today && kinds.includes(values.kind), '期日と予測の種類を確認してください。');
-      ensure(safeText(text), '入力は個人情報を含まない短い1文にしてください。');
+      ensure(safeText(text), '入力は個人情報を含まない1文にしてください。');
       const id = randomUUID(), nonce = randomBytes(32).toString('hex');
       const proof = commitment(nonce, text);
       mkdirSync(vault, { recursive: true, mode: 0o700 });
@@ -156,12 +156,7 @@ export async function forecastCommand(args, { ledger, vault, today, input }) {
 
 async function readSentence() {
   const chunks = [];
-  let bytes = 0;
-  for await (const chunk of process.stdin) {
-    bytes += chunk.length;
-    ensure(bytes <= 2048, '入力が長すぎます。');
-    chunks.push(chunk);
-  }
+  for await (const chunk of process.stdin) chunks.push(chunk);
   return new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks));
 }
 
