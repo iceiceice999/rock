@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent を作る画面の見本：3 つを並べる</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:20px clamp(12px,2vw,28px);background:#fff8f1;color:#202024;font:15px/1.6 -apple-system,BlinkMacSystemFont,'Hiragino Kaku Gothic ProN','Noto Sans CJK JP',sans-serif;word-break:auto-phrase}
+h1{margin:0;font-size:24px}h2{margin:0;font-size:20px}p{margin:0;color:#62626a}header{display:flex;flex-wrap:wrap;align-items:center;gap:8px}header div:first-child{margin-inline-end:auto}
+button,a{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border:1px solid #e1d8ce;border-radius:10px;background:#fff;color:inherit;font:inherit;cursor:pointer;text-decoration:none}[aria-pressed=true]{background:#202024;color:#fff}
+:is(button,a):focus-visible{outline:3px solid #f47b20;outline-offset:2px}section{margin-top:32px}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:12px}figure{margin:0;min-width:0}figcaption{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.win{overflow:hidden;border:1px solid #e1d8ce;border-radius:10px;background:#fff}iframe{display:block;border:0;transform-origin:0 0}
+@media(max-width:760px){.row{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<!-- 見本 3 つ × 場面 3 つを並べる。2026-12-25 に Claude が作った。写真は eve-create-shots/。 -->
+<header><div><h1>Agent を作る画面：3 つの見本</h1><p>枠の中は、そのまま押せます。文は、作り物の例です。</p></div>
+<div role="group" aria-label="幅"><button type="button" data-w="390">390 px</button> <button type="button" data-w="1280">1280 px</button></div>
+<div role="group" aria-label="絵"><button type="button" data-f="eve">Eve</button> <button type="button" data-f="tiger">トラ</button></div></header>
+<section><h2>計器・研究所</h2><p>細い罫線の盤。4 つの枠が、終わるたびに左から光る。操作は、右の操作盤に全部見える。</p><div class="row"><figure><figcaption><strong>会話の前</strong><a data-page="eve-create-instrument.html?scene=before" target="_blank" rel="noopener" aria-label="計器・研究所の「会話の前」だけを開く">開く</a></figcaption><div class="win"><iframe title="計器・研究所・会話の前"></iframe></div></figure><figure><figcaption><strong>会話の途中</strong><a data-page="eve-create-instrument.html?scene=chat" target="_blank" rel="noopener" aria-label="計器・研究所の「会話の途中」だけを開く">開く</a></figcaption><div class="win"><iframe title="計器・研究所・会話の途中"></iframe></div></figure><figure><figcaption><strong>設計案の後</strong><a data-page="eve-create-instrument.html?scene=plan" target="_blank" rel="noopener" aria-label="計器・研究所の「設計案の後」だけを開く">開く</a></figcaption><div class="win"><iframe title="計器・研究所・設計案の後"></iframe></div></figure></div></section>
+<section><h2>遺伝子・継承</h2><p>部品が点で浮かび、言葉に合う点だけが光って、Eve に集まる。操作は、下の 4 つの札から開く。</p><div class="row"><figure><figcaption><strong>会話の前</strong><a data-page="eve-create-lineage.html?scene=before" target="_blank" rel="noopener" aria-label="遺伝子・継承の「会話の前」だけを開く">開く</a></figcaption><div class="win"><iframe title="遺伝子・継承・会話の前"></iframe></div></figure><figure><figcaption><strong>会話の途中</strong><a data-page="eve-create-lineage.html?scene=chat" target="_blank" rel="noopener" aria-label="遺伝子・継承の「会話の途中」だけを開く">開く</a></figcaption><div class="win"><iframe title="遺伝子・継承・会話の途中"></iframe></div></figure><figure><figcaption><strong>設計案の後</strong><a data-page="eve-create-lineage.html?scene=plan" target="_blank" rel="noopener" aria-label="遺伝子・継承の「設計案の後」だけを開く">開く</a></figcaption><div class="win"><iframe title="遺伝子・継承・設計案の後"></iframe></div></figure></div></section>
+<section><h2>一点集中</h2><p>絵・見出し・入力欄だけ。操作は「＋」と、下の 1 行から開く。仮の決めで、製品に入れた型。（トラへの切り替えは、ありません）</p><div class="row"><figure><figcaption><strong>会話の前</strong><a data-page="eve-create-focus.html?scene=before" target="_blank" rel="noopener" aria-label="一点集中の「会話の前」だけを開く">開く</a></figcaption><div class="win"><iframe title="一点集中・会話の前"></iframe></div></figure><figure><figcaption><strong>会話の途中</strong><a data-page="eve-create-focus.html?scene=chat" target="_blank" rel="noopener" aria-label="一点集中の「会話の途中」だけを開く">開く</a></figcaption><div class="win"><iframe title="一点集中・会話の途中"></iframe></div></figure><figure><figcaption><strong>設計案の後</strong><a data-page="eve-create-focus.html?scene=plan" target="_blank" rel="noopener" aria-label="一点集中の「設計案の後」だけを開く">開く</a></figcaption><div class="win"><iframe title="一点集中・設計案の後"></iframe></div></figure></div></section>
+<script>
+const all=s=>[...document.querySelectorAll(s)],P=new URLSearchParams(location.search);let w=P.get('w')==='1280'?1280:390,f='eve';
+function fit(){all('.win').forEach(x=>{const h=w===390?844:800,k=Math.min(1,x.clientWidth/w),i=x.firstElementChild;i.style.width=w+'px';i.style.height=h+'px';i.style.transform='scale('+k+')';i.style.marginInline=k===1?'auto':'0';x.style.height=h*k+2+'px'})}
+function draw(){all('[data-w]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.w===w));all('[data-f]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===f));
+all('figure').forEach(x=>{const a=x.querySelector('a'),u=a.dataset.page+(f==='tiger'?'&figure=tiger':'');a.href=u;const i=x.querySelector('iframe');if(i.getAttribute('src')!==u+'&bar=0')i.src=u+'&bar=0'});fit()}
+all('[data-w]').forEach(b=>b.onclick=()=>{w=+b.dataset.w;draw()});all('[data-f]').forEach(b=>b.onclick=()=>{f=b.dataset.f;draw()});addEventListener('resize',fit);draw();
+</script>
+</body>
+</html>
