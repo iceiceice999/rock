@@ -11,6 +11,7 @@
  *   ② 端末の実行の仕事は、結果が返ると status が review になり、completed にする所が無い（ここで not-finished になる）。
  *   ③ クラウドのモデルは lib/noah-model-catalog.mjs の一覧に無いので、modelUnfiltered が読めない。
  */
+import { EVE_LEARNING_STEPS } from './eve-learning-contract.ts';
 import { readLearningRecord, type LearningRecord } from './eve-learning-gate.ts';
 import { learningCount, readLearningMarks } from './eve-learning-work.ts';
 import { noahModel } from './noah-model-catalog.mjs';
@@ -30,11 +31,11 @@ export const EVE_LEARNING_FIELD_SOURCES: Readonly<Record<LearningField, { source
   workId: { source: 'work_jobs.id（UUID の 36 文字の時だけ）' },
   ownerScope: { source: 'work_jobs.user_id から ownerScopeFor で作る' },
   completedAt: { source: 'payload.noahExecution.completedAt（state=returned、ミリ秒の整数の時だけ）', reason: '端末の実行（noahExecution）だけが持つ。クラウドの仕事（noahRemote）からは読まない。端末の実行の仕事は、結果が返ると status が review で止まり、completed にならないので、今は記録にならない' },
-  stepRef: { source: null, from: 'payload.eveLearning.stepRef', reason: '印は、自分の Agent のクラウドの仕事を作る時に、Eve の設計の workload が抽出か分類の時だけ書く（lib/noah-cloud-api.ts）。その仕事は noahRemote で、completedAt と本文の元の noahExecution を持たない。ほかの仕事は、工程の種類を持たない' },
+  stepRef: { source: null, from: 'payload.eveLearning.stepRef', reason: '印は、自分の Agent のクラウドの仕事を作る時に、Eve の設計の workload を写す（lib/noah-cloud-api.ts）。学習の対象の 3 つの工程のほかは、読めない。その仕事は noahRemote で、completedAt と本文の元の noahExecution を持たない。ほかの仕事は、工程の種類を持たない' },
   shelf: { source: null, from: 'payload.eveLearning.shelf', reason: '印を書く所がまだ無い。Eve の設計が、棚（稼ぐ・学ぶ・暮らし）を持たない' },
   kind: { source: null, from: 'payload.eveLearning.kind', reason: '印を書く所がまだ無い。Eve の設計が、仕事の種類（健康の記録・顧客対応など）を持たない。templateId は種類の代わりにならない' },
-  acceptedByJev: { source: null, from: 'payload.eveLearning.jev.accepted', reason: '印を書く所がまだ無い。noahExecution の仕事に Jev の検収の結果が付かない（verification は host_observed_unverified のまま。amcGoal の受入は Jev の検収ではない）。noahPackageRun.inspection は、評価の版が無く、複数の工程の束の照合なので写さない' },
-  evaluationVersion: { source: null, from: 'payload.eveLearning.jev.evaluationVersion', reason: '印を書く所がまだ無い（acceptedByJev と同じ）' },
+  acceptedByJev: { source: null, from: 'payload.eveLearning.jev.accepted', reason: '印は、自分の Agent のクラウドの仕事が終わった時に、頼んだ時の合格条件を Jev の式（lib/jev-trial.ts）で読めた時だけ書く（lib/noah-cloud-api.ts）。読めない条件は未検収のまま。noahExecution の仕事には付かない（verification は host_observed_unverified のまま。amcGoal の受入は Jev の検収ではない）。noahPackageRun.inspection は、評価の版が無く、複数の工程の束の照合なので写さない' },
+  evaluationVersion: { source: null, from: 'payload.eveLearning.jev.evaluationVersion', reason: 'acceptedByJev と必ず一緒に書く。片方だけの印は、両方とも読めない' },
   fixCount: { source: null, from: 'payload.eveLearning.fixes（操作の番号の数）', reason: '数える所がまだ無い。本人の手直しの操作が、この仕事に無い（eveTool.repairCount は自動の直しの回数で、手直しとは別）' },
   reRequestCount: { source: null, from: 'payload.eveLearning.reRequests（操作の番号の数）', reason: '数える所がまだ無い。頼み直しは別の仕事になり、元の仕事の番号を持たない' },
   spiderFindings: { source: null, from: '引数 inspection.spiderFindings', reason: '検査の結果を渡された時だけ読める' },
@@ -66,7 +67,8 @@ export function learningRecordFromWork(job: unknown, ownerScope: string, inspect
     ownerScope,
     completedAt: execution && execution.state === 'returned' && Number.isSafeInteger(execution.completedAt) && Number(execution.completedAt) >= 0
       ? execution.completedAt : undefined,
-    stepRef: marks.stepRef,
+    // 学習の対象の工程だけ。統合・計画の印は、影の計算のための物なので「読めない」。
+    stepRef: EVE_LEARNING_STEPS.find(step => step.ref === marks.stepRef)?.ref,
     shelf: marks.shelf,
     kind: marks.kind,
     acceptedByJev: marks.jev?.accepted,

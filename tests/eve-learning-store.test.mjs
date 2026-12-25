@@ -288,6 +288,8 @@ void test('仕事の記録から組み立てる (b): 1 つ欠けると「読め�
   assert.deepEqual(missing(stampLearningModel(markedJob(), '@cf/openai/gpt-oss-20b'), inspected), ['modelUnfiltered']);
   const unfiltered = learningRecordFromWork(stampLearningModel(markedJob(), 'huihui-qwen3-4b-2507-abliterated:q4km-instruct-v1'), me, inspected);
   assert.equal(unfiltered.record.modelUnfiltered, true);
+  // 学習の対象でない工程は、印があっても読めない。
+  assert.deepEqual(missing(stampLearningStep(markedJob(), { stepRef: 'plan', shelf: 'earn', kind: 'meeting-note' }), inspected), ['stepRef']);
   // Jev が「通らない」とした結果は、欠けではなく false。
   const refused = learningRecordFromWork(stampLearningJevVerdict(markedJob(), { accepted: false, evaluationVersion: 'jev/1' }), me, inspected);
   assert.equal(refused.record.acceptedByJev, false);
@@ -316,10 +318,12 @@ void test('仕事の記録から組み立てる (c): 手直し・再依頼は、
 
 void test('印と本文: 形の違う値は書かず、前の印も残さない。元の仕事は書き換えない。本文は依頼と成果の並び', () => {
   const plain = { id: 'x' };
-  assert.equal(stampLearningStep(plain, { stepRef: 'synthesize', shelf: 'work', kind: '会議' }), plain);
+  assert.equal(stampLearningStep(plain, { stepRef: 'まとめ', acceptance: ' ', shelf: 'work', kind: '会議' }), plain);
   assert.equal(stampLearningModel(plain, ''), plain);
   const job = markedJob(), before = structuredClone(job);
-  assert.equal(stampLearningJevVerdict(job, { accepted: 'yes', evaluationVersion: 'jev/1' }).eveLearning.jev, undefined);
+  for (const verdict of [{ accepted: 'yes', evaluationVersion: 'jev/1' }, { accepted: true, evaluationVersion: '' }]) {
+    assert.equal(stampLearningJevVerdict(job, verdict).eveLearning.jev, undefined);
+  }
   countLearningFix(job, randomUUID());
   assert.deepEqual(job, before);
   assert.equal(learningTextFromWork(job), EVE_LEARNING_TEXT_REQUEST + '日付を取り出して' + EVE_LEARNING_TEXT_RESULT + '12 月 25 日');

@@ -1,12 +1,21 @@
 /**
  * 仕事の記録（work_jobs の payload）の 1 つの欄 eveLearning に、学習の入口の判定に要る印を書く（W-eve-own-llm-data-1）。
  *
+ * - 工程の種類（stepRef）と検収の結果（jev.accepted が acceptedByJev、jev.evaluationVersion が evaluationVersion の元）の欄は、この 1 組だけ（R-eve-own-llm-data-01）。
+ *   学習の判定と、モデルの棚の影の計算は、payload.eveLearning の同じ欄を読む。別の欄を作らない。
  * - 通信も保存もしない、純粋な関数。元の仕事は書き換えず、新しい object を返す。保存は呼ぶ側がする。
  * - 形の違う値は書かない。前の印があれば、その欄を消す（古い印を、新しい値の代わりに残さない）。
  * - 読む所は lib/eve-learning-record.ts の learningRecordFromWork。印が無い欄は、そこで「読めない」になる。
  */
+import { eveChatWorkloads } from './eve-chat.ts';
 import { EVE_LEARNING_STEPS } from './eve-learning-contract.ts';
 import { EVE_LEARNING_LIMITS, type LearningRecord } from './eve-learning-gate.ts';
+import { jevTrialVerdict } from './jev-trial.ts';
+
+/** 検収の式の版（evaluationVersion）。lib/jev-trial.ts の読み方を変えたら、版も変える。 */
+export const EVE_LEARNING_JEV_VERSION = 'jev-trial/1';
+/** 合格条件の写しの長さの上限（候補）。設計の側の上限は 300 字（lib/eve-chat.ts）。超えた物は写さない（未検収になる）。 */
+const ACCEPTANCE_MAX = 2_000;
 
 /** 覚える操作の番号の数の上限（候補）。超えたら数えるのをやめ、数を「読めない」に倒す（少ない数を正しい数として残さない）。 */
 export const EVE_LEARNING_OPERATION_LIMIT = 100;
@@ -14,10 +23,14 @@ export const EVE_LEARNING_OPERATION_LIMIT = 100;
 /** 操作の番号の一覧。回数は operations の長さ。lost がある時は、数え切れていない（読む時は「読めない」）。 */
 export type LearningCounter = { operations: string[]; lost?: true };
 export type EveLearningMarks = {
+  /** Eve の設計が持つ工程の種類。学習の対象でない工程（統合・計画）も書く。 */
   stepRef?: string;
+  /** 頼んだ時の合格条件の写し。後から設計を直しても、前の仕事の検収は変わらない。 */
+  acceptance?: string;
   shelf?: LearningRecord['shelf'];
   kind?: string;
   modelId?: string;
+  /** Jev の検収の結果。2 つの欄は必ず一緒に書く。無ければ未検収。 */
   jev?: { accepted: boolean; evaluationVersion: string };
   fixes?: LearningCounter;
   reRequests?: LearningCounter;
@@ -38,7 +51,9 @@ function hasControl(value: string): boolean {
 }
 const plain = (value: unknown, max: number): value is string => typeof value === 'string' && value.length > 0 && value.length <= max && !hasControl(value);
 
-const stepRefOf = (value: unknown) => EVE_LEARNING_STEPS.find(step => step.ref === value)?.ref;
+const STEP_REFS: readonly string[] = [...new Set<string>([...eveChatWorkloads, ...EVE_LEARNING_STEPS.map(step => step.ref)])];
+const stepRefOf = (value: unknown) => STEP_REFS.find(ref => ref === value);
+const acceptanceOf = (value: unknown) => typeof value === 'string' && value.trim() && value.length <= ACCEPTANCE_MAX ? value : undefined;
 const shelfOf = (value: unknown) => SHELVES.find(shelf => shelf === value);
 const kindOf = (value: unknown) => typeof value === 'string' && KIND.test(value) ? value : undefined;
 const modelOf = (value: unknown) => plain(value, 200) ? value : undefined;
@@ -57,7 +72,7 @@ function counterOf(value: unknown): LearningCounter | undefined {
 export function readLearningMarks(job: unknown): EveLearningMarks {
   const raw: Record<string, unknown> = object(job) && object(job.eveLearning) ? job.eveLearning : {};
   return compact({
-    stepRef: stepRefOf(raw.stepRef), shelf: shelfOf(raw.shelf), kind: kindOf(raw.kind), modelId: modelOf(raw.modelId),
+    stepRef: stepRefOf(raw.stepRef), acceptance: acceptanceOf(raw.acceptance), shelf: shelfOf(raw.shelf), kind: kindOf(raw.kind), modelId: modelOf(raw.modelId),
     jev: jevOf(raw.jev), fixes: counterOf(raw.fixes), reRequests: counterOf(raw.reRequests),
   });
 }
@@ -73,10 +88,10 @@ function mark<T extends object>(job: T, change: EveLearningMarks): WithLearningM
 
 /**
  * 工程・棚・仕事の種類。Eve の設計が持つ値だけを渡す（文から推し量った値を渡さない）。
- * 工程は EVE_LEARNING_STEPS の 3 つだけ。設計に無い欄は渡さない（その欄は「読めない」のまま）。
+ * 設計に無い欄は渡さない（その欄は「読めない」のまま）。学習の対象の 3 つに絞るのは、読む側（lib/eve-learning-record.ts）。
  */
-export function stampLearningStep<T extends object>(job: T, step: { stepRef?: unknown; shelf?: unknown; kind?: unknown }): WithLearningMarks<T> {
-  return mark(job, { stepRef: stepRefOf(step.stepRef), shelf: shelfOf(step.shelf), kind: kindOf(step.kind) });
+export function stampLearningStep<T extends object>(job: T, step: { stepRef?: unknown; acceptance?: unknown; shelf?: unknown; kind?: unknown }): WithLearningMarks<T> {
+  return mark(job, { stepRef: stepRefOf(step.stepRef), acceptance: acceptanceOf(step.acceptance), shelf: shelfOf(step.shelf), kind: kindOf(step.kind) });
 }
 /** 実行したモデルの番号をそのまま書く。無検閲かどうかは、読む時に lib/noah-model-catalog.mjs と照らす。 */
 export function stampLearningModel<T extends object>(job: T, modelId: unknown): WithLearningMarks<T> {
@@ -85,6 +100,18 @@ export function stampLearningModel<T extends object>(job: T, modelId: unknown): 
 /** Jev の検収の結果だけ。自動の検査・AMC の受入・本人の「受け取った」を渡さない（AGENTS.md §7）。 */
 export function stampLearningJevVerdict<T extends object>(job: T, verdict: { accepted: unknown; evaluationVersion: unknown }): WithLearningMarks<T> {
   return mark(job, { jev: jevOf(verdict) });
+}
+/**
+ * 終わった仕事を Jev の式（lib/jev-trial.ts）で検収して、結果を書く。呼ぶのは、仕事が終わった時の 1 回だけ。
+ * - 合格条件は、頼んだ時の写し（acceptance）だけを使う。returned は成果の文を、failed は「何も届かなかった」として空の文を当てる。
+ * - 写しが無い・機械で読めない条件がある・止めた・結果が分からない時は、欄を書かない（未検収）。「返った」だけの件を合格にしない。
+ */
+export function judgeLearningWork<T extends object>(job: T, outcome: { state: string; text?: string }): WithLearningMarks<T> {
+  const { acceptance } = readLearningMarks(job);
+  if (acceptance === undefined || !['returned', 'failed'].includes(outcome.state)) return job as WithLearningMarks<T>;
+  const { verdict } = jevTrialVerdict(acceptance, outcome.state === 'returned' ? outcome.text ?? '' : '');
+  return verdict === 'unknown' ? job as WithLearningMarks<T>
+    : stampLearningJevVerdict(job, { accepted: verdict === 'pass', evaluationVersion: EVE_LEARNING_JEV_VERSION });
 }
 
 /**

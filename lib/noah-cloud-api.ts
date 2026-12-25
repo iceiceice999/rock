@@ -8,7 +8,7 @@ import { createNoahRemoteWork, finishNoahRemoteWork, startNoahRemoteWork, noahCl
 import { legacyPersonalHermesPrompt, NOAH_STANDING_PROMPT_VERSION, personalAgents, personalWorkPrompt, personalWorks, type SavedPersonalPlan } from './noah-personal-agents.ts';
 import { workStore } from './work-store.ts';
 import type { WorkJob } from './workflow.ts';
-import { stampLearningModel, stampLearningStep } from './eve-learning-work.ts';
+import { judgeLearningWork, stampLearningModel, stampLearningStep } from './eve-learning-work.ts';
 import { noahCloudReceipt, readNoahCloudReceipt } from './noah-cloud-receipt.ts';
 import { eveAdviceProposal, eveProposalBrief, eveProposalTargets, eveReturnedProposal } from './eve-consultation-proposal.ts';
 import { NOAH_LOCALES, type NoahLocale } from './noah-i18n.ts';
@@ -119,6 +119,10 @@ async function receive(db: Dependencies['db'], owner: string, work: WorkJob, rem
       next.noahRemote = { ...next.noahRemote, cloud: { ...next.noahRemote.cloud,
         ...(usage ? { usage } : {}), ...(reportedModelCalls !== null ? { reportedModelCalls } : {}),
       } };
+    }
+    // 自分の Agent の仕事が終わった時に、Jev の検収の結果を 1 回だけ書く。学習の判定と影の計算が、同じ欄を読む（W-eve-own-llm-data-1）。
+    if (next !== work && !active(next) && cloud.runtimePurpose === NOAH_PERSONAL_TEXT_PURPOSE) {
+      next = judgeLearningWork(next, { state: next.noahRemote!.state, text: next.noahRemote!.result?.text });
     }
     if (next !== work) await jobs.update(owner, next, work.revision);
     const saved = (await jobs.get(owner, work.id))!;
@@ -308,8 +312,8 @@ export function createNoahCloudApi(deps: Dependencies) {
           if (personal) created.title = personal.title;
           if (language) created.title = 'Eveの組み合わせ相談';
           created.noahRemote = { ...created.noahRemote!, prompt: input.prompt, cloud: { ...(personal ? { personalAgentId: personal.id, runtimePurpose: NOAH_PERSONAL_TEXT_PURPOSE, runtimeModel: personal.noahAutomation.value.model ?? NOAH_CLOUD_MODEL } : {}), projectId: project, profile, version: NOAH_CLOUD_PROFILES[profile].version, ...(consultation ? { purpose: 'eve-engineering' } : {}), ...(targets ? { runtimePurpose: NOAH_EVE_ADVICE_PURPOSE, runtimeModel: NOAH_CLOUD_MODEL, proposalBrief: brief, proposalTargets: targets } : {}), ...(deps.freeRuntime ? { freeTier: true } : {}), ...(personal && deps.workMark ? { standing: true as const } : {}) } };
-          // 学習の入口の印: 工程は、Eve の設計が持つ workload をそのまま写す（文から推し量らない）。
-          work = await jobs.create(owner, personal ? stampLearningStep(created, { stepRef: personal.noahAutomation.value.workload }) : created);
+          // 学習の入口の印: 工程の種類と合格条件は、Eve の設計が持つ物をそのまま写す（文から推し量らない）。
+          work = await jobs.create(owner, personal ? stampLearningStep(created, { stepRef: personal.noahAutomation.value.workload, acceptance: personal.noahAutomation.value.acceptance }) : created);
           if (!work || work.noahRemote?.inputSha256 !== hash || work.noahRemote.cloud?.personalAgentId !== personalId) throw new NoahAgentError('依頼IDが使用されています。', 409);
         }
         if (now() - Date.parse(work.createdAt) > NOAH_CLOUD_LIMITS.seconds * 1000) {
