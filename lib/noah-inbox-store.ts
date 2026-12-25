@@ -40,6 +40,8 @@ function keyOf(row: Row) {
 }
 function conflict() { return new NoahAgentError('他の所で変わりました。読み直してから、もう一度してください。', 409); }
 
+type NoahInboxCreateInput = NoahInboxParsedInput & { source?: NoahInboxSource; imageKey?: string | null; imageType?: string; imageText?: string; id?: string; now?: number };
+
 export type NoahInboxStore = ReturnType<typeof createNoahInboxStore>;
 
 export function createNoahInboxStore(deps: { db: D1Database | null | undefined; now?: () => number }) {
@@ -81,19 +83,25 @@ export function createNoahInboxStore(deps: { db: D1Database | null | undefined; 
       const d = readDb(); if (!d) return 0;
       return read(async () => Number((await d.prepare('SELECT count(*) AS total FROM noah_inbox_items WHERE owner_id = ?').bind(ownerId).first<{ total: number }>())?.total ?? 0), 0);
     },
-    async create(ownerId: string, input: NoahInboxParsedInput & { source?: NoahInboxSource; imageKey?: string | null; imageType?: string; imageText?: string; id?: string; now?: number }): Promise<NoahInboxItem> {
+    async create(ownerId: string, input: NoahInboxCreateInput): Promise<NoahInboxItem> {
+      return (await api.createOnce(ownerId, input)).item;
+    },
+    /** 同じ id の 2 件目は入れず、先に入った物を返す。同時に届いた時も、主キーが 1 件に保つ。 */
+    async createOnce(ownerId: string, input: NoahInboxCreateInput): Promise<{ item: NoahInboxItem; created: boolean }> {
       return write(async () => {
         const d = db();
         const now = input.now ?? clock(), id = input.id ?? crypto.randomUUID();
         const source = input.source ?? 'paste';
         const inserted = await d.prepare(`INSERT INTO noah_inbox_items (${itemColumns})
           SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
-          WHERE (SELECT count(*) FROM noah_inbox_items WHERE owner_id = ?) < ?`)
+          WHERE (SELECT count(*) FROM noah_inbox_items WHERE owner_id = ?) < ?
+          ON CONFLICT(id) DO NOTHING`)
           .bind(id, ownerId, source, input.url, input.title || input.host || '受け取った物', input.note, input.host, input.imageKey ?? null, input.imageType ?? '', input.imageText ?? '', input.state, now, now, 1, ownerId, NOAH_INBOX_MAX_ITEMS).run();
-        if (!inserted.meta.changes) throw new NoahAgentError('受け取り箱がいっぱいです。古い物を消してください。', 409);
+        const created = inserted.meta.changes > 0;
         const row = await d.prepare(`SELECT ${itemColumns} FROM noah_inbox_items WHERE owner_id = ? AND id = ?`).bind(ownerId, id).first<Row>();
+        if (!row && !created) throw new NoahAgentError('受け取り箱がいっぱいです。古い物を消してください。', 409);
         if (!row) throw new Error('inbox insert missing');
-        return itemOf(row);
+        return { item: itemOf(row), created };
       });
     },
     async update(ownerId: string, id: string, revision: number, patch: { title?: string; note?: string; state?: NoahInboxState; imageText?: string }): Promise<NoahInboxItem> {

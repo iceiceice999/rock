@@ -254,3 +254,111 @@ void test('inbox keys return private HTTP failures for authentication, origin, o
     assert.doesNotMatch(await response.text(), /private/);
   }
 });
+
+const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+/** 本物の保存の層（手元の記憶の中の SQLite）と、偽の写真置き場で、共有の受け口を試す。 */
+async function shareIn(t) {
+  const sql = new DatabaseSync(':memory:');
+  t.after(() => sql.close());
+  sql.exec(await readFile(new URL('../drizzle/0077_noah_inbox.sql', import.meta.url), 'utf8'));
+  const { db } = d1(sql), store = createNoahInboxStore({ db }), photos = new Map();
+  const bucket = { async put(key, data) { photos.set(key, data); }, async get() { return null; }, async delete(key) { photos.delete(key); } };
+  const api = createNoahInboxApi({ store, bucket, authenticate: async () => { throw Error('no session'); } });
+  const keyFor = async (owner) => { const key = noahInboxKey(); await store.createKey(owner, await noahInboxKeyHash(key), ''); return key; };
+  const send = (key, { requestId, image, imageType = 'image/png', ...fields } = {}) => {
+    const form = new FormData();
+    for (const [name, value] of Object.entries(fields)) form.set(name, value);
+    if (image) form.set('image', new Blob([image], { type: imageType }), 'photo');
+    const headers = { authorization: `Bearer ${key}`, ...(requestId === undefined ? {} : { 'idempotency-key': requestId }) };
+    return api.shortcut(new Request('https://avoado.si/api/noah/inbox/shortcut', { method: 'POST', headers, body: form }));
+  };
+  return { api, store, photos, keyFor, send };
+}
+
+void test('a share carries its photo and text, and resending the same number keeps one item', async (t) => {
+  const { store, photos, keyFor, send } = await shareIn(t), key = await keyFor('owner-a');
+  const share = { requestId: crypto.randomUUID(), url: 'https://example.com/p', title: '投稿', text: '選んだ文', image: new Uint8Array(PNG) };
+  for (let index = 0; index < 2; index += 1) {
+    const response = await send(key, share);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { ok: true, title: '投稿' });
+  }
+  // 番号の大文字と小文字（Swift の UUID は大文字）が違っても、同じ番号として扱う。
+  assert.equal((await send(key, { ...share, requestId: share.requestId.toUpperCase() })).status, 200);
+  const { items } = await store.list('owner-a');
+  assert.equal(items.length, 1);
+  assert.deepEqual([items[0].url, items[0].title, items[0].note, items[0].image, items[0].source], ['https://example.com/p', '投稿', '選んだ文', true, 'shortcut']);
+  assert.equal(photos.size, 1);
+  assert.ok(photos.has((await store.image('owner-a', items[0].id)).key));
+});
+
+void test('the same share arriving twice at once is one item and keeps the winning photo', async (t) => {
+  const { store, photos, keyFor, send } = await shareIn(t), key = await keyFor('owner-a');
+  // 2 件とも「まだ無い」と読んだ後に入れる形にして、保存の層だけで 1 件になる事を見る。
+  const detail = store.detail;
+  store.detail = async () => null;
+  const share = { requestId: crypto.randomUUID(), text: '同時', image: new Uint8Array(PNG) };
+  const responses = await Promise.all([send(key, share), send(key, share)]);
+  store.detail = detail;
+  assert.deepEqual(responses.map(({ status }) => status), [200, 200]);
+  const { items } = await store.list('owner-a');
+  assert.equal(items.length, 1);
+  assert.deepEqual([...photos.keys()], [(await store.image('owner-a', items[0].id)).key]);
+
+  const input = parseNoahInboxInput({ title: '保存の層' }), id = crypto.randomUUID();
+  const results = await Promise.all([store.createOnce('owner-b', { ...input, id }), store.createOnce('owner-b', { ...input, id })]);
+  assert.deepEqual(results.map(({ created }) => created).sort(), [false, true]);
+  assert.equal(await store.count('owner-b'), 1);
+});
+
+void test('numbers are separate per owner, optional, and must be a UUID', async (t) => {
+  const { store, keyFor, send } = await shareIn(t), first = await keyFor('owner-a'), second = await keyFor('owner-b');
+  const share = { requestId: crypto.randomUUID(), text: '同じ番号' };
+  assert.equal((await send(first, share)).status, 200);
+  assert.equal((await send(second, share)).status, 200);
+  assert.equal(await store.count('owner-a'), 1);
+  assert.equal(await store.count('owner-b'), 1);
+  for (let index = 0; index < 2; index += 1) assert.equal((await send(first, { text: '番号なし' })).status, 200);
+  assert.equal(await store.count('owner-a'), 3);
+  for (const requestId of ['', 'not-a-uuid']) assert.equal((await send(first, { ...share, requestId })).status, 400);
+  assert.equal(await store.count('owner-a'), 3);
+});
+
+void test('a resend succeeds even when the inbox became full after the first send', async (t) => {
+  const { store, keyFor, send } = await shareIn(t), key = await keyFor('owner-a');
+  const share = { requestId: crypto.randomUUID(), text: '先に入った' };
+  assert.equal((await send(key, share)).status, 200);
+  const input = parseNoahInboxInput({ title: '埋める' });
+  for (let index = 0; index < 499; index += 1) await store.create('owner-a', input);
+  store.detail = async () => null;
+  assert.equal((await send(key, share)).status, 200);
+  assert.equal((await send(key, { requestId: crypto.randomUUID(), text: '新しい' })).status, 409);
+  assert.equal(await store.count('owner-a'), 500);
+});
+
+void test('an oversized or mislabeled shared photo is refused and nothing is stored', async (t) => {
+  const { store, photos, keyFor, send } = await shareIn(t), key = await keyFor('owner-a');
+  const large = new Uint8Array(NOAH_INBOX_IMAGE_MAX_BYTES + 1);
+  large.set(PNG);
+  const refused = await send(key, { requestId: crypto.randomUUID(), text: '大きい', image: large });
+  assert.equal(refused.status, 413);
+  assert.match((await refused.json()).error, /8MB/u);
+  assert.equal((await send(key, { text: 'もっと大きい', image: new Uint8Array(NOAH_INBOX_IMAGE_MAX_BYTES + 512 * 1024) })).status, 413);
+  assert.equal((await send(key, { text: '種類が違う', image: new Uint8Array(PNG), imageType: 'image/jpeg' })).status, 400);
+  assert.equal(await store.count('owner-a'), 0);
+  assert.equal(photos.size, 0);
+});
+
+void test('the share key still cannot read, edit or delete', async (t) => {
+  const { api, store, keyFor, send } = await shareIn(t), key = await keyFor('owner-a');
+  assert.equal((await send(key, { requestId: crypto.randomUUID(), text: '入れるだけ' })).status, 200);
+  const { items: [item] } = await store.list('owner-a');
+  const headers = { authorization: `Bearer ${key}`, origin: 'https://avoado.si', 'content-type': 'application/json' };
+  const url = 'https://avoado.si/api/noah/inbox';
+  assert.equal((await api.handle(new Request(url, { headers }))).status, 401);
+  assert.equal((await api.handle(new Request(url, { method: 'POST', headers, body: JSON.stringify({ action: 'delete', id: item.id, revision: item.revision }) }))).status, 401);
+  assert.equal((await api.image(new Request(`${url}/image/${item.id}`, { headers }), item.id)).status, 401);
+  assert.equal((await api.keys(new Request(`${url}/keys`, { headers }))).status, 401);
+  assert.equal(await store.count('owner-a'), 1);
+});
