@@ -34,7 +34,7 @@ void test('database status inventories every boundary and keeps production readb
     'OWNER_ACCESS_BLOCKED',
   );
   assert.equal(report.webSchema.tableCount, 323);
-  assert.equal(report.webSchema.migrationCount, 103);
+  assert.equal(report.webSchema.migrationCount, 104);
   for (const name of ['cloud_usage_records', 'cloud_admission_probes', 'cloud_execution_timings']) {
     assert.ok(report.webSchema.tables.includes(name), name);
   }
@@ -142,7 +142,7 @@ void test('database status inventories every boundary and keeps production readb
   }
   // SNS の予約投稿（drizzle/0126_noah_sns_posts.sql）は、Web D1 の表。
   assert.deepEqual(report.boundaries.filter(boundary => boundary.tables.includes('noah_sns_posts')).map(boundary => boundary.id), ['web-d1']);
-  assert.equal(report.webSchema.latestMigration, '0126_noah_sns_posts.sql');
+  assert.equal(report.webSchema.latestMigration, '0142_noah_standing_purpose.sql');
   assert.equal(report.webSchema.accidentalDuplicateCount, 0);
   assert.equal(report.webSchema.publishedConvergenceDeclarations, 25);
   assert.equal(report.webSchema.marketplaceRelationGuardCount, 8);

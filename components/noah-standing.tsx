@@ -26,6 +26,8 @@ export type StandingAgent = {
   goal?: string;
   /** 最後の回に新しい事が無かった時の、その時刻。 */
   quietAt?: number;
+  /** 「稼ぐ」の目的を持つ Agent だけ。その目的の、依頼の文。 */
+  earnRequest?: string;
 };
 export type StandingMessage = {
   id: string; agentId: string; kind: 'report' | 'ask' | 'notice'; code: string | null; title: string; body: string;
@@ -40,6 +42,8 @@ export type StandingView = {
   open: true; ownerScope: string; closedRuns: boolean;
   limits: { dailyRunsDefault: number; dailyRunsMax: number; agentsPerOwner: number; requestChars: number; ownerNotesChars: number; answerChars: number };
   agents: StandingAgent[]; messages: StandingMessage[]; memory?: StandingMemory[];
+  /** 送った操作の結果。earnReleased は、依頼の文が変わって、「稼ぐ」の目的から外れた時。 */
+  result?: { earnReleased?: boolean };
 };
 
 /** 理由と知らせの符号（仕様書 8.4）を、日本語の元の文にする。画面は t() で、その言葉の文にする。ここ 1 か所だけで決める。 */
@@ -56,6 +60,8 @@ export function standingCodeText(code: string | null | undefined): string | null
     case 'trial': case 'attention:trial': return '初回の仕事の実行枠を使い切りました。売上の確認の後に、続けられます。';
     case 'quota': return '今日の枠を使い切りました。明日続きます。';
     case 'quota-all': return '今日はみんなの分の枠を使い切りました。次は明日 9 時ごろ';
+    case 'earn:full': return '今日は、クラウドの枠が空いていません。明日、続きます。';
+    case 'earn:reached': return 'ここまでできました。続きは、あなたの一言を待っています。';
     case 'unknown-run': return '1 回、結果を確かめられませんでした。送り直していません。「今すぐ動かす」で動かせます。';
     case 'ask-expired': return '答えが無かったので、質問を取り消しました。';
     case 'expired': return '待っていた仕事が 24 時間のうちに始まらなかったので、取り消しました。「今すぐ動かす」で動かせます。';
@@ -264,6 +270,7 @@ export default function NoahStanding({ personalAgentId, connectionId, agentName,
     <h3 id="noah-standing-title">{t('続けて任せる')}</h3>
     <p className={styles.note}>{t(view.closedRuns ? '閉じても続きます。' : 'Noah を開いている間だけ進みます。閉じている間の分は、次に開いた時に 1 回にまとめます。')}</p>
     {error && <p role="alert" className={styles.error}>{t(error)}</p>}
+    {view.result?.earnReleased && <p className={styles.note} data-standing-earn="">{t('依頼が変わったので、稼ぐ目的から外れました。')}</p>}
     {!entrusted ? <form onSubmit={event => {
       event.preventDefault();
       if (!confirmed || !formReady || blocked) return;
@@ -291,6 +298,7 @@ export default function NoahStanding({ personalAgentId, connectionId, agentName,
         onChange={event => { setUntil(event.target.value); setConsent(''); }} /></label>}
       <label className={styles.check}><input type="checkbox" checked={confirmed} disabled={pending}
         onChange={event => setConsent(event.target.checked ? consentKey : '')} />{t('依頼・間隔・上限を確かめました。')}</label>
+      {agent?.earnRequest !== undefined && agent.earnRequest !== requestText && <p className={styles.note} data-standing-earn="">{t('この依頼で始めると、稼ぐ目的から外れます。')}</p>}
       <button type="submit" disabled={!confirmed || !formReady || pending || blocked}>{t('始める')}</button>
       {startedRun && <NoahWorkPanels run={startedRun} />}
     </form> : <div className={styles.status} data-standing-state={entrusted.state}>

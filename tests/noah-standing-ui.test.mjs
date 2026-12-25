@@ -320,3 +320,23 @@ void test('「今すぐ動かす」「始める」を押した直後、返事が
     assert.equal(posts(ui.calls).filter(call => call.body.action === action).length, 1);
   }
 });
+
+void test('an ended earning Agent: changing the request says, before and after starting, that it leaves the earning goal', async () => {
+  const ended = agent({ state: 'paused', reason: 'stopped', schedule: null, earnRequest: '稼ぐ準備を進める' });
+  let state = view({ agents: [ended] });
+  const ui = screen({ now: NOW, localStorage: memoryStore(), fetch({ method, body }) {
+    if (method === 'GET') return { body: state };
+    if (body.action === 'enable') state = view({ agents: [agent()] });
+    return { body: body.action === 'enable' ? { ...state, result: { earnReleased: true } } : state };
+  } });
+  const page = ui.mount('components/noah-standing.tsx', { personalAgentId: agentId, connectionId, prompt: '稼ぐ準備を進める' });
+  await page.tick(0);
+  assert.doesNotMatch(page.text(), /稼ぐ目的から外れ/u, '同じ依頼なら、言わない');
+  await page.change(page.find('textarea')[0], '毎日の献立を考えて');
+  assert.match(page.text(), /この依頼で始めると、稼ぐ目的から外れます。/u);
+  await page.change(page.find('input').find(node => node.props.type === 'datetime-local'), '2026-11-22T09:00');
+  checkbox(page).props.onChange({ target: { checked: true } });
+  page.render();
+  await page.submit(page.find('form')[0]);
+  assert.match(page.text(), /依頼が変わったので、稼ぐ目的から外れました。/u);
+});

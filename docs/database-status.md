@@ -25,8 +25,8 @@
 
 ## Web D1
 
-- expected latest migration: 0126_noah_sns_posts.sql
-- migration files: 103
+- expected latest migration: 0142_noah_standing_purpose.sql
+- migration files: 104
 - accidental duplicate: 0
 - published convergence definitions: 25
 - Marketplace relation guards: 8

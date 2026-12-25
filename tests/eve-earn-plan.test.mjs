@@ -61,6 +61,17 @@ await test('Shopify は、要る 5 つがそろった人にだけ「登録情報
   }
 });
 
+/** 文だけでできあがる工程（出品の文・記事）が、始められる工程にあるか。設計図の能力から数え直す。 */
+const draftable = (option) => option.steps.some((label) => ['content.script', 'content.article'].includes(PLANNED.get(option.id).steps.find((step) => step.label === label)?.capability));
+
+await test('登録情報が 1 つも無い人の 1 つ目は、文だけで本当に作れる工程がある物。調べるだけの物を、1 つ目にしない', () => {
+  for (const person of [PEOPLE.nothing, EVE_EARN_UNKNOWN, facts([], [], [], 'stopped')]) for (const pick of [null, ...EVE_EARN_PICKS.map((item) => item.id)]) {
+    const [first] = eveEarnPlan(person, pick).options;
+    if (eveEarnPlan(person, pick).state === 'empty') assert.ok(draftable(first), `${pick} ${first.id}`);
+  }
+  assert.ok(draftable(eveEarnPlan(PEOPLE.nothing).options[0]));
+});
+
 await test('受入 3: 3 つを超えない。人が要る仕事・後回し・金融は 0 件。そろっている印・本人がする所・まだできない所が、表と食い違わない', () => {
   const blueprints = new Map(noahBlueprints().map((plan) => [plan.id, plan]));
   for (const person of EVERY) for (const pick of [null, 'design']) {
@@ -87,8 +98,8 @@ await test('受入 3: 3 つを超えない。人が要る仕事・後回し・�
       assert.equal(yours.filter((text) => text.endsWith('顔を撮影する')).length, source.accounts.filter(live).length);
       assert.deepEqual(option.gaps, PLANNED.get(option.id).gaps.map((gap) => NOAH_CAPABILITIES[gap].label));
     }
-    // 得意な事に合う物 → 登録情報がそろっている物 → まだできない所と本人の工程が少ない物。
-    const order = plan.options.map((option) => (option.skill ? 0 : 1000) + (option.ready ? 0 : 100) + PLANNED.get(option.id).gaps.length + blueprints.get(option.id).steps.filter((step) => step.kind !== 'auto').length);
+    // 得意な事に合う物 → （登録情報が 1 つも無い人は、文だけで作れる工程がある物）→ 登録情報がそろっている物 → まだできない所と本人の工程が少ない物。
+    const order = plan.options.map((option) => (option.skill ? 0 : 10000) + (plan.state === 'empty' && !draftable(option) ? 1000 : 0) + (option.ready ? 0 : 100) + PLANNED.get(option.id).gaps.length + blueprints.get(option.id).steps.filter((step) => step.kind !== 'auto').length);
     assert.deepEqual(order, [...order].sort((a, b) => a - b));
   }
 });

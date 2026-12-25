@@ -22,8 +22,8 @@ import { noahReviewerAccess } from './noah-reviewer';
 import { noahSnsCipher } from './noah-sns-accounts';
 import { createNoahStandingApi } from './noah-standing-api';
 import { NOAH_STANDING_CIPHER_INFO, NOAH_STANDING_LABEL } from './noah-standing-contract';
-import { createNoahStandingEngine, type StandingRuntime, type StandingStartOutcome } from './noah-standing-engine';
-import { createNoahStandingStore } from './noah-standing-store';
+import { createNoahStandingEngine, type NoahStandingEngine, type StandingRuntime, type StandingStartOutcome } from './noah-standing-engine';
+import { createNoahStandingStore, type NoahStandingStore, type StandingAgentRow } from './noah-standing-store';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent';
 
 type CloudBase = Omit<Parameters<typeof createNoahCloudApi>[0], 'authenticate'> & { authenticate?: unknown };
@@ -56,8 +56,10 @@ export function standingStartOutcome(status: number, body: unknown): StandingSta
   return { kind: 'uncertain' };
 }
 
+/** つなぐ操作の返事（W-eve-earn-phrase-3）。confirmationRequired は、本人の任せ方が「毎回の確認」の時。 */
+export type StandingConnectOutcome = { status: number; confirmationRequired: boolean };
 /** クラウドの入口を、サーバーの中から呼ぶ（本人は保存した行から。要求の値からは取らない）。 */
-export function standingCloudRuntime(base: CloudBase): StandingRuntime {
+export function standingCloudRuntime(base: CloudBase): StandingRuntime & { connect(owner: string, agentId: string, id: string): Promise<StandingConnectOutcome> } {
   const api = (owner: string, extra: Partial<Parameters<typeof createNoahCloudApi>[0]> = {}) =>
     createNoahCloudApi({ ...(base as Parameters<typeof createNoahCloudApi>[0]), authenticate: async () => owner, ...extra });
   const get = async (owner: string, params: Record<string, string>) => {
@@ -95,6 +97,19 @@ export function standingCloudRuntime(base: CloudBase): StandingRuntime {
       if (status !== 200 || !job || typeof job.state !== 'string') throw new Error('poll-unavailable');
       return { state: job.state, ...(typeof job.result?.text === 'string' ? { text: job.result.text } : {}), ...(typeof job.error === 'string' ? { error: job.error } : {}) };
     },
+    /**
+     * 自分用 Agent のクラウドへつなぐ（W-eve-earn-phrase-3。「稼ぎたい」の口だけが呼ぶ）。本人の任せ方（connect）は、入口が確かめる。確認は付けない（confirm: false）。
+     * もう用意中・接続済みの時は、クラウドの側が何も変えない。
+     */
+    async connect(owner, agentId, id) {
+      const response = await api(owner)(new Request(CLOUD_URL, {
+        method: 'POST',
+        headers: { Origin: ORIGIN, 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: await ownerScopeFor(owner) },
+        body: JSON.stringify({ projectId: NOAH_EVE_HERMES_PROJECT, action: 'connect', id, personalAgentId: agentId, confirm: false }),
+      }));
+      const body = await response.json().catch(() => null) as { confirmationRequired?: unknown } | null;
+      return { status: response.status, confirmationRequired: body?.confirmationRequired === true };
+    },
   };
 }
 
@@ -129,6 +144,14 @@ export function standingClosedRuns(config: Record<string, string | undefined>, t
   };
 }
 
+/** 「稼ぎたい」の口（lib/eve-earn-server.ts。W-eve-earn-phrase-3）が使う部品。同じ本体・同じ置き場を使い、利用者の運転を 2 つ作らない。 */
+export type NoahStandingParts = {
+  db: D1Database; store: NoahStandingStore; engine: NoahStandingEngine; cipher: NonNullable<ReturnType<typeof noahSnsCipher>>;
+  runtime: ReturnType<typeof standingCloudRuntime>; authorize(owner: string, digest: string): Promise<void>;
+  /** 運営の人か（人数の上限に数えられても、いつも始められる）。 */
+  staff(owner: string): Promise<boolean>;
+};
+
 const closed = () => ({
   open: false as const,
   handle: async (request: Request) => (request.method === 'GET'
@@ -158,19 +181,32 @@ export function noahStandingService() {
     };
     // 手（作業票 293）: NOAH_HANDS が閉じている時は undefined（本体の動きは今のまま）。
     const hands = noahHandsRunner(db);
+    // 「稼ぐ」の印の Agent は、設定が閉じた人・登録情報の利用を止めた人の分を始めない。確かめが読めない時も、今回は始めない（W-eve-earn-phrase-3）。
+    // ほかの Agent では、印を 1 回読むだけで、何もしない。「稼ぎたい」の口の部品（lib/eve-earn-server.ts）は、要る時にだけ読み込む。
+    const preflight = async (agent: StandingAgentRow) => {
+      const marked = await store.earnAgent(agent.ownerId).catch(() => undefined);
+      if (marked !== undefined && marked?.agentId !== agent.agentId) return null;
+      try { return await (await import('./eve-earn-server')).eveEarnPreflightFor(agent, marked === undefined); }
+      catch { return marked ? 'later' as const : null; }
+    };
     const engine = createNoahStandingEngine({
-      store, cipher, now: Date.now, agents, runtime, closedRuns, ...(hands ? { hands } : {}), digested: noahDigestedSince(db),
+      store, cipher, now: Date.now, agents, runtime, closedRuns, ...(hands ? { hands } : {}), digested: noahDigestedSince(db), preflight,
       ...(trial ? { trialEndedAt: async (owner: string) => { const now = await trial(owner); return now.state === 'ended' ? now.at : null; } } : {}),
       notify: async (owner, source) => { if (!await noahPushService().notifyOwner(owner, source)) throw new Error('push-closed'); },
     });
     // 登録の後（W-noah-registration-agent-8）: 手が開いている時だけ。済んだ売り場の出来事と、結果不明の知らせ。
     const after = hands ? createRegistrationAfter({ db, now: Date.now, agents, engine, parts: noahRegistrationAfterParts(db) }) : null;
     const digestTarget = NOAH_EVE_HERMES_PROJECT;
+    const authorize = (owner: string, digest: string) => base.authorize(owner, digestTarget, 'run', digest, false);
+    const staff = standingStaff(config);
+    const parts: NoahStandingParts = { db, store, engine, cipher, runtime, authorize, staff };
     const handle = createNoahStandingApi({
-      open: true, authenticate: requestUser, store, engine, cipher, agents, inspect: (owner, agentId) => runtime.inspect(owner, agentId), closedRuns, staff: standingStaff(config),
-      authorize: (owner, digest) => base.authorize(owner, digestTarget, 'run', digest, false),
+      open: true, authenticate: requestUser, store, engine, cipher, agents, inspect: (owner, agentId) => runtime.inspect(owner, agentId), closedRuns, staff,
+      authorize,
+      // 操作 earn（W-eve-earn-phrase-3）。設定 EVE_EARN_PHRASE がその人に閉じている時・印の列が無い時は null（知らない操作と同じ返事になる）。
+      earn: async (owner, body) => (await import('./eve-earn-server')).eveEarnAct(parts, owner, body),
     });
-    return { open: true as const, handle, tick: async () => { await after?.sweep().catch(() => 0); return engine.tick(); }, enqueue: engine.enqueue, handNotice: engine.handNotice };
+    return { open: true as const, handle, tick: async () => { await after?.sweep().catch(() => 0); return engine.tick(); }, enqueue: engine.enqueue, handNotice: engine.handNotice, parts };
   } catch {
     return closed();
   }

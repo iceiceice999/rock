@@ -272,7 +272,7 @@ await test('the canonical main Site uses its live-D1 additive lineage without lo
     '0075_noah_link_page_stats.sql', '0076_noah_sns.sql', '0077_noah_inbox.sql', '0078_noah_market_related_marks.sql',
     '0079_noah_sns_provider_controls.sql', '0080_noah_x_likes.sql', '0081_noah_point_market.sql', '0082_noah_characters.sql', '0083_noah_standing.sql',
     '0084_noah_ark_children.sql', '0085_noah_agent_parents.sql', '0086_noah_supports.sql', '0087_noah_forecast_prizes.sql', '0088_noah_cabins.sql', '0090_noah_trust.sql', '0093_noah_eye.sql', '0094_noah_hands.sql', '0095_noah_hand_dispatches.sql', '0096_noah_identity_seals.sql', '0097_eve_build_events.sql', '0098_noah_compute_express.sql', '0099_noah_bunshin.sql', '0100_noah_reward_lens_sets.sql', '0101_noah_port_days.sql', '0102_noah_income_evidence.sql', '0103_noah_trust_notify.sql', '0104_noah_referrals.sql', '0105_noah_eye_icons.sql', '0106_noah_agent_stages.sql', '0107_noah_link_page_uses.sql', '0108_noah_supporters.sql', '0109_eve_build_results.sql', '0110_noah_character_stored.sql', '0111_eve_need_builds.sql', '0112_noah_owner_key_wraps.sql',
-    '0113_esim_cancellations.sql', '0114_noah_pain_records.sql', '0115_noah_standing_turns.sql', '0116_noah_standing_digest.sql', '0117_noah_bunshin_scale.sql', '0118_noah_eye_asks.sql', '0120_noah_registration_agent.sql', '0121_noah_proposal_scoring.sql', '0122_noah_gene_births.sql', '0123_noah_agent_births.sql', '0124_noah_agent_census.sql', '0125_noah_gene_permissions.sql', '0126_noah_sns_posts.sql',
+    '0113_esim_cancellations.sql', '0114_noah_pain_records.sql', '0115_noah_standing_turns.sql', '0116_noah_standing_digest.sql', '0117_noah_bunshin_scale.sql', '0118_noah_eye_asks.sql', '0120_noah_registration_agent.sql', '0121_noah_proposal_scoring.sql', '0122_noah_gene_births.sql', '0123_noah_agent_births.sql', '0124_noah_agent_census.sql', '0125_noah_gene_permissions.sql', '0126_noah_sns_posts.sql', '0142_noah_standing_purpose.sql',
   ]);
   const sqlite = new DatabaseSync(':memory:');
   const split = (sql) => sql
@@ -699,7 +699,7 @@ await test('fresh and current production D1 databases converge without losing re
   }
   assert.equal(Number((await db.prepare(
     'SELECT created_at FROM __drizzle_migrations ORDER BY created_at DESC LIMIT 1',
-  ).first()).created_at), 4102444800095);
+  ).first()).created_at), 4102444800096);
   // 速い便（0098）は noah_compute_pool_jobs に 2 列を足すだけ。既定は今のまま（ふつう・上乗せ 0）。
   {
     const columns = (await db.prepare('PRAGMA table_info(noah_compute_pool_jobs)').all()).results;

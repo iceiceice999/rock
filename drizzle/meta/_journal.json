@@ -722,6 +722,13 @@
       "when": 4102444800095,
       "tag": "0126_noah_sns_posts",
       "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "6",
+      "when": 4102444800096,
+      "tag": "0142_noah_standing_purpose",
+      "breakpoints": true
     }
   ]
 }
