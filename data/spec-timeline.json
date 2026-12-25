@@ -77,6 +77,118 @@
   "points": [
     {
       "date": "2026-12-25",
+      "time": "18:19",
+      "area": "brand",
+      "title": "「今のうち」は Pass の番号で言う（おまけは足さない）",
+      "detail": "日付つきの枚数で言う。2026-12-13 の決定のまま。Claude の案で、本人の確認待ち。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 Claude の案（18:19 の録音「今のうち得点あるみたいな」"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/agent-card-and-referral-20261225.md",
+      "id": "2026-12-25-brand-e4182f"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "18:19",
+      "area": "brand",
+      "title": "インスタ用の縦の絵（第 2 段）",
+      "detail": "リンクのカードが出ないので、4:5 と 9:16 の絵を保存できるようにする。作業票 404。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人の言葉（18:19・インスタ"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/agent-card-and-referral-20261225.md",
+      "id": "2026-12-25-brand-f572c8"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "18:19",
+      "area": "earn",
+      "title": "紹介リンク（選んだ時だけ、共有の URL に番号を足す）",
+      "detail": "来た本人が登録を押した時だけ結ぶ。数は人を特定せずに数える。お礼は作業票 373 のまま。設定は閉。作業票 402。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示（18:19・紹介リンク"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/agent-card-and-referral-20261225.md",
+      "id": "2026-12-25-earn-33d80a"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "18:19",
+      "area": "earn",
+      "title": "公式の X アカウントで Agent のカードを知らせる",
+      "detail": "アカウントは新しく作る。URL 入りの型を 1 つ足す案。口コミは作らない。作業票 403（先に 363）。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示（18:19・公式の X アカウント"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/agent-card-and-referral-20261225.md",
+      "id": "2026-12-25-earn-ea7e5a"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "18:19",
+      "area": "money",
+      "title": "紹介のお礼の 2 つの層（作者が払う紹介料は、形の案だけ）",
+      "detail": "今は会社が出すニューロンだけ。作者が払う紹介料は、本人の決定と決済の契約まで作らない。作業票 405。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人の言葉（18:19・だれが払うか"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/agent-card-and-referral-20261225.md",
+      "id": "2026-12-25-money-183dca"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "18:19",
+      "area": "noah-detail",
+      "title": "カードの困りごとの 1 行（言葉の 3 段）",
+      "detail": "書いた言葉 → 今ある困りごとの文 → 説明の最初の 1 文。書いた言葉は規則の確かめと本人の見方を通す。作業票 401。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示（18:19・困りごとの 1 行"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/agent-card-and-referral-20261225.md",
+      "id": "2026-12-25-noah-detail-557583"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "18:19",
+      "area": "noah-detail",
+      "title": "Agent ごとのカード（SNS に貼ると出る絵）",
+      "detail": "困りごとの 1 行・動き方の図・名前・成果までの棒・「接続」の印。型 4 つの見本から本人が選ぶ。設定は閉。作業票 400。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 本人指示（18:19・Agent のカード"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/agent-card-and-referral-20261225.md",
+      "id": "2026-12-25-noah-detail-fc1e93"
+    },
+    {
+      "date": "2026-12-25",
+      "time": "18:19",
+      "area": "safety",
+      "title": "お礼は投稿に付けない・カードに書かない・PR を付ける",
+      "detail": "X の開発者の決まりと、日本の広告の表示の決まりから引いた線。Claude の案で、本人の確認待ち。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-25 Claude の案（18:19 の録音を受けて・お礼を付ける所"
+      },
+      "status": "docs",
+      "evidence": "docs/noah/agent-card-and-referral-20261225.md",
+      "id": "2026-12-25-safety-5ae6bb"
+    },
+    {
+      "date": "2026-12-25",
       "time": "15:50",
       "area": "eve",
       "title": "Mac の画面から、設計書を担当に分けて AMC へ渡す",
