@@ -540,7 +540,7 @@ npm run dev
 </details>
 
 <details>
-<summary><b>稼ぐ仕組み</b>　点 88・最新 2026-12-25</summary>
+<summary><b>稼ぐ仕組み</b>　点 89・最新 2026-12-25</summary>
 
 ● 2026-12-25 06:23　**応募の採点（案を複数作り、作者を隠して選ぶ）**　— 計算と記録の道具を実装。採点者の点は仮説で、証拠は返事と採用の数。Dove のサーバーへのつなぎは作業票 361。<br>
 │<br>
@@ -562,7 +562,7 @@ npm run dev
 │<br>
 ● 2026-12-21　**案件を探すAgentと月70万円の目標**　— Cardputer ADVとMacで案件探しと下書きを進める。月ごとの必要件数と照合済みの着金を分ける。<br>
 
-[この分野の全部の点（88）](docs/timeline/earn.md)
+[この分野の全部の点（89）](docs/timeline/earn.md)
 
 </details>
 
