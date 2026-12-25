@@ -228,6 +228,16 @@ export default function NoahSchedules({
               · {t('{used}/{total}回', { used: s.attempts.toLocaleString(locale), total: s.spec.maxRuns.toLocaleString(locale) })} · {s.spec.timeZone}
             </p>
             {s.error && <output>{t(s.error)}</output>}
+            {s.history[0]?.quiet && (
+              <p data-schedule-quiet="">
+                {t('{time} に確かめました。新しい事はありませんでした。', {
+                  time: new Date(s.history[0].claimedAt).toLocaleString(
+                    locale,
+                    { dateStyle: 'short', timeStyle: 'short' },
+                  ),
+                })}
+              </p>
+            )}
             <Link
               href={
                 '/noah/discover/agent?' +

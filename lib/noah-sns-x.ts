@@ -1,6 +1,7 @@
 import type { NoahSnsAdapter, NoahSnsConfig, NoahSnsEvent, NoahSnsFetch } from './noah-sns-core.ts';
 import { sameSnsText, snsHmac } from './noah-sns-meta.ts';
 import { providerBearer, providerJson, providerRecord, providerSendError, providerText, providerToken } from './noah-sns-provider-http.ts';
+import { noahSnsOutbound } from './noah-sns-trust.ts';
 import { xPostLength } from './noah-sns-text-weight.ts';
 export { xPostLength } from './noah-sns-text-weight.ts';
 
@@ -174,16 +175,16 @@ export const xAdapter: NoahSnsAdapter = {
     return supported && age >= 0 && age < day && !event.isSelf && !xRequestsStop(event.text)
       ? { ok: true } : { ok: false, reason: 'window' };
   },
-  async send({ action, event, account, text }, { fetch }) {
+  async send({ action, event, account, text }, deps) {
     const token = providerToken(account.token);
     if (!token) return providerSendError(401, 'no-token');
     if (account.accountId !== event.accountId || event.actorId === account.accountId || !id(event.targetRef) ||
         !text.trim() || !xAdapter.canSend(action, event, Date.now()).ok) return providerSendError(422, 'unsupported');
     if (action === 'reply' && xPostLength(text) > 280 || action === 'dm' && Array.from(text).length > 10000) return providerSendError(422, 'text-limit');
     const response = action === 'reply'
-      ? await providerJson(fetch, `${api}/tweets`, { method: 'POST', headers: providerBearer(token),
+      ? await providerJson(noahSnsOutbound('sns.reply', deps), `${api}/tweets`, { method: 'POST', headers: providerBearer(token),
         body: JSON.stringify({ text, reply: { in_reply_to_tweet_id: event.targetRef } }) })
-      : await providerJson(fetch, `${api}/dm_conversations/with/${event.targetRef}/messages`, { method: 'POST',
+      : await providerJson(noahSnsOutbound('sns.dm', deps), `${api}/dm_conversations/with/${event.targetRef}/messages`, { method: 'POST',
         headers: providerBearer(token), body: JSON.stringify({ text }) });
     const info = providerRecord(response.body?.data);
     const externalId = id(action === 'reply' ? info?.id : info?.dm_event_id);

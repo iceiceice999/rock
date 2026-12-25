@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { screen } from './fixtures/noah/screen.mjs';
+import * as workPanels from '../lib/noah-work-panels.ts';
 import * as cloudContract from '../lib/noah-cloud-contract.ts';
 import * as ownerIntent from '../lib/owner-intent.ts';
 import * as offlineModule from '../components/noah-cloud-offline.ts';
@@ -39,7 +40,7 @@ function cloud() {
 }
 /** 画面の台を 1 つ（1 つのタブ）。端末の記録（storage）は、渡せば別の画面と共有する（閉じて開き直した時）。 */
 function tab(server, { storage = memoryStorage(), navigator = { onLine: true }, now, extra = {} } = {}) {
-  const modules = { '@/lib/noah-cloud-contract': cloudContract, '@/lib/owner-intent': ownerIntent, './noah-ready-detail': { default: () => null }, './noah-workspace-panel': { default: () => null }, './noah-schedules': { default: () => null }, ...extra };
+  const modules = { '@/lib/noah-work-panels': workPanels, '@/lib/noah-cloud-contract': cloudContract, '@/lib/owner-intent': ownerIntent, './noah-ready-detail': { default: () => null }, './noah-workspace-panel': { default: () => null }, './noah-schedules': { default: () => null }, ...extra };
   const ui = screen({ navigator, modules, fetch: request => server.handle(request), ...(now ? { now } : {}) });
   const book = offlineModule.createNoahCloudOffline({
     storage: () => storage, now: () => ui.time(), online: () => navigator.onLine !== false, locks: () => undefined, listen: () => () => {},
@@ -59,6 +60,7 @@ const field = page => page.find('textarea').find(node => node.props.id === 'clou
 void test('in airplane mode the request waits on this device; reconnecting sends it once with the same Job ID and shows it accepted by the cloud', async () => {
   const server = cloud(), t = tab(server), page = panel(t);
   await page.tick(0);
+  assert.doesNotMatch(page.text(), /通信が無い間にためた物/, 'nothing saved, no line');
   t.navigator.onLine = false; server.up = false;
   await page.change(field(page), prompt);
   await page.submit(page.find('form')[0]);
@@ -72,6 +74,7 @@ void test('in airplane mode the request waits on this device; reconnecting sends
   assert.equal(page.find('button', '依頼する')[0].props.disabled, true, 'one request at a time');
   await page.tick(5000);
   assert.equal(server.posts().length, 0, 'still offline: the retry timer does not send');
+  assert.match(page.text(), /通信が無い間にためた物 1 件/);
 
   t.navigator.onLine = true; server.up = true;
   await page.tick(5000);
@@ -311,4 +314,38 @@ void test('a personal Agent request made offline waits under that Agent and is s
   assert.equal(post.body.prompt, '今日の引き継ぎ');
   assert.ok(reads.length > 0 && reads.every(value => value === personalId), 'every read asks for that Agent history');
   assert.equal(page.find('article').filter(node => node.props['data-job-id'] === waiting.jobId).length, 1);
+});
+
+void test('押した直後、返事が来る前に「始めた」のコマが出て、記録が届くと記録のコマに替わる（R-eve-work-panels-10）', async () => {
+  const server = cloud(), t = tab(server), page = panel(t), handle = server.handle;
+  let release; const gate = new Promise(resolve => { release = resolve; });
+  server.handle = async request => { if (request.method === 'POST') await gate; return handle(request); };
+  await page.tick(0);
+  await page.change(field(page), prompt);
+  const figures = () => page.find('figure');
+  assert.equal(figures().length, 0);
+  const sending = page.submit(page.find('form')[0]);
+  assert.deepEqual(figures().map(node => node.props['data-state']), ['now']);
+  assert.match(page.text(figures()[0]), /始めた/);
+  // 時刻の差は比べない（偽の時計は進まず、差がいつも 0 になるため）。確かめるのは、返事を止めたまま、押す 1 回だけで最初のコマが出る事。
+  release(); await sending;
+  assert.doesNotMatch(page.text(), /始めた/);
+  assert.equal(figures().length, 1, '記録のコマだけになる');
+  assert.equal(server.posts().length, 1);
+});
+
+void test('クラウドが受け付けなかった時・届いたか分からない時は、「始めた」のコマを残さない', async () => {
+  for (const setup of [server => { server.confirm = true; }, server => { server.dropNextPost = true; }]) {
+    const server = cloud(), t = tab(server), page = panel(t), handle = server.handle;
+    let release; const gate = new Promise(resolve => { release = resolve; });
+    server.handle = async request => { if (request.method === 'POST') await gate; return handle(request); };
+    setup(server);
+    await page.tick(0);
+    await page.change(field(page), prompt);
+    const sending = page.submit(page.find('form')[0]);
+    assert.match(page.text(), /始めた/);
+    release(); await sending;
+    assert.doesNotMatch(page.text(), /始めた/);
+    assert.equal(page.find('figure').length, 0);
+  }
 });

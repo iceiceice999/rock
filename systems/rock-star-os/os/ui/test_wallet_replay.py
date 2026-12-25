@@ -13,7 +13,6 @@ import json
 import os
 from pathlib import Path
 import selectors
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -34,6 +33,7 @@ def load(name, path):
 
 
 service = load('wallet_geometry_service', ROOT / 'os/platform/service.py')
+from entitlement.protocol import sign_fixture_event
 from wallet_auth.fixture import SoftwareTestAuthenticator
 
 
@@ -238,18 +238,31 @@ def check_live_entrypoints():
         assert [ast.unparse(arg) for arg in calls[0].args] == ['ui', 'wait_marker', 'time.sleep']
 
 
+def write_current_handoff(path, now):
+    # The checked-in public handoff expired on 2026-12-07 while this test must
+    # use the real clock. Reissue the same device, owner and validity length
+    # through the public fixture signer; the service still verifies all of it.
+    document = json.loads((ROOT / 'os/entitlement/fixtures/device-handoff.json').read_text())
+    event, = document['events']
+    payload = event['payload']
+    payload.update(verified_at=now, valid_until=now + payload['valid_until'] - payload['verified_at'])
+    document['events'] = [sign_fixture_event(event['issuer'], event['event_id'], event['stream'],
+                                             event['sequence'], now, event['kind'], payload)]
+    path.write_text(json.dumps(document))
+
+
 def run_case(renderer, font, destination, kind):
     destination.mkdir()
     with tempfile.TemporaryDirectory(prefix='rock-wallet-geometry-') as temporary, ExitStack() as stack:
         root = Path(temporary)
         handoff = root / 'handoff.json'
-        shutil.copyfile(ROOT / 'os/entitlement/fixtures/device-handoff.json', handoff)
-        handoff.chmod(0o644)
         state = root / 'wallet'
         state.mkdir(mode=0o700)
         # Fixed fixture clock preserves the observed retry_wait while the real
         # scheduler stays alive. Auth challenge expiry remains current for C.
         now = int(time.time())
+        write_current_handoff(handoff, now)
+        handoff.chmod(0o644)
         wallet = service.WalletService(state, provisioning_file=handoff, clock=lambda: now)
         stack.callback(wallet.close)
         auth = SoftwareTestAuthenticator(root / 'authenticator', 'fixture-rock-arm64-001')

@@ -97,3 +97,35 @@ export async function handleSimProof(
     return json(action === 'verify' ? usePasskey : { error: 'sim_proof_unavailable' }, 503);
   }
 }
+
+/**
+ * The /authorize half of the LINE binding that services/noah-test-runtime/src/cloud-entry.mjs expects.
+ * NOT connected anywhere: bind it only after docs/esim/endorse-live-record.md records a passing real line.
+ * It reads sim_bindings and never writes. Before connecting it, note what it does not cover:
+ * - a proof can be presented again until it expires (at most 10 minutes); single use needs a stored record;
+ * - no order or device reference is returned, so metered work stays refused;
+ * - /permit (execution cost and enrollment) is not answered, so no job can start.
+ */
+export function simLineVerifier(env: SimProofEnvironment) {
+  return {
+    async fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+      const request = new Request(input, init);
+      if (request.method !== 'POST' || new URL(request.url).pathname !== '/authorize')
+        return json({ error: 'not_found' }, 404);
+      try {
+        const body = await request.json() as { account?: unknown; evidence?: unknown } | null;
+        const account = body?.account, evidence = body?.evidence;
+        if (typeof account !== 'string' || !account || typeof evidence !== 'string' || !evidence)
+          return json({ error: 'invalid_request' }, 400);
+        if (!env.DB) throw new Error('SIM_PROOF_UNAVAILABLE');
+        const proof = await verifySimProof(evidence, { ...proofConfig(env), now: Date.now() });
+        if (!proof || !await simProofStore(env.DB).matches(account, proof))
+          return json({ error: 'line_not_verified' }, 403);
+        return json({ active: true, account, owner: account });
+      } catch {
+        // Missing keys or a storage outage: the line is unknown, so do not report a rejection.
+        return json({ error: 'line_unverifiable' }, 503);
+      }
+    },
+  };
+}

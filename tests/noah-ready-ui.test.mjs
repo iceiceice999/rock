@@ -13,8 +13,16 @@ import * as view from '../lib/noah-ready-view.ts';
 import * as surface from '../lib/noah-surface.ts';
 import { entry, NOW } from './fixtures/noah/intake.mjs';
 import { mcpServer, tool } from './fixtures/noah/mcp-server.mjs';
-import { world, familyId, hostOf, rpcs, handshakes } from './fixtures/noah/connect-world.mjs';
+import { world, familyId, hostOf, rpcs, handshakes, uuid } from './fixtures/noah/connect-world.mjs';
 import { screen } from './fixtures/noah/screen.mjs';
+import * as engineeringEve from '../lib/noah-engineering-eve.ts';
+import * as eveLocalChat from '../lib/eve-chat-local.ts';
+import { NOAH_OPEN_DATA_LIMITS as openDataLimits, noahDataUses } from '../lib/noah-open-data.ts';
+import { noahOpenPainUseText } from '../lib/noah-open-pain-view.ts';
+import { noahPartCapability } from '../lib/noah-part-cards.ts';
+import { noahTranslate } from '../lib/noah-i18n.ts';
+import partCards from '../data/noah-part-cards.json' with { type: 'json' };
+import { NOAH_WISH_EVE_KEY } from '../lib/noah-wish-store.ts';
 
 const MODULES = { '@/lib/owner-intent': ownerIntent, '@/lib/noah-ready-view': view, '@/lib/noah-ask-view': askView, '@/lib/noah-bot-notice': botNotice, '@/lib/noah-form': formLib, '@/lib/noah-surface': surface, 'next/image': { default: 'img' }, 'next/navigation': { usePathname: () => '/noah/ready' } };
 const LIST = 'components/noah-ready.tsx', DETAIL = 'components/noah-ready-detail.tsx';
@@ -303,8 +311,10 @@ void test('not signed in: pressing 接続 goes to sign-in, and the detail screen
   const seen = ui.calls.slice(calls).map((call) => [call.method, call.url.split('?')[0]]);
   const pinCalls = ([, url]) => url === '/api/noah/boards' || url === '/api/noah/pins' || url === '/api/noah/discover/project';
   // task 276: 掲載中の Agent は、予測市場の入口も読む（読むだけ）。「接続」は一番下の帯へ動いたので、計画の読み取りは、ほかの読み取りの後になる。
+  // W-noah-data-commons-11: 設定 NOAH_OPEN_DATA が閉の時は、みんなの表を引かない。
   // 作業票 284: 掲載中の Agent は、応援の合計も読む（GET /api/noah/akira?support=。読むだけ。閉の時は 404 で、何も出さない）。
-  assert.deepEqual(seen.filter((call) => !pinCalls(call)), [['GET', '/api/noah/intake'], ['GET', '/api/noah/point-market'], ['GET', '/api/noah/registration'], ['GET', '/api/noah/ask'], ['GET', '/api/noah/akira'], ['GET', '/api/noah/connect-plan'], ['POST', '/api/noah/connect'], ['GET', `/api/noah/connect/${handoff.id}/tools`]]);
+  // W-noah-character-1: 本人が着せた姿も 1 回だけ読む（GET。読むだけ）。
+  assert.deepEqual(seen.filter((call) => !pinCalls(call)), [['GET', '/api/noah/intake'], ['GET', '/api/noah/point-market'], ['GET', '/api/noah/characters'], ['GET', '/api/noah/registration'], ['GET', '/api/noah/ask'], ['GET', '/api/noah/akira'], ['GET', '/api/noah/connect-plan'], ['POST', '/api/noah/connect'], ['GET', `/api/noah/connect/${handoff.id}/tools`]]);
   assert.ok(seen.filter(pinCalls).every(([method]) => method === 'GET'));
   assert.equal(posts(ui)[0].body.id, handoff.id);
   assert.deepEqual([w.rows().length, w.rows()[0].id, w.rows()[0].state, w.rows()[0].owner_id], [1, handoff.id, 'connected', 'owner-a']);
@@ -787,4 +797,275 @@ void test('sign-in retains the selected shelf job and tool instead of returning 
   assert.equal(posts(ui).length,0);
   const safe=view.noahReadyDetailHref(familyId(1),{tool:'x'.repeat(129),from:'https://evil.example'});
   assert.equal(safe,view.noahReadyDetailHref(familyId(1)));
+});
+
+// ---- 「この Agent のデータ」（W-noah-data-commons-11。components/noah-agent-data.tsx） ----
+const OPEN_URL = '/api/noah/pain-ledger?view=open&uses=1';
+const dataBox = (page) => page.nodes().find((node) => node.props['data-noah-agent-data'] !== undefined);
+const nextLink = (page) => page.nodes().find((node) => node.props['data-noah-agent-data-next'] !== undefined);
+const route = (routeKey, accepted, rejected) => ({ routeKey, people: accepted + rejected, accepted, rejected });
+const dataUse = (kind, want, routeKeys, text) => ({ kind, want, routeKeys, text });
+/** みんなの表の応答。1 番の Agent の道は 2 つ。11 番は、ID の始まりが 1 番と同じ別の Agent。 */
+const openAnswer = () => ({
+  rows: [
+    { want: 'out-other-aaaa', people: 9, routes: [route(`${familyId(11)}#lookup`, 8, 1)] },
+    { want: 'out-first-bbbb', people: 5, routes: [route(`${familyId(3)}#lookup`, 4, 0), route(`${familyId(1)}#lookup`, 3, 2)] },
+    { want: 'out-second-cccc', people: 4, routes: [route(`${familyId(1)}#search`, 0, 4)] },
+  ],
+  uses: [
+    dataUse('unsolved', 'out-second-cccc', [`${familyId(1)}#search`], '「二つ目」の困りごと: 4 人が困っています。'),
+    dataUse('solved', 'out-other-aaaa', [`${familyId(11)}#lookup`], '「ほかの Agent」の文'),
+    dataUse('compare', 'out-first-bbbb', [`${familyId(3)}#lookup`, `${familyId(1)}#lookup`], '「三番」と「一番」は、同じ困りごとで試されています。'),
+  ],
+  period: { from: 0, to: 0 }, terms: '', generatedAt: 0,
+});
+/** 詳細を開く。answer は、みんなの表への返事（関数）。 */
+async function detailWithData(t, answer, { user = null, props = {}, locale, session = { user }, config = { openDataOpen: true }, w: given } = {}) {
+  const w = given ?? await world(t, { [hostOf(1)]: mcpServer(), [hostOf(2)]: mcpServer() });
+  const real = w.browser(session, config);
+  const ui = screen({ fetch: (request) => request.url === OPEN_URL ? answer() : real(request), modules: MODULES, now: w.f.time(), ...(locale ? { locale } : {}) });
+  const page = ui.mount(DETAIL, { id: familyId(1), ...props });
+  await page.flush();
+  return { w, ui, page };
+}
+
+void test('この Agent のデータ: 記録がある Agent には、その Agent の文と件数だけが、つなげるボタンより下の畳んだ枠に出る', async (t) => {
+  const { ui, page } = await detailWithData(t, () => ({ body: openAnswer() }));
+  const box = dataBox(page);
+  assert.equal(box.type, 'details');
+  assert.ok(!box.props.open, '最初は畳んでおく');
+  assert.equal(page.text(page.nodes(box).find((node) => node.type === 'summary')), 'この Agent のデータ');
+  const text = page.text(box);
+  assert.match(text, /「二つ目」の困りごと: 4 人が困っています。/u);
+  assert.match(text, /「三番」と「一番」は、同じ困りごとで試されています。/u);
+  assert.match(text, /困りごとが消えた記録 3 件・消えなかった記録 6 件/u, '2 つの道の合計。ほかの Agent の分は足さない');
+  assert.doesNotMatch(text, /ほかの Agent/u, 'ID の始まりが同じだけの別の Agent を混ぜない');
+  const order = page.nodes(), connect = order.findIndex((node) => node.type === 'button' && page.text(node) === '接続');
+  assert.ok(connect >= 0 && connect < order.indexOf(box), 'つなげるボタンより下');
+  assert.equal(ui.calls.filter((call) => call.url === OPEN_URL).length, 1, '引くのは 1 回');
+  assert.equal(openDataLimits.uses, 3);
+  // ほかの言葉の画面でも、枠の文は辞書にある。
+  const english = await detailWithData(t, () => ({ body: openAnswer() }), { locale: 'en' });
+  assert.match(english.page.text(dataBox(english.page)), /Data for this Agent.*Problem solved: 3 records\. Not solved: 6 records\..*Build the next one with this data/su);
+});
+
+void test('この Agent のデータ: 本人の入力・成果・鍵と、応答の余計な項目を出さない', async (t) => {
+  const answer = openAnswer();
+  Object.assign(answer, { secret: 'SECRET-KEY-1' });
+  Object.assign(answer.rows[1], { person: 'SECRET-PERSON', input: 'SECRET-INPUT' });
+  Object.assign(answer.rows[1].routes[1], { result: 'SECRET-RESULT' });
+  Object.assign(answer.uses[0], { setting: 'SECRET-SETTING' });
+  const { ui, page } = await detailWithData(t, () => ({ body: answer }), { user: 'owner-a' });
+  assert.ok(dataBox(page));
+  assert.doesNotMatch(JSON.stringify(page.nodes(dataBox(page)).map((node) => ({ ...node.props, children: undefined }))) + page.text(), /SECRET/u);
+  await page.press(nextLink(page));
+  assert.doesNotMatch([...ui.storage.values()].join(), /SECRET/u);
+});
+
+void test('この Agent のデータ: 記録が無い Agent には、枠を出さない', async (t) => {
+  const answer = openAnswer();
+  for (const body of [{ ...answer, rows: [], uses: [] }, { ...answer, rows: answer.rows.slice(0, 1), uses: answer.uses.slice(1, 2) }]) {
+    const { page } = await detailWithData(t, () => ({ body }));
+    assert.equal(dataBox(page), undefined);
+    assert.equal(page.find('button', '接続').length, 1);
+  }
+});
+
+void test('この Agent のデータ: 設定が閉・集計が止まっている・形が違う・時間切れの時は、枠ごと出さず、詳細はいつもどおり', async (t) => {
+  const plain = (await detailWithData(t, () => ({ status: 404, body: { error: '見つかりません。' } }))).page;
+  assert.equal(dataBox(plain), undefined);
+  assert.equal(plain.find('button', '接続').length, 1);
+  const broken = [() => ({ status: 503, body: { error: '止まっています。' } }), () => ({ body: {} }), () => ({ body: { rows: null, uses: null } }), () => { throw new TypeError('offline'); }];
+  for (const answer of broken) {
+    const { page } = await detailWithData(t, answer);
+    assert.equal(page.text(), plain.text());
+  }
+  // 時間切れ: 2 秒（候補）たった後に届いた答えは使わない。
+  const w = await world(t, { [hostOf(1)]: mcpServer() });
+  const real = w.browser({ user: null }, { openDataOpen: true });
+  let arrive;
+  const late = new Promise((resolve) => { arrive = resolve; });
+  const ui = screen({ fetch: (request) => request.url === OPEN_URL ? late : real(request), modules: MODULES, now: w.f.time() });
+  const page = ui.mount(DETAIL, { id: familyId(1) });
+  // 台の flush は、通信が全部終わるまで待つ。答えを、時計を 2 秒進めた後で届ける。
+  while (!ui.calls.some((call) => call.url === OPEN_URL)) { await new Promise((resolve) => setTimeout(resolve, 1)); page.render(); }
+  const ticking = page.tick(2_000);
+  arrive({ body: openAnswer() });
+  await ticking;
+  await page.flush();
+  assert.equal(dataBox(page), undefined);
+  assert.equal(page.find('button', '接続').length, 1);
+});
+
+void test('このデータで次を作る: 型と道だけが Eve の開発の画面の欄に入って開き、本人が送るまで何も作られない', async (t) => {
+  const { ui, page } = await detailWithData(t, () => ({ body: openAnswer() }));
+  const link = nextLink(page), before = ui.calls.length;
+  assert.equal(page.text(link), 'このデータで次を作る');
+  assert.equal(link.props.href, engineeringEve.engineeringEveHref('create', 'ja'), 'URL に型と道を載せない');
+  assert.equal(link.props.className, 'secondary', '44px 以上の、今ある押す所');
+  assert.equal(ui.storage.has(NOAH_WISH_EVE_KEY), false, '押すまで渡さない');
+  await page.press(link);
+  assert.equal(ui.calls.length, before, '押しただけでは、何も送らない');
+  const draft = ui.storage.get(NOAH_WISH_EVE_KEY);
+  assert.equal(draft, `型「out-second-cccc」・道「${familyId(1)}#search」のデータをもとに、次の Agent を作りたいです。`);
+
+  // 開いた先（本物の Eve の画面）: 新しい会話の欄に入る。送る要求は 0 件。
+  const eveModules = {
+    '@/lib/eve-chat': await import('../lib/eve-chat.ts'), '@/lib/noah-engineering-eve': engineeringEve,
+    '@/lib/eve-engineering-navigation': await import('../lib/eve-engineering-navigation.ts'), '@/lib/noah-cloud-contract': await import('../lib/noah-cloud-contract.ts'),
+    '@/lib/owner-intent': ownerIntent, './noah-ready-detail': { default: () => null },
+    '@/lib/eve-chat-local': { ...eveLocalChat, eveLocalStore: () => ({ list: async () => [], get: async () => null, save: async (chat) => chat }) },
+  };
+  const eve = screen({ storage: Object.fromEntries(ui.storage), modules: eveModules, search: '?step=create&lang=ja',
+    fetch: async ({ url }) => (url === '/api/noah/eve-chat' ? { body: { ownerScope: `owner-v1:${'a'.repeat(64)}`, available: true } } : { status: 404, body: {} }) });
+  const opened = eve.mount('components/noah-engineering-eve.tsx', {});
+  await opened.flush();
+  assert.equal(opened.find('textarea')[0].props.value, draft);
+  await opened.tick(60_000);
+  assert.equal(opened.find('textarea')[0].props.value, draft);
+  assert.deepEqual(eve.calls.filter((call) => call.method !== 'GET'), []);
+});
+
+void test('このデータで次を作る: 道具を選んで開いた詳細では、その道具の型と道を渡す', async (t) => {
+  const { ui, page } = await detailWithData(t, () => ({ body: openAnswer() }), { props: { tool: 'lookup' } });
+  await page.press(nextLink(page));
+  assert.match(ui.storage.get(NOAH_WISH_EVE_KEY), new RegExp(`^型「out-first-bbbb」・道「${familyId(1)}#lookup」`, 'u'));
+});
+
+void test('この Agent のデータ: 設定 NOAH_OPEN_DATA が閉の時は、集計を 1 回も引かず、枠を出さない', async (t) => {
+  const { ui, page } = await detailWithData(t, () => ({ body: openAnswer() }), { user: 'owner-a', config: {} });
+  assert.equal(ui.calls.some((call) => call.url.startsWith('/api/noah/pain-ledger')), false);
+  assert.equal(dataBox(page), undefined);
+  assert.equal(page.find('button', '接続').length, 1);
+  assert.match(readFileSync(new URL('../lib/noah-intake-server.ts', import.meta.url), 'utf8'), /openDataOpen: noahOpenDataEnabled\(\{ NOAH_OPEN_DATA: config\.NOAH_OPEN_DATA \}\)/u, '本番の入口が、集計の入口と同じ判定を渡している');
+});
+
+void test('この Agent のデータ: 「こう使えます」の文は、ほかの言葉の画面ではその言葉で出る。需要の地図と同じ型の文を使う', async (t) => {
+  const cards = partCards.cards, wants = new Set();
+  // 本物のカードの名前で、4 つの型の文を全部作る。
+  const known = cards.map((card) => ({ want: noahPartCapability(card)?.produces, routeKey: `${card.server}#${card.tool}` }))
+    .filter(({ want }) => want && !wants.has(want) && wants.add(want)).slice(0, 40);
+  const rows = known.map(({ want, routeKey }, index) => ({ want, people: 9, routes: [route(routeKey, index % 2 ? 3 : 0, 3), route(known[(index + 1) % known.length].routeKey, index % 4 === 3 ? 6 : 0, 1)] }));
+  const uses = noahDataUses(rows, cards, Infinity), texts = new Set();
+  // 1 度に出るのは 3 つまでなので、3 つずつ、この Agent の道の文として描く。
+  for (let start = 0; start < uses.length; start += openDataLimits.uses) {
+    const part = uses.slice(start, start + openDataLimits.uses);
+    const body = { rows: [{ want: 'out-a', people: 3, routes: [route('mine#a', 3, 0)] }], uses: part.map((use) => ({ ...use, routeKeys: ['mine#a'] })) };
+    for (const locale of ['ja', 'en']) {
+      const page = screen({ fetch: async () => ({ body }), modules: MODULES, locale }).mount('components/noah-agent-data.tsx', { agentId: 'mine', tool: null, ownerScope: null });
+      await page.flush();
+      const shown = page.text();
+      for (const use of part) {
+        const expected = noahOpenPainUseText(use, rows, cards);
+        texts.add(expected.text);
+        assert.ok(shown.includes(noahTranslate(locale, expected.text, expected.values)), `${locale}: ${use.text}`);
+      }
+      assert.equal(page.nodes().some((node) => node.props.lang === 'ja'), false, '日本語のまま残った文が無い');
+    }
+  }
+  assert.equal(texts.size, 4, '4 つの型の全部を通した');
+  const answer = openAnswer();
+  answer.uses[0].text = '「調べ物」の困りごと: 4 人が困っていますが、消えた道がまだありません。作ると使われるかもしれません。';
+  const { page } = await detailWithData(t, () => ({ body: answer }), { locale: 'en' });
+  assert.match(page.text(dataBox(page)), /“調べ物”: 4 people have this problem/u);
+});
+
+const LOOKUP = tool('lookup', true, { description: 'Looks up a player.', inputSchema: { type: 'object', required: ['query'], properties: { query: { type: 'string', maxLength: 200 } } } });
+const ownPart = (page) => page.nodes().find((node) => node.props['data-noah-agent-data-own'] !== undefined);
+const shareBox = (page) => page.nodes(ownPart(page)).find((node) => node.type === 'input' && node.props.type === 'checkbox');
+const askReads = (ui) => ui.calls.filter((call) => call.url.startsWith('/api/noah/ask?')).length;
+/** 枠を開く（ブラウザの details と同じ知らせ）。 */
+const openBox = async (page) => { dataBox(page).props.onToggle({ currentTarget: { open: true } }); page.render(); await page.flush(); };
+/** owner-a が Agent 1 と 2 から、owner-b が Agent 1 から、成果を 1 件ずつ受け取った世界。 */
+async function usedWorld(t) {
+  const server = () => mcpServer({ tools: [LOOKUP], call: (params) => ({ content: [{ type: 'text', text: `found ${params.arguments.query}` }] }) });
+  const w = await world(t, { [hostOf(1)]: server(), [hostOf(2)]: server(), [hostOf(3)]: server() });
+  const toolSha256 = await formLib.noahToolSha256({ name: 'lookup', description: 'Looks up a player.', inputSchema: LOOKUP.inputSchema, readOnly: true });
+  let n = 0;
+  const ids = [];
+  for (const [user, agent, query] of [['owner-a', 1, 'alpha'], ['owner-a', 2, 'second'], ['owner-b', 1, 'bravo']]) {
+    const me = w.as(user), connectionId = uuid(++n), id = uuid(++n);
+    assert.equal((await me.connect(familyId(agent), connectionId)).body.state, 'connected');
+    assert.equal((await me.ask({ id, connectionId, form: { tool: 'lookup', toolSha256, input: { query } } })).status, 202);
+    w.f.advance(1000);
+    ids.push(id);
+  }
+  return { w, ids };
+}
+
+void test('自分の分: サインインした本人が枠を開いた時だけ、その Agent から受け取った自分の成果だけが出る', async (t) => {
+  const { w, ids } = await usedWorld(t);
+  const { ui, page } = await detailWithData(t, () => ({ body: openAnswer() }), { user: 'owner-a', w });
+  assert.equal(ownPart(page), undefined, '開くまで読まない');
+  const before = askReads(ui);
+  await openBox(page);
+  assert.equal(askReads(ui), before + 1, '読むのは 1 回');
+  const links = page.nodes(ownPart(page)).filter((node) => node.props.href);
+  assert.deepEqual(links.map((node) => node.props.href), [`/noah/tasks/${ids[0]}`, '/noah/saved?tab=results']);
+  assert.match(page.text(ownPart(page)), /^自分の分情報を検索 · /u);
+  assert.ok(page.text(dataBox(page)).indexOf('みんなの分') < page.text(dataBox(page)).indexOf('自分の分'));
+  assert.deepEqual(ui.calls.filter((call) => call.method !== 'GET'), []);
+});
+
+void test('自分の分: サインインしていない人・ブラウザだけの人・ほかの人に見えた件数は 0。節も出さない', async (t) => {
+  const { w, ids } = await usedWorld(t);
+  for (const user of [null, 'noah-browser:guest-1']) {
+    const { ui, page } = await detailWithData(t, () => ({ body: openAnswer() }), { user, w });
+    const before = askReads(ui);
+    await openBox(page);
+    assert.equal(ownPart(page), undefined, String(user));
+    assert.equal(askReads(ui), before, '読みもしない');
+    assert.doesNotMatch(page.text(dataBox(page)), /自分の分/u);
+  }
+  // ほかの本人には、その人の分だけ。成果の無い人には、0 件の文だけ。
+  const other = await detailWithData(t, () => ({ body: openAnswer() }), { user: 'owner-b', w });
+  await openBox(other.page);
+  const shown = JSON.stringify(other.page.nodes(ownPart(other.page)).map((node) => node.props.href ?? null));
+  assert.ok(shown.includes(ids[2]) && !shown.includes(ids[0]) && !shown.includes(ids[1]));
+  const none = await detailWithData(t, () => ({ body: openAnswer() }), { user: 'owner-c', w });
+  await openBox(none.page);
+  assert.equal(none.page.text(ownPart(none.page)), '自分の分まだ、受け取った成果はありません。');
+  // 画面を開いた後に本人が替わった時は、返事の印が合わないので、どちらの分も出さない。
+  const session = { user: 'owner-a' };
+  const swapped = await detailWithData(t, () => ({ body: openAnswer() }), { session, w });
+  session.user = 'owner-b';
+  await openBox(swapped.page);
+  assert.equal(ownPart(swapped.page), undefined);
+});
+
+void test('このデータで次を作る: 自分の分は、本人が印を入れた時だけ、名前と日付だけを渡す', async (t) => {
+  const { w } = await usedWorld(t);
+  const { ui, page } = await detailWithData(t, () => ({ body: openAnswer() }), { user: 'owner-a', w });
+  await openBox(page);
+  const plain = `型「out-second-cccc」・道「${familyId(1)}#search」のデータをもとに、次の Agent を作りたいです。`;
+  assert.equal(shareBox(page).props.checked, false, '初めは外れている');
+  await page.press(nextLink(page));
+  assert.equal(ui.storage.get(NOAH_WISH_EVE_KEY), plain);
+  const check = async (checked) => { shareBox(page).props.onChange({ currentTarget: { checked } }); page.render(); await page.flush(); };
+  await check(true);
+  assert.equal(shareBox(page).props.checked, true);
+  const calls = ui.calls.length;
+  await page.press(nextLink(page));
+  const words = ui.storage.get(NOAH_WISH_EVE_KEY);
+  assert.ok(words.startsWith(`${plain}\n受け取った成果: 情報を検索 (`));
+  assert.doesNotMatch(words, /alpha|bravo|found|owner-/u, '入力・成果の中身・本人の印は渡さない');
+  assert.equal(ui.calls.length, calls, '押しただけでは、何も送らない');
+  await check(false);
+  await page.press(nextLink(page));
+  assert.equal(ui.storage.get(NOAH_WISH_EVE_KEY), plain);
+});
+
+void test('データを取る: 詳細の書き出しと同じ子画面を開く。書き出しの設定が閉の時は、ボタンを出さない', async (t) => {
+  const button = (page) => page.nodes(dataBox(page)).filter((node) => node.props['data-noah-detail-export-open'] !== undefined);
+  const closed = await detailWithData(t, () => ({ body: openAnswer() }));
+  assert.equal(button(closed.page).length, 0);
+  const { ui, page } = await detailWithData(t, () => ({ body: openAnswer() }), { config: { openDataOpen: true, detailExportOpen: true } });
+  assert.deepEqual(button(page).map((node) => page.text(node)), ['データを取る']);
+  assert.equal(page.nodes(dataBox(page)).filter((node) => node.type === 'dialog').length, 0);
+  const calls = ui.calls.length;
+  await page.press(button(page)[0]);
+  const dialogs = page.nodes(dataBox(page)).filter((node) => node.type === 'dialog');
+  assert.deepEqual(dialogs.map((node) => node.props['aria-label']), ['この Agent のデータを取りますか']);
+  assert.doesNotMatch(page.text(dialogs[0]), /困りごと|out-/u, 'みんなの表は入らない');
+  assert.equal(ui.calls.length, calls, 'サインインしていない人は、成果を読みに行かない');
 });

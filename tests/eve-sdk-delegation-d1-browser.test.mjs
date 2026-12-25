@@ -98,6 +98,7 @@ void test('Eve and Smith SDK job is the same D1 parent accepted by delegation ro
       ['@/lib/fund-store', { database: () => db, requestUser: async () => authenticatedOwner }]]);
     for (const name of ['sky-agent-requirements', 'request-auth', 'bounded-stream', 'owner-intent', 'operations', 'a2a-delegation-store', 'cloud-operations', 'work-store', 'workflow', 'rockstar-service-access', 'sky-agent-library', 'sky-agent-library-store', 'sky-tool-package', 'sky-package-runtime'])
       deps.set(`@/lib/${name}`, await import(new URL(`../lib/${name}.ts`, import.meta.url)));
+    deps.set('@/lib/noah-link-use-server', { noahLinkUseRecorder: () => async () => undefined });
     for (const name of ['a2a-price-quote', 'a2a-usage-receipt', 'jennifer-execution-store', 'jennifer-amc-execution', 'a2a-agent-directory', 'sky-tool-package-store', 'sky-package-runtime-binding', 'sky-package-runtime-binding-store'])
       deps.set(`@/lib/${name}`, {});
     deps.set('@/lib/a2a-authorization', await import('../lib/a2a-authorization.ts'));

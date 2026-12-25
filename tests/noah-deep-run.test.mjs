@@ -7,6 +7,7 @@ import {
   NOAH_DEEP_BODY_MAX, NOAH_DEEP_CACHE_MAX, NOAH_DEEP_CACHE_MS, NOAH_DEEP_TIMEOUT_MS, noahDeepResultProblems, noahDeepRunner, noahDeepSleep,
 } from '../lib/noah-deep-run.ts';
 import { NOAH_DEEP_CONNECTORS } from '../lib/noah-deep-connectors.ts';
+import { noahDeepOwnPlace, noahDeepPlan } from '../lib/noah-deep-places.ts';
 
 const fixture = (name) => readFileSync(new URL(`./fixtures/noah-deep/${name}`, import.meta.url), 'utf8');
 const JA = (...ja) => ({ ja, latin: [] });
@@ -294,4 +295,40 @@ void test('noahDeepSleep: 何もしなければ ms の後に終わる。途中�
   // 本物の待ちで 1 回たずねて、すぐ終える。8 秒の時計が残っていれば、試験は 8 秒待ってから終わる。
   const runner = noahDeepRunner({ fetch: async () => json(fixture('kokkai-speech.json')), now: Date.now, sleep: noahDeepSleep });
   assert.equal((await runner.ask('kokkai', JA('少子化'))).state, 'found');
+});
+
+void test('本人が足した場所へ、Noah が通信した数は 0（たずね役は断り、届き方の表にも出ない）', async () => {
+  const own = noahDeepOwnPlace({ name: '町の図書館', url: 'https://lib.example.jp/?q={q}' });
+  assert.equal(own.ok, true);
+  const { env, state } = fakeEnv({ answer: () => json('{}') });
+  const runner = noahDeepRunner(env);
+  for (const id of [own.place.name, own.place.host, own.place.door, own.place]) assert.equal((await runner.ask(id, JA('少子化'))).reason, 'blocked');
+  // 足した場所の host へ送ろうとする接続口があっても、決まった相手でないので止まる。
+  const rogue = { kokkai: { ...NOAH_DEEP_CONNECTORS.kokkai, run: (words, get) => get(own.place.door.replace('{q}', 'x'), 'application/json') } };
+  assert.equal((await noahDeepRunner(env, rogue).ask('kokkai', JA('少子化'))).reason, 'blocked');
+  assert.equal(state.calls.length, 0);
+  assert.ok(noahDeepPlan(JA('少子化')).every((row) => row.place.name !== own.place.name));
+  // 画面でも、足した場所はリンク（本人が押した時だけ開く）だけで、たずね役・fetch・自動で開く処理に渡さない。
+  const screen = readFileSync(new URL('../components/noah-deep-bridge.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(screen, /window\.open|\.ask\([^)]*own/u);
+  assert.equal(screen.match(/noahDeepOwnDoorUrl\(/gu).length, 1);
+});
+
+void test('検索の頁を開くボタンの近くに、相手の場所とブラウザの履歴に残る事を書く（一覧の場所・自分の場所・失敗の後のリンク）', () => {
+  const screen = readFileSync(new URL('../components/noah-deep-bridge.tsx', import.meta.url), 'utf8');
+  assert.ok(screen.includes('探した言葉は、相手の場所と、このブラウザの履歴には残ります。Noah には残りません'));
+  for (const link of ['href={row.doorUrl}', 'href={noahDeepSearchHref(row.place, run.terms)}', 'href={href}']) {
+    const at = screen.indexOf(link);
+    assert.ok(at > 0, link);
+    assert.ok(screen.slice(at, screen.indexOf('</li>', at)).includes('<OpenNote />'), link);
+  }
+});
+
+void test('探した言葉を Noah の URL・置き場に残さず、サインインの有る無しで押せる物を変えない（R-noah-deep-03・04・07）', () => {
+  const screen = readFileSync(new URL('../components/noah-deep-bridge.tsx', import.meta.url), 'utf8');
+  // 置き場へ書くのは、本人が足した場所の名前と URL の形（noahDeepOwnSave）だけ。Noah の頁へ移る時に、言葉を載せない。
+  assert.doesNotMatch(screen, /setItem\(|document\.cookie|history\.(?:push|replace)State|indexedDB/u);
+  assert.deepEqual([...screen.matchAll(/router\.\w+\(([^)]*)\)/gu)].map((match) => match[1]), ['EVE_CREATE_HREF']);
+  // 本人・会員・契約を見る分かれ道が無い。
+  assert.doesNotMatch(screen, /owner-intent|ownerScope|signedIn|useSession|membership|subscription|\/api\//u);
 });

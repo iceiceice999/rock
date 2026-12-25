@@ -92,7 +92,7 @@ void test('cost and month: list-price neurons rounded up, previous month in Japa
 });
 
 void test('row: reasons come in order, and a price appears only when every sample has an acceptance result', () => {
-  const run = { workId: id(1), state: 'returned', usage, modelRef: NOAH_CLOUD_MODEL, chargedMilliYen: 0 };
+  const run = { workId: id(1), state: 'returned', usage, modelRef: NOAH_CLOUD_MODEL, chargedMilliYen: 0, accepted: true };
   const step = { stepRef: 'extract', modelNamedByUser: false };
   const now = Date.UTC(2026, 11, 11);
   const row = (input) => eveStepShadowRow({ run, context: step, now, ...input });
@@ -118,7 +118,9 @@ void test('row: reasons come in order, and a price appears only when every sampl
   assert.equal(row({ samples: accepted(20, 'b', 100), previousPriceMilliYen: 1000 }).step_price_milli_yen, 800);
   // 行に本文は無い。
   assert.deepEqual(Object.keys(priced).sort(), ['accepted', 'baseline_milli_yen', 'bucket', 'charged_milli_yen', 'cost_milli_yen', 'created_at', 'input_tokens', 'markup_bps', 'model_ref', 'neurons', 'output_tokens', 'owner_kind', 'reason', 'run_state', 'step_price_milli_yen', 'step_ref', 'work_id']);
-  assert.equal(priced.accepted, null, 'Eve は検収の結果を書かない');
+  // この仕事に検収の結果が無ければ、試行がそろっていても値段を出さず、結果も作らない（W-eve-model-shelf-1）。
+  const unchecked = row({ run: { ...run, accepted: undefined }, samples: accepted(20, 'a', 100) });
+  assert.deepEqual([unchecked.reason, unchecked.step_price_milli_yen, unchecked.baseline_milli_yen, unchecked.accepted], ['no-acceptance', null, null, null]);
 });
 
 void test('closed setting: no hook, the store is never called, and the table is never read or written', async (t) => {

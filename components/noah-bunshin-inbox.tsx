@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { bunshinFreshnessLabel, bunshinTopicLabel, postBunshin, useBunshin, type AskedQuestion, type GivenQuestion, type ProvisionalQuestion, type WaitingQuestion } from '@/lib/noah-bunshin-client';
+import { bunshinFreshnessLabel, bunshinSaidDate, bunshinTopicLabel, bunshinWordsDate, postBunshin, useBunshin, type AskedQuestion, type GivenQuestion, type ProvisionalQuestion, type WaitingQuestion } from '@/lib/noah-bunshin-client';
 import { bunshinTopics, NOAH_BUNSHIN_LIMITS, type BunshinTopic, type BunshinVerdict } from '@/lib/noah-bunshin';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-bunshin-settings.module.css';
@@ -28,7 +28,7 @@ function WaitingCard({ row, pending, noteChars, onVerdict }: {
     {row.undo && <p>{t('あなたが書いた戻し方: 「{undo}」', { undo: row.undo })}</p>}
     <p>{t(predicted(row))}</p>
     {row.quotes.length ? <ul>{row.quotes.map((item, index) => <li key={index}>{t('分身が見つけた前の言葉: 「{quote}」（{date}・{freshness}）', {
-      quote: item.quote, date: new Date(item.saidAt).toLocaleDateString(locale), freshness: t(bunshinFreshnessLabel[item.freshness]),
+      quote: item.quote, date: bunshinSaidDate(item.saidAt, locale), freshness: t(bunshinFreshnessLabel[item.freshness]),
     })}</li>)}</ul> : <p>{t('分身が見つけた前の言葉: ありません。')}</p>}
     <div className={styles.fields}>
       <label>{t('一言（条件つきの時は、条件を書いてください）')}<textarea value={note} maxLength={noteChars}
@@ -237,8 +237,9 @@ export default function NoahBunshinInbox() {
           : <p>{t(row.answer.reasonText, { label: row.label, time: row.revokeUntil ? new Date(row.revokeUntil).toLocaleString(locale) : '' })}</p>}
         {row.state === 'provisional' && <p>{t('取り消されたら、あなたが書いた戻し方で元に戻してください。仮の OK の上に、外に出す事・お金・契約を重ねないでください。')}</p>}
         {!!row.answer.quotes?.length && <ul>{row.answer.quotes.map((item, index) => <li key={index}>{t('根拠: 「{quote}」（{label} の言葉・{date}）。新しさ: {freshness}。', {
-          quote: item.quote, label: row.label, date: new Date(item.saidAt).toLocaleDateString(locale), freshness: t(bunshinFreshnessLabel[item.freshness]),
+          quote: item.quote, label: row.label, date: bunshinSaidDate(item.saidAt, locale), freshness: t(bunshinFreshnessLabel[item.freshness]),
         })}</li>)}</ul>}
+        {row.answer.wordsUntil != null && <p>{t('{date} までの言葉で答えています。', { date: bunshinWordsDate(row.answer.wordsUntil, locale) })}</p>}
         {row.answer.expired ? <p>{t('この返事の期限が過ぎました。')}</p> : row.answer.validUntil && <p>{t('この返事は {time} まで使えます。', {
           time: new Date(row.answer.validUntil).toLocaleString(locale),
         })}</p>}

@@ -121,13 +121,16 @@ function Sheet({ ownerScope, onClose, ...agent }: Props & { onClose: () => void 
   </dialog>;
 }
 
-export default function NoahDetailExport(props: Props) {
+/** compact: 見出しと説明を付けず、「データを取る」のボタンだけを出す（「この Agent のデータ」の枠から、同じ子画面を開く。W-noah-data-commons-11）。 */
+export default function NoahDetailExport({ compact = false, ...props }: Props & { compact?: boolean }) {
   const { t } = useNoahLocale();
   const [open, setOpen] = useState(false);
+  const dialog = open && <Sheet key={props.ownerScope ?? ''} {...props} onClose={() => setOpen(false)} />;
+  if (compact) return <><button type="button" className={styles.secondary} aria-haspopup="dialog" data-noah-detail-export-open="" onClick={() => setOpen(true)}>{t('データを取る')}</button>{dialog}</>;
   return <section className={styles.entry} data-noah-detail-export="">
     <h2>{t('この Agent のデータを取りますか')}</h2>
     <p>{t('入る物を先に見てから、1 つのファイルで保存できます。')}</p>
     <button type="button" className={sheet.sheetTrigger} aria-haspopup="dialog" onClick={() => setOpen(true)}>{t('中身を見る')}</button>
-    {open && <Sheet key={props.ownerScope ?? ''} {...props} onClose={() => setOpen(false)} />}
+    {dialog}
   </section>;
 }

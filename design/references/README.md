@@ -131,7 +131,7 @@ Noah の画面を作る時に見る、参照の画像と、そこから取り入
 
 ### 作業の 1 コマ（漫画のコマ。2026-12-11）
 
-- **見本** `components/noah-work-panel-progress.html`（途中。スマホの幅）、`components/noah-work-panel-episode.html`（終わった後の 1 話）、`components/noah-work-panel-characters.html`（キャラクターの土台 4 つ）
+- **見本** `components/noah-work-panel-progress.html`（途中。スマホの幅）、`components/noah-work-panel-episode.html`（終わった後の 1 話）、`components/noah-work-panel-characters.html`（キャラクターの土台 4 つ。2026-12-25 に、違う Agent 4 体・同じ Agent の第 1 話と第 2 話・題と件数の看板が入った終わりの 1 枚と 5 秒の動きを足した。絵は `components/noah-work-panels.tsx` と同じ）
 - **取り入れる事** 黒い線（太さ 4）、白い面、分野の色を 1 色、点の網、吹き出し、擬音、左上の札。1 コマに、キャラクター 1 体と、吹き出し 1 つ。終わった後は、全部のコマを 1 ページに並べ、最後のコマだけ集中線と小さな動き。
 - **使う所** 組み合わせの仕事の進み具合（`components/noah-package-run.tsx`）。設計は `docs/services/noah-work-panels.md`、作業票は task 232。
 - **確かめる点** 390 px で今のコマが 1 つ大きく見え、文字の進み具合が下に残っている。1280 px で 2 列に並ぶ。コマの中に、本人の入力・成果の中身が無い。動きを減らす設定で動かない。
@@ -144,6 +144,16 @@ Noah の画面を作る時に見る、参照の画像と、そこから取り入
 - **使う所** `components/noah-service-shell.module.css` の `.shell[data-era="showa"]` の節（作業票 280）。`/noah?era=showa` で見られる。
 - **確かめる点** 390 px と 1280 px で、横にはみ出さず、押す所が 44 px 以上で、字が読める。`/noah?era=2027` は今の画面のまま。
 - **出典** 本人の指示（2026-12-13 18:54）「無料版は昭和のパソコンのめっちゃ使いづらい画面と、有料版は2027年最新のサイトって感じ」。
+
+### Agent を作る画面の見本 3 つ（2026-12-25）
+
+- **見本** `components/eve-create-instrument.html`（計器・研究所）、`components/eve-create-lineage.html`（遺伝子・継承）、`components/eve-create-focus.html`（一点集中）。3 つを並べて見る 1 枚は `components/eve-create-compare.html`。写真 27 枚（3 見本 × 3 場面 × 390 px・1280 px・1440 px）は `components/eve-create-shots/`。並べた 1 枚の下に、Eve の絵柄 3 つと、今の歩く絵、選ばなかった案がある。
+- **決まり** R-eve-create-screen-02・05〜07。本人が 1 つ選ぶまで、製品の画面の型・トラ・見出しを変えない。勧める型は「一点集中」。1 枚目は、会話の途中の画面。残りの仕事は作業票 [371](../../codex/tasks/371-eve-create-screen.md)。
+- **取り入れる事** 計器は、細い罫線・等幅の数字・終わると左から光る 4 つの枠。遺伝子は、言葉に合う部品の点だけが光り、線で Eve に集まる形（点の名前は `lib/noah-business.ts` と `lib/noah-hands.ts` にある物だけ）。一点集中は、絵・見出し・入力欄だけを出し、ほかは「＋」と下の 1 行に置く形。
+- **使う所** Agent を作る画面（`components/noah-engineering-eve.tsx`）。
+- **確かめる点** 390 px・1280 px・1440 px で横にはみ出さない。押す所は 44 px 以上。強い色の押す所は 1 場面に 1 つ。光る工程は、本当に終わった物だけ。今ある操作が 1 つも消えていない。動きを減らす設定で動かない。
+- **見方** ブラウザで開く。`?scene=before|chat|plan` で場面、`?figure=tiger` で Noah のトラに替わる（3 つとも）。
+- **出典** Claude が作った見本。中の文は作り物の例で、押しても外へは何も送らない。
 
 ## 追記用の型
 

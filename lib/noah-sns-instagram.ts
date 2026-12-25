@@ -15,6 +15,7 @@ import type { NoahSnsAdapter, NoahSnsConfig, NoahSnsEvent, NoahSnsFetch, NoahSns
 import { noahMetaChallenge, verifyNoahMetaSignature } from './noah-sns-meta.ts';
 
 import { providerJson, providerToken } from './noah-sns-provider-http.ts';
+import { noahSnsOutbound } from './noah-sns-trust.ts';
 
 const IG_REFRESH_ADVANCE_MS = 7 * 86_400_000;
 const IG_REFRESH_MAX_SECONDS = 60 * 86_400;
@@ -162,12 +163,12 @@ export const instagramAdapter: NoahSnsAdapter = {
     let result: { status: number; body: Record<string, unknown> | null };
     if (input.action === 'reply') {
       if (input.event.kind !== 'comment') return { ok: false, status: 400, code: 'reply-needs-comment' };
-      result = await call(deps.fetch, `${IG_GRAPH}/${encodeURIComponent(target)}/replies`, { method: 'POST', headers: bearer(token), body: JSON.stringify({ message: input.text }) });
+      result = await call(noahSnsOutbound('sns.reply', deps), `${IG_GRAPH}/${encodeURIComponent(target)}/replies`, { method: 'POST', headers: bearer(token), body: JSON.stringify({ message: input.text }) });
       const externalId = id(result.body?.id);
       return result.status >= 200 && result.status < 300 && externalId ? { ok: true, externalId } : { ok: false, status: result.status, code: errorCode(result.status, result.body) };
     }
     const recipient = input.event.kind === 'comment' ? { comment_id: target } : { id: target };
-    result = await call(deps.fetch, `${IG_GRAPH}/${encodeURIComponent(accountId)}/messages`, { method: 'POST', headers: bearer(token), body: JSON.stringify({ recipient, message: { text: input.text } }) });
+    result = await call(noahSnsOutbound('sns.dm', deps), `${IG_GRAPH}/${encodeURIComponent(accountId)}/messages`, { method: 'POST', headers: bearer(token), body: JSON.stringify({ recipient, message: { text: input.text } }) });
     const externalId = id(result.body?.message_id);
     return result.status >= 200 && result.status < 300 && externalId ? { ok: true, externalId } : { ok: false, status: result.status, code: errorCode(result.status, result.body) };
   },

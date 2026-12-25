@@ -8,13 +8,14 @@ import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { lstat, readdir, realpath } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
-import { basename, join, relative, sep } from 'node:path';
+import { basename, dirname, join, relative, sep } from 'node:path';
 import { promisify } from 'node:util';
+import { namesOnTheWay, placeKind } from './places.mjs';
 import { CANDIDATE_DIR } from './record.mjs';
 
 const run = promisify(execFile);
 
-export const DEFAULT_LIMITS = Object.freeze({ maxFiles: 5000, maxDepth: 12, hashMaxBytes: 2 * 1024 ** 3 });
+export const DEFAULT_LIMITS = Object.freeze({ maxFiles: 2000, maxDepth: 12, hashMaxBytes: 2 * 1024 ** 3 });
 
 // Folders that hold apps, libraries or other programs' data, not the person's papers.
 const SKIP_DIRS = new Set([
@@ -24,6 +25,9 @@ const SKIP_DIRS = new Set([
 ]);
 // Packages that look like folders on macOS. They are one thing; never look inside.
 const PACKAGE_SUFFIXES = ['.app', '.photoslibrary', '.musiclibrary', '.tvlibrary', '.fcpbundle', '.logicx', '.band', '.imovielibrary', '.bundle', '.framework', '.plugin', '.xcodeproj', '.xcworkspace', '.pages', '.numbers', '.key'];
+// A mail box, kept as a folder or as one file, is never opened (R-noah-letting-go-11); only saved attachments and .eml files are.
+const MAIL_BOX_SUFFIXES = ['.mbox', '.pst', '.olm'];
+const isMailBox = (name) => MAIL_BOX_SUFFIXES.some((suffix) => name.toLowerCase().endsWith(suffix));
 const SKIP_FILES = new Set(['.DS_Store', 'Icon\r', 'desktop.ini', 'Thumbs.db', '.localized']);
 
 /**
@@ -47,7 +51,7 @@ export function bundleKind(names) {
 
 export function skipDirectory(name) {
   if (name.startsWith('.')) return true;
-  if (SKIP_DIRS.has(name)) return true;
+  if (SKIP_DIRS.has(name) || isMailBox(name)) return true;
   return PACKAGE_SUFFIXES.some((suffix) => name.toLowerCase().endsWith(suffix));
 }
 
@@ -60,27 +64,48 @@ export function isCloudOnly(stats) {
 }
 
 /**
- * Lists the files under each root. Returns { files, truncated, skipped, bundles }.
- * Each file: { path, root, rel, name, size, modifiedAt, createdAt, cloudOnly }.
- * Each bundle: { root, rel, kind } (a project or vault that was not opened).
- * The chosen folder itself is always walked, even when it is a bundle.
+ * The older form of a file that is only in iCloud Drive: a small stand-in named
+ * ".name.pdf.icloud". Its own size says nothing about the real file, and
+ * reading it downloads nothing.
  */
-export async function walkRoots(roots, { limits = DEFAULT_LIMITS, fs = { lstat, readdir, realpath } } = {}) {
+export function isCloudStandIn(name) {
+  return /^\..+\.icloud$/i.test(name);
+}
+
+/**
+ * Lists the files under each root. Returns { files, truncated, skipped, bundles }.
+ * Each file: { path, root, place, rel, name, size, modifiedAt, createdAt, cloudOnly, standIn }.
+ * Each bundle: { root, rel, kind } (a project or vault that was not opened).
+ * The chosen folder itself is walked even when it is a bundle, except a folder
+ * in a project with .git, and one that is or lies in an app, a library, a
+ * hidden folder or the candidate folder (kind 'closed') (R-noah-letting-go-07).
+ * A chosen folder inside another chosen one is walked once, as part of it.
+ * `isSeen(file)` leaves out files an earlier part of the same round looked at.
+ */
+export async function walkRoots(roots, { limits = DEFAULT_LIMITS, isSeen = () => false, fs = { lstat, readdir, realpath } } = {}) {
   const files = [];
   const skipped = [];
   const bundles = [];
   let truncated = false;
-  const seenRoots = new Set();
+  const realRoots = new Set();
   for (const given of roots) {
-    let root;
     try {
-      root = await fs.realpath(given);
+      realRoots.add(await fs.realpath(given));
     } catch {
       skipped.push({ path: given, reason: 'missing' });
+    }
+  }
+  for (const root of realRoots) {
+    if ([...realRoots].some((other) => root.startsWith(other + sep))) continue;
+    if (namesOnTheWay(root).some(skipDirectory)) {
+      bundles.push({ root, rel: basename(root), kind: 'closed' });
       continue;
     }
-    if (seenRoots.has(root)) continue;
-    seenRoots.add(root);
+    if (await inGitProject(root, fs)) {
+      bundles.push({ root, rel: basename(root), kind: 'git' });
+      continue;
+    }
+    const place = placeKind(root);
     const stack = [{ dir: root, depth: 0 }];
     while (stack.length) {
       const { dir, depth } = stack.pop();
@@ -109,28 +134,34 @@ export async function walkRoots(roots, { limits = DEFAULT_LIMITS, fs = { lstat, 
           stack.push({ dir: path, depth: depth + 1 });
           continue;
         }
-        if (!entry.isFile() || SKIP_FILES.has(entry.name) || entry.name.startsWith('._')) continue;
-        if (files.length >= limits.maxFiles) {
-          truncated = true;
-          break;
-        }
+        if (!entry.isFile() || SKIP_FILES.has(entry.name) || entry.name.startsWith('._') || isMailBox(entry.name)) continue;
         let stats;
         try {
           stats = await fs.lstat(path);
         } catch {
           continue;
         }
-        files.push({
+        const standIn = isCloudStandIn(entry.name);
+        const file = {
           path,
           root,
+          place,
           rel: relative(root, path).split(sep).join('/'),
           name: entry.name,
           size: stats.size,
           modifiedAt: new Date(stats.mtimeMs).toISOString(),
           createdAt: Number.isFinite(stats.birthtimeMs) && stats.birthtimeMs > 0 ? new Date(stats.birthtimeMs).toISOString() : null,
           mtimeMs: stats.mtimeMs,
-          cloudOnly: isCloudOnly(stats),
-        });
+          uid: stats.uid,
+          cloudOnly: standIn || isCloudOnly(stats),
+          standIn,
+        };
+        if (isSeen(file)) continue;
+        if (files.length >= limits.maxFiles) {
+          truncated = true;
+          break;
+        }
+        files.push(file);
       }
       if (truncated) break;
     }
@@ -139,6 +170,18 @@ export async function walkRoots(roots, { limits = DEFAULT_LIMITS, fs = { lstat, 
   files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   bundles.sort((a, b) => (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0));
   return { files, truncated, skipped, bundles };
+}
+
+/** True when the folder, or a folder above it, is a project with .git. */
+async function inGitProject(root, fs) {
+  for (let dir = root; ; dir = dirname(dir)) {
+    try {
+      await fs.lstat(join(dir, '.git'));
+      return true;
+    } catch {
+      if (dirname(dir) === dir) return false;
+    }
+  }
 }
 
 export function sha256File(path) {

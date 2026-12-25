@@ -8,6 +8,8 @@ import type { EsimInstallMaterial } from '@/lib/esim-install-material';
 import type { IosEveEntitlementState } from '@/lib/esim-install-proof';
 import { esimInstallQr, esimIosInstallCard, supportsIosEsimLink } from '@/lib/esim-ios-install';
 import { operationRequest, OperationRequestError, OperationResponseError } from '@/lib/operations-client';
+import EsimOwnerKey from './esim-owner-key';
+import type { EsimOwnerKeyView } from '@/lib/esim-owner-key';
 import styles from '@/components/sky-commerce.module.css';
 
 type EsimStatus = {
@@ -32,6 +34,9 @@ type EsimStatus = {
   };
   installMaterialAvailable?: boolean;
   installMaterialAcknowledged?: boolean;
+  cancellationAvailable?: boolean;
+  /** 設定が開いていて、利用権が有効な時だけ届く。 */
+  ownerKey?: EsimOwnerKeyView;
 };
 
 type CloudAccess = {
@@ -159,10 +164,11 @@ export function EsimPurchaseSetup({ orderId, iosConnect = false }: { orderId: st
     setPending('iosDeclare');
     setError(null);
     try {
-      const result = await operationRequest<{ iosEveEntitlementState: IosEveEntitlementState }>(
+      const result = await operationRequest<{ iosEveEntitlementState: IosEveEntitlementState; ownerKey?: EsimOwnerKeyView }>(
         `/api/esim/orders/${encodeURIComponent(orderId)}/install-proof/ios`, 'POST',
       );
       setStatus((current) => current ? { ...current, iosEveEntitlementState: result.iosEveEntitlementState } : current);
+      if (result.ownerKey) setStatus((current) => current ? { ...current, ownerKey: result.ownerKey } : current);
     } catch (cause) {
       clearCachedAccess();
       setError(cause instanceof OperationResponseError ? unknownRequestOutcome().message :
@@ -220,6 +226,8 @@ export function EsimPurchaseSetup({ orderId, iosConnect = false }: { orderId: st
   const androidUrl = !iosConnect && safeAndroidInstallUrl(material?.androidInstallUrl);
   const hasStatus = status !== null;
   const eligibleOrder = status && status.state !== 'not_esim_order' && status.state !== 'not_eligible';
+  const deviceActive = status?.esimDeviceEntitlementState === 'active';
+  const started = deviceActive || (iosConnect && status?.iosEveEntitlementState === 'active');
 
   return <section className={styles.esimSetup} aria-label="eSIMの導入">
     <div className={styles.esimSetupHeader}>
@@ -229,6 +237,10 @@ export function EsimPurchaseSetup({ orderId, iosConnect = false }: { orderId: st
       </button>
     </div>
     {status && <output className={styles.esimState}><ShieldCheck size={15} />{stateLabel(status)}</output>}
+    {status?.cancellationAvailable && <div className={styles.esimLinks}>
+      <span className={styles.subtle}>いつでも解約できます</span>
+      <Link className={styles.secondary} href="/noah/esim#esim-cancel">解約の手続きへ</Link>
+    </div>}
     {!iosConnect && eligibleOrder &&
       <p className={status.esimDeviceEntitlementState === 'active' ? styles.success : styles.notice}>
         {status.esimDeviceEntitlementState === 'active'
@@ -256,10 +268,15 @@ export function EsimPurchaseSetup({ orderId, iosConnect = false }: { orderId: st
             : '導入宣言を受け付けました。事業者からのダウンロード通知を確認中です。'}</output>}
       <Link className={styles.secondary} href="/connect/done">SafariでEveをホーム画面に追加</Link>
     </section>}
-    {eligibleOrder && status.esimDeviceEntitlementState === 'active' &&
+    {eligibleOrder && status.ownerKey && <EsimOwnerKey orderId={orderId} view={status.ownerKey} onRefresh={checkStatus} />}
+    {eligibleOrder && status.ownerKey && !started && <Link className={styles.primary} href="/noah#first-jobs">Noahで最初の1件を選ぶ</Link>}
+    {eligibleOrder && started &&
       <nav className={styles.esimLinks} aria-label="eSIM追加後の案内">
-        <Link className={styles.secondary} href="/noah/explore">公開ストアでAgentを探す</Link>
-        <Link className={styles.secondary} href="/connect/service">専用クラウドの契約条件を確認</Link>
+        <Link className={styles.primary} href="/noah#first-jobs">Noahで最初の1件を選ぶ</Link>
+        {deviceActive && <>
+          <Link className={styles.secondary} href="/noah/explore">公開ストアでAgentを探す</Link>
+          <Link className={styles.secondary} href="/connect/service">専用クラウドの契約条件を確認</Link>
+        </>}
       </nav>}
     {cloud && <section className={styles.esimMaterial} aria-label="専用クラウドへのアクセス">
       <h4><ShieldCheck size={16} /> RockstarOSクラウドアクセス</h4>

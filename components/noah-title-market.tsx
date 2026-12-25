@@ -55,7 +55,7 @@ function Bars({ months }: { months: { month: string; titleMinor: number }[] }) {
 
 function HandoverView({ handover }: { handover: Handover }) {
   const { t } = useYen();
-  return <dl className={styles.receipt}>
+  return <dl data-eye-lock="money" className={styles.receipt}>
     <p className={styles.receiptTitle}>{t('引き継ぎの紙')}</p>
     {HANDOVER_LABELS.map(([key, label]) => <div key={key} className={styles.openedLine}>
       <dt className={styles.muted}>{t(label)}</dt><dd>{handover[key] || t('書いていません')}</dd>
@@ -170,7 +170,7 @@ export function NoahTitleBox({ agentRef, lazy = true, inlineTrade = false }: { a
   const tradeLink = (id: string) => inlineTrade
     ? <button type="button" className={styles.secondary} onClick={() => openTrade(id)}>{t('売り買いの画面を開く')}</button>
     : <Link className={styles.secondary} href={`${MONEY}&trade=${encodeURIComponent(id)}`}>{t('売り買いの画面を開く')}</Link>;
-  return <section className={styles.box} aria-label={t('この Agent の名義')} data-noah-title-box={box.state}>
+  return <section data-eye-lock="money" className={styles.box} aria-label={t('この Agent の名義')} data-noah-title-box={box.state}>
     <h2>{t('この Agent の名義')}</h2>
     {activeTrade && box.ownerScope && <div>
       <button type="button" className={styles.secondary} onClick={() => setActiveTrade(null)}>{t('閉じる')}</button>
@@ -260,7 +260,7 @@ export default function NoahTitleMarket() {
       .catch(() => { if (live) setClosed(true); });
     return () => { live = false; };
   }, [sort]);
-  return <main className={styles.page} data-noah-title-market>
+  return <main data-eye-lock="money" className={styles.page} data-noah-title-market>
     <header className={styles.hero}>
       <h1>{t('名義の売り場')}</h1>
       <p className={styles.muted}>{t(NO_CUSTODY)}</p>

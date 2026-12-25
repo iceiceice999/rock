@@ -3,9 +3,13 @@
  * 純関数だけ。乱数は、入口で 1 回作った 0 以上 1 未満の数を、引数 rand で受ける（Math.random は使わない）。
  * たまごから出るのは track が 'egg' の物だけ。パズルのキャラクターは出さない（9.4。カード合わせの禁止）。
  */
+import type { NoahCharacterLicense } from './noah-character-license.ts';
+
 export type NoahRarity = 1 | 2 | 3;
 export type NoahCharacter = {
   id: string; name: string; holder: string; rarity: NoahRarity; image: string; track: 'egg' | 'puzzle';
+  /** 自社の物でない時に要る、許諾の番号と期限（lib/noah-character-license.ts）。 */
+  license?: NoahCharacterLicense;
 };
 export type NoahBanner = { id: string; name: string; characters: readonly string[] };
 

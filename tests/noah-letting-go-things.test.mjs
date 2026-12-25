@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
-import { CATEGORIES } from '../toolkits/noah-letting-go/record.mjs';
+import { CATEGORIES, TOOL_NAMES } from '../toolkits/noah-letting-go/record.mjs';
 import { THING_PROMPT, createThings } from '../toolkits/noah-letting-go/things.mjs';
 import { saveProfile } from '../toolkits/noah-letting-go/state.mjs';
-import { fixture } from './noah-letting-go-fixtures.mjs';
+import { modelsForThisPC } from '../toolkits/noah-letting-go/model.mjs';
+import { addThingTools } from '../toolkits/noah-letting-go/tools/things.mjs';
+import { fakeOllama, fixture } from './noah-letting-go-fixtures.mjs';
 
 const PHOTO = Buffer.from('a photo of a mug').toString('base64');
 
@@ -49,7 +51,7 @@ void test('a room thing: what it is from the photo, one question, then the split
   const judged = await things.answer({ thingId: looked.thingId, answer: '3 年使っていない。同じ物がもう 1 つある', client: model.client });
   assert.equal(judged.status, 'judged');
   assert.equal(judged.category, CATEGORIES.letGo);
-  assert.equal(judged.reason, '「取っ手の欠けたマグカップ」は、必要になればまた手に入る物です。今のあなたとつながっていません。');
+  assert.equal(judged.reason, '「取っ手の欠けたマグカップ」は、今している事に使わず、必要になればまた手に入る物です。');
   // The second question is words only: no picture, and the person's answer and card are in it.
   assert.equal(model.asked[1].options.images, undefined);
   assert.match(model.asked[1].messages[1].content, /本人の答え: 3 年使っていない/);
@@ -64,6 +66,7 @@ void test('a room thing: what it is from the photo, one question, then the split
   assert.equal(list.things[0].thumbBase64, Buffer.from('THUMB').toString('base64'));
   const done = await things.done({ thingId: looked.thingId, done: 'let-go' });
   assert.equal(done.thing.done, 'let-go');
+  assert.equal(done.message, '「取っ手の欠けたマグカップ」を手放しました。');
 });
 
 void test('a room thing that looks like medicine, papers or valuables is 守る at once, and cannot be let go', async (t) => {
@@ -110,4 +113,23 @@ void test('the room-thing prompt really is about a photo of a thing (the replace
   assert.ok(!THING_PROMPT.includes('本人のパソコンにある 1 つのファイルについて'));
   assert.ok(THING_PROMPT.includes('本人の部屋にある 1 つの物の写真について'));
   assert.ok(THING_PROMPT.includes('画像は、部屋の物の写真です'));
+});
+
+void test('when the AI in use cannot see pictures, the one named instead is installed, sees, and is 7B or over; otherwise none is named', async (t) => {
+  const { state } = await fixture(t);
+  const { enough } = modelsForThisPC({ totalGB: 16 });
+  const { small } = modelsForThisPC({ totalGB: 8 });
+  assert.ok(enough.length >= 2 && small.length >= 1);
+  const blind = enough[0].tag;
+  const look = async (installed, sees) => {
+    const ollama = fakeOllama({ installed, show: (tag) => ({ capabilities: sees.includes(tag) ? ['completion', 'vision'] : ['completion'] }) });
+    const tools = new Map();
+    const sky = { tool: (definition) => (tools.set(definition.name, definition), sky) };
+    addThingTools(sky, { dir: state, folderOptions: { platform: 'linux' }, options: { ollama: { env: { NOAH_LETTING_GO_HOME: state }, fetchImpl: ollama.fetchImpl, totalGB: 16 } } });
+    return tools.get(TOOL_NAMES.thingLook).handler({ imageBase64: PHOTO, mime: 'image/jpeg' });
+  };
+  const other = await look([blind, enough[1].tag], [enough[1].tag]);
+  assert.deepEqual([other.status, other.recommend], ['needs-vision-model', enough[1].tag]);
+  const none = await look([blind, small[0].tag], [small[0].tag]);
+  assert.deepEqual([none.status, none.recommend], ['needs-vision-model', null]);
 });

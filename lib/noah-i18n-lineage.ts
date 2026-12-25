@@ -3,6 +3,13 @@
 // 日本語の元の文 → 英語・中国語（簡体）・韓国語・スペイン語・アラビア語。{名前} は、どの言葉でも同じ物を残す。
 // 組み合わせの題と ref は、書いた人の言葉なので訳さない（ここに入れない）。
 export const NOAH_LINEAGE_MESSAGES: Record<string, readonly [string, string, string, string, string]> = {
+  '着せた姿：{name}（あなたにだけ見えます）': [
+    'Dressed as {name} (only you can see this)',
+    '换装形象：{name}（只有你能看到）',
+    '갈아입힌 모습: {name} (나에게만 보여요)',
+    'Vestido como {name} (solo tú lo ves)',
+    'المظهر المختار: {name} (يظهر لك وحدك)',
+  ],
   '進化の道すじ': ['Evolution path', '演化路径', '진화 경로', 'Camino evolutivo', 'مسار التطور'],
   '{count} 代目': ['Generation {count}', '第 {count} 代', '{count}세대', 'Generación {count}', 'الجيل {count}'],
   'どの部位が、どの先祖から': ['Inherited features', '继承的特征', '물려받은 특징', 'Rasgos heredados', 'السمات الموروثة'],

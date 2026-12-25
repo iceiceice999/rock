@@ -1,6 +1,7 @@
 #pragma once
 #include "work_plan.h"
 #include "work_ca.h"
+#include "destinations.h"
 
 namespace desk {
 using namespace work;
@@ -23,7 +24,13 @@ static bool held,leave;
 static void afterBoot() {
     shown=healthy && book.enabled;
     if(!book.network) status="LOCAL";
+    book.mend();
+    // The failure count survives a restart. Look once after 15 minutes: waiting
+    // the full interval would never read on a device switched off sooner.
+    if(book.failures) nextScan=Book::period*1000;
 }
+static bool stale(){return book.enabled && book.network && !fetching && (book.failures || Book::blocked(status));}
+
 
 static bool visible(){return shown;}
 static bool persist(){
@@ -32,19 +39,20 @@ static bool persist(){
     return true;
 }
 static const char *fetch(Batch &b) {
+    const Venue *venue=readable(venues,sizeof venues/sizeof *venues);
+    if(!venue) return "VENUE";
     WiFi.persistent(false);
     if(!WiFi.mode(WIFI_STA)) return "RADIO";
     WiFi.begin(inbox::prefs.current.ssid,inbox::prefs.current.pass);
     for(int i=0;i<100 && !cancel && WiFi.status()!=WL_CONNECTED;i++) delay(250);
     if(cancel) return "STOP";
     if(WiFi.status()!=WL_CONNECTED) return "WIFI";
-    configTime(0,0,"time.cloudflare.com","time.google.com");
+    configTime(0,0,destinations::timeServer(0),destinations::timeServer(1));
     for(int i=0;i<48 && !cancel && time(nullptr)<1767225600;i++) delay(250);
     if(cancel) return "STOP";
     const uint32_t now=time(nullptr);
-    if(now<1767225600) return "CLOCK";
     // A power cycle must not turn into an unbounded marketplace polling loop.
-    if(book.refreshAt>now && book.refreshAt-now<=900) return "CACHED";
+    if(const char *hold=book.gate(now)) return hold;
     WiFiClientSecure client;
     client.setCACert(workCa);
     client.setHandshakeTimeout(12);
@@ -52,7 +60,7 @@ static const char *fetch(Batch &b) {
     http.useHTTP10(true);
     http.setTimeout(10000);
     http.setUserAgent("Noah-ReadOnly/1.0");
-    if(!http.begin(client,"https://coconala.com/requests")) return "TLS";
+    if(!destinations::open(http,client,destinations::Work::Requests,String(venue->list))) return "TLS";
     http.addHeader("Accept","text/html");
     const char *headers[]={"Content-Type"};
     http.collectHeaders(headers,1);
@@ -74,7 +82,7 @@ static const char *fetch(Batch &b) {
         parser.feed(reinterpret_cast<char*>(buf),n);
         delay(1);
     }
-    return b.read && b.read<=200 ? "OK":"FORMAT";
+    return verdict(b,remaining);
 }
 static void worker(void*) {
     Batch b;
@@ -115,8 +123,8 @@ static void tick(){
     if(fetching && xQueueReceive(replies,&b,0)){
         fetching=inbox::busy=false;
         status=cancel?"STOP":b.status;
-        nextScan=millis()+900000;
-        if(!strcmp(status,"CACHED")) nextScan=millis()+1000*(book.refreshAt>time(nullptr)?book.refreshAt-time(nullptr):1);
+        if(book.settle(status) && strcmp(status,"OK")) persist();
+        nextScan=millis()+book.rest(status,time(nullptr))*1000;
         if(!strcmp(status,"OK") && healthy && book.enabled && book.network) {
             // Shortlist the affordable, less contended partial offers first.
             for(unsigned pass=0;pass<2;pass++) for(unsigned i=0;i<b.used;i++) {
@@ -126,11 +134,13 @@ static void tick(){
             reading=false;
             if(book.scans<UINT32_MAX) ++book.scans;
             book.checked=b.read;
-            book.refreshAt=time(nullptr)+900;
+            book.refreshAt=time(nullptr)+Book::period;
             persist();
         }
         panel::dirty=true;
     }
+    // Once due, stay due: a pause over 24 days must not wrap into a long wait.
+    if(!fetching && int32_t(millis()-nextScan)>0) nextScan=millis();
     if(!healthy || !book.enabled) return;
     if(millis()-lastStep>=1000) {
         lastStep=millis();
@@ -158,7 +168,7 @@ static bool receive(char *line) {
     char *s=line+5;
     if(!strcmp(s,"STATE")) { state(); return true; }
     if(!healthy || panel::mode!=panel::HOME || resident::isolating) {Serial.println("WORK BUSY");return true;}
-    if(!strncmp(s,"PLAN ",5)) {
+    if(ownerTrial && !strncmp(s,"PLAN ",5)) {
         const auto q=plan(numeric(s+5,10));
         if(!q.units){Serial.println("WORK REJECT");return true;}
         Serial.printf("WORK PLAN %lu %u %u %u %u %u UNVERIFIED\n",(unsigned long)goalYen,
@@ -270,7 +280,7 @@ static void keys(){
         while(++page<int(Book::slots) && !book.rows[page].seq) {}
         if(page>=int(Book::slots)) page=-1;
     } else if(press==8) configure(book.enabled,!book.network);
-    else if(press==16 && page<0) scenario=(scenario+1)%(review.id?5:4);
+    else if(press==16 && page<0) scenario=nextScenario(scenario,review.id);
     else if(press==16 && page>=0 && book.rows[page].stage==REVIEW) {
         if(reading && !cont) reading=false;
         else {offset=reading?cont:0; reading=true;}
@@ -297,7 +307,7 @@ static void paint(){
         panel::label(8,52,line);
         snprintf(line,sizeof line,"取得時 %u人 残%u日",review.count,review.days);
         panel::label(8,73,line);
-    } else if(page<0 && scenario) {
+    } else if(ownerTrial && page<0 && scenario) {
         const auto q=plan(sizes[scenario]);
         snprintf(line,sizeof line,"仮 %u点 %u円/件",q.units,q.price);
         panel::label(8,31,line);
@@ -308,10 +318,17 @@ static void paint(){
     } else if(page<0) {
         snprintf(line,sizeof line,"%s  %s  O %s",!healthy?"ERROR":book.enabled?"RUN":"PAUSE",
                  fetching?"SYNC":status,book.network?"WiFi":"LOCAL");
-        panel::label(8,31,line,book.enabled?panel::green:panel::orange);
-        snprintf(line,sizeof line,"読%lu  作成%lu  待%u",(unsigned long)book.checked,(unsigned long)book.total,book.waiting());
+        const bool old=healthy && stale();
+        if(old) snprintf(line,sizeof line,"今は読めません %s",Book::blocked(status)?status:"");
+        panel::label(8,31,line,book.enabled && !old?panel::green:panel::orange);
+        if(old) book.lastRead(line,sizeof line);
+        else snprintf(line,sizeof line,"読%lu  作成%lu  待%u",(unsigned long)book.checked,(unsigned long)book.total,book.waiting());
         panel::label(8,52,line);
+#ifdef NOAH_OWNER_PROTOTYPE
         panel::label(8,73,"月目標70万円 入金未照合");
+#else
+        panel::label(8,73,"入金未照合");
+#endif
     } else {
         auto &r=book.rows[page];
         if(reading && r.stage==REVIEW && offset<strlen(r.draft)){

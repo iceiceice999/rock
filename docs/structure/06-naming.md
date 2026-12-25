@@ -8,6 +8,7 @@
 | --- | --- | --- | --- |
 | **avokado** | 会社・ブランド | — | avocado, AVOKADO（大文字はロゴ表記のみ可） |
 | **mii** | 建築・暮らしに埋め込む物理端末 | avocadomini.si（将来 mii.si を検討） | avocadoMini, avocado mini, Mini, R5（R5は設計世代の番号として内部で残す） |
+| **マイコン**（仮） | 手に持つ小さい端末の、売る時の名前（R-mii-hardware-05）。部屋に置く Tower と Hub の名前は mii のまま（仮の決め。R-mii-hardware-13） | — | 試作機の呼び名は Cardputer ADV。売り始めるまで、README と公開の文には使わない |
 | **Eve** | 話しかける相手。依頼→仕事→成果の窓口。作者向け機能 **Agent Engineering** で既存LLMから担当をビルドし、複数のAgentを組み合わせる（2026-12-03） | avoado.si/noah/engineering。eve.si は Eve の名前（2026-11-24 本人決定。ドメインの所有は未確認） | Zema（旧名。仕事の実行層の意味で内部名に残す）, イブ |
 | **Noah** | Agentを集める・つなげる・載せる最小構成。情報・Tool・コミュニティとEveへの導線も持つ | avoado.si/noah | Jennifer, Smith, Sky, smis（公開画面の旧名） |
 | **RockstarOS** | どのハードでも同じ内部実行基盤。avoado.siの公開サービス・接続画面ではNoahとEveを使い、RockstarOS／Rockstar IDをサービス名として出さない | — | Rockstar OS, Rock, rock, rocketstar（別物: docs/rocketstar-design は旧設計資料）, dev.rock（内部識別子として残す） |
@@ -45,3 +46,12 @@
 3. 外部ID（API path、D1 table、enum、環境変数）→ 変えない。変える場合は互換レイヤーと移行手順を同じPRに入れる。
 
 公開UIはEveとNoah。内部Noaと公開Noahを同一の識別子変更として扱わず、API・保存契約は維持する。
+
+## 「マイコン」を外に出す前の調べ（2026-12-25）
+
+| 調べる事 | 結果 |
+| --- | --- |
+| 同じ名前の登録があるか | **未確認。** [J-PlatPat](https://www.j-platpat.inpit.go.jp/) の商標検索（称呼「マイコン」、電子計算機・玩具・通信の区分）は、まだ行っていない |
+| 名前として守れるか | **未確認。難しい見込み。** 「マイコン」は小さい計算機の一般の呼び名でもあるので、登録の有無と一緒に、名前として守れるかも見る。商品の普通の呼び名だけの商標と、品質などを普通に表すだけの商標は、登録が難しいとされる（商標法 3 条 1 項 1 号・3 号。特許庁の「[登録できない商標](https://www.jpo.go.jp/system/trademark/shutugan/tetuzuki/mitoroku.html)」で確かめる）。ほかの語や図形との組み合わせを、一緒に調べる |
+
+外の情報は、この作業では確かめていない（上の表の 2 つのリンクも開いていない）。専門家の判断ではない。商標の出願と販売の開始は、本人の許可が要る。

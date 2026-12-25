@@ -6,6 +6,7 @@
 #include "inbox_store.h"
 #include <ArduinoJson.h>
 #include "mii_ca.h"
+#include "destinations.h"
 
 // Only fixed public trial results. Never provision a GitHub token or a Noah cookie.
 namespace inbox {
@@ -54,7 +55,7 @@ static String fetchResult() {
             default: return "WIFI-"+String(reason);
         }
     }
-    configTime(0,0,"time.cloudflare.com","time.google.com");
+    configTime(0,0,destinations::timeServer(0),destinations::timeServer(1));
     for(int i=0;i<40 && time(nullptr)<1767225600;i++) delay(250);
     if(time(nullptr)<1767225600) return "CLOCK";
     WiFiClientSecure tls;
@@ -64,7 +65,8 @@ static String fetchResult() {
     http.useHTTP10(true);
     http.setTimeout(9000);
     http.setUserAgent("Noah-Cardputer/1");
-    if(!http.begin(tls,"https://api.github.com/repos/iceiceice999/rock/actions/runs/"+run+"/jobs?per_page=5")) return "TLS";
+    if(!destinations::open(http,tls,destinations::Work::Trial,
+        String("/repos/iceiceice999/rock/actions/runs/")+run+"/jobs?per_page=5")) return "TLS";
     const int code=http.GET();
     if(code!=200) return "HTTP"+String(code);
     StaticJsonDocument<384> filter;

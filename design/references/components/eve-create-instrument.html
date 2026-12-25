@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent を作る画面の見本：計器・研究所</title>
+<style>
+:root{--bg:#fff;--panel:#fff;--raised:#fff8f1;--soft:#fff1e2;--text:#202024;--muted:#62626a;--line:#e1d8ce;--link:#a44208;--glow:#f47b20;--r:2px;--sheet:2px;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100svh;font:15px/1.6 -apple-system,BlinkMacSystemFont,'Hiragino Kaku Gothic ProN','Noto Sans CJK JP','Noto Sans JP',sans-serif;background:var(--bg);color:var(--text);word-break:auto-phrase;overflow-wrap:anywhere;line-break:strict}
+h1,h2,h3,p,ol,ul,dl,dd{margin:0;padding:0}ol,ul{list-style:none}
+button,input,select,textarea{font:inherit;color:inherit}
+button,.btn,.ops a,.links a,a[data-to],summary{min-height:44px;min-width:44px;cursor:pointer}
+button,.btn,a[data-to]{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 14px;border:1px solid var(--line);border-radius:var(--r);background:transparent;color:inherit;text-decoration:none;text-align:start}
+a[data-to]{color:var(--link);border-color:transparent;padding-inline:4px}
+button:disabled{color:var(--muted);cursor:default}
+:is(button,.btn,a,summary):hover{background:var(--raised)}
+:is(button,a,summary,select,textarea,input):focus-visible,.btn:focus-within{outline:3px solid var(--glow);outline-offset:2px}
+select,input[type=search],.sel textarea{display:block;width:100%;min-height:44px;margin-top:4px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel);font-size:16px}
+summary{display:flex;align-items:center;gap:8px;padding:8px 4px}summary::before{content:'＋';color:var(--muted)}details[open]>summary::before{content:'－'}
+.foldin{display:flex;flex-wrap:wrap;gap:8px;padding:4px 0 12px}.foldin>:is(.sel,p,dl,.partlist){width:100%}
+.sel{display:block;font-size:13px;color:var(--muted)}.sel>*{color:var(--text)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+small,.note,.why{font-size:13px;color:var(--muted)}small{display:block}
+textarea#q{flex:1;width:100%;min-width:0;min-height:44px;padding:10px 0;border:0;background:transparent;resize:none;font-size:17px;line-height:1.5;field-sizing:content;max-height:200px}
+textarea#q:focus-visible{outline:none}::placeholder{color:var(--muted);opacity:1}
+.go,.go:hover,body:not([data-scene=plan]) .send,body:not([data-scene=plan]) .send:hover{background:#a14206;border-color:#a14206;color:#fff}
+.fig{--w:92px;display:inline-flex;align-items:center;gap:calc(var(--w)*.08)}
+.eve{position:relative;flex:none;width:var(--w);aspect-ratio:152/184;overflow:hidden}
+.eve img{position:absolute;top:-100%;left:0;width:1600%;max-width:none;height:200%;image-rendering:pixelated}
+.thread{flex:none;width:calc(var(--w)*.5);min-width:26px;fill:none;stroke:#cf341f;stroke-width:3;stroke-linecap:round;animation:tie .5s ease-out both}
+.tiger{display:none;width:calc(var(--w)*1.7);fill:currentColor}
+body[data-figure=tiger] :is(.eve,.thread){display:none}body[data-figure=tiger] .tiger{display:block}
+.actions{display:flex;flex-wrap:wrap;gap:8px}.trial{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.trial .sel{width:100%}
+.coach,.coach>span{display:flex;flex-wrap:wrap;gap:8px}
+dt{font-size:13px;color:var(--muted)}dd{margin-bottom:8px}
+.partlist li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 12px;border-top:1px solid var(--line);padding:4px 0}
+.sheet{width:min(460px,calc(100vw - 24px));max-height:min(80svh,640px);overflow:auto;margin:auto;padding:16px;border:1px solid var(--line);border-radius:var(--sheet,18px);background:var(--panel);color:var(--text)}
+.sheet::backdrop{background:#0006}.sheethead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.ops{display:grid;gap:8px}.ops>:is(button,.btn,a){justify-content:flex-start;width:100%}.ops [aria-pressed=true]{background:var(--raised);font-weight:700}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 12px;background:#242427;color:#f4f4f5;font-size:13px}.bar strong{margin-inline-end:auto}
+.bar button{border-color:#3b3b41;padding:4px 10px}.bar button:hover{background:#3b3b41}.bar [aria-pressed=true]{background:#f4f4f5;color:#202024}
+.toast{position:fixed;inset:auto 12px 12px;margin:auto;width:fit-content;max-width:calc(100% - 24px);padding:10px 16px;border-radius:var(--r);background:var(--text);color:var(--bg);z-index:9}
+@keyframes tie{from{opacity:0;transform:scale(.7) rotate(-14deg)}}
+
+body{background:linear-gradient(#f5f1ec 1px,transparent 1px) 0 0/100% 24px,linear-gradient(90deg,#f5f1ec 1px,transparent 1px) 0 0/24px 100%,var(--bg)}
+.n,.num,.who,h1{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.board{max-width:1200px;margin:24px auto;border:1px solid var(--text);background:var(--bg)}
+.top{display:flex;align-items:center;gap:20px;padding:14px 20px;border-bottom:1px solid var(--text)}
+.top .fig{--w:60px}.top h1{font-size:clamp(20px,5.6vw,38px);font-weight:600;letter-spacing:-.03em;line-height:1.2}.top p{color:var(--muted);font-size:14px}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--text)}
+.steps li{position:relative;padding:14px 20px 20px;border-inline-end:1px solid var(--line);overflow:hidden;isolation:isolate}.steps li:last-child{border:0}
+.steps li::before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#ffe6cc,#fff1e2);transform:scaleX(0);transform-origin:left}
+.steps li::after{content:'';position:absolute;inset:auto 0 0;height:5px;background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 8px)}
+.steps [data-state=done]::before{transform:none;animation:fill .7s ease-out both}.steps [data-state=done]::after{background:var(--glow);transform-origin:left;animation:fill .7s ease-out both}
+.steps [data-step="1"]::before,.steps [data-step="1"]::after{animation-delay:.6s!important}
+.steps .n{font-size:26px;line-height:1.1;color:var(--muted)}.steps [data-state=done] .n{color:#913c04}.steps strong{display:block}.steps small{line-height:1.4}
+.steps .num{position:absolute;top:14px;right:14px;font-size:12px;padding:0 6px;border:1px solid var(--line);color:var(--muted);background:var(--bg)}.steps [data-state=now] .num{border-color:var(--text);color:var(--text)}.steps [data-state=done] .num{border-color:var(--glow);color:#913c04}
+@keyframes fill{from{transform:scaleX(0)}}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 320px}
+.rec{padding:20px;min-width:0;display:flex;flex-direction:column;gap:20px;border-inline-end:1px solid var(--text)}
+.cap{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted);border-bottom:1px solid var(--line);padding-bottom:4px;gap:8px}
+.log li{display:grid;grid-template-columns:40px 56px minmax(0,1fr);padding:10px 0;border-bottom:1px dotted var(--line)}.log :is(.n,.who){font-size:13px;color:var(--muted);line-height:24px}
+form{border:1px solid var(--text);background:var(--panel)}form:focus-within{outline:3px solid var(--glow)}
+.field{padding:4px 14px}.field textarea#q{min-height:76px}
+.under{display:flex;align-items:center;gap:8px;padding:6px;border-top:1px solid var(--line)}.under .num{margin-inline-end:auto;padding-inline-start:8px;font-size:13px;color:var(--muted)}
+.ex{border-top:1px solid var(--line)}.ex button{width:100%;justify-content:flex-start;gap:14px;border:0;border-bottom:1px solid var(--line)}.ex .n{flex:none;font-style:normal;font-size:13px;color:var(--muted)}.gone{opacity:.45}
+.spec{border:1px solid var(--text)}.spec>*{padding:12px 14px}.spec header{border-bottom:1px solid var(--text)}.spec h2{font-size:18px}
+.spec dl{display:grid;grid-template-columns:150px minmax(0,1fr);padding:0;border-bottom:1px solid var(--line)}.spec :is(dt,dd){margin:0;padding:8px 14px;border-top:1px solid var(--line)}.spec dl>:nth-child(-n+2){border-top:0}.spec dt{border-inline-end:1px solid var(--line)}
+.spec .fold{border-top:1px solid var(--line);padding-block:0}
+.panel{padding:12px 16px;background:#fff}.panel h2{font-size:13px;font-weight:400;color:var(--muted)}
+.panel section{border-top:1px solid var(--line);padding:4px 0}.panel .ops{gap:0}.panel .ops>:is(button,.btn,a){border:0;padding:8px 4px;font-size:14px}.panel section>summary{font-size:14px}
+.panel .sel{padding:4px}
+@media(max-width:760px){.board{margin:0;border-width:0}.top{padding:10px 14px;gap:12px}.top .fig{--w:44px}.top p{font-size:13px}
+.steps li{padding:8px 6px 14px 10px}.steps small{display:none}.steps .n{font-size:18px}.steps strong{font-size:13px;line-height:1.35;min-height:2.7em}.steps .num{position:static;display:inline-block;font-size:11px;padding:0 4px}
+.main{grid-template-columns:minmax(0,1fr)}.rec{padding:14px;gap:14px;border:0;border-bottom:1px solid var(--text)}.log li{grid-template-columns:32px 48px minmax(0,1fr)}.spec dl{grid-template-columns:104px minmax(0,1fr)}
+.panel{display:grid;grid-template-columns:1fr 1fr;column-gap:16px}.panel>h2{grid-column:1/-1}}
+
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-scene="chat" data-figure="eve">
+<!-- 見本。2026-12-25 に Claude が作った。文は作り物の例。押しても、外へは何も送らない。?scene=before|chat|plan、?figure=tiger、?bar=0（上の切り替えを隠す）。 -->
+<nav class="bar" aria-label="見本の切り替え"><strong>見本 · 計器・研究所</strong><button type="button" data-go="chat">会話の途中</button><button type="button" data-go="before">会話の前</button><button type="button" data-go="plan">設計案の後</button><button type="button" data-fig="eve">Eve</button><button type="button" data-fig="tiger">トラ</button></nav>
+<main class="board">
+<header class="top"><span class="fig"><span class="eve" role="img" aria-label="Eve"><img src="../../../public/noah/mascots/eve-walk.png" alt=""></span><svg class="thread" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 8C34 8 40 15 40 24S34 40 24 40 8 33 8 24 14 8 24 8Z"/></svg><svg class="tiger" viewBox="0 0 24 10" shape-rendering="crispEdges" role="img" aria-label="Noah のトラ"><path d="M0 0h1v1h-1zM16 0h1v1h-1zM20 0h1v1h-1zM0 1h1v1h-1zM15 1h1v1h-1zM16 1h1v1h-1zM17 1h1v1h-1zM18 1h1v1h-1zM19 1h1v1h-1zM20 1h1v1h-1zM21 1h1v1h-1zM1 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM5 2h1v1h-1zM6 2h1v1h-1zM7 2h1v1h-1zM8 2h1v1h-1zM9 2h1v1h-1zM10 2h1v1h-1zM11 2h1v1h-1zM12 2h1v1h-1zM13 2h1v1h-1zM14 2h1v1h-1zM15 2h1v1h-1zM16 2h1v1h-1zM18 2h1v1h-1zM20 2h1v1h-1zM21 2h1v1h-1zM2 3h1v1h-1zM4 3h1v1h-1zM5 3h1v1h-1zM7 3h1v1h-1zM8 3h1v1h-1zM10 3h1v1h-1zM11 3h1v1h-1zM13 3h1v1h-1zM14 3h1v1h-1zM15 3h1v1h-1zM16 3h1v1h-1zM17 3h1v1h-1zM19 3h1v1h-1zM20 3h1v1h-1zM21 3h1v1h-1zM2 4h1v1h-1zM4 4h1v1h-1zM5 4h1v1h-1zM7 4h1v1h-1zM8 4h1v1h-1zM10 4h1v1h-1zM11 4h1v1h-1zM13 4h1v1h-1zM14 4h1v1h-1zM16 4h1v1h-1zM17 4h1v1h-1zM18 4h1v1h-1zM19 4h1v1h-1zM20 4h1v1h-1zM2 5h1v1h-1zM3 5h1v1h-1zM4 5h1v1h-1zM5 5h1v1h-1zM6 5h1v1h-1zM7 5h1v1h-1zM8 5h1v1h-1zM9 5h1v1h-1zM10 5h1v1h-1zM11 5h1v1h-1zM12 5h1v1h-1zM13 5h1v1h-1zM14 5h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM6 6h1v1h-1zM7 6h1v1h-1zM10 6h1v1h-1zM11 6h1v1h-1zM13 6h1v1h-1zM14 6h1v1h-1z"/><path d="M23 6h1v1h-1zM2 7h1v1h-1zM3 7h1v1h-1zM4 7h1v1h-1zM5 7h1v1h-1zM6 7h1v1h-1zM7 7h1v1h-1zM8 7h1v1h-1zM9 7h1v1h-1zM10 7h1v1h-1zM11 7h1v1h-1zM12 7h1v1h-1zM13 7h1v1h-1zM14 7h1v1h-1zM15 7h1v1h-1zM16 7h1v1h-1zM17 7h1v1h-1zM18 7h1v1h-1zM19 7h1v1h-1zM20 7h1v1h-1zM21 7h1v1h-1zM22 7h1v1h-1zM4 8h1v1h-1zM5 8h1v1h-1zM18 8h1v1h-1zM19 8h1v1h-1zM4 9h1v1h-1zM5 9h1v1h-1zM18 9h1v1h-1zM19 9h1v1h-1z" opacity=".38"/></svg></span><div><h1 data-in="before">what do u want？</h1><h1 data-in="chat plan">Eve</h1><p data-in="before">困りごとを渡すと、Eve が Agent を作って試します。</p><p data-in="chat">Eve が聞いています。答えると、設計案に進みます。</p><p data-in="plan">設計案が出ました。部品は、まだつながっていません。</p></div></header>
+<ol class="steps" aria-label="Eve がする事"><li data-step="0"><span class="n" aria-hidden="true">01</span><strong>聞く</strong><small>困りごとを聞く</small><span class="num" data-word></span></li><li data-step="1"><span class="n" aria-hidden="true">02</span><strong>確かめ方</strong><small>確かめ方を決める</small><span class="num" data-word></span></li><li data-step="2"><span class="n" aria-hidden="true">03</span><strong>部品</strong><small>部品を集める</small><span class="num" data-word></span></li><li data-step="3"><span class="n" aria-hidden="true">04</span><strong>作って試す</strong><small>作って試す</small><span class="num" data-word></span></li></ol>
+<div class="main"><div class="rec">
+<div data-in="chat plan"><div class="cap"><span>記録 · Eveとの会話</span><button type="button" data-in="plan" data-latest>最新の設計へ</button></div><ol class="log" aria-label="Eveとの会話"><li data-in="chat plan"><span class="n">001</span><span class="who">あなた</span><p>（例）Web を検索して、短い文章にまとめ、終わったら通知してほしい。</p></li><li data-in="chat plan"><span class="n">002</span><span class="who">Eve</span><p>（例）まとめは、何行までにしますか。どの言葉で検索しますか。</p></li><li data-in="plan"><span class="n">003</span><span class="who">あなた</span><p>（例）3 行まで。言葉は「見本」。</p></li><li data-in="plan"><span class="n">004</span><span class="who">Eve</span><p>（例）設計案ができました。下の案を見て、試してください。</p></li></ol></div>
+<section class="spec" data-in="plan" data-plan><header><h2>（例）検索まとめ係</h2><p>言葉を 1 つ渡すと、3 行までのまとめが届く Agent の案です。</p></header><dl><dt>入力</dt><dd>検索する言葉</dd><dt>進め方</dt><dd>Web を検索する → 台本・文章を書く → 時間になったら知らせる</dd><dt>受け取る成果</dt><dd>3 行までのまとめ</dd><dt>自分用Agentに依頼した後の受取先</dt><dd><a href="#" data-to="/noah#noah-results">Noahホームの成果のタイムライン</a></dd><dt>試すときの合格条件</dt><dd>3 行以内で、出典の場所が 1 つ以上ある</dd></dl><div><div class="actions"><button type="button" class="go" data-try aria-expanded="false">試してみる</button><button type="button" >Build · 自分用に作成</button></div>
+<div class="trial" data-trial hidden><label class="sel">試す入力<textarea rows="2">見本</textarea></label><label class="sel">試運転・作成後の実行モデル<select><option>無料クラウド（標準）</option><option>GPT-OSS 20B</option><option>GPT-OSS 120B</option></select></label><button type="button" class="go">接続して試す</button><button type="button" >20Bと120Bを比較</button><button type="button" data-say="次の点を修正してください。">Eveに修正を依頼</button></div></div><details class="fold" ><summary>工程と接続先 · 3</summary><div class="foldin"><ol class="partlist"><li><strong>Web を検索する</strong><a href="#" data-to="candidate">候補のAgentを確認</a></li><li><strong>台本・文章を書く</strong><a href="#" data-to="candidate">候補のAgentを確認</a></li><li><strong>時間になったら知らせる</strong><a href="#" data-to="candidate">候補のAgentを確認</a></li></ol><p class="note">設計案です。Agent同士の接続や動作は、まだ確認していません。</p><button type="button" data-say="入力元と必要な接続先を確認してください。">必要な接続をEveに相談</button></div></details><details class="fold" ><summary>端末で試す・掲載用に保存</summary><div class="foldin"><button type="button" >参加端末で実行・結果を確認</button><button type="button" >設計案をNoahの下書きに保存</button></div></details></section>
+<form><div class="field"><label class="sr" for="q">Eveに相談する</label><textarea id="q" rows="1" maxlength="3000" placeholder="やりたいこと、変えたいところを書いてください"></textarea></div><div class="under"><span class="num"><span data-count>0000</span> / 3000</span><button type="button" class="mic" aria-label="声で言う"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3ZM5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button type="submit" class="send" aria-label="相談を送信">相談を送信<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div></form>
+<div data-in="before" data-examples><p class="cap">相談の例</p><ul class="ex"><li><button type="button" data-say="会議メモから担当者別のタスクを作りたい"><i class="n" aria-hidden="true">01</i>会議メモから担当者別のタスクを作りたい</button></li><li><button type="button" data-say="毎朝ニュースを集めて短くまとめたい"><i class="n" aria-hidden="true">02</i>毎朝ニュースを集めて短くまとめたい</button></li><li><button type="button" data-say="原稿の出典を整理して、記事の無料版を作りたい"><i class="n" aria-hidden="true">03</i>原稿の出典を整理して、記事の無料版を作りたい</button></li></ul></div>
+</div>
+<aside class="panel" aria-label="操作盤"><h2>操作盤</h2>
+<section aria-label="材料"><h2>材料</h2><div class="ops"><label class="btn">ファイルを選ぶ<input type="file" class="sr"></label><button type="button" popovertarget="import">設計を読み込む</button><button type="button" data-needs-draft aria-describedby="why">既存Agentを整えて掲載する</button><small class="why" data-why>先に、Agent の説明を書いてください。</small></div></section>
+<section aria-label="モデル"><h2>モデル</h2><div class="ops"><button type="button" popovertarget="llm"><span>ビルド用LLM · <span data-llm>自動選択（おすすめ）</span></span></button><button type="button" >モデルを繋ぐ</button><button type="button" aria-pressed="false" data-mode>Agentモード <span>OFF</span></button><div class="coach" data-coach hidden><span data-in="before chat"><button type="button" data-say="どんなAgentが役立つか、一問ずつ聞いてください。">質問から始める</button><button type="button" data-say="要望から最小限の設計案を作ってください。">設計案にまとめる</button></span><span data-in="plan"><button type="button" data-say="設計で一番失敗しやすいところを教えてください。">弱点を探す</button><button type="button" data-say="テストを作ってください。">テストを作る</button><button type="button" data-say="設計を改良し、変更点と確認方法を教えてください。">設計を改善する</button></span></div></div></section>
+<section aria-label="記録"><h2>記録</h2><div class="ops"><button type="button" data-go="before">新しい相談</button><button type="button" >会話を書き出す</button><label class="sel">この端末の会話<select><option>新しい相談</option><option>（例）見本の相談 A</option><option>（例）見本の相談 B</option></select></label><a href="#" data-to="/noah/engineering?personal=list">自分用Agentを開く</a></div></section>
+<section aria-label="見る"><h2>見る</h2><div class="ops"><a href="#" data-to="/noah/engineering/combinations">組み合わせ例</a><a href="#" data-to="device">自分の端末でEveに相談する</a><a href="#" data-to="/noah/engineering/table">負の周期表</a><a href="#" data-to="/noah/contests">コンテストを見る</a></div></section>
+<section style="grid-column:1/-1" aria-label="設定"><h2>設定</h2><details class="fold" ><summary>役割表 · 仕事ごとにモデルを選ぶ</summary><div class="foldin"><label class="sel">設計（Eveとの相談）<select><option>標準（GPT-OSS 20B）</option><option>Qwen 3.8 27B</option><option>GPT-OSS 20B</option><option>GPT-OSS 120B</option></select></label><label class="sel">手順づくり<select><option>自動選択（おすすめ）</option><option>Qwen 3.8 27B</option><option>GPT-OSS 20B</option><option>GPT-OSS 120B</option></select></label><label class="sel">作ったAgentの実行<select><option>無料クラウド（標準）</option><option>Qwen 3.8 27B</option><option>GPT-OSS 20B</option><option>GPT-OSS 120B</option></select></label><button type="button" >設計だけQwenにする</button><button type="button" >全部Qwenにする</button><button type="button" >標準に戻す</button></div></details><details class="fold" ><summary>このMacだけで設計する</summary><div class="foldin"><label class="sel">このMacで設計する目的<textarea rows="2"></textarea></label><button type="button" >Huihuiで設計する</button></div></details><details class="fold" ><summary>利用者の反応と改善</summary><div class="foldin"><label class="sel">反応を見るAgent<select><option>（見本では空です）</option></select></label><button type="button" >反応を更新</button><button type="button" >以前のコメント</button></div></details><details class="fold" ><summary>履歴はこの端末に保存・返答はクラウドで生成</summary><div class="foldin"><p>直近の会話を必要な範囲で送信します。会話履歴は、このブラウザーに保存します。</p><a href="#" data-to="data-usage">計算を行う提供元のデータの扱い</a></div></details></section>
+</aside></div></main>
+<div popover id="llm" class="sheet" role="dialog" aria-label="ビルド用LLM"><div class="sheethead"><strong>ビルド用LLM</strong><button type="button" popovertarget="llm" popovertargetaction="hide">閉じる</button></div><div class="ops"><button type="button" data-pick="自動選択（おすすめ）" aria-pressed="true"><span>自動選択（おすすめ）<small>例題に通った最小のモデルを使う</small></span></button><button type="button" data-pick="GPT-OSS 20B" aria-pressed="false"><span>GPT-OSS 20B<small>Fast · 軽量モデルを指定</small></span></button><button type="button" data-pick="GPT-OSS 120B" aria-pressed="false"><span>GPT-OSS 120B<small>Quality · 大きいモデルを指定</small></span></button><button type="button" >モデルを繋ぐ</button><details class="fold" ><summary>このMac・MCPの設定</summary><div class="foldin"><label class="sel">接続先を検索<input type="search" placeholder="名前・Hugging Face / GitHub URL"></label><button type="button" data-pick="Huihui Qwen3 4B">Huihui Qwen3 4B · 無検閲</button><button type="button" data-pick="Qwen 2.5 1.5B">Qwen 2.5 1.5B</button><button type="button" data-pick="Qwen 3 4B">Qwen 3 4B</button><button type="button" >状態を再確認</button></div></details></div></div><div popover id="import" class="sheet" role="dialog" aria-label="設計を読み込む"><div class="sheethead"><strong>設計を読み込む</strong><button type="button" popovertarget="import" popovertargetaction="hide">閉じる</button></div><div class="ops"><label class="sel">設計案を貼り付ける<textarea rows="4" placeholder="Agentに渡すもの、作ってほしい成果、手順など"></textarea></label><button type="button" >設計案に整理する</button><button type="button" >書き出したJSONを選ぶ</button></div></div>
+<output class="toast" hidden></output>
+<script>
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)],B=document.body,P=new URLSearchParams(location.search),q=$('#q');
+/* 本当に終わった工程だけ。部品は、外の Agent が要る案なので、つながるまで終わりにしない。 */
+/* 糸の形は、今の工程で決まる（R-eve-create-screen-04 の表）。始める前＝輪、聞く・確かめ方＝ひし形、部品・作って試す＝組んだ形。できた時のたまごは、この 3 場面には無い。 */
+const RING='M24 8C34 8 40 15 40 24S34 40 24 40 8 33 8 24 14 8 24 8Z',DIAMOND='M4 24H12L24 9 36 24 24 39 12 24M36 24H44',WOVEN='M6 10 24 24 42 10M6 38 24 24 42 38M6 10V38M42 10V38M6 24 24 10 42 24 24 38Z';
+const WORK={before:{done:[],now:0},chat:{done:[],now:0},plan:{done:[0,1],now:2}};
+let toastTimer;function toast(t){const o=$('.toast');o.textContent=t;o.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>o.hidden=true,2400)}
+function drafted(){const has=!!q.value.trim();$$('[data-needs-draft]').forEach(x=>x.disabled=!has);$$('[data-why]').forEach(x=>x.hidden=has);$$('[data-count]').forEach(x=>x.textContent=String(q.value.length).padStart(4,'0'));$$('[data-examples]').forEach(x=>x.classList.toggle('gone',has));window.onDraft?.()}
+function scene(s){if(!WORK[s])s='chat';B.dataset.scene=s;$$('.thread path').forEach(x=>x.setAttribute('d',s==='before'?RING:WORK[s].now<2?DIAMOND:WOVEN));$$('[data-in]').forEach(x=>x.hidden=!x.dataset.in.split(' ').includes(s));
+  $$('[data-step]').forEach(li=>{const i=+li.dataset.step,w=WORK[s],d=w.done.includes(i);li.dataset.state=d?'done':i===w.now?'now':'yet';i===w.now?li.setAttribute('aria-current','step'):li.removeAttribute('aria-current');$('[data-word]',li).textContent=d?'済み':i===w.now?'いま':'まだ'});
+  $$('.bar [data-go]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.go===s));drafted()}
+function fig(f){B.dataset.figure=f==='tiger'&&$('.tiger')?'tiger':'eve';$$('[data-fig]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.fig===B.dataset.figure))}
+document.addEventListener('click',e=>{const x=e.target.closest('button,a');if(!x)return;if(x.tagName==='A')e.preventDefault();
+  if(x.dataset.go){q.value='';$$(':popover-open').forEach(p=>p.hidePopover());scene(x.dataset.go);scrollTo(0,0);return}
+  if(x.dataset.fig)return fig(x.dataset.fig);
+  if(x.dataset.say){q.value=x.dataset.say;$$(':popover-open').forEach(p=>p.hidePopover());drafted();return q.focus()}
+  if(x.dataset.pick){$$('[data-llm]').forEach(o=>o.textContent=x.dataset.pick);$$('[data-pick]').forEach(o=>o.setAttribute('aria-pressed',o===x));return $('#llm').hidePopover()}
+  if('mode' in x.dataset){const on=x.getAttribute('aria-pressed')!=='true';x.setAttribute('aria-pressed',on);$('span',x).textContent=on?'ON':'OFF';$('[data-coach]',x.parentNode).hidden=!on;return}
+  if('try' in x.dataset){const t=$('[data-trial]'),on=t.hidden;t.hidden=!on;x.setAttribute('aria-expanded',on);x.textContent=on?'試運転を閉じる':'試してみる';x.classList.toggle('go',!on);return}
+  if('latest' in x.dataset)return $('[data-plan]').scrollIntoView({block:'start'});
+  if(x.type==='submit'||x.hasAttribute('popovertarget'))return;toast('見本なので、ここでは動きません。')});
+$('form').addEventListener('submit',e=>{e.preventDefault();if(!q.value.trim()){toast('先に、やりたい事を書いてください。');return q.focus()}
+  q.value='';scene(B.dataset.scene==='before'?'chat':'plan')});
+q.addEventListener('input',drafted);if(P.get('bar')==='0')$('.bar').hidden=true;fig(P.get('figure'));
+scene(P.get('scene'));
+</script>
+</body>
+</html>

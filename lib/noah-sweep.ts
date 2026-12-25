@@ -6,6 +6,7 @@
  * | --- | --- |
  * | `running` のまま、実行の場が持つ時間（lease）を過ぎて、さらに 5 秒たった依頼 | 相手へ送る印（`tool_calls`）が付いていれば「結果不明」。付いていなければ、送っていないので「失敗」（もう一度頼める）。**取り直して呼び直さない** |
  * | `queued` のまま 60 秒たった依頼（応答の後の実行が、始まらなかった） | 相手へは送っていないので「失敗」 |
+ * | `queued` のうち、同時に動かせる数の空きを待っている依頼（Work に入力を置いてある物。lib/noah-ask.ts）は、60 秒ではなく 10 分 | 同じく「失敗」。置いた入力は消す |
  * | つなぐ途中（`planned`〜`probing`）のまま 30 秒たった、置き場所が相手のサーバーの接続 | 切る。本人には「接続」が、もう一度出る |
  *
  * - 終わりは、頼む側と同じ関数（finishNoahAsk）で書く: Work と依頼の行を、1 回の書き込みで一緒に終える。もう終わっていた物は、変えない。
@@ -26,6 +27,8 @@ export const NOAH_SWEEP_LIMITS = {
   each: 50,
   /** 受け付けた後、実行が始まらないまま、これだけたった依頼を「失敗」にする。 */
   queuedMs: 60_000,
+  /** 同時に動かせる数の空きを待つ依頼（Work に入力を置いてある物）は、これだけ待てる。 */
+  waitingMs: 600_000,
   /** つなぐ途中のまま、これだけたった接続を切る（握手は 8 秒まで）。 */
   connectingMs: 30_000,
   /** 1 回の合図で、後始末に使う時間。越えたら、残りは次の合図で。 */
@@ -35,13 +38,16 @@ export const NOAH_SWEEP_LIMITS = {
 /** つなぐ途中で止まった接続に残す理由。 */
 export const NOAH_SWEEP_CONNECTING_MESSAGE = 'つなぐ途中で止まりました。もう一度試してください。';
 
+/** 空きを待っている依頼か（NOAH_PLAN_LIMITS が開いていて、端末の数が決まっている時に、Work へ入力を置いた物だけ）。 */
+export const NOAH_ASK_WAITING = "EXISTS (SELECT 1 FROM work_jobs w WHERE w.id=noah_asks.work_id AND json_extract(w.payload,'$.noahRemote.waiting') IS NOT NULL)";
+
 /**
  * 拾う文。どれも、終わっていない物だけを持つ小さな索引を使う（表を端から読まない）。
  * `connecting` の WHERE は、索引 noah_connections_connecting（drizzle/0049）の式と、同じに書く（IN の並びも。違うと、索引が使われない）。
  */
 export const NOAH_SWEEP_SQL = {
   expired: `SELECT ${NOAH_ASK_COLUMNS} FROM noah_asks WHERE finished_at IS NULL AND state='running' AND lease_until > 0 AND lease_until < ? ORDER BY lease_until LIMIT ?`,
-  notStarted: `SELECT ${NOAH_ASK_COLUMNS} FROM noah_asks WHERE finished_at IS NULL AND state='queued' AND created_at < ? ORDER BY created_at LIMIT ?`,
+  notStarted: `SELECT ${NOAH_ASK_COLUMNS} FROM noah_asks WHERE finished_at IS NULL AND state='queued' AND created_at < ? AND NOT (created_at >= ? AND ${NOAH_ASK_WAITING}) ORDER BY created_at LIMIT ?`,
   connecting: "SELECT id,owner_id,state,revision FROM noah_connections WHERE disconnected_at IS NULL AND state IN ('planned','entitling','preparing','probing') AND place='provider' AND updated_at < ? ORDER BY updated_at LIMIT ?",
 };
 
@@ -61,6 +67,13 @@ export const noahSweepTotal = (counts: NoahSweepCounts) => counts.asksUnknown + 
 
 type Dependencies = Pick<IntakeDependencies, 'db' | 'now'>;
 
+/** 始まらなかった依頼を終える（`queued` の時だけ）。止める事が頼まれていれば「止めた」。もう始まっていた時は null。 */
+export async function finishNotStartedNoahAsk(deps: Dependencies, row: NoahAskRow): Promise<'failed' | 'stopped' | null> {
+  const done = await finishNoahAsk(deps, row, 'failed', { state: 'failed', error: NOAH_ASK_END_MESSAGES.notStarted }, { only: 'queued' });
+  if (done === 'written') return 'failed';
+  return done === 'stop_requested' && (await finishNoahAsk(deps, row, 'stopped', { state: 'cancelled', error: NOAH_ASK_STOP_MESSAGES.stopped }, { only: 'queued' })) === 'written' ? 'stopped' : null;
+}
+
 export function createNoahSweep(deps: Dependencies) {
   const { db } = deps, now = deps.now ?? Date.now;
 
@@ -78,12 +91,11 @@ export function createNoahSweep(deps: Dependencies) {
     }
 
     // 2. queued のまま、実行が始まらなかった依頼。実行の場が、同時に取った時は、変えない（only: 'queued'）。
-    const waiting = (await db.prepare(NOAH_SWEEP_SQL.notStarted).bind(started - NOAH_SWEEP_LIMITS.queuedMs, each).all<NoahAskRow>()).results;
+    const waiting = (await db.prepare(NOAH_SWEEP_SQL.notStarted).bind(started - NOAH_SWEEP_LIMITS.queuedMs, started - NOAH_SWEEP_LIMITS.waitingMs, each).all<NoahAskRow>()).results;
     for (const row of waiting) {
       if (!within()) return counts;
-      const done = await finishNoahAsk(deps, row, 'failed', { state: 'failed', error: NOAH_ASK_END_MESSAGES.notStarted }, { only: 'queued' });
-      if (done === 'written') counts.asksFailed++;
-      else if (done === 'stop_requested' && (await finishNoahAsk(deps, row, 'stopped', { state: 'cancelled', error: NOAH_ASK_STOP_MESSAGES.stopped }, { only: 'queued' })) === 'written') counts.asksStopped++;
+      const done = await finishNotStartedNoahAsk(deps, row);
+      if (done === 'failed') counts.asksFailed++; else if (done === 'stopped') counts.asksStopped++;
     }
 
     // 3. つなぐ途中で止まった接続。読んだ時の版と状態のままの時だけ、切る（同時に進んだ接続は、変えない）。

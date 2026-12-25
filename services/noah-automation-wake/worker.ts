@@ -21,7 +21,13 @@ export default {
       body: '{}',
       signal: AbortSignal.timeout(240000),
     });
-    await response.body?.cancel();
-    if (!response.ok) throw Error(`Noah wake HTTP ${response.status}`);
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw Error(`Noah wake HTTP ${response.status}`);
+    }
+    // 入口は、段が 1 つ落ちても後ろの段を動かして 200 を返す。落ちた段（null）は、ここで失敗として見せる。
+    const stages = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+    const failed = ['schedules', 'notifications'].filter((stage) => stages?.[stage] === null);
+    if (failed.length) throw Error(`Noah wake stage failed: ${failed.join(',')}`);
   },
 };

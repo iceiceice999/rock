@@ -34,6 +34,7 @@ export async function resolveOperatorPool(settings: Record<string, unknown>) {
         NOAH_COMPUTE_POOL_COHORT: 'operator',
         NOAH_COMPUTE_POOL_OWNER_SCOPES: owners.join(','),
         NOAH_COMPUTE_POOL_COMPANY: 'on',
+        // One waiting company lot. Do not raise it before the production round trip of task 185.
         NOAH_COMPUTE_POOL_COMPANY_BACKLOG_MAX: '1',
         NOAH_COMPUTE_POOL_COMPANY_MINT_DAILY: '0',
       },

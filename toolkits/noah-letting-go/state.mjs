@@ -4,7 +4,7 @@
  * answers and a work folder for pictures. Nothing here is sent anywhere.
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { appendFile, chmod, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, open, readFile, rename, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { normaliseProfile, shortText } from './record.mjs';
@@ -72,9 +72,22 @@ export async function readLines(path) {
   return rows;
 }
 
-export async function appendPrivateLine(path, value) {
-  await appendFile(path, `${JSON.stringify(value)}\n`, { mode: 0o600 });
-  await chmod(path, 0o600).catch(() => {});
+/**
+ * Adds one line and waits until it is on the disk. A line the agent only half
+ * wrote when it stopped is closed first, so it cannot spoil the next one.
+ */
+export async function appendDurable(path, value) {
+  const handle = await open(path, 'a+', 0o600);
+  try {
+    await handle.chmod(0o600).catch(() => {});
+    const { size } = await handle.stat();
+    const last = Buffer.alloc(1);
+    if (size) await handle.read(last, 0, 1, size - 1);
+    await handle.appendFile(`${size && last[0] !== 10 ? '\n' : ''}${JSON.stringify(value)}\n`);
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
 }
 
 /** The person's decisions (decisions.jsonl), newest first. */
@@ -89,7 +102,40 @@ export async function recentDecisions({ dir = stateDirectory(), limit = 12 } = {
 
 export async function appendDecision(entry, { dir = stateDirectory() } = {}) {
   await ensureState(dir);
-  await appendPrivateLine(join(dir, 'decisions.jsonl'), entry);
+  await appendDurable(join(dir, 'decisions.jsonl'), entry);
+}
+
+/**
+ * The files whose latest word from the person is 残す, as decision rows. They
+ * are not shown as candidates again (W-noah-letting-go-7).
+ */
+export async function keptFiles({ dir = stateDirectory() } = {}) {
+  const latest = new Map();
+  for (const row of await readLines(join(dir, 'decisions.jsonl'))) if (typeof row?.id === 'string') latest.set(row.id, row);
+  return [...latest.values()].filter((row) => row.decision === 'keep');
+}
+
+/**
+ * The files an unfinished round already looked at, for the same folders.
+ * One look has an upper limit; the files over it wait for the next look.
+ */
+function roundPath(dir, roots) {
+  return join(dir, 'rounds', `${createHash('sha256').update([...roots].sort().join('\n')).digest('hex').slice(0, 24)}.json`);
+}
+export function roundKey(file) {
+  return createHash('sha256').update(`${file.path}|${file.size}|${file.mtimeMs}`).digest('hex').slice(0, 24);
+}
+export async function loadRound(roots, { dir = stateDirectory() } = {}) {
+  try {
+    const value = JSON.parse(await readFile(roundPath(dir, roots), 'utf8'));
+    return new Set(Array.isArray(value?.seen) ? value.seen : []);
+  } catch {
+    return new Set();
+  }
+}
+export async function saveRound(roots, seen, { dir = stateDirectory() } = {}) {
+  await ensureState(dir, 'rounds');
+  await writePrivate(roundPath(dir, roots), { seen: [...seen] });
 }
 
 /** The work folder for pictures (extract.mjs pageImage). */

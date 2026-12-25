@@ -8,9 +8,10 @@
 import { release } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { modelSizeGB, notLocalMessage, pickModel } from './record.mjs';
+import { isNoahUnfilteredModelName } from './model-catalog.mjs';
+import { modelSizeGB, notLocalMessage } from './record.mjs';
 import { pageImage, readExcerpt } from './extract.mjs';
-import { memoryGB, modelCapabilities, modelClient, ollamaStatus } from './model.mjs';
+import { chooseSavedModel, memoryForModels, memoryGB, modelCapabilities, modelClient, ollamaStatus } from './model.mjs';
 import { spotlightFacts } from './scan.mjs';
 import { ensureState, stateDirectory, tmpDirectory } from './state.mjs';
 
@@ -18,7 +19,7 @@ import { ensureState, stateDirectory, tmpDirectory } from './state.mjs';
 function modelProblemText(error, tag) {
   if (error.code === 'MODEL_NOT_LOCAL') return notLocalMessage(error.tag ?? tag);
   if (error.code === 'MODEL_MISSING') return `選んだ AI（${error.recommend ?? tag}）は、この PC の Ollama に入っていません。`;
-  return `判定の AI を動かす Ollama が、${error.recommend ?? tag} について答えませんでした。`;
+  return `この Mac の AI を起動してください。判定の AI を動かす Ollama が、${error.recommend ?? tag} について答えませんでした。`;
 }
 
 export const SAMPLES = fileURLToPath(new URL('./samples/', import.meta.url));
@@ -38,13 +39,16 @@ export async function runDoctor({
   env = process.env,
   fetchImpl = fetch,
   exec,
-  totalGB = memoryGB(),
+  totalGB,
+  availableGB,
   nodeVersion = process.versions.node,
   samples = SAMPLES,
   dir = stateDirectory(env),
   askTimeoutMs = 40_000,
   clock = () => performance.now(),
 } = {}) {
+  const memory = totalGB ?? memoryGB();
+  const free = availableGB ?? (totalGB === undefined ? await memoryForModels({ env, fetchImpl, platform, ...(exec ? { exec } : {}) }) : null);
   const rows = [];
   const add = (name, ok, detail) => rows.push({ name, ok, detail });
   const mac = platform === 'darwin';
@@ -52,22 +56,24 @@ export async function runDoctor({
 
   add('Node の版', Number(nodeVersion.split('.')[0]) >= 20, `${nodeVersion}（20 以上が要ります）`);
   add('OS', true, `${platform} ${release()}`);
-  add('メモリー', true, `${totalGB} GB`);
+  add('メモリー', true, `${memory} GB${free === null ? '' : `（今、判定の AI に使えるのは ${free} GB）`}`);
   const status = await ollamaStatus({ env, fetchImpl });
-  add('Ollama', status.running, status.running ? `動いています（${status.version}）` : '動いていません。https://ollama.com/download から入れて、起動してください');
+  add('Ollama', status.running, status.running ? `動いています（${status.version}）` : 'この Mac の AI を起動してください。Ollama が動いていません。入っていなければ https://ollama.com/download から入れてください');
   add('入っているモデル', status.running ? status.installed.length > 0 : false, status.installed.length ? status.installed.join('、') : 'ありません');
-  // A model on Ollama's cloud would send the file out; it is named here and never used (277 J-1).
+  // A model on Ollama's cloud would send the file out; it is named here and never used (375 J-1).
   const remote = status.remote ?? [];
   if (remote.length) add('クラウドの AI', true, `Ollama に、クラウドで動く AI が ${remote.length} 個あります（${remote.slice(0, 3).join('、')}）。この Agent は使いません。`);
-  const pick = pickModel({ totalGB, installed: status.installed });
+  const pick = await chooseSavedModel({ dir, totalGB: memory, availableGB: free, installed: status.installed });
   const capabilities = pick.use ? await modelCapabilities(pick.use, { env, fetchImpl }) : [];
   const vision = capabilities.includes('vision');
   add(
     '選ばれるモデル',
     Boolean(pick.use),
     pick.use
-      ? `${pick.use}（画像を${vision ? '読める' : '読めない'}）${pick.better ? `。もっと合う物: ${pick.better}（約 ${modelSizeGB(pick.better)} GB）` : ''}`
-      : `この PC には ${pick.recommend}（約 ${modelSizeGB(pick.recommend)} GB）が合います。ollama pull ${pick.recommend}`,
+      ? `${pick.use}（画像を${vision ? '読める' : '読めない'}）${pick.better ? `。もっと合う物: ${pick.better}（約 ${modelSizeGB(pick.better)} GB）` : ''}${pick.note ? `。${pick.note}` : ''}`
+      : pick.status === 'insufficient'
+        ? `${pick.message}。${pick.hint ?? ''}`
+        : `この PC には ${pick.recommend}（約 ${modelSizeGB(pick.recommend)} GB）が合います。ollama pull ${pick.recommend}`,
   );
 
   for (const [label, name] of [['txt', 'sample.txt'], ['docx', 'sample.docx'], ['pdf', 'sample.pdf']]) {
@@ -111,7 +117,17 @@ export async function runDoctor({
 
   return {
     rows,
-    model: { running: status.running, version: status.version, installed: status.installed, remote, use: pick.use, recommend: pick.recommend, better: pick.better, sizeGB: modelSizeGB(pick.recommend), vision },
+    model: {
+      running: status.running,
+      version: status.version,
+      // The page offers these to the person; an unfiltered model is not a candidate.
+      installed: status.installed.filter((name) => !isNoahUnfilteredModelName(name)),
+      remote,
+      ...pick,
+      ...(status.running ? {} : { status: 'not-running', message: 'この Mac の AI を起動してください', hint: null }),
+      sizeGB: modelSizeGB(pick.recommend),
+      vision,
+    },
   };
 }
 

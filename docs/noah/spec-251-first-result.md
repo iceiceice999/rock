@@ -190,7 +190,7 @@ Noah の中では頼めない Agent（外で見つかっただけの物）のカ
 `true` を返す頁:
 
 - `/noah`。ただし、`package`・`model`・`pack`・`revenueAgent` のどれかが付いている時と、`tab=tools` の時は `false`（買う・組み合わせる画面は、今のとおり待つ）。
-- `/noah/learn`、`/noah/pain`、`/noah/help`、`/noah/terms`。
+- `/noah/learn`、`/noah/pain`、`/noah/deep`、`/noah/help`、`/noah/terms`。
 - `/noah/guides/` で始まる頁、`/noah/blog` と `/noah/blog/` で始まる頁。
 - `/noah/discover/agent`、`/noah/ready/agent`（今も、すぐ描いている 2 つ）。
 

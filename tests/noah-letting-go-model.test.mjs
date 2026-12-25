@@ -4,26 +4,29 @@ import { join } from 'node:path';
 import test from 'node:test';
 import * as record from '../toolkits/noah-letting-go/record.mjs';
 import { lookOver } from '../toolkits/noah-letting-go/judge.mjs';
-import { ANSWER_SCHEMA, SYSTEM_PROMPT, buildMessages, modelClient, ollamaStatus, parseReply } from '../toolkits/noah-letting-go/model.mjs';
+import { readExcerpt } from '../toolkits/noah-letting-go/extract.mjs';
+import { ANSWER_SCHEMA, JUDGE_CANDIDATES, SYSTEM_PROMPT, buildMessages, chooseModel, modelClient, ollamaStatus, parseReply } from '../toolkits/noah-letting-go/model.mjs';
 import { BENCH_LINES, loadCases, runBench } from '../toolkits/noah-letting-go/bench.mjs';
-import { NOW, byName, fakeModel, fakeOllama, fixture } from './noah-letting-go-fixtures.mjs';
+import { NOW, age, byName, fakeModel, fakeOllama, fixture } from './noah-letting-go-fixtures.mjs';
 import { createJobs } from '../toolkits/noah-letting-go/jobs.mjs';
 import { addFileTools } from '../toolkits/noah-letting-go/tools/files.mjs';
 
 const { CATEGORIES } = record;
 
-void test('choosing the model: the largest step that fits this PC, among the ones installed', () => {
-  const pick = record.pickModel;
-  const all = record.MODEL_LADDER.map((step) => step.tag);
-  assert.deepEqual(pick({ totalGB: 8, installed: [] }), { use: null, recommend: 'gemma4:e4b', better: 'gemma4:e4b' });
-  assert.deepEqual(pick({ totalGB: 8, installed: all }), { use: 'gemma4:e4b', recommend: 'gemma4:e4b', better: null });
-  assert.deepEqual(pick({ totalGB: 8, installed: ['gemma4:e2b'] }), { use: 'gemma4:e2b', recommend: 'gemma4:e4b', better: 'gemma4:e4b' });
-  assert.deepEqual(pick({ totalGB: 16, installed: all }), { use: 'gemma4:12b', recommend: 'gemma4:12b', better: null });
-  assert.deepEqual(pick({ totalGB: 16, installed: ['gemma4:26b', 'gemma4:e4b'] }), { use: 'gemma4:e4b', recommend: 'gemma4:12b', better: 'gemma4:12b' }, 'a step too big for the memory is never used');
-  assert.deepEqual(pick({ totalGB: 32, installed: all }), { use: 'gemma4:26b', recommend: 'gemma4:26b', better: null });
-  assert.deepEqual(pick({ totalGB: 32, installed: ['qwen3.5:9b'] }), { use: null, recommend: 'gemma4:26b', better: 'gemma4:26b' });
-  assert.deepEqual(pick({ totalGB: 64, installed: ['gemma4:12b'] }), { use: 'gemma4:12b', recommend: 'gemma4:26b', better: 'gemma4:26b' });
-  assert.deepEqual(pick({ totalGB: 4, installed: all }), { use: 'gemma4:e2b', recommend: 'gemma4:e2b', better: null });
+void test('choosing the model: 7B or over that fits this PC, among the ones installed; a small one never by itself', () => {
+  const pick = (input) => {
+    const { status, use, recommend, better } = chooseModel(input);
+    return { status, use, recommend, better };
+  };
+  const all = JUDGE_CANDIDATES.map((model) => model.tag);
+  const insufficient = { status: 'insufficient', use: null, recommend: null, better: null };
+  for (const installed of [[], all, ['gemma4:e2b']]) assert.deepEqual(pick({ totalGB: 8, installed }), insufficient);
+  assert.deepEqual(pick({ totalGB: 4, installed: all }), insufficient);
+  assert.deepEqual(pick({ totalGB: 16, installed: all }), { status: 'ready', use: 'gemma4:12b', recommend: 'gemma4:12b', better: null });
+  assert.deepEqual(pick({ totalGB: 16, installed: ['gemma4:26b', 'gemma4:e4b'] }), { status: 'missing', use: null, recommend: 'gemma4:12b', better: null }, 'neither a step too big for the memory nor a small one is used');
+  assert.deepEqual(pick({ totalGB: 32, installed: all }), { status: 'ready', use: 'gemma4:12b', recommend: 'gemma4:12b', better: null }, 'a large model waits for the person to choose it (R-03)');
+  assert.deepEqual(pick({ totalGB: 32, installed: ['not-on-the-list:9b'] }), { status: 'missing', use: null, recommend: 'gemma4:12b', better: null });
+  assert.deepEqual(pick({ totalGB: 64, installed: ['gemma4:12b'] }), { status: 'ready', use: 'gemma4:12b', recommend: 'gemma4:12b', better: null });
   assert.equal(record.modelSizeGB('gemma4:12b'), 8);
 });
 
@@ -33,9 +36,9 @@ void test('the Ollama client: auto picks a model, think and images only where th
   await assert.rejects(modelClient('auto', { env: {}, fetchImpl: stopped.fetchImpl, totalGB: 16 }), (error) => error.code === 'OLLAMA_NOT_RUNNING' && error.recommend === 'gemma4:12b' && error.sizeGB === 8);
   await assert.rejects(modelClient('auto', { env: {}, fetchImpl: fakeOllama({ installed: ['llama3:8b'] }).fetchImpl, totalGB: 16 }), (error) => error.code === 'MODEL_MISSING' && error.recommend === 'gemma4:12b');
 
-  const plain = fakeOllama({ installed: ['gemma4:e2b'], capabilities: ['completion'] });
-  const textOnly = await modelClient('auto', { env: {}, fetchImpl: plain.fetchImpl, totalGB: 8 });
-  assert.equal(textOnly.spec, 'ollama:gemma4:e2b');
+  const plain = fakeOllama({ installed: ['qwen2.5:7b'], capabilities: ['completion'] });
+  const textOnly = await modelClient('auto', { env: {}, fetchImpl: plain.fetchImpl, totalGB: 12 });
+  assert.equal(textOnly.spec, 'ollama:qwen2.5:7b');
   assert.equal(textOnly.vision, false);
   await textOnly.ask([{ role: 'system', content: 's' }, { role: 'user', content: 'u' }], { schema: { type: 'object' }, images: ['AAAA'] });
   const sent = plain.requests.find((request) => request.path === '/api/chat').body;
@@ -68,15 +71,15 @@ void test('the answer: read by the schema, a made-up quote is dropped, and the r
   assert.equal(record.checkedEvidence('ＣＩＲＣＬＥ', 'CIRCLE/a.pdf', ''), 'ＣＩＲＣＬＥ');
   assert.equal(record.checkedEvidence('ここに無い言葉', 'circle/a.pdf', '新歓コンパ'), '');
   const reason = (basis, what = '') => record.reasonFor({ basis, what, signals: {} });
-  assert.equal(reason('not-taken', 'テニスサークルの新歓のパンフレット'), '「テニスサークルの新歓のパンフレット」は、選ばなかった道の資料です。今のあなたとは、縁が尽きています。');
-  assert.equal(reason('expired', 'クーポン'), '「クーポン」は、過ぎた日のための物です。役目を終えています。');
-  assert.equal(reason('reobtainable'), '「この物」は、必要になればまた手に入る物です。今のあなたとつながっていません。');
-  assert.equal(reason('trace', '旅行の写真'), '「旅行の写真」は、あなたが生きた跡です。残します。');
-  assert.equal(reason('serves-now', '物件の資料'), '「物件の資料」は、今している事か、これからの計画に使う物です。残します。');
+  assert.equal(reason('not-taken', 'テニスサークルの新歓のパンフレット'), '「テニスサークルの新歓のパンフレット」は、参加しなかった催しや、選ばなかった進路などの資料です。');
+  assert.equal(reason('expired', 'クーポン'), '「クーポン」は、もう過ぎた日のための物です。');
+  assert.equal(reason('reobtainable'), '「この物」は、今している事に使わず、必要になればまた手に入る物です。');
+  assert.equal(reason('trace', '旅行の写真'), '「旅行の写真」は、あなた自身に関わる記録なので、残します。');
+  assert.equal(reason('serves-now', '物件の資料'), '「物件の資料」は、今している事か、これからの計画に使う物なので、残します。');
   assert.equal(reason('person-keep'), 'あなたが「残す」と決めました。');
   assert.equal(reason('person-let-go'), 'あなたが「手放す」と決めました。');
   assert.match(reason('installer'), /インストーラー/);
-  assert.equal(record.questionFor({ basis: 'conflict-keep-vs-discard', answers: { question: '' } }), 'これは、もう渡り終えた川の筏ですか。');
+  assert.equal(record.questionFor({ basis: 'conflict-keep-vs-discard', answers: { question: '' } }), 'これは、もう使い終えた物ですか。');
   assert.equal(record.questionFor({ basis: 'undecided', answers: null }), 'これは、今のあなたにとって何のための物ですか。');
 });
 
@@ -87,8 +90,8 @@ void test('the user text: the card, then the person\'s examples, then the file w
     { what: 'ピアノ教室のパンフレット', decision: 'let-go', note: 'ピアノはやめた' },
     { what: '卒業制作の写真', decision: 'keep', note: '' },
   ];
-  await lookOver({ roots: [docs], client: model.client, profile: { doingNow: ['事業'] }, decisions, dir: state, now: NOW, platform: 'linux' });
-  const thesis = model.seen.find((text) => text.includes('私の修士論文'));
+  await lookOver({ roots: [docs], client: model.client, profile: { doingNow: ['陶芸教室'] }, decisions, dir: state, now: NOW, platform: 'linux' });
+  const thesis = model.seen.find((text) => text.includes('私の卒業論文'));
   assert.ok(thesis.indexOf('今のわたし:') < thesis.indexOf('本人が前に決めた例:'));
   assert.ok(thesis.indexOf('本人が前に決めた例:') < thesis.indexOf('ファイル:'));
   assert.ok(thesis.includes('「ピアノ教室のパンフレット」→ 手放す（ピアノはやめた）'));
@@ -105,6 +108,7 @@ void test('pictures: sent when the model can see and the words are few, and the 
   const { docs, state } = await fixture(t);
   await writeFile(join(docs, 'scan.pdf'), '%PDF-1.4 no text layer');
   await writeFile(join(docs, 'long.txt'), `長い文の物 ${'あ'.repeat(400)}`);
+  for (const name of ['scan.pdf', 'long.txt']) await age(join(docs, name));
   const asked = [];
   const client = {
     spec: 'ollama:fake-vision',
@@ -122,12 +126,14 @@ void test('pictures: sent when the model can see and the words are few, and the 
     pictures.push(name);
     return name === 'long.txt' ? null : { jpegBase64: 'UElDVFVSRQ==', bytes: 7, mime: 'image/jpeg' };
   };
-  const report = await lookOver({ roots: [docs], client, dir: state, now: NOW, platform: 'linux', deps: { pageImage } });
+  // A photo and a scanned PDF are looked at only after words were read from them (R-noah-letting-go-09).
+  const readWords = (path, name, options) => readExcerpt(path, name, /\.(pdf|jpg)$/.test(name) ? { ...options, platform: 'darwin', exec: async () => ({ stdout: '集まりの説明会のご案内 2019年4月5日 メンバー募集' }) } : options);
+  const report = await lookOver({ roots: [docs], client, dir: state, now: NOW, platform: 'linux', deps: { pageImage, readExcerpt: readWords } });
   const scan = asked.filter((entry) => entry.user.includes('置き場所: scan.pdf'));
   assert.equal(scan.length, 1, 'asked with a picture, so no second look');
   assert.deepEqual(scan[0].images, ['UElDVFVSRQ==']);
-  assert.equal(byName(report, 'scan.pdf').read.readable, true, 'a picture the model saw counts as read');
-  // An image file goes as a picture; the text recognizer is not run.
+  assert.equal(byName(report, 'scan.pdf').read.readable, true);
+  // An image file goes as a picture, together with the words read from it.
   assert.equal(byName(report, 'fieldtrip.jpg').read.method, 'picture');
   // Many words: no picture first; 迷う, so one second look with the picture and 3,000 characters.
   const long = asked.filter((entry) => entry.user.includes('置き場所: long.txt'));
@@ -141,18 +147,19 @@ void test('pictures: sent when the model can see and the words are few, and the 
   assert.deepEqual(pictures, []);
 });
 
-void test('the evaluation set: 40 made-up examples of every kind, and bench counts the numbers', async () => {
+void test('the evaluation set: 20 made-up examples of every kind, and bench counts the numbers', async () => {
   const data = await loadCases();
-  assert.equal(data.cases.length, 40);
-  assert.equal(new Set(data.cases.map((example) => example.id)).size, 40);
+  assert.equal(data.cases.length, 20);
+  assert.equal(new Set(data.cases.map((example) => example.id)).size, 20);
   const prefix = (name) => data.cases.filter((example) => example.id.startsWith(name)).length;
-  assert.deepEqual([prefix('circle-'), prefix('session-'), prefix('expired-'), prefix('manual-') + prefix('public-'), prefix('own-'), prefix('letter-'), prefix('lived-'), prefix('duty-'), prefix('event-'), prefix('marked-'), prefix('plan-'), prefix('empty-') + prefix('noise')], [4, 4, 4, 3, 5, 3, 3, 5, 3, 2, 2, 2]);
+  assert.deepEqual([prefix('group-not-') + prefix('session-'), prefix('expired-'), prefix('manual-') + prefix('public-'), prefix('own-') + prefix('group-joined'), prefix('letter-'), prefix('lived-'), prefix('duty-') + prefix('entrusted-'), prefix('event-'), prefix('marked-'), prefix('plan-'), prefix('noise')], [3, 2, 2, 4, 2, 1, 2, 1, 1, 1, 1]);
   assert.ok(data.cases.filter((example) => example.id.startsWith('plan-')).every((example) => example.card));
   // A fake model that lets go of everything: bench must count the wrong 手放す.
   const reckless = { spec: 'fake:reckless', ask: async () => JSON.stringify({ what: '物', evidence: '', q1: 'no', q2: 'not-taken', q3: 'no', q4: 'yes', q5: 'no', q6: 'yes', q8: 'discard', question: '' }) };
   let tick = 0;
   const result = await runBench({ data, client: reckless, clock: () => (tick += 500) });
-  assert.equal(result.cases, 40);
+  assert.equal(result.cases, 20);
+  assert.equal(result.asked, 19, 'the comparison is about the model, so nearly every example reaches it');
   assert.ok(result.letGoErrors > 0);
   assert.equal(result.passed, false);
   assert.equal(result.averageSeconds, 0.5);

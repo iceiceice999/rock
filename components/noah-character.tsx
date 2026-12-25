@@ -37,16 +37,18 @@ export function NoahDots({ sprite, fills = [], blink = [], className, label }: {
 }
 
 /** 係 1 人の、色の付いた札。motion は性格の動き。resting は、眠っている（冬眠・化石）時。 */
-export default function NoahCharacterTile({ character, motion = 'float', resting = false, size = 'row', delay = 0, label }: {
+export default function NoahCharacterTile({ character, motion = 'float', resting = false, size = 'row', delay = 0, label, agentId }: {
   character: NoahCharacter; motion?: NoahMotion; resting?: boolean;
   /** row = 横に並べる小さな札、page = 全画面の 1 枚、mini = 行の中の印。 */
   size?: 'row' | 'page' | 'mini'; delay?: number; label?: string;
+  /** Agent の姿として出す時の、Agent の番号（Eye で決めた姿を当てる印）。 */
+  agentId?: string;
 }) {
   // 種族の顔は、分野の色（character.colors）。ほかの顔は、今までどおり 8 組の色。
   const pop = noahPinColors(character.tone);
   const colors = character.colors ?? { ground: pop.bg1, color: pop.blueM };
   const style = { '--character-ground': colors.ground, '--character-color': colors.color, '--character-delay': `${delay}ms` } as CSSProperties;
-  return <span className={styles.tile} data-size={size} data-species={character.colors ? '' : undefined} data-resting={resting ? '' : undefined} style={style}>
+  return <span className={styles.tile} data-size={size} data-noah-agent-face={agentId} data-species={character.colors ? '' : undefined} data-resting={resting ? '' : undefined} style={style}>
     <NoahDots sprite={character.sprite} label={label} className={`${styles.art} ${resting ? '' : styles[motion]}`}
       blink={resting ? [] : character.eyes}
       fills={resting ? [{ points: character.eyes, className: styles.closed }] : motion === 'talk' ? [{ points: character.mouth, className: styles.mouth }] : []} />

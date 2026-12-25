@@ -132,6 +132,16 @@ export function noahLinkViaValue(handle: string) {
   return `u_${handle}`;
 }
 
+/**
+ * `via` の値が、リンクのページの印（`u_<名前>`）なら、名前を返す。試行の札・形の違う物・使えない名前は null。
+ * 作る側（noahLinkViaValue）が作る形だけを受ける（大文字・前後の空白は、作られないので受けない）。
+ */
+export function parseNoahLinkVia(value: unknown): string | null {
+  if (typeof value !== 'string' || !value.startsWith('u_')) return null;
+  const handle = value.slice(2);
+  return parseNoahLinkHandle(handle) === handle ? handle : null;
+}
+
 /** Noah の中の住所（`/` で始まり、`//` ではない）にだけ `via` を付ける。もうある時は置き換える。外の住所は、そのまま返す。 */
 export function noahLinkVia(href: string, handle: string) {
   if (!href.startsWith('/') || href.startsWith('//') || href.startsWith('/\\')) return href;

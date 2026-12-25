@@ -7,12 +7,14 @@
  *  - leftover: 動いているエージェントの道で、本人に残った手間（eveBirthCandidates）。
  *  - ledger: 負の台帳の行に、困っている人はいるのに、通った道が無い（evePainLedger）。
  *
- * 作り方は 2 つ。
+ * 進め方は 3 つ。人数の線を当てるのは、負の数や中身をみんなに見せる 2 つ目だけ。
+ *  - 確かめた型を使う（use-type）: 同じ粗い欄の型が棚にある頼み。1 人だけの頼みでも、慎重な負でも、作らずに型を使う。1 日の枠に数えない。
  *  - みんなの分（shared）: 同じ負を頼んだ人が 3 人以上で、慎重な負でない物。Eve は、負の印（言葉の並び）だけを材料に 1 つ作り、全員に届ける。
  *    本人の言葉は材料にしない（誰の言葉かがわからないように）。作者は Eve で、作者の分は「みんなの元」へ入る（evePayee）。
  *  - 本人の分（personal）: それ以外。Eve は、その本人が見て押した 1 文だけを材料に、本人のためだけに試運転まで作る。
  *
  * 決まり（agent-engineering-rules.md の 8 章を、そのまま守る）:
+ *  - 作る番は、その日にまだ 1 つも作っていない人が先。1 人がいくつ頼んでも、ほかの人の 1 つ目を後ろへ押し出さない。
  *  - 作る前に負の台帳を引く。通った道があれば作らず、それを使う（reuse）。
  *  - 試運転まで。外への送信はしない。費用は無料の枠の内側だけ（1 日の枠を超える物は次の日へ回す）。
  *  - できた物は 1 文で差し出し、使い始めるのは本人が「うん」と言った後だけ。
@@ -25,7 +27,7 @@ import { eveBirthCandidates, evePainLookup, type EveBirthCandidate, type EveLeft
 import { eveNeedCoarseFrom, eveNeedSpec, type EveNeedCoarseFrame, type EveNeedSpec } from './eve-need-spec.ts';
 import { NOAH_CARD_ROLES, type NoahCardRole } from './noah-need-concepts.ts';
 
-/** みんなの分として作るのに要る、別々の人の数（候補。変えるのは本人）。 */
+/** 負の数や中身をみんなに見せるのに要る、別々の人の数（候補。変えるのは本人）。確かめた型を次の人に使う事には当てない。 */
 export const EVE_SHARED_BUILD_MIN_PEOPLE = 3;
 /** 同じ負とみなす、言葉の重なり（lib/noah-need-signals.ts と同じ値）。 */
 export const EVE_NEED_OVERLAP = 0.5;
@@ -58,12 +60,13 @@ export type EveNeedRequest = {
 };
 
 export type EveBuildItem =
+  | { action: 'use-type'; kind: 'gap'; key: string; person: string; typeKey: string }
   | { action: 'reuse'; kind: 'ledger' | 'leftover'; key: string; people: number; routeKey: string }
   | { action: 'build-shared'; kind: 'gap' | 'ledger' | 'leftover'; key: string; people: number; signature: string[]; weight: number; frame?: EveNeedCoarseFrame | null }
   | { action: 'trial-personal'; kind: 'gap' | 'leftover'; key: string; person: string; brief: string; weight: number; frame?: EveNeedCoarseFrame | null };
 
 export type EveBuildPlan = {
-  /** 今日作る物（上限まで。みんなの分が先）。 */
+  /** 今日進める物（作らずに使う物は全部。作る物は上限まで、みんなの分が先）。 */
   today: EveBuildItem[];
   /** 枠を超えて、明日以降に回した物。 */
   later: EveBuildItem[];
@@ -118,6 +121,11 @@ function groupFrame(requests: readonly EveNeedRequest[], sensitive: boolean): Ev
   return sensitive ? { ...top.frame, domain: null, bucket: null } : top.frame;
 }
 
+/** 型の鍵（棚は lib/eve-need-types.ts）。時間帯は人ごとの違いなので入れない。種類が読めない負は、型にしない（null）。 */
+export function eveNeedTypeKey(coarse: EveNeedCoarseFrame | null | undefined): string | null {
+  return coarse?.kind ? [coarse.kind, coarse.stage ?? 'any', coarse.domain ?? 'any', coarse.period ?? 'any'].join('.') : null;
+}
+
 const jaccard = (a: readonly string[], b: readonly string[]) => {
   const left = new Set(a);
   const both = b.filter((term) => left.has(term)).length;
@@ -154,15 +162,19 @@ export function eveNeedGroups(requests: readonly EveNeedRequest[], now: number):
 /**
  * 次に作る物を決める。
  *  1. 負の台帳に通った道がある物は作らず、使う（reuse）。
- *  2. 3 人以上が頼んだ慎重でない負は、みんなの分（build-shared）。人数の多い順。
- *  3. 残りは本人の分（trial-personal）。1 人 1 日 EVE_NEED_PERSONAL_PER_DAY 個まで。本人が押して頼んだ物（新しい順）が先で、残った手間（分数 × 回数の大きい順）が後。
- *  4. 1 日の枠（無料の枠）を超えた物は later へ回す。
+ *  2. 確かめた型（typed）がある頼みは、人数にかかわらず、その型を使う（use-type）。
+ *  3. 3 人以上が頼んだ慎重でない負は、みんなの分（build-shared）。人数の多い順。
+ *  4. 残りは本人の分（trial-personal）。1 人 1 日 EVE_NEED_PERSONAL_PER_DAY 個まで。本人が押して頼んだ物（新しい順）が先で、残った手間（分数 × 回数の大きい順）が後。
+ *     そのどちらの中でも、その日にまだ 1 つも作っていない人の 1 つ目が先。
+ *  5. 1 日の枠（無料の枠）を超えた物は later へ回す。
  */
 export function eveNeedBuildPlan(input: {
   requests: readonly EveNeedRequest[];
   leftovers?: readonly EveLeftoverRecord[];
   leftoverDeclined?: readonly { material: string; at: number }[];
   ledger?: readonly EvePainRow[];
+  /** 棚にある確かめた型の鍵（eveNeedTypeKey）。渡さない時は、型が無い物として進める。 */
+  typed?: ReadonlySet<string>;
   now: number;
   dailyBuilds?: number;
 }): EveBuildPlan {
@@ -173,11 +185,19 @@ export function eveNeedBuildPlan(input: {
   for (const group of eveNeedGroups(input.requests, input.now)) {
     const people = group.requests.length;
     const key = group.signature.join(',');
+    const frameOf = (request: EveNeedRequest) => (request.frame ? (group.sensitive ? { ...request.frame, domain: null, bucket: null } : request.frame) : null);
+    const rest: EveNeedRequest[] = [];
+    for (const request of group.requests) {
+      const typeKey = eveNeedTypeKey(frameOf(request));
+      if (typeKey && input.typed?.has(typeKey)) items.push({ action: 'use-type', kind: 'gap', key, person: request.person, typeKey });
+      else rest.push(request);
+    }
+    if (!rest.length) continue;
     if (people >= EVE_SHARED_BUILD_MIN_PEOPLE && !group.sensitive) {
-      items.push({ action: 'build-shared', kind: 'gap', key, people, signature: group.signature, weight: people, frame: groupFrame(group.requests, false) });
+      items.push({ action: 'build-shared', kind: 'gap', key, people, signature: group.signature, weight: people, frame: groupFrame(rest, false) });
     } else {
-      for (const request of group.requests)
-        items.push({ action: 'trial-personal', kind: 'gap', key, person: request.person, brief: request.brief, weight: request.at, frame: request.frame ? (group.sensitive ? { ...request.frame, domain: null, bucket: null } : request.frame) : null });
+      for (const request of rest)
+        items.push({ action: 'trial-personal', kind: 'gap', key, person: request.person, brief: request.brief, weight: request.at, frame: frameOf(request) });
     }
   }
 
@@ -206,10 +226,14 @@ export function eveNeedBuildPlan(input: {
 
   // 本人が押して頼んだ負（gap）は、残った手間（leftover）より先に作る。同じ種類の中は weight の大きい順
   // （みんなの分は人数、本人が頼んだ物は新しい順、残った手間は分数 × 回数）。
-  const order = (item: EveBuildItem) => (item.action === 'reuse' ? 0 : item.action === 'build-shared' ? 1 : item.kind === 'gap' ? 2 : 3);
+  const order = (item: EveBuildItem) => (item.action === 'reuse' ? 0 : item.action === 'use-type' ? 1 : item.action === 'build-shared' ? 2 : item.kind === 'gap' ? 3 : 4);
   const weight = (item: EveBuildItem) => ('weight' in item ? item.weight : 0);
   const people = (item: EveBuildItem) => ('people' in item ? item.people : 0);
   items.sort((a, b) => order(a) - order(b) || weight(b) - weight(a) || people(b) - people(a) || a.key.localeCompare(b.key) || (('person' in a ? a.person : '').localeCompare('person' in b ? b.person : '')));
+  // その日にまだ 1 つも作っていない人の 1 つ目を、同じ種類の中で先にする（sort は、同じ順位の物の並びを変えない）。
+  const seen = new Set<string>(), second = new Set<EveBuildItem>();
+  for (const item of items) if (item.action === 'trial-personal') { if (seen.has(item.person)) second.add(item); else seen.add(item.person); }
+  items.sort((a, b) => order(a) - order(b) || Number(second.has(a)) - Number(second.has(b)));
 
   const limit = input.dailyBuilds ?? EVE_NEED_DAILY_BUILDS;
   const today: EveBuildItem[] = [];
@@ -217,7 +241,7 @@ export function eveNeedBuildPlan(input: {
   const perPerson = new Map<string, number>();
   let builds = 0;
   for (const item of items) {
-    if (item.action === 'reuse') { today.push(item); continue; }
+    if (item.action === 'reuse' || item.action === 'use-type') { today.push(item); continue; }
     const personCount = item.action === 'trial-personal' ? perPerson.get(item.person) ?? 0 : 0;
     if (builds >= limit || personCount >= EVE_NEED_PERSONAL_PER_DAY) { later.push(item); continue; }
     if (item.action === 'trial-personal') perPerson.set(item.person, personCount + 1);
@@ -257,7 +281,7 @@ const CHORE: EveNeedCoarseFrame = Object.freeze({ kind: 'time', stage: 'keep', d
 export function eveNeedPlanSpecs(plan: EveBuildPlan): { item: Extract<EveBuildItem, { action: 'build-shared' | 'trial-personal' }>; spec: EveNeedSpec }[] {
   const out: { item: Extract<EveBuildItem, { action: 'build-shared' | 'trial-personal' }>; spec: EveNeedSpec }[] = [];
   for (const item of plan.today) {
-    if (item.action === 'reuse') continue;
+    if (item.action === 'reuse' || item.action === 'use-type') continue;
     const coarse = item.kind === 'gap' ? item.frame ?? { ...CHORE, kind: null, stage: null } : CHORE;
     const signature = item.action === 'build-shared' ? item.signature : item.key.split(',');
     out.push({ item, spec: eveNeedSpec({ mode: item.action === 'build-shared' ? 'shared' : 'personal', coarse, signature, brief: item.action === 'trial-personal' ? item.brief : null }) });

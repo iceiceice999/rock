@@ -1,0 +1,18 @@
+.note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  box-sizing: border-box;
+  max-width: 1200px;
+  margin: 8px auto;
+  padding: 4px 16px;
+  border-block: 1px solid var(--noah-theme-border, #e2d9d0);
+  background: var(--noah-theme-panel, #fffaf5);
+  color: var(--noah-theme-text, #272422);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.note output { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.note a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; }
+.note button { min-width: 44px; min-height: 44px; border: 0; background: transparent; color: inherit; font-size: 20px; cursor: pointer; }

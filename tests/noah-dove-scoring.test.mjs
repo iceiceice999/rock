@@ -76,7 +76,7 @@ async function fixture(t, { scoring = true, models = eveCloudModels, posting = P
   const post = async (body, owner = OWNER) => { const r = await api(owner)(new Request('https://noah.test/api/noah/hands', { method: 'POST', headers: { Origin: 'https://noah.test', 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: await ownerScopeFor(owner) }, body: JSON.stringify({ agentId: AGENT, ...body }) })); return { status: r.status, body: await r.json() }; };
   /** Mac が受け取り、送った結果を返す。 */
   const macSends = async () => {
-    const d = await store.device(OWNER), { job } = await store.take(d, f.time()), { ref } = await store.report(d, job.callId, 'sent', f.time());
+    const d = await store.device(OWNER), { job } = await store.take(d, f.time(), async () => true), { ref } = await store.report(d, job.callId, 'sent', f.time());
     await noahHandDispatchSettled({ now: f.time, enqueue: f.engine.enqueue, harm: async () => {}, markSent: (r) => run.markSent(r.callId) }, ref, 'sent', { first: true, harm: true });
     return job.callId;
   };

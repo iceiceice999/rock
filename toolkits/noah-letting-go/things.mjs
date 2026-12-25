@@ -200,7 +200,7 @@ export function createThings({ dir = stateDirectory(), platform = process.platfo
   async function done({ thingId, done: mark }) {
     const row = await update(thingId, () => ({ done: mark === 'let-go' ? 'let-go' : 'kept' }));
     if (!row) return { status: 'unknown-thing', writes: 'none', message: 'そのメモは見つかりません。' };
-    return { status: 'marked', writes: 'note', thing: row, message: mark === 'let-go' ? `「${row.what}」を手放しました。役目を終えた物を、送ります。` : `「${row.what}」は、やめて残しました。` };
+    return { status: 'marked', writes: 'note', thing: row, message: mark === 'let-go' ? `「${row.what}」を手放しました。` : `「${row.what}」は、やめて残しました。` };
   }
 
   /** The notes, newest first (100 at most), with the small pictures while the reply stays small. */

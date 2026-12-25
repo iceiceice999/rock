@@ -41,7 +41,7 @@ MONTHLY='simulator-monthly-usd-8.88-v1'
 class GameConnectionsTLS(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory(prefix='gx00-three-device-tls-');self.addCleanup(self.temp.cleanup)
-        self.root=Path(self.temp.name).resolve();self.now=1789000000
+        self.root=Path(self.temp.name).resolve();self.now=getattr(self,'start_now',1789000000)
         self.runtimes={};self.clients={};self.authenticators={};self.transports={};self.counter=0
         self.server=self.thread=self.coordinator=self.router=None
         self.addCleanup(self.stop)

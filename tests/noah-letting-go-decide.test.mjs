@@ -51,14 +51,14 @@ void test('deciding: the person is stronger than the model, every decision is a 
   const lines = (await readFile(join(state, 'decisions.jsonl'), 'utf8')).trim().split('\n').map((line) => JSON.parse(line));
   assert.deepEqual(lines.map((line) => [line.name, line.decision, line.note]), [['piano.txt', 'let-go', 'ピアノはやめた'], ['thesis-notes.md', 'let-go', ''], ['thesis-notes.md', 'keep', '']]);
   assert.equal(lines[0].at, NOW.toISOString());
-  assert.equal(lines[1].what, '修士論文のメモ');
+  assert.equal(lines[1].what, '卒業論文のメモ');
   assert.equal((await stat(join(state, 'decisions.jsonl'))).mode & 0o777, 0o600);
   assert.deepEqual((await recentDecisions({ dir: state })).map((entry) => entry.decision), ['keep', 'let-go', 'let-go']);
 
-  // The person-let-go item moves like any 手放す, with its own words of farewell.
+  // The person-let-go item moves like any 手放す, with its own line.
   const moved = await moveToCandidates({ reportId: keepAgain.reportId, itemIds: [piano.id], dir: state, now: NOW });
   assert.equal(moved.status, 'moved');
-  assert.deepEqual(moved.farewell, ['あなたが手放すと決めた物 1 件。', '役目を終えた物を、送ります。']);
+  assert.deepEqual(moved.farewell, ['あなたが手放すと決めた物 1 件。']);
 });
 
 void test('the next look shows the person\'s decisions to the model as examples', async (t) => {
@@ -73,28 +73,30 @@ void test('the next look shows the person\'s decisions to the model as examples'
   assert.ok(after.every((text) => text.includes('本人が前に決めた例:\n「piano.txt」→ 手放す（ピアノはやめた）\n\nファイル:')));
 });
 
-void test('farewell: one line per kind that is there, and a last line', () => {
+void test('farewell: one plain line with the count per kind that is there', () => {
   const items = [
     { basis: 'not-taken' }, { basis: 'not-taken' }, { basis: 'expired' }, { basis: 'installer' }, { basis: 'reobtainable' }, { basis: 'duplicate' }, { basis: 'person-let-go' }, { basis: 'trace' },
   ];
   assert.deepEqual(record.farewellLines(items), [
-    '選ばなかった道の資料 2 件。あの時、選ぶための役目を果たしました。',
-    '過ぎた日の案内 1 件。その日まで、知らせる役目を果たしました。',
-    'また手に入る物 2 件。届ける役目は終わりました。',
-    '同じ物の写し 1 件。元の 1 つが残ります。',
+    '参加しなかった催しや、選ばなかった進路などの資料 2 件。',
+    'もう過ぎた日のための物 1 件。',
+    'また手に入る物 2 件。',
+    '同じ物の写し 1 件。',
     'あなたが手放すと決めた物 1 件。',
-    '役目を終えた物を、送ります。',
   ]);
   assert.deepEqual(record.farewellLines([{ basis: 'trace' }]), []);
 });
 
 void test('moves.json keeps the words of farewell', async (t) => {
-  const { docs, state, report } = await looked(t);
+  const { docs, state, report: first } = await looked(t);
+  // A copy is not let go for that alone (R-noah-letting-go-01); here the person lets it go.
+  const decided = await decide({ reportId: first.reportId, itemId: byName(first, 'fieldtrip copy.jpg').id, decision: 'let-go', dir: state, now: NOW });
+  const report = await loadReport(decided.reportId, { dir: state });
   const ids = report.items.filter((item) => item.category === CATEGORIES.letGo).map((item) => item.id);
   const moved = await moveToCandidates({ reportId: report.reportId, itemIds: ids, dir: state, now: NOW });
   const manifest = JSON.parse(await readFile(join(docs, record.CANDIDATE_DIR, moved.batch, 'moves.json'), 'utf8'));
   assert.deepEqual(manifest.farewell, record.farewellLines(manifest.entries));
-  assert.ok(manifest.farewell.includes('同じ物の写し 1 件。元の 1 つが残ります。'));
+  assert.ok(manifest.farewell.includes('あなたが手放すと決めた物 1 件。'));
 });
 
 void test('preview: a small picture only, never over 60,000 bytes', async (t) => {
@@ -141,6 +143,6 @@ void test('a batch moved back in full is no longer listed', async (t) => {
   const { docs, state, report } = await looked(t);
   const moved = await moveToCandidates({ reportId: report.reportId, itemIds: [byName(report, 'tennis.docx').id], dir: state, now: NOW });
   assert.equal((await listMoves({ roots: [docs], now: NOW })).batches.length, 1);
-  await restoreBatch({ root: docs, batch: moved.batch });
+  await restoreBatch({ root: docs, batch: moved.batch, dir: state });
   assert.equal((await listMoves({ roots: [docs], now: NOW })).batches.length, 0);
 });

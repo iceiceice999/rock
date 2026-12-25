@@ -4,6 +4,13 @@ import { readFileSync } from 'node:fs';
 import { entryPoint, inventory, plan } from '../scripts/amc-owners.mjs';
 import { loadDefinition, trackedFiles } from '../scripts/map.mjs';
 import { launchArgs } from '../scripts/amc-agent.mjs';
+import {
+  autoEligible,
+  findRepair,
+  neverAuto,
+  repairKindNames,
+} from '../scripts/amc-repair.mjs';
+import { safeChange } from '../scripts/amc-eve-patrol.mjs';
 
 const files = trackedFiles();
 const index = inventory(files);
@@ -217,4 +224,178 @@ await test('共用の移行ファイルと開発進捗は現担当へ。権限�
   );
   assert.ok(sensitive.every((task) => task.reviewerRoleId === 'DEV10'));
   assert.ok(sensitive.slice(-2).every((task) => task.roleId === 'DEV15'));
+});
+
+await test('触ってはいけないファイルは、どの種類の自動の直しの候補にも入らない', async () => {
+  const fenced = [
+    'lib/noah-wallet.ts',
+    'lib/noah-billing-plan.ts',
+    'components/checkout.tsx',
+    'docs/services/payments.md',
+    'lib/request-auth.ts',
+    'lib/owner-intent.ts',
+    'app/account/page.tsx',
+    'docs/noah/passkey.md',
+    'lib/noah-push.ts',
+    'lib/mail/send.ts',
+    'app/api/noah/tools/route.ts',
+    'lib/noah-broker.ts',
+    'db/schema.ts',
+    'drizzle/0083_noah_standing.sql',
+    'docs/noah/migration-notes.md',
+    'next.config.ts',
+    'lib/settings.ts',
+    'package.json',
+    '.github/workflows/ci.yml',
+    'docs/AGENTS.md',
+    'docs/evidence/a.md',
+    'archive/docs/a.md',
+    'docs/precedents/a.md',
+    'scripts/amc-repair.mjs',
+  ];
+  // どの種類でも直せる形の中身を渡しても、出ない。
+  const code =
+    "import { used, gone } from './m';\nexport function f() {\n  let n: number = 0;\n  return used(++n);\n}\n";
+  const prose = '[切](moved.md)\n';
+  const tracked = new Set([...fenced, 'docs/b/moved.md']);
+  const window = { first: 0, end: 99 };
+  for (const path of fenced) {
+    assert.ok(neverAuto(path), path);
+    const job = {
+      paths: [path],
+      owner: 'rock-a',
+      reviewer: 'rock-b',
+      reviewerRoleId: 'DEV11',
+    };
+    for (const text of [code, prose]) {
+      assert.equal(await safeChange(path, text, window), null, path);
+      for (const kind of repairKindNames) {
+        assert.equal(autoEligible(job, path, kind, text), false, path);
+        assert.equal(
+          await findRepair(job, path, text, window, tracked, [kind]),
+          null,
+          path,
+        );
+      }
+    }
+  }
+  // 名前が普通でも、中身が送信や設定に触れるコードは入らない。
+  for (const line of [
+    'void fetch(url);',
+    'navigator.sendBeacon(url);',
+    'const v = process.env.X;',
+    "'use server';",
+  ])
+    assert.ok(neverAuto('lib/compute.ts', line), line);
+  assert.equal(neverAuto('lib/compute.ts', code), null);
+  assert.equal(neverAuto('docs/noah/guide.md', prose), null);
+});
+
+// 検収（2026-12-25）で、名前の柵を抜けていた実在のファイル。
+const slipped = [
+  'lib/noah-forecast-prize-api.ts',
+  'lib/noah-forecast-prize.ts',
+  'lib/noah-resale.ts',
+  'lib/noah-agent-valuation.ts',
+  'lib/noah-cabin-api.ts',
+  'lib/noah-reward-lens.ts',
+  'lib/noah-device-pairing.ts',
+  'lib/noah-cloud-receipt.ts',
+  'lib/receipt-signature.ts',
+  'lib/rockstar-entitlement-issuer.ts',
+  'lib/noah-profile-store.ts',
+  'lib/noah-invites-server.ts',
+  'lib/noah-outbox-server.ts',
+  'lib/noah-x-likes-runner.ts',
+  'lib/noah-hands-executors.ts',
+  'lib/noah-registration-server.ts',
+];
+const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+
+await test('お金・本人確認・外への送信の実在のファイルは、どの種類の候補にも入らない', () => {
+  assert.equal(slipped.length, 16);
+  const job = (path) => ({
+    paths: [path],
+    owner: 'rock-a',
+    reviewer: 'rock-b',
+    reviewerRoleId: 'DEV11',
+  });
+  for (const path of slipped) {
+    assert.ok(files.includes(path), path);
+    assert.ok(neverAuto(path), path);
+    for (const kind of repairKindNames)
+      for (const text of ['', read(path)])
+        assert.equal(autoEligible(job(path), path, kind, text), false, path);
+  }
+  // 名前がどれだけ普通でも、許す場所の一覧に無ければ、どの種類でも入らない。
+  for (const path of [
+    'lib/compute.ts',
+    'lib/noah-i18n.ts',
+    'app/noah/page.tsx',
+    'components/helper.ts',
+    'services/a/b.tsx',
+    'codex/tasks/309-a.md',
+    'docs/structure/01-mii.md',
+    'docs/product-baseline.md',
+    'docs/evidence/a.md',
+    'docs/archive/a.md',
+    'docs/precedents/a.md',
+    'docs/noah/legal-questions.md',
+    'docs/noah/terms-compute-sharing.md',
+    'docs/preview-legal-notice.md',
+    'README.md',
+  ])
+    for (const kind of repairKindNames)
+      assert.equal(autoEligible(job(path), path, kind, ''), false, path);
+  // 許す場所の中でも、中身が本人確認・鍵・保存に触れれば入らない。
+  const screen = 'components/compute.tsx';
+  assert.equal(autoEligible(job(screen), screen, 'unused-import', ''), true);
+  for (const text of [
+    'await requestUser(request);',
+    'crypto.subtle.sign(a, b, c);',
+    'let db: D1Database;',
+  ])
+    assert.equal(autoEligible(job(screen), screen, 'unused-import', text), false);
+});
+
+await test('実際のリポジトリの候補は、全部、許す場所の一覧の中にある', () => {
+  const places = {
+    annotation: /^(?:components\/.+\.tsx|lib\/noah-i18n-[^/]+\.ts)$/,
+    'doc-link': /^docs\/(?!structure\/|evidence\/|precedents\/).+\.md$/,
+    'unused-import': /^(?:components\/.+\.tsx|lib\/noah-i18n-[^/]+\.ts)$/,
+  };
+  for (const kind of repairKindNames) {
+    const found = [...index.paths.values()]
+      .filter((row) => {
+        const job = { ...row, paths: [row.path] };
+        return (
+          autoEligible(job, row.path, kind, '') &&
+          autoEligible(job, row.path, kind, read(row.path))
+        );
+      })
+      .map((row) => row.path);
+    assert.ok(found.length > 0, kind);
+    for (const path of found) {
+      assert.match(path, places[kind], kind);
+      assert.ok(!slipped.includes(path), path);
+    }
+  }
+});
+
+await test('全件で、自動の直しの候補は担当と検収者が別で、保全・共有・migration・お金の担当を含まない', () => {
+  let count = 0;
+  for (const row of index.paths.values())
+    for (const kind of repairKindNames) {
+      if (!autoEligible({ ...row, paths: [row.path] }, row.path, kind, ''))
+        continue;
+      count++;
+      assert.equal(row.mode, 'assigned', row.path);
+      assert.notEqual(row.owner, row.reviewer, row.path);
+      assert.ok(!['DEV12', 'DEV14', 'DEV15', 'DEV16'].includes(row.roleId), row.path);
+      assert.doesNotMatch(
+        row.path,
+        /^(?:archive|docs\/evidence|drizzle|drizzle-main|db|\.github)\//,
+      );
+    }
+  assert.ok(count > 0);
 });

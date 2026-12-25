@@ -5,6 +5,8 @@ import * as chatProtocol from '../lib/eve-chat.ts';
 import * as local from '../lib/eve-chat-local.ts';
 import * as guidance from '../lib/noah-engineering-eve.ts';
 import * as intent from '../lib/owner-intent.ts';
+import { NOAH_HAND_LEDGER } from '../lib/noah-hands.ts';
+import { NOAH_LOCALES, noahTranslate } from '../lib/noah-i18n.ts';
 const scope = await intent.ownerScopeFor('eve-test');
 const plan = { name: '議事録', summary: '担当者のタスクを整理', input: 'メモ', outcome: 'タスク', acceptance: '担当者がある', steps: [{ agentId: null, role: '整理', output: '一覧' }] };
 function setup({ search, session, mcp, inventory, saved = [], failedSave = false, failedReply = false, confirm = false, replyPlan = plan, starter, locale, buildHome } = {}) {
@@ -469,4 +471,39 @@ void test('the work planner starts in Agent mode without sending and respects a 
   await resumed.page.flush();
   assert.equal(resumed.page.find('button', 'Agentモード')[0].props['aria-pressed'], false);
   assert.ok(resumed.ui.calls.every(c => c.method === 'GET'));
+});
+
+void test('設計が手を持つ時だけ「予定（まだ使えません）」の行が出る。並ぶのは台帳の予定の手だけ。文と名前は全部の言葉にある', async () => {
+  const planned = Object.values(NOAH_HAND_LEDGER).filter(hand => hand.status === 'planned').map(hand => hand.label);
+  const ready = Object.values(NOAH_HAND_LEDGER).filter(hand => hand.status === 'ready').map(hand => hand.label);
+  assert.ok(planned.length && ready.length);
+  const row = async (hands, locale) => {
+    const { page } = setup({ replyPlan: { ...plan, ...(hands ? { hands } : {}) }, locale });
+    await page.flush();
+    await page.change(page.find('textarea').find(node => node.props.id === 'eve-question'), '仕事を取ってきて');
+    await page.submit(page.find('form')[0]);
+    await page.flush();
+    return page.nodes().filter(node => node.props['data-eve-hands-planned'] !== undefined).map(node => page.text(node));
+  };
+  assert.deepEqual(await row(['earn.sources.read', 'earn.payment.readback'], 'ja'), ['予定（まだ使えません）: ' + planned.join('・')]);
+  assert.deepEqual(await row(undefined, 'ja'), []);
+  for (const locale of NOAH_LOCALES.filter(value => value !== 'ja')) {
+    const words = ['予定（まだ使えません）', ...planned].map(source => noahTranslate(locale, source));
+    words.forEach((word, i) => assert.notEqual(word, ['予定（まだ使えません）', ...planned][i], locale));
+    assert.deepEqual(await row(['earn.sources.read'], locale), [words[0] + ': ' + words.slice(1).join('・')], locale);
+  }
+});
+
+void test('相談の返答（設計案の無い物）は、渡した資料の出どころを付けた形で外へ出せる。設計案の返答には出さない（W-noah-deep-9）', async () => {
+  const said = (id, role, content, more = {}) => ({ id, role, content, ...more });
+  const saved = [{ ...local.newEveChat(scope), messages: [
+    said('1', 'user', 'これを短くして\n甲の話 https://example.org/a'), said('2', 'assistant', '甲の話の短い文。https://made-up.example/x'),
+    said('3', 'user', '設計にして'), said('4', 'assistant', '案を作りました。', { plan }),
+  ] }];
+  const { page, ui } = setup({ saved, search: '?eveChat=' + saved[0].id });
+  await page.flush();
+  assert.equal(page.find('summary', 'この文を外へ出す').length, 1);
+  assert.match(page.text(), /甲の話の短い文。[\s\S]*出どころ: 甲の話／example\.org https:\/\/example\.org\/a/u);
+  assert.match(page.text(), /渡した資料に無い URL を 1 件/u);
+  assert.ok(ui.calls.every((call) => call.method === 'GET'));
 });

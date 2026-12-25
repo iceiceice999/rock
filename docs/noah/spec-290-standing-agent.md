@@ -46,7 +46,12 @@
 | `leaseStuckMs` | 15 分 | 実行の結果を待つ限り |
 | `missingGraceMs` | 5 分 | 始めた直後に「仕事が見つからない」と返っても、待つ限り（クラウドの入口が自分で結果不明にする 240 秒より長い） |
 | `reportJsonBytes` | 24000 | 知らせ（`report`）の `{ title, body }` の大きさ。越える分は、本文の後ろを切る |
-| `timersPerTick`・`startsPerTick`・`settlesPerTick`・`dispatchPerTick` | 100・3・20・50 | 1 回の合図で扱う数 |
+| `timersPerTick`・`dispatchPerTick` | 100・50 | 1 回の合図で扱う数 |
+| `startsPerTick`〜`startsPerTickMax` | 3〜30（候補） | 1 回の合図で始める数。待っている人 10 人ごとに 1 つ増やす（2026-12-25。W-noah-standing-2） |
+| `settlesPerTickMax` | 100（候補） | 1 回の合図で見る、実行中の仕事の数の上限 |
+| `tickMs` | 20 秒（候補） | 1 回の合図に使う時間の上限。超えたら、残りは次の合図へ回す |
+| `scheduleSpreadMs` | 10 分（候補） | 予定の時刻を後ろへずらす幅の上限。Agent の id から決め、毎回同じ |
+| `closedCheckMs` | 10 分（候補） | 閉じても続く人かを、確かめ直す間隔 |
 | `followUps`・`followUpMinMinutes`・`followUpMaxMinutes` | 3・60・43200 | Agent が自分で置く予定 |
 | `askTtlMs`・`askChoices` | 72 時間・4 | 聞いた事の期限と、選択肢の数 |
 | `failuresToPause` | 3 | 続けて失敗したら止める数 |
@@ -355,6 +360,7 @@ type StartOutcome =
 ### 5.3 実行を始める（`startRuns(scope)`）
 
 1. 候補: `state = 'on'` で、実行中の印が無く、`status = 'pending' AND not_before <= now` の出来事がある Agent。いちばん古い出来事の順。全員の合図の時は、候補を 50 件まで読み、`closedRuns(owner)` が真の本人の物だけを、`startsPerTick` 件まで始める（`closedRuns` は、1 回の合図の中で、本人ごとに 1 回だけ読む。無料の人の待ちが前に並んでいても、有料の人が後回しにならないようにする）。本人 1 人の時（画面からの「進めて」）は、`closedRuns` を見ないで、その本人の候補を `startsPerTick` 件まで始める。
+   - 2026-12-25 に変えた（W-noah-standing-1）: 全員の合図は、`closed_ok = 1` の人だけを候補に読む（本人 1 人につき 1 つ。最後に動いた時刻も見て、一度動いた人は後ろへ並ぶ）。`closed_ok` は、始める時・画面を開いた時・10 分ごとに `closedRuns(owner)` の答えで書き直し、始める直前にもう一度確かめる。
 2. 今日（UTC）の回数が `daily_runs` に達している時: その Agent の `pending` の `schedule` を `skipped`（理由 `daily-cap`）にする。ほかの出来事は `not_before` を次の UTC 0 時にする。知らせ `quota` を 1 日 1 回。始めない。
 3. Agent の記録を読む（`deps.agents.get`）。無ければ `attention`（理由 `agent-missing`）。`revision` が `agent_revision` と違えば `attention`（理由 `version`）。
 4. `deps.runtime.inspect`。`connected` が偽か、`connectionId` が行の `connection_id` と違えば `attention`（理由 `connection`）。`digest` が `profile_digest` と違えば `attention`（理由 `version`）。`attention` にした時は、知らせ（`code` は `attention:<理由>`）を出し、出来事は `pending` のまま残す。
@@ -384,7 +390,7 @@ type StartOutcome =
 
 ### 5.4 受ける（`settleRuns(scope)`）
 
-実行中の印がある Agent を、`running_since` の古い順に `settlesPerTick` 件まで見る。`deps.runtime.poll` で状態を読む。
+実行中の印がある Agent を、最後に見た時刻 `polled_at` の古い順に、`settlesPerTickMax` 件まで、時間が残っている間だけ見る（2026-12-25）。`deps.runtime.poll` で状態を読む。
 
 | 状態 | する事 |
 | --- | --- |
@@ -541,7 +547,7 @@ workMark?: { standing: true };
 置く所: `components/noah-cloud-agent.tsx` の、つながっている時の `<form>` のすぐ下。今 `{!personal && !consultation && <NoahSchedules … />}` がある所に、`{personal && <NoahStanding personalAgentId={…} connectionId={…} prompt={prompt} blocked={…} />}` を足す。
 
 - **まだ任せていない時**: 見出し「続けて任せる」。説明は、`closedRuns` が真なら「閉じても続きます。」、偽なら「Noah を開いている間だけ進みます。閉じている間の分は、次に開いた時に 1 回にまとめます。」。入力は、毎回の依頼（上の入力欄の文を、初めの値にする）、最初の時刻、くり返し（1 回だけ・1 時間ごと・毎日・毎週）、1 日の上限（回）、いつまで（止めるまで・日付を決める）。確かめの印「依頼・間隔・上限を確かめました。」を入れると、「始める」が押せる。
-- **任せている時**: 「続けています。次は {時刻}。今日 {n}／{上限} 回」。ボタンは「今すぐ動かす」「止める」。止まっている時は「止めています」と理由（8.4）、「再開する」「やめる」。確かめが要る時は「確かめが要ります」と理由、「再開する」。
+- **任せている時**: 「続けています。次は {時刻} ごろ。今日 {n}／{上限} 回」。ボタンは「今すぐ動かす」「止める」。止まっている時は「止めています」と理由（8.4）、「再開する」「やめる」。確かめが要る時は「確かめが要ります」と理由、「再開する」。
 - **知らせ**: その Agent の新しい 5 件。`ask` は、質問と、選択肢のボタン（選択肢が無い時は入力欄）と「答える」。`report` は、題名と本文。開いた時に `read` を送る。
 - **Agent が覚えている事**（`<details>`。開いた時に `?memory=1` で読む）: 本人の決まり（入力欄と「保存する」）、進み具合、本人についての覚え書き（「覚えてよい」「消す」）、前の回の成果、もう伝えた事。1 件ずつ「消す」。「全部消す」。
 - Agent が置いた予定があれば、「あとで確かめる: {時刻} {理由}」と「取り消す」。
@@ -579,6 +585,7 @@ workMark?: { standing: true };
 | `quota` | 今日の枠を使い切りました。明日続きます。 |
 | `unknown-run` | 1 回、結果を確かめられませんでした。送り直していません。「今すぐ動かす」で動かせます。 |
 | `ask-expired` | 答えが無かったので、質問を取り消しました。 |
+| `expired` | 待っていた仕事が 24 時間のうちに始まらなかったので、取り消しました。「今すぐ動かす」で動かせます。 |
 | `too-large` | 設計と記憶が長すぎて、動かせませんでした。本人の決まりを短くしてください。 |
 
 ## 9. 試験

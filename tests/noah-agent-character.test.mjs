@@ -6,6 +6,7 @@ import {
   NOAH_CHARACTER_MOTIFS, NOAH_CHARACTER_OWN_MOTIF_EVERY, NOAH_CHARACTER_PROPS, NOAH_CHARACTER_RESERVED,
   inheritNoahAgentCharacter, noahAgentCharacter, noahAgentCharacterLabel, noahAgentCharacterPrompt,
 } from '../lib/noah-agent-character.ts';
+import * as characterModule from '../lib/noah-agent-character.ts';
 import { NOAH_PIN_TOPICS, noahPinTopic } from '../lib/noah-pins.ts';
 
 const TOPICS = [...NOAH_PIN_TOPICS.map((topic) => topic.id), 'other'];
@@ -202,5 +203,19 @@ void test('8 体に 1 体は、親のかたちを受け継がない。かたち�
   for (let at = 0; at < 60; at++) {
     const child = inheritNoahAgentCharacter({ id: `clash-${at}`, name: 'x', topic: 'money' }, [calculator, carrier]);
     assert.ok(child.prop.id !== child.motif.id, child.signature);
+  }
+});
+
+// ---- 姿（頭の形・目・持ち物） ----
+void test('姿は、キャラクターの属性から 1 つの関数で決まり、同じ Agent なら何回呼んでも同じ', () => {
+  const { NOAH_AGENT_LOOK_EYES, NOAH_AGENT_LOOK_HEADS, NOAH_AGENT_LOOK_ITEMS, noahAgentCharacterLook, noahAgentLook } = characterModule;
+  for (const topic of TOPICS) {
+    for (let n = 0; n < 100; n++) {
+      const input = { id: `look-${n}`, name: 'x', topic }, character = noahAgentCharacter(input), look = noahAgentLook(input);
+      assert.deepEqual(look, noahAgentLook({ ...input }));
+      assert.deepEqual(look, noahAgentCharacterLook(character));
+      assert.deepEqual([look.base, look.hex, look.head], [character.motif.kind, character.color.hex, character.build.id]);
+      assert.ok(NOAH_AGENT_LOOK_HEADS.includes(look.head) && NOAH_AGENT_LOOK_EYES.includes(look.eyes) && NOAH_AGENT_LOOK_ITEMS.includes(look.item));
+    }
   }
 });
