@@ -94,7 +94,7 @@ export function EveTrial({owner, plan, disabled, selected, onSelect, onDraft, on
     active.current=controller;onPending?.(true);
     const signal=controller.signal;
     if(!resume) {setRows([]);onReview(false);}
-    // 使った計算の記録は、全部が終わった後に知らせる（途中で親の画面を描き直さない）。結果の文が届いた分は、計算を使ったので、必ず知らせる。
+    // 使った計算の記録は、全部が終わった後に知らせる（途中で親の画面を描き直さない）。結果の文が届いた分は、計算を使ったので、比較の途中で閉じた時も必ず知らせる。
     const used:(EveUsageRow|null)[]=[];
     try {
       for(const model of models) {
@@ -115,8 +115,10 @@ export function EveTrial({owner, plan, disabled, selected, onSelect, onDraft, on
           if(jobId || error.includes('利用者が変わり')) break;
         }
       }
-    }finally{active.current=null;if(!signal.aborted){setPending('');onPending?.(false);}}
-    for(const row of used) onUsage?.(row);
+    }finally{
+      active.current=null;if(!signal.aborted){setPending('');onPending?.(false);}
+      for(const row of used) onUsage?.(row);
+    }
   }
   return <div className={styles.trial}>
     <strong>{t('試運転')} · {plan.name}</strong>

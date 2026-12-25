@@ -15,7 +15,7 @@ import { ENGINE_BASIS_TEXT, ENGINE_OWNER_TEXT, ENGINE_REASON_SOURCE, ENGINE_REAS
 import { EVE_STEP_CANDIDATE_TEXT, EVE_STEP_TOGETHER_TEXT, chooseStepEngine, eveModelCompute, evePlanStepEngines, evePlanStepOperation, evePlanStepWork, eveWebRoleReason, eveWebStepCandidates } from '../lib/eve-step-engine.ts';
 import { ENGINE_CANDIDATES_MAX, assignEngine, chooseEngineWithReason, validateStepProfile } from '../lib/eve-engine-router.ts';
 import { LEGACY_PIXEL_PROFILE } from '../lib/rockstar-device-profile.ts';
-import { EVE_USAGE_ROWS_MAX, EVE_USAGE_TEXTS, eveBuildUsage, eveDesignTurnUsage, eveDesignUsage, eveDesignUsageRows, eveLargestModel, eveRunUsage, eveUsageAdd, eveUsageLine, eveUsageRow, eveUsageRows } from '../lib/eve-design-usage.ts';
+import { EVE_USAGE_IDS_MAX, EVE_USAGE_ROWS_MAX, EVE_USAGE_TEXTS, eveBuildUsage, eveDesignTurnUsage, eveDesignUsage, eveDesignUsageRows, eveLargestModel, eveRunUsage, eveUsageAdd, eveUsageLine, eveUsageRow, eveUsageRows } from '../lib/eve-design-usage.ts';
 import { eveCloudBuildModels, eveCloudModels, eveLocalBuildModels, eveManualModel, evePersonalPlan } from '../lib/eve-personal-build.ts';
 import { NOAH_CLOUD_MODEL, NOAH_CLOUD_QWEN_MODEL, NOAH_CLOUD_REASONING_MODEL, noahCloudNeurons } from '../lib/noah-cloud-contract.ts';
 import { isNoahUnfilteredModelName } from '../lib/noah-model-catalog.mjs';
@@ -498,6 +498,34 @@ void test('記録は数だけで、同じ番号を2回・同時に足しても1�
   assert.equal(eveDesignUsage(many).counted, many.length);
 });
 
+void test('40行を超えて足し合わせた後も、同じ番号をもう一度足して2重に数えない。覚える番号の数にも上限がある', () => {
+  const call = index => eveUsageRow('run:' + index, 'run', index % 2 ? small : large, 1000, 400);
+  const chars = rows => rows.reduce((sum, row) => sum + row.inChars + row.outChars, 0);
+  let rows = [];
+  const total = EVE_USAGE_ROWS_MAX + 1;
+  for (let index = 0; index < total; index++) rows = eveUsageAdd(rows, call(index));
+  assert.equal(rows.length, 2);
+  assert.equal(chars(rows), total * 1400);
+  // 足し合わせた中にある番号は、どれをもう一度足しても増えない。保存して読み直した後も同じ。
+  const saved = structuredClone(rows);
+  for (const index of [0, 1, total - 1]) assert.deepEqual(eveUsageAdd(saved, call(index)), rows);
+  assert.deepEqual(eveUsageRows([call(3), ...saved]), rows);
+  // 新しい番号は、足した分だけ増える。もう一度足し合わせても、前の番号を覚えている。
+  for (let index = total; index < total * 3; index++) rows = eveUsageAdd(eveUsageAdd(rows, call(index)), call(index));
+  assert.equal(chars(rows), total * 3 * 1400);
+  assert.equal(chars(eveUsageAdd(rows, call(0))), total * 3 * 1400);
+  // 記録は番号と数だけ。壊れた番号の並びは読まない。足し合わせていない行に付いた番号の並びは信じない。
+  assert.ok(rows.filter(row => row.ids).every(row => row.ids.every(id => /^run:\d+$/.test(id))));
+  const [broken] = eveUsageRows([{ ...saved[0], ids: [7, null, '', 'run:0'] }]);
+  assert.deepEqual(broken.ids, ['run:0']);
+  assert.deepEqual(eveUsageRows([{ ...call(1), ids: ['run:9'] }, call(9)]).length, 2);
+  // 覚える番号は上限まで。
+  const [capped] = eveUsageRows([{ ...saved[0], ids: Array.from({ length: EVE_USAGE_IDS_MAX + 50 }, (_, index) => 'old:' + index) }]);
+  assert.equal(capped.ids.length, EVE_USAGE_IDS_MAX);
+  // 画面の計算には、番号の並びを渡さない。
+  assert.ok(eveDesignUsageRows([{ id: 'a', role: 'assistant', plan: { name: 'A' }, usage: saved }], 'a').every(row => !('ids' in row)));
+});
+
 void test('その設計案の記録は、前の設計案より後の返事の分だけを足す', () => {
   const r = (id, stage = 'design') => eveUsageRow(id, stage, small, 100, 50);
   const messages = [
@@ -667,6 +695,28 @@ void test('設計の画面: 試運転の分は実行の記録として1回だけ
   await failed.page.click('接続して試す');
   await failed.page.flush();
   assert.deepEqual(failed.usage().map(row => row.stage), ['design']);
+});
+
+void test('試運転: 比較の途中で閉じても、終わっていた1つ目の使った計算は知らせる', async () => {
+  const used = [], starts = [];
+  const props = { owner: scope, plan, onSelect() {}, onReview() {}, onDraft() {}, onPending() {}, onUsage: row => used.push(row) };
+  let page;
+  const ui = screen({ modules: { '@/lib/owner-intent': intent }, fetch({ body }) {
+    if (body.action === 'connect') return { body: { ownerScope: scope, connection: { id: 'link', state: 'connected' } } };
+    starts.push(body.trialModel);
+    if (starts.length === 2) {
+      // 2 つ目が動いている間に閉じる（部品の片づけが動き、通信が切れる）。
+      props.onPending = () => {};
+      page.render();
+      throw new DOMException('閉じた', 'AbortError');
+    }
+    return { body: { ownerScope: scope, job: { id: body.jobId, state: 'returned', result: { text: '一覧' } } } };
+  } });
+  page = ui.mount('components/eve-studio.tsx#EveTrial', props);
+  await page.flush();
+  await page.click('20Bと120Bを比較');
+  assert.deepEqual(starts, [small, large]);
+  assert.deepEqual(used.map(row => [row.stage, row.model, row.outChars]), [['run', small, 2]]);
 });
 
 void test('設計の画面: ビルドの分は、画面を移る前に1回だけ記録する', async () => {

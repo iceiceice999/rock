@@ -17,9 +17,14 @@ export type EveUsageRow = {
   id: string; stage: EveWebRole; model: string; inChars: number; outChars: number;
   /** 手順づくりで、本人がモデルを指定した時だけ true。無い時は自動で、クラウドが先にモデルごとに例題を試した分が、この行に入っていない。 */
   named?: true;
+  /** 足し合わせた行だけが持つ、中に入っている呼び出しの番号。足し合わせた後に同じ番号が来ても、2 重に数えないため。 */
+  ids?: string[];
 };
 /** 設計 1 つに残す記録の数の上限（候補）。超えたら、工程とモデルが同じ行を 1 行に足し合わせる（数を落とさない）。 */
 export const EVE_USAGE_ROWS_MAX = 40;
+/** 足し合わせた行 1 つが覚える番号の数の上限（候補）。超えたら、古い順に忘れる（保存の大きさを抑える）。 */
+export const EVE_USAGE_IDS_MAX = 1000;
+const SUM = 'sum:';
 
 const isCount = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0;
 const isName = (value: unknown, max: number): value is string => typeof value === 'string' && value.length > 0 && value.length <= max;
@@ -33,23 +38,28 @@ export function eveUsageRow(id: unknown, stage: unknown, model: unknown, inChars
 /** 保存した記録を読む。形の合う行だけを返す（壊れた保存で、画面を落とさない）。 */
 export function eveUsageRows(value: unknown): EveUsageRow[] {
   if (!Array.isArray(value)) return [];
-  const seen = new Set<string>();
-  return value.flatMap(item => {
-    const row = item && typeof item === 'object' ? eveUsageRow(item.id, item.stage, item.model, item.inChars, item.outChars, item.named) : null;
+  const idsOf = (item: { id?: unknown; ids?: unknown }) => typeof item.id === 'string' && item.id.startsWith(SUM) && Array.isArray(item.ids)
+    ? item.ids.filter((id): id is string => isName(id, 300)).slice(-EVE_USAGE_IDS_MAX) : [];
+  const items = value.filter(item => item && typeof item === 'object');
+  // 足し合わせた行の中にもう入っている番号の行は、数えない。
+  const seen = new Set<string>(items.flatMap(idsOf));
+  return items.flatMap(item => {
+    const row = eveUsageRow(item.id, item.stage, item.model, item.inChars, item.outChars, item.named), ids = idsOf(item);
     if (!row || seen.has(row.id)) return [];
     seen.add(row.id);
-    return [row];
+    return [ids.length ? { ...row, ids } : row];
   });
 }
-const SUM = 'sum:';
+/** その行に入っている呼び出しの番号。 */
+const callsOf = (row: EveUsageRow) => row.id.startsWith(SUM) ? row.ids ?? [] : [row.id];
 /** 工程とモデル（と、本人の指定の印）が同じ行を、1 行に足し合わせる。足した数が大きすぎる時は、その行を足さずに残す。 */
 function compact(rows: EveUsageRow[]): EveUsageRow[] {
   const sums = new Map<string, EveUsageRow>(), kept: EveUsageRow[] = [];
   for (const row of rows) {
     const key = SUM + row.stage + ':' + row.model + (row.named ? ':named' : ''), old = sums.get(key);
-    if (!old) { sums.set(key, { ...row, id: key }); continue; }
+    if (!old) { sums.set(key, { ...row, id: key, ids: callsOf(row) }); continue; }
     const inChars = old.inChars + row.inChars, outChars = old.outChars + row.outChars;
-    if (isCount(inChars) && isCount(outChars)) sums.set(key, { ...old, inChars, outChars });
+    if (isCount(inChars) && isCount(outChars)) sums.set(key, { ...old, inChars, outChars, ids: [...callsOf(old), ...callsOf(row)].slice(-EVE_USAGE_IDS_MAX) });
     else kept.push(row);
   }
   return [...sums.values(), ...kept];
@@ -57,7 +67,7 @@ function compact(rows: EveUsageRow[]): EveUsageRow[] {
 /** 記録を 1 行足す。同じ id の行がもうあれば、足さない（同じ呼び出しを 2 回・同時に記録しても、1 回分）。 */
 export function eveUsageAdd(rows: unknown, row: EveUsageRow | null): EveUsageRow[] {
   const list = eveUsageRows(rows);
-  if (!row || row.id.startsWith(SUM) || list.some(old => old.id === row.id)) return list;
+  if (!row || row.id.startsWith(SUM) || list.some(old => old.id === row.id || callsOf(old).includes(row.id))) return list;
   const next = [...list, row];
   return next.length <= EVE_USAGE_ROWS_MAX ? next : compact(next);
 }
@@ -125,7 +135,7 @@ export function eveDesignUsageRows(messages: unknown, designId: string): EveUsag
     if (index < at && message?.plan) break;
     if (message?.role !== 'assistant') continue;
     // 足し合わせた行の番号は、返事が違っても同じになる。返事の位置を頭に付けて、別の行として数える。
-    for (const row of eveUsageRows(message.usage)) rows.push({ ...row, id: String(index) + '/' + row.id });
+    for (const { ids: _calls, ...row } of eveUsageRows(message.usage)) rows.push({ ...row, id: String(index) + '/' + row.id });
   }
   return rows;
 }
