@@ -1,17 +1,16 @@
 'use client';
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { NOAH_PIN_TOPIC_LABELS, noahCardOrigin } from '@/lib/noah-pins';
 import { noahCardHref } from '@/lib/noah-project-view';
 import { noahReadyDetailHref } from '@/lib/noah-ready-view';
-import { NOAH_COMPANION_SLOT } from '@/lib/noah-worn-character';
+import { noahWalkingLook } from '@/lib/noah-worn-character';
 import type { NoahAgentCard } from '@/lib/noah-agent-cards';
 import { useNoahEra } from './noah-era';
 import { useNoahLocale } from './noah-locale';
 import { useNoahIdle } from './use-noah-idle';
-import { noahWornImageFailed, useNoahWorn } from './use-noah-worn';
+import { useNoahWorn } from './use-noah-worn';
 import settingStyles from './noah-interaction.module.css';
 import styles from './noah-home-mascots.module.css';
 import pinStyles from './noah-pins.module.css';
@@ -92,8 +91,8 @@ export default function NoahHomeMascots({ eraParam, cards, loading, error, loadi
   const allowed = useSyncExternalStore(subscribe, enabled, () => true);
   const reduceMotion = useSyncExternalStore(watchReduced, reduced, () => true);
   const idle = useNoahIdle();
-  // 相棒に着せた姿があれば、歩く白虎も同じ姿にする（歩く数は増やさない。R-noah-character-02・09）。
-  const worn = useNoahWorn()?.worn[NOAH_COMPANION_SLOT];
+  // 相棒に着せた姿に歩く絵があれば、シルバの代わりに歩く。無ければシルバのまま。Eve と、歩く数は変えない（R-noah-character-02・09）。
+  const walking = noahWalkingLook(useNoahWorn());
   const layer = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
@@ -123,9 +122,8 @@ export default function NoahHomeMascots({ eraParam, cards, loading, error, loadi
           dialog.current?.showModal();
           setOpen(true);
         }}>
-        <span className={styles.sprite} data-noah-mascot-art="" aria-hidden="true" style={worn ? { backgroundImage: 'none' } : undefined}>
-          {worn && <Image unoptimized alt="" src={worn.image} width={80} height={80} className={styles.worn} onError={() => noahWornImageFailed(worn.image)}/>}
-        </span><span className={styles.name}>{t('シルバ')}</span>
+        <span className={styles.sprite} data-noah-mascot-art="" aria-hidden="true"
+          data-noah-walking={walking?.id} style={walking ? { backgroundImage: `url(${walking.sheet})` } : undefined} /><span className={styles.name}>{t('シルバ')}</span>
       </button>
       <Link href="/noah/engineering" prefetch={false} className={`${styles.character} ${styles.eve}`} data-noah-mascot="eve" data-noah-guide="eve" aria-label={t('Eve を開く')}>
         <span className={styles.sprite} data-noah-mascot-art="" aria-hidden="true" /><span className={styles.name}>Eve</span>

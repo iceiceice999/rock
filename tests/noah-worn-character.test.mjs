@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { agentCharacterId, noahCharacter } from '../lib/noah-companion.ts';
 import { NOAH_MESSAGES } from '../lib/noah-i18n.ts';
-import { NOAH_COMPANION_SLOT, noahAgentSlot, noahWornCharacter, readNoahWorn } from '../lib/noah-worn-character.ts';
+import { NOAH_COMPANION_SLOT, noahAgentSlot, noahWalkingLook, noahWalkSheet, noahWornCharacter, readNoahWorn } from '../lib/noah-worn-character.ts';
 import { screen } from './fixtures/noah/screen.mjs';
 
 const source = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -30,6 +30,20 @@ void test('worn first, then the assigned character of the Agent, then the compan
   // 相棒に着せても、Agent は変わらない。1 つの Agent に着せても、ほかの Agent は変わらない。
   assert.deepEqual(at(noahAgentSlot(AGENT), { [NOAH_COMPANION_SLOT]: first }), agent);
   assert.equal(at(noahAgentSlot(OTHER), worn).image, assigned(agentCharacterId(OTHER)));
+});
+
+void test('what the operator decided comes after the own look and before the assigned character, for Agents only', () => {
+  const own = readNoahWorn(answer({ [slot]: first })), decided = { [slot]: second, [NOAH_COMPANION_SLOT]: second };
+  assert.equal(noahWornCharacter(slot, own, 'mugi', decided).image, first.image, 'the own look wins');
+  // 着せた本人でない人（着せた物が無い・読めない）には、運営者が決めた物が出る。本人の着せた姿は出ない。
+  for (const other of [null, readNoahWorn(answer())]) {
+    assert.deepEqual(noahWornCharacter(slot, other, 'mugi', decided), { name: second.name, image: second.image, holder: 'avokado', worn: false, characterId: null });
+    assert.equal(noahWornCharacter(slot, other, 'mugi').image, assigned(agentId), 'nothing decided: the assigned character');
+    assert.equal(noahWornCharacter(NOAH_COMPANION_SLOT, other, 'mugi', decided).image, assigned('mugi'), 'the companion is chosen by the person');
+  }
+  for (const broken of [{}, { [slot]: null }, { [slot]: { ...second, image: 'https://evil.test/a.webp' } }]) {
+    assert.equal(noahWornCharacter(slot, null, 'mugi', broken).image, assigned(agentId));
+  }
 });
 
 void test('every character in the catalog can be worn', () => {
@@ -119,15 +133,49 @@ void test('nothing is read before the browser is ready, or for a picture without
   assert.deepEqual([early.reads(), plain.reads(), images(page)], [0, 0, [assigned('mugi')]]);
 });
 
-void test('the walking companion wears the same picture, and the number of walkers stays two', async () => {
-  for (const [worn, expected] of [[{}, []], [{ companion: first }, [first.image]], [{ [slot]: first }, []]]) {
-    const { ui } = tab({ body: answer(worn) });
-    const home = ui.mount('components/noah-home-mascots.tsx', { eraParam: null, cards: [], loading: false, loadingMore: false });
-    await home.tick(1500);
-    await home.flush();
-    assert.deepEqual(images(home), expected);
-    assert.equal(home.nodes().filter((node) => node.props['data-noah-mascot']).length, 2);
+/** ホームを開いて、歩く物の名前・歩く白虎の絵・Eve の絵を読む。 */
+async function walkers(reply, modules) {
+  const { ui } = tab(reply, modules ? { modules } : {});
+  const home = ui.mount('components/noah-home-mascots.tsx', { eraParam: null, cards: [], loading: false, loadingMore: false });
+  await home.tick(1500);
+  await home.flush();
+  const art = home.nodes().filter((node) => 'data-noah-mascot-art' in node.props);
+  return {
+    names: home.nodes().map((node) => node.props['data-noah-mascot']).filter(Boolean),
+    look: art[0].props['data-noah-walking'], picture: art[0].props.style?.backgroundImage, eve: art[1].props.style, images: images(home),
+  };
+}
+const SILVA = { names: ['byakko', 'eve'], look: undefined, picture: undefined, eve: undefined, images: [] };
+
+void test('a worn character with walking art walks in place of Silva, Eve stays, and taking it off brings Silva back', async () => {
+  const pixel = look(catalog.find((character) => character.id === 'byakko-01-pixel'));
+  const dressed = { ...SILVA, look: pixel.id, picture: `url(${noahWalkSheet(pixel.id)})` };
+  assert.deepEqual(await walkers({ body: answer({ companion: pixel }) }), dressed);
+  assert.deepEqual(await walkers({ body: answer() }), SILVA);
+  // 閉じた設定・サインインしていない時も、今と同じシルバ。
+  for (const reply of [{ status: 404, body: {} }, { status: 401, body: {} }, { body: { open: false } }]) assert.deepEqual(await walkers(reply), SILVA);
+  // 歩く絵を足した絵柄は、その絵で歩く。
+  const sheetOf = (id) => id === second.id ? '/noah/mascots/new-walk.png' : null;
+  const view = readNoahWorn(answer({ companion: second }));
+  assert.deepEqual([noahWalkingLook(view, sheetOf), noahWalkingLook(view), noahWalkingLook(null, sheetOf)], [{ id: second.id, sheet: '/noah/mascots/new-walk.png' }, null, null]);
+});
+
+void test('a worn character without walking art leaves Silva walking; every named sheet exists in the walking format', async () => {
+  const still = catalog.filter((character) => !noahWalkSheet(character.id));
+  assert.ok(still.length > 0 && still.length < catalog.length);
+  assert.deepEqual(await walkers({ body: answer({ companion: look(still[0]) }) }), SILVA);
+  for (const character of still) assert.equal(noahWalkingLook(readNoahWorn(answer({ companion: look(character) }))), null, character.id);
+  for (const character of catalog.filter((item) => noahWalkSheet(item.id))) {
+    const bytes = readFileSync(new URL(`../public${noahWalkSheet(character.id)}`, import.meta.url));
+    assert.deepEqual([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], [16 * 112, 2 * 108], character.id);
   }
+  assert.equal(noahWalkSheet('constructor'), null);
+});
+
+void test('six connected Agents, all dressed, do not add a walker or change who walks', async () => {
+  const six = Object.fromEntries(Array.from({ length: 6 }, (_, n) => [noahAgentSlot(`bulk:agent-${n}@host.example`), first]));
+  assert.deepEqual(await walkers({ body: answer(six) }), SILVA);
+  assert.deepEqual((await walkers({ body: answer({ ...six, companion: first }) })).names, ['byakko', 'eve']);
 });
 
 void test('the screens read the one function, and the family tree keeps its species faces', () => {
@@ -138,6 +186,7 @@ void test('the screens read the one function, and the family tree keeps its spec
     assert.ok(uses.length && uses.every((use) => use[1].includes('slot={noahAgentSlot(')), file);
   }
   for (const file of ['noah-companion-profile', 'noah-companion-tutorial', 'noah-registration']) assert.match(source(`components/${file}.tsx`), /slot=\{NOAH_COMPANION_SLOT\}/, file);
+  assert.match(source('components/noah-home-mascots.tsx'), /noahWalkingLook\(useNoahWorn\(\)\)/);
   const lineage = source('components/noah-agent-lineage.tsx');
   assert.match(lineage, /<NoahCharacterTile/);
   assert.equal([...lineage.matchAll(/<NoahWornFace /g)].length, 2);

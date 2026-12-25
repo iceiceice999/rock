@@ -106,6 +106,9 @@ export default function NoahCharacterCloset() {
   const byId = new Map(closet.characters.map(character => [character.id, character]));
   const puzzleCharacter = byId.get(closet.puzzle.characterId)!;
   const odds = closet.odds[0];
+  const rarities = odds?.rarities.filter(row => row.count > 0) ?? [];
+  // ★3 が 1 体も入っていないたまごには、「必ず★3」を書かない（引く仕組みも、その時は出せない）。
+  const pity = rarities.some(row => row.rarity === 3);
   const owned = closet.characters.filter(character => character.owned && !character.stored);
   const stored = closet.characters.filter(character => character.owned && character.stored);
   const { worn, agents, lastDraw } = closet;
@@ -162,6 +165,10 @@ export default function NoahCharacterCloset() {
         <h3 id="noah-egg-title">{t('たまご')}</h3>
         <span>{t('たまご券 {count}枚', { count: closet.tickets })}</span>
       </div>
+      <p className={styles.closetNote} data-noah-egg-odds="">
+        {t('出る割合：{rates}', { rates: rarities.map(row => `${noahStars(row.rarity)} ${noahOddsPercent(row.rate, locale)}`).join(' / ') })}
+        {pity && <>{' '}{t('{count}回目までに、必ず★3が出ます。', { count: odds.pityAt })}</>}
+      </p>
       <div className={styles.closetActions}>
         <button type="button" className={styles.primary} disabled={closet.tickets < 1 || busy !== null} onClick={() => void act('egg.draw', { bannerId: odds.bannerId })}>
           {t(busy === 'egg.draw' ? 'かえしています…' : 'かえす')}
@@ -181,7 +188,7 @@ export default function NoahCharacterCloset() {
           <span>{t(names.get(row.characterId) ?? row.characterId)} <small>{noahStars(row.rarity)}</small></span>
           <span>{noahOddsPercent(row.rate, locale)}</span>
         </li>)}</ul>
-        <p>{t('★3が{count}回続けて出なかったら、次は必ず★3です。', { count: odds.pityAt })}</p>
+        {pity && <p>{t('★3が{count}回続けて出なかったら、次は必ず★3です。', { count: odds.pityAt - 1 })}</p>}
       </details>
     </section>}
 
@@ -223,6 +230,7 @@ export default function NoahCharacterCloset() {
           </li>;
         })}</ul>}
       {owned.length > 0 && <p className={styles.closetNote}>{t('着ている物をしまうと、外れます。')}</p>}
+      {owned.length > 0 && <p className={styles.closetNote}>{t('歩く絵が無い絵柄を相棒に着せた時は、ホームではシルバのまま歩きます。')}</p>}
       {stored.length > 0 && <details className={styles.receipts}>
         <summary>{t('しまった物（{count}）', { count: stored.length })}</summary>
         <ul className={styles.closetList}>{stored.map(character => <li key={character.id}>

@@ -5,6 +5,7 @@ import test from 'node:test';
 import { screen } from './fixtures/noah/screen.mjs';
 import * as wornLook from '../lib/noah-worn-character.ts';
 import * as view from '../components/noah-character-view.ts';
+import { noahEggOdds, NOAH_EGG_PITY_AT } from '../lib/noah-egg.ts';
 import { NOAH_CHARACTER_MESSAGES } from '../lib/noah-i18n-characters.ts';
 import { NOAH_MESSAGES, noahTranslate } from '../lib/noah-i18n.ts';
 
@@ -227,4 +228,64 @@ void test('new answer fields are read safely, and the Agent select is at least 4
   const body = css.slice(css.indexOf('.closetAgent select {')).split('}')[0];
   assert.match(body, /min-height: 44px/);
   assert.match(body, /min-width: 0/);
+});
+
+// ---- 出る割合と、引く道（W-noah-character-13。R-noah-character-12） ----
+const banner = catalog.banners[0];
+const realOdds = (characters = catalog.characters) => [{ bannerId: banner.id, name: banner.name, ...noahEggOdds(banner, characters) }];
+/** 折りたたみ（details）の外に見える文。 */
+const outside = (page) => page.find('details').reduce((text, node) => text.replace(page.text(node), ''), page.text());
+
+void test('before the hatch button, one line gives the odds and the sure star 3 without opening anything', async () => {
+  const { page } = open({ odds: realOdds() });
+  await page.flush();
+  const [line] = page.nodes().filter((node) => 'data-noah-egg-odds' in node.props);
+  assert.equal(page.text(line), `出る割合：★★★ 5% / ★★ 25% / ★ 70% ${NOAH_EGG_PITY_AT + 1}回目までに、必ず★3が出ます。`);
+  const shown = outside(page);
+  assert.ok(shown.includes(page.text(line)) && shown.indexOf(page.text(line)) < shown.indexOf('かえす'));
+  // 折りたたみの中の文も、同じ回数を言う（29 回はずれたら、次の 30 回目が★3）。
+  assert.match(page.text(), new RegExp(`★3が${NOAH_EGG_PITY_AT}回続けて出なかったら、次は必ず★3です。`));
+  // ★3 が入っていないたまごには、「必ず★3」を書かない。
+  const none = open({ odds: realOdds(catalog.characters.filter((character) => character.rarity !== 3)) });
+  await none.page.flush();
+  assert.doesNotMatch(none.page.text(), /必ず★3/);
+  assert.match(none.page.text(), /出る割合：★★ 26\.32% \/ ★ 73\.68%/);
+});
+
+void test('the odds list every character of the egg, and add up to 100%', async () => {
+  const read = view.readNoahCloset(answer({ odds: realOdds() })).odds[0];
+  const total = (rows) => rows.reduce((sum, row) => sum + row.rate, 0);
+  assert.ok(Math.abs(total(read.rarities) - 1) < 1e-9 && Math.abs(total(read.characters) - 1) < 1e-9);
+  assert.deepEqual(read.characters.map((row) => row.characterId).toSorted((a, b) => a.localeCompare(b)), banner.characters.toSorted((a, b) => a.localeCompare(b)));
+  const { page } = open({ odds: realOdds() });
+  await page.flush();
+  const rows = page.find('li').map((node) => page.text(node));
+  for (const row of read.characters) {
+    const { name } = catalog.characters.find((character) => character.id === row.characterId);
+    assert.ok(rows.some((text) => text.startsWith(name) && text.endsWith(view.noahOddsPercent(row.rate, 'ja'))), name);
+  }
+});
+
+void test('hatching sends only the ticket draw, adds no puzzle piece, and there is no way to pay with yen', async () => {
+  const { page, posts } = open({ odds: realOdds() }, { 'egg.draw': (state) => { state.tickets -= 1; return { body: { characterId: WOODBLOCK, duplicate: false, granted: 0 } }; } });
+  await page.flush();
+  const held = () => page.find('li').filter((node) => node.props['data-held']).length;
+  const before = held();
+  assert.equal(before, 2);
+  await page.click('かえす');
+  assert.deepEqual(posts(), [{ action: 'egg.draw', bannerId: banner.id }]);
+  assert.match(page.text(), /たまご券 1枚/);
+  assert.equal(held(), before);
+  const money = /円|¥|￥|\$|yen|jpy|有料|購入|買う|課金|checkout|purchase/iu;
+  for (const node of [...page.find('button'), ...page.find('a'), ...page.find('form')]) assert.doesNotMatch(`${page.text(node)} ${node.props.href ?? ''} ${node.props.action ?? ''}`, money);
+  assert.doesNotMatch(page.text(), money);
+  assert.doesNotMatch(closet.replaceAll(/\$\{/g, ''), money);
+  assert.doesNotMatch(Object.keys(NOAH_CHARACTER_MESSAGES).join('\n'), money);
+});
+
+void test('the page says that Silva keeps walking when the look has no walking art', async () => {
+  const note = /歩く絵が無い絵柄を相棒に着せた時は、ホームではシルバのまま歩きます。/;
+  const { page } = open();
+  await page.flush();
+  assert.match(outside(page), note);
 });
