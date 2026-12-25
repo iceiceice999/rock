@@ -11,6 +11,7 @@ import {
   decideLearningAll,
   learningBatchDigest,
   readLearningConsent,
+  readLearningInstitution,
   readLearningRecord,
 } from '../lib/eve-learning-gate.ts';
 import { NoahAgentError } from '../lib/noah-agent-upload.ts';
@@ -187,6 +188,120 @@ void test('T18: 同じ入力で 2 回呼ぶと同じ結果（乱数・時刻の�
   const a = decideLearningAll([record(), { bad: true }], [consent()], NO_EXAMS, NOW);
   const b = decideLearningAll([record(), { bad: true }], [consent()], NO_EXAMS, NOW);
   assert.deepEqual(b, a);
+});
+
+// ---------------------------------------------------------------------------
+// C9: 研究機関の入口（設計書 3.8。T19〜T24）
+// ---------------------------------------------------------------------------
+
+const institution = (extra = {}) => ({ ref: 'lab-1', granted: true, ...extra });
+const BAD_INSTITUTIONS = [
+  'lab-1', '', 0, 1, true, false, [], [institution()], {}, new Map(),
+  { ref: 'lab-1' }, { granted: true },
+  institution({ granted: 1 }), institution({ granted: 'true' }), institution({ granted: null }),
+  institution({ extra: true }), institution({ ref: '' }), institution({ ref: 'Lab 1' }), institution({ ref: 'a'.repeat(65) }), institution({ ref: 1 }),
+  { ref: 'lab-1', get granted() { return true; } },
+];
+
+void test('T19: 研究機関の値が無い（undefined・null）と、T1〜T18 の入力の結果は前と同じ', () => {
+  const exams = new Set([sha('redacted text')]);
+  const failing = { acceptedByJev: false, fixCount: 2, reRequestCount: 1, kind: 'health-note', spiderFindings: 2, modelUnfiltered: true };
+  const passed = { eligible: true, gate: EVE_LEARNING_GATE_VERSION, consentId: uuid(100) };
+  const cases = [
+    ['T1', record(), [consent()], NO_EXAMS, null],
+    ['T2', record(), [], NO_EXAMS, ['no-consent']],
+    ['T3', record(), [consent({ revokedAt: NOW - DAY }), consent({ id: uuid(101), revokedAt: NOW - 2 * DAY })], NO_EXAMS, ['consent-revoked']],
+    ['T4', record(), [consent({ startsAt: NOW - 60 * DAY, endsAt: NOW - 20 * DAY })], NO_EXAMS, ['consent-expired']],
+    ['T4 終わりの境目', record({ completedAt: NOW + DAY }), [consent({ startsAt: NOW - 60 * DAY, endsAt: NOW + DAY })], NO_EXAMS, ['consent-expired']],
+    ['T4 始まりの前', record(), [consent({ startsAt: NOW - 5 * DAY })], NO_EXAMS, ['consent-expired']],
+    ['T5', record(), [consent({ startsAt: NOW - 60 * DAY, endsAt: NOW - 5 * DAY })], NO_EXAMS, ['consent-expired']],
+    ['T5 境目', record(), [consent({ endsAt: NOW })], NO_EXAMS, ['consent-expired']],
+    ['T6', record({ stepRef: 'format' }), [consent()], NO_EXAMS, ['step-not-covered']],
+    ['T6 空の対象', record(), [consent({ stepRefs: [] })], NO_EXAMS, ['step-not-covered']],
+    ['T7', record(), [consent({ ownerScope: OTHER })], NO_EXAMS, ['no-consent']],
+    ['T8', record(), [consent({ thirdPartyFree: false })], NO_EXAMS, ['third-party-unconfirmed']],
+    ['T9', record({ acceptedByJev: false }), [consent()], NO_EXAMS, ['not-accepted']],
+    ['T10 1 回', record({ fixCount: 1 }), [consent()], NO_EXAMS, null],
+    ['T10 2 回', record({ fixCount: 2 }), [consent()], NO_EXAMS, ['too-many-fixes']],
+    ['T11', record({ reRequestCount: 1 }), [consent()], NO_EXAMS, ['re-requested']],
+    ['T12 健康', record({ kind: 'health-note' }), [consent()], NO_EXAMS, ['excluded-kind']],
+    ['T12 顧客対応', record({ kind: 'customer-reply' }), [consent()], NO_EXAMS, ['excluded-kind']],
+    ['T13', record({ spiderComplete: false }), [consent()], NO_EXAMS, ['spider-incomplete']],
+    ['T13 検知あり', record({ spiderComplete: false, spiderFindings: 3 }), [consent()], NO_EXAMS, ['spider-incomplete']],
+    ['T14', record({ spiderFindings: 1 }), [consent()], NO_EXAMS, ['spider-findings']],
+    ['T15', record({ modelUnfiltered: true }), [consent()], NO_EXAMS, ['unfiltered-model']],
+    ['T16', record(), [consent()], exams, ['exam-overlap']],
+    ['T17', record(failing), [consent({ thirdPartyFree: false })], exams, [
+      'third-party-unconfirmed', 'not-accepted', 'too-many-fixes', 're-requested', 'excluded-kind', 'spider-findings', 'unfiltered-model', 'exam-overlap',
+    ]],
+    ['T17 同意なし', record({ ...failing, spiderComplete: false }), [], exams, [
+      'no-consent', 'not-accepted', 'too-many-fixes', 're-requested', 'excluded-kind', 'spider-incomplete', 'unfiltered-model', 'exam-overlap',
+    ]],
+    ['T17 工程の外', record({ stepRef: 'format', modelUnfiltered: true }), [consent()], NO_EXAMS, ['step-not-covered', 'unfiltered-model']],
+    ['T18', record({ fixCount: 3, spiderComplete: false }), [consent({ revokedAt: NOW - DAY })], NO_EXAMS, ['consent-revoked', 'too-many-fixes', 'spider-incomplete']],
+  ];
+  for (const [name, r, c, examHashes, reasons] of cases) {
+    const expected = reasons === null ? passed : { eligible: false, gate: EVE_LEARNING_GATE_VERSION, reasons };
+    assert.deepEqual(decideLearning(r, c, examHashes, NOW), expected, name);
+    assert.deepEqual(decideLearning(r, c, examHashes, NOW, undefined), expected, `${name} undefined`);
+    assert.deepEqual(decideLearning(r, c, examHashes, NOW, null), expected, `${name} null`);
+  }
+});
+
+void test('T20: 全部の条件を満たす研究機関の記録は、許可があれば通り、無ければ no-institution-grant だけ', () => {
+  assert.deepEqual(decideLearning(record(), [consent()], NO_EXAMS, NOW, institution()), { eligible: true, gate: EVE_LEARNING_GATE_VERSION, consentId: uuid(100) });
+  assert.deepEqual(reasonsOf(decideLearning(record(), [consent()], NO_EXAMS, NOW, institution({ granted: false }))), ['no-institution-grant']);
+});
+
+void test('T21: 機関の許可は、本人の同意の代わりにも、ほかの条件の代わりにもならない', () => {
+  const cases = [
+    [{}, [], 'no-consent'],
+    [{}, [consent({ ownerScope: OTHER })], 'no-consent'],
+    [{}, [consent({ revokedAt: NOW - DAY })], 'consent-revoked'],
+    [{}, [consent({ endsAt: NOW })], 'consent-expired'],
+    [{ stepRef: 'format' }, [consent()], 'step-not-covered'],
+    [{}, [consent({ thirdPartyFree: false })], 'third-party-unconfirmed'],
+    [{ acceptedByJev: false }, [consent()], 'not-accepted'],
+    [{ fixCount: 2 }, [consent()], 'too-many-fixes'],
+    [{ reRequestCount: 1 }, [consent()], 're-requested'],
+    [{ kind: 'health-note' }, [consent()], 'excluded-kind'],
+    [{ spiderComplete: false }, [consent()], 'spider-incomplete'],
+    [{ spiderFindings: 1 }, [consent()], 'spider-findings'],
+    [{ modelUnfiltered: true }, [consent()], 'unfiltered-model'],
+  ];
+  for (const [extra, consents, reason] of cases) {
+    assert.deepEqual(reasonsOf(decideLearning(record(extra), consents, NO_EXAMS, NOW, institution())), [reason], reason);
+  }
+  assert.deepEqual(reasonsOf(decideLearning(record(), [consent()], new Set([sha('redacted text')]), NOW, institution())), ['exam-overlap']);
+});
+
+void test('T22: 機関の許可が無く、ほかの条件にも落ちると、理由が全部並ぶ（no-institution-grant は最後）', () => {
+  const all = record({
+    acceptedByJev: false, fixCount: 2, reRequestCount: 1, kind: 'health-note', spiderFindings: 2, modelUnfiltered: true,
+  });
+  assert.deepEqual(reasonsOf(decideLearning(all, [], new Set([sha('redacted text')]), NOW, institution({ granted: false }))), [
+    'no-consent', 'not-accepted', 'too-many-fixes', 're-requested', 'excluded-kind',
+    'spider-findings', 'unfiltered-model', 'exam-overlap', 'no-institution-grant',
+  ]);
+});
+
+void test('T23: 形の違う研究機関の値は読めず、許可が無い物として落ちる', () => {
+  assert.deepEqual(readLearningInstitution(institution()), institution());
+  assert.deepEqual(readLearningInstitution(institution({ granted: false })), institution({ granted: false }));
+  for (const value of [null, undefined]) assert.equal(readLearningInstitution(value), null);
+  for (const [i, bad] of BAD_INSTITUTIONS.entries()) {
+    assert.equal(readLearningInstitution(bad), null, `${i}`);
+    assert.deepEqual(reasonsOf(decideLearning(record(), [consent()], NO_EXAMS, NOW, bad)), ['no-institution-grant'], `${i}`);
+  }
+});
+
+void test('T24: 研究機関の値を渡しても、同じ入力で 2 回呼ぶと同じ結果', t => {
+  t.mock.method(Date, 'now', () => { throw new Error('Date.now を呼んだ'); });
+  t.mock.method(Math, 'random', () => { throw new Error('Math.random を呼んだ'); });
+  for (const value of [institution(), institution({ granted: false }), 'lab-1']) {
+    const first = decideLearning(record({ fixCount: 1 }), [consent()], NO_EXAMS, NOW, value);
+    assert.deepEqual(decideLearning(record({ fixCount: 1 }), [consent()], NO_EXAMS, NOW, value), first);
+  }
 });
 
 // ---------------------------------------------------------------------------
