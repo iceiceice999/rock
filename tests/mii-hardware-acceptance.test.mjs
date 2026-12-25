@@ -189,7 +189,7 @@ void test('distance readings and the test eUICC replay never reach issuing, iden
   }
   // 見る場所が動いて空振りになった時に落ちる。
   assert.ok(billing >= 5 && esim >= 20, `${billing} billing, ${esim} eSIM files`);
-  assert.deepEqual(lidar.sort(), ['lib/mii-lidar.ts', 'scripts/mii-lidar.mjs']);
+  assert.deepEqual(lidar.toSorted((a, b) => a.localeCompare(b)), ['lib/mii-lidar.ts', 'scripts/mii-lidar.mjs']);
   assert.deepEqual(euicc, ['toolkits/esim-bootstrap/euicc-replay.mjs']);
 });
 

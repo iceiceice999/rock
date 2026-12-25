@@ -502,7 +502,7 @@ void test('W-mii-hardware-4 review: a confirmed write request keeps its confirma
   assert.deepEqual([states()[LIMIT], JSON.parse(w.rows('id=?', uuid(NEXT))[0].confirmed_tools_json).map((item) => item.name)], ['running', ['lookup']]);
 });
 
-for (const [name, planLimits] of [['the switch closes', { ...OPEN_ACTIVE, open: false }], ['the number is taken back', OPEN_PLAN]]) void test(`W-mii-hardware-4 review: if ${name} during a wait, the wait starts on the next read, with no limit and no words`, async (t) => {
+for (const { name, planLimits } of [{ name: 'the switch closes', planLimits: { ...OPEN_ACTIVE, open: false } }, { name: 'the number is taken back', planLimits: OPEN_PLAN }]) void test(`W-mii-hardware-4 review: if ${name} during a wait, the wait starts on the next read, with no limit and no words`, async (t) => {
   const { w, held, running, waiting } = await waitingNext(t);
   const closed = w.as('owner-p', { planLimits, waitUntil: (work) => { waiting.push(work); } });
   assert.equal('waiting' in (await closed.askGet(uuid(100 + NEXT))).body, false);
