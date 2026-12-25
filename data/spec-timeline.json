@@ -113,8 +113,8 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-25 本人指示（15:50 音声メモ、2 人の会話「イブは設計し"
       },
-      "status": "docs",
-      "evidence": "codex/tasks/370-eve-engine-router.md",
+      "status": "code",
+      "evidence": "lib/eve-engine-router.ts",
       "also": [
         "noah-connect",
         "safety"
