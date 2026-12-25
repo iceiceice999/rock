@@ -6,6 +6,7 @@ import { useNoahLocale } from './noah-locale';
 import NoahSchedules from './noah-schedules';
 import NoahScamGuard from './noah-scam-guard';
 import NoahStandingInbox from './noah-standing-inbox';
+import NoahBunshinInbox from './noah-bunshin-inbox';
 import NoahWorkList from './noah-work-list';
 import NoahWorkspaceInbox from './noah-workspace-inbox';
 import styles from './noah-unified.module.css';
@@ -41,7 +42,7 @@ export default function NoahWorkPage({
         </header>
       )}
       {!results && <NoahScamGuard inbox />}
-      {!results && <><NoahWorkspaceInbox management={management} /><NoahSchedules /><NoahStandingInbox /></>}
+      {!results && <><NoahWorkspaceInbox management={management} /><NoahSchedules /><NoahStandingInbox /><NoahBunshinInbox /></>}
       <NoahWorkList
         ownerScope={null}
         refresh={0}
