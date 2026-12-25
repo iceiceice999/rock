@@ -14,7 +14,7 @@ export const OTHER = 'bunshin-test-asker';
 export const NOW = Date.UTC(2026, 11, 24, 3);
 export const DAY = 86_400_000;
 
-export function bunshinWorld(t, { open = true, replies = [], model = true, answerOpen = false, operators = [] } = {}) {
+export function bunshinWorld(t, { open = true, replies = [], model = true, answerOpen = false, provisionalOpen = false, operators = [] } = {}) {
   const sql = new DatabaseSync(':memory:');
   sql.exec(ddl);
   sql.exec(ddl);
@@ -24,8 +24,8 @@ export function bunshinWorld(t, { open = true, replies = [], model = true, answe
   const prompts = [], notices = [];
   let time = NOW, next = 0, active = OWNER, authCalls = 0, code = 0;
   const service = createNoahBunshinService({
-    open, answerOpen,
-    authenticate: async () => { authCalls++; return active; },
+    open, answerOpen, provisionalOpen,
+    authenticate: async (request) => { authCalls++; return request.headers.get('x-bunshin-test-actor') ?? active; },
     store: createNoahBunshinStore({ db }),
     cipher,
     uuid: () => '00000000-0000-4000-8000-' + String(++next).padStart(12, '0'),
@@ -40,15 +40,16 @@ export function bunshinWorld(t, { open = true, replies = [], model = true, answe
     } : null,
     notify: async (who, source) => { notices.push({ who, source }); },
   });
-  const make = async (method, body, headers) => {
+  const make = async (method, body, headers, actor = active) => {
     const response = await service.handle(new Request(ORIGIN + '/api/noah/bunshin', {
-      method, headers: { Origin: ORIGIN, 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: await ownerScopeFor(active), ...headers },
+      method, headers: { Origin: ORIGIN, 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: await ownerScopeFor(actor), 'x-bunshin-test-actor': actor, ...headers },
       body: body === undefined ? undefined : JSON.stringify(body),
     }));
     return { status: response.status, body: await response.json() };
   };
   return { sql, cipher, service, writes, prompts, notices, replies,
     get: () => make('GET'), post: (body, headers = {}) => make('POST', body, headers),
+    getAs: (actor) => make('GET', undefined, {}, actor), postAs: (actor, body) => make('POST', body, {}, actor),
     rows: (table) => sql.prepare('SELECT * FROM noah_bunshin_' + table + ' ORDER BY rowid').all(),
     as: (owner) => { active = owner; }, advance: (ms) => { time += ms; }, calls: () => authCalls, now: () => time,
   };

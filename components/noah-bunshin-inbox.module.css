@@ -2,3 +2,5 @@
 .standIn, .ownerAnswer { display:grid; gap:4px; padding:10px 12px; }
 .standIn { border:1px dashed var(--noah-theme-line, #a1a1aa); border-radius:8px; }
 .ownerAnswer { border-inline-start:3px solid var(--noah-theme-info, #7546c8); background:var(--noah-theme-raised, #f4f4f5); }
+
+.approval { display:block; border-inline-start:3px solid #2d7b55; padding-inline-start:8px; }
