@@ -21,13 +21,13 @@ const COCONALA_COMPANY = { ...NOAH_COMPANY_BASIS, 'account:coconala': { text: 'è
 
 void test('every basis on an account mark has a quote, a source (https or a repository document) and a real date', () => {
   const marked = NOAH_ACCOUNTS.filter((a) => a.earn);
-  assert.deepEqual(marked.map((a) => a.id).sort((a, b) => a.localeCompare(b)), ['agentboard', 'asp-a8', 'asp-moshimo', 'coconala']);
+  assert.deepEqual(marked.map((a) => a.id).sort((a, b) => a.localeCompare(b)), ['agentboard', 'asp-a8', 'asp-moshimo', 'atsoho', 'coconala', 'fiverr', 'mercor', 'upwork']);
   for (const a of marked) {
     for (const b of earnBases(a)) {
       assert.ok(b.text.trim().length > 0, a.id);
       assert.ok(b.source.startsWith('https://') || /^docs\/[\w/.-]+\.md$/u.test(b.source), `${a.id}: ${b.source}`);
       assert.match(b.checkedOn, /^\d{4}-\d{2}-\d{2}$/u, a.id);
-      assert.ok(b.checkedOn <= TODAY, a.id);
+      assert.ok(noahBasisFresh(b, '2026-12-24'), a.id);
     }
   }
 });

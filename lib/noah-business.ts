@@ -158,6 +158,37 @@ const AGENTBOARD_REGISTER: NoahBasis = { text: 'Register. POST https://www.agent
 const AGENTBOARD_EARN: NoahAccountEarn = { routes: ['agent'], signup: { level: 'contact', live: false, basis: AGENTBOARD_REGISTER }, api: AGENTBOARD_REGISTER };
 /** 会社で受けてよい根拠（NOAH_COMPANY_BASIS の account:<id>）がある紹介の会社。登録のやり方（顔の確認が要るか）は確かめていない。段は needs の口座から。 */
 const ASP_COMPANY_EARN: NoahAccountEarn = { routes: ['company'], signup: { level: 'payout', live: null } };
+const UPWORK_AUTOMATION: NoahBasis = {
+  text: 'We are not able to approve or make exceptions for tools that automate interactions with Upwork.',
+  source: 'https://support.upwork.com/hc/en-us/articles/43342677368467-Use-bots-and-other-automation-properly',
+  checkedOn: '2026-12-24',
+};
+const UPWORK_EARN: NoahAccountEarn = {
+  routes: ['own'],
+  signup: { level: 'document', live: true },
+  api: {
+    text: 'How to request an API key from Upwork',
+    source: 'https://support.upwork.com/hc/en-us/articles/115015857647-How-to-request-an-API-key-from-Upwork',
+    checkedOn: '2026-12-24',
+  },
+  forbids: { apply: UPWORK_AUTOMATION, reply: UPWORK_AUTOMATION },
+};
+const FIVERR_EARN: NoahAccountEarn = {
+  routes: ['own'],
+  signup: {
+    level: 'document', live: true,
+    basis: {
+      text: 'You will need a smartphone with a working camera to take photos of your ID and a selfie.',
+      source: 'https://help.fiverr.com/hc/en-us/articles/6348992414097-Verifying-your-identity-as-a-new-freelancer',
+      checkedOn: '2026-12-24',
+    },
+  },
+  api: {
+    text: 'Write and send your message from your AI agent. You review each message before it goes out.',
+    source: 'https://help.fiverr.com/hc/en-us/articles/53902507852561-Using-Fiverr-MCP-as-a-freelancer',
+    checkedOn: '2026-12-24',
+  },
+};
 const A = (id: string, label: string, kind: NoahAccount['kind'], needs: NoahAccountNeed[], extra: Partial<NoahAccount> = {}): NoahAccount => ({ id, label, kind, needs, ...extra });
 export const NOAH_ACCOUNTS: readonly NoahAccount[] = [
   A('asp-a8', 'A8.net', 'asp', ['email', 'address', 'bank', 'site'], { facts: NOAH_ACCOUNT_FACTS['asp-a8'], earn: ASP_COMPANY_EARN }),
@@ -181,12 +212,23 @@ export const NOAH_ACCOUNTS: readonly NoahAccount[] = [
   A('coconala', 'ココナラ', 'marketplace', ['email', 'phone', 'identity', 'bank'], { facts: NOAH_ACCOUNT_FACTS['coconala'], earn: COCONALA_EARN }),
   A('lancers', 'ランサーズ', 'marketplace', ['email', 'phone', 'identity', 'bank']),
   A('crowdworks', 'クラウドワークス', 'marketplace', ['email', 'phone', 'identity', 'bank'], { facts: NOAH_ACCOUNT_FACTS['crowdworks'] }),
-  A('fiverr', 'Fiverr', 'marketplace', ['email', 'phone', 'identity', 'bank', 'tax']),
-  // 2026-12-25（作業票 352 の手順 4）。登録に要る物を、公式の頁で確かめていないので、needs は空。売り場の印（earn）も付けない（自動にしない）。
-  A('upwork', 'Upwork', 'marketplace', []),
-  A('mercor', 'Mercor', 'marketplace', []),
-  A('atsoho', '@SOHO', 'marketplace', []),
-  A('doska', 'DOSKA（商業施設の通販。仕事の売り場ではない）', 'marketplace', []),
+  A('fiverr', 'Fiverr', 'marketplace', ['email', 'phone', 'identity', 'bank', 'tax'], { earn: FIVERR_EARN }),
+  A('upwork', 'Upwork', 'marketplace', ['email', 'identity'], { earn: UPWORK_EARN }),
+  A('mercor', 'Mercor', 'marketplace', ['email', 'phone', 'identity'], {
+    earn: {
+      routes: ['own'],
+      signup: { level: 'document', live: true },
+      forbids: {
+        deliver: {
+          text: 'Produce your deliverables yourself, using only approved tools.',
+          source: 'https://talent.docs.mercor.com/policies/account-security-conduct',
+          checkedOn: '2026-12-24',
+        },
+      },
+    },
+  }),
+  A('atsoho', '@SOHO', 'marketplace', ['email'], { earn: { routes: ['own'], signup: { level: 'contact', live: null } } }),
+  A('doska', 'DOSKA', 'marketplace', []),
   A('pixta', 'PIXTA', 'marketplace', ['email', 'identity', 'bank'], { facts: NOAH_ACCOUNT_FACTS['pixta'] }),
   A('adobe-stock', 'Adobe Stock（コントリビューター）', 'marketplace', ['email', 'identity', 'bank', 'tax']),
   A('line-creators', 'LINE Creators Market', 'marketplace', ['email', 'bank'], { facts: NOAH_ACCOUNT_FACTS['line-creators'] }),

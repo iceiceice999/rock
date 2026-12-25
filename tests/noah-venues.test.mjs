@@ -6,7 +6,7 @@ import { NOAH_HAND_SOURCES, NOAH_MANDATE_ACK_VERSION, NOAH_VENUES, handArgs, han
 import { noahHandRule } from '../lib/noah-hands-rule.ts';
 import { VENUE_READER_IDS, createSourcesReadExecutor, registrationHandoff } from '../lib/noah-hands-executors.ts';
 import { AGENTBOARD_PROVIDER } from '../lib/noah-registration-native.ts';
-import { NOAH_ACCOUNTS } from '../lib/noah-business.ts';
+import { NOAH_ACCOUNTS, noahEarnRule } from '../lib/noah-business.ts';
 import { CROWDWORKS_BOARD_URL } from '../lib/noah-crowdworks-pages.ts';
 import { COCONALA_BOARD_URL } from '../lib/noah-coconala-pages.ts';
 import { ORDER_PERSON_STATE, PERSON_NEED_LABELS, orderPersonHold, personNeed, screenPosting } from '../lib/sky-gig-desk.ts';
@@ -29,10 +29,16 @@ void test('売り場の表: 文書の売り場が全部ある。ID・売り場�
     coconala: ['owner-device', 'silent'], crowdworks: ['owner-manual', 'unknown'], upwork: ['api-confirm', 'allowed'], lancers: ['owner-manual', 'unknown'],
     atsoho: ['owner-manual', 'unknown'], mercor: ['owner-manual', 'manual-only'], fiverr: ['owner-manual', 'unknown'], agentboard: ['owner-manual', 'unknown'],
   });
-  for (const id of ['upwork', 'mercor', 'atsoho', 'doska']) {
+  // 売り場の印は、公式の頁を読んだ所にだけ付く（作業票 352）。確かめていない所（DOSKA）には付けない。どの印も、自動の応募を許していない。
+  assert.equal(NOAH_ACCOUNTS.find((x) => x.id === 'doska')?.earn, undefined, 'doska: 確かめていない印は付けない');
+  for (const id of ['upwork', 'mercor', 'atsoho', 'fiverr']) {
     const a = NOAH_ACCOUNTS.find((x) => x.id === id);
-    assert.ok(a, id); assert.equal(a.earn, undefined, `${id}: 確かめていない印は付けない`);
+    assert.ok(a?.earn, `${id}: 読んだ印がある`);
+    assert.notEqual(noahEarnRule(a, 'apply', 'own', TODAY), 'allowed', `${id}: 自動の応募を許す印は無い`);
+    assert.notEqual(noahHandRule('earn.proposal.send', `${id}-jobs`, TODAY), 'allowed', `${id}: 手は、自動で送らない`);
   }
+  // Upwork は、自動で操作する道具を認めないと書いている。表の api-confirm は、本人が 1 件ずつ確かめて押す形だけ。
+  assert.equal(noahEarnRule(NOAH_ACCOUNTS.find((x) => x.id === 'upwork'), 'apply', 'own', TODAY), 'forbidden');
   assert.equal(NOAH_VENUES['upwork-jobs'].read, 'api');
   assert.match(NOAH_VENUES['upwork-jobs'].terms.basis, /公式の接続口（MCP）だけ/);
   assert.equal(new Set(NOAH_ACCOUNTS.map((a) => a.id)).size, NOAH_ACCOUNTS.length);

@@ -1,11 +1,11 @@
 import { profileField } from './noah-profile-contract.ts';
-import type { ResolvedRegistration, RegistrationDocument } from './noah-registration-profile.ts';
+import type { ResolvedRegistration, RegistrationDocument, SealedRegistration } from './noah-registration-profile.ts';
 import type { WorkJob } from './workflow.ts';
 import { noahPublicHttpsUrl, canonicalJson, sha256Hex } from './noah-connect-requirements.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
-import type { RegistrationProvider, RegistrationRecord, RegistrationState, RegistrationOutcome, RegistrationAvailability, RegistrationStatus } from './noah-registration-contract.ts';
+import type { RegistrationProvider, RegistrationRecord, RegistrationState, RegistrationOutcome, RegistrationAvailability, RegistrationStatus, RegistrationIdentityBasis, RegistrationSealPart } from './noah-registration-contract.ts';
 export type ConfiguredRegistration = RegistrationProvider & { executorUrl: string };
-export type RegistrationExecutor=(id:string,values?:Record<string,string>,documents?:Record<string,RegistrationDocument>)=>Promise<RegistrationOutcome>;
+export type RegistrationExecutor=(id:string,values?:Record<string,string>,documents?:Record<string,RegistrationDocument>,sealed?:SealedRegistration)=>Promise<RegistrationOutcome>;
 export type RegistrationDependencies = {
   accountStates?: (request:Request,providers:ConfiguredRegistration[])=>Promise<Record<string, RegistrationAvailability>>;
   executor?: (request:Request,provider:ConfiguredRegistration)=>Promise<RegistrationExecutor|undefined>;
@@ -47,14 +47,24 @@ export function parseRegistrationProviders(raw?: string): ConfiguredRegistration
       const fields = v.fields.map(f => {
         if (!object(f) || typeof f.key !== 'string' || !/^[a-z][a-z0-9_]{0,39}$/.test(f.key) || ['constructor','prototype','__proto__'].includes(f.key) || keys.has(f.key) || !text(f.label, 80) || !['text','email','password','file'].includes(String(f.type)) || typeof f.required !== 'boolean' || !Number.isSafeInteger(f.maxLength) || Number(f.maxLength) < 1 || Number(f.maxLength) > 1024) throw Error('Invalid registration field');
         if (f.profileField !== undefined && ((!profileField(f.profileField) && f.profileField !== 'identityDocument') || f.type === 'password')) throw Error('Invalid profile mapping');
-        if ((f.type === 'file') !== (f.profileField === 'identityDocument')) throw Error('Invalid document mapping');
+        // seal（投函口の箱の部品）は、browser の登録先だけ。番号は text、画像は file。保存情報の項目とは重ねない。
+        if (f.seal !== undefined && (!browser || typeof f.seal !== 'string' || !['number','file1','file2'].includes(f.seal) || f.profileField !== undefined || (f.seal === 'number') !== (f.type === 'text'))) throw Error('Invalid seal mapping');
+        if ((f.type === 'file') !== (f.profileField === 'identityDocument' || f.seal === 'file1' || f.seal === 'file2')) throw Error('Invalid document mapping');
         keys.add(f.key);
-        return { key: f.key, label: f.label, type: f.type as 'text' | 'email' | 'password' | 'file', ...(f.profileField ? {profileField:f.profileField as import('./noah-registration-contract.ts').RegistrationField['profileField']} : {}), required: f.required, maxLength: Number(f.maxLength) };
+        return { key: f.key, label: f.label, type: f.type as 'text' | 'email' | 'password' | 'file', ...(f.profileField ? {profileField:f.profileField as import('./noah-registration-contract.ts').RegistrationField['profileField']} : {}), ...(f.seal ? {seal:f.seal as RegistrationSealPart} : {}), required: f.required, maxLength: Number(f.maxLength) };
       });
-      if(browser&&fields.some(f=>f.type==='file'))throw Error('Browser document upload is not enabled');
+      if (new Set(fields.flatMap(f => f.seal ? [f.seal] : [])).size !== fields.filter(f => f.seal).length) throw Error('Duplicate seal mapping');
+      // browser の登録先は、書類を保存情報（identityDocument）からは送らない。封（seal）の画像だけ。
+      if(browser&&fields.some(f=>f.type==='file'&&!f.seal))throw Error('Browser document upload is not enabled');
+      let identityBasis: RegistrationIdentityBasis | undefined;
+      if (v.identityBasis !== undefined) {
+        const basis = v.identityBasis;
+        if (!object(basis) || Object.keys(basis).length !== 3 || !text(basis.text, 500) || !/^\d{4}-\d{2}-\d{2}$/.test(String(basis.checkedOn)) || publicUrl(basis.source).origin !== providerOrigin.origin) throw Error('Invalid identity basis');
+        identityBasis = { text: basis.text, source: publicUrl(basis.source).href, checkedOn: String(basis.checkedOn) };
+      }
       return { id: v.id, name: v.name, agentIds: v.agentIds as string[], revision: Number(v.revision), providerOrigin: providerOrigin.origin,
         verificationUrl: verification.href, termsUrl: terms.href, termsVersion: v.termsVersion, executorName: v.executorName,
-        executorUrl: executor.href, executorOrigin: executor.origin, fields, ...(browser ? {execution:'browser' as const,requiresAccount:true,mcpUrl} : {}) };
+        executorUrl: executor.href, executorOrigin: executor.origin, fields, ...(browser ? {execution:'browser' as const,requiresAccount:true,mcpUrl} : {}), ...(identityBasis ? { identityBasis } : {}) };
     });
   } catch { return []; }
 }
@@ -94,9 +104,10 @@ export function createNoahRegistrationApi(deps: RegistrationDependencies) {
       verificationUrl: same && r.state === 'needs_user' ? (provider.execution==='browser'?`/noah/registration/browser?job=${encodeURIComponent(job.id)}&provider=${encodeURIComponent(provider.id)}`:provider.verificationUrl) : null,
       returnTo: r.agentId.startsWith('mcp-registry:')?`/noah/ready/agent?id=${encodeURIComponent(r.agentId)}`:`/noah/agents/${encodeURIComponent(r.agentId)}` };
   }
-  async function callAgent(provider: ConfiguredRegistration, id: string, values?: Record<string, string>, documents?:Record<string,RegistrationDocument>, native?:RegistrationExecutor): Promise<RegistrationOutcome> {
+  async function callAgent(provider: ConfiguredRegistration, id: string, values?: Record<string, string>, documents?:Record<string,RegistrationDocument>, native?:RegistrationExecutor, sealed?:SealedRegistration): Promise<RegistrationOutcome> {
     try {
-      if(native)return await native(id,values,documents);
+      // 封（投函口の箱）は、browser の実行役にだけ渡す。HTTP の登録 Agent には、どの形でも渡さない。
+      if(native)return await native(id,values,documents,provider.execution==='browser'?sealed:undefined);
       const response = await fetcher(provider.executorUrl, { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(20000), headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${deps.token}`, 'Idempotency-Key': id }, body: JSON.stringify({ action: values ? 'register' : 'status', id, providerId: provider.id, providerOrigin: provider.providerOrigin, termsVersion: provider.termsVersion, ...(values ? { values, ...(documents && Object.keys(documents).length ? {documents} : {}) } : {}) }) });
       if (!response.ok) { await response.body?.cancel(); return 'unknown'; }
       const reply = await readBounded(response.body);
@@ -154,15 +165,17 @@ export function createNoahRegistrationApi(deps: RegistrationDependencies) {
       if(resolved && Object.keys(resolved.values).some(k=>Object.hasOwn(input.values as object,k))) fail('同じ項目を二重に指定できません。');
       const supplied={...input.values,...resolved?.values};
       const values: Record<string, string> = {};
-      if (Object.keys(input.values).some(k => !provider.fields.some(f => f.key === k))) fail('登録に使えない項目が含まれています。画面を開き直してください。');
+      if (Object.keys(input.values).some(k => !provider.fields.some(f => f.key === k && !f.seal))) fail('登録に使えない項目が含まれています。画面を開き直してください。');
       for (const field of provider.fields) {
+        // 封の項目は、値を持たない。Worker が封から入れるか、本人が画面で入れる。
+        if (field.seal) continue;
         const value = supplied[field.key] ?? '';
         if(field.type==='file' && value && !resolved?.documents[field.key])fail('保存した書類を選んでください。');
         if (typeof value !== 'string' || value.length > field.maxLength || hasControl(value) || (field.required && !value.trim()) || (value && field.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))) fail('必要項目の形式と長さを確認してください。');
         values[field.key] = value;
       }
       const providerDigest = await sha256Hex(canonicalJson(provider));
-      const requestDigest = await registrationFingerprint(key, { providerDigest, agentId: input.agentId, termsVersion: provider.termsVersion, values, ...(resolved && Object.keys(resolved.documents).length ? {documents:resolved.documents}: {}) });
+      const requestDigest = await registrationFingerprint(key, { providerDigest, agentId: input.agentId, termsVersion: provider.termsVersion, values, ...(resolved && Object.keys(resolved.documents).length ? {documents:resolved.documents}: {}), ...(resolved?.sealed ? { sealId: resolved.sealed.envelope.sealId } : {}) });
       const existing = await deps.db.prepare('SELECT payload FROM work_jobs WHERE user_id=? AND id=?').bind(owner, input.id).first<{ payload: string }>();
       if (existing) {
         const previous = await read(owner, input.id);
@@ -184,7 +197,7 @@ export function createNoahRegistrationApi(deps: RegistrationDependencies) {
       }
       const run = (async()=>{
         try { await resolved?.beforeSend(); } catch { await settle(owner,job,'failed'); return; }
-        await settle(owner,job,await callAgent(provider,job.id,values,resolved?.documents,native));
+        await settle(owner,job,await callAgent(provider,job.id,values,resolved?.documents,native,resolved?.sealed));
       })().catch(() => {});
       if (deps.waitUntil) deps.waitUntil(run); else await run;
       return json({ job: await present(await read(owner, job.id)) }, 202);
