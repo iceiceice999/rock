@@ -283,6 +283,7 @@ export function createNoahSupportStore(store: NoahAkiraStore, deps: {
         WHERE state='pending' AND line_id IN (SELECT id FROM noah_akira_lines WHERE realm=? AND state='paid')`,
     ).bind(at, at, realm).run();
     if (!ledger || !deps.pool) return { thanked: 0 };
+    // 返金した応援は、お礼を止める印（thanks_at）がまだ付いていない間も、取らない。
     // 今日もう上限に当たった人の行は、取らない（その人の行が先頭を占めても、後ろの人が待たされない）。
     // 上限は、本人の範囲（ownerScopeFor。SQL では作れない）で数えるので、1 つの問い合わせでは外せない。
     // だから、取った 50 件で 1 件も渡せず、まだ後ろに行がある時は、上限に当たった人を外して、続きの 50 件へ進む（1 回の呼び出しで最大 SETTLE_PAGES 回）。
@@ -291,7 +292,7 @@ export function createNoahSupportStore(store: NoahAkiraStore, deps: {
     let thanked = 0;
     for (let page = 0; page < SETTLE_PAGES; page += 1) {
       const rows: NoahSupportRow[] = await all<NoahSupportRow>(
-        `SELECT * FROM noah_supports WHERE state='charged' AND thanks_at IS NULL
+        `SELECT * FROM noah_supports s WHERE state='charged' AND thanks_at IS NULL AND ${NOT_REFUNDED}
             AND owner_id NOT IN (SELECT value FROM json_each(?))
             AND (? IS NULL OR settled_at > ? OR (settled_at = ? AND id > ?))
           ORDER BY settled_at, id LIMIT ?`,

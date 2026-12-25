@@ -282,6 +282,32 @@ void test('a fan already at the daily cap does not block thanks for people behin
   }
 });
 
+void test('a refunded support gets no more thanks, even before the stop mark is written; other supports still get theirs', async (t) => {
+  const f = supportFixture(t);
+  for (const who of [FAN, 'fan-2']) {
+    await f.ready(who, 30_000);
+    assert.equal((await f.give(who, 2_000)).status, 200);
+  }
+  for (const statement of f.sql.prepare("SELECT id FROM noah_akira_statements WHERE state='open'").all()) {
+    assert.equal((await f.operator({ action: 'collect', statement: statement.id, rail: 'akira_test' })).status, 200);
+  }
+  // 1 日目は、上限まで。残りは、次の日に渡す。
+  assert.equal((await f.operator({ action: 'support.settle' })).status, 200);
+  const full = noahSupportThanksNeurons(2_000);
+  assert.ok(full > NOAH_SUPPORT_THANKS_DAILY_CAP);
+  for (const who of [FAN, 'fan-2']) assert.equal(await f.neurons(who), NOAH_SUPPORT_THANKS_DAILY_CAP);
+  // 応援の行だけを返した所（お礼を止める印を付ける前に、処理が落ちた形）。
+  const line = f.sql.prepare("SELECT id FROM noah_akira_lines WHERE owner_id=? AND kind='purchase'").get(FAN);
+  await f.store.refundLine(line.id, REVIEWER);
+  assert.deepEqual({ ...f.sql.prepare('SELECT state, thanks_at FROM noah_supports WHERE owner_id=?').get(FAN) }, { state: 'charged', thanks_at: null });
+  f.advance(DAY);
+  assert.deepEqual((await f.operator({ action: 'support.settle' })).body, { thanked: full - NOAH_SUPPORT_THANKS_DAILY_CAP });
+  assert.equal((await f.grants(FAN)).length, 1);
+  assert.equal((await f.grants('fan-2')).length, 2);
+  // 前に渡した分は、そのまま。
+  assert.equal(f.sql.prepare('SELECT thanks_given FROM noah_supports WHERE owner_id=?').get(FAN).thanks_given, NOAH_SUPPORT_THANKS_DAILY_CAP);
+});
+
 void test('with the pool closed, charged supports wait for thanks and get them later', async (t) => {
   const f = supportFixture(t, { support: { open: true, pool: null } });
   await f.ready(FAN);
