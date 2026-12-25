@@ -160,6 +160,9 @@ Chrome版に「Nöah」の名前と会社ロゴを付けた。パッケージ化
 
 ## 記録
 
+- 2026-12-25｜ココナラで登録拡張を使う。0.10.0で専用Chromeの対話時の拡張無効化を解除。ログイン済みの個人出品者の初回登録に限定し、保存した項目と公開する性別を明示して、一つのタブの最初のページだけに許可する。手動送信との重複、別ページ、本人確認、規約、未保存の値、曖昧な性別、変更フォームでは自動送信を止める。
+  - `node --test tests/noah-autofill*.test.mjs tests/noah-coconala.test.mjs` 23件と `npm run test:noah-coconala` 15件が通過。Chrome for Testingで `scripts/test-noah-autofill-extension.mjs` と `scripts/test-noah-autofill-inline.mjs` を実行。外部通信を模擬し390pxと1280pxで確認。独立検収の指摘に再読み込み、手動操作、遅れて出る欄、公開値の重複の回帰試験を追加。通常のChromeでの読み込みと、ログイン後の実サイトのフォーム照合・登録結果は未確認。
+
 - 第 1 段: Claude、2026-12-04、[PR #187](https://github.com/iceiceice999/rock/pull/187)。検証の結果は PR 本文。
 - 第 2 段: Claude（Opus 5.5）、2026-12-04、同じ PR。main を取り込み、task の番号を 147 から 156 へ移した（main に 147-local-uncensored-llm があり、開いている PR が 155 まで使っていたため）。検証の結果は PR 本文と[引き継ぎの報告書](../../docs/noah/autofill-everywhere-handover.md)の 11 章。
 - 番号の付け直し: 2026-12-05、同じ PR。main（5b17939f）を取り込んだ時、main に 156-company-money-basis が入っていたため、156 から 157 へ移した（開いている PR は 156 番まで使っていた）。

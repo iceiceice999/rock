@@ -20,6 +20,7 @@ import type { NoahDeepTerms } from '../../../lib/noah-deep-terms.ts';
 import { NOAH_HANDOFF_KEY, type NoahHandoffKind, noahBridgeTerms, noahHandoffKindOfPath, noahHandoffParse } from '../../../lib/noah-handoff.ts';
 import { NOAH_PUBLIC_ORIGIN } from '../../../lib/noah-public-origin.ts';
 import { type MessageSender, chrome } from './chrome.ts';
+import { isCoconala, isSellerForm, sellerFields, sellerSession, sellerURL, genderChoices, type SellerIntent } from './coconala.ts';
 import { planForm } from './engine.ts';
 import { openNoahHandoff } from './handoff.ts';
 import { isPageRegistration } from './page-registration.ts';
@@ -27,6 +28,7 @@ import { addPending, getSettings, getVault, pageAutofillEnabled, putValue } from
 
 type Request =
   | { type: 'noah:state' }
+  | { type: 'noah:seller-consume'; nonce: string }
   | { type: 'noah:page-fill'; fields: AutofillFieldSignals[] }
   | { type: 'noah:preview'; fields: AutofillFieldSignals[] }
   | { type: 'noah:inline-fill'; fields: AutofillFieldSignals[]; tier: 'basic' | 'sensitive' }
@@ -45,6 +47,7 @@ function parse(message: unknown): Request | null {
   const m = message as Partial<Request> & { fields?: unknown; touched?: unknown; tier?: unknown; trigger?: unknown } | null;
   if (!m || typeof m !== 'object') return null;
   if (m.type === 'noah:state') return { type: 'noah:state' };
+  if (m.type === 'noah:seller-consume' && typeof m.nonce === 'string') return { type: m.type, nonce: m.nonce };
   if (!validFields(m.fields)) return null;
   if (m.type === 'noah:page-fill') return { type: 'noah:page-fill', fields: m.fields };
   if (m.type === 'noah:preview') return { type: 'noah:preview', fields: m.fields };
@@ -128,19 +131,75 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   const request = parse(message);
   if (!request || !fromOurPage(sender)) return;
   // 送り先の名前は、ブラウザが付けた送り主の URL から取る。ページが書いた値は使わない。
-  void handle(request, new URL(sender.url).origin).then(sendResponse, () => sendResponse(null));
+  void handle(request, new URL(sender.url), sender.tab?.id, sender.documentId).then(sendResponse, () => sendResponse(null));
   return true;
 });
 
-async function handle(request: Request, origin: string): Promise<unknown> {
+async function sellerIntent(tabId: number | undefined): Promise<SellerIntent | undefined> {
+  const intent = (await chrome.storage.session.get(sellerSession))[sellerSession] as SellerIntent | undefined;
+  if (tabId !== undefined && intent?.tabId === tabId && intent.until > Date.now() && genderChoices.includes(intent.gender)) return intent;
+}
+
+// The first document in the newly opened tab spends the launch ticket, even on a login redirect.
+// A refresh, another document or a worker restart cannot recover a pending submission.
+let claimed: { documentId: string; intent: SellerIntent } | undefined;
+let claiming = false;
+async function bindSeller(tabId: number, documentId: string, url: URL) {
+  if (claimed?.intent.tabId === tabId && (claimed.documentId !== documentId || url.href !== sellerURL)) claimed = undefined;
+  if (claiming) return;
+  claiming = true;
+  try {
+    const intent = await sellerIntent(tabId);
+    if (!intent) return;
+    await chrome.storage.session.remove(sellerSession);
+    if (url.href === sellerURL) claimed = { documentId, intent };
+  } finally { claiming = false; }
+}
+function currentGrant(tabId?: number, documentId?: string) {
+  if (claimed && claimed.documentId === documentId && claimed.intent.tabId === tabId &&
+      claimed.intent.until > Date.now()) return claimed.intent;
+}
+chrome.storage.onChanged?.addListener((changes, area) => {
+  if (area === 'local' && (changes.settings || changes.vault)) {
+    claimed = undefined;
+    void chrome.storage.session.remove(sellerSession);
+  }
+  if (area === 'session' && changes[sellerSession]?.newValue) claimed = undefined;
+});
+function cancelTab(tabId: number) {
+  if (claimed?.intent.tabId === tabId) claimed = undefined;
+  void sellerIntent(tabId).then(intent => { if (intent) return chrome.storage.session.remove(sellerSession); });
+}
+chrome.tabs?.onRemoved?.addListener(cancelTab);
+chrome.tabs?.onUpdated?.addListener((tabId, change) => {
+  if (change.url && change.url !== 'about:blank' && change.url !== sellerURL) cancelTab(tabId);
+});
+
+async function handle(request: Request, url: URL, tabId?: number, documentId?: string): Promise<unknown> {
+  const { origin } = url;
   const settings = await getSettings();
   // Noah 自身の画面では、候補を出さない・入れない・覚えない（manifest の exclude_matches で、ページの側もそもそも動かない）。
   const active = settings.consented && settings.enabled && !autofillNoahOwnOrigin(origin);
   const pageAutomatic = !autofillNoahOwnOrigin(origin) && autofillOriginSecure(origin) && pageAutofillEnabled(settings);
   switch (request.type) {
     case 'noah:state':
+      if (tabId !== undefined && documentId && isCoconala(url)) await bindSeller(tabId, documentId, url);
       return { active, inline: active && settings.inlineSuggest, pageAutomatic, ...(settings.cardputer && pageAutomatic ? {device: true} : {}) };
+    case 'noah:seller-consume':
+      if (!pageAutomatic || url.href !== sellerURL || currentGrant(tabId, documentId)?.nonce !== request.nonce) return false;
+      claimed = undefined;
+      return !settings.companionScope;
     case 'noah:page-fill': {
+      if (isCoconala(url)) {
+        if (!pageAutomatic || url.href !== sellerURL || !isSellerForm(request.fields)) return null;
+        const intent = currentGrant(tabId, documentId);
+        const grant = intent && intent.scope === settings.companionScope ? intent : undefined;
+        const allowed = grant ? new Set([...sellerFields, 'birthDate']) : sellerFields;
+        const plan = await planForm(origin, request.fields, 'basic', 'auto', allowed, true);
+        if (!plan || JSON.stringify(settings) !== JSON.stringify(await getSettings())) return null;
+        if (grant && currentGrant(tabId, documentId)?.nonce !== grant.nonce) return null;
+        return { fills: plan.fills, grant };
+      }
       if (!pageAutomatic || !isPageRegistration(request.fields, settings.cardputer)) return null;
       const plan = await planForm(origin, request.fields, 'basic', 'auto', PAGE_FIELDS);
       const current = await getSettings();
