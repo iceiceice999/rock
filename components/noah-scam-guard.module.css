@@ -15,3 +15,8 @@
 .guard .stop h3 { color:var(--noah-theme-danger,#ac392c); font-size:20px; }
 .guard small { display:block; margin-block:6px; font-size:14px; }
 .guard button { max-width:100%; }
+/* 仕事の画面の入口。渡された人が迷わないよう、文字 18px・押す所 56px（どちらも候補。R-noah-senior-01）。 */
+.guard.large button, .guard.large a, .guard.large summary { min-height:56px; font-size:18px; }
+.guard.large p, .guard.large li, .guard.large label, .guard.large small, .guard.large output, .guard.large textarea { font-size:18px; }
+.guard.large h2, .guard.large h3 { font-size:20px; }
+.guard button.start { width:100%; }
