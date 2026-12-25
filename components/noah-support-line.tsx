@@ -4,18 +4,42 @@
  * - 入口 GET /api/noah/akira?support=<Agent> が 200 の時だけ出す。設定（NOAH_SUPPORT・NOAH_AKIRA）が閉じている時は 404 なので、何も出さない。
  * - 額は 100 円・500 円・1,000 円・自由。後払いの明細に載り、寄港日にまとめて請求する。会社の取り分は 0 円。
  * - お礼はニューロン。お金は戻らない。値上がり・分け前の言葉は使わない。
+ * - 決済の実費の上乗せ（W-noah-fees-5）: 既定は「入り」。押す前に「応援 ＋ 決済の実費 ＝ 合計」を見せる。切ると、作った人が受け取る額を見せる。
+ *   額は、入口が返す率（feeBps）と、入口と同じ式（lib/noah-support.ts）で計算する。率が 0 の時は、上乗せを出さない。
+ * - 番号: 押すたびに新しい番号を作らない。結果が分かるまで（通信が切れた・サーバーの都合で答えが無い間）は、同じ内容に同じ番号を使う。
  */
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useNoahLocale } from './noah-locale';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
-import { NOAH_SUPPORT_PRESETS, noahSupportAmountOk, noahSupportThanksNeurons } from '@/lib/noah-support';
+import { NOAH_SUPPORT_PRESETS, noahSupportAmountOk, noahSupportQuote, noahSupportThanksNeurons } from '@/lib/noah-support';
 import styles from './noah-akira-money.module.css';
 
-type SupportItem = { id: string; amountMinor: number; state: 'pending' | 'charged' | 'cancelled' };
+type SupportItem = { id: string; amountMinor: number; state: 'pending' | 'charged' | 'cancelled'; feeMinor?: number };
 type Summary = {
   totalMinor: number; people: number; mineMinor: number; mine: SupportItem[]; canSupport: boolean;
-  reason: 'no_creator' | 'own_agent' | null; maxMinor: number; ownerScope: string | null;
+  reason: 'no_creator' | 'own_agent' | null; maxMinor: number; ownerScope: string | null; feeBps?: number;
 };
+/** 結果がまだ分からない応援の、内容の印と番号。同じ tab の中で、読み込み直しても残す。 */
+type Pending = { key: string; id: string };
+const PENDING = 'noah-support-pending:';
+
+function readPending(agentRef: string): Pending | null {
+  try {
+    const saved = JSON.parse(window.sessionStorage.getItem(`${PENDING}${agentRef}`) ?? 'null') as Partial<Pending> | null;
+    return saved && typeof saved.key === 'string' && typeof saved.id === 'string' ? { key: saved.key, id: saved.id } : null;
+  } catch {
+    return null;
+  }
+}
+
+function writePending(agentRef: string, value: Pending | null) {
+  try {
+    if (value) window.sessionStorage.setItem(`${PENDING}${agentRef}`, JSON.stringify(value));
+    else window.sessionStorage.removeItem(`${PENDING}${agentRef}`);
+  } catch {
+    // 保存できない所では、この画面を開いている間だけ覚える。
+  }
+}
 
 export default function NoahSupportLine({ agentRef }: { agentRef: string }) {
   const { t, locale } = useNoahLocale();
@@ -25,6 +49,9 @@ export default function NoahSupportLine({ agentRef }: { agentRef: string }) {
   const [free, setFree] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  // 決済の実費の上乗せ。既定は「入り」。
+  const [surcharge, setSurcharge] = useState(true);
+  const pending = useRef<Pending | null>(null);
   const fieldId = useId();
 
   useEffect(() => {
@@ -44,6 +71,16 @@ export default function NoahSupportLine({ agentRef }: { agentRef: string }) {
   const amount = preset === 'free' ? Number(free) : preset;
   const valid = noahSupportAmountOk(amount) && amount <= summary.maxMinor;
   const signedIn = summary.ownerScope !== null;
+  const feeBps = typeof summary.feeBps === 'number' && Number.isSafeInteger(summary.feeBps) && summary.feeBps > 0 && summary.feeBps < 10_000 ? summary.feeBps : 0;
+  const quote = valid ? noahSupportQuote(amount, feeBps, surcharge) : null;
+
+  /** 同じ内容には、結果が分かるまで、同じ番号を使う。 */
+  function requestFor(key: string) {
+    const held = pending.current ?? readPending(agentRef);
+    pending.current = held?.key === key ? held : { key, id: crypto.randomUUID() };
+    writePending(agentRef, pending.current);
+    return pending.current.id;
+  }
 
   async function send(body: Record<string, unknown>, done: string) {
     if (busy || !summary?.ownerScope) return;
@@ -54,6 +91,8 @@ export default function NoahSupportLine({ agentRef }: { agentRef: string }) {
         headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: summary.ownerScope },
         body: JSON.stringify(body),
       });
+      // 入口が答えた（通った・断った）時は、結果が分かったので、番号を手放す。サーバーの都合（500 番台）と通信の失敗は、分からないままなので、持ち続ける。
+      if (response.status < 500 && body.action === 'support.create') { pending.current = null; writePending(agentRef, null); }
       const result = await response.json() as { summary?: Summary; error?: string };
       if (response.status === 200 && result.summary) {
         setSummary(result.summary);
@@ -80,7 +119,9 @@ export default function NoahSupportLine({ agentRef }: { agentRef: string }) {
     {blocked && <p className={styles.muted}>{t(blocked)}</p>}
     {open && summary.canSupport && <form className={styles.opened} onSubmit={(event) => {
       event.preventDefault();
-      if (valid) void send({ action: 'support.create', request: crypto.randomUUID(), agentRef, amount }, '応援しました');
+      if (!valid || !quote) return;
+      const choice = quote.surcharge ? { surcharge: true, total: quote.totalMinor } : { surcharge: false, total: amount };
+      void send({ action: 'support.create', request: requestFor(JSON.stringify([amount, quote.surcharge, quote.totalMinor])), agentRef, amount, ...choice }, '応援しました');
     }}>
       <fieldset className={styles.sortSet}><legend className={styles.muted}>{t('金額（円）')}</legend><div className={styles.row}>
         {NOAH_SUPPORT_PRESETS.map((value) => <button key={value} type="button" className={preset === value ? styles.primary : styles.secondary} aria-pressed={preset === value} onClick={() => setPreset(value)}>{yen(value)}</button>)}
@@ -90,9 +131,25 @@ export default function NoahSupportLine({ agentRef }: { agentRef: string }) {
         <span>{t('金額（円）')}</span>
         <input id={fieldId} type="number" inputMode="numeric" min={1} max={summary.maxMinor} step={1} value={free} onChange={(event) => setFree(event.target.value)} />
       </label>}
+      {feeBps > 0 && <label className={styles.check}>
+        <input type="checkbox" checked={surcharge} onChange={(event) => setSurcharge(event.target.checked)} />
+        <span>{t('決済の実費を、上乗せで払う')}</span>
+      </label>}
+      {quote && feeBps > 0 && <div className={styles.receipt} data-noah-support-quote>
+        {quote.surcharge
+          ? <p className={styles.figure}>{t('応援 {amount} ＋ 決済の実費 {fee} ＝ 合計 {total}', { amount: yen(quote.amountMinor), fee: yen(quote.feeMinor), total: yen(quote.totalMinor) })}</p>
+          : <p className={styles.figure}>{t('合計 {total}（決済の実費 {fee} は、作った人の受け取りから引きます）', { total: yen(quote.totalMinor), fee: yen(quote.feeMinor) })}</p>}
+        <p>{t('作った人が受け取る額 {amount}', { amount: yen(quote.creatorMinor) })}</p>
+      </div>}
       <ul className={styles.terms}>
         <li>{t('次の月の寄港日に、まとめて請求します。日は、近づいたら知らせます')}</li>
-        <li>{t('会社の取り分 0 円。決済の会社の実費は、作った人の受け取りから引きます')}</li>
+        {quote?.surcharge
+          ? <>
+            <li>{t('会社の取り分 0 円。決済の実費は、寄港日の請求に、まとめて 1 回だけ足します。この合計より多くは請求しません')}</li>
+            <li>{t('受け取り残高だけで払えた時は、決済の実費を足しません')}</li>
+          </>
+          : <li>{t('会社の取り分 0 円。決済の会社の実費は、作った人の受け取りから引きます')}</li>}
+        {feeBps > 0 && <li>{t('額は、今の率で計算した数です。決済の会社が実際に引く額で、少し変わる事があります')}</li>}
         {valid && <li>{t('お礼に、ニューロン {neurons} が届きます。お金は戻りません', { neurons: new Intl.NumberFormat(locale).format(noahSupportThanksNeurons(amount)) })}</li>}
         <li>{t('請求の前なら、取り消せます')}</li>
       </ul>
@@ -101,6 +158,7 @@ export default function NoahSupportLine({ agentRef }: { agentRef: string }) {
     {summary.mine.length > 0 && <ul className={styles.list}>
       {summary.mine.map((item) => <li key={item.id}>
         <span>{yen(item.amountMinor)}</span>
+        {typeof item.feeMinor === 'number' && item.feeMinor > 0 && <span className={styles.muted}>{t('＋ 決済の実費 {fee}', { fee: yen(item.feeMinor) })}</span>}
         <span className={styles.state}>{t(item.state === 'pending' ? '請求待ち' : '請求済み')}</span>
         {item.state === 'pending' && <button type="button" className={styles.secondary} disabled={busy} onClick={() => void send({ action: 'support.cancel', support: item.id }, '取り消しました')}>{t('応援を取り消す')}</button>}
       </li>)}

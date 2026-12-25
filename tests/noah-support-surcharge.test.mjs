@@ -261,7 +261,8 @@ void test('paid from the receiving balance only: no surcharge row; part balance:
   const part = g.sql.prepare('SELECT * FROM noah_akira_statements').get();
   assert.equal(noahSupportSurcharge(300, BPS), 12);
   assert.deepEqual([part.total_minor, part.offset_minor, part.collect_minor], [512, 200, 312]);
-  assert.ok(12 <= 19);
+  // 見せた額（500 円の全部をカードで払う時の 19 円）を超えない。
+  assert.ok(noahSupportSurcharge(300, BPS) <= noahSupportSurcharge(500, BPS));
   assert.equal((await g.collect()).status, 200);
   const fee = akiraTestFee(312, BPS);
   const [base] = g.lines("json_extract(detail, '$.surcharge') = 1");
