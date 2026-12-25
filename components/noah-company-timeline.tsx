@@ -176,6 +176,7 @@ function CompanyList({source,retry,cards}:Directory & {source:CompanySource;retr
         </select>
         {newest && !message && <small>{oldest === newest ? newest : oldest + ' – ' + newest}</small>}
       </div>
+      <p className={styles.note}>{t('Noah の中の記録です。法律上の会社ではありません')}</p>
       {!message && <dl className={styles.stats} aria-label={t('表示中の記録の集計')}>
         {companyStats(visible,source).map(([label,n])=><div key={label}><dt>{t(label)}</dt><dd>{n}</dd></div>)}
       </dl>}
