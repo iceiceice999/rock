@@ -261,7 +261,7 @@ void test('two operators returning the same transfer at the same moment write on
   const [a, b] = await Promise.all([returned('alice', 'gmo-0001'), returned('alice', 'gmo-0001', OPERATOR_2)]);
   assert.deepEqual([a.status, b.status], [200, 200]);
   assert.deepEqual([a.body.line.payoutState, b.body.line.payoutState], ['pending', 'pending']);
-  assert.deepEqual([a.body.changed, b.body.changed].sort(), [false, true]); // 戻したのは、どちらか 1 人だけ。
+  assert.equal([a, b].filter((reply) => reply.body.changed).length, 1); // 戻したのは、どちらか 1 人だけ。
   assert.equal(marks().length, 1);
   assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_teikibin_sent_returns').get().n, 1);
   // 戻しが行を読んだ後・書く前に、別の運営が「戻す → 新しい番号で送り直す」を終えた: 遅れた戻しは、新しい印を動かさない。
@@ -754,6 +754,27 @@ void test('operator screen: outside a port day it says 寄港日に出す and of
   assert.equal(l.marks().length, 1);
   // 押す所と入力欄は 44px。
   assert.match(read('components/noah-teikibin-operator.module.css'), /\.send input,\n\.send button \{\n {2}min-height: 44px;/u);
+});
+
+void test('operator screen: outside a port day the older per-person table says nothing new is sent, and its button only records what was sent on a port day', async (t) => {
+  const l = await ledger(t);
+  const OUTSIDE = '今は寄港日の外です。新しく送りません。';
+  const RECORD = '寄港日に送った分の印を付ける';
+  const buttons = (page) => page.find('button').filter((node) => node.props.value === 'paid').map((node) => node.props.children);
+  // 寄港日の中: 前からの言葉のまま。
+  const inside = await operatorScreen(l);
+  assert.deepEqual(buttons(inside.page), Array(3).fill('振込済みにする'));
+  assert.doesNotMatch(inside.page.text(), new RegExp(OUTSIDE, 'u'));
+  // 画面を開いている間に寄港日が終わった: 次の操作で読み直した時に変わる。
+  l.f.goto(PORT_DAY + 48 * HOUR);
+  await inside.submit(`${String(l.codes.alice)} に「送った」の印を付ける`, { ref: 'gmo-0001' });
+  assert.deepEqual(buttons(inside.page), Array(2).fill(RECORD));
+  // 寄港日の外で開いた時: 1 行の知らせが「人ごとの結果」の表の上に出て、押す所の名前が変わる。番号の欄と額は残り、記録は書ける。
+  const outside = await operatorScreen(l);
+  assert.match(outside.page.text(), new RegExp(`人ごとの結果${OUTSIDE}番号`, 'u'));
+  assert.deepEqual(buttons(outside.page), Array(2).fill(RECORD));
+  assert.equal(outside.page.find('input').filter((node) => node.props.name === 'ref' && node.props['aria-label'] === '振込の番号・割当の ID').length, 2);
+  assert.equal((await l.paid('bob', 'gmo-0002')).status, 200);
 });
 
 void test('operator screen: when the port day ends between two pages, the people read before it are not offered any more', async (t) => {

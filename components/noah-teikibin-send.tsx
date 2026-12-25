@@ -36,6 +36,8 @@ type Props = {
   /** 親の画面の、最後の操作の結果。表は頁の下の方にあるので、ここにも出す。 */
   notice: string;
   post: (body: Record<string, unknown>, done?: () => void) => Promise<void>;
+  /** 表を読むたびに、寄港日の中か（入口の答え）を親の画面へ知らせる。親は、下の「人ごとの結果」の言葉を変える。 */
+  onPortDay: (open: boolean) => void;
 };
 
 const yen = (value: number) => `${value.toLocaleString('ja-JP')} 円`;
@@ -54,7 +56,7 @@ async function readPage(month: string, after: string | null): Promise<SendTable>
   return body;
 }
 
-export default function NoahTeikibinSend({ month, revision, busy, notice, post }: Props) {
+export default function NoahTeikibinSend({ month, revision, busy, notice, post, onPortDay }: Props) {
   const [table, setTable] = useState<SendTable | null>(null);
   const [error, setError] = useState('');
   const [reading, setReading] = useState(false);
@@ -85,6 +87,11 @@ export default function NoahTeikibinSend({ month, revision, busy, notice, post }
       stopped = true;
     };
   }, [month, revision]);
+
+  // 読めた時だけ知らせる（読めない時は、前の答えのまま）。
+  useEffect(() => {
+    if (table) onPortDay(table.portDay.open);
+  }, [table, onPortDay]);
 
   async function more() {
     const after = table?.next;
