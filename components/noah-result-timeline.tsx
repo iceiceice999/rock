@@ -14,7 +14,8 @@ import styles from './noah-result-timeline.module.css';
 /** 受け取った仕事（ホームの活動記録）。シルバの画面のリンクと同じ行き先。 */
 const RECEIVED_HREF = '/noah?tab=activity#noah-activity';
 
-/** 前に成果が出た時の、所の高さ（この端末だけ。本人の印と高さの数だけで、成果の中身は書かない）。読む間に同じ高さを取り、下の表紙が後から跳ばないようにする。 */
+/** 前に成果が出た時の、所の高さ（この端末だけ。本人の印と高さの数だけで、成果の中身は書かない）。読む間に同じ高さを取り、下の表紙が後から跳ばないようにする。
+ * 同じ端末を使う別の人に、前の人の成果があった事を見せないよう、今の本人の印と合うと分かった後だけ使い、合わない時は消す。 */
 const SPACE_KEY = 'noah-results-space';
 export type NoahResultsSpace = { scope: string; height: number; narrow: boolean };
 const narrow = () => window.innerWidth <= 600;
@@ -120,15 +121,18 @@ export default function NoahResultTimeline({ ownerScope, waiting = false, onResu
   const settled = ownerScope ? state !== 'loading' : !waiting;
   const section = useRef<HTMLElement>(null);
   const space = useNoahResultsSpace();
-  const reserved = !settled && space && (!ownerScope || space.scope === ownerScope) ? space.height : undefined;
+  const reserved = !settled && ownerScope && space?.scope === ownerScope ? space.height : undefined;
+  // 覚えた高さを消す時: 未サインインと決まった・401・利用者が変わった・別の本人の物だった。
+  const forget = ownerScope ? state === 'signed-out' || state === 'changed' || (space !== null && space.scope !== ownerScope) : !waiting;
   useEffect(() => {
-    if (!ownerScope || state !== 'ready') return;
     try {
+      if (forget) window.localStorage.removeItem(SPACE_KEY);
+      if (!ownerScope || state !== 'ready') return;
       const height = section.current?.offsetHeight;
       if (hasResults && height) window.localStorage.setItem(SPACE_KEY, JSON.stringify({ scope: ownerScope, height, narrow: narrow() } satisfies NoahResultsSpace));
       else if (!hasResults) window.localStorage.removeItem(SPACE_KEY);
     } catch { /* 覚えられない時は、1 行の高さで待つ。 */ }
-  }, [ownerScope, state, hasResults]);
+  }, [ownerScope, state, hasResults, forget]);
   useEffect(() => {
     if (settled) onResults?.(hasResults ? ownerScope : null);
   }, [settled, hasResults, ownerScope, onResults]);

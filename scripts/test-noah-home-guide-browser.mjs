@@ -143,6 +143,22 @@ try {
     assert.ok(Math.abs(jump[1]) <= 4, `2 回目の跳び: ${jump[1]}px`);
     await context.close();
   }
+  // 前の人の記憶がある端末を、未サインインの人と別の人が開いても、空きが出ず、記憶が消える。
+  for (const [width, height] of [[390, 844], [1280, 800]]) for (const owner of [null, 'owner-v1:' + 'b'.repeat(64)]) {
+    const { context, page, home } = await open({ width, height, lang: 'ja', owner, seen: true, askDelay: 1500 });
+    await context.addInitScript(value => { if (!sessionStorage.getItem('set')) { sessionStorage.setItem('set', '1'); localStorage.setItem('noah-results-space', value); } }, JSON.stringify({ scope, height: 380, narrow: width <= 600 }));
+    await context.addInitScript(() => {
+      window.tallest = 0;
+      const look = () => { window.tallest = Math.max(window.tallest, document.querySelector('#noah-results')?.offsetHeight ?? 0); requestAnimationFrame(look); };
+      look();
+    });
+    await home();
+    await page.waitForTimeout(4000);
+    const row = await page.evaluate(() => ({ tallest: window.tallest, memory: localStorage.getItem('noah-results-space') }));
+    console.log(JSON.stringify({ size: `${width}x${height}`, owner: owner ? 'other' : 'guest', ...row }));
+    assert.ok(row.tallest > 0 && row.tallest <= 60 && row.memory === null, JSON.stringify(row));
+    await context.close();
+  }
 } finally { await browser.close(); }
 const low = {};
 for (const row of report) low[row.size] = Math.min(low[row.size] ?? 100, row.seen);

@@ -460,7 +460,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   // 成果がある本人の PC のホームは、成果 → 動く表紙 → 棚（パッケージの列）の順（R-noah-home-03）。動く表紙がまだ続くか分からない間は、棚を置かない（後で動かさない）。
   const movingEnd = items.findIndex(item => !video(item)), movingCovers = movingEnd === -1 ? items.length : movingEnd;
   // 読む前でも、前に成果があった同じ人なら、棚を先に下へ置く（後から動かさない）。
-  const resultsExpected = resultScope === undefined && resultsSpace !== null && (pageScope ? resultsSpace.scope === pageScope : scopeWaiting);
+  const resultsExpected = resultScope === undefined && resultsSpace !== null && resultsSpace.scope === pageScope;
   const shelfAfterCovers = Boolean(packages && !phone && !picker && (resultsExpected || (resultScope && resultScope === pageScope)) && movingCovers > 0);
   const shelfReady = movingEnd !== -1 || movingCovers >= FEATURED_AFTER || !current?.page?.nextCursor;
   const slotAfter = shelfAfterCovers ? shelfReady ? Math.min(movingCovers, FEATURED_AFTER) : null : view === 'discover' ? null : packagesAfter;
@@ -502,7 +502,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
     {!mobile && !frontPage && tools}
     {showResults &&
       <NoahResultTimeline key={pageScope ?? 'guest'} ownerScope={browserReady && pageScope || null}
-        waiting={!browserReady || scopeWaiting || (pageScope === undefined && !current?.error)} onResults={setResultScope} />}
+        waiting={!browserReady || scopeWaiting || pageScope === undefined} onResults={setResultScope} />}
     {!mobile && activity && !picker && <div id="noah-activity" className={styles.activityPanel}>
       {activityOpen && activity}
     </div>}
