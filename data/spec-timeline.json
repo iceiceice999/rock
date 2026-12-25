@@ -446,13 +446,13 @@
       "time": "14:53",
       "area": "earn",
       "title": "稼ぐ入口を、会話からボタンに変える",
-      "detail": "最初の 1 回だけ紙に同意し、2 回目からは 1 つ押す形（形は Claude の案）。聞かずに応募まで送れる売り場は、今の表に 0。設定は閉じたまま。",
+      "detail": "最初の 1 回だけ紙に同意し、2 回目からは 1 つ押す形（形は Claude の案）。聞かずに応募まで送れる売り場は、今の表に 0。紙の読み取りは実装。開始・送信と本番公開は未実施。設定は閉じたまま。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-25 本人指示（14:53「稼ぐボタンを作る感じ」「会話なくても"
       },
-      "status": "docs",
-      "evidence": "codex/tasks/369-eve-earn-button.md",
+      "status": "code",
+      "evidence": "codex/tasks/380-publish-all-and-earn-button-live.md",
       "also": [
         "eve"
       ],
