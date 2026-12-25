@@ -2,6 +2,7 @@ import { tickRevenue } from '@/lib/eve-revenue-server';
 import { env } from 'cloudflare:workers';
 import { automationWakeAuthorized } from '@/lib/noah-automation-auth';
 import { sweepNoahHandDispatches } from '@/lib/noah-hands-device-server';
+import { noahMandateDigestTick } from '@/lib/noah-daily-digest-server';
 import { noahPortDayNotices } from '@/lib/noah-port-day-server';
 import { noahPushService } from '@/lib/noah-push-server';
 import { noahScheduleService } from '@/lib/noah-cloud-server';
@@ -26,9 +27,11 @@ export async function POST(request: Request) {
   const standing = await Promise.resolve().then(() => noahStandingService().tick()).catch(() => null);
   // Dove の箱（task 350）。期限を過ぎた応募を閉じる。閉じている時は D1 に触らない。
   await Promise.resolve().then(() => sweepNoahHandDispatches()).catch(() => null);
-  // 任せ方（task 298）。前の日の「知らせる」が 20 件を超えた人へ「ほか n 件」を 1 回。閉じている時は D1 に触らず { disabled: true }。
+  // 任せ方（task 298）。前の日の 1 日のまとめを 1 人 1 通。閉じている時は D1 に触らず { disabled: true }。
   // 返事の形は変えない（tests/noah-standing-server.test.mjs）。
   await Promise.resolve().then(async () => { await noahTrustService().tick(); }).catch(() => null);
+  // 任せ方が閉じている間の、委任状のまとめ。NOAH_HANDS が閉じている時は D1 に触らない。
+  await Promise.resolve().then(async () => { await noahMandateDigestTick(); }).catch(() => null);
   await Promise.resolve().then(async () => { await noahBunshinService().tick(); }).catch(() => null);
   await tickRevenue().catch(() => null);
   // 寄港日の知らせ（開く 72 時間前と 24 時間前）。ほかの仕事の後で、20 秒までに限る。閉じている時・種が無い時は D1 に触らない。

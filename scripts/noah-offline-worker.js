@@ -43,7 +43,10 @@ async function trustNews() {
   try {
     const response = await fetch('/api/noah/trust', { cache: 'no-store', signal: AbortSignal.timeout(3000) });
     const view = response.ok ? await response.json() : null;
-    return view?.open === true && view.recent.some(row => !row.quiet && (row.notifiedAt === null ? Date.now() - row.createdAt < 86_400_000 : Date.now() - row.notifiedAt < 600_000));
+    if (view?.open !== true) return false;
+    // 1 日のまとめ。まだ送った印が無い間と、送ってから 10 分は、この合図の物とみなす。
+    if (view.digest && (view.digest.sentAt === null || Date.now() - view.digest.sentAt < 600_000)) return true;
+    return view.recent.some(row => !row.quiet && !row.digest && (row.notifiedAt === null ? Date.now() - row.createdAt < 86_400_000 : Date.now() - row.notifiedAt < 600_000));
   } catch { return false; }
 }
 

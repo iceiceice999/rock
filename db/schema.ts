@@ -4481,16 +4481,17 @@ export const noahTrustRequests = sqliteTable('noah_trust_requests', {
   usedAt: integer('used_at'),
   revision: integer('revision').notNull().default(1),
   quiet: integer('quiet').notNull().default(0),
+  digest: integer('digest').notNull().default(0),
   notifiedAt: integer('notified_at'),
 }, (t) => [
   uniqueIndex('noah_trust_requests_owner_action').on(t.ownerId, t.actionKey),
   index('noah_trust_requests_owner_state').on(t.ownerId, t.state, t.createdAt),
   index('noah_trust_requests_owner_created').on(t.ownerId, t.createdAt),
   index('noah_trust_requests_kind_created').on(t.kind, t.createdAt),
-  index('noah_trust_requests_unrung').on(t.createdAt).where(sql`notified_at IS NULL AND quiet = 0`),
+  index('noah_trust_requests_unrung').on(t.createdAt).where(sql`notified_at IS NULL AND quiet = 0 AND digest = 0`),
 ]);
 
-// 「ほか n 件」のまとめを送り終えた本人と日。DDL は drizzle/0103_noah_trust_notify.sql。
+// 1 日のまとめを送り終えた本人と日。DDL は drizzle/0103_noah_trust_notify.sql。
 export const noahTrustDigests = sqliteTable('noah_trust_digests', {
   ownerId: text('owner_id').notNull(),
   day: text('day').notNull(),

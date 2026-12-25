@@ -129,6 +129,20 @@ void test('最近の記録: 時刻・種類・送り先・たずねた／知ら�
   assert.doesNotMatch((await open({ fetch: () => ({ body: view() }) })).text(), /最近の記録/);
 });
 
+void test('1 日のまとめ: 前の日の種類ごとの数を出す。まだ選んでいない種類の「知らせる」の説明は、全部を選ぶと消える', async () => {
+  const digest = { day: '2026-12-13', sentAt: NOW, counts: [{ category: 'send', count: 10 }, { category: 'signup', count: 2 }] };
+  const recent = [{ ...waiting[0], state: 'told', kind: 'tell', quiet: false, digest: true, notifiedAt: null }];
+  const open = async (body, locale = 'ja') => { const page = screen({ now: NOW, locale, fetch: () => ({ body: view(body) }) }).mount('components/noah-trust-settings.tsx'); await page.tick(0); return page; };
+  const page = await open({ digest, recent });
+  const box = page.nodes().find(node => node.props['data-trust-digest'] === '');
+  assert.match(page.text(box), /1 日のまとめ（2026\/12\/13）応募・返信・納品を送る10 件新しいサービスに登録する・規約に同意する2 件/);
+  assert.match(page.text(), /まとめで知らせる/);
+  assert.match(page.text(), /まだ選んでいない種類の「知らせる」は、1 件ごとに鳴らさず/);
+  const chosen = await open({ digest: null, categories: categories().map(row => ({ ...row, revision: 1 })) });
+  assert.doesNotMatch(chosen.text(), /1 日のまとめ（|まだ選んでいない/);
+  for (const locale of ['en', 'zh-CN', 'ko', 'es', 'ar']) assert.doesNotMatch((await open({ digest, recent }, locale)).text(), /[ぁ-んァ-ヶ]/, locale);
+});
+
 void test('6 つの言葉: 画面の文は全部、5 つの訳がある', async () => {
   for (const [source, values] of Object.entries(NOAH_TRUST_MESSAGES)) {
     assert.equal(values.length, 5, source);

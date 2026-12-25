@@ -5,7 +5,7 @@
  * 2 回出さない守りは、表の一意の索引（同じ実行の同じ番・同じ本人と手と相手と対象）でする。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
-import { NOAH_HAND_NAMES, NOAH_HAND_LEDGER, NOAH_INSIDE_HANDS, isHandLevel, isHandName, type HandMandate, type HandName } from './noah-hands.ts';
+import { NOAH_HAND_NAMES, NOAH_HAND_LEDGER, NOAH_INSIDE_HANDS, NOAH_MANDATE_TEXT_VERSION, isHandLevel, isHandName, type HandMandate, type HandName } from './noah-hands.ts';
 import type { HandCallState, HandDecision, HandPostingRecord } from './noah-hand-gate.ts';
 
 export class NoahHandsUnavailable extends NoahAgentError {
@@ -77,11 +77,11 @@ export function createNoahHandsStore(deps: { db: D1Database | null | undefined }
       return read(async () => { await d.prepare('SELECT 1 FROM noah_hand_calls LIMIT 1').first(); await d.prepare('SELECT 1 FROM noah_mandates LIMIT 1').first(); return true; }, false);
     },
     // ---------------- 委任状 ----------------
-    /** 止めていない委任状。無ければ、いちばん新しい委任状（止めた物。門が revoked を返すため）。どちらも無ければ null。 */
+    /** 止めていない委任状。無ければ、いちばん新しい委任状（止めた物。門が revoked を返すため）。どちらも無ければ null。前の版の文への同意は使えないので、無い物と同じに読む。 */
     async mandate(ownerId: string, agentId: string): Promise<HandMandate | null> {
       const d = readDb(); if (!d) return null;
       return read(async () => {
-        const row = await d.prepare(`SELECT ${MANDATE_COLUMNS} FROM noah_mandates WHERE owner_id = ? AND agent_id = ? ORDER BY (revoked_at IS NULL) DESC, agreed_at DESC, id DESC LIMIT 1`).bind(ownerId, agentId).first<Row>();
+        const row = await d.prepare(`SELECT ${MANDATE_COLUMNS} FROM noah_mandates WHERE owner_id = ? AND agent_id = ? AND text_version = ? ORDER BY (revoked_at IS NULL) DESC, agreed_at DESC, id DESC LIMIT 1`).bind(ownerId, agentId, NOAH_MANDATE_TEXT_VERSION).first<Row>();
         return row ? mandateOf(row) : null;
       }, null);
     },

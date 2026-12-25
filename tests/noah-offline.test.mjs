@@ -131,6 +131,11 @@ void test('いま鳴った任せ方の記録がある時だけ、押した先が
     [{ open: true, recent: [row({ notifiedAt: null, createdAt: Date.now() - 86_400_001 })] }, '/noah/activity'],
     [{ open: true, recent: [row({ notifiedAt: Date.now() - 3_600_000 }), row({ quiet: true, notifiedAt: null })] }, '/noah/activity'],
     [{ open: true, recent: [] }, '/noah/activity'],
+    // まとめに入れる行は、まだ鳴っていない。まとめを送った直後（と、送った印が付く前）だけ、任せ方の節を開く。
+    [{ open: true, recent: [row({ digest: true, notifiedAt: null })], digest: null }, '/noah/activity'],
+    [{ open: true, recent: [], digest: { sentAt: Date.now() } }, '/noah/preferences#noah-trust-title'],
+    [{ open: true, recent: [], digest: { sentAt: null } }, '/noah/preferences#noah-trust-title'],
+    [{ open: true, recent: [], digest: { sentAt: Date.now() - 3_600_000 } }, '/noah/activity'],
     [{ open: false }, '/noah/activity'],
     ['broken', '/noah/activity'],
   ]) {

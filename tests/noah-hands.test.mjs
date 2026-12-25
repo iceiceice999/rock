@@ -193,6 +193,15 @@ void test('門: silent は委任状の acks にその相手がある時だけ通
   assert.deepEqual(handGateFailures(passing({ open: false, brakes: ['all'] })).failures, ['closed', 'brake']);
 });
 
+void test('門（R-06）: 委任状の範囲の中なら、初めての売り場でも聞かずに通る。範囲の外と、後から足された相手を「聞く」にした時は、今までどおり', () => {
+  // previous が null・数が 0: この売り場へ、まだ 1 度も出していない。
+  const first = { previous: null, counts: { sendsToday: 0, signupsThisMonth: 0, runsThisRun: 0 } };
+  assert.deepEqual(handGate(passing({ ...first, mandate: mandate({ destinations: ['coconala-requests'], future: 'ask' }) })), { decision: 'run', reason: null });
+  assert.deepEqual(handGate(passing({ ...first, mandate: mandate({ destinations: ['test-site'], future: 'auto' }) })), { decision: 'run', reason: null });
+  assert.deepEqual(handGate(passing({ ...first, mandate: mandate({ destinations: ['test-site'], future: 'ask' }) })), { decision: 'ask', reason: 'new_destination' });
+  assert.equal(handGate(passing({ ...first, known: false })).decision, 'skip');
+});
+
 void test('段: 登録先の項目から決める。値は読まない', () => {
   assert.equal(registrationFieldLevel('displayName'), 'contact');
   assert.equal(registrationFieldLevel('bankNumber'), 'payout');

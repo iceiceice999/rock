@@ -5,14 +5,15 @@
  * 状態を変える書き込みは、全部「今の状態と版が合う時だけ」の 1 文。2 回目は変わらない（changes = 0）。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
+import { NOAH_HAND_LEDGER, NOAH_HAND_NAMES } from './noah-hands.ts';
 import { NOAH_TRUST_SETTING_SOURCE, type NoahTrustCategory, type NoahTrustLevel } from './noah-trust.ts';
 
 export class NoahTrustUnavailable extends NoahAgentError {
   code = 'setup-required';
   constructor() { super('任せ方の機能は準備中です。', 503); }
 }
-const missing = (error: unknown) => error instanceof Error && /no such table: noah_trust_/u.test(error.message);
-const outdated = (error: unknown) => error instanceof Error && /(?:no such column: |has no column named )(?:quiet|notified_at)\b/u.test(error.message);
+const missing = (error: unknown) => error instanceof Error && /no such table: noah_(?:trust_|hand_calls)/u.test(error.message);
+const outdated = (error: unknown) => error instanceof Error && /(?:no such column: |has no column named )(?:quiet|digest|notified_at)\b/u.test(error.message);
 async function read<T>(work: () => Promise<T>, empty: T): Promise<T> {
   try { return await work(); } catch (error) { if (missing(error)) return empty; if (outdated(error)) throw new NoahTrustUnavailable(); throw error; }
 }
@@ -34,18 +35,25 @@ export type TrustRequestRow = {
   createdAt: number; expiresAt: number; decidedAt: number | null; usedAt: number | null; revision: number;
   /** 鳴らさずに記録だけ残した行。 */
   quiet: boolean;
+  /** 1 件ごとに鳴らさず、1 日 1 回のまとめに入れる行（本人がまだ段を選んでいない種類の「知らせる」）。 */
+  digest: boolean;
   /** 知らせを鳴らした（または、その日の上限を超えたので次の日のまとめに回した）時刻。鳴らす前に止まった行は null。 */
   notifiedAt: number | null;
 };
 export type TrustRequestInsert = Omit<TrustRequestRow, 'decidedVia' | 'decidedAt' | 'usedAt' | 'revision' | 'notifiedAt'>;
 
 const SETTING_COLUMNS = 'owner_id, category, level, cap_minor, quiet, revision, updated_at';
-const REQUEST_COLUMNS = 'id, owner_id, category, kind, state, source, source_ref, action_key, target, items, amount_minor, currency, decided_via, created_at, expires_at, decided_at, used_at, revision, quiet, notified_at';
-const INSERT_COLUMNS = 'id, owner_id, category, kind, state, source, source_ref, action_key, target, items, amount_minor, currency, created_at, expires_at, quiet, revision';
-const INSERT_VALUES = '?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1';
-const insertArgs = (r: TrustRequestInsert) => [r.id, r.ownerId, r.category, r.kind, r.state, r.source, r.sourceRef, r.actionKey, r.target, JSON.stringify(r.items), r.amountMinor, r.currency, r.createdAt, r.expiresAt, r.quiet ? 1 : 0];
+const REQUEST_COLUMNS = 'id, owner_id, category, kind, state, source, source_ref, action_key, target, items, amount_minor, currency, decided_via, created_at, expires_at, decided_at, used_at, revision, quiet, digest, notified_at';
+const INSERT_COLUMNS = 'id, owner_id, category, kind, state, source, source_ref, action_key, target, items, amount_minor, currency, created_at, expires_at, quiet, digest, revision';
+const INSERT_VALUES = '?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1';
+const insertArgs = (r: TrustRequestInsert) => [r.id, r.ownerId, r.category, r.kind, r.state, r.source, r.sourceRef, r.actionKey, r.target, JSON.stringify(r.items), r.amountMinor, r.currency, r.createdAt, r.expiresAt, r.quiet ? 1 : 0, r.digest ? 1 : 0];
 /** 1 日の知らせの数に入れる行。 */
 const COUNTED_TELL = `kind = 'tell' AND quiet = 0 AND source <> '${NOAH_TRUST_SETTING_SOURCE}'`;
+/** 1 日のまとめの元になる行（行の別名は r）。まとめに入れる行のうち、本人が後でその種類を「任せる」にした物は、知らせない。 */
+const DIGEST_ROWS = `${COUNTED_TELL} AND NOT (r.digest = 1 AND EXISTS (SELECT 1 FROM noah_trust_settings s WHERE s.owner_id = r.owner_id AND s.category = r.category AND (s.level = 'trust' OR s.quiet = 1)))`;
+const NOT_SENT = 'NOT EXISTS (SELECT 1 FROM noah_trust_digests d WHERE d.owner_id = r.owner_id AND d.day = ?)';
+/** 外へ出す手と、名乗る手（読むだけの手は、まとめに数えない）。 */
+const OUTWARD_HANDS = NOAH_HAND_NAMES.filter((hand) => NOAH_HAND_LEDGER[hand].kind !== 'read');
 const settingOf = (r: Row): TrustSettingRow => ({
   ownerId: str(r.owner_id), category: str(r.category) as NoahTrustCategory, level: str(r.level) as NoahTrustLevel,
   capMinor: numOrNull(r.cap_minor), quiet: Number(r.quiet) === 1, revision: Number(r.revision), updatedAt: Number(r.updated_at),
@@ -59,7 +67,7 @@ const requestOf = (r: Row): TrustRequestRow => ({
   target: str(r.target), items: itemsOf(r.items), amountMinor: numOrNull(r.amount_minor), currency: typeof r.currency === 'string' ? r.currency : null,
   decidedVia: typeof r.decided_via === 'string' ? r.decided_via as TrustVia : null, createdAt: Number(r.created_at), expiresAt: Number(r.expires_at),
   decidedAt: numOrNull(r.decided_at), usedAt: numOrNull(r.used_at), revision: Number(r.revision),
-  quiet: Number(r.quiet) === 1, notifiedAt: numOrNull(r.notified_at),
+  quiet: Number(r.quiet) === 1, digest: Number(r.digest) === 1, notifiedAt: numOrNull(r.notified_at),
 });
 
 export function createNoahTrustStore({ db }: { db: D1Database }) {
@@ -146,9 +154,9 @@ export function createNoahTrustStore({ db }: { db: D1Database }) {
      * 待ちの間に、本人が待たない段へ変えた時: 待ちの行を、進めた記録（told）に変える。時刻は進めた時刻にし、知らせはこれから（notified_at は空）。
      * 読んだ版のまま待っている時だけ。ほかの所で答えた・変わった時は null。
      */
-    async tellWaiting(row: TrustRequestRow, input: { sourceRef: string; quiet: boolean; now: number; expiresAt: number }): Promise<TrustRequestRow | null> {
-      const moved = await write(async () => changed(await db.prepare("UPDATE noah_trust_requests SET kind = 'tell', state = 'told', source_ref = ?, quiet = ?, notified_at = NULL, created_at = ?, expires_at = ?, revision = revision + 1 WHERE owner_id = ? AND id = ? AND revision = ? AND state = 'waiting' AND expires_at > ?")
-        .bind(input.sourceRef, input.quiet ? 1 : 0, input.now, input.expiresAt, row.ownerId, row.id, row.revision, input.now).run()));
+    async tellWaiting(row: TrustRequestRow, input: { sourceRef: string; quiet: boolean; digest: boolean; now: number; expiresAt: number }): Promise<TrustRequestRow | null> {
+      const moved = await write(async () => changed(await db.prepare("UPDATE noah_trust_requests SET kind = 'tell', state = 'told', source_ref = ?, quiet = ?, digest = ?, notified_at = NULL, created_at = ?, expires_at = ?, revision = revision + 1 WHERE owner_id = ? AND id = ? AND revision = ? AND state = 'waiting' AND expires_at > ?")
+        .bind(input.sourceRef, input.quiet ? 1 : 0, input.digest ? 1 : 0, input.now, input.expiresAt, row.ownerId, row.id, row.revision, input.now).run()));
       return moved ? this.request(row.ownerId, row.id) : null;
     },
     /**
@@ -167,9 +175,9 @@ export function createNoahTrustStore({ db }: { db: D1Database }) {
       return write(async () => changed(await db.prepare(`UPDATE noah_trust_requests SET state = 'used', used_at = ?, revision = revision + 1 WHERE ${usable} AND (SELECT COUNT(*) FROM noah_trust_requests WHERE ${usable}) = ?`)
         .bind(now, ...args, ...args, ids.length).run()));
     },
-    /** その日の始まりから、この行までの「知らせる」の行の数（この行も入れる）。鳴らさない行と、段を軽くした記録は数えない。 */
+    /** その日の始まりから、この行までの「知らせる」の行の数（この行も入れる）。鳴らさない行・まとめに入れる行・段を軽くした記録は数えない。 */
     async tellRank(row: TrustRequestRow, from: number): Promise<number> {
-      return read(async () => Number((await db.prepare(`SELECT COUNT(*) AS n FROM noah_trust_requests WHERE owner_id = ? AND ${COUNTED_TELL} AND created_at >= ? AND (created_at < ? OR (created_at = ? AND id <= ?))`)
+      return read(async () => Number((await db.prepare(`SELECT COUNT(*) AS n FROM noah_trust_requests WHERE owner_id = ? AND ${COUNTED_TELL} AND digest = 0 AND created_at >= ? AND (created_at < ? OR (created_at = ? AND id <= ?))`)
         .bind(row.ownerId, from, row.createdAt, row.createdAt, row.id).first<Row>())?.n ?? 0), 0);
     },
     /** 知らせを済ませた印。 */
@@ -178,7 +186,7 @@ export function createNoahTrustStore({ db }: { db: D1Database }) {
     },
     /** 行はあるのに、知らせが済んでいない物。いつも失敗する行がほかを止めないよう、順番は決めない。 */
     async unrung(from: number, to: number, now: number, limit: number): Promise<TrustRequestRow[]> {
-      return read(async () => (await all(db.prepare(`SELECT ${REQUEST_COLUMNS} FROM noah_trust_requests WHERE notified_at IS NULL AND quiet = 0 AND created_at >= ? AND created_at <= ? AND (state = 'told' OR (state = 'waiting' AND expires_at > ?)) ORDER BY random() LIMIT ?`).bind(from, to, now, limit))).map(requestOf), []);
+      return read(async () => (await all(db.prepare(`SELECT ${REQUEST_COLUMNS} FROM noah_trust_requests WHERE notified_at IS NULL AND quiet = 0 AND digest = 0 AND created_at >= ? AND created_at <= ? AND (state = 'told' OR (state = 'waiting' AND expires_at > ?)) ORDER BY random() LIMIT ?`).bind(from, to, now, limit))).map(requestOf), []);
     },
     /** その日の分のまとめを、全員に送り終えたか（印の行は owner_id が '*'）。 */
     async digestDone(day: string): Promise<boolean> {
@@ -187,11 +195,33 @@ export function createNoahTrustStore({ db }: { db: D1Database }) {
     async markDigest(owner: string, day: string, count: number, now: number): Promise<void> {
       await write(() => db.prepare('INSERT INTO noah_trust_digests (owner_id, day, more_count, sent_at) VALUES (?, ?, ?, ?) ON CONFLICT(owner_id, day) DO NOTHING').bind(owner, day, count, now).run());
     },
-    /** その日の「知らせる」の行が cap を超え、まとめをまだ送っていない人と、その数。limit 人まで。 */
-    async tellOverflow(day: string, from: number, to: number, cap: number, limit: number): Promise<{ ownerId: string; count: number }[]> {
-      return read(async () => (await all(db.prepare(`SELECT owner_id, COUNT(*) AS n FROM noah_trust_requests r WHERE ${COUNTED_TELL} AND created_at >= ? AND created_at < ?
-        AND NOT EXISTS (SELECT 1 FROM noah_trust_digests d WHERE d.owner_id = r.owner_id AND d.day = ?) GROUP BY owner_id HAVING COUNT(*) > ? ORDER BY random() LIMIT ?`).bind(from, to, day, cap, limit)))
+    /**
+     * その日の分のまとめを、まだ送っていない人と、その数。limit 人まで。数は、まとめに入れる行の全部と、1 件ごとに鳴らす行が cap を超えた分。
+     * どちらも 0 の人は返さない（新しい事が無い日は、まとめを送らない）。
+     */
+    async digestDue(day: string, from: number, to: number, cap: number, limit: number): Promise<{ ownerId: string; count: number }[]> {
+      return read(async () => (await all(db.prepare(`SELECT owner_id, SUM(digest) + MAX(SUM(1 - digest) - ?, 0) AS n FROM noah_trust_requests r WHERE ${DIGEST_ROWS} AND created_at >= ? AND created_at < ?
+        AND ${NOT_SENT} GROUP BY owner_id HAVING n > 0 ORDER BY random() LIMIT ?`).bind(cap, from, to, day, limit)))
         .map((r) => ({ ownerId: str(r.owner_id), count: Number(r.n) })), []);
+    },
+    /** 1 人の、その日のまとめの中身（種類ごとの数）と、送った時刻。digestDue と同じ数え方。 */
+    async digestView(owner: string, day: string, from: number, to: number, cap: number): Promise<{ sentAt: number | null; counts: { category: NoahTrustCategory; count: number }[] }> {
+      return read(async () => {
+        const counts = (await all(db.prepare(`SELECT category, COUNT(*) AS n FROM (SELECT category, digest, ROW_NUMBER() OVER (PARTITION BY digest ORDER BY created_at, id) AS place FROM noah_trust_requests r WHERE owner_id = ? AND ${DIGEST_ROWS} AND created_at >= ? AND created_at < ?)
+          WHERE digest = 1 OR place > ? GROUP BY category ORDER BY n DESC, category`).bind(owner, from, to, cap))).map((r) => ({ category: str(r.category) as NoahTrustCategory, count: Number(r.n) }));
+        const sent = await db.prepare('SELECT sent_at FROM noah_trust_digests WHERE owner_id = ? AND day = ?').bind(owner, day).first<Row>();
+        return { sentAt: sent ? Number(sent.sent_at) : null, counts };
+      }, { sentAt: null, counts: [] });
+    },
+    /** 任せ方が閉じている間のまとめ: その日に手が外へ送り終えた物がある、まだ送っていない人と、その数（手の記録から数える）。 */
+    async handSends(day: string, from: number, to: number, limit: number): Promise<{ ownerId: string; count: number }[]> {
+      return read(async () => (await all(db.prepare(`SELECT owner_id, COUNT(*) AS n FROM noah_hand_calls r WHERE state = 'sent' AND hand IN (${OUTWARD_HANDS.map(() => '?').join(', ')}) AND settled_at >= ? AND settled_at < ?
+        AND ${NOT_SENT} GROUP BY owner_id ORDER BY random() LIMIT ?`).bind(...OUTWARD_HANDS, from, to, day, limit)))
+        .map((r) => ({ ownerId: str(r.owner_id), count: Number(r.n) })), []);
+    },
+    /** since より後に、その人へまとめを送ったか（続けて任せるの知らせと、同じ日に 2 通にしないため）。 */
+    async digestedSince(owner: string, since: number): Promise<boolean> {
+      return read(async () => !!await db.prepare('SELECT 1 AS sent FROM noah_trust_digests WHERE owner_id = ? AND sent_at >= ? LIMIT 1').bind(owner, since).first<Row>(), false);
     },
   };
 }

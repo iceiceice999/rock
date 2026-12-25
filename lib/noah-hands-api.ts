@@ -76,7 +76,8 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
 
   async function view(owner: string, ownerScope: string, agentId: string | null) {
     const plan = agentId ? (await deps.agents.get(owner, agentId).catch(() => null))?.plan : undefined;
-    const mandates = (await deps.store.mandates(owner)).filter((m) => !agentId || m.agentId === agentId);
+    // 前の版の文への同意は、もう使えない。生きている委任状として見せない（画面は、同意し直す欄を出す）。
+    const mandates = (await deps.store.mandates(owner)).filter((m) => (!agentId || m.agentId === agentId) && (m.revokedAt !== null || m.textVersion === NOAH_MANDATE_TEXT_VERSION));
     return {
       open: true, ownerScope,
       ledger: NOAH_HAND_NAMES.map((name) => ({ name, kind: NOAH_HAND_LEDGER[name].kind, status: NOAH_HAND_LEDGER[name].status, label: NOAH_HAND_LEDGER[name].label, summary: NOAH_HAND_LEDGER[name].summary })),

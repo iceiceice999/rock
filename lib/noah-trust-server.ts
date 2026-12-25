@@ -5,6 +5,7 @@
  */
 import { env } from 'cloudflare:workers';
 import { requestUser } from './fund-store';
+import { noahDigestFolded } from './noah-daily-digest-server';
 import { handApprovedEvent } from './noah-hands-trust';
 import { noahProfileStore } from './noah-profile-server';
 import { noahPushService } from './noah-push-server';
@@ -22,6 +23,7 @@ export function noahTrustService() {
       store: createNoahTrustStore({ db: config.DB }),
       // 今ある知らせ（lib/noah-push.ts）。中身の無い合図を鳴らすだけで、記録に残るのは source（行の id）だけ。
       notify: (owner, source) => noahTrustNotifier(noahPushService())(owner, source),
+      folded: noahDigestFolded(config.DB),
       // 手の許可が出たら、その Agent を起こす。続けて任せるの組み立ては、手の組み立てを通してこの file を読む。輪にならないよう、使う時に読む。
       approved: async (owner, row) => {
         const event = handApprovedEvent(owner, row, Date.now());

@@ -703,11 +703,11 @@ await test('fresh and current production D1 databases converge without losing re
     await migrate(drizzle(db), { migrationsFolder: mainFolder });
     assert.equal((await db.prepare("SELECT sql FROM sqlite_master WHERE name='noah_compute_pool_jobs'").first()).sql, before);
   }
-  // 任せ方の知らせ（0103）は、列 3 つ・索引 1 つ・表 1 つを足すだけ。もう一度流しても、定義は変わらない。
+  // 任せ方の知らせ（0103）は、列 4 つ・索引 1 つ・表 1 つを足すだけ。もう一度流しても、定義は変わらない。
   {
     const sql = readMain('0103_noah_trust_notify.sql');
     assert.deepEqual(sql.replace(/^--(?!>).*$/gm, '').split('--> statement-breakpoint').map((part) => part.trim().split(/\s+/).slice(0, 6).join(' ')), [
-      'ALTER TABLE noah_trust_settings ADD COLUMN quiet', 'ALTER TABLE noah_trust_requests ADD COLUMN quiet', 'ALTER TABLE noah_trust_requests ADD COLUMN notified_at',
+      'ALTER TABLE noah_trust_settings ADD COLUMN quiet', 'ALTER TABLE noah_trust_requests ADD COLUMN quiet', 'ALTER TABLE noah_trust_requests ADD COLUMN digest', 'ALTER TABLE noah_trust_requests ADD COLUMN notified_at',
       'CREATE INDEX IF NOT EXISTS noah_trust_requests_unrung', 'CREATE TABLE IF NOT EXISTS noah_trust_digests',
     ]);
     const definitions = async () => (await db.prepare("SELECT type, name, sql FROM sqlite_master WHERE name LIKE 'noah_trust_%' ORDER BY name").all()).results;

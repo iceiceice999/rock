@@ -71,12 +71,12 @@ export const NOAH_HANDS_MESSAGES = {
   '納品する': ['Deliver', '交付', '납품하기', 'Entregar', 'التسليم'],
   '予定（まだ使えません）': ['Planned (not usable yet)', '计划中（还不能使用）', '예정(아직 사용할 수 없음)', 'Previsto (aún no se puede usar)', 'مخطط لها (لا يمكن استخدامها بعد)'],
   '入金を読み戻す': ['Read back payments', '读取入账', '입금 확인하기', 'Comprobar los cobros', 'قراءة المدفوعات'],
-  '範囲の中は、聞かずに進めます。渡した時と止まった時に知らせます。いつでも止められます。出した後の物は取り消せません。': [
-    'Inside the scope, it goes ahead without asking. You are told when something is handed over and when it stops. You can stop it at any time. What has been sent cannot be taken back.',
-    '在范围内无需询问直接进行。交付时和停止时会通知你。可以随时停止。已发出的内容无法撤回。',
-    '범위 안에서는 묻지 않고 진행합니다. 넘겼을 때와 멈췄을 때 알려 드립니다. 언제든지 멈출 수 있습니다. 보낸 것은 취소할 수 없습니다.',
-    'Dentro del alcance, avanza sin preguntar. Te avisamos cuando entrega algo y cuando se detiene. Puedes detenerlo en cualquier momento. Lo enviado no se puede deshacer.',
-    'داخل النطاق، يتابع دون سؤال. نُعلمك عند التسليم وعند التوقف. يمكنك الإيقاف في أي وقت. لا يمكن التراجع عما تم إرساله.',
+  '範囲の中は、初めての相手でも、聞かずに進めます。送った事は、1 日 1 回のまとめで知らせます。止まった時は、すぐ知らせます。知らせ方は、任せ方で変えられます。いつでも止められます。出した後の物は取り消せません。': [
+    'Inside the scope, it goes ahead without asking, even with someone new. What was sent is reported in one summary a day. If it stops, you are told right away. You can change how you are told in “How much to leave to agents”. You can stop it at any time. What has been sent cannot be taken back.',
+    '在范围内，即使是初次接触的对象，也无需询问直接进行。已发出的内容每天汇总通知一次。停止时会立即通知你。通知方式可在“委托方式”中更改。可以随时停止。已发出的内容无法撤回。',
+    '범위 안에서는 처음 만나는 상대라도 묻지 않고 진행합니다. 보낸 일은 하루 한 번 요약으로 알려 드립니다. 멈췄을 때는 바로 알려 드립니다. 알리는 방식은 ‘맡기는 방식’에서 바꿀 수 있습니다. 언제든지 멈출 수 있습니다. 보낸 것은 취소할 수 없습니다.',
+    'Dentro del alcance, avanza sin preguntar, incluso con alguien nuevo. Lo enviado se te comunica en un resumen al día. Si se detiene, te avisamos enseguida. Puedes cambiar cómo te avisamos en «Cuánto delegar». Puedes detenerlo en cualquier momento. Lo enviado no se puede deshacer.',
+    'داخل النطاق، يتابع دون سؤال، حتى مع جهة جديدة. نُعلمك بما أُرسل في ملخص واحد كل يوم. وإذا توقف نُعلمك فورًا. يمكنك تغيير طريقة الإعلام من «مقدار التفويض». يمكنك الإيقاف في أي وقت. لا يمكن التراجع عما تم إرساله.',
   ],
   '登録エージェントに、本人確認の書類まで渡す登録を頼みました。': ['A sign-up that hands over identity documents was requested from the registration agent.', '已委托注册代理进行需要提供身份证明文件的注册。', '등록 에이전트에게 본인 확인 서류까지 넘기는 등록을 맡겼습니다.', 'Se pidió al agente de registro un registro que entrega documentos de identidad.', 'طُلب من وكيل التسجيل تسجيل يتضمن تسليم وثائق الهوية.'],
   '同じ相手で失敗か結果不明が続いたので、その相手への手を止めました。': ['Hands toward that destination were stopped after repeated failures or unknown results.', '对同一对象连续失败或结果未知，已停止对该对象的操作。', '같은 상대에서 실패나 결과 불명이 이어져, 그 상대로의 손을 멈췄습니다.', 'Se detuvieron las acciones hacia ese destino tras fallos o resultados desconocidos repetidos.', 'تم إيقاف الأيدي تجاه تلك الجهة بعد تكرار الفشل أو النتائج غير المعروفة.'],

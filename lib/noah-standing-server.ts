@@ -15,6 +15,7 @@ import { personalAgents } from './noah-personal-agents';
 import { noahPlanSource } from './noah-plan-server';
 import { noahPushService } from './noah-push-server';
 import { noahHandsRunner } from './noah-hands-server';
+import { noahDigestedSince } from './noah-daily-digest-server';
 import { noahReviewerAccess } from './noah-reviewer';
 import { noahSnsCipher } from './noah-sns-accounts';
 import { createNoahStandingApi } from './noah-standing-api';
@@ -142,7 +143,7 @@ export function noahStandingService() {
     // 手（作業票 293）: NOAH_HANDS が閉じている時は undefined（本体の動きは今のまま）。
     const hands = noahHandsRunner(db);
     const engine = createNoahStandingEngine({
-      store, cipher, now: Date.now, agents, runtime, closedRuns, ...(hands ? { hands } : {}),
+      store, cipher, now: Date.now, agents, runtime, closedRuns, ...(hands ? { hands } : {}), digested: noahDigestedSince(db),
       notify: async (owner, source) => { if (!await noahPushService().notifyOwner(owner, source)) throw new Error('push-closed'); },
     });
     const digestTarget = NOAH_EVE_HERMES_PROJECT;

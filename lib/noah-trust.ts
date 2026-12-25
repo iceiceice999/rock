@@ -1,6 +1,7 @@
 /**
  * 任せ方（作業票 298・設計書 docs/noah/memo-20261214-design.md の 6 章・サービス定義 docs/services/noah-trust.md）。通信しない決まりだけ。
  * Agent が本人の代わりに何かをする時、その「種類」ごとに、本人が段（たずねる・知らせる・任せる）を決める。
+ * 本人がまだ選んでいない種類（設定の行が無い）の「知らせる」は、1 件ごとに鳴らさず、1 日 1 回のまとめに入れる（R-noah-trust-notify-08）。
  * noahTrustDecide は、本人の段・種類の床・接続ごとの任せる範囲・上限額のうち、いちばん厳しい段を返す。
  * 任せ方は、門（Dove の設計書 docs/noah/dove-and-registration-20261214.md の 6.2）が委任状（同 6.3）を見た後に読む本人の好み。
  * 委任状の無い動きを通す力は持たない（設計書 2 章 K6）。
@@ -41,7 +42,7 @@ export const NOAH_TRUST_CATEGORIES: readonly NoahTrustCategoryRule[] = [
   { category: 'identity', label: '身分証・本人確認の書類を出す', example: '身分証の画像の提出', defaultLevel: 'tell', floor: 'tell', trustNeedsCap: false },
   { category: 'personal', label: '名前・住所・電話・メールを出す', example: '会員登録の欄', defaultLevel: 'trust', floor: null, trustNeedsCap: false },
   { category: 'signup', label: '新しいサービスに登録する・規約に同意する', example: '仕事のサイトへの登録', defaultLevel: 'tell', floor: null, trustNeedsCap: false },
-  { category: 'send', label: '応募・返信・納品を送る', example: '案件への応募', defaultLevel: 'trust', floor: null, trustNeedsCap: false },
+  { category: 'send', label: '応募・返信・納品を送る', example: '案件への応募', defaultLevel: 'tell', floor: null, trustNeedsCap: false },
   { category: 'publish', label: '人に見える所へ出す', example: '記事・投稿・出品', defaultLevel: 'tell', floor: null, trustNeedsCap: false },
   { category: 'work', label: '下ごしらえ', example: '調べる・下書き・加工', defaultLevel: 'trust', floor: null, trustNeedsCap: false },
 ];
@@ -51,7 +52,7 @@ export const NOAH_TRUST_LEVEL_LABELS = { ask: 'たずねる', tell: '知らせ�
 
 /** 待ちの期限（候補。設計書 6.3）。許可も、この期限の後には使えない。 */
 export const NOAH_TRUST_WAIT_MS = 24 * 60 * 60 * 1000;
-/** 1 日に送る「知らせる」の push の上限（設計書 6.5）。超えた分は、次の日に「ほか n 件」を 1 回。 */
+/** 1 日に、1 件ごとに鳴らす「知らせる」（本人が選んだ種類だけ）の上限（設計書 6.5。候補）。超えた分は、次の日のまとめに入れる。 */
 export const NOAH_TRUST_TELL_PUSHES_PER_DAY = 20;
 /** 1 人が同時に持てる、許可の待ちの数（候補）。超えたら、新しい動きを止めて知らせる。 */
 export const NOAH_TRUST_WAITING_MAX = 50;
@@ -212,7 +213,7 @@ export function noahTrustItems(value: unknown): string[] | null {
 export function noahTrustNoticeText(category: NoahTrustCategory, target: string): string {
   return `${noahTrustRule(category).label}: ${target}`;
 }
-/** その日の「ほか n 件」の文。 */
+/** 1 日のまとめの数（1 件ごとに鳴らさなかった物の合計）の文。 */
 export const noahTrustMoreText = (n: number) => `ほか ${n} 件`;
 
 /** push の source（記録に残る名前）。行の id と日付と数だけで、値は入らない。 */

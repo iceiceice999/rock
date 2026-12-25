@@ -104,6 +104,20 @@ export function handTrustCategories(hand: HandName, level: HandLevel): NoahTrust
   return [...NOAH_HAND_TRUST[hand], ...more];
 }
 
+/** 手の台帳を通らずに、外へ出す道。sns.post は、まだコードが無い（作る時に、この名前で出す）。 */
+const SNS_TRUST = Object.freeze({ 'sns.post': ['publish'], 'sns.reply': ['send'], 'sns.dm': ['send'] } as const satisfies Record<string, readonly NoahTrustCategory[]>);
+/** 任せ方を読まない道と、その理由。 */
+const TRUST_EXCLUDED = Object.freeze({
+  'resale.purchase': { excluded: '運営本人の運転。このパソコンの所有者だけが使い、1 件ずつ条件を確かめて押す（app/api/noah/resale/route.ts）。ほかの利用者は使えない。' },
+  'resale.publish': { excluded: '運営本人の運転。このパソコンの所有者だけが使い、1 件ずつ条件を確かめて押す（app/api/noah/resale/route.ts）。ほかの利用者は使えない。' },
+} as const);
+/**
+ * 外へ出す道の全部と、任せ方の種類（R-noah-trust-notify-02）。手の分は NOAH_HAND_TRUST のまま（登録の手だけは、段で種類が増える）。
+ * 外へ出す道を足したら、ここにも足す。SNS のつなぎ役は、この表の名前を言わないと送れない（lib/noah-sns-trust.ts）。足し忘れは、型と試験で落ちる。
+ */
+export const NOAH_OUTBOUND_TRUST = Object.freeze({ ...NOAH_HAND_TRUST, ...SNS_TRUST, ...TRUST_EXCLUDED });
+export type NoahSnsOutboundPath = keyof typeof SNS_TRUST;
+
 /** 募集の読み方。none は、読まない（売り場の決まりが機械の読み取りを禁じている・仕事の募集を読む所ではない）。 */
 export type VenueRead = 'api' | 'page' | 'mail' | 'none';
 /** 応募の出し方。api: 聞かずにクラウドから送る。api-confirm: 公式の口がある。本人が 1 件ずつ確かめて、1 回押すと送る。owner-device: 本人の端末が送る。owner-manual: Noah は文を作るだけで、本人が売り場の頁を開いて送る。 */
@@ -194,8 +208,8 @@ export const NOAH_HAND_EVENT_PREFIX = 'hand:';
 export const handEventKey = (runId: string, seq: number) => `${NOAH_HAND_EVENT_PREFIX}${runId}:${seq}`;
 
 /** 委任状の同意の文の版と、注意の文の版（変えたら版を上げる。前の同意は使えない）。 */
-export const NOAH_MANDATE_TEXT_VERSION = 'noah-mandate/2026-12-14';
-export const NOAH_MANDATE_TEXT = '範囲の中は、聞かずに進めます。渡した時と止まった時に知らせます。いつでも止められます。出した後の物は取り消せません。';
+export const NOAH_MANDATE_TEXT_VERSION = 'noah-mandate/2026-12-25';
+export const NOAH_MANDATE_TEXT = '範囲の中は、初めての相手でも、聞かずに進めます。送った事は、1 日 1 回のまとめで知らせます。止まった時は、すぐ知らせます。知らせ方は、任せ方で変えられます。いつでも止められます。出した後の物は取り消せません。';
 export const NOAH_MANDATE_ACK_VERSION = 'noah-mandate-ack/2026-12-14';
 export const NOAH_MANDATE_ACK_TEXT = 'この売り場の決まりは、自動の応募を許すと書いていません。アカウントを止められる事があります。';
 

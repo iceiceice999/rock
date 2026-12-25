@@ -41,6 +41,8 @@ export type NoahStandingEngineDeps = {
   runtime: StandingRuntime;
   closedRuns(owner: string): Promise<boolean>;
   notify?: (owner: string, source: string) => Promise<void>;
+  /** since より後に、1 日のまとめ（lib/noah-daily-digest-server.ts）を送ったか。送った日は、report を鳴らさない（同じ日に 2 通にしない。受信箱には残る）。 */
+  digested?: (owner: string, since: number) => Promise<boolean>;
   log?: (line: Record<string, unknown>) => void;
   /** 開いているか（仕様書 3 章）。偽なら tick と pump は D1 に触らない。省くと真。 */
   open?: boolean;
@@ -386,7 +388,8 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
           if (!zones.has(key)) zones.set(key, (await store.agent(message.ownerId, message.agentId))?.timeZone ?? 'UTC');
           const since = standingLocalDayStart(now, zones.get(key)!);
           if (await store.sentReports(message.ownerId, since, message.agentId) >= L.pushPerAgentDaily
-            || await store.sentReports(message.ownerId, since) >= L.pushPerOwnerDaily) {
+            || await store.sentReports(message.ownerId, since) >= L.pushPerOwnerDaily
+            || await deps.digested?.(message.ownerId, since)) {
             await store.setPush(message.id, 'pending', 'skipped');
             continue;
           }

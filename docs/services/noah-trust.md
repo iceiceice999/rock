@@ -4,7 +4,7 @@
 - Eveがつなぐもの: なし。門と委任状（[Dove と登録エージェント](../noah/dove-and-registration-20261214.md) の 6.2・6.3。Dove の作業票 293）の後ろで読まれる本人の好み。今ある「接続ごとの任せる範囲」（`lib/noah-profile-store.ts` の `validateGrant`・`authorize`）を読むだけ（書かない・動きを変えない）。知らせは今ある `lib/noah-push.ts` の `notifyWithRetry`（断られた時だけ、間を空けて送り直す口）。
 - AMCの工程:
   1. 純関数 `lib/noah-trust.ts`: 種類の表・`noahTrustDecide`・確かめの関数（下の表と「決め方」）。
-  2. 表 `drizzle/0090_noah_trust.sql` と `drizzle/0103_noah_trust_notify.sql`（`drizzle/` と `drizzle-main/` の両方。足すだけ。0103 は列 `quiet`・`notified_at` と表 `noah_trust_digests`）: `noah_trust_settings`（主キー owner_id・category）と `noah_trust_requests`（（owner_id, action_key）は 1 つだけ）。
+  2. 表 `drizzle/0090_noah_trust.sql` と `drizzle/0103_noah_trust_notify.sql`（`drizzle/` と `drizzle-main/` の両方。足すだけ。0103 は列 `quiet`・`digest`・`notified_at` と表 `noah_trust_digests`）: `noah_trust_settings`（主キー owner_id・category）と `noah_trust_requests`（（owner_id, action_key）は 1 つだけ）。
   3. 保存 `lib/noah-trust-store.ts`、入口と内部の関数 `lib/noah-trust-api.ts`、組み立て `lib/noah-trust-server.ts`、入口 `app/api/noah/trust/route.ts`。
   4. 画面 `components/noah-trust-settings.tsx`（操作の設定 `app/noah/preferences/page.tsx` の中の節「任せ方」）。
 - 切り替え: `NOAH_TRUST=on`（既定は閉。開けるのは本人）。閉じている時、GET は `{ open: false }`、POST は 404、`request` は種類 `work` に `trust`、ほかに `ask`（`via: 'screen-only'`）を返し、行を書かない。呼んだ側は、画面の「進める」を本人が押した事を許可として扱う。
@@ -18,11 +18,11 @@
 | `identity` | 身分証・本人確認の書類を出す | 身分証の画像の提出 | 知らせる | 記録の行 1 つ |
 | `personal` | 名前・住所・電話・メールを出す | 会員登録の欄 | 任せる | なし |
 | `signup` | 新しいサービスに登録する・規約に同意する | 仕事のサイトへの登録 | 知らせる | なし |
-| `send` | 応募・返信・納品を送る | 案件への応募 | 任せる | なし |
+| `send` | 応募・返信・納品を送る | 案件への応募 | 知らせる | なし |
 | `publish` | 人に見える所へ出す | 記事・投稿・出品 | 知らせる | なし |
 | `work` | 下ごしらえ | 調べる・下書き・加工 | 任せる | なし |
 
-既定は、11-18 の決定（「完全自動化する」。送信は自動を初期値）に合わせて、待たずに進める段に寄せてある（設計書 2 章 K7）。既定でたずねるのは、支払いだけ。8 つの種類の全部で、3 つの段を選べる（2026-12-25）。口座・身分証・支払いは、他人に乗っ取られた時に被害が大きいので、「任せる」（待たない・鳴らさない）を選んでも記録の行が必ず残る。表には `level = 'tell'` と `quiet = 1` の組で入れる（コードの `floor: 'tell'` は、この「行を必ず書く」印）。この 3 つの守りを軽くした時（たずねる → 知らせる → 任せる・支払いの上限額を上げる）は、その変更を 1 回知らせる。この知らせは切れない。
+既定は、11-18 の決定（「完全自動化する」。送信は自動を初期値）に合わせて、待たずに進める段に寄せてある（設計書 2 章 K7・R-noah-trust-notify-07）。既定でたずねるのは、支払いだけ。本人がまだ選んでいない種類（設定の行が無い）の「知らせる」は、1 件ごとに鳴らさず、1 日 1 回のまとめに入れる（下の「1 日 1 回のまとめ」）。本人が自分で「知らせる」を選んだ種類は、1 件ごとに鳴らす（1 日 20 件まで。候補）。8 つの種類の全部で、3 つの段を選べる（2026-12-25）。口座・身分証・支払いは、他人に乗っ取られた時に被害が大きいので、「任せる」（待たない・鳴らさない）を選んでも記録の行が必ず残る。表には `level = 'tell'` と `quiet = 1` の組で入れる（コードの `floor: 'tell'` は、この「行を必ず書く」印）。この 3 つの守りを軽くした時（たずねる → 知らせる → 任せる・支払いの上限額を上げる）は、その変更を 1 回知らせる。この知らせは切れない。
 
 委任状との関係（設計書 2 章 K6）: 委任状は「どの Agent に・どの手を・どの相手に・何回まで・いつまで」を本人が 1 回で決める物。任せ方は、その範囲の中で「この種類の時は、聞いてほしい・知らせてほしい・黙って進めてほしい」という本人の好み。門は、委任状を見た後に任せ方を読む。任せ方は、委任状が無い動きを通す力を持たない（`trust` は「委任状が通した動きを、待たずに黙って進めてよい」という意味だけ）。
 
@@ -30,15 +30,26 @@
 
 決め方（`noahTrustDecide`）: 次の中でいちばん厳しい段を返す。① 本人の段（無ければ既定） ② 口座・身分証・支払いは、行を書く段（知らせる）より下げない（本人が「任せる」を選んでいれば、行を書いて鳴らさない） ③ 接続ごとの任せる範囲（`deny` は実行しない、`confirm` はたずねる、`allow` は制限なし） ④ `money_out` で上限額がある時、額が上限を超える（または額が分からない・円でない）なら、たずねる。接続ごとの「任せない」は、種類の「任せる」より強い。
 
+## 1 日 1 回のまとめ（R-noah-trust-notify-06・08）
+
+- 入れる物: 前の日（UTC）の、本人がまだ選んでいない種類の「知らせる」の行（`digest = 1`）の全部と、1 件ごとに鳴らす分が 20 件（候補）を超えた「ほか n 件」。1 人に 1 通。どちらも無い日は送らない。後から「任せる」を選んだ種類の行は入れない。
+- 送り方: 合図は中身の無い push 1 つ（source は `noah-trust:more:<日>:<合計>`）。中身（種類ごとの数だけ。値も送り先も出さない）は、「任せ方」の画面の「1 日のまとめ」に出す。まだ送っていない人だけを、1 回の合図で 50 人（候補）ずつ進め、`noah_trust_digests` に記す。
+- 続けて任せるの知らせ（`report`。1 日のまとめという名の知らせは無く、いちばん近い物）と、同じ日に 2 通にしない（仮の決め）。その日に先に `report` が鳴っていたら、まとめは鳴らさず済みにする。まとめを送った日は、後の `report` を鳴らさない（受信箱には残る）。Agent が聞く物・止まった知らせは、これまでどおり鳴る。
+- `NOAH_TRUST` が閉じている間も、`NOAH_HANDS` が開いていて手が送り終えた物（`noah_hand_calls` の `sent`。読む手は数えない）があれば、同じ道でまとめを送る（`lib/noah-daily-digest-server.ts`）。委任状の文で約束しているため。この時の中身は、Agent の画面の「手の記録」で見る。
+- すぐ 1 回知らせる物: 「たずねる」の待ち・待ちがいっぱい・守りを軽くした事・手が自動で止まった事。まとめには回さない。
+- 今日の応募の「一番良い案」と「点数の変化」は、まだ入れていない。その値を出す仕組み（仕事を取ってくる Agent の R-06）が、今のコードに無い。値が来たら入れる。
+
 ## 入口（ほかの仕組みが使う形）
 
 - サーバーの中から: `import { noahTrustService } from '@/lib/noah-trust-server'` → `const trust = noahTrustService()`。
 - 手の門（コードあり）: `lib/noah-hands-runner.ts` が、委任状の門（`lib/noah-hand-gate.ts`）を通った手だけを、`lib/noah-hands-trust.ts` から `trust.pass` へ渡す。`NOAH_TRUST` が閉じている時（今）は渡さず、手の動きは変わらない。
+- 外へ出す道の一覧（コードあり）: `lib/noah-hands.ts` の `NOAH_OUTBOUND_TRUST`。手の 6 つ（`NOAH_HAND_TRUST` のまま）と、投稿 `sns.post` → `publish`（まだコードが無い）、SNS の返事 `sns.reply`・`sns.dm` → `send`。対象外は `resale.purchase`・`resale.publish`（このパソコンの所有者だけが、1 件ずつ押す道）。理由は表に書く。足し忘れは、型と `tests/noah-hands-trust.test.mjs`・`tests/noah-sns-trust.test.mjs` で落ちる。
+- SNS の返事（コードあり）: `lib/noah-sns-engine.ts` が、送る所の印を書く前に、`lib/noah-sns-trust.ts` から `trust.pass` を呼ぶ（出来事 1 つに 1 回。`NOAH_TRUST` が開いている時だけ）。「たずねる」の間は送らず、出来事を「処理を待っている」のまま残す。許可の後は、毎分の合図が見直す時（5 分ほど空く）に 1 回だけ送る。出来事は 24 時間で消えるので、その後は送らない。つなぎ役は、道の名前を言わないと通信できない。
 - ほかの仕組みからの呼び方: 委任状が動きを通した後だけ、`trust.request(owner, {...})` を呼ぶ。`deny` → 進めない。`trust` → 進める。`tell` → 進める（行と知らせは、この関数が済ませる）。`ask` で `request` がある → 待つ。`request.state === 'approved'` になったら `trust.consume(owner, request.id)` が真の時だけ 1 回進める。`ask` で `via: 'screen-only'`（閉じている時）→ 今の画面の「進める」を本人が押すまで待つ。委任状が通さなかった動きでは呼ばない（呼んでも、通す力は無い）。
 - `trust.request(owner, { category, source, sourceRef, actionKey, target, items?, amountMinor?, currency?, connection? })` → `{ decision: 'trust' }`・`{ decision: 'tell', request }`・`{ decision: 'ask', request }`・`{ decision: 'ask', via: 'screen-only' }`（閉じている時）・`{ decision: 'deny', reason: 'delegation' | 'denied' | 'expired' | 'used' | 'full', request? }`。`connection` は `{ target, action, digest }`（`authorize` と同じ 3 つ）。同じ `actionKey` の 2 回目は、前の行の答えを返す（行も知らせも増えない）。種類・送り先・項目・額・通貨のどれかが前と違えば 409。待っている許可が 1 人 50 件（候補）ある時は、新しい「たずねる」を `full` で止め、1 日 1 回知らせる。待ちの間に本人が段を「知らせる」「任せる」に変えた時は、次の呼び出しで待ちの行を閉じて進める（同じ行が、進めた時刻の「知らせた」か「鳴らさず記録した」に変わり、答えは `tell`。支払いの上限額の条件はそのまま効く）。「やめる」と答えた行は、後で段を軽くしても、作ってから 24 時間の期限まで効く。`tell` の `request.quiet` が真の時は、鳴らさずに記録だけ残した。`request.state === 'approved'` の時だけ、次へ。
 - `trust.consume(owner, requestId)` → `approved` を `used` にして `true`。2 回目・期限の後・他人の行・閉じている時は `false`。`true` の時だけ動きを 1 回進める。
-- `trust.tick()`（`/api/noah/automation/tick` が呼ぶ）: ① 知らせの前に止まった行（`notified_at` が空・作って 1 分〜24 時間（候補））を、同じ source で鳴らし直す。② 許可が出たまま使われていない手（期限内）で、Agent を起こす合図を同じ鍵 `trust:<行の id>` で入れ直す（二重には起きない）。種類が 2 つ以上の手は、全部の許可がそろってから 1 回だけ起こす。③ 前の日（UTC）に「知らせる」が 20 件を超えた人へ、「ほか n 件」を 1 回。送り終えた人は `noah_trust_digests` に記す。どれも 1 回の合図で 50 件（候補）まで。
-- HTTP `GET /api/noah/trust` → `{ open: true, ownerScope, categories: [{ category, level, defaultLevel, floor, trustNeedsCap, capMinor, revision }], waiting: [...], recent: [...] }`（`recent` は新しい順に 20 件）。閉じている時は `{ open: false }`。
+- `trust.tick()`（`/api/noah/automation/tick` が呼ぶ）: ① 知らせの前に止まった行（`notified_at` が空・作って 1 分〜24 時間（候補））を、同じ source で鳴らし直す。② 許可が出たまま使われていない手（期限内）で、Agent を起こす合図を同じ鍵 `trust:<行の id>` で入れ直す（二重には起きない）。種類が 2 つ以上の手は、全部の許可がそろってから 1 回だけ起こす。③ 前の日（UTC）の 1 日のまとめを、1 人に 1 通（上の「1 日 1 回のまとめ」）。送り終えた人は `noah_trust_digests` に記す。どれも 1 回の合図で 50 件（候補）まで。
+- HTTP `GET /api/noah/trust` → `{ open: true, ownerScope, categories: [{ category, level, defaultLevel, floor, trustNeedsCap, capMinor, revision }], waiting: [...], recent: [...], digest }`（`recent` は新しい順に 20 件。`digest` は前の日のまとめ `{ day, sentAt, counts: [{ category, count }] }` か、無い日は null）。閉じている時は `{ open: false }`。
 - HTTP `POST /api/noah/trust`（同じ Noah から・`OWNER_SCOPE_HEADER`・JSON・4 KiB まで・知らない鍵は 400）: `{ action: 'set', category, level, capMinor?, revision }`（行が無い時の版は 0。支払いの「任せる」は、上限額が無いと 400。版が違うと 409）。`{ action: 'decide', requestId, answer: 'approve' | 'deny', via: 'screen' | 'device' | 'push', revision }`（他人の id は 404。待ちでない・期限切れ・版違いは 409）。返事は GET と同じ形。
 
 - Jevの合格条件（試験: `tests/noah-trust.test.mjs`・`tests/noah-trust-api.test.mjs`・`tests/noah-trust-ui.test.mjs`）:
@@ -47,6 +58,8 @@
   - 同じ鍵で、送り先・項目・額・通貨を変えた動きが進んだ件数 0（409。真）。
   - 行を書いた直後に止まった知らせが、失われた件数 0・2 回鳴った件数 0（真）。
   - 1,000 人が 1 日 21 件ずつの時、まとめが届かない人 0・2 回届いた人 0（真）。
+  - 何も選んでいない人が 1 日に 10 件応募した時、待ち 0・知らせ 1 通・記録 10 行。「任せる」を選んだ人は、待ち 0・知らせ 0 通・手の記録 10 行。何も無い日の知らせ 0 通（`tests/noah-trust-digest.test.mjs`。真）。
+  - 任せ方の設定が閉じている間に、手が送ったのに、まとめが届かない人 0・同じ日に 2 通届いた人 0（真）。
   - `ask` の動きが、許可の前に実行へ進んだ件数 0。やめた後・期限切れの後に進んだ件数 0（`consume` が偽。真）。
   - 同じ許可を 2 回使えた件数 0（真）。
   - `tell` の動きが、行を書かずに進んだ件数 0（表が無い時は 503 で止まる。知らせが失敗しても行は残る。真）。
@@ -55,7 +68,7 @@
   - 他人の待ちを読めた・答えられた件数 0（無い物と同じ 404。真）。
   - 表と知らせに、値そのものが入った件数 0（メールの形・6 桁以上の数字・知らない項目名は 400。push の source は行の id だけ。真）。
   - 切り替えが閉じている時、今ある登録・自動入力・続けて任せるの動きの差分 0（それらのコードは、この作業で呼び出しを足していない。閉じた入口は D1 に触らない。真）。
-- 出力先: スマホ・PC の Noah の「操作の設定」の節「任せ方」。待ちの一覧と「許可する」「やめる」、8 行の 3 つの段、上限額の欄、「最近の記録」（新しい順に 20 件。時刻・種類・送り先・たずねた／知らせた／鳴らさず記録した。項目と額は出さない）。合図を押すと、いま鳴った記録がある時は、この節が開く（`scripts/noah-offline-worker.js` が、本人の Noah に聞いて決める。合図の中身は空のまま）。閉じている時は何も出さない。6 つの言葉。
+- 出力先: スマホ・PC の Noah の「操作の設定」の節「任せ方」。待ちの一覧と「許可する」「やめる」、8 行の 3 つの段、上限額の欄、「最近の記録」（新しい順に 20 件。時刻・種類・送り先・たずねた／知らせた／まとめで知らせる／鳴らさず記録した。項目と額は出さない）。合図を押すと、いま鳴った記録がある時は、この節が開く（`scripts/noah-offline-worker.js` が、本人の Noah に聞いて決める。合図の中身は空のまま）。閉じている時は何も出さない。6 つの言葉。
 - Wallet: なし（お金を動かさない。上限額は門の数だけ）。
 - hardware profile依存: phone でも可。端末（作業票 301）は、許可を出すだけ（`via: 'device'`）。
 - 失敗時: 本人の答えを待つ物は、24 時間（`NOAH_TRUST_WAIT_MS`。候補）で `expired`。呼んだ側は進めず、新しい `actionKey` で聞き直す。
@@ -82,3 +95,9 @@
 
 - 問い 5 の前半（口座・身分証・支払いを「知らせる」より下げられない床にするか）は、審議の記録 `docs/precedents/rulings/noah-trust-notify.md` の R-03 で「下げられる。記録は残す」と読んだ（仮。`NOAH_TRUST` を開ける時に本人が確かめる）。残り: 登録 Agent と自動入力の「毎回確かめる」も、任せ方に従う形へ変えるか（今の作り: 登録 Agent と自動入力は今のまま）。
 - 本番 D1 へは、まだ当てていない（`AGENTS.md` §6 の手順で当てる）。`NOAH_TRUST` は閉じたまま。
+
+## 開け方（本人が行う）
+
+1. 本番の D1 に 0090 と 0103 を当てる（足すだけ。`AGENTS.md` §6 の 4 つの条件）。
+2. W-1（同じ鍵の別の中身を断る）と W-2（手の門から任せ方を読む）が済んでいる事を確かめる。済むまで `NOAH_TRUST` を開けない。
+3. 委任状の文を直した後（`NOAH_MANDATE_TEXT_VERSION` が `noah-mandate/2026-12-25` 以後の版）に、本人が `NOAH_TRUST=on` を置く。

@@ -15,7 +15,7 @@ void test('種類の表は設計書 6.1 のとおり（符号・名前・既定�
     ['identity', '身分証・本人確認の書類を出す', '身分証の画像の提出', 'tell', 'tell', false],
     ['personal', '名前・住所・電話・メールを出す', '会員登録の欄', 'trust', null, false],
     ['signup', '新しいサービスに登録する・規約に同意する', '仕事のサイトへの登録', 'tell', null, false],
-    ['send', '応募・返信・納品を送る', '案件への応募', 'trust', null, false],
+    ['send', '応募・返信・納品を送る', '案件への応募', 'tell', null, false],
     ['publish', '人に見える所へ出す', '記事・投稿・出品', 'tell', null, false],
     ['work', '下ごしらえ', '調べる・下書き・加工', 'trust', null, false],
   ]);

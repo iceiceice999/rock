@@ -44,7 +44,7 @@ void test('委任状: 同意の印を入れるまで押せない。送る body �
   assert.match(page.text(), /この Agent が持つ手/);
   assert.match(page.text(), /同意の後に Noah が足した相手にも、聞かずに進める/);
   assert.match(page.text(), /ココナラの公開の募集/);
-  assert.match(page.text(), /範囲の中は、聞かずに進めます。渡した時と止まった時に知らせます。いつでも止められます。出した後の物は取り消せません。/);
+  assert.match(page.text(), /範囲の中は、初めての相手でも、聞かずに進めます。送った事は、1 日 1 回のまとめで知らせます。止まった時は、すぐ知らせます。知らせ方は、任せ方で変えられます。いつでも止められます。出した後の物は取り消せません。/);
   const submit = () => page.find('button').find((node) => page.text(node) === '同意する');
   assert.equal(submit().props.disabled, true);
   const agreeBox = page.find('input').filter((node) => node.props.type === 'checkbox').at(-1);
