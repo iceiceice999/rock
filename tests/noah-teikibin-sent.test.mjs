@@ -31,6 +31,7 @@ const MONTH = '2026-11';
 const OPERATOR_2 = 'operator-2';
 const DO_NOT_RESEND = 'もう振り込んだ時は、送り直さないでください。';
 const SENT_BY_OTHER = '別の振込の番号で、もう印があります。あなたも振り込んだ時は、2 重の振込です。運営の中で確かめてください。';
+const IN_BALANCE = '受け取り残高へ、もう入れてあります。あなたも振り込んだ時は、2 重です。運営の中で確かめてください。';
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
 /** 試験の、戻ってきた入金の番号（銀行の明細の番号）。送った番号ごとに 1 つ。 */
@@ -359,6 +360,46 @@ void test('every refusal of a mark tells an operator who already sent the money 
   await refused('carol', 'gmo-0003', `この印を付けると、この月の締めで配ると決まった額を超えます。印は付けていません。台帳を確かめてください。${DO_NOT_RESEND}`);
   f.sql.prepare("INSERT INTO noah_teikibin_sent_marks(id, month, person_id, attempt, amount_minor, transfer_ref, marked_by, marked_at) SELECT 'stray', ?, id, 1, 2000, 'stray-1', 'op', 1 FROM noah_teikibin_people WHERE code=?").run(MONTH, codes.carol);
   await refused('carol', 'gmo-0003', `この人には、この月の「送った」の印が、もうあります。印は付けていません。台帳を確かめてください。${DO_NOT_RESEND}`);
+});
+
+void test('a bank mark for a person already credited to the balance says so, and every other refusal keeps its own text', async (t) => {
+  const refused = async (l, name, ref, text) => {
+    const reply = await l.paid(name, ref);
+    assert.deepEqual([reply.status, reply.body.error], [409, text], `${String(name)} ${String(ref)}`);
+  };
+  // 本物の取り込みで、alice を受け取り残高へ入れた後に、銀行の印を付けようとした。
+  const l = await creditLedger(t, ['alice', 'bob', 'carol', 'dave']);
+  const viaBalance = (name) => l.f.store.markPaid('akira-actor', MONTH, l.codes[name], `akira:${MONTH}:${String(l.codes[name])}`);
+  assert.equal((await l.paid('bob', 'gmo-0002')).status, 200);
+  assert.equal((await l.f.operator({ action: 'hold', month: MONTH, code: l.codes.carol })).status, 200);
+  assert.equal((await l.f.operator({ action: 'hold', month: MONTH, code: l.codes.dave })).status, 200);
+  await l.lines.creditTeikibin(MONTH, REVIEWER);
+  assert.equal(l.balances()['person:alice'], 2000);
+  await refused(l, 'alice', 'gmo-0001', IN_BALANCE);
+  // 別の運営の銀行の印がある人・保留の人の文は、変わらない。
+  await refused(l, 'bob', 'gmo-0003', SENT_BY_OTHER);
+  await refused(l, 'carol', 'gmo-0004', `この行は、振込待ちではありません。${DO_NOT_RESEND}`);
+  // 印の表が入る前に、銀行の番号で振込済みにした行（印の行が無い。番号は akira に似ているだけ）も、変わらない。
+  l.f.sql.prepare("UPDATE noah_teikibin_lines SET payout_state='paid', payout_ref='akira-0009', paid_by='op', paid_at=1 WHERE month=? AND person_id=(SELECT id FROM noah_teikibin_people WHERE code=?)").run(MONTH, l.codes.carol);
+  await refused(l, 'carol', 'gmo-0004', SENT_BY_OTHER);
+  // 読んだ後・書く前に、残高へ入った時も、同じ文。
+  assert.equal((await l.f.operator({ action: 'release', month: MONTH, code: l.codes.dave })).status, 200);
+  const batch = l.f.db.batch.bind(l.f.db);
+  let slip = () => viaBalance('dave');
+  l.f.db.batch = async (statements) => {
+    const run = slip;
+    slip = null;
+    await run?.();
+    return batch(statements);
+  };
+  await refused(l, 'dave', 'gmo-0005', IN_BALANCE);
+  assert.deepEqual(l.marks().map((mark) => mark.ref).sort(ascending), [`akira:${MONTH}:${String(l.codes.alice)}`, `akira:${MONTH}:${String(l.codes.dave)}`, 'gmo-0002'].sort(ascending));
+  // 設定が閉じている間と、印の表が無い間は、前の文のまま。
+  l.f.flags.open = false;
+  await refused(l, 'alice', 'gmo-0001', 'この行は、振込待ちではありません。');
+  const legacy = await ledger(t, ['alice'], { migrations: TEIKIBIN_LEGACY_MIGRATIONS });
+  await legacy.f.store.markPaid('akira-actor', MONTH, legacy.codes.alice, `akira:${MONTH}:${String(legacy.codes.alice)}`);
+  await refused(legacy, 'alice', 'gmo-0001', 'この行は、振込待ちではありません。');
 });
 
 void test('a line credited to the balance cannot be returned here, and a held line still cannot be marked', async (t) => {

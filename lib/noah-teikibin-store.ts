@@ -226,8 +226,10 @@ const REF_USED = 'この振込の番号は、もう使われています。';
 const DO_NOT_RESEND = 'もう振り込んだ時は、送り直さないでください。';
 const SENT_OVER = `この印を付けると、この月の締めで配ると決まった額を超えます。印は付けていません。台帳を確かめてください。${DO_NOT_RESEND}`;
 const SENT_TWICE = `この人には、この月の「送った」の印が、もうあります。印は付けていません。台帳を確かめてください。${DO_NOT_RESEND}`;
-/** 別の番号の印が、もうある（別の運営が先に印を付けた・受け取り残高へ入れた）。お金が 2 回出た手がかりなので、ほかの断りと分ける。 */
+/** 別の番号の印が、もうある（別の運営が先に印を付けた・印の表が入る前に振込済みにした）。お金が 2 回出た手がかりなので、ほかの断りと分ける。 */
 const SENT_BY_OTHER = '別の振込の番号で、もう印があります。あなたも振り込んだ時は、2 重の振込です。運営の中で確かめてください。';
+/** 受け取り残高へ、もう入れてある（行の番号が akira: で始まる）。その人にあるのは振込の番号ではないので、上の文と分ける。 */
+const SENT_TO_BALANCE = '受け取り残高へ、もう入れてあります。あなたも振り込んだ時は、2 重です。運営の中で確かめてください。';
 const RETURN_REF_SAME = '戻ってきた入金の番号には、送った時の振込の番号ではなく、銀行の明細にある、戻りの入金の番号を入力してください。';
 const RETURN_REF_USED = 'この戻ってきた入金の番号は、もう使われています。銀行の明細を確かめてください。';
 const RETURNED_BY_OTHER = 'この振込は、別の入金の番号で、もう戻してあります。変わりませんでした。銀行の明細を確かめてください。';
@@ -1225,13 +1227,14 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
    * （閉じている時と、印の表が無い時は、前からある 2 つの文を 1 文字も変えない）。
    */
   async function markPaid(owner: string, month: string, code: string, payoutRef: string, guide = false) {
-    const refusal = async (text: string, state?: TeikibinPayoutState) => {
+    const refusal = async (text: string, current?: { payout_state: TeikibinPayoutState; payout_ref: string | null }) => {
       if (!guide || !(await sentReady())) return new NoahAgentError(text, 409);
-      return new NoahAgentError(state === 'paid' ? SENT_BY_OTHER : `${text}${DO_NOT_RESEND}`, 409);
+      if (current?.payout_state !== 'paid') return new NoahAgentError(`${text}${DO_NOT_RESEND}`, 409);
+      return new NoahAgentError(current.payout_ref?.startsWith('akira:') ? SENT_TO_BALANCE : SENT_BY_OTHER, 409);
     };
     const line = await requireLine(month, code);
     if (line.payout_state === 'paid' && line.payout_ref === payoutRef) return lineView(line);
-    if (line.payout_state !== 'pending') throw await refusal(NOT_PENDING, line.payout_state);
+    if (line.payout_state !== 'pending') throw await refusal(NOT_PENDING, line);
     if (await one<{ used: number }>('SELECT 1 AS used FROM noah_teikibin_lines WHERE payout_ref=?', payoutRef)) throw await refusal(REF_USED);
     if (!(await sentReady())) {
       let changes = 0;
@@ -1282,7 +1285,7 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
     // 同じ印が同時に入った時は、入った行をそのまま返す（同じ操作を 2 回・同時に送っても、印は 1 つで、答えも同じ）。
     if (after.payout_state === 'paid' && after.payout_ref === payoutRef) return lineView(after);
     if ((await refInMarks()) || (await one<{ used: number }>('SELECT 1 AS used FROM noah_teikibin_lines WHERE payout_ref=?', payoutRef))) throw await refusal(REF_USED);
-    if (after.payout_state !== 'pending') throw await refusal(NOT_PENDING, after.payout_state);
+    if (after.payout_state !== 'pending') throw await refusal(NOT_PENDING, after);
     if (await one<{ live: number }>(`SELECT 1 AS live FROM noah_teikibin_sent_marks k WHERE k.month=? AND k.person_id=? AND ${liveMark('k')}`, month, line.person_id)) {
       throw new NoahAgentError(SENT_TWICE, 409);
     }
