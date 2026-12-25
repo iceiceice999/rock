@@ -30,7 +30,7 @@
 │<br>
 ◐ 2026-12-18　**家電に合わせて電力を抑える計算を Agent がする案**　— 案としては考えの段。家の中の計算だけコードがある（NOAH\_HOME\_POWER は既定で閉）。 送る側は保留。　〔設計書だけ: `docs/services/noah-home-power.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L82)<br>
 │<br>
-◌ 2026-12-18　**「稼ぎたい」の一言だけで Eve が動き出す。本人の登録情報を読み、できる稼ぎ方**　— 仮の点（自動）。行を読んで、題・分野・状態を直す。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L104)<br>
+● 2026-12-18　**「稼ぎたい」の一言だけで Eve が動き出す。本人の登録情報を読み、できる稼ぎ方**　— 仮の点（自動）。行を読んで、題・分野・状態を直す。　〔コードあり: `lib/eve-earn-agent.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L104)<br>
 │<br>
 ◌ 2026-12-18　**登録が足りない時は、足すと何が増えるかを言う。額は約束しない（P-2026121**　— 仮の点（自動）。行を読んで、題・分野・状態を直す。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L105)<br>
 │<br>

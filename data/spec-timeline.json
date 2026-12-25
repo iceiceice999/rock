@@ -2749,8 +2749,8 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-18 本人希望。「稼ぎたい」の一言だけで Eve が動き出す。本"
       },
-      "status": "unchecked",
-      "evidence": "",
+      "status": "code",
+      "evidence": "lib/eve-earn-agent.ts",
       "id": "2026-12-18-other-754e7c"
     },
     {
