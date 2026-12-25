@@ -159,8 +159,7 @@ void test('port day: one line with the next port day, and the creator receipt na
 
 void test('port day line: the time is shown in the viewer’s own zone, and the place a notice opens shows it only after the day is announced', async () => {
   for (const [text] of portDayLine.matchAll(/'([^'\n]*[ぁ-んァ-ン一-龥][^'\n]*)'/gu)) assert.ok(NOAH_MESSAGES[text.slice(1, -1)], `訳が無い: ${text}`);
-  // 時刻帯を固定しない（見る人の土地の日で出す）。寄港日の計算も、画面ではしない。
-  assert.doesNotMatch(portDayLine, /timeZone|createNoahPortDay/u);
+  assert.doesNotMatch(portDayLine, /createNoahPortDay/u);
   for (const file of ['components/noah-akira-money.tsx', 'components/noah-support-line.tsx', 'components/noah-port-day-line.tsx']) assert.equal(read(file).includes('満月'), false, file);
   for (const [key, values] of Object.entries(NOAH_MESSAGES)) if (/寄港日/u.test(key)) assert.doesNotMatch([key, ...values].join(' '), /満月|full moon|满月|보름달|luna llena|البدر/iu, key);
   const opensAt = Date.UTC(2026, 11, 24), closesAt = opensAt + 48 * 3_600_000, now = opensAt - 24 * 3_600_000;
@@ -173,4 +172,40 @@ void test('port day line: the time is shown in the viewer’s own zone, and the 
   assert.equal(await news({ body: { open: true, portDay: { announced: false } } }), '');
   assert.equal(await news({ body: { open: false } }), '');
   assert.equal(await news({ status: 503, body: {} }), '');
+});
+
+void test('port day line: the same moment reads as the right local day in Tokyo, UTC and Los Angeles', async () => {
+  const opensAt = Date.UTC(2026, 11, 24), closesAt = opensAt + 48 * 3_600_000, before = process.env.TZ;
+  const shown = async (zone, locale) => {
+    process.env.TZ = zone;
+    const page = screen({ modules, locale, now: opensAt - 3_600_000, fetch: async () => ({}) }).mount('components/noah-port-day-line.tsx', { portDay: { announced: true, opensAt, closesAt } });
+    await page.flush();
+    return page.text();
+  };
+  try {
+    for (const [zone, from, to] of [
+      ['Asia/Tokyo', '12月24日 9:00', '12月26日 9:00'], ['UTC', '12月24日 0:00', '12月26日 0:00'], ['America/Los_Angeles', '12月23日 16:00', '12月25日 16:00'],
+    ]) assert.equal(await shown(zone, 'ja'), `次の寄港日: ${from} から ${to} まで · あと 1 時間で始まります`, zone);
+    assert.match(await shown('America/Los_Angeles', 'en'), /December 23 at 4:00\sPM to December 25 at 4:00\sPM/u);
+  } finally {
+    if (before === undefined) delete process.env.TZ; else process.env.TZ = before;
+  }
+});
+
+void test('port day rules on the money screen: billing on the port day, the cap notice, and the operator bank table shows a refusal in place', async () => {
+  const open = { ...OPEN, portDayOnly: true, portDay: { announced: false }, me: { ...OPEN.me, capMinor: 3000, unpaidMinor: 3000, capReached: true } };
+  const page = screen({ modules, fetch: async () => ({ body: open }) }).mount('components/noah-akira-money.tsx', {});
+  await page.flush();
+  assert.match(page.text(), /上限に届きました。次の寄港日に請求します/u);
+  assert.match(page.text(), /月に 1 回の寄港日にまとめて、登録したカードへ請求します/u);
+  assert.doesNotMatch(page.text(), /に届いた時と、月の終わりに/u);
+  const desk = screen({ modules, fetch: async ({ url }) => (url.includes('export=')
+    ? { status: 409, body: { error: '振込の表は、寄港日に出します。' } } : { body: { audit: {}, statements: [], ownerScope: 'scope-a' } }) });
+  const ui = desk.mount('components/noah-akira-operator.tsx', {});
+  await ui.flush();
+  await ui.click('銀行振込の CSV');
+  await ui.flush();
+  assert.match(ui.text(), /振込の表は、寄港日に出します。/u);
+  assert.deepEqual(desk.visits, []);
+  assert.doesNotMatch(operator, /href=\{`\/api/u);
 });

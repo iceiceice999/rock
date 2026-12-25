@@ -139,7 +139,7 @@ export function createNoahSupportStore(store: NoahAkiraStore, deps: {
     }
     if (!result.ok) {
       if (result.reason === 'self_charge') throw new NoahAgentError('自分の Agent は、応援できません。', 403);
-      if (result.reason === 'cap_exceeded') throw new NoahAgentError('後払いの月の上限を超えます。', 409);
+      if (result.reason === 'cap_exceeded') throw new NoahAgentError(store.rules.portDayOnly ? '後払いの月の上限を超えます。まだ払っていない分は、次の寄港日に請求します。' : '後払いの月の上限を超えます。', 409);
       throw new NoahAgentError('今は応援できません。支払い方法と月の上限を確かめてください。', 409);
     }
     const support = await byId(id);

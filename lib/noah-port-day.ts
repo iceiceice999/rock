@@ -1,7 +1,8 @@
 // 寄港日（お金が実際に動く日）の計算。設計: docs/noah/pass-cabin-ark-20261213.md の 5.1。
 // 寄港日は、月ごとに、運営だけが知る種（環境の秘密の値 NOAH_PORT_DAY_SEED）と「年-月」から、鍵つきのハッシュで決める 1 日。
 // その日の UTC の 0 時から 48 時間。種を知らない人は、前もって計算できない（理由は 2026-12-11 の本人の言葉「16日に固定しとったら…やられる」）。
-// 種が無い・短い時は、日を計算できない。払い出しは閉じたまま（固定の日などには戻さない）。
+// 最初に日を知らせる時に、その月の日を表 noah_port_days に 1 行で残す。その後は、種を替えても、その月の日は変わらない。
+// 種が無い・弱い時と、表がまだ無い時は、寄港日が来ない。払い出しは閉じたまま（固定の日などには戻さない）。
 // 開く 72 時間前までは、日を外へ返さない。画面・API・運営の返事に出す時は、必ず notice か closedReason を通す。
 // このファイルは秘密を扱うので、画面の部品（components/）からは、型と数だけを使う。
 
@@ -14,10 +15,13 @@ export const NOAH_PORT_DAY_REMIND_HOURS = 24;
 /** 寄港日にできる、月の中の最初の日と最後の日（UTC）。月の初めと終わりを避けるのは、締めと重ねないため。候補の数。 */
 export const NOAH_PORT_DAY_FIRST = 5;
 export const NOAH_PORT_DAY_LAST = 25;
-/** 種の、一番短い字数。 */
+/** 種の、一番短い字数と、使われている文字の種類の、一番少ない数（同じ文字のくり返しを断る）。作り方: openssl rand -hex 32 */
 export const NOAH_PORT_DAY_SEED_MIN = 32;
+export const NOAH_PORT_DAY_SEED_KINDS = 8;
 
 const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
+const TABLE_MISSING = /no such table: (?:main\.)?noah_port_days/iu;
 
 export type NoahPortDayWindow = { opensAt: number; closesAt: number };
 /** 外へ返してよい形。知らせる前は、日を入れない。 */
@@ -54,41 +58,90 @@ export function noahPortDayOfDigest(digest: Uint8Array): number {
 
 /** その月（'YYYY-MM'）を締めた後の寄港日が、いちばん遅い時に開く時刻。種を使わないので、寄港日の手がかりにならない。 */
 export function noahPortDayLatestOpen(month: string): number {
-  return afterMonth(month) + (NOAH_PORT_DAY_LAST - 1) * 24 * HOUR_MS;
+  return afterMonth(month) + (NOAH_PORT_DAY_LAST - 1) * DAY_MS;
 }
 
-/** 種（NOAH_PORT_DAY_SEED）から、寄港日の口を作る。環境の値を読むのは、呼ぶ側（*-server.ts）。 */
-export function createNoahPortDay(seedValue: unknown) {
-  const seed = typeof seedValue === 'string' && seedValue.trim().length >= NOAH_PORT_DAY_SEED_MIN ? seedValue.trim() : null;
+/** 使える種だけを返す。無い・短い・同じ文字のくり返しは null。 */
+export function noahPortDaySeed(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const seed = value.trim();
+  return seed.length >= NOAH_PORT_DAY_SEED_MIN && new Set(seed).size >= NOAH_PORT_DAY_SEED_KINDS ? seed : null;
+}
+
+const windowOf = (opensAt: number): NoahPortDayWindow => ({ opensAt, closesAt: opensAt + NOAH_PORT_DAY_HOURS * HOUR_MS });
+const monthName = (ms: number) => new Date(ms).toISOString().slice(0, 7);
+const monthStart = (ms: number) => Date.UTC(new Date(ms).getUTCFullYear(), new Date(ms).getUTCMonth(), 1);
+
+/** 寄港日の口を作る。seed は環境の値 NOAH_PORT_DAY_SEED。環境の値を読むのは、呼ぶ側（*-server.ts）。 */
+export function createNoahPortDay(deps: { seed: unknown; db: Pick<D1Database, 'prepare'> }) {
+  const seed = noahPortDaySeed(deps.seed);
   let key: Promise<CryptoKey> | null = null;
 
-  /** その時刻を含む UTC の月の寄港日。種が無ければ null。 */
-  async function inMonthOf(ms: number): Promise<NoahPortDayWindow | null> {
-    if (seed === null) return null;
-    key ??= crypto.subtle.importKey('raw', new TextEncoder().encode(seed), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-    const month = new Date(ms).toISOString().slice(0, 7);
-    const digest = new Uint8Array(await crypto.subtle.sign('HMAC', await key, new TextEncoder().encode(`noah-port-day|${month}`)));
-    const date = new Date(ms);
-    const opensAt = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), noahPortDayOfDigest(digest));
-    return { opensAt, closesAt: opensAt + NOAH_PORT_DAY_HOURS * HOUR_MS };
+  /** 種から決めた、その月（UTC の 1 日 0 時で渡す）の寄港日。 */
+  async function seeded(start: number, secret: string): Promise<NoahPortDayWindow> {
+    key ??= crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const digest = new Uint8Array(await crypto.subtle.sign('HMAC', await key, new TextEncoder().encode(`noah-port-day|${monthName(start)}`)));
+    return windowOf(start + (noahPortDayOfDigest(digest) - 1) * DAY_MS);
   }
 
-  /** ms を含む寄港日。含む寄港日が無ければ、ms より後の最初の寄港日。種が無ければ null。日を外へ返す時は、これでなく notice を使う。 */
+  /** 残した行。行が無ければ null、表が無ければ 'missing'。 */
+  async function kept(start: number): Promise<NoahPortDayWindow | null | 'missing'> {
+    try {
+      const row = await deps.db.prepare('SELECT day FROM noah_port_days WHERE month=?').bind(monthName(start)).first<{ day: number }>();
+      return row ? windowOf(start + (Number(row.day) - 1) * DAY_MS) : null;
+    } catch (error) {
+      if (error instanceof Error && TABLE_MISSING.test(error.message)) return 'missing';
+      throw error;
+    }
+  }
+
+  /**
+   * その月の寄港日。残した行が勝つ。行が無ければ種から決め、もう知らせる時なら、行に残してから返す（同時に来ても、先に入った 1 行だけ）。
+   * 知らせないまま、開く日を過ぎていた時（知らせる前に種を替えた・その月の途中で開けた）は、その月が 0 回にならないように、
+   * 今から知らせて 72 時間以上あとの日にする。月の中に 48 時間が入らなければ、その月は無し（次の月へ）。
+   */
+  async function resolve(start: number, ms: number): Promise<NoahPortDayWindow | null> {
+    if (seed === null) return null;
+    const row = await kept(start);
+    if (row === 'missing') return null;
+    if (row) return row;
+    let day = await seeded(start, seed);
+    if (monthStart(ms) !== start || ms < day.opensAt - NOAH_PORT_DAY_NOTICE_HOURS * HOUR_MS) return day;
+    if (ms >= day.closesAt - NOAH_PORT_DAY_REMIND_HOURS * HOUR_MS) {
+      const late = windowOf(Math.ceil((ms + NOAH_PORT_DAY_NOTICE_HOURS * HOUR_MS) / DAY_MS) * DAY_MS);
+      if (late.closesAt > nextMonth(start)) return day;
+      day = late;
+    }
+    await deps.db.prepare('INSERT INTO noah_port_days (month, day, announced_at) VALUES (?, ?, ?) ON CONFLICT(month) DO NOTHING')
+      .bind(monthName(start), new Date(day.opensAt).getUTCDate(), ms).run();
+    const written = await kept(start);
+    return written === 'missing' ? null : written;
+  }
+
+  /** 使えるか。使えない時は理由（種が無い・表がまだ無い）。 */
+  async function state(): Promise<'ready' | 'no_seed' | 'no_table'> {
+    if (seed === null) return 'no_seed';
+    return (await kept(Date.UTC(2000, 0, 1))) === 'missing' ? 'no_table' : 'ready';
+  }
+
+  /** ms を含む寄港日。含む寄港日が無ければ、ms より後の最初の寄港日。使えない時は null。日を外へ返す時は、これでなく notice を使う。 */
   async function next(ms: number): Promise<NoahPortDayWindow | null> {
     checkMs(ms);
-    const day = await inMonthOf(ms);
-    return day && day.closesAt <= ms ? inMonthOf(nextMonth(ms)) : day;
+    const start = monthStart(ms);
+    const day = await resolve(start, ms);
+    return day && day.closesAt <= ms ? resolve(nextMonth(start), ms) : day;
   }
 
-  /** 今が寄港日の中か。種が無ければ、いつも偽。 */
-  async function isOpen(ms: number): Promise<boolean> {
+  /** 今が寄港日の中なら、その寄港日。外なら null。 */
+  async function today(ms: number): Promise<NoahPortDayWindow | null> {
     const day = await next(ms);
-    return day !== null && day.opensAt <= ms;
+    return day && day.opensAt <= ms ? day : null;
   }
+  const isOpen = async (ms: number) => (await today(ms)) !== null;
 
-  /** その月（'YYYY-MM'）を締めた後の、最初の寄港日（次の月の寄港日）。種が無ければ null。 */
-  async function forMonth(month: string): Promise<NoahPortDayWindow | null> {
-    return inMonthOf(afterMonth(month));
+  /** その月（'YYYY-MM'）を締めた後の、最初の寄港日（次の月の寄港日）。使えない時は null。 */
+  async function forMonth(month: string, ms: number): Promise<NoahPortDayWindow | null> {
+    return resolve(afterMonth(month), ms);
   }
 
   const reveal = (day: NoahPortDayWindow | null, ms: number): NoahPortDayNotice => (
@@ -97,14 +150,16 @@ export function createNoahPortDay(seedValue: unknown) {
   /** 次の（または今の）寄港日を、外へ返してよい形で。 */
   const notice = async (ms: number) => reveal(await next(ms), ms);
   /** その月を締めた後の寄港日を、外へ返してよい形で。 */
-  const noticeForMonth = async (month: string, ms: number) => reveal(await forMonth(month), ms);
+  const noticeForMonth = async (month: string, ms: number) => reveal(await forMonth(month, ms), ms);
 
   /**
    * 会社からお金を出してよいか。よければ null、だめなら断る文と番号。
-   * 種が無い時は 503、寄港日の外は 409。知らせる前は、文にも日を入れない。
+   * 種が無い・表がまだ無い時は 503、寄港日の外は 409。知らせる前は、文にも日を入れない。
    */
   async function closedReason(ms: number, text: string): Promise<{ message: string; status: 409 | 503 } | null> {
-    if (seed === null) return { message: '寄港日の種（NOAH_PORT_DAY_SEED）が設定されていないため、お金を出す操作は閉じています。', status: 503 };
+    const ready = await state();
+    if (ready === 'no_seed') return { message: '寄港日の種（NOAH_PORT_DAY_SEED）が設定されていないため、お金を出す操作は閉じています。', status: 503 };
+    if (ready === 'no_table') return { message: '寄港日の表（noah_port_days）を準備中のため、お金を出す操作は閉じています。', status: 503 };
     if (await isOpen(ms)) return null;
     const day = await notice(ms);
     const when = day.announced
@@ -113,7 +168,7 @@ export function createNoahPortDay(seedValue: unknown) {
     return { message: `${text}${when}`, status: 409 };
   }
 
-  return { ready: seed !== null, next, isOpen, forMonth, notice, noticeForMonth, closedReason };
+  return { seeded: seed !== null, state, next, today, isOpen, forMonth, notice, noticeForMonth, closedReason };
 }
 
 export type NoahPortDay = ReturnType<typeof createNoahPortDay>;

@@ -32,6 +32,7 @@ type Limits = {
 export type AkiraView = {
   open: boolean; realm?: 'test' | 'live'; merchant?: string | null; payoutOpen?: boolean; portDayOnly?: boolean; portDay?: NoahPortDayNotice; limits?: Limits; ownerScope?: string;
   me?: {
+    /** 後払いの上限に届いている（新しい後払いを止めている）。 */ capReached?: boolean;
     balanceMinor: number; offset: boolean; capMinor: number; usageThisMonthMinor: number; unpaidMinor: number;
     method: { label: string } | null; restricted: boolean; payoutMinMinor: number | null; payoutAgreed: boolean;
     payoutQuote: { amountMinor: number; costMinor: number; netMinor: number; rail: string } | null;
@@ -258,6 +259,7 @@ export default function NoahAkiraMoney() {
         <h2>{t('今月の利用')}</h2>
         <p className={styles.figure}>{t('今月の上限 {cap} のうち {used}', { cap: yen(me.capMinor), used: yen(me.usageThisMonthMinor) })}</p>
         <p>{t('まだ払っていない額 {amount}', { amount: yen(me.unpaidMinor) })}</p>
+        {me.capReached && <p data-noah-cap-reached="">{t('上限に届きました。次の寄港日に請求します')}</p>}
         <ul className={styles.list}>
           {(view.openLines ?? []).slice(-20).reverse().map((line) => (
             <li key={line.id}><span>{line.label}</span><span>{dayName(line.createdAt)}</span><strong>{yen(line.amountMinor)}</strong></li>
@@ -336,9 +338,13 @@ export default function NoahAkiraMoney() {
             </label>
             <ul className={styles.terms}>
               <li>{t('Noah の利用料を、後払いで請求します。')}</li>
-              <li>{t('まだ払っていない額が {threshold} に届いた時と、月の終わりに、登録したカードへ請求します。', { threshold: yen(limits.thresholdMinor) })}</li>
+              <li>{view.portDayOnly
+                ? t('後払いの分は、月に 1 回の寄港日にまとめて、登録したカードへ請求します。まだ払っていない額が月の上限に届くと、次の寄港日まで、新しい後払いを止めます。')
+                : t('まだ払っていない額が {threshold} に届いた時と、月の終わりに、登録したカードへ請求します。', { threshold: yen(limits.thresholdMinor) })}</li>
               <li>{t('この月に使った分の合計が、あなたが決めた月の上限を超える時は、有料の実行を始めません。上限を 0 円にすると、後払いを使いません。')}</li>
-              <li>{t('カードで払えなかった時は、お知らせします。明細ができてから {days} 日を過ぎると、新しい有料の利用を止めます。データと、支払いと、問い合わせは使えます。', { days: limits.graceDays })}</li>
+              <li>{view.portDayOnly
+                ? t('カードで払えなかった時は、お知らせします。次の寄港日にもう一度請求し、それでも払えず {days} 日を過ぎている時は、新しい有料の利用を止めます。データと、支払いと、問い合わせは使えます。', { days: limits.graceDays })
+                : t('カードで払えなかった時は、お知らせします。明細ができてから {days} 日を過ぎると、新しい有料の利用を止めます。データと、支払いと、問い合わせは使えます。', { days: limits.graceDays })}</li>
               <li>{t('支払い方法は、いつでも外せます。')}</li>
             </ul>
             <label className={styles.check}>

@@ -117,6 +117,19 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, stripe: AkiraStrip
   // 後払いの集金と、今すぐ払う
   // ---------------------------------------------------------------------------
 
+  /** 運営が明細を 1 つ選んで、登録したカードへ請求する。後払いの明細は、寄港日の外では請求しない（R-noah-port-day-01）。返金は止めない。 */
+  async function collectByOperator(statementId: string) {
+    const statement = await store.statementById(statementId);
+    if (!statement) throw new NoahAgentError('見つかりません。', 404);
+    if (rules.portDayOnly && statement.cause !== 'instant') {
+      const closed = await store.portDay.closedReason(now(), '後払いの請求は、寄港日にだけできます。');
+      if (closed) throw new NoahAgentError(closed.message, closed.status);
+      const port = await store.portDay.today(now());
+      if (port) await store.anchorDue(statement.id, port.opensAt);
+    }
+    return collectStatement(statementId);
+  }
+
   async function collectStatement(statementId: string) {
     const statement = await store.statementById(statementId);
     if (!statement) throw new NoahAgentError('見つかりません。', 404);
@@ -240,10 +253,10 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, stripe: AkiraStrip
 
   async function collectDue() {
     const limit = AKIRA_COLLECT_LIMITS.duePerRun;
-    // 月の終わりの請求は、寄港日にだけ集める（2026-12-13。設計 5.1）。しきい値の請求は、上限を守るためなので、いつでも集める。
-    const today = await store.portDay.next(now());
-    const port = today !== null && today.opensAt <= now() ? today : null;
-    const work = await store.dueWork(limit, { skipMonth: rules.portDayOnly && !port });
+    // 後払いの請求・失敗した請求のやり直し・利用を止める事は、寄港日にだけする（設計 5.1・W-noah-port-day-7）。
+    // 寄港日の外では、結果の分からない集金を読み直すだけ（送り直さない）。
+    const port = rules.portDayOnly ? await store.portDay.today(now()) : null;
+    const work = await store.dueWork(limit, { charge: !rules.portDayOnly || port !== null });
     const result = { reread: 0, collected: 0, retried: 0, restricted: 0 };
     let budget = limit;
     for (const collection of work.unknown) {
@@ -254,7 +267,11 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, stripe: AkiraStrip
     for (const statement of work.open) {
       if (budget-- <= 0) break;
       if (await store.runningCollection(statement.id)) continue;
-      if (rules.portDayOnly && port && statement.cause === 'month') await store.anchorDue(statement.id, port.opensAt);
+      if (port) {
+        // この寄港日に、もう 1 回請求した人は、残りを次の寄港日に回す。
+        if (await store.chargedSince(statement.owner_id, port.opensAt)) continue;
+        await store.anchorDue(statement.id, port.opensAt);
+      }
       await collectStatement(statement.id);
       result.collected++;
     }
@@ -347,7 +364,7 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, stripe: AkiraStrip
     // charge.refunded: 返金は運営の操作（refund）が、決済会社の答えを読み直して書く。通知では書かない。
   }
 
-  return { startMethod, finishMethod, collectStatement, payNow, payMethods, cancelPay, refreshStatement, collectDue, refund, reread, handleEvent };
+  return { startMethod, finishMethod, collectStatement, payNow, payMethods, cancelPay, collectByOperator, refreshStatement, collectDue, refund, reread, handleEvent };
 }
 
 export type NoahAkiraCollect = ReturnType<typeof createNoahAkiraCollect>;

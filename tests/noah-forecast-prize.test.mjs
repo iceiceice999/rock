@@ -10,11 +10,11 @@ import {
   NOAH_FORECAST_PRIZE_PERSON_CAP_MINOR, NOAH_NEURON_BILLING_YEN_PER_USD, noahForecastPrizeValueMinor, noahForecastPrizes, noahForecastRanking,
 } from '../lib/noah-forecast-prize.ts';
 import { createNoahPointMarketApi } from '../lib/noah-point-market-api.ts';
-import { createNoahPortDay } from '../lib/noah-port-day.ts';
-import { PORT_DAY_SEED } from './fixtures/noah/port-day.mjs';
+import { PORT_DAY_SEED, PORT_DAY_SQL } from './fixtures/noah/port-day.mjs';
 
-const port = createNoahPortDay(PORT_DAY_SEED);
-const PORT_DAY = await port.forMonth('2026-12');
+// 寄港日（試験の種。2026 年 12 月を締めた後は 1 月 22 日、2027 年 2 月は 13 日、3 月は 25 日）。
+const windowAt = (opensAt) => ({ opensAt, closesAt: opensAt + 48 * 3_600_000 });
+const PORT_DAY = windowAt(Date.UTC(2027, 0, 22));
 import { ownerScopeFor } from '../lib/owner-intent.ts';
 
 const base = 'https://noah.test';
@@ -80,6 +80,7 @@ function setup(t, options = {}) {
     CREATE TABLE noah_connections(id TEXT PRIMARY KEY, owner_id TEXT, family_key TEXT);
     CREATE TABLE noah_asks(connection_id TEXT, owner_id TEXT, work_id TEXT, state TEXT, finished_at INTEGER);
     CREATE TABLE work_jobs(id TEXT PRIMARY KEY, user_id TEXT);
+    ${PORT_DAY_SQL}
     INSERT INTO noah_intake_families VALUES ('agent.one',1,NULL,NULL,'creator',NULL), ('agent.two',1,NULL,NULL,'someone',NULL);
   `);
   const scopes = new Map();
@@ -176,7 +177,6 @@ void test('grant: 寄港日でない時は 409。寄港日に 1 回だけ渡す�
   await s.seed();
   assert.equal((await s.call('POST', `prizes=${MONTH}`, { action: 'prizes.grant' })).body.error, 'not_port_day');
   s.set(s.portDay.opensAt + 3600_000);
-  assert.ok(await port.isOpen(s.portDay.opensAt + 3600_000));
   assert.equal((await s.call('POST', `prizes=${MONTH}`, { action: 'prizes.grant' })).body.error, 'not_previewed');
   s.set(s.portDay.opensAt - 2 * DAY);
   assert.equal((await s.call('POST', `prizes=${MONTH}`, { action: 'prizes.preview', esimRevenueMinor: 10_000_000 })).status, 200);
@@ -213,7 +213,7 @@ void test('grant: 寄港日でない時は 409。寄港日に 1 回だけ渡す�
   await assert.rejects(s.ledger.giftCreate(s.scopes.get('u1'), 100, 'r1', s.portDay.opensAt + 7200_000), /送れる計算枠が足りません/);
   await assert.rejects(s.ledger.tankDeposit(s.scopes.get('u1'), 100, 'r2', s.portDay.opensAt + 7200_000), /タンクに入れられる計算枠が足りません/);
   // 後の寄港日でも、渡していない行が無ければ、何もしない。
-  const later = await port.forMonth('2027-01');
+  const later = windowAt(Date.UTC(2027, 1, 13));
   s.set(later.opensAt + 3600_000);
   assert.equal((await s.call('POST', `prizes=${MONTH}`, { action: 'prizes.grant' })).body.granted, 0);
 });
@@ -242,7 +242,7 @@ void test('grant: 途中で止まっても 2 重に渡さない。台帳が閉�
   assert.equal((await live.ledger.audit()).balanced, true);
   live.f.hooks.failBatch = undefined;
   // 後の寄港日（運営が 1 回逃した）でも、渡していない行を渡せる。
-  const later = await port.forMonth('2027-02');
+  const later = windowAt(Date.UTC(2027, 2, 25));
   live.set(later.opensAt + 3600_000);
   const done = await live.call('POST', `prizes=${MONTH}`, { action: 'prizes.grant' });
   assert.equal(done.body.granted, 4);

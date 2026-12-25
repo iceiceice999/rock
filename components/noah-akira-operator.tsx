@@ -123,6 +123,31 @@ export default function NoahAkiraOperator() {
     }
   }
 
+  /** 銀行振込の表（CSV）を受け取る。寄港日の外・準備中で断られた時は、理由を画面に出す（JSON の頁へ移らない）。 */
+  async function downloadBankTable() {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/u.test(month)) return;
+    setBusy(true);
+    setNotice('');
+    try {
+      const response = await fetch(`/api/noah/akira?export=${encodeURIComponent(month)}`, { cache: 'no-store' });
+      if (!response.ok) {
+        const refused = (await response.json().catch(() => null)) as { error?: string } | null;
+        setNotice(refused?.error ?? '表を受け取れませんでした。');
+        return;
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `akira-bank-${month}.csv`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setNotice('通信できませんでした。もう一度試してください。');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function readPayouts() {
     if (!/^\d{4}-\d{2}$/u.test(month)) return;
     const response = await fetch(`/api/noah/akira?payouts=${encodeURIComponent(month)}`, { cache: 'no-store' });
@@ -229,7 +254,7 @@ export default function NoahAkiraOperator() {
           <button type="button" className={styles.secondary} disabled={busy}
             onClick={() => setDraft({ title: 'この月の払い出しを作る', body: { action: 'payout.run', month }, lines: [`${month} の終わりまでに入った残高を、払う人ごとに預かり口へ移します。`, '1 回に 200 人まで。続きがある時は、もう一度押します。']})}>払い出しを作る</button>
           <button type="button" className={styles.secondary} onClick={() => void readPayouts()}>一覧を読む</button>
-          <a className={styles.secondary} href={`/api/noah/akira?export=${encodeURIComponent(month)}`}>銀行振込の CSV</a>
+          <button type="button" className={styles.secondary} disabled={busy} onClick={() => void downloadBankTable()}>銀行振込の CSV</button>
         </div>
         {preview && <>
           <p>払う {preview.payCount} 人・繰り越す {preview.carryCount} 人・合計 {yen(preview.totalMinor)}</p>

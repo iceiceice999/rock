@@ -4693,3 +4693,10 @@ export const eveBuildEvents = sqliteTable('eve_build_events', {
   index('eve_build_events_at').on(t.at),
   index('eve_build_events_design').on(t.designId, t.kind, t.at),
 ]);
+
+// 寄港日の控え（W-noah-port-day-1）。知らせた月の日だけを残す。DDL は drizzle/0099_noah_port_days.sql。
+export const noahPortDays = sqliteTable('noah_port_days', {
+  month: text('month').primaryKey().notNull(),
+  day: integer('day').notNull(),
+  announcedAt: integer('announced_at').notNull(),
+});

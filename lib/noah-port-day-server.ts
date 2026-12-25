@@ -1,22 +1,21 @@
 import { env } from 'cloudflare:workers';
+import { headers } from 'next/headers';
 import { database } from './fund-store';
-import { parseAkiraFlags, parseAkiraRules } from './noah-akira-config';
-import { createNoahPortDay } from './noah-port-day';
-import { createNoahPortDayNotifier } from './noah-port-day-notify';
+import { NOAH_PUBLIC_ORIGIN } from './noah-public-origin';
+import { noahPortDayNewsFor, noahPortDayNoticesFrom } from './noah-port-day-notify';
 import { noahPushService } from './noah-push-server';
+import { requestUser } from './request-auth';
 
-/**
- * 寄港日の知らせの組み立て。環境変数を読むのは、この file だけ。
- * アキラ決済が閉じている時・設定が壊れている時・寄港日の種が無い時は、D1 に触らず { disabled: true }。
- */
+const config = () => env as unknown as Record<string, string | undefined>;
+
+/** 寄港日の知らせの組み立て。環境変数を読むのは、この file だけ。 */
 export function noahPortDayNotices() {
-  const config = env as unknown as Record<string, string | undefined>;
-  const flags = parseAkiraFlags(config);
-  const rules = parseAkiraRules(config.NOAH_AKIRA_RULES);
-  const portDay = createNoahPortDay(config.NOAH_PORT_DAY_SEED);
-  if (!flags.open || rules.invalid || !rules.portDayOnly || !portDay.ready) return { tick: async () => ({ disabled: true as const }) };
-  return createNoahPortDayNotifier({
-    db: database(), now: Date.now, realm: flags.realm, portDay,
-    notify: (owner, source) => noahPushService().notifyOwner(owner, source),
+  return noahPortDayNoticesFrom(config(), {
+    db: database, now: Date.now, notify: (owner, source, retry) => noahPushService().notifyWithRetry(owner, source, retry),
   });
+}
+
+/** 画面（サーバー側）で、寄港日の 1 行を置くかを決める。path は、その画面の道筋。 */
+export function noahPortDayNewsOpen(path: string): Promise<boolean> {
+  return noahPortDayNewsFor(config(), async () => requestUser(new Request(new URL(path, NOAH_PUBLIC_ORIGIN), { headers: await headers() })));
 }

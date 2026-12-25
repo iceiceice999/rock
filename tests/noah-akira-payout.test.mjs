@@ -390,7 +390,7 @@ void test('port day: a missed month is not lost; the next port day pays it once'
 });
 
 void test('port day: with no seed (or a short one) payouts stay closed on every day, even when portDayOnly is off', async (t) => {
-  for (const portDaySeed of [null, '', 'x'.repeat(31), ` ${'x'.repeat(31)} `]) {
+  for (const portDaySeed of [null, '', 'abcdefghijklmnopqrstuvwxyz01234', 'x'.repeat(40)]) {
     for (const portDayOnly of [true, false]) {
       const { f, payout } = setup(t, { rules: JSON.stringify({ payoutOpen: true, portDayOnly }), portDaySeed });
       seller(f, 'a');
@@ -417,14 +417,16 @@ void test('port day: the user API, the operator API and the bank table hide the 
     (await f.call(REVIEWER, 'GET', `?statements=${MONTH}`)).body, (await f.call(REVIEWER, 'GET', '?audit=1')).body,
   ]);
   const days = [String(opens), String(opens + 2 * DAY), '2027-01-22', '2027-01-24'];
-  for (const at of [Date.UTC(2027, 0, 5), opens - 3 * DAY - 1, opens + 2 * DAY]) {
+  for (const at of [Date.UTC(2027, 0, 5), opens - 3 * DAY - 1, opens - 3 * DAY, opens + 2 * DAY]) {
     f.advance(at - f.deps.now());
+    if (at === opens - 3 * DAY) {
+      assert.deepEqual((await f.call('user-1', 'GET')).body.portDay, { announced: true, opensAt: opens, closesAt: opens + 2 * DAY });
+      assert.match(await replies(), /2027-01-22/u);
+      assert.equal((await f.call(REVIEWER, 'GET', `?export=${MONTH}`)).status, 409);
+      continue;
+    }
     assert.deepEqual((await f.call('user-1', 'GET')).body.portDay, { announced: false });
     const text = await replies();
     for (const day of at < opens ? days : ['2027-02-13', String(Date.UTC(2027, 1, 13))]) assert.equal(text.includes(day), false, `${new Date(at).toISOString()} に ${day}`);
   }
-  f.advance(opens - 3 * DAY - f.deps.now());
-  assert.deepEqual((await f.call('user-1', 'GET')).body.portDay, { announced: true, opensAt: opens, closesAt: opens + 2 * DAY });
-  assert.match(await replies(), /2027-01-22/u);
-  assert.equal((await f.call(REVIEWER, 'GET', `?export=${MONTH}`)).status, 409);
 });

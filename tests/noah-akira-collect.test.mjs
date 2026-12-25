@@ -7,6 +7,8 @@ import { akiraFixture, REVIEWER, SAMPLE_RULES, NOW } from './fixtures/noah/akira
 import { akiraStripe } from '../lib/noah-akira-stripe.ts';
 import { createNoahAkiraCollect, createNoahAkiraWebhook } from '../lib/noah-akira-collect.ts';
 
+// 決済会社とのやりとり・やり直しの日の数え方だけを見る試験は、寄港日の決まりを切って動かす。寄港日の決まりは、下の「寄港日」の試験で見る。
+const ANY_DAY = JSON.stringify({ takeBps: 0, pspBearer: 'creator', portDayOnly: false });
 const MONTH = '2026-12';
 const DAY = 86_400_000;
 const KEY = 'sk_test_AkiraCollectFixtureOnly';
@@ -164,7 +166,7 @@ void test('postpaid success matches the ledger cycle and the Stripe account', as
 });
 
 void test('the payment number is saved before confirming and a timeout is read back once', async (t) => {
-  const { f, fake } = setup(t, { rules: SAMPLE_RULES });
+  const { f, fake } = setup(t, { rules: ANY_DAY });
   await withMethod(f);
   const statement = await p4(f);
   fake.state.confirm = 'timeout';
@@ -182,7 +184,7 @@ void test('the payment number is saved before confirming and a timeout is read b
 });
 
 void test('a declined card leaves the statement past due until the person pays now', async (t) => {
-  const { f, fake } = setup(t, { rules: SAMPLE_RULES });
+  const { f, fake } = setup(t, { rules: ANY_DAY });
   await withMethod(f);
   const statement = await p4(f);
   fake.state.confirm = 'requires_payment_method';
@@ -204,7 +206,7 @@ void test('a declined card leaves the statement past due until the person pays n
 });
 
 void test('retries on day 3 and day 7 only, restriction after the due date, lifted on payment', async (t) => {
-  const { f, fake } = setup(t);
+  const { f, fake } = setup(t, { rules: JSON.stringify({ portDayOnly: false }) });
   await withMethod(f, 'payer', 30_000);
   const added = await f.store.addLine({ ownerId: 'payer', kind: 'cloud_usage', amountMinor: 1_200, reference: 'retry-1', label: '従量', month: MONTH });
   const statement = added.statement;
@@ -471,13 +473,125 @@ void test('portDayOnly off: the month statement is collected any day', async (t)
   assert.equal((await collect.collectDue()).collected, 1);
 });
 
-void test('portDayOnly: a threshold statement is still collected on an ordinary day', async (t) => {
-  const { f, collect } = setup(t, { rules: SAMPLE_RULES });
+// 2026-12-25（W-noah-port-day-7）: しきい値の請求も、寄港日まで待つ。前の期待（いつでも集める）は、12/13 の「寄港日にまとめて請求する」に合わせて直した。
+void test('portDayOnly: crossing the threshold charges nothing before the port day, and exactly one charge on it, even when two runs overlap', async (t) => {
+  const { f, fake, collect } = setup(t, { rules: SAMPLE_RULES });
+  await withMethod(f);
+  const early = await p4(f);
+  assert.equal(early.cause, 'threshold');
+  await f.store.addLine({ ownerId: 'payer', kind: 'cloud_usage', amountMinor: 700, reference: 'payer-later', label: 'later', month: MONTH });
+  for (let at = f.deps.now(); at < PORT_DAY_OPENS; at += 86_400_000) {
+    assert.equal((await collect.collectDue()).collected, 0);
+    f.advance(86_400_000);
+  }
+  assert.equal(fake.state.creates, 0);
+  f.advance(PORT_DAY_OPENS - f.deps.now());
+  await Promise.all([collect.collectDue(), collect.collectDue()].map((work) => work.catch(() => null)));
+  await collect.collectDue();
+  assert.equal(fake.state.creates, 1);
+  assert.equal(f.sql.prepare('SELECT state FROM noah_akira_statements WHERE id=?').get(early.id).state, 'paid');
+});
+
+void test('portDayOnly: closing the month folds an early threshold statement and the later lines into one statement, once', async (t) => {
+  const { f, fake, collect } = setup(t, { rules: SAMPLE_RULES });
+  await withMethod(f);
+  const add = (amountMinor, reference) => f.store.addLine({ ownerId: 'payer', kind: 'cloud_usage', amountMinor, reference: `line-${reference}`, label: reference, month: MONTH });
+  const early = (await add(1_200, 'a')).statement;
+  await add(700, 'b');
+  f.advance(Date.UTC(2027, 0, 2) - f.deps.now());
+  const closed = await f.store.closeMonth(MONTH, { actor: 'op' });
+  assert.equal(closed.formed, 1);
+  assert.equal((await f.store.closeMonth(MONTH, { actor: 'op' })).formed, 0, '2 回締めても 1 枚');
+  assert.equal((await f.store.statementById(early.id)).state, 'void');
+  f.advance(Date.UTC(2027, 0, 22) - f.deps.now());
+  assert.equal((await collect.collectDue()).collected, 1);
+  assert.equal(fake.state.creates, 1);
+  assert.deepEqual({ ...f.sql.prepare("SELECT cause, total_minor FROM noah_akira_statements WHERE state='paid'").get() }, { cause: 'month', total_minor: 1_900 });
+  // 同じ寄港日の間に新しい明細ができても、その人への請求は 1 件のまま。残りは次の寄港日（2 月 13 日）。
+  assert.equal((await f.store.addLine({ ownerId: 'payer', kind: 'cloud_usage', amountMinor: 1_100, reference: 'line-c2', label: 'c', month: '2027-01' })).statement.cause, 'threshold');
+  assert.equal((await collect.collectDue()).collected, 0);
+  f.advance(Date.UTC(2027, 1, 13) - f.deps.now());
+  assert.equal((await collect.collectDue()).collected, 1);
+  assert.equal(fake.state.creates, 2);
+});
+
+void test('portDayOnly: the unpaid total stops at the person’s cap, one notice per reach, two at once never pass it, and payment opens it again', async (t) => {
+  const told = [];
+  const { f, collect } = setup(t, { rules: SAMPLE_RULES, onCapReached: async (owner, source) => { told.push(`${owner} ${source}`); } });
+  // D1 は batch を 1 つずつ流す。台でも、同時に来た batch を順番に流す。
+  const batch = f.db.batch.bind(f.db);
+  let line = Promise.resolve();
+  f.db.batch = (statements) => { const run = line.then(() => batch(statements)); line = run.catch(() => {}); return run; };
+  await withMethod(f, 'payer', 3_000);
+  const add = (amountMinor, reference, kind = 'cloud_usage') => f.store.addLine({ ownerId: 'payer', kind, amountMinor, reference: `line-${reference}`, label: reference, month: MONTH, ...(kind === 'purchase' ? { creatorOwnerId: 'maker' } : {}) });
+  assert.equal((await add(1_500, 'a')).ok, true);
+  const both = await Promise.all([add(1_000, 'b1', 'purchase'), add(1_000, 'b2', 'purchase')]);
+  assert.equal(both.filter((row) => row.ok).length, 1);
+  assert.equal(both.find((row) => !row.ok).reason, 'cap_exceeded');
+  assert.equal(await f.store.unpaid('payer'), 2_500);
+  assert.equal((await f.call('payer', 'GET')).body.me.capReached, false);
+  assert.equal((await add(500, 'c')).ok, true);
+  assert.equal((await add(500, 'c')).duplicate, true, '同じ操作の 2 回目は、行を足さない');
+  assert.deepEqual(await add(1, 'd'), { ok: false, reason: 'cap_exceeded' });
+  assert.deepEqual(await add(1, 'e', 'purchase'), { ok: false, reason: 'cap_exceeded' });
+  assert.equal((await f.call('payer', 'GET')).body.me.capReached, true);
+  assert.deepEqual([...new Set(told)], ['payer akira-cap:test:3000:0'], '印は 1 つ。同じ印は、知らせの口が 1 回しか鳴らさない');
+  assert.doesNotMatch(told[0], /2026|2027|24/u, '日を書かない');
+  // 契約で決まった月額は、上限で止めない（今の決まりのまま）。
+  assert.equal((await add(800, 'plan-1', 'plan')).ok, true);
+  assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_akira_collections').get().n, 0, '上限に届いても、請求しない');
+  f.advance(PORT_DAY_OPENS - f.deps.now());
+  assert.equal((await collect.collectDue()).collected, 1);
+  assert.equal((await add(700, 'f')).ok, true, '払った 1,500 の分だけ、また使える（残り 2,300 ＋ 700 で 3,000）');
+  assert.equal((await add(1, 'g')).reason, 'cap_exceeded');
+});
+
+void test('portDayOnly: a failed charge is retried only on the next port day, and use stops only after that retry fails', async (t) => {
+  const { f, fake, collect } = setup(t, { rules: SAMPLE_RULES });
+  await withMethod(f);
+  await p4(f);
+  fake.state.confirm = 'requires_payment_method';
+  f.advance(PORT_DAY_OPENS - f.deps.now());
+  await collect.collectDue();
+  const tries = () => f.sql.prepare("SELECT COUNT(*) AS n FROM noah_akira_collections WHERE presence='off_session'").get().n;
+  assert.equal(tries(), 1);
+  const next = Date.UTC(2027, 0, 22);
+  while (f.deps.now() + 86_400_000 < next) {
+    f.advance(86_400_000);
+    assert.deepEqual(await collect.collectDue(), { reread: 0, collected: 0, retried: 0, restricted: 0 });
+  }
+  assert.equal(tries(), 1, '3 日後・7 日後には請求しない');
+  assert.equal((await f.store.person('payer')).restricted, false, '14 日を過ぎても、次の寄港日より前には止めない');
+  f.advance(next - f.deps.now());
+  assert.deepEqual(await collect.collectDue(), { reread: 0, collected: 0, retried: 1, restricted: 1 });
+  assert.equal(tries(), 2);
+  assert.equal((await f.store.person('payer')).restricted, true);
+});
+
+void test('portDayOnly: the operator cannot charge a pay-later statement outside the port day; refunds, a purchase on the spot and pay-now go through', async (t) => {
+  const { f, fake } = setup(t, { rules: SAMPLE_RULES });
   await withMethod(f);
   const statement = await p4(f);
-  assert.equal(f.sql.prepare('SELECT cause FROM noah_akira_statements WHERE id=?').get(statement.id).cause, 'threshold');
-  assert.equal((await collect.collectDue()).collected, 1);
-  assert.equal(f.sql.prepare('SELECT state FROM noah_akira_statements WHERE id=?').get(statement.id).state, 'paid');
+  const charge = () => f.operator({ action: 'collect', statement: statement.id, rail: 'stripe_card' });
+  const refused = await charge();
+  assert.equal(refused.status, 409);
+  assert.match(refused.body.error, /後払いの請求は、寄港日にだけ/u);
+  assert.equal(fake.state.creates, 0);
+  await withMethod(f, 'other');
+  const own = await p4(f, 'other');
+  assert.equal((await f.post('other', { action: 'pay', statement: own.id })).status, 200, '本人が押す「今すぐ払う」は、いつでも');
+  f.advance(PORT_DAY_OPENS - f.deps.now());
+  assert.equal((await charge()).body.result.statement.state, 'paid');
+  // 返金は、寄港日の外でも通る（1 つの行に 1 回だけ）。
+  f.advance(7 * 86_400_000);
+  const line = f.sql.prepare("SELECT id FROM noah_akira_lines WHERE kind='cloud_usage'").get().id;
+  assert.equal((await f.operator({ action: 'refund', line, reason: '取りやめ' })).status, 200);
+  assert.equal((await f.operator({ action: 'refund', line, reason: '取りやめ' })).body.duplicate, true);
+  assert.equal(fake.state.refunds.length, 1);
+  // その場の買い物は、寄港日の決まりの外。
+  const bought = await f.store.addLine({ ownerId: 'payer', kind: 'purchase', amountMinor: 300, reference: 'spot', label: '買い切り', month: MONTH, creatorOwnerId: 'maker', instant: true });
+  const spot = await f.store.formStatement({ ownerId: 'payer', cause: 'instant', lineIds: [bought.line.id] });
+  assert.equal((await f.operator({ action: 'collect', statement: spot.statement.id, rail: 'stripe_card' })).status, 200);
 });
 
 void test('portDayOnly: the month statement is due 14 days after its port day, so one failed charge there does not restrict at once', async (t) => {
@@ -502,7 +616,11 @@ void test('portDayOnly: the month statement is due 14 days after its port day, s
   assert.equal(dueOf(), PORT_DAY_OPENS + f.rules.graceDays * DAY);
   assert.equal(await seen(), dueOf());
   assert.equal((await f.store.person('payer')).restricted, false);
+  // 止めるのは、次の寄港日のやり直しも失敗した後（W-noah-port-day-7）。
   f.advance(dueOf() + 1 - f.deps.now());
+  await collect.collectDue();
+  assert.equal((await f.store.person('payer')).restricted, false);
+  f.advance(Date.UTC(2027, 0, 22) - f.deps.now());
   await collect.collectDue();
   assert.equal((await f.store.person('payer')).restricted, true);
 });
@@ -518,26 +636,26 @@ void test('portDayOnly: a port day with no run is caught up on the next port day
   assert.equal(f.sql.prepare('SELECT state FROM noah_akira_statements WHERE id=?').get(statement.id).state, 'paid');
 });
 
-void test('portDayOnly: while the month statement waits, reaching the threshold still collects it on an ordinary day', async (t) => {
+void test('portDayOnly: while the month statement waits, reaching the threshold does not collect it before the port day', async (t) => {
   const { f, collect } = setup(t, { rules: SAMPLE_RULES });
   const statement = await monthStatement(f);
-  await f.store.addLine({ ownerId: 'payer', kind: 'cloud_usage', amountMinor: 600, reference: 'payer-more-1', label: 'more', month: '2026-12' });
-  assert.equal((await collect.collectDue()).collected, 0, '月の明細の後の未請求は 600。しきい値より少ない');
-  const more = await f.store.addLine({ ownerId: 'payer', kind: 'cloud_usage', amountMinor: 400, reference: 'payer-more-2', label: 'more', month: '2026-12' });
+  const more = await f.store.addLine({ ownerId: 'payer', kind: 'cloud_usage', amountMinor: 1_000, reference: 'payer-more-1', label: 'more', month: '2026-12' });
   assert.equal(more.statement?.id, statement.id, '開いている月の明細があるので、しきい値の明細は作られない（今の明細が返る）');
-  assert.equal((await collect.collectDue()).collected, 1, '未請求が 1,000 に届いたので、寄港日でなくても月の明細を集める');
-  assert.equal(f.sql.prepare('SELECT state FROM noah_akira_statements WHERE id=?').get(statement.id).state, 'paid');
+  assert.equal((await collect.collectDue()).collected, 0, '未請求が 1,000 に届いても、寄港日まで待つ（W-noah-port-day-7）');
+  f.advance(PORT_DAY_OPENS - f.deps.now());
+  assert.equal((await collect.collectDue()).collected, 1);
 });
 
-void test('no seed: the month statement is never collected, on any day of two months; a threshold statement still is', async (t) => {
-  const { f, collect } = setup(t, { rules: SAMPLE_RULES, portDaySeed: null });
-  const statement = await monthStatement(f);
-  for (let day = 0; day < 60; day++) {
-    assert.equal((await collect.collectDue()).collected, 0);
-    f.advance(86_400_000);
+void test('no seed, a weak seed or no table: nothing pay-later is collected on any day of two months', async (t) => {
+  for (const options of [{ portDaySeed: null }, { portDaySeed: 'ab'.repeat(20) }, { portDayTable: false }]) {
+    const { f, fake, collect } = setup(t, { rules: SAMPLE_RULES, ...options });
+    await monthStatement(f);
+    await withMethod(f, 'other');
+    await p4(f, 'other');
+    for (let day = 0; day < 60; day++) {
+      assert.equal((await collect.collectDue()).collected, 0);
+      f.advance(86_400_000);
+    }
+    assert.equal(fake.state.creates, 0);
   }
-  assert.equal(f.sql.prepare('SELECT state FROM noah_akira_statements WHERE id=?').get(statement.id).state, 'open');
-  await withMethod(f, 'other');
-  await p4(f, 'other');
-  assert.equal((await collect.collectDue()).collected, 1);
 });

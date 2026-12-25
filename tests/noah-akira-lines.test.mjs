@@ -14,7 +14,7 @@ const CONSENT = { terms: 'plan-terms-1', agreedAt: 1 };
 function setup(t, options = {}) {
   const tk = teikibinFixture(t);
   tk.sql.exec(AKIRA_SQL.replaceAll('--> statement-breakpoint', ''));
-  const rules = parseAkiraRules(JSON.stringify({ creditOpen: options.creditOpen ?? true }));
+  const rules = parseAkiraRules(JSON.stringify({ creditOpen: options.creditOpen ?? true, ...options.rules }));
   const store = createNoahAkiraStore({ db: tk.db, now: tk.deps.now, rules, realm: 'test' });
   const port = options.noTeikibin ? null : { planDeductionFor: tk.store.planDeductionFor, markPaid: tk.store.markPaid };
   const lines = createNoahAkiraLines(store, { db: tk.db, now: tk.deps.now, teikibin: port });
@@ -93,7 +93,8 @@ void test('planDeductionFor gives none, wait, deducted and not_deducted, and the
 });
 
 void test('usage: finished days only, one line per day, over-cap usage is not billed, and mayUse only reads', async (t) => {
-  const { tk, lines, method } = setup(t);
+  // 月ごとの上限の数え方だけを見る。寄港日まで待つ間の、まだ払っていない額の上限は、tests/noah-akira-collect.test.mjs で見る。
+  const { tk, lines, method } = setup(t, { rules: { portDayOnly: false } });
   method('user', 1_000);
   const add = (day, used, extra = {}) => lines.accrueUsage({ ownerId: 'user', kind: 'cloud_usage', day, usedMinor: used, label: 'クラウド', ...extra });
   await assert.rejects(add('2026-12-05', 10), /その日が終わってから/u);

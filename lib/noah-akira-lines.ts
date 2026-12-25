@@ -133,7 +133,9 @@ export function createNoahAkiraLines(store: NoahAkiraStore, deps: { db: D1Databa
       });
     }
     const me = await store.person(ownerId);
-    const room = Math.max(0, me.capMinor - await store.usageOf(ownerId, month));
+    // 寄港日まで請求を待つ間は、まだ払っていない額の合計も、同じ上限までにする（W-noah-port-day-7）。
+    const waiting = rules.portDayOnly ? await store.unpaid(ownerId) : 0;
+    const room = Math.max(0, me.capMinor - Math.max(await store.usageOf(ownerId, month), waiting));
     const charge = Math.min(usedMinor, room);
     if (charge === 0) return { ok: false as const, reason: 'cap_reached' as const, overCapMinor: usedMinor };
     const extra = input.detail && typeof input.detail === 'object' && !Array.isArray(input.detail) ? input.detail as Record<string, unknown> : {};
@@ -156,7 +158,7 @@ export function createNoahAkiraLines(store: NoahAkiraStore, deps: { db: D1Databa
     return akiraCanCharge({
       open: true, restricted: me.restricted, kind, capMinor: me.capMinor, usageThisMonthMinor: usage,
       unpaidMinor: await store.unpaid(ownerId), amountMinor: akiraAmount(input.amountMinor), hasMethod: me.hasMethod,
-      balanceMinor: await store.balance(akiraAccounts.person(ownerId)), offsetAllowed: me.offset,
+      balanceMinor: await store.balance(akiraAccounts.person(ownerId)), offsetAllowed: me.offset, capUnpaid: rules.portDayOnly,
     });
   }
 

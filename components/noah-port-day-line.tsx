@@ -38,7 +38,7 @@ export default function NoahPortDayLine({ portDay, announcedOnly = false }: { po
   );
 }
 
-/** 画面外の知らせを押した先（実行中の画面）に出す 1 行。お金の入口が閉じている時・まだ知らせる時でない時は、何も出さない。 */
+/** 画面外の知らせを押した先（実行中の画面）に出す 1 行。置くかどうかは、サーバー側で決める（閉じている時・サインインしていない時は、この部品を置かないので、通信しない）。まだ知らせる時でない時は、何も出さない。 */
 export function NoahPortDayNews() {
   const [portDay, setPortDay] = useState<NoahPortDayNotice | null>(null);
   useEffect(() => {

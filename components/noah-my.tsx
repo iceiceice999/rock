@@ -15,9 +15,11 @@ import styles from './noah-my.module.css';
 export default function NoahMy({
   params,
   legacy,
+  portDayNews = false,
 }: {
   params: NoahPageParams;
   legacy?: 'activity' | 'saved';
+  portDayNews?: boolean;
 }) {
   const { t } = useNoahLocale();
   const { view, saved } = noahMySelection(params, legacy);
@@ -31,7 +33,7 @@ export default function NoahMy({
       ) : view === 'agents' ? (
         <NoahLibrary embedded />
       ) : view === 'activity' ? (
-        <NoahWorkPage embedded />
+        <NoahWorkPage embedded portDayNews={portDayNews} />
       ) : (
         <NoahSaved params={{ ...params, tab: saved }} />
       )}

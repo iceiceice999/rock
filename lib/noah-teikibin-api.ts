@@ -90,7 +90,7 @@ const numberParam = (raw: string | null): number | null => {
 export function createNoahTeikibinApi(deps: TeikibinApiDependencies) {
   const store = createNoahTeikibinStore(deps);
   const now = () => deps.now();
-  const portDay = createNoahPortDay(deps.portDaySeed);
+  const portDay = createNoahPortDay({ seed: deps.portDaySeed, db: deps.db });
   /** 台帳が開いているか: 切り替えが true で鍵が有効（deps.flags.open）、かつ要る D1 の表がある。切り替えが閉なら、表は読まない。 */
   const ledgerOpen = async () => deps.flags.open && (await store.tablesReady());
 
@@ -102,7 +102,9 @@ export function createNoahTeikibinApi(deps: TeikibinApiDependencies) {
       if (query.has('export')) {
         const month = teikibinMonth(query.get('export'), now());
         // 会社から外へ出るお金は、寄港日にだけ出す（R-noah-port-day-03）。済んだ振込の記録（paid）は、いつでも書ける。
-        const closed = await portDay.closedReason(now(), '振込の表は、寄港日に出します。');
+        // 設定（NOAH_TEIKIBIN）が閉じていて、種か表がまだ無い環境では、今までどおり出す。
+        const gated = deps.flags.open || (await portDay.state()) === 'ready';
+        const closed = gated ? await portDay.closedReason(now(), '振込の表は、寄港日に出します。') : null;
         if (closed) throw new NoahAgentError(closed.message, closed.status);
         return new Response(await store.exportCsv(month), {
           status: 200,
