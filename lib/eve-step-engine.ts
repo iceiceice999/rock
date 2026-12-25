@@ -111,12 +111,12 @@ export type EvePlanStepEngine = {
   workLabel: string;
   /** Web でこの手順を動かす役。作った Agent の手順は、どの種類でも「実行」の役が動かす。 */
   role: EveWebRole;
-  /** 接続先の Agent が動かす手順。こちらではモデルを選ばない（engine は null）。 */
-  connected: boolean;
-  engine: EveStepEngine | null;
+  /** 候補の Agent が付いた手順。候補は、まだつながっていない。試運転もビルドも、この手順を実行のモデルに渡す（lib/eve-personal-build.ts の evePersonalPlan）。 */
+  candidate: boolean;
+  engine: EveStepEngine;
 };
-/** 接続先の Agent が動かす手順に出す文。 */
-export const EVE_STEP_CONNECTED_TEXT = '接続先のAgentが、自分のモデルで動かします。';
+/** 候補の Agent が付いた手順に、モデルと理由の後に足す文。候補の Agent が動くとは言わない。 */
+export const EVE_STEP_CANDIDATE_TEXT = '候補のAgentは、まだつながっていません。今は「実行」のモデルが、この手順も動かします。';
 /** 今の Web の動かし方を言う文（手順ごとに別のモデルで動かしてはいない事を、隠さない）。 */
 export const EVE_STEP_TOGETHER_TEXT = '作ったAgentの手順は、今は「実行」のモデル1つがまとめて動かします。';
 
@@ -155,15 +155,14 @@ export function evePlanStepEngines(plan: { steps?: unknown } | null | undefined,
   const steps = Array.isArray(plan?.steps) ? plan.steps.slice(0, 4) as { agentId?: unknown; role?: unknown; output?: unknown }[] : [];
   const kinds = steps.map(step => {
     const operation = evePlanStepOperation(step), work = OPERATION_WORK[operation];
-    return { operation, work, connected: typeof step?.agentId === 'string' && step.agentId.length > 0 };
+    return { operation, work, candidate: typeof step?.agentId === 'string' && step.agentId.length > 0 };
   });
-  const own = kinds.filter(kind => !kind.connected);
   const choose = (candidates: readonly EveStepCandidate[]) => chooseStepEngine({ candidates, owner: context.owner, shelf: context.shelf });
-  const shared = context.separate || own.length === 0 ? null
-    : choose(together([...new Set(own.map(kind => kind.operation))].map(operation => rowsOf(context.candidates(operation)))));
+  const shared = context.separate || kinds.length === 0 ? null
+    : choose(together([...new Set(kinds.map(kind => kind.operation))].map(operation => rowsOf(context.candidates(operation)))));
   return kinds.map((kind, index) => ({
-    index, operation: kind.operation, work: kind.work, workLabel: CREW_WORK_LABEL[kind.work], role: 'run' as const, connected: kind.connected,
-    engine: kind.connected ? null : shared ?? choose(context.candidates(kind.operation)),
+    index, operation: kind.operation, work: kind.work, workLabel: CREW_WORK_LABEL[kind.work], role: 'run' as const, candidate: kind.candidate,
+    engine: shared ?? choose(context.candidates(kind.operation)),
   }));
 }
 

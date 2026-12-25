@@ -12,9 +12,9 @@ import * as crewTable from '../lib/eve-crew.ts';
 import * as operationModel from '../lib/eve-operation-model.ts';
 import { CREW_WORK, CREW_WORK_LABEL, EVE_OPERATIONS, EVE_WEB_ROLES, OPERATION_WORK, WORK_WEB_ROLE, webRoleWorks, workOfOperation } from '../lib/eve-crew.ts';
 import { ENGINE_BASIS_TEXT, ENGINE_OWNER_TEXT, ENGINE_REASON_SOURCE, ENGINE_REASON_TEXTS, ENGINE_SPONSORED_WORD, engineReasonJa, engineReasonLine } from '../lib/eve-engine-reason.ts';
-import { EVE_STEP_CANDIDATES_MAX, EVE_STEP_CONNECTED_TEXT, EVE_STEP_TOGETHER_TEXT, chooseStepEngine, eveModelCompute, evePlanStepEngines, evePlanStepOperation, eveWebRoleReason, eveWebStepCandidates } from '../lib/eve-step-engine.ts';
+import { EVE_STEP_CANDIDATES_MAX, EVE_STEP_CANDIDATE_TEXT, EVE_STEP_TOGETHER_TEXT, chooseStepEngine, eveModelCompute, evePlanStepEngines, evePlanStepOperation, eveWebRoleReason, eveWebStepCandidates } from '../lib/eve-step-engine.ts';
 import { EVE_USAGE_ROWS_MAX, EVE_USAGE_TEXTS, eveBuildUsage, eveDesignTurnUsage, eveDesignUsage, eveDesignUsageRows, eveLargestModel, eveRunUsage, eveUsageAdd, eveUsageLine, eveUsageRow, eveUsageRows } from '../lib/eve-design-usage.ts';
-import { eveCloudBuildModels, eveCloudModels, eveLocalBuildModels, eveManualModel } from '../lib/eve-personal-build.ts';
+import { eveCloudBuildModels, eveCloudModels, eveLocalBuildModels, eveManualModel, evePersonalPlan } from '../lib/eve-personal-build.ts';
 import { NOAH_CLOUD_MODEL, NOAH_CLOUD_QWEN_MODEL, NOAH_CLOUD_REASONING_MODEL, noahCloudNeurons } from '../lib/noah-cloud-contract.ts';
 import { isNoahUnfilteredModelName } from '../lib/noah-model-catalog.mjs';
 import { NOAH_LOCALES } from '../lib/noah-i18n-core.ts';
@@ -112,7 +112,7 @@ void test('理由の行は、測った結果・決めた順・本人が選んだ
 });
 
 void test('理由と使った計算の文は、どの言語にも訳があり、掲載枠と見込みの語が訳にも残る', () => {
-  const sources = [...Object.values(ENGINE_REASON_TEXTS), ENGINE_SPONSORED_WORD, EVE_STEP_CONNECTED_TEXT, EVE_STEP_TOGETHER_TEXT, ...Object.values(EVE_USAGE_TEXTS),
+  const sources = [...Object.values(ENGINE_REASON_TEXTS), ENGINE_SPONSORED_WORD, EVE_STEP_CANDIDATE_TEXT, EVE_STEP_TOGETHER_TEXT, ...Object.values(EVE_USAGE_TEXTS),
     ...Object.values(CREW_WORK_LABEL), '仕事の種類', '選び方', 'モデル', '選べるモデルがありません', '手順ごとの仕事の種類とモデル'];
   const values = { n: 3, used: 11, estimate: 22, diff: 11 };
   const estimateWord = { en: /estimate/i, 'zh-CN': /预估/, ko: /예상/, es: /estimación/i, ar: /التقدير/ };
@@ -243,16 +243,16 @@ void test('手順の1つずつに、仕事の種類・モデル・理由が付�
   for (const [index, row] of rows.entries()) {
     assert.equal(row.index, index);
     assert.equal(row.role, 'run');
-    assert.equal(row.connected, false);
+    assert.equal(row.candidate, false);
     assert.equal(row.engine.model, NOAH_CLOUD_MODEL);
     assert.equal(row.engine.reason.kind, 'preference');
   }
   // 本人が実行のモデルを選んでいれば、どの手順もそのモデルで、理由は「本人が選んだ」。
   for (const row of evePlanStepEngines({ steps }, { candidates: eveWebStepCandidates, owner: qwen })) assert.deepEqual([row.engine.model, row.engine.reason.kind], [qwen, 'owner']);
-  // 接続先の Agent が動かす手順には、モデルを付けない。
+  // 候補の Agent が付いた手順にも、実行のモデルと理由を付ける（候補はまだつながっていない。動かすのは実行のモデル）。
   const mixed = evePlanStepEngines({ steps: [{ ...steps[0], agentId: 'project-' + 'a'.repeat(64) }, steps[1]] }, { candidates: eveWebStepCandidates });
-  assert.deepEqual(mixed.map(row => [row.connected, row.engine === null]), [[true, true], [false, false]]);
-  assert.equal(evePlanStepEngines({ steps: [{ ...steps[0], agentId: 'x' }] }, { candidates: () => { throw Error('候補は読まない'); } })[0].engine, null);
+  assert.deepEqual(mixed.map(row => [row.candidate, row.engine.model, row.engine.reason.kind]), [[true, NOAH_CLOUD_MODEL, 'preference'], [false, NOAH_CLOUD_MODEL, 'preference']]);
+  assert.deepEqual(evePlanStepEngines({ steps: [{ ...steps[0], agentId: 'x' }] }, { candidates: eveWebStepCandidates, owner: qwen }).map(row => [row.candidate, row.engine.model, row.engine.reason.kind]), [[true, qwen, 'owner']]);
   // 手順は 4 つまで。壊れた設計案でも投げない。
   assert.equal(evePlanStepEngines({ steps: Array.from({ length: 9 }, () => steps[0]) }, { candidates: eveWebStepCandidates }).length, 4);
   for (const plan of [null, undefined, {}, { steps: 'x' }, { steps: [] }]) assert.deepEqual(evePlanStepEngines(plan, { candidates: eveWebStepCandidates }), []);
@@ -291,16 +291,20 @@ void test('手順の行の画面: 種類・モデル・理由と、今はまと�
   assert.deepEqual(rows.map(node => node.props['data-eve-step-engine']), ['chores', 'write', 'design', 'chores']);
   assert.match(page.text(rows[0]), /^1\. 仕事の種類: 抜き出し・分類・整形 · モデル: GPT-OSS 20B · 決めた順で選択（例題では測っていない）$/);
   assert.match(page.text(rows[2]), /^3\. 仕事の種類: 設計・判断・見直し · モデル: GPT-OSS 20B · 決めた順/);
-  assert.ok(page.text(rows[3]).includes(EVE_STEP_CONNECTED_TEXT) && !page.text(rows[3]).includes('モデル:'));
+  // 候補の Agent が付いた手順にも、実行のモデルと理由が出る。候補の Agent が動くとは言わない。
+  assert.match(page.text(rows[3]), /モデル: GPT-OSS 20B · 決めた順で選択/);
+  assert.ok(page.text(rows[3]).endsWith(EVE_STEP_CANDIDATE_TEXT));
+  assert.ok(!page.text().includes('自分のモデルで動かします'));
+  for (const row of rows.slice(0, 3)) assert.ok(!page.text(row).includes(EVE_STEP_CANDIDATE_TEXT));
   assert.ok(page.text().includes(EVE_STEP_TOGETHER_TEXT));
   assert.equal(page.nodes().filter(node => 'data-eve-sponsored' in node.props).length, 0);
   assert.ok(!page.text().includes(ENGINE_BASIS_TEXT.measured));
   const owned = mount({ plan: { steps }, owner: qwen });
   await owned.flush();
   assert.match(owned.text(), /モデル: Qwen 3\.8 27B · 本人が選んだモデルを使用/);
-  // 手順が無い設計案では、何も出さない。全部が接続先の時は、まとめて動かす文を出さない。
+  // 手順が無い設計案では、何も出さない。全部に候補が付いている時も、実行のモデルがまとめて動かすので、その文を出す。
   assert.equal(mount({ plan: { steps: [] } }).text(), '');
-  assert.ok(!mount({ plan: { steps: [{ agentId: 'a', role: 'r', output: 'o' }] } }).text().includes(EVE_STEP_TOGETHER_TEXT));
+  assert.ok(mount({ plan: { steps: [{ agentId: 'a', role: 'r', output: 'o' }] } }).text().includes(EVE_STEP_TOGETHER_TEXT));
   for (const locale of otherLocales) {
     const other = screen({ locale, fetch: () => ({ body: {} }) }).mount('components/eve-design-engines.tsx#EveStepEngines', { plan: { steps } });
     // 訳していない日本語（かな）が、ほかの言語の画面に残らない。
@@ -423,7 +427,7 @@ void test('使った計算の1行の画面: 記録が無ければ出さず、あ
 
 // ---- 設計の画面の通し（相談 → 手順の行 → 試運転 → ビルド）
 const plan = { name: '議事録', summary: '担当者のタスクを整理', input: 'メモ', outcome: 'タスク', acceptance: '担当者がある', steps: [{ agentId: null, role: '担当者を抜き出す', output: '一覧' }, { agentId: null, role: '優先順位を付ける', output: '計画' }] };
-function eve({ trial = '結果の文', failTrial = false, chats = [], search, now = Date.UTC(2026, 11, 25) } = {}) {
+function eve({ design = plan, candidates = [], trial = '結果の文', failTrial = false, chats = [], search, now = Date.UTC(2026, 11, 25) } = {}) {
   const storage = new Map(chats.map(chat => [chat.id, structuredClone(chat)])), jobs = new Map();
   const ui = screen({ now, search, modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
     '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({ list: async owner => [...storage.values()].filter(c => c.owner === owner), get: async (owner, id) => storage.get(id)?.owner === owner ? storage.get(id) : null,
@@ -441,7 +445,7 @@ function eve({ trial = '結果の文', failTrial = false, chats = [], search, no
     }
     if (method === 'GET') return { body: { ownerScope: scope, available: true } };
     if (url === '/api/noah/personal-agents') return { body: { ownerScope: scope, agent: { id: body.id, build: { model: small, instructions: '担当者を抜き出し、順に並べる。' } } } };
-    return { body: { ownerScope: scope, reply: '案を作りました。', plan, candidates: [] } };
+    return { body: { ownerScope: scope, reply: '案を作りました。', plan: design, candidates } };
   } });
   const page = ui.mount('components/noah-engineering-eve.tsx', { emptyDraft: true });
   const saved = () => [...storage.values()].at(-1);
@@ -483,6 +487,24 @@ void test('設計の画面: 相談の後、手順ごとの種類・モデル・�
   const designs = s.saved().messages.filter(message => message.plan);
   assert.deepEqual(designs.map(message => message.usage.length), [1, 1]);
   assert.notEqual(designs[0].usage[0].id, designs[1].usage[0].id);
+});
+
+void test('設計の画面: 候補のAgentが付いた手順も、画面に出すモデルと、試運転で動くモデルが同じ', async () => {
+  const id = 'project-' + 'a'.repeat(64);
+  const s = eve({ design: { ...plan, steps: [{ agentId: id, role: '出典を抜き出す', output: '出典の一覧' }, plan.steps[1]] }, candidates: [{ id, name: '出典の道具', summary: '出典を整える' }] });
+  await ask(s);
+  const rows = s.page.nodes().filter(node => node.props['data-eve-step-engine']);
+  assert.match(s.page.text(rows[0]), /モデル: GPT-OSS 20B/);
+  assert.ok(s.page.text(rows[0]).includes(EVE_STEP_CANDIDATE_TEXT) && !s.page.text(rows[1]).includes(EVE_STEP_CANDIDATE_TEXT));
+  await s.page.click('試してみる');
+  await s.page.click('接続して試す');
+  await s.page.flush();
+  const start = s.ui.calls.find(call => call.method === 'POST' && call.body?.action === 'start');
+  assert.equal(start.body.trialModel, NOAH_CLOUD_MODEL);
+  // クラウドへ渡す設計（evePersonalPlan）に、候補の番号は残らず、手順は全部残る。だから、動かすのは 1 つのモデル。
+  const kept = evePersonalPlan(start.body.trialPlan);
+  assert.equal(kept.steps.length, 2);
+  assert.ok(kept.steps.every(step => !('agentId' in step)));
 });
 
 void test('設計の画面: 試運転の分は実行の記録として1回だけ足し、失敗した試運転は足さない', async () => {

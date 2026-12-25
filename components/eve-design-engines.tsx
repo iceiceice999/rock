@@ -1,6 +1,6 @@
 'use client';
 import { ENGINE_SPONSORED_WORD } from '@/lib/eve-engine-reason';
-import { EVE_STEP_CONNECTED_TEXT, EVE_STEP_TOGETHER_TEXT, evePlanStepEngines, eveWebStepCandidates } from '@/lib/eve-step-engine';
+import { EVE_STEP_CANDIDATE_TEXT, EVE_STEP_TOGETHER_TEXT, evePlanStepEngines, eveWebStepCandidates } from '@/lib/eve-step-engine';
 import { EVE_USAGE_TEXTS, eveDesignUsage, eveDesignUsageRows, eveUsageLine } from '@/lib/eve-design-usage';
 import { eveCloudModelName } from './eve-role-table';
 import { useNoahLocale } from './noah-locale';
@@ -19,13 +19,12 @@ export function EveStepEngines({ plan, owner }: { plan: { steps?: unknown }; own
     <strong>{t('手順ごとの仕事の種類とモデル')}</strong>
     {rows.map(row => <p key={row.index} className={styles.note} data-eve-step-engine={row.work}>
       {row.index + 1}. {t('仕事の種類')}: {t(row.workLabel)}
-      {row.engine ? <>
-        {' · '}{t('モデル')}: {row.engine.model ? eveCloudModelName(row.engine.model) : t('選べるモデルがありません')}
-        {row.engine.sponsored && <> <span data-eve-sponsored="">{t(ENGINE_SPONSORED_WORD)}</span></>}
-        {' · '}{t(row.engine.reason.text, row.engine.reason.values)}
-      </> : <>{' · '}{t(EVE_STEP_CONNECTED_TEXT)}</>}
+      {' · '}{t('モデル')}: {row.engine.model ? eveCloudModelName(row.engine.model) : t('選べるモデルがありません')}
+      {row.engine.sponsored && <> <span data-eve-sponsored="">{t(ENGINE_SPONSORED_WORD)}</span></>}
+      {' · '}{t(row.engine.reason.text, row.engine.reason.values)}
+      {row.candidate && <>{' · '}{t(EVE_STEP_CANDIDATE_TEXT)}</>}
     </p>)}
-    {rows.some(row => row.engine) && <small className={styles.note}>{t(EVE_STEP_TOGETHER_TEXT)}</small>}
+    <small className={styles.note}>{t(EVE_STEP_TOGETHER_TEXT)}</small>
   </div>;
 }
 
