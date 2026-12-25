@@ -25,11 +25,11 @@ import { noahPinTopic } from '@/lib/noah-pins';
 import { noahSpeciesCharacterOf } from '@/lib/noah-species';
 import { noahCardHref } from '@/lib/noah-project-view';
 import { noahReadyDetailHref } from '@/lib/noah-ready-view';
-import { NOAH_DOORS, noahReadWish, noahWishChips, type NoahHelper, type NoahWishReading } from '@/lib/noah-wish';
+import { NOAH_DOORS, noahIsEarnPhrase, noahReadWish, noahWishChips, type NoahHelper, type NoahWishReading } from '@/lib/noah-wish';
 import { NOAH_WISH_CAST, noahCastCharacter } from '@/lib/noah-wish-cast';
 import { NOAH_INSTANT_IDS, noahInstant, type NoahInstantId } from '@/lib/noah-wish-instant';
 import {
-  NOAH_WISH_EMPTY, NOAH_WISH_EVE_KEY, NOAH_WISH_STORE_KEY, noahWishCheck, noahWishDemand, noahWishDone, noahWishHabits, noahWishKeep, noahWishLoad, noahWishOpen, noahWishSave, noahWishUse,
+  NOAH_WISH_EMPTY, NOAH_WISH_EVE_KEY, NOAH_WISH_STORE_KEY, noahWishCheck, noahWishDemand, noahWishDone, noahWishHabits, noahWishKeep, noahWishLoad, noahWishMet, noahWishOpen, noahWishSave, noahWishUse,
   type NoahWishState,
 } from '@/lib/noah-wish-store';
 import { noahNeedRemember } from '@/lib/noah-need-store';
@@ -292,8 +292,9 @@ export function NoahWishView({ wish, helper }: { wish: string; helper: string | 
   const forced = (NOAH_INSTANT_IDS as readonly string[]).includes(helper ?? '') ? helper as NoahInstantId : null;
   const plain: NoahWishReading | null = useMemo(() => (now ? noahReadWish(wish, now) : null), [wish, now]);
   // 「稼ぎたい」の時だけ、登録情報でできる事を聞く。閉じている時・読めない時は、今までの棚の検索のまま。
-  const earn = useEveEarn(!forced && plain?.need === 'earn');
-  const reading: NoahWishReading | null = useMemo(() => (now && earn.view ? noahReadWish(wish, now, { earn: true }) : plain), [wish, now, plain, earn.view]);
+  const earn = useEveEarn(!forced && plain?.need === 'earn' && noahIsEarnPhrase(wish));
+  const earnSay = earn.view ? (earn.view.plan.state === 'ready' ? 'ready' : 'start') : undefined;
+  const reading: NoahWishReading | null = useMemo(() => (now && earnSay ? noahReadWish(wish, now, { earn: earnSay }) : plain), [wish, now, plain, earnSay]);
   const primary = useMemo<NoahHelper | null>(() => (forced ? { kind: 'instant', id: forced } : reading?.helpers[0] ?? null), [forced, reading]);
   const result = useMemo(() => (now && primary?.kind === 'instant' ? noahInstant(primary.id, wish, now) : null), [primary, wish, now]);
   const shelfQuery = reading?.helpers.find((item) => item.kind === 'shelf')?.query ?? null;
@@ -304,7 +305,7 @@ export function NoahWishView({ wish, helper }: { wish: string; helper: string | 
   const unmet = Boolean(reading?.unmet) && settled && (shelf?.items.length ?? 0) === 0;
   const recorded = useRef('');
   useEffect(() => {
-    if (!reading || !now || !settled || !earn.settled) return;
+    if (!reading || !now || !settled) return;
     const mark = `${reading.text}|${forced ?? ''}`;
     if (recorded.current === mark) return;
     recorded.current = mark;
@@ -313,7 +314,11 @@ export function NoahWishView({ wish, helper }: { wish: string; helper: string | 
       return primary?.kind === 'instant' && result && !result.ask ? noahWishUse(next, primary.id, now.getTime()) : next;
     });
     if (reading.keep && reading.text) void noahNeedRemember({ source: 'wish', text: reading.text, at: now.getTime() });
-  }, [reading, now, forced, primary, result, settled, earn.settled, unmet, update]);
+  }, [reading, now, forced, primary, result, settled, unmet, update]);
+  // 記録は、稼ぎ方の返事を待たずに先にする（閉じている人の動きを変えない）。後から開いていると分かった時だけ、「作ってほしい物」から外す。
+  useEffect(() => {
+    if (earnSay && reading?.text) update((value) => noahWishMet(value, reading.text, 'earn'));
+  }, [earnSay, reading, settled, update]);
   if (!now || !reading) return <section className={styles.wish} aria-busy="true"><h2 className={styles.said}>「{wish}」</h2></section>;
   const others = reading.helpers.filter((item) => !primary || helperId(item) !== helperId(primary)).filter((item) => item.kind !== 'shelf');
   const member = primary?.kind === 'instant' ? NOAH_WISH_CAST[primary.id] : null;

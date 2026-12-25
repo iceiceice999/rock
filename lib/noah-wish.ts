@@ -11,7 +11,7 @@
  * 2. door    … 外の公式のサービスを、本人の言葉を入れた形で開く（地図・検索・動画・買い物・翻訳）。押すまで何も送らない。
  * 3. shelf   … 棚の Agent を探す（GET /api/noah/discover）。仕事・学びのように、棚に品物がある願いだけ。
  * 4. eve     … どれも無い時に、Eve に作ってもらう。
- * 5. earn    … 「稼ぎたい」の時だけ。本人の登録情報でできる稼ぎ方（GET /api/eve/earn）。設定 EVE_EARN_PHRASE が開いている時だけ、1 つ目に来る。
+ * 5. earn    … 「稼ぎたい」の時だけ（noahIsEarnPhrase）。本人の登録情報でできる稼ぎ方（GET /api/eve/earn）。設定 EVE_EARN_PHRASE が開いている時だけ、1 つ目に来る。
  *
  * 学習も乱数も使わない。同じ言葉と同じ時刻なら、同じ並びを返す（Noah の並びの決まりと同じ）。
  */
@@ -310,8 +310,8 @@ const NEEDS: Need[] = [
 
 const key = (helper: NoahHelper) => (helper.kind === 'instant' ? `i:${helper.id}` : helper.kind === 'door' ? `d:${helper.id}:${helper.query}` : helper.kind === 'shelf' ? `s:${helper.query}` : helper.kind);
 
-/** 本人の言葉を読んで、名乗り出る係を返す。earn は、本人に EVE_EARN_PHRASE が開いている時だけ true（閉じている時の並びは、今までと同じ）。 */
-export function noahReadWish(raw: string, now: Date, options: { earn?: boolean } = {}): NoahWishReading {
+/** 本人の言葉を読んで、名乗り出る係を返す。earn は、本人に EVE_EARN_PHRASE が開いている時だけ渡す（渡さない時の並びは、今までと同じ）。ready: 登録情報から選んだ。start: 登録情報が無い・使えない・分からない。 */
+export function noahReadWish(raw: string, now: Date, options: { earn?: 'ready' | 'start' } = {}): NoahWishReading {
   const text = raw.normalize('NFKC').replace(/\s+/gu, ' ').trim().slice(0, 400);
   if (!text) return { text, need: null, shelf: null, say: '', helpers: [], unmet: false, keep: false };
   const context: Context = { text, low: text.toLowerCase(), now, object: noahWishObject(text) };
@@ -332,7 +332,7 @@ export function noahReadWish(raw: string, now: Date, options: { earn?: boolean }
   const helpers: NoahHelper[] = [];
   const seen = new Set<string>();
   const add = (list: NoahHelper[]) => { for (const helper of list) if (!seen.has(key(helper)) && helpers.length < NOAH_WISH_HELPER_LIMIT - 1) { seen.add(key(helper)); helpers.push(helper); } };
-  const earn = options.earn === true && top.id === 'earn';
+  const earn = top.id === 'earn' && noahIsEarnPhrase(text) ? options.earn : undefined;
   if (earn) add([{ kind: 'earn' }]);
   add(build(top));
   // 2 番目・3 番目に当たった型からは、その場で答えられる係と、棚だけを後ろに足す（「旅行の持ち物」→ もちもの の後に、旅の棚）。
@@ -343,15 +343,22 @@ export function noahReadWish(raw: string, now: Date, options: { earn?: boolean }
   }
   const fulfilled = helpers.some((helper) => helper.kind === 'instant' || helper.kind === 'door' || helper.kind === 'deck' || helper.kind === 'earn');
   if (top.id !== 'crisis' && top.id !== 'keep' && !seen.has('eve')) helpers.push({ kind: 'eve' });
-  const say = earn ? 'あなたの登録情報でできる事を、選びました。' : typeof top.say === 'function' ? top.say(context) : top.say;
+  const say = earn ? (earn === 'ready' ? 'あなたの登録情報でできる事を、選びました。' : '今、始められる事を選びました。') : typeof top.say === 'function' ? top.say(context) : top.say;
   return { text, need: top.id, shelf: top.shelf, say, helpers, note: top.note, unmet: !fulfilled && top.id !== 'keep' && top.id !== 'make', keep: top.id === 'keep' };
 }
 
-/** 「稼ぎたい」のような短い一言か（Eve の相談が使う）。長い相談の中の言葉では当てない。言葉の表は、上の NEEDS の 1 つだけ。 */
+/**
+ * 「稼ぎたい」の一言か。願いの型 earn に当たる言葉のうち、稼ぎ方の部品を出してよい形だけ。
+ * 型の言葉（出品・集客・お客さん）は広く、棚の検索には使えるが、別の頼み・打ち消し・人の言葉の引用も混ざる。
+ * だから、文の全体が「（少しの前置き）稼ぎたい（です）」の形の時だけ当てる。前置きと終わりに無い言葉が 1 つでもあれば、当てない。
+ */
+const EARN_BEFORE = '(?:えっと|えーと|なんか|ちょっと|とにかく|そろそろ|もっと|すぐに?|今すぐに?|早く|楽に|少しでも|少し|ちょっとでも|毎月|毎日|月に|年に|(?:月|年)?に?[0-9][0-9,.]*(?![0-9,.])[千万]?円?(?:くらい|ぐらい|ほど|以上|だけ)?|(?:私|わたし|僕|ぼく|俺|おれ)[もは]?|(?:副業|本業|自分|ひとり|一人|家|自宅|在宅|ネット|スマホ|パソコン|pc|ai|空き時間|空いた時間|すきま時間)[でに]?も?|お金[をが]?)';
+const EARN_WANT = '(?:(?:稼ぎ|かせぎ)たい|副業を?(?:したい|始めたい|はじめたい)|お金[がを]?(?:もっと)?(?:欲しい|ほしい)|収入[をが]?(?:もっと)?(?:増やしたい|ふやしたい))';
+const EARN_PHRASE = new RegExp(`^(?:${EARN_BEFORE}[、,\\s]*)*${EARN_WANT}(?:なあ|なぁ|な|です|んです|んだ|よ)?[。.!！…〜~ー\\s]*$`, 'u');
 export const NOAH_EARN_PHRASE_MAX = 40;
 export function noahIsEarnPhrase(raw: string): boolean {
   const text = raw.trim();
-  return text.length <= NOAH_EARN_PHRASE_MAX && noahReadWish(text, new Date(0)).need === 'earn';
+  return text.length <= NOAH_EARN_PHRASE_MAX && EARN_PHRASE.test(text.normalize('NFKC').toLowerCase());
 }
 
 /** 今の時間に合う、願いの例。押すと、その言葉で頼める。朝・昼・午後・夕方・夜で変える。 */

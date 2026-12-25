@@ -263,13 +263,15 @@ void test('Eve への受け渡し: 願いの言葉は、新しい会話の下書
 });
 
 void test('「稼ぎたい」の一言: 開いている時だけ、登録情報でできる事（earn）が 1 つ目、棚の検索が 2 つ目に来る', () => {
-  for (const text of ['稼ぎたい', '副業したい', 'お金ほしい', '副業で稼ぎたい', 'お金が欲しい']) {
-    const open = noahReadWish(text, friday, { earn: true });
+  for (const text of ['稼ぎたい', '副業したい', 'お金ほしい', '副業で稼ぎたい', 'お金が欲しい', '収入を増やしたい', '月に少しでも稼ぎたい']) {
+    const open = noahReadWish(text, friday, { earn: 'ready' });
     assert.deepEqual(open.helpers.slice(0, 2), [{ kind: 'earn' }, { kind: 'shelf', query: '稼げる' }], text);
     assert.equal(open.unmet, false, text);
     // 閉じている時は、今までと同じ。earn のほかの並びも変わらない。
     const closed = noahReadWish(text, friday);
-    assert.deepEqual(closed, noahReadWish(text, friday, { earn: false }), text);
+    assert.deepEqual(closed, noahReadWish(text, friday, { earn: undefined }), text);
+    assert.equal(open.say, 'あなたの登録情報でできる事を、選びました。', text);
+    assert.equal(noahReadWish(text, friday, { earn: 'start' }).say, '今、始められる事を選びました。', text);
     assert.deepEqual(closed.helpers[0], { kind: 'shelf', query: '稼げる' }, text);
     assert.equal(closed.say, '稼ぐ仕事を手伝う Agent を探します。', text);
     assert.equal(closed.unmet, true, text);
@@ -280,9 +282,19 @@ void test('「稼ぎたい」の一言: 開いている時だけ、登録情報�
 
 void test('「稼ぎたい」の一言: ほかの行き先がある言葉は、開いていても今の行き先のまま', () => {
   for (const text of ['転職したい', '求人を探して', '履歴書を書きたい', '節約したい', '確定申告どうしよう', '甘いもの食べたい', 'ワイヤレスイヤホンが欲しい', '死にたい', '彼女が欲しい', '']) {
-    assert.deepEqual(noahReadWish(text, friday, { earn: true }), noahReadWish(text, friday), text);
-    assert.ok(noahReadWish(text, friday, { earn: true }).helpers.every((helper) => helper.kind !== 'earn'), text);
+    assert.deepEqual(noahReadWish(text, friday, { earn: 'ready' }), noahReadWish(text, friday), text);
+    assert.ok(noahReadWish(text, friday, { earn: 'ready' }).helpers.every((helper) => helper.kind !== 'earn'), text);
     assert.equal(noahIsEarnPhrase(text), false, text);
   }
+  // 型（棚の検索の行き先）は今のまま。稼ぎ方の部品を出す条件だけを狭くする（2026-12-25 の見直しで流した文）。
+  for (const text of ['副業したくない', '副業は禁止されてる', 'もう稼ぎたいとは思わない', '副業がばれた時どうする？', 'メルカリに出品したい', '出品の説明文を直して', '集客したい', 'お客さんが増えない', '収入が減った',
+    'お金ほしいって言う子どもへの返事', '商品を売りたいお客さん向けのアプリ', '稼ぎたくない', '稼ぎたいけど不安', '稼ぎたい人を集めたい', '子どもが稼ぎたい']) {
+    assert.equal(noahIsEarnPhrase(text), false, text);
+    assert.deepEqual(noahReadWish(text, friday, { earn: 'ready' }), noahReadWish(text, friday), text);
+  }
+  for (const text of ['稼ぎたい', '副業したい', 'お金がほしい', '月に少しでも稼ぎたい', '稼ぎたいです。', '  稼ぎたい！ ', '月５万円くらい稼ぎたい', '家で稼ぎたいな', 'AIで稼ぎたい']) assert.equal(noahIsEarnPhrase(text), true, text);
+  const started = performance.now();
+  for (const text of ['1'.repeat(39), '月に1'.repeat(13), '少しでも'.repeat(10), 'お金'.repeat(20)]) noahIsEarnPhrase(`${text}x`.slice(-40));
+  assert.ok(performance.now() - started < 1000, 'どんな言葉でも、すぐ終わる');
   assert.equal(noahIsEarnPhrase(`稼ぎたい。${'店の在庫と注文を毎朝まとめる係がほしい。'.repeat(3)}`), false, '長い相談は、一言ではない');
 });

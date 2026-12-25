@@ -3,13 +3,13 @@
  *
  * - 受け取るのは、登録情報の「ある・無い」の印・スキルから読んだ役割・つながっている売り場の番号だけ。氏名・番号・住所・書類の中身は受け取らない。
  * - 通信しない。学習も乱数も使わない。同じ入力なら、同じ答え。
- * - 売り場の要る物と設計図は、今ある表（lib/noah-business.ts の noahPlanBlueprints・noahAccountKit）を使う。ここに 2 つ目の表を作らない。
+ * - 売り場の要る物と設計図は、今ある表（lib/noah-business.ts の noahPlanBlueprints・noahAccountKit）を使う。増える数も noahAccountGain が数える。ここに 2 つ目の表・数え方を作らない。
  * - 金額は扱わない。見込みの額・約束の文を、答えに入れない。
  */
 import capabilities from '../data/noah-business-capabilities.json' with { type: 'json' };
 import { roles as revenueRoles } from './eve-revenue-roles.ts';
 import {
-  noahAccountKit, noahBlueprintReady, noahPlanBlueprints,
+  NOAH_ACCOUNTS, NOAH_CAPABILITIES, noahAccountGain, noahAccountKit, noahBlueprintReady, noahPlanBlueprints,
   type NoahBlueprintPlan, type NoahCapability, type NoahVerifiedCapabilities,
 } from './noah-business.ts';
 import { personNeeded } from './sky-gig-desk.ts';
@@ -22,8 +22,8 @@ export const EVE_EARN_NEED_LABELS: Readonly<Record<EveEarnNeed, string>> = {
   email: 'メール', phone: '電話番号', address: '住所', bank: '受取口座', identity: '本人確認書類',
 };
 export type EveEarnFacts = {
-  /** ok: 使ってよい。stopped: 登録情報はあるが、再利用に同意していないか、止めている。 */
-  reuse: 'ok' | 'stopped';
+  /** ok: 使ってよい。stopped: 登録情報はあるが、再利用に同意していないか、止めている。unknown: 本人を確かめられない（登録情報があるかどうかも分からない）。 */
+  reuse: 'ok' | 'stopped' | 'unknown';
   has: Readonly<Record<EveEarnNeed, boolean>>;
   /** スキルから読んだ役割（lib/eve-revenue-cloud.ts の revenueSkills）。 */
   roles: readonly string[];
@@ -37,23 +37,26 @@ export type EveEarnOption = {
   kind: EveEarnKind;
   /** 何を・どこで（設計図の名前の「×」の左と右）。 */
   what: string; where: string;
-  /** 要る登録情報が全部ある。 */
-  now: boolean;
-  /** 選んだ理由。skill: スキルに合う。picked: 4 択の答えに合う。ready: 要る物がそろっている。start: 登録を待たずに始められる工程がある。 */
-  why: 'skill' | 'picked' | 'ready' | 'start';
+  /** 要る登録情報が全部ある。「今すぐ稼げる」の意味ではない（売り場の登録などは yours、Eve がまだできない所は gaps）。 */
+  ready: boolean;
+  /** 選んだ理由。skill: スキルに合う。picked: 4 択の答えに合う。kind: 仕事・作品・店の形から 1 つずつ選んだ。 */
+  why: 'skill' | 'picked' | 'kind';
   /** why が skill・picked の時の、役割の名前。 */
   skill?: string;
   /** 登録も本人の操作も待たずに始められる工程。 */
   steps: string[];
-  /** 本人が押す工程。 */
-  taps: string[];
+  /** 本人がする工程（売り場の登録・顔の撮影・公開・納品の前の確かめ・入金の確かめ）。place は {place} に入る名前。 */
+  yours: { text: string; place?: string }[];
+  /** 確かめた部品が無く、まだ Eve ができない所。 */
+  gaps: string[];
   missing: EveEarnNeed[];
 };
-/** add を足すと、今できる売り場が more だけ増える（数は表から数えた物）。 */
-export type EveEarnGain = { add: EveEarnNeed[]; more: number };
+/** add を足すと、応募できる売り場が markets、稼ぎ方が ways だけ増える（数は noahAccountGain）。 */
+export type EveEarnGain = { add: EveEarnNeed[]; markets: number; ways: number };
 export type EveEarnPlan = {
-  state: 'ready' | 'empty' | 'stopped';
-  /** 登録情報が 1 つも無い時だけの、1 問（得意な事を 1 つ選ぶ）。 */
+  /** ready: 登録情報から選んだ。empty: 登録情報が無い。stopped・unknown は EveEarnFacts の reuse と同じ。 */
+  state: 'ready' | 'empty' | 'stopped' | 'unknown';
+  /** 登録情報が 1 つも無い時だけの、1 問（得意な事を 1 つ選ぶ）。答えなくても、options は出る。 */
   ask: { id: string; label: string }[];
   options: EveEarnOption[];
   gains: EveEarnGain[];
@@ -96,7 +99,9 @@ type Candidate = {
   plan: NoahBlueprintPlan; kind: EveEarnKind;
   /** 持っていない売り場ごとの、要る登録情報。 */
   needs: ReadonlyMap<string, readonly EveEarnNeed[]>;
-  steps: string[]; taps: string[];
+  steps: string[]; yours: EveEarnOption['yours']; gaps: string[];
+  /** まだ Eve ができない所と、本人がする工程の数。並べる時に使う。 */
+  work: number;
 };
 
 /**
@@ -117,6 +122,19 @@ function startSteps(plan: NoahBlueprintPlan): string[] {
     if (!next.length) return labels;
     for (const step of next) { done.add(step.id); labels.push(step.label); }
   }
+}
+
+/** 顔の撮影が要ると確かめてある売り場。確かめていない売り場（無印・null）は、要るとも要らないとも言わない。 */
+const LIVE: ReadonlySet<string> = new Set(NOAH_ACCOUNTS.filter((account) => account.earn?.signup.live === true).map((account) => account.id));
+const PLACE = new Map(NOAH_ACCOUNTS.map((account) => [account.id, account.label]));
+
+/** 本人がする工程。設計図の auto でない工程の全部を、設計図の順で。 */
+function yourSteps(plan: NoahBlueprintPlan): EveEarnOption['yours'] {
+  return plan.steps.filter((step) => step.kind !== 'auto').flatMap((step): EveEarnOption['yours'] => {
+    if (!step.id.startsWith('signup:') || !step.account) return [{ text: step.label }];
+    const place = PLACE.get(step.account)!;
+    return [{ text: '{place}に登録する', place }, ...(LIVE.has(step.account) ? [{ text: '{place}の本人確認で、顔を撮影する', place }] : [])];
+  });
 }
 
 /**
@@ -143,7 +161,9 @@ function candidates(accounts: readonly string[]): Candidate[] {
       needs.set(account, wanted);
     }
     const steps = startSteps(plan);
-    return steps.length ? [{ plan, kind: KIND[plan.model as keyof typeof KIND], needs, steps, taps: plan.steps.filter((step) => step.kind === 'tap').map((step) => step.label) }] : [];
+    return steps.length ? [{ plan, kind: KIND[plan.model as keyof typeof KIND], needs, steps, yours: yourSteps(plan), gaps: plan.gaps.map((gap) => NOAH_CAPABILITIES[gap].label),
+      // 顔の撮影は、確かめた売り場だけに印がある。数に入れると、確かめていない売り場が得をするので、ここでは数えない。
+      work: plan.gaps.length + plan.steps.filter((step) => step.kind !== 'auto').length }] : [];
   });
   if (cache.size >= CACHE_LIMIT) cache.clear();
   cache.set(key, list);
@@ -155,25 +175,23 @@ const missingOf = (candidate: Candidate, has: EveEarnFacts['has']): EveEarnNeed[
   return EVE_EARN_NEEDS.filter((need) => wanted.has(need) && !has[need]);
 };
 
-/** 足りない登録を足した時に、今できる売り場がいくつ増えるか。1 つで増える物を 2 つまで。1 つでは増えない時は、一番少ない組を 1 つ。 */
-function gainsOf(list: readonly Candidate[], has: EveEarnFacts['has']): EveEarnGain[] {
-  const venues = (extra: readonly EveEarnNeed[]) => {
-    const next = { ...has, ...Object.fromEntries(extra.map((need) => [need, true])) };
-    return new Set(list.filter((candidate) => missingOf(candidate, next).length === 0).map((candidate) => candidate.plan.accounts[0])).size;
-  };
-  const before = venues([]), lack = EVE_EARN_NEEDS.filter((need) => !has[need]);
+/** 足りない登録を足した時に、増える数。1 つ足すだけで増える物を 2 つまで。1 つでは増えない時は、一番少ない組を 1 つ。 */
+function gainsOf(plans: readonly NoahBlueprintPlan[], facts: EveEarnFacts): EveEarnGain[] {
+  const have = EVE_EARN_NEEDS.filter((need) => facts.has[need]), lack = EVE_EARN_NEEDS.filter((need) => !facts.has[need]), owned = new Set(facts.accounts);
   for (let size = 1; size <= lack.length; size++) {
     const gains = Array.from({ length: 2 ** lack.length }, (_, bits) => lack.filter((_need, index) => (bits >> index) & 1))
       .filter((add) => add.length === size)
-      .map((add) => ({ add, more: venues(add) - before }))
-      .filter((gain) => gain.more > 0)
-      .sort((a, b) => b.more - a.more || lack.indexOf(a.add[0]) - lack.indexOf(b.add[0]));
+      .map((add) => ({ add, ...noahAccountGain(plans, have, add, owned) }))
+      .filter((gain) => gain.ways > 0)
+      .sort((x, y) => y.markets - x.markets || y.ways - x.ways || lack.indexOf(x.add[0]) - lack.indexOf(y.add[0]));
     if (gains.length) return gains.slice(0, size === 1 ? 2 : 1);
   }
   return [];
 }
 
 const NOTHING: EveEarnFacts['has'] = { email: false, phone: false, address: false, bank: false, identity: false };
+/** 本人を確かめられない時の入力。 */
+export const EVE_EARN_UNKNOWN: EveEarnFacts = { reuse: 'unknown', has: NOTHING, roles: [], accounts: [] };
 
 /** pick は、1 問の答え（EVE_EARN_PICKS の id）。登録情報から役割が読めた時は使わない。 */
 export function eveEarnPlan(facts: EveEarnFacts, pick?: string | null): EveEarnPlan {
@@ -200,25 +218,26 @@ export function eveEarnPlan(facts: EveEarnFacts, pick?: string | null): EveEarnP
     .slice(0, 1));
   const options = best.map(({ candidate, missing }): EveEarnOption => {
     const [what, where] = candidate.plan.label.split(' × ');
-    const role = roleOf(candidate), now = missing.length === 0;
+    const role = roleOf(candidate);
     return {
-      id: candidate.plan.id, kind: candidate.kind, what, where, now,
-      why: role ? (picked.length ? 'picked' : 'skill') : now ? 'ready' : 'start',
+      id: candidate.plan.id, kind: candidate.kind, what, where, ready: missing.length === 0,
+      why: role ? (picked.length ? 'picked' : 'skill') : 'kind',
       ...(role ? { skill: ROLE_LABEL.get(role) } : {}),
-      steps: [...candidate.steps], taps: [...candidate.taps],
-      // 止めている人には、登録情報があるかどうかを言わない（空として扱っているだけで、足りないとは限らない）。
+      steps: [...candidate.steps], yours: candidate.yours.map((step) => ({ ...step })), gaps: [...candidate.gaps],
+      // 止めている人・本人が分からない人には、登録情報があるかどうかを言わない（空として扱っているだけで、足りないとは限らない）。
       missing: open ? missing : [],
     };
   });
-  // 今できる物が先。本人が押さないと公開できない物は後ろ（設計の W-1）。その中では、得意な事に合う物・足りない物が少ない物から。
-  const rank = (option: EveEarnOption) => [option.now ? 0 : 1, option.taps.length ? 1 : 0, option.skill ? 0 : 1, option.missing.length];
+  // 得意な事に合う物が先（合わない店を、書ける人の 1 つ目にしない）。その中では、登録情報がそろっている物、まだできない所と本人の工程が少ない物から。
+  const work = new Map(best.map(({ candidate }) => [candidate.plan.id, candidate.work]));
+  const rank = (option: EveEarnOption) => [option.skill ? 0 : 1, option.ready ? 0 : 1, work.get(option.id)!, option.missing.length];
   options.sort((a, b) => { const x = rank(a), y = rank(b); return x.reduce((order, value, index) => order || value - y[index], 0); });
 
   return {
-    state: open ? (empty ? 'empty' : 'ready') : 'stopped',
+    state: open ? (empty ? 'empty' : 'ready') : facts.reuse as 'stopped' | 'unknown',
     ask: empty && !picked.length ? EVE_EARN_PICKS.map((item) => ({ ...item })) : [],
     options: options.slice(0, EVE_EARN_LIMIT),
-    gains: open ? gainsOf(list.map((item) => item.candidate), has) : [],
+    gains: open ? gainsOf(list.map((item) => item.candidate.plan), facts) : [],
     needSkill: open && !empty && known.length === 0,
   };
 }

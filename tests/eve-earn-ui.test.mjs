@@ -17,9 +17,9 @@ const WRITER = profile({ skills: '記事作成', email: 'hidden@example.test', p
 const shelfItem = { id: 'market:tool:a', name: 'a-tool', summary: 'tool', source: 'market', users: 3, url: 'https://example.test/' };
 
 /** 本物の口（lib/eve-earn-api.ts）の答えを、画面に渡す。 */
-const earn = async (url, { setting = 'on', person = emptyNoahProfile(), run, fail } = {}) => {
+const earn = async (url, { setting = 'on', person = emptyNoahProfile(), run, fail, guest } = {}) => {
   if (fail) return { status: 503, body: { error: 'x' } };
-  const response = await createEveEarnApi({ setting, authenticate: async () => 'eve-test', operator: async () => false, profile: async () => person, accounts: async () => [], run: async () => run ?? null, now: () => NOW })(new Request(`https://avoado.si${url}`));
+  const response = await createEveEarnApi({ setting, authenticate: async () => { if (guest) throw Error('UNAUTHORIZED'); return 'eve-test'; }, operator: async () => false, profile: async () => person, accounts: async () => [], run: async () => run ?? null, now: () => NOW })(new Request(`https://avoado.si${url}`));
   return { status: response.status, body: await response.json() };
 };
 function wishScreen(wish, options = {}) {
@@ -38,10 +38,15 @@ await test('受入 1（選び出しまで）・5・6: 「稼ぎたい」とだ�
   const { ui, page } = wishScreen('稼ぎたい', { person: WRITER });
   await page.flush();
   assert.equal(cards(page).length, 1);
-  assert.match(page.text(), /BASE（無在庫）.*今できる.*始められる所売れ筋と仕入れ先を調べる/u);
+  assert.match(page.text(), /あなたの登録情報でできる事を、選びました。/u);
+  assert.match(page.text(), /BASE（無在庫）登録情報はそろっています/u);
+  assert.doesNotMatch(page.text(), /今できる/u);
+  assert.ok(page.text().indexOf('電子書籍 × note') < page.text().indexOf('BASE（無在庫）'));
+  assert.match(page.text(), /あなたがする所ココナラに登録する → ココナラの本人確認で、顔を撮影する → 出品する → 納品の前に確かめる → 入金を確かめる/u);
+  assert.match(page.text(), /まだ Eve ができない所仕事に応募する・納品物を作る・問い合わせに答える/u);
   assert.match(page.text(), /スキルの「執筆」に合うので、選びました/u);
   assert.match(page.text(), /足りない登録本人確認書類/u);
-  assert.match(page.text(), /本人確認書類を足すと、今できる売り場が、あと 4 つ増えます/u);
+  assert.match(page.text(), /本人確認書類を足すと、応募できる売り場が 3 つ、稼ぎ方が 8 つ増えます。/u);
   assert.match(page.text(), /応募・公開・登録・支払いは、あなたが許すまで、しません/u);
   assert.equal(page.text().includes('探しています。'), false);
   assert.doesNotMatch(page.text(), MONEY);
@@ -56,6 +61,10 @@ await test('受入 4: 登録情報が無い人に 4 択が出る。押すと、�
   await page.flush();
   const asked = () => cards(page)[0] && page.find('fieldset').length;
   assert.equal(asked(), 1);
+  assert.match(page.text(), /今、始められる事を選びました。/u);
+  assert.doesNotMatch(page.text(), /応募できる売り場が 0/u);
+  assert.ok(page.text().indexOf('SUZURI') < page.text().indexOf('得意な事は、どれに近いですか？'), '先に始められる物を出し、4 択は添える');
+  assert.match(page.text(), /答えなくても、かまいません/u);
   for (const label of ['文章を書く', '絵やデザインを作る', '動画を作る', 'プログラムを作る']) assert.equal(page.find('button', label).length, 1);
   await page.click('動画を作る');
   assert.equal(asked(), 0);
@@ -69,6 +78,15 @@ await test('再利用に同意していない人には、同意の画面への�
   await page.flush();
   assert.equal(page.find('a', '登録情報の画面を開く').length, 1);
   assert.doesNotMatch(page.text(), /足りない登録/u);
+  assert.match(page.text(), /今、始められる事を選びました。/u);
+});
+
+await test('本人を確かめられない時は、「足りない登録」も「足すと増えます」も出さない', async () => {
+  const { page } = wishScreen('稼ぎたい', { guest: true });
+  await page.flush();
+  assert.equal(cards(page)[0].props['data-eve-earn'], 'unknown');
+  assert.match(page.text(), /今、始められる事を選びました。/u);
+  assert.doesNotMatch(page.text(), /足りない登録|増えます|あなたの登録情報/u);
 });
 
 await test('閉じている時・読めない時・ほかの願いの時は、今までの棚の検索と同じ画面', async () => {
@@ -84,7 +102,7 @@ await test('閉じている時・読めない時・ほかの願いの時は、�
   const none = wishScreen('稼ぎたい', { setting: 'operator' });
   await none.page.flush();
   assert.match(none.page.text(), /まだ、この願いの係はいません。「作ってほしい物」に入れました。/u);
-  for (const wish of ['転職したい', '求人を探して', '甘いもの食べたい']) {
+  for (const wish of ['出品の説明文を直して', '集客したい', '副業したくない', '転職したい', '求人を探して', '甘いもの食べたい']) {
     const other = wishScreen(wish, { person: WRITER, shelf });
     await other.page.flush();
     assert.equal(cards(other.page).length, 0, wish);
@@ -100,6 +118,27 @@ await test('開いている時、棚の検索は 2 つ目に残る。棚が空�
   const empty = wishScreen('お金ほしい');
   await empty.page.flush();
   assert.doesNotMatch(empty.page.text(), /作ってほしい物/u);
+});
+
+await test('願いの記録は、開いているかの返事を待たない。閉じている人は今までと同じ記録。開いている人は、返事の後に「作ってほしい物」から外れる', async () => {
+  const kept = async (options) => {
+    let answer;
+    const wait = new Promise((resolve) => { answer = resolve; });
+    const table = fetchTable(options), saved = new Map();
+    const localStorage = { getItem: (key) => saved.get(key) ?? null, setItem: (key, value) => { saved.set(key, value); }, removeItem: (key) => { saved.delete(key); } };
+    const ui = screen({ now: NOW, localStorage, window: { localStorage }, fetch: async (request) => { if (request.url.startsWith('/api/eve/earn')) await wait; return table(request); } });
+    const page = ui.mount('components/noah-wish-home.tsx#NoahWishView', { wish: '稼ぎたい', helper: null });
+    for (let turn = 0; turn < 30; turn++) { await new Promise((resolve) => setImmediate(resolve)); page.render(); }
+    const read = () => JSON.parse(saved.get('noah-wish-v1') ?? 'null')?.kept.map(({ text, first, unmet, days }) => ({ text, first, unmet, days: days.length }));
+    const early = read();
+    answer();
+    await page.flush();
+    return { early, late: read() };
+  };
+  const main = [{ text: '稼ぎたい', first: 'shelf', unmet: true, days: 1 }];
+  assert.deepEqual(await kept({ setting: '' }), { early: main, late: main });
+  assert.deepEqual(await kept({ fail: true }), { early: main, late: main });
+  assert.deepEqual(await kept({}), { early: main, late: [{ ...main[0], first: 'earn', unmet: false }] });
 });
 
 await test('様子: 動いている運転の記録がある時だけ「探しています」を出す', async () => {
@@ -143,7 +182,7 @@ await test('Eve の相談: 短い一言の下に、同じ部品が 1 つ出る�
   assert.match(open.page.text(), /BASE（無在庫）/u);
   assert.equal(open.ui.calls.filter((call) => call.url.startsWith('/api/eve/earn')).length, 1);
   assert.ok(open.ui.calls.every((call) => call.method === 'GET'));
-  for (const messages of [[['user', '転職したい']], [['assistant', '稼ぎたい']], [['user', `稼ぎたい。${'注文を毎朝まとめたい。'.repeat(6)}`]]]) {
+  for (const messages of [[['user', '転職したい']], [['user', '出品の説明文を直して']], [['user', 'もう稼ぎたいとは思わない']], [['assistant', '稼ぎたい']], [['user', `稼ぎたい。${'注文を毎朝まとめたい。'.repeat(6)}`]]]) {
     const other = chatScreen(messages, { person: WRITER });
     await other.page.flush();
     assert.equal(cards(other.page).length, 0);

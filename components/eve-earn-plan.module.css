@@ -11,7 +11,6 @@
 .name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
 .name strong { min-width: 0; font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
 .name em { padding: 2px 8px; border-radius: 10px; background: var(--noah-theme-raised, #f2f2f6); font-size: 12px; font-style: normal; font-weight: 650; }
-.name em[data-now] { background: var(--os-accent, #a14206); color: var(--os-accent-ink, #fff); }
 .options dl { display: grid; gap: 4px; margin: 0; font-size: 13px; line-height: 1.6; }
 .options dl > div { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 8px; }
 .options dt { color: var(--noah-theme-muted, #62626a); }

@@ -4,7 +4,7 @@
 - 録音の本文を保持せず、話題の行き先を検査する控えを追加。
 - [エンジンの振り分けの設計書](docs/noah/engine-router-design-20261219.md)を追加。1 つの作りを工程に分け、工程ごとに一番合うエンジンを当てる層の設計（既存の棚・eve-swarm・AMC・task 309 を束ねる）。中身を断られた工程を無検閲へ自動で回さない線を保つ。設計書のみ、コード変更なし。実装は Codex／Opus。
 ## 2026-12-25
-- 「稼ぎたい」の一言から、本人の登録情報でできる稼ぎ方を 3 つまで選んで出す（[願いの入口](docs/services/noah-wish.md)の 2 章の 6。`lib/eve-earn-plan.ts`・`GET /api/eve/earn`・`components/eve-earn-plan.tsx`。Eve の相談でも出る）。登録情報の中身は返さず、応募・公開・登録・支払いはしない。設定 `EVE_EARN_PHRASE` は既定で閉じる。探し続ける運転はまだ無い（W-eve-earn-phrase-1・2・4・5）。
+- 「稼ぎたい」の一言から、本人の登録情報でできる稼ぎ方を 3 つまで選んで出す（[願いの入口](docs/services/noah-wish.md)の 2 章の 6。`lib/eve-earn-plan.ts`・`GET /api/eve/earn`・`components/eve-earn-plan.tsx`。Eve の相談でも出る）。登録情報の中身は返さず、応募・公開・登録・支払いはしない。設定 `EVE_EARN_PHRASE` は既定で閉じる。探し続ける運転はまだ無い（W-eve-earn-phrase-1・2・4・5）。見直しの後、本人がする所・まだ Eve ができない所を一緒に出し、本人を確かめられない人には「足りない」と言わず、当たる一言を「稼ぎたい」の形だけに狭くした。
 - [お年寄り 5 人の試行](codex/tasks/326-noah-pilot-seniors.md)の聞き取り票、同意文の下書き、記録表、地域制度の空の表を追加（PR #408）。
 - 作業票342（PR #384）の年表を最新の記録と照合し、公開向けの点を追記。
 - みんなの計算の速い便を最新の main に統合。上乗せは計算枠のみ。マイグレーションは 0098、切り替えは既定で閉（[PR #366](https://github.com/iceiceice999/rock/pull/366)）。

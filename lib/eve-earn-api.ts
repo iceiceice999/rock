@@ -8,7 +8,7 @@
  *     operator,owner-v1:… … 運営の人と、書いた本人の印の人だけ
  *     on                  … 全員
  */
-import { eveEarnPlan, type EveEarnFacts, type EveEarnPlan } from './eve-earn-plan.ts';
+import { EVE_EARN_UNKNOWN, eveEarnPlan, type EveEarnFacts, type EveEarnPlan } from './eve-earn-plan.ts';
 import { revenueSkills } from './eve-revenue-cloud.ts';
 import { hasCurrentProfileConsent, type NoahProfile, type ProfileField } from './noah-profile-contract.ts';
 import { ownerScopeFor } from './owner-intent.ts';
@@ -68,7 +68,7 @@ export function createEveEarnApi(deps: EveEarnDependencies) {
       const [profile, accounts, run] = owner
         ? await Promise.all([deps.profile(owner), deps.accounts(owner), deps.run?.(owner) ?? null])
         : [null, [], null];
-      const plan = eveEarnPlan(eveEarnFacts(profile, accounts, deps.now()), new URL(request.url).searchParams.get('pick'));
+      const plan = eveEarnPlan(owner ? eveEarnFacts(profile, accounts, deps.now()) : EVE_EARN_UNKNOWN, new URL(request.url).searchParams.get('pick'));
       return json({ open: true, plan, run: run && { state: run.state, updatedAt: run.updatedAt } });
     } catch {
       // 読めなかった時に「登録情報が無い」とは言わない。画面は、今までの棚の検索のまま動く。

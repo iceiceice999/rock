@@ -24,7 +24,6 @@ const RUN_FRESH_MS = 30 * 60_000;
 export function useEveEarn(active: boolean) {
   const [choice, setChoice] = useState<string | null>(null);
   const [view, setView] = useState<OpenView | null>(null);
-  const [settled, setSettled] = useState(false);
   useEffect(() => {
     if (!active) return;
     const controller = new AbortController();
@@ -34,12 +33,11 @@ export function useEveEarn(active: boolean) {
         if (!response.ok) throw Error();
         if (controller.signal.aborted) return;
         setView(next.open === true ? { ...next, readAt: Date.now() } : null);
-        setSettled(true);
-      }).catch(() => { if (!controller.signal.aborted) { setSettled(true); setChoice(null); } });
+      }).catch(() => { if (!controller.signal.aborted) setChoice(null); });
     return () => controller.abort();
   }, [active, choice]);
   const pick = useCallback((id: string) => setChoice(id), []);
-  return { view: active ? view : null, settled: !active || settled, pick };
+  return { view: active ? view : null, pick };
 }
 
 /** Eve の様子。本当に動いている運転の記録を受け取った時だけ出す。記録が無ければ、何も出さない。 */
@@ -54,13 +52,14 @@ function Option({ option }: { option: EveEarnOption }) {
   const skill = option.skill ? t(option.skill) : '';
   const why = option.why === 'skill' ? t('スキルの「{skill}」に合うので、選びました。', { skill })
     : option.why === 'picked' ? t('「{skill}」が得意と聞いて、選びました。', { skill })
-    : option.why === 'ready' ? t('要る登録情報が、そろっています。') : t('登録を待たずに、始められる所があります。');
+    : t(option.kind === 'job' ? '仕事を受ける形から、1 つ選びました。' : option.kind === 'work' ? '作った物を売る形から、1 つ選びました。' : '店を出す形から、1 つ選びました。');
   return <li>
-    <div className={styles.name}><strong>{t(option.what)} × {t(option.where)}</strong><em data-now={option.now ? '' : undefined}>{t(option.now ? '今できる' : '途中まで始められる')}</em></div>
+    <div className={styles.name}><strong>{t(option.what)} × {t(option.where)}</strong>{option.ready && <em>{t('登録情報はそろっています')}</em>}</div>
     <p>{why}</p>
     <dl>
       <div><dt>{t('始められる所')}</dt><dd>{option.steps.map((step) => t(step)).join(' → ')}</dd></div>
-      {option.taps.length > 0 && <div><dt>{t('あなたが押す所')}</dt><dd>{option.taps.map((tap) => t(tap)).join('・')}</dd></div>}
+      {option.yours.length > 0 && <div><dt>{t('あなたがする所')}</dt><dd>{option.yours.map((step) => t(step.text, step.place ? { place: t(step.place) } : undefined)).join(' → ')}</dd></div>}
+      {option.gaps.length > 0 && <div><dt>{t('まだ Eve ができない所')}</dt><dd>{option.gaps.map((gap) => t(gap)).join('・')}</dd></div>}
       {option.missing.length > 0 && <div><dt>{t('足りない登録')}</dt><dd>{option.missing.map((need) => t(NEED_LABELS[need])).join('・')}</dd></div>}
     </dl>
   </li>;
@@ -79,14 +78,16 @@ export default function EveEarnPlanCard({ view, onPick }: { view: OpenView; onPi
       <p className={wish.text}>{t('登録情報の再利用が止まっています。使ってよい時は、登録情報の画面で同意してください。')}</p>
       <Link className={wish.open} href={NOAH_PROFILE_DATA_HREF}><span>{t('登録情報の画面を開く')}</span><ArrowRight size={18} aria-hidden="true" /></Link>
     </>}
+    <ul className={styles.options}>{plan.options.map((option) => <Option key={option.id} option={option} />)}</ul>
     {plan.ask.length > 0 && <fieldset className={styles.ask}>
       <legend className={wish.question}>{t('得意な事は、どれに近いですか？')}</legend>
+      <p className={wish.say}>{t('答えなくても、かまいません。')}</p>
       <div>{plan.ask.map((item) => <button key={item.id} type="button" onClick={() => onPick(item.id)}>{t(item.label)}</button>)}</div>
     </fieldset>}
-    <ul className={styles.options}>{plan.options.map((option) => <Option key={option.id} option={option} />)}</ul>
     {(plan.gains.length > 0 || plan.needSkill) && <ul className={styles.gains} aria-label={t('登録を足すと、できる事')}>
       {plan.gains.map((gain) => <li key={gain.add.join()}><Link href={NOAH_PROFILE_DATA_HREF}>
-        <span>{t('{names}を足すと、今できる売り場が、あと {count} つ増えます。', { names: gain.add.map((need) => t(NEED_LABELS[need])).join('・'), count: gain.more })}</span><ArrowRight size={18} aria-hidden="true" />
+        <span>{t(gain.markets > 0 ? '{names}を足すと、応募できる売り場が {markets} つ、稼ぎ方が {ways} つ増えます。' : '{names}を足すと、稼ぎ方が {ways} つ増えます。',
+          { names: gain.add.map((need) => t(NEED_LABELS[need])).join('・'), markets: gain.markets, ways: gain.ways })}</span><ArrowRight size={18} aria-hidden="true" />
       </Link></li>)}
       {plan.needSkill && <li><Link href={NOAH_PROFILE_DATA_HREF}><span>{t('得意な事をスキルに書くと、合う仕事も選べます。')}</span><ArrowRight size={18} aria-hidden="true" /></Link></li>}
     </ul>}
