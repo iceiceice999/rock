@@ -49,6 +49,8 @@ export default function EveOneTapProgress({ view, since = 0, owner, refusal, dis
     {state === 'running' && <p>{t(done >= 4 ? '試験に通りました。できた Agent を開いています。'
       : view.remakes ? '合格条件に届かなかったので、設計を直して作り直しています。' : 'このまま待つだけです。ほかに押す物はありません。')}</p>}
     {long && <p data-eve-one-tap-long="">{t(eveMakeLongNote(view, !!owner && push === owner))}</p>}
+    {state === 'other' && <p>{t('ほかの画面で作っています。この画面では、押す物はありません。')}</p>}
+    {state === 'ended' && <p>{t('ほかの画面で、この番は終わりました。自分用 Agent の一覧で確かめられます。')}</p>}
     {state === 'ask' && <p>{t('Eve の質問に答えて送ると、続きから自動で作ります。')}</p>}
     {state === 'confirm' && <p>{t('毎回の確認を選んでいるので、送る前に止めました。下で確かめてください。')}</p>}
     {(state === 'stopped' || state === 'full') && <div role="alert">

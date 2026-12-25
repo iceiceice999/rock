@@ -142,7 +142,8 @@ export function screen(options = {}) {
     console, queueMicrotask, Event, Element: options.Element, File, Blob, Uint8Array, atob, btoa, TextEncoder, TextDecoder, navigator: options.navigator ?? {}, URL, URLSearchParams, JSON, Math, Array, Object, Number, String, Boolean, Error, Promise, Symbol, Map, Set, RegExp, Reflect, Proxy, Intl, AbortController, AbortSignal,
     Date: class extends Date { constructor(...args) { if (args.length) super(...args); else super(clock); } static now() { return clock; } },
     performance: { now: () => clock - startTime },
-    crypto: { randomUUID: () => `00000000-0000-4000-8000-${String(++uuid).padStart(12, '0')}` },
+    // 番号は、既定では画面ごとに同じ並び。2 つの画面を比べる試験は、options.randomUUID に、毎回違う番号を渡す。
+    crypto: { randomUUID: options.randomUUID ?? (() => `00000000-0000-4000-8000-${String(++uuid).padStart(12, '0')}`) },
     fetch: async (url, init = {}) => {
       const request = { url: String(url), method: init.method ?? 'GET', headers: { ...init.headers }, body: init.body ? JSON.parse(init.body) : undefined };
       calls.push(request);

@@ -9,7 +9,7 @@ import * as local from '../lib/eve-chat-local.ts';
 import * as guidance from '../lib/noah-engineering-eve.ts';
 import * as intent from '../lib/owner-intent.ts';
 import { EVE_MAKE_KEY, EVE_MAKE_TTL_MS } from '../lib/eve-make-handoff.ts';
-import { EVE_MAKE_BACK_NOTE, EVE_MAKE_CLOSED_NOTE, EVE_MAKE_CLOSE_MS, EVE_MAKE_LONG_HERE_NOTE, EVE_MAKE_LONG_LATER_NOTE, EVE_MAKE_LONG_MS, EVE_MAKE_LONG_TOLD_NOTE, EVE_MAKE_RUN_KEY } from '../lib/eve-make-run.ts';
+import { EVE_MAKE_BACK_NOTE, EVE_MAKE_BEAT_FRESH_MS, EVE_MAKE_BEAT_MS, EVE_MAKE_CLOSED_NOTE, EVE_MAKE_CLOSE_MS, EVE_MAKE_LONG_HERE_NOTE, EVE_MAKE_LONG_LATER_NOTE, EVE_MAKE_LONG_MS, EVE_MAKE_LONG_TOLD_NOTE, EVE_MAKE_RUN_KEY } from '../lib/eve-make-run.ts';
 import { NOAH_MESSAGES } from '../lib/noah-i18n.ts';
 
 const scope = await intent.ownerScopeFor('eve-one-tap-away');
@@ -17,7 +17,7 @@ const TOKEN = '11111111-1111-4111-8111-111111111111', words = '請求書の期�
 const plan = { name: '期限一覧', summary: '請求書の期限をまとめる', input: '請求書の文。例：A社 1月10日、B社 1月20日', outcome: '期限の一覧', acceptance: '「期限」を含む。10行以内', steps: [{ agentId: null, role: '整理', output: '一覧' }] };
 
 /** 端末（会話の保存先と、控えの置き場）と、サーバーの側（設計の返事・作った Agent・試した回）。画面を開き直しても、同じ物。 */
-function world({ open = true, chat = [], build = [], trial = ['期限: 1月10日'], hold = {}, owner = scope, confirmEvery = false, push } = {}) {
+function world({ open = true, chat = [], build = [], trial = ['期限: 1月10日'], hold = {}, owner = scope, confirmEvery = false, push, realIds = false, locks } = {}) {
   const store = new Map(), jobs = new Map(), agents = new Set(), device = new Map(), calls = [];
   const localStorage = { getItem: key => device.get(key) ?? null, setItem: (key, value) => { device.set(key, String(value)); }, removeItem: key => { device.delete(key); } };
   const next = list => (list.length > 1 ? list.shift() : list[0]);
@@ -25,11 +25,11 @@ function world({ open = true, chat = [], build = [], trial = ['期限: 1月10日
   /** 画面を 1 つ開く。ticket=true は、「この Agent を作る」を押して来た時。slow は、設計の返事を、slowFrom 回目から待たせる約束。 */
   function visit({ ticket = false, search = '?step=create&lang=ja', held, slow, slowFrom = 1 } = {}) {
     let asked = 0;
-    const ui = screen({ now, search: ticket ? search + '&make=1' : search, localStorage,
+    const ui = screen({ now, ...(realIds ? { randomUUID: () => crypto.randomUUID() } : {}), ...(locks ? { navigator: { locks } } : {}), search: ticket ? search + '&make=1' : search, localStorage,
       storage: ticket ? { [EVE_MAKE_KEY]: JSON.stringify({ token: TOKEN, words, expiresAt: now + EVE_MAKE_TTL_MS }) } : {},
       modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
         '@/components/eve-one-tap': { useEveOneTap: () => ({ open, extensionId: null }) },
-        '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({ list: async who => [...store.values()].filter(c => c.owner === who).sort((a, b) => b.revision - a.revision), get: async (_who, id) => store.get(id) ?? null, save: async value => { const row = { ...value, revision: value.revision + 1 }; store.set(value.id, structuredClone(row)); return row; } }) },
+        '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({ list: async who => [...store.values()].filter(c => c.owner === who).sort((a, b) => b.revision - a.revision), get: async (_who, id) => store.get(id) ?? null, save: async value => { if (realIds && (store.get(value.id)?.revision ?? 0) !== value.revision) throw Error(local.EVE_LOCAL_CONFLICT); const row = { ...value, revision: value.revision + 1 }; store.set(value.id, structuredClone(row)); return row; } }) },
       },
       async fetch({ method, url, body }) {
         calls.push({ method, url, body });
@@ -260,10 +260,8 @@ void test('Eve の質問への答えを待った時間は、数えない。答�
   const v = w.visit({ ticket: true, slow, slowFrom: 2 }); await v.page.flush();
   assert.equal(v.state(), 'ask');
   await v.page.tick(11 * 60_000); assert.equal(v.long(), undefined);
-  // 返事はまだ来ないので、flush を待たずに画面だけを進める。
-  const settle = async () => { for (let n = 0; n < 40; n++) { await new Promise(resolve => { setTimeout(resolve, 1); }); v.page.render(); } };
   v.page.find('textarea').at(-1).props.onChange({ target: { value: '全部です' }, currentTarget: { value: '全部です' } }); v.page.render();
-  v.page.find('form')[0].props.onSubmit({ preventDefault() {}, currentTarget: { values: {} } }); await settle();
+  v.page.find('form')[0].props.onSubmit({ preventDefault() {}, currentTarget: { values: {} } }); await settle(v.page);
   assert.equal(v.state(), 'running'); assert.equal(v.long(), undefined, '答えた直後に、10 分を超えた事にしない');
   assert.equal(w.run().waited, 11 * 60_000); assert.equal(w.run().waitAt, undefined);
   assert.ok(!v.page.text().includes('閉じても大丈夫')); assert.equal(w.jobs.size, 0);
@@ -284,6 +282,69 @@ void test('試す回が長くかかる時は、Eve の画面でも、本人の�
   }
 });
 
+/** 会話ごとの鍵（Web Locks）の作り物。同じ端末の画面が、同じ物を使う。close は、画面を閉じた時（持っていた鍵が開く）。 */
+function deviceLocks() {
+  const held = new Map();
+  return { held, query: async () => ({ held: [...held.keys()].map(name => ({ name })), pending: [] }),
+    request: async (name, _options, work) => { if (held.has(name)) return work(null); held.set(name, true); try { return await work({ name }); } finally { held.delete(name); } } };
+}
+/** 返事を待つ通信がある間も、画面を進める（flush は、通信が終わるまで待つため）。 */
+const settle = async page => { for (let n = 0; n < 40; n++) { await new Promise(resolve => { setTimeout(resolve, 1); }); page.render(); } };
+
+void test('受入 10: 同じ会話を 2 つのタブで開いても、Agent は 1 つ。作っている間は「続きから作る」を出さない（生きている時刻・鍵のどちらでも）', async () => {
+  for (const withLocks of [false, true]) {
+    let release; const slow = new Promise(resolve => { release = resolve; });
+    const w = world({ realIds: true, locks: withLocks ? deviceLocks() : undefined }), a = w.visit({ ticket: true, slow }); await settle(a.page);
+    assert.equal(a.state(), 'running');
+    const b = w.visit(); await b.page.flush();
+    assert.equal(b.state(), 'other', String(withLocks)); assert.match(b.page.text(), /ほかの画面で作っています/u);
+    assert.ok(!b.page.text().includes(EVE_MAKE_BACK_NOTE)); assert.equal(b.page.find('button', '続きから作る').length, 0);
+    // 2 つ目のタブでは、送れない・別の相談へも移れない（会話を書き換えると、1 つ目が止まる）。
+    assert.equal(b.page.find('button', '新しい相談')[0].props.disabled, true);
+    release(); await a.page.flush(); await a.page.tick(1500); await a.page.flush();
+    assert.equal(a.visits.length, 1); assert.equal(w.agents.size, 1); assert.equal(w.all('/api/noah/eve-chat').length, 1); assert.equal(w.jobs.size, 1);
+    await b.page.tick(EVE_MAKE_BEAT_MS); await b.page.flush();
+    assert.equal(b.state(), 'ended'); assert.match(b.page.text(), /ほかの画面で、この番は終わりました/u);
+    assert.equal(b.ui.calls.filter(c => c.method === 'POST').length, 0, '2 つ目のタブは、何も送らない');
+    assert.equal(b.page.find('button', '新しい相談')[0].props.disabled, false);
+  }
+});
+
+void test('作っていた画面が閉じた時は、もう 1 つの画面に、続きが出る。押すと、Agent は 1 つ', async () => {
+  const w = world({ realIds: true }), a = w.visit({ ticket: true, slow: new Promise(() => {}) }); await settle(a.page);
+  const b = w.visit(); await b.page.flush();
+  assert.equal(b.state(), 'other');
+  // 1 つ目は、もう「生きている時刻」を書かない。
+  await b.page.tick(EVE_MAKE_BEAT_FRESH_MS - EVE_MAKE_BEAT_MS); assert.equal(b.state(), 'other', '新しい間は、まだ待つ');
+  await b.page.tick(EVE_MAKE_BEAT_MS * 2); await b.page.flush();
+  assert.equal(b.state(), 'stopped'); assert.ok(b.page.text().includes(EVE_MAKE_BACK_NOTE));
+  await b.page.click('続きから作る'); await b.page.flush(); await b.page.tick(1500); await b.page.flush();
+  assert.equal(b.visits.length, 1); assert.equal(w.agents.size, 1);
+});
+
+void test('作っている画面は、数秒ごとに「生きている時刻」を書く。画面を閉じる時は消すので、すぐ開き直しても続きが出る', async () => {
+  const w = world({ hold: { trial: true } }), a = w.visit({ ticket: true }); await a.page.flush();
+  const first = w.run().beat; assert.equal(first, start);
+  await a.page.tick(EVE_MAKE_BEAT_MS + 1); assert.equal(w.run().beat, start + EVE_MAKE_BEAT_MS);
+  a.ui.dispatch(new Event('pagehide')); assert.equal(w.run().beat, undefined);
+  a.leave(0); w.hold.trial = false;
+  const b = w.visit(); await b.page.flush(); await b.page.tick(1500); await b.page.flush();
+  assert.equal(b.visits.length, 1); assert.equal(w.agents.size, 1); assert.equal(w.jobs.size, 1);
+});
+
+void test('止まっている番を 2 つのタブで開き、両方で押しても、Agent は 1 つ', async () => {
+  const w = world({ realIds: true, hold: { chat: true } }), a = w.visit({ ticket: true }); await a.page.flush();
+  assert.equal(a.state(), 'stopped');
+  const b = w.visit(); await b.page.flush(); assert.equal(b.state(), 'stopped');
+  w.hold.chat = false;
+  await b.page.click('続きから作る'); await b.page.flush(); await b.page.tick(1500); await b.page.flush();
+  assert.equal(b.visits.length, 1); assert.equal(w.agents.size, 1);
+  const asked = w.all('/api/noah/eve-chat').length;
+  await a.page.click('続きから作る'); await a.page.flush();
+  assert.equal(a.state(), 'other'); await a.page.tick(EVE_MAKE_BEAT_MS); await a.page.flush();
+  assert.equal(a.state(), 'ended'); assert.equal(w.all('/api/noah/eve-chat').length, asked, '先に進んだ会話へ、もう一度頼まない'); assert.equal(w.agents.size, 1);
+});
+
 void test('足した文は、5 つの言葉に訳がある。通知に載る文は無い（通知は、中身の無い知らせ）', () => {
-  for (const text of [EVE_MAKE_LONG_HERE_NOTE, EVE_MAKE_LONG_TOLD_NOTE, EVE_MAKE_LONG_LATER_NOTE, EVE_MAKE_CLOSED_NOTE, EVE_MAKE_BACK_NOTE]) assert.equal(NOAH_MESSAGES[text]?.length, 5, text);
+  for (const text of [EVE_MAKE_LONG_HERE_NOTE, EVE_MAKE_LONG_TOLD_NOTE, EVE_MAKE_LONG_LATER_NOTE, EVE_MAKE_CLOSED_NOTE, EVE_MAKE_BACK_NOTE, 'ほかの画面で作っています。この画面では、押す物はありません。', 'ほかの画面で、この番は終わりました。自分用 Agent の一覧で確かめられます。', '会話をこの端末に保存できなかったので、ここで止めました。画面を読み直してください。']) assert.equal(NOAH_MESSAGES[text]?.length, 5, text);
 });

@@ -26,6 +26,10 @@ export const EVE_MAKE_CLOSE_MS = 24 * 3_600_000;
 export const EVE_MAKE_LONG_HERE_NOTE = 'まだ作っています。閉じると、ここで止まります。次に開くと、続きから進められます。';
 export const EVE_MAKE_LONG_TOLD_NOTE = '閉じても大丈夫です。試し終わったら知らせます。';
 export const EVE_MAKE_LONG_LATER_NOTE = '閉じても大丈夫です。次にここを開くと、結果が出ます。';
+/** 作っている画面が、控えに「生きている時刻」を書く間隔（候補）。 */
+export const EVE_MAKE_BEAT_MS = 5000;
+/** 「生きている時刻」が、これより新しい間は、ほかの画面が作っている物として扱う（候補）。鍵（navigator.locks）が使える端末では、鍵で決める。 */
+export const EVE_MAKE_BEAT_FRESH_MS = 30_000;
 export const EVE_MAKE_CLOSED_NOTE = 'できませんでした。24 時間たっても作り終わらなかったので、止めました。';
 export const EVE_MAKE_BACK_NOTE = '作る途中で、画面が閉じました。続きから進められます。';
 
@@ -50,6 +54,8 @@ export type EveMakeRun = {
   startedAt: number;
   /** 本人を待った時間の合計（ミリ秒）と、今待っている時は、その始まりの時刻。作っている時間（EVE_MAKE_LONG_MS）に数えない。 */
   waited?: number; waitAt?: number;
+  /** 作っている画面（タブ）の印と、その画面が最後に「生きている」と書いた時刻。作っていない時は、時刻が無い。 */
+  tab?: string; beat?: number;
   /** 本当に終わった段（lib/eve-one-tap.ts の done と同じ。0〜4）。 */
   done: number;
   state: EveOneTapView['state'];
@@ -90,7 +96,8 @@ export function eveMakeRunParse(raw: unknown): EveMakeRun | null {
   const kept = needs(run.needs), missing = run.missing === undefined ? undefined : needs(run.missing);
   if (run.v !== 1 || typeof run.owner !== 'string' || !run.owner || run.owner.length > 200 || !id(run.chat)
     || typeof run.startedAt !== 'number' || !Number.isFinite(run.startedAt) || run.startedAt <= 0
-    || [run.waited, run.waitAt].some(value => value !== undefined && !count(value))
+    || (run.tab !== undefined && (typeof run.tab !== 'string' || !/^[a-z0-9]{1,40}$/u.test(run.tab)))
+    || [run.waited, run.waitAt, run.beat].some(value => value !== undefined && !count(value))
     || !Number.isInteger(run.done) || (run.done as number) < 0 || (run.done as number) > 4
     || !STATES.includes(run.state as string) || !Number.isInteger(run.remakes) || (run.remakes as number) < 0 || (run.remakes as number) > 100
     || (run.next !== undefined && !NEXTS.includes(run.next as string))
@@ -100,6 +107,7 @@ export function eveMakeRunParse(raw: unknown): EveMakeRun | null {
   return { v: 1, owner: run.owner, chat: run.chat, startedAt: run.startedAt, done: run.done as number, state: run.state as EveMakeRun['state'], remakes: run.remakes as number,
     ...(run.next ? { next: run.next as EveMakeRun['next'] } : {}), ...(run.designId ? { designId: run.designId as string } : {}), ...(run.agentId ? { agentId: run.agentId as string } : {}),
     ...(run.waited ? { waited: run.waited as number } : {}), ...(run.waitAt ? { waitAt: run.waitAt as number } : {}),
+    ...(run.tab ? { tab: run.tab as string } : {}), ...(run.beat ? { beat: run.beat as number } : {}),
     ...(run.jobId ? { jobId: run.jobId as string } : {}), ...(run.acceptance ? { acceptance: run.acceptance as string } : {}), needs: kept, ...(missing ? { missing } : {}) };
 }
 /** この端末の置き場。使えない時は null（控え無しで、今までどおりに動く）。 */
@@ -119,6 +127,34 @@ export function eveMakeRunPut(storage: EveMakeRunStorage | null | undefined, run
 export function eveMakeRunClear(storage: EveMakeRunStorage | null | undefined) {
   try { storage?.removeItem(EVE_MAKE_RUN_KEY); } catch { /* 消せない端末では、期限で閉じる。 */ }
 }
+/** ほかの画面（tab と違う印）が、今この番を作っているか。「生きている時刻」が新しい間だけ true。 */
+export const eveMakeRunElsewhere = (run: EveMakeRun | null, chat: string, tab: string, now: number) =>
+  !!run && run.chat === chat && run.tab !== tab && run.beat !== undefined && Math.abs(now - run.beat) < EVE_MAKE_BEAT_FRESH_MS;
+
+/** 会話ごとに 1 つの鍵（Web Locks）。画面を閉じると、ブラウザーがすぐ開ける。使えない端末では null（上の「生きている時刻」で決める）。 */
+export type EveMakeLocks = Pick<LockManager, 'request' | 'query'>;
+const lockName = (chat: string) => 'eve-make-run:' + chat;
+export function eveMakeLocks(): EveMakeLocks | null {
+  try { return navigator.locks ?? null; } catch { return null; }
+}
+/** 鍵を取る。取れたら、開ける関数。ほかの画面が持っている時は 'busy'。鍵が使えない時は null。 */
+export async function eveMakeHold(locks: EveMakeLocks | null, chat: string): Promise<(() => void) | 'busy' | null> {
+  if (!locks) return null;
+  try {
+    return await new Promise<(() => void) | 'busy'>((resolve, reject) => {
+      locks.request(lockName(chat), { ifAvailable: true }, lock => {
+        if (!lock) { resolve('busy'); return undefined; }
+        return new Promise<void>(open => { resolve(() => { open(); }); });
+      }).catch(reject);
+    });
+  } catch { return null; }
+}
+/** 鍵を取らずに、だれかが持っているかだけを見る。鍵が使えない時は null。 */
+export async function eveMakeHeld(locks: EveMakeLocks | null, chat: string): Promise<boolean | null> {
+  if (!locks) return null;
+  try { return (await locks.query()).held?.some(lock => lock.name === lockName(chat)) ?? false; } catch { return null; }
+}
+
 /** 番を閉じる時刻を過ぎたか。 */
 export const eveMakeRunClosed = (startedAt: number, now: number) => now - startedAt > EVE_MAKE_CLOSE_MS;
 /** 長く作っている時の文を出す時刻を過ぎたか。startedAt は、押した時刻に、本人を待った時間を足した物。 */
@@ -128,10 +164,11 @@ export const eveMakeRunLong = (startedAt: number, now: number) => now - startedA
  * 今の画面の進み具合から、控えを作る。終わった番（試験に通った）と、番が無い時は null。
  * ids は、今の番の番号。plan は、作る時に使った合格条件と、設計の文の合格条件。
  */
-export function eveMakeRunOf(view: EveOneTapView | null, at: { owner?: string; chat?: string | null; startedAt: number; waited?: number; waitAt?: number; designId?: string; agentId?: string; jobId?: string; acceptance?: string; designAcceptance?: string; needs: readonly JevTrialNeed[] }): EveMakeRun | null {
+export function eveMakeRunOf(view: EveOneTapView | null, at: { owner?: string; chat?: string | null; startedAt: number; waited?: number; waitAt?: number; tab?: string; beat?: number; designId?: string; agentId?: string; jobId?: string; acceptance?: string; designAcceptance?: string; needs: readonly JevTrialNeed[] }): EveMakeRun | null {
   if (!view || view.done >= 4 || !at.owner || !at.chat) return null;
   return eveMakeRunParse({ v: 1, owner: at.owner, chat: at.chat, startedAt: at.startedAt, done: view.done, state: view.state, remakes: view.remakes,
     ...(at.waited ? { waited: at.waited } : {}), ...(at.waitAt ? { waitAt: at.waitAt } : {}),
+    ...(at.tab ? { tab: at.tab } : {}), ...(at.beat && view.state === 'running' ? { beat: at.beat } : {}),
     ...(view.next ? { next: view.next } : {}), ...(at.designId ? { designId: at.designId } : {}), ...(at.agentId ? { agentId: at.agentId } : {}), ...(at.jobId ? { jobId: at.jobId } : {}),
     ...(at.acceptance && at.acceptance !== at.designAcceptance ? { acceptance: at.acceptance } : {}), needs: [...at.needs], ...(view.missing ? { missing: [...view.missing] } : {}) });
 }

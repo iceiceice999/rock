@@ -24,8 +24,9 @@ export const EVE_ONE_TAP_REMAKES = 1;
 export type EveOneTapView = {
   /** 流れの中で、本当に終わった段（0=まだ・1=言葉を送った・2=設計した・3=作った・4=試して通った）。画面の印の数は eveOneTapMarks で決める。 */
   done: number;
-  /** running=進行中・ask=Eve の質問の答えを待つ・confirm=送る前の本人の確かめを待つ（毎回の確認を選んだ人）・full=枠が空くのを待つ・stopped=止まった。 */
-  state: 'running' | 'ask' | 'confirm' | 'full' | 'stopped';
+  /** running=進行中・ask=Eve の質問の答えを待つ・confirm=送る前の本人の確かめを待つ（毎回の確認を選んだ人）・full=枠が空くのを待つ・stopped=止まった・
+   * other=同じ会話を、ほかの画面（タブ）が作っている・ended=ほかの画面で、この番が終わった。 */
+  state: 'running' | 'ask' | 'confirm' | 'full' | 'stopped' | 'other' | 'ended';
   /** 自動の作り直しをした回数。 */
   remakes: number;
   /** 止まった理由（t へ渡す文）。 */

@@ -29,7 +29,7 @@ import { EVE_MAKE_MARK, EVE_MAKE_MAX_CHARS, eveMakePut, eveMakeTab, eveMakeTake 
 import { NOAH_IN_PLACE_MAKE_PARAM, noahInPlaceMakeAsk } from '@/lib/noah-in-place-make';
 import { EVE_ONE_TAP_REMAKES, eveOneTapNeedText, eveOneTapRequest, eveOneTapSample, type EveOneTapView } from '@/lib/eve-one-tap';
 import { jevTrialJoin, jevTrialKeep, jevTrialNeeds, jevTrialVerdict, type JevTrialNeed } from '@/lib/jev-trial';
-import { EVE_MAKE_CLOSED_NOTE, eveMakeRunBack, eveMakeRunClear, eveMakeRunClosed, eveMakeRunDevice, eveMakeRunOf, eveMakeRunPut, eveMakeRunRead, type EveMakeRun } from '@/lib/eve-make-run';
+import { EVE_MAKE_BEAT_MS, EVE_MAKE_CLOSED_NOTE, eveMakeHeld, eveMakeHold, eveMakeLocks, eveMakeRunBack, eveMakeRunClear, eveMakeRunClosed, eveMakeRunDevice, eveMakeRunElsewhere, eveMakeRunOf, eveMakeRunPut, eveMakeRunRead, type EveMakeRun } from '@/lib/eve-make-run';
 import EveRoleTable from './eve-role-table';
 import EveParticipantRun from './eve-participant-run';
 import { NoahTiger } from './noah-character';
@@ -295,6 +295,8 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const tapSent = useRef(''), tapConsented = useRef(false);
   const tapRunning = useRef(false);
   const tapStop = useRef<AbortController | null>(null);
+  /** この画面（タブ）の印と、会話ごとに 1 つの鍵を開ける関数。同じ会話を、2 つの画面で同時に作らないため。 */
+  const tapTab = useRef(''), tapHold = useRef<(() => void) | null>(null);
   /** 作っている番の控え（W-eve-search-to-build-9）。押した時刻・この画面で番が動いたか・今の進み具合・次に開いた時に続きから見せる控え。 */
   const tapSince = useRef(0), tapShown = useRef(false), tapView = useRef<EveOneTapView | null>(null);
   /** 本人を待った時間（Eve の質問に答えるまで など）の合計と、今待っている時の始まり。「長く作っている」の時間に数えない。 */
@@ -306,7 +308,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   /** 今の下書き（待っている間に本人が書いた文を、自動の送信が消さないため）。 */
   const draftNow = useRef(draft);
   useEffect(() => { draftNow.current = draft; }, [draft]);
-  const trialBusy = trialPending || tap?.state === 'running';
+  const trialBusy = trialPending || tap?.state === 'running' || tap?.state === 'other';
   const [testing, setTesting] = useState<string>();
   const [reviewed, setReviewed] = useState<string>();
   const [runModels,setRunModels] = useState<Record<string, EveCloudBuildModel | undefined>>({});
@@ -627,8 +629,10 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       if (!response.ok) throw Object.assign(new Error(result.error || '返答を受け取れませんでした。'), { status: response.status });
       if (result.ownerScope !== starting.owner || typeof result.reply !== 'string') throw new Error('利用者が変わりました。画面を読み直してください。');
       const message: EveLocalMessage = { id: crypto.randomUUID(), role: 'assistant', content: result.reply, plan: result.plan, candidates: result.candidates };
-      await persist({ ...current.current!, ...(auto ? { draft: draftNow.current } : {}), messages: [...current.current!.messages, message] });
+      const kept = await persist({ ...current.current!, ...(auto ? { draft: draftNow.current } : {}), messages: [...current.current!.messages, message] });
       pending.current = null;
+      // 設計を会話に残せない時（ほかの画面が会話を先に進めた時など）は、その設計から Agent を作らない。
+      if (auto && !kept) return { error: new Error('会話をこの端末に保存できなかったので、ここで止めました。画面を読み直してください。') };
       return { message };
     } catch (err) {
       const reason = err instanceof Error && err.name !== 'TimeoutError' ? err.message : '返答を受け取れませんでした。もう一度送信できます。';
@@ -642,17 +646,43 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   /** 1 回押しで作る流れ。始めるのは、札で来た時・本人が答えた時・本人が「続き」を押した時だけ。同時に 2 つ走らせない。 */
   async function runTap(work: () => Promise<void>) {
     if (tapRunning.current || !oneTap.open || !current.current) return;
-    tapRunning.current = true; tapChat.current = current.current.id;
-    tapShown.current = true;
-    if (!tapSince.current) tapSince.current = eventTime();
-    try { await work(); } finally { tapRunning.current = false; }
+    const { id: chatId, owner } = current.current;
+    tapRunning.current = true; tapTab.current ||= Math.random().toString(36).slice(2) || '0';
+    try {
+      // ほかの画面が同じ会話を作っている時・先に進めた時は、ここでは作らない（同じ頼みで Agent を 2 つ作らない）。
+      const moved = await tapMoved(owner, chatId), hold = await eveMakeHold(eveMakeLocks(), chatId);
+      if (typeof hold === 'function') tapHold.current = hold;
+      if (!mounted.current || current.current?.id !== chatId) return;
+      if (moved || hold === 'busy' || (hold === null && eveMakeRunElsewhere(eveMakeRunRead(eveMakeRunDevice()), chatId, tapTab.current, eventTime()))) return yieldTap();
+      const kept = eveMakeRunRead(eveMakeRunDevice());
+      if (kept?.owner === owner && kept.chat === chatId) eveMakeRunPut(eveMakeRunDevice(), { ...kept, tab: tapTab.current, beat: eventTime() });
+      tapChat.current = chatId; tapShown.current = true;
+      if (!tapSince.current) tapSince.current = eventTime();
+      await work();
+    } finally { tapRunning.current = false; tapHold.current?.(); tapHold.current = null; }
+  }
+  /** この画面が見ている会話より、端末に保存された会話が先に進んでいるか（ほかの画面が書いた）。 */
+  async function tapMoved(owner: string, id: string) {
+    await queue.current;
+    const saved = await store.current?.get(owner, id).catch(() => null);
+    return !!saved && saved.revision !== (revisions.current.get(id) ?? saved.revision);
+  }
+  /** ほかの画面が、今この会話を作っているか。鍵が使える端末では、鍵で決める（閉じた画面の鍵は、すぐ開く）。 */
+  async function tapElsewhere(id: string) {
+    return await eveMakeHeld(eveMakeLocks(), id) ?? eveMakeRunElsewhere(eveMakeRunRead(eveMakeRunDevice()), id, tapTab.current, eventTime());
+  }
+  /** ほかの画面に任せる。この画面では何も送らず、控えも変えない。 */
+  function yieldTap(done = tapView.current?.done ?? 0, remakes = tapView.current?.remakes ?? 0) {
+    tapStop.current?.abort(); tapShown.current = false; tapChat.current = null; tapWork.current = null;
+    if (tapView.current?.state === 'confirm') { pending.current = null; setConfirmation(false); }
+    setTap({ done, remakes, state: 'other' });
   }
   /** 作っている番の控えを、この端末に書く（言葉は入れない）。終わった番・本人がやめた番は、消す。 */
   function keepRun(view: EveOneTapView | null = tapView.current) {
     if (!oneTap.open) return;
     const work = tapWork.current;
     const design = work ? current.current?.messages.find(message => message.id === work.designId)?.plan : undefined;
-    const run = eveMakeRunOf(view, { owner: current.current?.owner, chat: tapChat.current, startedAt: tapSince.current, waited: tapWaited.current, waitAt: tapWaitAt.current, designId: work?.designId, agentId: work?.agentId, jobId: work?.jobId,
+    const run = eveMakeRunOf(view, { owner: current.current?.owner, chat: tapChat.current, startedAt: tapSince.current, waited: tapWaited.current, waitAt: tapWaitAt.current, tab: tapTab.current, beat: eventTime(), designId: work?.designId, agentId: work?.agentId, jobId: work?.jobId,
       acceptance: work?.plan.acceptance, designAcceptance: design?.acceptance, needs: tapNeeds.current });
     if (run) eveMakeRunPut(eveMakeRunDevice(), run);
     else if (tapShown.current && (!view || view.done >= 4)) eveMakeRunClear(eveMakeRunDevice());
@@ -667,29 +697,63 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     tapView.current = tap; keepRun(tap);
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- 進み具合が変わった時だけ書く。ほかの値は、その時の物を読む。
   }, [tap]);
+  // 作っている間は、数秒ごとに「生きている時刻」を控えに書く。画面を閉じる時・作るのが終わった時は、消す。
+  const tapState = tap?.state;
+  useEffect(() => {
+    if (tapState !== 'running') return;
+    const mine = () => { const run = eveMakeRunRead(eveMakeRunDevice()); return run && run.tab === tapTab.current && run.chat === tapChat.current ? run : null; };
+    const timer = setInterval(() => { const run = mine(); if (run) eveMakeRunPut(eveMakeRunDevice(), { ...run, waitAt: undefined, beat: eventTime() }); }, EVE_MAKE_BEAT_MS);
+    const leave = () => { const run = mine(); if (run) eveMakeRunPut(eveMakeRunDevice(), { ...run, waitAt: eventTime(), beat: undefined }); };
+    window.addEventListener('pagehide', leave);
+    return () => { clearInterval(timer); window.removeEventListener('pagehide', leave); leave(); };
+  }, [tapState]);
+  // ほかの画面が作っている間は、同じ間隔で見に行く。その画面が終わった・閉じた時は、続きをこの画面で見せる。
+  useEffect(() => {
+    if (tapState !== 'other') return;
+    let over = false, looking = false;
+    const look = async () => {
+      const active = current.current;
+      if (looking || !active || tapRunning.current) return;
+      looking = true;
+      try {
+        if (await tapElsewhere(active.id)) return;
+        const saved = await store.current?.get(active.owner, active.id).catch(() => null);
+        if (over || !mounted.current || current.current?.id !== active.id) return;
+        // 会話は、ほかの画面が書いた新しい物を読み直す。書きかけの下書きは、画面の側に残る。
+        if (saved) { revisions.current.set(saved.id, saved.revision); current.current = saved; setChat(saved); }
+        const run = eveMakeRunRead(eveMakeRunDevice()), seen = tapView.current;
+        tapView.current = null;
+        if (!(run?.owner === active.owner && run.chat === active.id && resumeTap(run))) setTap({ done: seen?.done ?? 0, remakes: seen?.remakes ?? 0, state: 'ended' });
+      } finally { looking = false; }
+    };
+    const timer = setInterval(() => void look(), EVE_MAKE_BEAT_MS);
+    return () => { over = true; clearInterval(timer); };
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- 「ほかの画面」になった時に 1 回だけ始める。ほかの値は、見に行く時の物を読む。
+  }, [tapState]);
   /** 24 時間（候補）たってもできない時は、理由を出して、番を閉じる。 */
   function closeRun(view: Pick<EveOneTapView, 'done' | 'remakes'>) {
     tapStop.current?.abort(); eveMakeRunClear(eveMakeRunDevice());
     tapChat.current = null; tapWork.current = null; tapShown.current = false;
     setTap({ done: view.done, remakes: view.remakes, state: 'stopped', note: EVE_MAKE_CLOSED_NOTE });
   }
-  /** 作る途中で閉じた番を、次に開いた時に、同じ番号で続きから見せる。言葉や設計を、開いただけで送り直さない。 */
-  function resumeTap(saved: EveMakeRun) {
+  /** 作る途中で閉じた番を、次に開いた時に、同じ番号で続きから見せる。言葉や設計を、開いただけで送り直さない。見せる続きが無い時は false。 */
+  function resumeTap(saved: EveMakeRun): boolean {
     const active = current.current;
-    if (!active || tapRunning.current || tapView.current || active.id !== saved.chat) return;
+    if (!active || tapRunning.current || tapView.current || active.id !== saved.chat) return false;
     const design = saved.designId ? active.messages.find(message => message.id === saved.designId && message.plan) : undefined;
     const run: EveMakeRun = design ? saved : { ...saved, designId: undefined, agentId: undefined, jobId: undefined };
     const back = eveMakeRunBack(run, eventTime());
-    if (back.kind === 'closed') return closeRun(back.view);
+    if (back.kind === 'closed') { closeRun(back.view); return true; }
     const sent = active.messages.findLast(message => message.role === 'user')?.content ?? '';
     // 送り直す言葉が、端末の会話に無い時は、続きが無い。控えを片付ける。
-    if (back.view.next === 'send' && !sent.trim()) { eveMakeRunClear(eveMakeRunDevice()); return; }
-    tapShown.current = true; tapSince.current = run.startedAt; tapWaited.current = run.waited ?? 0; tapWaitAt.current = run.waitAt ?? 0;
+    if (back.view.next === 'send' && !sent.trim()) { eveMakeRunClear(eveMakeRunDevice()); return false; }
+    tapShown.current = true; tapSince.current = run.startedAt; tapWaited.current = run.waited ?? 0; tapWaitAt.current = back.kind === 'read' ? 0 : run.waitAt ?? run.beat ?? 0;
     tapChat.current = active.id; tapNeeds.current = [...run.needs]; tapConsented.current = true; tapSent.current = sent;
     tapWork.current = design?.plan ? { designId: design.id, plan: run.acceptance ? { ...design.plan, acceptance: run.acceptance } : design.plan, agentId: run.agentId, jobId: run.jobId } : null;
     // 試した回の番号がある時は、新しく試さずに、その回の結果を読む（クラウドで続いていた作業）。
     if (back.kind === 'read') { tapBackOnly.current = true; void runTap(() => tapTry(run.remakes)); }
     else setTap(back.view);
+    return true;
   }
   const tapHere = () => mounted.current && tapChat.current !== null && current.current?.id === tapChat.current;
   /** 会話を替える時に、裏の流れも止める。 */
@@ -801,7 +865,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   function submitDraft() {
     if (tap?.state === 'full' && (draft === tapWords || draft === tapSent.current)) return tapNext();
     // 止まった後に、本人がふつうの相談を送った時は、今までの相談に戻る（自動では作らない）。
-    if (tap?.state !== 'ask' && tap?.state !== 'full') { if (tap?.state === 'stopped' && draft.trim()) endTap(); void send(); return; }
+    if (tap?.state !== 'ask' && tap?.state !== 'full') { if ((tap?.state === 'stopped' || tap?.state === 'ended') && draft.trim()) endTap(); void send(); return; }
     if (draft.trim() && !busy) void runTap(() => tapTurn(draft, tap.remakes));
   }
   const tapBegun = useRef(false);
@@ -815,10 +879,14 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   useEffect(() => {
     if (!tapBack || tapBackDone.current || tapBegun.current || !ready || !chat || busy || chat.id !== tapBack.chat) return;
     tapBackDone.current = true;
-    void Promise.resolve().then(() => { if (mounted.current) resumeTap(tapBack); });
+    // ほかの画面が、まだ作っている時は、続きを出さない（押すと、同じ頼みで 2 つ作る事になる）。
+    void tapElsewhere(tapBack.chat).then(elsewhere => {
+      if (!mounted.current || tapView.current || current.current?.id !== tapBack.chat) return;
+      if (elsewhere) yieldTap(tapBack.done, tapBack.remakes); else resumeTap(tapBack);
+    });
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- 控え 1 つにつき 1 回だけ。ほかの値は、その時の物を読む。
   }, [tapBack, ready, chat, busy]);
-  useEffect(() => () => tapStop.current?.abort(), []);
+  useEffect(() => () => { tapStop.current?.abort(); tapHold.current?.(); }, []);
   /** 会話を切り替える。人が選んだ時は履歴を1段積み、戻る・進むで来た時（history: 'none'）は積まない。 */
   async function choose(id?: string, history: 'push' | 'none' = 'push') {
     if (sending.current || !current.current) return;
