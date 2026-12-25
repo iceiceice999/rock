@@ -17,7 +17,9 @@ import {noahOperationLabel} from '@/lib/noah-operation-labels';
 import { useEffect, useRef, useState } from 'react';
 import NoahLoading from './noah-loading';
 import NoahCompanionPortrait, { type NoahCompanionMood } from './noah-companion-portrait';
-import { agentCharacterId, noahCharacter } from '@/lib/noah-companion';
+import { agentCharacterId } from '@/lib/noah-companion';
+import { noahAgentSlot, noahWornCharacter } from '@/lib/noah-worn-character';
+import { useNoahWorn } from './use-noah-worn';
 import Link from 'next/link';
 import {
   NOAH_ASK_TEXT,
@@ -46,7 +48,12 @@ function WorkPortrait({ ask, agentId, size = 36 }: { ask: NoahAskItem; agentId: 
   let mood: NoahCompanionMood = 'idle';
   if (ask.state === 'running' && !ask.stopRequested) mood = 'working';
   if (ask.state === 'succeeded' && !ask.delivery) mood = 'celebrate';
-  return <NoahCompanionPortrait characterId={agentCharacterId(agentId)} mood={mood} size={size}/>;
+  return <NoahCompanionPortrait characterId={agentCharacterId(agentId)} slot={noahAgentSlot(agentId)} mood={mood} size={size}/>;
+}
+
+function WorkCharacterName({ agentId }: { agentId: string }) {
+  const { t } = useNoahLocale(), view = useNoahWorn();
+  return <>{t(noahWornCharacter(noahAgentSlot(agentId), view, agentCharacterId(agentId)).name)}</>;
 }
 
 export default function NoahWorkList({
@@ -417,7 +424,7 @@ export default function NoahWorkList({
                     {ask.agentId ? <WorkPortrait ask={ask} agentId={ask.agentId}/> : <FileText size={25} />}
                     <div>
                       <strong>{t(noahOperationLabel(ask.tool))}</strong>
-                      <small>{ask.agentId && <>{t(noahCharacter(agentCharacterId(ask.agentId)).name)} · </>}{ask.host}</small>
+                      <small>{ask.agentId && <><WorkCharacterName agentId={ask.agentId}/> · </>}{ask.host}</small>
                     </div>
                     <ChevronRight size={18} />
                   </div>

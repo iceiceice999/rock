@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowUpRight, Monitor, Wifi } from 'lucide-react';
 import type { NoahAskItem } from '@/lib/noah-ask-view';
 import { agentCharacterId } from '@/lib/noah-companion';
+import { noahAgentSlot } from '@/lib/noah-worn-character';
 import { noahProjectHref } from '@/lib/noah-project-view';
 import { NOAH_DISCOVER_HREF } from '@/lib/noah-page-routes';
 import { noahMyHref } from '@/lib/noah-my-routes';
@@ -138,7 +139,7 @@ export default function NoahAgentOffice({ ownerScope }: { ownerScope: string | n
               return <li key={agent.id} className={styles.station} data-office-status={stage} style={position}>
                 <Link className={styles.stationMain} href={noahProjectHref(agent.id)}>
                   <span className={styles.character} aria-hidden="true">
-                    <NoahCompanionPortrait characterId={agentCharacterId(agent.id)} size={58}
+                    <NoahCompanionPortrait characterId={agentCharacterId(agent.id)} slot={noahAgentSlot(agent.id)} size={58}
                       mood={working ? 'working' : stage === 'done' ? 'ready' : 'idle'} />
                     <Monitor className={styles.monitor} size={19} strokeWidth={1.6} />
                   </span>

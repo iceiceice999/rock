@@ -4164,6 +4164,8 @@ export const noahCharacterItems = sqliteTable('noah_character_items', {
   characterId: text('character_id').notNull(),
   source: text('source').notNull(),
   obtainedAt: integer('obtained_at').notNull(),
+  /** しまった時刻（drizzle/0103）。空なら、しまっていない。 */
+  storedAt: integer('stored_at'),
 }, (t) => [primaryKey({ columns: [t.ownerId, t.characterId] })]);
 
 export const noahCharacterWorn = sqliteTable('noah_character_worn', {

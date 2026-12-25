@@ -240,7 +240,9 @@ export function screen(options = {}) {
       if(id==='@/lib/noah-profile-agent-view')return profileAgentView;
       if(id==='@/lib/noah-publication-form')return noahPublicationForm;
       if(id==='@/lib/noah-companion-registration')return load('lib/noah-companion-registration.ts');
-      if(id==='@/lib/noah-companion')return load('lib/noah-companion.ts');
+      if(id==='@/lib/noah-companion'||id==='./noah-companion.ts')return load('lib/noah-companion.ts');
+      // 着せた姿を決める式（通信も保存もしない）。本物をそのまま渡す。
+      if(id==='@/lib/noah-worn-character')return load('lib/noah-worn-character.ts');
       if(id==='@/lib/noah-era')return load('lib/noah-era.ts');
       if (id === '../services/sky-web/noah-page-routes.mjs') return noahPageRoutes;
       if (id === '@/lib/noah-theater-films') return theaterFilms;

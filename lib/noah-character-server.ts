@@ -1,4 +1,5 @@
 import { env } from 'cloudflare:workers';
+import { esimCloudAccessStore } from './esim-cloud-access';
 import { database, requestUser } from './fund-store';
 import { noahCloudRuntime } from './noah-cloud-api';
 import { noahCloudDigest } from './noah-cloud-contract';
@@ -20,6 +21,7 @@ export function noahCharacterDependencies(): NoahCharacterDependencies {
     rand: () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296,
     open,
     ...noahReviewerAccess(requestUser, config.NOAH_REVIEWER_USER_IDS, config.NOAH_REVIEWER_OWNER_SCOPES),
+    hasEsim: async (owner) => (await esimCloudAccessStore(database(), env).listActive(owner)).length > 0,
     // かぶりのニューロン。トラのゲームのごほうびと同じ、無料クラウドの月の上限の中へ足す。使えない時は 0。
     grantNeurons: async (owner, run, coins) => {
       const { NOAH_CLOUD_MODE, NOAH_CLOUD_URL, NOAH_CLOUD_KEY } = config;

@@ -41,6 +41,7 @@ import type { NoahDirectoryOrder } from '@/lib/noah-agent-directory';
 import NoahHomeGuide from './noah-home-guide';
 import { useNoahIdle } from './use-noah-idle';
 import NoahNeedPanel from './noah-need-panel';
+import NoahDailyPiece from './noah-daily-piece';
 import NoahHomeMascots, { NoahMascotMotionToggle } from './noah-home-mascots';
 /** Noah の小さな Agent のカードなら、その id（noah-pin-grid.tsx の noahInstantOf と同じ式。ここでは値として import しない。試験の台が部品ごと差し替えるため）。 */
 const noahInstantOf = (card: Pick<NoahPinView, 'instant'>): NoahInstantId | null =>
@@ -484,6 +485,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
     cards={mobile ? sequence.filter(item => !passedIds.has(item.id)) : items}
     loading={!current?.page && !current?.error} error={current?.error}
     loadingMore={Boolean(current?.more)} onMore={current?.page?.nextCursor ? more : undefined} />}
+  {mascotEra !== undefined && <NoahDailyPiece />}
   {showFirstJobs && <NoahHomeSignals />}
   {!controlsInPopover && companion && <div className={frontPage ? styles.desktopCompanion : undefined}>{companion}</div>}
   {!view && !mobile && !controlsInPopover && !topic && !source && !shelfAfterCovers && packages}

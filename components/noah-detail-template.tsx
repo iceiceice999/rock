@@ -4,6 +4,7 @@ import { NoahPinMotion, type NoahCoverView } from './noah-art-motion';
 import NoahAgentFeedback from './noah-agent-feedback';
 import NoahCharacterLine from './noah-character-line';
 import { agentCharacterId } from '@/lib/noah-companion';
+import { noahAgentSlot } from '@/lib/noah-worn-character';
 import { useNoahAppearance } from './noah-appearance';
 import { useNoahLocale } from './noah-locale';
 import { NoahAdultGate, useNoahAdultAllowed } from './noah-adult';
@@ -150,7 +151,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
       icon={icon ?? <NoahAppIcon name={name} topic={detailTopic} className={overview.appMark} />}
       meta={<>{pin && <span>{t('Noah の説明')}</span>}{meta}</>}
       context={<>
-        {!previewOnly && <NoahCharacterLine characterId={agentCharacterId(id)} />}
+        {!previewOnly && <NoahCharacterLine characterId={agentCharacterId(id)} slot={noahAgentSlot(id)} />}
         {category && <p className={styles.category}>{category}</p>}
         {overviewTitle && <h3>{overviewTitle}</h3>}
         {pin && !pinInGuide && <p className={styles.pinExchange}><span>{pin.give}</span><span aria-hidden="true">→</span><span>{pin.get}</span></p>}
@@ -218,7 +219,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
         {facts && <div className={styles.templateFacts}>{facts}</div>}
         {usage}
         <section className={styles.overview} aria-label={t('詳細')}><h2>{overviewTitle ?? t('詳細')}</h2>
-          {!previewOnly && <NoahCharacterLine characterId={agentCharacterId(id)} />}
+          {!previewOnly && <NoahCharacterLine characterId={agentCharacterId(id)} slot={noahAgentSlot(id)} />}
           {category && <p className={styles.category}>{category}</p>}
           {pin && !pinInGuide && <p className={styles.pinExchange}><span>{pin.give}</span><span aria-hidden="true">→</span><span>{pin.get}</span></p>}
           {summary && !summaryInGuide && <p className={`${styles.summary} ${styles.templateSummary}`} title={summary}>{summary}</p>}
@@ -266,7 +267,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
       {facts && <div className={styles.templateFacts}>{facts}</div>}
       {usage}
       <section className={styles.overview} aria-label={t('詳細')}><h2>{overviewTitle ?? t('詳細')}</h2>
-        {!previewOnly && <NoahCharacterLine characterId={agentCharacterId(id)} />}
+        {!previewOnly && <NoahCharacterLine characterId={agentCharacterId(id)} slot={noahAgentSlot(id)} />}
         {category && <p className={styles.category}>{category}</p>}
         {pin && !pinInGuide && <p className={styles.pinExchange}><span>{pin.give}</span><span aria-hidden="true">→</span><span>{pin.get}</span></p>}
         {summary && !summaryInGuide && <p className={`${styles.summary} ${styles.templateSummary}`} title={summary}>{summary}</p>}

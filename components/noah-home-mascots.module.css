@@ -35,6 +35,7 @@
   filter: drop-shadow(0 1px 1px #0008);
   pointer-events: none;
 }
+.worn { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 12px; image-rendering: auto; }
 .byakko { transform: translate(12vw, 26vh); }
 .eve { transform: translate(68vw, 40vh); }
 .byakko .sprite { background-image: url('/noah/mascots/byakko-walk.png'); }
