@@ -82,7 +82,9 @@ void test('たずねる: 「やめる」・24 時間の期限の後・ルール�
   await edited.f.rule(fixedSpec({ writing: { ...fixedSpec().writing, replyTexts: ['別の文です。'] } }));
   await edited.later();
   assert.equal(edited.sends(), 0);
-  assert.deepEqual(edited.requests().map((r) => r.state), ['approved', 'waiting']);
+  // 止めた・直した後は、待っていた分を送らない（R-eve-sns-extension-09。受入の条件 9「止めた後の送信が 0 件」）。新しいルールで聞き直しもしない。
+  assert.deepEqual(edited.requests().map((r) => r.state), ['approved']);
+  assert.notEqual(edited.f.events()[0].status, 'received');
 });
 
 void test('知らせる: 待たずに 1 回送り、行 1・合図 1。任せる: 待たずに送り、行 0・合図 0', async (t) => {
@@ -155,13 +157,17 @@ void test('任せ方を読めずに待つ出来事が合図 1 回の件数より
   assert.equal(w.f.sql.prepare("SELECT status FROM noah_sns_events WHERE event_key = 'instagram:comment:new'").get().status, 'skipped');
 });
 
-void test('待った後にルールを直した出来事は、次の合図で新しいルールで聞き直し、その許可で送る', async (t) => {
+void test('待った後にルールを止めて作り直したら、待っていた分は送らずに終わる。その後に来た出来事だけを、新しいルールで聞き、その許可で送る', async (t) => {
   const w = await world(t, 'ask');
   await w.f.engine.receive('instagram', [comment()]);
   w.f.advance(MIN);
   w.f.sql.prepare("UPDATE noah_sns_rules SET state = 'stopped', updated_at = ?").run(w.f.time());
   await w.f.rule(fixedSpec({ writing: { ...fixedSpec().writing, replyTexts: ['別の文です。'] } }));
   await w.later(MIN);
+  assert.deepEqual([w.f.events()[0].status, w.requests().length], ['no_rule', 1], '次の合図で、待ったままにせず終える');
+  await w.answer(w.requests()[0]); await w.later(MIN);
+  assert.equal(w.sends(), 0);
+  await w.f.engine.receive('instagram', [comment({ id: 'c2', actorId: 'u2' })]);
   assert.equal(w.requests().length, 2);
   await w.answer(w.requests()[1]);
   await w.later(MIN);
@@ -342,15 +348,18 @@ void test('対象外の売り場の道は、このパソコンの所有者だけ
 
 void test('組み立て: NOAH_TRUST が閉じている時は、SNS の本体に任せ方を渡さない。開いている時だけ渡す', () => {
   const build = (service) => {
-    let given;
+    let given, posts;
     const stub = new Proxy({}, { get: () => () => undefined });
     const real = new Map([
       ['cloudflare:workers', { env: {}, waitUntil: () => {} }],
       ['./noah-sns-engine', { createNoahSnsEngine: (d) => { given = d; return {}; } }],
       ['./noah-sns-trust.ts', { createSnsTrust }],
       ['./noah-trust-server.ts', { noahTrustService: () => service }],
+      ['./noah-sns-posts', { createNoahSnsPosts: (d) => { posts = d; return {}; } }],
+      ['./noah-sns-model.ts', { noahSnsWriters: () => ({}) }],
     ]);
     loadRouteFixture(new URL('../lib/noah-sns-server.ts', import.meta.url), { has: () => true, get: (name) => real.get(name) ?? stub }).noahSnsService();
+    assert.equal(posts.trust, given.trust, '返事と予約投稿は、同じ 1 つの門を使う');
     return given;
   };
   assert.ok(!('trust' in build(closedNoahTrust())));

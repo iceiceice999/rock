@@ -13,6 +13,10 @@ private struct SetupView: View {
     @State private var error: String?
     @State private var typedPain = ""
     @State private var sharedItems = NoahShareInbox.read()
+    @State private var inboxKeySaved = NoahInboxKey.read() != nil
+    @State private var typedInboxKey = ""
+    @State private var inboxMessage: String?
+    @State private var sendingShares = false
     @StateObject private var speaker = NoahHoldToSpeakModel()
 
     var body: some View {
@@ -66,39 +70,8 @@ private struct SetupView: View {
                         Text("近い道を選ばなかったため、Eveに作ってもらう候補です。")
                     }
                 }
-                if !sharedItems.isEmpty {
-                    Section("共有から受けたページ") {
-                        ForEach(sharedItems) { item in
-                            if let url = URL(string: item.url) {
-                                VStack(alignment: .leading, spacing: 10) {
-                                    Link(destination: url) {
-                                        VStack(alignment: .leading) {
-                                            Text(item.title)
-                                            Text(item.url).font(.caption).foregroundStyle(.secondary)
-                                        }
-                                    }
-                                    if let payload = NoahInboxHandoff.sharePayload(for: item) {
-                                        ShareLink(
-                                            item: payload,
-                                            subject: Text(item.title),
-                                            message: Text("Noah の受け取り箱へ")
-                                        ) {
-                                            Label("Noah に送るショートカットで渡す", systemImage: "square.and.arrow.up")
-                                                .frame(minHeight: 44)
-                                        }
-                                        Link(destination: NoahInboxHandoff.inboxURL) {
-                                            Label("受け取り箱を開く", systemImage: "tray")
-                                                .frame(minHeight: 44)
-                                        }
-                                        Text("共有シートで既存の「Noah に送る」を選ぶと、本人の鍵つき受け口へ送れます。")
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                inboxKeySection
+                sharedItemsSection
                 if connected {
                     Section {
                         Button("このiPhoneの連携を解除", role: .destructive) {
@@ -117,16 +90,130 @@ private struct SetupView: View {
             }
             .navigationTitle("Nöah")
             .tint(Color(red: 0.63, green: 0.26, blue: 0.03))
-            .onAppear { refresh() }
+            .onAppear {
+                refresh()
+                resendShares()
+            }
             .onChange(of: phase) { _, next in
                 if next == .active {
                     refresh()
-                    sharedItems = NoahShareInbox.read()
+                    resendShares()
                 } else {
                     speaker.stop(reason: .viewLeft)
                 }
             }
             .onDisappear { speaker.stop(reason: .viewLeft) }
+        }
+    }
+
+    private var inboxKeySection: some View {
+        Section("共有から受け取り箱へ") {
+            if inboxKeySaved {
+                Text("共有メニューでNöahを選ぶと、受け取り箱に入ります。電波が無い時は端末に残し、このアプリを開いた時に送り直します。")
+                    .font(.footnote)
+                Button("このiPhoneから鍵を消す", role: .destructive) {
+                    inboxMessage = NoahInboxKey.remove() ? nil : "鍵を消せませんでした。"
+                    refreshShares()
+                }
+                .frame(minHeight: 44)
+            } else {
+                Text("受け取り箱で作った鍵を入れると、共有メニューから直接入ります。この鍵でできるのは、受け取り箱に入れる事だけです。")
+                    .font(.footnote)
+                SecureField("受け取り箱の鍵", text: $typedInboxKey)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                Button("鍵を入れる") {
+                    let saved = NoahInboxKey.save(typedInboxKey.trimmingCharacters(in: .whitespacesAndNewlines))
+                    if saved { typedInboxKey = "" }
+                    inboxMessage = saved ? nil : "鍵を確認してください。"
+                    refreshShares()
+                }
+                .frame(minHeight: 44)
+            }
+            if let inboxMessage { Text(inboxMessage).foregroundStyle(.secondary) }
+            Link(destination: NoahInboxHandoff.inboxURL) {
+                Label("受け取り箱を開く", systemImage: "tray")
+                    .frame(minHeight: 44)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var sharedItemsSection: some View {
+        if !sharedItems.isEmpty {
+            Section("共有から受けた物") {
+                ForEach(sharedItems) { item in
+                    VStack(alignment: .leading, spacing: 10) {
+                        if let url = URL(string: item.url) {
+                            Link(destination: url) {
+                                VStack(alignment: .leading) {
+                                    Text(item.title)
+                                    Text(item.url).font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                        } else {
+                            Text(item.title)
+                        }
+                        if let text = item.text { Text(text).font(.caption).lineLimit(2) }
+                        if item.imageType != nil { Label("画像つき", systemImage: "photo").font(.caption) }
+                        if let problem = item.problem {
+                            Text(problem).font(.caption).foregroundStyle(.secondary)
+                        }
+                        if inboxKeySaved {
+                            Button("受け取り箱に入れる") { sendShare(item) }
+                                .buttonStyle(.borderless)
+                                .frame(minHeight: 44)
+                                .disabled(sendingShares)
+                        } else if let payload = NoahInboxHandoff.sharePayload(for: item) {
+                            ShareLink(
+                                item: payload,
+                                subject: Text(item.title),
+                                message: Text("Noah の受け取り箱へ")
+                            ) {
+                                Label("Noah に送るショートカットで渡す", systemImage: "square.and.arrow.up")
+                                    .frame(minHeight: 44)
+                            }
+                            Text("ショートカットではリンクだけを渡します。文と画像も入れる時は、上で鍵を入れてください。")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            Text("受け取り箱に入れるには、上で鍵を入れてください。")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func refreshShares() {
+        inboxKeySaved = NoahInboxKey.read() != nil
+        sharedItems = NoahShareInbox.read()
+    }
+
+    private func resendShares() {
+        refreshShares()
+        guard inboxKeySaved, !sendingShares else { return }
+        sendingShares = true
+        Task { @MainActor in
+            await NoahInboxSender.resendWaiting()
+            sendingShares = false
+            refreshShares()
+        }
+    }
+
+    private func sendShare(_ item: NoahShareItem) {
+        guard !sendingShares else { return }
+        guard let key = NoahInboxKey.read() else {
+            refreshShares()
+            return
+        }
+        sendingShares = true
+        Task { @MainActor in
+            _ = await NoahInboxSender.send(item, key: key)
+            sendingShares = false
+            refreshShares()
         }
     }
 

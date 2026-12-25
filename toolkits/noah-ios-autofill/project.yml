@@ -149,6 +149,7 @@ targets:
             NSExtensionActivationRule:
               NSExtensionActivationSupportsWebURLWithMaxCount: 1
               NSExtensionActivationSupportsTextWithMaxCount: 1
+              NSExtensionActivationSupportsImageWithMaxCount: 1
     entitlements:
       path: .generated/Share.entitlements
       properties:

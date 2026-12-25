@@ -104,7 +104,7 @@ export function handTrustCategories(hand: HandName, level: HandLevel): NoahTrust
   return [...NOAH_HAND_TRUST[hand], ...more];
 }
 
-/** 手の台帳を通らずに、外へ出す道。sns.post は、まだコードが無い（作る時に、この名前で出す）。 */
+/** 手の台帳を通らずに、外へ出す道。sns.post は、予約投稿（lib/noah-sns-posts.ts）。 */
 const SNS_TRUST = Object.freeze({ 'sns.post': ['publish'], 'sns.reply': ['send'], 'sns.dm': ['send'] } as const satisfies Record<string, readonly NoahTrustCategory[]>);
 /** 任せ方を読まない道と、その理由。 */
 const TRUST_EXCLUDED = Object.freeze({
