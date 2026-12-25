@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import {
+import { noahInboxDeepText,
   NOAH_INBOX_IMAGE_MAX_BYTES,
   noahInboxImageOk,
   noahInboxKey,
@@ -253,4 +253,13 @@ void test('inbox keys return private HTTP failures for authentication, origin, o
     assert.match(response.headers.get('cache-control'), /no-store/);
     assert.doesNotMatch(await response.text(), /private/);
   }
+});
+
+void test('奥の入口へ渡す文: メモ、無ければ写真の文。元の頁の URL を 1 回だけ付ける。文が無ければ空', () => {
+  const item = { note: '', imageText: '', url: '' };
+  assert.equal(noahInboxDeepText(item), '');
+  assert.equal(noahInboxDeepText({ ...item, url: 'https://example.com/a' }), '', '文が無い項目には出さない');
+  assert.equal(noahInboxDeepText({ ...item, note: ' 少子化対策 ' }), '少子化対策');
+  assert.equal(noahInboxDeepText({ ...item, imageText: '写真の文', url: 'https://example.com/a' }), '写真の文\nhttps://example.com/a');
+  assert.equal(noahInboxDeepText({ ...item, note: '見て https://example.com/a', url: 'https://example.com/a' }), '見て https://example.com/a');
 });

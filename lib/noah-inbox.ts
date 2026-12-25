@@ -102,6 +102,12 @@ function noRawUrl(value: string): string {
   return value.replace(URL_IN_TEXT_ALL, '[リンク]').replace(/\bwww\.[^\s<>"'`]+/giu, '[リンク]');
 }
 
+/** 奥の入口へ渡す文（メモ。無ければ写真から読んだ文）と、元の頁の URL。文が無い項目は空（「奥を見る」を出さない）。 */
+export function noahInboxDeepText(item: Pick<NoahInboxItem, 'note' | 'imageText' | 'url'>): string {
+  const text = item.note?.trim() || item.imageText?.trim() || '';
+  return text && item.url && !text.includes(item.url) ? `${text}\n${item.url}` : text;
+}
+
 /** 選んだ物を Eve/困りごとの入口へ渡す文。元の URL は意図的に含めない。 */
 export function noahInboxText(items: readonly Pick<NoahInboxItem, 'title' | 'note' | 'imageText' | 'host'>[]): string {
   if (items.length > 10) throw new NoahAgentError('一度に選べるのは 10 件までです。');
