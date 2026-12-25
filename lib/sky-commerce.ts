@@ -1,6 +1,6 @@
 import { requestUser } from './request-auth.ts';
 import { skyToolCommissionMinor } from './sky-marketplace-policy.ts';
-import { skyPackageKindOfManifest, skyPackageKindStopMessage, skyPackageKindStopStatus, skyPackageTake } from './sky-package-kind.ts';
+import { skyPackageKindOfManifest, skyPackageKindStopMessage, skyPackageKindStopStatus, skyPackageSaleKind, skyPackageTake, type SkyPackageSaleKind } from './sky-package-kind.ts';
 import { skyCommerceStore, type CommerceOrder, type CommerceStatus } from './sky-commerce-store.ts';
 import { readSkyStripeConfig, skyStripe, type SkyStripeConfig, type StripeAccount, type StripeCheckoutSession, type StripePaymentIntent } from './sky-stripe.ts';
 import { AKIRA_DEMO_ENDPOINT, AKIRA_DEMO_ORIGIN, AKIRA_DEMO_PACKAGE, akiraDemoMcp, akiraDemoSecret } from './sky-akira-demo.ts';
@@ -230,18 +230,30 @@ export function skyCommerce(
     if (next === 'pending' && connectFirst && intent?.status === 'canceled') next = 'failed';
     return store.record(order, next, eventId, intent?.id ?? null, receipt, refundedMinor);
   }
+  /** お金の側の種類（Stripe の道だけ。テスト台帳の道は、率が変わらないので見ない）。 */
+  const saleKind = async (manifestText: string) => skyPackageSaleKind(await skyPackageKindOfManifest(db, manifestText));
   return {
     async offers() {
+      return (await this.offerBoard()).offers;
+    },
+    /** 売り場に出す販売条件。Stripe の道で買えない物（利用者の Agent・決められない物）は、値段を出さずに、番号と種類だけを unsold に分ける。 */
+    async offerBoard() {
+      const unsold: { packageKey: string; saleKind: SkyPackageSaleKind }[] = [];
       const offers = demo ? [await store.offer(demo, mode)].filter(offer => offer?.active && offer.packageKey === demo) : await store.offers(mode);
       const visible = await Promise.all(offers.map(async (offer) => {
         if (!offer) return null;
         const item = await store.package(offer.packageKey);
         if (!item?.installable || item.manifestSha256 !== offer.manifestSha256 ||
             (local && !canConnect(JSON.parse(item.manifest) as SkyToolPackage))) return null;
+        const kind = local ? null : await saleKind(item.manifest);
+        if (kind && kind !== 'tool') {
+          unsold.push({ packageKey: offer.packageKey, saleKind: kind });
+          return null;
+        }
         return { packageKey: offer.packageKey, amountMinor: offer.amountMinor, currency: offer.currency,
-          revision: offer.revision, termsUrl: offer.termsUrl, refundPolicy: offer.refundPolicy };
+          revision: offer.revision, termsUrl: offer.termsUrl, refundPolicy: offer.refundPolicy, ...(kind ? { saleKind: kind } : {}) };
       }));
-      return visible.filter(Boolean);
+      return { offers: visible.filter(Boolean), ...(unsold.length ? { unsold } : {}) };
     },
     async seller(userId: string) {
       const [seller, packages, offers, sales] = await Promise.all([
@@ -249,8 +261,10 @@ export function skyCommerce(
       ]);
       return {
         seller: { connected: Boolean(seller?.accountId), ready: await sellerReady(seller) },
-        packages: packages.map((item) => { const definition = JSON.parse(item.manifest) as SkyToolPackage;
-          return { packageKey: item.packageKey, name: definition.name, installable: Boolean(item.installable) && (!local || canConnect(definition)), pricingModel: definition.pricing.model }; }),
+        packages: await Promise.all(packages.map(async (item) => { const definition = JSON.parse(item.manifest) as SkyToolPackage;
+          return { packageKey: item.packageKey, name: definition.name, installable: Boolean(item.installable) && (!local || canConnect(definition)), pricingModel: definition.pricing.model,
+            // 売る人の画面が販売設定に出す物だけ、お金の側の種類を付ける。
+            ...(!local && item.installable && definition.pricing.model === 'external_contract' ? { saleKind: await saleKind(item.manifest) } : {}) }; })),
         offers, sales: await Promise.all(sales.map((order) => purchaseView(order, true))),
       };
     },
@@ -330,7 +344,14 @@ export function skyCommerce(
           accountId: seller.accountId, offerRevision: offer.revision, termsUrl: offer.termsUrl, refundPolicy: offer.refundPolicy,
           status: 'pending', createdAt: now, updatedAt: now });
         // 決めた率と根拠の控え。この呼び出しが作った注文にだけ書く。書けなくても、注文の結果は変えない（払う額は、注文の行にある）。
-        if (take && order.id === id) await store.noteOrderTake(order.id, take).catch(() => undefined);
+        // 書けなかった事は、黙って捨てずに、控えの中身と一緒に運営の記録に残す（後から足せるように）。
+        if (take && order.id === id) {
+          const kept = order.id;
+          await store.noteOrderTake(kept, take).catch((error: unknown) => {
+            console.error('[sky-commerce] fee_rule_note_failed', { orderId: kept, kind: take.kind, bps: take.bps, basis: take.basis,
+              reason: error instanceof Error ? error.name : 'unknown' });
+          });
+        }
       }
       if (order.status === 'paid') return { owned: true, orderId: order.id };
       if (order.status !== 'pending') throw new SkyPaymentError('この購入は確認中です。購入履歴を確認してください。', 409);
@@ -493,7 +514,7 @@ export async function handleSkyCommerce(request: Request, action: string, db: Da
     if (local && (new URL(request.url).origin !== config.origin ||
       (request.method === 'POST' && request.headers.get('origin') !== config.origin))) throw new Error('ORIGIN');
     if (request.method === 'GET' && action === 'offers')
-      return json({ ...publicConfig, offers: await commerce.offers() });
+      return json({ ...publicConfig, ...await commerce.offerBoard() });
     if (new URL(request.url).origin !== config.origin) throw new Error('ORIGIN');
     // Live commerce uses the existing trusted Sites gateway; do not expose a direct untrusted Worker origin.
     if (config.mode === 'live' && (!new URL(request.url).hostname.endsWith('.chatgpt.site') ||

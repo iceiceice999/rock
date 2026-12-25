@@ -224,3 +224,61 @@ void test('verified marketplace Agents open their existing offer from a pin, whi
   assert.deepEqual(page.find('purchase').map(node => node.props.offer.packageKey), [agent.packageKey]);
   assert.deepEqual(ui.calls.map(call => call.method), ['GET', 'GET']);
 });
+
+void test('fees-2: the market says why a package cannot be bought here, without a price or a buy button', async () => {
+  const { NOAH_SALE_KIND_TEXT } = await import('../lib/noah-fee-text.ts');
+  const manifest = createSkyToolPackageDraft({ name: 'Memo Agent', sourceKind: 'github', sourceUrl: 'https://github.com/example/tool', developerId: 'publisher', developerName: 'Publisher', license: 'MIT' });
+  const item = { packageKey: `${manifest.id}@${manifest.version}`, status: 'verified', installable: true, manifest };
+  for (const saleKind of ['agent', 'unknown']) {
+    const ui = screen({
+      navigator: { userAgent: 'Macintosh', maxTouchPoints: 0 },
+      modules: {
+        '@/lib/catalog': { catalog: [] }, '@/lib/noah-agent-package-view': packageView,
+        '@/lib/sky-citation-agent': { SKY_CITATION_AGENT_ID },
+        '@/lib/sky-tool-compatibility': compatibility, '@/lib/sky-tool-ui': {},
+        '@/lib/use-sky-tool-context': { useSkyToolContext: () => ({}) },
+        '@/lib/sky-ai-marketplace': { skyAiMarketplaceEntries: [] },
+        '@/lib/rockstar-service-package-access': { includedRockstarServicePackageKeys: () => new Set() },
+        '@/components/sky-tool-card': { default: () => null }, '@/components/sky-tool-overview': { default: () => null },
+        '@/components/workspace-shell': { default: 'main' },
+        '@/components/ui/dialog': { Dialog: ({ open, children }) => open ? children : null, DialogTitle: 'h2', DialogDescription: 'p', DialogContent: 'dialog' },
+        '@/components/sky-commerce': {
+          CommerceNavigation: () => null, MarketplacePurchase: 'purchase', commerceAmount: () => '300円',
+          usePublicCommerceOffers: () => ({ data: { configured: true, mode: 'test', offers: [], unsold: [{ packageKey: item.packageKey, saleKind }] } }),
+        },
+      },
+      fetch: async ({ url }) => url.startsWith('/api/sky/tool-registry') ? { body: { packages: [item] } } : { status: 401 },
+    });
+    const page = ui.mount('components/sky-marketplace.tsx', { initialPackageKey: item.packageKey, detailsOnly: true });
+    await page.flush();
+    await page.click('利用条件を見る');
+    assert.equal(page.find('purchase').length, 0);
+    assert.ok(page.text().includes(NOAH_SALE_KIND_TEXT.buyer[saleKind]), page.text());
+    assert.doesNotMatch(page.text(), /300円|Noahでの販売設定はありません/u);
+  }
+});
+
+void test('fees-2: the seller form shows the kind; it cannot start a sale of an Agent or an undecided package, and can still stop one', async () => {
+  const { NOAH_SALE_KIND_TEXT } = await import('../lib/noah-fee-text.ts');
+  const offer = { packageKey: 'x@1', revision: 1, amountMinor: 1_000, currency: 'jpy', active: 1, termsUrl: 'https://seller.example/terms', refundPolicy: '返金は提供者へ。' };
+  for (const saleKind of ['tool', 'agent', 'unknown']) {
+    const ui = screen({
+      modules: {
+        '@/components/workspace-shell': { default: 'main' }, '@/components/esim-purchase-setup': { EsimPurchaseSetup: () => null },
+        '@/components/ui/dialog': { Dialog: () => null, DialogTitle: 'h2', DialogDescription: 'p', DialogContent: 'dialog' },
+        '@/components/noah-akira-money': { AkiraReceipt: () => null, useAkiraStatus: () => null },
+        '@/lib/sky-marketplace-policy': { skyToolCommissionMinor: (amount) => amount / 10 },
+        '@/lib/noah-management-routes': { noahManagementHref: () => '/' },
+      },
+      fetch: async () => ({ body: { offer: { ...offer, revision: 2 } } }),
+    });
+    const page = ui.mount('components/sky-commerce.tsx#OfferEditor', { item: { packageKey: 'x@1', name: 'X', installable: true, pricingModel: 'external_contract', saleKind }, offer, ready: true, onSave: async () => undefined });
+    await page.flush();
+    assert.ok(page.text().includes(NOAH_SALE_KIND_TEXT.seller[saleKind]), page.text());
+    const save = () => page.find('button').find((node) => node.props.type === 'submit');
+    assert.equal(/Noah手数料 10%/u.test(page.text()), saleKind === 'tool');
+    assert.equal(save().props.disabled, saleKind !== 'tool');
+    await page.change(page.find('input').find((node) => node.props.type === 'checkbox'), false);
+    assert.equal(save().props.disabled, false, '止める保存は、いつでもできる');
+  }
+});

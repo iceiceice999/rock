@@ -12,12 +12,14 @@
  *   名義の売り買いで包みの持ち主が替わっても、登録の行は元の人のまま残るので、ここでは持ち主を比べない。
  *   登録を消した後（deleted_at）も、行は残るので読める。
  *
- * 見ない物: 出品者が書けるタグ・分類（fund.tags・fund.categories）・名前・説明・値段。
- * これらを書き替えても、答えは変わらない。
+ * 見ない物: 出品者が書ける名前・説明・値段。これらを書き替えても、答えは変わらない。
+ * 出品者が書けるタグ・分類（fund.tags・fund.categories）は、「止める」方にだけ使う: 出品者が自分で Agent と分類したのに、
+ * Noah の登録の記録が無い包みは、10% とも 0% とも決めずに止める。書いても、率は下がらない（売れなくなるだけ）。
  *
- * 答えは 3 つ。agent（Noah の記録で確かめた）・tool（Noah の Agent の記録が無い）・unknown（読めない。理由つき）。
+ * 答えは 3 つ。agent（Noah の記録で確かめた）・tool（Agent の記録も、Agent という分類も無い）・unknown（決められない。理由つき）。
  * unknown の時、呼ぶ側は、率を決めずに止めて、理由を出す。
  */
+import { labelsNoahAgent } from './noah-agent-package-view.ts';
 import { USAGE_TAKE_BPS } from './noah-fee-policy.ts';
 import { SKY_TOOL_COMMISSION_BPS } from './sky-marketplace-policy.ts';
 
@@ -30,7 +32,8 @@ export type SkyPackageKindReason =
   | 'manifest_unreadable'
   | 'noah_record_unreadable'
   | 'noah_record_mismatch'
-  | 'noah_id_without_record';
+  | 'noah_id_without_record'
+  | 'agent_label_without_record';
 export type SkyPackageKindKnown = { kind: SkyPackageKind; basis: SkyPackageKindBasis };
 export type SkyPackageKindAnswer = SkyPackageKindKnown | { kind: null; reason: SkyPackageKindReason };
 
@@ -48,6 +51,7 @@ const REASON_TEXT: Record<SkyPackageKindReason, string> = {
   noah_record_unreadable: 'Noahの登録の記録を、今は読めません',
   noah_record_mismatch: '配布の固定版が、Noahの登録の記録と合いません',
   noah_id_without_record: 'Noahの公開のIDですが、配布の固定版の記録がありません',
+  agent_label_without_record: '分類かタグがAgentですが、Noahの登録の記録がありません。先に、AgentをNoahに登録してください',
 };
 
 /** 種類ごとの、会社の取り分（1 万分率）。Agent は lib/noah-fee-policy.ts の 0%。Tool は lib/sky-marketplace-policy.ts の 10%。 */
@@ -69,7 +73,13 @@ export function skyPackageKindStopStatus(reason: SkyPackageKindReason): 409 | 50
   return reason === 'noah_record_unreadable' ? 503 : 409;
 }
 
-type StoredManifest = { id?: unknown; source?: { artifact?: unknown } | null };
+/** 画面に出す、お金の側の種類。tool = 10%、agent = 利用者の Agent、unknown = 決められない。 */
+export type SkyPackageSaleKind = SkyPackageKind | 'unknown';
+export const skyPackageSaleKind = (answer: SkyPackageKindAnswer): SkyPackageSaleKind => answer.kind ?? 'unknown';
+
+type StoredManifest = { id?: unknown; source?: { artifact?: unknown } | null; fund?: { categories?: unknown; tags?: unknown } | null };
+const strings = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
 type StoredArtifact = { schema?: unknown; uploadId?: unknown; uploadManifestSha256?: unknown; sha256?: unknown };
 
 /**
@@ -92,7 +102,10 @@ export async function skyPackageKindOfManifest(db: Database, manifestText: strin
   if (artifact === undefined) {
     // Noah の公開の画面の ID なのに、Noah が作った固定版が無い。Agent とも Tool とも言えないので、止める。
     if (typeof manifest.id === 'string' && NOAH_PUBLICATION_ID.test(manifest.id)) return { kind: null, reason: 'noah_id_without_record' };
-    // Noah の Agent の記録が無い包みは、今までどおり Tool（10%）。出品者が何を書いても、ここから 0% にはならない。
+    // 出品者が、自分で Agent と分類しているのに、Noah の登録の記録が無い。10% にせず、率を決めずに止める（R-noah-fees-01）。
+    if (labelsNoahAgent({ categories: strings(manifest.fund?.categories), tags: strings(manifest.fund?.tags) }))
+      return { kind: null, reason: 'agent_label_without_record' };
+    // Agent の記録も分類も無い包みは、今までどおり Tool（10%）。出品者が何を書いても、ここから 0% にはならない。
     return { kind: 'tool', basis: 'no_noah_record' };
   }
   if (!artifact || typeof artifact !== 'object' || Array.isArray(artifact) || artifact.schema !== 'noah-source/1' ||

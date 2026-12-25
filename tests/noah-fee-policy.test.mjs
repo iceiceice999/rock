@@ -249,7 +249,7 @@ void test('fees-2: the Tool rate has a Tool name, the Noah settlement reads neit
 void test('fees-2: the rate by kind comes from the two policies, and the screen text states the three decided numbers without reading as 0% for everything', async () => {
   const { skyPackageTake, skyPackageTakeBps } = await import('../lib/sky-package-kind.ts');
   const { SKY_TOOL_COMMISSION_BPS } = await import('../lib/sky-marketplace-policy.ts');
-  const { NOAH_FEE_RULE_TEXT, NOAH_STRIPE_TOOL_ONLY_TEXT } = await import('../lib/noah-fee-text.ts');
+  const { NOAH_FEE_RULE_TEXT, NOAH_LEDGER_FEE_BADGE, NOAH_SALE_KIND_TEXT, NOAH_STRIPE_TOOL_ONLY_TEXT } = await import('../lib/noah-fee-text.ts');
   const { NOAH_HELP_MESSAGES } = await import('../lib/noah-i18n-help.ts');
   assert.deepEqual([skyPackageTakeBps('agent'), skyPackageTakeBps('tool')], [USAGE_TAKE_BPS, SKY_TOOL_COMMISSION_BPS]);
   assert.deepEqual(skyPackageTake({ kind: 'agent', basis: 'noah_public_record' }), { kind: 'agent', basis: 'noah_public_record', bps: 0 });
@@ -263,6 +263,16 @@ void test('fees-2: the rate by kind comes from the two policies, and the screen 
     assert.equal(translations.length, 5);
     for (const line of translations) assert.ok(line.trim().length > 20);
   }
+  // テスト台帳の札は、0% が何の率かを、どの言葉でも言う。種類の文は、6 つの言葉がそろい、Tool の文だけが 10% を言う。
+  for (const line of [NOAH_LEDGER_FEE_BADGE, ...NOAH_HELP_MESSAGES[NOAH_LEDGER_FEE_BADGE]]) assert.match(line, /(?=.*Agent)(?=.*0\s?%)/u);
+  for (const side of Object.values(NOAH_SALE_KIND_TEXT)) for (const [kind, text] of Object.entries(side)) {
+    assert.equal(NOAH_HELP_MESSAGES[text].length, 5);
+    for (const line of [text, ...NOAH_HELP_MESSAGES[text]]) {
+      assert.equal(/10\s?%/u.test(line), kind === 'tool', line);
+      assert.doesNotMatch(line, /(?<!\d)0\s?%/u);
+    }
+  }
+  assert.doesNotMatch(read('components/sky-commerce.tsx'), /feeBadge\}>\{sandbox \? '手数料 0%'/u);
   // 5 つの言葉の訳にも、3 つの数字が全部ある。
   for (const line of NOAH_HELP_MESSAGES[NOAH_FEE_RULE_TEXT]) for (const number of ['0', '16', '10']) assert.match(line, new RegExp(`(?<!\\d)${number}\\s?%`, 'u'), line);
   // 画面は、この文を使う。「何を売っても 0%」「すべて 0%」と読める文は無い。

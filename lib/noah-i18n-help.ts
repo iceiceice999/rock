@@ -1,4 +1,4 @@
-import { NOAH_FEE_RULE_TEXT, NOAH_STRIPE_TOOL_ONLY_TEXT } from './noah-fee-text.ts';
+import { NOAH_FEE_RULE_TEXT, NOAH_LEDGER_FEE_BADGE, NOAH_SALE_KIND_TEXT, NOAH_STRIPE_TOOL_ONLY_TEXT } from './noah-fee-text.ts';
 
 /** 使い方の頁（/noah/help）。en / zh-CN / ko / es / ar の順。 */
 export const NOAH_HELP_MESSAGES: Record<string, readonly [string, string, string, string, string]> = {
@@ -16,6 +16,51 @@ export const NOAH_HELP_MESSAGES: Record<string, readonly [string, string, string
     '이 결제(Stripe)로 판매할 수 있는 것은 Agent가 아닌 Tool뿐입니다. 직접 만든 Agent의 일회성 구매는 여기에서 다루지 않습니다.',
     'Con este método de pago (Stripe) solo puedes vender un Tool que no sea un Agent. La compra única de un Agent creado por ti no se gestiona aquí.',
     'بهذه الطريقة للدفع (Stripe) يمكنك بيع Tool ليس Agent فقط. أما الشراء لمرة واحدة لـ Agent صنعته بنفسك فلا يُعالج هنا.',
+  ],
+  [NOAH_LEDGER_FEE_BADGE]: [
+    '0% fee on one-time Agent purchases', 'Agent 买断的手续费 0%', 'Agent 일회성 구매 수수료 0%', 'Comisión del 0 % en la compra única de Agents', 'عمولة 0% على الشراء لمرة واحدة لـ Agent',
+  ],
+  [NOAH_SALE_KIND_TEXT.seller.tool]: [
+    'This package is treated as a Tool that is not an Agent. The fee is 10%.',
+    '此 Package 按不是 Agent 的 Tool 处理。手续费为 10%。',
+    '이 Package는 Agent가 아닌 Tool로 취급합니다. 수수료는 10%입니다.',
+    'Este paquete se trata como un Tool que no es un Agent. La comisión es del 10 %.',
+    'تُعامَل هذه الحزمة على أنها Tool وليست Agent. العمولة 10%.',
+  ],
+  [NOAH_SALE_KIND_TEXT.seller.agent]: [
+    'This package is an Agent made by a user. It cannot be sold with this payment method (Stripe).',
+    '此 Package 是用户制作的 Agent。无法通过此支付方式（Stripe）销售。',
+    '이 Package는 이용자가 만든 Agent입니다. 이 결제(Stripe)로는 판매할 수 없습니다.',
+    'Este paquete es un Agent creado por un usuario. No se puede vender con este método de pago (Stripe).',
+    'هذه الحزمة Agent صنعه أحد المستخدمين. لا يمكن بيعها بهذه الطريقة للدفع (Stripe).',
+  ],
+  [NOAH_SALE_KIND_TEXT.seller.unknown]: [
+    'We cannot decide whether this package is an Agent or a Tool, so it cannot be sold with this payment method (Stripe). Register an Agent in Noah first.',
+    '无法判断此 Package 是 Agent 还是 Tool，因此无法通过此支付方式（Stripe）销售。如果是 Agent，请先在 Noah 中登记。',
+    '이 Package가 Agent인지 Tool인지 정할 수 없어 이 결제(Stripe)로는 판매할 수 없습니다. Agent는 먼저 Noah에 등록해 주세요.',
+    'No podemos decidir si este paquete es un Agent o un Tool, así que no se puede vender con este método de pago (Stripe). Si es un Agent, regístralo primero en Noah.',
+    'لا يمكننا تحديد ما إذا كانت هذه الحزمة Agent أم Tool، لذلك لا يمكن بيعها بهذه الطريقة للدفع (Stripe). سجّل Agent في Noah أولًا.',
+  ],
+  [NOAH_SALE_KIND_TEXT.buyer.tool]: [
+    'This is a Tool that is not an Agent. The Noah fee is 10% and is included in the price.',
+    '这是不是 Agent 的 Tool。Noah 手续费为 10%，已包含在价格中。',
+    'Agent가 아닌 Tool입니다. Noah 수수료는 10%이며 가격에 포함됩니다.',
+    'Es un Tool que no es un Agent. La comisión de Noah es del 10 % y está incluida en el precio.',
+    'هذه Tool وليست Agent. عمولة Noah هي 10% ومشمولة في السعر.',
+  ],
+  [NOAH_SALE_KIND_TEXT.buyer.agent]: [
+    'This is an Agent made by a user. It cannot be bought with this payment method (Stripe).',
+    '这是用户制作的 Agent。无法通过此支付方式（Stripe）购买。',
+    '이용자가 만든 Agent입니다. 이 결제(Stripe)로는 구매할 수 없습니다.',
+    'Es un Agent creado por un usuario. No se puede comprar con este método de pago (Stripe).',
+    'هذا Agent صنعه أحد المستخدمين. لا يمكن شراؤه بهذه الطريقة للدفع (Stripe).',
+  ],
+  [NOAH_SALE_KIND_TEXT.buyer.unknown]: [
+    'We cannot decide whether this is an Agent or a Tool, so it cannot be bought with this payment method (Stripe).',
+    '无法判断这是 Agent 还是 Tool，因此无法通过此支付方式（Stripe）购买。',
+    'Agent인지 Tool인지 정할 수 없어 이 결제(Stripe)로는 구매할 수 없습니다.',
+    'No podemos decidir si es un Agent o un Tool, así que no se puede comprar con este método de pago (Stripe).',
+    'لا يمكننا تحديد ما إذا كان هذا Agent أم Tool، لذلك لا يمكن شراؤه بهذه الطريقة للدفع (Stripe).',
   ],
   // 専用 Linux の、集金を保留している請求書（components/sky-linux-service.tsx。W-noah-fees-2 の条件 2）。
   '集金を保留中': ['Collection on hold', '收款已暂缓', '청구 보류 중', 'Cobro en espera', 'التحصيل معلّق'],

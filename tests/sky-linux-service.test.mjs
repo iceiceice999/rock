@@ -1301,9 +1301,9 @@ void test('fees-2 (saved path): the store reads the kind from the Noah record, n
   const stored = (f) => JSON.parse(f.db.sqlite.prepare('SELECT manifest FROM sky_tool_packages WHERE package_key=?').get(f.listing.packageKey).manifest);
   const rewrite = (f, mutate) => { const manifest = stored(f); mutate(manifest);
     f.db.sqlite.prepare('UPDATE sky_tool_packages SET manifest=? WHERE package_key=?').run(JSON.stringify(manifest), f.listing.packageKey); };
-  await t.test('a Tool stays a Tool at 10% whatever tags, categories, name or summary say', async (child) => {
+  await t.test('a Tool stays a Tool at 10% whatever name, summary or other tags say', async (child) => {
     const f = await runtimeAuthorityFixture(child);
-    rewrite(f, (m) => { m.fund = { categories: ['agent', 'エージェント'], tags: ['agent', 'Agent', 'エージェント'] }; m.name = 'Agent'; m.summary = 'This is an agent'; });
+    rewrite(f, (m) => { m.fund = { categories: ['agent-tools'], tags: ['free', '0%'] }; m.name = 'Agent'; m.summary = 'This is an agent'; });
     const saved = await f.store.command('buyer', 0, f.command, f.stamp);
     assert.deepEqual(saved.payload.jobs[0].take, { kind: 'tool', basis: 'no_noah_record', bps: 1_000 });
   });
@@ -1324,6 +1324,7 @@ void test('fees-2 (saved path): the store reads the kind from the Noah record, n
   for (const [name, arrange, reason] of [
     ['a pinned source that the Noah registration does not confirm', (f) => { noahUploads(f.db); rewrite(f, (m) => { m.source.artifact = feeArtifact(randomUUID()); }); }, /Noahの登録の記録と合いません/u],
     ['the Noah registration table cannot be read', (f) => rewrite(f, (m) => { m.source.artifact = feeArtifact(randomUUID()); }), /今は読めません/u],
+    ['the seller labels the package as an Agent but there is no Noah record', (f) => rewrite(f, (m) => { m.fund = { categories: ['agent', 'エージェント'], tags: ['agent', 'Agent', 'エージェント'] }; }), /先に、AgentをNoahに登録してください/u],
     ['a Noah publication id without a pinned source', (f) => rewrite(f, (m) => { m.id = `dev.noah-0123456789abcdef.agent-${randomUUID()}`; }), /配布の固定版の記録がありません/u],
   ]) await t.test('no rate is decided: ' + String(name), async (child) => {
     const f = await runtimeAuthorityFixture(child);

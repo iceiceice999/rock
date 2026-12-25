@@ -1034,12 +1034,31 @@ const feeCounts = (f) => ({
 const feeOffer = (saved, extra = {}) => ({ expectedRevision: 0, packageKey: saved.packageKey, amountMinor: 10_000, currency: 'jpy', active: true,
   termsUrl: 'https://seller.example/terms', refundPolicy: '返金は提供者へ。', ...extra });
 
-void test('fees-2: seller-written tags, categories, name and price never change the rate; a Tool stays at 10% and the order keeps the decided rate', async (t) => {
+void test('fees-2: nothing the seller writes lowers the rate; a Tool stays at 10%, and a package the seller labels as an Agent without a Noah record gets no rate and is not sold', async (t) => {
   const f = await setup(t);
   await f.sell();
   const plain = f.order((await f.checkout()).data.orderId);
-  // 1 回目の実装は、ここで 0% になった（出品者がタグを 1 つ書くだけ）。
-  const tagged = await feePackage(f, { name: 'agent-tagged-tool', tags: ['agent', 'エージェント', 'Agent'], categories: ['agent', 'エージェント'] });
+  // 出品者が、自分で Agent と分類した包みで、Noah の登録の記録が無い物。10% にも 0% にもせず、率を決めずに止める。
+  // （1 回目の実装は、ここで 0% になった。2 回目は 10% になった。）
+  let n = 0;
+  for (const label of [{ tags: ['agent'] }, { tags: ['道具', ' エージェント '] }, { categories: ['Agent'] }, { tags: ['agent', 'エージェント', 'Agent'], categories: ['agent', 'エージェント'] }]) {
+    const labelled = await feePackage(f, { name: `agent-labelled-${String(n += 1)}`, ...label });
+    const start = await f.call('offers', feeOffer(labelled), { user: 'seller' });
+    assert.equal(start.status, 403, JSON.stringify(start.data));
+    assert.match(start.data.error, KIND_UNREADABLE);
+    assert.match(start.data.error, /先に、AgentをNoahに登録してください/u);
+    oldOffer(f, labelled);
+    const counts = feeCounts(f);
+    const refused = await f.call('checkout', { packageKey: labelled.packageKey, offerRevision: 1 });
+    assert.equal(refused.status, 409, JSON.stringify(refused.data));
+    assert.match(refused.data.error, KIND_UNREADABLE);
+    assert.deepEqual(feeCounts(f), counts);
+    // 止める保存は通る。
+    assert.equal((await f.call('offers', feeOffer(labelled, { active: false, expectedRevision: 1 }), { user: 'seller' })).status, 200);
+  }
+  assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM sky_commerce_orders WHERE commission_minor = 0').first().n, 0, '分類を書いて、率が下がった注文は 0');
+  // 名前や、Agent そのものではない分類（agent-tools など）は、何を書いても Tool の 10% のまま。
+  const tagged = await feePackage(f, { name: 'Agent', tags: ['agent-tools', 'free', '0%'], categories: ['Agent向けの道具'] });
   assert.equal((await f.call('offers', feeOffer(tagged), { user: 'seller' })).status, 200);
   const bought = await f.call('checkout', { packageKey: tagged.packageKey, offerRevision: 1 });
   assert.equal(bought.status, 200, JSON.stringify(bought.data));
@@ -1186,4 +1205,37 @@ void test('fees-2: with payments unconfigured, the existing answers are byte-for
   assert.deepEqual(await send('checkout', 'POST', { packageKey: f.saved.packageKey, offerRevision: 1 }), [503, refused]);
   assert.deepEqual(await send('offers', 'POST', f.offerInput), [503, refused]);
   assert.deepEqual(f.stripe.calls, []);
+});
+
+void test('fees-2: the market does not show a price for what this payment cannot sell; the seller screen data and the market say which kind each package is', async (t) => {
+  const f = await setup(t);
+  await f.sell();
+  const agent = await feePackage(f, { name: 'listed-user-agent', artifact: noahUpload(f).artifact });
+  const labelled = await feePackage(f, { name: 'listed-labelled', tags: ['agent'] });
+  for (const saved of [agent, labelled]) oldOffer(f, saved);
+  const board = (await f.call('offers', {}, { user: null, method: 'GET' })).data;
+  assert.deepEqual(board.offers.map((offer) => [offer.packageKey, offer.saleKind]), [[f.saved.packageKey, 'tool']]);
+  assert.deepEqual(board.unsold.sort((a, b) => a.saleKind.localeCompare(b.saleKind)),
+    [{ packageKey: agent.packageKey, saleKind: 'agent' }, { packageKey: labelled.packageKey, saleKind: 'unknown' }], '値段も販売条件も入れない');
+  const packages = (await f.call('seller', {}, { user: 'seller', method: 'GET' })).data.packages;
+  assert.deepEqual(Object.fromEntries(packages.map((item) => [item.packageKey, item.saleKind])),
+    { [f.saved.packageKey]: 'tool', [agent.packageKey]: 'agent', [labelled.packageKey]: 'unknown' });
+  // 買えない物が無い時は、返事に unsold の欄を足さない。
+  f.db.prepare('UPDATE sky_commerce_offers SET active = 0 WHERE package_key <> ?').bind(f.saved.packageKey).run();
+  assert.equal('unsold' in (await f.call('offers', {}, { user: null, method: 'GET' })).data, false);
+});
+
+void test('fees-2: when the note of the decided rate cannot be written, the order goes on at the same amount and the failure is left in the operator log', async (t) => {
+  const f = await setup(t);
+  await f.sell();
+  f.db.sqlite.exec("CREATE TRIGGER fee_note_fails BEFORE INSERT ON sky_commerce_events WHEN NEW.id LIKE 'fee-rule:%' BEGIN SELECT RAISE(ABORT, 'no note'); END");
+  const logged = t.mock.method(console, 'error', () => undefined);
+  const bought = await f.checkout();
+  assert.equal(bought.status, 200, JSON.stringify(bought.data));
+  assert.equal(f.order(bought.data.orderId).commission_minor, 1_000);
+  const notes = logged.mock.calls.filter((call) => call.arguments[0] === '[sky-commerce] fee_rule_note_failed');
+  assert.equal(notes.length, 1);
+  const { reason, ...note } = notes[0].arguments[1];
+  assert.deepEqual(note, { orderId: bought.data.orderId, kind: 'tool', bps: 1_000, basis: 'no_noah_record' });
+  assert.equal(typeof reason, 'string');
 });
