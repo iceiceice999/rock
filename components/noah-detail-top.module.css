@@ -142,6 +142,9 @@
 
 /* 狭いカード用（送っていくカード・モデルを選ぶ画面。components/noah-detail-delivery.tsx の compact）。「届く物」と「届く先」を 1 行ずつ。押す所は置かない。 */
 .deliveryCompact { margin-block: 0 8px; padding: 0; border-radius: 0; background: transparent; font-size: .875rem; line-height: 1.5; }
+/* 1 行で切る長い文が、外側の幅を押し広げないようにする（外側が、幅の決まりの無い grid でも、カードは画面の幅のまま）。
+   contain: inline-size が、中の文の長さを、外の幅の計算から外す。ほかの 3 つは、それを知らない古いブラウザーのための控え。 */
+.deliveryCompact { contain: inline-size; min-width: 0; max-width: 100%; overflow: hidden; }
 .deliveryCompact dl > div { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .deliveryCompact dl > div + div { border-top: 0; margin-top: 2px; padding-top: 0; }
 .deliveryCompact dt { flex: none; font-size: .8125rem; }
