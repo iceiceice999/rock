@@ -4,8 +4,8 @@ import json
 import os
 from pathlib import Path
 import re
-import subprocess
 import tempfile
+import watch as steps
 
 STATE = "last-result.json"
 RESUME = re.compile(r"続き(?:から|を直|に足)")
@@ -60,15 +60,16 @@ def resume(request, previous, folder):
         raise Refused("前の成果が見つかりません。") from None
 
 
-def follow(request, previous, api_port, utterance):
+def follow(request, previous, api_port, utterance, watch=None):
     """Ask continue.mjs whether this request edits the last result. A new Agent version is saved there."""
     if not isinstance(previous, dict):
         return {"task": "none", "edits": 0}
     last = {key: previous[key] for key in ("kind", "id", "edits", "request")}
-    result = subprocess.run(["node", "--experimental-strip-types", str(Path(__file__).with_name("continue.mjs"))],
-                            input=json.dumps(dict(request=request, previous=last, port=api_port, utterance=utterance, confirm=True)),
-                            text=True, capture_output=True, timeout=155, check=True)
-    step = json.loads(result.stdout)
+    return refusal(steps.run(["node", "--experimental-strip-types", str(Path(__file__).with_name("continue.mjs"))],
+                             dict(request=request, previous=last, port=api_port, utterance=utterance, confirm=True), watch))
+
+
+def refusal(step):
     if step["task"] == "refused":
         raise Refused(step["message"])
     return step

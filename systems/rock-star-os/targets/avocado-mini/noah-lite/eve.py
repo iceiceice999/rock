@@ -14,6 +14,7 @@ from focus import build_focus
 import approvals
 import resident
 import last_result
+import watch as steps
 from speech import outcome, speak
 import wave
 
@@ -40,9 +41,9 @@ def transcribe(pcm):
         return text
 
 
-def generate(request, previous, folder, api_port=None, utterance=None):
+def generate(request, previous, folder, api_port=None, utterance=None, watch=None):
     previous = last_result.resume(request, previous, folder)
-    step = last_result.follow(request, previous, api_port, utterance)
+    step = last_result.follow(request, previous, api_port, utterance, watch)
     if step["task"] == "agent":
         made = dict(kind="agent", id=step["id"], edits=step["edits"], request=request)
         last_result.remember(folder, made)
@@ -50,11 +51,10 @@ def generate(request, previous, folder, api_port=None, utterance=None):
     focus = build_focus(request, previous, folder)
     if focus:
         return focus
-    result = subprocess.run(["node", "--experimental-strip-types", str(Path(__file__).with_name("eve-code.mjs"))],
-                            input=json.dumps(dict(request=request, previous=last_result.html(previous, step["edits"]),
-                                                  apiPort=api_port, utterance=utterance)),
-                            text=True, capture_output=True, timeout=155, check=True)
-    data = json.loads(result.stdout)
+    data = last_result.refusal(steps.run(
+        ["node", "--experimental-strip-types", str(Path(__file__).with_name("eve-code.mjs"))],
+        dict(request=request, previous=last_result.html(previous, step["edits"]), apiPort=api_port, utterance=utterance),
+        watch))
     kind, content = data["task"], data["content"]
     print("Eve selected", kind, data["model"], flush=True)
     if kind == "agent":
@@ -82,12 +82,15 @@ def generate(request, previous, folder, api_port=None, utterance=None):
     if kind == "code":
         previous = dict(kind="code", id=name, edits=step["edits"], request=request, content=content)
         last_result.remember(folder, previous)
+        if data.get("left"):
+            # Kept, but not finished: the remaining condition and the reason are shown and spoken.
+            return dict(previous, left=data["left"]), data["left"]
     return previous, outcome(kind, request, content)
 
 
 def session(port, pool, server=None, assistant=None, api_port=None):
     expires = 0
-    pcm = pending = task = None
+    pcm = pending = task = watch = None
     previous = ""
     last_ping = ready = last_pull = 0
     utterance = None
@@ -99,6 +102,10 @@ def session(port, pool, server=None, assistant=None, api_port=None):
             last_ping = now
         if server and not task and pcm is None and not pending and not busy:
             approvals.poll(server, port, now-ready < 4)
+        if watch and task:
+            text = watch.latest()
+            if text:
+                port.write(("EVE TRY "+text+"\n").encode())
         if task and task.done():
             try:
                 if pending:
@@ -109,7 +116,8 @@ def session(port, pool, server=None, assistant=None, api_port=None):
                         send_image(port, result)
                     else:
                         previous = result
-                        port.write(b"EVE SAVED\n")
+                        left = result.get("left") if isinstance(result, dict) else None
+                        port.write(("EVE SAVED "+left+"\n").encode() if left else b"EVE SAVED\n")
                     pending = None
                     try:
                         speak(port, spoken)
@@ -122,6 +130,10 @@ def session(port, pool, server=None, assistant=None, api_port=None):
                         pending = assistant.confirm(pending)
                         expires = time.monotonic() + 60
                     port.write(("EVE ASK "+pending+"\n").encode())
+            except steps.Stopped:
+                print("Stopped by the owner", flush=True)
+                pending = None
+                port.write(b"EVE FAIL\n")
             except (OSError, ValueError, subprocess.SubprocessError) as exc:
                 print("Eve failed:", type(exc).__name__, flush=True)
                 if assistant and type(exc) is ValueError:
@@ -136,7 +148,7 @@ def session(port, pool, server=None, assistant=None, api_port=None):
                         speak(port, str(exc))
                     except (OSError, ValueError, subprocess.SubprocessError):
                         print("Speech unavailable", flush=True)
-            task = None
+            task = watch = None
         line = port.read_until(b"\n", 192).strip()
         if line.startswith(b"EVE READY "):
             if not ready:
@@ -166,6 +178,8 @@ def session(port, pool, server=None, assistant=None, api_port=None):
                 raise SerialException("Incomplete PCM")
             if pcm is not None and len(pcm) < 320000:
                 pcm.extend(block)
+        elif line == b"EVE STOP" and watch:
+            watch.stop.set()
         elif line == b"EVE CANCEL" and (not assistant or not task):
             pcm = pending = None
         elif line == b"EVE END" and pcm is not None and not task:
@@ -181,7 +195,8 @@ def session(port, pool, server=None, assistant=None, api_port=None):
             if assistant:
                 task = pool.submit(assistant.generate, pending, previous, ROOT)
             else:
-                task = pool.submit(generate, pending, previous, ROOT, api_port, utterance)
+                watch = steps.Watch()
+                task = pool.submit(generate, pending, previous, ROOT, api_port, utterance, watch)
 
 
 def main():

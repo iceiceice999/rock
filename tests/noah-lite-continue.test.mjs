@@ -13,13 +13,15 @@ import { createNoahPersonalAgentsApi, PERSONAL_AGENT_CAP, personalAgents } from 
 import { noahModel } from '../lib/noah-model-catalog.mjs';
 import { ownerScopeFor } from '../lib/owner-intent.ts';
 import { fixture } from './fixtures/noah/intake.mjs';
-import { EDIT_LIMIT, follow, nextVersionName, reviseDesign } from '../systems/rock-star-os/targets/avocado-mini/noah-lite/continue.mjs';
+import { follow, nextVersionName, reviseDesign } from '../systems/rock-star-os/targets/avocado-mini/noah-lite/continue.mjs';
+import { makePage } from '../systems/rock-star-os/targets/avocado-mini/noah-lite/page.mjs';
+import { decideCriteria, judgeDraft, TRY_LIMIT } from '../systems/rock-star-os/targets/avocado-mini/noah-lite/until-met.mjs';
 
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const owner = 'owner-a', port = 8123, origin = 'http://127.0.0.1:' + port, model = 'qwen2.5:1.5b';
 const plan = { name: '文章を整える', summary: '文章を整える', input: '本人の文章', outcome: '整えた文章', acceptance: '事実を変えない', steps: [{ role: '整える', output: '整えた文章' }] };
 const deviceBuild = { source: 'device', model, digest: noahModel(model).digest, instructions: '本人が渡した文章を整える。' };
-const quick = { pauses: [1, 1] };
+const quick = { pauses: [1, 1], decide: async () => ['短い', '事実を変えない'], judge: async () => [] };
 
 async function world(t, intercept = async (_, next) => next()) {
   const f = fixture(t), ownerScope = await ownerScopeFor(owner), calls = [];
@@ -66,16 +68,16 @@ void test('three edits add three versions and leave every earlier version unchan
   assert.deepEqual([...new Set(w.calls)].sort((a, b) => (a < b ? -1 : 1)), ['GET /api/noah/personal-agents', 'POST /__noah/models/build-agent', 'POST /api/noah/personal-agents']);
 });
 
-void test('ten edits add ten versions and the eleventh adds none', async t => {
+// 後の版: 10 回の上限は、1 つの成果を自分で直して試す回数。本人が頼んだ直しの回数は止めない。
+void test('eleven spoken edits add eleven versions, each with its own tries', async t => {
   const w = await world(t);
   let last = { id: id(1), edits: 0 };
-  for (let n = 2; n <= EDIT_LIMIT + 1; n++) {
+  for (let n = 2; n <= 12; n++) {
     last = await w.ask(n, last);
     assert.equal(last.task, 'agent', String(n));
   }
-  assert.equal(last.edits, EDIT_LIMIT);
-  assert.equal((await w.ask(EDIT_LIMIT + 2, last)).task, 'refused');
-  assert.equal((await w.list()).length, EDIT_LIMIT + 1);
+  assert.equal(last.edits, 11);
+  assert.equal((await w.list()).length, 12);
 });
 
 void test('the same utterance twice, in turn or at once, makes one version', async t => {
@@ -150,11 +152,9 @@ void test('a save that never arrived is reported as unconfirmed, not as made', a
   assert.equal((await w.list()).length, 1);
 });
 
-void test('nothing is saved past the limit, without confirmation, for a missing Agent, or with no change', async t => {
+void test('nothing is saved without confirmation, for a missing Agent, or with no change', async t => {
   const w = await world(t);
-  assert.equal(EDIT_LIMIT, 10);
   const refused = [
-    await w.ask(2, { id: id(1), edits: 10 }),
     await w.ask(2, { id: id(1), edits: 0 }, { confirm: false }),
     await w.ask(2, { id: id(9), edits: 0 }),
     await w.ask(1, { id: id(1), edits: 0 }),
@@ -172,7 +172,7 @@ void test('a page keeps its own path and count; new work and questions are not e
   const w = await world(t);
   const page = { kind: 'code', id: 'Eve-20261225-120000-abcdef.html' };
   assert.deepEqual(await w.ask(2, { ...page, edits: 3 }), { task: 'none', edits: 4 });
-  assert.equal((await w.ask(2, { ...page, edits: 10 })).task, 'refused');
+  assert.deepEqual(await w.ask(2, { ...page, edits: 10 }), { task: 'none', edits: 11 });
   assert.deepEqual(await w.ask(2, { ...page, edits: 10 }, { request: 'カウンターを作って' }), { task: 'none', edits: 0 });
   assert.deepEqual(await w.ask(2, { id: id(1), edits: 10 }, { request: '直し方を教えて' }), { task: 'none', edits: 0 });
   assert.equal(w.calls.length, 0);
@@ -197,12 +197,11 @@ void test('every request that continues a page is counted; only a new page start
   const ask = (request, edits) => follow({ request, previous: { kind: 'code', id: 'Eve-20261225-120000-abcdef.html', edits, request: '' } });
   const words = ['ボタンを赤くして', 'ゲームを速くして', 'さっき作ってくれたのを直して', '色を変えて'];
   let edits = 0;
-  while (edits < EDIT_LIMIT) {
+  while (edits < 12) {
     const step = await ask(words[edits % words.length], edits);
     assert.deepEqual(step, { task: 'none', edits: edits + 1 });
     edits = step.edits;
   }
-  for (const text of words) assert.equal((await ask(text, edits)).task, 'refused', text);
   for (const text of ['ゲームを作って', 'タイマーのアプリをつくってください']) assert.deepEqual(await ask(text, edits), { task: 'none', edits: 0 }, text);
   // 直前が無いと HTML にならない文は、直前の HTML を渡すので、続きとして数える。
   assert.deepEqual(await ask('もう一つ作って色を変えて', 3), { task: 'none', edits: 4 });
@@ -261,7 +260,7 @@ function onlyThisMac(t, port) {
 }
 
 // 見せかけの Ollama。reply が無ければ、頼まれた項目を全部返す。
-async function localModel(t, { models = engineeringModels.map(({ id: name, digest, bytes: size }) => ({ name, digest, size })), reply } = {}) {
+async function localModel(t, { models = engineeringModels.map(({ id: name, digest, bytes: size }) => ({ name, digest, size })), reply, answer = field => field + '新' } = {}) {
   const chats = [];
   const server = createServer(async (req, res) => {
     let text = '';
@@ -271,7 +270,7 @@ async function localModel(t, { models = engineeringModels.map(({ id: name, diges
     chats.push(body.model);
     if (reply) return reply(res);
     res.end(JSON.stringify({ model: body.model, done: true, done_reason: 'stop',
-      message: { content: JSON.stringify(Object.fromEntries(body.format.required.map(field => [field, field + '新']))) } }));
+      message: { content: JSON.stringify(Object.fromEntries(body.format.required.map(field => [field, answer(field)]))) } }));
   });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -287,11 +286,12 @@ void test('the watch records and stops a fetch and an outside CLI', async t => {
 });
 
 void test('an Agent is edited by the model on this Mac only, with the runner used as shipped', async t => {
-  const w = await world(t), { chats, port: at } = await localModel(t), outside = onlyThisMac(t, at);
-  const made = await w.ask(2, { id: id(1), edits: 0 }, {}, { revise: undefined });
+  const w = await world(t), { chats, port: at } = await localModel(t, { answer: field => field.startsWith('result') ? '満たす' : field + '新' }), outside = onlyThisMac(t, at);
+  const made = await w.ask(2, { id: id(1), edits: 0 }, {}, { revise: undefined, decide: undefined, judge: undefined });
   assert.deepEqual([made.task, made.id], ['agent', id(2)]);
   assert.equal((await w.list()).find(row => row.id === id(2)).acceptance, 'acceptance新');
-  assert.equal(chats.length, 1);
+  // 条件を決める・直す・照らす の 3 回。全部この Mac の中のモデル。
+  assert.equal(chats.length, 3);
   assert.deepEqual(outside, []);
 });
 
@@ -302,8 +302,79 @@ for (const [name, setup, asked] of /** @type {[string, Record<string, unknown>, 
   ['returns a broken design', { reply: res => res.end('{}') }, 1],
 ])) void test('nothing goes outside and nothing is saved when the model on this Mac ' + name, async t => {
   const w = await world(t), { chats, port: at } = await localModel(t, setup), outside = onlyThisMac(t, at);
-  assert.equal((await w.ask(2, { id: id(1), edits: 0 }, {}, { revise: undefined })).task, 'refused');
+  assert.equal((await w.ask(2, { id: id(1), edits: 0 }, {}, { revise: undefined, decide: undefined, judge: undefined })).task, 'refused');
   assert.equal(chats.length, asked);
   assert.equal(saves(w.calls), 0);
   assert.deepEqual(outside, []);
+});
+
+void test('an Agent that never meets the conditions stops at ten tries, saves nothing and says what is left', async t => {
+  const w = await world(t), told = [], short = [];
+  const reply = await w.ask(2, { id: id(1), edits: 0 }, {}, {
+    revise: async ({ plan: before, missing }) => { short.push(missing); return { ...before, summary: '直し' + short.length }; },
+    judge: async ({ criteria }) => [criteria[0] + ': まだ長い'], tell: row => told.push(row),
+  });
+  assert.equal(TRY_LIMIT, 10);
+  assert.deepEqual([reply.task, reply.message], ['refused', '10回で止めました。残り1つ: 短い: まだ長い']);
+  assert.equal(short.length, 10);
+  assert.deepEqual(short.slice(0, 2), [[], ['短い: まだ長い']]);
+  assert.equal(saves(w.calls), 0);
+  assert.equal(w.calls.includes('POST /__noah/models/build-agent'), false);
+  // 作る前に条件を画面へ出す。直す時は、足りない所を出す。
+  const texts = told.flatMap(row => row.text ?? []);
+  assert.deepEqual(texts.slice(0, 2), ['1/10 条件: 短い／事実を変えない', '2/10 直し: 短い: まだ長い']);
+  assert.ok(texts.every(text => Array.from(text).length <= 48));
+});
+
+void test('an Agent is fixed until the conditions are met, then saved once', async t => {
+  const w = await world(t), told = [];
+  let judged = 0;
+  const made = await w.ask(2, { id: id(1), edits: 0 }, {}, { judge: async () => ++judged < 3 ? ['長い'] : [], tell: row => told.push(row) });
+  assert.deepEqual([made.task, judged, saves(w.calls), (await w.list()).length], ['agent', 3, 1, 2]);
+  assert.equal(told.filter(row => row.saving).length, 1);
+  assert.deepEqual(told.at(-1), { saving: true });
+});
+
+void test('work ended between tries saves nothing', async t => {
+  const stop = new AbortController(), w = await world(t);
+  const reply = await w.ask(2, { id: id(1), edits: 0 }, {}, { signal: stop.signal, judge: async () => { stop.abort(); return ['長い']; } });
+  assert.equal(reply.task, 'refused');
+  assert.equal(saves(w.calls), 0);
+});
+
+const html = body => `<html><body>${body}</body></html>`;
+void test('a page is fixed from its own last draft until it meets the conditions', async () => {
+  const asked = [], replies = ['途中 <html><body>', html('<script>fetch("x")</script>'), html('青'), html('赤')];
+  const made = await makePage({ request: '赤いボタンを作って', previous: '', tell() {}, decide: async () => ['赤いボタン'],
+    ask: async (page, text) => { asked.push([page, text]); return { model: 'm', content: replies[asked.length - 1] }; },
+    judge: async ({ draft }) => draft.includes('赤') ? [] : ['赤いボタン: 青いまま'] });
+  assert.equal(made.content, '<!doctype html>\n' + html('赤'));
+  assert.equal(made.left, undefined);
+  assert.match(asked[0][1], /^赤いボタンを作って\n合格の条件: 赤いボタン$/);
+  assert.match(asked[1][1], /足りない所: HTMLが最後まで/);
+  assert.match(asked[2][1], /足りない所: 外への通信/);
+  assert.equal(asked[3][0], '<!doctype html>\n' + html('青'));
+});
+
+void test('a page that never meets the conditions stops at ten with the reason; a shape that never comes is not kept', async () => {
+  let asked = 0;
+  const run = (content, judge) => makePage({ request: 'ボタンを作って', previous: '', tell() {}, decide: async () => ['赤い'], ask: async () => { asked++; return { model: 'm', content }; }, judge });
+  const kept = await run(html('青'), async () => ['赤い: 青いまま']);
+  assert.deepEqual([asked, kept.left, kept.content.includes('青')], [10, '10回で止めました。残り1つ: 赤い: 青いまま', true]);
+  asked = 0;
+  const none = await run('文だけ', async () => assert.fail('judged'));
+  assert.deepEqual([asked, none.task], [10, 'refused']);
+  asked = 0;
+  // 断られた依頼は、くり返さない。
+  await assert.rejects(run('その依頼には対応できません', async () => []));
+  assert.equal(asked, 1);
+});
+
+void test('only a clear yes counts as met, and the conditions are short enough for the device', async () => {
+  const runner = parts => ({ inferFields: async () => ({ parts }) });
+  const signal = AbortSignal.timeout(1000), data = { request: '赤く', criteria: ['赤い', '動く'], draft: 'x' };
+  assert.deepEqual(await judgeDraft(data, signal, runner({ result1: '満たす', result2: '満たす。' })), []);
+  assert.deepEqual(await judgeDraft(data, signal, runner({ result1: '満たすと思うが不明', result2: 'ボタンが無い' })), ['赤い: 満たすと思うが不明', '動く: ボタンが無い']);
+  const criteria = await decideCriteria('赤く', signal, runner({ condition1: 'あ'.repeat(90) + '\n', condition2: '赤い\nボタン' }));
+  assert.deepEqual(criteria, ['あ'.repeat(30), '赤い ボタン']);
 });
