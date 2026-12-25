@@ -3012,8 +3012,8 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "端末だけで Agent を作り、端末で許可を出す"
       },
-      "status": "docs",
-      "evidence": "docs/noah/memo-20261214-design.md",
+      "status": "code",
+      "evidence": "systems/rock-star-os/targets/avocado-mini/noah-lite/eve.py",
       "id": "2026-12-14-device-c8ac55"
     },
     {

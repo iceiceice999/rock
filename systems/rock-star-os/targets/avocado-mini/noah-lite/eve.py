@@ -41,13 +41,25 @@ def transcribe(pcm):
         return text
 
 
+class Created(str):
+    """The device message for a saved agent, told apart by type and not by its words."""
+
+
+def created(name):
+    if not name.isprintable():
+        raise ValueError("Agent name")
+    # The device keeps 159 bytes of a message. A longer name is cut between characters.
+    return Created(("つくった: " + name).encode()[:150].decode(errors="ignore"))
+
+
 def generate(request, previous, folder, api_port=None, utterance=None, watch=None):
     previous = last_result.resume(request, previous, folder)
     step = last_result.follow(request, previous, api_port, utterance, watch)
     if step["task"] == "agent":
         made = dict(kind="agent", id=step["id"], edits=step["edits"], request=request)
+        said = created(step["name"])
         last_result.remember(folder, made)
-        return made, "つくった: " + step["name"]
+        return made, said
     focus = build_focus(request, previous, folder)
     if focus:
         return focus
@@ -59,8 +71,9 @@ def generate(request, previous, folder, api_port=None, utterance=None, watch=Non
     print("Eve selected", kind, data["model"], flush=True)
     if kind == "agent":
         made = dict(kind="agent", id=utterance, edits=0, request=request)
+        said = created(content)
         last_result.remember(folder, made)
-        return made, "つくった: " + content
+        return made, said
     extension = {"image":".png", "code":".html", "translate":".txt", "answer":".txt"}[kind]
     name = time.strftime("Eve-%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6] + extension
     if kind == "image":
@@ -92,8 +105,9 @@ def session(port, pool, server=None, assistant=None, api_port=None):
     expires = 0
     pcm = pending = task = watch = None
     previous = ""
-    last_ping = ready = last_pull = 0
+    last_ping = ready = last_pull = next_trust = 0
     utterance = None
+    shown_trust = set()
     busy = False
     while True:
         now = time.monotonic()
@@ -102,6 +116,9 @@ def session(port, pool, server=None, assistant=None, api_port=None):
             last_ping = now
         if server and not task and pcm is None and not pending and not busy:
             approvals.poll(server, port, now-ready < 4)
+            if api_port and now-ready < 4 and now >= next_trust:
+                wait = approvals.poll_trust(port, api_port, shown_trust, server=server)
+                next_trust = time.monotonic() + wait
         if watch and task:
             text = watch.latest()
             if text:
@@ -117,10 +134,11 @@ def session(port, pool, server=None, assistant=None, api_port=None):
                     else:
                         previous = result
                         left = result.get("left") if isinstance(result, dict) else None
-                        port.write(("EVE SAVED "+left+"\n").encode() if left else b"EVE SAVED\n")
+                        shown = spoken if isinstance(spoken, Created) else left
+                        port.write(("EVE SAVED "+shown+"\n").encode() if shown else b"EVE SAVED\n")
                     pending = None
                     try:
-                        speak(port, spoken)
+                        speak(port, "エージェントを作りました。" if isinstance(spoken, Created) else spoken)
                     except (OSError, ValueError, subprocess.SubprocessError):
                         print("Speech unavailable, result retained", flush=True)
                 else:

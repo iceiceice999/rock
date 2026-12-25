@@ -42,7 +42,7 @@
 │<br>
 ● 2026-12-14 03:56　**mii は押したら 1 つできる。通信の行き先は Eve と Noah だけ**　— 箱を開けて最初の成果まで 3 分。端末の回線の行き先は Eve と Noah の受け口だけ。案（設計書 11 章、作業票 302）。 行き先の表のコード（destinations.h）はある（2026-12-25）。実機は未確認。　〔コードあり: `docs/noah/memo-20261214-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L209)<br>
 │<br>
-◐ 2026-12-14 03:56　**端末だけで Agent を作り、端末で許可を出す**　— Cardputer ADV の声から自分用 Agent を作る。任せ方の待ちに、端末の Enter・Del で答える（設計書 8 章、作業票 301）。　〔設計書だけ: `docs/noah/memo-20261214-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L207)<br>
+● 2026-12-14 03:56　**端末だけで Agent を作り、端末で許可を出す**　— Cardputer ADV の声から自分用 Agent を作る。任せ方の待ちに、端末の Enter・Del で答える（設計書 8 章、作業票 301）。　〔コードあり: `systems/rock-star-os/targets/avocado-mini/noah-lite/eve.py`〕　[出どころ](../structure/07-decisions-from-minutes.md#L207)<br>
 │<br>
 ● 2026-12-14　**mii 試作機の登録確認の結果を Mac で記録する**　— 許可・却下・時間切れを区別して記録し、次の確認で過去の判断を再利用しない。　〔コードあり: `systems/rock-star-os/targets/avocado-mini/noah-lite/history.py`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1409)<br>
 │<br>
