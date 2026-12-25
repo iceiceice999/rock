@@ -90,6 +90,7 @@
 .badge[data-tone="warning"] { background: color-mix(in srgb, var(--sns-warning) 14%, transparent); color: var(--sns-warning); }
 .badge[data-tone="error"] { background: color-mix(in srgb, var(--sns-danger) 14%, transparent); color: var(--sns-danger); }
 .small { margin: 6px 0 0; color: var(--sns-muted); font-size: 13px; line-height: 1.6; }
+output.small { display: block; }
 .small[data-tone="warning"] { color: var(--sns-warning); }
 .small[data-tone="error"] { color: var(--sns-danger); }
 .hint { margin: 8px 0 0; color: var(--sns-muted); font-size: 12.5px; line-height: 1.6; }

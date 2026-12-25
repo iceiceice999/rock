@@ -15,7 +15,7 @@ import { noahPushService } from './noah-push-server';
 import { noahTrustService } from './noah-trust-server';
 import { noahSnsCipher, noahSnsTokenAad } from './noah-sns-accounts';
 import { noahSnsAdapters } from './noah-sns-adapters';
-import { createNoahSnsAgentReader } from './noah-sns-agent-store.ts';
+import { createNoahSnsAgentGuideReader, createNoahSnsAgentReader } from './noah-sns-agent-store.ts';
 import { mailInboundAccountId } from './noah-sns-mail.ts';
 import { noahInboxReceiver } from './noah-inbox-server.ts';
 import { xSnsBudget, xSnsOptOut, youTubeSnsQuota } from './noah-sns-provider-quota.ts';
@@ -34,7 +34,7 @@ export function noahSnsService() {
   const writers = noahSnsWriters(config);
   const inbox = noahInboxReceiver();
   const reserveX = xSnsBudget(database, Date.now);
-  const engine = createNoahSnsEngine({ store, adapters, cipher, fetch: fetcher, now: Date.now, config, ...writers, waitUntil, inbox, trust: noahTrustService(),
+  const engine = createNoahSnsEngine({ store, adapters, cipher, fetch: fetcher, now: Date.now, config, ...writers, agentGuide: createNoahSnsAgentGuideReader(database), waitUntil, inbox, trust: noahTrustService(),
     // 同じ知らせの名前は 2 回鳴らないので、ルールごとに 1 日 1 回になる。
     tellSilent: (input) => noahPushService().notifyOwner(input.ownerId, `sns-model:${input.ruleId}:${input.day}`),
     xOptOut: xSnsOptOut(database, config.NOAH_SNS_TOKEN_KEY, Date.now),
@@ -46,7 +46,7 @@ export function noahSnsService() {
   const posts = createNoahSnsPosts({ open: config.NOAH_SNS_POSTS === 'on', db: database, accounts: store, adapters, config, fetch: fetcher, now: Date.now, openAccount: engine.openAccount, trust: noahTrustService(),
     budget: async (input) => input.provider === 'x' && await reserveX(input.ownerId) ? { ok: true } : { ok: false, reason: 'budget' },
     notify: (input) => noahPushService().notifyOwner(input.ownerId, `sns-post:${input.postId}:${input.state}`) });
-  const api = createNoahSnsApi({ agent: createNoahSnsAgentReader(database), ...(config.NOAH_SNS_POSTS === 'on' ? { posts } : {}), authenticate: requestUser, store, engine, adapters, cipher, stateKey: cipher ? config.NOAH_SNS_TOKEN_KEY ?? null : null, config, fetch: fetcher, now: Date.now, waitUntil, modelAvailable: !!writers.generate });
+  const api = createNoahSnsApi({ agent: createNoahSnsAgentReader(database), ...(config.NOAH_SNS_POSTS === 'on' ? { posts } : {}), authenticate: requestUser, store, engine, adapters, cipher, stateKey: cipher ? config.NOAH_SNS_TOKEN_KEY ?? null : null, config, fetch: fetcher, now: Date.now, waitUntil, modelAvailable: !!writers.generate, agentWriter: !!writers.generate });
   return {
     ...api,
     /** 返信と予約投稿は別に動かす。片方が失敗しても、もう片方は進む。 */

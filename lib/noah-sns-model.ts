@@ -36,7 +36,8 @@ export function noahSnsModelText(result: unknown): string {
 export function noahSnsWriters(config: { AI?: NoahSnsAiBinding; NOAH_CLOUD_MODE?: string }): { generate?: NoahSnsGenerate; generateNext?: NoahSnsGenerate } {
   const ai = config.AI;
   if (!ai || typeof ai.run !== 'function' || config.NOAH_CLOUD_MODE !== 'free') return {};
-  const [generate, generateNext] = noahSnsModelSeats().map((model): NoahSnsGenerate => async (prompt) =>
+  const writers = noahSnsModelSeats().map((model): NoahSnsGenerate => async (prompt) =>
     noahSnsModelText(await ai.run(model, { instructions: prompt.system, input: prompt.user, max_output_tokens: OUTPUT_TOKENS })));
+  const generate = writers.at(0), generateNext = writers.at(1);
   return { ...(generate ? { generate } : {}), ...(generateNext ? { generateNext } : {}) };
 }

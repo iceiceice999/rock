@@ -18,7 +18,7 @@ import { boundedNoahBody } from './noah-agent-api.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 import {
   requireNoahSnsRule, ruleSnapshotSha256, NOAH_SNS_CONFIRMATION, NOAH_SNS_EVENT_KINDS, NOAH_SNS_LIMITS, NOAH_SNS_PROVIDERS,
-  NOAH_SNS_AGENT_WAITING, type NoahSnsAdapter, type NoahSnsConfig, type NoahSnsEventKind, type NoahSnsFetch, type NoahSnsProvider, type NoahSnsRule,
+  NOAH_SNS_AGENT_UNUSABLE, NOAH_SNS_AGENT_WAITING, type NoahSnsAdapter, type NoahSnsConfig, type NoahSnsEventKind, type NoahSnsFetch, type NoahSnsProvider, type NoahSnsRule,
 } from './noah-sns-core.ts';
 import { noahSnsConnectState, noahSnsTokenAad, readNoahSnsConnectStateDetails, type NoahSnsCipher } from './noah-sns-accounts.ts';
 import { noahSnsTokyoDay, NoahSnsUnavailable, type NoahSnsStore } from './noah-sns-store.ts';
@@ -51,7 +51,7 @@ export type NoahSnsApiDeps = {
   modelAvailable?: boolean;
   /** 本人が使える Agent だけを返す。無い時は、Agent つきのルールを作れない。 */
   agent?: NoahSnsAgentReader;
-  /** Agent がルールの文を書く道（エンジン）がつながっているか。偽の間は、下書きだけ作れて、試しも動かしもしない。 */
+  /** Agent がルールの文を書けるか（エンジンに、文を書くモデルと Agent の読み手がある）。偽の間は、試しも動かしもしない。 */
   agentWriter?: boolean;
   /** 予約投稿（設定 NOAH_SNS_POSTS が on の時だけ渡す）。 */
   posts?: NoahSnsPosts;
@@ -79,7 +79,6 @@ const exactly = (value: Record<string, unknown>, keys: string[]) => {
   const got = Object.keys(value);
   if (got.length !== keys.length || !got.every((key) => keys.includes(key))) throw new NoahAgentError('操作の欄を確かめてください。');
 };
-const AGENT_UNUSABLE = 'この Agent は、SNS の返事に使えません。';
 async function signedIn(deps: NoahSnsApiDeps, request: Request): Promise<string | null> {
   try {
     const owner = await deps.authenticate(request);
@@ -299,9 +298,9 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
   /** Agent つきのルールは、本人が使える Agent の時だけ。画面の印は信じない。 */
   async function requireAgent(owner: string, spec: NoahSnsRule['spec']) {
     const ref = spec.writing.agent;
-    if (ref && (await deps.agent?.(owner, ref))?.name !== ref.name) throw Object.assign(new NoahAgentError(AGENT_UNUSABLE, 404), { field: 'writing.agent' });
+    if (ref && (await deps.agent?.(owner, ref))?.name !== ref.name) throw Object.assign(new NoahAgentError(NOAH_SNS_AGENT_UNUSABLE, 404), { field: 'writing.agent' });
   }
-  /** 別のモデルの文を、Agent の文として出さない。文を書く道がつながるまで、試しも動かしもしない。 */
+  /** 文を書くモデルが無い間は、試しも動かしもしない。 */
   function requireAgentWriter(spec: unknown) {
     const writing = (spec as { writing?: { agent?: unknown } } | null)?.writing;
     if (writing?.agent && !deps.agentWriter) throw Object.assign(new NoahAgentError(NOAH_SNS_AGENT_WAITING, 409), { field: 'writing.agent' });
@@ -349,7 +348,7 @@ export function createNoahSnsApi(deps: NoahSnsApiDeps) {
         const key = new URL(request.url).searchParams.get('agent');
         if (key !== null) {
           const ref = parseNoahSnsAgentKey(key), agent = ref && await deps.agent?.(owner, ref);
-          if (!agent) return json({ error: AGENT_UNUSABLE }, 404);
+          if (!agent) return json({ error: NOAH_SNS_AGENT_UNUSABLE }, 404);
           const draft = agentDraft(await deps.store.listRules(owner), agent);
           return json({ agent, draft: draft ? ruleView(draft, 0, deps.now()) : null, ownerScope: await ownerScopeFor(owner) });
         }

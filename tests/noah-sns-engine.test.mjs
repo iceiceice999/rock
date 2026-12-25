@@ -8,6 +8,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { d1 } from './fixtures/noah/sns.mjs';
 import { noahSnsEventAad, noahSnsTokenAad } from '../lib/noah-sns-accounts.ts';
 import { createNoahSnsEngine } from '../lib/noah-sns-engine.ts';
+import { readFileSync } from 'node:fs';
+import { createNoahSnsAgentGuideReader } from '../lib/noah-sns-agent-store.ts';
+import { personalAgents } from '../lib/noah-personal-agents.ts';
 /** 出来事を保存だけする（処理は試験が呼ぶ）。 */
 async function store(f, event, id) {
   await f.store.insertEvent({ id, ownerId: OWNER, provider: 'instagram', accountId: 'acct1', eventKey: event.eventKey, kind: event.kind, actorId: event.actorId, targetRef: event.targetRef, occurredAt: event.occurredAt, pendingCipher: await f.cipher.seal(OWNER, noahSnsEventAad('instagram', 'acct1', event.eventKey), event) });
@@ -810,6 +813,91 @@ void test('試す: モデルから返事が無い時は、送らない理由を�
   const f = snsFixture(t, { generate: async () => '' });
   const result = await f.engine.preview({ ownerId: OWNER, provider: 'instagram', spec: silentSpec, sample: { kind: 'dm', text: '値段は', name: '' } });
   assert.deepEqual(result.outputs, [{ which: 'dm', index: null, text: '', source: 'model', ok: false, reason: 'model-silent' }]);
+});
+
+// ---- Agent が文を書くルール（R-eve-sns-extension-12・09）
+const AGENT_ID = '11111111-1111-4111-8111-111111111111';
+const agentSpec = { ...silentSpec, writing: { ...silentSpec.writing, ai: { ...silentSpec.writing.ai, fallbackDm: '' }, agent: { source: 'personal', id: AGENT_ID, name: '返事の係' } } };
+/** 本物の保存先と読み手で、本人の自分用 Agent を 1 つ置く。 */
+async function agentFixture(t, { engineDeps = {}, plan = {}, ...options } = {}) {
+  let db = null;
+  const f = snsFixture(t, { ...options, engineDeps: { agentGuide: (owner, ref) => createNoahSnsAgentGuideReader(db)(owner, ref), ...engineDeps } });
+  db = f.db;
+  f.sql.exec(/CREATE TABLE IF NOT EXISTS `work_jobs` \([^;]+\);/u.exec(readFileSync(new URL('../drizzle/0021_sites_schema_convergence.sql', import.meta.url), 'utf8'))[0]);
+  const plans = personalAgents(db), value = { name: '返事の係', summary: 'お店の質問に答える', input: '質問', outcome: '返事', acceptance: '短い', steps: [], build: { model: 'm', instructions: '最初に、ありがとうと書く' }, ...plan };
+  await plans.create(OWNER, plans.record(AGENT_ID, value, value.name), 32);
+  await f.connect();
+  return { ...f, removeAgent: async () => plans.remove(OWNER, await plans.get(OWNER, AGENT_ID)) };
+}
+
+void test('Agent つきのルール: 1 通ごとの確認が 0 回で、Agent の設計と手順が文を作る所に渡る。1 つの出来事で文を作るのは 1 回', async (t) => {
+  const prompts = [];
+  const f = await agentFixture(t, { generate: async (prompt) => { prompts.push(prompt); return modelText; } });
+  const rule = await f.rule(agentSpec), approval = JSON.stringify(rule.approval);
+  await f.engine.receive('instagram', [dm({ mid: 'a', actorId: 'a' })]);
+  await f.engine.receive('instagram', [dm({ mid: 'a', actorId: 'a' }), dm({ mid: 'b', actorId: 'b' })]);
+  assert.deepEqual([prompts.length, sends(f)], [2, 2]);
+  assert.match(prompts[0].system, /最初に、ありがとうと書く/u); assert.match(prompts[0].system, /お店の質問に答える/u);
+  assert.equal(JSON.stringify((await f.store.rule(OWNER, rule.id)).approval), approval);
+  assert.equal(f.notices.length, 0);
+  assert.equal(f.sql.prepare('SELECT calls FROM noah_sns_model_usage').get().calls, 2, '今の枠で数える');
+  assert.equal(f.fetchCalls.length, 0, 'Agent を動かすための送信は無い');
+});
+
+void test('Agent つきのルール: 守りに外れた文・断り・返事なしの送信が 0 件', async (t) => {
+  for (const [text, reason] of [['こちら https://evil.example', 'guard'], ['電話は 09012345678 です', 'guard'], ['必ずもうかる方法です', 'guard'], ['申し訳ありませんが、お答えできません。', 'model-refused'], ['', 'model-silent']]) {
+    const f = await agentFixture(t, { generate: async () => text });
+    await f.rule(agentSpec);
+    await f.engine.receive('instagram', [dm()]);
+    assert.deepEqual([sends(f), f.events()[0].skip_reason], [0, reason], text);
+  }
+});
+
+void test('Agent つきのルール: 本人がその Agent を使えなくなった後の送信が 0 件で、理由が残る（前・書いている間・上限で待つ間）', async (t) => {
+  let made = 0, during = async () => {};
+  const generate = async () => { made += 1; await during(); return modelText; };
+  const gone = (f) => assert.deepEqual([f.events()[0].status, f.events()[0].skip_reason], ['skipped', 'agent']);
+
+  const before = await agentFixture(t, { generate });
+  await before.rule(agentSpec); await before.removeAgent();
+  await before.engine.receive('instagram', [dm()]);
+  assert.deepEqual([made, sends(before)], [0, 0], '文も作らない'); gone(before);
+
+  const writing = await agentFixture(t, { generate });
+  await writing.rule(agentSpec); during = writing.removeAgent;
+  await writing.engine.receive('instagram', [dm()]);
+  assert.equal(sends(writing), 0); gone(writing);
+  during = async () => {};
+
+  const waiting = await agentFixture(t, { generate });
+  waiting.fake.adapter.capabilities.pollEveryMs = null;
+  await waiting.rule(agentSpec); waiting.fake.results.push(busy);
+  await waiting.engine.receive('instagram', [dm()]);
+  assert.equal(sends(waiting), 1, '上限で断られた 1 回');
+  await waiting.removeAgent(); await minutes(waiting, 16);
+  assert.equal(sends(waiting), 1); gone(waiting);
+});
+
+void test('Agent つきのルール: ほかの人の物・名前が違う物・試験前・手を持つ物・登録した Agent・読み手が無い時は、文を作らず送らない', async (t) => {
+  let made = 0;
+  const generate = async () => { made += 1; return modelText; }, withAgent = (over) => ({ ...agentSpec, writing: { ...agentSpec.writing, agent: { ...agentSpec.writing.agent, ...over } } });
+  const cases = [
+    [{ plan: { trial: 'untested' } }, agentSpec], [{ plan: { hands: ['earn.proposal.send'] } }, agentSpec], [{ engineDeps: { agentGuide: undefined } }, agentSpec],
+    [{}, withAgent({ name: '別の名前' })], [{}, withAgent({ source: 'upload' })], [{}, withAgent({ id: '22222222-2222-4222-8222-222222222222' })],
+  ];
+  for (const [options, spec] of cases) {
+    const f = await agentFixture(t, { generate, ...options });
+    await f.rule(spec);
+    await f.engine.receive('instagram', [dm()]);
+    assert.deepEqual([made, sends(f), f.events()[0].skip_reason], [0, 0, 'agent'], JSON.stringify([options, spec.writing.agent]));
+  }
+  const f = await agentFixture(t, { generate });
+  assert.equal(await createNoahSnsAgentGuideReader(f.db)('someone-else', agentSpec.writing.agent), null);
+  const sample = { kind: 'dm', text: '値段は', name: '' };
+  assert.equal((await f.engine.preview({ ownerId: 'someone-else', provider: 'instagram', spec: agentSpec, sample })).field, 'writing.agent');
+  assert.equal(made, 0);
+  const tried = await f.engine.preview({ ownerId: OWNER, provider: 'instagram', spec: agentSpec, sample });
+  assert.deepEqual([made, tried.outputs[0].ok, sends(f)], [1, true, 0]);
 });
 
 // ---- 任せ方の send の段

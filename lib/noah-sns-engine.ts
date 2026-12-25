@@ -6,7 +6,7 @@
  */
 import {
   matchNoahSnsRule, noahSnsAiPrompt, noahSnsCleanModelText, noahSnsFinalText, noahSnsFold, noahSnsInboxTitle, noahSnsSafeName,
-  noahSnsSelfEvent, noahSnsWithinLimits, renderNoahSnsFixed, requireNoahSnsRule, snsOutputGuard, NOAH_SNS_EVENT_KINDS, NOAH_SNS_LIMITS,
+  noahSnsSelfEvent, noahSnsWithinLimits, renderNoahSnsFixed, requireNoahSnsRule, snsOutputGuard, NOAH_SNS_AGENT_UNUSABLE, NOAH_SNS_EVENT_KINDS, NOAH_SNS_LIMITS,
   NOAH_SNS_PROVIDERS, type NoahSnsAccount, type NoahSnsAccountWithToken, type NoahSnsAdapter, type NoahSnsConfig, type NoahSnsEvent, type NoahSnsEventKind,
   type NoahSnsFetch, type NoahSnsProvider, type NoahSnsRule, type NoahSnsRuleSpec, type NoahSnsSendAction,
 } from './noah-sns-core.ts';
@@ -15,6 +15,7 @@ import { noahSnsEventAad, noahSnsTokenAad, type NoahSnsCipher } from './noah-sns
 import { noahSnsTokyoDay, type NoahSnsHoldReason, type NoahSnsStore } from './noah-sns-store.ts';
 import { noahSnsRetryAt } from './noah-sns-provider-quota.ts';
 import { noahSnsRefusalText, noahSnsRefused } from './noah-sns-model.ts';
+import type { NoahSnsAgentGuideReader } from './noah-sns-agent-store.ts';
 import { handoffStep } from './eve-handoff.ts';
 import type { NoahTrustOutcome, NoahTrustRequestInput } from './noah-trust-api.ts';
 import { ownerScopeFor } from './owner-intent.ts';
@@ -35,6 +36,8 @@ export type NoahSnsEngineDeps = {
   generate?: NoahSnsGenerate;
   /** 1 番目から返事が無い時だけ、1 回引き継ぐ通常版のモデル（席の 2 番目）。 */
   generateNext?: NoahSnsGenerate;
+  /** 文を書く役の Agent の設計と手順。本人がもう使えない時は null。無い時は、Agent つきのルールでは何も送らない。 */
+  agentGuide?: NoahSnsAgentGuideReader;
   /** 1 つのモデルを待つ時間（候補は MODEL_WAIT_MS）。 */
   modelWaitMs?: number;
   /** モデルから返事が無くて送らなかった事を、本人に知らせる（ルールごとに 1 日 1 回にまとめるのは、渡す側）。 */
@@ -104,17 +107,20 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
   const uuid = deps.uuid ?? (() => crypto.randomUUID());
   const log = deps.log ?? ((line: Record<string, unknown>) => console.info(JSON.stringify({ event: 'noah-sns', ...line })));
 
+  /** Agent の無いルールは空の文。Agent つきのルールで、本人がその Agent をもう使えない時は null（送らない）。 */
+  const guideFor = async (ownerId: string, spec: NoahSnsRuleSpec): Promise<string | null> =>
+    (spec.writing.agent ? await deps.agentGuide?.(ownerId, spec.writing.agent) || null : '');
   /**
    * モデルで文を作る（1 日の枠の内だけ）。時間切れ・空・つながらない時だけ、次の席へ 1 回引き継ぐ（lib/eve-handoff.ts）。
    * 断られた時は引き継がない。理由の分からない失敗も回さず、返事が無かった物として扱う。null は、モデルか枠が無い。
    */
-  async function generated(ownerId: string, spec: NoahSnsRuleSpec, event: NoahSnsEvent, which: NoahSnsSendAction): Promise<{ text: string } | Unmade | null> {
+  async function generated(ownerId: string, spec: NoahSnsRuleSpec, event: NoahSnsEvent, which: NoahSnsSendAction, guide: string): Promise<{ text: string } | Unmade | null> {
     const { generate, generateNext } = deps;
     if (!generate) return null;
     const { day } = noahSnsTokyoDay(deps.now());
     const reserve = () => deps.store.reserveModel(day, ownerId, { mine: NOAH_SNS_LIMITS.modelPerOwnerDaily, total: NOAH_SNS_LIMITS.modelGlobalDaily });
     if (!await reserve()) return null;
-    const prompt = noahSnsAiPrompt(spec, event, which), timeoutMs = deps.modelWaitMs ?? MODEL_WAIT_MS;
+    const prompt = noahSnsAiPrompt(spec, event, which, guide), timeoutMs = deps.modelWaitMs ?? MODEL_WAIT_MS;
     const seat = (engine: string, run: NoahSnsGenerate) => ({ engine, run: async () => {
       const text = noahSnsCleanModelText(await run(prompt));
       if (noahSnsRefusalText(text)) throw noahSnsRefused();
@@ -133,7 +139,7 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
     } finally { clearTimeout(timer); }
   }
   /** 送る文。守りに通った物だけ。モデルの文が守りに外れたら代わりの文。返事が無い・断られた時は、代わりの文も送らない。 */
-  async function textFor(rule: Pick<NoahSnsRule, 'ownerId' | 'spec' | 'sentCount'>, event: NoahSnsEvent, which: NoahSnsSendAction, adapter: NoahSnsAdapter): Promise<Made | Unmade> {
+  async function textFor(rule: Pick<NoahSnsRule, 'ownerId' | 'spec' | 'sentCount'>, event: NoahSnsEvent, which: NoahSnsSendAction, adapter: NoahSnsAdapter, guide: string): Promise<Made | Unmade> {
     const spec = rule.spec, guard = (text: string) => snsOutputGuard({ text, which, spec, event, adapter }).ok;
     const outgoing = (text: string) => noahSnsProviderText(adapter.provider, which, text);
     if (spec.writing.mode === 'fixed') {
@@ -141,7 +147,7 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
       const text = outgoing(renderNoahSnsFixed(spec, which, rule.sentCount % Math.max(texts.length, 1), event));
       return text && guard(text) ? { text, source: 'fixed' } : { skip: 'guard' };
     }
-    const model = await generated(rule.ownerId, spec, event, which);
+    const model = await generated(rule.ownerId, spec, event, which, guide);
     if (model && 'skip' in model) return model;
     if (model) {
       const text = outgoing(noahSnsFinalText(spec, which, model.text));
@@ -269,6 +275,8 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
       if (noahXRuleProblem(rule.spec, deps.config)) return finish({ status: 'skipped', ruleId: rule.id, skipReason: 'x-policy' });
     }
     if (whichs.some((which) => !adapter.canSend(which, event!, now).ok)) return finish({ status: 'skipped', ruleId: rule.id, skipReason: 'window' });
+    const guide = await guideFor(rule.ownerId, rule.spec);
+    if (guide === null) return finish({ status: 'skipped', ruleId: rule.id, skipReason: 'agent' });
     // 外の会社の上限に当たっている間は、相手の会社を呼ばずに、同じ列で待つ。
     const full = await deps.store.limitedUntil(record.provider, record.accountId);
     if (full) return hold(full.reason, full.at);
@@ -284,7 +292,7 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
     if (!limits.ok) return finish({ status: 'skipped', ruleId: rule.id, skipReason: limits.reason });
     for (const which of whichs) {
       if (texts[which]) continue;
-      const made = await textFor(rule, event, which, adapter);
+      const made = await textFor(rule, event, which, adapter, guide);
       if ('skip' in made) {
         if (made.skip === 'model-silent') await deps.tellSilent?.({ ownerId: rule.ownerId, provider: rule.provider, ruleId: rule.id, day: noahSnsTokyoDay(now).day }).catch(() => undefined);
         return finish({ status: 'skipped', ruleId: rule.id, skipReason: made.skip });
@@ -310,10 +318,12 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
     }
     const ownerScope = await ownerScopeFor(rule.ownerId);
     const sent: Partial<Record<NoahSnsSendAction, string>> = {};
-    let failure: { status: number; code: string } | null = null;
+    let failure: { status: number; code: string } | null = null, agentGone = false;
     for (const which of whichs) {
       const text = texts[which]!;
       try {
+        // 文を作っている間・待っている間に、本人がその Agent を使えなくなった時は、送らない。
+        if (await guideFor(rule.ownerId, rule.spec) === null) { agentGone = true; break; }
         const currentRule = await deps.store.rule(rule.ownerId, rule.id);
         const currentAccount = await deps.store.account(account.ownerId, account.provider, account.accountId);
         if (!currentRule || currentRule.revision !== rule.revision || !currentAccount ||
@@ -336,11 +346,12 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
       sent[which] = result.externalId;
     }
     const any = Object.keys(sent).length > 0;
+    if (agentGone && !any) return finish({ status: 'skipped', ruleId: rule.id, skipReason: 'agent' });
     if (any && !already) await deps.store.bumpSent(rule.id);
     const status = await finish({
       status: any ? 'sent' : 'failed', ruleId: rule.id,
       sentReplyText: sent.reply ? texts.reply : record.sentReplyText, sentDmText: sent.dm ? texts.dm : null,
-      replyExternalId: sent.reply ?? already, dmExternalId: sent.dm ?? null, errorCode: failure?.code ?? null,
+      replyExternalId: sent.reply ?? already, dmExternalId: sent.dm ?? null, errorCode: failure?.code ?? (agentGone ? 'agent' : null),
     });
     if (failure) {
       if (failure.status === 401 || failure.status === 403) await deps.store.updateAccount(account.ownerId, account.provider, account.accountId, { status: 'error', errorCode: failure.code }, opened.revision).catch(() => false);
@@ -436,6 +447,8 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
       const problem = noahXRuleProblem(spec, deps.config);
       if (problem) return { ok: false as const, field: 'action', message: problem };
     }
+    const guide = await guideFor(input.ownerId, spec);
+    if (guide === null) return { ok: false as const, field: 'writing.agent', message: NOAH_SNS_AGENT_UNUSABLE };
     const now = deps.now();
     const event: NoahSnsEvent = {
       provider: input.provider, accountId: 'preview-account', kind: input.sample.kind, eventKey: `${input.provider}:${input.sample.kind}:preview`, actorId: 'preview-actor',
@@ -453,7 +466,7 @@ export function createNoahSnsEngine(deps: NoahSnsEngineDeps) {
           outputs.push({ which, index, text, source: 'fixed', ok: guard.ok, reason: guard.ok ? null : guard.reason });
         });
       } else {
-        const model = await generated(input.ownerId, spec, event, which);
+        const model = await generated(input.ownerId, spec, event, which, guide);
         if (model && 'skip' in model) { outputs.push({ which, index: null, text: '', source: 'model', ok: false, reason: model.skip }); continue; }
         const modelText = model ? outgoing(noahSnsFinalText(spec, which, model.text)) : '';
         const modelGuard = model ? snsOutputGuard({ text: modelText, which, spec, event, adapter }) : null;

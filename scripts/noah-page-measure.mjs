@@ -78,12 +78,12 @@ export function measureNoahPage() {
  * React が全部の出来事を受けるために付ける物（React の根と、portal の入れ物）は、どのボタンの処理でもないので覚えない。
  */
 export function pressWatcher() {
-  const targets = new WeakSet(), add = EventTarget.prototype.addEventListener;
+  const targets = new WeakSet(), proto = EventTarget.prototype, add = Reflect.get(proto, 'addEventListener');
   const press = new Set(['click', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend']);
   const reactRoot = (node) => Object.keys(node).some((key) => key.startsWith('_reactListening') || key.startsWith('__reactContainer$'));
   Object.defineProperty(window, '__noahPressTargets', { value: { has: (node) => targets.has(node) } });
   EventTarget.prototype.addEventListener = function (type, listener, options) {
     if (listener && press.has(type) && this instanceof Element && !reactRoot(this)) targets.add(this);
-    return add.call(this, type, listener, options);
+    return Reflect.apply(add, this, [type, listener, options]);
   };
 }

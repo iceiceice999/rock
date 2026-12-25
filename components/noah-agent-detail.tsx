@@ -8,7 +8,6 @@ import { useRouter } from 'next/navigation';
 import { aniccaAgent } from '@/lib/noah-agent-upload';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import type { NoahUpload } from '@/lib/noah-agent-store';
-import { noahSnsAgentHref, noahSnsAgentUsable } from '@/lib/noah-sns-agent';
 import { adapterLabels } from './noah-agent-catalog';
 import { permissionLabels } from './noah-agent-upload-form';
 import styles from './noah-agent-catalog.module.css';
@@ -102,7 +101,7 @@ export default function NoahAgentDetail({ id, remote = false, engineering = fals
       <div className={styles.facts}><div><small>接続方式</small><strong>{builtin ? '背景実行・本人Codex接続' : m.runtime ? 'ターミナル用テンプレート' : testConnection ? 'テストAgent接続' : adapterLabels[m.adapter]}</strong></div><div><small>作者 / 版</small><strong>{m.author} / {m.version}</strong></div><div><small>実行する場所</small><strong>{builtin || m.runtime ? 'このMacの隔離環境' : testConnection ? 'クラウド / このMac' : m.adapter === 'source' ? '未設定' : m.adapter === 'local_app' ? '隔離環境の対応待ち' : '接続先のサービス'}</strong></div></div>
       {testConnection && upload?.uploadState === 'ready' && <NoahLocalConnectionPanel key={id + scope} id={id} ownerScope={scope} />}
       {builtin && !remote && <NoahManagedInstallation key={id} id={id} />}
-      <section className={styles.notice}><h2>利用条件</h2>{!builtin && !engineering && upload?.uploadState === 'ready' && <p><Link href={`/noah/outbox?agent=${id}`}>このAgentの情報を送る →</Link></p>}{!builtin && !engineering && upload && noahSnsAgentUsable({ source: 'upload', uploadState: upload.uploadState, manifest: upload.manifest }) && <p><Link className={styles.primary} href={noahSnsAgentHref('upload', upload.id)} data-noah-sns-use><NoahText text={"SNS で使う"} /></Link></p>}<p>{m.priceNote}</p><p>必要な権限：{m.permissions.map(p => permissionLabels[p]).join('、') || '申告なし'}</p><p>ライセンス：{m.license}</p>
+      <section className={styles.notice}><h2>利用条件</h2>{!builtin && !engineering && upload?.uploadState === 'ready' && <p><Link href={`/noah/outbox?agent=${id}`}>このAgentの情報を送る →</Link></p>}<p>{m.priceNote}</p><p>必要な権限：{m.permissions.map(p => permissionLabels[p]).join('、') || '申告なし'}</p><p>ライセンス：{m.license}</p>
         {m.endpointUrl && <p>{testConnection ? '元の登録URL（テストでは使用しません）' : '接続先'}：<a href={m.endpointUrl} target="_blank" rel="noopener noreferrer">{m.endpointUrl}</a></p>}
         {m.sourceUrl && <p><a href={m.sourceUrl} target="_blank" rel="noopener noreferrer">ソースを見る ↗</a></p>}
       </section>

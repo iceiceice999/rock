@@ -52,7 +52,7 @@ void test('SNS の名前を言うと、その SNS の、検査に通る下書き
     const spec = noahSnsTemplateSpec(card, view(provider));
     assert.deepEqual(spec.trigger.kinds, [kind], wish);
     const checked = validateNoahSnsRule(spec, adapters[provider]);
-    assert.equal(checked.ok, true, `${wish}: ${checked.message}`);
+    assert.equal(checked.ok, true, `${wish}: ${String(checked.message)}`);
     if (provider === 'x') assert.equal(noahXRuleProblem(checked.spec, {}), null);
   }
 });
@@ -186,7 +186,7 @@ void test('5 つの SNS の一言は、本人が自分で埋める欄 0 で、�
     assert.ok(texts.length && texts.every((text) => text.trim() && !text.includes(NOAH_SNS_SAMPLE_LINK)), wish);
     if (link) assert.ok(texts.some((text) => text.includes(link)), wish);
     const checked = validateNoahSnsRule(spec, adapters[provider]);
-    assert.equal(checked.ok, true, `${wish}: ${checked.message}`);
+    assert.equal(checked.ok, true, `${String(wish)}: ${String(checked.message)}`);
   }
 });
 
@@ -228,7 +228,7 @@ void test('どの道でも、動くまでに押すのは 3 回まで（候補）
 });
 
 /** 画面そのもの（components/noah-sns.tsx）を動かし、口は偽物にする。 */
-async function snsScreen(connected, { search = '', extra } = {}) {
+async function snsScreen(connected, { search = '', extra, agentWriter = true } = {}) {
   const scope = await ownerScopeFor('owner-1'), rules = [], writes = [];
   const lib = async (name) => [`@/lib/${name}`, await import(`../lib/${name}.ts`)];
   const names = ['noah-sns-post-draft', 'noah-sns-stages', 'noah-sns-wish', 'noah-sns-core', 'noah-sns-x-policy', 'noah-wish-store', 'owner-intent', 'noah-navigation', 'noah-engineering-eve', 'noah-make-entry'];
@@ -238,7 +238,7 @@ async function snsScreen(connected, { search = '', extra } = {}) {
     const special = extra?.({ url, path, body, rules, scope });
     if (special) return special;
     const reply = (value) => ({ status: 200, body: { ownerScope: scope, ...value } });
-    if (path.endsWith('/accounts')) return reply({ signedIn: true, available: true, modelAvailable: true, providers: views, accounts: connected.map((provider) => ({ provider, accountId: `${provider}-1`, username: 'shop', status: 'active', sending: 'on', selfTest: false, errorCode: null, scopes: ['https://www.googleapis.com/auth/gmail.send'], revision: 1 })) });
+    if (path.endsWith('/accounts')) return reply({ signedIn: true, available: true, modelAvailable: true, agentWriter, providers: views, accounts: connected.map((provider) => ({ provider, accountId: `${provider}-1`, username: 'shop', status: 'active', sending: 'on', selfTest: false, errorCode: null, scopes: ['https://www.googleapis.com/auth/gmail.send'], revision: 1 })) });
     if (path.endsWith('/events')) return reply({ events: [] });
     if (path.endsWith('/posts')) return reply({ open: false, posts: [] });
     if (path.endsWith('/preview')) return reply({ ok: true, matched: true, outputs: [], modelAvailable: true });
@@ -295,13 +295,23 @@ void test('画面: 見本のリンクが残っている下書きは、動かせ�
   assert.equal(page.find('button', 'このルールで自動に送る')[0].props.disabled, true);
 });
 
-void test('画面: Agent の詳細から来たら、その Agent の入った下書きが開く。文を書く道がつながるまで、動かせない', async () => {
-  const agent = { source: 'personal', id: '11111111-1111-4111-8111-111111111111', name: '返事の係', purpose: 'お店の質問に答える' };
-  const { page, rules, writes } = await snsScreen(['line'], { search: `agent=personal:${agent.id}`, extra: ({ url, body, scope }) => url.includes('agent=') && !body ? { status: 200, body: { agent, draft: null, ownerScope: scope } } : null });
+const cameAgent = { source: 'personal', id: '11111111-1111-4111-8111-111111111111', name: '返事の係', purpose: 'お店の質問に答える' };
+const fromAgent = (over = {}) => snsScreen(['line'], { search: `agent=personal:${cameAgent.id}`, extra: ({ url, body, scope }) => url.includes('agent=') && !body ? { status: 200, body: { agent: cameAgent, draft: null, ownerScope: scope } } : null, ...over });
+
+void test('画面: Agent の詳細から来たら、その Agent の入った下書きが開き、試して、本人が 1 回押すと動く', async () => {
+  const { page, rules, writes } = await fromAgent();
   assert.match(page.text(), /文を書く Agent/u); assert.match(page.text(), /返事の係/u);
+  assert.equal(writes.length, 0, '開くだけでは保存しない');
+  await page.press(page.find('button', '試す').at(-1)); await page.flush();
+  assert.equal(rules.length, 0, '試すだけでは保存しない');
+  await page.click('このルールで自動に送る'); await page.flush();
+  assert.deepEqual([rules.length, rules[0].state, rules[0].spec.writing.agent], [1, 'approved', { source: cameAgent.source, id: cameAgent.id, name: cameAgent.name }]);
+  assert.deepEqual(writes.map((write) => write.path.split('/').at(-1)), ['preview', 'rules', 'r1']);
+});
+
+void test('画面: 文を書くモデルが無い間は、Agent の下書きに理由を出し、試しも「動かす」も押せない', async () => {
+  const { page } = await fromAgent({ agentWriter: false });
+  assert.match(page.text(), /今はモデルが使えないので、この Agent は文を書けません/u);
   assert.equal(page.find('button', '試す').at(-1).props.disabled, true);
   assert.equal(page.find('button', 'このルールで自動に送る')[0].props.disabled, true);
-  assert.equal(writes.length, 0, '開くだけでは保存しない');
-  await page.click('下書きを保存する'); await page.flush();
-  assert.deepEqual([rules.length, rules[0].spec.writing.agent], [1, { source: agent.source, id: agent.id, name: agent.name }]);
 });

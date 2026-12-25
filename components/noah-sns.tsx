@@ -52,7 +52,7 @@ const KIND_LABEL: Record<NoahSnsEventKind, string> = { comment: 'コメント', 
 const ACTION_LABEL: Record<NoahSnsAction, string> = { reply: 'コメントに返す', dm: 'DM を送る', 'reply+dm': 'コメントに返して、DM を送る', inbox: '受け取り箱に入れる', notify: '自分に知らせる' };
 const STATE_LABEL: Record<RuleView['state'], string> = { draft: '下書き', approved: '動いている', paused: '止めている', stopped: '止めた', expired: '期限切れ' };
 const EVENT_LABEL: Record<string, string> = { received: '処理を待っている', sending: '送っている', no_account: 'つないでいない', no_rule: '当たるルールなし', skipped: '飛ばした', sent: '送った', inbox: '受け取り箱へ', notified: '知らせた', failed: '失敗した' };
-const SKIP_LABEL: Record<string, string> = { stuck: '途中で止まった', self: '自分の出来事', 'account-off': '送信を止めていた', daily: '1 日の上限', actor: '同じ人への間隔', window: '返せる時間の外', guard: '守りに外れた', 'inbox-unavailable': '受け取り箱は準備中', 'notify-unavailable': '知らせは準備中', expired: '24 時間たった', unreadable: '読めなかった', budget: '運営の予算枠がいっぱい', quota: 'SNS の利用枠がいっぱい', 'opt-out': '相手が受け取りを止めた', 'x-policy': 'X の同意条件を満たしていない', 'model-silent': 'モデルから返事が無い', 'model-refused': 'モデルが断った', trust: '任せ方で止めている', 'trust-wait': '本人の許可を待っている', retry: '処理を待っている' };
+const SKIP_LABEL: Record<string, string> = { stuck: '途中で止まった', self: '自分の出来事', 'account-off': '送信を止めていた', daily: '1 日の上限', actor: '同じ人への間隔', window: '返せる時間の外', guard: '守りに外れた', 'inbox-unavailable': '受け取り箱は準備中', 'notify-unavailable': '知らせは準備中', expired: '24 時間たった', unreadable: '読めなかった', budget: '運営の予算枠がいっぱい', quota: 'SNS の利用枠がいっぱい', 'opt-out': '相手が受け取りを止めた', 'x-policy': 'X の同意条件を満たしていない', 'model-silent': 'モデルから返事が無い', 'model-refused': 'モデルが断った', agent: '選んだ Agent を使えない', trust: '任せ方で止めている', 'trust-wait': '本人の許可を待っている', retry: '処理を待っている' };
 const ERROR_PARAM: Record<string, string> = { signin: 'サインインしてから、つないでください。', 'setup-required': 'この SNS は、まだつなげません。札に理由があります。', denied: 'つなぐのをやめました。', state: '時間がたったので、もう一度つないでください。', taken: 'このアカウントは、別の Noah の利用者がつないでいます。', 'connect-failed': 'つなげませんでした。少し後で、もう一度お試しください。', unavailable: '今はつなげません。少し後で、もう一度お試しください。', 'unknown-provider': 'この SNS は、まだつなげません。札に理由があります。' };
 
 const LINK_NOTE = '見本のリンクを、自分のリンクに替えてください。';
@@ -376,14 +376,14 @@ export default function NoahSns() {
             : <><strong>{t(cardOf(wishPlan.template ?? wishPlan.choices[0].card)?.title ?? '')}</strong><p>{t('どの SNS で使うかを選ぶと、下書きを開きます。')}</p></>}
           <div className={styles.row}>{wishPlan.choices.map((choice) => <button key={choice.provider} type="button" className={styles.secondary} data-provider={choice.provider} disabled={busy} onClick={() => openWish(choice.card, choice.provider, 'choose')}>{wishPlan.choices.length === 1 ? t('下書きを開く') : labelOf(choice.provider)}</button>)}</div>
         </div>}
-        {wishPlan && wishNext?.kind === 'answer' && (() => {
-          const gap = wishNext.missing[0] as NoahSnsWishGap, choice = wishPlan.choices[0], view = viewOf(choice.provider);
+        {wishPlan && wishNext?.kind === 'answer' && wishNext.missing.slice(0, 1).map((missing) => {
+          const gap = missing as NoahSnsWishGap, choice = wishPlan.choices[0], view = viewOf(choice.provider);
           const filled = !!view && noahSnsWishDraft(choice.card, view, wish, { [gap]: gapAnswer })?.gaps.length === 0;
-          return <form className={styles.wishForm} data-noah-wish-gap={gap} onSubmit={(event) => { event.preventDefault(); if (filled) openWish(choice.card, choice.provider, 'answer', { [gap]: gapAnswer }); }}>
+          return <form key={gap} className={styles.wishForm} data-noah-wish-gap={gap} onSubmit={(event) => { event.preventDefault(); if (filled) openWish(choice.card, choice.provider, 'answer', { [gap]: gapAnswer }); }}>
             <label className={styles.wishField}><span>{t(GAP_LABEL[gap])}</span><input value={gapAnswer} inputMode={gap === 'link' ? 'url' : undefined} placeholder={gap === 'link' ? 'https://' : t('例: 19時から10時')} maxLength={NOAH_SNS_LIMITS.linkMax} onChange={(event) => setGapAnswer(event.target.value)} /></label>
             <button type="submit" className={styles.primary} disabled={!filled || busy}>{t('下書きを開く')}</button>
           </form>;
-        })()}
+        })}
         {wishNext?.kind === 'consult' && <div className={styles.wishResult} data-noah-wish-consult>
           <strong>{t('決まっていない事が 2 つ以上あります')}</strong>
           <p>{wishNext.missing.map((item) => t(item === 'sns' ? 'どの SNS で使うか' : GAP_LABEL[item])).join(' · ')}</p>
@@ -718,7 +718,7 @@ function EventsSection({ t, locale, data }: { t: T; locale: string; data: Data }
   const sent = noahSnsSentSummary(data.rules);
   return <section className={styles.section} aria-labelledby="sns-events">
     <div className={styles.sectionHead}><h2 id="sns-events">{t('記録')}</h2><p>{t('他の人のコメントや DM の本文は、ここに出しません（Noah に残していません）。')}</p></div>
-    {!!data.waiting && <p className={styles.small} role="status">{t('上限に当たったので、残り {count} 人への返事を待たせています。上限が戻ってから、順に返します。', { count: data.waiting })}</p>}
+    {!!data.waiting && <output className={styles.small}>{t('上限に当たったので、残り {count} 人への返事を待たせています。上限が戻ってから、順に返します。', { count: data.waiting })}</output>}
     {data.rules.length > 0 && <p className={styles.sentSummary} data-noah-sns-sent-today={sent.total}><strong>{t('今日、自動で返した数: {count} 件', { count: sent.total })}</strong>{sent.byProvider.length > 0 && <small>{sent.byProvider.map(([provider, total]) => `${t(data.providers.find((p) => p.provider === provider)?.label ?? provider)} ${total}`).join(' / ')}</small>}</p>}
     {!data.events.length ? <div className={styles.empty}><History size={28} strokeWidth={1.5} aria-hidden="true" /><p>{t('まだ記録がありません。ルールが動くと、ここに並びます。')}</p></div>
       : <ul className={styles.events}>{data.events.map((event) => <li key={event.id}>

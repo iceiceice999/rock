@@ -2,25 +2,28 @@
  * 今ある Agent を、SNS のルールの「反応の文を作る役」にする時の、純粋な関数（R-eve-sns-extension-12）。
  * 通信も保存もしない。本人が使える Agent かは、サーバー（lib/noah-sns-agent-store.ts）が確かめる。
  */
-import type { NoahAgentManifest } from './noah-agent-upload.ts';
+import type { PersonalPlan } from './eve-personal-build.ts';
 import { NOAH_SNS_LIMITS, noahSnsHasControl, type NoahSnsAgentRef, type NoahSnsRuleSpec } from './noah-sns-core.ts';
 import { looksLikeNoahSecret } from './noah-connect-requirements.ts';
 import { noahSnsBlankSpec, type NoahSnsWishView } from './noah-sns-wish.ts';
 
 /** 下書きに入れる Agent。purpose は「何のための返事か」の欄に入れる文。 */
 export type NoahSnsAgent = NoahSnsAgentRef & { purpose: string };
-export type NoahSnsAgentCandidate =
-  | { source: 'upload'; uploadState: string; manifest: Pick<NoahAgentManifest, 'adapter' | 'permissions'> }
-  | { source: 'personal'; trial?: string; hands?: readonly string[] };
+export type NoahSnsAgentCandidate = { source: 'upload' } | { source: 'personal'; trial?: string; hands?: readonly string[] };
 
 /**
- * SNS の反応に使える Agent か。文を受け取って文を返すと、データから言える物だけを通す。
- * - 自分用 Agent: 文を返すだけの物。試験に通っていない物と、外へ働きかける手を持つ物は通さない。
- * - 登録した Agent: 文のやり取りの口（A2A）で、外へ書く・お金を動かす権限を求めない物。ツール（MCP）・Web の画面・Mac で動く物は、文を返すと言い切れない。
+ * SNS の反応に使える Agent か。このサーバーの中のモデルで文を書ける物だけを通す。
+ * - 自分用 Agent: 保存した設計と手順の文から、文を返すだけの物。試験に通っていない物と、外へ働きかける手を持つ物は通さない。
+ * - 登録した Agent: 動かすと、受け取った文が作り手のサーバーへ出る（A2A・MCP・Web）か、このサーバーで動かない（Mac・ソース）ので、通さない。
  */
 export function noahSnsAgentUsable(agent: NoahSnsAgentCandidate): boolean {
-  if (agent.source === 'personal') return agent.trial !== 'untested' && !agent.hands?.length;
-  return agent.uploadState === 'ready' && agent.manifest.adapter === 'a2a' && !agent.manifest.permissions.some((permission) => permission === 'external_write' || permission === 'financial');
+  return agent.source === 'personal' && agent.trial !== 'untested' && !agent.hands?.length;
+}
+
+type AgentDesign = Pick<PersonalPlan, 'name' | 'summary' | 'input' | 'outcome' | 'acceptance' | 'steps'> & { build?: { instructions: string } };
+/** 文を書くモデルに渡す、Agent の設計と手順。モデルの名前や試験の印など、文を書くのに要らない物は入れない。 */
+export function noahSnsAgentGuide({ name, summary, input, outcome, acceptance, steps, build }: AgentDesign): string {
+  return [`設計: ${JSON.stringify({ name, summary, input, outcome, acceptance, steps })}`, ...(build ? [`手順: ${build.instructions}`] : [])].join('\n');
 }
 
 export const noahSnsAgentHref = (source: NoahSnsAgentRef['source'], id: string) => `/noah/sns?agent=${encodeURIComponent(`${source}:${id}`)}`;
