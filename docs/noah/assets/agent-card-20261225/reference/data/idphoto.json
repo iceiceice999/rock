@@ -1,0 +1,93 @@
+{
+ "takenAt": "2026-12-25",
+ "source": "https://avoado.si/api/noah/intake?id=mcp-registry:ai.idphoto/mcp",
+ "id": "mcp-registry:ai.idphoto/mcp",
+ "name": "IDPhoto.ai Passport & Visa Photos",
+ "host": "mcp.idphoto.ai",
+ "summaryJa": "顔写真を、決まりに合うパスポート・ビザ・身分証の写真に。300 以上の公式の規格、1 日 3 枚まで無料。",
+ "tools": 4,
+ "users": 1,
+ "pass": {
+  "holders": 1
+ },
+ "checkedAt": 1795977775655,
+ "connect": {
+  "taps": 1,
+  "typed": 0,
+  "placeLabel": "相手のサーバー（mcp.idphoto.ai）",
+  "price": {
+   "model": "free"
+  }
+ },
+ "topic": "media",
+ "steps": [
+  {
+   "id": "connect:0",
+   "kind": "tap",
+   "label": "サインイン",
+   "labelJa": null,
+   "plainJa": null,
+   "after": []
+  },
+  {
+   "id": "connect:open",
+   "kind": "tap",
+   "label": "接続",
+   "labelJa": null,
+   "plainJa": null,
+   "after": [
+    "connect:0"
+   ]
+  },
+  {
+   "id": "usage:request",
+   "kind": "tap",
+   "label": "依頼する",
+   "labelJa": null,
+   "plainJa": null,
+   "after": [
+    "connect:open"
+   ]
+  },
+  {
+   "id": "tool:0",
+   "kind": "auto",
+   "label": "make_id_photo",
+   "labelJa": "証明写真を作る",
+   "plainJa": "顔写真と書類の規格を入れると、パスポートやビザなどの規格に合う写真にします。",
+   "after": [
+    "usage:request"
+   ]
+  },
+  {
+   "id": "tool:1",
+   "kind": "auto",
+   "label": "list_photo_specs",
+   "labelJa": "写真の規格の一覧を見る",
+   "plainJa": "対応するパスポート・ビザ・身分証の写真の規格を、コードと名前で出します。",
+   "after": [
+    "usage:request"
+   ]
+  },
+  {
+   "id": "tool:2",
+   "kind": "auto",
+   "label": "get_photo_spec",
+   "labelJa": "写真の規格の決まりを見る",
+   "plainJa": "規格のコードを入れると、大きさ・画素数・背景の色・眼鏡と表情の決まりを出します。",
+   "after": [
+    "usage:request"
+   ]
+  },
+  {
+   "id": "tool:3",
+   "kind": "auto",
+   "label": "get_usage",
+   "labelJa": "残りの回数を見る",
+   "plainJa": "残りの使える回数を出します。",
+   "after": [
+    "usage:request"
+   ]
+  }
+ ]
+}

@@ -17,9 +17,9 @@ const WRITER = profile({ skills: '記事作成', email: 'hidden@example.test', p
 const shelfItem = { id: 'market:tool:a', name: 'a-tool', summary: 'tool', source: 'market', users: 3, url: 'https://example.test/' };
 
 /** 本物の口（lib/eve-earn-api.ts）の答えを、画面に渡す。 */
-const earn = async (url, { setting = 'on', person = emptyNoahProfile(), run, fail, guest } = {}) => {
+const earn = async (url, { setting = 'on', person = emptyNoahProfile(), run, fail, guest, buttonSetting } = {}) => {
   if (fail) return { status: 503, body: { error: 'x' } };
-  const response = await createEveEarnApi({ setting, authenticate: async () => { if (guest) throw Error('UNAUTHORIZED'); return 'eve-test'; }, operator: async () => false, profile: async () => person, accounts: async () => [], run: async () => run ?? null, now: () => NOW })(new Request(`https://avoado.si${url}`));
+  const response = await createEveEarnApi({ setting, buttonSetting, authenticate: async () => { if (guest) throw Error('UNAUTHORIZED'); return 'eve-test'; }, operator: async () => Boolean(buttonSetting), profile: async () => person, accounts: async () => [], run: async () => run ?? null, now: () => NOW })(new Request(`https://avoado.si${url}`));
   return { status: response.status, body: await response.json() };
 };
 function wishScreen(wish, options = {}) {
@@ -219,4 +219,20 @@ await test('押す所は 44px 以上。390px と 1280px ではみ出さない並
   for (const selector of ['\\.ask button', '\\.gains a']) assert.ok(Number(new RegExp(`^${selector} \\{[^}]*min-height: (\\d+)px`, 'mu').exec(css)?.[1]) >= 44, selector);
   assert.match(css, /minmax\(min\(100%, 140px\), 1fr\)/u);
   for (const selector of ['\\.name strong', '\\.options dd', '\\.gains a span', '\\.ask button']) assert.match(css, new RegExp(`^${selector} \\{[^}]*overflow-wrap: anywhere`, 'mu'), selector);
+});
+
+await test('380: opening the paper only reads the preview and never displays consent or start controls', async () => {
+  const { ui, page } = wishScreen('稼ぎたい', { person: WRITER, buttonSetting: scope });
+  await page.flush();
+  await page.click('任せる事の紙を読む');
+  assert.match(page.text(), /Upwork の仕事/u);
+  assert.match(page.text(), /仕事の運転は始まりません/u);
+  assert.match(page.text(), /1 日の応募の上限10 件期限30 日/u);
+  assert.doesNotMatch(page.text(), /hidden@|09000000000|見えない|1234567/u);
+  assert.equal(page.find('button', '始める').length, 0);
+  assert.equal(page.find('input').filter(node => node.props.type === 'checkbox').length, 0);
+  assert.ok(ui.calls.every(call => call.method === 'GET'));
+  assert.equal(ui.calls.at(-1).url, '/api/eve/earn?action=sheet');
+  await page.click('紙を閉じる');
+  assert.equal(page.nodes().some(node => node.props['data-eve-earn-sheet']), false);
 });

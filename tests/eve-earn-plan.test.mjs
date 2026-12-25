@@ -301,3 +301,47 @@ await test('千人が同時に、くり返し送っても、答えが混ざら�
   const answers = await Promise.all([...people.keys(), ...people.keys()].map(send));
   answers.forEach((answer, index) => assert.deepEqual(answer.plan, eveEarnPlan(people[index % 1000]), String(index % 1000)));
 });
+
+await test('380: the paper is read-only, versioned and restricted to one authenticated operator', async () => {
+  const owner = 'paper-fixture-owner';
+  const buttonSetting = await ownerScopeFor(owner);
+  const path = '?action=sheet';
+  let reads = 0;
+  const paperApi = (options) => api({
+    setting: 'operator',
+    buttonSetting,
+    authenticate: async () => owner,
+    operator: async () => true,
+    profile: async () => { reads += 1; return profile(); },
+    ...options,
+  });
+
+  for (const options of [
+    { buttonSetting: undefined }, { buttonSetting: 'on' }, { buttonSetting: 'operator' },
+    { operator: async () => false }, { authenticate: async () => 'another-operator' },
+    { authenticate: async () => { throw Error('UNAUTHORIZED'); } },
+  ]) {
+    assert.deepEqual(await ask(paperApi(options), path), { status: 200, body: { open: false } });
+  }
+  assert.equal(reads, 0);
+  const receipt = await ask(paperApi(), path);
+  assert.equal(receipt.body.state, 'setup');
+  assert.equal(receipt.body.sheet.dailyLimit, 10);
+  assert.equal(receipt.body.sheet.days, 30);
+  assert.deepEqual(receipt.body.sheet.venue, { id: 'upwork-jobs', label: 'Upwork の仕事', readReady: false, send: 'confirm' });
+  assert.match(receipt.body.sheet.version, /^[0-9a-f]{64}$/u);
+  assert.deepEqual(await ask(paperApi(), path), receipt);
+  const different = await ask(paperApi({ profile: async () => profile({ fields: {} }) }), path);
+  assert.notEqual(different.body.sheet.version, receipt.body.sheet.version);
+  assert.ok(Object.values(SECRET).every(value => !JSON.stringify(receipt.body).includes(value)));
+  assert.equal((await ask(paperApi())).body.sheetAvailable, true);
+  const without = await ask(paperApi({ authenticate: async () => 'another-operator' }));
+  assert.equal(Object.hasOwn(without.body, 'sheetAvailable'), false);
+
+  for (const action of ['start', 'stop', 'resume']) {
+    const request = new Request('https://avoado.si/api/eve/earn', {
+      method: 'POST', body: JSON.stringify({ action, agreed: true, version: receipt.body.sheet.version }),
+    });
+    assert.equal((await paperApi()(request)).status, 405);
+  }
+});

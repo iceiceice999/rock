@@ -273,3 +273,18 @@ Dを押したときにだけ受信を有効にする。見本の特徴はRAMだ�
 通常モードでUSBから `MINI STATE` を送ると、保持されていれば `MINI RX` に続いて、受信パケット数、欠落数、登録数、起動数、操作数、一時停止数、開始・再開数、通信状態番号、音量の最大値、不一致・期限切れなどの回数が返る。RTCメモリの値で、完全な電源断やリセットの種類によって失われる。確認できない場合は `MINI NONE`。診断版の `MINI PORT` はホスト待機開始、接続の観測歴、有効化の観測歴、識別待ち中の最終接続状態、一覧経由での検出、通信状態番号を順に返す。
 
 再現用のホスト試験は `c++ -std=c++17 tests/mini_voice.cpp -o /tmp/mini-word && /tmp/mini-word` と `c++ -std=c++17 -Itests/mini_mock -Isrc tests/mini_usb.cpp -o /tmp/mini-usb && /tmp/mini-usb`。後者はUSBホストAPIを模擬する。ファームは `pio run -e esp32s3` でビルドする。
+
+<a id="network"></a>
+
+## 通信（eSIM の試作案）
+
+端末の回線は、eSIM のデータ回線とする。行き先は、下の表にある Eve と Noah の受け口だけ。ほかの行き先へは出ない。
+
+| 行き先 | 受け口 |
+| --- | --- |
+| Eve | 端末向けの相談と成果の受け口。ホスト名は未確定 |
+| Noah | 仕事と成果の受け口。ホスト名は `avoado.si`。専用回線の経路は [eSIM の設計](../../../../../docs/structure/03-esim.md)に従う |
+
+今は案で、本体に回線の部品は無い。行き先を絞る仕組みも無く、実機では未検証。今のファームは Wi-Fi で、`avoado.si` のほかに、公開の募集一覧（`coconala.com`）、公開試験の結果（`api.github.com`）、時刻合わせ（`time.google.com`・`time.cloudflare.com`）へもつなぐ。この 3 つは表に無いので、eSIM の回線では使わない。時刻は証明書の確かめに要る。eSIM の時にどこから取るかは、部品を選ぶ時に決める。
+
+[箱の試験と、回線の部品の調べ](../../../../../docs/mii/cardputer-box-and-network.md)
