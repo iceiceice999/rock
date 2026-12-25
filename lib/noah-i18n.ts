@@ -68,6 +68,7 @@ import { NOAH_LINK_PAGE_MESSAGES } from './noah-i18n-link-page.ts';
 import { NOAH_INBOX_MESSAGES } from './noah-i18n-inbox.ts';
 import { NOAH_SEARCH_MAKE_MESSAGES } from './noah-i18n-search-make.ts';
 import { NOAH_EVE_ONE_TAP_MESSAGES } from './noah-i18n-eve-one-tap.ts';
+import { NOAH_HOME_POWER_MESSAGES } from './noah-i18n-home-power.ts';
 import { NOAH_LOCALES, noahTranslateWith, type NoahLocale } from './noah-i18n-core.ts';
 import { NOAH_DEEP_MESSAGES } from './noah-i18n-deep.ts';
 export { NOAH_LANGUAGE_NAMES, NOAH_LOCALE_KEY, resolveNoahLocale } from './noah-i18n-core.ts';
@@ -82,6 +83,8 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_DEEP_MESSAGES,
   // SNS の自動の返事（task 231）。先頭に置き、同じ文が他の辞書にあれば、そちらの訳が勝つ。
   ...NOAH_SNS_MESSAGES,
+  // 同じ文が他の辞書にあれば、そちらの訳が勝つ。
+  ...NOAH_HOME_POWER_MESSAGES,
   // 「稼ぎたい」の答え。同じ文が他の辞書にあれば、そちらの訳が勝つ。
   ...NOAH_EARN_MESSAGES,
   ...NOAH_INBOX_MESSAGES,
