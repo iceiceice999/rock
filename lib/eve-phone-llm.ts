@@ -4,6 +4,7 @@
  * 会話の心配「結構遅くなかった」（P-20261218-b9f7e8）に、機種ごとの数字で答える。
  */
 import { chooseEvePlacement, type EvePlacement, type EvePlacementAgent, type EvePlacementDevice } from './eve-placement.ts';
+import { NOAH_PHONE_MODELS } from './noah-model-catalog.mjs';
 
 /** 下限。候補（変えるのは本人）。measuredMs は、測った結果を使ってよい長さ。 */
 export const PHONE_LLM_FLOOR = Object.freeze({ charsPerSecond: 5, firstCharMs: 5_000, measuredMs: 30 * 86_400_000 });
@@ -42,13 +43,14 @@ export function phoneLlmVerdict(measure: PhoneLlmMeasure | null, modelDigest: st
   return { ok: true };
 }
 
-/** 下限を超えた携帯だけ、その中で動かす。超えない時は、本人の別の端末（Mac・mii）→ クラウドの順（lib/eve-placement.ts）。 */
+/** 台帳の版のモデルが入っていて、下限を超えた携帯だけ、その中で動かす。超えない時は、本人の別の端末（Mac・mii）→ クラウドの順（lib/eve-placement.ts）。 */
 export function choosePhonePlacement(input: {
   requesterDeviceId: string; devices: readonly EvePlacementDevice[]; agent: EvePlacementAgent; allowCloud: boolean; now?: number;
   phone: { modelId: string; modelDigest: string; modelReady: boolean; measure: PhoneLlmMeasure | null };
 }): EvePlacement {
   const { phone, ...rest } = input, now = input.now ?? Date.now();
-  if (phone.modelReady && phone.modelId === input.agent.modelId && phoneLlmVerdict(phone.measure, phone.modelDigest, now).ok)
+  const listed = NOAH_PHONE_MODELS.some(model => model.id === phone.modelId && model.digest === phone.modelDigest);
+  if (listed && phone.modelReady && phone.modelId === input.agent.modelId && phoneLlmVerdict(phone.measure, phone.modelDigest, now).ok)
     return { place: 'device', deviceId: input.requesterDeviceId };
   return chooseEvePlacement({ ...rest, now, devices: input.devices.filter(device => device.deviceId !== input.requesterDeviceId) });
 }

@@ -14,7 +14,7 @@ button { font:inherit; font-weight:700; min-height:52px; padding:8px 18px; borde
 button.primary { background:#99371f; border-color:#99371f; color:#fff } button:disabled { opacity:.45 }
 label { display:flex; gap:10px; align-items:center; min-height:44px } input[type=checkbox] { width:24px; height:24px }
 textarea { width:100%; font:inherit; padding:10px; border-radius:12px; border:2px solid #a5b7ac }
-progress { width:100%; height:18px } dl { display:grid; grid-template-columns:auto 1fr; gap:4px 14px; margin:0 } dt { font-weight:700 } dd { margin:0 }
+progress { width:100%; height:18px } dl { display:grid; grid-template-columns:auto 1fr; gap:4px 14px; margin:0 } dt { font-weight:700 } dd { margin:0 } [hidden] { display:none !important }
 #answer { white-space:pre-wrap; min-height:2em } :focus-visible { outline:4px solid #205aca; outline-offset:3px }
 </style>
 </head>
@@ -22,7 +22,9 @@ progress { width:100%; height:18px } dl { display:grid; grid-template-columns:au
 <h1>Eve を携帯の中で動かす試し</h1>
 <p>モデル（Qwen・約 398 MB）をこの携帯に入れ、速さを測ります。書いた文は、この携帯の外へ送りません。</p>
 <section><h2>1. モデルを入れる</h2>
-<label><input id="wifi" type="checkbox"> Wi-Fi につながっています（取り込みは Wi-Fi の時だけ）</label>
+<label><input id="wifi-only" type="checkbox" checked> Wi-Fi の時だけ取り込む</label>
+<label id="wifi-row"><input id="wifi" type="checkbox"> 今、Wi-Fi につながっています</label>
+<label id="space-row"><input id="space" type="checkbox"> 端末の空きが 610 MB より多くあります</label>
 <progress id="bar" max="1" value="0" aria-label="取り込み"></progress>
 <p id="got" role="status"></p>
 <button id="get" class="primary">取り込む</button> <button id="pause" disabled>止める</button> <button id="drop">モデルを消す</button></section>
@@ -30,7 +32,7 @@ progress { width:100%; height:18px } dl { display:grid; grid-template-columns:au
 <button id="measure" disabled>測る</button>
 <dl id="numbers"></dl><p id="verdict" role="status"></p></section>
 <section><h2>3. 短い設計を頼む</h2>
-<p>入れた後は、機内モードでも動きます（この頁は開いたままにします）。</p>
+<p>この頁で一度測るか頼んだ後は、機内モードでも動きます（頁は開いたままにします）。</p>
 <textarea id="goal" rows="3" maxlength="200" aria-label="作りたい Agent">会議メモから、担当者別のタスクを作りたい</textarea>
 <button id="design" disabled>端末で動かす</button>
 <p id="answer" aria-live="polite"></p></section>
