@@ -30,7 +30,7 @@ void test('押した印・本人が始めた印・本人が終えた印のどれ
 
 void test('困りごとの所だけを、「Eve への話」の出来事の形で残す', () => {
   const { state, stored } = noahNeedApplyRecording(opened(), recording(), NOW);
-  assert.deepEqual(texts(stored).sort(), ['会議の資料を作るのが本当に面倒だ', '毎週日曜の夜に献立が決まらない']);
+  assert.deepEqual(texts(stored).sort((a, b) => (a < b ? -1 : 1)), ['会議の資料を作るのが本当に面倒だ', '毎週日曜の夜に献立が決まらない']);
   for (const event of state.events) {
     assert.deepEqual(Object.keys(event).sort(), ['at', 'source', 'text']);
     assert.equal(event.source, 'eve-talk');
@@ -120,7 +120,7 @@ void test('画面: 本人が始めて終えた録音で、本人が押した時�
   const page = await open();
   assert.deepEqual([updates, held.events.length], [0, 0], '開いただけでは読まない');
   await page.click('この中の困りごとを Noah に読ませる');
-  assert.deepEqual([updates, texts(held.events).sort()], [1, ['会議の資料を作るのが本当に面倒だ', '毎週日曜の夜に献立が決まらない']]);
+  assert.deepEqual([updates, texts(held.events).sort((a, b) => (a < b ? -1 : 1))], [1, ['会議の資料を作るのが本当に面倒だ', '毎週日曜の夜に献立が決まらない']]);
   assert.match(page.text(), /困りごとを 2 つ読みました/u);
   assert.equal(view.calls.length, 0, '外へ送らない');
 });

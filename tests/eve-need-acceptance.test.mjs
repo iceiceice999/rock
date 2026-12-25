@@ -93,6 +93,20 @@ void test('負が出てから使い始めるまでに、本人が押すのは 2 
   assert.deepEqual(posts(calls)[1].body, { id: ID, action: 'accept' });
 });
 
+void test('型からすぐ届いた時は、「作る」と言う文を出さず、届いた物の文と「使う」だけを出す（R-03・R-12）', async () => {
+  for (const [state, mine] of [['offered', true], ['queued', true], ['offered', false]]) {
+    const { page } = await panel(opened([told(MENU)]), {
+      reply: ({ method, body }) => ({ builder: true, builds: method === 'POST' ? [{ id: ID, state, text: state === 'offered' ? '「献立の係」を、試しに作っておきました。使う？' : '順番を待っています。', agentId: null, solved: false, createdAt: NOW,
+        // サーバーは、負の印の重なりを除いて並べ直してから返す。
+        signature: mine ? [...new Set(body.signature)].sort((a, b) => (a < b ? 1 : -1)) : ['別の負'], coarse: null, sensitive: false }] : [] }),
+    });
+    await page.click('Eveに作ってもらう');
+    const arrived = state === 'offered' && mine;
+    assert.equal(page.text().includes(eveNeedSentText('building')), !arrived, `${state} ${mine}`);
+    assert.equal(page.find('button', '使う').length, state === 'offered' ? 1 : 0);
+  }
+});
+
 void test('「お金が足りない」の負: 1 つ目に「稼ぎたいの一言」の入口が出る。ほかの負の道は、その下（R-01）', async () => {
   const { page, storage } = await panel(opened([told(DUBAI, 1), told(DUBAI, 3), told(DUBAI, 5), told(MONEY)]));
   const [first, ...rest] = headings(page);

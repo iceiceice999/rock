@@ -36,6 +36,11 @@ type Builds = { scope: string; items: EveNeedBuildView[] };
 const profiles: NoahCardProfile[] = noahCardProfiles((cardsFile as CardFile).cards);
 const vectorFile = vectorsFile as unknown as NoahVectorFile;
 
+/** 負の印が同じか。サーバーは、重なりを除いて並べ直してから返すので、並びは見ない。 */
+function sameNeed(left: readonly string[], right: readonly string[]) {
+  const a = new Set(left), b = new Set(right);
+  return a.size === b.size && [...a].every(term => b.has(term));
+}
 function modelAllowed() {
   if (typeof navigator === 'undefined' || navigator.onLine === false) return false;
   const connection = (navigator as Navigator & { connection?: Connection }).connection;
@@ -209,6 +214,8 @@ export default function NoahNeedPanel({ ownerScope = null }: Props) {
     setSending(true); setError(''); setSent(null);
     try {
       const data = await postNeed(ownerScope, eveNeedRequestBody(gap, brief), 'Eveに頼めませんでした。');
+      // 型からすぐ届いた時は、もう「使う」が出ている。これから作るとは言わない。
+      if (data.builder === true && data.builds?.some(build => build.state === 'offered' && sameNeed(build.signature, gap.signature))) return;
       setSent({ mode: data.tomorrow === true ? 'tomorrow' : data.builder === true ? 'building' : 'manual', brief: brief.trim() });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Eveに頼めませんでした。');

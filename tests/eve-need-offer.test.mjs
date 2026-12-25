@@ -142,6 +142,6 @@ void test('頼む時に送る本文に、過去の記録・設計図・出来事
 
   // 画面が送る本文は、この関数と、答え（id と action）の 2 つだけ。
   const panel = await readFile(new URL('../components/noah-need-panel.tsx', import.meta.url), 'utf8');
-  assert.deepEqual([...panel.matchAll(/await postNeed\(ownerScope, (.+?), '/gu)].map((match) => match[1]).sort(), ['eveNeedRequestBody(gap, brief)', '{ id, action }']);
+  assert.deepEqual([...panel.matchAll(/await postNeed\(ownerScope, (.+?), '/gu)].map((match) => match[1]).sort((a, b) => (a < b ? -1 : 1)), ['eveNeedRequestBody(gap, brief)', '{ id, action }']);
   assert.equal(panel.match(/method: 'POST'/gu).length, 1);
 });

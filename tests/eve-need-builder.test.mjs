@@ -428,13 +428,103 @@ void test('自分用 Agent の数が上限の人には、型からも置かず�
   assert.deepEqual([view.state, view.text], ['failed', EVE_NEED_FAIL_TEXT.full]); assert.equal((await w.agents('b')).length, PERSONAL_AGENT_CAP);
 });
 
+const operatorSpec = (frame = FRAME) => eveNeedSpec({ mode: 'shared', coarse: frame, signature: [], brief: null });
+const operatorRoles = (frame) => operatorSpec(frame).parts.filter((part) => part.role !== 'act').slice(0, 4).map((part) => part.role);
+const operatorCells = (frame = FRAME) => operatorRoles(frame).map((role) => `${role}:${frame.domain ?? 'any'}`);
+/** 部品をつないだ手順を、運営が試して通した型。 */
+async function operatorType(parts, frame = FRAME) {
+  const plan = eveNeedPersonalPlan(operatorSpec(frame), null), [first, second] = jevTrialNeeds(plan.acceptance).filter((need) => need.kind === 'include').map((need) => need.word);
+  const input = { coarse: frame, roles: operatorRoles(frame), parts: operatorCells(frame), acceptance: plan.acceptance, instructions: eveNeedCompose(parts) };
+  for (const count of [1, 2, 3]) { const type = await eveNeedOperatorType({ ...input, outputs: Array(count).fill(`${first}\n${second}`) }); if (type) return type; }
+  throw Error('型を作れない');
+}
+const operatorPart = (key) => ({ schema: 'eve-need-cell/1', key, does: '運営の部品', accept: '一覧が返る', instructions: '運営が試した手順' });
+
+void test('部品が無い時・作り直された時は、型があっても、試していない手順を差し出さない。作って試す道を通る', async (t) => {
+  for (const prepare of [
+    // 運営の型だけがあり、部品が無い。
+    async (w) => { await createEveNeedShelf(w.bucket).addType(await operatorType(operatorCells().map(operatorPart))); },
+    // 「消えた」から生まれた型があり、部品のファイルが壊れて、違う手順で作り直される。
+    async (w) => { await solvedBy(w, 'a'); w.bucket.files.get(w.cells()[0]).value = '{'; w.build = (input) => Response.json({ id: input.id, model: NOAH_CLOUD_MODEL, instructions: `作り直した手順: ${input.plan.name}`, selection: 'measured' }); },
+  ]) for (const pass of [false, true]) {
+    const w = world(t); await prepare(w);
+    assert.equal(typesOf(w).length, 1);
+    const starts = w.starts.length, row = () => w.rows().find((one) => one.owner_id === 'b'), seen = new Set(), old = typesOf(w)[0];
+    w.text = () => (pass ? GOOD : 'だめ');
+    assert.equal((await w.ask('b')).builds[0].state, 'queued');
+    await w.run(80, () => { seen.add(row().state); return settled(w)(); });
+    assert.ok(w.starts.length > starts, 'クラウドで試した'); assert.ok(seen.has('trial'));
+    assert.deepEqual([row().state, row().via, seen.has('offered')], [pass ? 'offered' : 'failed', 'built', pass]);
+    if (!pass) { assert.deepEqual(await w.agents('b'), []); t.mock.restoreAll(); continue; }
+    // 使えなくなった型は、次の「消えた」で置き換わり、3 人目からはすぐ届く。
+    for (const action of ['accept', 'solved']) assert.equal((await w.call('b', { id: row().id, action })).status, 200);
+    assert.equal(typesOf(w).length, 1); assert.notEqual(typesOf(w)[0], old);
+    const before = [w.builds.length, w.starts.length, typesOf(w)];
+    assert.equal((await w.ask('c')).builds[0].state, 'offered');
+    // 今の設計に合う型は、次の「消えた」でも変わらない。
+    for (const action of ['accept', 'solved']) await w.call('c', { id: w.rows().find((one) => one.owner_id === 'c').id, action });
+    assert.deepEqual([w.builds.length, w.starts.length, typesOf(w)], before);
+    t.mock.restoreAll();
+  }
+});
+
+void test('試験に通った後で部品が変わった時は、「消えた」と答えても、使えない型を残さない', async (t) => {
+  const w = world(t); await w.ask('a'); await w.run(40, settled(w));
+  const file = w.bucket.files.get(w.cells()[0]); file.value = JSON.stringify({ ...JSON.parse(file.value), instructions: '後から変わった手順' });
+  const [view] = await w.view('a'); await w.call('a', { id: view.id, action: 'accept' });
+  assert.equal((await w.call('a', { id: view.id, action: 'solved' })).body.builds[0].solved, true);
+  assert.deepEqual(typesOf(w), []);
+});
+
+void test('先に順番待ちに入った人にも、後から型ができれば、押し直した時か次の合図で、枠を使わずに届く', async (t) => {
+  for (const press of [true, false]) {
+    const w = world(t); await w.ask('a'); await w.run(40, settled(w));
+    const [view] = await w.view('a'); await w.call('a', { id: view.id, action: 'accept' });
+    w.f.sql.prepare("UPDATE rockstar_account_rate_limits SET attempts = ? WHERE request_key = 'eve-one-tap-all'").run(EVE_NEED_DAILY_BUILDS);
+    await w.ask('b'); await w.ask('c', { signature: ['別の言葉'] }); await w.run(3);
+    for (const owner of ['b', 'c']) assert.equal((await w.view(owner))[0].text, '明日の順番です。');
+    await w.call('a', { id: view.id, action: 'solved' });
+    const before = [w.builds.length, w.starts.length, limitsOf(w)], told = w.notified.length;
+    if (press) {
+      // 合図は 1 回も来ていない。押し直した返事に、もう入っている。
+      const reply = await w.ask('b');
+      assert.equal(Object.hasOwn(reply, 'tomorrow'), false); assert.equal(reply.builds[0].state, 'offered'); assert.equal(w.notified.length, told);
+      // 押し直しと合図が重なっても、Agent は 1 つ。
+      await Promise.all([w.ask('c', { signature: ['別の言葉'] }), w.ask('c', { signature: ['別の言葉'] }), w.tick()]);
+    } else {
+      await w.tick(); assert.equal((await w.view('b'))[0].state, 'offered', '古い頼みから、1 回の合図で 1 つ');
+      assert.equal((await w.view('c'))[0].state, 'queued'); assert.equal(w.notified.length, told + 1);
+    }
+    await w.run(2);
+    for (const row of w.rows().slice(1)) assert.deepEqual([row.state, row.via, row.lease_until], ['offered', 'type', null]);
+    for (const owner of ['b', 'c']) assert.equal((await w.agents(owner)).length, 1);
+    assert.deepEqual([w.builds.length, w.starts.length, limitsOf(w)], before);
+    t.mock.restoreAll();
+  }
+});
+
+void test('待っている負の種類が、1 回に読む数より多くても、型がある負は順に届く', async (t) => {
+  const w = world(t), shelf = createEveNeedShelf(w.bucket);
+  const frames = NOAH_PAIN_KINDS.flatMap((kind) => NOAH_PAIN_STAGES.map((stage) => ({ ...FRAME, kind, stage })));
+  assert.ok(frames.length > 40);
+  for (const [n, frame] of frames.entries()) await w.ask(`p${n}`, { signature: [`負${n}`], frame });
+  w.f.sql.prepare('UPDATE eve_need_builds SET lease_until = ?').run((Math.floor(w.f.time() / DAY) + 1) * DAY);
+  const key = (frame) => `${frame.kind}.${frame.stage}`, sorted = [...frames].sort((a, b) => (key(a) < key(b) ? -1 : 1));
+  for (const frame of [sorted[0], sorted.at(-1)]) {
+    for (const cell of operatorCells(frame)) await shelf.addCell(operatorPart(cell));
+    await shelf.addType(await operatorType(operatorCells(frame).map(operatorPart), frame));
+  }
+  await w.run(4);
+  assert.deepEqual(w.rows().filter((row) => row.state === 'offered').map((row) => row.type_key).sort((a, b) => (a < b ? -1 : 1)), [sorted[0], sorted.at(-1)].map((frame) => `${key(frame)}.any.any`));
+  assert.deepEqual([w.builds, w.starts], [[], []]);
+});
+
 void test('運営が先に作った型も、次の人にすぐ使われる', async (t) => {
   const w = world(t);
   await w.ask('a', { signature: ['傘'] }); await w.run(40, settled(w));
   assert.equal(typesOf(w).length, 0);
-  const spec = eveNeedSpec({ mode: 'shared', coarse: FRAME, signature: [], brief: null }), roles = spec.parts.filter((part) => part.role !== 'act').slice(0, 4).map((part) => part.role);
-  const input = { coarse: FRAME, roles, parts: roles.map((role) => `${role}:any`), acceptance: eveNeedPersonalPlan(spec, null).acceptance };
-  const type = [1, 2, 3].map((count) => eveNeedOperatorType({ ...input, outputs: Array(count).fill(GOOD) })).find(Boolean);
+  // 運営が試したのは、棚にある部品をつないだ手順。
+  const type = await operatorType(await Promise.all(operatorCells().map(createEveNeedShelf(w.bucket).cell)));
   assert.equal(type.origin, 'operator');
   await createEveNeedShelf(w.bucket).addType(type);
   const before = [w.builds.length, w.starts.length];
@@ -442,16 +532,29 @@ void test('運営が先に作った型も、次の人にすぐ使われる', asy
   assert.deepEqual([w.builds.length, w.starts.length], before);
 });
 
-void test('前の日に枠切れで回された行は、部品を作る間も、次の日の一番前', async (t) => {
-  const w = world(t);
-  await w.ask('early', { signature: ['早い'], brief: '早い' }); w.f.advance(1000);
-  await w.ask('carried', { signature: ['回された'], brief: '回された', frame: { ...FRAME, kind: 'decide', domain: 'food' } });
-  w.f.sql.prepare("UPDATE eve_need_builds SET lease_until = ? WHERE owner_id = 'carried'").run((Math.floor(w.f.time() / DAY) + 1) * DAY);
-  w.f.advance(DAY); w.text = () => '候補\n比べる軸\n期日\n次にする事';
-  await w.run(60, () => w.rows().some((row) => row.via === 'built'));
-  assert.ok(w.cellBuilds().length > 1, '部品を作って、列に戻る番があった');
-  assert.deepEqual(w.rows().map((row) => [row.owner_id, row.via]), [['early', null], ['carried', 'built']]);
-  await w.run(60, settled(w)); assert.deepEqual(w.notified.map(([owner]) => owner), ['carried', 'early']);
+void test('前の日に枠切れで回された行は、部品を作る間も、一時の待ちや失敗の後も、次の日の一番前', async (t) => {
+  for (const trouble of ['none', 'cloud', 'trial']) {
+    const w = world(t), build = w.build;
+    await w.ask('carried', { signature: ['回された'], brief: '回された', frame: { ...FRAME, kind: 'decide', domain: 'food' } });
+    w.f.sql.prepare('UPDATE eve_need_builds SET lease_until = ?').run((Math.floor(w.f.time() / DAY) + 1) * DAY);
+    assert.equal((await w.view('carried'))[0].text, '明日の順番です。');
+    w.f.advance(DAY);
+    // その日の新しい頼み。3 人が同じ事を頼んだ「みんなの分」なので、回された行の印が無ければ、こちらが先になる。
+    for (const owner of ['x', 'y', 'z']) await w.ask(owner);
+    let bad = trouble === 'trial';
+    w.text = () => { if (bad) { bad = false; return 'だめ'; } return '候補\n比べる軸\n期日\n次にする事'; };
+    if (trouble === 'cloud') {
+      w.build = () => Response.json({ error: 'down' }, { status: 503 });
+      await w.tick(); assert.ok(w.rows()[0].lease_until > w.f.time(), '回された行が、一時の待ちに入った');
+      await w.run(4); w.build = build; w.f.advance(20 * MINUTE);
+    }
+    await w.run(60, () => w.rows().some((row) => row.via === 'built'));
+    assert.ok(w.cellBuilds().length > 1, '部品を作って、列に戻る番があった');
+    assert.deepEqual(w.rows().filter((row) => row.via).map((row) => row.owner_id), ['carried']);
+    await w.run(90, settled(w)); assert.equal(w.notified.length, 4); assert.equal(w.notified[0][0], 'carried');
+    assert.equal(w.rows()[0].attempts, trouble === 'trial' ? 1 : 0);
+    t.mock.restoreAll();
+  }
 });
 
 void test('1 人がたくさん頼んでいても、その日にまだ作っていない人の行が先', async (t) => {
