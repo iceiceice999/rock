@@ -34,8 +34,8 @@ type Config = Record<string, string | undefined>;
 const config = () => env as unknown as Config;
 export const noahHandsOpen = () => config().NOAH_HANDS === 'on';
 const day = () => new Date().toISOString().slice(0, 10);
-/** 相手の決まり。登録先の段（known）を渡すと、本人確認の書類が要る登録は、いつも本人に渡る。 */
-const ruleFor = (known: readonly { id: string; level: HandLevel }[]) => (hand: HandName, destination: string) => noahHandRule(hand, destination, day(), known.find((d) => d.id === destination)?.level);
+/** 相手の決まり。登録先の段（known）を渡すと、本人確認の書類が要る登録は、いつも本人に渡る。acked は、手を動かす時だけ渡る（入口は渡さない）。 */
+const ruleFor = (known: readonly { id: string; level: HandLevel }[]) => (hand: HandName, destination: string, acked?: boolean) => noahHandRule(hand, destination, day(), known.find((d) => d.id === destination)?.level, acked);
 /** Dove（応募を本人のパソコンへ渡す）の部品。どれかが欠けたら null。 */
 export function noahDoveParts(db: D1Database) {
   if (!noahHandsOpen() || config().NOAH_DOVE !== 'on') return null;

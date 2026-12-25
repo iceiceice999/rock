@@ -29,7 +29,7 @@ const running = (f, agentId, runId) => f.sql.prepare('UPDATE noah_standing_agent
 
 /** 鍵の表（drizzle/0103）がある D1。keys: false は、migration を当てる前の D1。 */
 function fixture(t, { keys = true, ...options } = {}) {
-  const f = handsFixture(t, { rule: (hand, id) => noahHandRule(hand, id, TODAY), destination, ...options });
+  const f = handsFixture(t, { rule: (hand, id, acked) => noahHandRule(hand, id, TODAY, undefined, acked), destination, ...options });
   for (const ddl of keys ? [DDL95, DDL103] : [DDL95]) { f.sql.exec(ddl); f.sql.exec(ddl); }
   const readAll = async (ids, source = 'coconala-requests', who = {}) => f.handsStore.putPostings({ ownerId: who.owner ?? OWNER, agentId: who.agentId ?? AGENT, source, now: f.time(), postings: ids.map((posting) => ({ posting, propose: true, floorYen: 3000 })) });
   const sends = (where = '1 = 1') => f.rows('noah_hand_calls', `hand = 'earn.proposal.send' AND ${where}`).map((r) => [r.target_key, r.decision, r.reason, r.state]);
@@ -259,7 +259,7 @@ void test('表が無い時（migration を当てる前）と、設定が閉じ�
   const before = JSON.parse(readFileSync(file, 'utf8'));
   const box = {};
   const f = handsFixture(t, {
-    rule: (hand, id) => noahHandRule(hand, id, TODAY),
+    rule: (hand, id, acked) => noahHandRule(hand, id, TODAY, undefined, acked),
     destination: (_hand, id) => (['coconala-requests', 'crowdworks-jobs'].includes(id) ? { level: 'none' } : id === 'test-site' ? { level: 'contact' } : null),
     executors: { 'earn.sources.read': async () => ({ state: 'sent', summary: 'ok' }), 'registration.start': async () => ({ state: 'sent', summary: '' }), 'earn.proposal.send': (ctx, args) => box.execute(ctx, args) },
   });

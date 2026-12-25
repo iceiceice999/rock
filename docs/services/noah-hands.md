@@ -29,7 +29,7 @@
 | --- | --- | --- | --- |
 | `earn.sources.read` | 読む | ready | 公開の募集を読む（`NOAH_WORK_SHARE_PUBLIC_READ` が閉じていれば `unbound`） |
 | `registration.start` | 名乗る | ready | 今ある登録の入口を本人として呼ぶ。渡すのは登録先の ID と項目の名前だけ。本人確認が要らないと[売り場の表](noah-earn-venues.md)で確かめた所だけ動き、ほかは本人に渡す（`person_only`） |
-| `earn.proposal.send` | 外へ出す | ready | `NOAH_DOVE` が開いている時だけ、箱へ入れる役（`lib/noah-hands-dispatch.ts`）がつながる。サーバーは売り場へ送らない。閉じている時は `unbound`。出し方は[売り場の表](noah-earn-venues.md)で決まる（ココナラは `silent`。本人が注意に同意した時だけ、本人の Mac が送る）。[Dove](noah-dove.md) |
+| `earn.proposal.send` | 外へ出す | ready | `NOAH_DOVE` が開いている時だけ、箱へ入れる役（`lib/noah-hands-dispatch.ts`）がつながる。サーバーは売り場へ送らない。閉じている時は `unbound`。出し方は[売り場の表](noah-earn-venues.md)で決まる（ココナラは `silent`。本人が注意に同意した時だけ、本人の Mac が送る。同意が無い時は、文を作って、本人が送る）。[Dove](noah-dove.md) |
 | `earn.reply.send`・`earn.delivery.submit`・`earn.payment.readback` | — | planned | 設計に入れられない |
 
 ## 3. 門の印（上から順。最初に欠けた所）
@@ -56,7 +56,7 @@
 
 決まりの番号は、仕事を取ってくる Agent の R-noah-job-fetch-01・14・15。作業の番号は W-noah-job-fetch-1（残り）・16 と、「千人が使っても壊れない条件」。**どれも、表（`drizzle/0103_noah_hand_applications.sql`）を当てるまでは効かず、手・入口・画面は前と同じ形で動きます。**
 
-- **応募の送り方は、1 つの関数で決める。** `lib/noah-hands-rule.ts` の `noahApplySendMode` が、売り場の表（`venueSendMode`）と、売り場の印（`NOAH_ACCOUNTS` の応募・本人の口）の両方を見て、厳しい方を返します。表の答えが、印の許す所より自動に近い時は、本人が自分で送ります。箱へ入れる所（`lib/noah-hands-dispatch.ts`）と門の判定は、この関数を呼びます。クラウドから送る道を足す時も、同じ関数を呼びます。
+- **応募の送り方は、1 つの関数で決める。** `lib/noah-hands-rule.ts` の `noahApplySendMode` が、売り場の表（`venueSendMode`）と、売り場の印（`NOAH_ACCOUNTS` の応募・本人の口）の両方を見て、厳しい方を返します。表の答えが、印の許す所より自動に近い時は、本人が自分で送ります。箱へ入れる所（`lib/noah-hands-dispatch.ts`）と門の判定は、この関数を呼びます。門へは、その委任状の、その相手への同意を渡します。本人が自分で送る形と、本人が 1 件ずつ押す形は門を通り、文は「あなたが送る応募」に入ります。端末へ渡すかは、箱へ入れる所が、同じ委任状の同意をもう一度読んで決めます。クラウドから送る道を足す時も、同じ関数を呼びます。
 - **同じ募集に 2 回応募しない。** （本人・売り場・募集の番号）は、表 `noah_hand_applications` の主キーです。売り場は売り場の印の ID、番号は募集の ID の `_` より後ろです。鍵は、手の記録に `claimed` を足すのと同じ 1 つのまとまりで取ります（箱へ入れる前）。行は足すだけで、消せません・書き換えられません。
 - **数の上限は、1 つの表から引く。** 正本は `lib/noah-hand-caps.ts` の `NOAH_EARN_CAPS`（数字は全部候補）。応募は、1 つの売り場で、始めの 7 日は 24 時間に 1 件、その後は 24 時間に 10 件です。「始め」は、その本人がその売り場で最初に鍵を取った時です。同じ募集に応募できる人は 3 人までです。上限に当たった応募は鍵を取らず、手の記録は `skipped`（印は `cap`）になります。失敗にも害の合図にも数えず、次の日にまた出せます。委任状の 24 時間の数（本人が選んだ数）と、ブレーキは、今までどおり別に効きます。
 - **委任状の範囲は 5 つ。** Agent・売り場・仕事の種類・金額の上限・期限。足したのは、仕事の種類（売る型の ID。`lib/sky-gig-offers.ts`）と、1 件の金額の上限（初めの値 100,000 円は候補）です。表は `noah_hand_mandate_scopes`（委任状 1 つに 1 行）。範囲の外の応募は `out_of_scope` で、送りません。範囲の外が 3 回（候補）続いたら、画面に、範囲を広げる案を 1 つ出します。

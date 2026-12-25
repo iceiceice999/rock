@@ -30,7 +30,7 @@ const SEND = (posting = 'coconala_100', extra) => handLine('earn.proposal.send',
 const destination = (_hand, id) => (['coconala-requests', 'crowdworks-jobs'].includes(id) ? { level: 'none' } : null);
 
 function fixture(t, { scopes = true, ...options } = {}) {
-  const f = handsFixture(t, { rule: (hand, id) => noahHandRule(hand, id, TODAY), destination, ...options });
+  const f = handsFixture(t, { rule: (hand, id, acked) => noahHandRule(hand, id, TODAY, undefined, acked), destination, ...options });
   for (const ddl of scopes ? [DDL95, DDL103] : [DDL95]) { f.sql.exec(ddl); f.sql.exec(ddl); }
   const terms = createNoahHandTerms({ db: f.db });
   /** 範囲の行つきの委任状を、保存の口で直に置く（期限を日で決めたい時）。 */

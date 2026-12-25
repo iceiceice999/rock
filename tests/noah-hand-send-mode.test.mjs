@@ -3,10 +3,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { handsFixture, handLine, reply, proposal, OWNER, AGENT } from './fixtures/noah/hands.mjs';
+import { handsFixture, handLine, reply, proposal, OWNER, AGENT, PLAN_H } from './fixtures/noah/hands.mjs';
 import { VENUE_SEND_ORDER, markSendCeiling, noahApplySendMode, noahHandRule, strictSendMode } from '../lib/noah-hands-rule.ts';
 import { NOAH_MANDATE_ACK_VERSION, NOAH_VENUES, sha256, venueSendMode } from '../lib/noah-hands.ts';
 import { NOAH_HAND_DISPATCH_CIPHER_INFO, createNoahHandDispatchStore, createProposalDispatchExecutor, handDispatchRoute, newHandDeviceKey } from '../lib/noah-hands-dispatch.ts';
+import { createNoahHandsApi } from '../lib/noah-hands-api.ts';
+import { noahTranslate } from '../lib/noah-i18n.ts';
 import { NOAH_ACCOUNTS, noahEarnRule } from '../lib/noah-business.ts';
 import { noahSnsCipher } from '../lib/noah-sns-accounts.ts';
 
@@ -17,7 +19,7 @@ const SEND = (posting = 'coconala_100', extra) => handLine('earn.proposal.send',
 const destination = (_hand, id) => (['coconala-requests', 'crowdworks-jobs'].includes(id) ? { level: 'none' } : null);
 const DESTINATIONS = ['coconala-requests', 'crowdworks-jobs'];
 function fixture(t, options = {}) {
-  const f = handsFixture(t, { rule: (hand, id) => noahHandRule(hand, id, TODAY), destination, ...options });
+  const f = handsFixture(t, { rule: (hand, id, acked) => noahHandRule(hand, id, TODAY, undefined, acked), destination, ...options });
   f.sql.exec(DDL95); f.sql.exec(DDL95);
   const readAll = async (ids) => f.handsStore.putPostings({ ownerId: OWNER, agentId: AGENT, source: 'coconala-requests', now: f.time(), postings: ids.map((posting) => ({ posting, propose: true, floorYen: 3000 })) });
   const sends = () => f.rows('noah_hand_calls', "hand = 'earn.proposal.send'").map((r) => [r.target_key, r.decision, r.reason, r.state]);
@@ -96,4 +98,50 @@ void test('箱へ入れる所: 送り方の関数の答えどおりに入る。�
   // 売り場の表に無い時は、箱に入れない。
   const none = await run({ sendMode: null });
   assert.deepEqual([none.rows, none.state], [[], 'failed']);
+});
+
+void test('門へ渡す決まりは、送り方の関数と同じ答え。本人が送る形と、本人が押す形は通る。端末が送る形だけ、同意を確かめる', () => {
+  for (const v of Object.values(NOAH_VENUES).filter((x) => x.readReady)) for (const acked of [false, true]) {
+    const mode = noahApplySendMode(v.id, TODAY, acked), rule = noahHandRule('earn.proposal.send', v.id, TODAY, undefined, acked);
+    assert.equal(rule === 'allowed', mode === 'owner-manual' || mode === 'api-confirm', `${v.id} ${acked}`);
+  }
+  // 省くと「同意すれば、どうなるか」（入口が、注意の欄を出すかを決める読み方）。
+  assert.equal(noahHandRule('earn.proposal.send', 'coconala-requests', TODAY), 'silent');
+  assert.equal(noahHandRule('earn.proposal.send', 'coconala-requests', TODAY, undefined, false), 'allowed');
+});
+
+void test('同意の無い silent の売り場: 応募の文が「あなたが送る応募」に出て、知らせは 1 回。端末への受け渡しは 0 件。注意の欄は、今までどおり出る', async (t) => {
+  const box = {};
+  const f = fixture(t, { executors: { 'earn.sources.read': async () => ({ state: 'sent', summary: 'ok' }), 'earn.proposal.send': (ctx, args) => box.execute(ctx, args) } });
+  const cipher = noahSnsCipher('cd'.repeat(32), NOAH_HAND_DISPATCH_CIPHER_INFO);
+  const store = createNoahHandDispatchStore({ db: f.db });
+  box.execute = createProposalDispatchExecutor({ store, cipher });
+  const key = await sha256(newHandDeviceKey());
+  await store.addDevice({ id: f.uuid(), ownerId: OWNER, name: 'Mac', keySha256: key, now: f.time() });
+  const device = await store.deviceByKey(key);
+  // 前からある 2 つの引数の渡し方（入口）でも、注意の欄の印が付く。
+  const api = createNoahHandsApi({ open: true, authenticate: async () => OWNER, store: f.handsStore, agents: { get: async () => ({ plan: PLAN_H }) }, destinations: () => [], isOperator: async () => false, now: f.time, uuid: f.uuid,
+    rule: (hand, id) => noahHandRule(hand, id, TODAY), dispatch: store, dispatchCipher: cipher });
+  const view = async () => (await api(new Request(`https://noah.test/api/noah/hands?agentId=${AGENT}`))).json();
+  await f.entrust(); await f.agree({ acks: [], destinations: DESTINATIONS }); await f.readAll(['coconala_100', 'coconala_101']);
+  await f.round(reply(SEND('coconala_100')));
+  let page = await view();
+  assert.deepEqual(page.proposals.map((p) => p.url), ['https://coconala.com/requests/100']);
+  assert.equal(page.destinations.find((d) => d.id === 'coconala-requests').needsAck, true);
+  assert.equal(f.count('noah_standing_messages', "code = 'hands:proposal'"), 1);
+  assert.deepEqual(await store.take(device, f.time()), { job: null, closed: [] });
+  // 同じ募集をもう一度書いても、増えない。後から注意に同意しても、前の応募は本人の一覧のまま（端末へ移らない）。
+  await f.round(reply(SEND('coconala_100')));
+  await f.agree({ acks: ACK, destinations: DESTINATIONS });
+  assert.deepEqual(await store.take(device, f.time()), { job: null, closed: [] });
+  assert.deepEqual(f.rows('noah_hand_dispatches').map((r) => r.device_id), [null]);
+  // 同意した委任状の下の、新しい応募は、端末へ渡る。
+  await f.round(reply(SEND('coconala_101')));
+  assert.ok((await store.take(device, f.time())).job);
+  page = await view();
+  assert.equal(f.rows('noah_hand_dispatches', 'device_id IS NOT NULL').length, 1);
+  // 注意の欄の文: 入れない間に起きる事を、本当の動きのとおりに書く。6 つの言葉にある。
+  const text = /\{t\('(この注意を読んで[^']+)'\)\}/u.exec(readFileSync(new URL('../components/noah-hands.tsx', import.meta.url), 'utf8'))[1];
+  assert.match(text, /入れない間は、応募の文を作り、あなたが送ります/);
+  for (const locale of ['en', 'zh-CN', 'ko', 'es', 'ar']) assert.notEqual(noahTranslate(locale, text), text, locale);
 });

@@ -24,7 +24,7 @@ async function fixture(t, { device = true, acks = ACK, entrust = true } = {}) {
   const box = {};
   const cipher = noahSnsCipher(KEY, NOAH_HAND_DISPATCH_CIPHER_INFO);
   const f = handsFixture(t, {
-    rule: (hand, destination) => noahHandRule(hand, destination, TODAY),
+    rule: (hand, destination, acked) => noahHandRule(hand, destination, TODAY, undefined, acked),
     destination: (_hand, id) => (['coconala-requests', 'crowdworks-jobs'].includes(id) ? { level: 'none' } : id === 'test-site' ? { level: 'contact' } : null),
     executors: { 'earn.sources.read': async () => ({ state: 'sent', summary: 'ok' }), 'registration.start': async () => ({ state: 'sent', summary: '' }), 'earn.proposal.send': (ctx, args) => box.execute(ctx, args) },
   });
@@ -54,11 +54,14 @@ void test('決まり: 読む手は通る・応募は silent・知らない相手
   assert.equal(noahHandRule('registration.start', 'test-site', TODAY), 'person'); // W-noah-job-fetch-9。前は、いつも unknown
 });
 
-void test('注意に同意していない委任状: rule_silent で箱に 0 行。同意: 1 行で claimed。次の回が来ても claimed のまま', async (t) => {
+void test('注意に同意していない委任状: 文を作って、本人が送る一覧に 1 行（端末には渡らない）。同意: 1 行で claimed。次の回が来ても claimed のまま', async (t) => {
+  // 端末をつないであっても、同意が無い間は、端末へは 1 件も渡らない（R-noah-job-fetch-03。受入の条件 2）。
   const no = await fixture(t, { acks: [] });
   await no.round(reply(SEND()));
-  assert.equal(no.calls()[0].reason, 'rule_silent');
-  assert.equal(no.boxes().length, 0);
+  assert.deepEqual([no.calls()[0].decision, no.calls()[0].reason, no.calls()[0].state], ['run', null, 'claimed']);
+  assert.deepEqual(no.boxes().map((b) => [b.state, b.device_id]), [['waiting', null]]);
+  assert.equal((await no.call({ action: 'take' })).body.job, null);
+  assert.equal((await no.store.ownerWaiting(OWNER, AGENT, no.time())).length, 1);
   const f = await fixture(t);
   await f.round(reply(SEND()));
   assert.equal(f.boxes().length, 1);

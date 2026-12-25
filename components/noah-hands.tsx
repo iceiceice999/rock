@@ -174,7 +174,7 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
       {!!ackFor.length && <>
         <p className={styles.body}>{ackFor.map(d => d.label).join('・')}: {t(view.mandate.ackText)}</p>
         <label className={styles.check}><input type="checkbox" checked={acked} disabled={pending} data-hands-ack=""
-          onChange={event => { setAcked(event.target.checked); setAgreed(false); }} />{t('この注意を読んで、それでも応募を任せます。（入れない間は、応募を送りません）')}</label>
+          onChange={event => { setAcked(event.target.checked); setAgreed(false); }} />{t('この注意を読んで、それでも応募を任せます。（入れない間は、応募の文を作り、あなたが送ります）')}</label>
       </>}
       <p className={styles.body}>{t(view.mandate.text)}</p>
       <label className={styles.check}><input type="checkbox" checked={agreed} disabled={pending} onChange={event => setAgreed(event.target.checked)} />{t('委任状の内容を読んで、同意します。')}</label>

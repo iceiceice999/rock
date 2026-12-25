@@ -2,8 +2,9 @@
  * 相手の決まりの判定（作業票 350）。手の門（lib/noah-hand-gate.ts）の 4 つ目の条件に渡す。売り場の表（lib/noah-hands.ts の NOAH_VENUES）を読む。
  * - 読む手は、公開の頁を読むだけなので allowed（決まりを渡さない間と同じ結果）。
  * - 本人が自分で開いて送る売り場への応募は allowed。Noah は、その売り場へ何も送らないため。
- * - 本人の端末が送る売り場（ココナラ）への応募は、売り場の印（lib/noah-business.ts の NOAH_ACCOUNTS）を「本人の口」で見る。今のデータでは silent
- *   （本人が委任状で注意に同意した時だけ通る）。会社の口は使わない（2026-12-18 の本人の決定）。
+ * - 本人の端末が送る売り場（ココナラ）への応募は、売り場の印（lib/noah-business.ts の NOAH_ACCOUNTS）を「本人の口」で見る。今のデータでは silent。
+ *   本人が委任状で注意に同意した時だけ、端末が送る。同意が無い時は、文を作って、本人が送る（R-noah-job-fetch-03）。会社の口は使わない（2026-12-18 の本人の決定）。
+ * - 本人が 1 件ずつ押す売り場（api-confirm）への応募も allowed。本人が押すまで、何も送らないため。
  * - 登録は、表の personOnly が空の所（本人確認が要らないと確かめた所）だけ allowed。ほかは person（項目をそろえて、本人に渡す）。
  * - それ以外は unknown（止まったまま）。
  *
@@ -49,15 +50,21 @@ export function noahApplySendMode(destination: string, today: string, acked: boo
   return strictSendMode(venueSendMode(venue, acked), account ? noahEarnRule(account, 'apply', 'own', today) : 'unknown', acked);
 }
 
-/** level は、登録先の項目から決めた本人情報の段。本人確認の書類（document）が要る登録は、表に何と書いてあっても本人がする。 */
-export function noahHandRule(hand: HandName, destination: string, today: string, level: HandLevel = 'none'): HandRuleVerdict {
+/**
+ * level は、登録先の項目から決めた本人情報の段。本人確認の書類（document）が要る登録は、表に何と書いてあっても本人がする。
+ * acked は、本人が委任状で、その売り場の注意に同意しているか。手を動かす時（lib/noah-hands-runner.ts）は、その委任状の同意を渡す。
+ * 入口（lib/noah-hands-api.ts）は渡さない。「同意すれば、端末が送る売り場か」を聞くので、初めの値は true（silent が返り、注意の欄が出る）。
+ */
+export function noahHandRule(hand: HandName, destination: string, today: string, level: HandLevel = 'none', acked = true): HandRuleVerdict {
   if (hand === 'earn.sources.read') return 'allowed';
   if (hand === 'registration.start') return level !== 'document' && noahVenue(destination)?.personOnly.length === 0 ? 'allowed' : 'person';
   if (hand !== 'earn.proposal.send') return 'unknown';
   const venue = readableVenue(destination);
   if (!venue) return 'unknown';
-  // 注意に同意しても本人が送る売り場だけ、Noah は何も送らないので通す。同意すれば端末が送る売り場は、下で silent になり、門が同意を確かめる。
-  if (noahApplySendMode(destination, today, true) === 'owner-manual') return 'allowed';
+  // 本人が自分で送る時と、本人が 1 件ずつ押す時は、聞かずに出る物が無いので通す（文を作り、本人の一覧へ入れる）。
+  // 端末が送る時は、下で silent になり、門が同意を確かめる。箱へ入れる所も、同じ委任状の同意をもう一度読む（端末へ渡すのを止める最後の所。消さない）。
+  const mode = noahApplySendMode(destination, today, acked);
+  if (mode === 'owner-manual' || mode === 'api-confirm') return 'allowed';
   const account = NOAH_ACCOUNTS.find((a) => a.id === venue.account);
   return account ? noahEarnRule(account, 'apply', 'own', today) : 'unknown';
 }

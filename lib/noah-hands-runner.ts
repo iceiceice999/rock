@@ -42,8 +42,8 @@ export type NoahHandsRunnerDeps = {
   knownDestinations?: () => string[];
   /** 名乗る手: 本人がその登録先について決めた事（lib/noah-hands-executors.ts の registrationOwnerSetting）。省くと none。 */
   ownerSetting?: (ownerId: string, hand: HandName, destination: string) => Promise<HandOwnerSetting>;
-  /** 相手の決まり（作業票 294 の売り場の印から、296 がつなぐ）。渡さない間は、読む手だけ通る。 */
-  rule?: (hand: HandName, destination: string) => HandRuleVerdict;
+  /** 相手の決まり（作業票 294 の売り場の印から、296 がつなぐ）。acked は、今の委任状で、その相手の注意に同意しているか。渡さない間は、読む手だけ通る。 */
+  rule?: (hand: HandName, destination: string, acked: boolean) => HandRuleVerdict;
   /** 売る型の最低額。省くと lib/sky-gig-offers.ts の SKY_GIG_OFFERS。 */
   offerFloorYen?: (offer: string) => number | null;
   rewardOrder?: (owner: string) => Promise<{ ids: string[] } | null>;
@@ -140,9 +140,11 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
       const posting = hand === 'earn.proposal.send' ? await store.posting(owner, agentId, destination, (args as ProposalSendArgs).posting) : undefined;
       // 応募の鍵（本人・売り場・募集の番号）と、売り場ごとの数（lib/noah-hand-applications.ts。鍵の表がまだ無い時は null で、前と同じに動く）。
       const application = hand === 'earn.proposal.send' ? await store.application(owner, destination, (args as ProposalSendArgs).posting, now) : null;
+      // 送り方は、その委任状の同意で変わる（同意が無い silent の売り場は、文を作って、本人が送る）。
+      const acked = (mandate?.acks ?? []).some((a) => a.destination === destination);
       const gate = handGate({
         now, open: deps.open, bound: !!deps.executors[hand], ownerId: owner, hand, args, destination, target, level, known: !!info,
-        design, mandate, rule: deps.rule?.(hand, destination), brakes, previous, today: day, offerFloorYen: floor,
+        design, mandate, rule: deps.rule?.(hand, destination, acked), brakes, previous, today: day, offerFloorYen: floor,
         ...(owned ? { owner: owned } : {}), ...(posting !== undefined ? { posting } : {}), ...(application ? { application } : {}),
         counts: { ...counts, runsThisRun: runs },
       });
