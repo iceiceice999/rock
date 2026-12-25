@@ -373,7 +373,7 @@ export default function NoahAkiraOperator() {
 
       <section className={styles.box}>
         <h2>公益の Agent の印</h2>
-        <p>印を付けた Agent では、応援する人が決済の実費も払い、応援の額を全部、作った人へ渡す形を選べます。会社の取り分は 0 円のままです。印は、税の扱いを表しません。</p>
+        <p>印を付けた Agent では、応援する人が決済の実費も払い、応援の額を全部、作った人の残高に入れる形を選べます。会社の取り分は 0 円のままです。印は、税の扱いを表しません。</p>
         <label className={styles.field}><span>Agent の番号（版を含まない）</span><input value={publicMark.agentRef} onChange={(event) => setPublicMark({ ...publicMark, agentRef: event.target.value })} /></label>
         <label className={styles.field}><span>理由（10 字以上）</span><input value={publicMark.reason} onChange={(event) => setPublicMark({ ...publicMark, reason: event.target.value })} /></label>
         {([['public.mark', '公益の印を付ける'], ['public.unmark', '公益の印を外す']] as const).map(([action, title]) => <button key={action} type="button" className={styles.secondary}

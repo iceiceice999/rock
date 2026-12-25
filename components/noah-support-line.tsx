@@ -104,7 +104,7 @@ export default function NoahSupportLine({ agentRef }: { agentRef: string }) {
       <ul className={styles.terms}>
         {valid && coverFee && <li>{t('請求額は {total} です（応援 {amount}・決済の実費の見込み {fee}）', { total: yen(charge), amount: yen(amount), fee: yen(charge - amount) })}</li>}
         <li>{t('次の月の寄港日に、まとめて請求します。日は、近づいたら知らせます')}</li>
-        <li>{t(coverFee ? '会社の取り分 0 円。応援の額は、全部、作った人に届きます' : '会社の取り分 0 円。決済の会社の実費は、作った人の受け取りから引きます')}</li>
+        <li>{t(coverFee ? '会社の取り分 0 円。応援の額は、全部、作った人の残高に入ります' : '会社の取り分 0 円。決済の会社の実費は、作った人の受け取りから引きます')}</li>
         {valid && <li>{t('お礼に、ニューロン {neurons} が届きます。お金は戻りません', { neurons: new Intl.NumberFormat(locale).format(noahSupportThanksNeurons(amount)) })}</li>}
         <li>{t('請求の前なら、取り消せます')}</li>
       </ul>

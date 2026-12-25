@@ -27,7 +27,7 @@ function facts(map = { [AGENT]: CREATOR }) {
 }
 
 function supportFixture(t, options = {}) {
-  const f = akiraFixture(t, { agentFacts: facts(options.makers), support: options.support === undefined ? { open: true, pool: POOL } : options.support });
+  const f = akiraFixture(t, { agentFacts: facts(options.makers), support: options.support === undefined ? { open: true, pool: POOL } : options.support, testRules: options.testRules });
   f.sql.exec(POOL_SQL.replaceAll('--> statement-breakpoint', ''));
   if (options.table !== false) f.sql.exec(SUPPORT_SQL.replaceAll('--> statement-breakpoint', ''));
   if (options.publicTable !== false) f.sql.exec(PUBLIC_SQL.replaceAll('--> statement-breakpoint', ''));
@@ -354,7 +354,7 @@ void test('public mark: only the operator, only with a maker, once at a time; th
   assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM noah_public_agents').get().n, 0);
   const both = await Promise.all([mark(f), mark(f)]);
   assert.deepEqual(both.map((r) => r.status), [200, 200]);
-  assert.deepEqual(both.map((r) => r.body.duplicate).sort(), [false, true]);
+  assert.deepEqual(both.map((r) => r.body.duplicate).sort((a, b) => Number(a) - Number(b)), [false, true]);
   assert.equal((await f.call(FAN, 'GET', `?support=${AGENT}`)).body.publicGood, true);
   assert.equal((await mark(f, 'public.unmark')).body.duplicate, false);
   assert.equal((await mark(f, 'public.unmark')).body.duplicate, true);
@@ -423,6 +423,43 @@ void test('covering the fee: even when the real fee is above the estimate, the m
     assert.equal(split.takeMinor, 0);
     assert.equal(split.creatorsMinor + split.companyNetMinor + split.feeMinor, split.totalMinor);
   }
+});
+
+/** 印を付けた Agent へ、実費を上乗せした 1,000 円の応援（請求 1,038 円）を 1 件、入金まで進める。 */
+async function collectedCoveredSupport(t, options) {
+  const f = supportFixture(t, options);
+  await f.ready(FAN);
+  assert.equal((await mark(f)).status, 200);
+  const created = await f.give(FAN, 1_000, AGENT, request(), { coverFee: true });
+  assert.deepEqual([created.status, created.body.support?.chargedMinor], [200, 1_038]);
+  f.advance(40 * DAY);
+  assert.equal((await f.operator({ action: 'close', month: '2026-12' })).status, 200);
+  const statement = f.sql.prepare('SELECT id FROM noah_akira_statements').get();
+  assert.equal((await f.operator({ action: 'collect', statement: statement.id, rail: 'akira_test' })).status, 200);
+  return { ...f, line: f.sql.prepare('SELECT id FROM noah_akira_lines').get().id };
+}
+const booksTotal = (balances) => Object.values(balances).reduce((a, b) => a + b, 0);
+
+void test('covering the fee, through the store: a real fee above the estimate is paid by the company, not the maker', async (t) => {
+  // 実費 10% は 104 円、見込みは 38 円。超えた 66 円は会社が持つ。
+  const f = await collectedCoveredSupport(t, { testRules: { testFeeBps: 1_000 } });
+  const balances = f.balances();
+  assert.equal(balances[`person:${CREATOR}`], 1_000);
+  assert.equal(balances.company, -66);
+  assert.equal(booksTotal(balances), 0);
+});
+
+// 今の決まりどおり、返金の時の実費は受け取る側が持つ（R-noah-payments-03）。変える時は決まりを先に直す。
+void test('refunding a covered support: under the current rule the receiving side bears the fee (R-noah-payments-03)', async (t) => {
+  const f = await collectedCoveredSupport(t);
+  const paid = f.balances();
+  assert.equal(paid[`person:${CREATOR}`], 1_001);
+  assert.equal(booksTotal(paid), 0);
+  // 試験の集金（akira_test）は運営の返金の入口が断るため、帳簿の返金を直接呼ぶ。
+  assert.equal((await f.store.refundLine(f.line, REVIEWER)).line.state, 'refunded');
+  const balances = f.balances();
+  assert.equal(balances[`person:${CREATOR}`], -37);
+  assert.equal(booksTotal(balances), 0);
 });
 
 void test('covering the fee: refused without the mark or with a wrong value; the monthly cap counts the real charge', async (t) => {
