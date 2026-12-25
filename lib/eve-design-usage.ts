@@ -85,12 +85,12 @@ export type EveDesignUsage = {
   /** 数えた工程の数と、数えられなかった工程の数（単価の表に無いモデル。端末のモデルや MCP）。 */
   counted: number;
   uncounted: number;
-  /** 自動の手順づくりの行を数えた時だけ true。例題を試した分が入っていないので、見込みより少ないとは言えない。 */
+  /** 自動の手順づくりの行を数えた時と、自動のビルドを送った印がある時だけ true。例題を試した分が入っていないので、見込みより少ないとは言えない。 */
   probed?: true;
 };
 /** 記録から、使った計算と見込みを出す。数えられない工程は、両方から外す（片方だけに入れて、差を大きく見せない）。 */
-export function eveDesignUsage(rows: unknown, largest: string | null = eveLargestModel()): EveDesignUsage {
-  const total: EveDesignUsage = { used: 0, estimate: 0, counted: 0, uncounted: 0 };
+export function eveDesignUsage(rows: unknown, largest: string | null = eveLargestModel(), probed = false): EveDesignUsage {
+  const total: EveDesignUsage = { used: 0, estimate: 0, counted: 0, uncounted: 0, ...(probed ? { probed } : {}) };
   for (const row of eveUsageRows(rows)) {
     if (!isNoahPersonalModel(row.model) || !isNoahPersonalModel(largest)) { total.uncounted += 1; continue; }
     total.used += noahCloudNeurons(row.inChars, row.outChars, row.model);
@@ -138,6 +138,11 @@ export function eveDesignUsageRows(messages: unknown, designId: string): EveUsag
     for (const { ids: _calls, ...row } of eveUsageRows(message.usage)) rows.push({ ...row, id: String(index) + '/' + row.id });
   }
   return rows;
+}
+
+/** その設計案で、自動のビルドを送った印があるか。例題に全部落ちた時は記録の行ができないので、印で覚える。 */
+export function eveDesignProbed(messages: unknown, designId: string): boolean {
+  return Array.isArray(messages) && messages.some(message => message?.id === designId && !!message.plan && message.probed === true);
 }
 
 const chars = (messages: readonly { content: string }[]) => messages.reduce((sum, message) => sum + message.content.length, 0);

@@ -1,7 +1,7 @@
 'use client';
 import { ENGINE_SPONSORED_WORD } from '@/lib/eve-engine-reason';
 import { EVE_STEP_CANDIDATE_TEXT, EVE_STEP_TOGETHER_TEXT, evePlanStepEngines, eveWebStepCandidates } from '@/lib/eve-step-engine';
-import { EVE_USAGE_TEXTS, eveDesignUsage, eveDesignUsageRows, eveUsageLine } from '@/lib/eve-design-usage';
+import { EVE_USAGE_TEXTS, eveDesignProbed, eveDesignUsage, eveDesignUsageRows, eveUsageLine } from '@/lib/eve-design-usage';
 import { EVE_SHELF_PENDING_TEXT, EVE_SHELF_SPONSOR_TEXT, type EveShelfNotice } from '@/lib/eve-shelf-notice';
 import { eveCloudModelName } from './eve-role-table';
 import { useNoahLocale } from './noah-locale';
@@ -36,7 +36,7 @@ export function EveStepEngines({ plan, owner, shelf }: { plan: { steps?: unknown
 /** 設計の結果の下の 1 行: 使った計算と、全部を一番大きいモデルでやった時の見込み（W-eve-engine-router-6）。記録が無い時は、何も出さない。 */
 export function EveDesignUsageLine({ messages, designId }: { messages: unknown; designId: string }) {
   const { t } = useNoahLocale();
-  const line = eveUsageLine(eveDesignUsage(eveDesignUsageRows(messages, designId)));
+  const line = eveUsageLine(eveDesignUsage(eveDesignUsageRows(messages, designId), undefined, eveDesignProbed(messages, designId)));
   if (!line) return null;
   return <small className={styles.note} data-eve-usage="">
     {t(line.text, line.values)} {t(EVE_USAGE_TEXTS.outside)}{line.uncounted > 0 && <> {t(EVE_USAGE_TEXTS.uncounted, { n: line.uncounted })}</>}

@@ -588,7 +588,7 @@ void test('使った計算の1行の画面: 記録が無ければ出さず、あ
 
 // ---- 設計の画面の通し（相談 → 手順の行 → 試運転 → ビルド）
 const plan = { name: '議事録', summary: '担当者のタスクを整理', input: 'メモ', outcome: 'タスク', acceptance: '担当者がある', steps: [{ agentId: null, role: '担当者を抜き出す', output: '一覧' }, { agentId: null, role: '優先順位を付ける', output: '計画' }] };
-function eve({ design = plan, candidates = [], trial = '結果の文', failTrial = false, brokenNotes = false, shelf, chats = [], search, now = Date.UTC(2026, 11, 25) } = {}) {
+function eve({ design = plan, candidates = [], trial = '結果の文', failTrial = false, brokenNotes = false, shelf, chats = [], buildStatus = 200, search, now = Date.UTC(2026, 11, 25) } = {}) {
   const storage = new Map(chats.map(chat => [chat.id, structuredClone(chat)])), jobs = new Map();
   const ui = screen({ now, search, modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
     '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({ list: async owner => [...storage.values()].filter(c => c.owner === owner), get: async (owner, id) => storage.get(id)?.owner === owner ? storage.get(id) : null,
@@ -614,6 +614,7 @@ function eve({ design = plan, candidates = [], trial = '結果の文', failTrial
       return { body: { ownerScope: scope, job: { id, state: 'returned', result: { text: jobs.get(id) } } } };
     }
     if (method === 'GET') return { body: { ownerScope: scope, available: true, ...(shelf === undefined ? {} : { shelf }) } };
+    if (url === '/api/noah/personal-agents' && buildStatus !== 200) return { status: buildStatus, body: { error: 'ビルドの例題に通ったモデルがありません。' } };
     if (url === '/api/noah/personal-agents') return { body: { ownerScope: scope, agent: { id: body.id, build: { model: small, instructions: '担当者を抜き出し、順に並べる。' } } } };
     return { body: { ownerScope: scope, reply: '案を作りました。', plan: design, candidates } };
   } });
@@ -757,6 +758,53 @@ void test('設計の画面: ビルドの分は、画面を移る前に1回だけ
   await chosen.page.flush();
   assert.equal(chosen.usage().find(row => row.stage === 'build').named, true);
   assert.match(chosen.usageLine(), /見込みより約 \d+ ニューロン少ない/);
+});
+
+void test('設計の画面: 自動のビルドが失敗した後も、見込みより少ないと言わない。印は読み直しても残り、本人が指定したビルドの失敗では付かない', async () => {
+  const design = s => s.saved().messages.find(message => message.plan);
+  const pick = async (s, label) => {
+    await s.page.press(s.page.nodes(s.page.nodes().find(node => node.props.id === 'eve-build-model-' + design(s).id)).find(node => node.type === 'button' && s.page.text(node).startsWith(label)));
+    await s.page.flush();
+  };
+  for (const buildStatus of [422, 502]) {
+    const s = eve({ buildStatus });
+    await ask(s);
+    assert.match(s.usageLine(), /見込みより約 \d+ ニューロン少ない/);
+    await s.page.click('この設計で自分用Agentを作る');
+    await s.page.flush();
+    // 失敗したので、手順づくりの行は無い。それでも、差は出さない。
+    assert.deepEqual(s.usage().map(row => row.stage), ['design']);
+    assert.equal(design(s).probed, true);
+    assert.ok(!s.usageLine().includes('少ない'), s.usageLine());
+    assert.match(s.usageLine(), /例題を試した分は、入っていない/);
+    // 本人がモデルを指定して、もう一度送っても、前に試した分は消えない。
+    await pick(s, 'GPT-OSS 20B');
+    await s.page.click('この設計で自分用Agentを作る');
+    await s.page.flush();
+    assert.ok(!s.usageLine().includes('少ない'));
+    // 読み直しても残る。次の相談でも、印をクラウドへ送らない。次の設計案には付かない。
+    const again = eve({ chats: [s.saved()], search: '?eveChat=' + s.saved().id });
+    await again.page.flush();
+    assert.ok(!again.usageLine().includes('少ない') && again.usageLine().includes('例題を試した分'));
+    await ask(again, 'もっと短く');
+    assert.ok(again.ui.calls.filter(call => call.url === '/api/noah/eve-chat').every(call => !JSON.stringify(call.body ?? null).includes('probed')));
+    assert.deepEqual(again.saved().messages.filter(message => message.plan).map(message => message.probed), [true, undefined]);
+  }
+  // 本人がモデルを指定したビルドは、例題を試さない。失敗しても印は付かず、今までどおり差を出す。
+  const named = eve({ buildStatus: 422 });
+  await ask(named);
+  await pick(named, 'GPT-OSS 20B');
+  await named.page.click('この設計で自分用Agentを作る');
+  await named.page.flush();
+  assert.ok(named.ui.calls.some(call => call.method === 'POST' && call.url === '/api/noah/personal-agents'));
+  assert.equal(design(named).probed, undefined);
+  assert.match(named.usageLine(), /見込みより約 \d+ ニューロン少ない/);
+  // 端末に印を保存できない時も、この画面では差を出さず、止まらない。
+  const broken = eve({ buildStatus: 422, brokenNotes: true });
+  await ask(broken);
+  await broken.page.click('この設計で自分用Agentを作る');
+  await broken.page.flush();
+  assert.ok(!broken.usageLine().includes('少ない') && !broken.page.text().includes('会話を端末へ保存できませんでした'));
 });
 
 void test('足した行は折り返し、押す所を足していない（390pxと1280pxではみ出さない並び）', async () => {

@@ -597,6 +597,11 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     await persistAside(chat => chat.messages.some(message => message.id === designId && message.plan)
       ? { ...chat, messages: chat.messages.map(message => message.id === designId ? { ...message, usage: eveUsageAdd(message.usage, row) } : message) } : chat);
   }
+  /** 自動のビルドを送った印を、その設計案に付ける。印がある設計案では、見込みとの差を出さない。 */
+  function noteProbed(designId: string) {
+    return persistAside(chat => chat.messages.some(message => message.id === designId && message.plan && !message.probed)
+      ? { ...chat, messages: chat.messages.map(message => message.id === designId ? { ...message, probed: true } : message) } : chat);
+  }
   function chooseRoles(models: EveRoleModels) {
     const active = current.current;
     if (!active || sending.current || busy || trialBusy || confirmation || storageError) return;
@@ -936,6 +941,8 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         if (!onDevice && await isSaved()) return { id };
         if (neurons.stop(place)) return auto ? { error: neuronsOutError() } : undefined;
       }
+      // 自動のビルドは、クラウドが先に例題を試す。全部落ちた時や、答えが届かない時も計算を使うので、送る前に印を付ける（保存は待たない）。
+      if (!mcpAskId && !deviceBuild && buildModel === undefined) void noteProbed(designId);
       const response = await fetch('/api/noah/personal-agents', {
         method: 'POST', headers,
         body: JSON.stringify({ id, plan, confirm: true, deviceBuild, buildModel, mcpAskId, runModel, ...(auto ? { oneTap: true } : {}) }), signal: AbortSignal.timeout(65000),

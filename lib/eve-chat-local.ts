@@ -3,7 +3,7 @@ import { isEveCloudBuildModel, isEveLocalBuildModel, type EveCloudBuildModel, ty
 import { isNoahUnfilteredModelName } from './noah-model-catalog.mjs';
 import type { EngineeringStarter } from './noah-engineering-eve.ts';
 import type { EveUsageRow } from './eve-design-usage.ts';
-export type EveLocalMessage = EveChatMessage & { id: string; participantRequestId?: string; plan?: EveChatPlan | null; candidates?: EveChatCandidate[]; /** この返事までに使った計算の記録（数だけ。W-eve-engine-router-6）。クラウドへは送らない。 */ usage?: EveUsageRow[] };
+export type EveLocalMessage = EveChatMessage & { id: string; participantRequestId?: string; plan?: EveChatPlan | null; candidates?: EveChatCandidate[]; /** この返事までに使った計算の記録（数だけ。W-eve-engine-router-6）。クラウドへは送らない。 */ usage?: EveUsageRow[]; /** この設計案で、自動のビルドを 1 回でも送った印。失敗しても残る。見込みとの差を出さない（lib/eve-design-usage.ts）。クラウドへは送らない。 */ probed?: true };
 /** 仕事ごとに本人が選んだモデル。無い仕事は、今までの選び方のまま。 */
 export type EveRoleModels = { design?: EveCloudBuildModel; build?: EveCloudBuildModel; run?: EveCloudBuildModel };
 export type EveLocalChat = { id: string; owner: string; revision: number; updatedAt: number; title: string; draft: string; assist?: boolean; starter?: EngineeringStarter; models?: EveRoleModels; /** 設計案ごとに本人が選んだビルド用のモデル（鍵は設計案の番号。W-eve-engine-router-4）。読み直しても、設計案ごとの選択が残る。 */ designModels?: Record<string, string>; messages: EveLocalMessage[] };
