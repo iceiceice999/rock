@@ -5,7 +5,7 @@
 // 設定が閉じている時・公開鍵が無い時は、何も描かない（HTML に 1 字も足さない）。
 import { useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
-import { checkIdentityInput, NOAH_SEAL_KINDS, sealBase64, sealIdentity, type NoahSealKind, type NoahSealPublicKey } from '@/lib/noah-identity-seal';
+import { checkIdentityInput, NOAH_SEAL_KINDS, NOAH_SEAL_NOTICE_DAYS, sealBase64, sealIdentity, type NoahSealKind, type NoahSealPublicKey } from '@/lib/noah-identity-seal';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-identity-seal.module.css';
@@ -36,6 +36,7 @@ export default function NoahIdentitySeal() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [formKey, setFormKey] = useState(0);
+  const [now] = useState(() => Date.now());
   // commit の結果が分からない封。分かるまでは、同じ sealId の commit だけをやり直す（新しい封は作らない）。
   const [unsure, setUnsure] = useState<string | null>(null);
   useEffect(() => {
@@ -83,14 +84,14 @@ export default function NoahIdentitySeal() {
     const text = (name: string) => { const value = data.get(name); return typeof value === 'string' ? value : ''; };
     const number = text('number').trim().toUpperCase();
     const expiresOn = text('expiresOn');
-    const now = Date.now();
-    const problem = checkIdentityInput({ kind, country, number, expiresOn }, new Date(now).toISOString().slice(0, 10));
+    const at = Date.now();
+    const problem = checkIdentityInput({ kind, country, number, expiresOn }, new Date(at).toISOString().slice(0, 10));
     if (problem) { setNotice(t(problem)); return; }
     setBusy(true);
     const sealId = crypto.randomUUID();
     let begun = false;
     try {
-      const { envelope, blobs } = await sealIdentity(state!.keys[0], { ownerScope: state!.ownerScope, sealId, kind, country, number, expiresOn, createdAt: now });
+      const { envelope, blobs } = await sealIdentity(state!.keys[0], { ownerScope: state!.ownerScope, sealId, kind, country, number, expiresOn, createdAt: at });
       begun = true;
       await post({ action: 'begin', envelope, consentVersion: state!.consentVersion });
       for (const part of envelope.parts) await post({ action: 'part', sealId, name: part.name, data: sealBase64(blobs[part.name]!) });
@@ -115,7 +116,7 @@ export default function NoahIdentitySeal() {
     <p className={styles.warn}>{t('マイナンバー（個人番号）・暗証番号・書類や顔の画像は、預かりません。画像が要る時は、登録先の画面で、あなたが直接出してください。')}</p>
     {state.seals.length > 0 && <ul className={styles.list} aria-label={t('預けた番号')}>
       {state.seals.map(seal => <li key={seal.id}>
-        <span><strong>{t(KIND_LABELS[seal.kind as NoahSealKind] ?? seal.kind)}</strong> {seal.country}<small>{t('期限 {date}', { date: seal.expiresOn })} · {t('入れた日 {date}', { date: date(seal.createdAt) })}</small></span>
+        <span><strong>{t(KIND_LABELS[seal.kind as NoahSealKind] ?? seal.kind)}</strong> {seal.country}<small>{t('期限 {date}', { date: seal.expiresOn })}{Date.parse(seal.expiresOn) - now <= NOAH_SEAL_NOTICE_DAYS * 86_400_000 ? ` · ${t('期限が近づいています。新しい書類の番号を預け直してください。')}` : ''} · {t('入れた日 {date}', { date: date(seal.createdAt) })}</small></span>
         <button type="button" className={styles.remove} disabled={busy} onClick={() => void remove(seal.id)} aria-label={t('消す')}><Trash2 size={18} aria-hidden="true" />{t('消す')}</button>
       </li>)}
     </ul>}

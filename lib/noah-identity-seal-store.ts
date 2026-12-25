@@ -18,6 +18,9 @@ type Pending = { items: { sealId: string; at: number }[] };
 
 /** 仮の印（begin の後、commit の前）の寿命。過ぎた物は、次の begin の時に消す。 */
 export const NOAH_SEAL_PENDING_MS = 60 * 60 * 1000;
+/** 封 1 つの、R2 の物の名前（先頭は noahSealRoot）。消す時は、この全部を消す。 */
+export const NOAH_SEAL_OBJECTS = ['envelope.json', 'consent.json', 'part-number'] as const;
+export const noahSealRoot = async (owner: string) => `noah-seal/v1/${await sha256Hex(owner)}`;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const fail = (message: string, status = 400): never => { throw new NoahAgentError(message, status); };
 const today = (now: number) => new Date(now).toISOString().slice(0, 10);
@@ -71,7 +74,7 @@ export function createNoahIdentitySealStore(deps: { bucket?: SealBucket; db?: Se
   const available = Boolean(deps.bucket && deps.db && deps.keys.length);
   const handovers = createNoahIdentityHandovers(deps.db, now);
   const need = () => { if (!deps.bucket || !deps.db || !deps.keys.length) fail('本人確認の書類の箱は準備中です。', 503); return { bucket: deps.bucket!, db: deps.db! }; };
-  const root = async (owner: string) => `noah-seal/v1/${await sha256Hex(owner)}`;
+  const root = noahSealRoot;
   const at = async (owner: string, sealId: string, name: string) => `${await root(owner)}/${sealId}/${name}`;
   const sealIdOf = (value: unknown): string => (typeof value === 'string' && UUID.test(value) ? value : fail('書類を選び直してください。'));
 
@@ -88,7 +91,7 @@ export function createNoahIdentitySealStore(deps: { bucket?: SealBucket; db?: Se
   }
   async function removeObjects(owner: string, sealId: string) {
     const { bucket } = need();
-    for (const name of ['envelope.json', 'consent.json', 'part-number']) await bucket.delete(await at(owner, sealId, name));
+    for (const name of NOAH_SEAL_OBJECTS) await bucket.delete(await at(owner, sealId, name));
   }
   async function liveRow(owner: string, sealId: string) {
     return need().db.prepare('SELECT id,kind,country,expires_on,created_at,deleted_at FROM noah_identity_seals WHERE id=? AND owner_id=?')

@@ -14,6 +14,7 @@ export const NOAH_IDENTITY_SEAL_MESSAGES = {
   '運転免許証': ['Driver’s license', '驾驶执照', '운전면허증', 'Permiso de conducir', 'رخصة القيادة'],
   '期限 {date}': ['Expires {date}', '有效期 {date}', '기한 {date}', 'Vence {date}', 'تنتهي {date}'],
   '入れた日 {date}': ['Added {date}', '放入日期 {date}', '넣은 날 {date}', 'Añadido {date}', 'أُضيفت {date}'],
+  '期限が近づいています。新しい書類の番号を預け直してください。': ['It expires soon. Hand over the number of your new document.', '有效期临近。请重新交付新证件的号码。', '기한이 다가오고 있습니다. 새 서류의 번호를 다시 맡겨 주세요.', 'Vence pronto. Entrega el número de tu nuevo documento.', 'اقترب موعد الانتهاء. سلّم رقم وثيقتك الجديدة.'],
   '書類の種類': ['Document type', '文件种类', '서류 종류', 'Tipo de documento', 'نوع الوثيقة'],
   '発行国（英字 2 字）': ['Issuing country (2 letters)', '签发国（2 个英文字母）', '발행국(영문 2자)', 'País de emisión (2 letras)', 'بلد الإصدار (حرفان)'],
   '番号': ['Number', '号码', '번호', 'Número', 'الرقم'],

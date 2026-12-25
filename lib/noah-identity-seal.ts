@@ -16,6 +16,8 @@ export const NOAH_SEAL_LIMIT = 2;
 /** 同意の文の版。押した時刻と一緒に、封筒の横（R2 の consent.json）に残す。 */
 export const NOAH_SEAL_CONSENT_VERSION = '2026-12-25.1';
 export const NOAH_SEAL_CONSENT_TEXT = 'この端末の中で封をしてから預けます。入れた番号は、Noah の画面にも、あなたにも、もう表示しません。登録を実行する役だけが、登録の時に開きます。開けた記録は、いつでも見られます。いつでも消せます。';
+/** 期限の何日前から知らせるか。 */
+export const NOAH_SEAL_NOTICE_DAYS = 30;
 /** 根拠の文がこれより古い登録先には、封を渡さない。 */
 export const NOAH_SEAL_BASIS_MAX_DAYS = 90;
 
