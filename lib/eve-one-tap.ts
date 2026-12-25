@@ -4,12 +4,25 @@
 import type { NoahLocale } from './noah-i18n-core.ts';
 import type { JevTrialNeed } from './jev-trial.ts';
 
-export const EVE_ONE_TAP_STEPS = ['言葉を送った', '設計した', '作った', '試した'] as const;
+/**
+ * 画面に出す進み方の印。Eve の画面の印は、この 1 組だけ（R-eve-search-to-build-10・W-eve-search-to-build-10）。
+ * 名前は、Agent を作る画面の 4 つの工程と同じ「聞く・確かめ方・部品・作って試す」。
+ */
+export const EVE_ONE_TAP_STEPS = ['聞く', '確かめ方', '部品', '作って試す'] as const;
+/**
+ * 流れの中の段（EveOneTapView.done。0=まだ・1=言葉を送った・2=設計した・3=作った・4=試して通った）から、光らせる印の数を決める。
+ * - 聞く: 言葉を受け取り、Eve が聞く事が残っていない時。設計が届いた時に終わる（Eve が質問を返した間は、まだ）。
+ * - 確かめ方・部品: 合格の条件と、使う部品が、設計案に書いてある時。設計が届いた時に終わる。
+ * - 作って試す: Agent ができて、試験に通った時。作っただけ・試しただけでは、光らせない。
+ */
+export function eveOneTapMarks(done: number): number {
+  return done >= 4 ? 4 : done >= 2 ? 3 : 0;
+}
 /** 自動で作り直す回数（候補）。無限にくり返して、枠を使い切らないため。 */
 export const EVE_ONE_TAP_REMAKES = 1;
 
 export type EveOneTapView = {
-  /** 本当に終わった段の数（0〜4）。 */
+  /** 流れの中で、本当に終わった段（0=まだ・1=言葉を送った・2=設計した・3=作った・4=試して通った）。画面の印の数は eveOneTapMarks で決める。 */
   done: number;
   /** running=進行中・ask=Eve の質問の答えを待つ・confirm=送る前の本人の確かめを待つ（毎回の確認を選んだ人）・full=枠が空くのを待つ・stopped=止まった。 */
   state: 'running' | 'ask' | 'confirm' | 'full' | 'stopped';

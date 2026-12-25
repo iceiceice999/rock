@@ -56,4 +56,13 @@ export const NOAH_EVE_ONE_TAP_MESSAGES = {
   'まだ作っています。閉じても大丈夫です。できたら知らせます。': ['Still building. You can close this. You will be told when it is ready.', '仍在创建。可以关闭页面，完成后会通知您。', '아직 만들고 있습니다. 닫아도 괜찮습니다. 다 되면 알려 드립니다.', 'Aún se está creando. Puedes cerrar. Te avisaremos cuando esté listo.', 'ما زال الإنشاء جاريًا. يمكنك الإغلاق، وسنخبرك عند الانتهاء.'],
   'できませんでした。24 時間たっても作り終わらなかったので、止めました。': ['It could not be built. It was stopped because it did not finish within 24 hours.', '未能完成。24 小时仍未创建完毕，已停止。', '만들지 못했습니다. 24시간이 지나도 끝나지 않아 멈췄습니다.', 'No se pudo crear. Se detuvo porque no terminó en 24 horas.', 'تعذر الإنشاء. أُوقف لأنه لم يكتمل خلال 24 ساعة.'],
   '作る途中で、画面が閉じました。続きから進められます。': ['The screen was closed while building. You can continue from where it stopped.', '创建途中页面被关闭。可以从中断处继续。', '만드는 도중 화면이 닫혔습니다. 이어서 진행할 수 있습니다.', 'La pantalla se cerró durante la creación. Puedes continuar desde donde se detuvo.', 'أُغلقت الشاشة أثناء الإنشاء. يمكنك المتابعة من حيث توقف.'],
+  // 進み方の印の名前（W-eve-search-to-build-10）。「聞く」「部品」の訳は、今ある物（lib/noah-i18n-bunshin.ts・lib/noah-i18n-lineage.ts）を使う。
+  '確かめ方': ['How to check', '确认方法', '확인 방법', 'Cómo comprobar', 'طريقة التحقق'],
+  '作って試す': ['Build and test', '创建并测试', '만들고 시험', 'Crear y probar', 'الإنشاء والاختبار'],
+  // 確かめた型の候補（W-eve-search-to-build-3）。「すぐ使える」「使う」の訳は、今ある物を使う。
+  'つなげば使える': ['Usable once connected', '连接后即可使用', '연결하면 사용 가능', 'Listo al conectar', 'يصبح جاهزًا بعد الربط'],
+  'つなぐ物': ['To connect', '需要连接', '연결할 것', 'Para conectar', 'ما يجب ربطه'],
+  'つないで作る': ['Connect and build', '连接并创建', '연결해서 만들기', 'Conectar y crear', 'اربط وأنشئ'],
+  '確認済みの型を、いま使える部品で動かせます。': ['A verified design can run now with the parts available.', '已确认的型可以用现有部件立即运行。', '확인된 형을 지금 쓸 수 있는 부품으로 실행할 수 있습니다.', 'Un diseño verificado puede funcionar ya con las piezas disponibles.', 'يمكن تشغيل تصميم موثَّق الآن بالأجزاء المتاحة.'],
+  '確認済みの型を使うには、連携が必要です。': ['A verified design needs a connection before use.', '使用已确认的型需要先连接。', '확인된 형을 쓰려면 연결이 필요합니다.', 'Un diseño verificado necesita una conexión antes de usarse.', 'يحتاج التصميم الموثَّق إلى ربط قبل الاستخدام.'],
 } as const;

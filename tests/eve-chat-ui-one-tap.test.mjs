@@ -120,7 +120,8 @@ void test('設定が閉じている時は、札があっても読まず、今の
 void test('Eve が質問を返したら止まり、本人が答えたら、続きから自動で進む', async () => {
   const s = setup({ chat: [{ body: { ownerScope: scope, reply: 'どの請求書ですか？', plan: null, candidates: [] } }, { body: { ownerScope: scope, reply: '案です。', plan, candidates: [] } }] });
   await s.page.flush();
-  assert.equal(s.state(), 'ask'); assert.equal(s.done(), 1); assert.equal(s.builds().length, 0);
+  // W-eve-search-to-build-10: Eve が聞く事が残っている間は、「聞く」に印を付けない（前の数え方では「言葉を送った」の 1）。
+  assert.equal(s.state(), 'ask'); assert.equal(s.done(), 0); assert.equal(s.builds().length, 0);
   assert.match(s.page.text(), /どの請求書ですか/);
   await s.page.submit(s.page.find('form')[0]);
   assert.equal(s.chats().length, 1, '空の答えは送らない');
@@ -169,7 +170,8 @@ void test('枠が埋まっている時（429）は、言葉を下書きに残し
 void test('作る所・試す所で止まった時は、同じ番号で、止まった段だけをやり直す', async () => {
   const s = setup({ build: [{ status: 429, body: { error: EVE_ONE_TAP_FULL } }, undefined], trial: [{ status: 429, body: { error: 'クラウドの利用枠が埋まっています。' } }, '期限: 1月10日'] });
   await s.page.flush();
-  assert.equal(s.state(), 'full'); assert.equal(s.done(), 2);
+  // W-eve-search-to-build-10: 設計が届いたので「聞く・確かめ方・部品」の 3 つに印が付く（前の数え方では「言葉を送った・設計した」の 2）。
+  assert.equal(s.state(), 'full'); assert.equal(s.done(), 3);
   assert.ok(s.page.text().includes(EVE_ONE_TAP_FULL));
   await s.page.click('続きから作る');
   assert.equal(s.builds().length, 2); assert.equal(s.builds()[0].body.id, s.builds()[1].body.id);

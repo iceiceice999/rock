@@ -1167,10 +1167,11 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         <strong>{message.role === 'user' ? t('あなた') : 'Eve'}</strong><p>{message.content}</p>
         {message.plan && <div className={styles.plan} data-eve-proposal>
           <h3 id={'eve-imported-' + message.id} tabIndex={-1}>{message.plan.name}</h3><p>{message.plan.summary}</p>
-          <div className={styles.stages} aria-label={t('開発の流れ')}>
+          {/* 1 回押しで作っている間は、進み方の印を 1 組だけにする（R-eve-search-to-build-10）。下の 4 つの印（聞く・確かめ方・部品・作って試す）が出ている間は、ここの並びを出さない。 */}
+          {!tap && <div className={styles.stages} aria-label={t('開発の流れ')}>
             {['相談','設計','接続','テスト','Build','稼働'].map((stageName,index)=><span key={stageName}
               aria-current={index===(reviewed===message.id||buildingId===message.id?4:testing===message.id?3:message.plan?.steps.some(s=>s.agentId)?2:1)?'step':undefined}>{t(stageName)}</span>)}
-          </div>
+          </div>}
           <p className={styles.next}>{t(reviewed===message.id?'次は、採用したモデルで自分用Agentを作りましょう。': testing===message.id?
             '入力例を確認して、出力が合格条件に合うか試しましょう。':message.plan.steps.some(s=>s.agentId)?
             '接続候補を確認しましょう。文章だけなら先に試せます。':'まず入力例で試し、期待どおりか確認しましょう。')}</p>
