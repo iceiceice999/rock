@@ -45,7 +45,7 @@ function finished() {
   return d;
 }
 
-test('手本の会社の名前・外の画像・外の書体・外のプログラムが 0（R-05）', () => {
+void test('手本の会社の名前・外の画像・外の書体・外のプログラムが 0（R-05）', () => {
   const r = inspect(DIR);
   assert.deepEqual(r.手本の名前, []);
   assert.deepEqual(r.外の読み込み, []);
@@ -55,7 +55,7 @@ test('手本の会社の名前・外の画像・外の書体・外のプログ�
   assert.equal(/<script\b[^>]*\ssrc=/i.test(html), false, '外のプログラムを読む script が無い');
 });
 
-test('外から読み込む物を、形ごとに見つける', () => {
+void test('外から読み込む物を、形ごとに見つける', () => {
   assert.ok(outsideLoads('<img src="https://example.com/a.png">').length >= 1);
   assert.ok(outsideLoads('<img srcset="a.png 1x, //example.com/b.png 2x">').length >= 1);
   assert.ok(outsideLoads('<style>@font-face{font-family:x;src:url(https://example.com/f.woff2)}</style>').length >= 1);
@@ -69,7 +69,7 @@ test('外から読み込む物を、形ごとに見つける', () => {
   }
 });
 
-test('決まった 2 つの文があり、載せない 1 文と書かない言葉が無い（R-09）', () => {
+void test('決まった 2 つの文があり、載せない 1 文と書かない言葉が無い（R-09）', () => {
   const r = inspect(DIR);
   assert.deepEqual(r.無い決まった文, []);
   assert.deepEqual(r.載せない文, []);
@@ -79,7 +79,7 @@ test('決まった 2 つの文があり、載せない 1 文と書かない言�
   assert.equal(slots[slots.findIndex((s) => s.中身 === 決まった文[0])].節, 'hero', '大きい 1 文は、最初の画面にある');
 });
 
-test('全部の部品に番号があり、表とページが合う（R-02）', () => {
+void test('全部の部品に番号があり、表とページが合う（R-02）', () => {
   const r = inspect(DIR);
   assert.deepEqual(r.部品のずれ, []);
   const slots = readSlots(DIR).部品;
@@ -95,7 +95,7 @@ test('全部の部品に番号があり、表とページが合う（R-02）', (
   assert.equal(read('slots.json').split('\n').filter((l) => l.startsWith('{"番号"')).length, slots.length, '部品 1 個に 1 行');
 });
 
-test('部品 1 個を替えると、表の違いは 1 行だけで、ほかの部品は変わらない。1 つ前へ戻せる（R-02・受入 2）', () => {
+void test('部品 1 個を替えると、表の違いは 1 行だけで、ほかの部品は変わらない。1 つ前へ戻せる（R-02・受入 2）', () => {
   const d = copy();
   try {
     const before = { slots: read('slots.json', d), html: read('index.html', d) };
@@ -123,7 +123,7 @@ test('部品 1 個を替えると、表の違いは 1 行だけで、ほかの�
   } finally { rmSync(join(d, '..', '..'), { recursive: true, force: true }); }
 });
 
-test('画像の部品に、外の道筋は入らない。空にすると、仮に戻る', () => {
+void test('画像の部品に、外の道筋は入らない。空にすると、仮に戻る', () => {
   const d = copy();
   try {
     const img = readSlots(d).部品.find((s) => s.種類 === '画像' && !s.仮).番号;
@@ -154,7 +154,7 @@ test('画像の部品に、外の道筋は入らない。空にすると、仮�
   } finally { rmSync(join(d, '..', '..'), { recursive: true, force: true }); }
 });
 
-test('README の項目の表に「まだ入れていない」が 0（R-03・受入 3）', () => {
+void test('README の項目の表に「まだ入れていない」が 0（R-03・受入 3）', () => {
   assert.deepEqual(inspect(DIR).入れていない項目, []);
   const cm = JSON.parse(read('content-map.json'));
   assert.equal(cm.並び.length, 5);
@@ -165,7 +165,7 @@ test('README の項目の表に「まだ入れていない」が 0（R-03・受�
   assert.deepEqual(order, [...order].sort((a, b) => a - b), '並びは、大きい 1 文 → 何がしたいか → なぜか → 製品 → 声をかける所');
 });
 
-test('動きの表の全部の行に「入れた」か「まだ」が付き、「入れた」行はページに印がある（R-06）', () => {
+void test('動きの表の全部の行に「入れた」か「まだ」が付き、「入れた」行はページに印がある（R-06）', () => {
   const m = JSON.parse(read('motion.json'));
   const html = read('index.html');
   assert.ok(m.動き.length >= 4);
@@ -182,7 +182,7 @@ test('動きの表の全部の行に「入れた」か「まだ」が付き、�
   assert.match(html, /\.box:hover,\.js \.box\.reveal\.in:hover\{transform:/, '現れた後の箱でも、乗せた時の動きが負けない');
 });
 
-test('スクロールで進む映像は、ページの位置だけからコマを決める。戻れば、映像も戻る（受入 5）', () => {
+void test('スクロールで進む映像は、ページの位置だけからコマを決める。戻れば、映像も戻る（受入 5）', () => {
   const src = read('index.html').match(/\/\*frameAt:start\*\/([\s\S]*?)\/\*frameAt:end\*\//)[1];
   const frameAt = vm.runInNewContext(`${src}; frameAt`);
   const n = 120;
@@ -200,7 +200,7 @@ test('スクロールで進む映像は、ページの位置だけからコマ�
   assert.equal(frameAt(0.5, 0), 0);
 });
 
-test('素材の表の全部の行に出どころがあり、作った物は一番低い画質（R-07・受入 7）', () => {
+void test('素材の表の全部の行に出どころがあり、作った物は一番低い画質（R-07・受入 7）', () => {
   assert.deepEqual(inspect(DIR).出どころの無い素材, []);
   const a = JSON.parse(read('assets.json'));
   const media = readSlots(DIR).部品.filter((s) => s.種類 === '画像' || s.種類 === '動画');
@@ -211,11 +211,11 @@ test('素材の表の全部の行に出どころがあり、作った物は一�
   for (const row of a.素材.filter((x) => x.分け === '新しく作る物')) assert.equal(row.画質, '一番低い');
 });
 
-test('見た人の情報を集めない。保存先もログインも持たない', () => {
+void test('見た人の情報を集めない。保存先もログインも持たない', () => {
   assert.deepEqual(inspect(DIR).集める呼び出し, []);
 });
 
-test('仮の部品か「まだ」の動きが残っている間、見せる範囲は本人だけ（受入 10）', () => {
+void test('仮の部品か「まだ」の動きが残っている間、見せる範囲は本人だけ（受入 10）', () => {
   const r = inspect(DIR);
   const rel = JSON.parse(read('release.json'));
   assert.ok(rel.選べる物.includes(rel.見せる範囲));
@@ -226,7 +226,7 @@ test('仮の部品か「まだ」の動きが残っている間、見せる範�
   }
 });
 
-test('検査は、全部がそろった時だけ通り、1 つでも欠けると通らない（受入 9）', () => {
+void test('検査は、全部がそろった時だけ通り、1 つでも欠けると通らない（受入 9）', () => {
   const d = finished();
   try {
     const ok = inspect(d);

@@ -85,7 +85,7 @@ void test('F8: the learning steps, the shelf steps, the exam sets and the design
   const [ledger] = ledgers().map(({ raw }) => readShelfLedger(raw));
   const steps = ledger.steps.map((step) => step.stepRef).sort();
   assert.deepEqual(steps, [...eveChatWorkloads].sort());
-  assert.deepEqual(sets().map(({ raw }) => raw.stepRef).sort(), steps);
+  assert.deepEqual(sets().map(({ raw }) => String(raw.stepRef)).sort((x, y) => (x < y ? -1 : x > y ? 1 : 0)), steps);
   for (const { ref } of EVE_LEARNING_STEPS) assert.ok(steps.includes(ref), ref);
   // 工程ごとに、同じ他社のモデルの行がある（測る相手の抜けが無い）。自社の行は、通った工程にだけ足すので数えない。
   const providers = (step) => ledger.rows.filter((row) => row.stepRef === step && row.ownerKind === 'provider').map((row) => row.modelRef).sort();

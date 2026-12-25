@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
+import { compileFunction } from 'node:vm';
 import ts from 'typescript';
 import { POOL_DEFAULTS, jstMonthStart, readPoolConfig } from '../lib/noah-compute-pool-config.ts';
 import { createPointsLedger } from '../lib/noah-compute-points.ts';
@@ -63,7 +64,7 @@ function world(t) {
       sql.prepare(`INSERT INTO noah_akira_lines(id,realm,owner_id,kind,amount_minor,reference,label,month,take_bps,psp_bearer,statement_id,state,created_at)
         VALUES(?,?,?,?,800,?,'eSIM','2026-12',10000,'company',?,?,?)`).run(id(), realm, owner, kind, `${kind}:${key}:${owner}:${serial}`, statement, state, NOW);
     },
-    work(owner, at = NOW + 50, state = 'succeeded') {
+    work: (owner, at = NOW + 50, state = 'succeeded') => {
       sql.prepare(`INSERT INTO noah_asks(id,owner_id,connection_id,work_id,request_sha256,mode,state,revision,created_at,updated_at,finished_at)
         VALUES(?,?,?,?,?,'agent',?,1,?,?,?)`).run(id(), owner, 'c', 'w', 'a'.repeat(64), state, at, at, at);
     },
@@ -295,7 +296,7 @@ function serverWith(env) {
   };
   const code = ts.transpileModule(read('lib/noah-referral-server.ts'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
   const exports = {};
-  new Function('exports', 'require', code)(exports, (id) => modules[id] ?? assert.fail(id));
+  compileFunction(code, ['exports', 'require'])(exports, (id) => modules[id] ?? assert.fail(id));
   return exports;
 }
 
