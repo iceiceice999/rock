@@ -108,9 +108,3 @@ void test('English JSX broken over lines keeps one space, Japanese is still join
   assert.deepEqual(checkWordingFile('components/x.tsx', 'export const A = () => <p>\n  Hard to\n  cancel\n</p>;').map((hit) => [hit.line, hit.rule]), [[1, 'en-stickiness']]);
   assert.deepEqual(checkWordingFile('components/x.tsx', 'export const A = () => <p>\n  月 30\n  万円が\n  入る\n</p>;').map((hit) => hit.rule), checkWordingFile('components/x.tsx', 'export const A = () => <p>月 30万円が入る</p>;').map((hit) => hit.rule));
 });
-
-void test('repository:check also refuses the overclaim and pressure wording, and passes a warning that quotes it', () => {
-  assert.deepEqual(checkWordingFile('components/x.tsx', "export const a = '必ず成功します';\nexport const b = '「必ず成功します」という勧誘は断ってください';").map((hit) => [hit.line, hit.rule]), [[1, 'certain-success']]);
-  // 引用の扱いは、お金とやめにくさの決まりには効かせない（今までどおり拾う）。
-  assert.deepEqual(rules('「必ず稼げる」という勧誘は断ってください'), ['guaranteed']);
-});

@@ -2,7 +2,6 @@
  * 画面・招待・広告の文に、入金の約束と、やめにくさの文が無い事を見張る。
  * 決まり: docs/precedents/rulings/noah-distribution.md の R-02（金額の目標は運営の中の数字。入金の約束として出さない）と、
  * docs/precedents/rulings/noah-free-paid.md の R-05（わざと不便にする仕掛けと、その文を作らない）、AGENTS.md §6。
- * 考え方の決まり（docs/precedents/rulings/philosophy.md の R-philosophy-01・05・07。「絶対に安全」「必ず成功」「今すぐ登録しないと」など）も、同じ一覧で見る。
  *
  * 読むのは、利用者に出る文字だけ（文字列・テンプレート・JSX の文）。注釈は読まない。
  * 見つけた時は、ファイルと行を全部出して、失敗で終わる。直し方は、文を直す事。例外を足さない。
@@ -53,20 +52,6 @@ const COMING = `(?:が|を|は|も|ほど|くらい|ぐらい|以上|ずつ|分�
 const LIMIT = '(?!まで|以下|以内)';
 const MONTH = '(?:毎月|月々|月に|月額|月収|[1一]?[かヵケヶ]月に?|1日に?|毎日|月)';
 
-// ---- 考え方（philosophy）の主題の言葉（kind: 'principle'）。言葉は全部、候補（Claude の案。本人が言った物ではない）。----
-/** 文の終わりの打ち消し。「〜ませんか」「〜ない人はいない」は、打ち消しと読まない。 */
-const NEG = '(?:ません(?!か)|ない(?!人|はず|わけ|訳|理由|か(?!も)))';
-const NOTHING = '(?:(?:ありま|ございま)せん(?!か)|(?:ない|無い|なく)(?!か))';
-/** 言い切りのすぐ後ろで、言い切りを取り消す形。「と約束できません」「とは限りません」「わけではありません」「保証はありません」。 */
-const DENIED = `、?と(?:は|も)[^。!?\\n]{0,8}(?:${NEG}|限)|、?と(?:お?約束|保証|断言|断定)(?:は|を)?(?:し|でき|いたし|致し)${NEG}|、?と(?:言え|言い切れ|言い|言わ|書き|書か|限ら|限り)${NEG}`
-  + `|(?:な)?(?:わけ|訳|もの|の)(?:で(?:は|も)|じゃ)${NOTHING}|(?:な)?(?:わけ|訳)(?:が|は)?${NOTHING}|(?:という|との)?(?:保証|約束|方法|やり方)(?:は|も)[^。!?、\\n]{0,6}(?:${NEG}|無い)|か(?:は|どうか)`;
-const SURE = '(?:必ず|かならず|絶対に?|ぜったいに?|確実に|100%)、?';
-/** 「今すぐ登録しないと」の後ろが、あおりではない形（使えないわけではありません・損をする事はありません）。 */
-const NO_PRESSURE = `(?![^。!?\\n]{0,16}(?:(?:わけ|訳|もの)(?:で(?:は|も)|じゃ)|(?:損を?する|なくなる|困る)(?:こと|事)は)${NOTHING})`;
-const LOSS = '(?:失[うわい]|なくな[るり]|間に合(?:わ|い)|逃[しすが]|手に入ら|もらえ(?:な|ま)|受け取れ(?:な|ま)|使え(?:な|ま)|損(?!(?:は|も|を)?(?:し(?:ない|ません)|あり|ない)))';
-const EN_NOT = `(?:\\b(?:not|never|cannot)|n['’]t)`;
-const EN_CLAIM = '(?:promise|claim|say|guarantee|mean)(?: that)?';
-
 export const WORDING_RULES = Object.freeze([
   { id: 'promise', kind: 'money', label: '入金の約束（◯万円が入る・もらえる）', pattern: new RegExp(`(?:[¥$]${N}万?|${N}(?:億|万)(?:円|ドル)?|${N}(?:円|ドル)(?=が?(?:毎月|毎日|ずっと)))${LIMIT}${COMING}`, 'gu') },
   { id: 'monthly-promise', kind: 'money', label: '毎月の入金の約束（月◯円・月◯ドルが入る）', pattern: new RegExp(`${MONTH}${MONEY}${LIMIT}${COMING}`, 'gu') },
@@ -81,55 +66,15 @@ export const WORDING_RULES = Object.freeze([
   { id: 'en-guaranteed', kind: 'money', label: '英語の収入の保証（guaranteed income）', pattern: /(?<!no |not |never |isn't |isn’t )guaranteed (?:income|earnings?|profits?|returns?|money|payouts?)|(?:income|earnings|profits?|returns) (?:is|are) guaranteed/giu },
   { id: 'en-stickiness', kind: 'exit', label: '英語のやめにくさ（hard to cancel）', pattern: /(?:hard|difficult|impossible) to (?:cancel|quit|leave|unsubscribe)|(?:can(?:'|’)?t|cannot) (?:quit|cancel)\b(?! (?:this|the|a) (?:request|job|run|task|work))/giu },
   { id: 'en-unlimited', kind: 'exit', label: '英語のデータ無制限（unlimited data）', pattern: /unlimited (?:mobile )?data\b/giu },
-  // 考え方の主題。candidate は候補の印（本人が決めたら false にする）、ruling は根拠の決まりの番号。
-  { id: 'absolute-safety', kind: 'principle', label: '「絶対に安全」の形', ruling: 'R-philosophy-01', candidate: true,
-    pattern: new RegExp(`(?:絶対に?|ぜったいに?|100%)、?安全(?!(?:だ|です|である)?(?:${DENIED})|(?:性)?(?:では|じゃ)${NOTHING}|な(?!ので|のだ|ん)[^。!?、にでを\\n]{0,12}は${NOTHING})`, 'gu') },
-  // 「必ず成功した記録だけを残す」「必ず成功率を出す」は当てない（言い切りの形だけを並べる）。
-  { id: 'certain-success', kind: 'principle', label: '「必ず成功」の形', ruling: 'R-philosophy-01', candidate: true,
-    pattern: new RegExp(`${SURE}成功(?:する|します|(?:いた|致)します|です|でしょう|だ(?!と|け|った)|させ|でき(?!ま?せん|な[いく])|(?:へ|に|まで)(?:と)?(?:お?導|つなが|繋が|近づ)|を(?:お?約束|保証)(?!(?:は)?(?:し|でき|いたし|致し|する(?:もの|わけ|訳)では)${NEG}|する(?:もの|わけ|訳)では${NOTHING})|(?=[。!、」』”"]|$))(?!(?:る|ます)?(?:${DENIED}))`, 'gu') },
-  // 「今すぐ登録しなくても使えます」「今すぐ登録しないと決める」は当てない。
-  { id: 'register-pressure', kind: 'principle', label: '「今すぐ登録しないと」の形', ruling: 'R-philosophy-05', candidate: true,
-    pattern: new RegExp(`(?:今|いま)(?:すぐ|直ぐ)[^。!?\\n]{0,8}?(?:登録|申し?込|参加|購入|買|契約|始め)を?[しまわ]?(?:ないと(?!決め(?:る|て|た|ま)|選(?:ぶ|んで|んだ|択(?!でき|肢)))|なければ(?:なら|なり|いけ|[^。!?\\n]{0,12}?${LOSS})|なきゃ|なくちゃ|なくては(?:なら|なり|いけ))${NO_PRESSURE}`, 'gu') },
-  // R-07 の文にある「見ないと損をする知らせ」。連続日数は、言葉だけでは見分けられない（費用の「3 か月連続」など、正しい文に出る）ので入れない。
-  { id: 'miss-out', kind: 'principle', label: '「見ないと損」の形', ruling: 'R-philosophy-07', candidate: true,
-    pattern: new RegExp(`(?:見|み)(?:ないと|なきゃ|なければ|なくちゃ)、?損(?!(?:を)?(?:する|になる)?(?:(?:こと|事|わけ|訳)で?)?は${NOTHING}|(?:を|は|も)?し(?:ません(?!か)|ない)|(?:を)?する(?:${DENIED}))`, 'gu') },
-  // 英語は、同じ意味の物だけ。"No system is 100% safe"・"We do not offer guaranteed success" は当てない。
-  { id: 'en-absolute-safety', kind: 'principle', label: '英語の「絶対に安全」（100% safe）', ruling: 'R-philosophy-01', candidate: true,
-    pattern: new RegExp(`(?<!\\b(?:no|not|never|nothing is) |n['’]t |\\bno (?:[\\w-]+ )?(?:system|service|method|tool|app|software|product|agent|network|device|site|website|connection|one)s? (?:is|are|can be) (?:ever )?|${EN_NOT} ${EN_CLAIM} (?:it|this|anything|(?:the|our|any) [\\w-]+) (?:is|are) )(?:100 ?%|absolutely|completely) safe\\b`, 'giu') },
-  { id: 'en-certain-success', kind: 'principle', label: '英語の「必ず成功」（guaranteed success）', ruling: 'R-philosophy-01', candidate: true,
-    pattern: new RegExp(`(?<!\\b(?:no|not|never) |n['’]t |${EN_NOT} (?:offer|promise|claim|provide|sell|mean) (?:any |a )?)guaranteed (?:success|to succeed)\\b|(?<!\\b(?:no|not) |${EN_NOT} ${EN_CLAIM} (?:your )?)\\bsuccess is guaranteed\\b`, 'giu') },
 ]);
 
-/** 考え方の主題の分だけ（WORDING_RULES から選ぶ。別の一覧は作らない）。 */
-export const COPY_BANNED_RULES = Object.freeze(WORDING_RULES.filter((rule) => rule.kind === 'principle'));
-
-/**
- * 人の言葉を引いて、その言葉を退ける文（「絶対に安全」と言う人に注意してください）だけを、引用として通す。
- * かぎかっこで囲んだだけの広告の文は通さない。退ける語は、「断言します」「疑いなく」に当たらないように、語の形まで書く。
- */
-const REFUSAL = [
-  '注意(?:を?(?:して|しま|しよ|する(?!必要|こと|事))|を(?:お願い|呼びかけ|促)|が(?:必要|要)|喚起|(?=[。!?]|$))',
-  '疑(?:う(?=[。!?]|$|べき|ように)|って(?:ください|下さい|みて|かか)|いましょう)',
-  '詐欺(?:です|だ(?!と)|に(?:注意|気)|の(?:手口|合図)|かも|が(?:多|増)|を(?:疑|見分)|(?=[。!?]|$))',
-  'お断り(?!な|も)|断(?:る(?!必要|理由|こと|事|人)|り(?:ます|ましょう|、|(?=[。!?]|$))|って(?!お|も)|った)',
-  `(?:書か|書き|言わ|言い|言え|言い切れ|(?:約束|断言|保証)(?:は|を)?(?:し|でき))${NEG}`,
-].join('|');
-const REFUSED = new RegExp(`^[^「」『』“”"]*[」』”"](?:と|などと?|のような|という)[^。!?\\n]{0,16}?(?:${REFUSAL})`, 'u');
-const quotedAndRefused = (text, start, end) => /[「『“"][^「」『』“”"]*$/u.test(text.slice(0, start)) && REFUSED.test(text.slice(end));
-
-/** 1 つの文に当てる。当たった決まりと、そろえた文の中の言葉を返す。引用を退ける文を通すのは、考え方の主題の決まりだけ。 */
+/** 1 つの文に当てる。当たった決まりと、そろえた文の中の言葉を返す。 */
 export function findWording(text) {
   const squeezed = squeezeWording(text);
   const hits = [];
-  for (const rule of WORDING_RULES) for (const match of squeezed.matchAll(rule.pattern)) {
-    if (rule.kind === 'principle' && quotedAndRefused(squeezed, match.index, match.index + match[0].length)) continue;
-    hits.push({ rule: rule.id, kind: rule.kind, label: rule.label, match: match[0], ...(rule.ruling ? { ruling: rule.ruling } : {}) });
-  }
+  for (const rule of WORDING_RULES) for (const match of squeezed.matchAll(rule.pattern)) hits.push({ rule: rule.id, kind: rule.kind, label: rule.label, match: match[0] });
   return hits;
 }
-
-/** 考え方の主題の分だけを当てる。 */
-export const findCopyBanned = (text) => findWording(text).filter((hit) => hit.kind === 'principle');
 
 /**
  * TypeScript・JavaScript・JSX から、画面に出うる文を取り出す（注釈は入らない）。
@@ -233,8 +178,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const read = (file) => { try { return readFileSync(resolve(root, file), 'utf8'); } catch (error) { if (error.code === 'ENOENT') return ''; throw error; } };
   const hits = checkWording(files, read);
   if (hits.length) {
-    console.error(`noah wording: ${hits.length} 件。文を、照合済みの着金だけを書く形に直すか、約束・言い切り・あおりを消してください（例外は足さない）。`);
+    console.error(`noah wording: ${hits.length} 件。文を、照合済みの着金だけを書く形に直すか、約束を消してください（例外は足さない）。`);
     console.error(wordingReport(hits).join('\n'));
     process.exitCode = 1;
-  } else console.log(`noah wording: ${files.filter(wordingTarget).length} files, no income promise, no lock-in wording, no overclaim`);
+  } else console.log(`noah wording: ${files.filter(wordingTarget).length} files, no income promise and no lock-in wording`);
 }
