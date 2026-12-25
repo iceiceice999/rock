@@ -41,6 +41,20 @@ export const NOAH_HANDS_AFTER_MESSAGES = {
     'Esto trata de precio, plazo o datos personales. Decide tú y envíalo.',
     'هذا يتعلق بالسعر أو الموعد أو المعلومات الشخصية. يرجى أن تقرر وترسله بنفسك.',
   ],
+  '相手の文を読めなかったので、自動では送りません。売り場の頁で相手の文を見て、あなたが送ってください。': [
+    'We could not read the client message, so this is not sent automatically. Please read the message on the marketplace page and send it yourself.',
+    '无法读取客户的消息，因此不会自动发送。请在平台页面查看客户的消息后，由你发送。',
+    '의뢰인의 글을 읽지 못해 자동으로 보내지 않습니다. 판매처 페이지에서 의뢰인의 글을 보고 직접 보내 주세요.',
+    'No pudimos leer el mensaje del cliente, así que no se envía automáticamente. Léelo en la página de la plataforma y envía tú la respuesta.',
+    'تعذرت قراءة رسالة العميل، لذلك لا يُرسل هذا تلقائيًا. يرجى قراءة الرسالة في صفحة المنصة وإرسال الرد بنفسك.',
+  ],
+  '電話・面談・資格など、あなた本人が要る条件が入っています。あなたが決めて、送ってください。': [
+    'This includes a condition that needs you in person, such as a call, a meeting or a licence. Please decide and send it yourself.',
+    '其中包含需要你本人参与的条件，例如电话、面谈或资格。请由你决定并发送。',
+    '전화・면담・자격 등 본인이 직접 필요한 조건이 들어 있습니다. 직접 결정하고 보내 주세요.',
+    'Incluye una condición que te requiere en persona, como una llamada, una reunión o una titulación. Decide tú y envíalo.',
+    'يتضمن هذا شرطًا يتطلب حضورك شخصيًا، مثل مكالمة أو مقابلة أو رخصة مهنية. يرجى أن تقرر وترسله بنفسك.',
+  ],
   '受け取りの確認だけの返信ではないので、自動では送りません。中身を見て、あなたが送ってください。': [
     'This is more than a simple acknowledgement, so it is not sent automatically. Please check it and send it yourself.',
     '这不只是确认收到的回复，因此不会自动发送。请查看内容后由你发送。',

@@ -77,6 +77,23 @@ void test('どの受注の、どの文への返事かが 1 行で出る（同じ
   for (const row of rows.slice(3)) assert.doesNotMatch(row, /売り場の決まりで、自動では送りません/u);
 });
 
+void test('相手の文を読めない時と、本人が要る条件（電話など）の時は、それぞれの理由が出る。値段・納期・個人の情報のせいにしない', async () => {
+  const { NOAH_HANDS_AFTER_MESSAGES } = await import('../lib/noah-i18n-hands-after.ts');
+  const { noahTranslate } = await import('../lib/noah-i18n.ts');
+  const items = ['message_unread', 'ask_person', 'ask_price', 'ask_due', 'ask_personal', undefined, 'toString'].map((why, index) => ({ ...ITEM, callId: `c${String(index)}`, why, group: 'ask' }));
+  const page = screen({ now: NOW, fetch: () => ({ body: view({ items }) }) }).mount('components/noah-hands-after.tsx', { personalAgentId: agentId });
+  await page.tick(0);
+  const rows = page.find('li').map((node) => page.text(node));
+  const texts = [/相手の文を読めなかったので、自動では送りません。[^<]*あなたが送ってください。/u, /電話・面談・資格など、あなた本人が要る条件が入っています。/u];
+  for (const [index, text] of texts.entries()) { assert.match(rows[index], text); assert.doesNotMatch(rows[index], /値段・納期・個人の情報/u); }
+  for (const row of rows.slice(2)) assert.match(row, /値段・納期・個人の情報に関わる話です。/u);
+  for (const text of texts) {
+    const source = Object.keys(NOAH_HANDS_AFTER_MESSAGES).find((key) => text.test(key));
+    const shown = ['en', 'zh-CN', 'ko', 'es', 'ar'].map((locale) => noahTranslate(locale, source));
+    assert.equal(new Set([source, ...shown]).size, 6);
+  }
+});
+
 void test('理由の分け方: 印が無い売り場・表の決まりが未確認の売り場は unread、口が無い時は desk、決まりを読んである売り場は rule', async () => {
   const { afterWhyGroup } = await import('../lib/noah-hands-after-api.ts');
   assert.deepEqual([['rule_unknown', 'crowdworks-jobs'], ['venue_manual', 'crowdworks-jobs'], ['venue_manual', 'coconala-requests'], ['rule_forbidden', 'coconala-requests'], ['no_desk', 'coconala-requests'], ['not_plain', 'coconala-requests'], ['ask_price', 'coconala-requests'], ['not_delivered', 'coconala-requests'], [null, 'x']]

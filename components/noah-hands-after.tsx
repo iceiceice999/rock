@@ -15,7 +15,7 @@ export const NOAH_AFTER_HAND_NAMES: readonly string[] = ['earn.payment.readback'
 type Group = 'rule' | 'unread' | 'desk' | 'ask' | 'look' | 'failed';
 type AfterView = {
   open: true; ownerScope: string;
-  items: { callId: string; kind: 'reply' | 'delivery'; venue: string; url: string | null; order?: string; item?: string; group: Group; text: string; expiresAt: number }[];
+  items: { callId: string; kind: 'reply' | 'delivery'; venue: string; url: string | null; order?: string; item?: string; why?: string | null; group: Group; text: string; expiresAt: number }[];
   payments: { id: string; venue: string; order: string; bankYen: number; postedOn: string }[];
 };
 const KIND_LABEL: Record<'reply' | 'delivery', string> = { reply: '返信', delivery: '納品' };
@@ -27,6 +27,12 @@ const GROUP_TEXT: Record<Group, string> = {
   look: '受け取りの確認だけの返信ではないので、自動では送りません。中身を見て、あなたが送ってください。',
   failed: '自動では届きませんでした。あなたが送ってください。',
 };
+/** 同じ group でも、値段・納期・個人の情報の話ではない物は、理由の印（why）ごとの文を先に出す。 */
+const WHY_TEXT: Readonly<Record<string, string>> = {
+  message_unread: '相手の文を読めなかったので、自動では送りません。売り場の頁で相手の文を見て、あなたが送ってください。',
+  ask_person: '電話・面談・資格など、あなた本人が要る条件が入っています。あなたが決めて、送ってください。',
+};
+const reasonText = (item: AfterView['items'][number]) => (item.why && Object.hasOwn(WHY_TEXT, item.why) ? WHY_TEXT[item.why] : GROUP_TEXT[item.group] ?? GROUP_TEXT.rule);
 const isView = (body: unknown): body is AfterView => {
   const view = body as Partial<AfterView> | null;
   return !!view && view.open === true && typeof view.ownerScope === 'string' && Array.isArray(view.items) && Array.isArray(view.payments);
@@ -73,7 +79,7 @@ export default function NoahHandsAfter({ personalAgentId }: { personalAgentId: s
         <strong>{t(KIND_LABEL[item.kind])}</strong>
         <span>{t('{venue}・{until} まで', { venue: item.venue, until: time(item.expiresAt) })}</span>
         {item.order && item.item && <span data-after-order="">{t(item.kind === 'reply' ? '受注 {order}・相手の文 {item} への返事' : '受注 {order}・{item} 版目の納品', { order: item.order, item: item.item })}</span>}
-        <span>{t(GROUP_TEXT[item.group] ?? GROUP_TEXT.rule)}</span>
+        <span>{t(reasonText(item))}</span>
         <p className={styles.body} style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{item.text}</p>
         <div className={styles.actions}>
           <button type="button" onClick={() => void navigator.clipboard.writeText(item.text).then(() => setNotice('文をコピーしました。'), () => setError('コピーできませんでした。文を長押しして選んでください。'))}>{t('文をコピー')}</button>
