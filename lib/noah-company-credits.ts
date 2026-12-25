@@ -40,9 +40,11 @@ function usd(value: unknown): number {
 
 /** 設定が空なら null。形の違う設定は、分かる所だけ出さずに、誤りとして知らせる。 */
 export function noahCompanyCredits(configured: unknown, now = Date.now()): NoahCompanyCredit[] | null {
-  if (configured === undefined || configured === null || configured === '') return null;
+  if (configured === undefined || configured === null) return null;
+  if (typeof configured !== 'string') throw invalid();
+  if (!configured.trim()) return null;
   let rows: unknown;
-  try { rows = JSON.parse(String(configured)); } catch { throw invalid(); }
+  try { rows = JSON.parse(configured); } catch { throw invalid(); }
   if (!Array.isArray(rows)) throw invalid();
   const today = Math.floor(now / day) * day, seen = new Set<string>();
   return rows.map((row: Record<string, unknown> | null) => {
@@ -58,7 +60,8 @@ export function noahCompanyCredits(configured: unknown, now = Date.now()): NoahC
       company, name: companies[company], grantedUsd, usedUsd, remainingUsd,
       expiresOn: row.expiresOn as string, daysLeft, checkedOn: row.checkedOn as string,
       stopsAtEnd: (row.stopsAtEnd as boolean | null | undefined) ?? null,
-      low: remainingUsd < grantedUsd * COMPANY_CREDITS_LOW_RATIO,
+      // セントの整数で比べる（小数の誤差で、ちょうどの割合の時に知らせが出ないようにする）。
+      low: Math.round(remainingUsd * 100) < Math.round(grantedUsd * 100 * COMPANY_CREDITS_LOW_RATIO),
       expiry: daysLeft < 0 ? 'expired' : daysLeft <= COMPANY_CREDITS_EXPIRY_DAYS ? 'soon' : 'ok',
     };
   });

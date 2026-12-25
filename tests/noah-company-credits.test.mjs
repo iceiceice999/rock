@@ -18,7 +18,7 @@ const row = (extra = {}) => ({ company: 'aws', grantedUsd: 1000, usedUsd: 100, e
 const read = (...rows) => noahCompanyCredits(JSON.stringify(rows), now);
 
 void test('an empty setting shows nothing', () => {
-  for (const value of [undefined, null, '']) assert.equal(noahCompanyCredits(value, now), null);
+  for (const value of [undefined, null, '', ' \n']) assert.equal(noahCompanyCredits(value, now), null);
   assert.deepEqual(noahCompanyCredits('[]', now), []);
 });
 
@@ -28,6 +28,7 @@ void test('the low notice starts only below 20 percent', () => {
   assert.equal(low.low, true);
   assert.equal(low.remainingUsd, 199.99);
   assert.equal(read(row({ usedUsd: 1200 }))[0].remainingUsd, 0);
+  for (const grantedUsd of [3, 6, 7, 2500]) assert.equal(read(row({ grantedUsd, usedUsd: grantedUsd * 0.8 }))[0].low, false, String(grantedUsd));
 });
 
 void test('the expiry notice starts 14 days before and the last day is still usable', () => {
@@ -39,7 +40,7 @@ void test('the expiry notice starts 14 days before and the last day is still usa
 });
 
 void test('one company has one row and a broken setting is refused as a whole', () => {
-  const broken = ['{', '{}', 'null', '[null]', '["aws"]', JSON.stringify([row(), row()]),
+  const broken = ['{', '{}', [], {}, 'null', '[null]', '["aws"]', JSON.stringify([row(), row()]),
     ...[{ company: 'other' }, { company: 'toString' }, { grantedUsd: 0 }, { grantedUsd: '1000' }, { usedUsd: -1 }, { usedUsd: null },
       { expiresOn: '2027-02-30' }, { expiresOn: '' }, { checkedOn: undefined }, { checkedOn: '2027-01-30' }, { stopsAtEnd: 'yes' }].map(x => JSON.stringify([row(x)]))];
   for (const value of broken) assert.throws(() => noahCompanyCredits(value, now), { status: 503 }, value);
