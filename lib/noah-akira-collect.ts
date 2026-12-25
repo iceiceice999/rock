@@ -4,18 +4,16 @@
  * 請求の番号は、確定の前に保存する。結果が分からない時は、送り直さずに unknown にする（R18）。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
-import { verifyStripeSignature } from '../shared/stripe.mjs';
-import type { AkiraStripe } from './noah-akira-stripe.ts';
+import { akiraLedgerMoney, akiraSameMoney, type AkiraNoticeVerifier, type AkiraProvider, type AkiraProviderPayment } from './noah-akira-provider.ts';
+import { verifyAkiraStripeNotice } from './noah-akira-stripe.ts';
 import type { AkiraCollectionRow, NoahAkiraStore } from './noah-akira-store.ts';
 
 export const AKIRA_COLLECT_LIMITS = Object.freeze({ duePerRun: 100, webhookBytes: 262_144 });
 
-type Payment = Awaited<ReturnType<AkiraStripe['readPayment']>>;
-
 // お金の画面（task 215）。管理の中の 1 枚。
 const MONEY_PAGE = '/noah/manage/cloud?view=money';
 
-export function createNoahAkiraCollect(store: NoahAkiraStore, stripe: AkiraStripe, now: () => number) {
+export function createNoahAkiraCollect(store: NoahAkiraStore, provider: AkiraProvider, now: () => number) {
   const rules = store.rules;
   const dayMs = 86_400_000;
 
@@ -33,11 +31,11 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, stripe: AkiraStrip
     }
     await store.saveSettings(ownerId, { capMinor: input.capMinor });
     const me = await store.person(ownerId);
-    const customer = me.payerRef ?? await stripe.ensureCustomer(input.ownerScope);
+    const customer = me.payerRef ?? await provider.ensureCustomer(input.ownerScope);
     if (!me.payerRef) await store.setPayer(ownerId, customer);
-    const session = await stripe.setupCheckout({
+    const session = await provider.setupCheckout({
       customer, ownerScope: input.ownerScope, round: Math.floor(now() / 3_600_000),
-      returnTo: `${MONEY_PAGE}&akira_setup={CHECKOUT_SESSION_ID}`,
+      returnTo: `${MONEY_PAGE}&akira_setup=${provider.setupReturnToken}`,
     });
     return { url: session.url };
   }
@@ -46,7 +44,7 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, stripe: AkiraStrip
   async function finishMethod(ownerId: string, sessionId: string) {
     const me = await store.person(ownerId);
     if (!me.payerRef) return false;
-    const setup = await stripe.readSetup(sessionId);
+    const setup = await provider.readSetup(sessionId);
     if (!setup.complete || setup.customer !== me.payerRef || !setup.methodRef || !setup.label) return false;
     return store.setMethod(ownerId, {
       payerRef: me.payerRef, methodRef: setup.methodRef, paymentMark: setup.paymentMark,
@@ -58,11 +56,11 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, stripe: AkiraStrip
   // 読み直して決める（手順 3 の表）
   // ---------------------------------------------------------------------------
 
-  async function decide(collection: AkiraCollectionRow, payment: Payment | null) {
+  async function decide(collection: AkiraCollectionRow, payment: AkiraProviderPayment | null) {
     const statement = await store.statementById(collection.statement_id);
     if (!statement) return null;
     if (!payment) return store.settleCollection(collection.id, { outcome: 'unknown' });
-    if (payment.amountMinor !== statement.collect_minor || payment.realm !== store.realm || payment.statementId !== statement.id) {
+    if (!akiraSameMoney(payment, statement.collect_minor) || payment.realm !== store.realm || payment.statementId !== statement.id) {
       console.error('[noah-akira] payment_mismatch');
       return store.settleCollection(collection.id, { outcome: 'unknown', providerRef: payment.id });
     }
@@ -83,7 +81,7 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, stripe: AkiraStrip
 
   async function readSafely(paymentRef: string) {
     try {
-      return await stripe.readPayment(paymentRef);
+      return await provider.readPayment(paymentRef);
     } catch {
       return null;
     }
@@ -95,7 +93,7 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, stripe: AkiraStrip
     if (!current.provider_ref && current.session_ref) {
       let checkout;
       try {
-        checkout = await stripe.readCheckout(current.session_ref);
+        checkout = await provider.readCheckout(current.session_ref);
       } catch {
         return store.settleCollection(current.id, { outcome: 'unknown' });
       }
@@ -107,7 +105,7 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, stripe: AkiraStrip
     const payment = await readSafely(current.provider_ref);
     // 本人が画面にいる集金は、カードを入れている途中かもしれない。失敗の印でも、Checkout が終わるまで決めない。
     if (current.presence === 'on_session' && payment?.failure && current.session_ref) {
-      const checkout = await stripe.readCheckout(current.session_ref).catch(() => null);
+      const checkout = await provider.readCheckout(current.session_ref).catch(() => null);
       if (checkout?.status === 'open') return { collection: current, statement: await store.statementById(current.statement_id), duplicate: true };
     }
     return decide(current, payment);
@@ -146,8 +144,8 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, stripe: AkiraStrip
     const collection = await store.startCollection(statement.id, { rail: 'stripe_card', presence: 'off_session' });
     let paymentRef: string;
     try {
-      paymentRef = await stripe.createPayment({
-        statementId: statement.id, attempt: collection.attempt, amountMinor: statement.collect_minor, customer: me.payerRef, methodRef: me.methodRef,
+      paymentRef = await provider.createPayment({
+        statementId: statement.id, attempt: collection.attempt, ...akiraLedgerMoney(statement.collect_minor), customer: me.payerRef, methodRef: me.methodRef,
       });
     } catch {
       return store.settleCollection(collection.id, { outcome: 'unknown' });
@@ -155,7 +153,7 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, stripe: AkiraStrip
     // 確定の前に、必ず番号を保存する。
     const saved = (await store.setCollectionRefs(collection.id, { providerRef: paymentRef })) ?? collection;
     try {
-      await stripe.confirmOffSession({ paymentRef, statementId: statement.id, attempt: collection.attempt });
+      await provider.confirmOffSession({ paymentRef, statementId: statement.id, attempt: collection.attempt });
     } catch {
       // 成功・失敗・時間切れのどれでも、次に読み直す。
     }
@@ -190,13 +188,13 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, stripe: AkiraStrip
     if (bank && !me.payerRef) {
       // 振込は、決済会社の顧客に結び付く。登録の時と同じ印（ownerScope）で、顧客を 1 つだけ作る。
       if (!options.ownerScope) throw new NoahAgentError('決済の接続設定が完了していません。', 409);
-      await store.setPayer(ownerId, await stripe.ensureCustomer(options.ownerScope));
+      await store.setPayer(ownerId, await provider.ensureCustomer(options.ownerScope));
       me = await store.person(ownerId);
     }
     const collection = await store.startCollection(statement.id, { rail: bank ? 'stripe_bank' : 'stripe_card', presence: 'on_session' });
     try {
-      const session = await stripe.payCheckout({
-        statementId: statement.id, attempt: collection.attempt, amountMinor: statement.collect_minor, customer: me.payerRef,
+      const session = await provider.payCheckout({
+        statementId: statement.id, attempt: collection.attempt, ...akiraLedgerMoney(statement.collect_minor), customer: me.payerRef,
         label: 'Noah のご利用', save: !bank && !me.methodRef && !!me.payerRef, returnTo: `${MONEY_PAGE}&statement=${statement.id}`, bank,
       });
       await store.setCollectionRefs(collection.id, { sessionRef: session.sessionRef });
@@ -221,19 +219,19 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, stripe: AkiraStrip
     const unsure = () => new NoahAgentError('振込の状態を確かめています。時間をおいて、もう一度お試しください。', 409);
     if (!running.provider_ref && running.session_ref) {
       // まだ払い方を選んでいない時は、Checkout を閉じる。もう選んでいれば、PaymentIntent の番号を読む。
-      const checkout = await stripe.readCheckout(running.session_ref).catch(() => null);
+      const checkout = await provider.readCheckout(running.session_ref).catch(() => null);
       if (!checkout) throw unsure();
       if (checkout.paymentRef) {
         running = (await store.setCollectionRefs(running.id, { providerRef: checkout.paymentRef })) ?? running;
       } else {
-        if (checkout.status === 'open') await stripe.expireCheckout({ sessionRef: running.session_ref, statementId: statement.id, attempt: running.attempt }).catch(() => null);
-        const after = await stripe.readCheckout(running.session_ref).catch(() => null);
+        if (checkout.status === 'open') await provider.expireCheckout({ sessionRef: running.session_ref, statementId: statement.id, attempt: running.attempt }).catch(() => null);
+        const after = await provider.readCheckout(running.session_ref).catch(() => null);
         if (after?.status !== 'expired') throw unsure();
         return store.settleCollection(running.id, { outcome: 'canceled', failure: 'canceled_by_payer' });
       }
     }
     if (!running.provider_ref) throw unsure();
-    await stripe.cancelPayment({ paymentRef: running.provider_ref, statementId: statement.id, attempt: running.attempt }).catch(() => null);
+    await provider.cancelPayment({ paymentRef: running.provider_ref, statementId: statement.id, attempt: running.attempt }).catch(() => null);
     const payment = await readSafely(running.provider_ref);
     if (payment?.status === 'canceled' && payment.statementId === statement.id) {
       return store.settleCollection(running.id, { outcome: 'canceled', failure: 'canceled_by_payer', providerRef: payment.id });
@@ -339,7 +337,7 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, stripe: AkiraStrip
       if (!paymentRef) throw new NoahAgentError('返金の結果を確かめています。', 409);
       let result;
       try {
-        result = await stripe.refund({ lineId, paymentRef, amountMinor: cardPart });
+        result = await provider.refund({ lineId, paymentRef, ...akiraLedgerMoney(cardPart) });
       } catch {
         throw new NoahAgentError('返金の結果を確かめています。', 409);
       }
@@ -357,40 +355,25 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, stripe: AkiraStrip
     if (running) await reread(running);
   }
 
-  async function handleEvent(event: { type?: unknown; livemode?: unknown; data?: { object?: Record<string, unknown> } }) {
-    if (event.livemode !== (store.realm === 'live')) return;
-    const type = typeof event.type === 'string' ? event.type : '';
-    const object = event.data?.object ?? {};
-    if (type.startsWith('checkout.session.')) {
-      const statementId = typeof object.client_reference_id === 'string' ? object.client_reference_id : null;
-      const metadata = (object.metadata ?? {}) as Record<string, unknown>;
-      const ours = statementId && (await store.statementById(statementId));
-      if (ours) await statementCollections(statementId);
-      else if (metadata.akira_purpose === 'method') {
-        // 登録の結果は、利用者が戻った時の GET で、本人の分だけ読み直す（通知の customer を信じない）。
-      }
+  /** 決済の会社の知らせ。会社ごとの形は provider.readNotice が直す。中身は信じず、番号で読み直して決める。同じ物が 2 回来ても、順番が入れ替わっても同じ結果。 */
+  async function handleEvent(event: unknown) {
+    const notice = provider.readNotice(event);
+    if (!notice || notice.livemode !== (store.realm === 'live')) return;
+    if (notice.kind === 'payment') {
+      // 登録の結果の知らせは、readNotice が外す。利用者が戻った時の GET で、本人の分だけ読み直す（知らせの customer を信じない）。
+      if (await store.statementById(notice.statementId)) await statementCollections(notice.statementId);
       return;
     }
-    if (type.startsWith('payment_intent.')) {
-      const metadata = (object.metadata ?? {}) as Record<string, unknown>;
-      const statementId = typeof metadata.akira_statement === 'string' ? metadata.akira_statement : null;
-      if (statementId && (await store.statementById(statementId))) await statementCollections(statementId);
-      return;
+    const dispute = await provider.readDispute(notice.disputeRef);
+    if (!dispute.statementId || !(await store.statementById(dispute.statementId))) return;
+    const opened = { statementId: dispute.statementId, disputeRef: dispute.id, feeMinor: dispute.feeMinor, actor: provider.id };
+    const outcome = dispute.status === 'won' || dispute.status === 'lost' ? dispute.status : null;
+    if (notice.kind === 'dispute_opened' || !outcome) await store.disputeOpened(opened);
+    if (notice.kind === 'dispute_closed' && outcome) {
+      await store.disputeOpened(opened).catch(() => null);
+      await store.disputeClosed({ statementId: dispute.statementId, disputeRef: dispute.id, outcome, actor: provider.id });
     }
-    if (type === 'charge.dispute.created' || type === 'charge.dispute.closed') {
-      const disputeId = typeof object.id === 'string' ? object.id : null;
-      if (!disputeId) return;
-      const dispute = await stripe.readDispute(disputeId);
-      if (!dispute.statementId || !(await store.statementById(dispute.statementId))) return;
-      if (type === 'charge.dispute.created' || dispute.status !== 'won' && dispute.status !== 'lost') {
-        await store.disputeOpened({ statementId: dispute.statementId, disputeRef: dispute.id, feeMinor: dispute.feeMinor, actor: 'stripe' });
-      }
-      if (type === 'charge.dispute.closed' && (dispute.status === 'won' || dispute.status === 'lost')) {
-        await store.disputeOpened({ statementId: dispute.statementId, disputeRef: dispute.id, feeMinor: dispute.feeMinor, actor: 'stripe' }).catch(() => null);
-        await store.disputeClosed({ statementId: dispute.statementId, disputeRef: dispute.id, outcome: dispute.status, actor: 'stripe' });
-      }
-    }
-    // charge.refunded: 返金は運営の操作（refund）が、決済会社の答えを読み直して書く。通知では書かない。
+    // 返金は運営の操作（refund）が、決済会社の答えを読み直して書く。知らせでは書かない。
   }
 
   return { startMethod, finishMethod, collectStatement, payNow, payMethods, cancelPay, collectByOperator, refreshStatement, collectDue, refund, reread, handleEvent };
@@ -402,7 +385,10 @@ export type NoahAkiraCollect = ReturnType<typeof createNoahAkiraCollect>;
 export function createNoahAkiraWebhook(deps: {
   collect: () => NoahAkiraCollect | null;
   secret: string | null;
+  /** 知らせの署名の確かめ方。決済の会社ごとに違う（今は Stripe の形）。 */
+  verify?: AkiraNoticeVerifier;
 }) {
+  const verify = deps.verify ?? verifyAkiraStripeNotice;
   const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
   return async (request: Request) => {
     if (request.method !== 'POST') return json({ error: '対応しない操作です。' }, 405);
@@ -411,7 +397,7 @@ export function createNoahAkiraWebhook(deps: {
     const raw = new TextDecoder().decode(bytes);
     if (!deps.secret) return json({ error: '見つかりません。' }, 404);
     try {
-      await verifyStripeSignature(raw, request.headers.get('stripe-signature'), deps.secret);
+      await verify(raw, request.headers, deps.secret);
     } catch {
       return json({ error: '決済通知の署名を確認できません。' }, 400);
     }

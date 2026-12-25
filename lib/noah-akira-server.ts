@@ -4,7 +4,8 @@ import { parseAkiraFlags, parseAkiraRules } from './noah-akira-config';
 import { noahReviewerAccess } from './noah-reviewer';
 import { createNoahAkiraCollect } from './noah-akira-collect';
 import { createNoahAkiraStore } from './noah-akira-store';
-import { akiraStripe, readAkiraStripeConfig } from './noah-akira-stripe';
+import type { AkiraProvider } from './noah-akira-provider';
+import { akiraStripe, readAkiraStripeConfig, verifyAkiraStripeNotice } from './noah-akira-stripe';
 import type { AkiraRealm } from './noah-akira';
 import { parseNoahTeikibinFlags } from './noah-teikibin';
 import { parseNoahMarketRules } from './noah-market-config';
@@ -23,8 +24,11 @@ function teikibinPort(config: Record<string, string | undefined>) {
   return { planDeductionFor: store.planDeductionFor, markPaid: store.markPaid };
 }
 
-/** 決済会社の部品。鍵が無い・realm と鍵の種類が違う時は null（鍵の値は、どこにも出さない）。 */
-function stripeFor(config: Record<string, string | undefined>, realm: AkiraRealm) {
+/**
+ * 決済の会社の部品。鍵が無い・realm と鍵の種類が違う時は null（鍵の値は、どこにも出さない）。
+ * 決済の会社を替える時は、この関数と、下の verify の 2 か所だけを替える（R-noah-payments-02。契約が済むまで、本物のお金は開けない）。
+ */
+function akiraProviderFor(config: Record<string, string | undefined>, realm: AkiraRealm): AkiraProvider | null {
   try {
     return akiraStripe(readAkiraStripeConfig(config, realm));
   } catch {
@@ -47,7 +51,7 @@ export function noahAkiraDependencies() {
     // 後払いの上限に届いた時の知らせ（今ある画面外の知らせ。同じ印は 1 回だけ）。返事を待たせない。
     onCapReached: async (owner: string, source: string) => { waitUntil(noahPushService().notifyOwner(owner, source).catch(() => false)); },
     flags,
-    stripe: stripeFor(config, flags.realm),
+    stripe: akiraProviderFor(config, flags.realm),
     teikibin: teikibinPort(config),
     // 売り場（task 222）。NOAH_MARKET_RULES が無い時は閉。
     market: parseNoahMarketRules(config.NOAH_MARKET_RULES),
@@ -68,16 +72,17 @@ export function noahAkiraWebhookDependencies() {
   const secret = config.NOAH_AKIRA_STRIPE_WEBHOOK_SECRET;
   return {
     secret: typeof secret === 'string' && /^whsec_[A-Za-z0-9]+$/u.test(secret) ? secret : null,
+    verify: verifyAkiraStripeNotice,
     collect: () => {
       if (!flags.open || rules.invalid) return null;
-      const stripe = stripeFor(config, flags.realm);
-      if (!stripe) return null;
+      const provider = akiraProviderFor(config, flags.realm);
+      if (!provider) return null;
       // 通知から売り買いが終わる時も、運用の権限を渡す（入口と同じ口。task 223 の段 2）。
       const market = parseNoahMarketRules(config.NOAH_MARKET_RULES);
       const done = noahTitleDoneHook(database(), Date.now, () => rules.titleOpen && market.careOpen && !market.invalid);
       const store = createNoahAkiraStore({ db: database(), now: Date.now, rules, realm: flags.realm, portDaySeed: config.NOAH_PORT_DAY_SEED, onTitleDone: done.hook });
       done.bind(store);
-      return createNoahAkiraCollect(store, stripe, Date.now);
+      return createNoahAkiraCollect(store, provider, Date.now);
     },
   };
 }
