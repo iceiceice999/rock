@@ -708,6 +708,20 @@
           "design": ["docs/services/noah-trust.md", "docs/services/noah-scam-guard.md"]
         },
         {
+          "id": "bunshin",
+          "name": "分身（本人の代わりに、前に決めた事を答える）",
+          "words": [
+            "bunshin"
+          ],
+          "design": [
+            "docs/services/noah-bunshin.md",
+            "docs/noah/proxy-agent-design-20261224.md"
+          ],
+          "also": [
+            "分身"
+          ]
+        },
+        {
           "id": "community",
           "name": "コミュニティ・SNS・コンテスト・招待・意見",
           "words": [
