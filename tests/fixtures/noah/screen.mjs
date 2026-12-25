@@ -314,6 +314,8 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-market-view' || id === './noah-market-view.ts') return marketView;
       // 掲載中の詳細の一番上の箱と、売り買いの段階の式（作業票 297。通信も保存もしない）。本物をそのまま渡す。
       if (id === '@/lib/noah-detail-top') return load('lib/noah-detail-top.ts');
+      // 詳細の「この Agent のデータを取りますか」の式（W-noah-detail-4。通信も保存もしない）。本物をそのまま渡す。
+      if (id === '@/lib/noah-detail-export') return load('lib/noah-detail-export.ts');
       if (id === '@/lib/noah-market-phase') return load('lib/noah-market-phase.ts');
       if (id === 'react-dom') return { createPortal: children => children };
       if (id === '@/lib/noah-detail-share') return detailShare;

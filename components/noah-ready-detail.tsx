@@ -47,6 +47,7 @@ import NoahAgentLineage from './noah-agent-lineage';
 import { noahDetailDemo, noahDetailDoing, noahDetailHolders, noahDetailOutcome, noahDetailLine, noahDetailStanding, noahDetailTopParam, noahDetailTopSample, noahDetailUses, noahDetailView, noahJstMonth, type NoahDetailNotice, type NoahDetailOutcome } from '@/lib/noah-detail-top';
 import type { NoahMarketPhase } from '@/lib/noah-market-phase';
 import { standingCodeText } from './noah-standing';
+import NoahDetailExport from './noah-detail-export';
 import base from './noah-service.module.css';
 import styles from './noah-ready.module.css';
 
@@ -276,6 +277,8 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
     delivery={detail.listed ? {
       destination: detail.connect.badge === 'blocked' ? 'none' : 'work', example: example?.trim().slice(0, 220), connect: !connected,
     } : undefined}
+    dataExport={detail.listed && <NoahDetailExport key={`data:${detail.id}`} id={detail.id} ownerScope={detail.ownerScope} name={shownName}
+      summary={lead} originalSummary={detail.summary || null} provider={detail.provider || null} version={detail.lineage?.self.version ?? null} steps={steps} />}
     top={topConfig}
     marketPhase={phase}
     usageCases={usageCases}
