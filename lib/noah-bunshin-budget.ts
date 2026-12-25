@@ -5,6 +5,9 @@ export class BunshinBudgetOut extends Error {
   constructor() { super('bunshin model budget is used up'); }
 }
 
+/** 1 回の合図・1 回の取り込みの中で、枠が無いと分かったか。分かった後は、その回ではモデルが要る仕事を取らない。 */
+export type BunshinBudgetTurn = { out: boolean };
+
 /** 枠が無い時だけ null にする。ほかの誤りは、そのまま投げる。 */
 export function bunshinNullWhenOut(error: unknown): null {
   if (error instanceof BunshinBudgetOut) return null;

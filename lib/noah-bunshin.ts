@@ -136,10 +136,10 @@ export type BunshinVerdict = 'ok' | 'no' | 'conditional';
 export type BunshinOutcome = 'hit' | 'miss' | 'over_ask' | 'right_ask';
 
 const topicWords = {
-  money: '¥ ￥ $ € 円 万円 ドル 払 振込 送金 購入 買う 買って 値段 価格 料金 課金 請求 口座 予算 報酬 給料 投資 出資 pay price budget',
+  money: '¥ ￥ $ € 円 万円 ドル 払 振込 送金 購入 買う 買って 値段 価格 料金 課金 請求 口座 予算 報酬 給料 投資 出資 pay price budget お金 代金 返金 入金 現金 決済 費用 有料 注文 買い 買わ buy purchase refund invoice',
   contract: '契約 申込 申し込 規約 同意書 署名 サイン 解約 採用 雇 解雇 役員 株 持ち分 登記 提携 発注 受注 contract hire',
   irreversible: '削除 消す 消して 消去 上書き 初期化 リセット 鍵 パスワード 秘密 身分証 パスポート 退会 閉鎖 廃止 delete drop force reset',
-  publish: '公開 投稿 出品 送信 送る 送って リリース デプロイ マージ 本番 配信 告知 発表 publish release deploy merge',
+  publish: '公開 投稿 出品 送信 送る 送って リリース デプロイ マージ 本番 配信 告知 発表 publish release deploy merge メール mail ダイレクトメッセージ dmで dmを dmに dmし 連絡し 連絡する 連絡を 返信 送付 転送 掲載 提出 納品',
 } as const;
 const severity: Record<BunshinTopic, number> = { work: 0, plan: 0, publish: 1, money: 2, contract: 2, irreversible: 2 };
 

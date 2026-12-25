@@ -174,7 +174,7 @@ export function createNoahBunshinStore({ db }: { db: D1Database }) {
         const result = await db.batch<QuestionNotice>([
           bind("SELECT CASE WHEN EXISTS (SELECT 1 FROM noah_bunshin_owners WHERE owner_id=? AND revision=? AND state<>'frozen') THEN 1 ELSE abs(-9223372036854775808) END", [owner, revision]),
           bind("UPDATE noah_bunshin_owners SET state='resting',rest_reason='panic',answer_decided=0,answer_provisional=0,updated_at=?,revision=revision+1 WHERE owner_id=? AND revision=?", [now, owner, revision]),
-          bind("UPDATE noah_bunshin_gates SET decided_open=0,provisional_open=0,decided_closed_reason='owner',provisional_closed_reason='owner',updated_at=?,revision=revision+1 WHERE owner_id=?", [now, owner]),
+          bind("UPDATE noah_bunshin_gates SET decided_open=0,provisional_open=0,decided_closed_reason='owner',provisional_closed_reason=CASE WHEN provisional_closed_reason IN ('auto_miss','auto_undo') THEN provisional_closed_reason ELSE 'owner' END,updated_at=?,revision=revision+1 WHERE owner_id=?", [now, owner]),
           bind("UPDATE noah_bunshin_pairs SET state='ended',end_reason='panic',ended_at=?,invite_sha256=NULL,revision=revision+1 WHERE owner_id=? AND state<>'ended'", [now, owner]),
           bind("UPDATE noah_bunshin_questions SET state=CASE WHEN state='waiting' THEN 'expired' ELSE 'given' END,valid_until=MIN(valid_until,?),updated_at=?,revision=revision+1 WHERE owner_id=? AND state IN ('waiting','given')", [now, now, owner]),
           revoke('owner_id=?', owner, now),
@@ -190,9 +190,10 @@ export function createNoahBunshinStore({ db }: { db: D1Database }) {
     matchingSource: (owner: string, hash: string) => first<BunshinSource>('SELECT * FROM noah_bunshin_sources WHERE owner_id=? AND body_sha256=?', owner, hash),
     lastSource: (owner: string) => first<BunshinSource>('SELECT * FROM noah_bunshin_sources WHERE owner_id=? ORDER BY received_at DESC, rowid DESC LIMIT 1', owner),
     // 本人ごとに 1 件ずつ回す。最近順番が回った人は、その時刻に並び直す（合図をまたいでも、1 人が列を占めない）。
-    due: async (now: number) => {
+    // givenOnly は、モデルが要らない材料（種類つき）だけを見る。枠が無い回に使う。
+    due: async (now: number, givenOnly = false) => {
       const free = `FROM noah_bunshin_sources s LEFT JOIN noah_bunshin_source_claims c ON c.source_id=s.id
-        WHERE s.state='pending' AND (c.claim_until IS NULL OR c.claim_until<=?)`;
+        WHERE s.state='pending' AND (c.claim_until IS NULL OR c.claim_until<=?)${givenOnly ? ' AND s.given_kind IS NOT NULL' : ''}`;
       const waiting = (await first<{ n: number }>(`SELECT COUNT(*) AS n ${free}`, now))?.n ?? 0;
       if (!waiting) return [];
       return rows<{ id: string; owner_id: string }>(`WITH served AS (
@@ -215,11 +216,17 @@ export function createNoahBunshinStore({ db }: { db: D1Database }) {
       'UPDATE noah_bunshin_source_claims SET claim_until=? WHERE source_id=? AND claim_until=?', now, id, until),
     pending: (owner: string) => first<{ id: string }>("SELECT id FROM noah_bunshin_sources WHERE owner_id=? AND state='pending' LIMIT 1", owner),
     history: (owner: string) => rows<{ receivedAt: number; processedAt: number }>("SELECT received_at AS receivedAt,processed_at AS processedAt FROM noah_bunshin_sources WHERE owner_id=? AND state='done' ORDER BY received_at DESC LIMIT ?", owner, L.listRows),
-    statements: (owner: string) => rows<BunshinStatement>(`SELECT * FROM noah_bunshin_statements WHERE owner_id=? AND state IN (${live}) ORDER BY said_at DESC, rowid DESC LIMIT ?`, owner, L.statementsPerOwner),
+    // 数は、足す時に限る（remaining）。取り消しの「だめ」だけは上限を超えるので、ここで切ると、比べる相手がそろわず new のまま止まる。
+    statements: (owner: string) => rows<BunshinStatement>(`SELECT * FROM noah_bunshin_statements WHERE owner_id=? AND state IN (${live}) ORDER BY said_at DESC, rowid DESC`, owner),
     recent: (owner: string) => rows<BunshinStatement>('SELECT * FROM noah_bunshin_statements WHERE owner_id=? AND text_cipher IS NOT NULL ORDER BY said_at DESC, rowid DESC LIMIT ?', owner, L.listRows),
     statement: (id: string, owner: string) => first<BunshinStatement>('SELECT * FROM noah_bunshin_statements WHERE id=? AND owner_id=?', id, owner),
     // 取り込んだ人の比べ直しが遅れないよう、いつも取り込みの上限まで見る（続ける時間は合図の側で限る）。
-    newOwners: () => rows<{ owner_id: string }>("SELECT owner_id FROM noah_bunshin_statements WHERE state='new' GROUP BY owner_id ORDER BY MIN(updated_at) LIMIT ?", INTAKE.tickMax),
+    // waiting は、待っている本人の全部の数。順番は、最後に足した・見た時刻の古い人から。
+    newOwners: () => rows<{ owner_id: string; waiting: number }>(
+      "SELECT owner_id,COUNT(*) OVER () AS waiting FROM noah_bunshin_statements WHERE state='new' GROUP BY owner_id ORDER BY MAX(updated_at) LIMIT ?", INTAKE.tickMax),
+    // 見ても進まなかった本人を、列の後ろへ回す。new の 1 行の updated_at だけを進める（中身は変わらないので revision は変えない）。
+    passNew: (owner: string, now: number) => write(
+      "UPDATE noah_bunshin_statements SET updated_at=? WHERE id=(SELECT id FROM noah_bunshin_statements WHERE owner_id=? AND state='new' LIMIT 1)", now, owner),
     liveCount: async (owner: string) => (await first<{ n: number }>(`SELECT COUNT(*) n FROM noah_bunshin_statements WHERE owner_id=? AND state IN (${live})`, owner))?.n ?? 0,
     consistent: (owner: string, snapshot: BunshinStatement[]) => ({
       sql: `COALESCE((SELECT group_concat(id || ':' || revision) FROM (
@@ -228,8 +235,9 @@ export function createNoahBunshinStore({ db }: { db: D1Database }) {
       values: [owner, snapshot.map(({ id, revision }) => id + ':' + revision).sort().join(',')],
     }),
     remaining: (owner: string, size: number) => ({
-      sql: `(SELECT COUNT(*) FROM noah_bunshin_statements WHERE owner_id=? AND state IN (${live})) + ? <= ?`,
-      values: [owner, size, L.statementsPerOwner],
+      // 足す言葉が 0 の時は、いつも通す（取り消しで上限を超えた本人の空の材料が、pending のまま残らないように）。
+      sql: `(? = 0 OR (SELECT COUNT(*) FROM noah_bunshin_statements WHERE owner_id=? AND state IN (${live})) + ? <= ?)`,
+      values: [size, owner, size, L.statementsPerOwner],
     }),
     question: (id: string, actor: string) => first<BunshinQuestion>('SELECT * FROM noah_bunshin_questions WHERE id=? AND (owner_id=? OR asker_id=?)', id, actor, actor),
     questionWindow: (pair: string, since: number) => rows<BunshinQuestion>(

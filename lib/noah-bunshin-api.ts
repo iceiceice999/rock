@@ -12,7 +12,7 @@ import { bunshinExtract, bunshinRelate, type BunshinGenerate } from './noah-buns
 import { NOAH_BUNSHIN_INTAKE as INTAKE } from './noah-bunshin-intake.ts';
 import { bunshinCanOpenEarly, bunshinOpenedEarly } from './noah-bunshin-early.ts';
 import { createBunshinShadow } from './noah-bunshin-shadow.ts';
-import { BunshinBudgetOut, bunshinBudgetDay, bunshinBudgeted, bunshinNullWhenOut } from './noah-bunshin-budget.ts';
+import { BunshinBudgetOut, bunshinBudgetDay, bunshinBudgeted, bunshinNullWhenOut, type BunshinBudgetTurn } from './noah-bunshin-budget.ts';
 import { NOAH_BUNSHIN_CLOUD_LIMITS } from './noah-cloud-contract.ts';
 import type { BunshinCheck, BunshinOwner, BunshinPut, BunshinSource, BunshinStatement, NoahBunshinStore } from './noah-bunshin-store.ts';
 
@@ -81,7 +81,7 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
     return { table: 'statements', where: statementGuard(row), fields: { ...fields, updated_at: time, revision: row.revision + 1 } };
   }
 
-  async function compareNew(owner: string, time: number) {
+  async function compareNew(owner: string, time: number, budget: BunshinBudgetTurn = { out: false }) {
     const rows = await store.statements(owner);
     const pending = rows.filter(({ state }) => state === 'new').reverse();
     for (const row of pending) {
@@ -94,22 +94,25 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
         const oldText = await textOf(old);
         return { old, text: oldText, overlap: bunshinOverlap(text, oldText) };
       }))).filter(({ overlap }) => overlap >= L.overlapMin).sort((a, b) => b.overlap - a.overlap).slice(0, L.relatedInPrompt);
-      if (related.length && !generate) continue;
+      // 保留中の 2 つは、本人が 1 問に答えるまで崩さない。答えが出るまで比べても捨てるだけなので、モデルを呼ばない。
+      if (related.some(({ old }) => old.state === 'held')) continue;
+      if (related.length && (!generate || budget.out)) continue;
       const relations = related.length && generate ? await bunshinRelate(generate, [text], related.map((item) => item.text)).catch(bunshinNullWhenOut) : [];
-      if (!relations) continue; // 枠が無い日は new のまま残し、次の日の tick で比べる。
+      if (!relations) { // 枠が無い日は new のまま残し、次の日の tick で比べる。
+        budget.out = true;
+        continue;
+      }
       const results = relations.map(({ old, relation }) => {
         const prior = related[old].old;
         return { prior, action: bunshinApplyRelation({ relation, newKind: row.kind, oldKind: prior.kind, newSaidAt: row.said_at,
           oldSaidAt: prior.said_at, sameSource: row.source_id === prior.source_id }) };
       });
-      const conflict = results.find(({ prior, action }) => action === 'hold' || (action === 'new-wins' && prior.state === 'held'));
+      const conflict = results.find(({ action }) => action === 'hold');
       const older = results.some(({ action }) => action === 'old-wins');
       const updates: BunshinPut[] = [];
       if (older) {
         updates.push(updateStatement(fresh, time, { state: 'superseded' }));
       } else if (conflict) {
-        // A third statement must not break an already-held check pair.
-        if (conflict.prior.state === 'held') continue;
         updates.push(updateStatement(fresh, time, { state: 'held', other_id: conflict.prior.id }));
         updates.push(updateStatement(conflict.prior, time, { state: 'held', other_id: fresh.id }));
       } else {
@@ -124,7 +127,11 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
     }
   }
 
-  async function processSource(source: BunshinSource, time: number) {
+  // 言葉の残りの空き。取り下げなどで変わるので、使う直前に数える。
+  const spaceFor = async (owner: string) => Math.max(0, L.statementsPerOwner - await store.liveCount(owner));
+  const full = () => new Error('bunshin statements are full');
+
+  async function processSource(source: BunshinSource, time: number, budget: BunshinBudgetTurn) {
     if (!source.body_cipher) return false;
     const guard = { id: source.id, owner_id: source.owner_id, state: 'pending', attempts: source.attempts };
     const state = await store.owner(source.owner_id);
@@ -133,10 +140,14 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
     try {
       const data = await cipher.open<{ lines: BunshinLine[]; typed: string | null }>(source.owner_id, 'source:' + source.id, source.body_cipher);
       if (!source.given_kind && data.lines.length && !generate) return false;
+      // 空きが無ければ、モデルを呼ばずに失敗の道へ送る（pending のまま残すと、毎回モデルを呼び続ける）。
+      if (!source.given_kind && data.lines.length && !await spaceFor(source.owner_id)) throw full();
       const fromModel = source.given_kind ? [] : await (generate ? bunshinExtract(generate, data.lines) : Promise.resolve([]));
-      const items = source.given_kind && data.typed !== null
+      const found = source.given_kind && data.typed !== null
         ? [{ text: data.typed, kind: source.given_kind, confirmed: true }]
         : fromModel.map(({ quote, kind, line }) => ({ text: quote, kind, confirmed: data.lines.find(({ n }) => n === line)?.speaker === 'owner' }));
+      const items = found.slice(0, await spaceFor(source.owner_id)); // 入る分だけ入れる。
+      if (found.length && !items.length) throw full();
       const statements = await Promise.all(items.map(async (item): Promise<BunshinPut> => {
         const id = uuid();
         const privateForced = Number(bunshinPrivate(item.text));
@@ -147,12 +158,18 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
           audience: privateForced ? '[]' : source.audience, private_forced: privateForced,
         } };
       }));
-      return await store.atomic([...statements, { table: 'sources', where: guard, fields: {
+      const written = await store.atomic([...statements, { table: 'sources', where: guard, fields: {
         state: statements.length ? 'done' : 'empty', processed_at: time, body_cipher: null, statements: statements.length,
       } }], guards, store.remaining(source.owner_id, statements.length));
+      // 数えた後に空きが減って書けなかった時も、失敗に数える。
+      if (!written && await spaceFor(source.owner_id) < statements.length) throw full();
+      return written;
     } catch (error) {
       if (error instanceof NoahAgentError) throw error;
-      if (error instanceof BunshinBudgetOut) return false; // pending のまま。失敗の回数に数えない。
+      if (error instanceof BunshinBudgetOut) { // pending のまま。失敗の回数に数えない。
+        budget.out = true;
+        return false;
+      }
       const attempts = source.attempts + 1;
       const failed = attempts >= L.sourceRetries;
       await store.atomic([{ table: 'sources', where: guard, fields: failed
@@ -162,13 +179,13 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
   }
 
   // 印を取れた時だけ、材料を 1 件進める。印が取れない時は、ほかの合図が進めているので飛ばす。
-  async function takeSource(id: string, owner: string) {
+  async function takeSource(id: string, owner: string, budget: BunshinBudgetTurn = { out: false }) {
     const until = await store.claimSource(id, now()).catch(() => null);
     if (until === null) return false;
     let done = false;
     try {
       const source = await store.source(id, owner);
-      done = source ? await processSource(source, now()) : false;
+      done = source ? await processSource(source, now(), budget) : false;
       return done;
     } finally {
       if (!done) await store.releaseSource(id, until, now()).catch(() => false);
@@ -451,7 +468,9 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
       return fail('当たりの線に届いていません。', 409);
     }
     const ownerGuard = { table: 'owners' as const, where: { owner_id: row.owner_id, revision: row.revision } };
-    const fields = { [which + '_open']: Number(input.open), [which + '_closed_reason']: input.open ? null : 'owner', updated_at: time };
+    // 自動で閉じた印は、本人が閉じ直しても残す（消すと、早く開ける道が通ってしまう）。割合で開けた時だけ消える。
+    const autoReason = which === 'provisional' && gate?.provisional_closed_reason !== 'owner' ? gate?.provisional_closed_reason : null;
+    const fields = { [which + '_open']: Number(input.open), [which + '_closed_reason']: input.open ? null : autoReason ?? 'owner', updated_at: time };
     const where = gate && { owner_id: row.owner_id, topic, revision: gate.revision };
     const put: BunshinPut = where ? { table: 'gates', where, fields: { ...fields, revision: where.revision + 1 } }
       : { table: 'gates', fields: { ...fields, owner_id: row.owner_id, topic } };
@@ -571,14 +590,21 @@ export function createNoahBunshinService(deps: NoahBunshinDeps) {
     if (rested.status === 'fulfilled') await Promise.allSettled(rested.value.map(({ owner_id }) =>
       Promise.resolve().then(() => notify(owner_id, 'bunshin-idle:' + dayOf(time)))));
     let processed = 0;
-    for (const { id, owner_id } of await store.due(time)) {
-      if (now() - time >= INTAKE.sourcesMs) break;
-      const done = await takeSource(id, owner_id).catch(() => false);
-      if (done) processed++;
-    }
-    for (const { owner_id } of await store.newOwners()) {
+    const budget: BunshinBudgetTurn = { out: !generate };
+    const takeDue = async (givenOnly: boolean) => {
+      for (const { id, owner_id } of await store.due(now(), givenOnly)) {
+        if (now() - time >= INTAKE.sourcesMs || (budget.out && !givenOnly)) break;
+        const done = await takeSource(id, owner_id, budget).catch(() => false);
+        if (done) processed++;
+      }
+    };
+    if (!budget.out) await takeDue(false);
+    if (budget.out) await takeDue(true); // 枠が無い回は、種類つき（モデルが要らない）の材料だけを取り直して進める。
+    for (const { owner_id, waiting } of await store.newOwners()) {
       if (now() - time >= INTAKE.compareMs) break;
-      await compareNew(owner_id, now()).catch(() => undefined);
+      const compared = await compareNew(owner_id, now(), budget).then(() => true, () => false);
+      // 1 回で全員を見られない時と、失敗した時だけ、残った人を後ろへ回す（全員を見られる時は書かない）。
+      if (!compared || waiting > INTAKE.tickMax) await store.passNew(owner_id, now()).catch(() => false);
     }
     return { processed };
   }

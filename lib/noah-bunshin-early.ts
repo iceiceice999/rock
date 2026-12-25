@@ -34,6 +34,19 @@ export function bunshinEarlyBlock(input: {
   return input.openProvisionals >= NOAH_BUNSHIN_EARLY_OPEN_MAX ? 'busy' : null;
 }
 
+/** 戻し方の欄に「戻せない」と書いてあるか。迷う書き方は、戻せない側に読む（本人に聞くだけなので）。早い道と割合の道の両方で使う。 */
+export function bunshinUndoImpossible(undo: string | null) {
+  const text = (undo ?? '').normalize('NFKC').toLowerCase().replace(/[\s。.!]+/gu, '');
+  return [
+    /^(?:特に)?(?:なし|無し|ない|無い|ありません|ございません|無理(?:です)?|不可(?:能)?(?:です)?|でき(?:ない|ません)|出来(?:ない|ません)|不明(?:です)?|未定(?:です)?|none|no|n\/a)$/u,
+    /(?:戻|もど)[せさしらりれ](?:ない|ません|なく|なかっ|ず|ぬ|そうにない)/u,
+    /(?:取り?消|とりけ|打ち消|やり直|直|復元|復旧)(?:せ|さ|し)?(?:ない|ません|なく)/u,
+    /(?:(?:戻|もど|取り?消|とりけ|やり直)[すしるり]|取消|復元|復旧|元通り)(?:方法|手段|方|よう|こと|事|の|に|は|が|も|を|する)*(?:(?:でき|出来|なら|なり|あり)(?:ない|ません|ず)|無い|ない|なし|無し|無理|不可|不能|不明|困難|難し)/u,
+    /(?:戻|もど|取り?消|とりけ|やり直|復元|復旧)[^。、,]{0,8}(?:か|方法?|仕方)(?:は|が|も|どうか)*(?:分から|分かり|わから|わかり|不明|知ら)/u,
+    /不可逆|irreversible|cannot|can't|can’t|impossible|unable|notreversible|noundo|nowayback/u,
+  ].some((pattern) => pattern.test(text));
+}
+
 /** 早く開けた種類で外れが 1 件出た後も、割合の道の条件を満たすので開けておけるか。recent は、この外れを入れる前の新しい順。 */
 export function bunshinRateHoldsAfterMiss(recent: { outcome: 'hit' | 'miss' }[], previous: BunshinOutcome | null, minRate: number) {
   const rows = [...recent];

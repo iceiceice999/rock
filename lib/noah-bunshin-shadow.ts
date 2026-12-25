@@ -8,7 +8,7 @@ import {
   bunshinStrictestTopic, bunshinTopicOfWords, bunshinTopics, NOAH_BUNSHIN_LIMITS as L,
   type BunshinDecision, type BunshinEvidence, type BunshinGateTopic, type BunshinJudgement, type BunshinTopic, type BunshinVerdict,
 } from './noah-bunshin.ts';
-import { bunshinEarlyBlock, bunshinOpenedEarly, bunshinRateHoldsAfterMiss, NOAH_BUNSHIN_EARLY_OPEN_MAX } from './noah-bunshin-early.ts';
+import { bunshinEarlyBlock, bunshinOpenedEarly, bunshinRateHoldsAfterMiss, bunshinUndoImpossible, NOAH_BUNSHIN_EARLY_OPEN_MAX } from './noah-bunshin-early.ts';
 
 const DAY = 86_400_000;
 const TEN_MINUTES = 600_000;
@@ -100,8 +100,10 @@ export function createBunshinShadow(deps: {
     const previous = await matchPrevious(snapshot, text);
     if (previous) return { id: previous.id, repeated: true };
     if (atLimit(snapshot, now)) throw new NoahAgentError(LIMITED, 429);
-    const firstTopic = bunshinStrictestTopic([topic as BunshinTopic, bunshinTopicOfWords(text)]);
-    const prediction = await predict(owner.owner_id, pairId, owner.state === 'resting', firstTopic, text, undo, reversible, now);
+    // 戻し方の文にお金や外へ出す事が入っていれば、その種類として扱う。「戻せない」と書いた戻し方は、戻せる印があっても戻せない事として扱う。
+    const firstTopic = bunshinStrictestTopic([topic as BunshinTopic, bunshinTopicOfWords(text), undo === null ? null : bunshinTopicOfWords(undo)]);
+    const reversibleClaim = reversible && !bunshinUndoImpossible(undo);
+    const prediction = await predict(owner.owner_id, pairId, owner.state === 'resting', firstTopic, text, undo, reversibleClaim, now);
     const id = uuid();
     const { decision, judgement } = prediction;
     const gate = bunshinGateTopics.some((topic) => topic === prediction.topic) ? await store.gate(owner.owner_id, prediction.topic as BunshinGateTopic) : null;
@@ -109,11 +111,11 @@ export function createBunshinShadow(deps: {
       gate?.provisional_open === 1 && bunshinProvisionalTopics.some((topic) => topic === prediction.topic);
     const early = canProvision && bunshinOpenedEarly(await store.opening(owner.owner_id, prediction.topic));
     const openProvisionals = canProvision ? await store.provisionalCount(owner.owner_id) : 0;
-    let actual = judgement ? bunshinDecide({ topic: prediction.topic, judgement, undo, reversibleClaim: reversible,
+    let actual = judgement ? bunshinDecide({ topic: prediction.topic, judgement, undo, reversibleClaim,
       decidedOpen: bunshinDecidedOpen({ setting: answerOpen, owner: owner.answer_decided === 1, gate: gate?.decided_open === 1 }),
       provisionalOpen: canProvision, openProvisionals }) : decision;
     const blocked = early && actual.kind === 'provisional'
-      ? bunshinEarlyBlock({ topic: prediction.topic, undo, reversibleClaim: reversible, openProvisionals }) : null;
+      ? bunshinEarlyBlock({ topic: prediction.topic, undo, reversibleClaim, openProvisionals }) : null;
     if (blocked) actual = askOwner(blocked);
     if ((actual.kind === 'provisional' || (actual.kind === 'decided' && actual.value === 'ok')) &&
       await matchPrevious(await store.revokedQuestions(pairId), text)) actual = askOwner('conflict');
@@ -252,7 +254,9 @@ export function createBunshinShadow(deps: {
         }
       }
     }
-    if (!await store.atomic(puts, guards, addStatement ? store.remaining(owner, 1) : undefined)) {
+    // 取り消し（仮の OK も、前に決めた事の OK も）は、言葉の上限で止めない。「だめ」の言葉だけ、上限を超えて残る。
+    const cancels = value === 'no' && (revoked || corrected);
+    if (!await store.atomic(puts, guards, addStatement && !cancels ? store.remaining(owner, 1) : undefined)) {
       // 読んだ後に時間切れが先に書いた時だけ、読み直して取り消す。次は時間切れの行なので、やり直しは 1 回で終わる。
       if (revoked && row.state === 'provisional' && timedOut(await store.question(id, owner))) return verdict(owner, id, input, now);
       throw conflict();
