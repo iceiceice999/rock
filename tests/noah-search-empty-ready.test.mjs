@@ -41,7 +41,7 @@ void test('受入 3: 合う型がある時は「すぐ使える」が出て、�
 });
 
 void test('つなぐ物が残っている時は、その名前と「つないで作る」が出る', async () => {
-  const mail = type(1, { keys: ['請求書'], connections: [{ id: 'gmail', name: 'Gmail' }, { id: 'calendar', name: 'カレンダー' }] });
+  const mail = type(1, { connections: [{ id: 'gmail', name: 'Gmail' }, { id: 'calendar', name: 'カレンダー' }] });
   const { page } = open(listed([mail], { connected: ['gmail'] })); await page.flush();
   assert.equal(offer(page), 'connect');
   assert.match(page.text(), /つなげば使える/u); assert.match(page.text(), /つなぐ物: カレンダー/u); assert.doesNotMatch(page.text(), /Gmail/u);
@@ -80,7 +80,7 @@ void test('5 分（候補）は、同じ答えを使い回す。過ぎたら、�
   let reads = 0;
   const { ui, page, mount } = open(() => { reads += 1; return listed([type(reads)]); }); await page.flush();
   assert.equal(reads, 1);
-  const again = mount('請求書のメモ'); await again.flush();
+  const again = mount('請求書の期限のメモ'); await again.flush();
   assert.equal(reads, 1, '別の言葉で開いても、読み直さない（言葉は、端末の中で合わせる）');
   assert.equal(again.find('a').filter(node => node.props['data-noah-make-ready'])[0].props['data-noah-make-ready'], 'type-1');
   await again.tick(NOAH_MAKE_TYPES_REUSE_MS - 1000);

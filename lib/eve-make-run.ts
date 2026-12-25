@@ -28,6 +28,9 @@ export const EVE_MAKE_CLOSE_MS = 24 * 3_600_000;
 export const EVE_MAKE_LONG_HERE_NOTE = 'まだ作っています。閉じると、ここで止まります。次に開くと、続きから進められます。';
 export const EVE_MAKE_LONG_TOLD_NOTE = '閉じても大丈夫です。試し終わったら知らせます。';
 export const EVE_MAKE_LONG_LATER_NOTE = '閉じても大丈夫です。次にここを開くと、結果が出ます。';
+/** 控えが、この番の物でない時（別の会話の番が置き換えた時・控えを書けない端末）の、HERE と LATER の代わり。次に開いても続きが出ないので、そう言わない。 */
+export const EVE_MAKE_LONG_HERE_LOST_NOTE = 'まだ作っています。閉じると、ここで止まります。終わるまで、この画面を開いたままにしてください。';
+export const EVE_MAKE_LONG_LATER_LOST_NOTE = '閉じても大丈夫です。結果は、自分用 Agent の一覧から確かめられます。';
 /** 作っている画面が、控えに「生きている時刻」を書く間隔（候補）。 */
 export const EVE_MAKE_BEAT_MS = 5000;
 /** 「生きている時刻」が、これより新しい間は、ほかの画面が作っている物として扱う（候補）。鍵（navigator.locks）が使える端末では、鍵で決める。 */
@@ -35,9 +38,10 @@ export const EVE_MAKE_BEAT_FRESH_MS = 30_000;
 export const EVE_MAKE_CLOSED_NOTE = 'できませんでした。24 時間たっても作り終わらなかったので、止めました。';
 export const EVE_MAKE_BACK_NOTE = '作る途中で、画面が閉じました。続きから進められます。';
 
-/** 長く作っている時の文を選ぶ。cloud は、試す回をクラウドが受け付けたか。push は、本人が知らせを開いているか（分からない時は false）。 */
-export const eveMakeLongNote = (view: Pick<EveOneTapView, 'done' | 'cloud'>, push: boolean) =>
-  view.done !== 3 || !view.cloud ? EVE_MAKE_LONG_HERE_NOTE : push ? EVE_MAKE_LONG_TOLD_NOTE : EVE_MAKE_LONG_LATER_NOTE;
+/** 長く作っている時の文を選ぶ。cloud は、試す回をクラウドが受け付けたか。push は、本人が知らせを開いているか（分からない時は false）。kept は、端末の控えが、この番の物か。 */
+export const eveMakeLongNote = (view: Pick<EveOneTapView, 'done' | 'cloud'>, push: boolean, kept = true) =>
+  view.done !== 3 || !view.cloud ? (kept ? EVE_MAKE_LONG_HERE_NOTE : EVE_MAKE_LONG_HERE_LOST_NOTE)
+    : push ? EVE_MAKE_LONG_TOLD_NOTE : kept ? EVE_MAKE_LONG_LATER_NOTE : EVE_MAKE_LONG_LATER_LOST_NOTE;
 /** 知らせの設定の口（GET /api/noah/push）の返事から、この本人の知らせが、今鳴るかを読む。形が違う時・違う本人の時は false。 */
 export function eveMakePushOn(value: unknown, owner: string): boolean {
   const data = value as { ownerScope?: unknown; enabled?: unknown; devices?: unknown } | null;
@@ -128,6 +132,10 @@ export function eveMakeRunPut(storage: EveMakeRunStorage | null | undefined, run
 }
 export function eveMakeRunClear(storage: EveMakeRunStorage | null | undefined) {
   try { storage?.removeItem(EVE_MAKE_RUN_KEY); } catch { /* 消せない端末では、期限で閉じる。 */ }
+}
+/** その会話の番の控えを消す。別の会話の番の控えは、残す（控えは端末に 1 つなので、別の言葉を作っている画面の物かもしれない）。 */
+export function eveMakeRunDrop(storage: EveMakeRunStorage | null | undefined, chat: string) {
+  if (eveMakeRunRead(storage)?.chat === chat) eveMakeRunClear(storage);
 }
 /** その Agent の番の控えを消す（Agent の頁の「もう一度試す」で通った時。残すと、次に Eve を開いた時に、古い「まだ使えません」が出る）。 */
 export function eveMakeRunForget(storage: EveMakeRunStorage | null | undefined, agentId: string) {

@@ -16,10 +16,11 @@ export const NOAH_MAKE_TYPES_REUSE_MS = 5 * 60_000;
 export const NOAH_MAKE_READY_MIN_TYPES = 20;
 /**
  * 「合う」と言ってよい線（候補）。語が NOAH_MAKE_MATCH_MIN_KEYS 個以上当たるか、NOAH_MAKE_MATCH_LONG_KEY_CHARS 文字以上の語が 1 つ当たる時だけ、候補にする。
- * 「一覧」「期限」のような、よくある短い語が 1 つ当たっただけの物を、「すぐ使える」と出さないため（R-eve-search-to-build-05）。
+ * 「一覧」「PDF」「メール」「リスト」のような、よくある語が 1 つ当たっただけの物を、「すぐ使える」と出さないため（R-eve-search-to-build-05）。
+ * 数字は、本物の型の語と、実際の 0 件の言葉で測ってから決める（docs/services/noah-make-on-miss.md の「EVE_MAKE_READY を開ける前の残り」）。
  */
 export const NOAH_MAKE_MATCH_MIN_KEYS = 2;
-export const NOAH_MAKE_MATCH_LONG_KEY_CHARS = 3;
+export const NOAH_MAKE_MATCH_LONG_KEY_CHARS = 5;
 export const NOAH_MAKE_TYPES_PATH = '/api/noah/make-candidates';
 
 /** 端末へ返す型の 1 件。本人の言葉・名前・個人の中身は入らない（型は設計）。 */
