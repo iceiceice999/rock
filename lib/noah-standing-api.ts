@@ -119,7 +119,7 @@ export function createNoahStandingApi(deps: NoahStandingApiDeps) {
     }
     return {
       open: true, ownerScope, closedRuns: await deps.closedRuns(owner).then((v) => v === true, () => false),
-      limits: { dailyRunsDefault: L.dailyRunsDefault, dailyRunsMax: L.dailyRunsMax, agentsPerOwner: L.agentsPerOwner, requestChars: L.requestChars, ownerNotesChars: L.ownerNotesChars, goalChars: L.goalChars, answerChars: L.answerChars },
+      limits: { dailyRunsDefault: L.dailyRunsDefault, dailyRunsMax: L.dailyRunsMax, agentsPerOwner: L.agentsPerOwner, requestChars: L.requestChars, ownerNotesChars: L.ownerNotesChars, answerChars: L.answerChars },
       agents, messages, ...(memory ? { memory } : {}),
     };
   }

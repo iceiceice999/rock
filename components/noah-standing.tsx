@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
-import { NOAH_STANDING_CONFIRM, NOAH_STANDING_EVERY } from '@/lib/noah-standing-contract';
+import { NOAH_STANDING_CONFIRM, NOAH_STANDING_EVERY, NOAH_STANDING_LIMITS } from '@/lib/noah-standing-contract';
 import { useNoahLocale } from './noah-locale';
 import { noteStandingFlag } from './noah-standing-pump';
 import NoahHands from './noah-hands';
@@ -18,10 +18,14 @@ export type StandingAgent = {
   schedule: { id: string; dueAt: number; everyMs: number; untilAt: number | null; request: string; state: string } | null;
   followUps: { id: string; dueAt: number; note: string; revision: number }[];
   unread: number;
+  /** 本人が書いた大きい目標（書いていない時は無い）。 */
+  goal?: string;
 };
 export type StandingMessage = {
   id: string; agentId: string; kind: 'report' | 'ask' | 'notice'; code: string | null; title: string; body: string;
   question: string | null; choices: string[]; answer: string | null; state: string; revision: number; createdAt: number; askExpiresAt: number | null;
+  /** 前の知らせの id（続きの時だけ）。 */
+  follows?: string | null;
 };
 type StandingMemory = { path: string; text?: string; items?: { title?: string; at?: number }[]; writtenBy: string; confirmed: boolean; updatedAt: number };
 export type StandingView = {
@@ -43,8 +47,10 @@ export function standingCodeText(code: string | null | undefined): string | null
     case 'agent-missing': case 'attention:agent-missing': return 'この Agent が見つかりません。';
     case 'trial': case 'attention:trial': return '初回の仕事の実行枠を使い切りました。売上の確認の後に、続けられます。';
     case 'quota': return '今日の枠を使い切りました。明日続きます。';
+    case 'quota-all': return '今日はみんなの分の枠を使い切りました。次は明日 9 時ごろ';
     case 'unknown-run': return '1 回、結果を確かめられませんでした。送り直していません。「今すぐ動かす」で動かせます。';
     case 'ask-expired': return '答えが無かったので、質問を取り消しました。';
+    case 'expired': return '待っていた仕事が 24 時間のうちに始まらなかったので、取り消しました。「今すぐ動かす」で動かせます。';
     case 'too-large': return '設計と記憶が長すぎて、動かせませんでした。本人の決まりを短くしてください。';
     case 'hands:document': return '登録エージェントに、本人確認の書類まで渡す登録を頼みました。';
     case 'hands:proposal': return '応募の文ができました。募集の頁を開いて、送ってください。';
@@ -59,9 +65,28 @@ export function standingStateLabel(agent: Pick<StandingAgent, 'state' | 'reason'
   if (agent.state === 'attention') return '確かめが要ります';
   return agent.reason === 'stopped' ? 'やめました' : '止めています';
 }
+/** 予定の時刻（分まで）。少し後ろへずらして始めるので、画面では「ごろ」を付ける。 */
+export const standingAround = (ms: number, locale: string) => new Date(ms).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' });
 /** 答えを待っている質問か（期限の前で、まだ答えていない）。 */
 export const standingAskOpen = (message: StandingMessage) =>
   message.kind === 'ask' && (message.state === 'new' || message.state === 'read') && (message.askExpiresAt ?? 0) > Date.now();
+
+/**
+ * 成果の知らせ（report）を、話ごとにまとめる。1 つの話は、最初の知らせと、その続き（古い順）。新しい動きがあった話が先。
+ * 続きにするのは、同じ Agent の知らせを指している時だけ。前の知らせが一覧に無い時は、その知らせから話を始める。
+ */
+export function standingThreads(messages: StandingMessage[]): StandingMessage[][] {
+  const reports = messages.filter(message => message.kind === 'report' && message.state !== 'dropped').reverse().sort((a, b) => a.createdAt - b.createdAt);
+  const threads = new Map<string, StandingMessage[]>();
+  for (const message of reports) {
+    // 古い順に見るので、指している先は、もう話に入っている（後の知らせや自分を指していても、続きにはならない）。
+    const before = message.follows ? threads.get(message.follows) : undefined;
+    const thread = before && before[0].agentId === message.agentId ? before : [];
+    thread.push(message);
+    threads.set(message.id, thread);
+  }
+  return [...new Set([...threads.values()])].sort((a, b) => b[b.length - 1].createdAt - a[a.length - 1].createdAt);
+}
 
 /** /api/noah/standing へ POST する（同じ Noah から・OWNER_SCOPE_HEADER・JSON）。返すのは、GET と同じ形の今の状態。 */
 export async function postStanding(ownerScope: string, body: Record<string, unknown>): Promise<StandingView> {
@@ -124,6 +149,8 @@ export default function NoahStanding({ personalAgentId, connectionId, prompt = '
   const [request, setRequest] = useState<string | null>(null), [first, setFirst] = useState(''), [every, setEvery] = useState<number>(86_400_000);
   const [daily, setDaily] = useState<number | null>(null), [untilMode, setUntilMode] = useState<'never' | 'date'>('never'), [until, setUntil] = useState('');
   const [consent, setConsent] = useState('');
+  // 大きい目標。本人が書き換えるまで、保存してある文を出す（null の間）。
+  const [goal, setGoal] = useState<string | null>(null);
   const [memory, setMemory] = useState<StandingMemory[] | null>(null), [notes, setNotes] = useState<string | null>(null);
   const generation = useRef(0), readSent = useRef(false), command = useRef<string | null>(null);
   const endpoint = useMemo(() => '/api/noah/standing?' + new URLSearchParams({ personalAgentId }), [personalAgentId]);
@@ -185,13 +212,14 @@ export default function NoahStanding({ personalAgentId, connectionId, prompt = '
   const entrusted = agent && !(agent.state === 'paused' && agent.reason === 'stopped') ? agent : null;
   const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
   const requestText = request ?? prompt;
+  const goalText = goal ?? agent?.goal ?? '', goalValue = goalText.replace(/[\t\n]/gu, ' ').trim();
   const dailyRuns = daily ?? limits.dailyRunsDefault;
   const firstAt = first ? new Date(first).getTime() : NaN;
   const untilAt = untilMode === 'date' && until ? new Date(until + 'T23:59:59').getTime() : null;
   const formReady = !!requestText.trim() && Array.from(requestText).length <= limits.requestChars && Number.isFinite(firstAt)
     && Number.isInteger(dailyRuns) && dailyRuns >= 1 && dailyRuns <= limits.dailyRunsMax
     && (untilMode === 'never' || (untilAt !== null && Number.isFinite(untilAt) && untilAt > firstAt));
-  const consentKey = JSON.stringify([requestText, first, every, dailyRuns, untilMode, until, view.ownerScope, connectionId]);
+  const consentKey = JSON.stringify([goalText, requestText, first, every, dailyRuns, untilMode, until, view.ownerScope, connectionId]);
   const confirmed = consent === consentKey;
   const time = (ms: number) => new Date(ms).toLocaleString(locale);
   const messages = view.messages.filter(message => message.agentId === personalAgentId).slice(0, 5);
@@ -207,10 +235,13 @@ export default function NoahStanding({ personalAgentId, connectionId, prompt = '
     {!entrusted ? <form onSubmit={event => {
       event.preventDefault();
       if (!confirmed || !formReady || blocked) return;
-      void act({ action: 'enable', agentId: personalAgentId, confirm: NOAH_STANDING_CONFIRM, connectionId, request: requestText, firstAt, everyMs: every, untilAt, dailyRuns, timeZone: zone })
-        .then(done => { if (done) setConsent(''); });
+      void act({ action: 'enable', agentId: personalAgentId, confirm: NOAH_STANDING_CONFIRM, connectionId, request: requestText, firstAt, everyMs: every, untilAt, dailyRuns, timeZone: zone, ...(goalValue !== (agent?.goal ?? '') ? { goal: goalValue } : {}) })
+        .then(done => { if (done) { setConsent(''); setGoal(null); } });
     }}>
       {agent?.reason === 'stopped' && <p className={styles.note}>{t(standingCodeText('stopped')!)}</p>}
+      <label>{t('大きい目標（1 文）')}<input value={goalText} maxLength={NOAH_STANDING_LIMITS.goalChars} disabled={pending}
+        onChange={event => { setGoal(event.target.value); setConsent(''); }} /></label>
+      <p className={styles.note}>{t('毎回、最初に Agent へ渡します。変えられるのは、あなただけです。')}</p>
       <label>{t('毎回の依頼')}<textarea value={requestText} rows={4} maxLength={limits.requestChars} disabled={pending}
         onChange={event => { setRequest(event.target.value); setConsent(''); }} /></label>
       <label>{t('最初の時刻（{zone}）', { zone })}<input type="datetime-local" value={first} required disabled={pending}
@@ -231,7 +262,7 @@ export default function NoahStanding({ personalAgentId, connectionId, prompt = '
       <button type="submit" disabled={!confirmed || !formReady || pending || blocked}>{t('始める')}</button>
     </form> : <div className={styles.status} data-standing-state={entrusted.state}>
       {entrusted.state === 'on' ? <p>{entrusted.schedule?.state === 'active'
-        ? t('続けています。次は {time}。今日 {n}／{max} 回', { time: time(entrusted.schedule.dueAt), n: entrusted.runsToday.toLocaleString(locale), max: entrusted.dailyRuns.toLocaleString(locale) })
+        ? t('続けています。次は {time} ごろ。今日 {n}／{max} 回', { time: standingAround(entrusted.schedule.dueAt, locale), n: entrusted.runsToday.toLocaleString(locale), max: entrusted.dailyRuns.toLocaleString(locale) })
         : t('続けています。今日 {n}／{max} 回', { n: entrusted.runsToday.toLocaleString(locale), max: entrusted.dailyRuns.toLocaleString(locale) })}</p>
         : <p><strong>{t(entrusted.state === 'attention' ? '確かめが要ります' : '止めています')}</strong></p>}
       {entrusted.state !== 'on' && reasonText && <p>{t(reasonText)}</p>}
@@ -260,6 +291,10 @@ export default function NoahStanding({ personalAgentId, connectionId, prompt = '
     {agent && <details className={styles.memory} onToggle={event => { if (event.currentTarget.open && memory === null) void loadMemory(); }}>
       <summary>{t('Agent が覚えている事')}</summary>
       {memory === null ? null : <>
+        {entrusted && <form onSubmit={event => { event.preventDefault(); void act({ action: 'goal', agentId: personalAgentId, goal: goalValue }).then(done => { if (done) { setGoal(null); void loadMemory(); } }); }}>
+          <label>{t('大きい目標（1 文）')}<input value={goalText} maxLength={NOAH_STANDING_LIMITS.goalChars} disabled={pending} onChange={event => setGoal(event.target.value)} /></label>
+          <button type="submit" disabled={pending || goalValue === (agent.goal ?? '')}>{t('保存する')}</button>
+        </form>}
         <form onSubmit={event => { event.preventDefault(); void memoryAct({ action: 'ownerNotes', agentId: personalAgentId, text: notes ?? '' }); }}>
           <label>{t('本人の決まり')}<textarea value={notes ?? ''} rows={3} maxLength={limits.ownerNotesChars} disabled={pending} onChange={event => setNotes(event.target.value)} /></label>
           <button type="submit" disabled={pending || Array.from(notes ?? '').length > limits.ownerNotesChars}>{t('保存する')}</button>
