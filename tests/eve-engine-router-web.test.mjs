@@ -16,7 +16,7 @@ import { EVE_STEP_CANDIDATE_TEXT, EVE_STEP_TOGETHER_TEXT, chooseStepEngine, eveM
 import { ENGINE_CANDIDATES_MAX, assignEngine, chooseEngineWithReason, validateStepProfile } from '../lib/eve-engine-router.ts';
 import { LEGACY_PIXEL_PROFILE } from '../lib/rockstar-device-profile.ts';
 import { EVE_USAGE_IDS_MAX, EVE_USAGE_ROWS_MAX, EVE_USAGE_TEXTS, eveBuildUsage, eveDesignTurnUsage, eveDesignUsage, eveDesignUsageRows, eveLargestModel, eveRunUsage, eveUsageAdd, eveUsageLine, eveUsageRow, eveUsageRows } from '../lib/eve-design-usage.ts';
-import { EVE_SHELF_PENDING_TEXT, EVE_SHELF_SPONSOR_TEXT, eveShelfNotice, readEveShelfNotice } from '../lib/eve-shelf-notice.ts';
+import { EVE_SHELF_PENDING_TEXT, eveShelfNotice, readEveShelfNotice } from '../lib/eve-shelf-notice.ts';
 import { createEveChatApi } from '../lib/eve-chat-api.ts';
 import { eveCloudBuildModels, eveCloudModels, eveLocalBuildModels, eveManualModel, evePersonalPlan } from '../lib/eve-personal-build.ts';
 import { NOAH_CLOUD_MODEL, NOAH_CLOUD_QWEN_MODEL, NOAH_CLOUD_REASONING_MODEL, noahCloudNeurons } from '../lib/noah-cloud-contract.ts';
@@ -117,7 +117,7 @@ void test('理由の行は、測った結果・決めた順・本人が選んだ
 });
 
 void test('理由と使った計算の文は、どの言語にも訳があり、掲載枠と見込みの語が訳にも残る', () => {
-  const sources = [...Object.values(ENGINE_REASON_TEXTS), ENGINE_SPONSORED_WORD, EVE_STEP_CANDIDATE_TEXT, EVE_STEP_TOGETHER_TEXT, EVE_SHELF_PENDING_TEXT, EVE_SHELF_SPONSOR_TEXT, ...Object.values(EVE_USAGE_TEXTS),
+  const sources = [...Object.values(ENGINE_REASON_TEXTS), ENGINE_SPONSORED_WORD, EVE_STEP_CANDIDATE_TEXT, EVE_STEP_TOGETHER_TEXT, EVE_SHELF_PENDING_TEXT, ...Object.values(EVE_USAGE_TEXTS),
     ...Object.values(CREW_WORK_LABEL), '仕事の種類', '選び方', 'モデル', '選べるモデルがありません', '手順ごとの仕事の種類とモデル'];
   const values = { model: 'GPT-OSS 20B', n: 3, used: 11, estimate: 22, diff: 11 };
   const estimateWord = { en: /estimate/i, 'zh-CN': /预估/, ko: /예상/, es: /estimación/i, ar: /التقدير/ };
@@ -129,7 +129,7 @@ void test('理由と使った計算の文は、どの言語にも訳があり、
       for (const key of Object.keys(values)) if (source.includes('{' + key + '}')) assert.ok(text.includes(String(values[key])), text);
     }
     const word = noahTranslate(locale, ENGINE_SPONSORED_WORD).toLowerCase();
-    for (const text of [ENGINE_REASON_TEXTS.sponsored, EVE_SHELF_SPONSOR_TEXT]) assert.ok(noahTranslate(locale, text).toLowerCase().includes(word), locale);
+    assert.ok(noahTranslate(locale, ENGINE_REASON_TEXTS.sponsored).toLowerCase().includes(word), locale);
     for (const kind of ['preference', 'least', 'shelf', 'owner', 'atBuild', 'none']) assert.ok(!noahTranslate(locale, ENGINE_REASON_TEXTS[kind], values).toLowerCase().includes(word), locale + ' ' + kind);
     for (const kind of ['less', 'notLess', 'probed']) assert.match(noahTranslate(locale, EVE_USAGE_TEXTS[kind], values), estimateWord[locale], locale);
   }
@@ -940,15 +940,14 @@ void test('棚の設定が開いている時だけ、相談の口が知らせを
   assert.equal(await read({}), closed);
   assert.equal(await read({ EVE_SHELF_SELECT: 'false', EVE_SHELF_SPONSOR: 'true' }), closed);
   assert.deepEqual(JSON.parse(await read({ EVE_SHELF_SELECT: 'true' })), { ownerScope: scope, available: true, shelf: { sponsor: false } });
-  // 形の合わない知らせは、閉じている物として扱う。掲載枠の印が分からない時は、知らせる側に倒す。
+  // 形の合わない知らせは、閉じている物として扱う。掲載枠の印が分からない時は、true にする。
   for (const value of [undefined, null, true, 'x', 7, []]) assert.equal(readEveShelfNotice(value), undefined);
   assert.deepEqual(readEveShelfNotice({ sponsor: false }), { sponsor: false });
   assert.deepEqual(readEveShelfNotice({ sponsor: 'x' }), { sponsor: true });
 });
 
-void test('設計の画面: 棚の設定が開いていて本人が選んでいない時は、モデルを言い切らず、掲載枠の優先があり得る事を知らせる', async () => {
+void test('設計の画面: 棚の設定が開いていて本人が選んでいない時は、モデルを言い切らない。掲載枠を先にする事があるという文は出さない', async () => {
   const lines = s => s.page.nodes().filter(node => node.props['data-eve-step-engine']).map(node => s.page.text(node));
-  const sponsorLines = s => s.page.nodes().filter(node => 'data-eve-shelf-sponsor' in node.props).length;
   const run = s => s.page.text(s.page.nodes().find(node => node.props['data-eve-role-reason'] === 'run'));
   const s = eve({ shelf: { sponsor: true } });
   await ask(s);
@@ -956,25 +955,23 @@ void test('設計の画面: 棚の設定が開いていて本人が選んでい�
     assert.match(line, /モデル: 作る時に決まります。今の標準: GPT-OSS 20B$/);
     assert.ok(!line.includes('決めた順'));
   }
-  assert.equal(sponsorLines(s), 1);
-  assert.ok(run(s).includes('作る時に決まります') && run(s).includes(ENGINE_SPONSORED_WORD));
+  // 掲載枠の設定が開いていても、設計の画面では掲載枠の事を言わない（本人の決定。tests/eve-shelf-reason.test.mjs の「Eve の文」と同じ）。先にした時は、作った Agent の画面に出る。
+  assert.ok(run(s).includes('作る時に決まります') && !s.page.text().includes(ENGINE_SPONSORED_WORD));
   // 本人がビルド用のモデルを選ぶと、棚は使われない。今の標準のモデルと理由に戻る。
   const [design] = s.saved().messages.filter(message => message.plan).map(message => message.id);
   await s.page.press(s.page.nodes(s.page.nodes().find(node => node.props.id === 'eve-build-model-' + design)).find(node => node.type === 'button' && s.page.text(node).startsWith('GPT-OSS 120B')));
   await s.page.flush();
   for (const line of lines(s)) assert.match(line, /モデル: GPT-OSS 20B · 決めた順/);
-  assert.equal(sponsorLines(s), 0);
   // 本人が実行のモデルを選んでいる時も、棚は使われない。
   const chosen = eve({ shelf: { sponsor: true }, chats: [{ ...local.newEveChat(scope), revision: 1, models: { run: large }, messages: [{ id: 'd', role: 'assistant', content: '案', plan, candidates: [] }] }] });
   await chosen.page.flush();
   for (const line of lines(chosen)) assert.match(line, /モデル: GPT-OSS 120B · 本人が選んだモデルを使用/);
-  assert.equal(sponsorLines(chosen), 0);
   assert.ok(run(chosen).includes(ENGINE_OWNER_TEXT));
-  // 掲載枠の設定が閉じている時は、掲載枠の事を言わない。設定が閉じている時は、今までの文のまま。
+  // 掲載枠の設定が閉じている時も同じ。棚の設定が閉じている時は、今までの文のまま。
   const plain = eve({ shelf: { sponsor: false } });
   await ask(plain);
   assert.ok(lines(plain).every(line => line.includes('作る時に決まります')));
-  assert.ok(sponsorLines(plain) === 0 && !run(plain).includes(ENGINE_SPONSORED_WORD));
+  assert.ok(run(plain).includes('作る時に決まります') && !plain.page.text().includes(ENGINE_SPONSORED_WORD));
   const closed = eve();
   await ask(closed);
   assert.ok(!closed.page.text().includes('作る時に決まります') && !closed.page.text().includes(ENGINE_SPONSORED_WORD));

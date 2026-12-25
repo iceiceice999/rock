@@ -10,8 +10,7 @@
 import { env } from 'cloudflare:workers';
 import { parseEveShelfFlags } from './eve-shelf-flags';
 import { eveShelfCurrent } from './eve-shelf-current';
-import { eveShelfRunChoice, parseEveShelfSelect, type EveShelfChoiceRecord } from './eve-shelf-select';
-import { eveShelfNotice, type EveShelfNotice } from './eve-shelf-notice';
+import { eveShelfNotice, eveShelfRunChoice, parseEveShelfSelect, type EveShelfChoiceRecord, type EveShelfNotice } from './eve-shelf-select';
 import type { PersonalPlan } from './eve-personal-build';
 import type { NoahPersonalModel } from './noah-cloud-contract';
 

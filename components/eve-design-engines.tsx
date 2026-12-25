@@ -2,7 +2,7 @@
 import { ENGINE_SPONSORED_WORD } from '@/lib/eve-engine-reason';
 import { EVE_STEP_CANDIDATE_TEXT, EVE_STEP_TOGETHER_TEXT, evePlanStepEngines, eveWebStepCandidates } from '@/lib/eve-step-engine';
 import { EVE_USAGE_TEXTS, eveDesignUsage, eveDesignUsageRows, eveUsageLine } from '@/lib/eve-design-usage';
-import { EVE_SHELF_PENDING_TEXT, EVE_SHELF_SPONSOR_TEXT, type EveShelfNotice } from '@/lib/eve-shelf-notice';
+import { EVE_SHELF_PENDING_TEXT, type EveShelfNotice } from '@/lib/eve-shelf-notice';
 import { eveCloudModelName } from './eve-role-table';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-engineering-eve.module.css';
@@ -29,7 +29,6 @@ export function EveStepEngines({ plan, owner, shelf }: { plan: { steps?: unknown
       {row.candidate && <>{' · '}{t(EVE_STEP_CANDIDATE_TEXT)}</>}
     </p>)}
     <small className={styles.note}>{t(EVE_STEP_TOGETHER_TEXT)}</small>
-    {pending && shelf?.sponsor && <small className={styles.note} data-eve-shelf-sponsor="">{t(EVE_SHELF_SPONSOR_TEXT)}</small>}
   </div>;
 }
 
