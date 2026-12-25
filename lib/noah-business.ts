@@ -345,9 +345,8 @@ export const NOAH_GIG_BASIS: Readonly<Record<string, Partial<Record<(typeof NOAH
     crowdworks: [CROWDWORKS_SOUND, CROWDWORKS_AI],
     fiverr: [read1225('Voice Over', FIVERR_CATEGORIES), FIVERR_AI, read1225('Do not offer or request the use of a voice that you do not have the right to use.', 'https://help.fiverr.com/hc/en-us/articles/17240598194321-AI-services-guidelines')],
   },
-  // ランサーズとクラウドワークスは、公式の区分を読めなかったので入れない。
+  // ランサーズとクラウドワークスは、公式の区分を読めなかったので入れない。ココナラは、区分はあるが、履歴書の添削に AI を使ってよいと読める文を確かめていないので入れない。
   resume: {
-    coconala: [read1225('履歴書・職務経歴書の添削', COCONALA_CATEGORIES), read1225('AIにより生成した文章の記事', COCONALA_AI)],
     fiverr: [read1225('Resume Writing', FIVERR_CATEGORIES), FIVERR_AI],
   },
 };
@@ -455,7 +454,7 @@ export type NoahBlueprint = {
   money: NoahMoneyRoute;
   /** 実際に稼げている事例（出典付き。task 122 の 2 段目で集める。ここでは空から始める）。 */
   evidence: { url: string; claim: string; checkedAt: number }[];
-  /** その売り場でできると確かめた公式の文（NOAH_GIG_BASIS。2026-12-25 より後に足した型は必ず持つ）。 */
+  /** その売り場でできると確かめた公式の文（NOAH_GIG_BASIS。2026-12-25 以後に足した受注の技能は必ず持つ）。 */
   basis?: readonly NoahBasis[];
 };
 

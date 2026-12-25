@@ -100,8 +100,8 @@ void test('report: verified mappings for agents no longer listed are ignored; th
   assert.ok(report.eve.find((e) => e.capability === 'publish.sns').discovered.some((d) => d.name === 'Social Poster'));
   const md = businessMarkdown(report);
   assert.match(md, /## アカウントを作る順/); assert.match(md, /\[本人\]/);
-  assert.deepEqual(report.byMoney, { 'company-seller': 70, 'company-referral': 170, person: 340, noPlatform: 126 });
-  assert.match(md, /お金の受け取り方: 会社が売主 70・会社は紹介料だけ 170・本人が受ける 340。売り場を通さない物は 126 件。/);
+  assert.deepEqual(report.byMoney, { 'company-seller': 70, 'company-referral': 170, person: 339, noPlatform: 126 });
+  assert.match(md, /お金の受け取り方: 会社が売主 70・会社は紹介料だけ 170・本人が受ける 339。売り場を通さない物は 126 件。/);
   assert.ok(report.top.every((row) => md.includes(`| ${row.label} |`) && row.money.note));
   // 確かめた事実は、出典の URL と一緒に出る。
   for (const account of report.accounts) for (const fact of account.facts ?? []) assert.ok(md.includes(fact.source), fact.source);
@@ -275,8 +275,8 @@ void test('money: every blueprint says who receives, whether a platform sits in 
     if (b.hold || b.finance) assert.equal(b.money.payee, 'person', `${b.id}: held and finance blueprints never start under the company name`);
     assert.deepEqual(noahMoneyRoute(b), b.money, `${b.id}: the same answer every time`);
   }
-  assert.deepEqual(tally((b) => b.money.payee), { person: 340, 'company-seller': 70, 'company-referral': 170 });
-  assert.deepEqual(tally((b) => `${b.money.form}:${b.money.platform ? 'platform' : 'direct'}`), { 'referral:platform': 290, 'seller:platform': 164, 'seller:direct': 126 });
+  assert.deepEqual(tally((b) => b.money.payee), { person: 339, 'company-seller': 70, 'company-referral': 170 });
+  assert.deepEqual(tally((b) => `${b.money.form}:${b.money.platform ? 'platform' : 'direct'}`), { 'referral:platform': 290, 'seller:platform': 163, 'seller:direct': 126 });
   // 会社が売主になれるのは、根拠のある配る場所の小さな道具だけ（会社のサイト・Chrome・Edge）。
   assert.deepEqual(Object.keys(NOAH_COMPANY_BASIS).sort(), ['account:asp-a8', 'account:asp-moshimo', 'tool:chrome-web-store', 'tool:edge-addons', 'tool:own-site']);
   assert.ok(all.filter((b) => b.money.payee === 'company-seller').every((b) => b.model === 'tool' && !b.hold && !b.money.platform));
@@ -400,10 +400,10 @@ void test('blueprints: every skill added since 2026-12-25 cites the venue\'s own
     // 根拠の無い売り場には出さない。
     for (const market of NOAH_GIG_MARKETS) assert.equal(made.some((b) => b.id.endsWith(`:${market}`)), !!NOAH_GIG_BASIS[skill][market]?.length, `${skill}/${market}`);
   }
-  assert.equal(all.some((b) => b.id === 'gig:resume:lancers' || b.id === 'gig:resume:crowdworks'), false, 'pages that could not be read add nothing');
+  assert.equal(all.some((b) => b.id === 'gig:resume:lancers' || b.id === 'gig:resume:crowdworks' || b.id === 'gig:resume:coconala'), false, 'pages that could not be read add nothing');
 });
 
-void test('blueprints: no text promises income, and no number from the shared handbook is shown', () => {
+void test('blueprints: no text promises income, and the shared handbook is not named', () => {
   const text = JSON.stringify(noahBlueprints());
   for (const word of ['月収', '必ず稼げる', '稼げます', '不労所得', '万円']) assert.equal(text.includes(word), false, word);
   assert.doesNotMatch(text, /ai-money-maker|XiaomingX/i);
