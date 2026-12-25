@@ -3,12 +3,12 @@
 //   node design/avokado-entrance/slot.mjs set <番号> <中身> [--href <行き先>] [--alt <説明>] [--still <止まった絵>]
 //   node design/avokado-entrance/slot.mjs set <番号> <連絡先> --local <リポジトリの外の index.html>
 //   node design/avokado-entrance/slot.mjs undo
-//   node design/avokado-entrance/slot.mjs status
+//   node design/avokado-entrance/slot.mjs status [--names <リポジトリの外のファイル>]
 //   node design/avokado-entrance/slot.mjs rebuild [--check]
 import { readFileSync, writeFileSync, existsSync, mkdirSync, rmdirSync, renameSync, linkSync, rmSync, realpathSync } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readSlots, slotsText, readParts, mismatches, escText, escAttr, 行き先の形, inspect, readmeMark } from './check.mjs';
+import { readSlots, slotsText, readParts, mismatches, escText, escAttr, 行き先の形, inspect } from './check.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const 途中 = '.slot-pending.json';
@@ -180,6 +180,29 @@ function setSlotNow(dir, 番号, 中身, opt) {
   return 後;
 }
 
+/** 手元だけの、探す言葉の一覧を読む。1 行に 1 つ。リポジトリの中のファイルは断る。 */
+export function readNames(file) {
+  const real = realpathSync(file);
+  if (リポジトリの中(real) || real.startsWith(realpathSync(join(HERE, '..', '..')) + sep)) throw new Error('探す言葉のファイルは、リポジトリの外に置く');
+  const words = readFileSync(real, 'utf8').split('\n').map((w) => w.trim()).filter(Boolean);
+  if (!words.length) throw new Error('探す言葉が、ファイルに 1 つも無い');
+  return words;
+}
+
+/** 2 つの検査の結果を、分けて書く。 */
+export function statusText(dir, words = null) {
+  const r = inspect(dir, { words });
+  const out = [];
+  if (r.公開してよい) out.push('完成。2 つの検査が通った。出すのも、見せる範囲を変えるのも、本人。');
+  else out.push(`まだ出せない。残っている物: ${r.残りの数}。「まだ」の動き: ${r.公開前.まだの動き.join('、') || '無い'}。`);
+  const list = (o) => Object.entries(o).filter(([, v]) => v.length).map(([k, v]) => `  ${k}（${v.length}）: ${v.slice(0, 8).join('、')}${v.length > 8 ? ' ほか' : ''}`);
+  out.push(`リポジトリの写しの検査: ${r.写しは通った ? '通った' : '通っていない'}`, ...list(r.写し));
+  out.push(`公開の前の検査: ${r.公開してよい ? '通った' : '通っていない。ページは、本人だけが見られる形のままにする'}`, ...list(r.公開前));
+  out.push(`集まりの名前: ${r.集まりの名前 === null ? '手元で探していない' : `${r.集まりの名前.reduce((k, x) => k + x.数, 0)} か所`}`);
+  out.push(`替えた部品: ${readSlots(dir).部品.filter((s) => s.替えた).length} 個`);
+  return out.join('\n');
+}
+
 /** 連絡先を、リポジトリの外にある写しにだけ入れる。表と履歴には何も書かない。 */
 export function setLocal(file, 番号, 中身) {
   const real = realpathSync(file);
@@ -230,7 +253,7 @@ function main(argv) {
   const [cmd, ...rest] = argv;
   const flags = {};
   const pos = [];
-  const known = { set: ['href', 'still', 'alt', 'local'], rebuild: ['check'] }[cmd] ?? [];
+  const known = { set: ['href', 'still', 'alt', 'local'], rebuild: ['check'], status: ['names'] }[cmd] ?? [];
   for (let i = 0; i < rest.length; i++) {
     if (!rest[i].startsWith('--')) { pos.push(rest[i]); continue; }
     const k = rest[i].slice(2);
@@ -263,15 +286,9 @@ function main(argv) {
   } else if (cmd === 'rebuild') {
     console.log(`表を作り直した。部品は ${rebuild(HERE)} 個。`);
   } else if (cmd === 'status') {
-    const r = inspect(HERE);
-    console.log(`仮の部品: ${r.仮の部品.length} 個。替えた部品: ${readSlots(HERE).部品.filter((s) => s.替えた).length} 個。ページと表の食い違い: ${r.部品のずれ.length} 個。`);
-    for (const [k, v] of Object.entries(r)) if (Array.isArray(v) && v.length) console.log(`${k}（${v.length}）: ${v.slice(0, 12).join('、')}`);
-    const readme = join(HERE, '../../README.md');
-    const cm = JSON.parse(readFileSync(join(HERE, 'content-map.json'), 'utf8'));
-    if (existsSync(readme) && readmeMark(readFileSync(readme, 'utf8')) !== cm['README の印']) console.log('README が変わった。内容の表（content-map.json）を見直す。');
-    console.log(r.公開してよい ? '検査は通った。見せる範囲を変えるのは、本人。' : '検査は通っていない。ページは、本人だけが見られる形のままにする。');
+    console.log(statusText(HERE, flags.names === undefined ? null : readNames(flags.names)));
   } else {
-    console.log('使い方: set <番号> <中身> ｜ undo ｜ status ｜ rebuild [--check]');
+    console.log('使い方: set <番号> <中身> ｜ undo ｜ status [--names <ファイル>] ｜ rebuild [--check]');
   }
 }
 
