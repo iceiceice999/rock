@@ -33,6 +33,9 @@ function crewWork(c) {
   return c.work ?? OPERATION_WORK[workload(c)];
 }
 
+// A rewrite takes over the finished answers of the plan before it. No engine runs for these.
+const carried = (request,c) => c.scheme === 'think' && !!request.carry && Object.hasOwn(request.carry,c.name);
+
 export async function pinTeam(request,options) {
   const p = compileTeam(request.source);
   const engines = [];
@@ -40,10 +43,28 @@ export async function pinTeam(request,options) {
     const operation = workload(child);
     if (child.scheme !== 'think' || request.replay !== undefined) {
       engines.push({operation,model:null,reason:child.scheme !== 'think' ? '組込み処理' : '模擬回答'});
-    } else if (request.crew) engines.push({operation,...await seatEngine(request.crew,crewWork(child),options)});
+    } else if (carried(request,child)) engines.push({operation,model:null,reason:'前の計画の成果を引き継ぐ'});
+    else if (request.crew) engines.push({operation,...await seatEngine(request.crew,crewWork(child),options)});
     else engines.push(await selectEngine(operation,request.model,options));
   }
   return { ...request, engines };
+}
+
+function checkCarry({ carry, crew, rewriteOf },p) {
+  if (rewriteOf !== undefined && (typeof rewriteOf !== 'string' || !/^eve-[0-9a-f]{32}$/u.test(rewriteOf)))
+    throw Error('前の計画の番号を確認してください。');
+  if (carry === undefined) return;
+  if (!crew) throw Error('引き継ぐ成果は、役割表の計画でだけ使えます。');
+  if (!carry || typeof carry !== 'object' || Array.isArray(carry) || Object.entries(carry).some(([name,answer]) =>
+    !p.children.some(c => c.name === name && c.scheme === 'think') ||
+    typeof answer !== 'string' || !answer.trim() || answer.length > 32000)) throw Error('引き継ぐ成果の形を確認してください。');
+  // Children are declared after their inputs, so one pass finds everything a new answer can reach.
+  const fresh = new Set();
+  for (const c of p.children) {
+    const affected = c.inputs.some(name => fresh.has(name));
+    if (affected && carried({ carry },c)) throw Error('引き継ぐ成果は、書き直す担当より後ろに置けません。');
+    if (affected || (c.scheme === 'think' && !carried({ carry },c))) fresh.add(c.name);
+  }
 }
 
 export function teamContract(request) {
@@ -52,6 +73,7 @@ export function teamContract(request) {
   if (data !== undefined || [model,replay,crew].filter(v=>v !== undefined).length !== 1)
     throw Error('Eve 2 は --model、--crew、--replay のどれか一つを指定してください。');
   if (crew) checkCrew(crew);
+  checkCarry(request,p);
   if (replay !== undefined && (!replay || typeof replay !== 'object' || Array.isArray(replay) ||
     Object.entries(replay).some(([name, answers]) => {
       const child = p.children.find(c => c.name === name && c.scheme === 'think');
@@ -61,7 +83,7 @@ export function teamContract(request) {
   if (request.engines?.length !== p.children.length || p.children.some((c,i) => {
     const engine = request.engines[i];
     if (engine?.operation !== workload(c)) return true;
-    if (c.scheme !== 'think' || replay !== undefined) return engine.model !== null;
+    if (c.scheme !== 'think' || replay !== undefined || carried(request,c)) return engine.model !== null;
     if (crew) return !engineMatches(crew,crewWork(c),engine);
     return (model === 'auto' ? engine.model === 'huihui' : engine.model !== model) ||
       engine.digest !== selectedModel(engine.model).digest;
@@ -70,10 +92,10 @@ export function teamContract(request) {
   const tasks = p.children.map((c,i) => ({
     id:taskId(i), title:c.role, roleId:'DEV06', reviewerRoleId:'DEV11', execution:'local',
     dependsOn:c.inputs.filter(n => n !== '依頼').map(n => taskId(indexOf(p,n))),
-    scope:(crewEngine(request.engines[i].seat)?.external
+    scope:(carried(request,c) ? '前の計画の成果を引き継ぐ。' : (crewEngine(request.engines[i].seat)?.external
       ? '文章作成。依頼と前の担当の成果を ' + request.engines[i].model + ' に送る。' : '端末内の文章作成。') +
       (request.engines[i].fallback ? '返事が無い時は、端末内の ' + request.engines[i].fallback.model + ' で続ける。' : '') +
-      (request.engines[i].work === 'search' ? '検索の言葉を ' + SEARCH_HOST + ' に送る。' : '') +
+      (request.engines[i].work === 'search' ? '検索の言葉を ' + SEARCH_HOST + ' に送る。' : '')) +
       c.name + ' は最大' + c.tries + '回。外部操作なし。',
     steps:[c.goal], durationMinutes:null,
     deliverables:[{path:filename(i),description:c.expect}],
@@ -92,8 +114,8 @@ export function teamContract(request) {
   return { plan, p };
 }
 
-function verifiedOutputs(state,p) {
-  const outputs = new Map([['依頼',p.goal]]);
+function verifiedRecords(state,p) {
+  const outputs = new Map([['依頼',p.goal]]), switched = new Map();
   for (const [i,c] of p.children.entries()) {
     const task = state.goal.tasks.find(t=>t.id===taskId(i));
     if (task.status !== 'done') continue;
@@ -109,8 +131,24 @@ function verifiedOutputs(state,p) {
     if (result.name !== c.name || result.issue || unmet(c,inputs,result.answer).length)
       throw Error('保存した成果を再現できません。');
     outputs.set(c.name,result.answer);
+    if (typeof result.switched === 'string' && result.switched) switched.set(c.name,result.switched);
   }
-  return outputs;
+  return { outputs, switched };
+}
+const verifiedOutputs = (state,p) => verifiedRecords(state,p).outputs;
+
+/** 済んだ計画から、書き直す担当と、引き継ぐ成果を決める。 */
+export function rewriteParts(state,p) {
+  if (!['awaiting_owner_acceptance','accepted'].includes(state.phase)) throw Error('前の計画が終わってから実行してください。');
+  const { outputs, switched } = verifiedRecords(state,p);
+  const stale = new Set(), redo = [], carry = {};
+  for (const c of p.children) {
+    if (c.scheme === 'think' && switched.has(c.name) || c.inputs.some(name => stale.has(name))) stale.add(c.name);
+    if (c.scheme !== 'think') continue;
+    if (stale.has(c.name)) redo.push(c.name);
+    else carry[c.name] = outputs.get(c.name);
+  }
+  return { redo, carry };
 }
 
 function collect(child,outputs) {
@@ -162,7 +200,7 @@ function executionTrace(state, p) {
 }
 
 export function teamStatus(state,p,request) {
-  const outputs = verifiedOutputs(state,p);
+  const { outputs, switched } = verifiedRecords(state,p);
   return {
     goal:p.goal, spent:state.totalAttempts, budget:p.budget, evaluated:false, designer:request.designer,
     parallelism:state.goal.maxParallel, remaining:p.budget-state.totalAttempts,
@@ -171,6 +209,7 @@ export function teamStatus(state,p,request) {
       name:c.name,role:c.role,goal:c.goal,inputs:c.inputs,expect:c.expect,checks:c.rules,engine:request.engines[i],
       status:state.goal.tasks[i].status,reason:state.goal.tasks[i].blockReason,
       attempts:state.attempts[taskId(i)] ?? 0,
+      ...(switched.has(c.name) ? {switched:switched.get(c.name)} : {}),
     })),
     ...(['awaiting_owner_acceptance','accepted'].includes(state.phase) ? {output:outputs.get(p.deliver)} : {}),
   };
@@ -245,7 +284,10 @@ export function teamAdapters(request,p,{chat = liveCrewChat, look = lookUp} = {}
         if (attempt > child.tries) throw Error('担当の上限を超えています。');
         let answer = null, issue = null, switched = null;
         if (child.scheme !== 'think') answer = compute(child,inputs);
-        else if (request.replay) {
+        else if (carried(request,child)) {
+          if (attempt === 1) answer = request.carry[child.name];
+          else issue = '引き継いだ成果が検査に通りません。';
+        } else if (request.replay) {
           answer = request.replay[child.name]?.[attempt-1] ?? null;
           if (answer === null) issue = '回答記録なし';
         } else {

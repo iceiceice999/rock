@@ -9,7 +9,7 @@ export type OutsideRule = { ask: 'each' } | { ask: 'standing'; perDay: number };
 export type StopChoice = 'continue' | 'stop';
 export type EveRules = {
   crew: Crew | null; // 役割表の節が無ければ null
-  outside: { codex: OutsideRule };
+  outside: { codex: OutsideRule; codexCharsPerDay: number | null }; // null は「上限を決めていない」
   stops: Record<HandoffCause, StopChoice>;
 };
 
@@ -20,8 +20,9 @@ function sealed({ crew, outside, stops }: EveRules): EveRules {
 }
 const plain = (): EveRules => ({
   crew: null,
-  outside: { codex: { ask: 'each' } },
-  stops: { timeout: 'continue', empty: 'continue', unreachable: 'continue', offline: 'continue', 'signed-out': 'continue', unanswered: 'continue' },
+  outside: { codex: { ask: 'each' }, codexCharsPerDay: null },
+  stops: { timeout: 'continue', empty: 'continue', unreachable: 'continue', offline: 'continue', 'signed-out': 'continue',
+    unanswered: 'continue', 'over-budget': 'continue', resting: 'continue' },
 });
 /** 決まりのファイルが無い時の決まり。 */
 export const EVE_RULES_DEFAULT: EveRules = sealed(plain());
@@ -33,10 +34,11 @@ const WORK_NAMES = new Map<string, CrewWork>([
   ...CREW_WORK.map((work): [string, CrewWork] => [work, work]),
 ]);
 const STOP_NAMES = new Map<string, readonly HandoffCause[]>([
-  ['返事が無い時', ['timeout', 'empty', 'unreachable']],
+  ['返事が無い時', ['timeout', 'empty', 'unreachable', 'resting']],
   ['ネットにつながっていない時', ['offline']],
   ['ログインを確かめられない時', ['signed-out']],
   ['本人の確認が無い時', ['unanswered']],
+  ['送る上限に届いた時', ['over-budget']],
 ]);
 const STOP_VALUES = new Map<string, StopChoice>([['端末のモデルで続ける', 'continue'], ['止める', 'stop']]);
 
@@ -45,6 +47,10 @@ function readOutside(value: string): OutsideRule | null {
   if (text === '毎回確認する') return { ask: 'each' };
   const perDay = Number(/^確認なしで渡す\(1日(\d{1,3})回まで\)$/u.exec(text)?.[1]);
   return perDay >= 1 && perDay <= 200 ? { ask: 'standing', perDay } : null;
+}
+function readChars(value: string): number | null {
+  const chars = Number(/^1日(\d{4,7})字まで$/u.exec(value.replace(/[\s,]/gu, ''))?.[1]);
+  return chars >= 1000 && chars <= 5_000_000 ? chars : null;
 }
 
 export function readEveRules(text: string): EveRules {
@@ -77,7 +83,7 @@ export function readEveRules(text: string): EveRules {
     const value = line.slice(at + 1).trim();
     if (!name || !value) throw fail(': 「- 名前: 値」の形で書いてください。');
     // 設計 と design のように、書き方が違っても同じ物は同じ名前と数える。
-    const key = section === '役割表' ? WORK_NAMES.get(name) ?? name : section === '外のモデル' ? name.toLowerCase() : name;
+    const key = section === '役割表' ? WORK_NAMES.get(name) ?? name : section === '外のモデル' ? name.toLowerCase().replace(/\s/gu, '') : name;
     if (names.has(key)) throw fail(': 同じ名前を 2 回書けません。');
     names.add(key);
 
@@ -93,11 +99,17 @@ export function readEveRules(text: string): EveRules {
         throw fail(': 設計は端末の中のモデルで行います。codex は設計に書けません。');
       seats[work] = value;
     } else if (section === '外のモデル') {
-      if (key === 'claude') throw fail(': Claude へ渡す決まりは書けません。');
-      if (key !== 'codex') throw fail(': 外のモデルの名前は codex だけです。');
-      const rule = readOutside(value);
-      if (!rule) throw fail(': 「毎回確認する」か「確認なしで渡す（1日20回まで）」の形で書いてください。回数は 1 から 200 です。');
-      rules.outside.codex = rule;
+      if (key.startsWith('claude')) throw fail(': Claude へ渡す決まりは書けません。');
+      if (key === 'codexに送る量') {
+        const chars = readChars(value);
+        if (!chars) throw fail(': 「1日200000字まで」の形で書いてください。数は 1000 から 5000000 です。');
+        rules.outside.codexCharsPerDay = chars;
+      } else {
+        if (key !== 'codex') throw fail(': 外のモデルの行は「codex」と「codex に送る量」だけです。');
+        const rule = readOutside(value);
+        if (!rule) throw fail(': 「毎回確認する」か「確認なしで渡す（1日20回まで）」の形で書いてください。回数は 1 から 200 です。');
+        rules.outside.codex = rule;
+      }
     } else if (section === '止まった時') {
       const causes = STOP_NAMES.get(name);
       if (!causes) throw fail(': 名前は ' + [...STOP_NAMES.keys()].join(' / ') + ' から選んでください。');
@@ -113,7 +125,7 @@ export function readEveRules(text: string): EveRules {
 
 /** 読み取った決まりを、本人が確かめる文にする。 */
 export function describeEveRules({ crew, outside, stops }: EveRules): string[] {
-  const { codex } = outside;
+  const { codex, codexCharsPerDay } = outside;
   return [
     '役割表: ' + (crew
       ? '設計 ' + crew.seats.design + '・コード ' + crew.seats.code + '・文章 ' + crew.seats.write +
@@ -121,8 +133,24 @@ export function describeEveRules({ crew, outside, stops }: EveRules): string[] {
       : '書いていません（端末の中の自動の選び方を使います）'),
     'Codex へ渡す時: ' + (codex.ask === 'standing'
       ? '確認なしで渡します（1 日 ' + codex.perDay + ' 回まで）' : '毎回、Mac の窓で確認します'),
+    'Codex へ送る量: ' + (codexCharsPerDay === null
+      ? '上限を決めていません' : '1 日 ' + codexCharsPerDay + ' 字まで（届いた後は、確認なしでは送りません）'),
     ...[...STOP_NAMES].map(([name, [cause]]) =>
       name + ': ' + (stops[cause] === 'stop' ? '止めます' : '端末のモデルで続けます')),
     '断られた時: 止めて本人に出します（変えられません）',
   ];
+}
+
+const LINE = '[\\-\\u2010-\\u2015\\u2212\\u30FC]';
+const PERSONAL_MARKS = [
+  /[@〒]/u,
+  /\p{Nd}{6,}/u,
+  new RegExp('\\p{Nd}{2,4}' + LINE + '\\p{Nd}{2,4}' + LINE + '\\p{Nd}{3,4}', 'u'), // 電話番号の形
+  new RegExp('(?<!\\p{Nd})\\p{Nd}{3}' + LINE + '\\p{Nd}{4}(?!\\p{Nd})', 'u'), // 郵便番号の形
+];
+/** メール・電話番号・郵便番号・長い番号らしい文字があるか。あらい網で、確認なしで渡すかどうかにだけ使う。 */
+export function hasPersonalMarks(text: string): boolean {
+  if (typeof text !== 'string') return true; // 分からない時は、確認する側へ倒す。
+  const plainText = text.normalize('NFKC');
+  return PERSONAL_MARKS.some(mark => mark.test(plainText));
 }

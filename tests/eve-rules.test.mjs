@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describeEveRules, EVE_RULES_DEFAULT, EVE_RULES_MAX_CHARS, readEveRules } from '../lib/eve-rules.ts';
+import { describeEveRules, EVE_RULES_DEFAULT, EVE_RULES_MAX_CHARS, hasPersonalMarks, readEveRules } from '../lib/eve-rules.ts';
 import { HANDOFF_CAUSES } from '../lib/eve-handoff.ts';
 import { eveRulesPath, loadEveRules, sendLedger } from '../scripts/eve-rules.mjs';
 
@@ -20,7 +20,7 @@ function folder(run) {
 
 void test('見本のファイルは、決まりのファイルが無い時と同じ決まりになる', () => {
   assert.deepEqual(readEveRules(sample), EVE_RULES_DEFAULT);
-  assert.deepEqual(EVE_RULES_DEFAULT, { crew:null, outside:{ codex:{ ask:'each' } },
+  assert.deepEqual(EVE_RULES_DEFAULT, { crew:null, outside:{ codex:{ ask:'each' }, codexCharsPerDay:null },
     stops:Object.fromEntries(HANDOFF_CAUSES.map(cause => [cause, 'continue'])) });
   assert.deepEqual(readEveRules(''), EVE_RULES_DEFAULT);
   // 見本の役割表は、頭の「> 」を消せばそのまま読める。
@@ -58,19 +58,35 @@ void test('外のモデルは codex だけで、確認なしの回数は1から2
     fails('## 外のモデル\n- codex: ' + value,
       '2 行目: 「毎回確認する」か「確認なしで渡す（1日20回まで）」の形で書いてください。回数は 1 から 200 です。');
   fails('## 外のモデル\n- Claude: 毎回確認する', '2 行目: Claude へ渡す決まりは書けません。');
-  fails('## 外のモデル\n- gemini: 毎回確認する', '2 行目: 外のモデルの名前は codex だけです。');
+  fails('## 外のモデル\n- gemini: 毎回確認する', '2 行目: 外のモデルの行は「codex」と「codex に送る量」だけです。');
 });
 
-void test('止まった時は、4つの名前ごとに続けるか止めるかを選べる', () => {
-  const causes = { 返事が無い時:['timeout', 'empty', 'unreachable'], ネットにつながっていない時:['offline'],
-    ログインを確かめられない時:['signed-out'], 本人の確認が無い時:['unanswered'] };
+void test('codex に送る量は、1日の字数を1000から5000000まで書ける', () => {
+  const outside = line => readEveRules('## 外のモデル\n- ' + line).outside;
+  for (const line of ['codex に送る量: 1日200000字まで', 'codexに送る量: 1日200000字まで', 'Codex に送る量: 1日200000字まで',
+    'ＣＯＤＥＸ　に送る量：1日 200,000 字まで', 'codex に送る量: １日２００，０００字まで'])
+    assert.deepEqual(outside(line), { codex:{ ask:'each' }, codexCharsPerDay:200000 }, line);
+  for (const chars of [1000, 5000000]) assert.equal(outside('codex に送る量: 1日' + chars + '字まで').codexCharsPerDay, chars);
+  assert.deepEqual(outside('codex: 確認なしで渡す（1日3回まで）\n- codex に送る量: 1日1000字まで'),
+    { codex:{ ask:'standing', perDay:3 }, codexCharsPerDay:1000 });
+  for (const value of ['1日999字まで', '1日0999字まで', '1日5000001字まで', '1日10000000字まで', '1日200000まで', '200000字まで', '1日-20000字まで', 'いくらでも'])
+    fails('## 外のモデル\n- codex に送る量: ' + value, '2 行目: 「1日200000字まで」の形で書いてください。数は 1000 から 5000000 です。');
+  fails('## 外のモデル\n- codex に送る量: 1日2000字まで\n- Codexに送る量: 1日3000字まで', '3 行目: 同じ名前を 2 回書けません。');
+  for (const name of ['claude に送る量', 'Claudeに送る量', 'claude'])
+    fails('## 外のモデル\n- ' + name + ': 1日200000字まで', '2 行目: Claude へ渡す決まりは書けません。');
+  fails('## 外のモデル\n- gemini に送る量: 1日200000字まで', '2 行目: 外のモデルの行は「codex」と「codex に送る量」だけです。');
+});
+
+void test('止まった時は、5つの名前ごとに続けるか止めるかを選べる', () => {
+  const causes = { 返事が無い時:['timeout', 'empty', 'unreachable', 'resting'], ネットにつながっていない時:['offline'],
+    ログインを確かめられない時:['signed-out'], 本人の確認が無い時:['unanswered'], 送る上限に届いた時:['over-budget'] };
   for (const [name, hit] of Object.entries(causes)) {
     assert.deepEqual(readEveRules('## 止まった時\n- ' + name + ': 端末のモデルで続ける'), EVE_RULES_DEFAULT);
     const { stops } = readEveRules('## 止まった時\n- ' + name + ': 止める');
     for (const cause of HANDOFF_CAUSES) assert.equal(stops[cause], hit.includes(cause) ? 'stop' : 'continue', name + cause);
   }
   fails('## 止まった時\n- 眠い時: 止める',
-    '2 行目: 名前は 返事が無い時 / ネットにつながっていない時 / ログインを確かめられない時 / 本人の確認が無い時 から選んでください。');
+    '2 行目: 名前は 返事が無い時 / ネットにつながっていない時 / ログインを確かめられない時 / 本人の確認が無い時 / 送る上限に届いた時 から選んでください。');
   fails('## 止まった時\n- 返事が無い時: Claudeで続ける', '2 行目: 値は「端末のモデルで続ける」か「止める」です。');
 });
 
@@ -124,26 +140,30 @@ void test('メモ・題・空の行・改行の違いを読み、同じ文から
     fails(bad, '決まりのファイルを読めません。大きさと文字を確かめてください。');
 });
 
-void test('読み取った決まりを、7行の言葉で出す', () => {
+void test('読み取った決まりを、9行の言葉で出す', () => {
   assert.deepEqual(describeEveRules(EVE_RULES_DEFAULT), [
     '役割表: 書いていません（端末の中の自動の選び方を使います）',
     'Codex へ渡す時: 毎回、Mac の窓で確認します',
+    'Codex へ送る量: 上限を決めていません',
     '返事が無い時: 端末のモデルで続けます',
     'ネットにつながっていない時: 端末のモデルで続けます',
     'ログインを確かめられない時: 端末のモデルで続けます',
     '本人の確認が無い時: 端末のモデルで続けます',
+    '送る上限に届いた時: 端末のモデルで続けます',
     '断られた時: 止めて本人に出します（変えられません）',
   ]);
   assert.deepEqual(describeEveRules(readEveRules(['## 役割表', '- コード: codex', '- 雑用: qwen2.5:1.5b',
-    '## 外のモデル', '- codex: 確認なしで渡す（1日20回まで）', '## 止まった時', '- 返事が無い時: 止める',
-    '- ネットにつながっていない時: 止める', '- ログインを確かめられない時: 止める', '- 本人の確認が無い時: 止める',
+    '## 外のモデル', '- codex: 確認なしで渡す（1日20回まで）', '- codex に送る量: 1日200000字まで', '## 止まった時', '- 返事が無い時: 止める',
+    '- ネットにつながっていない時: 止める', '- ログインを確かめられない時: 止める', '- 本人の確認が無い時: 止める', '- 送る上限に届いた時: 止める',
     '## 断られた時', '- 断られた時: 止めて本人に出す'].join('\n'))), [
     '役割表: 設計 qwen・コード codex・文章 qwen・調べ物 qwen・雑用 qwen2.5:1.5b',
     'Codex へ渡す時: 確認なしで渡します（1 日 20 回まで）',
+    'Codex へ送る量: 1 日 200000 字まで（届いた後は、確認なしでは送りません）',
     '返事が無い時: 止めます',
     'ネットにつながっていない時: 止めます',
     'ログインを確かめられない時: 止めます',
     '本人の確認が無い時: 止めます',
+    '送る上限に届いた時: 止めます',
     '断られた時: 止めて本人に出します（変えられません）',
   ]);
 });
@@ -208,7 +228,7 @@ void test('確認なしで渡した回数は、上限まで日ごとに数え、
   const take = (perDay = 2) => ledger.take('codex', perDay);
   assert.deepEqual([take(), take()], [1, 2]);
   const full = readFileSync(path, 'utf8');
-  assert.deepEqual(JSON.parse(full), { schema:'eve-sends/1', day:'2026-12-25', sends:{ codex:2 } });
+  assert.deepEqual(JSON.parse(full), { schema:'eve-sends/1', day:'2026-12-25', sends:{ codex:2 }, chars:{ codex:0 } });
   assert.equal(statSync(path).mode & 0o777, 0o600);
   assert.equal(statSync(home).mode & 0o777, 0o700);
   assert.equal(take(), 0);
@@ -263,4 +283,60 @@ void test('数えている途中で鍵を取られたら、数えずに0を返�
   assert.equal(sendLedger({ path, now }).take('codex', 20), 0);
   assert.equal(readFileSync(lock, 'utf8'), 'ほかの Eve');
   assert.deepEqual(readdirSync(dir), ['eve-sends.json.lock']);
+}));
+
+void test('本人の情報らしい文字は、あらい網で見つけ、分からない時は「ある」と言う', () => {
+  for (const text of ['a@example.com', 'ａ＠example.com', '090-1234-5678', '０９０−１２３４−５６７８', '03ー1234ー5678', '03‐1234—5678', '09012345678',
+    '〒150', '150-0001', '郵便 150−0001 です', '123456', '番号は１２３４５６', undefined, null, 3, {}])
+    assert.equal(hasPersonalMarks(text), true, JSON.stringify(text));
+  for (const text of ['2026-12-25', '2026−12−25 に始める', 'QRコードを作る', '3 回まで', '12345', '1200 文字', '1150-0001', '150-00012', ''])
+    assert.equal(hasPersonalMarks(text), false, text);
+});
+
+void test('文字の数は、回数と一緒でも別々でも数え、上限を超える時は何も書かない', () => folder(dir => {
+  const path = join(dir, 'eve-sends.json'), lock = path + '.lock';
+  let at = new Date(2026, 11, 25, 12);
+  const ledger = sendLedger({ path, now:() => at });
+  const saved = () => { const { day, sends, chars } = JSON.parse(readFileSync(path, 'utf8')); return [day, sends.codex, chars.codex]; };
+  assert.equal(ledger.take('codex', 1, 1001, 1000), 0);
+  assert.equal(ledger.spend('codex', 1001, 1000), false);
+  assert.deepEqual(readdirSync(dir), []);
+  assert.equal(ledger.take('codex', 3, 400, 1000), 1);
+  assert.equal(ledger.spend('codex', 500, 1000), true);
+  assert.deepEqual(saved(), ['2026-12-25', 1, 900]);
+  assert.equal(ledger.take('codex', 3, 100, 1000), 2);
+  const full = readFileSync(path, 'utf8');
+  assert.equal(ledger.take('codex', 3, 1, 1000), 0);
+  assert.equal(ledger.spend('codex', 1, 1000), false);
+  assert.equal(ledger.take('codex', 2, 0, 1000), 0);
+  assert.equal(readFileSync(path, 'utf8'), full);
+  // 上限を決めていない時も、文字の数は足す。
+  assert.equal(ledger.take('codex', 3, 50), 3);
+  assert.deepEqual(saved(), ['2026-12-25', 3, 1050]);
+  at = new Date(2026, 11, 26, 12);
+  assert.equal(ledger.spend('codex', 1000, 1000), true);
+  assert.deepEqual(saved(), ['2026-12-26', 0, 1000]);
+
+  const day = '2026-12-26', row = extra => JSON.stringify({ schema:'eve-sends/1', day, sends:{ codex:2 }, ...extra });
+  writeFileSync(path, row());
+  assert.equal(ledger.spend('codex', 7, 1000), true);
+  assert.deepEqual(saved(), [day, 2, 7]);
+  for (const chars of [null, {}, 3, { codex:-1 }, { codex:'1' }, { codex:1.5 }]) {
+    writeFileSync(path, row({ chars }));
+    assert.equal(ledger.spend('codex', 1, 1000), false);
+    assert.equal(ledger.take('codex', 9, 1, 1000), 0);
+    assert.equal(readFileSync(path, 'utf8'), row({ chars }));
+  }
+  rmSync(path);
+  writeFileSync(lock, 'ほかの Eve');
+  utimesSync(lock, at, at);
+  assert.equal(ledger.spend('codex', 1, 1000), false);
+  assert.equal(readFileSync(lock, 'utf8'), 'ほかの Eve');
+  assert.deepEqual(readdirSync(dir), ['eve-sends.json.lock']);
+
+  assert.throws(() => ledger.spend('claude', 1, 1000), { message:'回数を数えるのは codex だけです。' });
+  for (const [chars, limit] of [[-1, 1000], [1.5, 1000], ['1', 1000], [NaN, 1000], [1, 999], [1, 5000001], [1, '1000'], [1, 1000.5]]) {
+    assert.throws(() => ledger.spend('codex', chars, limit), { message:'文字の上限を確かめてください。' });
+    assert.throws(() => ledger.take('codex', 1, chars, limit), { message:'文字の上限を確かめてください。' });
+  }
 }));

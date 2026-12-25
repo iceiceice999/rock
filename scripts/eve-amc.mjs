@@ -8,9 +8,10 @@ import { compileEve, planEve } from '../lib/eve-language.ts';
 import { checkEveAnswer, parseEveJson, runEve } from '../lib/eve-language-run.ts';
 import { json, read, replayProposer } from './eve-language-files.mjs';
 import { localProposer, selectedModel } from './eve-language-local.mjs';
-import { pinTeam, teamAdapters, teamContract, teamStatus } from './eve-team-amc.mjs';
+import { pinTeam, rewriteParts, teamAdapters, teamContract, teamStatus } from './eve-team-amc.mjs';
 import { designTeam } from './eve-team-design.mjs';
 import { crewStatus } from './eve-crew.mjs';
+import { outsideReady } from './eve-operation.mjs';
 import { loadEveRules, rulesWarning } from './eve-rules.mjs';
 import { readCrew } from '../lib/eve-crew.ts';
 import { describeEveRules } from '../lib/eve-rules.ts';
@@ -161,6 +162,26 @@ export function status(directory) {
   return result;
 }
 
+const NOT_YET = new Map([
+  ['offline', 'この端末がネットにつながっていないので、まだ書き直せません。'],
+  ['signed-out', 'Codex のログインを確かめられないので、まだ書き直せません。'],
+]);
+// A new draft that redoes only the steps a local model took over from Codex. The plan before it never changes.
+export async function rewrite(previous, directory, { ready = outsideReady, signal = AbortSignal.timeout(20000), ...options } = {}) {
+  const { state, request, p } = openJob(previous);
+  if (p.schema !== 'eve-language/2' || !request.crew) throw Error('書き直しは、役割表で作った Eve 2 の計画でだけ使えます。');
+  const { redo, carry } = rewriteParts(state, p);
+  if (!redo.length) return { created:false, reason:'端末のモデルで続けた担当はありません。', redo:[], carried:[] };
+  const carried = Object.keys(carry);
+  const reason = NOT_YET.get(await Promise.resolve().then(() => ready('codex', signal)).catch(() => null));
+  if (reason) return { created:false, reason, redo, carried };
+  await draft(directory, {
+    source:request.source, crew:request.crew, carry, rewriteOf:state.plan.id,
+    ...(request.designer ? { designer:request.designer } : {}), ...(request.company ? { company:request.company } : {}),
+  }, options);
+  return { created:true, redo, carried };
+}
+
 // A private snapshot for Noah. Re-read each receipt and the final artifact before
 // exporting. Never include source material, prompts, owner, paths or engine config.
 export function companyReport(directories) {
@@ -233,6 +254,7 @@ const help = [
   'node scripts/eve-amc.mjs goal DIR "GOAL" [--model MODEL | --crew CREW] [--company NAME]',
   'node scripts/eve-amc.mjs init DIR TEAM.eve [--model MODEL | --crew CREW | --replay ANSWERS.json] [--company NAME]',
   'node scripts/eve-amc.mjs init DIR FILE.eve INPUT.json [--model MODEL | --replay ANSWERS.json]',
+  'node scripts/eve-amc.mjs rewrite DIR NEW_DIR',
   'node scripts/eve-amc.mjs approve DIR REVISION OWNER',
   'node scripts/eve-amc.mjs run DIR [DIR ...]',
   'node scripts/eve-amc.mjs timeline DIR [DIR ...]',
@@ -282,6 +304,15 @@ async function main([command, directory, ...args]) {
       else request.model = 'auto';
     }
     await draft(directory, {...request,...identity});
+  } else if (command === 'rewrite') {
+    if (args.length !== 1 || !args[0]) throw Error(help);
+    const { created, reason, redo, carried } = await rewrite(directory, args[0]);
+    if (!created) {
+      process.exitCode = 3;
+      return console.log(JSON.stringify({ created, reason },null,2));
+    }
+    console.error('書き直しの下書きを作りました。書き直す担当 ' + redo.length + ' 人、引き継ぐ担当 ' + carried.length + ' 人。採用は approve で行います。');
+    directory = args[0];
   } else if (command === 'run') {
     const results = await runJobs([directory,...args]);
     if (results.some(r => ['error','handoff'].includes(r.phase))) process.exitCode = 1;

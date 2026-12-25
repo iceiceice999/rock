@@ -7,10 +7,12 @@ import { loadEveRules, rulesWarning, sendLedger } from './eve-rules.mjs';
 import { readEveExportPlan } from '../lib/eve-personal-build.ts';
 import {
   engineLabel,
+  handoffChars,
   handoffStep,
   handoffTimeoutMs,
   unsentCause,
 } from '../lib/eve-handoff.ts';
+import { hasPersonalMarks } from '../lib/eve-rules.ts';
 import { validDesign, handoff } from './eve-mac-plan.ts';
 
 export function validGoal(data) {
@@ -82,19 +84,6 @@ export async function sendDesign(
   const content = handoff(design);
   // Nothing leaves this Mac when Codex cannot be used, so there is nothing to allow.
   let cause = preflight ? await unsentCause(preflight, signal) : null;
-  // The owner's file may stand in for the dialog, up to a daily limit.
-  const codexRule = rules?.outside.codex;
-  const perDay = codexRule?.ask === 'standing' ? codexRule.perDay : 0;
-  let count = 0;
-  if (!cause) {
-    if (perDay && sends) count = sends.take('codex', perDay);
-    const answer = count > 0 ? 'confirmed' : await confirm(signal);
-    if (answer === 'unanswered') {
-      if (rules?.stops.unanswered === 'stop') return null;
-      cause = 'unanswered';
-    } else if (answer !== true && answer !== 'confirmed') return null;
-  }
-  signal.throwIfAborted();
   const messages = [{ role: 'user', content }];
   const schema = {
     type: 'object',
@@ -102,6 +91,29 @@ export async function sendDesign(
     required: ['proposal', 'tests'],
     additionalProperties: false,
   };
+  // The owner's file may stand in for the dialog, up to a daily limit. A design
+  // that seems to hold personal details always goes through the dialog.
+  const codexRule = rules?.outside.codex;
+  const perDay =
+    codexRule?.ask === 'standing' && !hasPersonalMarks(content)
+      ? codexRule.perDay
+      : 0;
+  let count = 0;
+  if (!cause) {
+    if (perDay && sends)
+      count = sends.take(
+        'codex',
+        perDay,
+        handoffChars(messages, schema),
+        rules.outside.codexCharsPerDay,
+      );
+    const answer = count > 0 ? 'confirmed' : await confirm(signal);
+    if (answer === 'unanswered') {
+      if (rules?.stops.unanswered === 'stop') return null;
+      cause = 'unanswered';
+    } else if (answer !== true && answer !== 'confirmed') return null;
+  }
+  signal.throwIfAborted();
   const { reply: raw, switched } = await handoffStep({
     stepId: 'implementation',
     signal,
@@ -183,11 +195,17 @@ export async function liveSend(
     sends: ledger(),
     ...(local ? { local } : {}),
   });
-  if (!error || !reply) return reply;
-  return {
-    ...reply,
-    note: rulesWarning(error) + (reply.note ? ' ' + reply.note : ''),
-  };
+  if (!reply) return reply;
+  const note = [
+    error && rulesWarning(error),
+    reply.note,
+    // Only an answer from this Mac's own model carries an engine name.
+    reply.engine &&
+      'Codex を使えるようになったら、もう一度「Codexに渡す」を押すと、Codex の案を受け取れます。',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return note ? { ...reply, note } : reply;
 }
 
 export function eveMacServer(

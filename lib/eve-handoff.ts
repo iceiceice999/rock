@@ -12,10 +12,12 @@ export function handoffTimeoutMs(operation: EveOperation, timeouts: HandoffTimeo
   return ms;
 }
 
-export type HandoffCause = 'timeout' | 'empty' | 'unreachable' | 'offline' | 'signed-out' | 'unanswered';
-export const HANDOFF_CAUSES = ['timeout', 'empty', 'unreachable', 'offline', 'signed-out', 'unanswered'] as const;
+export type HandoffCause = 'timeout' | 'empty' | 'unreachable' | 'offline' | 'signed-out' | 'unanswered' | 'over-budget' | 'resting';
+export const HANDOFF_CAUSES = ['timeout', 'empty', 'unreachable', 'offline', 'signed-out', 'unanswered', 'over-budget', 'resting'] as const;
 /** 送る前に分かった理由。この時は、外へ何も送っていない。 */
-export const UNSENT_CAUSES = ['offline', 'signed-out', 'unanswered'] as const;
+export const UNSENT_CAUSES = ['offline', 'signed-out', 'unanswered', 'over-budget', 'resting'] as const;
+/** 返事が無かった理由（外へは送った）。この後は、しばらく送らない。 */
+export const SILENT_CAUSES = ['timeout', 'empty', 'unreachable'] as const;
 export type HandoffSwitch = { stepId: string; from: string; to: string; cause: HandoffCause; message: string };
 
 export function engineLabel(engine: string) {
@@ -28,6 +30,8 @@ function causeText(from: string, cause?: HandoffCause) {
   if (cause === 'offline') return 'この端末がネットにつながっていないので、' + name + ' へは送らず、';
   if (cause === 'signed-out') return name + ' のログインを確かめられないので、送らず、';
   if (cause === 'unanswered') return '本人の確認が無かったので、' + name + ' へは送らず、';
+  if (cause === 'over-budget') return '今日 ' + name + ' へ送る上限に届いたので、送らず、';
+  if (cause === 'resting') return 'さきほど ' + name + ' から返事が無かったので、今は送らず、';
   return name + ' から返事が無かったので、';
 }
 export const handoffMessage = (from: string, to: string, cause?: HandoffCause) =>
@@ -67,7 +71,11 @@ function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
   });
 }
 
-type Preflight = (signal: AbortSignal) => HandoffCause | null | undefined | Promise<HandoffCause | null | undefined>;
+/** 外のモデルへ送る文字の数（メッセージの本文と、形の指定）。 */
+export const handoffChars = (messages: ReadonlyArray<{ content?: string | null }>, schema?: unknown) =>
+  messages.reduce((sum, message) => sum + (message.content ?? '').length, 0) + (schema ? JSON.stringify(schema).length : 0);
+
+type Preflight = (signal: AbortSignal, info?: { chars: number }) => HandoffCause | null | undefined | Promise<HandoffCause | null | undefined>;
 /** 送る前の確かめ。続けるためだけに使うので、確かめ自体の失敗と、送る前の理由でない値は無視する。 */
 export async function unsentCause(preflight: Preflight, signal: AbortSignal): Promise<HandoffCause | null> {
   const found = await untilAborted(Promise.resolve().then(() => preflight(signal)), signal).catch(() => null);

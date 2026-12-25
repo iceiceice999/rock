@@ -2,10 +2,10 @@
 // 外のモデル（codex）から返事が無い時だけ、計画に書いた端末内の通常版で、同じ工程を1回続ける。
 import { CREW_WORK, CREW_WORK_LABEL, crewEngine } from '../lib/eve-crew.ts';
 import { WORK_OPERATION } from '../lib/eve-operation-model.ts';
-import { EVE_HANDOFF_TIMEOUTS, handoffStep, handoffTimeoutMs } from '../lib/eve-handoff.ts';
+import { EVE_HANDOFF_TIMEOUTS, handoffChars, handoffStep, handoffTimeoutMs, SILENT_CAUSES } from '../lib/eve-handoff.ts';
 import { parseEveJson } from '../lib/eve-language-run.ts';
 import { cliDraft, commandWithin, inventory, outsideReady, REFUSAL } from './eve-operation.mjs';
-import { loadEveRules, rulesWarning } from './eve-rules.mjs';
+import { loadEveRules, rulesWarning, sendLedger } from './eve-rules.mjs';
 import { selectedModel, selectEngine } from './eve-language-local.mjs';
 
 const LIMIT = 590000;
@@ -103,7 +103,7 @@ async function localReply(engine, messages, schema, signal, { list = inventory, 
 }
 
 export function crewChat(engine, { signal: parent, invoke = commandWithin(LIMIT), timeouts = CREW_HANDOFF_TIMEOUTS, onSwitch,
-  preflight, continueOn, ...options } = {}) {
+  onHeld, preflight, continueOn, ...options } = {}) {
   let active = engine;
   return async (messages, schema) => {
     const signal = AbortSignal.any([AbortSignal.timeout(LIMIT), ...(parent ? [parent] : [])]);
@@ -113,11 +113,15 @@ export function crewChat(engine, { signal: parent, invoke = commandWithin(LIMIT)
       const { fallback } = engine;
       const local = fallback && { ...engine, provider:'local', ...fallback };
       const result = await handoffStep({
-        stepId:engine.work, signal, timeoutMs:handoffTimeoutMs(WORK_OPERATION[engine.work], timeouts), preflight, continueOn,
+        stepId:engine.work, signal, timeoutMs:handoffTimeoutMs(WORK_OPERATION[engine.work], timeouts), continueOn,
+        preflight:preflight && (each => preflight(each, { chars:handoffChars(messages, shape) })),
         first:{ engine:'codex', run:each => cliDraft('codex', messages, shape, each, invoke) },
         next:() => local && { engine:local.model, run:each => localReply(local, messages, schema, each, options) },
         // The rest of this step stays on the model that answered.
         onSwitch:row => { active = local; onSwitch?.(row); },
+      }).catch(error => {
+        if (error?.held) onHeld?.(error.held);
+        throw error;
       });
       reply = result.switched ? result.reply : parseEveJson(result.reply);
       if (!result.switched && !schema) reply = reply?.回答;
@@ -127,17 +131,45 @@ export function crewChat(engine, { signal: parent, invoke = commandWithin(LIMIT)
   };
 }
 
+// After a silent answer the next steps do not wait for the same model again. In memory only: a restarted Eve checks once more.
+export const OUTSIDE_REST_MS = 600000;
+/** 返事が無かった外のモデルへ、しばらく送らないための覚え。プロセスの中だけ。 */
+export function outsideRest(now = Date.now) {
+  const until = new Map();
+  return {
+    note(provider) { until.set(provider, now() + OUTSIDE_REST_MS); },
+    resting:provider => now() < (until.get(provider) ?? -Infinity),
+  };
+}
+const liveRest = outsideRest();
+
 // The real run: check before sending, and follow the owner's rules when Codex cannot be used.
 const warned = new Set();
-export function liveCrewChat(engine, { load = loadEveRules, warn = console.error, ...options } = {}) {
+export function liveCrewChat(engine, { load = loadEveRules, warn = console.error, ledger = sendLedger, rest = liveRest,
+  ready = outsideReady, ...options } = {}) {
   if (engine.provider !== 'codex') return crewChat(engine, options);
   const { rules, error } = load();
   if (error && !warned.has(error)) {
     warned.add(error);
     warn(rulesWarning(error));
   }
-  return crewChat(engine, { preflight:signal => outsideReady('codex', signal),
-    continueOn:cause => rules.stops[cause] !== 'stop', ...options });
+  const book = ledger();
+  const budget = rules.outside.codexCharsPerDay;
+  const noteSilence = cause => { if (SILENT_CAUSES.includes(cause)) rest.note('codex'); };
+  return crewChat(engine, {
+    async preflight(signal, info) {
+      if (rest.resting('codex')) return 'resting';
+      // A check that fails says nothing about Codex, but the characters are still counted.
+      const cause = await Promise.resolve().then(() => ready('codex', signal)).catch(() => null);
+      signal.throwIfAborted();
+      if (cause) return cause;
+      return budget !== null && !book.spend('codex', info?.chars ?? 0, budget) ? 'over-budget' : null;
+    },
+    continueOn:cause => rules.stops[cause] !== 'stop',
+    ...options,
+    onSwitch:row => { noteSilence(row.cause); options.onSwitch?.(row); },
+    onHeld:cause => { noteSilence(cause); options.onHeld?.(cause); },
+  });
 }
 
 // The model only proposes words. The program reads one fixed, public site and keeps the page URLs.
