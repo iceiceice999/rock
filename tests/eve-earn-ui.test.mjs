@@ -6,6 +6,7 @@ import * as chatProtocol from '../lib/eve-chat.ts';
 import * as local from '../lib/eve-chat-local.ts';
 import { createEveEarnApi, eveEarnFacts } from '../lib/eve-earn-api.ts';
 import { eveEarnPlan, eveEarnStop } from '../lib/eve-earn-plan.ts';
+import { noahQuotaWindow } from '../lib/noah-browser-quota.ts';
 import { emptyNoahProfile, PROFILE_CONSENT_VERSION } from '../lib/noah-profile-contract.ts';
 import * as intent from '../lib/owner-intent.ts';
 import { screen } from './fixtures/noah/screen.mjs';
@@ -480,6 +481,84 @@ await test('「また始める」は、見ていた行の版を付けて送る�
   assert.match(again.page.text(), /今日の分は、もう受け取りました。/u);
   assert.doesNotMatch(again.page.text(), /作り始めます/u);
   const other = earnWorld({ locale: 'en', earn: { ...halted, state: 'on', reason: null }, reply: () => 'same' });
+  await other.page.flush();
+  assert.doesNotMatch(other.page.text(cards(other.page)[0]), /[ぁ-んァ-ヶ一-龠]/u);
+});
+
+await test('止まっている所で「また始める」を押して、できなかった時は、止まっている 1 行に加えて、理由の文を出す', async () => {
+  const halted = { state: 'paused', reason: 'owner', target: 'digital:ebook:note', begun: false, stops: [], revision: 9 };
+  const cases = [['confirm', /任せ方の設定で、続けて任せられません。/u, 1], ['denied', /任せ方の設定で、続けて任せられません。/u, 1], ['full', /数が上限です。1 つやめると/u, 0], ['none', /始められる稼ぎ方が見つかりませんでした。/u, 0],
+    ['consent', /登録情報の再利用が止まっています。/u, 1], ['connecting', /始める用意をしています。/u, 0], ['paused', /様子が変わっていたので、始めませんでした。/u, 0],
+    [401, /サインインすると、始められます。/u, 0], [503, /今は始められませんでした。少し後で/u, 0], [400, /今は、始められません。/u, 0]];
+  for (const [kind, text, links] of cases) for (const locale of [undefined, 'en']) {
+    const { page, world } = earnWorld({ earn: halted, reply: () => kind, locale });
+    if (typeof kind === 'number') world.fail = kind;
+    await page.flush();
+    assert.equal(page.nodes().filter((node) => node.props['data-eve-earn-failed']).length, 0, '押す前は、出さない');
+    await page.click(locale ? 'Start again' : 'また始める');
+    const [said] = page.nodes().filter((node) => node.props['data-eve-earn-failed']);
+    assert.ok(said, String(kind));
+    if (locale) { assert.doesNotMatch(page.text(cards(page)[0]), /[ぁ-んァ-ヶ一-龠]/u, String(kind)); continue; }
+    assert.match(page.text(said), text);
+    assert.match(page.text(), /あなたが止めています。/u, '止まっている 1 行は、残す');
+    assert.equal(page.find('button', 'また始める').length, 1);
+    assert.equal(page.find('a', '登録情報の画面を開く').length, links, String(kind));
+    assert.doesNotMatch(page.text(), DOING);
+    if (kind === 'connecting') { await page.tick(120_000); assert.match(page.text(), /用意に時間がかかっています。/u); assert.doesNotMatch(page.text(), /少し待ってください/u); }
+  }
+  // 受け付けた後に、本人が止めた。前の「受け付けました」を、止まっている所に出さない。
+  const { page, world } = earnWorld({ earn: { ...halted, state: 'on', reason: null }, reply: () => { world.earn = halted; return 'woken'; } });
+  await page.flush();
+  assert.match(page.text(), /あなたが止めています。/u);
+  assert.doesNotMatch(page.text(), /受け付けました/u);
+});
+
+await test('「下書きを作っています」は、本当に動いている間だけ。長い実行は間をあけて読み続け、終わったら消す。読めない時・読み直しが終わった後は、出さない', async () => {
+  const SAY = /下書きを作っています/u, reads = (world) => world.ui.calls.filter((call) => call.url.startsWith('/api/eve/earn')).length;
+  // 3 分で終わる実行。
+  const long = earnWorld();
+  await long.page.flush(); await long.page.tick(179_000);
+  assert.match(long.page.text(), SAY, '動いている間は、2 分を過ぎても出す');
+  long.world.run = { state: 'stopped', updatedAt: NOW + 180_000 };
+  await long.page.tick(61_000);
+  assert.doesNotMatch(long.page.text(), SAY);
+  assert.doesNotMatch(long.page.text(), /受け付けました|作り始めます/u, '終わった後に、「順番が来たら」へ戻さない');
+  const settled = reads(long);
+  await long.page.tick(3 * 3_600_000);
+  assert.doesNotMatch(long.page.text(), SAY);
+  assert.equal(reads(long), settled, '終わった後は、読まない');
+  // 途中で読めなくなった時は、消す。読めたら、また出す。
+  const { page, world } = earnWorld();
+  await page.flush();
+  const { run } = world;
+  Object.defineProperty(world, 'run', { configurable: true, get() { throw Error('D1'); } });
+  await page.tick(15_000);
+  assert.doesNotMatch(page.text(), SAY);
+  Object.defineProperty(world, 'run', { configurable: true, writable: true, value: run });
+  await page.tick(15_000);
+  assert.match(page.text(), SAY);
+  // 記録が「実行中」のまま変わらなくても、読む回数には上限があり、最後は消える。
+  const stuck = earnWorld();
+  await stuck.page.flush();
+  const first = reads(stuck);
+  await stuck.page.tick(3 * 3_600_000);
+  assert.equal(reads(stuck) - first, 23);
+  assert.doesNotMatch(stuck.page.text(), SAY);
+  assert.equal(stuck.world.posts.length, 1);
+});
+
+await test('ブラウザだけの本人の、1 日の上限に当たった時は、戻る時刻（日本時間の 9 時）を言う。「もう一度始める」で送れる', async () => {
+  const { page, world } = earnWorld();
+  world.fail = 429;
+  await page.flush();
+  assert.match(page.text(), /上限になりました。日本時間の 9 時を過ぎてから、もう一度送ってください。/u);
+  assert.doesNotMatch(page.text(), /少し後で/u);
+  assert.equal(new Date((noahQuotaWindow(NOW)) * 60_000).toLocaleTimeString('ja-JP', { timeZone: 'Asia/Tokyo' }), '9:00:00', '数が戻るのは、日本時間の 9 時');
+  world.fail = false;
+  await page.click('もう一度始める');
+  assert.match(page.text(), /Eve が下書きを作っています。/u);
+  const other = earnWorld({ locale: 'en' });
+  other.world.fail = 429;
   await other.page.flush();
   assert.doesNotMatch(other.page.text(cards(other.page)[0]), /[ぁ-んァ-ヶ一-龠]/u);
 });

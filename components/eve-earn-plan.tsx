@@ -25,8 +25,9 @@ type OpenView = Extract<EveEarnView, { open: true }> & { readAt: number; pick?: 
 /**
  * closed は、この人には動かせない時（続けて任せる仕組みが閉じた・その人に開いていない）。文は出さない。
  * signin は、続けて任せる口が本人を確かめられない時（401。eSIM の印だけの人は、まだこの口を使えない）。slow は、用意が、決めた回数の送り直しで終わらなかった時。
+ * quota は、ブラウザだけの本人の、全員で 1 日の上限に当たった時（429。lib/noah-browser-quota.ts。数は UTC の 0 時に戻る）。
  */
-type Note = EveEarnResult | 'error' | 'closed' | 'signin' | 'slow';
+type Note = EveEarnResult | 'error' | 'closed' | 'signin' | 'slow' | 'quota';
 type Sent = { note: Note | null; next: OpenView | null };
 const NEED_LABELS: Record<EveEarnNeed, string> = { email: 'メール', phone: '電話番号', address: '住所', bank: '受取口座', identity: '本人確認書類' };
 const SEND_LABELS: Record<EveEarnSend, string> = {
@@ -46,13 +47,22 @@ const NOTES: Partial<Record<Note, string>> = {
   error: '今は始められませんでした。少し後で、もう一度送ってください。',
   signin: 'サインインすると、始められます。',
   slow: '用意に時間がかかっています。少し後で、もう一度始めてください。',
+  quota: '今日は、ブラウザだけで使う人の受け付けが、上限になりました。日本時間の 9 時を過ぎてから、もう一度送ってください。',
+};
+/** 止まっている所で「また始める」を押して、できなかった時の文。止まっている 1 行に足して出す。受け付けた時の文は、止まっている間は出さない。 */
+const HALTED_NOTES: Partial<Record<Note, string>> = {
+  confirm: NOTES.confirm, denied: NOTES.denied, full: NOTES.full, connecting: NOTES.connecting, slow: NOTES.slow, signin: NOTES.signin, error: NOTES.error, quota: NOTES.quota,
+  none: '今は、始められる稼ぎ方が見つかりませんでした。',
+  consent: '登録情報の再利用が止まっています。使ってよい時は、登録情報の画面で同意してください。',
+  closed: '今は、始められません。',
+  paused: '様子が変わっていたので、始めませんでした。確かめてから、もう一度押してください。',
 };
 /** 運転の記録が、この時間より古い時は「下書きを作っています」と言わない（続けて任せる仕組みは、15 分で実行を打ち切る）。 */
 const RUN_FRESH_MS = 30 * 60_000;
 /** 動かす場所の用意を待って、同じ番号でもう一度送る間隔と回数（候補）。 */
 const CONNECT_RETRY_MS = 3_000, CONNECT_RETRIES = 5;
-/** 実行中の間、様子を読み直す間隔と回数（候補）。 */
-const RUN_POLL_MS = 15_000, RUN_POLLS = 8;
+/** 実行中の間、様子を読み直す間隔と回数（候補）。初めの 2 分は短く、その後は間をあける。合わせて 17 分で、実行を打ち切る 15 分より長い。 */
+const RUN_POLL_MS = 15_000, RUN_POLLS = 8, RUN_SLOW_POLL_MS = 60_000, RUN_SLOW_POLLS = 15;
 /** この頁で、もう送った番号。同じ番号を 2 回送らない（サーバーも、同じ番号を 1 回だけ数える）。 */
 const sent = new Set<string>();
 
@@ -102,7 +112,9 @@ function useEarnRun(view: OpenView, sendId: string | undefined) {
   const [waits, setWaits] = useState(0);
   /** 始める操作が、届かなかったか、用意が終わらなかった。「もう一度始める」を出す。 */
   const [again, setAgain] = useState(false);
-  const polls = useRef(0), last = useRef<'start' | 'resume'>('start'), revision = useRef<number | undefined>(undefined);
+  /** 実行中の間の、読み直し。count: 読んだ回数。at: 最後に読んだ時刻。lost: 最後の 1 回が読めなかった。 */
+  const [polls, setPolls] = useState({ count: 0, at: 0, lost: false });
+  const last = useRef<'start' | 'resume'>('start'), revision = useRef<number | undefined>(undefined);
   const shown = fresh && fresh.readAt >= view.readAt && (fresh.pick ?? null) === (view.pick ?? null) ? fresh : view;
   const earn = shown.earn, ownerScope = earn?.ownerScope, pick = view.pick ?? null;
   const number = sendNumber(sendId, view.readAt);
@@ -121,6 +133,7 @@ function useEarnRun(view: OpenView, sendId: string | undefined) {
       // 動かせないだけの時は、誤りとして出さない（選び出しは、出したまま）。
       if (response.status === 401) { sent.delete(`${ownerScope}|${number}`); return { note: 'signin', next: null }; }
       if ([400, 404].includes(response.status)) return { note: 'closed', next: null };
+      if (response.status === 429) { sent.delete(`${ownerScope}|${number}`); return { note: 'quota', next: null }; }
       const result = (await response.json().catch(() => null) as { result?: { earn?: EveEarnResult } } | null)?.result?.earn;
       if (!response.ok || !result) throw Error();
       // Noah を開いている間の合図（components/noah-standing-pump.tsx）が、この端末でも動くようにする。
@@ -138,9 +151,9 @@ function useEarnRun(view: OpenView, sendId: string | undefined) {
     // 決めた回数を送り終えても用意中なら、「少し待ってください」を出したままにしない。
     const slow = done.note === 'connecting' && waited >= CONNECT_RETRIES;
     setNote(slow ? 'slow' : done.note);
-    setAgain(slow || done.note === 'error');
+    setAgain(slow || done.note === 'error' || done.note === 'quota');
     if (done.note === 'connecting' && !slow) setWaits(waited + 1);
-    if (done.next) setFresh(done.next);
+    if (done.next) { setFresh(done.next); setPolls({ count: 0, at: done.next.readAt, lost: false }); }
   }, []);
   /** 本人が押した時。終わるまで、押す所を止める。 */
   const press = useCallback((op: 'resume' | 'switch', optionId?: string) => {
@@ -170,15 +183,28 @@ function useEarnRun(view: OpenView, sendId: string | undefined) {
     const timer = setTimeout(() => { void send(last.current).then((done) => settle(done, waits)); }, CONNECT_RETRY_MS);
     return () => clearTimeout(timer);
   }, [waits, send, settle]);
-  // 実行中の間だけ、様子を読み直す（終わった後に「下書きを作っています」を出し続けない）。
-  const running = shown.run?.state === 'running', readAt = shown.readAt;
+  // 実行中の間だけ、様子を読み直す（終わった後に「下書きを作っています」を出し続けない）。読めなかった時も、次をまた読む。
+  const running = shown.run?.state === 'running', reading = polls.count < RUN_POLLS + RUN_SLOW_POLLS;
   useEffect(() => {
-    if (!ownerScope || !running || polls.current >= RUN_POLLS) return;
-    const timer = setTimeout(() => { polls.current += 1; void readEarn(pick).then((next) => { if (next) setFresh(next); }).catch(() => undefined); }, RUN_POLL_MS);
-    return () => clearTimeout(timer);
-  }, [ownerScope, running, readAt, pick]);
+    if (!ownerScope || !running || !reading) return;
+    let left = false;
+    const timer = setTimeout(() => {
+      void readEarn(pick).catch(() => null).then((view) => {
+        if (left) return;
+        // 運転の様子を読めない時、口は選び出しだけを返す（earn が付かない）。それも「読めなかった」とする。
+        const next = view?.earn ? view : null;
+        if (next) setFresh(next);
+        // 実行が終わった後に「順番が来たら、作り始めます」へ戻さない。
+        if (next && next.run?.state !== 'running') setNote((old) => (old && NOTES[old] === ACCEPTED ? null : old));
+        setPolls((old) => ({ count: old.count + 1, at: Date.now(), lost: !next }));
+      });
+    }, polls.count < RUN_POLLS ? RUN_POLL_MS : RUN_SLOW_POLL_MS);
+    return () => { left = true; clearTimeout(timer); };
+  }, [ownerScope, running, reading, polls.count, pick]);
+  // 「下書きを作っています」は、読み直しが続いていて、最後に読めた様子が実行中の時だけ。古さは、今の時刻（最後に読んだ時刻）で比べる。
+  const live = running && (!ownerScope || (reading && !polls.lost)) ? shown.run : null, at = Math.max(shown.readAt, polls.at);
 
-  return { shown, earn, note, busy, running, press, again: again && !running, retry };
+  return { shown, earn, note, busy, running, live, at, press, again: again && !running, retry };
 }
 
 function Stops({ stops }: { stops: readonly EveEarnStop[] }) {
@@ -214,7 +240,7 @@ function Option({ option, earn, busy, onSwitch }: { option: EveEarnOption; earn?
 /** sendId は、送った一言の番号（出す所が持っている時だけ）。同じ番号は、1 回だけ数える。 */
 export default function EveEarnPlanCard({ view, onPick, sendId }: { view: OpenView; onPick: (id: string) => void; sendId?: string }) {
   const { t } = useNoahLocale();
-  const { shown, earn, note, busy, running, press, again, retry } = useEarnRun(view, sendId);
+  const { shown, earn, note, busy, running, live, at, press, again, retry } = useEarnRun(view, sendId);
   const { plan } = shown;
   // 止まっている「稼ぐ」の Agent。本人が「また始める」を押すまで、開けない。
   const halted = earn && (earn.state === 'paused' || earn.state === 'attention') ? earn : null;
@@ -224,6 +250,8 @@ export default function EveEarnPlanCard({ view, onPick, sendId }: { view: OpenVi
     ? (halted.state === 'paused' && halted.reason === 'owner' ? 'あなたが止めています。' : halted.state === 'paused' && halted.reason === 'stopped' ? 'あなたがやめました。' : '止まっています。確かめてから、また始められます。')
     : earn?.tomorrow && !running ? (earn.whenOpen ? '今は始められませんでした。明日、Noah を開くと続きます。' : '今は始められませんでした。明日、続きます。')
     : note && !(running && (note === 'same' || NOTES[note] === ACCEPTED)) ? NOTES[note] : undefined;
+  // 止まっている所で押して、できなかった時は、その理由も出す（同意の文は、下の「登録情報の再利用が止まっています」と重ねない）。
+  const failed = halted && note && !(note === 'consent' && plan.state === 'stopped') ? HALTED_NOTES[note] : undefined;
   // 今の目的が、今の選び出しに無い時も、止まる所を出す。
   const loose = earn && earn.target && earn.stops.length > 0 && !plan.options.some((option) => option.id === earn.target) ? earn.stops : null;
   return <article className={`${wish.answer} ${styles.earn}`} aria-label={t('あなたにできる事')} data-eve-earn={plan.state}>
@@ -231,11 +259,12 @@ export default function EveEarnPlanCard({ view, onPick, sendId }: { view: OpenVi
       <NoahCharacterTile character={noahCharacterOf('eve')} motion="sway" size="mini" />
       <div><strong>Eve</strong><small>{t(plan.state === 'ready' ? 'あなたの登録情報でできる事' : '今、始められる事')}</small></div>
     </header>
-    <EveEarnStatus run={shown.run} at={shown.readAt} />
+    <EveEarnStatus run={live} at={at} />
     {earn && text && <output className={wish.say} data-eve-earn-agent={earn.state}>{t(text)}</output>}
+    {failed && <output className={wish.say} data-eve-earn-failed={note}>{t(failed)}</output>}
     {halted && plan.state !== 'stopped' && <button type="button" className={styles.act} disabled={busy} onClick={() => press('resume')}>{t('また始める')}</button>}
     {again && !halted && <button type="button" className={styles.act} disabled={busy} onClick={retry}>{t('もう一度始める')}</button>}
-    {earn && !halted && (note === 'confirm' || note === 'denied') && <Link className={wish.open} href={NOAH_PROFILE_DATA_HREF}><span>{t('登録情報の画面を開く')}</span><ArrowRight size={18} aria-hidden="true" /></Link>}
+    {earn && (note === 'confirm' || note === 'denied' || (failed && note === 'consent')) && <Link className={wish.open} href={NOAH_PROFILE_DATA_HREF}><span>{t('登録情報の画面を開く')}</span><ArrowRight size={18} aria-hidden="true" /></Link>}
     {plan.state === 'stopped' && <>
       <p className={wish.text}>{t('登録情報の再利用が止まっています。使ってよい時は、登録情報の画面で同意してください。')}</p>
       <Link className={wish.open} href={NOAH_PROFILE_DATA_HREF}><span>{t('登録情報の画面を開く')}</span><ArrowRight size={18} aria-hidden="true" /></Link>
