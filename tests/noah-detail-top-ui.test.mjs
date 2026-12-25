@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import ts from 'typescript';
 import { NOAH_MESSAGES, NOAH_LOCALES, noahTranslate } from '../lib/noah-i18n.ts';
+import { noahToolFieldText } from '../lib/noah-agent-explanation.ts';
 import { screen } from './fixtures/noah/screen.mjs';
 import { MARKET_MODULES, marketDetail, serializeTree } from './fixtures/noah/market-detail.mjs';
 
@@ -242,7 +243,7 @@ void test('297: English and Arabic render the three samples without Japanese lef
 void test('324: listed detail shows the appropriate outcome without estimates or peer data', async () => {
   const observed = { kind: 'owner-observations', state: 'observed', paidYen: 12300, matchedWorkCount: 2, pendingWorkCount: 3, costYen: 1300, netYen: 11000 };
   const cases = [
-    [{ status: 401 }, 'signed-out', /つなぐと、ここに今月の着金が出ます/u, false],
+    [{ status: 401 }, 'signed-out', /つなぐと、照合済みの着金がある月は、ここに出ます。/u, false],
     [{ body: observed }, 'paid', /¥12,300/u, true],
     [{ body: { ...observed, state: 'partial', paidYen: 0 } }, 'paid', /¥0[\s\S]*照合の途中です/u, true],
     [{ body: { ...observed, state: 'unobserved', paidYen: null } }, 'none', /まだ着金はありません/u, false],
@@ -301,7 +302,8 @@ void test('R-noah-detail-04: every sample shows what arrives and where, once and
     assert.equal(page.nodes().filter((node) => node.props['data-noah-delivery']).length, 1, label);
     const what = inside.findIndex((node) => node.props['data-noah-delivery-what']), where = inside.findIndex((node) => node.props['data-noah-delivery-where']), action = actionAt(page, box);
     assert.ok(what >= 0 && where > what && action > where, label);
-    assert.equal(page.text(inside[what]), example ? `届くものの例${example}` : '届くものまだ分からない', label);
+    const heading = name === 'declared outputs' ? '返る項目' : '届くものの例';
+    assert.equal(page.text(inside[what]), example ? `${heading}${example}` : '届くものまだ分からない', label);
     assert.match(page.text(inside[where]), blocked ? /^受け取る場所Noah の中では受け取れない$/u : /受け取る場所.*成果のタイムライン/u, label);
     if (blocked) assert.doesNotMatch(page.text(box), /接続後に依頼を送ると/u, label);
     // 説明の文を「届くもの」「返る物」と呼ばない。
@@ -336,7 +338,7 @@ async function doing(standing, { rewards = {}, locale } = {}) {
   const lines = page.nodes().filter((node) => node.props['data-noah-doing'] !== undefined);
   return { ui, page, lines: lines.map((node) => page.text(node)) };
 }
-const view = (messages, extra = {}) => ({ body: { open: true, ownerScope: OWNER, agents: [], messages, ...extra } });
+const view = (messages, extra = {}) => ({ body: { open: true, ownerScope: OWNER, agents: [{ agentId: 'io.example/market-agent', state: 'on' }], messages, ...extra } });
 
 void test('R-noah-detail-03: sample d shows the newest standing notice of this owner and this Agent only, else just the count', async () => {
   const shown = await doing(view([message({ id: 'x', agentId: 'other', title: '別の Agent の知らせ', createdAt: NOW }), message(), message({ id: 'm0', title: '前の知らせ', createdAt: NOW - 9_000_000 })]));
@@ -347,6 +349,9 @@ void test('R-noah-detail-03: sample d shows the newest standing notice of this o
   assert.deepEqual((await doing(view([message()], { ownerScope: OTHER }))).lines, fallback, 'another owner');
   assert.deepEqual((await doing(view([message({ agentId: 'other' })]))).lines, fallback, 'another Agent');
   assert.deepEqual((await doing(view([]))).lines, fallback, 'no notice');
+  assert.deepEqual((await doing(view([message()], { agents: [{ agentId: 'io.example/market-agent', state: 'paused' }] }))).lines, fallback, 'stopped');
+  assert.deepEqual((await doing(view([message({ createdAt: NOW - 10_000 * 60_000 })]))).lines, fallback, 'too old');
+  assert.deepEqual((await doing(view([message({ createdAt: NOW - 200 * 60_000 })]))).lines, ['いま: 公開の募集を読んでいます（3 時間前）']);
   assert.deepEqual((await doing({ body: { open: false } })).lines, fallback, 'closed');
   assert.deepEqual((await doing({ status: 503 })).lines, fallback, 'failure');
   // 決まった符号の知らせは、その言葉の文で出す。
@@ -404,4 +409,27 @@ void test('R-noah-detail-05: the home never links to /noah/market, and the page 
     assert.doesNotMatch(read(file), /['"`]\/noah\/market(?:['"`?#/])/u, file);
   }
   assert.match(read('app/noah/market/page.tsx'), /NoahTitleMarket/u);
+});
+
+void test('R-noah-detail-04: declared fields are called fields, with the types in the language of the screen', async () => {
+  const outputs = ['result（文字）', 'items（一覧・任意）', 'count（数）', 'note（任意）'];
+  for (const [locale, expected] of [['ja', '返る項目result（文字） · items（一覧・任意） · count（数） · note（任意）'], ['en', 'Returned fieldsresult (text) · items (list, optional) · count (number) · note (optional)']]) {
+    const { page } = mount(marketDetail(true, withTool({ flow: { inputs: [], outputs } })), { locale });
+    await page.flush();
+    assert.equal(page.text(page.nodes().find((node) => node.props['data-noah-delivery-what'] === 'fields')), expected);
+  }
+  for (const locale of NOAH_LOCALES.filter((value) => value !== 'ja')) for (const label of outputs) assert.doesNotMatch(noahToolFieldText(label, locale, (text) => noahTranslate(locale, text)), /[ぁ-んァ-ヶ]|文字|一覧|任意|数）/u, `${locale}: ${label}`);
+  assert.equal(noahToolFieldText('x（custom）', 'en', (text) => text), 'x (custom)');
+});
+
+void test('R-noah-detail-04: a person already connected to an Agent that can no longer be connected keeps the place to receive and to ask', async () => {
+  const connection = { id: 'conn-1', state: 'connected', revision: 1, error: null };
+  for (const top of SAMPLES) for (const connected of [true, false]) {
+    const detail = marketDetail(true, { ownerScope: OWNER, ...(connected ? { connection } : {}) });
+    detail.connect = { ...detail.connect, badge: 'blocked' };
+    const { page } = mount(detail, { props: { top } });
+    await page.flush();
+    const asks = page.find('a').some((node) => node.props.href === '#noah-agent-request'), none = page.text().includes('Noah の中では受け取れない');
+    assert.deepEqual([asks, none], [connected, !connected], top);
+  }
 });

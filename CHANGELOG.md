@@ -4,7 +4,7 @@
 - 録音の本文を保持せず、話題の行き先を検査する控えを追加。
 - [エンジンの振り分けの設計書](docs/noah/engine-router-design-20261219.md)を追加。1 つの作りを工程に分け、工程ごとに一番合うエンジンを当てる層の設計（既存の棚・eve-swarm・AMC・task 309 を束ねる）。中身を断られた工程を無検閲へ自動で回さない線を保つ。設計書のみ、コード変更なし。実装は Codex／Opus。
 ## 2026-12-25
-- Noah の Agent の詳細を直した（W-noah-detail-1・2・4・5。`components/noah-ready-detail.tsx`・`lib/noah-detail-export.ts`）。見本 a〜d の全部で、つなぐボタンより上に「何が・どこに届くか」を出し、返る物の例が無い時は「まだ分からない」と出す。「この Agent のデータを取りますか」から、公開の情報と本人の成果を JSON で保存できる。本番は未確認。
+- Noah の Agent の詳細を直した（W-noah-detail-1・2・4・5。`components/noah-ready-detail.tsx`・`lib/noah-detail-export.ts`）。見本 a〜d の全部で、つなぐボタンより上に「何が・どこに届くか」を出し、返る物の例が無い時は「まだ分からない」と出す。本人の成果を 1 つのファイルで保存する「この Agent のデータを取りますか」は、設定 `NOAH_DETAIL_EXPORT` の後ろで閉じている。本番は未確認。
 - [Endorse 実回線の確認手順と道具](codex/tasks/327-esim-endorse-live.md)を追加。回線操作の試し実行と、試験用トークンの照合・生の番号の扱いを確認。実回線は未実施（PR #403）。
 - [お年寄り 5 人の試行](codex/tasks/326-noah-pilot-seniors.md)の聞き取り票、同意文の下書き、記録表、地域制度の空の表を追加（PR #408）。
 - [Eveの工程ごとのモデル選び](docs/services/eve-language.md#crew)を1つの仕事の表にそろえた。何も指定しない時はClaudeとCodexを選ばず、つないだ外のモデルから返事が無ければQwenで続け、理由に「測った結果」か「決めた順」かを出す。無検閲モデルの守りを試験で固定（`lib/eve-crew.ts`・`lib/eve-operation-model.ts`・`lib/eve-handoff.ts`。task branch、本物のCodexとClaudeの無応答は未確認）。

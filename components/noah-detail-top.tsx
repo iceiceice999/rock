@@ -87,7 +87,7 @@ function Outcome({ outcome, line, scoped }: { outcome: NoahDetailOutcome; line: 
     {outcome.kind === 'signed-out' && <>
       {line && ('text' in line ? <p className={styles.line}>{line.text}</p>
         : <p className={styles.line}><span>{line.give}</span><span className={styles.arrow} aria-hidden="true">→</span><span>{line.get}</span></p>)}
-      <p>{t('つなぐと、ここに今月の着金が出ます')}</p>
+      <p>{t('つなぐと、照合済みの着金がある月は、ここに出ます。')}</p>
     </>}
     {outcome.kind === 'over-limit' && <p>{t('件数が多いため、ここでは合計を出せません')}</p>}
   </div>;
@@ -101,7 +101,7 @@ function Doing({ doing }: { doing: NonNullable<NoahDetailTopProps['doing']> }) {
     {'pending' in doing
       ? t('いま: 仕事を {count} 件進めています', { count: new Intl.NumberFormat(locale).format(doing.pending) })
       : t('いま: {text}', { text: doing.text })}
-    {minutes !== null && t('（{time}）', { time: new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(-minutes, 'minute') })}
+    {minutes !== null && t('（{time}）', { time: new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(minutes < 60 ? -minutes : -Math.floor(minutes / 60), minutes < 60 ? 'minute' : 'hour') })}
   </p>;
 }
 

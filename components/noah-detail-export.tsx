@@ -1,6 +1,6 @@
 'use client';
 /**
- * 詳細の「この Agent のデータを取りますか」（W-noah-detail-4）。子画面で中身を見せてから、JSON の 1 ファイルを渡す。
+ * 詳細の「この Agent のデータを取りますか」（W-noah-detail-4）。子画面で中身を見せてから、1 つのファイル（JSON の形）を渡す。設定 NOAH_DETAIL_EXPORT が開いている時だけ描く。
  * 読むだけ（GET だけ）。押すまで成果を読まない。子画面を閉じると、読んだ成果を捨てる。
  * 本人の印が合わない時・読めない時は、保存させない（「成果 0 件」のファイルを、間違って渡さない）。
  */
@@ -15,6 +15,12 @@ import styles from './noah-detail-export.module.css';
 
 type Props = NoahDetailExportAgent & { ownerScope: string | null };
 type Saved = { results: NoahSavedResult[]; more: boolean };
+
+/** 今の本人が、この画面を開いた本人のままか（成果は読まない）。 */
+async function sameOwner(agent: string, ownerScope: string, signal: AbortSignal): Promise<boolean> {
+  const response = await fetch(`/api/noah/ask?${new URLSearchParams({ agent, results: 'check' })}`, { cache: 'no-store', headers: { [OWNER_SCOPE_HEADER]: ownerScope }, signal });
+  return response.ok && (await response.json() as { ownerScope?: string }).ownerScope === ownerScope;
+}
 
 async function readPage(agent: string, ownerScope: string, before: string | null, signal: AbortSignal): Promise<NoahSavedResultPage> {
   const response = await fetch(`/api/noah/ask?${new URLSearchParams({ agent, results: 'saved', ...(before ? { before } : {}) })}`, {
@@ -57,7 +63,7 @@ function Sheet({ ownerScope, onClose, ...agent }: Props & { onClose: () => void 
     saving.current = true; setBusy(true); setDone(false);
     try {
       // 開いた後に本人が替わっていないかを、渡す直前にもう一度確かめる。
-      if (ownerScope) await readPage(agentId, ownerScope, null, controller.signal);
+      if (ownerScope && !await sameOwner(agentId, ownerScope, controller.signal)) throw Error('changed');
       if (controller.signal.aborted) return;
       download(agent, saved);
       setDone(true);
@@ -92,9 +98,9 @@ function Sheet({ ownerScope, onClose, ...agent }: Props & { onClose: () => void 
               </li>)}</ol>}
         {saved?.more && <p data-noah-export-more="">{t('新しい順に {count} 件までを入れます。続きがあります。', { count: number.format(saved.results.length) })}</p>}
       </section>
-      <p className={styles.note}>{t('画像とファイルの中身は入りません。名前と数だけが入ります。')}</p>
-      <p className={styles.note}>{t('ほかの人の依頼と成果・鍵・送信先の秘密は入りません。')}</p>
-      <button type="button" className={styles.save} disabled={!saved || busy} onClick={() => void save()}><Download size={18} aria-hidden="true" />{t('JSON で保存')}</button>
+      <p className={styles.note}>{t('画像とファイルの中身は入りません。数だけが入ります。')}</p>
+      <p className={styles.note}>{t('Noah は、ほかの人の記録と、保存している鍵を入れません。成果の文は、届いたままです。渡す前に確かめてください。')}</p>
+      <button type="button" className={styles.save} disabled={!saved || busy} onClick={() => void save()}><Download size={18} aria-hidden="true" />{t('ファイルを保存')}</button>
       <output aria-live="polite">{done && t('保存しました')}</output>
     </div>
   </dialog>;
@@ -105,7 +111,7 @@ export default function NoahDetailExport(props: Props) {
   const [open, setOpen] = useState(false);
   return <section className={styles.entry} data-noah-detail-export="">
     <h2>{t('この Agent のデータを取りますか')}</h2>
-    <p>{t('入る物を先に見てから、1 つのファイル（JSON）で保存できます。')}</p>
+    <p>{t('入る物を先に見てから、1 つのファイルで保存できます。')}</p>
     <button type="button" className={sheet.sheetTrigger} aria-haspopup="dialog" onClick={() => setOpen(true)}>{t('中身を見る')}</button>
     {open && <Sheet key={props.ownerScope ?? ''} {...props} onClose={() => setOpen(false)} />}
   </section>;

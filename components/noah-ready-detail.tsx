@@ -39,7 +39,7 @@ import NoahDetailPlain, { NoahDetailSafety, type NoahPlainTry } from './noah-det
 import { NOAH_DETAIL_DEFINITIONS_ID, noahDetailActionNote, noahDetailCoverShown, noahPlainUses } from '@/lib/noah-detail-plain';
 import { noahTrainingFilm } from '@/lib/noah-theater-films';
 import { NoahExplanationIo, NoahExplanationSection, NoahPackageExplanation, noahExplanationHasIo } from './noah-agent-explanation';
-import { noahExplanationWithConnection } from '@/lib/noah-agent-explanation';
+import { noahExplanationWithConnection, noahToolFieldText } from '@/lib/noah-agent-explanation';
 import type { NoahExplanation } from '@/lib/noah-agent-explanation';
 import type { EveLineageView } from '@/lib/eve-agent-lineage';
 import type { NoahLineageCast } from '@/lib/noah-lineage-cast';
@@ -60,6 +60,8 @@ export type NoahReadyDetailData = NoahReadyItem & { listed: boolean; website: st
   lineageCast?: NoahLineageCast;
   /** その Agent の Pass（枚数と、本人の番号。lib/noah-pass.ts）。載せている Agent だけ。 */
   pass?: NoahPass;
+  /** 詳細のデータの書き出しを出すか（NOAH_DETAIL_EXPORT=on で、載せている Agent の時だけ true）。無い時は、節を描かない。 */
+  dataExport?: boolean;
   /** 売り買いの段階（作業票 297。NOAH_MARKET_PHASE）。載せている Agent だけ。無い時は 1（買う所・名義・Cabin・予測リーグを描かない）。 */
   marketPhase?: NoahMarketPhase };
 type Detail = NoahReadyDetailData;
@@ -124,7 +126,7 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
     // 続けて任せるの番号は、本人の自分用 Agent の番号。掲載の番号と同じ時だけ使う（推測で結び付けない）。残すのは、当たった 1 つだけ。
     void fetch('/api/noah/standing', { cache: 'no-store', signal: controller.signal })
       .then(async response => {
-        const notice = response.ok ? noahDetailStanding({ view: await response.json(), ownerScope: outcomeOwner, agentId: outcomeAgent, codeText: standingCodeText }) : null;
+        const notice = response.ok ? noahDetailStanding({ view: await response.json(), ownerScope: outcomeOwner, agentId: outcomeAgent, codeText: standingCodeText, now }) : null;
         if (!controller.signal.aborted) setStanding({ agent: outcomeAgent, owner: outcomeOwner, now, notice });
       })
       .catch(() => { /* 読めない時は、件数だけを出す。 */ });
@@ -254,8 +256,9 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
   const selected = tool ? steps.find(step => step.label === tool) : steps[0];
   // 「届くものの例」に入れてよいのは、返る物を表す物だけ（返答の例・ピンの返る物・道具の定義が返す項目）。
   // 道具の説明や紹介文では代わりをしない。どれも無い時は、画面が「まだ分からない」と出す。
-  const returned = selected?.flow?.outputs?.slice(0, 4).join(' · ');
-  const example = tool ? returned : preview?.output || detail.pin?.get || returned;
+  const returned = selected?.flow?.outputs?.slice(0, 4).map((label) => noahToolFieldText(label, locale, t)).join(' · ');
+  const sampleResult = tool ? undefined : preview?.output || detail.pin?.get;
+  const example = sampleResult || returned;
   const topSample = noahDetailTopSample(noahDetailTopParam(top), { demo });
   const uses = noahDetailUses([...noahPlainUses(detail.explanation?.steps).map((use) => (locale === 'ja' && use.nameJa) || use.name), ...(guide?.examples.map((example) => example.title) ?? [])]);
   const outcome = observation && observation.agent === outcomeAgent && observation.owner === outcomeOwner ? observation.outcome : undefined;
@@ -275,9 +278,10 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
     assignedVideo={assignedVideo}
     market={marketPage}
     delivery={detail.listed ? {
-      destination: detail.connect.badge === 'blocked' ? 'none' : 'work', example: example?.trim().slice(0, 220), connect: !connected,
+      // つなげない物でも、もうつながっている人は頼める。その人には、今までどおり受け取る場所を出す。
+      destination: detail.connect.badge === 'blocked' && !connected ? 'none' : 'work', example: example?.trim().slice(0, 220), fields: !sampleResult, connect: !connected,
     } : undefined}
-    dataExport={detail.listed && <NoahDetailExport key={`data:${detail.id}`} id={detail.id} ownerScope={detail.ownerScope} name={shownName}
+    dataExport={detail.listed && detail.dataExport && <NoahDetailExport key={`data:${detail.id}`} id={detail.id} ownerScope={detail.ownerScope} name={shownName}
       summary={lead} originalSummary={detail.summary || null} provider={detail.provider || null} version={detail.lineage?.self.version ?? null} steps={steps} />}
     top={topConfig}
     marketPhase={phase}

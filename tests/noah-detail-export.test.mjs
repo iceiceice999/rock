@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { collectNoahSavedResults, NOAH_DETAIL_EXPORT_MAX, NOAH_DETAIL_EXPORT_PAGE, noahDetailExport, noahSavedResultCursor } from '../lib/noah-detail-export.ts';
+import { collectNoahSavedResults, NOAH_DETAIL_EXPORT_MAX, NOAH_DETAIL_EXPORT_PAGE, NOAH_DETAIL_EXPORT_PER_MINUTE, noahDetailExport, noahDetailExportOpen, noahSavedResultCursor } from '../lib/noah-detail-export.ts';
 import { noahToolSha256 } from '../lib/noah-form.ts';
 import { NOAH_MESSAGES } from '../lib/noah-i18n.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from '../lib/owner-intent.ts';
@@ -17,9 +17,9 @@ const LOOKUP_SHA = await noahToolSha256({ name: 'lookup', description: 'Looks up
 const path = (agent, before, extra = '') => `/api/noah/ask?${new URLSearchParams({ agent, results: 'saved', ...(before ? { before } : {}) })}${extra}`;
 
 /** 2 人（owner-a・owner-b）が、Agent 1 につないで、それぞれ 1 回頼んである。owner-a は Agent 2 も使っている。 */
-async function used(t) {
+async function used(t, options = { detailExportOpen: true }) {
   const server = () => mcpServer({ tools: [lookup], call: (params) => ({ content: [{ type: 'text', text: `found ${params.arguments.query}` }] }) });
-  const w = await world(t, { [hostOf(1)]: server(), [hostOf(2)]: server() });
+  const w = await world(t, { [hostOf(1)]: server(), [hostOf(2)]: server() }, options);
   const people = {};
   let n = 0;
   const ask = async (user, agent, query) => {
@@ -52,12 +52,12 @@ void test('R-noah-detail-06: the results entrance returns only this owner\'s res
   assert.match(mine.headers.get('cache-control'), /no-store/u);
   assert.match(mine.headers.get('cache-control'), /private/u);
   // 依頼の文・送り先・持ち主・番号は、返事に入らない。
-  assert.deepEqual(Object.keys(mine.body.results[0]).sort(), ['files', 'images', 'receivedAt', 'text', 'textTruncated', 'tool']);
+  assert.deepEqual(Object.keys(mine.body.results[0]).sort(), ['attachments', 'receivedAt', 'text', 'textTruncated', 'tool']);
   for (const secret of [hostOf(1), 'owner-a', 'bravo', 'second-agent', '"query"', a.connectionId, a.work]) assert.equal(JSON.stringify(mine.body).includes(secret), false, secret);
   assert.deepEqual((await saved('owner-b', path(familyId(1)))).body.results.map((result) => result.text), ['found bravo']);
   // 別の人の接続・依頼・仕事の番号を、Agent の番号や続きの印に入れても、1 件も増えない。
   for (const id of [b.id, b.connectionId, b.work]) assert.deepEqual((await saved('owner-a', path(id))).body.results, [], id);
-  const after = await saved('owner-a', path(familyId(1), `999999999999999.${b.work}`));
+  const after = await saved('owner-a', path(familyId(1), `999999999999999.${b.id}`));
   assert.deepEqual(after.body.results.map((result) => result.text), ['found alpha']);
   assert.deepEqual((await saved('owner-c', path(familyId(1)))).body.results, []);
   // 切った後も、自分の成果は残る。
@@ -94,20 +94,26 @@ void test('R-noah-detail-06: reading twice changes no record, and the result tex
   assert.equal(logged.some((line) => line.includes('alpha')), false);
 });
 
+/** owner-a の 1 件を手本に、依頼と仕事の行を足す（同じ形・別の番号）。 */
+function adder(w, a) {
+  const insert = (table, row) => w.f.sql.prepare(`INSERT INTO ${table}(${Object.keys(row).join(',')}) VALUES(${Object.keys(row).map(() => '?').join(',')})`).run(...Object.values(row));
+  const ask = w.f.sql.prepare('SELECT * FROM noah_asks WHERE id=?').get(a.id), job = w.f.sql.prepare('SELECT * FROM work_jobs WHERE id=?').get(a.work), payload = JSON.parse(job.payload);
+  return (i, change = {}, text = `result ${i}`) => {
+    const id = uuid(500_000 + i), work = uuid(900_000 + i), next = structuredClone(payload);
+    next.id = work;
+    next.noahRemote.result = { text, truncated: false, attachments: 0 };
+    insert('work_jobs', { ...job, id: work, payload: JSON.stringify(next) });
+    insert('noah_asks', { ...ask, id, work_id: work, ...change });
+  };
+}
+
 void test('R-noah-detail-06: 201 results, some at the same time, come in small pages without a gap; the file holds the newest 200 and says there is more', async (t) => {
   const { w, a, saved } = await used(t);
-  const base = w.f.sql.prepare('SELECT * FROM work_jobs WHERE id=?').get(a.work), payload = JSON.parse(base.payload), at = payload.noahRemote.completedAt;
-  const add = (i, change = {}) => {
-    const id = uuid(5000 + i), next = structuredClone(payload);
-    next.id = id;
-    Object.assign(next.noahRemote, { completedAt: at + Math.floor(i / 3) * 1000 + 1000, result: { text: `result ${i}`, truncated: false, attachments: 0 }, ...change });
-    const row = { ...base, id, payload: JSON.stringify(next) };
-    w.f.sql.prepare(`INSERT INTO work_jobs(${Object.keys(row).join(',')}) VALUES(${Object.keys(row).map(() => '?').join(',')})`).run(...Object.values(row));
-  };
+  const at = w.asked('id=?', a.id)[0].finished_at, add = adder(w, a);
   // もとの 1 件と合わせて、ちょうど 200 件。
-  for (let i = 0; i < NOAH_DETAIL_EXPORT_MAX - 1; i++) add(i);
+  for (let i = 0; i < NOAH_DETAIL_EXPORT_MAX - 1; i++) add(i, { finished_at: at + Math.floor(i / 3) * 1000 + 1000 });
   // 失敗した仕事は、成果ではない。
-  add(900, { state: 'failed', result: undefined });
+  add(900, { state: 'failed', error: 'x' });
   let reads = 0;
   const all = () => collectNoahSavedResults(async (before) => {
     reads++;
@@ -118,7 +124,7 @@ void test('R-noah-detail-06: 201 results, some at the same time, come in small p
   });
   const exact = await all();
   assert.deepEqual([exact.results.length, exact.more, reads], [200, false, 10]);
-  add(NOAH_DETAIL_EXPORT_MAX - 1);
+  add(NOAH_DETAIL_EXPORT_MAX - 1, { finished_at: at + 1_000_000 });
   const cut = await all();
   assert.deepEqual([cut.results.length, cut.more], [200, true]);
   assert.equal(new Set(cut.results.map((result) => result.text)).size, 200);
@@ -129,40 +135,87 @@ void test('R-noah-detail-06: 201 results, some at the same time, come in small p
   assert.deepEqual([file.results.count, file.results.limit, file.results.more, file.results.items.length], [200, 200, true, 200]);
 });
 
-void test('R-noah-detail-06: images and files are counted and named, never copied; an endless list of empty pages stops', async (t) => {
+void test('R-noah-detail-06: images and files are counted, never copied; an endless list of empty pages stops', async (t) => {
   const { w, a, saved } = await used(t);
   const row = JSON.parse(w.f.sql.prepare('SELECT payload FROM work_jobs WHERE id=?').get(a.work).payload);
   row.noahRemote.result = { text: '', truncated: true, attachments: 2, images: [{ data: 'SECRETIMAGE', mimeType: 'image/png' }], imageUrls: ['https://img.example/signed?token=SECRETTOKEN'] };
   w.f.sql.prepare('UPDATE work_jobs SET payload=? WHERE id=?').run(JSON.stringify(row), a.work);
   const { body } = await saved('owner-a', path(familyId(1)));
-  assert.deepEqual([body.results[0].images, body.results[0].textTruncated], [2, true]);
+  assert.deepEqual([body.results[0].attachments, body.results[0].textTruncated], [2, true]);
   assert.doesNotMatch(JSON.stringify(body), /SECRET/u);
-  const project = `project-${'c'.repeat(64)}`;
-  delete row.noahRemote.provider;
-  row.noahRemote.cloud = { projectId: project, profile: 'x', version: '1', files: [{ name: 'report.md', base64: 'SECRETFILE', bytes: 1, sha256: 'x' }] };
-  w.f.sql.prepare('UPDATE work_jobs SET payload=? WHERE id=?').run(JSON.stringify(row), a.work);
-  const cloud = await saved('owner-a', path(project));
-  assert.deepEqual(cloud.body.results.map((result) => result.files), [['report.md']]);
-  assert.doesNotMatch(JSON.stringify(cloud.body), /SECRET/u);
-  assert.deepEqual((await saved('owner-a', path(familyId(1)))).body.results, []);
   let reads = 0;
   const endless = await collectNoahSavedResults(async () => { reads++; return { results: [], next: '1.a' }; });
   assert.ok(reads < 30);
   assert.deepEqual(endless, { results: [], more: true });
 });
 
+void test('R-noah-detail-06: with 2000 results of 20KB, one page opens at most 21 bodies, and the check opens none', async (t) => {
+  const { w, a, saved, people } = await used(t), add = adder(w, a);
+  w.f.sql.exec('BEGIN');
+  for (let i = 0; i < 2000; i++) add(i, { finished_at: w.f.time() + i }, 'x'.repeat(20_000));
+  w.f.sql.exec('COMMIT');
+  // 本文の列を開いた行を数える（SQLite の json_extract を、数える物に替える）。
+  const opened = new Set(), db = people['owner-a'].deps.db, prepare = db.prepare;
+  w.f.sql.function('json_extract', { deterministic: false }, (payload, at) => { opened.add(JSON.parse(payload).id); const value = at.slice(2).split('.').reduce((node, key) => node?.[key], JSON.parse(payload)) ?? null; return typeof value === 'boolean' ? Number(value) : value; });
+  const asked = [];
+  db.prepare = (query) => { asked.push(query); return prepare.call(db, query); };
+  t.after(() => { db.prepare = prepare; });
+  const page = await saved('owner-a', path(familyId(1)));
+  assert.equal(page.status, 200, JSON.stringify(page.body).slice(0, 200));
+  assert.equal(page.body.results.length, NOAH_DETAIL_EXPORT_PAGE);
+  assert.ok(opened.size > 0 && opened.size <= 21, String(opened.size));
+  // 番号を選ぶ文は、本文の列に触らない。
+  assert.deepEqual(asked.filter((query) => /noah_asks/u.test(query)).map((query) => /payload|work_jobs/u.test(query)), [false]);
+  asked.length = 0;
+  const check = await saved('owner-a', path(familyId(1)).replace('results=saved', 'results=check'));
+  assert.deepEqual([check.status, Object.keys(check.body)], [200, ['ownerScope']]);
+  assert.equal(asked.some((query) => /work_jobs|noah_asks/u.test(query)), false);
+  assert.equal((await saved('owner-a', path(familyId(1)).replace('results=saved', 'results=check'), 'owner-b')).status, 409);
+});
+
+void test('R-noah-detail-06: one person can read 30 pages a minute; pressing at the same time does not go over, and others are not affected', async (t) => {
+  const { w, saved } = await used(t);
+  w.f.sql.exec(/CREATE TABLE IF NOT EXISTS `rockstar_account_rate_limits` \([^;]+\);/.exec(readFileSync(new URL('../drizzle/0028_rockstar_accounts.sql', import.meta.url), 'utf8'))[0]);
+  const statuses = (await Promise.all(Array.from({ length: NOAH_DETAIL_EXPORT_PER_MINUTE + 5 }, () => saved('owner-a', path(familyId(1)))))).map((reply) => reply.status);
+  assert.deepEqual([statuses.filter((status) => status === 200).length, statuses.filter((status) => status === 429).length], [NOAH_DETAIL_EXPORT_PER_MINUTE, 5]);
+  assert.equal((await saved('owner-b', path(familyId(1)))).status, 200);
+  // 回数の行は、1 人・1 分に 1 行だけ。本人の番号や成果は入らない。
+  const rows = w.f.sql.prepare('SELECT * FROM rockstar_account_rate_limits').all();
+  assert.equal(rows.length, 2);
+  assert.doesNotMatch(JSON.stringify(rows), /owner-a|owner-b|alpha/u);
+  w.f.advance(60_000);
+  assert.equal((await saved('owner-a', path(familyId(1)))).status, 200);
+});
+
+void test('R-noah-detail-06: the setting is closed unless it is exactly "on"; closed, the entrance answers as if the option did not exist', async (t) => {
+  assert.equal(noahDetailExportOpen('on'), true);
+  for (const value of [undefined, null, '', 'ON', 'true', '1', ' on', 'off', true]) assert.equal(noahDetailExportOpen(value), false);
+  assert.match(readFileSync(new URL('../lib/noah-intake-server.ts', import.meta.url), 'utf8'), /detailExportOpen: noahDetailExportOpen\(config\.NOAH_DETAIL_EXPORT\)/u);
+  const closed = await used(t, {});
+  const plain = await closed.people['owner-a'].asksOf(familyId(1));
+  for (const results of ['saved', 'check', '', 'x']) {
+    const reply = await closed.saved('owner-a', `/api/noah/ask?${new URLSearchParams({ agent: familyId(1), results })}`, null);
+    assert.deepEqual([reply.status, reply.body], [200, plain.body]);
+  }
+  assert.equal(JSON.stringify(plain.body).includes('found alpha'), false);
+  // 詳細の返事に印が付くのは、開いている時だけ。
+  const detail = async (w) => (await w.browser({ user: 'owner-a' })({ url: `/api/noah/intake?id=${encodeURIComponent(familyId(1))}`, method: 'GET', headers: {} })).body;
+  assert.equal('dataExport' in await detail(closed.w), false);
+  assert.equal((await detail((await used(t)).w)).dataExport, true);
+});
+
 // ---- 子画面 ----
 const SCOPE = `owner-v1:${'a'.repeat(64)}`;
 const STEPS = [{ id: 'connect:0', kind: 'tap', after: [], label: '接続' }, ...['lookup', 'publish'].map((label) => ({ id: `tool:${label}`, kind: 'auto', after: [], label, note: `${label} note`, flow: { inputs: ['query（文字）'], outputs: ['answer（文字）'] } }))];
-const result = (extra = {}) => ({ receivedAt: Date.UTC(2026, 11, 20), tool: 'lookup', text: 'found alpha', textTruncated: false, images: 0, files: [], ...extra });
+const result = (extra = {}) => ({ receivedAt: Date.UTC(2026, 11, 20), tool: 'lookup', text: 'found alpha', textTruncated: false, attachments: 0, ...extra });
 
-function open({ detail = {}, reply = () => ({ body: { results: [result()], next: null, ownerScope: SCOPE } }), props = {} } = {}) {
+function open({ detail = {}, locale, reply = () => ({ body: { results: [result()], next: null, ownerScope: SCOPE } }), props = {} } = {}) {
   const files = [], links = [];
   const document = { hidden: false, querySelector: () => null, querySelectorAll: () => [], createElement: (type) => { const link = { type, click() { links.push(link); } }; return link; } };
-  const item = marketDetail(true, { ownerScope: SCOPE, explanation: { consumes: [], produces: [], steps: STEPS }, lineage: undefined, ...detail });
-  const ui = screen({ modules: MARKET_MODULES, document, fetch: async (request) => {
+  const item = marketDetail(true, { ownerScope: SCOPE, dataExport: true, explanation: { consumes: [], produces: [], steps: STEPS }, lineage: undefined, ...detail });
+  const ui = screen({ modules: MARKET_MODULES, document, locale, fetch: async (request) => {
     if (request.url.startsWith('/api/noah/intake?')) return { body: item };
-    if (request.url.includes('results=saved')) return reply(request);
+    if (/results=(?:saved|check)/u.test(request.url)) return reply(request);
     return { status: 404 };
   } });
   const original = URL.createObjectURL.bind(URL);
@@ -186,16 +239,19 @@ void test('R-noah-detail-06: the sheet shows the contents first and then hands o
   assert.match(s.page.text(dialog), /Market Agent[\s\S]*io\.example[\s\S]*できる事 2 件[\s\S]*あなたが受け取った成果 1 件[\s\S]*found alpha/u);
   assert.equal(s.files.length, 0, 'nothing is saved before the button');
   assert.equal(s.reads()[0].headers[OWNER_SCOPE_HEADER], SCOPE);
-  await s.page.click('JSON で保存'); await s.page.flush();
-  await s.page.click('JSON で保存'); await s.page.flush();
+  await s.page.click('ファイルを保存'); await s.page.flush();
+  await s.page.click('ファイルを保存'); await s.page.flush();
   assert.equal(s.files.length, 2);
+  // 保存の直前の確かめは、成果を読み直さない。
+  assert.equal(s.reads().length, 1);
+  assert.equal(s.ui.calls.filter((call) => call.url.includes('results=check')).length, 2);
   assert.match(s.links[0].download, /^noah-agent-[a-zA-Z0-9-]+\.json$/u);
   assert.ok(s.ui.calls.every((call) => call.method === 'GET'));
   const file = JSON.parse(await s.files[0].text());
   assert.deepEqual(Object.keys(file).sort(), ['agent', 'exportedAt', 'format', 'results']);
   assert.deepEqual(file.agent, { id: 'io.example/market-agent', name: 'Market Agent', summary: 'Looks up train timetables and returns the next departures.', provider: 'io.example', version: null,
     abilities: ['lookup', 'publish'].map((name) => ({ name, description: `${name} note`, inputs: ['query（文字）'], outputs: ['answer（文字）'] })) });
-  assert.deepEqual(file.results, { count: 1, limit: 200, more: false, items: [{ receivedAt: '2026-12-20T00:00:00.000Z', tool: 'lookup', text: 'found alpha', textTruncated: false, images: 0, files: [] }] });
+  assert.deepEqual(file.results, { count: 1, limit: 200, more: false, items: [{ receivedAt: '2026-12-20T00:00:00.000Z', tool: 'lookup', text: 'found alpha', textTruncated: false, attachments: 0 }] });
   assert.doesNotMatch(JSON.stringify(file), /agent\.example\.com|owner-v1/u);
 });
 
@@ -211,7 +267,7 @@ void test('R-noah-detail-06: when the results cannot be read or the owner change
   const s = open({ reply: () => mode === 'fail' ? { status: 503 } : { body: { results: [result()], next: null, ownerScope: mode === 'other' ? `owner-v1:${'b'.repeat(64)}` : SCOPE } } }); t.after(s.restore);
   await s.page.flush();
   await s.page.click('中身を見る'); await s.page.flush();
-  const save = () => s.page.find('button', 'JSON で保存')[0];
+  const save = () => s.page.find('button', 'ファイルを保存')[0];
   assert.match(s.page.text(), /成果を読み込めませんでした。/u);
   assert.equal(save().props.disabled, true);
   mode = 'ok';
@@ -219,7 +275,7 @@ void test('R-noah-detail-06: when the results cannot be read or the owner change
   assert.equal(save().props.disabled, false);
   // 保存を押す前に、別の人に替わっていた: 渡さず、画面からも消す。
   mode = 'other';
-  await s.page.click('JSON で保存'); await s.page.flush();
+  await s.page.click('ファイルを保存'); await s.page.flush();
   assert.equal(s.files.length, 0);
   assert.doesNotMatch(s.page.text(), /found alpha/u);
   assert.equal(save().props.disabled, true);
@@ -230,13 +286,27 @@ void test('R-noah-detail-06: without an owner the public information can still b
   await guest.page.flush();
   await guest.page.click('中身を見る'); await guest.page.flush();
   assert.match(guest.page.text(), /まだ、受け取った成果はありません。/u);
-  await guest.page.click('JSON で保存'); await guest.page.flush();
+  await guest.page.click('ファイルを保存'); await guest.page.flush();
   assert.equal(guest.reads().length, 0);
   assert.equal(JSON.parse(await guest.files[0].text()).results.count, 0);
-  const unlisted = open({ detail: { listed: false } }), market = open({ props: { view: 'market' } });
-  await unlisted.page.flush(); await market.page.flush();
+  const unlisted = open({ detail: { listed: false } }), market = open({ props: { view: 'market' } }), closed = open({ detail: { dataExport: undefined } });
+  for (const { page } of [unlisted, market, closed]) await page.flush();
   assert.equal(unlisted.page.find('button', '中身を見る').length, 0);
+  // 設定が閉じている時（返事に印が無い時）は、節もボタンも無い。
+  assert.equal(closed.page.find('button', '中身を見る').length, 0);
+  assert.equal(closed.page.nodes().some((node) => node.props['data-noah-detail-export'] !== undefined), false);
+  assert.doesNotMatch(closed.page.text(), /データを取りますか/u);
   assert.equal(market.page.find('button', '中身を見る').length, 1);
+});
+
+void test('R-noah-detail-06: the sheet uses no internal words, reads well for one result, and does not claim what the result text contains', async (t) => {
+  for (const [locale, button, count, honest] of [['ja', '中身を見る', 'あなたが受け取った成果 1 件', '成果の文は、届いたままです。渡す前に確かめてください。'], ['en', 'See what is included', 'Results you received: 1', 'Result text is exactly as received. Check it before sharing.']]) {
+    const s = open({ locale }); t.after(s.restore);
+    await s.page.flush(); await s.page.click(button); await s.page.flush();
+    const text = s.page.text(s.page.nodes().find((node) => node.props['data-noah-detail-export'] !== undefined));
+    assert.ok(text.includes(count) && text.includes(honest), text);
+    assert.doesNotMatch(text, /JSON|token|hash|1 results|秘密は入りません/iu);
+  }
 });
 
 void test('R-noah-detail-06: the texts are in every language, the buttons are at least 44px, and long words wrap', () => {
