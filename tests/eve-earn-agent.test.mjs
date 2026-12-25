@@ -358,12 +358,35 @@ await test('本物のつなぎ: 始める前の確かめが読めない時は、
   const w = await waiting(t), streak = w.earnRows()[0].fail_streak;
   w.world.broken = true;
   for (let i = 0; i < 5; i += 1) assert.equal((await w.tick()).started, 0);
+  assert.ok(w.event().not_before > Date.now(), '待ちの列の先頭に居続けない（ほかの Agent の番を使わない）');
   assert.equal(w.starts(), 1, '読めない間に始まった実行 0');
   assert.deepEqual([w.earnRows()[0].state, w.earnRows()[0].fail_streak, w.event().status, w.event().attempts], ['on', streak, 'pending', 0]);
   assert.equal(Number(w.f.sql.prepare("SELECT count(*) AS n FROM noah_standing_messages WHERE code LIKE 'attention%'").get().n), 0);
   w.world.broken = false;
+  w.f.sql.exec('UPDATE noah_standing_events SET not_before = 0');
   await w.tick();
-  assert.equal(w.starts(), 2, '次の合図で、やり直す');
+  assert.equal(w.starts(), 2, '待たせた後の合図で、やり直す');
+});
+
+await test('本物のつなぎ: 「稼ぐ」の印が読めない時は、決まった番号の Agent だけを始めない。ほかの Agent は、今のまま始まる', async (t) => {
+  const w = await waiting(t), other = '44444444-4444-4444-8444-444444444444';
+  // 同じ人の、ふつうの Agent（自分の依頼）を 1 つ足す。
+  const records = personalAgents(w.f.db);
+  await records.create('owner-a', records.record(other, EVE_EARN_DESIGN, 'ふつうの Agent'), 32);
+  const connect = await w.standing.noahStandingService().parts.runtime.connect('owner-a', other, other);
+  assert.ok(connect.status < 300);
+  let seen; for (let i = 0; i < 4; i += 1) seen = await w.standing.noahStandingService().parts.runtime.inspect('owner-a', other);
+  assert.equal(seen.connected, true);
+  await w.standing.noahStandingService().parts.store.enableAgent({ ownerId: 'owner-a', agentId: other, connectionId: seen.connectionId, profileDigest: seen.digest, agentRevision: 1, timeZone: 'UTC', dailyRuns: 4, now: Date.now() });
+  await w.standing.noahStandingService().enqueue({ ownerId: 'owner-a', agentId: other, source: 'owner_message', eventKey: 'now:other', payload: { at: Date.now() } });
+  const prepare = w.f.db.prepare.bind(w.f.db);
+  w.f.db.prepare = (query) => { if (query.includes("purpose = 'earn' OR")) throw Error('D1 timeout'); return prepare(query); };
+  await w.tick(); await w.tick();
+  w.f.db.prepare = prepare;
+  assert.equal(w.event().status, 'pending', '「稼ぐ」の Agent は、始めない');
+  assert.equal(w.earnRows()[0].state, 'on');
+  assert.equal(w.f.sql.prepare("SELECT status FROM noah_standing_events WHERE event_key = 'now:other'").get().status, 'claimed', 'ほかの Agent は、始まる');
+  assert.equal(w.starts(), 2);
 });
 
 await test('本物のつなぎ: 設定 EVE_EARN_PHRASE を後から閉じると、もうある「稼ぐ」の Agent の新しい回も始まらない。開けると続く', async (t) => {

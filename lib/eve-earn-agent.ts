@@ -77,8 +77,10 @@ export type EveEarnAgentView = {
   begun: boolean;
   /** 今の目的の試作が止まる所（設計図の順）。 */
   stops: EveEarnStop[];
-  /** 今日の枠が無く、次の日まで待っている。 */
+  /** 今日は始められず、次の日まで待っている（全体の枠・本人の 1 日の回数・混雑のどれか。どれかは、ここからは分からない）。 */
   tomorrow?: true;
+  /** tomorrow の時だけ付く。端末を閉じていると進まない人（次の日に Noah を開くと続く）。確かめられない時も付く。 */
+  whenOpen?: true;
   /** 行の版。無い時（none）は付かない。「また始める」の送り直しに使う。 */
   revision?: number;
   /** 本人が、この Agent を、自分の別の依頼で任せている（「稼ぐ」の印は無い）。稼ぐ運転としては見せない。 */
@@ -88,8 +90,8 @@ export type EveEarnRunView = { state: 'running' | 'stopped'; updatedAt: number }
 /**
  * 送った後の結果。
  * started: 作って起こした。woken: 今ある Agent に出来事を入れた。resumed: 本人が押して、また始めた。switched: 目的を替えた。
- * same: 同じ番号の求めを、もう受け取っている（新しい実行は始まらない）。替える操作では、もう、その目的。
- * connecting: 動かす場所を用意している（同じ番号で、もう一度送る）。paused: 止まっている（本人が「また始める」を押す）。
+ * same: 同じ番号の求めを、もう受け取っている（新しい実行は始まらない）。替える操作では、もう、その目的か、同時に押したほかの画面が先に替えた。
+ * connecting: 動かす場所を用意している（同じ番号で、もう一度送る）。paused: 止まっている（本人が「また始める」を押す。押した後に本人が止めた物・もう受け取った押しでも、開けずにこれを返す）。
  * consent: 登録情報の再利用が止まっている。confirm・denied: 本人の任せ方が、続けて任せる事を許していない。
  * full: 本人の Agent の数の上限。crowded: 続けて任せられる人の数（全員の分。lib/noah-standing-contract.ts の ownersOpen）がいっぱい。none: 選べる稼ぎ方か、替える先が無い。other: この Agent は、本人の別の依頼で動いている（何も変えない）。
  */
@@ -102,7 +104,7 @@ export class EveEarnBlocked extends Error {
 }
 
 export type EveEarnAgentDeps = {
-  store: Pick<NoahStandingStore, 'purposeReady' | 'earnAgent' | 'enableEarnAgent' | 'countEntrusted' | 'seat' | 'ownerSchedule' | 'replaceOwnerSchedule' | 'skipPendingSchedule' | 'systemState' | 'runGoal' | 'goalBegun' | 'pendingFrom'>;
+  store: Pick<NoahStandingStore, 'purposeReady' | 'earnAgent' | 'enableEarnAgent' | 'countEntrusted' | 'seat' | 'ownerSchedule' | 'swapOwnerSchedule' | 'skipPendingSchedule' | 'systemState' | 'runGoal' | 'goalBegun' | 'pendingFrom'>;
   engine: Pick<NoahStandingEngine, 'enqueue' | 'pump'>;
   cipher: NoahSnsCipher;
   /** 自分用 Agent の置き場（lib/noah-personal-agents.ts）。create は、同じ番号がもうあれば、その物を返す。保存の数の上限の時は null。 */
@@ -118,10 +120,12 @@ export type EveEarnAgentDeps = {
   connect(owner: string, agentId: string, id: string): Promise<void>;
   /** 続けて任せてよいか（本人の任せ方）。止めた時は EveEarnBlocked。 */
   authorize(owner: string, digest: string): Promise<void>;
+  /** 端末を閉じていても続く人か（続けて任せる仕組みと同じ確かめ）。渡さない時は、続かない人として扱う。 */
+  closedRuns?(owner: string): Promise<boolean>;
   now(): number;
   uuid(): string;
 };
-/** revision は、本人が「また始める」を押した時に、画面が見ていた行の版（EveEarnAgentView の revision）。同じ押しの送り直しは、同じ版を送る。 */
+/** revision は、本人が「また始める」を押した時に、画面が見ていた行の版（EveEarnAgentView の revision）。同じ押しの送り直しは、同じ版を送る。無い時は、止まっている物を開けない。 */
 export type EveEarnSend = { sendId: string; revision?: number; timeZone?: unknown; facts: EveEarnFacts; plan: EveEarnPlan };
 
 export function createEveEarnAgent(deps: EveEarnAgentDeps) {
@@ -151,11 +155,10 @@ export function createEveEarnAgent(deps: EveEarnAgentDeps) {
       requestCipher: await deps.cipher.seal(owner, standingTimerAad(agentId, id), { text: goal.request, trigger: goal.trigger, earn: option.id, stops: stops.map(stopName) }),
     };
   }
-  /** 目的を置く（今の予定は終わりにして、新しく置く）。返すのは、置いた予定の番号。 */
-  async function place(owner: string, agentId: string, option: EveEarnOption, accounts: readonly string[], timeZone: string) {
+  /** 目的を置く（今の予定は終わりにして、新しく置く）。返すのは、置いた予定の番号。今の予定が、読んだ時の番号（before）のままでない時は、置かずに null。 */
+  async function place(owner: string, agentId: string, before: string | null, option: EveEarnOption, accounts: readonly string[], timeZone: string) {
     const goal = await goalOf(owner, agentId, option, accounts, timeZone);
-    await store.replaceOwnerSchedule({ ...goal, ownerId: owner, agentId, now: deps.now() });
-    return goal.id;
+    return await store.swapOwnerSchedule({ ...goal, ownerId: owner, agentId, now: deps.now() }, before) ? goal.id : null;
   }
   /** 自分用 Agent・クラウドの接続・任せ方を確かめる。足りない物は、ここで用意する。どれも、2 回しても同じ。 */
   async function prepare(owner: string, agentId: string): Promise<{ kind: 'ready'; connectionId: string; digest: string; revision: number } | { kind: 'connecting' | 'confirm' | 'denied' | 'full' }> {
@@ -190,6 +193,8 @@ export function createEveEarnAgent(deps: EveEarnAgentDeps) {
    * 「稼ぎたい」を送った時（reopen が偽）と、本人が「また始める」を押した時（reopen が真）。
    * 無ければ、1 つ目の稼ぎ方を目的にして作り、起こす。あれば、作らずに起こす。止まっている物は、本人が押した時だけ開ける。
    * 本人が、決まった番号の Agent を自分の依頼で任せていた時も同じ（印が空でも、止めた物を開けない。動いている物を上書きしない）。
+   * 「また始める」の出来事の番号は、いつも、届いた版（押した時に画面が見ていた版）で作る。止まっている行の版は、本人の操作でだけ進む
+   * （lib/noah-standing-store.ts の BUMP_ON）。だから、届いた版が今の版と違う押し（送り直し・用意を待つ間の自動の送り直しを含む）では、開けない。
    */
   async function start(owner: string, input: EveEarnSend, reopen: boolean): Promise<EveEarnResult> {
     if (input.facts.reuse !== 'ok') {
@@ -199,20 +204,23 @@ export function createEveEarnAgent(deps: EveEarnAgentDeps) {
       return 'consent';
     }
     const timeZone = standingTimeZone(input.timeZone) ? input.timeZone : 'UTC', fixed = await eveEarnAgentId(owner);
-    // 2 回目は、一意の索引に当たった時だけ（ほかの「稼ぐ」の Agent が、もうある）。今ある物を使う。
+    // 2 回目は、一意の索引に当たった時（ほかの「稼ぐ」の Agent が、もうある）と、同時の「また始める」に先を越された時だけ。今ある物を使う。
     for (let turn = 0; turn < 2; turn += 1) {
       const row = await store.earnAgent(owner, fixed);
       if (row?.own && row.state === 'on') return 'other';
-      if (row && row.state !== 'on' && !reopen) return 'paused';
+      // 止まっている物は、画面が見ていた版が今の版と同じ「また始める」だけが開ける。その後に本人が止めた・やめた物は、開けない。
+      const pressed = reopen && input.revision !== undefined ? { revision: input.revision, eventKey: `earn-resume:${String(input.revision)}` } : null;
+      if (row && row.state !== 'on' && pressed?.revision !== row.revision) return 'paused';
       const option = input.plan.options[0], zone = row?.timeZone ?? timeZone;
       // 目的を、もう持っているか（本人が替えた物は、そのまま使う）。無い・読めない時は、1 つ目を置く。
-      const aimed = row && !row.own ? Boolean((await current(owner, row.agentId))?.target) : false;
+      const held = row && !row.own ? await current(owner, row.agentId) : null, aimed = Boolean(held?.target);
       if (!aimed && !option) return 'none';
       if (row?.state === 'on') {
-        if (!aimed) await place(owner, row.agentId, option, input.facts.accounts, zone);
-        // もう on なのに「また始める」が来た: 返事が届かずに送り直した時（同じ版なので 1 回分）か、ほかの画面で開けた後。
-        const key = reopen ? `earn-resume:${String(input.revision ?? row.revision)}` : `earn:${input.sendId}`;
-        return told(await wake(owner, row.agentId, key, EVE_EARN_WORDS), reopen ? 'resumed' : 'woken');
+        // もう on なのに「また始める」が来た: 送り直しか、ほかの画面で開けた後。開けた直後で、まだ何も起きていない時だけ、その押しの番号で起こす
+        // （出来事を入れる前に途切れた時のため。もう入っていれば same）。それより古い押しでは、何も起こさない。
+        if (reopen && pressed?.revision !== row.revision - 1) return 'same';
+        if (!aimed) await place(owner, row.agentId, held?.id ?? null, option, input.facts.accounts, zone);
+        return told(await wake(owner, row.agentId, pressed?.eventKey ?? `earn:${input.sendId}`, EVE_EARN_WORDS), reopen ? 'resumed' : 'woken');
       }
       const agentId = row?.agentId ?? fixed;
       if (!(row && !stopped(row)) && await store.countEntrusted(owner) >= L.agentsPerOwner) return 'full';
@@ -223,16 +231,17 @@ export function createEveEarnAgent(deps: EveEarnAgentDeps) {
       if (ready.kind !== 'ready') return ready.kind;
       const enabled = await store.enableEarnAgent({
         ownerId: owner, agentId, connectionId: ready.connectionId, profileDigest: ready.digest, agentRevision: ready.revision,
-        timeZone: zone, dailyRuns: row?.dailyRuns ?? L.dailyRunsEarn, now: deps.now(), maxOwners, reopen,
+        timeZone: zone, dailyRuns: row?.dailyRuns ?? L.dailyRunsEarn, now: deps.now(), maxOwners, reopen: row ? pressed : null,
         // 印と目的を、1 つのまとまりで置く。片方だけが入って、目的の無いまま動く事が無い。
         goal: aimed ? null : await goalOf(owner, agentId, option, input.facts.accounts, zone),
       });
       if (enabled === 'taken') continue;
       // 確かめている間に、本人が止めた・自分の依頼で始めた・人の数がいっぱいになった。何も変えない。
       if (enabled === 'paused' || enabled === 'other' || enabled === 'crowded') return enabled;
-      // 「また始める」の番号は、開ける前の行の版。送った番号（その日で 1 つ）を使うと、朝の「稼ぎたい」と重なって、実行が始まらない。
-      const key = row ? `earn-resume:${String(row.revision)}` : `earn:${input.sendId}`;
-      return told(await wake(owner, agentId, key, EVE_EARN_WORDS), row ? 'resumed' : 'started');
+      // 同時に届いた、ほかの「また始める」が先に開けた。読み直して、上の on の決まりに当てる。
+      if (row && enabled === 'on') continue;
+      // 送った番号（その日で 1 つ）を使うと、朝の「稼ぎたい」と重なって、実行が始まらない。
+      return told(await wake(owner, agentId, row && pressed ? pressed.eventKey : `earn:${input.sendId}`, EVE_EARN_WORDS), row ? 'resumed' : 'started');
     }
     return 'paused';
   }
@@ -249,7 +258,9 @@ export function createEveEarnAgent(deps: EveEarnAgentDeps) {
       // もう、その目的。前の送りが、目的を置いた所で途切れていた時だけ、ここで起きる（出来事の番号は予定の番号なので、2 回は起きない）。
       return row.state === 'on' && await wake(owner, row.agentId, `earn-switch:${now.id}`, text) === 'new' ? 'switched' : 'same';
     }
-    const id = await place(owner, row.agentId, option, input.facts.accounts, row.timeZone);
+    // ほかの画面が、同じ時に替えた。先に置いた方が、起こす。
+    const id = await place(owner, row.agentId, now?.id ?? null, option, input.facts.accounts, row.timeZone);
+    if (id === null) return 'same';
     // 前の目的の依頼を持つ、待ちの予定の合図を外す（次の回が、前の目的で動かないように）。
     await store.skipPendingSchedule(owner, row.agentId, 'replaced', deps.now());
     if (row.state === 'on') await wake(owner, row.agentId, `earn-switch:${id}`, text);
@@ -266,12 +277,13 @@ export function createEveEarnAgent(deps: EveEarnAgentDeps) {
     // 受付の返事が分からない実行（始まっていないかもしれない）は、動いているとは言わない。
     const goal = row.runningRunId ? await store.runGoal(row.runningRunId) : null, running = goal !== null && !goal.startsWith('~');
     const tomorrow = row.state === 'on' && !row.runningRunId && await store.pendingFrom(owner, row.agentId) === standingNextUtcMidnight(deps.now());
+    const whenOpen = tomorrow && await (deps.closedRuns?.(owner) ?? Promise.resolve(false)).catch(() => false) !== true;
     return {
       run: running ? { state: 'running', updatedAt: row.runningSince ?? row.updatedAt } : { state: 'stopped', updatedAt: row.lastRunAt ?? row.updatedAt },
       earn: {
         ownerScope, state: row.state, reason: row.reason, target,
         begun: now !== null && target !== null && await store.goalBegun(owner, row.agentId, now.goalId),
-        stops: target ? eveEarnStop(target, accounts) : [], revision: row.revision, ...(tomorrow ? { tomorrow: true as const } : {}),
+        stops: target ? eveEarnStop(target, accounts) : [], revision: row.revision, ...(tomorrow ? { tomorrow: true as const } : {}), ...(whenOpen ? { whenOpen: true as const } : {}),
       },
     };
   }
@@ -284,7 +296,7 @@ export type EveEarnAgent = ReturnType<typeof createEveEarnAgent>;
  * 続けて任せる本体が、実行を始める前に呼ぶ確かめ（lib/noah-standing-engine.ts の preflight）。呼ぶ側が、「稼ぐ」の印の Agent の時だけ呼ぶ。
  * - 設定 EVE_EARN_PHRASE が、その人に閉じている: 始めない（closed。閉じれば、もうある「稼ぐ」の Agent も止まる。開けると続く）。
  * - 登録情報の利用を止めた人: 始めない（authorize。確かめが要る状態にする）。
- * - 読めない: 始めない（later。止めたかどうかが分からないので、安全な側。出来事は残り、次の合図でやり直す）。
+ * - 読めない: 始めない（later。止めたかどうかが分からないので、安全な側。出来事は残り、少し待ってからやり直す）。
  */
 export function eveEarnPreflight(deps: { reuse(owner: string): Promise<EveEarnFacts['reuse']>; open?(owner: string): Promise<boolean> }) {
   return async (agent: { ownerId: string }): Promise<'authorize' | 'later' | 'closed' | null> => {

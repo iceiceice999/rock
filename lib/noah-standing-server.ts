@@ -150,6 +150,8 @@ export type NoahStandingParts = {
   runtime: ReturnType<typeof standingCloudRuntime>; authorize(owner: string, digest: string): Promise<void>;
   /** 運営の人か（人数の上限に数えられても、いつも始められる）。 */
   staff(owner: string): Promise<boolean>;
+  /** 端末を閉じていても続く人か。 */
+  closedRuns(owner: string): Promise<boolean>;
 };
 
 const closed = () => ({
@@ -199,7 +201,7 @@ export function noahStandingService() {
     const digestTarget = NOAH_EVE_HERMES_PROJECT;
     const authorize = (owner: string, digest: string) => base.authorize(owner, digestTarget, 'run', digest, false);
     const staff = standingStaff(config);
-    const parts: NoahStandingParts = { db, store, engine, cipher, runtime, authorize, staff };
+    const parts: NoahStandingParts = { db, store, engine, cipher, runtime, authorize, staff, closedRuns };
     const handle = createNoahStandingApi({
       open: true, authenticate: requestUser, store, engine, cipher, agents, inspect: (owner, agentId) => runtime.inspect(owner, agentId), closedRuns, staff,
       authorize,

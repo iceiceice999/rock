@@ -127,6 +127,21 @@ void test('start: the button stays disabled until the check is ticked, any chang
   assert.deepEqual(posts(ui.calls).map(call => call.body), [enable.body, { action: 'read', agentId }], '任せている Agent の画面を開いた時に、read を 1 回だけ送る');
 });
 
+void test('「稼ぐ」の Agent の知らせ: 次の日へ回した時の文は、閉じても続く人と、開いている間だけの人で分かれる。取り消した時の文も、6 つの言葉で出る', async () => {
+  const note = (code) => ({ id: `n-${code}`, agentId, kind: 'notice', code, title: '', body: '', question: null, choices: [], answer: null, state: 'new', revision: 1, createdAt: NOW - 60_000, askExpiresAt: null });
+  const show = async (closedRuns, locale) => {
+    const ui = screen({ now: NOW, locale, localStorage: memoryStore(), fetch: () => ({ body: view({ closedRuns, agents: [agent()], messages: [note('earn:full'), note('earn:expired')] }) }) });
+    const page = ui.mount('components/noah-standing.tsx', { personalAgentId: agentId, connectionId, prompt: '毎朝まとめて' });
+    await page.tick(0);
+    return page.nodes().filter(node => node.props['data-standing-kind'] === 'notice').map(node => page.text(node)).join('\n');
+  };
+  const open = await show(false), closed = await show(true);
+  assert.match(open, /今は始められませんでした。明日、Noah を開くと続きます。/u);
+  assert.match(closed, /今は始められませんでした。明日、続きます。/u);
+  for (const text of [open, closed]) assert.match(text, /1 日たっても始められなかったので、この回は取り消しました。/u);
+  for (const locale of ['en', 'zh-CN', 'ko', 'es', 'ar']) assert.doesNotMatch(await show(false, locale), /始められ|取り消し/u, locale);
+});
+
 void test('closedRuns true shows the other line; paused and attention show the reason from the one code table', async () => {
   const cases = [
     [view({ closedRuns: true, agents: [agent({ state: 'paused', reason: 'failures' })] }), /閉じても続きます。/, /止めています3 回続けて失敗したので、止めました。/, ['再開する', 'この Agent をやめる']],

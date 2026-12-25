@@ -43,6 +43,8 @@ export const NOAH_STANDING_LIMITS = Object.freeze({
   followUps: 3,
   /** 「稼ぐ」の Agent だけ: 本人の返事・一言・手の結果・新着が 1 つも無いまま、Agent が自分で置いた予定（next:）だけで続けて動く回数（候補）。 */
   earnFollowUps: 2,
+  /** 「稼ぐ」の Agent だけ: クラウドが混んでいる時に、startRetryMs おきにやり直す回数（候補。およそ 1 時間）。これを過ぎたら、次の日へ回す。 */
+  earnStartRetries: 6,
   followUpMinMinutes: 60,
   followUpMaxMinutes: 43_200,
   askTtlMs: 72 * 3_600_000,
