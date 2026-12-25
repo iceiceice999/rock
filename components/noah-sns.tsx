@@ -145,6 +145,8 @@ export default function NoahSns() {
   const [eveProblem, setEveProblem] = useState('');
   /** 待つ間に別の下書きを開いたら、遅れて届いた Eve の下書きで上書きしない。 */
   const eveRun = useRef(0);
+  /** 下書きを直して、まだ保存していない時だけ true。一覧へ戻る前に確かめる。 */
+  const unsaved = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const instagram = data.providers.find((p) => p.provider === 'instagram') ?? null;
   const editingView = editing ? data.providers.find((p) => p.provider === editing.provider) ?? null : null;
@@ -177,8 +179,8 @@ export default function NoahSns() {
     finally { setBusy(false); }
   }, [data.ownerScope]);
 
-  const open = useCallback((next: Editing) => { eveRun.current += 1; setEveBusy(false); setEditing(next); setAnnounce(null); requestAnimationFrame(() => { window.scrollTo({ top: 0 }); heading.current?.focus(); }); }, []);
-  const close = useCallback(() => { setEditing(null); requestAnimationFrame(() => { window.scrollTo({ top: 0 }); heading.current?.focus(); }); }, []);
+  const open = useCallback((next: Editing) => { eveRun.current += 1; unsaved.current = false; setEveBusy(false); setEditing(next); setAnnounce(null); requestAnimationFrame(() => { window.scrollTo({ top: 0 }); heading.current?.focus(); }); }, []);
+  const close = useCallback(() => { if (unsaved.current && !window.confirm(t('直した中身は、まだ保存していません。一覧へ戻ると消えます。戻りますか？'))) return; unsaved.current = false; setEditing(null); requestAnimationFrame(() => { window.scrollTo({ top: 0 }); heading.current?.focus(); }); }, [t]);
   const accountFor = (provider: NoahSnsProvider) => data.accounts.find((a) => a.provider === provider && a.status !== 'revoked')?.accountId ?? '';
   const connected = data.accounts.filter((a) => a.status !== 'revoked').map((a) => a.provider);
   const viewOf = (provider: NoahSnsProvider) => data.providers.find((p) => p.provider === provider) ?? null;
@@ -253,7 +255,7 @@ export default function NoahSns() {
       <div className={styles.topbar}><button type="button" className={styles.ghost} onClick={close}><ChevronLeft size={18} aria-hidden="true" />{t('一覧へ戻る')}</button></div>
       <h1 ref={heading} tabIndex={-1} className={styles.title}>{editing.ruleId ? t('ルールを直す') : t('ルールを作る')}</h1>
       {live}
-      <RuleEditor t={t} locale={locale} editing={editing} data={data} view={editingView} busy={busy}
+      <RuleEditor t={t} locale={locale} editing={editing} data={data} view={editingView} busy={busy} onTouched={(value) => { unsaved.current = value; }}
         onSaved={async (rule, message) => { await load(); setEditing((old) => old ? { ...old, ruleId: rule.id, revision: rule.revision, wasApproved: false } : old); setAnnounce({ text: message, tone: 'ok' }); }}
         onApproved={async () => { await load(); setEditing(null); setAnnounce({ text: 'ルールを動かしました。当たる出来事に、自動で返します。', tone: 'ok' }); requestAnimationFrame(() => { window.scrollTo({ top: 0 }); heading.current?.focus(); }); }}
         send={send} setAnnounce={setAnnounce} />
@@ -265,7 +267,10 @@ export default function NoahSns() {
       <p className={styles.eyebrow}>{t('Noah の機能')}</p>
       <h1 ref={heading} tabIndex={-1} className={styles.title}>{t('SNS の自動の返事')}</h1>
       <p className={styles.lead}>{t('自分の SNS で何かが起きた時の反応を、ルールで決めておけます。決めたルールは、1 通ごとの確認なしに自動で動きます。')}</p>
-      <Link className={styles.ghost} href="/noah/clips">{t('今日の分を開く')}</Link>
+      <div className={styles.row}>
+        {data.status === 'ready' && <a className={styles.secondary} href="#sns-templates">{t('型から選ぶ')}</a>}
+        <Link className={styles.ghost} href="/noah/clips">{t('今日の分を開く')}</Link>
+      </div>
     </header>
     {live}
     {data.status === 'loading' && <div className={styles.skeleton} aria-busy="true"><span /><span /><span /><span className={styles.srOnly}>{t('読み込んでいます')}</span></div>}
@@ -640,13 +645,14 @@ function sentenceText(s: NoahSnsRuleSpec, t: T, label: string) {
 const FIELD_GROUP: Record<string, string> = { name: 'name', trigger: 'trigger', condition: 'condition', action: 'action', writing: 'writing', limits: 'limits', expiresInDays: 'limits', spec: 'name' };
 const groupOf = (field: string) => FIELD_GROUP[field.split('.')[0]] ?? 'name';
 
-function RuleEditor({ t, locale, editing, data, view, busy, onSaved, onApproved, send, setAnnounce }: {
+function RuleEditor({ t, locale, editing, data, view, busy, onTouched, onSaved, onApproved, send, setAnnounce }: {
   t: T; locale: string; editing: Editing; data: Data; view: ProviderView; busy: boolean;
-  onSaved: (rule: RuleView, message: string) => Promise<void>; onApproved: () => Promise<void>; send: Send; setAnnounce: Announce;
+  onTouched: (value: boolean) => void; onSaved: (rule: RuleView, message: string) => Promise<void>; onApproved: () => Promise<void>; send: Send; setAnnounce: Announce;
 }) {
   const [draft, setDraft] = useState<NoahSnsRuleSpec>(() => fitWriting(editing.spec));
   const [accountId, setAccountId] = useState(editing.accountId);
-  const [openGroup, setOpenGroup] = useState<string>('trigger');
+  // 型や Eve の下書きは文まで埋まっているので、直す文の欄を先に開く。白紙と、保存したルールは「きっかけ」から。
+  const [openGroup, setOpenGroup] = useState<string>(() => !editing.ruleId && [...editing.spec.writing.replyTexts, ...editing.spec.writing.dmTexts].some((text) => text.trim()) ? 'writing' : 'trigger');
   const [focus, setFocus] = useState<{ which: NoahSnsSendAction; index: number }>({ which: sends(editing.spec.action, 'reply') ? 'reply' : 'dm', index: 0 });
   const [sample, setSample] = useState<{ kind: NoahSnsEventKind; text: string; name: string }>({ kind: editing.spec.trigger.kinds[0] ?? 'comment', text: editing.spec.condition.keywords[0] ? `${editing.spec.condition.keywords[0]}について知りたいです` : 'こんにちは', name: 'hanako' });
   const [preview, setPreview] = useState<PreviewResult | null>(null);
@@ -670,7 +676,7 @@ function RuleEditor({ t, locale, editing, data, view, busy, onSaved, onApproved,
   const dirty = !saved || JSON.stringify(saved.spec) !== JSON.stringify(check.ok ? check.spec : draft) || saved.accountId !== accountId;
   const accounts = data.accounts.filter((a) => a.provider === editing.provider && a.status !== 'revoked');
   const account = accounts.find((a) => a.accountId === accountId) ?? null;
-  const update = (next: NoahSnsRuleSpec) => { setDraft(next); setPreview(null); };
+  const update = (next: NoahSnsRuleSpec) => { setDraft(next); setPreview(null); onTouched(true); };
   const set = <K extends keyof NoahSnsRuleSpec>(key: K, value: NoahSnsRuleSpec[K]) => update({ ...draft, [key]: value });
   const setWriting = (patch: Partial<NoahSnsRuleSpec['writing']>) => update({ ...draft, writing: { ...draft.writing, ...patch } });
   const setAi = (patch: Partial<NonNullable<NoahSnsRuleSpec['writing']['ai']>>) => setWriting({ ai: { ...(draft.writing.ai ?? { purpose: '', tone: '', mustInclude: '', avoid: [], fallbackReply: '', fallbackDm: '' }), ...patch } });
@@ -684,10 +690,12 @@ function RuleEditor({ t, locale, editing, data, view, busy, onSaved, onApproved,
   const save = async () => {
     if (!check.ok) { openTo(groupOf(check.field)); setAnnounce({ text: check.message, tone: 'error' }); return; }
     const body = { provider: editing.provider, accountId, spec: check.spec };
+    onTouched(false);
     const result = editing.ruleId && saved
       ? await send<{ rule: RuleView }>(`/api/noah/sns/rules/${editing.ruleId}`, { ...body, revision: saved.revision }, 'PUT')
       : await send<{ rule: RuleView }>('/api/noah/sns/rules', body);
-    if (result?.rule) await onSaved(result.rule, editing.wasApproved ? '保存しました。ルールは止まっています。下で確かめて、もう一度動かしてください。' : '下書きを保存しました。下で確かめて、動かせます。');
+    if (!result?.rule) onTouched(true);
+    else await onSaved(result.rule, editing.wasApproved ? '保存しました。ルールは止まっています。下で確かめて、もう一度動かしてください。' : '下書きを保存しました。下で確かめて、動かせます。');
   };
   const approve = async () => {
     if (!saved) return;
@@ -767,7 +775,7 @@ function RuleEditor({ t, locale, editing, data, view, busy, onSaved, onApproved,
       </p>
       {group('trigger', 'きっかけ', <>
         <div className={styles.field}><label htmlFor={`${id}-account`}>{t('アカウント')}</label>
-          <select id={`${id}-account`} value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+          <select id={`${id}-account`} value={accountId} onChange={(e) => { setAccountId(e.target.value); onTouched(true); }}>
             <option value="">{t('まだつないでいない（下書きで作る）')}</option>
             {accounts.map((a) => <option key={a.accountId} value={a.accountId}>{a.username ? `@${a.username}` : a.accountId}</option>)}
           </select></div>

@@ -28,6 +28,7 @@ export const NOAH_SNS_MESSAGES = {
   'Eve に作ってもらう': ['Ask Eve to build it', '请 Eve 创建', 'Eve에게 만들어 달라고 하기', 'Pedir a Eve que lo cree', 'اطلب من Eve إنشاءه'],
   '自分の SNS で何かが起きた時の反応を、ルールで決めておけます。決めたルールは、1 通ごとの確認なしに自動で動きます。': ['Decide with rules how to respond when something happens on your social accounts. Rules you turn on run automatically, without asking you about each message.', '用规则决定在你的社交账号上发生某件事时如何回应。开启的规则会自动运行，不会逐条向你确认。', '내 SNS에서 일이 생겼을 때의 반응을 규칙으로 정해 둘 수 있습니다. 켠 규칙은 메시지마다 확인하지 않고 자동으로 움직입니다.', 'Decide con reglas cómo responder cuando pasa algo en tus redes. Las reglas activadas funcionan solas, sin pedirte confirmación por cada mensaje.', 'حدّد بالقواعد كيف تستجيب عندما يحدث شيء في حساباتك الاجتماعية. تعمل القواعد المفعّلة تلقائيًا دون أن تطلب تأكيدك لكل رسالة.'],
   '一覧へ戻る': ['Back to list', '返回列表', '목록으로', 'Volver a la lista', 'العودة إلى القائمة'],
+  '直した中身は、まだ保存していません。一覧へ戻ると消えます。戻りますか？': ['Your changes are not saved yet. Going back to the list will discard them. Go back?', '修改的内容尚未保存。返回列表后会丢失。要返回吗？', '수정한 내용을 아직 저장하지 않았습니다. 목록으로 돌아가면 사라집니다. 돌아갈까요?', 'Tus cambios aún no se han guardado. Si vuelves a la lista, se perderán. ¿Volver?', 'لم تُحفظ تعديلاتك بعد. إذا عدت إلى القائمة فستفقدها. هل تريد العودة؟'],
   'ルールを直す': ['Edit rule', '编辑规则', '규칙 수정', 'Editar regla', 'تعديل القاعدة'],
   'ルールを作る': ['Create a rule', '创建规则', '규칙 만들기', 'Crear una regla', 'إنشاء قاعدة'],
   '読み込んでいます': ['Loading', '正在加载', '불러오는 중', 'Cargando', 'جارٍ التحميل'],
