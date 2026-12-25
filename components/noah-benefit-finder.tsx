@@ -189,9 +189,9 @@ export default function NoahBenefitFinder({ catalog }: { catalog: BenefitCatalog
         <button type="button" className={styles.primary} onClick={() => setStep(total + 1)}>{t('窓口に持って行くメモ')}</button>
       </div>
       <button type="button" aria-pressed={keep} onClick={toggleKeep}>{t('この端末に答えと記録を残す')}</button>
-      <p role="status">{t(keepFailed ? 'この端末には残せませんでした。この頁を閉じると消えます。'
+      <output>{t(keepFailed ? 'この端末には残せませんでした。この頁を閉じると消えます。'
         : keep ? 'この端末に残しています。もう一度押すと、残した物を消します。'
-          : '残していません。この頁を閉じると消えます。ほかの人も使う端末では、残さないでください。')}</p>
+          : '残していません。この頁を閉じると消えます。ほかの人も使う端末では、残さないでください。')}</output>
       <button type="button" onClick={clear}>{t('答えを消す')}</button>
     </section>}
     {step === total + 1 && <section className={styles.panel} data-benefit-memo>
