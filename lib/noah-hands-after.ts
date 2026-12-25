@@ -157,7 +157,7 @@ export function reconcilePayment(payout: VenuePayout, deposits: readonly BankDep
 
 /**
  * 番号の印を作る関数（HMAC-SHA256）。鍵は 16 進 64 文字（手の鍵 NOAH_HANDS_KEY）。鍵が正しくない時は null。
- * 着金の番号は短くて総当たりできるので、鍵の無いハッシュにはしない。scope は、着金なら本人、売り場の入金の記録なら売り場。
+ * 着金の番号は短くて総当たりできるので、鍵の無いハッシュにはしない。scope は、着金なら本人、売り場の入金の記録なら売り場と本人（afterPayoutScope）。
  */
 export function afterDigester(keyHex: string | undefined): ((kind: 'payout' | 'deposit', scope: string, reference: string) => Promise<string>) | null {
   if (typeof keyHex !== 'string' || !/^[0-9a-f]{64}$/u.test(keyHex)) return null;
@@ -169,6 +169,9 @@ export function afterDigester(keyHex: string | undefined): ((kind: 'payout' | 'd
     return Array.from(new Uint8Array(mac), (b) => b.toString(16).padStart(2, '0')).join('');
   };
 }
+
+/** 売り場の入金の記録の印の範囲。払い出しの番号が人ごとの通し番号の売り場でも、別の本人の番号と混ざらない。 */
+export const afterPayoutScope = (ownerId: string, source: string): string => `${source}\0${ownerId}`;
 
 /**
  * 照合が済んだ着金 1 つを、成果と採点へ渡す形にする（採点の台帳 lib/noah-proposal-scoring.ts の setOutcome の income と、同じ形の金額）。

@@ -187,6 +187,51 @@ void test('同じ売り場の入金の記録を、2 つの受注に付けない�
   assert.deepEqual(last, { order: 'coconala_101', reconciled: false, why: 'payout_used' });
 });
 
+/** 別の本人の「応募を送った記録」を、表に直接 1 行足す（受注の番号は、この記録がある番号だけなので）。 */
+function sentProposal(f, owner, order) {
+  f.sql.prepare(`INSERT INTO noah_hand_calls (id, owner_id, agent_id, run_id, seq, hand, destination, target_key, args_digest, mandate_id, decision, reason, state, created_at, settled_at)
+    VALUES (?, ?, ?, ?, 0, 'earn.proposal.send', ?, ?, ?, NULL, 'run', NULL, 'sent', ?, ?)`).run(f.uuid(), owner, AGENT, f.uuid(), SOURCE, order, '0'.repeat(64), f.time(), f.time());
+}
+let calls = 0;
+const ctxOf = (f, owner = OWNER, now = f.time()) => ({ ownerId: owner, agentId: AGENT, callId: `00000000-0000-4000-8000-0000000c${String(calls += 1).padStart(4, '0')}`, destination: SOURCE, level: 'none', now, today: TODAY });
+const answer = (r) => ({ state: r.state, ...(r.summary.startsWith('{') ? JSON.parse(r.summary) : { text: r.summary }) });
+
+void test('払い出しの番号が人ごとの通し番号の売り場: 別の本人の同じ番号に、じゃまされない。同じ本人の同じ番号は、2 回使えない', async (t) => {
+  // 売り場の口は、本人ごとに別の記録を返す（番号だけが同じ。額は別）。着金の番号も、2 人とも同じ文字。
+  const byOwner = {
+    [OWNER]: { coconala_100: PAYOUT({ reference: 'withdrawal-3' }), coconala_101: PAYOUT({ reference: 'withdrawal-3' }) },
+    [OTHER]: { coconala_100: PAYOUT({ reference: 'withdrawal-3', grossYen: 8000, feeYen: 1760, netYen: 6240 }) },
+  };
+  const desk = { payout: async (owner, order) => byOwner[owner]?.[order] ?? null };
+  const f = await afterFixture(t, { desk, orders: ['coconala_100', 'coconala_101'] });
+  sentProposal(f, OTHER, 'coconala_100');
+  const banks = { [OWNER]: [DEPOSIT()], [OTHER]: [DEPOSIT({ amountYen: 6240 })] };
+  const scopes = [], real = afterDigester(KEY);
+  const exec = createPaymentReadbackExecutor({ store: f.store, desk: () => desk, bank: { deposits: async (owner) => banks[owner] }, digest: (...a) => { scopes.push(a.slice(0, 2)); return real(...a); }, uuid: f.uuid });
+  assert.equal(answer(await exec(ctxOf(f, OWNER), payArgs())).bankYen, 3900);
+  assert.equal(answer(await exec(ctxOf(f, OTHER), payArgs())).bankYen, 6240);
+  const rows = f.payments();
+  assert.equal(rows.length, 2);
+  // 印は、着金も入金の記録も、本人ごとに別の値（範囲に、本人が入っている）。
+  assert.notEqual(rows[0].payout_digest, rows[1].payout_digest);
+  assert.notEqual(rows[0].deposit_digest, rows[1].deposit_digest);
+  for (const owner of [OWNER, OTHER]) {
+    assert.ok(scopes.some(([kind, scope]) => kind === 'deposit' && scope === owner));
+    assert.ok(scopes.some(([kind, scope]) => kind === 'payout' && scope === `${SOURCE}\0${owner}`));
+  }
+  // 前の結果は、本人の分だけを読む（別の本人の、同じ番号の受注の結果は返さない）。
+  assert.equal((await f.store.payment(OWNER, SOURCE, 'coconala_100')).bankYen, 3900);
+  assert.equal((await f.store.payment(OTHER, SOURCE, 'coconala_100')).bankYen, 6240);
+  assert.equal(await f.store.payment('owner-nobody', SOURCE, 'coconala_100'), null);
+  // 同じ本人の、同じ払い出しの番号は、別の受注に付かない。
+  banks[OWNER] = [DEPOSIT(), DEPOSIT({ reference: 'deposit-test-2', postedOn: '2026-12-13' })];
+  assert.equal(answer(await exec(ctxOf(f, OWNER), payArgs('coconala_101'))).why, 'payout_used');
+  // 表の守りだけでも同じ: 別の本人の同じ印は入る。同じ本人の同じ印は入らない（REPLACE でも）。
+  const put = (verb, owner, n) => f.sql.prepare(`${verb} noah_hand_payments (id, owner_id, agent_id, source, order_key, payout_digest, deposit_digest, gross_yen, fee_yen, bank_yen, paid_on, posted_on, call_id, reconciled_at) VALUES (?, ?, ?, ?, ?, ?, ?, 5000, 1100, 3900, '2026-12-10', '2026-12-12', ?, 1)`)
+    .run(f.uuid(), owner, AGENT, SOURCE, `coconala_9${n}`, rows[0].payout_digest, String(n).repeat(64), f.uuid()).changes;
+  assert.deepEqual([put('INSERT INTO', OWNER, 1), put('REPLACE INTO', OWNER, 2), put('INSERT INTO', 'owner-third', 3)], [0, 0, 1]);
+});
+
 void test('照合が済んでいない物は、どこにも「入った」と出ない: 払い出しの前・着金の前・読めない時は、行が 0', async (t) => {
   const desk = sampleDesk();
   const f = await afterFixture(t, { desk, orders: ['coconala_100', 'coconala_101', 'coconala_102', 'coconala_103'] });

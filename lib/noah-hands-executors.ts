@@ -17,7 +17,7 @@ import type { NoahProfile } from './noah-profile-contract.ts';
 import { HAND_DESTINATION, NOAH_HANDS_LIMITS, maxLevel, readableVenue, registrationFieldLevel, type HandLevel, type RegistrationStartArgs, type SourcesReadArgs } from './noah-hands.ts';
 import { NOAH_VENUES, sha256, type DeliverySubmitArgs, type NoahVenue, type PaymentReadbackArgs, type ReplySendArgs } from './noah-hands.ts';
 import {
-  AFTER_KIND_OP, AFTER_TEXT, NOAH_AFTER_LIMITS, afterDeskSends, afterSendWay, afterVenueStamp, reconcilePayment, replyOutOfScope, validDeposit, validPayout,
+  AFTER_KIND_OP, AFTER_TEXT, NOAH_AFTER_LIMITS, afterDeskSends, afterPayoutScope, afterSendWay, afterVenueStamp, reconcilePayment, replyOutOfScope, validDeposit, validPayout,
   type AfterBank, type AfterDesk, type AfterJev, type AfterKind, type AfterWay, type AfterWhy, type BankDeposit, type VenuePayout,
 } from './noah-hands-after.ts';
 import type { AfterPayment, NoahHandsAfterStore } from './noah-hands-after-store.ts';
@@ -162,7 +162,7 @@ const jstDay = (ms: number) => new Date(ms + 9 * 3_600_000).toISOString().slice(
  */
 export function createPaymentReadbackExecutor(deps: AfterHandDeps & {
   bank: AfterBank | null;
-  /** 番号の印（サーバーの鍵の HMAC-SHA256）。scope は、着金なら本人、売り場の入金の記録なら売り場。 */
+  /** 番号の印（サーバーの鍵の HMAC-SHA256）。scope は、着金なら本人、売り場の入金の記録なら売り場と本人。 */
   digest: ((kind: 'payout' | 'deposit', scope: string, reference: string) => Promise<string>) | null;
   uuid?: () => string;
 }): HandExecutor | undefined {
@@ -191,7 +191,7 @@ export function createPaymentReadbackExecutor(deps: AfterHandDeps & {
       if (!Array.isArray(list)) return { state: 'failed', summary: AFTER_TEXT.readFailed };
       deposits = list.flatMap((item) => { const deposit = validDeposit(item, day); return deposit ? [deposit] : []; });
     } catch { return { state: 'failed', summary: AFTER_TEXT.readFailed }; }
-    const payoutDigest = await digest('payout', args.source, payout.reference);
+    const payoutDigest = await digest('payout', afterPayoutScope(ctx.ownerId, args.source), payout.reference);
     const digests = await Promise.all(deposits.map((d) => digest('deposit', ctx.ownerId, d.reference)));
     const used = await deps.store.used(ctx.ownerId, args.source, { deposits: digests, payout: payoutDigest });
     // 付けない時も、同時に来た同じ受注が先に照合を済ませていれば、その結果を返す（同じ受注の答えを、2 つに割らない）。

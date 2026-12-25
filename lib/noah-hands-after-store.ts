@@ -1,7 +1,7 @@
 /**
  * 受注の後の手の保存（W-noah-job-fetch-3）。表は drizzle/0104_noah_hand_after.sql。
  * 表がまだ無い時（本番で移行を当てる前）は、読む関数は「空」を返し、書く関数は NoahHandsUnavailable（503 setup-required）を投げる。
- * 2 回出さない守りは、表の一意の索引でする（返信と納品は、本人・種類・売り場・受注・番号。着金は、本人と着金・本人と受注・売り場と入金の記録）。
+ * 2 回出さない守りは、表の一意の索引でする（返信と納品は、本人・種類・売り場・受注・番号。着金は、本人と着金・本人と受注・本人と売り場と入金の記録）。
  * 置くのは、文の暗号と、番号の HMAC だけ。相手の文・返信の文・納品物・生の番号を、暗号でない形で置かない。
  */
 import { NOAH_AFTER_LIMITS as L, AFTER_KIND_HAND, type AfterItemState, type AfterKind, type AfterWay, type AfterWhy } from './noah-hands-after.ts';
@@ -141,7 +141,7 @@ export function createNoahHandsAfterStore(deps: { db: D1Database | null | undefi
       const d = readDb(); if (!d) return null;
       return read(async () => { const r = await d.prepare(`SELECT ${PAYMENT} FROM noah_hand_payments WHERE owner_id = ? AND source = ? AND order_key = ?`).bind(ownerId, source, order).first<Row>(); return r ? paymentOf(r) : null; }, null);
     },
-    /** もう別の受注に付いた着金の印（本人の分）と、もう使った売り場の入金の記録の印。 */
+    /** もう別の受注に付いた着金の印と、もう使った売り場の入金の記録の印。どちらも、その本人の分だけを見る。 */
     async used(ownerId: string, source: string, input: { deposits: readonly string[]; payout: string }): Promise<{ deposits: Set<string>; payout: boolean }> {
       const d = readDb(); const none = { deposits: new Set<string>(), payout: false };
       if (!d) return none;
@@ -150,7 +150,7 @@ export function createNoahHandsAfterStore(deps: { db: D1Database | null | undefi
         for (const digest of input.deposits.slice(0, 200)) {
           if (await d.prepare('SELECT 1 AS found FROM noah_hand_payments WHERE owner_id = ? AND deposit_digest = ? LIMIT 1').bind(ownerId, digest).first()) taken.add(digest);
         }
-        return { deposits: taken, payout: !!await d.prepare('SELECT 1 AS found FROM noah_hand_payments WHERE source = ? AND payout_digest = ? LIMIT 1').bind(source, input.payout).first() };
+        return { deposits: taken, payout: !!await d.prepare('SELECT 1 AS found FROM noah_hand_payments WHERE owner_id = ? AND source = ? AND payout_digest = ? LIMIT 1').bind(ownerId, source, input.payout).first() };
       }, none);
     },
     /** 照合が済んだ着金を 1 つ足す。受注・着金・売り場の記録のどれかが、もう在れば足さない（false）。 */
