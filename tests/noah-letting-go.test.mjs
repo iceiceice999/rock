@@ -91,7 +91,7 @@ void test('walking skips app bundles, hidden folders and the candidate folder; c
 void test('one look: the unjoined circle pamphlet is 手放す, the tax paper is 守る even when the model says discard', async (t) => {
   const { docs, state } = await fixture(t);
   const model = fakeModel();
-  const profile = { doingNow: ['iOS アプリ開発', 'avokado の事業'], livePlans: ['東大文学部の学士入学'], finished: ['慶應の修士（2026年3月修了）'] };
+  const profile = { doingNow: ['Web デザインの仕事', '陶芸教室に通っている'], livePlans: ['来年の春の引っ越し'], finished: ['ピアノの習い事'] };
   const report = await lookOver({ roots: [docs], client: model.client, profile, dir: state, now: NOW, platform: 'linux' });
   const pamphlet = byName(report, 'tennis.docx');
   assert.equal(pamphlet.category, CATEGORIES.letGo);
@@ -124,7 +124,7 @@ void test('one look: the unjoined circle pamphlet is 手放す, the tax paper is
   assert.ok(model.seen.every((text) => !text.includes(docs)));
   assert.ok(model.seen.some((text) => text.includes('university/circles/tennis.docx')));
   // The card reaches the model.
-  assert.ok(model.seen[0].includes('東大文学部の学士入学'));
+  assert.ok(model.seen[0].includes('来年の春の引っ越し'));
   // The saved report is the one a move is checked against.
   assert.equal((await loadReport(report.reportId, { dir: state })).reportId, report.reportId);
   assert.equal((await stat(join(state, 'reports', `${report.reportId}.json`))).mode & 0o777, 0o600);
@@ -242,10 +242,10 @@ void test('the model: only on this machine, never a cloud model, and the prompt 
   assert.equal((await modelClient('ollama:qwen2.5:7b-instruct', { env: {}, fetchImpl: fakeOllama({ installed: ['qwen2.5:7b-instruct'] }).fetchImpl })).local, true);
   assert.equal(parseReply('nope'), null);
   assert.deepEqual(parseReply('答え: {"q1":"no","q2":"not-taken","q3":"no","q4":"yes","q5":"no","q6":"yes","q8":"discard","reason":"r","question":""}').answers.q2, 'not-taken');
-  const [system, user] = buildMessages({ rel: 'a/b.pdf', size: 1, modifiedAt: NOW.toISOString(), excerpt: { text: 'x', method: 'head' } }, { doingNow: ['事業'] }, '2026-12-13');
+  const [system, user] = buildMessages({ rel: 'a/b.pdf', size: 1, modifiedAt: NOW.toISOString(), excerpt: { text: 'x', method: 'head' } }, { doingNow: ['陶芸教室'] }, '2026-12-13');
   for (const key of ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q8']) assert.ok(system.content.includes(`${key}:`), key);
   assert.ok(!system.content.includes('q7:'), 'q7 is asked only to the person');
-  assert.match(user.content, /今している事: 事業/);
+  assert.match(user.content, /今している事: 陶芸教室/);
 });
 
 void test('folders: only inside home or an external drive, never home itself or the whole disk', () => {
@@ -321,9 +321,9 @@ void test('Noah reaches the agent through the PC connector, and every call needs
   const unapproved = await request(`/servers/${LOCAL_SERVER_ID}/execute`, { name: TOOL_NAMES.move, arguments: { reportId: 'a'.repeat(24), itemIds: ['x'] }, confirmed: true });
   assert.equal(unapproved.status, 403);
 
-  const saved = await call(TOOL_NAMES.profile, { card: { doingNow: ['avokado'], finished: ['大学のサークル選び'] } });
+  const saved = await call(TOOL_NAMES.profile, { card: { doingNow: ['Web デザインの仕事'], finished: ['ピアノの習い事'] } });
   assert.equal(saved.status, 'saved');
-  assert.deepEqual(saved.profile.finished, ['大学のサークル選び']);
+  assert.deepEqual(saved.profile.finished, ['ピアノの習い事']);
   const refused = await call(TOOL_NAMES.scan, { folders: ['/etc'] });
   assert.equal(refused.status, 'folder-not-allowed');
   const places = await call(TOOL_NAMES.places, {});

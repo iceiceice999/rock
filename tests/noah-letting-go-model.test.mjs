@@ -90,8 +90,8 @@ void test('the user text: the card, then the person\'s examples, then the file w
     { what: 'ピアノ教室のパンフレット', decision: 'let-go', note: 'ピアノはやめた' },
     { what: '卒業制作の写真', decision: 'keep', note: '' },
   ];
-  await lookOver({ roots: [docs], client: model.client, profile: { doingNow: ['事業'] }, decisions, dir: state, now: NOW, platform: 'linux' });
-  const thesis = model.seen.find((text) => text.includes('私の修士論文'));
+  await lookOver({ roots: [docs], client: model.client, profile: { doingNow: ['陶芸教室'] }, decisions, dir: state, now: NOW, platform: 'linux' });
+  const thesis = model.seen.find((text) => text.includes('私の卒業論文'));
   assert.ok(thesis.indexOf('今のわたし:') < thesis.indexOf('本人が前に決めた例:'));
   assert.ok(thesis.indexOf('本人が前に決めた例:') < thesis.indexOf('ファイル:'));
   assert.ok(thesis.includes('「ピアノ教室のパンフレット」→ 手放す（ピアノはやめた）'));

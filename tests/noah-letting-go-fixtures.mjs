@@ -70,7 +70,7 @@ export function fakeModel() {
         const text = messages.filter((m) => m.role === 'user').map((m) => m.content).join('\n');
         seen.push(text);
         if (text.includes('テニスの集まり')) return JSON.stringify({ what: 'テニスの集まりの案内', evidence: 'テニスの集まり 新入生歓迎', q1: 'no', q2: 'not-taken', q3: 'no', q4: 'yes', q5: 'no', q6: 'yes', q8: 'discard', question: '' });
-        if (text.includes('私の修士論文')) return JSON.stringify({ what: '修士論文のメモ', evidence: '本人が書いた修士論文', q1: 'yes', q2: 'lived', q3: 'no', q4: 'no', q5: 'no', q6: 'no', q8: 'keep', question: '' });
+        if (text.includes('私の卒業論文')) return JSON.stringify({ what: '卒業論文のメモ', evidence: '本人が書いた卒業論文', q1: 'yes', q2: 'lived', q3: 'no', q4: 'no', q5: 'no', q6: 'no', q8: 'keep', question: '' });
         if (text.includes('税理士')) return JSON.stringify({ q1: 'no', q2: 'neither', q3: 'no', q4: 'yes', q5: 'no', q6: 'yes', q8: 'discard', reason: 'いらない', question: '' });
         if (text.includes('ピアノ教室')) return JSON.stringify({ q1: 'unknown', q2: 'unknown', q3: 'unknown', q4: 'unknown', q5: 'no', q6: 'no', q8: 'unknown', reason: '', question: 'ピアノは今も続けていますか。' });
         return 'すみません、JSON ではありません';
@@ -118,7 +118,7 @@ export async function fixture(t) {
   await mkdir(join(docs, 'Downloads'), { recursive: true });
   await mkdir(join(docs, 'tax'), { recursive: true });
   await writeFile(join(docs, 'university', 'circles', 'tennis.docx'), docx('テニスの集まり 新入生歓迎の案内 説明会 2019年4月5日 メンバー募集'));
-  await writeFile(join(docs, 'research', 'thesis-notes.md'), '# 私の修士論文のメモ\nキャビテーションの泡の数値計算');
+  await writeFile(join(docs, 'research', 'thesis-notes.md'), '# 私の卒業論文のメモ\n陶器の釉薬の色の比べ');
   await writeFile(join(docs, 'tax', '2023.txt'), '確定申告 2023年 控え 税理士へ送った物');
   await writeFile(join(docs, 'Downloads', 'Zoom.dmg'), 'installer bytes');
   await writeFile(join(docs, 'piano.txt'), 'ピアノ教室の月謝の表');

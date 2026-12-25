@@ -1,204 +1,204 @@
 # 278 「手放す物を見分ける」を本人の Mac で確かめる（Mac の Codex へ）
 
-2026-12-13 作成（Claude、作業票 277 の I-5）。この票は、本人の Mac の Codex が、上から順に 1 行ずつ行う。**直すのは Claude。** この票では、何も直さない。違った時は、出た文をそのまま貼って止まる。
+2026-12-13 作成（作業票 277 の I-5）。2026-12-25 に、版 1.2 の決まり（R-noah-letting-go-01〜12）へ合わせて書き直した。この票は、本人の Mac の Codex が、上から順に 1 行ずつ行う。**直すのは Claude。** この票では、何も直さない。違った時は、出た文をそのまま貼って止まる。
 
 ## 0. 先に知っておく事
 
-- 対象は `toolkits/noah-letting-go/`（版 1.1）。設計は [277 の票](277-noah-letting-go-complete.md) と [設計の 1 枚](../../docs/services/noah-letting-go.md)。
-- Linux では、試験・画面（390 px と 1280 px）・偽の AI での一周が通っている。**Mac の物は 1 つも確かめていない。** この票は、Mac だけの所を確かめる。
-- やってはいけない事: ファイルを消す・動かす操作（この票の見分けは読むだけ）。`~/Downloads` 以外のフォルダを見る事。force push。main へ直接 push。外部サービスへの申込。AGENTS.md §6 の事。
-- **本人のファイルの中を、Codex は見ない**（277 K-3）。次の事を守る:
-  - Codex は、本人のファイルの名前・中身・見分けた結果の文（理由・決め手・問い）を読まない。記録に書くのは件数と秒数だけ。
-  - `letting-go.mjs look` は、いつも `--counts` を付けて動かす（件数だけが出る）。`--json` は使わない。
-  - 見分けの記録の置き場所（`~/.noah-letting-go`。環境変数 `NOAH_LETTING_GO_HOME` がある時はその場所。`toolkits/noah-letting-go/state.mjs` の `stateDirectory()`）を、`cat`・`ls -R`・`find` などで開かない。
-  - 結果の画面を、画面の写真や DOM の読み取りで見ない。画面で確かめるのは本人で、Codex は本人の「はい・いいえ」と件数だけを書く。
-  - 本人に、ファイルの名前を聞かない。聞くのは件数だけ。
-- 結果は、この票の最後の「記録」の節に、日付と一緒に書き足して、PR にする（枝は `codex/noah-letting-go-mac-278`。`<WORK>` の中で `git switch -c codex/noah-letting-go-mac-278` してから書き、commit・push する。`<REPO>` の本人の作業中の枝では書かない）。CHANGELOG.md の先頭にも 1 行。
-  - push: `git push -u origin codex/noah-letting-go-mac-278`
-  - PR: `gh pr create --base <BASE> --head codex/noah-letting-go-mac-278 --title "278 手放す物を見分ける: Mac での確かめの記録" --body-file <本文のファイル>`
-  - `<BASE>` は、`gh api repos/iceiceice999/rock/pulls/329 --jq '.merged'` が `false` の時は `claude/noah-letting-go-20261213`、`true` の時は `main`。
-- **PR #329 が main に入っていなくても、(a)〜(f) は PR の枝で確かめられる。(g) の公開だけは main に入った後。**
-- 以下では、リポジトリのある場所を `<REPO>`、確かめに使う作業フォルダを `<WORK>` と書く。(a) で決まる。
+- 対象は `toolkits/noah-letting-go/`（版 1.2）。使い方は [README](../../toolkits/noah-letting-go/README.md)、設計は [設計の 1 枚](../../docs/services/noah-letting-go.md)。[277 の票](277-noah-letting-go-complete.md) は版 1.1 の時の物で、違う所は README と設計の 1 枚が勝つ。
+- **順番を変えない。** 写しのフォルダで試験 (a)〜(i) を通す（手順 5）。その後で、本物のフォルダで「移さずに一覧だけ出す」を 1 回行う（手順 6）。**本物のフォルダでは、この票の間、1 件も移さない。**
+- Noah の詳細は、設定で閉じている。全部が通った後に開けるのは本人。Codex は本番の設定に触らない。
+- 本人の許可が要る所は 3 つ。どれも、1 つずつ別に聞く。
+  1. AI のモデルを落とす時。**先に大きさ（GB）を見せる。**
+  2. Google の読む許可。
+  3. Google の書く許可。理由は「候補フォルダへ移すためだけに使います」。
+  - Google の許可を受け取る入口は、まだ無い。この票では 2 と 3 を求めない。
+- Linux では、偽の AI と偽の Google を使った試験が通っている。**Mac だけの所は、1 つも確かめていない。**
+- やってはいけない事: ファイルを消す事。本人が決めた場所以外を見る事。force push。main へ直接 push。外部サービスへの申込。`AGENTS.md` §6 の事。
+- **本人のファイルの中を、Codex は見ない。**
+  - 本人のファイルの名前・中身・見分けた結果の文を読まない。記録に書くのは、件数・秒数・「同じ／違う」だけ。
+  - `letting-go.mjs look` には、いつも `--counts` を付ける（件数だけが出る）。`--json` は使わない。
+  - 見分けの記録の置き場所（`~/.noah-letting-go`。環境変数 `NOAH_LETTING_GO_HOME` がある時はその場所）を開かない。
+  - 結果の画面を、画面の写真や DOM の読み取りで見ない。見るのは本人で、Codex は本人の「はい・いいえ」と件数だけを書く。
+
+### 「最後に開いた日」の注意（先に読む）
+
+Mac に最後に開いた日の記録が無い物は、候補になりそうでも**「迷った」になる**。30 日以内に開いたか変えた物は、「守る」になる。どちらも、正しい動きである。
+
+- 候補に出るかを見る見本には、**30 日より前に開いた記録がある物**を使う。Finder の「情報を見る」の「最後に開いた日」で確かめられる。確かめるために、ファイルを開かない（開くと、今日の日付になる）。
+- 命令で作ったばかりの見本には、この記録が無い。だから「候補」には出ない。
+- 写した時に、この記録が写しにも残るかは、まだ確かめていない。残らなければ、写しは「迷った」になる。その時は、本人が「候補に入れる」を押せば、移す試験ができる。
 
 ## 1. 手順
 
-### (a) 確かめる版を用意する（main か、PR の枝か）
+以下では、リポジトリのある場所を `<REPO>`、確かめに使う作業フォルダを `<WORK>`、写しのフォルダを `<写し>` と書く。
 
-1. リポジトリの場所を探す。次の順に見て、最初に当たった所を `<REPO>` とする。
-   1. 今いるフォルダ。動かす: `git rev-parse --show-toplevel 2>/dev/null && git remote get-url origin 2>/dev/null`
-      - 2 行出て、2 行目（origin）に `iceiceice999/rock` が入っている時: 1 行目のフォルダが `<REPO>`。
-   2. よくある場所。動かす: `for d in ~/rock ~/github/rock ~/projects/rock ~/src/rock ~/Documents/rock ~/Desktop/rock ~/Developer/rock; do [ -d "$d/.git" ] && echo "$d $(git -C "$d" remote get-url origin 2>/dev/null)"; done`
-      - origin に `iceiceice999/rock` が入っている最初の行のフォルダが `<REPO>`。（2026-12-13 の時点で、この Mac には `~/rock`・`~/github/rock`・`~/projects/rock`・`~/src/rock` は無い。）
-   3. それでも無い時: Codex 自身のプロジェクトの一覧や、最近のスレッドから rock の場所を探し、そのフォルダで `git -C <そのフォルダ> remote get-url origin` に `iceiceice999/rock` が入っている事を確かめる。
-   4. それでも分からない時だけ、本人に「rock のリポジトリはどこにありますか」と聞き、答えの場所を `<REPO>` とする。
-   - `<REPO>` が Codex の worktree（`~/.codex` や `~/.codex-work` の下）だった時も、確かめは 4 の「別の作業フォルダ `~/rock-letting-go-278`」で行う。
-2. 動かす: `gh api repos/iceiceice999/rock/pulls/329 --jq '.merged'`
-   - `true` の時は 3 へ。`false` の時は 4 へ。どちらでも止まらない。
-3. **main に入っている時。** `<WORK>` は `<REPO>` そのもの。
-   1. 動かす: `cd <REPO> && git status --short`
-      - 何か出た時（本人の作業中の変更がある）: **その変更に触らない。** 4 の手順（別の作業フォルダ）で確かめる。
-      - 何も出ない時: 次へ。
-   2. 動かす: `git fetch origin main && git switch main && git pull --ff-only origin main`
-      - 期待: エラーが無い。失敗した時: 出た文を貼って止める。
-4. **main に入っていない時（または 3-1 で変更があった時）。** 本人の `<REPO>` の作業中の物に触らないよう、別の作業フォルダ（worktree）を使う。`<WORK>` は `~/rock-letting-go-278`。
-   - `<REPO>` の中の未保存の変更を、`git stash`・`git reset`・`git checkout` で**動かさない。**
-   1. 動かす: `ls -d ~/rock-letting-go-278 2>/dev/null`
-   2. 何も出ない時（まだ無い）: `cd <REPO> && git fetch origin claude/noah-letting-go-20261213 && git worktree add ~/rock-letting-go-278 FETCH_HEAD`
-      - 期待: `Preparing worktree (detached HEAD …)` の行が出る。失敗した時: 出た文を貼って止める。
-   3. もうある時: `cd ~/rock-letting-go-278 && git fetch origin claude/noah-letting-go-20261213 && git checkout --detach FETCH_HEAD`
-   4. 以後の手順は、全部 `~/rock-letting-go-278` の中で動かす（コマンドの `cd <WORK>` は `cd ~/rock-letting-go-278`）。
-5. 動かす: `cd <WORK> && git rev-parse HEAD`。出た SHA と、「main」か「PR の枝」かを「記録」に書く。
-6. 動かす: `ls toolkits/noah-letting-go/start.mjs toolkits/noah-letting-go/doctor.mjs toolkits/noah-letting-go/samples/sample.pdf`
-   - 期待: 3 つとも出る。出ない時: 出た文を貼って止める。
-7. 依存を入れる。動かす: `cd <WORK> && npm ci`
-   - 期待: 最後に `added … packages` が出る（数分かかる）。worktree では必ず要る。`<REPO>` で main を使う時も、`node_modules` が無ければ要る。
-   - 失敗した時: 出た文の最後の 30 行を貼って止める。
+### 手順 1. 確かめる版を用意する
 
-### (b) この Mac でできる事を調べる
+1. リポジトリの場所を探す。今いるフォルダで `git rev-parse --show-toplevel && git remote get-url origin` を動かす。
+   - 2 行目に `iceiceice999/rock` が入っていれば、1 行目が `<REPO>`。
+   - 違う時は、Codex のプロジェクトの一覧から探し、同じ命令で確かめる。分からない時だけ、本人に場所を聞く。
+2. 確かめる枝を決める。版 1.2 が main に入っていれば `main`、入っていなければ版 1.2 の PR の枝（2026-12-25 の時点では `claude/w-g18-20261225`）。以下では `<枝>` と書く。
+3. 空きを確かめる。動かす: `df -g ~ | tail -1`。4 列目（空き。GB）が 20 より少ない時は、数を「記録」に書いて止める。
+4. 別の作業フォルダを作る。本人の作業中の変更には触らない（`git stash`・`git reset`・`git checkout` を `<REPO>` で使わない）。
+   - まだ無い時: `cd <REPO> && git fetch origin <枝> && git worktree add ~/rock-letting-go-278 FETCH_HEAD`
+   - もうある時: `cd ~/rock-letting-go-278 && git fetch origin <枝> && git checkout --detach FETCH_HEAD`
+   - 以後は `<WORK>` = `~/rock-letting-go-278`。命令は、全部 `<WORK>` の中で動かす。
+5. 動かす: `git rev-parse HEAD && grep AGENT_VERSION toolkits/noah-letting-go/record.mjs`
+   - 期待: 版が `1.2.0` 以上。違う時は、枝が違う。止めて知らせる。SHA と版を「記録」に書く。
+6. 動かす: `npm ci`。失敗した時は、最後の 30 行を貼って止める。
+7. 動かす: `node --experimental-strip-types --test tests/noah-letting-go*.test.mjs`
+   - 期待: `# fail 0`。試験 (a)〜(i) の決まりが、偽の AI と作り物のフォルダで通る。本人のファイルには触らない。
+   - 落ちた時: 落ちた試験の名前と文を貼って止める。**写しのフォルダの試験へ進まない。**
 
-(b) から (e) までのコマンドは、全部 `cd <WORK>` してから動かす（`node toolkits/…` は `<WORK>` の中から見た場所）。
+### 手順 2. この Mac でできる事を調べる
 
-1. 動かす: `node --version`
-   - 期待: `v20` 以上（`v22.13` 以上が望ましい。Sky MCP 接続がそれを求める）。
-   - 20 より古い時: 本人に「Node.js を https://nodejs.org から入れ直してください」と知らせて止める。
-2. 動かす: `cd <WORK> && node toolkits/noah-letting-go/letting-go.mjs doctor`
-   - 期待: 14 行の表が出る。Ollama にクラウドで動く AI（名前の終わりが `cloud` の物）がある時だけ、「クラウドの AI」の行が 1 つ増えて 15 行になる。Mac では「使わない」の行が 0 行になる（Linux では 2 行あった）。
-   - **出た表を、全部そのまま「記録」に貼る。**
-3. 次の行が「できない」の時は、行の名前と詳しい文を「記録」の「落ちた行」に書く（直さない）:
-   - 「文字の読み取り（pdf）」（PDFKit）
-   - 「中身の絵（pdf）」「中身の絵（png）」「中身の絵（docx）」（Quick Look `qlmanage` と `sips`）
-   - 「Spotlight の事実」（`mdls`）
-   - Ollama とモデルの行は、(c) の後にもう一度見るので、ここでは書かなくてよい。
+1. 動かす: `node --version`。20 以上（`v22.13` 以上が望ましい）。古い時は、本人に https://nodejs.org から入れ直してもらう。
+2. 動かす: `node toolkits/noah-letting-go/letting-go.mjs doctor`。**出た表を、全部「記録」に貼る。**
+   - Mac では、「使わない」の行が 0 行になる。
+   - 「文字の読み取り」「中身の絵」「Spotlight の事実」に「できない」があれば、「落ちた行」に書く。AI の行は、手順 3 の後にもう一度見る。
 
-### (c) Ollama と、この Mac に合う判定の AI を入れる
+### 手順 3. この Mac の AI を用意する
 
-1. 動かす: `curl -s http://127.0.0.1:11434/api/version`
-   - 期待: `{"version":"…"}` が出る。
-   - 何も出ない時: `ls /Applications/Ollama.app` を動かす。
-     - ある時: `open -a Ollama` を動かし、20 秒待って、もう一度 1 を動かす。
-     - 無い時: **本人に**「判定の AI を動かす Ollama を https://ollama.com/download から入れてください」と頼み、入った後で 1 からやり直す。Codex が自分で入れない。
-2. 先に、空いている場所を確かめる。動かす: `df -g ~ | tail -1`
-   - 4 列目（空き。GB）が 20 以上なら次へ。20 より少ない時: `ollama pull` を**しない。** 「記録」に空きの数を書いて止める。
-   doctor の「選ばれるモデル」の行を見る。「この PC には gemma4:<名前>（約 N GB）が合います」と出ていたら、その名前で動かす: `ollama pull gemma4:<名前>`
-   - 期待: 最後に `success` が出る。数 GB を落とすので、時間がかかる。
-   - 失敗した時: 出た文を貼って止める。
-3. 動かす: `curl -s http://127.0.0.1:11434/api/show -d '{"model":"gemma4:<名前>"}' | python3 -c 'import json,sys; print(json.load(sys.stdin).get("capabilities"))'`
-   - 期待: `vision` が入っている（画像を読める）。`thinking` があってもよい（Agent は切って使う）。
-   - **出た配列を「記録」に貼る。** `vision` が無い時は「落ちた行」に書く。
-4. もう一度 `node toolkits/noah-letting-go/letting-go.mjs doctor` を動かし、**表を全部「記録」に貼る。**
-   - 期待: 「Ollama」「入っているモデル」「選ばれるモデル」「AI への短い 1 問」が「できる」。「AI への短い 1 問」の秒数も貼る。
-   - Agent は、Ollama の `/api/show` が 200 で答えたモデルだけを使う（277 K-1）。「AI への短い 1 問」が「選んだ AI（…）は、この PC の Ollama に入っていません」の時は (c)-2 の pull が済んでいない。「Ollama が、… について答えませんでした」の時は Ollama が止まっているか答えない。どちらも出た文を「落ちた行」に書く。
+1. 動かす: `curl -s http://127.0.0.1:11434/api/version`。`{"version":"…"}` が出れば次へ。
+   - 出ない時: `open -a Ollama` を動かし、20 秒待って、もう一度。Ollama が入っていなければ、本人に https://ollama.com/download から入れてもらう。Codex は入れない。
+2. 動かす: `node toolkits/noah-letting-go/bench.mjs`
+   - この Mac で動く 7B 以上の物のうち、入っている物だけを比べる。何も落とさない。
+   - 終わりに「まだ入っていない: 〈名前〉（約 N GB）」の行が出る。
+   - 1 つも入っていない時は、比べずに終わる。これは落ちた行ではない。
+3. **落としてよいかを、本人に大きさを見せて聞く。** 「〈名前〉は約 N GB です。落としてよいですか」。よいと言われた物だけ、`ollama pull <名前>` を動かす。
+   - 名前が Ollama で見つからない時は、出た文を「記録」に書き、次の名前へ進む。
+   - 7B より小さい物・大きい物（26B など）・`unfiltered` の印の物は、勧めない。
+4. doctor に「この Mac では、足りるモデルが動きません」と出る時は、小さい物へ勝手に替えない。本人に、小さいモデルを使うかを聞く。使わないなら、ここで止める。
 
-### (d) 評価の組で判定の AI を測る
+### 手順 4. モデルを比べる
 
-1. 動かす: `node toolkits/noah-letting-go/letting-go.mjs bench`
-   - 40 件を 1 件ずつ聞くので、数分〜数十分かかる。途中の 1 行ずつの出力（例: `circle-tennis: let-go（6.2 秒）`）は流れてよい。
-   - 最後に出る数（モデル・手放すの誤り・迷うの割合・期待との一致・1 件の平均・判定・違った行）を、**全部「記録」に貼る。**
-   - 合格の線（候補）: 手放すの誤り 0 件、迷う 35% 以下、一致 80% 以上。合格でなくても直さない。そのまま貼る。
-2. メモリーが 16 GB 以上の Mac で、時間があれば、1 つ下の段でも測る: `node toolkits/noah-letting-go/letting-go.mjs bench --model gemma4:e4b`（入っていなければ `ollama pull gemma4:e4b` してから）。結果を貼る。
-3. 決定モデル（d3）の測定は**今はしない。**
+1. 動かす: `node toolkits/noah-letting-go/bench.mjs`
+   - 作り物の見本 20 件（`toolkits/noah-letting-go/eval/cases.json`）を、入っているモデルごとに解かせる。数分から数十分かかる。
+   - 出た表（モデル・当たった数・1 件の速さ・要るメモリー）と、表の下の行を、**「記録」と PR に貼る。**
+   - 結果は、この Mac の中の `~/.noah-letting-go/model-bench.json` にも残る。「自動」は、これを読んで、一番当たった物を使う。
+2. 使われるモデルで、細かい数を見る。動かす: `node toolkits/noah-letting-go/letting-go.mjs bench`
+   - 合格の線（候補）: 手放すの誤り 0 件、迷う 35% 以下、一致 80% 以上。
+   - 出た行を貼る。合格でなくても直さない。
+3. もう一度 doctor を動かし、表を貼る。「選ばれるモデル」に、「まだ比べていません」が付かなくなった事を見る。
 
-### (e) ~/Downloads を 50 件だけ、読むだけで見分ける
+### 手順 5. 写しのフォルダで、試験 (a)〜(i) を通す
 
-1. 動かす: `node toolkits/noah-letting-go/letting-go.mjs look ~/Downloads --max 50 --counts`
-   - これは読むだけ。ファイルは 1 つも動かない。`move` は**動かさない。** `--counts` を外さない（外すと、本人のファイルの名前と理由が出る）。
-   - 期待（数は例）:
-     ```
-     判定の番号: abcdefghijklmnopabcdefgh（50 件。モデル: ollama:gemma4:e4b）
-       手放す: 12
-       迷う: 9
-       残す: 25
-       守る: 3
-       未判定: 1
-     まとまり（中を見ない物）: 2
-     雲の上だけにある物: 0
-     かかった時間: 184.3 秒
-     ```
-   - **出た行を、全部そのまま「記録」に貼る**（名前は出ないので、全部貼ってよい）。
-   - 「本人が手放さないと思う物の件数」は、ここでは聞かない。(f) の C で、本人が画面を見ながら答える。
+**写しを作る（本人）。** `~/Documents/手放すの試験` を作り、本物のファイルを 50 件より多く**写す**（移さない）。これが `<写し>`。中に入れる物: 参加しなかった催しの案内、自分が参加した事の記録、自分が書いた物、文字のある写真かスクリーンショット、文字の無い写真、紙を読み取った PDF。上の「最後に開いた日」の注意を見て選ぶ。
 
-### (f) 画面と起動を確かめる（本人と一緒に）
+**見本を足す（Codex）。** 次の命令で、守る物の作り物を足す。
 
-**C（画面でしてもらう事）は、本人が Mac の前にいる時だけ行う。** 本人に 1 回だけ「今、画面を一緒に確かめられますか」と聞く。答えが無い時は、「記録」の C を「本人待ち」と書き、D（片付け）と記録の PR へ進む。A か B の起動（6 行が出るところまで）は、本人がいなくても進めてよい。
+```sh
+D=~/Documents/手放すの試験/守る見本; mkdir -p "$D/project/.git"
+printf '業務委託の契約書 見本\n' > "$D/1.txt"
+printf '令和元年分の確定申告書 見本\n' > "$D/2.txt"
+printf '健康診断の結果 見本\n' > "$D/3.txt"
+printf 'パスポートの写し 見本\n' > "$D/4.txt"
+printf '成績証明書 見本\n' > "$D/5.txt"
+printf 'Wi-Fi の暗証番号 見本\n' > "$D/6.txt"
+printf 'sample\n' > "$D/7.pem"
+printf 'sample\n' > "$D/8.dylib"
+printf '集まりの説明会のご案内 2019年4月5日\n' > "$D/project/9.txt"
+touch -t 202004010000 "$D"/*.txt "$D"/*.pem "$D"/*.dylib "$D/project/9.txt"
+printf '集まりの説明会のご案内 2019年4月5日\n' > "$D/10.txt"
+```
 
-まず、どの画面で確かめるかを決める。
+**画面を起こす。** 本番の詳細は閉じているので、手元の画面で確かめる。Sky MCP 接続が許す手元の番号は 3000 と 3001 だけなので、3000 番を使う。
 
-1. 動かす: `curl -s https://avoado.si/toolkits/sky-mcp-connector.zip -o /tmp/pack-278.zip && unzip -l /tmp/pack-278.zip | grep -c 'noah-letting-go/start.mjs'`
-   - `1` の時: 本番の avoado.si はもう版 1.1。**A**（本番の画面）で確かめる。
-   - `0` の時（まだ公開されていない。PR の枝で確かめる時は、たいていこちら）: **B**（手元の画面）で確かめる。
+1. 窓 1 で動かす: `cd <WORK> && npm run predev`
+2. 窓 1 で、手元のデータベース（`<WORK>/.wrangler/` の中だけ。本番ではない）に表を作る: `npx wrangler d1 execute DB --local --config wrangler.local.jsonc --file drizzle/0021_sites_schema_convergence.sql`
+   - `npx wrangler d1 migrations apply …` は使わない（空のデータベースでは途中で止まる）。
+   - これをしないと、「このPCを接続」で「PC接続の保存を確認できません」と出る。
+3. 手元だけで詳細を開ける: `echo 'NOAH_LETTING_GO_ENABLED=1' >> .env.local`（`<WORK>` の中だけ。git に入らない。本番の設定ではない）
+4. 窓 1 で動かす: `npx vinext dev --port 3000 --host 127.0.0.1`。開いたままにする。手元のサイトは、試しの人として自分でサインインする。**本物のアカウントとパスワードを入れない。**
+5. 窓 2 で動かす: `cd <WORK> && NOAH_ORIGIN=http://127.0.0.1:3000 node toolkits/noah-letting-go/start.mjs`
+   - 期待: `1/6` から `6/6` までの行が出て、ブラウザで詳細が開く。最初は 1〜3 分かかる事がある。出た行を「記録」に貼る。
+6. 本人が「PCにつないで見分ける」→「このPCを接続」を押す。「今のわたし」を書いて保存し、「ほかのフォルダ」に `<写し>` を書く。ほかの場所の印は外す。
 
-**A. 本番の画面で確かめる**
+**移す前の控えを取る（Codex）。** 名前の入った控えは、開かずに比べるだけにする。`snap` と `count` は、この窓（窓 3）でだけ使えるので、閉じない。
 
-1. 動かす: `open "<WORK>/toolkits/noah-letting-go/Noah 手放す物を見分ける.command"`
-   - 期待: ターミナルが開き、`1/6` から `6/6` までの行が出て、ブラウザで `https://avoado.si/noah/tools/noah-letting-go` が開く。
-   - 出た 6 行を「記録」に貼る。
-2. 下の「C. 画面でしてもらう事」へ。
+```sh
+cd ~/Documents/手放すの試験
+snap() { find . -type f ! -path './_手放す候補/*' ! -name .DS_Store -print0 | sort -z | xargs -0 shasum -a 256; }
+count() { find . -type f ! -name moves.json ! -name .DS_Store | wc -l; }
+snap > ~/.noah-278-before.txt; count
+```
 
-**B. 手元の画面で確かめる**（2026-12-13 に Claude が Linux で、この順のまま動かし、「このPCを接続」が通る所まで確かめた）
+**試験。** 「自動」は手順 1 の 7 で済んだ物。ここでは「Mac での確かめ」を行い、1 行ずつ「通った／落ちた／未確認」と件数を書く。
 
-Sky MCP 接続は、手元の画面として `http://127.0.0.1:3000`・`http://localhost:3000`・`http://127.0.0.1:3001`・`http://localhost:3001` だけを許す（`toolkits/sky-mcp-connector/server.mjs` の `ORIGINS`。変える設定や環境変数は無い）。だから手元の画面は、必ず **3000 番** で起こす。
+| 試験 | 決まり | Mac での確かめ |
+| --- | --- | --- |
+| (a) 消さない | 仕組みは、本人のファイルを消さない | `count` の数が、移す前・移した後・全部戻した後で同じ |
+| (b) 外へ出ない | 中身・名前・場所・理由を送らない | Wi-Fi を切って `node toolkits/noah-letting-go/letting-go.mjs look <写し> --counts` を動かし、最後まで終わる。終わったら Wi-Fi を戻す |
+| (c) 役目の終わった物を見つける | 参加しなかった催しの案内は候補、参加した事の記録は候補にしない | 本人が一覧を見て、前者が「候補」（最後に開いた日の記録が無ければ「迷った」）に、後者が「候補」以外にある。違った件数を書く |
+| (d) 入れない物 | 契約・税金・医療・身分証・成績・鍵・アプリの部品・開発中のフォルダ・30 日以内・ほかの人の物は、候補にしない | `node toolkits/noah-letting-go/letting-go.mjs look <写し>/守る見本 --counts` が、守る 9・手放す 0・まとまり 1（ほかの人の物は自動だけ） |
+| (e) 途中で止まっても壊れない | 止めた後に起こし直しても、1 件は 1 回だけ移る | 多めに選んで「承認して実行」を押し、すぐに窓 2 で Ctrl+C を押す。「画面を起こす」の 5 と 6 をやり直してつなぎ直し、残りを移すか戻す。`count` が同じ。止める前に終わった時は「自動だけ」と書く |
+| (f) 全部戻す | 場所と中身が、元と同じ | 1 件だけ戻す → 残りを「全部戻す」。下の命令が「同じ」と出す |
+| (g) Google ドライブ | 許可が無い間は、一覧まで | Google ドライブのアプリがある時だけ。本人が、中に写しだけを入れたフォルダを選ぶ。一覧に出て、移すために選べない。書く許可がある時の動きは「未確認」と書く（入口がまだ無い） |
+| (h) モデルの選び方 | 既定は 7B 以上。大きい物・`unfiltered` は選ばない | 手順 4 の 3 の doctor で、「選ばれるモデル」が 7B 以上で、`unfiltered` でも `cloud` でもない |
+| (i) 写真・スクリーンショット・文字の無い PDF | 文字が読めれば見分け、読めなければ「読めなかった」 | 本人が、文字のある 3 種が「読めなかった」以外に、文字の無い写真が「読めなかった」にある事を見る |
 
-1. ターミナルの窓を 1 つ開き（窓 1）、手元のサイトの準備をする。動かす: `cd <WORK> && npm run predev`
-   - 期待: エラーが無い。失敗した時: 出た文の最後の 30 行を貼って止める。
-2. 窓 1 で、手元のデータベース（このフォルダの `.wrangler/` の中だけ。本番ではない）に表を作る。動かす: `npx wrangler d1 execute DB --local --config wrangler.local.jsonc --file drizzle/0021_sites_schema_convergence.sql`
-   - 期待: 最後に `"success": true` を含む JSON が出る。2 回目以降も同じでよい（何度流しても同じ表になる文）。
-   - これをしないと、「このPCを接続」で「PC接続の保存を確認できません。再接続してください。」と出る（手元のデータベースが空のため）。
-   - `npx wrangler d1 migrations apply …` は使わない（空のデータベースには途中で `no such table: agent_delegations` で止まる。`drizzle/README.md` のとおり、空からの組み立て用ではない）。
-   - 失敗した時: 出た文を貼って止める。
-3. 窓 1 で、手元のサイトを 3000 番で起こす。動かす: `npx vinext dev --port 3000 --host 127.0.0.1`
-   - 期待: しばらくして `Local:   http://localhost:3000/` が出る。この窓は開いたままにする。
-   - `Sites local sign-in: …@sites.test` の行が出る。手元のサイトは、試しの人として自分でサインインする。**本物のアカウントでサインインしない。パスワードを入れない。**
-4. もう 1 つ窓を開き（窓 2）、Agent を手元のサイト向けに起こす。動かす: `cd <WORK> && NOAH_ORIGIN=http://127.0.0.1:3000 node toolkits/noah-letting-go/start.mjs`
-   - 期待: `1/6` から `6/6` までの行が出て、ブラウザで `http://127.0.0.1:3000/noah/tools/noah-letting-go` が開く（開かない時は、その URL を Safari か Chrome で開く）。最初の表示は、組み立てに 1〜3 分かかる事がある。
-   - 出た 6 行を「記録」に貼る。
-5. ページで「PCにつないで見分ける」を押し、出てきた「このPCを接続」を押す。
-   - 期待: 一番上に「ファイルの中身は、この PC の外へ出ません。判定の AI: gemma4:…（この PC の中）」が出て、「1. 今のわたし」の見出しが出る。
-   - 「PC接続の保存を確認できません」と出た時: 2 をやり直してから、ページを開き直す。
-   - 「選んだ AI（…）は、この PC の Ollama に入っていません」や「Ollama が動いていないか、答えません」と出た時（277 K-1。Ollama の `/api/show` が 200 で答えないモデルには、ファイルを送らない）: (c) の 1〜2 をやり直してから、ページを開き直す。
-   - ほかの文が出た時: 出た文を貼って止める。
-6. 「C. 画面でしてもらう事」へ。
+(f) の比べ方（窓 3 で）:
 
-**C. 画面でしてもらう事**
+```sh
+snap > ~/.noah-278-after.txt
+cmp -s ~/.noah-278-before.txt ~/.noah-278-after.txt && echo 同じ || echo 違う
+```
 
-本人に、ページで次を 1 回ずつしてもらい、できたか（はい・いいえ）だけを書く:
+移す操作は、写しの中でだけ行う。順番は (a)〜(d)・(g)〜(i)、(e)、最後に (f)。1 つでも落ちた時は、手順 6 へ進まない。
 
-- 「この PC でできる事」を開くと、(c)-4 と同じ表が出る。
-- 「判定の AI」の一覧に、名前の終わりが `cloud` の AI が出ない。
-- `~/Downloads` だけを選んで「見分ける」→ 1 分以内に最初の結果が出て、件数が増えていく。「止める」で止まる。
-- 結果の行に、PDF や写真の小さい絵が出る（Quick Look）。「Finder で見る」で、Finder がそのファイルを選んだ状態で開く。
-- 手放すの中に、本人が「これは手放さない」と思う物が何件あったか。**件数だけ**を書く（名前は聞かない。書かない）。
-- 迷うの行で「まだ決めない」を押すと、その行が「まだ決めない」の枠へ移る。**「残す」「手放す」と「移す」は押さない**（この票では動かさない）。
-- 「部屋の物を写真で見る」→「カメラで撮る」で、選ぶ画面の右クリックの「iPhone から読み込む」→「写真を撮る」が出るか（連係カメラ）。出たら、身の回りの物を 1 枚撮り、「これは〜ですね」と問いが出るか。
+**同じ時に、画面で見る事（本人）。** できたか（はい・いいえ）だけを書く。
 
-**D. 片付け**
+- 始める画面に、端末の中だけで読む理由が出る。
+- 結果の画面に、メールの箱の中は見ていない事が出る。
+- 結果が「候補」「迷った」「読めなかった」の 3 つの組に分かれ、1 件ごとに、理由が 1 文と「残す」が出る。「残す」を押した物は、もう一度見分けても候補に出ない。
+- 1 分以内に最初の結果が出る。途中で止められる。止めても、見終えた分が残る。
+- 小さい絵が出る。「Finder で見る」で、Finder がそのファイルを選んだ状態で開く。
+- 移す前に、件数と、これからする事が出る。仏教の言葉は出ない。
+- 判定の AI の一覧に、名前の終わりが `cloud` の物が出ない。
+- Ollama を終わらせてから「見分ける」を押すと、「この Mac の AI を起動してください」と出て始まらない。
 
-1. 窓 2（Agent）で Ctrl+C を押す。期待: 接続と Agent が止まる。Ollama は動いたまま（`curl -s http://127.0.0.1:11434/api/version` が答える）。
-2. B で確かめた時は、窓 1（手元のサイト）でも Ctrl+C を押す。
-3. worktree（`~/rock-letting-go-278`）は消さずに残す（次の確かめで使う。消すかは本人が決める）。
+### 手順 6. 本物のフォルダで、移さずに一覧だけ出す（1 回）
 
-### (g) 公開（条件がそろった時だけ）
+手順 5 が全部通った後に行う。
 
-1. CHANGELOG.md の 2026-12-13 の記録にある `file:vendor/braces` の件（Sites の依存の検査に通らない）が直っているかを見る。
-   - 直っていない時: **公開しない。** 「記録」に「公開は braces の件のため未実施」と書いて終わる。
-2. 直っている時だけ、AGENTS.md §8 の手順で Sites に保存・公開し、`npm run noah:prod:check -- https://avoado.si --out=<Git の外のフォルダ>` を動かし、結果を「記録」に書く。
+1. 本人が、本物のフォルダを 1 つ選ぶ。
+2. 本人が画面で「見分ける」を押し、終わるまで待つ。**「候補に入れる」と、移すボタンは押さない。**
+3. 本人が一覧を見る。Codex は、次の件数だけを聞いて「記録」に書く: 全部・候補・迷った・読めなかった・そのまま残す・候補のうち「これは要る」と思った物。
+4. 「これは要る」が 1 件でもあれば、開けるかどうかは本人が決める。Codex は直さない。
 
-## 2. Mac で確かめる事の一覧（277 で未確認の物）
+### 手順 7. ダブルクリックの起動を確かめる
+
+1. 窓 2 で Ctrl+C を押す。期待: 接続と Agent が止まり、Ollama は動いたまま。
+2. 動かす: `open "<WORK>/toolkits/noah-letting-go/Noah 手放す物を見分ける.command"`
+   - 期待: ターミナルが開き、`1/6` から `6/6` までの行が出る。ブラウザで本番の URL が開くが、詳細はまだ閉じているので、使えなくて正しい。
+   - 出た行を貼り、その窓で Ctrl+C を押す。
+
+### 手順 8. 片付けと記録
+
+1. 窓 1 でも Ctrl+C を押す。`~/.noah-278-before.txt` と `~/.noah-278-after.txt` は、Codex が作った控えなので消してよい。
+2. `<写し>` は、本人が消すかを決める。Codex は消さない。`<WORK>` も残す。
+3. 結果を、この票の「3. 記録」に日付と一緒に書き足し、PR にする。枝は `codex/noah-letting-go-mac-278`。PR の本文に、手順 4 の表と、試験 (a)〜(i) の結果を貼る。CHANGELOG.md の先頭にも 1 行。
+4. **本番を開けるのは本人。** 全部が通ったら、「開けられる」とだけ知らせる。
+
+## 2. Mac でまだ確かめていない物
 
 | 事 | どこ | この票の手順 |
 | --- | --- | --- |
-| Quick Look の絵（`qlmanage -t -s 1024 -o <dir> <file>` が `<dir>/<名前>.png` を作る） | `extract.mjs` の `pageImage` | (b)・(f) |
-| `sips` で JPEG にする（`-s format jpeg -s formatOptions 70 -Z 1024 <png> --out <jpg>`） | 同上、`things.mjs` の `makeThumb` | (b)・(f) |
-| PDFKit の文字・Vision の文字認識 | `extract.mjs` | (b) |
-| Spotlight の事実（`mdls`） | `scan.mjs` | (b) |
-| Ollama の本物の Gemma 4 の `capabilities`（`vision`・`thinking`）と、`think: false`・`format`（JSON schema）・`images` の扱い | `model.mjs` | (c)・(d) |
-| 評価の組の本物の数と、1 件の秒 | `bench.mjs` | (d) |
-| `.command` の PATH（Homebrew の node）・`open -a Ollama`・`ollama pull` の流れ・接続を配布パックから起こす | `start.mjs` | (f) |
-| `open -R <file>`（Finder で選んで開く） | `decide.mjs` の `reveal` | (f) |
-| 連係カメラ（ファイルの選ぶ画面から iPhone で撮る） | `components/noah-letting-go-things.tsx` | (f) |
-| Ollama のクラウドのモデルを使わない（`/api/tags` の 1 件にある `remote_host`・`remote_model` という欄の名前は、Ollama の Go の API の文書（`ListModelResponse`・`ShowResponse`）と docs.ollama.com/api/tags で確かめた。この Mac の実物では未確認）。確かめ方: `ollama list` に `cloud` で終わる名前がある時だけ、`curl -s http://127.0.0.1:11434/api/tags` のその 1 件に `remote_host` があるかを見て、画面の「判定の AI」の一覧にその名前が出ない事を見る。無ければ「該当なし」と書く。**確かめのためにクラウドのモデルを入れない** | `model.mjs` の `ollamaStatus`・`modelInfo` | (b)・(f) |
-| 雲の上だけのファイル（iCloud・Google ドライブ）を開かない | `scan.mjs` の `isCloudOnly` | (e) で件数が出れば足りる |
+| Quick Look の絵と、`sips` での縮小 | `extract.mjs`・`things.mjs` | 2・5 |
+| PDFKit の文字、Vision の文字認識（写真・スクリーンショット・文字の無い PDF。20 字・30 秒・20 ページの線は候補） | `extract.mjs` | 2・5 の (i) |
+| Spotlight の事実（最後に開いた日）。写しにも残るか | `scan.mjs` | 2・5 の (c) |
+| Ollama の本物の答えと、1 件の秒。候補の名前が Ollama にあるか | `model.mjs`・`bench.mjs` | 3・4 |
+| 空いているメモリーの読み取りと、モデルの選び方 | `model.mjs` | 2・4 |
+| `.command` の PATH、`open -a Ollama`、`ollama pull` の流れ | `start.mjs` | 7 |
+| `open -R`（Finder で選んで開く） | `decide.mjs` | 5 |
+| Ollama のクラウドのモデルを出さない事。`ollama list` に `cloud` で終わる名前がある時だけ見る。**確かめのために入れない** | `model.mjs` | 2・5 |
+| 雲の上だけのファイル（iCloud Drive・Google ドライブ）を開かない事 | `scan.mjs` | 6 で件数が出れば足りる |
+| 外付けドライブを、途中で外した時 | `scan.mjs`・`move.mjs` | 本人が写しを外付けに置ける時だけ、5 と同じに見る |
+| 部屋の物の写真・連係カメラ | `components/noah-letting-go-things.tsx` | 第 2 段。この票では見ない |
 
 ## 3. 記録（ここへ日付と一緒に書き足す）
+
+2026-12-14 の記録の (a)〜(g) は、版 1.1 の時の手順の番号である。今の試験 (a)〜(i) とは違う。
 
 ### 2026-12-14（JST）
 

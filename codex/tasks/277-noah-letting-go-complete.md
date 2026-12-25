@@ -1,15 +1,12 @@
 # 277 Noah「手放す物を見分ける」を完成品にする（設計: Fable、実装: Opus）
 
+**点検の後の版（R-noah-letting-go-01〜12）が、この票に勝つ。** この票は版 1.1 を作った時の記録で、モデルの選び方・写しとインストーラーの扱い・理由の文・お別れのことば・画面の文・評価の件数・Google ドライブとメールの添付は、今と違う。今の形は [設計の 1 枚](../../docs/services/noah-letting-go.md) と [README](../../toolkits/noah-letting-go/README.md)。
+
 2026-12-13 作成。この 1 枚に、決める事は全部書いてある。実装する人は、この票の順に作る。迷ったら、この票と [考え方の正本](../../docs/noah/letting-go-philosophy.md) に戻る。書いていない機能は足さない。
 
-## 0. 本人の言葉（この票の根拠）
+## 0. この票の根拠
 
-2026-12-13 18:26（Claude の問い「判定の AI の既定は、Mac の中の qwen2.5 7B でよいですか。クラウドの AI を既定にすると判断は良くなりますが、中身が外へ出ます」への答え）:
-
-> もっといいのない？外に出ないやつで（なんで外出るの、後仏教もいいけし家の写真撮ってやるのもめっちゃいいしほしいけどメインはパソコンの中のものね）
-> 完成品まで作ってあとはopusで実装までやらせて今すぐ使えるようにしてnoahね
-
-ここから決めた事は 5 つ。
+根拠は、決まり R-noah-letting-go-03・06・08・12。ここから決めた事は 5 つ。
 
 1. 判定の AI は、PC の中で動く物だけにする。クラウドの AI を選ぶ道は、製品から消す。
 2. PC の中で動く AI を、今より良い物に替える（2 章）。
@@ -31,7 +28,7 @@
 
 クラウドの AI は、作った会社の計算機の中で動く。ファイルを読ませるには、中身をインターネットでその計算機へ送るしかない。PC の中の AI は、数 GB のファイルとして PC に入り、PC のチップで動く。だから何も送らない。
 
-古い書類には、本人と他の人の名前・住所・お金・健康の事が入っている。本人は「外に出ないやつで」と言った。だから版 1.1 では、**「この Agent は、ファイルの中身を外へ送らない」を、選べる設定ではなく製品の約束にする。** クラウドを選ぶ道（`anthropic:` の分岐、`allowCloud`、画面の選択肢と同意の箱、端末の `--allow-cloud`）を全部消す。
+古い書類には、本人と他の人の名前・住所・お金・健康の事が入っている。だから版 1.1 では（R-noah-letting-go-03）、**「この Agent は、ファイルの中身を外へ送らない」を、選べる設定ではなく製品の約束にする。** クラウドを選ぶ道（`anthropic:` の分岐、`allowCloud`、画面の選択肢と同意の箱、端末の `--allow-cloud`）を全部消す。
 
 ### 2.2 判定の AI（2026-12-13 に調べた結果）
 
@@ -74,7 +71,7 @@ PC の中の 12B は、Mac で 1 秒に 17〜18 トークンほど（第三者�
 
 ### 2.5 見てから決める
 
-本人はアファンタジアで、名前から中身を思い描けない（本人の設定「先に実物を置かないとイメージできない」）。だから、一覧の 1 件ずつに小さい絵（中身の 1 ページ目）を出し、「Finder で見る」を付ける（E-3）。
+ファイルの名前だけでは、中身が何かを思い出しにくい。だから、一覧の 1 件ずつに小さい絵（中身の 1 ページ目）を出し、「Finder で見る」を付ける（E-3）。
 
 ## 3. 作る物（この順に作り、段ごとに commit する）
 
@@ -359,7 +356,7 @@ user の文は、この順で並べる（前の部分が同じだと、Ollama �
 - ファイルを消す操作を足さない（自分の `tmp` の後片付けだけが例外）。ゴミ箱へ入れる機能も、この票では作らない。
 - PC の外へ要求を出すコードを足さない。解析・計測の送信に、ファイルの名前・理由・絵を入れない。
 - `toolkits/sky-mcp-connector/` と `toolkits/sky-tool-sdk/` の中を変えない（上限に当たったら、こちらの返事を小さくする）。
-- Gmail・メールの添付は作らない（本人の答えを待っている）。
+- Gmail・メールの添付は作らない（この票の時点。今は R-noah-letting-go-11）。
 - `AGENTS.md` §6 の事（本番の鍵、外への申込、`docs/evidence/`・`archive/` の編集、force push）。
 - 試験を通すためだけの分岐を書かない。試験を消さない。
 - 確かめていない事を「できた」と書かない。Mac の事は「未確認（278）」と書く。
@@ -368,7 +365,7 @@ user の文は、この順で並べる（前の部分が同じだと、Ollama �
 
 - 依存は入っている（`node_modules`）。Playwright は `/tmp/claude-0/s/261434908499/scratchpad/pw/node_modules/playwright/index.mjs`（Chromium 入り。無くなっていたら、同じ場所に `npm i playwright@1.63.0` と `npx playwright install chromium`）。
 - 画面の確かめ用の組み立て（1 つの node のファイルで）: 作り物の home（Documents・Downloads と例のファイル）を作る → `createLettingGoApp({ options: { dir, client: <偽のモデル>, folderOptions: { home, platform: 'linux' } }, localToolDirectory, logger: { warn() {} } }).start()` → `createConnector({ registryPath, port: 38479, localToolDirectory, allowedOrigins: new Set(['http://127.0.0.1:3459']) })`。ページの側は、`POST http://127.0.0.1:38479/connect`（`Origin: http://127.0.0.1:3459`）でもらった `token` を `sessionStorage['loop.device.session']` に入れてから「このPCを接続」を押す。作った物は最後に片付ける。
-- commit の author は `noellesugar99 <noellesugar99@users.noreply.github.com>`（この clone には設定済み）。push は `git -c push.negotiate=true push`。GitHub は REST だけ（`gh api repos/iceiceice999/rock/...`。`gh pr` は使えない）。
+- commit の author は、この clone の設定のまま使う。push は `git -c push.negotiate=true push`。GitHub は REST だけ（`gh api repos/iceiceice999/rock/...`。`gh pr` は使えない）。
 
 ## 6. 終わりの報告の型
 

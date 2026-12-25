@@ -51,7 +51,7 @@ void test('deciding: the person is stronger than the model, every decision is a 
   const lines = (await readFile(join(state, 'decisions.jsonl'), 'utf8')).trim().split('\n').map((line) => JSON.parse(line));
   assert.deepEqual(lines.map((line) => [line.name, line.decision, line.note]), [['piano.txt', 'let-go', 'ピアノはやめた'], ['thesis-notes.md', 'let-go', ''], ['thesis-notes.md', 'keep', '']]);
   assert.equal(lines[0].at, NOW.toISOString());
-  assert.equal(lines[1].what, '修士論文のメモ');
+  assert.equal(lines[1].what, '卒業論文のメモ');
   assert.equal((await stat(join(state, 'decisions.jsonl'))).mode & 0o777, 0o600);
   assert.deepEqual((await recentDecisions({ dir: state })).map((entry) => entry.decision), ['keep', 'let-go', 'let-go']);
 
