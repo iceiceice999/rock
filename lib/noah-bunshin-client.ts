@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { OWNER_SCOPE_HEADER } from './owner-intent.ts';
 import { NOAH_BUNSHIN_MESSAGES } from './noah-i18n-bunshin.ts';
-import type { BunshinDecision, BunshinFreshness, BunshinGateTopic, BunshinStatementKind, BunshinTopic, BunshinVerdict } from './noah-bunshin.ts';
+import type { BunshinDecision, BunshinFreshness, BunshinGateTopic, BunshinProvisionalState, BunshinStatementKind, BunshinTopic, BunshinVerdict } from './noah-bunshin.ts';
 
 export type BunshinPairView = {
   id: string; side: 'owner' | 'asker'; state: 'active' | 'invited' | 'ended'; label: string; expiresAt: number; revision: number;
@@ -15,14 +15,22 @@ export type WaitingQuestion = QuestionView & { predicted: { kind: BunshinDecisio
 export type AskedQuestion = QuestionView & {
   createdAt: number; state: string; shadow: boolean; answer: { kind: BunshinDecision['kind']; value: 'ok' | 'no' | null; reasonText: string; quotes?: EvidenceView[]; validUntil?: number | null; expired?: boolean };
   ownerVerdict: BunshinVerdict | null; ownerNote: string | null; askExpiresAt: number | null;
+  revokeUntil?: number | null; undoState?: UndoState; undoNote?: string | null;
 };
 export type GivenQuestion = Omit<QuestionView, 'pairId' | 'undo'> & {
   value: 'ok' | 'no'; ownerVerdict: BunshinVerdict | null; createdAt: number; validUntil: number; seenAt: number | null;
 };
+type UndoState = 'needed' | 'undone' | 'cannot' | null;
+export type ProvisionalQuestion = Omit<QuestionView, 'pairId'> & {
+  state: BunshinProvisionalState; revokeUntil: number; seenAt: number | null; undoState: UndoState; undoNote: string | null;
+};
 type OwnerView = {
-  answerAvailable?: boolean; answerDecided?: boolean;
-  gates?: { topic: BunshinGateTopic; decided: boolean; revision: number; decidedReason: 'owner' | 'auto_miss' | null }[];
-  given?: GivenQuestion[];
+  answerAvailable?: boolean; answerDecided?: boolean; provisionalAvailable?: boolean; answerProvisional?: boolean; revokeWindowMs?: number;
+  gates?: {
+    topic: BunshinGateTopic; decided: boolean; provisional?: boolean; revision: number;
+    decidedReason: 'owner' | 'auto_miss' | null; provisionalReason?: 'owner' | 'auto_miss' | 'auto_undo' | null;
+  }[];
+  given?: GivenQuestion[]; provisionals?: ProvisionalQuestion[];
   state: 'on' | 'resting' | 'frozen'; restReason: string | null; revision: number; minRate: number;
   candidates: StatementView[]; statements: (StatementView & { freshness: BunshinFreshness; audience: string[]; privateForced: boolean })[];
   counts: { active: number; held: number; aging: number; stale: number };

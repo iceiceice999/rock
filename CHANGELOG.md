@@ -4,6 +4,7 @@
 - 録音の本文を保持せず、話題の行き先を検査する控えを追加。
 - [エンジンの振り分けの設計書](docs/noah/engine-router-design-20261219.md)を追加。1 つの作りを工程に分け、工程ごとに一番合うエンジンを当てる層の設計（既存の棚・eve-swarm・AMC・task 309 を束ねる）。中身を断られた工程を無検閲へ自動で回さない線を保つ。設計書のみ、コード変更なし。実装は Codex／Opus。
 ## 2026-12-25
+- [作業票332](codex/tasks/332-noah-bunshin-provisional.md)で仮のOK、期限、取り消しと元に戻せたかの受付を追加。設定は既定で閉（[PR #426](https://github.com/iceiceice999/rock/pull/426)）。
 - 寄港日を、満月の日から、秘密の種で決める乱数の日に替えた（R-noah-port-day-02・03）。開く 72 時間前まで、画面・利用者の入口・運営の入口のどれも日を返さない。72 時間前と 24 時間前に画面外の知らせを送る。種 `NOAH_PORT_DAY_SEED` が無い時は、払い出しを開けない。知らせた月の日は表 `noah_port_days`（migration 0101、本番には未適用）に残し、種を替えても変わらない。しきい値の請求・失敗した請求のやり直し・運営の集金も寄港日だけにし、未払いが月の上限に届いたら新しい後払いを止める。eSIM の月額だけは契約の日に請求する。カードの同意の版を `akira-payer-2` に上げ、同意し直すまで請求しない。設定が閉じている間の返事は、同意の版の名前のほかは前と同じ。送金・銀行振込の表・定期便の振込の表も寄港日だけ。パズルの期間は寄港日から切り離した（`lib/noah-port-day.ts`・`lib/noah-port-day-notify.ts`・`lib/noah-moon-period.ts`）。設定 `NOAH_AKIRA` は閉じたまま。
 - [作業票331](codex/tasks/331-noah-bunshin-decided.md)で前に決めた事を根拠と期限付きで返す段階を追加。訂正、自動停止、緊急停止を記録する。設定は既定で閉（[PR #423](https://github.com/iceiceice999/rock/pull/423)）。
 - 「稼ぎたい」の一言から、本人の登録情報でできる稼ぎ方を 3 つまで選んで出す（[願いの入口](docs/services/noah-wish.md)の 2 章の 6。`lib/eve-earn-plan.ts`・`GET /api/eve/earn`・`components/eve-earn-plan.tsx`。Eve の相談でも出る）。登録情報の中身は返さず、応募・公開・登録・支払いはしない。設定 `EVE_EARN_PHRASE` は既定で閉じる。探し続ける運転はまだ無い（W-eve-earn-phrase-1・2・4・5）。見直しの後、本人がする所・まだ Eve ができない所を一緒に出し、本人を確かめられない人には「足りない」と言わず、当たる一言を「稼ぎたい」の形だけに狭くした。

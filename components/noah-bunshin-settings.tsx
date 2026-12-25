@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { bunshinFreshnessLabel, bunshinKindLabel, bunshinTopicLabel, useBunshin, type BunshinPairView } from '@/lib/noah-bunshin-client';
-import { bunshinCanOpen, NOAH_BUNSHIN_LIMITS, type BunshinStatementKind } from '@/lib/noah-bunshin';
+import { bunshinCanOpen, bunshinProvisionalTopics, NOAH_BUNSHIN_LIMITS, type BunshinStatementKind } from '@/lib/noah-bunshin';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-bunshin-settings.module.css';
 
@@ -220,21 +220,45 @@ export default function NoahBunshinSettings() {
               min={NOAH_BUNSHIN_LIMITS.minRateFloor} max={100} defaultValue={me.minRate} disabled={disabled} /></label>
             <button type="submit" disabled={disabled}>{t('保存')}</button>
           </form>
+          {me.provisionalAvailable && <>
+            <label className={styles.check}><input type="checkbox" checked={me.answerProvisional ?? false} disabled={disabled || !me.answerDecided}
+              onChange={(event) => void send({ action: 'settings', revision: me.revision, answerProvisional: event.target.checked })} />
+              {t('仮の OK を、分身が返す')}
+            </label>
+            <form className={styles.fields} onSubmit={(event) => {
+              event.preventDefault();
+              const hours = Number(new FormData(event.currentTarget).get('revokeHours'));
+              void send({ action: 'settings', revision: me.revision, revokeWindowMs: hours * NOAH_BUNSHIN_LIMITS.revokeWindowMinMs });
+            }}>
+              <label>{t('取り消しの時間（時間）')}<input key={me.revokeWindowMs} name="revokeHours" type="number" min={1}
+                max={NOAH_BUNSHIN_LIMITS.revokeWindowMaxMs / NOAH_BUNSHIN_LIMITS.revokeWindowMinMs} required disabled={disabled}
+                defaultValue={(me.revokeWindowMs ?? NOAH_BUNSHIN_LIMITS.revokeWindowMs) / NOAH_BUNSHIN_LIMITS.revokeWindowMinMs} /></label>
+              <button type="submit" disabled={disabled}>{t('保存')}</button>
+            </form>
+          </>}
           {me.gates?.map((row) => {
-            const rate = me.rates.find((item) => item.topic === row.topic)?.decided ?? { samples: 0, hits: 0, rate: null };
-            const missing = Math.max(0, NOAH_BUNSHIN_LIMITS.samplesDecided - rate.samples);
-            const canOpen = bunshinCanOpen(rate, me.minRate, NOAH_BUNSHIN_LIMITS.samplesDecided);
-            return <div key={row.topic}>
-              <label className={styles.check}><input type="checkbox" checked={row.decided} disabled={disabled || (!row.decided && !canOpen)}
-                onChange={(event) => void send({ action: 'gate', which: 'decided', topic: row.topic, revision: row.revision, open: event.target.checked })} />
-                {t('{topic}: 前に決めた事を返す', { topic: t(bunshinTopicLabel[row.topic]) })}
-              </label>
-              <p>{t('{hits}／{samples} 件', { hits: formatNumber(rate.hits), samples: formatNumber(rate.samples) })}
-                {missing > 0 ? ' ・ ' + t('あと {n} 件', { n: formatNumber(missing) })
-                  : !canOpen ? ' ・ ' + t('当たりの線に届いていません。') : ''}</p>
-              {row.decidedReason === 'auto_miss' && <p>{t('外れが続いたので、閉じました。中身を見てから、開け直してください。')}</p>}
-              {row.decidedReason === 'owner' && <p>{t('本人が閉じています。')}</p>}
-            </div>;
+            const options = me.provisionalAvailable && bunshinProvisionalTopics.some((topic) => topic === row.topic)
+              ? ['decided', 'provisional'] as const : ['decided'] as const;
+            return options.map((which) => {
+              const rate = me.rates.find((item) => item.topic === row.topic)?.[which] ?? { samples: 0, hits: 0, rate: null };
+              const needed = which === 'decided' ? NOAH_BUNSHIN_LIMITS.samplesDecided : NOAH_BUNSHIN_LIMITS.samplesProvisional;
+              const missing = Math.max(0, needed - rate.samples);
+              const canOpen = bunshinCanOpen(rate, me.minRate, needed);
+              const reason = which === 'decided' ? row.decidedReason : row.provisionalReason;
+              const title = which === 'decided' ? '{topic}: 前に決めた事を返す' : '{topic}: 仮の OK を返す';
+              return <div key={row.topic + ':' + which}>
+                <label className={styles.check}><input type="checkbox" checked={row[which] ?? false} disabled={disabled || (!row[which] && !canOpen)}
+                  onChange={(event) => void send({ action: 'gate', which, topic: row.topic, revision: row.revision, open: event.target.checked })} />
+                  {t(title, { topic: t(bunshinTopicLabel[row.topic]) })}
+                </label>
+                <p>{t('{hits}／{samples} 件', { hits: formatNumber(rate.hits), samples: formatNumber(rate.samples) })}
+                  {missing > 0 ? ' ・ ' + t('あと {n} 件', { n: formatNumber(missing) })
+                    : !canOpen ? ' ・ ' + t('当たりの線に届いていません。') : ''}</p>
+                {reason === 'auto_miss' && <p>{t('外れが続いたので、閉じました。中身を見てから、開け直してください。')}</p>}
+                {reason === 'auto_undo' && <p>{t('「戻せませんでした」があったので、閉じました。')}</p>}
+                {reason === 'owner' && <p>{t('本人が閉じています。')}</p>}
+              </div>;
+            });
           })}
         </>}
         <button type="button" disabled={disabled} onClick={() => setConfirmPanic(true)}>{t('鍵を無くした')}</button>
