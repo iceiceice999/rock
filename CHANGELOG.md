@@ -1,5 +1,5 @@
 ## 2026-12-25
-- [作業票302](codex/tasks/302-mii-box-and-agent-only-network.md)。Cardputer ADV の[箱と最初の 3 分・回線の部品の調べ・見せる 3 場面](docs/mii/cardputer-box-and-network.md)と、端末の通信の行き先を Eve と Noah の受け口だけにする案を文書にした。部品の購入と回線の申込みは本人。実機・実回線は未実施（PR #PRNUM）。
+- [作業票302](codex/tasks/302-mii-box-and-agent-only-network.md)。Cardputer ADV の[箱と最初の 3 分・回線の部品の調べ・見せる 3 場面](docs/mii/cardputer-box-and-network.md)と、端末の通信の行き先を Eve と Noah の受け口だけにする案を文書にした。部品の購入と回線の申込みは本人。実機・実回線は未実施（PR #438）。
 - [エンジンの振り分け](docs/noah/engine-router-design-20261219.md)を実装（作業票 370）。工程ごとに一番合う・安いエンジンを当てる純粋関数（`lib/eve-engine-router.ts`・`data/eve/step-profiles.json`・`app/api/eve/route-plan/route.ts`。試験 12 件）。断る仕組みを弱めたモデルは自動で選ばない。断られた工程は held: content-review にして本人を待つ。
 - [無検閲のモデルを、携帯だけの人まで](docs/noah/unfiltered-phone-20261225.md)を追加（設計。案を含む）。今ある物と足りない物、モデルを動かす場所、今日の候補、新着モデルの見張り、同意・年齢・止める物、作る順。作業票 365〜368。
 - [稼ぐボタン](docs/noah/earn-button-20261225.md)を追加（設計。案を含む）。最初の 1 回の同意だけで始める形、売り場ごとの送り方、登録の自動化、携帯だけの人、Jev とお金の今の状態。作業票 369。
