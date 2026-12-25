@@ -3,6 +3,7 @@ import { NOAH_EXTERNAL_TOOL_IDS } from './noah-page-routes.ts';
 import { companionNameReuseEnabled, emptyNoahProfile, hasCurrentProfileConsent, NOAH_COMPANION_CONTACT_FIELDS, NOAH_PROFILE_DOCUMENTS_CLOSED, NOAH_PROFILE_SIGNED_IN_ONLY, PROFILE_AVATAR_MAX_LENGTH, type NoahProfile, profileField, profileFieldSignedInOnly } from './noah-profile-contract.ts';
 import { validateProfileFields, validateGrant, type NoahProfileStore } from './noah-profile-store.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
+import { PROFILE_NEVER_STORED_LABELS, profileNeverStored } from './noah-profile-guard.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent.ts';
 const json=(value:unknown,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}});
 export async function profileBody(request:Request,max:number) {
@@ -144,6 +145,7 @@ export function createNoahProfileApi(deps:{store:NoahProfileStore;authenticate:(
           else delete fields.displayName;
           const links = Object.hasOwn(input, 'links') ? parseNoahProfileLinks(input.links) : p.links;
           if (links === null) throw new NoahAgentError('リンクの名前とURLを確認してください。');
+          for (const link of links ?? []) { const never = profileNeverStored('displayName', link.label); if (never) throw new NoahAgentError(`「リンクの名前」に、${PROFILE_NEVER_STORED_LABELS[never]}の形の数字があります。ここには入れないでください。`); }
           const avatar = Object.hasOwn(input, 'avatar') ? avatarImage(input.avatar) : p.avatar;
           return { ...p, fields, avatar, links };
         }

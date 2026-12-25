@@ -1,8 +1,10 @@
 // 登録情報に預からない物（R-noah-registration-agent-02、W-noah-registration-agent-2）。番号は、どれも試験用に作った物。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { NOAH_PROFILE_FIELDS } from '../lib/noah-profile-contract.ts';
-import { validateProfileFields } from '../lib/noah-profile-store.ts';
+import { NOAH_PROFILE_FIELDS, PROFILE_CONSENT_VERSION } from '../lib/noah-profile-contract.ts';
+import { createNoahProfileStore, validateProfileFields } from '../lib/noah-profile-store.ts';
+import { createNoahProfileApi } from '../lib/noah-profile-api.ts';
+import { OWNER_SCOPE_HEADER, ownerScopeFor } from '../lib/owner-intent.ts';
 import { cardNumberLike, personalNumberLike, profileNeverStored } from '../lib/noah-profile-guard.ts';
 
 const CARDS = ['4111 1111 1111 1111', '4111111111111111', '５５５５−５５５５−５５５５−４４４４', '3782 822463 10005', '3530-1113-3330-0000', '6011111111111117'];
@@ -17,11 +19,14 @@ const refused = (key, value, label) => assert.throws(() => validateProfileFields
   return true;
 }, `${key}: ${value}`);
 
+const forbiddenFields = (fields) => Object.entries(fields).filter(([key, field]) =>
+  /card|cvv|cvc|pin|pass|secret|my_?number|personalNumber/i.test(key) || /カード|暗証|パスワード|パスコード|個人番号|マイナンバー|セキュリティコード/.test(field.label)).map(([key]) => key);
+
 void test('カードの番号・暗証番号・個人番号の欄が無い', () => {
-  for (const [key, field] of Object.entries(NOAH_PROFILE_FIELDS)) {
-    assert.doesNotMatch(key, /card|cvv|cvc|pin|pass|secret|my_?number|personalNumber/i, key);
-    assert.doesNotMatch(field.label, /カード|暗証|パスワード|パスコード|個人番号|マイナンバー|セキュリティコード/, key);
-  }
+  assert.deepEqual(forbiddenFields(NOAH_PROFILE_FIELDS), []);
+  // この試験が、欄を足した時に落ちる事: 名前だけ、見出しだけでも見つける。
+  const added = { cardNumber: { label: '番号' }, pinCode: { label: '番号' }, myNumber: { label: '番号' }, a: { label: 'カード番号' }, b: { label: '暗証番号' }, c: { label: '個人番号' } };
+  assert.deepEqual(forbiddenFields({ ...NOAH_PROFILE_FIELDS, ...added }), Object.keys(added));
 });
 
 void test('自由に書ける欄に 3 つの種類の番号を入れると、保存の前に、理由を言って止まる', () => {
@@ -51,4 +56,45 @@ void test('検査の数字: 1 けた変えると、番号の形と見ない', ()
   assert.equal(personalNumberLike('123456789018'), true);
   for (const d of '012345679') assert.equal(personalNumberLike(`12345678901${d}`), false, d);
   assert.equal(personalNumberLike('000000000000'), false);
+});
+
+void test('カードの番号の前後に、有効期限や 3 けたの数字があっても止まる', () => {
+  for (const value of ['4111 1111 1111 1111 12/29', '4111111111111111 12/29 123', '4111-1111-1111-1111 123', '3782 822463 10005 12/29', '1. 4111 1111 1111 1111', '4111\t1111\t1111\t1111'])
+    refused('bio', value, 'カードの番号');
+  refused('bio', '暗証番号\n1234', '暗証番号');
+});
+
+void test('13 けたの正しい番号（法人番号・国の番号から書いた電話番号）と、年や数の文は止めない', () => {
+  // 頭が 4 で、カードの検査の数字（Luhn）にも偶然合う 13 けた。
+  for (const [key, value] of [['businessName', '見本商店 法人番号 4000000000006'], ['businessName', 'T4000000000006'], ['phone', '+4915100000004'], ['phone', '4915100000004']])
+    assert.deepEqual(validateProfileFields({ [key]: value }), { [key]: value });
+  for (const value of ['暗証番号 2024年に仕組みを刷新', 'セキュリティコード 1000件を点検', '4111 1111 1111 1111 1111 1111'])
+    assert.equal(profileNeverStored('bio', value), null, value);
+  // 日本の受取口座（7 けた）と、ゆうちょの記号と番号は、どの書き方でも止めない。
+  for (const value of ['0000000', '1234567', '10000-12345671', '1000012345671']) assert.equal(profileNeverStored('bankNumber', value), null, value);
+});
+
+void test('登録情報を保存する 3 つの操作は、どれも保存の前に止まる。返事に理由があり、入れた番号は返事にも記録にも出ない', async (t) => {
+  let puts = 0; let held = null;
+  const bucket = { async get() { return held; }, async put(_key, text) { puts++; held = { size: text.length, etag: String(puts), text: async () => text }; return held; }, async delete() {} };
+  const store = createNoahProfileStore(bucket, { active: 'v1', keys: { v1: 'ab'.repeat(32) } });
+  const api = createNoahProfileApi({ store, authenticate: async () => 'alice' });
+  await store.companion('alice', true);
+  const before = puts;
+  const logs = []; for (const method of ['log', 'info', 'warn', 'error', 'debug']) t.mock.method(console, method, (...args) => logs.push(args));
+  const card = '4111111111111111';
+  for (const body of [
+    { action: 'fields', consentVersion: PROFILE_CONSENT_VERSION, reuse: true, fields: { bio: card } },
+    { action: 'appearance', displayName: card },
+    { action: 'displayName', value: card, consentVersion: PROFILE_CONSENT_VERSION },
+  ]) {
+    const response = await api.collection(new Request('https://noah.test/api/noah/profile', { method: 'POST', body: JSON.stringify({ revision: 1, ...body }),
+      headers: { Origin: 'https://noah.test', 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: await ownerScopeFor('alice') } }));
+    const text = await response.text();
+    assert.equal(response.status, 400, text);
+    assert.match(text, /カードの番号の形の数字があります。ここには入れないでください/, body.action);
+    assert.ok(!text.includes(card), body.action);
+  }
+  assert.equal(puts, before, '保存していない');
+  assert.deepEqual(logs, []);
 });
