@@ -146,7 +146,7 @@ export default function NoahWorldImpact() {
         <h2 id="noah-world-impact-title">{t('世界への変化')}</h2></div>
       <button className={styles.action} type="button" onClick={() => setAttempt(n => n + 1)}>{t('読み直す')}</button>
     </header>
-    {state !== 'ready' ? <p role="status">{t(state === 'loading' ? '読み込んでいます…' : state === 'signed-out' ? '接続を確認すると、あなたの仕事と成果が開きます。' : '仕事を読み込めませんでした。')}</p> : <>
+    {state !== 'ready' ? <output className={styles.scope}>{t(state === 'loading' ? '読み込んでいます…' : state === 'signed-out' ? '接続を確認すると、あなたの仕事と成果が開きます。' : '仕事を読み込めませんでした。')}</output> : <>
       <p className={styles.scope}>{t('本人の仕事の記録から観測できる変化。外部世界の効果は未計測です。')}</p>
       <div className={styles.metrics}>
         {[
@@ -203,7 +203,7 @@ export default function NoahWorldImpact() {
             <span className={styles.rowStatus}>{t(STATES[entry.state])}</span>
           </button></li>)}
         </ol>
-      </> : <p role="status">{t('この範囲に仕事の記録がありません。')}</p>}
+      </> : <output className={styles.scope}>{t('この範囲に仕事の記録がありません。')}</output>}
       {moreError && <p role="alert">{t('仕事を読み込めませんでした。')}</p>}
       {snapshot?.nextCursor && <button type="button" className={styles.action} disabled={moreBusy} onClick={() => void more()}>{t(moreBusy ? '読み込んでいます…' : '以前の仕事をさらに見る')}</button>}
       <p className={styles.scope}>{t('観測していない人の行動・利益・時間短縮は数えません。')}</p>
