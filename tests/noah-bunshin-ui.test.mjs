@@ -36,7 +36,7 @@ async function mount(file, reply, postReply = reply) {
 
 void test('both parts leave HTML unchanged when closed, at 500, and at 401', async () => {
   for (const file of [settings, inbox]) {
-    for (const reply of [{ body: { open: false } }, { status: 500, body: {} }, { status: 401, body: {} }]) {
+    for (const reply of [{ body: { open: false } }, { body: view({ ownerScope: '' }) }, { status: 500, body: {} }, { status: 401, body: {} }]) {
       const { ui, page } = await mount(file, reply);
       assert.equal(page.nodes().length, 0);
       assert.ok(ui.calls.every((call) => call.method === 'GET' && call.url === '/api/noah/bunshin'));
@@ -65,6 +65,17 @@ void test('mixed material sends the selected pair and clears only after success'
   assert.deepEqual(sent(ui), [{ action: 'ingest', kind: 'transcript', onlyOwner: false, body: '私: 一覧の見出しは短くする',
     audience: [id], consent: true }]);
   assert.equal(byLabel(page, '話した事・決めた事を、ここに貼るか書いてください', 'textarea').props.value, '');
+});
+
+void test('a failed ingest receipt keeps the material so the owner can retry', async () => {
+  const mock = settingsView();
+  const { page } = await mount(settings, { body: mock }, { ...mock, ingest: { state: 'failed', statements: 0, droppedLines: 0 } });
+  const label = '話した事・決めた事を、ここに貼るか書いてください';
+  await page.change(byLabel(page, label, 'textarea'), '一覧の見出しを短くする');
+  await check(page, 'この録音・会話は、入っている人の同意がある物です。');
+  await page.press(btn(page, '分身に渡す'));
+  assert.match(page.text(), /取り込めませんでした。もう一度渡してください。/);
+  assert.equal(byLabel(page, label, 'textarea').props.value, '一覧の見出しを短くする');
 });
 
 void test('candidate confirmation uses the statement id and revision', async () => {

@@ -40,7 +40,7 @@ async function parse(response: Response) {
 export async function readBunshin(): Promise<BunshinView | null> {
   const response = await fetch('/api/noah/bunshin', { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
   const value = await parse(response);
-  if (!response.ok || value?.open !== true || typeof value.ownerScope !== 'string' || !value.limits || !Array.isArray(value.pairs)) return null;
+  if (!response.ok || value?.open !== true || typeof value.ownerScope !== 'string' || !value.ownerScope.trim() || !value.limits || !Array.isArray(value.pairs)) return null;
   return { ...value, asked: Array.isArray(value.asked) ? value.asked : [] };
 }
 

@@ -79,6 +79,7 @@ export default function NoahBunshinSettings() {
     if (!result?.ingest) return;
     const item = result.ingest;
     setStatus({ key: statusMessage[item.state], count: item.statements, dropped: item.droppedLines });
+    if (item.state === 'failed') return;
     setText('');
     setRecorded('');
     setGiven(false);
