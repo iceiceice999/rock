@@ -52,6 +52,14 @@ Eve は、1 枚を 280 秒まで待つ（382 の決まり）。それより遅�
 2. `df -g ~ | tail -1` で、空きを読む。30GB より少ない時は、止まって本人に渡す。
 3. `xcode-select -p` と `cmake --version`。`cmake` が無ければ、Homebrew で入れる（`brew install cmake`）。Homebrew が無ければ、止まって本人に渡す。
 4. `main` を取り込み、`node scripts/eve-amc.mjs rules` が動く事（382 が入っている印: 出力に `絵:` の行がある）。
+5. この Mac に、絵のモデルの重みが、もう無いかを見る（同じ物を取り直さないため）。次の 2 つを実行し、出た名前を記録に書く。何も出なくてよい。
+
+```sh
+mdfind -name klein 2>/dev/null | head -20
+for d in ~/ComfyUI* ~/.diffusionbee ~/weights ~/models; do [ -d "$d" ] && find "$d" -maxdepth 6 \( -iname '*klein*' -o -iname '*z*image*turbo*' \) 2>/dev/null; done | head -40
+```
+
+   FLUX.2 [klein] **4B** の重みが見つかり、手順 2 の 1 で読む説明が言うファイルの種類と合う時は、手順 2 の 3 で取り直さず、そのファイルを使う（動かさない。コピーしない。起動の旗で、その場所を指す）。手順 2 の 2（ライセンスの文）と 4（大きさと SHA-256）は、同じように行う。SHA-256 が配布元の値と合わない時・9B の重みだった時・ファイルの種類が合わない時は、使わずに、手順 2 のとおりに取る。見つけたフォルダの中の物を、動かしたり、消したり、書き換えたりしない。
 
 ### 1. 道具を作る
 
