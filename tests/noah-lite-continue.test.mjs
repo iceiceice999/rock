@@ -1,7 +1,9 @@
 // 端末から頼んだ成果を直す（R-eve-on-device-02）。保存は、本物の自分用 Agent の入口と見せかけの D1 で確かめる。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNoahPersonalAgentsApi, personalAgents } from '../lib/noah-personal-agents.ts';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { createNoahPersonalAgentsApi, PERSONAL_AGENT_CAP, personalAgents } from '../lib/noah-personal-agents.ts';
 import { noahModel } from '../lib/noah-model-catalog.mjs';
 import { ownerScopeFor } from '../lib/owner-intent.ts';
 import { fixture } from './fixtures/noah/intake.mjs';
@@ -20,6 +22,7 @@ async function world(t, intercept = async (_, next) => next()) {
     const path = new URL(url).pathname, method = init.method ?? 'GET';
     assert.equal(new URL(url).origin, origin);
     assert.equal(init.redirect, 'error');
+    init.signal.throwIfAborted();
     calls.push(method + ' ' + path);
     return intercept({ path, method, calls }, async () => {
       if (path === '/__noah/models/build-agent') return Response.json({ ownerScope, build: deviceBuild });
@@ -34,7 +37,8 @@ async function world(t, intercept = async (_, next) => next()) {
   const ask = (n, previous, fields = {}, options = {}) => follow(
     { request: 'もっと短く直して', previous: { kind: 'agent', request: '', ...previous }, utterance: id(n), port, confirm: true, ...fields },
     'synthetic', { transport, revise, ...quick, ...options });
-  return { ask, calls, list: async () => (await store.list(owner)).map(row => ({ id: row.id, ...row.noahAutomation.value })) };
+  const fill = async count => { for (let n = 0; n < count; n++) await store.create(owner, store.record(id(100 + n), { ...plan, build: deviceBuild }, plan.name), PERSONAL_AGENT_CAP); };
+  return { ask, calls, fill, list: async () => (await store.list(owner)).map(row => ({ id: row.id, ...row.noahAutomation.value })) };
 }
 const saves = calls => calls.filter(call => call === 'POST /api/noah/personal-agents').length;
 
@@ -56,6 +60,18 @@ void test('three edits add three versions and leave every earlier version unchan
   assert.deepEqual([...new Set(w.calls)].sort(), ['GET /api/noah/personal-agents', 'POST /__noah/models/build-agent', 'POST /api/noah/personal-agents']);
 });
 
+void test('ten edits add ten versions and the eleventh adds none', async t => {
+  const w = await world(t);
+  let last = { id: id(1), edits: 0 };
+  for (let n = 2; n <= EDIT_LIMIT + 1; n++) {
+    last = await w.ask(n, last);
+    assert.equal(last.task, 'agent', String(n));
+  }
+  assert.equal(last.edits, EDIT_LIMIT);
+  assert.equal((await w.ask(EDIT_LIMIT + 2, last)).task, 'refused');
+  assert.equal((await w.list()).length, EDIT_LIMIT + 1);
+});
+
 void test('the same utterance twice, in turn or at once, makes one version', async t => {
   const w = await world(t);
   const last = { id: id(1), edits: 0 };
@@ -74,6 +90,46 @@ void test('a lost reply is checked by the same number and never sent again', asy
   assert.equal((await w.ask(2, { id: id(1), edits: 0 })).id, id(2));
   assert.equal(saves(w.calls), 1);
   assert.equal((await w.list()).length, 2);
+});
+
+void test('a version saved just as the time ran out is still found by its number', async t => {
+  const stop = new AbortController();
+  const w = await world(t, async ({ path, method }, next) => {
+    const response = await next();
+    if (method === 'POST' && path.endsWith('personal-agents')) { stop.abort(); throw stop.signal.reason; }
+    return response;
+  });
+  assert.equal((await w.ask(2, { id: id(1), edits: 0 }, {}, { signal: stop.signal })).id, id(2));
+  assert.equal(saves(w.calls), 1);
+});
+
+void test('a full list is refused before any model runs', async t => {
+  const w = await world(t);
+  await w.fill(PERSONAL_AGENT_CAP - 1);
+  const reply = await w.ask(2, { id: id(1), edits: 0 }, {}, { revise: async () => assert.fail('model ran') });
+  assert.match(reply.message, /上限/);
+  assert.deepEqual(w.calls, ['GET /api/noah/personal-agents']);
+});
+
+void test('the command never prints the cookie or the request', () => {
+  const script = fileURLToPath(new URL('../systems/rock-star-os/targets/avocado-mini/noah-lite/continue.mjs', import.meta.url));
+  const run = (input, cookie) => {
+    const { NOAH_LOCAL_COOKIE: _, ...env } = process.env;
+    return spawnSync(process.execPath, ['--experimental-strip-types', script], { input, encoding: 'utf8', env: { ...env, ...(cookie ? { NOAH_LOCAL_COOKIE: cookie } : {}) } });
+  };
+  const data = { request: '秘密の文を直して', previous: { kind: 'agent', id: id(1), edits: 0, request: '前の秘密' }, utterance: id(2), port: 1, confirm: true };
+  for (const cookie of [undefined, 'synthetic-cookie']) {
+    const result = run(JSON.stringify(data), cookie);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(JSON.parse(result.stdout).task, 'refused');
+    assert.doesNotMatch(result.stdout + result.stderr, /秘密|synthetic-cookie/);
+  }
+  for (const input of ['{秘密', JSON.stringify({ ...data, request: '秘密'.repeat(30) }), JSON.stringify({ ...data, previous: '<html>秘密</html>' })]) {
+    const result = run(input, 'synthetic-cookie');
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, '');
+    assert.doesNotMatch(result.stderr, /秘密|synthetic-cookie/);
+  }
 });
 
 void test('a save that never arrived is reported as unconfirmed, not as made', async t => {

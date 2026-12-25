@@ -1,6 +1,7 @@
 // 直前の成果を直す（R-eve-on-device-02）。Agent は、直すたびに新しい版を別の番号で保存し、前の版を変えない。
 import { pathToFileURL } from 'node:url';
 import { evePersonalPlan, readEveDeviceBuild } from '../../../../../lib/eve-personal-build.ts';
+import { PERSONAL_AGENT_CAP, PERSONAL_AGENT_FULL } from '../../../../../lib/noah-personal-agents.ts';
 import { operationRunner } from '../../../../../scripts/eve-operation.mjs';
 import { editing, intent } from './route.mjs';
 
@@ -12,6 +13,7 @@ const PERSONAL = '/api/noah/personal-agents';
 const REFUSALS = {
   limit: '直せる回数の上限です。新しく作ってください。',
   gone: '前のAgentが見つかりません。',
+  full: PERSONAL_AGENT_FULL,
   offline: 'MacのNoahにつながりません。',
   unchanged: '設計は変わりませんでした。',
   failed: '新しい版を確かめられませんでした。',
@@ -40,28 +42,27 @@ export async function reviseDesign({ plan, request, before }, signal, runner = o
     steps: plan.steps.map((_, i) => ({ role: parts['role' + (i + 1)], output: parts['output' + (i + 1)] })) };
 }
 
-const wait = (ms, signal) => new Promise((resolve, reject) => {
-  const timer = setTimeout(resolve, ms);
-  signal.addEventListener('abort', () => { clearTimeout(timer); reject(signal.reason); }, { once: true });
-});
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+/** 聞き直し 1 回の長さ。全体の時間と合わせて、eve.py が待つ 155 秒より短くする。 */
+const RECHECK_MS = 3000;
 
 export async function reviseAgent({ request, previous, utterance, port, confirm }, cookie, {
-  transport = fetch, revise = reviseDesign, signal = AbortSignal.timeout(145000), pauses = [1000, 3000],
+  transport = fetch, revise = reviseDesign, signal = AbortSignal.timeout(135000), pauses = [1000, 3000],
 } = {}) {
   if (confirm !== true || !ID.test(utterance ?? '') || !ID.test(previous.id ?? '') || utterance === previous.id)
     throw new Refusal('failed');
   if (!Number.isInteger(port) || port < 1 || port > 65535 || !cookie || /[\r\n]/u.test(cookie)) throw new Refusal('offline');
   const origin = `http://127.0.0.1:${port}`, base = { Cookie: cookie, Origin: origin };
-  const send = (path, body, owner) => transport(origin + path, {
-    redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(65000)]),
+  const send = (path, body, owner, limit = AbortSignal.any([signal, AbortSignal.timeout(65000)])) => transport(origin + path, {
+    redirect: 'error', signal: limit,
     ...(body ? { method: 'POST', headers: { ...base, 'Content-Type': 'application/json', 'X-Rock-Owner-Scope': owner }, body: JSON.stringify(body) } : { headers: base }),
   });
-  const read = async () => {
-    const response = await send(PERSONAL);
+  const read = async limit => {
+    const response = await send(PERSONAL, undefined, undefined, limit);
     if (!response.ok) throw new Refusal('offline');
     const { ownerScope, agents } = await response.json();
     if (!OWNER.test(ownerScope ?? '') || !Array.isArray(agents)) throw new Refusal('offline');
-    return { ownerScope, find: id => agents.find(item => item?.id === id && typeof item.name === 'string') };
+    return { ownerScope, count: agents.length, find: id => agents.find(item => item?.id === id && typeof item.name === 'string') };
   };
   const first = await read().catch(error => { throw error instanceof Refusal ? error : new Refusal('offline'); });
   const { ownerScope } = first;
@@ -71,6 +72,7 @@ export async function reviseAgent({ request, previous, utterance, port, confirm 
   if (existing) return done(existing);
   const saved = first.find(previous.id);
   if (!saved) throw new Refusal('gone');
+  if (first.count >= PERSONAL_AGENT_CAP) throw new Refusal('full');
   const { name, summary, input, outcome, acceptance, workload, steps, hands } = saved;
   const plan = evePersonalPlan({ name, summary, input, outcome, acceptance, workload, steps, hands });
   if (!plan) throw new Refusal('gone');
@@ -94,9 +96,10 @@ export async function reviseAgent({ request, previous, utterance, port, confirm 
     }
   } catch { answered = false; }
   // 応答が無い時は、同じ番号があるかだけを聞き直す。もう一度作らない。
+  // 全体の時間が切れた後でも聞けるように、聞き直しには別の時間を使う。
   for (const pause of [0, ...(answered ? [] : pauses)]) {
-    if (pause) await wait(pause, signal);
-    const again = await read().catch(() => null);
+    if (pause) await wait(pause);
+    const again = await read(AbortSignal.timeout(RECHECK_MS)).catch(() => null);
     const found = again?.ownerScope === ownerScope && again.find(utterance);
     if (found) return done(found);
   }

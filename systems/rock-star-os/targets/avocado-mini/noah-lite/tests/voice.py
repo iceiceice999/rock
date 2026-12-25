@@ -86,6 +86,9 @@ def fake_run(args, input=None, **options):
     calls.append((script, data))
     if script == "focus-cli.mjs":
         reply = None
+    elif script == "eve-code.mjs" and "係を作って" in data["request"]:
+        assert data["apiPort"] == 8123
+        reply = dict(task="agent", model="device", content="整える")
     elif script == "eve-code.mjs":
         assert isinstance(data["previous"], str)
         reply = dict(task="code", model="local", content=f"<html>{len(calls)}</html>")
@@ -132,6 +135,64 @@ try:
         for broken in ("{", "[]", '{"kind":"code","id":"../x.html","edits":0}', '{"kind":"agent","id":"x","edits":0}'):
             (folder / last_result.STATE).write_text(broken)
             assert last_result.resume("続きから直して", "", folder) == ""
+
+        # The earlier shape, a plain HTML string, still edits without asking continue.mjs.
+        calls.clear()
+        made, _ = eve.generate("色を変えて", "<html>old</html>", folder)
+        assert [script for script, _ in calls] == ["eve-code.mjs"] and calls[0][1]["previous"] == "<html>old</html>"
+        # A timer request sees a recorded result exactly as it saw the string: not a timer edit.
+        for last in ("<html>old</html>", made):
+            calls.clear()
+            eve.generate("15分に変えて", last, folder)
+            assert [data["allowEdit"] for script, data in calls if script == "focus-cli.mjs"] == [False]
+
+        # Interrupted while editing: no new result, and the kept number is still the earlier one.
+        kept = (folder / last_result.STATE).read_text()
+
+        def broken_run(args, **options):
+            raise subprocess.TimeoutExpired(args[0], 155)
+
+        subprocess.run = broken_run
+        try:
+            eve.generate("色を変えて", made, folder)
+            raise SystemExit("An interrupted edit was reported as made")
+        except subprocess.TimeoutExpired:
+            pass
+        subprocess.run = fake_run
+        assert (folder / last_result.STATE).read_text() == kept
+
+    # Make an Agent, then edit it: the second request goes to continue.mjs and the number moves to the new version.
+    class Running(Pool):
+        words = iter(("文章を整える係を作って", "もっと短く直して"))
+
+        def submit(self, fn, *args):
+            result = super().submit(fn, *args)
+            if fn == eve.transcribe:
+                result = Future()
+                result.set_result(next(self.words))
+            elif fn == eve.generate:
+                result = Future()
+                result.set_result(fn(*args))
+            return result
+
+    with tempfile.TemporaryDirectory() as directory:
+        eve.ROOT = Path(directory)
+        calls.clear()
+        spoken.clear()
+        turn = [b"EVE READY 24 240 135 0 1", b"EVE START", *([b"EVE PCM"] * 12), b"EVE END", b"", b"EVE BUILD"]
+        pool = Running()
+        try:
+            eve.session(Peer(turn * 2 + [b""]), pool, api_port=8123)
+        except StopIteration:
+            pass
+        first, second = [args[4] for fn, args in pool.calls if fn == eve.generate]
+        assert first != second and [script for script, _ in calls] == ["eve-code.mjs", "continue.mjs"]
+        assert calls[0][1]["utterance"] == first
+        assert calls[1][1]["previous"] == dict(kind="agent", id=first, edits=0, request="文章を整える係を作って")
+        assert spoken == ["つくった: 整える", "つくった: 整える（2版）"]
+        # The number is the only thing written: no request text and no draft file.
+        assert [path.name for path in eve.ROOT.iterdir()] == [last_result.STATE]
+        assert json.loads((eve.ROOT / last_result.STATE).read_text()) == dict(kind="agent", id=second, edits=1)
 finally:
     subprocess.run = real_run
 

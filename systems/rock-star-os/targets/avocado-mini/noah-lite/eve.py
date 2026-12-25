@@ -51,11 +51,16 @@ def generate(request, previous, folder, api_port=None, utterance=None):
     if focus:
         return focus
     result = subprocess.run(["node", "--experimental-strip-types", str(Path(__file__).with_name("eve-code.mjs"))],
-                            input=json.dumps(dict(request=request, previous=last_result.html(previous))),
+                            input=json.dumps(dict(request=request, previous=last_result.html(previous),
+                                                  apiPort=api_port, utterance=utterance)),
                             text=True, capture_output=True, timeout=155, check=True)
     data = json.loads(result.stdout)
     kind, content = data["task"], data["content"]
     print("Eve selected", kind, data["model"], flush=True)
+    if kind == "agent":
+        made = dict(kind="agent", id=utterance, edits=0, request=request)
+        last_result.remember(folder, made)
+        return made, "つくった: " + content
     extension = {"image":".png", "code":".html", "translate":".txt", "answer":".txt"}[kind]
     name = time.strftime("Eve-%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6] + extension
     if kind == "image":
