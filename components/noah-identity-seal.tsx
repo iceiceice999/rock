@@ -76,17 +76,22 @@ export default function NoahIdentitySeal({ documents = [], removeDocument, begin
     const problem = checkIdentityInput({ kind, country, number, expiresOn, files }, new Date(now).toISOString().slice(0, 10));
     if (problem) { setNotice(t(problem)); return; }
     setBusy(true);
+    const sealId = crypto.randomUUID();
+    let begun = false;
     try {
-      const sealId = crypto.randomUUID();
       const { envelope, blobs } = await sealIdentity(state!.keys[0], { ownerScope: state!.ownerScope, sealId, kind, country, number, expiresOn, files, createdAt: now });
       for (const file of files) file.fill(0);
+      begun = true;
       await post({ action: 'begin', envelope, consentVersion: state!.consentVersion });
       for (const part of envelope.parts) await post({ action: 'part', sealId, name: part.name, data: sealBase64(blobs[part.name]!) });
+      begun = false;
       setState(await post({ action: 'commit', sealId }));
       form.reset(); setFormKey(value => value + 1);
       if (moving) { moving.bytes.fill(0); setMoved(ids => [...ids, moving.id]); setMoving(null); setNotice(t('投函口へ移しました。元の書類は、まだ残っています。要らなければ「元の書類を消す」を押してください。')); }
       else setNotice(t('封をして預けました。'));
     } catch (error) {
+      // 部品の途中で切れた時は、仮の印（1 時間は数に入る）を外す。やり直しが「2 件まで」で止まらないように。
+      if (begun) await post({ action: 'delete', sealId }).catch(() => undefined);
       setNotice(error instanceof Error ? t(error.message) : t('預けられませんでした。もう一度お試しください。'));
     } finally { setBusy(false); }
   }

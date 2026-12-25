@@ -212,7 +212,7 @@ function ProfileEditor({profile,busy,save}:{profile:NoahProfileView;busy:boolean
           }}><Trash2 size={17}/> {t('{group}を消す',{group:t(group)})}</button>}
           {group==='本人確認'&&<div className={styles.documents}>
             {profile.documents.map(doc=><div key={doc.id}><a href={`/api/noah/profile/documents/${doc.id}`}>{doc.name}</a><button type="button" aria-label={`${doc.name}を削除`} disabled={busy} onClick={()=>void save({action:'deleteDocument',id:doc.id})}><Trash2 size={17}/></button></div>)}
-{!locked&&<small>{t('本人確認の書類は、下の「本人確認の書類（投函口）」にだけ預かります。投函口が出ていない間は、登録先の画面で、あなたが直接出してください。')}</small>}{profile.documents.length>0&&<small>{t('前に預けた書類は、見る・消す・投函口へ移す事ができます。')}</small>}
+            {!locked&&<small>{t('本人確認の書類は、下の「本人確認の書類（投函口）」にだけ預かります。投函口が出ていない間は、登録先の画面で、あなたが直接出してください。')}</small>}{profile.documents.length>0&&<small>{t('前に預けた書類は、見る事と消す事ができます。投函口が出ている時は、投函口へ移せます。')}</small>}
           </div>}
         </details>;
       })}</div>
