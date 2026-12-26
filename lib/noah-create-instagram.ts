@@ -3,11 +3,13 @@
  * 呼び方（版・URL・許可の付け方）は lib/noah-sns-instagram.ts にならう。通信は、渡された fetch だけを使う。
  * 外へ書く通信（投稿・返事）は、SNS の返事と予約投稿と同じ、任せ方の門（lib/noah-sns-trust.ts の noahSnsGate）だけを通る。読む通信は、書き込みができない。
  *
- * 未確認（公式の頁を、この作業では開いていない。設定を開ける前に、人が確かめる）:
+ * 公式の頁で確かめた事（2026-12-26。docs/services/noah-create-influencer.md の「公式の頁を読んだ結果」）:
  * - 出す: POST /<アカウント>/media（image_url・caption）→ GET /<入れ物>?fields=status_code → POST /<アカウント>/media_publish（creation_id）。
- * - 許可の名前: instagram_business_content_publish（出す）、instagram_business_manage_insights（見られた数）。
- *   今の IG_SCOPES には、どちらも入っていない。だから、今の連携では link が missing を返し、始まらない。
- * - 誤りの番号の意味と、1 日に出せる数。AI の表示を本文のほかに付ける欄が有るか。
+ * - 出す許可の名前: instagram_business_content_publish。今の IG_SCOPES には入っていない。だから、今の連携では link が missing を返し、始まらない。
+ * - 1 日に出せる数: アカウント全体で、24 時間に 100 件まで（同じ頁の別の節は 50 件）。残りを読む口（content_publishing_limit）は、まだ呼んでいない。
+ * - AI の表示を本文のほかに付ける欄: 有る（is_ai_generated）。ここでは、まだ送っていない。
+ * 未確認（設定を開ける前に、人が確かめる）:
+ * - 見られた数を読む許可の名前（instagram_business_manage_insights）と、誤りの番号の意味。
  *
  * NOAH_CREATE が on でない時と、インスタのアプリの設定が無い時は、何も送らない。
  */
