@@ -78,6 +78,34 @@
     {
       "date": "2026-12-27",
       "time": null,
+      "area": "eve",
+      "title": "承認したインストーラーを Eve が自動で取得する設計",
+      "detail": "専用の Tool が取得・照合・保存をまとめて進める。手元に同じ物があれば再取得せず、転送と導入は別に扱う。実行は未接続。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-27 本人指示（Eveの承認後の自動取得）。必要なインストーラー"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/408-eve-device-download.md",
+      "id": "2026-12-27-eve-56b2cf"
+    },
+    {
+      "date": "2026-12-27",
+      "time": null,
+      "area": "eve",
+      "title": "Eve の同じ仕事で、工程ごとにモデルを選ぶ",
+      "detail": "GPT・Claude は本人が接続して選んだ工程に限る。無検閲を含む端末内モデルも本人が事前に指定し、拒否を理由に自動で転送しない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-27 本人指示（Eveの工程別の分担）。同じ仕事の中で、GPT、"
+      },
+      "status": "docs",
+      "evidence": "docs/services/eve-device-download.md",
+      "id": "2026-12-27-eve-8a4a0d"
+    },
+    {
+      "date": "2026-12-27",
+      "time": null,
       "area": "external",
       "title": "Sky300 の利用条件を参照し、根拠と再確認が必要な候補を分ける",
       "detail": "調査台帳から3件まで。実行は含めない。 本人が自分のクラウド Agent に検索を明示した場合だけ条件を添える。90日を超えた確認に再確認を促す。通常の依頼文で明示した場合も対象。本番配備と実モデルでの回答は未確認。",
@@ -101,7 +129,7 @@
       "detail": "定員での未受付が確定したら開始時刻を推測しない。日次の枠とは別。新規受付は引き続き12人で、1000人分の継続実行は未達。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
-        "key": "2026-12-27 作業票408。継続の新規受付で"
+        "key": "2026-12-27 作業票409。継続の新規受付で"
       },
       "status": "code",
       "use": "partial",
