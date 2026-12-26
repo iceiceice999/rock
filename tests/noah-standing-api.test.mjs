@@ -362,7 +362,7 @@ void test('enable: 初めの確かめと保存時の満員だけが、未受付�
     error: '今は、続けて任せられる人の数がいっぱいです。',
     code: 'standing_capacity', accepted: false, retryAt: null, ownerScope: await ownerScopeFor(OWNER),
   } };
-  const save = f.store.saveOwnerPlan;
+  const save = f.store.saveOwnerPlan.bind(f.store);
   let attempts = 0;
   f.store.saveOwnerPlan = async () => { attempts += 1; return false; };
   assert.deepEqual(await w.post(w.enableBody()), { status: 409, body: { error: '他の所で変わりました。読み直してください。' } });
