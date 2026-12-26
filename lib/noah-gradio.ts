@@ -250,7 +250,7 @@ export async function prepareProvider(
   // Spider: every file of the Space's fixed commit must pass the Hub scan before Noah contacts the Space.
   // This covers the Hub repository files only, not the build or runtime dependencies of the live Space.
   const scan = await inspectHuggingFaceRevision({ kind: 'spaces', repository: id, commit: sourceRevision ?? '', paths, fetcher, signal });
-  if (scan.status !== 'passed') return error(huggingFaceScanMessage(scan.status), huggingFaceScanHttpStatus(scan.status));
+  if (scan.status !== 'passed') return error(huggingFaceScanMessage(scan), huggingFaceScanHttpStatus(scan.status));
   const config = await readJson(`${host}/config`, fetcher, signal);
   if (
     !object(config) ||
