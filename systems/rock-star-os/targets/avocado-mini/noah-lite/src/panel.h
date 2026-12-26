@@ -8,7 +8,7 @@
 #include "frame.h"
 
 namespace panel {
-enum Mode { HOME, RECORD, DECODE, CHECK, BUILD, SAVED, ERROR, TRANSFER, IMAGE, APPROVE, HAND, ENTRY };
+enum Mode { HOME, RECORD, DECODE, CHECK, BUILD, SAVED, ERROR, TRANSFER, IMAGE, APPROVE, HAND, ENTRY, POCKET };
 static LocalFocus &local=storage.team.live.timer;
 static bool wasC;
 static bool localTone;
@@ -25,7 +25,7 @@ static Mode mode = HOME;
 static Hold hold;
 static Taps taps;
 static uint32_t ping, started, painted;
-static bool stopping;
+static bool stopping, checkReady;
 static bool wasDown, dirty = true;
 static char message[160];
 static int16_t pcm[2][800];
@@ -40,6 +40,7 @@ static void change(Mode next, const char *text = "") {
     if (next!=HOME && localTone) { speaker.end(); localTone=false; }
     if (next != TRANSFER) frame.drop();
     if (next==BUILD && mode!=BUILD) stopping=false;
+    if (next==CHECK) checkReady=false;
     mode = next;
     started = millis();
     snprintf(message, sizeof(message), "%s", text);
@@ -48,6 +49,30 @@ static void change(Mode next, const char *text = "") {
 static void label(int x, int y, const char *text, uint16_t color = ink) {
     lcd.setTextColor(color, paper);
     lcd.drawString(text, x, y);
+}
+// Lay out complete UTF-8 characters in the four visible rows. The USB byte limit
+// alone cannot guarantee that a mixed-width sentence fits above the controls.
+static char checkLines[4][sizeof message];
+static bool fitRequest(const char *text) {
+    lcd.setFont(&fonts::lgfxJapanGothic_16);
+    memset(checkLines,0,sizeof checkLines);
+    unsigned row=0,used=0;
+    while (*text) {
+        const uint8_t lead=uint8_t(*text);
+        if (lead<32 || lead==127 || (lead>=128 && lead<194) || lead>244) return false;
+        const unsigned len=lead<128?1:lead<224?2:lead<240?3:4;
+        for(unsigned i=1;i<len;i++) if((text[i]&0xc0)!=0x80) return false;
+        memcpy(checkLines[row]+used,text,len);
+        if(lcd.textWidth(checkLines[row])>222) {
+            checkLines[row][used]=0;
+            if(++row==4) return false;
+            used=0;
+            memcpy(checkLines[row],text,len);
+        }
+        text+=len;
+        used+=len;
+    }
+    return true;
 }
 static void paint() {
     if (mode == IMAGE) return;
@@ -90,7 +115,9 @@ static void paint() {
 #else
             bottom="R戻 S停再 N次 J読む";
 #endif
-        } else if (mode==HOME && storage.team.registered && !local.test) {
+        } else if (mode==HOME && storage.team.registered && !local.test &&
+                   (resident::running() || local.active || !inbox::run.length())) {
+            // Registration survives a reboot. A stopped team must not hide the inbox.
             const auto &p=storage.team.live;
             char line[64];
             snprintf(line,sizeof line,"A  %-4s   ADC %u   x%lu",storage.agent.running?"RUN":"HOLD",
@@ -142,11 +169,14 @@ static void paint() {
         } else if (mode == RECORD) {
             label(10, 36, "録音中   MIC", 0xc180);
             bottom = "Enter 終了   Del 取消";
-        } else if (mode == CHECK || mode == SAVED) {
+        } else if (mode == CHECK) {
+            for(int i=0;i<4;i++) label(9,30+i*16,checkLines[i]);
+            bottom = "Enter 実行   Del 取消";
+        } else if (mode == SAVED) {
             lcd.setCursor(9, 32);
             lcd.setTextWrap(true);
             lcd.print(message);
-            bottom = mode == SAVED ? "Enter 戻る" : "Enter 実行   Del 取消";
+            bottom = "Enter 戻る";
         } else if (mode == BUILD && strlen(message) > 42) {
             // The conditions, or what is still missing, take more than one line.
             lcd.setCursor(9, 32);
@@ -159,7 +189,7 @@ static void paint() {
         }
         if (mode==HOME && !notice && !armedKey && motionLabel()[0]) bottom=motionLabel();
         if(mode==HOME && !desk::visible() && !motionLabel()[0] && !notice && !armedKey &&
-           !hold.down && !local.test && !local.active && !inbox::busy) bottom="R 仕事   A 測定   Enter Eve";
+           !hold.down && !local.test && !local.active && !inbox::busy) bottom=linked()?"R 仕事   G 係   Enter Eve":"G 係  Enter 5秒で作成";
         label(9, 111, bottom);
         dirty = false;
         previous = state;
@@ -239,7 +269,7 @@ static bool receive(char *line) {
     if (!strcmp(cmd, "PING")) {
         ping = millis();
         Serial.printf("EVE READY %d %d %d %d %d\n", int(M5.getBoard()), lcd.width(), lcd.height(), int(mode), mic.isEnabled());
-    } else if (mode==HAND || mode==ENTRY) { Serial.println("EVE BUSY");
+    } else if (mode==HAND || mode==ENTRY || mode==POCKET) { Serial.println("EVE BUSY");
     } else if (!strcmp(cmd,"LOCALTEST") && mode==HOME && !local.active && !inbox::busy) {
         local.start(millis(),true);
         dirty=true;
@@ -329,12 +359,17 @@ static bool receive(char *line) {
             change(ERROR, "画像の照合失敗");
             Serial.println("EVE BAD");
         }
-    } else if (!strncmp(cmd, "ASK ", 4) && mode == DECODE && cmd[4] && strlen(cmd+4)<sizeof(message)) {
-        change(CHECK, cmd+4);
+    } else if (!strncmp(cmd, "ASK ", 4) && mode == DECODE) {
+        if(cmd[4] && strlen(cmd+4)<sizeof(message) && fitRequest(cmd+4)) change(CHECK, cmd+4);
+        else {
+            Serial.println("EVE CANCEL");
+            change(ERROR, "短く話し直して下さい");
+        }
     } else if (!strcmp(cmd, "SAVED") && mode == BUILD) change(SAVED, "Mac に保存しました");
     else if (!strncmp(cmd, "SAVED ", 6) && mode == BUILD) change(SAVED, cmd+6);
     else if (!strncmp(cmd, "TRY ", 4) && mode == BUILD && strlen(cmd+4)<sizeof(message)) change(BUILD, cmd+4);
     else if (!strcmp(cmd, "STOPPED") && mode == BUILD) change(ERROR, "止めました");
+    else if (!strcmp(cmd, "SHORT") && mode == DECODE) change(ERROR, "短く話し直して下さい");
     else if (!strcmp(cmd, "FAIL") && (mode == BUILD || mode == DECODE)) change(ERROR, "処理失敗・再試行");
     return true;
 }
@@ -410,6 +445,17 @@ static void tick() {
     }
     if (local.test && !local.active) local=LocalFocus{};
     if (mode==HOME && before!=(local.left+999)/1000) dirty=true;
+    static bool wasG;
+    bool g=M5Cardputer.Keyboard.isKeyPressed('g');
+    bool openLocal=g && !wasG && M5Cardputer.Keyboard.isPressed()==1;
+    wasG=g;
+    // Let the existing timer continue while editing, but never reuse editor keys on HOME.
+    if (mode==POCKET) {
+        hold.update(false,now);
+        taps.update(down,false,now);
+        pocket::tick();
+        return;
+    }
     if (mode == APPROVE) {
         bool reject = trustApproval ? M5Cardputer.Keyboard.keysState().del
             : M5Cardputer.Keyboard.isKeyPressed('b') || M5Cardputer.Keyboard.isKeyPressed('B');
@@ -435,10 +481,11 @@ static void tick() {
     bool fire = hold.update(down && !muteHold, millis());
     // Five presses take the same way in as the long press. Counted on the home screen only.
     fire = taps.update(down, mode == HOME && !muteHold && !keys.del, millis()) || fire;
+    if (mode==HOME && !local.test && openLocal) { pocket::open(); return; }
     if (mode == IMAGE && (press || keys.del)) change(HOME);
     else if (mode == TRANSFER && millis()-started > 5000) change(ERROR, "受信時間切れ");
     else if (mode == HOME && fire) {
-        if (!linked()) change(ERROR, "Mac に接続して下さい");
+        if (!linked()) { pocket::open(); return; }
         else if (!mic.begin() || !mic.record(pcm[0], 800, 16000)) {
             mic.end();
             change(ERROR, "マイク起動失敗");
@@ -466,7 +513,7 @@ static void tick() {
         change(HOME);
     } else if ((mode == CHECK || mode == BUILD || mode == DECODE) && !linked()) {
         change(ERROR, "Mac 接続切れ");
-    } else if (mode == CHECK && press) {
+    } else if (mode == CHECK && checkReady && press) {
         Serial.println("EVE BUILD");
         change(BUILD);
     } else if (mode == BUILD && keys.del && !stopping) {
@@ -476,5 +523,11 @@ static void tick() {
     } else if ((mode == SAVED || mode == ERROR) && (press || millis()-started > (mode==SAVED && strlen(message)>42 ? 15000 : 6500))) change(HOME);
     else if ((mode == BUILD || mode == DECODE) && millis()-started > 270000) change(ERROR, "時間切れ");
     paint();
+    // EVE ASK can arrive in the same loop as Enter. Sample release after the first draw.
+    if (mode == CHECK && !checkReady) {
+        lcd.waitDisplay();
+        M5Cardputer.update();
+        checkReady = !M5Cardputer.Keyboard.isPressed();
+    }
 }
 }

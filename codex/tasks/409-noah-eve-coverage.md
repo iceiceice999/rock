@@ -26,6 +26,6 @@
 
 ## 再現
 
-- `npm run timeline:check -- --strict` と `npm run map:check`。年表は1,078点。出典の行がずれた箇所も同期した。
+- `npm run timeline:check -- --strict` と `npm run map:check`。年表は1,079点。出典の行がずれた箇所も同期した。
 - `node --experimental-strip-types --test tests/{spec-timeline,sky300-find,noah-cloud-api,noah-browser-session,noah-standing-api,noah-standing-cloud-share,noah-standing-ui}.test.mjs`。模擬環境で照会と受付を別々に検査する。
 - `npm run verify` と GitHub の自動検査。本番の保存と実行はこれらの合格に含まない。公開版433の後に main に入った既存移行35件は本番定義・移行履歴の照合が必要。この作業は移行を追加しない。

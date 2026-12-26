@@ -20,7 +20,9 @@ static bool visible();
 static void paint();
 static void keys();
 }
+namespace pocket { static void open(); static void tick(); }
 #include "panel.h"
+#include "pocket_ui.h"
 #include "share.h"
 #include "direct.h"
 static bool waveEnabled();
@@ -106,8 +108,8 @@ void setup() {
     if (timer.test) timer=LocalFocus{};
     timer.last=millis();
     desk::afterBoot();
+    inbox::begin();  // Restore the receipt before the first HOME paint.
     panel::begin();
-    inbox::begin();
     if (resident::running()) WiFi.mode(WIFI_OFF);
     timing.lastFrameAt = millis();
 }
