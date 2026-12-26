@@ -260,6 +260,35 @@ try:
         # The number is the only thing written: no request text and no draft file.
         assert [path.name for path in eve.ROOT.iterdir()] == [last_result.STATE]
         assert json.loads((eve.ROOT / last_result.STATE).read_text()) == dict(kind="agent", id=second, edits=1)
+
+    # The unfinished part belongs to the page it was said about. A later answer, which keeps that page
+    # as the last result, neither shows it again nor loses the page.
+    left = "10回で止めました。残り1つ: 赤いボタン: 青いまま"
+
+    def answering(args, input=None, **options):
+        done = fake_run(args, input=input, **options)
+        if Path(args[-1]).name == "eve-code.mjs":
+            words = json.loads(input)["request"]
+            done.stdout = json.dumps(dict(task="answer", model="local", content="晴れです。") if words == "天気は？"
+                                     else dict(task="code", model="local", content="<html>red</html>", left=left))
+        return done
+
+    subprocess.run = answering
+    with tempfile.TemporaryDirectory() as directory:
+        eve.ROOT = Path(directory)
+        calls.clear()
+        spoken.clear()
+        peer, pool = Peer(turn * 3 + [b""]), Running()
+        pool.words = iter(("赤いボタンを作って", "天気は？", "色を変えて"))
+        try:
+            eve.session(peer, pool)
+        except StopIteration:
+            pass
+        assert [line.decode() for line in peer.sent if line.startswith(b"EVE SAVED")] == [
+            f"EVE SAVED {left}\n", "EVE SAVED\n", f"EVE SAVED {left}\n"]
+        assert spoken == [left, "晴れです。", left]
+        edited = [data for script, data in calls if script == "eve-code.mjs"][-1]
+        assert edited["previous"] == "<html>red</html>"
 finally:
     subprocess.run = real_run
     watch.run = real_step
