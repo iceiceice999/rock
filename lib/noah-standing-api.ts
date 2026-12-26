@@ -43,6 +43,9 @@ const json = (value: unknown, status = 200) => Response.json(value, { status, he
 const fail = (message: string, status = 400): never => { throw new NoahAgentError(message, status); };
 /** 本人の任せ方が「毎回の確認」の時（409 と confirmationRequired: true を返す）。 */
 class ConfirmationRequired extends NoahAgentError { constructor(message: string) { super(message, 409); } }
+class StandingCapacityRefusal extends NoahAgentError {
+  constructor() { super('今は、続けて任せられる人の数がいっぱいです。', 409); }
+}
 const KEYS: Record<string, string[]> = {
   enable: ['agentId', 'confirm', 'connectionId', 'request', 'firstAt', 'everyMs', 'untilAt', 'dailyRuns', 'timeZone', 'trigger', 'goal'],
   update: ['agentId', 'revision', 'confirm', 'request', 'firstAt', 'everyMs', 'untilAt', 'dailyRuns', 'timeZone', 'trigger', 'goal'],
@@ -198,8 +201,7 @@ export function createNoahStandingApi(deps: NoahStandingApiDeps) {
       const checked = await check(owner, agentId, b.connectionId as string);
       // 開ける人数を、クラウドの枠から決める（W-noah-standing-3）。もう任せている人と、運営の人は、いつも始められる。
       const maxOwners = await deps.staff?.(owner).catch(() => false) ? undefined : L.ownersOpen;
-      const full = '今は、続けて任せられる人の数がいっぱいです。';
-      if (maxOwners !== undefined && !await store.seat(owner, maxOwners)) fail(full, 409);
+      if (maxOwners !== undefined && !await store.seat(owner, maxOwners, { strict: true })) throw new StandingCapacityRefusal();
       const current = await store.ownerSchedule(owner, agentId);
       const earn = existing ? await earnGoal(owner, agentId, s.request) : { kept: null, drop: false };
       const plan = await preparePlan(owner, agentId, s, goal, earn);
@@ -207,7 +209,7 @@ export function createNoahStandingApi(deps: NoahStandingApiDeps) {
         connectionId: checked.connectionId, profileDigest: checked.digest, agentRevision: checked.record.revision })) {
         if ((await store.agent(owner, agentId))?.state === 'on') fail('もう続けて任せています。', 409);
         if (await store.countEntrusted(owner) >= L.agentsPerOwner) fail(`続けて任せられる Agent は ${L.agentsPerOwner} つまでです。`, 409);
-        if (maxOwners !== undefined && !await store.seat(owner, maxOwners)) fail(full, 409);
+        if (maxOwners !== undefined && !await store.seat(owner, maxOwners, { strict: true })) throw new StandingCapacityRefusal();
         fail('他の所で変わりました。読み直してください。', 409);
       }
       return { agentId, status: 201, ...(earn.drop ? { result: { earnReleased: true } } : {}) };
@@ -351,7 +353,14 @@ export function createNoahStandingApi(deps: NoahStandingApiDeps) {
       const b = JSON.parse(new TextDecoder().decode(await boundedNoahBody(request, L.bodyBytes))) as Record<string, unknown>;
       if (!b || typeof b !== 'object' || Array.isArray(b) || typeof b.action !== 'string' || !Object.hasOwn(KEYS, b.action)
         || Object.keys(b).some((k) => k !== 'action' && !KEYS[b.action as string].includes(k))) fail('操作を確認してください。');
-      const done = await post(owner, b);
+      const done = await post(owner, b).catch(error => {
+        if (error instanceof StandingCapacityRefusal) return error;
+        throw error;
+      });
+      if (done instanceof StandingCapacityRefusal) {
+        // 登録は保存していない。枠は誰かがやめるまで空かず、次回の時刻は決まっていない。
+        return json({ error: done.message, code: 'standing_capacity', accepted: false, retryAt: null, ownerScope }, done.status);
+      }
       // 始めた時・画面を開いた時（read・pump）に、閉じても続く人かを書き直す。書けなくても、操作の結果は変えない。
       await deps.engine.checkClosed(owner, L.closedCheckMs).catch(() => false);
       return json({ ...await view(owner, ownerScope, { agentId: b.action === 'pump' ? undefined : done.agentId }), ...(done.result ? { result: done.result } : {}) }, done.status ?? 200);

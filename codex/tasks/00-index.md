@@ -3,6 +3,7 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
+- ✅ [409 Eve の候補の出典、Noah の未受付、年表の利用条件](409-noah-eve-coverage.md)（2026-12-27、[PR #468](https://github.com/iceiceice999/rock/pull/468)。実装と合成試験を提出。継続の定員は維持。本番は未確認）
 - ✅ [408 Eve の工程別の担当と承認後の自動取得](408-eve-device-download.md)（2026-12-27、[PR #467](https://github.com/iceiceice999/rock/pull/467)。設計と受入条件まで。実装・実機確認は未着手）。
 
 - ✅ [407 Noah と Eve の受付、型の再利用、継続の検収](407-noah-eve-launch.md)（2026-12-27、[PR #465](https://github.com/iceiceice999/rock/pull/465)。実装・合成試験を提出。全案の実装と本番公開は未了）。

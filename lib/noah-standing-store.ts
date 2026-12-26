@@ -234,9 +234,12 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
       return read(async () => Number((await d.prepare(`SELECT count(*) AS n FROM noah_standing_agents WHERE owner_id = ? AND NOT (state = 'paused' AND coalesce(reason, '') = 'stopped')`).bind(ownerId).first<Row>())?.n ?? 0), 0);
     },
     /** 続けて任せられる人の数の中に入れるか（もう任せている人は、いつも入る）。 */
-    async seat(ownerId: string, maxOwners: number): Promise<boolean> {
-      const d = readDb(); if (!d) return false;
-      return read(async () => !!(await d.prepare(`SELECT 1 AS ok WHERE ${SEAT}`).bind(ownerId, ownerId, maxOwners).first()), false);
+    async seat(ownerId: string, maxOwners: number, { strict = false } = {}): Promise<boolean> {
+      const check = async () => !!(await db().prepare(`SELECT 1 AS ok WHERE ${SEAT}`).bind(ownerId, ownerId, maxOwners).first());
+      // 未受付の理由を満員と返す操作では、DB が使えないことと空席なしを分ける。
+      if (strict) return write(check);
+      if (!readDb()) return false;
+      return read(check, false);
     },
     /** on で作る。もう行があり、on でない時は、作り直す（印・回数は残す）。もう on の時は false。dropEarn は、「稼ぐ」の印の行を、別の依頼で始める時だけ（印を外す）。 */
     async enableAgent(input: StandingEnrollment): Promise<boolean> {

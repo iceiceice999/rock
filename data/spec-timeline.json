@@ -120,6 +120,39 @@
     {
       "date": "2026-12-27",
       "time": null,
+      "area": "external",
+      "title": "Sky300 の利用条件を参照し、根拠と再確認が必要な候補を分ける",
+      "detail": "調査台帳から3件まで。実行は含めない。 本人が自分のクラウド Agent に検索を明示した場合だけ条件を添える。90日を超えた確認に再確認を促す。通常の依頼文で明示した場合も対象。本番配備と実モデルでの回答は未確認。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "Sky300 の選定では、本人の明示した照会で調査台帳から最大3件と根拠を返す"
+      },
+      "status": "code",
+      "evidence": "lib/sky300-find.ts",
+      "also": [
+        "eve"
+      ],
+      "id": "2026-12-27-external-9cf352",
+      "use": "partial"
+    },
+    {
+      "date": "2026-12-27",
+      "time": null,
+      "area": "noah-connect",
+      "title": "継続運転を始める時の満員と、開始結果が分からない時を区別する",
+      "detail": "定員での未受付が確定したら開始時刻を推測しない。日次の枠とは別。新規受付は引き続き12人で、1000人分の継続実行は未達。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-27 作業票409。継続の新規受付で"
+      },
+      "status": "code",
+      "use": "partial",
+      "evidence": "lib/noah-standing-api.ts",
+      "id": "2026-12-27-noah-connect-b80f3b"
+    },
+    {
+      "date": "2026-12-27",
+      "time": null,
       "area": "noah-connect",
       "title": "辞書の未実装案を検討し、1,000 人の同時利用と本番を確認する",
       "detail": "受付、再操作、本人の成果と実際の配備を別に測る。",
@@ -133,6 +166,25 @@
         "eve"
       ],
       "id": "2026-12-27-noah-connect-f27616"
+    },
+    {
+      "date": "2026-12-27",
+      "time": null,
+      "area": "ops",
+      "title": "年表はコードの有無と利用条件を分ける",
+      "detail": "設定、途中の作業、既定画面を区別する。利用欄が無い点は使えるか未確認。開発環境の年表生成で検査。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "先例の実装記録は、コードの有無と利用できる条件を分ける"
+      },
+      "status": "code",
+      "use": "open",
+      "evidence": "scripts/spec-timeline.mjs",
+      "also": [
+        "eve",
+        "noah-detail"
+      ],
+      "id": "2026-12-27-ops-c69400"
     },
     {
       "date": "2026-12-26",
@@ -1233,7 +1285,7 @@
       "time": null,
       "area": "external",
       "title": "Sky300でサービスの利用条件を比べる",
-      "detail": "300件の調査台帳から最大3件をEveに渡す。PC用のSky MCP接続で24件のデータや仕様を使う。 確かめられていない行を呼べない守りと試験がある。未確認の 154 件は残る。クラウド側の検索は、まだ無い。",
+      "detail": "300件の調査台帳から最大3件をEveに渡す。PC用のSky MCP接続で24件のデータや仕様を使う。 確かめられていない行を呼べない守りと試験がある。未確認の 154 件は残る。クラウド側の検索は、まだ無い。 12月27日にクラウド用の照会を追加（2026-12-27-external-9cf352）。本番での照会は未確認。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-25 本人指示。公開一覧の300件をAPI"
@@ -1243,7 +1295,8 @@
       "also": [
         "eve"
       ],
-      "id": "2026-12-25-external-81e826"
+      "id": "2026-12-25-external-81e826",
+      "use": "partial"
     },
     {
       "date": "2026-12-25",
@@ -3147,14 +3200,15 @@
       "time": "03:56",
       "area": "market",
       "title": "売り買いは第 2 段階。NOAH_MARKET_PHASE と物差し",
-      "detail": "第 1 段階では買うボタンを描かず、持っている人の手放すだけを残す。開けられるかを測る物差し（いい Agent 100 体。数は候補）を置く。開けるのは本人（設計書 4 章、作業票 297）。",
+      "detail": "第 1 段階では買うボタンを描かず、持っている人の手放すだけを残す。開けられるかを測る物差し（いい Agent 100 体。数は候補）を置く。開けるのは本人（設計書 4 章、作業票 297）。 設定がなければ第1段階。新しい購入は閉じる。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "売り買いは第 2 段階（メモ「もっといいエージェントできてから"
       },
       "status": "code",
       "evidence": "lib/noah-market-phase.ts",
-      "id": "2026-12-14-market-faa6c3"
+      "id": "2026-12-14-market-faa6c3",
+      "use": "gated"
     },
     {
       "date": "2026-12-14",
@@ -3834,7 +3888,8 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 本人指示（18:54。キャラクターの手に入れ方）"
       },
-      "id": "2026-12-13-character-be7dee"
+      "id": "2026-12-13-character-be7dee",
+      "use": "gated"
     },
     {
       "date": "2026-12-13",
@@ -3914,14 +3969,15 @@
       "time": "18:54",
       "area": "market",
       "title": "上がる下がるは無料ポイントのまま。賞は会社が出す物",
-      "detail": "「同上だけどスキームちゃんと考えて」。現金は出さない。eSIM の人だけの間は 1 人 16,000 円分まで。",
+      "detail": "「同上だけどスキームちゃんと考えて」。現金は出さない。eSIM の人だけの間は 1 人 16,000 円分まで。 賞を扱う API には NOAH_FORECAST_PRIZES と運営者・台帳の条件が要る。売買を第2段階にしても賞は開かない。",
       "status": "code",
       "evidence": "lib/noah-forecast-prize.ts",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 本人回答（18:54。上がる下がる）"
       },
-      "id": "2026-12-13-market-11d1bd"
+      "id": "2026-12-13-market-11d1bd",
+      "use": "gated"
     },
     {
       "date": "2026-12-13",
@@ -3935,7 +3991,8 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 本人回答（18:54。名義の 16%）"
       },
-      "id": "2026-12-13-market-5875e0"
+      "id": "2026-12-13-market-5875e0",
+      "use": "partial"
     },
     {
       "date": "2026-12-13",
@@ -4183,14 +4240,15 @@
       "time": null,
       "area": "noah-detail",
       "title": "掲載中のAgent詳細を予測市場の詳細ページの並びにする",
-      "detail": "「フロントのエージェントディティールを…の仕様と全く同じにしたい」。掲載していないAgentの詳細は変えない。task 276・PR #323。",
+      "detail": "「フロントのエージェントディティールを…の仕様と全く同じにしたい」。掲載していないAgentの詳細は変えない。task 276・PR #323。 12月14日以降、掲載中の詳細で ?view=market を選んだ時にこの並びを使う。",
       "status": "code",
       "evidence": "components/noah-market-detail.tsx",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 本人指示「フロントのエージェントディティールを…の仕様と全"
       },
-      "id": "2026-12-13-noah-detail-b5d0a3"
+      "id": "2026-12-13-noah-detail-b5d0a3",
+      "use": "not-default"
     },
     {
       "date": "2026-12-13",
@@ -4335,7 +4393,7 @@
       "time": "17:59",
       "area": "market",
       "title": "売りに出せる評価額300万円の下限と最低手数料5,000円を外す",
-      "detail": "「300万の加減は外します」。手数料の最低 5,000 円も外す。",
+      "detail": "「300万の加減は外します」。手数料の最低 5,000 円も外す。 12月27日の確認では、手数料の最低額は撤廃済み。売出しの評価額条件は既存コードに残る。12月22日に市場の追加を見送り（2026-12-22-market-295b94）。作業票274の第2段階の検査に残す。",
       "status": "docs",
       "evidence": "docs/noah/agent-market-handover-20261211.md",
       "source": {
@@ -4391,8 +4449,8 @@
       "time": "17:08",
       "area": "market",
       "title": "Noahの中心をAgentの売り買いに移し、詳細の並びを決める",
-      "detail": "詳細は「チャート→売買ボタン→詳細とニュース→つなげる」。新しい画面は増やさず詳細の中に置く。",
-      "status": "code",
+      "detail": "詳細は「チャート→売買ボタン→詳細とニュース→つなげる」。新しい画面は増やさず詳細の中に置く。 12月14日の決定で、掲載中の詳細では見本を上に置き（2026-12-14-noah-detail-280504）、売買を第2段階に移した（2026-12-14-market-faa6c3）。旧レイアウトは ?view=market に残る。",
+      "status": "replaced",
       "evidence": "components/noah-market-detail.tsx",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
@@ -4638,14 +4696,15 @@
       "time": "03:41",
       "area": "safety",
       "title": "お金を賭ける市場は作らず、予測リーグだけ実装",
-      "detail": "免許の無い賭けの市場は作らないと Claude が答えた。",
+      "detail": "免許の無い賭けの市場は作らないと Claude が答えた。 実装されたリーグの利用には NOAH_FORECAST_LEAGUE と審査・対象者の条件が要る。",
       "status": "code",
       "evidence": "app/noah/league/page.tsx",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-11 本人の答え（03:41。[モデルの棚の設計書](../no"
       },
-      "id": "2026-12-11-safety-8324f3"
+      "id": "2026-12-11-safety-8324f3",
+      "use": "gated"
     },
     {
       "date": "2026-12-11",
@@ -4918,14 +4977,15 @@
       "time": "03:06",
       "area": "market",
       "title": "お金を賭けない予想の市場を設計した",
-      "detail": "お金を賭ける市場は設計していない。",
+      "detail": "お金を賭ける市場は設計していない。 予測リーグは NOAH_FORECAST_LEAGUE と審査・対象者の条件で開く。無料ポイントの市場とは設定が別。",
       "status": "code",
       "evidence": "app/noah/league/page.tsx",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-11 本人の答え（03:06。[モデルの棚の設計書](../no"
       },
-      "id": "2026-12-11-market-af001a"
+      "id": "2026-12-11-market-af001a",
+      "use": "gated"
     },
     {
       "date": "2026-12-11",
@@ -5061,21 +5121,22 @@
       "time": "02:30",
       "area": "market",
       "title": "予測リーグはお金を賭けない。名義売買と売り場は閉じたまま",
-      "detail": "titleOpen・marketOpen は、法務の質問の答えと本人の「はい」の後。",
+      "detail": "titleOpen・marketOpen は、法務の質問の答えと本人の「はい」の後。 12月27日に確認したコードの既定は titleOpen が真、marketOpen と careOpen は偽。名義売買には別途 NOAH_AKIRA、有効な設定と表が要る。本番の値は未確認。",
       "status": "code",
       "evidence": "lib/noah-market-config.ts",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-11 本人指示（02:30）「改良してめちゃくちゃ詳細に考えて」"
       },
-      "id": "2026-12-11-market-95591f"
+      "id": "2026-12-11-market-95591f",
+      "use": "gated"
     },
     {
       "date": "2026-12-11",
       "time": "02:30",
       "area": "market",
       "title": "売りに出せる条件（12か月・買い手10人・評価額300万円以上）",
-      "detail": "入金が全部帳簿を通る Agent。任せた時は使った分だけ払う。",
+      "detail": "入金が全部帳簿を通る Agent。任せた時は使った分だけ払う。 300万円の条件は同日の後の決定（2026-12-11-market-563085）で外すことにした。ほかの条件はそのまま。",
       "status": "docs",
       "evidence": "docs/noah/agent-market.md",
       "source": {
