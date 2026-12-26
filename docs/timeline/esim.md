@@ -6,11 +6,11 @@
 
 ## 2026-12
 
-● 2026-12-25　**自社の端末は Agent だけを動かし、通信は行き先の表にある物だけ**　— 行き先の表は仮の決め。今のファームの通信は、この表を通る。端末が配る Wi-Fi は試験の中だけ。実機は未確認。　〔コードあり（途中）: `systems/rock-star-os/targets/avocado-mini/noah-lite/src/destinations.h`〕　[出どころ](../structure/07-decisions-from-minutes.md#L63)<br>
+● 2026-12-25　**自社の端末は Agent だけを動かし、通信は行き先の表にある物だけ**　— 行き先の表は仮の決め。今のファームのインターネットへの通信は、この表を通る（Bluetooth は表の外）。端末が配る Wi-Fi は試験の中だけ。実機は未確認。　〔コードあり（途中）: `systems/rock-star-os/targets/avocado-mini/noah-lite/src/destinations.h`〕　[出どころ](../structure/07-decisions-from-minutes.md#L63)<br>
 │<br>
 ◐ 2026-12-25　**eSIM の力は、クラウドへのつなぎに置く**　— 回線は借りる。回線の量を売り物にしない。設計書だけ。　〔設計書だけ: `docs/structure/03-esim.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L62)<br>
 │<br>
-● 2026-12-25　**eSIM の解約は 1 つの画面で終える**　— コードはある。設定 ESIM\_CANCELLATION\_ENABLED は閉。本番の表は未適用。基本月額をやめる道が、まだ無い。　〔コードあり（設定で閉じている）: `lib/esim-cancellation.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L60)<br>
+● 2026-12-25　**eSIM の解約は 1 つの画面で終える**　— コードはある。設定 ESIM\_CANCELLATION\_ENABLED は閉。本番の表は未適用。基本月額をやめる道が、まだ無い。　〔コードあり（途中）: `lib/esim-cancellation.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L60)<br>
 │<br>
 ◐ 2026-12-25　**eSIM の利用開始が、そのまま会員登録になる**　— 設計書だけ。今は、購入の前のサインインが 1 回残る。eSIM が無い人は、登録なしで無料の Noah を使える。　〔設計書だけ: `docs/structure/03-esim.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L64)<br>
 │<br>

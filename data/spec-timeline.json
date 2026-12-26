@@ -1138,7 +1138,7 @@
       "time": null,
       "area": "esim",
       "title": "自社の端末は Agent だけを動かし、通信は行き先の表にある物だけ",
-      "detail": "行き先の表は仮の決め。今のファームの通信は、この表を通る。端末が配る Wi-Fi は試験の中だけ。実機は未確認。",
+      "detail": "行き先の表は仮の決め。今のファームのインターネットへの通信は、この表を通る（Bluetooth は表の外）。端末が配る Wi-Fi は試験の中だけ。実機は未確認。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-25 【審議】自社の端末は、人が使う普通のアプリを動かさな"
@@ -1175,7 +1175,7 @@
       "status": "code",
       "evidence": "lib/esim-cancellation.ts",
       "id": "2026-12-25-esim-540c53",
-      "use": "gated"
+      "use": "partial"
     },
     {
       "date": "2026-12-25",
@@ -1739,7 +1739,7 @@
       "time": null,
       "area": "money",
       "title": "定期便は全員同じ額。端数は次の月へ回す",
-      "detail": "同じ行に、最初の入金は売り場を問わず照合済みの着金だけ・ニューロンが無い時はクラウドの計算だけ止める、もある。定期便の設定は閉じたまま。",
+      "detail": "同じ行に、最初の入金の後も無料・最初の入金は売り場を問わず照合済みの着金だけ・無料と eSIM の画面で押せる物を同じにする・ニューロンが無い時はクラウドの計算だけ止める、もある。定期便の設定は閉じたまま。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-25 審議の記録のとおりに実装（P-20261222-793e2"
@@ -2649,7 +2649,7 @@
       "time": null,
       "area": "chat",
       "title": "同意した家族の話者を端末上で照合する案",
-      "detail": "判断が曖昧なら本人に確認し、ゲストのときは家族の記憶を使わない。 --household を付けた時だけ動く。実機の 2 人の試験は未確認。",
+      "detail": "判断が曖昧なら本人に確認し、ゲストのときは家族の記憶を使わない。本人確認・許可・支払いには使わない。 --household を付けた時だけ動く。実機の 2 人の試験は未確認。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-19 年表の記録。同意した家族の話者を端末上で照合する案"
@@ -2690,7 +2690,7 @@
         "key": "2026-12-19 年表の記録。最初の仕事は利用者本人の名義で扱う"
       },
       "status": "code",
-      "evidence": "lib/noah-hands.ts",
+      "evidence": "lib/noah-business.ts",
       "also": [
         "safety",
         "money"
@@ -3284,7 +3284,8 @@
       },
       "status": "code",
       "evidence": "systems/rock-star-os/targets/avocado-mini/noah-lite/eve.py",
-      "id": "2026-12-14-device-c8ac55"
+      "id": "2026-12-14-device-c8ac55",
+      "use": "partial"
     },
     {
       "date": "2026-12-14",
@@ -3441,7 +3442,7 @@
       "time": "03:52",
       "area": "noah-connect",
       "title": "委任状の範囲の中は、初めての相手でも聞かずに進める",
-      "detail": "1 回だけ同意。渡した時に知らせる。応募 1 日 10・登録 月 5・12 か月（確認待ち）。作業票 293。",
+      "detail": "1 回だけ同意。送った事は、今は 1 日 1 回のまとめで知らせる（止まった時はすぐ）。応募 1 日 10・登録 月 5・12 か月（確認待ち）。作業票 293。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-14 本人の音声メモ（03:52）。委任状:「もう全く俺は触"
@@ -3676,7 +3677,7 @@
       "time": null,
       "area": "ops",
       "title": "Eye の変更一覧は、ページをまたいで時刻と名札を出す",
-      "detail": "運営者か編集鍵の名札を出す。匿名のローカル編集は送らない。",
+      "detail": "運営者か編集鍵の名札を出す。匿名のローカル編集は送らない。設定 NOAH_EYE_PUBLISH が開いている時だけ動く。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-14 本人指示。Eye の変更一覧はページをまたいで表示。運営者"
@@ -3746,7 +3747,7 @@
       "time": null,
       "area": "ops",
       "title": "Eye の個別鍵は即時公開が既定。取り消しても履歴を残す",
-      "detail": "取り下げた後も、送った時刻と値の行が残る。",
+      "detail": "取り下げた後も、送った時刻と値の行が残る。設定 NOAH_EYE_PUBLISH が開いている時だけ動く。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-14 本人指示。新規の個別鍵は即時公開を既定にし、公開を取り消し"

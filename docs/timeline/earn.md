@@ -66,7 +66,7 @@
 │<br>
 ● 2026-12-21　**案件を探すAgentと月70万円の目標**　— Cardputer ADVとMacで案件探しと下書きを進める。月ごとの必要件数と照合済みの着金を分ける。　〔コードあり: `scripts/eve-revenue-orders.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L171)<br>
 │<br>
-● 2026-12-19　**最初の仕事は利用者本人の名義で扱う**　— 会社が一括で受ける案は採用しない。4,000〜5,000人は当時の検討上の目安。 売り場の表は本人の口だけを使う。手の設定は閉じたまま。　〔コードあり（途中）: `lib/noah-hands.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L126)<br>
+● 2026-12-19　**最初の仕事は利用者本人の名義で扱う**　— 会社が一括で受ける案は採用しない。4,000〜5,000人は当時の検討上の目安。 売り場の表は本人の口だけを使う。手の設定は閉じたまま。　〔コードあり（途中）: `lib/noah-business.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L126)<br>
 │<br>
 ● 2026-12-19　**仕事を探す前に本人の登録情報と不足を整理する**　— 利用できる方法と足りない条件を表示し、本人が選ぶ。　〔コードあり（設定で閉じている）: `lib/eve-earn-plan.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L125)<br>
 │<br>

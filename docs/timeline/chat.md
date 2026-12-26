@@ -6,7 +6,7 @@
 
 ## 2026-12
 
-● 2026-12-19　**同意した家族の話者を端末上で照合する案**　— 判断が曖昧なら本人に確認し、ゲストのときは家族の記憶を使わない。 --household を付けた時だけ動く。実機の 2 人の試験は未確認。　〔コードあり（途中）: `systems/rock-star-os/targets/avocado-mini/noah-lite/eve_household.py`〕　[出どころ](../structure/07-decisions-from-minutes.md#L128)<br>
+● 2026-12-19　**同意した家族の話者を端末上で照合する案**　— 判断が曖昧なら本人に確認し、ゲストのときは家族の記憶を使わない。本人確認・許可・支払いには使わない。 --household を付けた時だけ動く。実機の 2 人の試験は未確認。　〔コードあり（途中）: `systems/rock-star-os/targets/avocado-mini/noah-lite/eve_household.py`〕　[出どころ](../structure/07-decisions-from-minutes.md#L128)<br>
 │<br>
 ○ 2026-12-08　**相談履歴をブラウザー外へ保存するかは未決**　— それまで別端末で相談を続ける機能は作らない。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L343)　（主な分野: Eve の仕様）<br>
 │<br>

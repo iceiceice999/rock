@@ -58,11 +58,11 @@
 │<br>
 ◐ 2026-12-14　**進め方の訂正: 実装は Opus、見張る役は Sonnet**　— 2026-12-13 18:54 の行の読み違いを直す。設計と作業票は Fable。読みが合っているかは本人に確認中。　〔設計書だけ: `docs/structure/07-decisions-from-minutes.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L232)<br>
 │<br>
-● 2026-12-14　**Eye の変更一覧は、ページをまたいで時刻と名札を出す**　— 運営者か編集鍵の名札を出す。匿名のローカル編集は送らない。　〔コードあり: `lib/noah-eye-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1435)<br>
+● 2026-12-14　**Eye の変更一覧は、ページをまたいで時刻と名札を出す**　— 運営者か編集鍵の名札を出す。匿名のローカル編集は送らない。設定 NOAH\_EYE\_PUBLISH が開いている時だけ動く。　〔コードあり: `lib/noah-eye-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1435)<br>
 │<br>
 ● 2026-12-14　**共有用の /eye は、いつも英語の guest で開く**　— 保存済みの表示にかかわらない。運営者は /eye?for=avokado を使う。　〔コードあり: `lib/eye/flag.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L207)<br>
 │<br>
-● 2026-12-14　**Eye の個別鍵は即時公開が既定。取り消しても履歴を残す**　— 取り下げた後も、送った時刻と値の行が残る。　〔コードあり: `lib/noah-eye-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1436)<br>
+● 2026-12-14　**Eye の個別鍵は即時公開が既定。取り消しても履歴を残す**　— 取り下げた後も、送った時刻と値の行が残る。設定 NOAH\_EYE\_PUBLISH が開いている時だけ動く。　〔コードあり: `lib/noah-eye-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1436)<br>
 │<br>
 ● 2026-12-14　**/eye は、メニューを挟まずゲストの扉を開く**　— 画面を分けた後も同じ。　〔コードあり: `lib/eye/flag.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L206)<br>
 │<br>
