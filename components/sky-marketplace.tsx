@@ -333,7 +333,6 @@ export default function SkyMarketplace({ initialPackageKey = null, initialModel 
 
         <header className={styles.hero}>
           <div className={styles.heroCopy}>
-            <span className={styles.eyebrow}>NOAH MARKET</span>
             <h1>siと自動化をつなぐ</h1>
             <p>LLM、MCP、自動化Toolを一つの接続条件で探して使う。</p>
           </div>

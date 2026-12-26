@@ -77,6 +77,34 @@
   "points": [
     {
       "date": "2026-12-27",
+      "time": "05:30",
+      "area": "brand",
+      "title": "Noah と Eve の余白・字・角を、1 つの段にそろえる",
+      "detail": "余白 8 段・字 7 段・角 4 段・太さ 4 つ。主軸は Apple の規格 1 つ。ぽよんとポップな図解は残す。段に無い値は検査が止める。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-27 本人の答え（05:30「全部反映させて実装して」"
+      },
+      "status": "code",
+      "evidence": "scripts/noah-design-scale.mjs",
+      "id": "2026-12-27-brand-00ee20"
+    },
+    {
+      "date": "2026-12-27",
+      "time": "05:30",
+      "area": "brand",
+      "title": "デザインの道具 11 個を、1 枚の決まりにまとめて使う",
+      "detail": "検査は impeccable、仕事の 1 行は affectUI、方舟の板は Matsynth。編集のたびに自動で動く設定は入れない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-27 本人の答え（05:30「全部使ってね」"
+      },
+      "status": "code",
+      "evidence": "docs/noah/design-tools-20261227.md",
+      "id": "2026-12-27-brand-a813a0"
+    },
+    {
+      "date": "2026-12-27",
       "time": null,
       "area": "device",
       "title": "本体で音声送信を確認し処理後は音を残さない",
@@ -8749,9 +8777,9 @@
       "time": null,
       "area": "brand",
       "title": "黒・白の表示モードを全Noah画面に反映する",
-      "detail": "公開詳細・本人用詳細・利用条件・入力欄・口コミにも。写真・動画・図解の色は保持。",
-      "status": "none",
-      "evidence": "",
+      "detail": "公開詳細・本人用詳細・利用条件・入力欄・口コミにも。写真・動画・図解の色は保持。2026-12-27 に、明るい・暗いの両方の色を全部定義し、読めない字を 431 か所から 0 にした（サインインなしの画面）。",
+      "status": "code",
+      "evidence": "components/noah-service-shell.module.css",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-11-26（Noah全体の表示モード）: 本人「ダークモード全部に反映"

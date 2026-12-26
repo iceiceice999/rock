@@ -1,0 +1,17 @@
+/* 頼んだ仕事の 1 行（components/noah-run-line.tsx）。印の動きは affectUI の Tool Call Card（MIT。vendor/affectui）から。色は殻の値を使う。 */
+.line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 16px 0; padding: 12px 16px; border: 1px solid var(--noah-theme-line, #e8e5ee); border-radius: 12px; }
+.mark { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--noah-theme-muted, #71717a); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.state { color: var(--noah-theme-text, #202024); font-size: 15px; font-weight: 600; }
+.time { margin-inline-start: auto; color: var(--noah-theme-muted, #71717a); font-size: 13px; }
+.clock { color: var(--noah-theme-text, #202024); font-variant-numeric: tabular-nums; }
+.line[data-tone='working'] .mark circle { stroke: var(--noah-theme-line, #e8e5ee); }
+.line[data-tone='working'] .mark path { stroke: var(--noah-theme-link, #a14206); }
+.line[data-tone='waiting'] .mark { stroke: var(--noah-theme-link, #a14206); }
+.line[data-tone='done'] .mark circle { fill: var(--noah-theme-success, #176d51); stroke: none; }
+.line[data-tone='done'] .mark path { stroke: var(--noah-theme-panel, #fff); }
+@media (prefers-reduced-motion: no-preference) {
+  .line[data-tone='working'] .mark { animation: turn 800ms linear infinite; }
+  .line[data-tone='done'] .mark path { stroke-dasharray: 1; animation: draw 300ms cubic-bezier(.2, .8, .2, 1) both; }
+}
+@keyframes turn { to { transform: rotate(360deg); } }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }

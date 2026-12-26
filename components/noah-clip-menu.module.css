@@ -1,7 +1,7 @@
 .page {
   max-width: 1040px;
   margin: auto;
-  padding: 26px;
+  padding: 24px;
 }
 
 /* 節の箱どうしが、くっつかないようにする。 */
@@ -11,7 +11,7 @@
 
 .lead {
   max-width: 760px;
-  margin: 0 0 20px;
+  margin: 0 0 16px;
   color: var(--noah-theme-muted, #82748f);
   line-height: 1.8;
   overflow-wrap: anywhere;
@@ -26,7 +26,7 @@
 
 .field {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -35,7 +35,7 @@
 }
 
 .label {
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .field input,
@@ -46,13 +46,13 @@
   width: 100%;
   min-width: 0;
   min-height: 44px;
-  padding: 9px 11px;
+  padding: 8px 12px;
   border: 1px solid var(--noah-theme-line, #d9d0e4);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--noah-theme-panel, #fff);
   color: var(--noah-theme-text, #493756);
   font: inherit;
-  font-size: 16px;
+  font-size: 17px;
 }
 
 .field textarea {
@@ -72,7 +72,7 @@
 .help {
   margin: 0;
   color: var(--noah-theme-muted, #82748f);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
@@ -99,7 +99,7 @@
 
 .chapters {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   margin: 8px 0 0;
   padding: 0;
   list-style: none;
@@ -112,9 +112,9 @@
   gap: 8px;
   width: 100%;
   min-height: 44px;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border: 1px solid var(--noah-theme-line, #d9d0e4);
-  border-radius: 9px;
+  border-radius: 8px;
   background: var(--noah-theme-panel, #fff);
   color: var(--noah-theme-text, #493756);
   font: inherit;
@@ -147,15 +147,15 @@
   align-content: start;
   gap: 8px;
   min-width: 0;
-  padding: 14px;
+  padding: 16px;
   border: 1px solid var(--noah-theme-line, #e4dfeb);
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--noah-theme-panel, #fff);
 }
 
 .clipCard h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: 17px;
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
@@ -164,7 +164,7 @@
   display: block;
   max-width: 100%;
   color: var(--noah-theme-muted, #82748f);
-  font-size: 12px;
+  font-size: 13px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -173,10 +173,10 @@
 .clipMeta {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
   margin: 0;
   color: var(--noah-theme-muted, #82748f);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .badge {
@@ -201,11 +201,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
   min-height: 44px;
   padding: 8px 12px;
   border: 1px solid color-mix(in srgb, var(--noah-theme-danger, #a03147) 45%, var(--noah-theme-line, #d9d0e4));
-  border-radius: 10px;
+  border-radius: 12px;
   background: transparent;
   color: var(--noah-theme-danger, #a03147);
   font: inherit;
@@ -217,7 +217,7 @@
   flex-wrap: wrap;
   align-items: end;
   justify-content: space-between;
-  gap: 14px;
+  gap: 16px;
 }
 
 .menuControls {
@@ -230,7 +230,7 @@
 
 .summary {
   margin: 16px 0;
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 700;
   overflow-wrap: anywhere;
 }
@@ -247,11 +247,11 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
-  padding: 11px 12px;
+  padding: 12px 12px;
   border: 1px solid var(--noah-theme-line, #e4dfeb);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--noah-theme-panel, #fff);
 }
 
@@ -268,8 +268,8 @@
 
 .shelfToday {
   display: grid;
-  gap: 10px;
-  margin-top: 22px;
+  gap: 12px;
+  margin-top: 24px;
 }
 
 .shelfToday h3,
@@ -279,28 +279,28 @@
 
 .shelfToday .summary {
   margin: 0;
-  font-size: 16px;
+  font-size: 17px;
 }
 
 .stepNote {
   display: block;
   margin-top: 4px;
   color: var(--noah-theme-muted, #82748f);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.6;
   white-space: pre-line;
 }
 
 .recipeSteps {
-  margin: 6px 0 0;
-  padding-inline-start: 20px;
-  font-size: 14px;
+  margin: 8px 0 0;
+  padding-inline-start: 16px;
+  font-size: 15px;
   line-height: 1.7;
 }
 
 .shopping {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -312,7 +312,7 @@
   gap: 4px 12px;
   padding: 8px 12px;
   border: 1px solid var(--noah-theme-line, #e4dfeb);
-  border-radius: 10px;
+  border-radius: 12px;
   overflow-wrap: anywhere;
 }
 
@@ -329,12 +329,12 @@
 .page .stepLink {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   width: fit-content;
   min-width: 44px;
   min-height: 44px;
   color: var(--noah-theme-info, #7628df);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .page .menuControls a,
@@ -342,7 +342,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
   text-decoration: none;
 }
 
@@ -353,14 +353,14 @@
 
 .stepTime {
   color: var(--noah-theme-muted, #82748f);
-  font-size: 12px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .player {
   display: grid;
-  gap: 14px;
+  gap: 16px;
 }
 
 .playerStatus {
@@ -373,7 +373,7 @@
 }
 
 .playerStatus strong {
-  font-size: 19px;
+  font-size: 17px;
   overflow-wrap: anywhere;
 }
 
@@ -423,11 +423,11 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
   margin: 0 0 16px;
-  padding: 10px 12px;
+  padding: 12px 12px;
   border: 1px solid var(--noah-theme-line, #e4dfeb);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--noah-theme-raised, #f7f3fb);
 }
 

@@ -10,6 +10,7 @@ import NoahWorkUsageReceiptPanel from './noah-work-usage-receipt';
 import NoahWorkRevenueReceiptPanel from './noah-work-revenue-receipt';
 import { useNoahLocale } from './noah-locale';
 import NoahLoading from './noah-loading';
+import NoahRunLine from './noah-run-line';
 import { noahAskRowView, type NoahAskItem } from '@/lib/noah-ask-view';
 import { noahWorkAgentHref, noahWorkStages, noahWorkState } from '@/lib/noah-work-view';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
@@ -176,7 +177,7 @@ export default function NoahTaskDetail({ id }: { id: string }) {
           {!result && <h2>{t(noahOperationLabel(ask.tool))}</h2>}
           {ask.mode === 'revenue' && <h2>{ask.tool}</h2>}
           {ask.host && <p data-eye-lock="destination" className={styles.meta}>{ask.host}</p>}
-          <output className={styles.state}>{t(noahWorkState(ask))}</output>
+          <NoahRunLine ask={ask}>{t(noahWorkState(ask))}</NoahRunLine>
           {!result && (
             <ol className={styles.track}>
               {noahWorkStages(ask).map((stage) => (

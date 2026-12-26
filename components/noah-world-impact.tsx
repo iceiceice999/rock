@@ -147,8 +147,7 @@ export default function NoahWorldImpact() {
 
   return <section className={styles.impact} id="noah-world-impact" aria-labelledby="noah-world-impact-title" aria-busy={state === 'loading'}>
     <header className={styles.header}>
-      <div><span className={styles.kicker}>EVE / WORLD STATE</span>
-        <h2 id="noah-world-impact-title">{t('世界への変化')}</h2></div>
+      <div><h2 id="noah-world-impact-title">{t('世界への変化')}</h2></div>
       <button className={styles.action} type="button" onClick={() => setAttempt(n => n + 1)}>{t('読み直す')}</button>
     </header>
     {state !== 'ready' ? <output className={styles.scope}>{t(state === 'loading' ? '読み込んでいます…' : state === 'signed-out' ? '接続を確認すると、あなたの仕事と成果が開きます。' : '仕事を読み込めませんでした。')}</output> : <>

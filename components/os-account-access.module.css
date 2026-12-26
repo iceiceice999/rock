@@ -3,12 +3,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 16px 20px;
+  padding: 16px 16px;
   background: #e8ede2;
   color: #263d31;
   border-bottom: 1px solid #d5ddcf;
   font:
-    14px/1.5 system-ui,
+    15px/1.5 system-ui,
     sans-serif;
 }
 .bar > div:first-child {
@@ -16,11 +16,11 @@
   gap: 2px;
 }
 .bar strong {
-  font-size: 14px;
-  font-weight: 650;
+  font-size: 15px;
+  font-weight: 600;
 }
 .bar span {
-  font-size: 12px;
+  font-size: 13px;
   color: #5d6d60;
 }
 .bar a {
@@ -34,7 +34,7 @@
   min-height: 40px;
   padding: 8px 16px;
   border: 0;
-  border-radius: 24px;
+  border-radius: 20px;
   background: #315b4d !important;
   color: #fff !important;
   font:
@@ -70,7 +70,7 @@
   min-width: 168px;
   padding: 8px;
   border: 1px solid #d5ddcf;
-  border-radius: 16px;
+  border-radius: 20px;
   background: #fffdf8;
   box-shadow: 0 8px 28px #25372a12;
 }
@@ -88,13 +88,13 @@
     padding: 12px;
   }
   .bar strong {
-    font-size: 12px;
+    font-size: 13px;
   }
   .bar span {
     font-size: 11px;
   }
   .primary {
     padding: 8px 12px;
-    font-size: 12px;
+    font-size: 13px;
   }
 }

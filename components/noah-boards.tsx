@@ -18,7 +18,7 @@ type Board = { id: string; name: string; visibility: 'private' | 'public'; pins:
 
 function Collage({ board }: { board: Board }) {
   const covers = [...board.covers, ...Array.from({ length: 3 }, () => null)].slice(0, 3);
-  return <span className={styles.collage} aria-hidden="true">{covers.map((cover, index) => <span key={cover?.id ?? `empty-${index}`} className={styles.tone} data-topic={cover?.topic ?? 'other'}>{cover ? noahPinInitials(cover.name) : ''}</span>)}</span>;
+  return <span className={styles.collage} aria-hidden="true">{covers.map((cover, index) => <span key={cover?.id ?? `empty-${index}`} className={styles.tone} data-topic={cover?.topic ?? 'other'} data-empty={cover ? undefined : ''}>{cover ? noahPinInitials(cover.name) : ''}</span>)}</span>;
 }
 const boardCards = (boards: Board[], management: boolean, t: (source: string, values?: Record<string, string | number>) => string) => <ul className={styles.boardCards}>{boards.map((board) => <li key={board.id} className={styles.boardCard}>
   <Link href={management ? noahManagementHref('cloud', 'saved', { tab: 'boards', board: board.id }) : `/noah/saved?board=${encodeURIComponent(board.id)}`}><Collage board={board} /><strong>{board.name}</strong><small>{t('{count}件', { count: board.pins })} · {board.visibility === 'public' ? board.followers ? t('公開 · フォロー {count}', { count: board.followers }) : t('公開') : t('自分だけ')}</small></Link>

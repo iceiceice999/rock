@@ -12,7 +12,7 @@
   --os-muted: #71717a;
   --os-accent: #a14206;
   --os-accent-ink: #fff;
-  --link-page-radius: 16px;
+  --link-page-radius: 20px;
   box-sizing: border-box;
   min-height: 100svh;
   padding: max(32px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
@@ -56,7 +56,7 @@
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 24px;
 }
 
 .identity {
@@ -106,7 +106,7 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 10px;
+  gap: 12px;
 }
 .list > li { min-width: 0; }
 
@@ -160,7 +160,7 @@
 .linkText strong {
   font-size: 15px;
   line-height: 1.4;
-  font-weight: 650;
+  font-weight: 600;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -179,7 +179,7 @@
   display: inline-flex;
   align-items: center;
   min-height: 34px;
-  padding: 0 14px;
+  padding: 0 16px;
   border-radius: 999px;
   background: var(--os-accent);
   color: var(--os-accent-ink);
@@ -190,7 +190,7 @@
 
 .link {
   min-height: 56px;
-  padding: 8px 14px 8px 10px;
+  padding: 8px 16px 8px 12px;
 }
 .monogram {
   position: absolute;
@@ -198,7 +198,7 @@
   display: grid;
   place-items: center;
   color: var(--os-accent);
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 700;
   line-height: 1;
 }
@@ -222,7 +222,7 @@
   margin: 0;
   text-align: center;
   color: var(--os-muted);
-  font-size: 14px;
+  font-size: 15px;
 }
 
 /* app/globals.css の footer（上の線・白い地・横の余白）を、この頁では使わない。 */
@@ -239,14 +239,14 @@
   align-items: center;
   gap: 8px;
   min-height: 44px;
-  padding: 0 14px;
+  padding: 0 16px;
   border-radius: 999px;
   color: var(--os-muted);
   font-size: 13px;
   text-decoration: none;
 }
 .footer a:hover { color: var(--os-text); background: var(--os-raised); opacity: 1; }
-.footer img { border-radius: 5px; }
+.footer img { border-radius: 8px; }
 
 .visuallyHidden {
   position: absolute;

@@ -25,7 +25,7 @@ export default function NoahServiceCatalog({ compact = false, initialQuery = '' 
     <Link className={styles.suggestionMore} href="/noah/explore"><NoahText text={"さらに表示"} /></Link>
   </div>;
   return <section aria-label="実行対応Agent" className={styles.catalog}>
-    <div className={styles.sectionHeading}><div><span className={styles.eyebrow}>FIND YOUR AGENT</span><h2>{compact ? 'まずは、ひとつ選んでみよう。' : 'あなたに合うAgentを。'}</h2></div>{compact && <Link href="/noah/explore"><NoahText text={"すべて見る"} /> <ArrowRight size={16} /></Link>}</div>
+    <div className={styles.sectionHeading}><div><h2>{compact ? 'まずは、ひとつ選んでみよう。' : 'あなたに合うAgentを。'}</h2></div>{compact && <Link href="/noah/explore"><NoahText text={"すべて見る"} /> <ArrowRight size={16} /></Link>}</div>
     <p className={styles.sectionNote}>現在は、接続したMacで動くAgentを掲載しています。使う前に、できることと接続条件を確認できます。</p>
     {!compact && <label className={styles.search}><Search size={19} /><span className={styles.srOnly}>Agentを検索</span><input type="search" value={query} maxLength={120} placeholder="名前や、頼みたい仕事で探す" onChange={e => setQuery(e.target.value)} /></label>}
     {error ? <div className={styles.empty} role="alert"><p>{error}</p><button onClick={() => { setError(''); setAgents(null); setRetry(n => n + 1); }}><NoahText text={"再読み込み"} /></button></div> : agents === null ? <div className={styles.loading}><output>Agentを読み込んでいます…</output></div> : <>

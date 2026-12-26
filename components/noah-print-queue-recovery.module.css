@@ -1,12 +1,12 @@
 /* 印刷キューの復旧（components/noah-print-queue-recovery.tsx）。色と線は Noah の表示モードの変数に合わせる。 */
-.choices { min-width: 0; margin: 12px 0; padding: 12px 14px; border: 1px solid var(--noah-theme-line, #e6deee); border-radius: 14px; }
+.choices { min-width: 0; margin: 12px 0; padding: 12px 16px; border: 1px solid var(--noah-theme-line, #e6deee); border-radius: 12px; }
 .choices legend { padding-inline: 4px; font-weight: 700; }
-.choice { display: flex; align-items: center; gap: 10px; min-height: 44px; overflow-wrap: anywhere; }
+.choice { display: flex; align-items: center; gap: 12px; min-height: 44px; overflow-wrap: anywhere; }
 .choice input { flex-shrink: 0; width: 20px; height: 20px; }
-.record { max-height: 20rem; margin: 8px 0; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.5; }
-.list { display: grid; gap: 6px; margin: 0 0 14px; padding-inline-start: 1.25em; list-style: disc; line-height: 1.6; overflow-wrap: anywhere; }
-.numbered { display: grid; gap: 6px; margin: 0 0 14px; padding-inline-start: 1.5em; list-style: decimal; line-height: 1.6; overflow-wrap: anywhere; }
-.subhead { margin: 18px 0 8px; font-size: 16px; line-height: 1.4; }
+.record { max-height: 20rem; margin: 8px 0; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.5; }
+.list { display: grid; gap: 8px; margin: 0 0 16px; padding-inline-start: 1.25em; list-style: disc; line-height: 1.6; overflow-wrap: anywhere; }
+.numbered { display: grid; gap: 8px; margin: 0 0 16px; padding-inline-start: 1.5em; list-style: decimal; line-height: 1.6; overflow-wrap: anywhere; }
+.subhead { margin: 16px 0 8px; font-size: 17px; line-height: 1.4; }
 .code { overflow-wrap: anywhere; }
 /* 押す所を左から並べ、幅が足りなければ折り返す。 */
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 0; }
