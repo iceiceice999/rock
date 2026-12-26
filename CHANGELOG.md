@@ -1,4 +1,6 @@
 ## 2026-12-27
+- Noah と Eve の画面の余白・字・角を 1 つの段にそろえた（CSS 171 枚。余白 8 段・字 7 段・角 4 段。`DESIGN.md`・`npm run noah:design:check`）。明るい・暗いの両方に共通の色を定義し、読めない字を 488 か所から 0 に（94 の道、サインインなし、`npm run noah:contrast:check`）。仕事の詳細に、動く時計の付いた「頼んだ仕事の 1 行」。空のボード・Ark・Cabin に方舟の板。X の 5 つの投稿の道具の記録は `docs/noah/design-tools-20261227.md`（[作業票410](codex/tasks/410-noah-design-scale.md)、[PR #471](https://github.com/iceiceice999/rock/pull/471)。本番は未公開）。
+- Cardputer ADV に H で手順を記録し、声・傾き・周囲の動きから提案する試作と、任意の Bluetooth LE 日本語入力を追加。本人用アプリだけを更新し、全領域を照合して起動を確認（`noah-lite`、作業票 301、[PR #470](https://github.com/iceiceice999/rock/pull/470)）。
 - Cardputer ADV の U にオフラインの声の合図を追加。日本語の自由な依頼と文章処理の受け口は費用なしの模擬試験まで。配備・端末の鍵発行なし。本人用アプリを更新し、更新範囲外の全バイト一致と起動を確認（`noah-lite`、作業票 301、PR #469）。
 - Eve が本人の依頼で Sky300 の候補に出典を添える経路、Noah の継続の未受付と本人交代の照合、仕様年表の利用条件を追加（[作業票409](codex/tasks/409-noah-eve-coverage.md)、[PR #468](https://github.com/iceiceice999/rock/pull/468)。本番は未確認）。
 - Cardputer ADV で確認操作・受信結果・Wi-Fi の 4 件を修正。Mac なしで自分用のルール型 Agent を作成・保存・実行できるようにした（`noah-lite`、作業票 301、PR #466。本人用アプリ更新後、実機は起動と G で作成画面まで確認。保存と実行は模擬試験で確認）。

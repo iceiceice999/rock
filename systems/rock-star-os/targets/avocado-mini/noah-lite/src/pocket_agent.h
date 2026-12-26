@@ -4,10 +4,11 @@
 #include <stddef.h>
 #include <string.h>
 #include <stdio.h>
+#include "lesson.h"
 
 // Owner-defined, offline Eve rules. Nothing in a rule is executable code or a network destination.
 namespace pocket {
-enum Kind : uint8_t { CONTAINS, AT_LEAST, REPLACE, REMIND };
+enum Kind : uint8_t { CONTAINS, AT_LEAST, REPLACE, REMIND, ROUTINE };
 static constexpr unsigned capacity=8, width=18;
 static bool number(const char *s,uint32_t &value) {
     if(!*s || strlen(s)>9) return false;
@@ -36,12 +37,16 @@ struct Rule {
         return kind!=AT_LEAST || number(condition,n);
     }
     bool valid() const {
+        if(kind==ROUTINE) {
+            lesson::Steps steps;
+            return printable(name) && steps.read(condition,yes,no);
+        }
         return kind<=REMIND && printable(name) && validCondition() && printable(yes)
             && (branches()?printable(no):!no[0]);
     }
     // All operands fit one row. The result of replacing the first match fits two.
     bool apply(const char *input,char (&out)[2*width+1]) const {
-        if(!valid() || kind==REMIND || !*input || strlen(input)>width) return false;
+        if(!valid() || kind>=REMIND || !*input || strlen(input)>width) return false;
         const char *match=strstr(input,condition);
         if(kind==REPLACE) {
             if(match) snprintf(out,sizeof out,"%.*s%s%s",int(match-input),input,yes,match+strlen(condition));
@@ -68,10 +73,16 @@ struct Library {
         for(unsigned i=0;i<count;i++) if(i!=skip && !strcmp(name,items[i].name)) return true;
         return false;
     }
+    int binding(unsigned event,unsigned skip=capacity) const {
+        for(unsigned i=0;i<count;i++)
+            if(i!=skip && items[i].kind==ROUTINE && event && items[i].no[0]=='0'+int(event)) return int(i);
+        return -1;
+    }
     bool valid() const {
         if(magic!=version || count>capacity || crc!=checksum()) return false;
         for(unsigned i=0;i<count;i++)
-            if(!items[i].valid() || duplicate(items[i].name,i)) return false;
+            if(!items[i].valid() || duplicate(items[i].name,i) ||
+               (items[i].kind==ROUTINE && binding(items[i].no[0]-'0',i)>=0)) return false;
         return true;
     }
     template<class Disk> bool load(const Disk &disk) {
@@ -103,6 +114,7 @@ struct Library {
         }
         next.magic=version;
         next.crc=next.checksum();
+        if(!next.valid()) return false;
         uint8_t bytes[Disk::localSize];
         memset(bytes,0xff,sizeof bytes);
         memcpy(bytes,&next,sizeof next);
