@@ -309,7 +309,9 @@ export function eveEarnPreflight(deps: { reuse(owner: string): Promise<EveEarnFa
   return async (agent: { ownerId: string }): Promise<'authorize' | 'later' | 'closed' | null> => {
     try {
       if (deps.open && !await deps.open(agent.ownerId)) return 'closed';
-      return await deps.reuse(agent.ownerId) === 'stopped' ? 'authorize' : null;
+      const reuse = await deps.reuse(agent.ownerId);
+      if (reuse === 'stopped') return 'authorize';
+      return reuse === 'ok' ? null : 'later';
     } catch { return 'later'; }
   };
 }

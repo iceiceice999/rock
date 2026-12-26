@@ -175,9 +175,28 @@ void test('the seven original partitions stay, and device settings use only the 
   ]);
 });
 
+void test('BLE invitations are ephemeral and the library cannot format settings on startup failure', () => {
+  const ini = readFileSync(new URL('platformio.ini', LITE), 'utf8');
+  assert.match(ini, /-DMYNEWT_VAL_BLE_STORE_CONFIG_PERSIST=0/);
+  assert.match(ini, /-Wl,--wrap=nvs_flash_erase/);
+  assert.match(source('main.cpp'), /__wrap_nvs_flash_erase\(void\) \{ return ESP_ERR_INVALID_STATE; \}/);
+});
+
+void test('voice worker uses synthetic input, no provider and a local counter', () => {
+  const suite = new URL('voice-worker/test.mjs', LITE);
+  const testRun = spawnSync(process.execPath, ['--test', fileURLToPath(suite)], { encoding: 'utf8', env: { ...process.env, NODE_TEST_CONTEXT: undefined } });
+  assert.equal(testRun.status, 0, testRun.stdout + testRun.stderr);
+});
+
 const compiler = ['c++', 'g++', 'clang++'].find((name) => spawnSync(name, ['--version']).status === 0);
 for (const { title, name, flags } of [
+  { title: 'lesson BLE transport', name: 'lesson_ble', flags: [] },
+  { title: 'lesson gesture sampling', name: 'lesson_sense', flags: [] },
+  { title: 'Japanese lesson grammar', name: 'lesson_japanese', flags: [] },
+  { title: 'voice waveform compression', name: 'voice_codec', flags: [] },
+  { title: 'voice cue matching and corruption', name: 'voice_cue', flags: [] },
   { title: 'work, handed-over device', name: 'work', flags: ['-Itests', '-lz'] },
+  { title: 'voice confirmation, restored receipt and work radio', name: 'panel', flags: ['-Itests/panel_mock', '-Itests', '-lz'] },
   { title: 'work, owner prototype', name: 'work', flags: ['-DNOAH_OWNER_PROTOTYPE=1', '-Itests', '-lz'] },
 ]) {
   void test(`firmware host test: ${title}`, { skip: compiler ? false : 'no C++ compiler' }, (t) => {

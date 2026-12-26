@@ -279,7 +279,7 @@ function NoahNeedAccountPanel({ ownerScope }: { ownerScope: string | null }) {
     try {
       const data = await postNeed(ownerScope, eveNeedRequestBody(gap, brief), 'Eveに頼めませんでした。', signal);
       if (!data || signal.aborted) return;
-      // 型からすぐ届いた時は、もう「使う」が出ている。これから作るとは言わない。
+      // 型から用意できた時は、届いた提案を表示する。
       if (data.builder === true && data.builds?.some(build => build.state === 'offered' && sameNeed(build.signature, gap.signature))) return;
       setSent({ mode: data.tomorrow === true ? 'tomorrow' : data.builder === true ? 'building' : 'manual', brief: brief.trim() });
     } catch (reason) {
@@ -349,11 +349,11 @@ function NoahNeedAccountPanel({ ownerScope }: { ownerScope: string | null }) {
             </dl>
             <div className={styles.actions}>
               {build.state === 'offered' && <>
-                <button type="button" aria-describedby={`noah-need-build-${build.id}`} disabled={answering} onClick={() => void answerBuild(build.id, 'accept')}>使う</button>
+                <button type="button" aria-describedby={`noah-need-build-${build.id}`} disabled={answering} onClick={() => void answerBuild(build.id, 'accept')}>{build.needsTrial ? '試運転用に受け取る' : '使う'}</button>
                 <button type="button" aria-describedby={`noah-need-build-${build.id}`} disabled={answering} onClick={() => void answerBuild(build.id, 'decline')}>いらない</button>
               </>}
               {build.state === 'accepted' && build.agentId && <Link className={styles.try} href={noahWorkAgentHref('cloud', build.agentId)}>この Agent を開く</Link>}
-              {build.state === 'accepted' && !build.solved && <button type="button" aria-describedby={`noah-need-build-${build.id}`} disabled={answering} onClick={() => void answerBuild(build.id, 'solved')}>消えた</button>}
+              {build.state === 'accepted' && !build.solved && !build.needsTrial && <button type="button" aria-describedby={`noah-need-build-${build.id}`} disabled={answering} onClick={() => void answerBuild(build.id, 'solved')}>消えた</button>}
             </div>
           </>}
         </li>)}

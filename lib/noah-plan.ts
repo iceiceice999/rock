@@ -84,13 +84,20 @@ export async function noahDeviceLimit(db: IntakeDependencies['db'], limits: Noah
 
 /** 今動いている Agent の数。? は、本人・実行の場がまだあると見る lease の下限。 */
 export const NOAH_ACTIVE_LIVE = "SELECT COUNT(DISTINCT connection_id) AS live FROM noah_asks WHERE owner_id = ? AND finished_at IS NULL AND state = 'running' AND lease_until >= ?";
-/** ほかの Agent のうち、動いている物と、待っている物の数。? は、lease の下限・待ちと見る受付の時刻の下限。 */
+// A provider that asked Noah to wait cannot run a queued ask yet.
+function providerReady(host: 'o.host' | 'noah_asks.host') {
+  return `NOT EXISTS (SELECT 1 FROM noah_probe_hosts h WHERE h.host=${host} AND h.not_before>?)`;
+}
+export const NOAH_QUEUED_HOST_READY = providerReady('noah_asks.host');
+
+/** ほかの Agent のうち、動いている物と、今動き始められる待ちの数。引数は lease の下限、受付の下限、現在時刻。 */
 const others = (owner: string, connection: string, before = '') => `(SELECT COUNT(DISTINCT o.connection_id) FROM noah_asks o
   WHERE o.owner_id = ${owner} AND o.connection_id <> ${connection} AND o.finished_at IS NULL
-    AND ((o.state = 'running' AND o.lease_until >= ?) OR (o.state = 'queued' AND o.stop_requested = 0 AND o.created_at >= ?${before})))`;
+    AND ((o.state = 'running' AND o.lease_until >= ?) OR (o.state = 'queued' AND o.stop_requested = 0 AND o.created_at >= ?
+      AND ${providerReady('o.host')}${before})))`;
 /**
- * 依頼の行（noah_asks）から見て、先に居る Agent の数。先に受け付けた待ちも数えるので、後から来た依頼は追い越さない。
- * その Agent がもう動いている時は 0（動く Agent の数が増えない）。? は、lease の下限・lease の下限・待ちと見る受付の時刻の下限。
+ * 先に受け付けた待ちは、提供元が再試行を待つよう指定している間だけ、順番を譲る。
+ * その Agent がもう動いている時は 0（動く Agent の数が増えない）。引数は lease の下限、lease の下限、受付の下限、現在時刻。
  */
 export const NOAH_ACTIVE_AHEAD = `(CASE WHEN EXISTS (SELECT 1 FROM noah_asks r WHERE r.owner_id = noah_asks.owner_id AND r.connection_id = noah_asks.connection_id
   AND r.finished_at IS NULL AND r.state = 'running' AND r.lease_until >= ?) THEN 0 ELSE ${others('noah_asks.owner_id', 'noah_asks.connection_id', ' AND (o.created_at < noah_asks.created_at OR (o.created_at = noah_asks.created_at AND o.id < noah_asks.id))')} END)`;

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { createEveEarnAgent, eveEarnAgentId, eveEarnGoal, EVE_EARN_DESIGN, EVE_EARN_SEND_ID } from '../lib/eve-earn-agent.ts';
+import { createEveEarnAgent, eveEarnAgentId, eveEarnGoal, eveEarnPreflight, EVE_EARN_DESIGN, EVE_EARN_SEND_ID } from '../lib/eve-earn-agent.ts';
 import { createEveEarnAction, createEveEarnApi } from '../lib/eve-earn-api.ts';
 import { eveEarnPlan, eveEarnStop, EVE_EARN_NEEDS, EVE_EARN_PICKS } from '../lib/eve-earn-plan.ts';
 import { goalRequest, goalStanding } from '../lib/eve-goal-contract.ts';
@@ -366,6 +366,11 @@ await test('本物のつなぎ: 始める前の確かめが読めない時は、
   w.f.sql.exec('UPDATE noah_standing_events SET not_before = 0');
   await w.tick();
   assert.equal(w.starts(), 2, '待たせた後の合図で、やり直す');
+});
+
+await test('登録情報の再利用を確かめられないという答えも、確認が取れるまで待つ', async () => {
+  const preflight = eveEarnPreflight({ reuse: async owner => ({ known: 'ok', revoked: 'stopped', unresolved: 'unknown' })[owner] });
+  assert.deepEqual(await Promise.all(['known', 'revoked', 'unresolved'].map(ownerId => preflight({ ownerId }))), [null, 'authorize', 'later']);
 });
 
 await test('本物のつなぎ: 「稼ぐ」の印が読めない時は、決まった番号の Agent だけを始めない。ほかの Agent は、今のまま始まる', async (t) => {

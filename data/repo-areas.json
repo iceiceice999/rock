@@ -1,6 +1,6 @@
 {
   "schema": "rock-repo-areas/1",
-  "updatedAt": "2026-12-18",
+  "updatedAt": "2026-12-27",
   "note": "リポジトリの地図の定義。scripts/map.mjs が読む。上から順に当てて、最初に当たった所がそのファイルの持ち場。直したら npm run map:sync と npm run map:check。説明は docs/structure/09-repo-layout.md。",
   "maxUnmappedPercent": 3,
   "skip": [
@@ -444,9 +444,10 @@
           "name": "実行と引き渡し（runtime・ソース・Noah への引き渡し・端末・検証の記録）",
           "words": [
             "runtime", "source", "noah", "tool", "run", "runs", "device", "any", "sync", "start", "work", "progress", "verify",
-            "verifications", "evidence", "fund", "participant", "local", "existing", "pending", "interaction", "presence", "gateway"
+            "verifications", "evidence", "fund", "participant", "local", "existing", "pending", "interaction", "presence", "gateway", "download"
           ],
-          "design": ["docs/services/eve-any-device.md", "docs/services/eve-noah-agent-fund.md", "docs/services/eve-evidence-text.md"]
+          "design": ["docs/services/eve-any-device.md", "docs/services/eve-noah-agent-fund.md", "docs/services/eve-evidence-text.md", "docs/services/eve-device-download.md"],
+          "also": ["ダウンロード", "インストーラー"]
         }
       ],
       "also": ["エージェント", "イブ"]
@@ -505,7 +506,7 @@
           "id": "home",
           "name": "ホームと入口（願い・探す・おすすめ・ストアの表・ガイド）",
           "words": [
-            "wish", "need", "ask", "intent", "recommendations", "recommendation", "search", "home", "feed", "explore", "pain", "goal", "goals",
+            "wish", "need", "ask", "make-adopt", "make-catalog", "intent", "recommendations", "recommendation", "search", "home", "feed", "explore", "pain", "goal", "goals",
             "first", "discovery", "discover", "directory", "verified", "store", "storefront", "marketplace", "editorial", "features",
             "entrance", "guides", "guide", "blog", "learn", "help"
           ],
@@ -578,7 +579,7 @@
           "ownerRole": "DEV05",
           "name": "つなぐ（接続計画・口・OAuth・提供元・MCP）",
           "words": [
-            "connect", "connection", "connections", "oauth", "provider", "mouth", "terminal", "remote", "form", "plan", "one", "mcp", "acp",
+            "connect", "connection", "connections", "capacity", "oauth", "provider", "mouth", "terminal", "remote", "form", "plan", "one", "mcp", "acp",
             "gradio", "user"
           ],
           "design": ["docs/noah/spec-74-one-click-connect.md", "docs/noah/spec-96-connect-plan.md", "docs/noah/spec-86-remote-mouth.md"]
@@ -810,6 +811,7 @@
         "docs/contracts/sky-*",
         "docs/design-validation/**",
         "lib/sky-*",
+        "lib/sky300-*",
         "lib/use-sky-*",
         "lib/catalog.ts",
         "lib/amc-sky-web.ts",
@@ -829,6 +831,7 @@
         "data/sky-*",
         "scripts/*sky*",
         "tests/sky-*",
+        "tests/sky300-*",
         "codex/tasks/*sky*",
         "tests/test_sky_*"
       ],
@@ -861,7 +864,7 @@
         {
           "id": "mcp",
           "name": "MCP コネクタと接続",
-          "words": ["mcp", "connections", "connection", "connected"],
+          "words": ["mcp", "sky300", "connections", "connection", "connected"],
           "design": ["docs/sky-mcp-architecture.md", "docs/sky-mcp-connector.md"]
         },
         {

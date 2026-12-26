@@ -44,3 +44,12 @@ void test('selection measures candidates in order, stops at the first passing se
   const unmeasured = selectEveBuildModel({ workload: 'plan', place: 'device', profile: roomy, candidates: deviceCandidates });
   assert.deepEqual(unmeasured, { model: 'qwen3:4b', reason: '例題で未計測', measured: false });
 });
+
+void test('partial, empty or contradictory exam evidence cannot pass a fixed set', () => {
+  for (const result of [{ passed: 0, total: 0 }, { passed: 1, total: 1 }, [true], Array(2), { results: Array(2) }, { results: [true] },
+    { passed: true, total: 1 }, { passed: 1, total: 2, results: [true, true] }]) {
+    const selected = selectEveBuildModel({ workload: 'extract', place: 'device', profile: roomy, candidates: deviceCandidates,
+      examples: ['first', 'second'], measure: model => model === 'qwen2.5:1.5b' ? result : { passed: 2, total: 2 } });
+    assert.deepEqual([selected.model, selected.measured], ['qwen3:4b', true], JSON.stringify(result));
+  }
+});

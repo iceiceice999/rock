@@ -3,6 +3,11 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
+- ✅ [409 Eve の候補の出典、Noah の未受付、年表の利用条件](409-noah-eve-coverage.md)（2026-12-27、[PR #468](https://github.com/iceiceice999/rock/pull/468)。実装と合成試験を提出。継続の定員は維持。本番は未確認）
+- ✅ [408 Eve の工程別の担当と承認後の自動取得](408-eve-device-download.md)（2026-12-27、[PR #467](https://github.com/iceiceice999/rock/pull/467)。設計と受入条件まで。実装・実機確認は未着手）。
+
+- ✅ [407 Noah と Eve の受付、型の再利用、継続の検収](407-noah-eve-launch.md)（2026-12-27、[PR #465](https://github.com/iceiceice999/rock/pull/465)。実装・合成試験を提出。全案の実装と本番公開は未了）。
+
 - ✅ [406 Noah と Eve の先例照合、同時接続と継続の復旧](406-noah-eve-precedents.md)（2026-12-26、[PR #457](https://github.com/iceiceice999/rock/pull/457)。実装・合成試験を提出。一般開放は保留）。
 
 - ✅（2026-12-25、PR #441）[386 送りすぎと遅れの守り、Codex が戻った時の書き直し](386-eve-send-guards-and-rewrite.md)。本物の Mac と Codex での確かめは 379。
@@ -493,7 +498,7 @@
 | 298 | [298-noah-trust.md](298-noah-trust.md) | 任せ方（種類ごとに、たずねる・知らせる・任せる。既定は待たずに進める段に寄せる。口座・身分証・支払いは床あり。門が読む本人の好み。`NOAH_TRUST`。表 2 つ）。2026-12-14 音声メモと本人指示（設計書 6 章） | ✅ [PR #365](https://github.com/iceiceice999/rock/pull/365)（設定 `NOAH_TRUST` は閉じたまま。本番の D1 は未適用） |
 | 299 | [299-noah-reward-lens.md](299-noah-reward-lens.md) | Dove の選び方（見方の組み合わせ。公式の種 3 つと本人の組。`noahRewardOrder` を Dove が呼ぶ。外へは何も送らない。`NOAH_REWARD_LENS`。表 1 つ）。2026-12-14 音声メモと本人指示（設計書 7 章） | ✅ PR #418 |
 | 300 | [300-noah-compute-express.md](300-noah-compute-express.md) | 速い便（みんなの計算を並列で速くする。払いは速さに付ける。幅 5・30 は候補。`NOAH_COMPUTE_EXPRESS`。列 2 つ）。2026-12-14 音声メモと本人指示（設計書 9 章） | ✅ PR #366 |
-| 301 | [301-mii-make-and-approve.md](301-mii-make-and-approve.md) | 端末だけで Agent を作る・端末で許可を出す（Cardputer ADV と Mac の eve.py）。2026-12-14 音声メモと本人指示（設計書 8 章） | 途中の段。Mac につないだ形は PR #437 で実装（実機未確認）。「Mac が無い時の道」は、端末の置き場（1 件）と受け口へ送る順番の部品まで（PR #461。本体の画面・Wi-Fi・声を文にする所・端末の鍵は未着手）。作業票の決まりにより、✅ を付けない |
+| 301 | [301-mii-make-and-approve.md](301-mii-make-and-approve.md) | 端末だけで Agent を作る・端末で許可を出す（Cardputer ADV と Mac の eve.py）。2026-12-14 音声メモと本人指示（設計書 8 章） | 本体のキーでルール型を作成・保存・実行し、確認と復帰の 4 件を修正（2026-12-27、PR #466）。本体の声の合図と日本語音声の試作を追加（PR #469）。Noah 登録は未接続。実機は G の作成画面と音声版への更新・起動を確認。 ✅ 本体手順・環境からの提案と補助入力の試作（PR #470）。Noah 登録とスマホ実機の無線は未検収。 |
 | 302 | [302-mii-box-and-agent-only-network.md](302-mii-box-and-agent-only-network.md) | mii の箱の体験・端末の通信は Eve と Noah だけ・広まる仕組み・Cardputer ADV に回線を足す部品の調べ（文書。人と Codex）。2026-12-14 音声メモと本人指示（設計書 11 章） | ✅ PR #438（文書と調べ物。箱の試験・購入・実回線は未実施で、購入と申込みは本人）。2026-12-25: 作業票に、箱の中身の一覧の節を追加（枝 `claude/integrate-3-20261225`） |
 | 303 | [303-noah-own-device-ring.md](303-noah-own-device-ring.md) | 自分の端末の輪（本人の眠っているスマホが本人の鍵で本人の仕事を進める。文書だけ。作業票 184 の続き）。2026-12-14 音声メモと本人指示（設計書 9.2） | ✅ PR #416（設計のみ） |
 | 304 | [304-noah-eye-pages-and-publish.md](304-noah-eye-pages-and-publish.md) | Eye: 選んだ部分をもう一度押すと開く・帯の「ページ」・扉は 1 タブで 1 回・どの頁の文字も選べる。段 2: 運営者と鍵を持つ人が公開（表 0093・`/api/noah/eye`・Sites 419 で有効）。2026-12-14 14:23・14:32 本人指示 | ✅ PR #374・#375 画面のみ417版を公開。当時は0093を保留。✅ PR #376・#377 で英語表示・変更履歴を419版に公開（本番 68b32285ce9） |
