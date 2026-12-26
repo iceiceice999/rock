@@ -16,7 +16,7 @@ import EveTrialRetry from './eve-trial-retry';
 import styles from './noah-engineering.module.css';
 import detail from './noah-project-detail.module.css';
 
-type Agent = { id: string; name: string; summary: string; input: string; outcome: string; acceptance: string; build?: { model: NoahPersonalModel; instructions: string; source?: undefined } | EveDeviceBuild | McpBuild; model?: NoahPersonalModel; shelf?: EveShelfChoiceRecord; trial?: 'untested' | 'passed'; hands?: string[] };
+type Agent = { id: string; name: string; summary: string; input: string; outcome: string; acceptance: string; build?: { model: NoahPersonalModel; instructions: string; source?: undefined } | EveDeviceBuild | McpBuild; model?: NoahPersonalModel; shelf?: EveShelfChoiceRecord; trial?: 'untested' | 'passed'; typeExamplePassed?: true; typeTrialOpen?: true; hands?: string[] };
 type View = { ownerScope: string; agents: Agent[]; records?: boolean };
 /** Eve が棚から「つなげる LLM」を選んだ理由（task 249）。記録が読める時だけ出す。掲載枠の文と札の元は lib/eve-shelf-select.ts の 1 か所だけ。 */
 function NoahShelfChoice({ value }: { value: unknown }) {
@@ -79,16 +79,17 @@ export default function NoahPersonalAgents({ id }: { id: string | null }) {
   const agent = view?.agents[0];
   if (id !== null && !error) {
     if (!view || agent?.id !== id) return <NoahDetailPending href={'/noah/engineering?personal=' + encodeURIComponent(id)} />;
+    const needsTypeTrial = agent.typeExamplePassed && agent.trial !== 'passed';
     return <NoahGuidedDetail
       id={agent.id} name={agent.name} summary={agent.summary} privateAgent
       delivery={{ destination: 'work', example: agent.outcome }}
       facts={[t('本人用')]}
-      action={<a className={detail.primary} href="#noah-personal-use">{t(agent.trial === 'untested' ? '試しに使う' : '使う')}</a>}
-      intro={<section className={styles.postBuild} aria-label={t('Agentの作成後にできること')}>
+      action={<a className={detail.primary} href={needsTypeTrial ? "#noah-personal-trial" : "#noah-personal-use"}>{t(agent.trial === 'untested' ? '試しに使う' : '使う')}</a>}
+      intro={<section id="noah-personal-trial" className={styles.postBuild} aria-label={t('Agentの作成後にできること')}>
         {agent.trial === 'untested' && <p data-eve-trial="untested"><strong>{t('まだ使えません（試験に通っていません）')}</strong></p>}
         {agent.trial === 'untested' && <EveTrialRetry agent={agent} ownerScope={view.ownerScope} className={detail.primary} onPassed={() => setAttempt(n => n + 1)} />}
         <p>{t('作成済み')} · {t('実行モデル')} {agent.model?.split('/').at(-1)}</p>
-        <p>{t('次は「使う」で接続して実例を試し、合格条件と比べましょう。接続後に継続実行も設定できます。')}</p>
+        {!needsTypeTrial && <p>{t('次は「使う」で接続して実例を試し、合格条件と比べましょう。接続後に継続実行も設定できます。')}</p>}
         <Link className={detail.primary} href={'/noah/engineering?improve='+encodeURIComponent(agent.id)}>{t('Eveで改良版を作る')}</Link>
         {noahSnsAgentUsable({ source: 'personal', trial: agent.trial, hands: agent.hands }) && <Link className={detail.back} href={noahSnsAgentHref('personal', agent.id)} data-noah-sns-use>{t('SNS で使う')}</Link>}
         <NoahEngineeringActions personal />
@@ -98,14 +99,14 @@ export default function NoahPersonalAgents({ id }: { id: string | null }) {
       steps={[agent.input, t('依頼内容を確認する'), agent.outcome]}
       detailsLabel={t('このAgentに任せること')}
       documentation={<div id="noah-personal-use" className={detail.usage} tabIndex={-1}>
-        <NoahCloudAgent key={agent.id} projectId={NOAH_EVE_HERMES_PROJECT} profile="hermes" providerFamilyId={null}
-          personal={{ id: agent.id, name: agent.name, input: agent.input, ownerScope: view.ownerScope }} />
+        {!needsTypeTrial && <NoahCloudAgent key={agent.id} projectId={NOAH_EVE_HERMES_PROJECT} profile="hermes" providerFamilyId={null}
+          personal={{ id: agent.id, name: agent.name, input: agent.input, ownerScope: view.ownerScope }} />}
         <Link className={detail.back} href="/noah/engineering?personal=list">{t('自分用Agentの一覧')}</Link>
       </div>}
     >
       <dl className={detail.personalCriteria}><dt>{t('確認すること')}</dt><dd>{agent.acceptance}</dd></dl>
       {agent.build && <details className={detail.summarySource}>
-        <summary>{t('ビルドに使ったモデル')} <strong>{agent.build.model.split('/').at(-1)}</strong></summary>
+        <summary>{agent.typeExamplePassed ? t('確認済みの型の手順') : <>{t('ビルドに使ったモデル')} <strong>{agent.build.model.split('/').at(-1)}</strong></>}</summary>
         {agent.build.source === 'mcp' && <p>{t('MCPの返答から確認して保存した手順')}</p>}
         {agent.build.source === 'device' && <p>端末から保存したビルド結果</p>}
         <pre className={detail.buildInstructions}>{agent.build.instructions}</pre>

@@ -20,6 +20,7 @@ import { isNoahManagedWork, noahManagedWorkDetail, listNoahManagedWork } from '.
  */
 import { noahDelivery, noahExpectsImage } from './noah-output-receipt.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
+import { NOAH_CAPACITY_WINDOW_MS, noahCapacityHint, noahHandshakeRetryAt } from './noah-capacity.ts';
 import { createNoahBrowserQuota, NOAH_BROWSER_QUOTA_MESSAGE } from './noah-browser-quota.ts';
 import { boundedNoahBody } from './noah-agent-api.ts';
 import { finishGoneNoahAsk, finishNoahAsk, noahAskRunGone, noahAskView, NOAH_ASK_COLUMNS, NOAH_ASK_END_MESSAGES, NOAH_ASK_LEASE_GRACE_MS, NOAH_ASK_STOP_MESSAGES, type NoahAskRow } from './noah-ask-store.ts';
@@ -29,7 +30,7 @@ import { checkNoahToolArgs, noahAskGate, noahFormArgs, noahFormRequestSha256, no
 import { intakeStatement } from './noah-intake-db.ts';
 import { NOAH_LISTING_SQL } from './noah-intake-listing.ts';
 import { noahAskOwnerHostLimit } from './noah-limits.ts';
-import { NOAH_ACTIVE_AHEAD, NOAH_ACTIVE_OTHERS, noahDeviceLimit } from './noah-plan.ts';
+import { NOAH_ACTIVE_AHEAD, NOAH_ACTIVE_OTHERS, NOAH_QUEUED_HOST_READY, noahDeviceLimit } from './noah-plan.ts';
 import { noahDeviceActiveText } from './noah-shelf.ts';
 import { finishNotStartedNoahAsk, NOAH_ASK_WAITING, NOAH_SWEEP_LIMITS } from './noah-sweep.ts';
 import { NOAH_CHECK_COLUMNS, NOAH_PROBE_FAMILY, noahCheckState, noahFamilyBirths, noahFamilyWrites, type NoahCheckRow, type NoahProbeFamily } from './noah-intake-probe.ts';
@@ -113,8 +114,8 @@ export function createNoahAskService(deps: NoahAskDependencies) {
   /** 応答の後に回してよい仕事（握手のセッションを閉じる要求）。 */
   const afterwards = async (work: Promise<unknown>) => { if (deps.waitUntil) deps.waitUntil(work); else await work; };
 
-  /** 同時の数を数える時の、時刻の下限 2 つ（実行の場がまだある lease・待ちと見る受付の時刻）。巡回の後始末と同じ決まり。 */
-  const activeSince = (at: number) => [at - NOAH_ASK_LEASE_GRACE_MS, at - NOAH_SWEEP_LIMITS.waitingMs] as const;
+  /** まだ有効な lease と待機の下限、および提供元の Retry-After を照合する現在時刻。 */
+  const activeSince = (at: number) => [at - NOAH_ASK_LEASE_GRACE_MS, at - NOAH_SWEEP_LIMITS.waitingMs, at] as const;
   /** その依頼が、同時の数の空きを待っているなら、応答に添える印と文。 */
   const waitingNote = async (row: NoahAskRow) => {
     const limit = row.state === 'queued' ? await noahDeviceLimit(db, deps.planLimits, row.owner_id) : null;
@@ -141,6 +142,42 @@ export function createNoahAskService(deps: NoahAskDependencies) {
     return remote?.result ? { ...view, delivery:noahDelivery(row.host,row.tool,remote.result), result: {...remote.result,delivery:noahDelivery(row.host,row.tool,remote.result)}, ...(remote.note ? { note: remote.note } : {}) } : view;
   }
 
+  const { askLimits: limits } = flags;
+  const ownerHostLimit = noahAskOwnerHostLimit(limits.hostPerMinute);
+  const checkOwnerShare = ownerHostLimit < limits.perMinute;
+  async function rateGate(owner: string, host: string, at: number) {
+    const minuteAgo = at - NOAH_CAPACITY_WINDOW_MS;
+    const counts = await intakeStatement(db, NOAH_LISTING_SQL.gate, { owner, host, minute_ago: minuteAgo, day_ago: at - 86_400_000 })
+      .first<{ open: number; last_minute: number; last_day: number; host_last_minute: number }>();
+    // The per-owner minute cap already enforces the share when it is at least as restrictive.
+    const ownerHost = checkOwnerShare
+      ? (await prepare('SELECT COUNT(*) AS n FROM noah_asks WHERE owner_id=? AND host=? AND created_at>?', owner, host, minuteAgo).first<{ n: number }>())?.n ?? 0
+      : 0;
+    return noahAskGate({ open: counts?.open ?? 0, lastMinute: counts?.last_minute ?? 0, lastDay: counts?.last_day ?? 0, hostLastMinute: counts?.host_last_minute ?? 0, ownerHostLastMinute: ownerHost }, limits);
+  }
+
+  const hostRoom = `NOT EXISTS (SELECT 1 FROM noah_probe_hosts WHERE host=?
+    AND (not_before>? OR (user_window_at>? AND user_count>=?)))`;
+  const hostRoomArgs = (host: string, at: number) => [host, at, at - NOAH_CAPACITY_WINDOW_MS, limits.hostHandshakes];
+  const debitHost = (host: string, at: number, condition: string, ...args: string[]) => prepare(
+    `INSERT INTO noah_probe_hosts(host,last_probe_at,not_before,user_window_at,user_count)
+     SELECT ?,0,0,?,1 WHERE ${condition}
+     ON CONFLICT(host) DO UPDATE SET
+       user_count=CASE WHEN noah_probe_hosts.user_window_at<=? THEN 1 ELSE noah_probe_hosts.user_count+1 END,
+       user_window_at=CASE WHEN noah_probe_hosts.user_window_at<=? THEN excluded.user_window_at ELSE noah_probe_hosts.user_window_at END`,
+    host, at, ...args, at - NOAH_CAPACITY_WINDOW_MS, at - NOAH_CAPACITY_WINDOW_MS,
+  );
+
+  async function hostBusy(host: string, askLimited: boolean) {
+    const handshakeAt = await noahHandshakeRetryAt(db, host, limits.hostHandshakes);
+    // If a previous build let more than the limit through at once, enough rows must age out below the cap.
+    const oldestBlockingAsk = askLimited && limits.hostPerMinute > 0
+      ? await prepare('SELECT created_at FROM noah_asks WHERE host=? ORDER BY created_at DESC LIMIT 1 OFFSET ?', host, limits.hostPerMinute - 1).first<{ created_at: number }>()
+      : null;
+    if (limits.hostPerMinute < 1 || limits.hostHandshakes < 1) return failed(429, NOAH_HOST_BUSY);
+    return failed(429, NOAH_HOST_BUSY, noahCapacityHint(now(), Math.max(handshakeAt, oldestBlockingAsk ? oldestBlockingAsk.created_at + NOAH_CAPACITY_WINDOW_MS : 0)));
+  }
+
   /** `POST /api/noah/ask`。受け付けて、202 と、応答の後に続ける仕事（run）を返す。spec-87 の 11.3。 */
   async function ask(owner: string, reviewer: boolean, input: {
     id: string; connectionId: string; tool: string; toolSha256: string; input: Record<string, unknown>; confirm: boolean; screen: 'narrow' | 'wide' | null;
@@ -164,48 +201,61 @@ export function createNoahAskService(deps: NoahAskDependencies) {
     // 頼む前の上限。越えていれば、Work も行も作らない。相手へも送らない。
     if (deps.planLimits?.open === true) await expireWaits(owner);
     const at = now();
-    const counts = await intakeStatement(db, NOAH_LISTING_SQL.gate, { owner, host: target.host, minute_ago: at - 60_000, day_ago: at - 86_400_000 })
-      .first<{ open: number; last_minute: number; last_day: number; host_last_minute: number }>();
-    // 本人がこの接続先へ頼んだ直近 60 秒（task 129 の D2）。本人の 1 分の上限の方が、自分の分より小さいか同じ時は、そちらが先に止めるので数えない。
-    const ownerHost = noahAskOwnerHostLimit(flags.askLimits.hostPerMinute) < flags.askLimits.perMinute
-      ? (await prepare('SELECT COUNT(*) AS n FROM noah_asks WHERE owner_id=? AND host=? AND created_at>?', owner, target.host, at - 60_000).first<{ n: number }>())?.n ?? 0
-      : 0;
-    const gate = noahAskGate({ open: counts?.open ?? 0, lastMinute: counts?.last_minute ?? 0, lastDay: counts?.last_day ?? 0, hostLastMinute: counts?.host_last_minute ?? 0, ownerHostLastMinute: ownerHost }, flags.askLimits);
-    if (!gate.ok) return failed(gate.status, gate.message);
-    if (!(await browserQuota.take(owner, 'asks'))) return failed(429, NOAH_BROWSER_QUOTA_MESSAGE);
-    // この依頼の握手の分の、接続先の枠（接続・道具の一覧と同じ枠）。
-    if (!(await hands.take(target.host))) return failed(429, NOAH_HOST_BUSY);
+    const gate = await rateGate(owner, target.host, at);
+    if (!gate.ok) return await replayed() ?? (gate.code === 'host' ? hostBusy(target.host, true) : failed(gate.status, gate.message));
+    if (!(await browserQuota.hasRoom(owner, 'asks'))) return await replayed() ?? failed(429, NOAH_BROWSER_QUOTA_MESSAGE);
+    if (await noahHandshakeRetryAt(db, target.host, limits.hostHandshakes) > at) return await replayed() ?? hostBusy(target.host, false);
 
-    // Work と依頼の行を、1 回の書き込みで一緒に入れる（片方だけが残らない）。終わっていない依頼が上限に居れば、どちらも入らない。
+    // Work, its ask, and the capacity debits belong to a single admission transaction.
     const workId = crypto.randomUUID();
     // 1 台で同時に動かせる数（NOAH_PLAN_LIMITS が開いていて、端末の数が決まっている時だけ）。越えた依頼は、断らずに queued のまま待つ。続けて動かす仕事の頼みは、行を入れずに返す（実行の側が、少し待って頼み直す）。
     const limit = await noahDeviceLimit(db, deps.planLimits, owner), since = activeSince(at);
+    const deferredHost = !!(limit && !parent);
     const job = createNoahRemoteWork(workId, {
       connectionId: input.connectionId, familyKey, digest, agentName: connection.name, host: target.host,
       tool: input.tool, toolSha256: input.toolSha256, toolsSha256, args: input.input, inputSha256: requestSha256,
       // 続けて動かす仕事（parent）の頼みは、その実行が自分で待って頼み直すので、ここには残さない。
-      ...(limit && !parent ? { waiting: { input: input.input, confirm: input.confirm } } : {}),
+      ...(deferredHost ? { waiting: { input: input.input, confirm: input.confirm } } : {}),
     }, at);
     bindRevenueExecution(job, owner, deps.revenueConfig, target.url, input.tool);
-    const results = await db.batch([
+    const results = await browserQuota.writeAsk(owner, at, quota => [
       prepare(`INSERT INTO work_jobs (id,user_id,payload,revision,updated_at) SELECT ?,?,?,?,?
-        WHERE (SELECT COUNT(*) FROM noah_asks WHERE owner_id=? AND finished_at IS NULL) < ? AND NOT EXISTS (SELECT 1 FROM noah_asks WHERE id=?)${limit && parent ? ` AND ${NOAH_ACTIVE_OTHERS} < ?` : ''}`,
-        job.id, owner, JSON.stringify(job), job.revision, job.updatedAt, owner, flags.askLimits.open, input.id,
+        WHERE (SELECT COUNT(*) FROM noah_asks WHERE owner_id=? AND finished_at IS NULL) < ?
+          AND (SELECT COUNT(*) FROM noah_asks WHERE owner_id=? AND created_at>?) < ?
+          AND (SELECT COUNT(*) FROM noah_asks WHERE owner_id=? AND created_at>?) < ?
+          AND (SELECT COUNT(*) FROM noah_asks WHERE host=? AND created_at>?) < ?
+          ${checkOwnerShare ? 'AND (SELECT COUNT(*) FROM noah_asks WHERE owner_id=? AND host=? AND created_at>?) < ?' : ''}
+          AND NOT EXISTS (SELECT 1 FROM noah_asks WHERE id=?)
+          AND EXISTS (SELECT 1 FROM noah_connections WHERE id=? AND owner_id=? AND state='connected')
+          AND ${hostRoom}${quota?.guard.clause ?? ''}${limit && parent ? ` AND ${NOAH_ACTIVE_OTHERS} < ?` : ''}`,
+        job.id, owner, JSON.stringify(job), job.revision, job.updatedAt, owner, limits.open,
+        owner, at - NOAH_CAPACITY_WINDOW_MS, limits.perMinute, owner, at - 86_400_000, limits.perDay,
+        target.host, at - NOAH_CAPACITY_WINDOW_MS, limits.hostPerMinute,
+        ...(checkOwnerShare ? [owner, target.host, at - NOAH_CAPACITY_WINDOW_MS, ownerHostLimit] : []), input.id,
+        input.connectionId, owner, ...hostRoomArgs(target.host, at), ...(quota?.guard.bindings ?? []),
         ...(limit && parent ? [owner, input.connectionId, ...since, limit] : [])),
-      prepare(`INSERT OR IGNORE INTO noah_asks (id,owner_id,connection_id,work_id,request_sha256,mode,host,tool,tool_sha256,screen,state,revision,created_at,updated_at)
+      prepare(`INSERT INTO noah_asks (id,owner_id,connection_id,work_id,request_sha256,mode,host,tool,tool_sha256,screen,state,revision,created_at,updated_at)
         SELECT ?,?,?,?,?,'form',?,?,?,?,'queued',1,?,? WHERE EXISTS (SELECT 1 FROM work_jobs WHERE id=? AND user_id=?)`,
         input.id, owner, input.connectionId, workId, requestSha256, target.host, input.tool, input.toolSha256, input.screen, at, at, workId, owner),
-      ...(limit && !parent ? [prepare(`SELECT 1 AS waiting FROM noah_asks WHERE id=? AND ${NOAH_ACTIVE_AHEAD} >= ?`, input.id, since[0], ...since, limit)] : []),
+      ...(quota ? [quota.debit] : []),
+      ...(!deferredHost ? [debitHost(target.host, at, 'EXISTS (SELECT 1 FROM noah_asks WHERE id=? AND work_id=? AND owner_id=?)', input.id, workId, owner)] : []),
+      ...(deferredHost ? [prepare(`SELECT 1 AS waiting FROM noah_asks WHERE id=? AND ${NOAH_ACTIVE_AHEAD} >= ?`, input.id, since[0], ...since, limit)] : []),
     ]);
     if (results[1]?.meta.changes !== 1) {
-      // 同じ操作 ID の要求が、同時に先に入った時は、その行で答える。そうでなければ、終わっていない依頼が多い。
+      // An atomic limit or a same-ID submission may have won the race after preflight.
       const same = await replayed();
       if (same) return same;
+      const observedGate = await rateGate(owner, target.host, at);
+      if (!observedGate.ok) return observedGate.code === 'host' ? hostBusy(target.host, true) : failed(observedGate.status, observedGate.message);
+      if (!(await browserQuota.hasRoom(owner, 'asks'))) return failed(429, NOAH_BROWSER_QUOTA_MESSAGE);
+      if (await noahHandshakeRetryAt(db, target.host, limits.hostHandshakes) > at) return hostBusy(target.host, false);
+      await connections.usable(owner, input.connectionId);
       const busy = limit && parent ? (await prepare(`SELECT ${NOAH_ACTIVE_OTHERS} AS n`, owner, input.connectionId, ...since).first<{ n: number }>())?.n ?? 0 : 0;
       return limit && busy >= limit ? failed(409, noahDeviceActiveText(limit), { waiting: true }) : failed(409, NOAH_ASK_MESSAGES.full);
     }
-    const waiting = limit && (results[2]?.results?.length ?? 0) > 0 ? { waiting: true, notice: noahDeviceActiveText(limit) } : {};
-    return { ...reply(202, { id: input.id, workId, state: 'queued', mode: 'form', revision: 1, ...waiting }), run: () => run(owner, input.id, input.input, input.confirm, parent) };
+    const waiting = limit && deferredHost && (results.at(-1)?.results?.length ?? 0) > 0 ? { waiting: true, notice: noahDeviceActiveText(limit) } : {};
+    return { ...reply(202, { id: input.id, workId, state: 'queued', mode: 'form', revision: 1, ...waiting }),
+      run: () => run(owner, input.id, input.input, input.confirm, parent, undefined, deferredHost ? target.host : undefined) };
   }
 
   /** 握手の表を「動いた」にして、系列へ写す（spec-88 の 9.2）。誰の実行かも、依頼の中身も、書かない。 */
@@ -262,17 +312,32 @@ export function createNoahAskService(deps: NoahAskDependencies) {
     return { state: 'unknown', error: NOAH_ASK_MESSAGES.unknown };
   }
 
+  async function claim(owner: string, id: string, at: number, limit: number | null, deferredHost?: string): Promise<NoahAskRow | null> {
+    const update = `UPDATE noah_asks SET state='running',lease_until=?,revision=revision+1,updated_at=?
+      WHERE id=? AND owner_id=? AND state='queued' AND stop_requested=0${limit ? ` AND ${NOAH_ACTIVE_AHEAD} < ?` : ''}`;
+    const args = [at + NOAH_ASK_RUN_LIMITS.leaseMs, at, id, owner, ...(limit ? [activeSince(at)[0], ...activeSince(at), limit] : [])];
+    if (!deferredHost) return prepare(`${update} RETURNING ${NOAH_ASK_COLUMNS}`, ...args).first<NoahAskRow>();
+
+    // A persisted wait has not spent a host slot. Reserve the current window only if this runner
+    // wins the claim. A different runner, a saturated host or Retry-After leaves it queued.
+    const result = await db.batch([
+      prepare(`${update} AND created_at>=? AND ${hostRoom}`, ...args, at - NOAH_SWEEP_LIMITS.waitingMs, ...hostRoomArgs(deferredHost, at)),
+      debitHost(deferredHost, at, 'changes()=1'),
+      prepare(`${ONE} AND changes()=1`, id, owner),
+    ]);
+    return (result[2]?.results?.[0] as NoahAskRow | undefined) ?? null;
+  }
+
   /**
    * 実行（応答を返した後に続ける）。spec-87 の 11.4。何回呼ばれても、進めるのは 1 回だけ（`queued` の行を取れた時だけ）。
    * `input` は、本人が入力欄に入れた値。`confirm` は、読み取りだけでない道具を、本人が画面で確かめた印。
    */
-  async function run(owner: string, id: string, input: Record<string, unknown>, confirmed: boolean, parent?: PackageParent, until = now() + NOAH_ASK_RUN_LIMITS.chainMs): Promise<void> {
+  async function run(owner: string, id: string, input: Record<string, unknown>, confirmed: boolean, parent?: PackageParent, until = now() + NOAH_ASK_RUN_LIMITS.chainMs, deferredHost?: string): Promise<void> {
     const at = now();
     // 同時の数は、動かし始める 1 つの文の中で数える（同時に 2 つ始めても、越えた方は queued のまま残る）。
     const limit = await noahDeviceLimit(db, deps.planLimits, owner);
     const guard = () => parent ? [parent.id, owner, parent.revision, Number.MAX_SAFE_INTEGER, now(), Number.MAX_SAFE_INTEGER, now(), id] : [];
-    const row = await prepare(`UPDATE noah_asks SET state='running',lease_until=?,revision=revision+1,updated_at=? WHERE id=? AND owner_id=? AND state='queued' AND stop_requested=0${limit ? ` AND ${NOAH_ACTIVE_AHEAD} < ?` : ''} RETURNING ${NOAH_ASK_COLUMNS}`,
-      at + NOAH_ASK_RUN_LIMITS.leaseMs, at, id, owner, ...(limit ? [activeSince(at)[0], ...activeSince(at), limit] : [])).first<NoahAskRow>();
+    const row = await claim(owner, id, at, limit, deferredHost);
     if (!row || !row.tool || !row.tool_sha256) return;
     let sent = false;
     /** 終わりを書く。止める事が頼まれていて書けなかった時は、「止めた」で書き直す。その状態で書けた時だけ、true を返す。 */
@@ -293,12 +358,30 @@ export function createNoahAskService(deps: NoahAskDependencies) {
         return await end('stopped', { state: 'cancelled', error: NOAH_ASK_STOP_MESSAGES.stopped });
       }
       const job = await jobs.get(owner, row.work_id);
-      if (job) { const started = startNoahRemoteWork(job, at); if (started !== job) await jobs.update(owner, started, job.revision); }
+      const startWork = async () => {
+        if (!job) return;
+        const started = startNoahRemoteWork(job, at);
+        if (started !== job) await jobs.update(owner, started, job.revision);
+      };
+      const waitForProvider = async () => {
+        // The resumable input is still in Work and no tool has been called. A stop racing this
+        // transition keeps priority over returning to the queue.
+        const deferred = await prepare(`UPDATE noah_asks SET state='queued',lease_until=0,revision=revision+1,updated_at=?
+          WHERE id=? AND owner_id=? AND revision=? AND state='running' AND stop_requested=0 AND tool_calls=0`, now(), id, owner, row.revision).run();
+        if (deferred.meta.changes !== 1) await end('stopped', { state: 'cancelled', error: NOAH_ASK_STOP_MESSAGES.stopped });
+      };
+      if (!deferredHost) await startWork();
 
-      // 握手（8 秒。枠は、受け付けた時に取ってある）。
+      // Capacity is allocated at admission for immediate requests and at claim for persisted waits.
       const { target } = await connections.usable(owner, row.connection_id);
+      const provider = await prepare('SELECT not_before FROM noah_probe_hosts WHERE host=?', target.host).first<{ not_before: number }>();
+      if (provider && provider.not_before > now()) return deferredHost ? await waitForProvider() : await fail(NOAH_HOST_BUSY);
       const shaken = await hands.handshake(target, { slotTaken: true, owner });
-      if (!shaken.ok) return await fail(shaken.message);
+      if (!shaken.ok) {
+        if (deferredHost && shaken.code === 'rate_limited') return await waitForProvider();
+        return await fail(shaken.message);
+      }
+      if (deferredHost) await startWork();
       close = shaken.close;
       // 道具を名前で探す。本人が入力欄を開いた時と、定義が同じ時だけ呼ぶ。
       const tool: NoahToolDef | undefined = shaken.handshake.tools.find((item) => item.name === row.tool);
@@ -378,11 +461,13 @@ export function createNoahAskService(deps: NoahAskDependencies) {
       const limit = await noahDeviceLimit(db, deps.planLimits, owner);
       await expireWaits(owner);
       const since = activeSince(now());
-      const ready = (await prepare(`SELECT id,work_id FROM noah_asks WHERE owner_id=? AND finished_at IS NULL AND state='queued' AND stop_requested=0 AND created_at>=? AND ${NOAH_ASK_WAITING}
-        ${limit ? `AND ${NOAH_ACTIVE_AHEAD} < ?` : ''} ORDER BY created_at,id LIMIT ?`, owner, since[1], ...(limit ? [since[0], ...since, limit] : []), flags.askLimits.open).all<{ id: string; work_id: string }>()).results;
+      const ready = (await prepare(`SELECT id,work_id,host FROM noah_asks WHERE owner_id=? AND finished_at IS NULL AND state='queued' AND stop_requested=0 AND created_at>=?
+        AND ${NOAH_ASK_WAITING} AND ${NOAH_QUEUED_HOST_READY}
+        ${limit ? `AND ${NOAH_ACTIVE_AHEAD} < ?` : ''} ORDER BY created_at,id LIMIT ?`,
+        owner, since[1], since[2], ...(limit ? [since[0], ...since, limit] : []), flags.askLimits.open).all<{ id: string; work_id: string; host: string | null }>()).results;
       await Promise.all(ready.map(async (row) => {
         const saved = (await jobs.get(owner, row.work_id))?.noahRemote?.waiting;
-        if (saved) await run(owner, row.id, saved.input, saved.confirm, undefined, until);
+        if (saved && row.host) await run(owner, row.id, saved.input, saved.confirm, undefined, until, row.host);
       }));
     } catch { /* 始められなかった依頼は queued のまま。次の読み直しか、巡回の後始末が片付ける。 */ }
   }
@@ -454,7 +539,8 @@ export function createNoahAskService(deps: NoahAskDependencies) {
   return { ask, run, resume, waits, get, list, stop };
 }
 
-const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store, private', 'X-Content-Type-Options': 'nosniff' } });
+const json = (data: unknown, status = 200, retryAfter?: unknown) => Response.json(data, { status, headers: {
+  ...(typeof retryAfter === 'number' ? { 'Retry-After': String(retryAfter) } : {}), 'Cache-Control': 'no-store, private', 'X-Content-Type-Options': 'nosniff' } });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const HEX64 = /^[a-f0-9]{64}$/;
 const TOOL_NAME = /^[A-Za-z0-9_.:/-]{1,128}$/;
@@ -483,7 +569,7 @@ export function createNoahAskApi(deps: NoahAskApiDependencies) {
         if (!request.headers.get('content-type')?.startsWith('application/json')) return json({ error: 'JSONで操作してください。' }, 415);
       }
       const result = await handle({ owner, reviewer: deps.reviewers.includes(owner), url });
-      return result instanceof Response ? result : json({ ...result.body, ownerScope }, result.status);
+      return result instanceof Response ? result : json({ ...result.body, ownerScope }, result.status, result.status === 429 ? result.body.retryAfterSeconds : undefined);
     } catch (error) {
       return failure(error);
     }

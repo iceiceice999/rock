@@ -73,7 +73,7 @@
 
 ### Mac が無い時の道の進み具合（2026-12-27）
 
-**本体だけの作成**　[本体の Eve](../../systems/rock-star-os/targets/avocado-mini/noah-lite/README.md#pocket-agent) で、キーで条件や動作を決める自分用 Agent を作成・保存・編集・削除・実行できる。G、または Mac OFF の時に Enter 5 秒。模擬試験で保存前の確認、再起動、4 種類の処理を確認。実機での検収はまだ行っていない。
+**本体だけの作成**　[本体の Eve](../../systems/rock-star-os/targets/avocado-mini/noah-lite/README.md#pocket-agent) で、キーで条件や動作を決める自分用 Agent を作成・保存・編集・削除・実行できる。G、または Mac OFF の時に Enter 5 秒。模擬試験で保存前の確認、再起動、4 種類の処理を確認。実機のキーで作成して再起動後に呼び出す操作は未確認。
 
 **声と Wi-Fi を使う作成**　以下の表は、自由に話した依頼を Noah のアカウントに保存する経路の進み具合。この経路は途中の段。
 
