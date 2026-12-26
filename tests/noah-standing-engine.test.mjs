@@ -1279,3 +1279,93 @@ void test('59. 千人分の「稼ぎたい」: 本人ごとに 1 つ。状態が
     assert.equal(f.rt.starts.find((start) => start.owner === owner).agentId, await eveEarnAgentId(owner));
   }
 });
+
+void test('入力の読取に失敗した回は、回数を消費せず待ちに戻り、合図が重なっても次に 1 回だけ始まる', async (t) => {
+  const f = standingFixture(t);
+  await f.entrust({ firstAt: f.time() + HOUR });
+  await f.message();
+  const memory = f.store.memory.bind(f.store);
+  f.store.memory = async () => { throw Error('fixture read failure'); };
+  await f.engine.tick();
+  assert.equal(f.rt.starts.length, 0);
+  assert.equal(f.agentRow().running_run_id, null);
+  assert.deepEqual(f.rows('noah_standing_events').map(event => [event.status, event.attempts]), [['pending', 0]]);
+  assert.equal(f.agentRow().run_count, 0);
+  f.store.memory = memory;
+  f.advance(MIN);
+  await Promise.all([f.engine.tick(), f.engine.tick()]);
+  assert.equal(f.rt.starts.length, 1);
+  assert.equal(f.agentRow().run_count, 1);
+  assert.equal(notice(f, 'unknown-run'), 0);
+});
+
+void test('入力失敗の巻き戻し自体が失敗したら、期限に同じ実行を照合し、クラウドを照会せず戻す', async (t) => {
+  const f = standingFixture(t);
+  await f.entrust({ firstAt: f.time() + HOUR });
+  await f.message();
+  const memory = f.store.memory.bind(f.store);
+  f.store.memory = async () => { throw Error('fixture read failure'); };
+  f.sql.exec("CREATE TRIGGER fail_return BEFORE UPDATE ON noah_standing_events WHEN old.status = 'claimed' AND new.status = 'pending' BEGIN SELECT RAISE(ABORT, 'fixture failure'); END");
+  await f.engine.tick();
+  assert.ok(f.agentRow().running_run_id);
+  assert.deepEqual(f.rows('noah_standing_events').map(event => [event.status, event.attempts]), [['claimed', 0]]);
+  f.sql.exec('DROP TRIGGER fail_return');
+  f.store.memory = memory;
+  f.advance(MISSING_GRACE);
+  await f.engine.tick();
+  assert.equal(f.rt.polls, 0);
+  assert.equal(f.rt.starts.length, 1);
+  assert.equal(f.agentRow().run_count, 1);
+  assert.equal(notice(f, 'unknown-run'), 0);
+});
+
+void test('入力の準備中に本人が止めたら、送信 0 回で取った出来事も片付ける', async (t) => {
+  const f = standingFixture(t);
+  await f.entrust({ firstAt: f.time() + HOUR });
+  await f.message();
+  const memory = f.store.memory.bind(f.store);
+  f.store.memory = async (...args) => {
+    const row = await f.store.agent(OWNER, AGENT);
+    assert.equal(await f.store.stopAgent(OWNER, AGENT, row.revision, f.time()), true);
+    return memory(...args);
+  };
+  await f.engine.tick();
+  assert.equal(f.rt.starts.length, 0);
+  assert.equal(f.agentRow().running_run_id, null);
+  assert.deepEqual(f.rows('noah_standing_events').map(event => [event.status, event.reason]), [['skipped', 'stopped']]);
+});
+
+void test('送信直後の応答消失は、先方を照会し、再送しない', async (t) => {
+  const f = standingFixture(t);
+  await f.entrust({ firstAt: f.time() + HOUR });
+  f.rt.outcomes.push({ kind: 'admitted', state: 'returned', text: '献立の候補です。', throws: true });
+  await f.message();
+  await f.engine.tick();
+  assert.equal(f.rt.starts.length, 1);
+  f.advance(MIN);
+  await f.engine.tick();
+  await f.engine.tick();
+  assert.equal(f.rt.starts.length, 1);
+  assert.equal(f.rt.polls, 1);
+  assert.equal(reports(f).length, 1);
+  assert.equal(notice(f, 'unknown-run'), 0);
+});
+
+void test('復旧で実行の印を外した後、古い番号では待ちを取れない。今の番号の出来事は本人だけ読める', async (t) => {
+  const f = standingFixture(t);
+  await f.entrust({ firstAt: f.time() + HOUR });
+  await f.entrust({ owner: OTHER, firstAt: f.time() + HOUR });
+  await f.message(OWNER, AGENT, '本人の出来事', 'now:owner');
+  await f.message(OTHER, AGENT, '別の本人の出来事', 'now:other');
+  const expired = f.uuid();
+  assert.deepEqual(await f.store.claimEvents(OWNER, AGENT, expired, f.time(), 20), []);
+  assert.equal(await f.store.claimRunning(OWNER, AGENT, expired, f.time(), f.agentRow().revision), true);
+  f.advance(MISSING_GRACE);
+  await f.store.returnPreparation(OWNER, AGENT, expired, f.time());
+  const current = f.uuid();
+  assert.equal(await f.store.claimRunning(OWNER, AGENT, current, f.time(), f.agentRow().revision), true);
+  assert.deepEqual(await f.store.claimEvents(OWNER, AGENT, expired, f.time(), 20), []);
+  assert.deepEqual((await f.store.claimEvents(OWNER, AGENT, current, f.time(), 20)).map(event => event.eventKey), ['now:owner']);
+  assert.deepEqual(await f.store.claimEvents(OTHER, AGENT, current, f.time(), 20), []);
+  assert.deepEqual((await f.store.events(OTHER, AGENT)).map(event => event.status), ['pending']);
+});

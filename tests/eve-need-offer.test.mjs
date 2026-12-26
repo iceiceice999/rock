@@ -8,6 +8,8 @@ import { eveNeedRequest } from '../lib/eve-need-birth.ts';
 import { noahHashEmbedder } from '../lib/noah-need-embed.ts';
 import { noahNeedRun } from '../lib/noah-need-engine.ts';
 import { noahCardProfiles } from '../lib/noah-need-route.ts';
+import * as needStore from '../lib/noah-need-store.ts';
+import { screen } from './fixtures/noah/screen.mjs';
 
 const DAY = 86_400_000, NOW = Date.parse('2026-12-08T15:00:00Z'), TZ = 540;
 const ID = '0f0e0d0c-1111-4222-a333-444455556666';
@@ -21,6 +23,71 @@ async function pastOf(events) {
   return { result, past: { frames: result.frames, events, now: NOW, tzOffsetMinutes: TZ } };
 }
 
+void test('切替前の下書き・送信結果・遅れて届いた応答は次の本人のフォームに残らない', async () => {
+  const props = { ownerScope: 'owner-a' };
+  const state = needStore.noahNeedInitialStore();
+  state.consent['eve-talk'] = true;
+  state.events = sundays(4);
+  const priorDraft = 'Aだけの未送信文', priorSent = 'Aだけが送った文', lateText = 'Aだけの遅い応答';
+  let started, release;
+  const lateStarted = new Promise(resolve => { started = resolve; });
+  const lateReply = new Promise(resolve => { release = resolve; });
+  const view = screen({
+    navigator: { onLine: false },
+    modules: {
+      '@/lib/noah-need-store': { ...needStore, noahNeedStoreLoad: async () => state, noahNeedClock: () => NOW, noahNeedTimezoneOffset: () => TZ },
+      '@/lib/noah-need-engine': { noahNeedRun: input => noahNeedRun({ ...input, profiles: [], cardVectors: null }) },
+    },
+    fetch: async ({ method, headers, body }) => {
+      const ownerScope = headers['X-Rock-Owner-Scope'];
+      if (method === 'POST' && body.brief === lateText) {
+        started();
+        await lateReply;
+        return { body: { ownerScope, builder: true, builds: [{ id: ID, text: lateText, state: 'queued' }] } };
+      }
+      return { body: { ownerScope, builder: false } };
+    },
+  });
+  const page = view.mount('components/noah-need-panel.tsx', props);
+  const brief = () => page.find('textarea')[0];
+  const sentLink = () => page.find('a', 'Eve の画面で続ける');
+  const switchTo = (ownerScope) => { props.ownerScope = ownerScope; page.render(); };
+  await page.flush();
+  const generatedBrief = brief().props.value;
+  assert.ok(generatedBrief.trim());
+  await page.change(brief(), priorSent);
+  await page.click('Eveに作ってもらう');
+  assert.equal(sentLink().length, 1);
+  await page.change(brief(), priorDraft);
+  switchTo(null);
+  await page.flush();
+  assert.equal(brief().props.value, generatedBrief);
+  assert.equal(sentLink().length, 0);
+  assert.equal(page.find('button', 'Eveに作ってもらう')[0].props.disabled, true);
+  switchTo('owner-b');
+  await page.flush();
+  assert.equal(brief().props.value, generatedBrief);
+  assert.equal(sentLink().length, 0);
+  await page.click('Eveに作ってもらう');
+  const bPost = view.calls.find(call => call.method === 'POST' && call.headers['X-Rock-Owner-Scope'] === 'owner-b');
+  assert.equal(bPost.body.brief, generatedBrief);
+
+  switchTo('owner-a');
+  await page.flush();
+  await page.change(brief(), lateText);
+  const pending = page.click('Eveに作ってもらう');
+  await lateStarted;
+  switchTo(null);
+  switchTo('owner-b');
+  release();
+  await pending;
+  assert.equal(brief().props.value, generatedBrief);
+  assert.equal(sentLink().length, 0);
+  assert.ok(!page.text().includes(lateText));
+  assert.equal(state.consent['eve-talk'], true);
+  assert.deepEqual(state.events, sundays(4));
+});
+
 void test('作る処理が閉じている間は、作ると言わず、Eve の画面へ案内する（R-eve-need-resolution-02）', async () => {
   assert.match(eveNeedSentText('manual'), /まだ自動では作れません/u);
   assert.doesNotMatch(eveNeedSentText('manual'), /試運転まで作り/u);
@@ -28,7 +95,8 @@ void test('作る処理が閉じている間は、作ると言わず、Eve の�
   assert.equal(eveNeedSentText('tomorrow'), '今日はもう頼めません。明日また頼めます。');
   const panel = await readFile(new URL('../components/noah-need-panel.tsx', import.meta.url), 'utf8');
   assert.match(panel, /data\.tomorrow === true \? 'tomorrow' : data\.builder/u);
-  assert.match(panel, /fetch\('\/api\/eve\/need-requests\?builds=1', \{ headers/u);
+  assert.match(panel, /URLSearchParams\(\{ builds: '1'/u);
+  assert.match(panel, /fetch\(`\/api\/eve\/need-requests\?\$\{params\}`, \{ headers: \{ \[OWNER_SCOPE_HEADER\]: scope \}/u);
   // サーバーが「作る処理が開いている」と返した時だけ、作ると言う。
   assert.match(panel, /data\.builder === true \? 'building' : 'manual'/u);
   assert.match(panel, /sent\?\.mode === 'manual' && <Link[^>]+noahSearchEveHref\(locale\)/u);

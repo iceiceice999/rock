@@ -17,16 +17,16 @@ import { boundedNoahBody } from './noah-agent-api.ts';
 import { NOAH_ASK_LEASE_GRACE_MS, stopNoahAsksOfConnection } from './noah-ask-store.ts';
 import { nextNoahConnectionState, type NoahConnectionEvent, type NoahConnectionState } from './noah-connect-plan.ts';
 import { canonicalJson, diffNoahConnect, parseNoahConnect, sha256Hex, type NoahConnect } from './noah-connect-requirements.ts';
-import { NOAH_INTAKE_PERMISSIONS, noahPlaceLabel, noahProviderTarget, planNoahSubject, readNoahSubject } from './noah-connect-source.ts';
+import { NOAH_INTAKE_PERMISSIONS, noahPlaceLabel, noahProviderTarget, planNoahSubject, readNoahSubject, type NoahConnectableSubject } from './noah-connect-source.ts';
 import { noahAllowed, type NoahFlags } from './noah-flags.ts';
-import { noahConnectGate, noahToolForm, noahToolMenu, type NoahConfirmedTool } from './noah-form.ts';
+import { NOAH_HOST_BUSY, noahConnectGate, noahToolForm, noahToolMenu, type NoahConfirmedTool } from './noah-form.ts';
 import { intakeStatement } from './noah-intake-db.ts';
 import { NOAH_LISTING_SQL } from './noah-intake-listing.ts';
 import type { IntakeDependencies } from './noah-intake-sync.ts';
 import { NOAH_ACTIVE_LIVE, NOAH_CARD_OF_FAMILY, NOAH_LIVE_CARDS, NOAH_SAME_PACKAGE, noahDeviceActive, noahPlanActive, noahPlanOf, type NoahPlanLimits } from './noah-plan.ts';
 import { NOAH_PASS_SQL, noahPassFromRow, type NoahPass } from './noah-pass.ts';
 import { NOAH_PLAN_CARDS, noahPlanConnectGate } from './noah-shelf.ts';
-import { createNoahUserHandshake, type NoahUserHandshake, type NoahUserHandshakeTarget } from './noah-user-handshake.ts';
+import { createNoahUserHandshake, NOAH_HANDSHAKE_MESSAGES, type NoahUserHandshake, type NoahUserHandshakeTarget } from './noah-user-handshake.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 
 export type NoahConnectDependencies = IntakeDependencies & {
@@ -67,6 +67,7 @@ export const NOAH_CONNECT_MESSAGES = {
   changedPlan: '条件が変わりました。もう一度確かめてください。',
   newerVersion: '新しい版があります。つながっているものの一覧で確かめてください。',
   stale: '内容が更新されました。再読込してください。',
+  listCursor: '一覧の続きの形式を確認してください。',
   notNow: '今は、その操作はできません。',
   wait: '少し待ってから試してください。',
   toolsWait: '少し待ってから開いてください。',
@@ -95,7 +96,38 @@ const COLUMNS = 'n.id,n.owner_id,n.family_key,n.agent_id,n.digest,n.request_sha2
 const ONE = `${SELECT(`${COLUMNS},n.connect_json`)} WHERE n.id=? AND n.owner_id=?`;
 const LIVE = `${SELECT(`${COLUMNS},n.connect_json`)} WHERE n.owner_id=? AND n.family_key=? AND n.disconnected_at IS NULL`;
 // 一覧は、接続要件の本文を読まない（1 件が 16KB まである）。
-const MINE = `${SELECT(`${COLUMNS},'' AS connect_json`)} WHERE n.owner_id=? AND n.disconnected_at IS NULL ORDER BY n.updated_at DESC,n.id LIMIT ?`;
+const MINE = (continuing: boolean) => `SELECT version.row_count,version.revision_sum,page.*
+  FROM (SELECT COUNT(*) AS row_count,COALESCE(SUM(revision),0) AS revision_sum FROM noah_connections WHERE owner_id=?) version
+  LEFT JOIN (${SELECT(`${COLUMNS},'' AS connect_json`)}
+    WHERE n.owner_id=? AND n.disconnected_at IS NULL
+    ${continuing ? 'AND (n.updated_at<? OR (n.updated_at=? AND n.id>?))' : ''}
+    ORDER BY n.updated_at DESC,n.id LIMIT ?) page ON 1=1
+  ORDER BY page.updated_at DESC,page.id`;
+
+// 接続を保存する間にも、同意した掲載・版・条件が変わっていないことを確かめる。
+const CURRENT_SUBJECT = `SELECT 1 FROM noah_intake_families f
+  JOIN noah_intake_candidates c ON c.id=f.representative_id
+  JOIN noah_intake_checks k ON k.candidate_id=c.id
+  WHERE f.id=:family AND c.id=:candidate AND f.withdrawn_at IS NULL AND f.hidden_at IS NULL
+    AND c.source='mcp-registry' AND c.state='active' AND c.record_sha256=:digest
+    AND k.connect_sha256=:connect_sha256 AND k.mouth='mcp-remote'
+    AND k.setup=0 AND k.auth='none' AND k.level=:level AND k.form_tools>=1`;
+const GATE_COUNTS = NOAH_LISTING_SQL.connect_gate.trimEnd().replace(/;$/, '');
+type GateCounts = { live: number; last_minute: number; last_day: number };
+const subjectBindings = (subject: NoahConnectableSubject) => ({
+  family: subject.familyId, candidate: subject.candidateId, digest: subject.digest,
+  connect_sha256: subject.target.connectSha256, level: subject.level,
+});
+
+const listCursorPattern = /^v1\.(owner-v1:[a-f0-9]{64})\.(\d{1,16})\.(\d{1,16})\.(\d{1,16})\.([a-f0-9-]{36})$/;
+function readListCursor(raw: string) {
+  const match = listCursorPattern.exec(raw);
+  if (!match || !UUID.test(match[5])) return null;
+  const [, scope, count, revision, time, id] = match;
+  const [rows, version, updatedAt] = [count, revision, time].map(Number);
+  if (![rows, version, updatedAt].every(Number.isSafeInteger)) return null;
+  return { scope, rows, version, updatedAt, id };
+}
 
 const hostOf = (url: string | null) => {
   try { return url ? new URL(url).hostname.toLowerCase() : null; } catch { return null; }
@@ -156,10 +188,23 @@ export function createNoahConnectService(deps: NoahConnectDependencies) {
   // ブラウザだけの本人を全員まとめた、1 日の新しい接続の上限（task 129 の D1）。
   const browserQuota = createNoahBrowserQuota(db, now);
   const readOne = (owner: string, id: string) => prepare(ONE, id, owner).first<Row>();
+  const retryHint = (at: number) => ({ retryAfterAt: at, retryAfterSeconds: Math.max(0, Math.ceil((at - now()) / 1_000)) });
+  async function busyHint(row: Row) {
+    if (row.state !== 'failed' || (row.error !== NOAH_HOST_BUSY && row.error !== NOAH_HANDSHAKE_MESSAGES.rate_limited)) return {};
+    const host = hostOf(row.target_url);
+    if (!host) return {};
+    try {
+      const busy = await prepare('SELECT not_before,user_window_at,user_count FROM noah_probe_hosts WHERE host=?', host)
+        .first<{ not_before: number; user_window_at: number; user_count: number }>();
+      if (!busy) return {};
+      const windowEnds = busy.user_count >= flags.askLimits.hostHandshakes ? busy.user_window_at + 60_000 : 0;
+      return retryHint(Math.max(row.updated_at + NOAH_CONNECT_LIMITS.retryAfterMs, busy.not_before, windowEnds));
+    } catch { return {}; }
+  }
   /** つないでいる接続には、その Agent の Pass を添える（つないだ直後の詳細に、番号を出すため。読めなければ添えない）。 */
   const shown = async (row: Row) => {
     const pass = row.state === 'connected' ? await readNoahPass(db, row.family_key, row.owner_id) : null;
-    return { ...view(row), ...(pass ? { pass } : {}) };
+    return { ...view(row), ...(pass ? { pass } : {}), ...await busyHint(row) };
   };
   /** セッションを閉じる要求は、本人を待たせない（結果と状態を書き終えた後に送る。届かなくても、結果は変わらない）。 */
   const afterwards = async (work: Promise<unknown>) => { if (deps.waitUntil) deps.waitUntil(work); else await work; };
@@ -210,50 +255,87 @@ export function createNoahConnectService(deps: NoahConnectDependencies) {
     const existing = () => prepare(LIVE, owner, subject.familyId).first<Row>();
     const same = async (row: Row) => (row.digest === subject.digest ? reply(200, await shown(row)) : failed(409, NOAH_CONNECT_MESSAGES.newerVersion));
     const live = await existing();
-    const { plan, view: planned } = await planNoahSubject(deps, owner, { ...subject, target }, live?.connect_sha256 ?? null);
+    const connectable = { ...subject, target };
+    const { plan, view: planned } = await planNoahSubject(deps, owner, connectable, live?.connect_sha256 ?? null);
     if (planned.planSha256 !== input.planSha256) return failed(409, NOAH_CONNECT_MESSAGES.changedPlan, { plan: planned });
     if (plan.badge === 'blocked' || plan.cost.typed > 0) return failed(422, `準備が必要です。${plan.need ?? plan.reason ?? ''}`, { plan: planned });
     // あれば、新しい行を作らずに、それを返す。
     if (live) return same(live);
+    const concurrentConnection = async () => {
+      const sameId = await again();
+      if (sameId) return sameId;
+      const sameFamily = await existing();
+      return sameFamily ? same(sameFamily) : null;
+    };
 
     // つなぐ前の上限。新しく行を作る時だけ数える。越えていれば、行を作らない。相手へ送らない。
     const at = now();
-    const counts = await intakeStatement(db, NOAH_LISTING_SQL.connect_gate, { owner, minute_ago: at - 60_000, day_ago: at - 86_400_000 }).first<{ live: number; last_minute: number; last_day: number }>();
+    const window = { owner, minute_ago: at - 60_000, day_ago: at - 86_400_000 };
     // 料金ごとの数（切り替えが開いていて、料金の読み方があり、今読める時だけ）: 数えるのはカード。同じカードの中の 2 本目は、数を増やさない。
     // 読み方が今は読めない（null。定期便の台帳の表がまだ無い時など）なら、読み方が無い時と同じに扱う。
     const limits = deps.planLimits;
     const userPlan = noahPlanActive(limits) ? await noahPlanOf(limits.source, owner) : null;
     const packageId = userPlan && input.packageId && (await prepare(NOAH_CARD_OF_FAMILY, input.packageId, subject.familyId).first()) ? input.packageId : null;
-    let gate = noahConnectGate({ live: counts?.live ?? 0, lastMinute: counts?.last_minute ?? 0, lastDay: counts?.last_day ?? 0 }, flags.askLimits);
-    if (userPlan) {
+    const readGate = async () => {
+      const counts = await intakeStatement(db, NOAH_LISTING_SQL.connect_gate, window).first<GateCounts>();
+      const lastMinute = counts?.last_minute ?? 0, lastDay = counts?.last_day ?? 0;
+      if (!userPlan) return noahConnectGate({ live: counts?.live ?? 0, lastMinute, lastDay }, flags.askLimits);
       const cards = (await prepare(NOAH_LIVE_CARDS, owner).first<{ live_cards: number }>())?.live_cards ?? 0;
-      const same = packageId ? !!(await prepare(NOAH_SAME_PACKAGE, owner, packageId).first()) : false;
-      gate = noahPlanConnectGate(userPlan, { liveCards: cards, lastMinute: counts?.last_minute ?? 0, lastDay: counts?.last_day ?? 0 }, same ? 'same_package' : 'new_card');
-    }
-    if (!gate.ok) return failed(gate.status, gate.message);
-    if (!(await browserQuota.take(owner, 'connections'))) return failed(429, NOAH_BROWSER_QUOTA_MESSAGE);
+      const samePackage = packageId ? !!(await prepare(NOAH_SAME_PACKAGE, owner, packageId).first()) : false;
+      return noahPlanConnectGate(userPlan, { liveCards: cards, lastMinute, lastDay }, samePackage ? 'same_package' : 'new_card', flags.askLimits);
+    };
+    const gate = await readGate();
+    if (!gate.ok) return await concurrentConnection() ?? failed(gate.status, gate.message);
+    if (!(await browserQuota.take(owner, 'connections'))) return await concurrentConnection() ?? failed(429, NOAH_BROWSER_QUOTA_MESSAGE);
 
-    // 行を入れ、握手の手前まで進める（1 回の書き込み）。入らなかった時は、同じ操作か、同じ系列の別の操作が、先に入っている。
+    // 上限の最終判定と作成は 1 文。同じカード内に追加しても枠は増えない。
+    const cardCount = NOAH_LIVE_CARDS.replace('?', ':owner');
+    const samePackage = NOAH_SAME_PACKAGE.replace('?', ':owner').replace('?', ':package');
+    const validPackage = NOAH_CARD_OF_FAMILY.replace('?', ':package').replace('?', ':family');
+    const liveGate = userPlan === 'free'
+      ? `AND (${cardCount}) + CASE WHEN EXISTS (${samePackage}) THEN 0 ELSE 1 END <= :card_limit`
+      : userPlan === null ? 'AND gate.live < :live_limit' : '';
+    const state = advance('planned', ...PREPARE);
     const consent = JSON.stringify({ permissions: NOAH_INTAKE_PERMISSIONS, sendsTo: target.host, at });
-    const [inserted, advanced] = await db.batch([
-      prepare(`INSERT OR IGNORE INTO noah_connections(id,owner_id,family_key,agent_id,digest,request_sha256,connect_json,connect_sha256,plan_sha256,place,state,consent_json,price_json,cost_taps,cost_typed,revision,created_at,updated_at)
-        VALUES(?,?,?,?,?,?,?,?,?,'provider','planned',?,?,?,?,1,?,?)`,
-        input.id, owner, subject.familyId, subject.familyId, subject.digest, requestSha256, target.connectJson, target.connectSha256, planned.planSha256, consent, JSON.stringify(planned.price), plan.cost.taps, plan.cost.typed, at, at),
-      prepare("UPDATE noah_connections SET state=?,revision=revision+1,updated_at=? WHERE id=? AND owner_id=? AND request_sha256=? AND revision=1 AND state='planned'", advance('planned', ...PREPARE), at, input.id, owner, requestSha256),
-      // カードの中でつないだ接続（同じ書き込みの中で。接続の行が入った時だけ）。
-      ...(packageId ? [prepare('INSERT OR IGNORE INTO noah_package_connections(connection_id, package_id) SELECT ?, ? WHERE EXISTS (SELECT 1 FROM noah_connections WHERE id=? AND owner_id=? AND request_sha256=?)',
-        input.id, packageId, input.id, owner, requestSha256)] : []),
+    // カードの所属を書く間だけ、このトランザクションで作った接続に印を置く。
+    const newRowMarker = packageId ? JSON.stringify(crypto.randomUUID()) : null;
+    const create = intakeStatement(db, `INSERT OR IGNORE INTO noah_connections(id,owner_id,family_key,agent_id,digest,request_sha256,connect_json,connect_sha256,plan_sha256,place,state,needs_json,consent_json,price_json,cost_taps,cost_typed,revision,created_at,updated_at)
+      SELECT :id,:owner,:family,:family,:digest,:request_sha256,:connect_json,:connect_sha256,:plan_sha256,'provider',:state,:marker,:consent,:price,:taps,:typed,2,:at,:at
+      FROM (${GATE_COUNTS}) gate
+      WHERE gate.last_minute < :minute_limit AND gate.last_day < :day_limit ${liveGate}
+        AND EXISTS (${CURRENT_SUBJECT})
+        ${packageId ? `AND EXISTS (${validPackage})` : ''}`, {
+      ...window, ...subjectBindings(connectable), id: input.id, request_sha256: requestSha256, connect_json: target.connectJson,
+      plan_sha256: planned.planSha256, state, marker: newRowMarker, consent, price: JSON.stringify(planned.price), taps: plan.cost.taps, typed: plan.cost.typed, at,
+      minute_limit: flags.askLimits.connectPerMinute, day_limit: flags.askLimits.connectPerDay, live_limit: flags.askLimits.connectLive,
+      card_limit: NOAH_PLAN_CARDS.free, package: packageId,
+    });
+    const [inserted] = await db.batch([
+      create,
+      ...(packageId ? [
+        prepare(`INSERT INTO noah_package_connections(connection_id, package_id)
+          SELECT id,? FROM noah_connections WHERE id=? AND owner_id=? AND request_sha256=? AND state='probing' AND revision=2 AND needs_json=?`,
+        packageId, input.id, owner, requestSha256, newRowMarker),
+        prepare('UPDATE noah_connections SET needs_json=NULL WHERE id=? AND owner_id=? AND needs_json=?', input.id, owner, newRowMarker),
+      ] : []),
     ]);
-    if (inserted.meta.changes !== 1 || advanced.meta.changes !== 1) {
-      const sameId = await again();
-      if (sameId) return sameId;
-      const sameFamily = await existing();
-      return sameFamily ? same(sameFamily) : failed(409, NOAH_CONNECT_MESSAGES.changedRequest);
+    if (inserted.meta.changes !== 1) {
+      const alreadyConnected = await concurrentConnection();
+      if (alreadyConnected) return alreadyConnected;
+      const current = await readNoahSubject(db, input.agentId);
+      if (!current?.target || !current.listing.listed) return failed(409, NOAH_CONNECT_MESSAGES.changedPlan);
+      const { view: currentPlan } = await planNoahSubject(deps, owner, { ...current, target: current.target }, null);
+      if (currentPlan.planSha256 !== input.planSha256 || current.digest !== subject.digest) return failed(409, NOAH_CONNECT_MESSAGES.changedPlan, { plan: currentPlan });
+      if (packageId && !(await prepare(NOAH_CARD_OF_FAMILY, packageId, subject.familyId).first())) return failed(409, NOAH_CONNECT_MESSAGES.changedPlan);
+      const currentGate = await readGate();
+      if (!currentGate.ok) return failed(currentGate.status, currentGate.message);
+      if (await prepare('SELECT 1 FROM noah_connections WHERE id=?', input.id).first()) return failed(409, NOAH_CONNECT_MESSAGES.changedRequest);
+      return failed(409, NOAH_CONNECT_MESSAGES.stale);
     }
     const row: Row = {
       id: input.id, owner_id: owner, family_key: subject.familyId, agent_id: subject.familyId, digest: subject.digest, request_sha256: requestSha256,
       connect_json: target.connectJson, connect_sha256: target.connectSha256, plan_sha256: planned.planSha256, tools_sha256: null, confirmed_tools_json: '[]',
-      place: 'provider', state: advance('planned', ...PREPARE), error: null, revision: 2, created_at: at, updated_at: at, connected_at: null, last_used_at: null, disconnected_at: null,
+      place: 'provider', state, error: null, revision: 2, created_at: at, updated_at: at, connected_at: null, last_used_at: null, disconnected_at: null,
       agent_name: subject.name, target_url: target.url,
     };
     return reply(200, await shown(await probe(row, { candidateId: subject.candidateId, connectSha256: target.connectSha256, url: target.url, host: target.host })));
@@ -266,17 +348,33 @@ export function createNoahConnectService(deps: NoahConnectDependencies) {
   }
 
   /** 本人の、切っていない接続（新しい順）。 */
-  async function list(owner: string): Promise<NoahConnectReply> {
-    const rows = (await prepare(MINE, owner, NOAH_CONNECT_LIMITS.listed).all<Row>()).results;
+  async function list(owner: string, rawCursor: string | null = null, ownerScope?: string): Promise<NoahConnectReply> {
+    const cursor = rawCursor === null ? null : readListCursor(rawCursor);
+    if (rawCursor !== null && !cursor) return failed(400, NOAH_CONNECT_MESSAGES.listCursor);
+    const scope = ownerScope ?? await ownerScopeFor(owner);
+    if (cursor && cursor.scope !== scope) return failed(409, NOAH_CONNECT_MESSAGES.stale, { restart: true });
+    // 並びと版は同じ読取で見る。件数と版の合計には、解除済みの行も入れる。
+    type ListRow = Row & { row_count: number; revision_sum: number };
+    const boundary = cursor ? [cursor.updatedAt, cursor.updatedAt, cursor.id] : [];
+    const result = await prepare(MINE(cursor !== null), owner, owner, ...boundary, NOAH_CONNECT_LIMITS.listed + 1).all<ListRow>();
+    const version = result.results[0];
+    if (cursor && (!version || version.row_count !== cursor.rows || version.revision_sum !== cursor.version)) {
+      return failed(409, NOAH_CONNECT_MESSAGES.stale, { restart: true });
+    }
+    const rows = result.results.filter(row => row.id !== null).slice(0, NOAH_CONNECT_LIMITS.listed);
+    const last = rows.at(-1);
+    const nextCursor = last && result.results.length > NOAH_CONNECT_LIMITS.listed
+      ? `v1.${scope}.${last.row_count}.${last.revision_sum}.${last.updated_at}.${last.id}` : null;
+    const page = { connections: rows.map(view), nextCursor };
     // 料金ごとの数を使っている時は、つないでいるカードの数と、上限を添える（「6 個のうち 4 個」）。
     const limits = deps.planLimits;
     const plan = noahPlanActive(limits) ? await noahPlanOf(limits.source, owner) : null;
     // 1 台で同時に動かせる数（切り替えが開いている時だけ）。つなげる数とは別に数える。limit は、数がまだ決まっていない時 null。
     const device = await noahDeviceActive(db, limits, owner);
     const active = device ? { active: { live: (await prepare(NOAH_ACTIVE_LIVE, owner, now() - NOAH_ASK_LEASE_GRACE_MS).first<{ live: number }>())?.live ?? 0, ...device } } : {};
-    if (!plan) return reply(200, { connections: rows.map(view), ...active });
+    if (!plan) return reply(200, { ...page, ...active });
     const live = (await prepare(NOAH_LIVE_CARDS, owner).first<{ live_cards: number }>())?.live_cards ?? 0;
-    return reply(200, { connections: rows.map(view), cards: { live, limit: NOAH_PLAN_CARDS[plan], plan }, ...active });
+    return reply(200, { ...page, cards: { live, limit: NOAH_PLAN_CARDS[plan], plan }, ...active });
   }
 
   /** `disconnect`: 切る。記録は残る。切った後は、同じ系列をつなぎ直せる。切り替えが閉じていても、切れる。 */
@@ -306,26 +404,32 @@ export function createNoahConnectService(deps: NoahConnectDependencies) {
     if (row.revision !== revision) return refused(409, NOAH_CONNECT_MESSAGES.stale, row);
     if (row.state !== 'failed') return refused(409, NOAH_CONNECT_MESSAGES.notNow, row);
     const at = now();
-    if (at - row.updated_at < NOAH_CONNECT_LIMITS.retryAfterMs) return refused(429, NOAH_CONNECT_MESSAGES.wait, row);
+    const cooldownEnds = row.updated_at + NOAH_CONNECT_LIMITS.retryAfterMs;
+    if (at < cooldownEnds) return refused(429, NOAH_CONNECT_MESSAGES.wait, row, { ...retryHint(cooldownEnds), ...await busyHint(row) });
 
     const subject = await readNoahSubject(db, row.family_key);
     const target = subject?.target;
     if (!subject || !subject.listing.listed || !target) return refused(422, NOAH_CONNECT_MESSAGES.unlisted, row);
-    const { plan, view: planned } = await planNoahSubject(deps, owner, { ...subject, target }, row.connect_sha256);
+    const connectable = { ...subject, target };
+    const { plan, view: planned } = await planNoahSubject(deps, owner, connectable, row.connect_sha256);
     if (plan.badge === 'blocked' || plan.cost.typed > 0) return refused(422, `準備が必要です。${plan.need ?? plan.reason ?? ''}`, row, { plan: planned });
     // 本人が同意した時から、接続先や条件が変わっていたら、黙って新しい相手へつながない（切って、つなぎ直す時に、新しい送り先を見せる）。
     if (row.connect_sha256 !== target.connectSha256 && reconsent(row.connect_json, target.connect)) return refused(409, NOAH_CONNECT_MESSAGES.reconsent, row);
 
     const state = advance('failed', 'retry', ...PREPARE);
-    const written = await prepare("UPDATE noah_connections SET state=?,digest=?,connect_json=?,connect_sha256=?,plan_sha256=?,error=NULL,revision=revision+1,updated_at=? WHERE id=? AND owner_id=? AND revision=? AND state='failed'",
-      state, subject.digest, target.connectJson, target.connectSha256, planned.planSha256, at, id, owner, revision).run();
+    const written = await intakeStatement(db, `UPDATE noah_connections SET state=:state,digest=:digest,connect_json=:connect_json,
+      connect_sha256=:connect_sha256,plan_sha256=:plan_sha256,error=NULL,revision=revision+1,updated_at=:at
+      WHERE id=:id AND owner_id=:owner AND revision=:revision AND state='failed' AND EXISTS (${CURRENT_SUBJECT})`, {
+      ...subjectBindings(connectable), state, connect_json: target.connectJson, plan_sha256: planned.planSha256, at, id, owner, revision,
+    }).run();
     if (written.meta.changes !== 1) {
       const after = await readOne(owner, id);
-      return after ? refused(409, NOAH_CONNECT_MESSAGES.stale, after) : failed(404, NOAH_CONNECT_MESSAGES.missing);
+      if (!after) return failed(404, NOAH_CONNECT_MESSAGES.missing);
+      return refused(409, after.revision === revision ? NOAH_CONNECT_MESSAGES.changedPlan : NOAH_CONNECT_MESSAGES.stale, after);
     }
     const probing: Row = { ...row, state, digest: subject.digest, connect_json: target.connectJson, connect_sha256: target.connectSha256, plan_sha256: planned.planSha256,
       error: null, revision: revision + 1, updated_at: at, agent_name: subject.name, target_url: target.url };
-    return reply(200, view(await probe(probing, { candidateId: subject.candidateId, connectSha256: target.connectSha256, url: target.url, host: target.host })));
+    return reply(200, await shown(await probe(probing, { candidateId: subject.candidateId, connectSha256: target.connectSha256, url: target.url, host: target.host })));
   }
 
   /**
@@ -451,8 +555,12 @@ export function createNoahConnectApi(deps: NoahConnectApiDependencies) {
   const missing = () => json({ error: NOAH_CONNECT_MESSAGES.missing }, 404);
 
   return {
-    collection: (request: Request) => respond(request, ['GET', 'POST'], async ({ owner, reviewer }) => {
-      if (request.method === 'GET') return service.list(owner);
+    collection: (request: Request) => respond(request, ['GET', 'POST'], async ({ owner, reviewer, ownerScope, url }) => {
+      if (request.method === 'GET') {
+        const cursors = url.searchParams.getAll('cursor');
+        if (cursors.length > 1) return failed(400, NOAH_CONNECT_MESSAGES.listCursor);
+        return service.list(owner, cursors[0] ?? null, ownerScope);
+      }
       // packageId: 棚のカードから始めた接続（任意。つなげる数を、カードで数えるため）。
       const body = await input(request, ['id', 'agentId', 'planSha256'], ['packageId']);
       if (typeof body.id !== 'string' || !UUID.test(body.id) || !plain(body.agentId, 3, 400) || typeof body.planSha256 !== 'string' || !HEX64.test(body.planSha256)) throw new NoahAgentError('操作ID・Agent・計画を確認してください。');

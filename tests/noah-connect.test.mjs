@@ -9,7 +9,7 @@ import { NOAH_HOST_BUSY } from '../lib/noah-form.ts';
 import { NOAH_HANDSHAKE_MESSAGES, NOAH_USER_HANDSHAKE_MS } from '../lib/noah-user-handshake.ts';
 import { entry, NOW } from './fixtures/noah/intake.mjs';
 import { mcpServer, tool } from './fixtures/noah/mcp-server.mjs';
-import { world, familyId, hostOf, uuid, rpcs, handshakes } from './fixtures/noah/connect-world.mjs';
+import { world, familyId, hostOf, uuid, rpcs, handshakes, OPEN } from './fixtures/noah/connect-world.mjs';
 
 const HOUR = 3_600_000, DAY = 24 * HOUR;
 const HEX = /^[a-f0-9]{64}$/;
@@ -33,6 +33,22 @@ function seed(w, n, change = {}) {
 function switchable(options = {}) {
   const server = mcpServer(options), control = { down: false, attempts: 0 };
   return { ...server, control, fetch: (url, init) => { control.attempts++; if (control.down) throw new TypeError('fetch failed'); return server.fetch(url, init); } };
+}
+
+/** SQLite の fixture は 1 接続。D1 と同じく書込トランザクションを順に実行する。 */
+function serialBatches(db, waitFor = 0) {
+  const batch = db.batch.bind(db);
+  let release;
+  const ready = new Promise(resolve => { release = resolve; });
+  if (waitFor === 0) release();
+  let arrived = 0, tail = Promise.resolve();
+  db.batch = async statements => {
+    if (++arrived === waitFor) release();
+    await ready;
+    const write = tail.then(() => batch(statements));
+    tail = write.catch(() => {});
+    return write;
+  };
 }
 
 void test('the table: one live connection per person and family, and the pairs the columns must keep', async (t) => {
@@ -115,6 +131,7 @@ void test('when the provider does not answer the connection fails with a reason,
   const failed = await user.connect(familyId(1), uuid(1));
   assert.deepEqual(brief(failed), [200, 'failed', '相手のサーバーが応答しません。時間をおいて試してください。']);
   assert.deepEqual([failed.body.revision, failed.body.connectedAt], [3, undefined]);
+  assert.equal(failed.body.retryAfterAt, undefined);
   assert.deepEqual(w.rows().map((row) => [row.state, row.error, row.connected_at, row.tools_sha256]), [['failed', '相手のサーバーが応答しません。時間をおいて試してください。', null, null]]);
   // 握手の表には書かない（1 人の失敗で、全員の一覧から外さない。外すかどうかは、巡回の握手で決める）。
   assert.deepEqual(w.check(1), checked);
@@ -124,6 +141,7 @@ void test('when the provider does not answer the connection fails with a reason,
   w.f.advance(NOAH_CONNECT_LIMITS.retryAfterMs);
   const retried = await user.act(uuid(1), 'retry', 3);
   assert.deepEqual([...brief(retried), retried.body.revision, retried.body.connectedAt], [200, 'connected', null, 5, w.f.time()]);
+  assert.deepEqual(retried.body.pass, { number: 1, holders: 1 });
   assert.deepEqual(w.rows().map((row) => [row.state, row.error, row.revision, row.connected_at]), [['connected', null, 5, w.f.time()]]);
   assert.deepEqual(rpcs(server), HANDSHAKE);
   // つながった物は、やり直せない。
@@ -487,6 +505,94 @@ void test('limits before connecting: live connections, per minute, per day', asy
   assert.deepEqual(brief(await strict.connect(familyId(2), uuid(42))), [409, null, 'つながっているものが多すぎます。使っていないものを切ってください。']);
 });
 
+void test('simultaneous connections share a final free card, live slot, minute slot or day slot', async t => {
+  const cases = [
+    { name: 'free', rows: 5, status: 409, planLimits: { open: true, source: async () => false } },
+    { name: 'legacy', rows: 49, status: 409 },
+    { name: 'minute', rows: 9, status: 429, age: 30_000 },
+    { name: 'day', rows: 99, status: 429, age: HOUR },
+    { name: 'paid configurable rate', rows: 1, status: 429, age: 30_000,
+      planLimits: { open: true, source: async () => true }, env: { ...OPEN, NOAH_ASK_LIMITS: '{"connectPerMinute":2}' } },
+  ];
+  for (const fixture of cases) await t.test(fixture.name, async child => {
+    const servers = { [hostOf(1)]: mcpServer(), [hostOf(2)]: mcpServer() };
+    const w = await world(child, servers, { planLimits: fixture.planLimits, env: fixture.env });
+    for (let n = 0; n < fixture.rows; n++) seed(w, n, fixture.age ? {
+      state: 'disconnected', disconnected_at: NOW, created_at: NOW - fixture.age, updated_at: NOW,
+    } : {});
+    serialBatches(w.f.db, 2);
+    const a = w.as('owner-a');
+    const requests = [1, 2].map(n => a.connect(familyId(n), uuid(n)));
+    const replies = await Promise.all(requests);
+    assert.deepEqual(replies.map(response => response.status).sort((a, b) => a - b), [200, fixture.status]);
+    assert.equal(replies.filter(({ body }) => body.state === 'connected').length, 1);
+    assert.equal(w.rows().length, fixture.rows + 1);
+    assert.equal(Object.values(servers).reduce((total, server) => total + handshakes(server), 0), 1);
+    assert.equal(w.asked().length, 0);
+  });
+});
+
+void test('the connection list continues through equal timestamps, rejects foreign and stale cursors, and can disconnect the oldest row', async t => {
+  const w = await world(t, []);
+  const owner = w.as('owner-a', { planLimits: { open: true, source: async () => true } });
+  const listed = (user, cursor) => user.send(user.api.collection, 'GET', '/api/noah/connect?' + new URLSearchParams({ cursor }));
+  for (let n = 0; n < 50; n++) seed(w, n);
+  assert.equal((await owner.list()).body.nextCursor, null);
+  seed(w, 50, { updated_at: NOW - 3 * DAY });
+  const { body: lastAt51 } = await owner.list();
+  const pageAt51 = await listed(owner, lastAt51.nextCursor);
+  assert.deepEqual(pageAt51.body.connections.map(row => row.id), [uuid(1050)]);
+  assert.equal(pageAt51.body.nextCursor, null);
+  for (let n = 51; n < 101; n++) seed(w, n);
+  seed(w, 101, { owner_id: 'owner-b' });
+
+  const first = await owner.list(), id = uuid(1050);
+  const second = await listed(owner, first.body.nextCursor);
+  const third = await listed(owner, second.body.nextCursor);
+  const seen = [first, second, third].flatMap(page => page.body.connections.map(row => row.id));
+  assert.deepEqual([first, second, third].map(page => page.body.connections.length), [50, 50, 1]);
+  assert.equal(new Set(seen).size, 101);
+  assert.equal(seen.at(-1), id);
+  assert.equal(third.body.nextCursor, null);
+  assert.deepEqual(third.body.cards, first.body.cards);
+  assert.equal((await listed(owner, 'bogus')).status, 400);
+  const foreign = await listed(w.as('owner-b'), first.body.nextCursor);
+  assert.deepEqual([foreign.status, foreign.body.restart, foreign.body.connections], [409, true, undefined]);
+
+  assert.equal((await owner.act(id, 'disconnect', third.body.connections[0].revision)).status, 200);
+  const stale = await listed(owner, first.body.nextCursor);
+  assert.deepEqual([stale.status, stale.body.restart, stale.body.connections], [409, true, undefined]);
+  assert.equal((await owner.list()).body.cards.live, 100);
+  assert.equal((await owner.get(id)).body.state, 'disconnected');
+});
+
+void test('1000 owners at one provider recover within the existing 60-per-minute windows after manual retry', async t => {
+  const server = mcpServer();
+  const w = await world(t, { [hostOf(1)]: server });
+  serialBatches(w.f.db);
+  const owners = Array.from({ length: 1000 }, (_, i) => w.as('owner-' + i));
+  const agent = familyId(1), plan = (await owners[0].plan(agent)).body.planSha256;
+  const initial = await Promise.all(owners.map((owner, i) => owner.connect(agent, uuid(i + 1), plan)));
+  const pending = initial.map(({ body }, index) => ({ body, index })).filter(({ body }) => body.state === 'failed');
+  assert.equal(initial.filter(({ body }) => body.state === 'connected').length, 60);
+  assert.equal(pending.length, 940);
+  assert.ok(pending.every(({ body }) => body.error === NOAH_HOST_BUSY && body.retryAfterSeconds === 60));
+  assert.equal(handshakes(server), 60);
+  const recovered = [];
+  for (let start = 0; start < pending.length; start += 60) {
+    w.f.advance(60_000);
+    recovered.push(...await Promise.all(pending.slice(start, start + 60).map(({ body, index }) =>
+      owners[index].act(body.id, 'retry', body.revision))));
+  }
+  assert.ok(recovered.every(({ status, body }) => status === 200 && body.state === 'connected' && Number.isSafeInteger(body.pass?.number)));
+  const settled = await Promise.all(owners.map((owner, i) => owner.get(uuid(i + 1))));
+  assert.ok(settled.every(({ body }) => body.pass?.holders === 1000));
+  assert.equal(new Set(settled.map(({ body }) => body.pass.number)).size, 1000);
+  assert.equal(w.rows().length, 1000);
+  assert.equal(w.asked().length, 0);
+  assert.equal(handshakes(server), 1000);
+});
+
 void test('one provider receives at most sixty user handshakes a minute, from everyone together', async (t) => {
   const server = mcpServer();
   const w = await world(t, { [hostOf(1)]: server, [hostOf(2)]: mcpServer() });
@@ -522,7 +628,11 @@ void test('a provider that says it is busy is left alone until the time it named
   const checked = w.check(1);
   Object.assign(server.options, { status: 429, statusHeaders: { 'retry-after': '120' } });
   w.clear();
-  assert.deepEqual(brief(await w.as('owner-b').connect(familyId(1), uuid(2))), [200, 'failed', '相手のサーバーが混んでいます。少し待ってから試してください。']);
+  const limited = await w.as('owner-b').connect(familyId(1), uuid(2));
+  assert.deepEqual(brief(limited), [200, 'failed', '相手のサーバーが混んでいます。少し待ってから試してください。']);
+  assert.deepEqual([limited.body.retryAfterAt, limited.body.retryAfterSeconds], [w.f.time() + 120_000, 120]);
+  const tooSoon = await w.as('owner-b').act(uuid(2), 'retry', limited.body.revision);
+  assert.deepEqual([tooSoon.status, tooSoon.body.retryAfterAt, tooSoon.body.retryAfterSeconds], [429, limited.body.retryAfterAt, 120]);
   assert.equal(server.log.length, 1);
   assert.equal(w.f.sql.prepare('SELECT not_before FROM noah_probe_hosts WHERE host=?').get(hostOf(1)).not_before, w.f.time() + 120_000);
   // 失敗に数えない。一覧にも残る。

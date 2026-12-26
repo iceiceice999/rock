@@ -838,7 +838,11 @@ await test('確かめが通らずに待たせた印は、出来事を取った�
   await held.send();
   assert.match(reason(held.f), /^held:\d+$/u);
   held.f.advance(NOAH_STANDING_LIMITS.startRetryMs + MIN);
-  const runId = held.f.uuid(), [event] = await held.f.store.claimEvents(OWNER, agentId, runId, held.f.time(), 20);
+  const runId = held.f.uuid(), agent = await held.f.store.agent(OWNER, agentId);
+  assert.ok(agent);
+  assert.equal(await held.f.store.claimRunning(OWNER, agentId, runId, held.f.time(), agent.revision), true);
+  const [event] = await held.f.store.claimEvents(OWNER, agentId, runId, held.f.time(), 20);
+  assert.ok(event);
   assert.deepEqual([event.status, event.reason, await held.f.store.runGoal(runId)], ['claimed', null, null]);
   // 1 日の上限: 朝 10 時に送って待たせ、開いた時には、その日の回数を使い切っていた。次の日の 11 時（送ってから 25 時間）に開いても、始まる。
   let stop = 'closed';

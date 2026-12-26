@@ -154,3 +154,81 @@ void test('結果が無い呼び出しは今までと同じ。形の違う結果
   assert.equal(nextWork(plan([],{incoming:[]}),long.candidates.map(w=>w.id)).state,'wait');
   assert.equal(checkProposals(long,[{id:long.candidates[0].id}]).length,1);
 });
+
+void test('実行の原本の版があれば、旧版の遅着も時刻の無い受信順も合否を変えない', () => {
+  const older = back('unknown', job('A'), { revision: 1 });
+  const accepted = back('accepted', job('A'), { revision: 2 });
+  for (const results of [[older, accepted], [accepted, older]]) {
+    assert.deepEqual(nextWork(plan(results)), { goal: GOAL, candidates: [], state: 'achieved' });
+  }
+  const rejected = back('rejected', job('A'), { revision: 3, missing: ['合計が合う'] });
+  for (const results of [[accepted, rejected], [rejected, accepted]]) {
+    const decision = nextWork(plan(results));
+    assert.equal(decision.state, 'review');
+    assert.deepEqual(decision.candidates.map(work => [work.id, work.acceptance]), [['A#fix:1', '合計が合う']]);
+  }
+});
+
+void test('同じ版の矛盾や順序を決められない記録は保留し、同じ記録の再送は受けられる', () => {
+  const accepted = back('accepted', job('A'), { revision: 2 });
+  assert.equal(nextWork(plan([accepted, structuredClone(accepted)])).state, 'achieved');
+  const conflicting = [
+    back('unknown', job('A'), { revision: 2 }),
+    back('rejected', job('A'), { missing: ['合計が合う'] }),
+  ];
+  for (const other of conflicting) {
+    for (const results of [[accepted, other], [other, accepted]]) {
+      assert.deepEqual(nextWork(plan(results)), { goal: GOAL, candidates: [], state: 'wait' });
+      assert.deepEqual(nextWork(plan(results, { incoming: [item('B')] })).candidates.map(work => work.id), ['B']);
+    }
+  }
+  const note = '結果の資料'.repeat(100);
+  const differentBeyondDisplay = ['確認前', '確認後'].map(tail => ({ ...accepted, next: note + tail }));
+  assert.equal(nextWork(plan(differentBeyondDisplay)).state, 'wait');
+  for (const revision of [0, -1, 1.5, null, '4']) {
+    assert.throws(() => nextWork(plan([back('accepted', job('A'), { revision })])), /形式/u);
+  }
+});
+
+void test('直した条件と別の仕事の判定は、結果の並びで達成と未達が入れ替わらない', () => {
+  const original = back('rejected', job('A'), { missing: ['合計が合う'] });
+  const [repair] = nextWork(plan([original])).candidates;
+  const accepted = back('accepted', repair);
+  for (const results of [[original, accepted], [accepted, original]]) {
+    assert.equal(nextWork(plan(results)).state, 'achieved');
+  }
+  const unrelated = back('rejected', job('B', ['合計が合う']));
+  for (const results of [[original, accepted, unrelated], [unrelated, accepted, original]]) {
+    const decision = nextWork(plan(results));
+    assert.equal(decision.state, 'review');
+    assert.deepEqual(decision.candidates.map(work => [work.id, work.acceptance]), [['B#fix:1', '合計が合う']]);
+  }
+});
+
+void test('新着に修正・照会の予約番号が届いても、元の担当と入力で一件だけ作る', () => {
+  for (const [state, id] of [['rejected', 'A#fix:1'], ['unknown', 'A#ask:1']]) {
+    const original = { ...job('A'), owner: '検収担当', input: '検収した元の資料' };
+    const injected = { ...item(id), owner: '別の担当', input: '差し替えられた資料', reason: '差し替え' };
+    const batch = plan([back(state, original)], { incoming: [{ ...injected, id: ' ' + id + ' ' }, item('B')] });
+    const decision = nextWork(batch);
+    assert.deepEqual(decision.candidates.map(work => work.id), [id, 'B']);
+    const [proposal] = checkProposals(decision, [{ id }]);
+    assert.deepEqual([proposal.owner, proposal.input], [original.owner, original.input]);
+    assert.throws(() => checkProposals(decision, [{ id, owner: injected.owner, input: injected.input }]));
+    for (const active of [[id], [original.id]]) {
+      const waiting = nextWork({ ...batch, active });
+      assert.deepEqual(waiting.candidates.map(work => work.id), ['B']);
+      assert.throws(() => checkProposals(waiting, [{ id }]));
+    }
+  }
+});
+
+void test('新着だけでは予約番号を提案できず、重複した候補からも担当や入力を選ばない', () => {
+  const reserved = ['A#fix:0', 'A#fix:007', 'A#fix:1000000', 'A#ask:1'];
+  const ordinary = ['A#ask:2', 'A#fix:確認', 'A#fix:1:記録'];
+  assert.deepEqual(nextWork(plan([], { incoming: [...reserved, ...ordinary].map(item) })).candidates.map(work => work.id), ordinary);
+  const decision = nextWork(plan([back('rejected')]));
+  const [legitimate] = decision.candidates;
+  const injected = { ...legitimate, owner: '別の担当', input: '差し替えられた資料' };
+  assert.throws(() => checkProposals({ ...decision, candidates: [legitimate, injected] }, [{ id: legitimate.id }]));
+});

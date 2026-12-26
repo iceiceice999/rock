@@ -33,8 +33,8 @@ export const eveNeedPerson = (owner: string) => sha256Hex(`eve-need-requests/1:$
 function canonicalStored(value: unknown): StoredRequest | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const input = value as Record<string, unknown>;
-  if (Object.keys(input).some((key) => !new Set(['person', 'at', 'brief', 'sensitive', 'signature', 'frame', 'missing']).has(key))) return null;
-  if (typeof input.person !== 'string' || !/^[a-f0-9]{64}$/u.test(input.person) || !Number.isFinite(input.at)) return null;
+  if (Object.keys(input).some((key) => !new Set(['person', 'at', 'brief', 'sensitive', 'signature', 'frame', 'missing', 'keyVersion']).has(key))) return null;
+  if ((input.keyVersion !== undefined && input.keyVersion !== 2) || typeof input.person !== 'string' || !/^[a-f0-9]{64}$/u.test(input.person) || !Number.isFinite(input.at)) return null;
   // 文は、受け取った時に長さを見てから NFKC でそろえる。「㌔」などは、そろえると長くなるので、ここでは長さで捨てない（捨てると頼みが消える）。
   const brief = input.brief;
   if (typeof brief !== 'string') return null;
@@ -46,15 +46,21 @@ function canonicalStored(value: unknown): StoredRequest | null {
   }
 }
 
-function parseFile(text: string | null): RequestFile {
-  if (!text) return { schema: 'eve-need-requests/1', requests: [] };
-  try {
-    const value = JSON.parse(text) as Partial<RequestFile>;
-    return { schema: 'eve-need-requests/1', requests: value.schema === 'eve-need-requests/1' && Array.isArray(value.requests) ? value.requests.flatMap((item) => {
-      const parsed = canonicalStored(item);
-      return parsed ? [parsed] : [];
-    }) : [] };
-  } catch { return { schema: 'eve-need-requests/1', requests: [] }; }
+const unreadable = () => new NoahAgentError('保存した頼みを読み取れません。少し待ってからもう一度お試しください。', 503);
+function parseFile(text: string | null, legacyPerson?: string): RequestFile {
+  if (text === null) return { schema: 'eve-need-requests/1', requests: [] };
+  let value: { schema?: unknown; requests?: unknown } | null;
+  try { value = JSON.parse(text) as typeof value; } catch { throw unreadable(); }
+  if (value?.schema !== 'eve-need-requests/1' || !Array.isArray(value.requests)) throw unreadable();
+  const requests: StoredRequest[] = [];
+  for (const item of value.requests as unknown[]) {
+    // 読み取り専用の共有ファイルは、本人の行だけを確認して、読める物を引き継ぐ。
+    if (legacyPerson !== undefined && (!item || typeof item !== 'object' || !('person' in item) || item.person !== legacyPerson)) continue;
+    const parsed = canonicalStored(item);
+    if (parsed) requests.push(parsed);
+    else if (legacyPerson === undefined) throw unreadable();
+  }
+  return { schema: 'eve-need-requests/1', requests };
 }
 
 const ageLimit = (at: number, now: number) => at <= now && now - at < EVE_NEED_REQUEST_LIMITS.days * 86_400_000;
@@ -62,24 +68,34 @@ const ageLimit = (at: number, now: number) => at <= now && now - at < EVE_NEED_R
 const keepable = (at: number, now: number) => now - at < EVE_NEED_REQUEST_LIMITS.days * 86_400_000;
 /** ぶつかった後に待つ、ばらばらの短い時間。同じ人の頼みが、そろってぶつかり続けないようにする。 */
 const pause = (attempt: number) => new Promise<void>((done) => { setTimeout(done, Math.random() * 20 * 2 ** attempt); });
-const requestKey = (request: Pick<EveNeedRequest, 'person' | 'signature' | 'brief' | 'at'>) =>
+const originalKey = (request: StoredRequest) =>
   `${request.person}\u0000${request.signature.join(',')}\u0000${request.brief}\u0000${Math.floor(request.at / 86_400_000)}`;
+/** 期限後に、本人が渡し直した内容が元の版と同じか照合する。古い鍵は、範囲や慎重さの欄を照合できない。 */
+const canonicalKey = (request: EveNeedRequest, at: number) =>
+  JSON.stringify([2, request.person, Math.floor(at / 86_400_000), request.signature, request.brief, request.sensitive,
+    request.frame?.kind ?? null, request.frame?.stage ?? null, request.frame?.domain ?? null, request.frame?.period ?? null, request.frame?.bucket ?? null, request.missing ?? []]);
+const requestKey = (request: StoredRequest) => canonicalKey(request, request.at);
+export const eveNeedRenewalKey = (request: EveNeedRequest, day: string) => sha256Hex(canonicalKey(request, Date.parse(day)));
+export const eveNeedRequestLive = (request: EveNeedRequest, now: number) => ageLimit(request.at, now);
 
 export function eveNeedRequestView(requests: readonly StoredRequest[], now = Date.now()): Omit<EveNeedRequest, 'person'>[] {
   return requests.filter((request) => ageLimit(request.at, now)).sort((a, b) => b.at - a.at).slice(0, EVE_NEED_REQUEST_LIMITS.records).map(({ person: _person, ...request }) => request);
 }
 
 export function createEveNeedRequestStore(bucket: EveNeedRequestBucket, now: () => number = Date.now) {
-  async function read(file = EVE_NEED_REQUEST_KEY) {
+  async function read(file = EVE_NEED_REQUEST_KEY, legacyPerson?: string) {
     const object = await bucket.get(file);
-    return { etag: object?.etag ?? null, file: parseFile(object ? await object.text() : null) };
+    return { etag: object?.etag ?? null, file: parseFile(object ? await object.text() : null, legacyPerson) };
   }
   /** 本人の頼み。人ごとのファイルと、古いファイルの本人の分を、重なりを除いて合わせる。 */
   async function own(person: string): Promise<StoredRequest[]> {
-    const [mine, old] = await Promise.all([read(eveNeedRequestFile(person)), read()]);
+    const [mine, old] = await Promise.all([
+      read(eveNeedRequestFile(person)),
+      read(EVE_NEED_REQUEST_KEY, person).catch(() => null),
+    ]);
     const seen = new Set<string>();
-    return [...mine.file.requests, ...old.file.requests].filter((request) => {
-      const key = requestKey(request);
+    return [...mine.file.requests, ...(old?.file.requests ?? [])].filter((request) => {
+      const key = canonicalKey(request, request.at);
       return request.person === person && !seen.has(key) && !!seen.add(key);
     });
   }
@@ -96,10 +112,15 @@ export function createEveNeedRequestStore(bucket: EveNeedRequestBucket, now: () 
     const key = requestKey(entry);
     for (let attempt = 0; attempt < EVE_NEED_REQUEST_LIMITS.attempts; attempt += 1) {
       const { etag, file: current } = await read(file);
-      const live = current.requests.filter((request) => request.person === person && keepable(request.at, at));
+      if (current.requests.some((request) => request.person !== person)) throw unreadable();
+      const live = current.requests.filter((request) => keepable(request.at, at));
       const same = live.find((request) => requestKey(request) === key);
       if (same) return { request: same, key: await sha256Hex(key) };
-      const next: RequestFile = { schema: 'eve-need-requests/1', requests: [entry, ...live].sort((a, b) => b.at - a.at).slice(0, EVE_NEED_REQUEST_LIMITS.personRecords) };
+      // 作成設定を閉じている間も、過去に作られた参照が残る。期限内の本文を件数制限で押し出さない。
+      if (live.length >= EVE_NEED_REQUEST_LIMITS.personRecords) {
+        throw new NoahAgentError('保存できる頼みがいっぱいです。保存期限を過ぎてから、もう一度頼んでください。', 409);
+      }
+      const next: RequestFile = { schema: 'eve-need-requests/1', requests: [entry, ...live].sort((a, b) => b.at - a.at) };
       const saved = await bucket.put(file, JSON.stringify(next), {
         onlyIf: etag ? { etagMatches: etag } : { etagDoesNotMatch: '*' },
         httpMetadata: { contentType: 'application/json' },
@@ -109,11 +130,26 @@ export function createEveNeedRequestStore(bucket: EveNeedRequestBucket, now: () 
     }
     return null;
   }
-  /** 作る番が、表の request_key から頼みを読む。人ごとのファイルだけを見る。 */
-  async function keyed(owner: string): Promise<Map<string, StoredRequest>> {
+  /** 新旧の鍵で本人の本文を引く。古い鍵で条件が違う二つの行を区別できない場合は、どちらもその鍵に結ばない。 */
+  async function keyed(owner: string, includeFuture = false): Promise<Map<string, StoredRequest>> {
     const person = await eveNeedPerson(owner);
-    const requests = (await read(eveNeedRequestFile(person))).file.requests.filter((request) => request.person === person);
-    return new Map(await Promise.all(requests.map(async (request) => [await sha256Hex(requestKey(request)), request] as const)));
+    const { file } = await read(eveNeedRequestFile(person));
+    const at = now();
+    const requests = file.requests.filter((request) => request.person === person && (includeFuture ? keepable(request.at, at) : ageLimit(request.at, at)));
+    const current = new Map<string, StoredRequest>();
+    const aliases = new Map<string, string | null>();
+    for (const request of requests) {
+      const key = requestKey(request), old = originalKey(request);
+      if (!current.has(key)) current.set(key, request);
+      if (!aliases.has(old)) aliases.set(old, key);
+      else if (aliases.get(old) !== key) aliases.set(old, null);
+    }
+    const entries = [
+      ...current,
+      ...Array.from(aliases, ([old, key]) => [old, key === null ? undefined : current.get(key)] as const),
+    ];
+    const hashed = await Promise.all(entries.map(async ([key, request]) => [await sha256Hex(key), request] as const));
+    return new Map(hashed.filter((entry): entry is readonly [string, StoredRequest] => !!entry[1]));
   }
   return { read, requestsFor, record, keyed };
 }
@@ -123,10 +159,20 @@ const json = (value: unknown, status = 200) => Response.json(value, {
   headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', Vary: 'Cookie, Authorization' },
 });
 
+export type EveNeedBuildCursor = { rank: number; createdAt: number; id: string };
+const buildCursor = (build: EveNeedBuildView) => `${Number(build.state === 'failed' || build.state === 'accepted')}.${build.createdAt}.${build.id}`;
+function readBuildCursor(value: string): EveNeedBuildCursor {
+  // 以前の形式は ID のみで、発行時の並びを取り戻せない。
+  if (/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u.test(value)) throw new NoahAgentError('頼みの一覧が変わりました。はじめから読み直してください。', 409);
+  const match = /^([01])\.([0-9]{1,16})\.([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/u.exec(value);
+  if (!match || !Number.isSafeInteger(Number(match[2]))) throw new NoahAgentError('次に読む位置を確認してください。', 400);
+  return { rank: Number(match[1]), createdAt: Number(match[2]), id: match[3] };
+}
+
 export type EveNeedBuilderDesk = {
   /** 待ち・進行中・差し出し中の行がある（今できた・もうある）時は true。同じ日にもう終わっていて、足せなかった時は false。 */
   enqueue(owner: string, saved: { request: EveNeedRequest; key: string }): Promise<boolean>;
-  views(owner: string): Promise<EveNeedBuildView[]>;
+  views(owner: string, page?: { after?: EveNeedBuildCursor; limit: number }): Promise<EveNeedBuildView[]>;
   answer(owner: string, id: string, action: EveNeedBuildAction): Promise<boolean>;
 };
 
@@ -148,7 +194,14 @@ export function createEveNeedRequestsApi(deps: {
       if (request.headers.get(OWNER_SCOPE_HEADER) !== scope) return json({ error: 'アカウントが変わりました。再読込してください。' }, 409);
       const store = createEveNeedRequestStore(deps.bucket, deps.now);
       const builder = deps.builder;
-      const present = async () => ({ requests: await store.requestsFor(owner), ownerScope: scope, ...(builder ? { builder: true, builds: await builder.views(owner) } : {}) });
+      const present = async () => {
+        const requests = await store.requestsFor(owner);
+        if (!builder) return { requests, ownerScope: scope };
+        const after = request.method === 'GET' ? url.searchParams.get('after') ?? undefined : undefined;
+        const page = await builder.views(owner, { after: after ? readBuildCursor(after) : undefined, limit: 21 });
+        const builds = page.slice(0, 20);
+        return { requests, ownerScope: scope, builder: true, builds, ...(page.length > builds.length ? { nextBuild: buildCursor(builds.at(-1)!) } : {}) };
+      };
       // 届いた物だけを読む画面（builds=1）には、作る処理が閉じている間、R2 を読まずに返す。
       if (request.method === 'GET' && !builder && url.searchParams.get('builds') === '1') return json({ ownerScope: scope, builder: false });
       if (request.method === 'GET') return json(await present());
