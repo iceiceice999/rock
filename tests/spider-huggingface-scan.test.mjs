@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  HUGGING_FACE_SCAN_WAITING,
   huggingFaceRevisionCommit,
   huggingFaceScanHttpStatus,
   huggingFaceScanMessage,
@@ -211,4 +212,42 @@ void test('each stop has a fixed message and HTTP status', () => {
   assert.match(huggingFaceScanMessage('blocked'), /危険または要注意/);
   assert.match(huggingFaceScanMessage('too_large'), /2 GB/);
   assert.match(huggingFaceScanMessage('unverified'), /再試行/);
+});
+
+void test('a file without a scan result stays stopped and is named as waiting; an unreadable answer is not', async () => {
+  // The Hub shape seen on 2026-12-26: every entry is listed, and securityFileStatus is absent.
+  const omitted = hubTree(spacePaths).map(({ securityFileStatus: _omitted, ...entry }) => entry);
+  const edited = (path, edit) => hubTree(spacePaths).map(entry => (entry.path === path ? edit(entry) : entry));
+  const read = (answer, paths = spacePaths) => inspectHuggingFaceRevision({ ...space, paths, fetcher: replay(answer).fetcher });
+  for (const [name, body] of [
+    ['results omitted for the whole repository', omitted],
+    ['one file without a result', hubTree(spacePaths, { 'app.py': null })],
+    ['unscanned', hubTree(spacePaths, { 'app.py': 'unscanned' })],
+    ['queued', hubTree(spacePaths, { 'app.py': 'queued' })],
+    ['antivirus result missing under a safe aggregate', edited('app.py', entry => ({ ...entry, securityFileStatus: { ...entry.securityFileStatus, avScan: undefined } }))],
+  ]) {
+    const outcome = await read(page(body));
+    assert.deepEqual(outcome, { status: 'unverified' }, name);
+    assert.equal(huggingFaceScanMessage(outcome), HUGGING_FACE_SCAN_WAITING, name);
+  }
+  for (const [name, answer] of [
+    ['rate limit', () => new Response('slow down', { status: 429 })],
+    ['network failure', () => { throw new TypeError('fetch failed'); }],
+    ['scanner error', page(hubTree(spacePaths, { 'app.py': 'error' }))],
+    ['unknown status', page(hubTree(spacePaths, { 'app.py': 'reviewed' }))],
+    ['results omitted and a file missing from the listing', page(omitted.slice(1))],
+    ['one file waiting and another with a scanner error', page(hubTree(spacePaths, { 'app.py': null, 'README.md': 'error' }))],
+    ['unscanned with a failed antivirus scan', page(edited('app.py', entry => ({ ...entry, securityFileStatus: { status: 'unscanned', avScan: { status: 'error' } } })))],
+    ['queued with an unknown scanner status', page(edited('app.py', entry => ({ ...entry, securityFileStatus: { status: 'queued', jFrogScan: { status: 'reviewed' } } })))],
+    ['antivirus result missing beside a failed scanner', page(edited('app.py', entry => ({ ...entry, securityFileStatus: { status: 'safe', pickleImportScan: { status: 'error' } } })))],
+    ['a status object without a status', page(edited('app.py', entry => ({ ...entry, securityFileStatus: {} })))],
+  ]) {
+    const outcome = await read(answer);
+    assert.deepEqual(outcome, { status: 'unverified' }, name);
+    assert.equal(huggingFaceScanMessage(outcome), huggingFaceScanMessage('unverified'), name);
+  }
+  // A finding wins over files that still wait.
+  assert.deepEqual(await read(page(hubTree(spacePaths, { 'README.md': null, 'app.py': 'unsafe' }))), { status: 'blocked' });
+  assert.match(HUGGING_FACE_SCAN_WAITING, /検査の結果待ち.*Spider が使用を止めました/);
+  assert.notEqual(HUGGING_FACE_SCAN_WAITING, huggingFaceScanMessage('unverified'));
 });

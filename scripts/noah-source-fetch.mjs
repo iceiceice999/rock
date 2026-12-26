@@ -145,7 +145,7 @@ export async function acquireSource({ plan, directory, signal, progress = async 
   const screen = async (commit, paths, scanSignal) => {
     await progress('fetching', 'Spider が Hugging Face の固定版の全部のファイルについて、検査結果を確かめています。');
     const scan = await inspectHuggingFaceRevision({ kind: 'spaces', repository: space, commit, paths, fetcher, signal: scanSignal });
-    if (scan.status !== 'passed') throw new InstallError(huggingFaceScanMessage(scan.status), huggingFaceScanHttpStatus(scan.status));
+    if (scan.status !== 'passed') throw new InstallError(huggingFaceScanMessage(scan), huggingFaceScanHttpStatus(scan.status));
     return scan;
   };
   const final = path.join(directory, 'source'), receiptFile = path.join(final, 'receipt.json');
