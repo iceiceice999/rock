@@ -1,3 +1,6 @@
+## 2026-12-27
+- Hugging Face の検査の結果を取れる口を調べた。版を名指しする公式の口（tree と `paths-info`）はあるが、結果が付いたのは 143 回中 4 回だけだった。安全の門とコードは変えず、事実と 4 つの案を設計書に書いた。どの案にするかは本人の決定待ち（`docs/spider-guard.md`。PR #____）。
+
 ## 2026-12-26
 - 外の会社の公式の決まりを読んで記録した: 「仕事を作る」の Instagram の 5 行は、どれも `unknown` のまま。自動の投稿・自動の返事・AI の表示の 3 行に、頁・読んだ日・引用を入れた（`lib/noah-create-official-rules.ts`）。条件と、守れていない所は設計書に書いた。アカウントの数と作る事は、頁を読めなかった。自動で動く工程は今も 0、設定 `NOAH_CREATE` は閉じたまま（`docs/services/noah-create-influencer.md`）。支援枠の 3 社は、枠が切れた後に自動で有料へ替わる事を、頁の引用つきで書いた（`docs/noah/startup-credits-applications-20261211.md` の 1c 章）。申込は送っていない（[PR #460](https://github.com/iceiceice999/rock/pull/460)）。
 - 巡回「Eve model selection and AMC patrol」の 12/26 05:41Z の失敗を調べた。小さいモデルの答えが、出力の上限（32 トークン）で切れ、その回の点検を保留にして「やり直し」と記録した物。直近 100 回で失敗は 2 回だけで、前の 1 回は次の回で通っている。コードは変えていない（run 51904425406）。
