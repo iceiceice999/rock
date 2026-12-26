@@ -10,12 +10,23 @@ import { EVE_NEED_FAIL_TEXT } from '../lib/eve-need-offer.ts';
 import { createEveNeedRequestsApi, EVE_NEED_REQUEST_KEY, eveNeedPerson, eveNeedRequestFile } from '../lib/eve-need-requests.ts';
 import { eveNeedSpec } from '../lib/eve-need-spec.ts';
 import { createEveNeedShelf, EVE_NEED_SHELF_PREFIX, eveNeedOperatorType } from '../lib/eve-need-types.ts';
+import { eveOneTapTrialInput } from '../lib/eve-one-tap.ts';
+import { createEveTrialRetryApi } from '../lib/eve-trial-retry.ts';
+import { EVE_RETRIAL_PATH } from '../lib/eve-trial-retry-run.ts';
 import { EVE_BUILD_INSTRUCTIONS_LIMIT } from '../lib/eve-personal-build.ts';
 import { jevTrialNeeds } from '../lib/jev-trial.ts';
-import { NOAH_CLOUD_ALL_OUT_TEXT, NOAH_CLOUD_MODEL, NOAH_CLOUD_PROFILES, NOAH_EVE_HERMES_PROJECT } from '../lib/noah-cloud-contract.ts';
+import { createNoahBrowserSessions, NOAH_BROWSER_SESSION_SECONDS } from '../lib/noah-browser-session.ts';
+import { NOAH_BROWSER_DAILY } from '../lib/noah-browser-quota.ts';
+import { createNoahCloudApi } from '../lib/noah-cloud-api.ts';
+import { NOAH_CLOUD_ALL_OUT_TEXT, NOAH_CLOUD_MODEL, NOAH_CLOUD_PROFILES, NOAH_EVE_HERMES_PROJECT, NOAH_PERSONAL_TEXT_PURPOSE } from '../lib/noah-cloud-contract.ts';
+import { createNoahMakeAdoptApi } from '../lib/noah-make-adopt-api.ts';
+import { createNoahMakeCandidatesApi } from '../lib/noah-make-candidates-api.ts';
+import { NOAH_MAKE_ADOPT_PATH, NOAH_MAKE_READY_MIN_TYPES, NOAH_MAKE_TYPES_PATH, noahMakeEvidence } from '../lib/noah-make-candidates.ts';
+import { noahMakeSearchAnswer } from '../lib/noah-make-on-miss.ts';
+import { createNoahMakeCatalog, NOAH_MAKE_CATALOG_KEY } from '../lib/noah-make-catalog.ts';
 import { NoahAgentError } from '../lib/noah-agent-upload.ts';
 import { NOAH_PAIN_KINDS, NOAH_PAIN_STAGES } from '../lib/noah-need-concepts.ts';
-import { PERSONAL_AGENT_CAP, personalAgents } from '../lib/noah-personal-agents.ts';
+import { createNoahPersonalAgentsApi, PERSONAL_AGENT_CAP, personalAgents } from '../lib/noah-personal-agents.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from '../lib/owner-intent.ts';
 import { loadRouteFixture } from './helpers/load-route-fixture.mjs';
 import { fixture } from './fixtures/noah/intake.mjs';
@@ -307,7 +318,7 @@ void test('1 日の枠を超えた物は「明日の順番」になり、次の�
   await w.run(400, () => w.rows().every((row) => ['offered', 'failed'].includes(row.state) || (row.state === 'queued' && row.lease_until > w.f.time())));
   const texts = [];
   for (const owner of owners) { const views = await w.view(owner); assert.equal(views.length, 1); texts.push(views[0].state === 'offered' ? '届いた' : views[0].text); }
-  assert.deepEqual([...new Set(texts)].sort((a, b) => a.localeCompare(b)), ['届いた', '明日の順番です。'].sort((a, b) => a.localeCompare(b)));
+  assert.deepEqual([...new Set(texts)].sort((a, b) => a.localeCompare(b)), ['届いた', '次の受付枠を待っています。'].sort((a, b) => a.localeCompare(b)));
   const cells = w.cellBuilds().length;
   assert.equal(texts.filter((text) => text === '届いた').length, EVE_NEED_DAILY_BUILDS - cells, 'マスの部品も、同じ枠の中で数える');
   assert.ok(w.rows().every((row) => row.attempts === 0), '枠の都合は、失敗に数えない');
@@ -349,7 +360,9 @@ void test('消えたと答えた型は、2 人目の頼みから、作らず・�
     assert.equal(reply.builds[0].state, 'offered');
     const row = w.rows()[n + 1], [agent] = await w.agents(owner);
     assert.deepEqual([row.state, row.via, row.lease_until, row.offered_at, row.presses], ['offered', 'type', null, w.f.time(), 1]);
-    assert.equal(reply.builds[0].agentId, agent.id); assert.equal(agent.noahAutomation.value.trial, 'passed');
+    assert.equal(reply.builds[0].agentId, agent.id); assert.equal(agent.noahAutomation.value.trial, 'untested');
+    assert.equal(agent.noahAutomation.value.typeExamplePassed, true);
+    assert.match(reply.builds[0].text, /試運転できます。/u);
     w.f.advance(1000);
   }
   assert.deepEqual(count(), before, 'モデル・クラウド・知らせ・1 日の枠のどれも使わない');
@@ -482,7 +495,7 @@ void test('先に順番待ちに入った人にも、後から型ができれば
     const [view] = await w.view('a'); await w.call('a', { id: view.id, action: 'accept' });
     w.f.sql.prepare("UPDATE rockstar_account_rate_limits SET attempts = ? WHERE request_key = 'eve-one-tap-all'").run(EVE_NEED_DAILY_BUILDS);
     await w.ask('b'); await w.ask('c', { signature: ['別の言葉'] }); await w.run(3);
-    for (const owner of ['b', 'c']) assert.equal((await w.view(owner))[0].text, '明日の順番です。');
+    for (const owner of ['b', 'c']) assert.equal((await w.view(owner))[0].text, '次の受付枠を待っています。');
     await w.call('a', { id: view.id, action: 'solved' });
     const before = [w.builds.length, w.starts.length, limitsOf(w)], told = w.notified.length;
     if (press) {
@@ -492,8 +505,9 @@ void test('先に順番待ちに入った人にも、後から型ができれば
       // 押し直しと合図が重なっても、Agent は 1 つ。
       await Promise.all([w.ask('c', { signature: ['別の言葉'] }), w.ask('c', { signature: ['別の言葉'] }), w.tick()]);
     } else {
-      await w.tick(); assert.equal((await w.view('b'))[0].state, 'offered', '古い頼みから、1 回の合図で 1 つ');
-      assert.equal((await w.view('c'))[0].state, 'queued'); assert.equal(w.notified.length, told + 1);
+      await w.tick();
+      for (const owner of ['b', 'c']) assert.equal((await w.view(owner))[0].state, 'offered');
+      assert.deepEqual(w.notified.slice(told).map(([owner]) => owner), ['b', 'c']);
     }
     await w.run(2);
     for (const row of w.rows().slice(1)) assert.deepEqual([row.state, row.via, row.lease_until], ['offered', 'type', null]);
@@ -537,7 +551,7 @@ void test('前の日に枠切れで回された行は、部品を作る間も、
     const w = world(t), build = w.build;
     await w.ask('carried', { signature: ['回された'], brief: '回された', frame: { ...FRAME, kind: 'decide', domain: 'food' } });
     w.f.sql.prepare('UPDATE eve_need_builds SET lease_until = ?').run((Math.floor(w.f.time() / DAY) + 1) * DAY);
-    assert.equal((await w.view('carried'))[0].text, '明日の順番です。');
+    assert.equal((await w.view('carried'))[0].text, '次の受付枠を待っています。');
     w.f.advance(DAY);
     // その日の新しい頼み。3 人が同じ事を頼んだ「みんなの分」なので、回された行の印が無ければ、こちらが先になる。
     for (const owner of ['x', 'y', 'z']) await w.ask(owner);
@@ -648,7 +662,7 @@ void test('千人が同時に頼み、合図が重なっても、消えた頼み
   const rows = w.rows(), offered = rows.filter((row) => row.state === 'offered');
   assert.equal(rows.length, 1000); assert.equal(offered.length, EVE_NEED_DAILY_BUILDS - w.cellBuilds().length);
   const views = await Promise.all(owners.map((owner) => w.view(owner)));
-  assert.ok(views.every((list) => list.length === 1 && (list[0].state === 'offered' || list[0].text === '明日の順番です。')));
+  assert.ok(views.every((list) => list.length === 1 && (list[0].state === 'offered' || list[0].text === '次の受付枠を待っています。')));
   const made = w.f.sql.prepare("SELECT user_id, COUNT(*) AS n FROM work_jobs WHERE json_extract(payload,'$.noahAutomation.kind')='personal-agent' GROUP BY user_id").all();
   assert.equal(made.length, offered.length); assert.ok(made.every((row) => row.n === 1));
   assert.equal(new Set(w.cellBuilds().map((input) => input.plan.name)).size, w.cellBuilds().length);
@@ -912,4 +926,265 @@ void test('作成設定が閉じても 301 件目は未期限の待ちの本文�
   const expired = await w.call('a', request(300));
   assert.equal(expired.status, 200);
   assert.deepEqual(expired.body.requests.map(entry => entry.brief), ['頼み300']);
+});
+
+void test('後からできた型を、順番待ちの千人に既存の作成枠とは別で届ける', async t => {
+  const w = world(t), shelf = createEveNeedShelf(w.bucket);
+  const owners = Array.from({ length: 1000 }, (_, n) => `waiting-${n}`);
+  await Promise.all(owners.map(owner => w.ask(owner)));
+  w.f.sql.prepare('UPDATE eve_need_builds SET lease_until = ?').run((Math.floor(w.f.time() / DAY) + 1) * DAY);
+  for (const part of operatorCells().map(operatorPart)) await shelf.addCell(part);
+  await shelf.addType(await operatorType(operatorCells().map(operatorPart)));
+  const blocked = 'required-role-not-in-type';
+  const absentRole = ['gather', 'compare', 'explain', 'make', 'remind'].find(role => !operatorRoles().includes(role));
+  const before = limitsOf(w);
+  const blockedReply = await w.ask(blocked, { missing: [absentRole] });
+  assert.equal(blockedReply.builds[0].state, 'queued');
+  w.f.sql.prepare('UPDATE eve_need_builds SET lease_until = ? WHERE owner_id = ?').run((Math.floor(w.f.time() / DAY) + 1) * DAY, blocked);
+  const numberOffered = () => w.f.sql.prepare("SELECT COUNT(*) AS n FROM eve_need_builds WHERE state = 'offered'").get().n;
+  await w.tick();
+  assert.equal(numberOffered(), 8);
+  for (let turn = 0; turn < 124; turn += 1) { w.f.advance(MINUTE); await w.tick(); }
+  assert.equal(numberOffered(), 1000);
+  assert.equal(w.notified.length, 1000);
+  assert.equal(new Set(w.notified.map(([owner]) => owner)).size, 1000);
+  assert.equal((await w.view(blocked))[0].state, 'queued');
+  assert.equal((await w.agents(blocked)).length, 0);
+  assert.deepEqual([w.builds, w.starts, limitsOf(w)], [[], [], before]);
+});
+
+async function preparePublicTypes(bucket) {
+  const shelf = createEveNeedShelf(bucket);
+  const frames = NOAH_PAIN_KINDS.flatMap(kind => NOAH_PAIN_STAGES.map(stage => ({ ...FRAME, kind, stage })));
+  const listings = [];
+  for (const frame of frames.slice(0, NOAH_MAKE_READY_MIN_TYPES)) {
+    const parts = operatorCells(frame).map(operatorPart);
+    for (const part of parts) await shelf.addCell(part);
+    const type = await operatorType(parts, frame);
+    await shelf.addType(type);
+    listings.push({ typeKey: type.key, proof: type.proof, keys: ['資料整理', '書類保存'] });
+  }
+  const file = types => bucket.files.set(NOAH_MAKE_CATALOG_KEY, { value: JSON.stringify({ schema: 'noah-make-catalog/1', types }), etag: 'public' });
+  return { frames, listings, file };
+}
+
+void test('公開した型を千人が同時に選び、五百件を再送しても本人に一体。部品の変更と名義違いは拒む', async t => {
+  const w = world(t);
+  const { frames, listings, file } = await preparePublicTypes(w.bucket);
+  const gets = [];
+  const bucket = { ...w.bucket, get: key => { gets.push(key); return w.bucket.get(key); } };
+  const makeCatalog = () => createNoahMakeCatalog(bucket, w.f.time);
+  const auth = async request => {
+    const authenticated = request.headers.get('Authorization');
+    if (!authenticated) throw Error('UNAUTHORIZED');
+    return authenticated;
+  };
+  const get = catalog => createNoahMakeCandidatesApi({ open: true, cloud: true, authenticate: auth, shelf: catalog.rows })(
+    new Request(`https://avoado.si${NOAH_MAKE_TYPES_PATH}`, { headers: { Authorization: 'account' } }));
+  const pick = async (catalog, owner, typeId, setup = {}) => {
+    const api = createNoahMakeAdoptApi({ open: true, authenticate: auth, catalog, database: () => w.f.db, ...setup.deps });
+    return api(new Request(`https://avoado.si${NOAH_MAKE_ADOPT_PATH}`, {
+      method: 'POST', body: JSON.stringify({ typeId, ...setup.extra }),
+      headers: { Origin: 'https://avoado.si', Authorization: owner, 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: await ownerScopeFor(owner), ...setup.headers },
+    }));
+  };
+  assert.deepEqual((await (await get(makeCatalog())).json()).types, []);
+  file(listings.slice(1));
+  assert.deepEqual((await (await get(makeCatalog())).json()).types, []);
+  file([...listings, listings[0]]);
+  assert.equal((await get(makeCatalog())).status, 503);
+  file(listings);
+  const catalog = makeCatalog(), green = await (await get(catalog)).json();
+  assert.equal(green.types.length, NOAH_MAKE_READY_MIN_TYPES);
+  assert.ok(green.types.every(type => type.adopt === true && type.connections.length === 0));
+  assert.doesNotMatch(JSON.stringify(green.types), /"(acceptance|instructions|person|proof|typeKey)":/u);
+  const type = green.types[0], requesters = Array.from({ length: 1000 }, (_, n) => `reader-${n}`);
+  const rejected = await Promise.all([
+    pick(catalog, 'wrong-owner', type.id, { headers: { [OWNER_SCOPE_HEADER]: await ownerScopeFor('another') } }),
+    pick(catalog, 'wrong-site', type.id, { headers: { Origin: 'https://outside.example' } }),
+    pick(catalog, 'wrong-schema', type.id, { extra: { brief: '検索の文' } }),
+    pick(catalog, 'closed', type.id, { deps: { open: false } }),
+    pick(catalog, 'unknown', 'a'.repeat(64)),
+  ]);
+  assert.deepEqual(rejected.map(response => response.status), [409, 403, 400, 404, 409]);
+  const requests = requesters.flatMap((owner, index) => index % 2 ? [owner, owner] : [owner]);
+  const before = limitsOf(w), readsBefore = gets.length;
+  const responses = await Promise.all(requests.map(owner => pick(catalog, owner, type.id)));
+  assert.ok(responses.every(response => response.status === 200));
+  assert.ok(gets.length - readsBefore < 25, '同じ型の棚確認は同時の選択で使い回す');
+  const results = await Promise.all(responses.map(response => response.json()));
+  assert.equal(new Set(results.map(result => result.id)).size, 1000);
+  const rows = w.f.sql.prepare("SELECT user_id, id FROM work_jobs WHERE json_extract(payload,'$.noahAutomation.kind')='personal-agent'").all();
+  assert.equal(rows.length, 1000);
+  assert.equal(new Set(rows.map(row => row.user_id)).size, 1000);
+  assert.ok(await personalAgents(w.f.db).get(requesters[0], results[0].id));
+  assert.equal(await personalAgents(w.f.db).get(requesters[1], results[0].id), null);
+
+  const cap = personalAgents(w.f.db);
+  const saved = (await w.agents(requesters[0]))[0];
+  for (let n = 1; n < PERSONAL_AGENT_CAP; n += 1) await cap.create(requesters[0], cap.record(`other-${n}`, saved.noahAutomation.value, saved.title), PERSONAL_AGENT_CAP);
+  assert.equal((await pick(catalog, requesters[0], type.id)).status, 200, '上限に達していても、同じ物の再送は読める');
+  assert.equal((await pick(catalog, requesters[0], green.types[1].id)).status, 409);
+
+  const partKey = w.cells().find(key => key.endsWith('/' + operatorCells(frames[0])[0].replace(':', '.') + '.json'));
+  const original = w.bucket.files.get(partKey);
+  w.bucket.files.delete(partKey);
+  assert.equal((await pick(catalog, 'missing-part', type.id)).status, 409);
+  assert.equal(await makeCatalog().select(type.id), null);
+  w.bucket.files.set(partKey, original);
+  const originalTypePath = `${EVE_NEED_SHELF_PREFIX}types/${listings[0].typeKey}.json`;
+  const old = w.bucket.files.get(originalTypePath);
+  const { origin: _operator, ...privateType } = JSON.parse(old.value);
+  w.bucket.files.set(originalTypePath, { ...old, value: JSON.stringify({ ...privateType, owner: 'hidden', brief: SECRET }) });
+  assert.equal((await pick(catalog, 'private', type.id)).status, 409);
+  w.bucket.files.set(originalTypePath, old);
+  file(listings.slice(1));
+  assert.equal((await pick(catalog, 'withdrawn', type.id)).status, 409);
+  assert.deepEqual([w.builds, w.starts, limitsOf(w)], [[], [], before]);
+  assert.ok(gets.every(key => key === NOAH_MAKE_CATALOG_KEY || key.startsWith(EVE_NEED_SHELF_PREFIX + 'types/') || key.startsWith(EVE_NEED_SHELF_PREFIX + 'cells/')));
+});
+
+void test('ブラウザだけの千人は登録枠の500人まで保存し、再送で枠を使わず、翌日に残りが進む', async t => {
+  const w = world(t), { listings, file } = await preparePublicTypes(w.bucket);
+  file(listings);
+  const catalog = createNoahMakeCatalog(w.bucket, w.f.time);
+  const listing = createNoahMakeCandidatesApi({ open: true, cloud: true, authenticate: async () => 'browser-fixture', shelf: catalog.rows });
+  const typeId = (await (await listing(new Request('https://avoado.si' + NOAH_MAKE_TYPES_PATH))).json()).types[0].id;
+  const requests = Array.from({ length: 1000 }, (_, i) => 'noah-browser:' + String(i).padStart(64, '0'));
+  // SQLite の単一の接続ではトランザクションを重ねられないので、D1 の batch と同様に順番に処理する。
+  let tail = Promise.resolve();
+  const db = { ...w.f.db, batch(statements) {
+    const next = tail.then(() => w.f.db.batch(statements));
+    tail = next.catch(() => {});
+    return next;
+  } };
+  const api = createNoahMakeAdoptApi({ open: true, authenticate: async req => req.headers.get('X-Browser-Fixture'), database: () => db, catalog, now: w.f.time });
+  const adopt = async (owner) => api(new Request('https://avoado.si' + NOAH_MAKE_ADOPT_PATH, {
+    method: 'POST', headers: { Origin: 'https://avoado.si', 'Content-Type': 'application/json', 'X-Browser-Fixture': owner, [OWNER_SCOPE_HEADER]: await ownerScopeFor(owner) },
+    body: JSON.stringify({ typeId }),
+  }));
+  w.f.hooks.fail = query => query.includes('AND changes() = 1');
+  assert.equal((await adopt(requests[0])).status, 503);
+  assert.equal((await w.agents(requests[0])).length, 0, '登録枠の記録に失敗した時は Agent も保存しない');
+  delete w.f.hooks.fail;
+  const results = await Promise.all(requests.map(adopt));
+  const saved = requests.filter((_, i) => results[i].status === 200), waiting = requests.filter((_, i) => results[i].status === 429);
+  assert.equal(saved.length, NOAH_BROWSER_DAILY.agents); assert.equal(waiting.length, 500);
+  assert.ok((await Promise.all(saved.map(adopt))).every(response => response.status === 200));
+  const reservations = () => w.f.sql.prepare("SELECT attempts FROM rockstar_account_rate_limits WHERE request_key = 'noah-quota:agents' ORDER BY window").all().map(row => row.attempts);
+  assert.deepEqual(reservations(), [500]);
+  assert.equal((await w.agents(waiting[0])).length, 0);
+  w.f.advance(DAY);
+  assert.ok((await Promise.all(waiting.map(adopt))).every(response => response.status === 200));
+  assert.deepEqual(reservations(), [500, 500]);
+  assert.equal(w.f.sql.prepare("SELECT COUNT(*) AS n FROM work_jobs WHERE json_extract(payload,'$.noahAutomation.kind')='personal-agent'").get().n, 1000);
+  assert.deepEqual([w.builds, w.starts], [[], []]);
+});
+
+void test('空の検索からブラウザー本人のカードを開き、許可した依頼だけを実行し再送の成果を読む', async t => {
+  const w = world(t), { listings, file } = await preparePublicTypes(w.bucket);
+  file(listings);
+  const catalog = createNoahMakeCatalog(w.bucket, w.f.time);
+  const sessions = createNoahBrowserSessions({ active: 'test', keys: { test: 'a'.repeat(64) } }, w.f.time);
+  const origin = 'https://avoado.si';
+  const cookie = (await sessions.issue(new Request(origin + '/api/noah/session', { method: 'POST' }))).split(';')[0];
+  const headers = { Cookie: cookie };
+  const get = pathname => new Request(origin + pathname, { headers });
+  const owner = await sessions.authenticate(get(NOAH_MAKE_TYPES_PATH)), ownerScope = await ownerScopeFor(owner);
+  const post = (pathname, body, extra = {}) => new Request(origin + pathname, {
+    method: 'POST', headers: { ...headers, Origin: origin, 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: ownerScope, ...extra }, body: JSON.stringify(body),
+  });
+
+  const list = createNoahMakeCandidatesApi({ open: true, cloud: true, authenticate: sessions.authenticate, shelf: catalog.rows });
+  const adoption = createNoahMakeAdoptApi({ open: true, authenticate: sessions.authenticate, database: () => w.f.db, catalog, now: w.f.time });
+  const words = '資料整理と書類保存を手伝って';
+  assert.equal(noahMakeSearchAnswer(words).kind, 'wait');
+  const shown = await (await list(get(NOAH_MAKE_TYPES_PATH))).json(), answer = noahMakeSearchAnswer(words, noahMakeEvidence(words, shown));
+  assert.equal(answer.kind, 'ready');
+  const typeId = answer.candidateIds[0], pick = extra => adoption(post(NOAH_MAKE_ADOPT_PATH, { typeId }, extra));
+  assert.equal((await pick({ [OWNER_SCOPE_HEADER]: '' })).status, 409);
+  const adopted = await pick(); assert.equal(adopted.status, 200);
+  const { id } = await adopted.json();
+  assert.equal((await (await pick()).json()).id, id);
+  assert.deepEqual([w.builds, w.starts, w.confirmed], [[], [], []]);
+
+  const personal = createNoahPersonalAgentsApi({ db: w.f.db, authenticate: sessions.authenticate,
+    authorizeBuild: async () => assert.fail('adoption must not call the build authorization'),
+    runtime: async () => assert.fail('adoption must not build') });
+  const detail = async () => (await (await personal(get('/api/noah/personal-agents?id=' + id))).json());
+  const { agent } = await detail();
+  assert.equal(agent.id, id); assert.equal(agent.trial, 'untested'); assert.equal(agent.hands, undefined);
+  assert.equal(agent.typeExamplePassed, true);
+  assert.match(agent.build.instructions, /運営が試した手順/u);
+
+  w.authorize = async (_owner, _project, _action, _digest, confirm) => {
+    if (!confirm) throw new NoahAgentError('本人の確認が必要', 409);
+  };
+  const cloud = createNoahCloudApi({ ...w.base, authenticate: sessions.authenticate });
+  const target = { projectId: NOAH_EVE_HERMES_PROJECT, personalAgentId: id };
+  const operate = body => cloud(post('/api/noah/cloud-agents', { ...target, ...body }));
+  const connectionId = crypto.randomUUID(), jobId = crypto.randomUUID();
+  assert.equal((await operate({ action: 'connect', id: connectionId, confirm: false })).status, 409);
+  assert.equal((await operate({ action: 'connect', id: connectionId, confirm: true })).status, 202);
+  const start = { action: 'start', connectionId, jobId, prompt: '仕事で使う材料の一文です。' };
+  assert.equal((await operate({ ...start, confirm: false })).status, 409);
+  const tooSoon = await operate({ ...start, confirm: true });
+  assert.equal(tooSoon.status, 409);
+  assert.match((await tooSoon.json()).error, /試験に通っていません/u);
+  assert.equal(w.starts.length, 0);
+  const retryApi = createEveTrialRetryApi({ db: w.f.db, open: false, typeTrialOpen: true, authenticate: sessions.authenticate });
+  const retry = (jobId) => retryApi(post(EVE_RETRIAL_PATH, { id, confirm: true, ...(jobId ? { jobId } : {}) }));
+  assert.equal((await retry(crypto.randomUUID())).status, 404, '型の例題だけでは本人用の試験に合格しない');
+  const firstTest = await (await retry()).json();
+  assert.equal(firstTest.state, 'start');
+  const trial = { ...start, jobId: firstTest.jobId, prompt: eveOneTapTrialInput(agent), confirm: true };
+  w.text = () => '合格条件の見出しが無い試行';
+  assert.equal((await operate(trial)).status, 202);
+  await cloud(get('/api/noah/cloud-agents?' + new URLSearchParams({ ...target, jobId: trial.jobId })));
+  assert.equal((await (await retry(trial.jobId)).json()).state, 'failed');
+  assert.equal((await detail()).agent.trial, 'untested');
+  const second = await (await retry()).json();
+  assert.equal(second.state, 'start'); assert.notEqual(second.jobId, firstTest.jobId);
+  w.text = () => GOOD;
+  assert.equal((await operate({ ...trial, jobId: second.jobId })).status, 202);
+  await cloud(get('/api/noah/cloud-agents?' + new URLSearchParams({ ...target, jobId: second.jobId })));
+  assert.equal((await (await retry(second.jobId)).json()).state, 'passed');
+  assert.equal((await detail()).agent.trial, 'passed');
+  assert.equal((await (await pick()).json()).id, id);
+  assert.equal((await detail()).agent.trial, 'passed', '保存の再送が試運転の結果を上書きしない');
+  const started = await operate({ ...start, confirm: true });
+  assert.equal(started.status, 202, JSON.stringify(await started.clone().json()));
+  const result = await cloud(get('/api/noah/cloud-agents?' + new URLSearchParams({ ...target, jobId })));
+  assert.equal((await result.json()).job.result.text, GOOD);
+  const replay = await operate({ ...start, confirm: true });
+  assert.equal((await replay.json()).job.result.text, GOOD);
+  assert.deepEqual(w.starts.map(body => [body.jobId, body.purpose, body.personalAgentId, body.model]),
+    [trial.jobId, second.jobId, jobId].map(job => [job, NOAH_PERSONAL_TEXT_PURPOSE, id, NOAH_CLOUD_MODEL]));
+  assert.deepEqual(new Set((await detail()).jobs.map(job => job.id)), new Set([jobId, trial.jobId, second.jobId]));
+  w.f.advance(NOAH_BROWSER_SESSION_SECONDS * 1000);
+  assert.equal((await pick()).status, 401);
+  assert.equal((await personal(get('/api/noah/personal-agents?id=' + id))).status, 401);
+  assert.equal((await w.agents(owner)).length, 1);
+});
+
+void test('後から型を届ける場合もブラウザの日次登録枠を守り、枠が戻った時に一度だけ差し出す', async t => {
+  const w = world(t), shelf = createEveNeedShelf(w.bucket), owner = 'noah-browser:' + 'd'.repeat(64);
+  await w.ask(owner);
+  const parts = operatorCells().map(operatorPart);
+  for (const part of parts) await shelf.addCell(part);
+  await shelf.addType(await operatorType(parts));
+  const tomorrow = (Math.floor(w.f.time() / DAY) + 1) * DAY;
+  w.f.sql.prepare("INSERT INTO rockstar_account_rate_limits(request_key, window, attempts) VALUES ('noah-quota:agents', ?, ?)").run(tomorrow / MINUTE, NOAH_BROWSER_DAILY.agents);
+  await w.tick();
+  assert.equal((await w.view(owner))[0].text, '次の受付枠を待っています。');
+  assert.equal((await w.agents(owner)).length, 0);
+  assert.deepEqual(w.notified, []);
+  w.f.advance(DAY);
+  await w.tick();
+  await w.tick();
+  assert.equal((await w.view(owner))[0].state, 'offered');
+  assert.equal((await w.agents(owner)).length, 1);
+  assert.equal(w.notified.length, 1);
+  assert.equal((await w.agents(owner))[0].noahAutomation.value.trial, 'untested');
+  assert.deepEqual([w.builds, w.starts], [[], []]);
 });

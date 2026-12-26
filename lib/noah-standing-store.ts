@@ -103,7 +103,11 @@ const scoped = (owner: string | undefined, column = 'owner_id') => (owner === un
  * 確かめが通らずに待たせている間（deferPending の held）は not_before が動き続けるので、待たせ始めた時の値を reason に held:<時刻> で残し、そこから数える（取った時に消える）。
  */
 const HELD = 'held:';
-const waitingSinceOf = (e = '') => `CASE WHEN ${e}reason LIKE '${HELD}%' THEN CAST(substr(${e}reason, ${HELD.length + 1}) AS INTEGER) ELSE max(${e}created_at, ${e}not_before) END`;
+// With two millisecond timestamps, the marker must fit the existing 40-character reason column.
+const CLOSED_RECHECK = 'closed:';
+const waitingSinceOf = (e = '') => `CASE WHEN ${e}reason LIKE '${HELD}%' THEN CAST(substr(${e}reason, ${HELD.length + 1}) AS INTEGER)
+  WHEN ${e}reason LIKE '${CLOSED_RECHECK}%' THEN CAST(substr(${e}reason, instr(${e}reason, '/') + 1) AS INTEGER)
+  ELSE max(${e}created_at, ${e}not_before) END`;
 /**
  * 実行の終わりが行の版を進めるのは、on の時だけ。止まっている行の版は、本人の操作（止める・やめる・また始める・設定を変える）でだけ進む。
  * だから「また始める」は、届いた版が今の版と違えば「押した後に、本人が何かした」と分かる（lib/eve-earn-agent.ts）。
@@ -119,6 +123,8 @@ const SEAT = `(EXISTS (SELECT 1 FROM noah_standing_agents s WHERE s.owner_id = ?
 export const STANDING_GAVE_UP = 1_000;
 /** Agent を起こす、待ちの出来事（手の結果〔鍵の頭 hand:〕だけでは起こさない）。 */
 const WAKING = "e.owner_id = a.owner_id AND e.agent_id = a.agent_id AND e.status = 'pending' AND e.event_key NOT LIKE 'hand:%'";
+const AUTOMATIC_WAKE = `${WAKING} AND e.not_before <= ? AND (coalesce(e.reason, '') NOT LIKE '${CLOSED_RECHECK}%'
+  OR CAST(substr(e.reason, ${CLOSED_RECHECK.length + 1}) AS INTEGER) <= ?)`;
 
 type StandingEnrollment = {
   ownerId: string; agentId: string; connectionId: string; profileDigest: string; agentRevision: number;
@@ -230,9 +236,12 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
       return read(async () => Number((await d.prepare(`SELECT count(*) AS n FROM noah_standing_agents WHERE owner_id = ? AND NOT (state = 'paused' AND coalesce(reason, '') = 'stopped')`).bind(ownerId).first<Row>())?.n ?? 0), 0);
     },
     /** 続けて任せられる人の数の中に入れるか（もう任せている人は、いつも入る）。 */
-    async seat(ownerId: string, maxOwners: number): Promise<boolean> {
-      const d = readDb(); if (!d) return false;
-      return read(async () => !!(await d.prepare(`SELECT 1 AS ok WHERE ${SEAT}`).bind(ownerId, ownerId, maxOwners).first()), false);
+    async seat(ownerId: string, maxOwners: number, { strict = false } = {}): Promise<boolean> {
+      const check = async () => !!(await db().prepare(`SELECT 1 AS ok WHERE ${SEAT}`).bind(ownerId, ownerId, maxOwners).first());
+      // 未受付の理由を満員と返す操作では、DB が使えないことと空席なしを分ける。
+      if (strict) return write(check);
+      if (!readDb()) return false;
+      return read(check, false);
     },
     /** on で作る。もう行があり、on でない時は、作り直す（印・回数は残す）。もう on の時は false。dropEarn は、「稼ぐ」の印の行を、別の依頼で始める時だけ（印を外す）。 */
     async enableAgent(input: StandingEnrollment): Promise<boolean> {
@@ -393,19 +402,20 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
       if (ownerId !== undefined) return read(async () => (await all(d.prepare(`SELECT ${columns}, min(e.created_at) AS oldest FROM noah_standing_agents a JOIN noah_standing_events e ON ${WAKING} AND e.not_before <= ? AND ${waitingSinceOf('e.')} > ?
         WHERE a.state = 'on' AND a.running_run_id IS NULL AND a.owner_id = ?
         GROUP BY a.owner_id, a.agent_id ORDER BY oldest, a.owner_id, a.agent_id LIMIT ?`).bind(now, waitingSince, ownerId, limit))).map(agentOf), []);
-      return read(async () => (await all(d.prepare(`WITH waiting AS (SELECT ${columns}, min(e.created_at) AS oldest, max(e.attempts) > ? AS retrying, max(coalesce(e.claimed_at, 0)) AS tried FROM noah_standing_agents a JOIN noah_standing_events e ON ${WAKING} AND e.not_before <= ? AND ${waitingSinceOf('e.')} > ?
+      return read(async () => (await all(d.prepare(`WITH waiting AS (SELECT ${columns}, min(e.created_at) AS oldest, max(coalesce(e.claimed_at, 0)) AS tried,
+          (max(e.attempts) > ? OR min(coalesce(e.reason, '') LIKE '${CLOSED_RECHECK}%') = 1) AS retrying FROM noah_standing_agents a JOIN noah_standing_events e ON ${AUTOMATIC_WAKE} AND ${waitingSinceOf('e.')} > ?
           WHERE a.closed_ok = 1 AND a.state = 'on' AND NOT EXISTS (SELECT 1 FROM noah_standing_agents r WHERE r.owner_id = a.owner_id AND r.running_run_id IS NOT NULL)
           GROUP BY a.owner_id, a.agent_id),
         turns AS (SELECT w.*, row_number() OVER (PARTITION BY w.owner_id ORDER BY w.retrying, w.tried, w.oldest, coalesce(w.last_run_at, 0), w.agent_id) AS nth,
           coalesce((SELECT max(l.last_run_at) FROM noah_standing_agents l WHERE l.owner_id = w.owner_id), 0) AS turn FROM waiting w),
         places AS (SELECT t.*, row_number() OVER (PARTITION BY t.retrying ORDER BY t.turn, t.oldest, t.owner_id) AS place FROM turns t WHERE t.nth = 1)
-        SELECT ${AGENT_COLUMNS} FROM places ORDER BY CASE WHEN retrying = 0 THEN place WHEN place = 1 THEN ? - 0.5 ELSE 1e9 + place END LIMIT ?`).bind(triesBefore, now, waitingSince, retrySeat, limit))).map(agentOf), []);
+        SELECT ${AGENT_COLUMNS} FROM places ORDER BY CASE WHEN retrying = 0 THEN place WHEN place = 1 THEN ? - 0.5 ELSE 1e9 + place END LIMIT ?`).bind(triesBefore, now, now, waitingSince, retrySeat, limit))).map(agentOf), []);
     },
-    /** 閉じても続く人のうち、時の来た待ちがある人の数（1 回に始める数を決める）。 */
-    async waitingOwners(now: number): Promise<number> {
+    /** 閉じても続く人のうち、時の来た待ちがある人の数（1 回に始める数を決める）。数える物は candidates と同じ（期限が切れた物は入れない）。 */
+    async waitingOwners(now: number, waitingSince = -1): Promise<number> {
       const d = readDb(); if (!d) return 0;
-      return read(async () => Number((await d.prepare(`SELECT count(DISTINCT a.owner_id) AS n FROM noah_standing_agents a JOIN noah_standing_events e ON ${WAKING} AND e.not_before <= ?
-        WHERE a.closed_ok = 1 AND a.state = 'on'`).bind(now).first<Row>())?.n ?? 0), 0);
+      return read(async () => Number((await d.prepare(`SELECT count(DISTINCT a.owner_id) AS n FROM noah_standing_agents a JOIN noah_standing_events e ON ${AUTOMATIC_WAKE} AND ${waitingSinceOf('e.')} > ?
+        WHERE a.closed_ok = 1 AND a.state = 'on'`).bind(now, now, waitingSince).first<Row>())?.n ?? 0), 0);
     },
     /** 閉じても続く人かを、確かめ直す本人（on で、待ちの出来事があり、最後に確かめた時刻が checkedBefore 以前。古い順）。 */
     async closedToCheck(checkedBefore: number, limit: number): Promise<string[]> {
@@ -419,6 +429,11 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
       const value = closed === null ? null : closed ? 1 : 0;
       await write(async () => db().prepare(`UPDATE noah_standing_agents SET closed_ok = coalesce(?, closed_ok), closed_checked_at = ?
         WHERE owner_id = ? AND (closed_ok <> coalesce(?, closed_ok) OR closed_checked_at <= ?)`).bind(value, now, ownerId, value, now - minAgeMs).run());
+    },
+    /** Read failure backs off only the global wake. Events still keep their age and are eligible in the owner's pump. */
+    async delayAutomaticCheck(ownerId: string, now: number, retryAt: number): Promise<void> {
+      await write(async () => db().prepare(`UPDATE noah_standing_events SET reason = '${CLOSED_RECHECK}' || ? || '/' || ${waitingSinceOf()}
+        WHERE owner_id = ? AND status = 'pending' AND not_before <= ? AND event_key NOT LIKE 'hand:%'`).bind(retryAt, ownerId, now).run());
     },
     /** 実行中の印がある Agent（最後に見た時刻の古い順）。 */
     async running(limit: number, ownerId?: string, preparingBefore?: number): Promise<StandingAgentRow[]> {
@@ -514,11 +529,13 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
       const d = readDb(); if (!d) return [];
       return read(async () => (await all(d.prepare(`SELECT ${EVENT_COLUMNS} FROM noah_standing_events WHERE owner_id = ? AND agent_id = ? AND status = 'pending' AND not_before <= ? AND ${waitingSinceOf()} > ? ORDER BY created_at, id LIMIT ?`).bind(ownerId, agentId, now, waitingSince, limit))).map(eventOf), []);
     },
-    /** claimRunning が取った実行の印がある間だけ、待ちの出来事を古い順に取る。waitingSince までに待ち始めた物（期限が切れた物）は取らない。知らせて消すのは、片付けの段だけ。 */
+    /** claimRunning が取った実行の印がある間だけ、待ちの出来事を古い順に取る。waitingSince までに待ち始めた物（期限が切れた物）は取らない。知らせて消すのは、片付けの段だけ。
+     * 待たせていた印（held:・closed:）は、ここで消える。数え始めの時刻は not_before に写すので、始められずに待ちへ戻しても、期限は延びない。 */
     async claimEvents(ownerId: string, agentId: string, runId: string, now: number, limit: number, waitingSince = -1): Promise<StandingEventRow[]> {
       return write(async () => {
         const d = db();
-        await d.prepare(`UPDATE noah_standing_events SET status = 'claimed', run_id = ?, claimed_at = ?, reason = NULL
+        await d.prepare(`UPDATE noah_standing_events SET status = 'claimed', run_id = ?, claimed_at = ?, reason = NULL,
+            not_before = CASE WHEN reason LIKE '${HELD}%' OR reason LIKE '${CLOSED_RECHECK}%' THEN ${waitingSinceOf()} ELSE not_before END
           WHERE id IN (SELECT id FROM noah_standing_events WHERE owner_id = ? AND agent_id = ? AND status = 'pending' AND not_before <= ? AND ${waitingSinceOf()} > ? ORDER BY created_at, id LIMIT ?)
             AND ${GUARD}`)
           .bind(runId, now, ownerId, agentId, now, waitingSince, limit, ownerId, agentId, runId).run();
@@ -600,7 +617,7 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
      * held は、「稼ぐ」の確かめが通らない時（設定が閉じている・読めない）。期限は延ばさない（待たせ始めた時から数える）。
      */
     async deferPending(ownerId: string, agentId: string, notBefore: number, how: { held?: boolean } = {}): Promise<void> {
-      await write(async () => db().prepare(`UPDATE noah_standing_events SET not_before = ?, reason = ${how.held ? `coalesce(reason, '${HELD}' || max(created_at, not_before))` : 'NULL'} WHERE owner_id = ? AND agent_id = ? AND status = 'pending' AND not_before < ?`).bind(notBefore, ownerId, agentId, notBefore).run());
+      await write(async () => db().prepare(`UPDATE noah_standing_events SET not_before = ?, reason = ${how.held ? `'${HELD}' || ${waitingSinceOf()}` : 'NULL'} WHERE owner_id = ? AND agent_id = ? AND status = 'pending' AND not_before < ?`).bind(notBefore, ownerId, agentId, notBefore).run());
     },
     /** やめた: 待ちの出来事を skipped にする。 */
     async skipPending(ownerId: string, agentId: string, reason: string, now: number): Promise<number> {

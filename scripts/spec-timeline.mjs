@@ -39,6 +39,7 @@ export const AREAS = [
 export const STATUSES = ["code", "docs", "none", "unchecked", "replaced"];
 export const STATUS_MARK = { code: "●", docs: "◐", none: "○", unchecked: "◌", replaced: "✕" };
 export const STATUS_WORD = { code: "コードあり", docs: "設計書だけ", none: "まだ無い", unchecked: "未確認", replaced: "置き換え済み" };
+const USE_WORD = { open: "使える", gated: "設定で閉じている", partial: "途中", "not-default": "既定の画面ではない" };
 const STATUS_COLOR = { code: "#1D9E75", docs: "#EF9F27", none: "#E24B4A", unchecked: "#B3B3B3", replaced: "#878787" };
 const SORT_NOTE = "手で直さない。`npm run timeline:sync` が data/spec-timeline.json から書き直します。";
 
@@ -86,6 +87,7 @@ export function addPoint(data, input) {
     detail: input.detail,
     source: { file: input.sourceFile, key: input.sourceKey },
     status: input.status,
+    ...(input.use !== undefined ? { use: input.use } : {}),
     evidence: input.evidence ?? "",
     ...(input.also?.length ? { also: input.also } : {}),
   };
@@ -107,6 +109,7 @@ const dash = (p) => (p.detail ? `　— ${escapeMd(p.detail)}` : "");
 const labelOf = (id) => AREAS.find((a) => a.id === id)?.label ?? id;
 /** 2 つ目の分野として出る行の最後に付ける文。主な分野のページでは付けない。 */
 const mainNote = (p, areaId) => (p.area === areaId ? "" : `　（主な分野: ${escapeMd(labelOf(p.area))}）`);
+const statusWord = (p) => `${STATUS_WORD[p.status]}${p.use === undefined ? "" : `（${USE_WORD[p.use]}）`}`;
 const when = (p) => `${p.date}${p.time ? ` ${p.time}` : ""}`;
 
 function groupByArea(points) {
@@ -140,7 +143,8 @@ export function renderReadmeSection(points) {
     out.push("<details>", `<summary><b>${escapeMd(a.label)}</b>　点 ${list.length}・最新 ${list[0].date}</summary>`, "");
     const shown = list.slice(0, 10);
     shown.forEach((p, i) => {
-      out.push(`${STATUS_MARK[p.status]} ${when(p)}　**${escapeMd(p.title)}**${dash(p)}${mainNote(p, a.id)}<br>`);
+      const use = p.use === undefined ? "" : `　〔${statusWord(p)}〕`;
+      out.push(`${STATUS_MARK[p.status]} ${when(p)}　**${escapeMd(p.title)}**${dash(p)}${use}${mainNote(p, a.id)}<br>`);
       if (i < shown.length - 1) out.push("│<br>");
     });
     out.push("", `[この分野の全部の点（${list.length}）](docs/timeline/${a.id}.md)`, "", "</details>", "");
@@ -161,7 +165,7 @@ export function renderAreaPage(area, list, lineOf = () => null) {
     } else {
       out.push("│<br>");
     }
-    const ev = p.evidence ? `〔${STATUS_WORD[p.status]}: \`${p.evidence.replace(/`/g, "")}\`〕` : `〔${STATUS_WORD[p.status]}〕`;
+    const ev = p.evidence ? `〔${statusWord(p)}: \`${p.evidence.replace(/`/g, "")}\`〕` : `〔${statusWord(p)}〕`;
     const line = lineOf(p);
     const rel = path.posix.relative(TIMELINE_DIR, p.source.file);
     out.push(`${STATUS_MARK[p.status]} ${when(p)}　**${escapeMd(p.title)}**${dash(p)}　${ev}　[出どころ](${rel}${line ? `#L${String(line)}` : ""})${mainNote(p, area.id)}<br>`);
@@ -196,6 +200,12 @@ export function renderIndex(points) {
   out.push(
     "全体図は [spec-timeline.svg](../assets/spec-timeline.svg)。",
     "",
+    "## 使える範囲の読み方",
+    "",
+    "「コードあり」の点で `use` が無いものは、使えるかは未確認です。",
+    "使える範囲を確かめた点には、`open`（使える）、`gated`（設定で閉じている）、`partial`（途中）、`not-default`（既定の画面ではない）のいずれかを記録します。",
+    "`open` を付ける場合は、使えた環境と条件を説明に残します。本番への配備や本番での動作は、それぞれの検証記録で確認します。",
+    "",
     "## 点の足し方",
     "",
     "会話で仕様が決まったら、決定の記録（`docs/structure/07-decisions-from-minutes.md`）に 1 行足し、次の命令で点を足します。決定 1 つに 1 点です。",
@@ -210,6 +220,7 @@ export function renderIndex(points) {
     "## 状態の直し方",
     "",
     "コードが入ったら、`data/spec-timeline.json` の点の `status` と `evidence` を直し、`npm run timeline:sync` を実行します。",
+    "コードがある点の使える範囲を記録するには、`use` を直します。点を足す時は `--status code --use gated` のように指定できます。",
     "まだコードになっていない決定は `node scripts/spec-timeline.mjs open [分野の id]` で見られます。",
     "決定の記録に足した行に点を足し忘れても、`npm run timeline:sync` が、その行に仮の点を足します。",
     "仮の点は「そのほか」の分野に、「未確認」の状態で出ます（説明が「仮の点（自動）」で始まります）。",
@@ -294,6 +305,13 @@ export function validateData(data) {
     if (p.time !== null && !/^\d{2}:\d{2}$/.test(p.time ?? "")) errs.push(`${w}: time が HH:MM でも null でもありません。`);
     if (!areaIds.has(p.area)) errs.push(`${w}: area「${p.area}」が表にありません。`);
     if (!STATUSES.includes(p.status)) errs.push(`${w}: status「${p.status}」が 5 つのどれでもありません。`);
+    if (p.use !== undefined) {
+      if (typeof p.use !== "string" || !Object.hasOwn(USE_WORD, p.use)) {
+        errs.push(`${w}: use は ${Object.keys(USE_WORD).join("・")} のいずれかです。`);
+      } else if (p.status !== "code") {
+        errs.push(`${w}: use は status が code の点だけに付けられます。`);
+      }
+    }
     if (typeof p.detail !== "string") errs.push(`${w}: detail が文字列ではありません。`);
     if (p.also !== undefined) {
       if (!Array.isArray(p.also)) errs.push(`${w}: also が配列ではありません。`);
@@ -521,14 +539,14 @@ function open(areaId) {
 function add(argv) {
   const { values: v } = parseArgs({
     args: argv,
-    options: Object.fromEntries(["date", "time", "area", "title", "detail", "status", "evidence", "also", "source-file", "source-key"].map((k) => [k, { type: "string" }])),
+    options: Object.fromEntries(["date", "time", "area", "title", "detail", "status", "use", "evidence", "also", "source-file", "source-key"].map((k) => [k, { type: "string" }])),
   });
   for (const k of ["date", "area", "title", "detail", "status", "source-file", "source-key"]) {
     if (!v[k]) { console.error(`--${k} が要ります。`); process.exit(1); }
   }
   const data = addPoint(loadData(), {
     date: v.date, time: v.time ?? null, area: v.area, title: v.title, detail: v.detail,
-    status: v.status, evidence: v.evidence ?? "", also: v.also ? v.also.split(",").map((x) => x.trim()).filter(Boolean) : [], sourceFile: v["source-file"], sourceKey: v["source-key"],
+    status: v.status, use: v.use, evidence: v.evidence ?? "", also: v.also ? v.also.split(",").map((x) => x.trim()).filter(Boolean) : [], sourceFile: v["source-file"], sourceKey: v["source-key"],
   });
   const errs = validateData(data);
   if (errs.length) { console.error(errs.join("\n")); process.exit(1); }

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { revenueTick } from '../lib/eve-revenue-cloud.ts';
+import { NOAH_CLOUD_LIMITS } from '../lib/noah-cloud-contract.ts';
+import { inspectDraft } from '../lib/eve-revenue-rules.ts';
 import { PROFILE_CONSENT_VERSION } from '../lib/noah-profile-contract.ts';
 
 const listing = {
@@ -110,16 +112,60 @@ void test('revocation and connection changes stop execution', async () => {
 });
 void test('lost response never causes second dispatch', async () => {
   const f = fixture();
+  const polled = [];
   f.deps.runtime.start = async () => {
     f.calls.push('sent');
     throw Error('lost');
   };
-  f.deps.runtime.poll = async () => null;
+  f.deps.runtime.poll = async (_, { runId }) => { polled.push(runId); return null; };
   await assert.rejects(f.tick(), /lost/);
   await f.tick();
   await f.tick(1800001);
   assert.equal(f.state().state, '実行結果不明');
   assert.equal(f.calls.length, 1);
+  assert.deepEqual(polled, [f.state().pending.runId, f.state().pending.runId]);
+});
+
+void test('a returned draft is repaired only for the unmet check, with the inspected prior draft as data', async () => {
+  const f = fixture();
+  const prior = good.replace('確認事項 列名は？', '');
+  f.deps.runtime.poll = async () => ({ state: 'returned', text: f.calls.length === 1 ? prior : good });
+  await f.tick();
+  await f.tick();
+  await f.tick();
+  assert.equal(f.calls.length, 2);
+  assert.match(f.calls[1], /修正する条件 \["確認事項の見出しを順番に入れる"\]/u);
+  assert.ok(f.calls[1].includes('前回の試作（資料） ' + JSON.stringify(prior)));
+  assert.equal(f.state().results[0].result, good);
+});
+
+void test('private contact-like content in a rejected draft is withheld from the repair prompt', async () => {
+  const f = fixture();
+  f.deps.runtime.poll = async () => ({ state: 'returned', text: good + ' author-contact@example.invalid' });
+  await f.tick();
+  await f.tick();
+  assert.equal(f.calls.length, 2);
+  assert.doesNotMatch(f.calls[1], /author-contact|前回の試作/u);
+  assert.match(f.calls[1], /連絡先や確約、実績表現を消す/u);
+});
+
+void test('a Japanese repair excerpt fits the cloud byte cap after JSON escaping', async () => {
+  const f = fixture();
+  f.deps.discover = async () => ({ ...listing, brief: '日本語の集計資料'.repeat(200).slice(0, 1500) });
+  const prior = good + ('前回の文章'.repeat(20) + '😀"\\').repeat(32);
+  f.deps.runtime.poll = async () => ({ state: 'returned', text: prior });
+  await f.tick();
+  await f.tick();
+  assert.equal(f.calls.length, 2);
+  assert.match(f.calls[1], /前回の試作の抜粋/u);
+  assert.match(f.calls[1], /修正する条件 \["課題に募集本文の一部を正確に引用"\]/u);
+  assert.ok(new TextEncoder().encode(f.calls[1]).length <= NOAH_CLOUD_LIMITS.promptBytes);
+  assert.ok(f.calls[1].isWellFormed());
+});
+
+void test('source wording in a different heading does not count as a quote in the problem statement', () => {
+  const moved = good.replace('課題 毎朝の集計が必要です。', '課題 集計する。').replace('確認事項 列名は？', '確認事項 毎朝の集計が必要です。');
+  assert.deepEqual(inspectDraft(moved, listing.brief), ['課題に募集本文の一部を正確に引用']);
 });
 
 void test('proposal-only mode keeps checking, even if a source replays the same id', async () => {

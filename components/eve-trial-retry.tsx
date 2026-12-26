@@ -13,7 +13,7 @@ import { eveRetrialRun, type EveRetrialOutcome } from '@/lib/eve-trial-retry-run
 import { useEveOneTap } from './eve-one-tap';
 import { useNoahLocale } from './noah-locale';
 
-type Agent = { id: string; name: string; summary: string; input: string };
+type Agent = { id: string; name: string; summary: string; input: string; typeTrialOpen?: true; typeExamplePassed?: true };
 
 export default function EveTrialRetry({ agent, ownerScope, className, onPassed }: { agent: Agent; ownerScope: string; className?: string; onPassed: () => void }) {
   const { t } = useNoahLocale();
@@ -23,7 +23,7 @@ export default function EveTrialRetry({ agent, ownerScope, className, onPassed }
   const [error, setError] = useState('');
   const running = useRef<AbortController | null>(null);
   useEffect(() => () => running.current?.abort(), []);
-  if (!open) return null;
+  if (!open && !agent.typeTrialOpen) return null;
   async function retry() {
     // 2 回押しても、この画面から始めるのは 1 つ。ほかの画面と重なった時は、サーバーが同じ番号を返す。
     if (running.current) return;
@@ -55,6 +55,6 @@ export default function EveTrialRetry({ agent, ownerScope, className, onPassed }
     {state === 'stopped' && <p role="alert">{t(eveOneTapCloudReason(outcome?.error))}</p>}
     {state === 'unreadable' && <p role="alert">{t('合格条件を、機械で確かめられませんでした。')} {t('Eve で改良版を作ると、合格条件を直せます。')}</p>}
     {error && <p role="alert">{t(error)}</p>}
-    {state !== 'passed' && state !== 'unreadable' && <button type="button" className={className} disabled={busy} onClick={() => void retry()}>{t('もう一度試す')}</button>}
+    {state !== 'passed' && state !== 'unreadable' && <button type="button" className={className} disabled={busy} onClick={() => void retry()}>{t(agent.typeExamplePassed ? '試運転する' : 'もう一度試す')}</button>}
   </div>;
 }

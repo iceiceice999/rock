@@ -132,6 +132,16 @@ void test('when no provider has 20 accepted records, the sponsor tier is not use
   assert.equal(chooseShelfModel([ownMany, cheap, dear100], { sponsorOpen: true }).chosen.modelRef, 'cheap');
 });
 
+void test('without inspected costs the shelf names the speed comparison, even for a sponsored candidate', () => {
+  const slow = model('slow', { accepted30d: 0, attempts30d: 0, medianSeconds: 10, sponsorTier: 100 });
+  const fast = model('fast', { accepted30d: 0, attempts30d: 0, medianSeconds: 2 });
+  const choice = chooseShelfModel([slow, fast], { sponsorOpen: true });
+  assert.equal(choice.chosen.modelRef, 'fast');
+  assert.equal(choice.sponsored, false);
+  assert.match(choice.reasonJa, /一番速い/u);
+  assert.doesNotMatch(choice.reasonJa, /費用|掲載枠/u);
+});
+
 void test('the order of the candidates does not change the choice', () => {
   const twin = model('cheap-b', { costMilliYen30d: 800 }); // cheap と実費も速さも同じ。名前の順で決まる
   const slow = model('cheap-slow', { costMilliYen30d: 800, medianSeconds: 9 });

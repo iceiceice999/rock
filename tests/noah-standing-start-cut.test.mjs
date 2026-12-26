@@ -347,3 +347,52 @@ void test('送る前の印を書いた返事だけが失われた時も、送っ
     assert.equal(f.rt.starts.length, 1, broken);
   }
 });
+
+void test('待たせていた印（held:・closed:）のある頼みを、始められずに戻しても、24 時間の期限は延びない', async (t) => {
+  for (const kind of ['held', 'closed']) for (const via of ['戻す文', '止まった準備']) {
+    let stop = kind === 'held' ? 'later' : null;
+    const f = standingFixture(t, { preflight: async () => stop }), working = { ...f.store };
+    await f.entrust({ firstAt: f.time() + 20 * DAY }); await f.message(); const sent = f.time(); await f.engine.checkClosed(OWNER);
+    for (let i = 0; i < 6; i += 1) { if (kind === 'held') await f.engine.startRuns({}); else await f.store.delayAutomaticCheck(OWNER, f.time(), f.time() + 10 * MIN); f.advance(11 * MIN); }
+    assert.match(mine(f)[0].reason, kind === 'held' ? /^held:/u : /^closed:/u);
+    assert.ok(mine(f)[0].reason.length <= 40);
+    stop = null;
+    f.store.openAnswers = async () => { throw Error('D1 timeout'); };
+    if (via === '止まった準備') f.store.returnRun = async () => { throw Error('D1 timeout'); };
+    await f.engine.startRuns({});
+    Object.assign(f.store, working);
+    if (via === '止まった準備') { assert.ok(f.agentRow().running_run_id); f.advance(L.missingGraceMs + MIN); await f.engine.settleRuns({}); }
+    assert.deepEqual([mine(f)[0].status, f.agentRow().running_run_id], ['pending', null], `${kind} ${via}`);
+    f.set(sent + DAY - MIN); await f.engine.sweep({}); assert.equal(mine(f)[0].status, 'pending', `${kind} ${via}`);
+    f.set(sent + DAY); await f.engine.sweep({}); assert.deepEqual([mine(f)[0].reason, codes(f)], ['expired', ['expired']], `${kind} ${via}`);
+  }
+});
+
+void test('契約を読めずに待たせている頼みも、期限は送った時から数える。候補と、待っている人の数は、同じ物を数える', async (t) => {
+  const f = standingFixture(t), sent = f.time(), since = () => f.time() - L.pendingTtlMs;
+  const seen = async () => [(await f.store.candidates(f.time(), 9, undefined, L.startRetries, 3, since())).length, (await f.store.candidates(f.time(), 9, OWNER, L.startRetries, 3, since())).length, await f.store.waitingOwners(f.time(), since())];
+  await f.entrust({ firstAt: sent + 20 * DAY }); await f.message(); await f.engine.checkClosed(OWNER);
+  await f.store.delayAutomaticCheck(OWNER, f.time(), f.time() + 10 * MIN);
+  assert.deepEqual(await seen(), [0, 1, 0], '待たせている間は、全員の合図だけが見ない');
+  f.set(sent + DAY - MIN); assert.deepEqual(await seen(), [1, 1, 1]);
+  await f.store.delayAutomaticCheck(OWNER, f.time(), f.time() + 10 * MIN);
+  f.set(sent + DAY + 10 * MIN); assert.deepEqual(await seen(), [0, 0, 0], '待たせ直しても、期限は延びない');
+  await f.engine.startRuns({}); await f.engine.startRuns({ ownerId: OWNER });
+  assert.equal(f.rt.starts.length, 0);
+});
+
+void test('見るだけの確かめの後に仕事が来て戻した回も、印を残さず、次の合図で 1 回だけ動く（上限に届いていない日）', async (t) => {
+  for (const how of ['refused', 'lost']) for (let k = 1; k < 90; k += 1) {
+    const f = standingFixture(t), working = { ...f.store }, quiet = { ...f.db };
+    await f.entrust({ firstAt: f.time() + 20 * DAY }); await f.engine.checkClosed(OWNER);
+    await f.engine.enqueue({ ownerId: OWNER, agentId: AGENT, source: 'schedule', eventKey: 'timer:x:1', payload: { at: f.time(), trigger: 'new' } });
+    let came = false;
+    f.store.claimRunning = async (...args) => { if (!came) { came = true; const cut = { ...f.db }; Object.assign(f.db, quiet); await f.message(); Object.assign(f.db, cut); } return working.claimRunning(...args); };
+    const asked = await cutOnce(f, k, how, () => f.engine.startRuns({}));
+    if (f.agentRow().running_run_id) assert.equal(f.agentRow().running_run_id, f.rt.starts.at(-1)?.runId, `${how} ${String(k)}`);
+    if (!mine(f).length) await f.message();
+    for (let i = 0; i < 7; i += 1) { f.advance(MIN); await f.engine.tick(); }
+    assert.deepEqual([f.rt.starts.length, codes(f).includes('unknown-run')], [1, false], `${how} ${String(k)}`);
+    if (k > asked) break;
+  }
+});

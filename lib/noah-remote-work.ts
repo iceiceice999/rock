@@ -45,7 +45,7 @@ export type NoahRemoteExecution = {
   note?: string;
   error?: string;
   /** Managed-cloud results keep the existing unverified Work/owner boundary. */
-  cloud?: { personalAgentId?: string; projectId: string; profile: NoahCloudProfile; version: string; purpose?: 'eve-engineering'; runtimePurpose?: NoahCloudJob['purpose'] | typeof NOAH_THINKING_DIRECT_PURPOSE; runtimeModel?: string; proposalBrief?: string; proposalTargets?: EveProposalTargets; proposal?: EveProposal; freeTier?: true; standing?: true; reportedModelCalls?: number; files?: NoahCloudFile[]; usage?: NoahCloudUsage };
+  cloud?: { personalAgentId?: string; projectId: string; profile: NoahCloudProfile; version: string; purpose?: 'eve-engineering'; runtimePurpose?: NoahCloudJob['purpose'] | typeof NOAH_THINKING_DIRECT_PURPOSE; runtimeModel?: string; proposalBrief?: string; sky300Evidence?: string; proposalTargets?: EveProposalTargets; proposal?: EveProposal; freeTier?: true; standing?: true; reportedModelCalls?: number; files?: NoahCloudFile[]; usage?: NoahCloudUsage };
 };
 
 const iso = (at: number) => new Date(at).toISOString();

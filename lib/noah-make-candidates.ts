@@ -22,6 +22,8 @@ export const NOAH_MAKE_READY_MIN_TYPES = 20;
 export const NOAH_MAKE_MATCH_MIN_KEYS = 2;
 export const NOAH_MAKE_MATCH_LONG_KEY_CHARS = 5;
 export const NOAH_MAKE_TYPES_PATH = '/api/noah/make-candidates';
+export const NOAH_MAKE_ADOPT_PATH = '/api/noah/make-adopt';
+export const noahMakeAdoptId = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{64}$/u.test(value);
 
 /** 端末へ返す型の 1 件。本人の言葉・名前・個人の中身は入らない（型は設計）。 */
 export type NoahMakeType = {
@@ -35,6 +37,8 @@ export type NoahMakeType = {
   href: string;
   /** つなぐ物（番号と、画面に出す名前）。無い型は、つながずに使える。 */
   connections: { id: string; name: string }[];
+  /** 本人用の Agent として保存できる、接続が不要な型。 */
+  adopt?: true;
 };
 /**
  * 棚から受け取る 1 行。棚は、Jev の例題に通ったか（jev）と、部品が今も使えるか（partsUsable）を、自分の記録から入れる。
@@ -49,18 +53,19 @@ const label = (value: unknown, max: number): value is string => typeof value ===
 /** 番号は、画面の印に使うだけ。URL・問い・空白を受け付けない（lib/noah-make-on-miss.ts の safeReference と同じ決まり）。 */
 const reference = (value: unknown): value is string => label(value, 100) && !/[?#\s]/u.test(value as string) && !(value as string).includes('://');
 /** 同じ Noah の中の道筋だけ。外の URL・「//」は受け付けない。問い（?…）は、番号に使う英数字だけ（% を通さないので、言葉は載らない）。 */
-const path = (value: unknown): value is string => typeof value === 'string' && value.length <= 200 && /^\/noah(?:\/[A-Za-z0-9._~-]+)*(?:\?[A-Za-z0-9._~=&-]*)?(?:#[A-Za-z0-9_-]*)?$/u.test(value);
+const path = (value: unknown): value is string => typeof value === 'string' && value.length <= 200 && !/\/\.{1,2}(?:[/#?]|$)/u.test(value) && /^\/noah(?:\/[A-Za-z0-9._~-]+)*(?:\?[A-Za-z0-9._~=&-]*)?(?:#[A-Za-z0-9_-]*)?$/u.test(value);
 export const noahMakeWords = (value: string) => value.normalize('NFKC').toLowerCase().replace(/\s+/gu, ' ').trim();
 
 /** 型の 1 件を確かめる。形が違う時は null。 */
 export function noahMakeTypeRead(value: unknown): NoahMakeType | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const row = value as NoahMakeTypeRow;
-  const connections = row.connections ?? [];
+  const connections = row.connections;
   if (!reference(row.id) || !label(row.name, 60) || !path(row.href) || !Array.isArray(row.keys) || !Array.isArray(connections) || connections.length > 8) return null;
   const keys = [...new Set(row.keys.filter((key): key is string => label(key, 30)).map(noahMakeWords).filter(key => Array.from(key).length >= 2))].slice(0, 12);
   if (!keys.length || connections.some(item => !item || !reference(item.id) || !label(item.name, 40))) return null;
-  return { id: row.id, name: row.name, keys, href: row.href, connections: connections.map(item => ({ id: item.id, name: item.name })) };
+  if (row.adopt !== undefined && (row.adopt !== true || !noahMakeAdoptId(row.id) || connections.length)) return null;
+  return { id: row.id, name: row.name, keys, href: row.href, connections: connections.map(item => ({ id: item.id, name: item.name })), ...(row.adopt ? { adopt: true } : {}) };
 }
 /**
  * 棚の行から、端末へ返す一覧を作る。Jev の例題に通り、部品が今も使える型だけ。同じ番号は 1 つ。
@@ -80,7 +85,7 @@ export function noahMakeTypesServe(rows: readonly unknown[], min = NOAH_MAKE_REA
 export type NoahMakeTypesKept = { at: number; asked: string; list: NoahMakeTypeList | null };
 /** 使い回してよいか。同じ本人の印で読んだ物を、5 分（候補）の間だけ。 */
 export const noahMakeTypesReuse = (kept: Pick<NoahMakeTypesKept, 'at' | 'asked'> | null, asked: string, now: number) =>
-  !!kept && kept.asked === asked && now - kept.at < NOAH_MAKE_TYPES_REUSE_MS;
+  !!kept && kept.asked === asked && now >= kept.at && now - kept.at < NOAH_MAKE_TYPES_REUSE_MS;
 
 /** 口の返事を、端末の側で確かめる。形が違う時は null（候補が無い時と同じに扱う）。 */
 export function noahMakeTypeListRead(value: unknown): NoahMakeTypeList | null {

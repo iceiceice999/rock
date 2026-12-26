@@ -22,24 +22,24 @@ import { noahFormArgs, type NoahFormField, type NoahToolForm } from '@/lib/noah-
 import { NOAH_READY_TEXT } from '@/lib/noah-ready-view';
 import type { NoahDetailStarter } from '@/lib/noah-detail-starter';
 import { noahPanelAskHold, noahPanelAsksWatch, noahPanelRunFromAsk, noahPanelRunStarted, noahPanelSign, type NoahPanelSign } from '@/lib/noah-work-panels';
+import { readNoahConnectMenu, keepNoahConnectMenu, forgetNoahConnectMenu } from '@/lib/noah-connect-menu';
+import { withNoahCapacityRetry } from '@/lib/noah-capacity';
+import NoahCapacityWait from './noah-capacity-wait';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { NoahWorkPanels } from './noah-work-panels';
 import base from './noah-service.module.css';
 import styles from './noah-ready.module.css';
 
-type ToolsReply = { host?: string; toolsSha256?: string; tools?: NoahAskTool[]; error?: string };
+type ToolsReply = { host?: string; toolsSha256?: string; tools?: NoahAskTool[]; error?: string; ownerScope?: string; retry?: unknown; retryAfterSeconds?: unknown };
 type Loaded = { state: 'loading' } | { state: 'ready'; host: string; tools: NoahAskTool[] } | { state: 'error'; message: string; retry: boolean };
 type UsableForm = Extract<NoahToolForm, { usable: true }>;
-const CACHE_MS = 300_000;
-const cacheKey = (connectionId: string) => `noah-tools:${connectionId}`;
-/** この画面が 5 分以内に読んだ一覧（この tab の中だけ）。無い・古い・読めない時は null。 */
-function readKept(connectionId: string): { host: string; tools: NoahAskTool[] } | null {
-  try {
-    const kept = JSON.parse(window.sessionStorage.getItem(cacheKey(connectionId)) ?? 'null') as { at?: number; host?: string; tools?: NoahAskTool[] } | null;
-    return kept && typeof kept.at === 'number' && Date.now() - kept.at < CACHE_MS && typeof kept.host === 'string' && Array.isArray(kept.tools) ? { host: kept.host, tools: kept.tools } : null;
-  } catch {
-    return null;
-  }
+async function readTools(path: string, ownerScope: string | null, signal: AbortSignal, onWait: (until: number | null) => void) {
+  return withNoahCapacityRetry(async () => {
+    const response = await fetch(path, { cache: 'no-store', signal });
+    const body = await response.json() as ToolsReply;
+    if (body.ownerScope && body.ownerScope !== ownerScope) return { status: 409, body: { error: NOAH_READY_TEXT.offline } as ToolsReply };
+    return { status: response.status, body };
+  }, { ownerScope, signal, onWait });
 }
 
 export default function NoahAsk({ agentId, agentName, connectionId, initialTool = null, starter = null, ownerScope, onUnusable, onAsked }: {
@@ -58,39 +58,42 @@ export default function NoahAsk({ agentId, agentName, connectionId, initialTool 
 
   // 読んだ一覧は、何回目の読み取りの物かと一緒に持つ（「読み直す」を押したら、届くまでは「読み込み中」）。最初は、控えがあれば、それを使う。
   const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState<{ attempt: number; loaded: Loaded } | null>(() => {
-    const kept = readKept(connectionId);
-    return kept ? { attempt: 0, loaded: { state: 'ready', host: kept.host, tools: kept.tools } } : null;
+  const [capacityAt, setCapacityAt] = useState<number | null>(null);
+  const toolRequest = useRef<AbortController | null>(null);
+  const [result, setResult] = useState<{ attempt: number; ownerScope: string | null; loaded: Loaded } | null>(() => {
+    const kept = readNoahConnectMenu(connectionId, ownerScope);
+    return kept ? { attempt: 0, ownerScope, loaded: { state: 'ready', host: kept.host, tools: kept.tools } } : null;
   });
   const [picked, setPicked] = useState<{ name: string | null; example: boolean } | null>(null), [word, setWord] = useState('');
   // この画面で、本人が確かめた道具（名前と、その時の定義の hash）。同じ道具を続けて頼む時に、確かめ直さない。
   const [confirmedHere] = useState(() => new Set<string>());
-  const loaded: Loaded = result?.attempt === attempt ? result.loaded : { state: 'loading' };
+  const loaded: Loaded = result?.attempt === attempt && result.ownerScope === ownerScope ? result.loaded : { state: 'loading' };
   const waiting = loaded.state === 'loading';
   useEffect(() => {
     if (!waiting) return;
-    let stopped = false;
-    const done = (next: Loaded) => { if (!stopped) setResult({ attempt, loaded: next }); };
-    void fetch(`/api/noah/connect/${connectionId}/tools`, { cache: 'no-store' }).then(async (response) => {
-      const body = await response.json() as ToolsReply;
-      if (stopped) return;
+    const controller = new AbortController();
+    toolRequest.current = controller;
+    const done = (next: Loaded) => { if (!controller.signal.aborted) setResult({ attempt, ownerScope, loaded: next }); };
+    void readTools(`/api/noah/connect/${connectionId}/tools`, ownerScope, controller.signal, setCapacityAt).then((response) => {
+      const { body } = response;
+      if (controller.signal.aborted) return;
       if (response.status === 200 && typeof body.host === 'string' && Array.isArray(body.tools)) {
         done({ state: 'ready', host: body.host, tools: body.tools });
-        try { window.sessionStorage.setItem(cacheKey(connectionId), JSON.stringify({ at: Date.now(), host: body.host, tools: body.tools })); } catch { /* 控えられなくても、出せる。 */ }
+        keepNoahConnectMenu(connectionId, ownerScope, { host: body.host, tools: body.tools });
         return;
       }
       // 409: その接続は、今は使えない（取り下げ・相手の許可・接続先の変更）。やり直しても同じなので、接続を読み直してもらう。
       if (response.status === 409 || response.status === 404) onUnusable();
       done({ state: 'error', message: body.error ?? NOAH_READY_TEXT.offline, retry: response.status !== 409 && response.status !== 404 });
     }).catch(() => done({ state: 'error', message: NOAH_READY_TEXT.offline, retry: true }));
-    return () => { stopped = true; };
+    return () => { controller.abort(); toolRequest.current = null; setCapacityAt(null); };
     // 読むのは、まだ読んでいない時だけ（接続が変わった時は、部品ごと作り直す）。
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [connectionId, attempt, waiting]);
+  }, [connectionId, ownerScope, attempt, waiting]);
 
   /** 道具の定義が変わっていた時: 控えを捨てて、読み直す。 */
   const reload = () => {
-    try { window.sessionStorage.removeItem(cacheKey(connectionId)); } catch { /* 控えが残っても、5 分で使わなくなる。 */ }
+    forgetNoahConnectMenu(connectionId, ownerScope);
     setAttempt((n) => n + 1);
   };
 
@@ -104,7 +107,11 @@ export default function NoahAsk({ agentId, agentName, connectionId, initialTool 
 
   return <section className={styles.section} aria-labelledby="noah-ask-tools">
     <h2 id="noah-ask-tools">{only ? t(noahOperationLabel(only.name)) : t(NOAH_ASK_TEXT.pick)}{loaded.state === 'ready' && !only ? <small>{tools.length} {t("個")}</small> : null}</h2>
-    {loaded.state === 'loading' && <p className={styles.quiet}><NoahLoading label={t("相手のサーバーから、道具の一覧を読んでいます…")} /></p>}
+    {loaded.state === 'loading' && capacityAt && <NoahCapacityWait until={capacityAt} onCancel={() => {
+      toolRequest.current?.abort();
+      setResult({ attempt, ownerScope, loaded: { state: 'error', message: t('待機を取り消しました。'), retry: true } });
+    }} />}
+    {loaded.state === 'loading' && !capacityAt && <p className={styles.quiet}><NoahLoading label={t("相手のサーバーから、道具の一覧を読んでいます…")} /></p>}
     {loaded.state === 'error' && <div className={styles.quiet} role="alert"><p>{loaded.message}</p>{loaded.retry && <button type="button" className={styles.secondary} onClick={() => setAttempt((n) => n + 1)}>{t("読み直す")}</button>}</div>}
     {loaded.state === 'ready' && usable.length === 0 && <p className={styles.quiet}>{t(NOAH_ASK_TEXT.none)}</p>}
     {loaded.state === 'ready' && !only && <>
@@ -148,25 +155,37 @@ export function NoahAskForm({ agentId, agentName, connectionId, ownerScope, host
   const [policy,setPolicy]=useState<DelegationMode|'loading'|'paused'>(agentId?'loading':'allow');
   const blocked=policy==='loading'||policy==='paused'||policy==='deny';
   // 入力欄の定義は、一覧の先頭 100 個にだけ付いている。それより後ろの道具は、選んだ時に、その 1 つを読む。
+  const [formCapacityAt, setFormCapacityAt] = useState<number | null>(null);
+  const formRequest = useRef<AbortController | null>(null);
   const [fetched, setFetched] = useState<{ attempt: number; form: UsableForm | null; error: string } | null>(null), [attempt, setAttempt] = useState(0);
   const given = tool.form?.usable ? tool.form : null;
   const form = given ?? (fetched?.attempt === attempt ? fetched.form : null);
   const missing = !given && fetched?.attempt !== attempt;
   useEffect(() => {
     if (!missing) return;
-    let stopped = false;
-    const done = (next: UsableForm | null, error: string) => { if (!stopped) setFetched({ attempt, form: next, error }); };
-    void fetch(`/api/noah/connect/${connectionId}/tools?${new URLSearchParams({ tool: tool.name }).toString()}`, { cache: 'no-store' }).then(async (response) => {
-      const body = await response.json() as { tools?: NoahAskTool[]; error?: string };
-      const found = body.tools?.[0]?.form;
-      done(response.status === 200 && found?.usable ? found : null, response.status === 200 ? NOAH_ASK_TEXT.none : body.error ?? NOAH_ASK_TEXT.offline);
+    const controller = new AbortController();
+    formRequest.current = controller;
+    const done = (next: UsableForm | null, error: string) => { if (!controller.signal.aborted) setFetched({ attempt, form: next, error }); };
+    const path = `/api/noah/connect/${connectionId}/tools?${new URLSearchParams({ tool: tool.name }).toString()}`;
+    void readTools(path, ownerScope, controller.signal, setFormCapacityAt).then(({ status, body }) => {
+      const found = body.tools?.[0];
+      if (status === 200 && found && found.sha256 !== tool.sha256) { onChanged(); return; }
+      done(status === 200 && found?.form?.usable ? found.form : null, status === 200 ? NOAH_ASK_TEXT.none : body.error ?? NOAH_ASK_TEXT.offline);
     }).catch(() => done(null, NOAH_ASK_TEXT.offline));
-    return () => { stopped = true; };
-  }, [connectionId, tool.name, attempt, missing]);
+    return () => { controller.abort(); formRequest.current = null; setFormCapacityAt(null); };
+    // Reload the form only when its identity changes.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [connectionId, ownerScope, tool.name, tool.sha256, attempt, missing]);
 
   const [values, setValues] = useState<Record<string, NoahFieldValue> | null>(null);
   const [problem, setProblem] = useState<{ field: string; message: string } | null>(null), [confirming, setConfirming] = useState<Record<string, unknown> | null>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
+  const [capacityAt, setCapacityAt] = useState<number | null>(null);
+  const askRequest = useRef<{ controller: AbortController; waiting: boolean } | null>(null);
+  useEffect(() => () => askRequest.current?.controller.abort(), [connectionId, ownerScope, tool.sha256]);
+  useEffect(() => {
+    if (askRequest.current?.waiting) askRequest.current.controller.abort();
+  }, [policy]);
   // 漫画のコマの元: 「頼む」の応答にある状態と、終わった後の看板（題と件数）だけ（成果の文は持たない）。本人の印が変わったら使わない。
   const [receipt, setReceipt] = useState<(NonNullable<Parameters<typeof noahPanelRunFromAsk>[0]> & { id: string; ownerScope: string | null; sign?: NoahPanelSign | null }) | null>(null);
   // 受け付けの後の状態は、同じ画面の「仕事」の一覧が読んだ記録から受け取る（この欄からは読みに行かない）。
@@ -190,11 +209,16 @@ export function NoahAskForm({ agentId, agentName, connectionId, ownerScope, host
   const current = values ?? Object.fromEntries(fields.map((field) => [
     field.name, field.name === starter?.field && field.kind === 'text' ? starter.input : noahFieldInitial(field),
   ]));
-  const set = (name: string, value: NoahFieldValue) => { setValues({ ...current, [name]: value }); setProblem(null); setConfirming(null); setNotice(''); };
+  const set = (name: string, value: NoahFieldValue) => {
+    if (askRequest.current?.waiting) askRequest.current.controller.abort();
+    setValues({ ...current, [name]: value }); setProblem(null); setConfirming(null); setNotice('');
+  };
   const confirmKey = `${tool.name}:${tool.sha256}`;
 
   async function send(input: Record<string, NoahFieldValue>, confirmed: boolean) {
-    if (busy || blocked) return;
+    if (busy || blocked || askRequest.current) return;
+    const controller = new AbortController(), pending = { controller, waiting: false };
+    askRequest.current = pending;
     setBusy(true); setError(''); setNotice(''); setReceipt(null);
     const request = { connectionId, form: { tool: tool.name, toolSha256: tool.sha256, input, ...(confirmed ? { confirm: true } : {}) } };
     const content = JSON.stringify(request);
@@ -204,23 +228,40 @@ export function NoahAskForm({ agentId, agentName, connectionId, ownerScope, host
       let status: number, failure: string | undefined, waiting: string | undefined;
       if (sendTo) ({ status, error: failure } = await sendTo(askId, request));
       else {
-        const response = await fetch('/api/noah/ask', {
-          method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json', ...(ownerScope ? { [OWNER_SCOPE_HEADER]: ownerScope } : {}) },
-          body: JSON.stringify({ id: askId, ...request, screen: noahScreenKind(window.innerWidth) }),
-        });
-        const body = await response.json() as { error?: string; notice?: string } & Partial<NonNullable<Parameters<typeof noahPanelRunFromAsk>[0]>>;
-        status = response.status; failure = body.error; waiting = body.notice;
-        if (response.ok && body.state && body.mode) setReceipt({ id: askId, state: body.state, mode: body.mode, delivery: body.delivery, ownerScope });
+        // Every preflight retry uses the exact intent, owner and operation ID from this click.
+        const payload = JSON.stringify({ id: askId, ...request, screen: noahScreenKind(window.innerWidth) });
+        const { status: code, body } = await withNoahCapacityRetry(async () => {
+          const response = await fetch('/api/noah/ask', {
+            method: 'POST', cache: 'no-store', signal: controller.signal,
+            headers: { 'Content-Type': 'application/json', ...(ownerScope ? { [OWNER_SCOPE_HEADER]: ownerScope } : {}) },
+            body: payload,
+          });
+          return { status: response.status, body: await response.json() as ToolsReply & { notice?: string } & Partial<NonNullable<Parameters<typeof noahPanelRunFromAsk>[0]>> };
+        }, { ownerScope, signal: controller.signal, onWait: (until) => {
+          pending.waiting = until !== null;
+          setCapacityAt(until);
+        } });
+        if (body.ownerScope && body.ownerScope !== ownerScope) throw new Error('Account changed');
+        status = code; failure = body.error; waiting = body.notice;
+        if (status < 300 && body.state && body.mode) setReceipt({ id: askId, state: body.state, mode: body.mode, delivery: body.delivery, ownerScope });
       }
+      controller.signal.throwIfAborted();
       operation.current = null;
       if (status === 202 || status === 200) {
+        if (confirmed) confirmedHere.add(confirmKey);
         setConfirming(null); setNotice(waiting ?? '受け付けました。'); onAsked(askId);
         // 成果は、同じ画面の下の「仕事」に届く。頼んだ直後に、そこまで画面を動かす（前は、長い道具の一覧の下まで自分で探す必要があった）。
         if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(() => document.getElementById('noah-agent-work')?.scrollIntoView?.({
           block: 'start', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
         }));
       } else setError(failure ?? NOAH_ASK_TEXT.offline);
-    } catch { setError(NOAH_ASK_TEXT.offline); } finally { setBusy(false); }
+    } catch {
+      if (!controller.signal.aborted) setError(NOAH_ASK_TEXT.offline);
+    } finally {
+      askRequest.current = null;
+      setCapacityAt(null);
+      setBusy(false);
+    }
   }
   function submit() {
     if (!form || busy || blocked) return;
@@ -232,18 +273,20 @@ export function NoahAskForm({ agentId, agentName, connectionId, ownerScope, host
     void send(input, tool.needsConfirm);
   }
   function confirm() {
-    confirmedHere.add(confirmKey);
     void send(noahFormInput(fields, current), true);
   }
 
   if (!form) return <div className={styles.form}>
     {titled && <h3>{t(noahOperationLabel(tool.name))}</h3>}
-    {missing ? <p className={styles.quiet}><NoahLoading/></p> : <div className={styles.quiet} role="alert"><p>{fetched?.error}</p><button type="button" className={styles.secondary} onClick={() => setAttempt((n) => n + 1)}>{t("読み直す")}</button></div>}
+    {missing && formCapacityAt ? <NoahCapacityWait until={formCapacityAt} onCancel={() => {
+      formRequest.current?.abort();
+      setFetched({ attempt, form: null, error: t('待機を取り消しました。') });
+    }} /> : missing ? <p className={styles.quiet}><NoahLoading/></p> : <div className={styles.quiet} role="alert"><p>{fetched?.error}</p><button type="button" className={styles.secondary} onClick={() => setAttempt((n) => n + 1)}>{t("読み直す")}</button></div>}
   </div>;
 
   const panelAgent = agentId && agentName ? { id: agentId, name: agentName } : null;
   // 送っている間は「始めた」の 1 コマ（R-eve-work-panels-10）。送り先を替えた時は、始める仕事かどうかを知っている呼び出し側が出す。
-  const panelRun = busy && !sendTo ? noahPanelRunStarted(panelAgent)
+  const panelRun = busy && !capacityAt && !sendTo ? noahPanelRunStarted(panelAgent)
     : notice && receipt?.ownerScope === ownerScope ? noahPanelRunFromAsk(receipt, panelAgent) : null;
   const required = fields.filter((field) => field.required), optional = fields.filter((field) => !field.required);
   const field = (item: NoahFormField) => <Field key={item.name} id={`${id}-${item.name}`} field={item} value={current[item.name] ?? ''} error={problem?.field === item.name ? problem.message : ''} onChange={(value) => set(item.name, value)} />;
@@ -268,12 +311,17 @@ export function NoahAskForm({ agentId, agentName, connectionId, ownerScope, host
       <p data-eye-lock="destination" className={styles.sendsTo}>{t('送信先: {host}',{host})}</p>
       <div className={styles.actions}>
         <button type="button" className={styles.secondary} disabled={busy} onClick={() => setConfirming(null)}>{t(NOAH_ASK_TEXT.cancel)}</button>
-        <button type="button" className={styles.primary} disabled={busy||blocked} aria-busy={busy || undefined} onClick={confirm}>{busy ? <NoahLoading compact label={t(NOAH_ASK_TEXT.sending)} /> : t(NOAH_ASK_TEXT.confirm)}</button>
+        <button type="button" className={styles.primary} disabled={busy||blocked} aria-busy={busy || undefined} onClick={confirm}>{capacityAt ? t('空きを待っています…') : busy ? <NoahLoading compact label={t(NOAH_ASK_TEXT.sending)} /> : t(NOAH_ASK_TEXT.confirm)}</button>
       </div>
     </fieldset> : <>
       <p data-eye-lock="destination" className={styles.sendsTo}>{t('送信先: {host}',{host})}</p>
-      <div className={styles.actions}><button type="submit" className={styles.primary} disabled={busy||blocked} aria-busy={busy || undefined}>{busy ? <NoahLoading compact label={t(NOAH_ASK_TEXT.sending)} /> : t(NOAH_ASK_TEXT.submit)}</button></div>
+      <div className={styles.actions}><button type="submit" className={styles.primary} disabled={busy||blocked} aria-busy={busy || undefined}>{capacityAt ? t('空きを待っています…') : busy ? <NoahLoading compact label={t(NOAH_ASK_TEXT.sending)} /> : t(NOAH_ASK_TEXT.submit)}</button></div>
     </>}
+    {capacityAt && <NoahCapacityWait until={capacityAt} onCancel={() => {
+      if (!askRequest.current?.waiting) return;
+      askRequest.current.controller.abort();
+      setError('待機を取り消しました。');
+    }} />}
     {panelRun && <NoahWorkPanels run={panelRun} sign={busy ? null : receipt?.sign} />}
     {notice && <div className={styles.actions}><output className={styles.notice}>{t(notice)}</output><a className={styles.secondary} href="#noah-agent-work">{t("進捗と成果を見る")}</a></div>}
     <details className={styles.toolExplanation}><summary>{t('提供者の説明')}</summary><code>{tool.name}</code><p>{tool.description||tool.summary}</p></details>

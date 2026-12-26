@@ -31,18 +31,26 @@ export function revenueRules(
   return rules;
 }
 
+const DRAFT_FIELDS = ['課題', '試作', '検収', '提案', '確認事項'];
+const DRAFT_LENGTH = '試作は40字以上';
+const DRAFT_QUOTE = '課題に募集本文の一部を正確に引用';
+export const DRAFT_BOUNDARY = '連絡先や確約、実績表現を消す';
+const headingCriterion = (field: string) => field + 'の見出しを順番に入れる';
+export const DRAFT_CRITERIA = Object.freeze([...DRAFT_FIELDS.map(headingCriterion), DRAFT_LENGTH, DRAFT_QUOTE, DRAFT_BOUNDARY]);
+
 export function inspectDraft(text: string, brief: string) {
   const errors = [];
   let offset = 0;
-  for (const field of ['課題', '試作', '検収', '提案', '確認事項']) {
+  for (const field of DRAFT_FIELDS) {
     const pos = text.indexOf(field, offset);
-    if (pos < 0) errors.push(field + 'の見出しを順番に入れる');
+    if (pos < 0) errors.push(headingCriterion(field));
     else offset = pos + field.length;
   }
-  if (!/試作[\s\S]{40,}検収/u.test(text)) errors.push('試作は40字以上');
-  if (!brief.match(/.{6}/gu)?.some((part) => text.includes(part)))
-    errors.push('募集本文から一文を正確に引用');
-  if (/https?:|@|\d[\d -]{9,}|送信済み|納品済み|受注済み|必ず|実績/u.test(text))
-    errors.push('連絡先や確約、実績表現を消す');
+  if (!/試作[\s\S]{40,}検収/u.test(text)) errors.push(DRAFT_LENGTH);
+  const task = /課題([\s\S]*?)試作/u.exec(text)?.[1] ?? '';
+  const quoted = Array.from(brief.matchAll(/(?=(\S.{4}\S))/gu), match => match[1]).some(part => task.includes(part));
+  if (!quoted) errors.push(DRAFT_QUOTE);
+  if (/https?:|@|\d[\d -]{9,}|(?:応募|公開|登録|支払い|送信|納品|受注)済み|必ず|実績/u.test(text))
+    errors.push(DRAFT_BOUNDARY);
   return errors;
 }

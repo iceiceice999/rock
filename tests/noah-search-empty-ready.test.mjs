@@ -142,3 +142,31 @@ void test('足した文は、5 つの言葉に訳がある', () => {
   for (const text of ['すぐ使える', '使う', 'つなげば使える', 'つなぐ物', 'つないで作る', '合わない時は、この Agent を作る', '確認済みの型を、いま使える部品で動かせます。', '確認済みの型を使うには、連携が必要です。'])
     assert.equal(NOAH_MESSAGES[text]?.length, 5, text);
 });
+
+void test('公開された型を選んだ時だけ、本人の印と型の番号で自分用の Agent を保存する', async () => {
+  const id = 'a'.repeat(64), agent = '05a3d020-f804-4899-a1d8-7cea64d12302';
+  const candidate = type(1, { id, adopt: true, href: '/noah/engineering?personal=list' });
+  for (const changed of [false, true]) {
+    const ui = screen({ now, modules: modules({ open: true, ready: true }), fetch: call => {
+      if (call.method === 'GET') return listed([candidate]);
+      return changed ? { status: 409, body: { error: 'owner_changed' } } : { body: { id: agent, ownerScope: 'scope' } };
+    } });
+    const page = ui.mount(FILE, { query, ownerScope: 'scope' });
+    await page.flush();
+    const [button] = page.find('button').filter(node => node.props['data-noah-make-ready'] === id);
+    assert.ok(button);
+    assert.equal(offer(page), 'type-trial');
+    assert.match(page.text(), /試運転できる型/u);
+    assert.doesNotMatch(page.text(button), /使う/u);
+    assert.equal(ui.calls.length, 1);
+    await page.press(button);
+    await page.flush();
+    assert.deepEqual(ui.calls[1], {
+      url: '/api/noah/make-adopt', method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Rock-Owner-Scope': 'scope' }, body: { typeId: id },
+    });
+    assert.deepEqual(ui.visits, changed ? [] : ['/noah/engineering?personal=' + agent]);
+    if (changed) assert.match(page.text(), /アカウントが変わりました。画面を読み直してください。/u);
+    assert.equal(ui.storage.size, 0);
+  }
+});

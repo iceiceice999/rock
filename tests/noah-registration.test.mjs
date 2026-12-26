@@ -93,3 +93,60 @@ void test('background dispatch is registered before response; refresh never star
   assert.equal((await f.start(body, ticket)).status, 202); await Promise.all(tasks); assert.equal(f.calls.length, 1); assert.equal(tasks.length, 1);
   assert.equal((await (await f.get(body.id, ticket)).json()).job.state, 'needs_user');
 });
+
+void test('an exhausted registration window proves no dispatch and returns an inclusive, rounded recovery hint', async t => {
+  const f = fixture(t), ticket = key(), waiting = input(), day = 86400000;
+  for (let n = 0; n < 10; n++) assert.equal((await f.start(input(), ticket)).status, 202);
+  const denial = await f.start(waiting, ticket);
+  assert.equal(denial.status, 429);
+  const message = await denial.json();
+  assert.equal(message.id, waiting.id);
+  assert.equal(message.code, 'registration_not_started');
+  assert.equal(message.retryAfterSeconds, 86460);
+  assert.equal(denial.headers.get('Retry-After'), String(message.retryAfterSeconds));
+  assert.doesNotMatch(JSON.stringify(message), /synthetic|password|email|example|user_id/);
+  assert.equal((await f.get(waiting.id, ticket)).status, 404);
+  f.advance(day);
+  const boundary = await f.start(waiting, ticket);
+  assert.equal(boundary.status, 429);
+  assert.equal(boundary.headers.get('Retry-After'), '60');
+  assert.equal(f.calls.length, 10);
+  f.advance(1);
+  assert.equal((await f.start(waiting, ticket)).status, 202);
+  assert.equal((await f.start(waiting, ticket)).status, 200);
+  assert.equal(f.calls.length, 11);
+});
+
+void test('1,000 simultaneous registration requests either start once or receive a definitive non-start', async t => {
+  const f = fixture(t), users = Array.from({ length: 1000 }, () => ({ ticket: key(), body: input() }));
+  const results = await Promise.all(users.map(u => f.start(u.body, u.ticket)));
+  assert.equal(f.calls.length, 200);
+  assert.equal(results.filter(r => r.status === 202).length, 200);
+  assert.equal(results.filter(r => r.status === 429).length, 800);
+  const started = new Set(f.calls.map(c => c.body.id));
+  for (const [i, response] of results.entries()) {
+    const data = await response.json();
+    const id = users[i].body.id;
+    if (response.status === 202) {
+      assert.equal(data.job.id, id);
+      assert.ok(started.has(id));
+    } else {
+      assert.equal(data.code, 'registration_not_started');
+      assert.equal(data.id, id);
+      assert.ok(!started.has(id));
+      assert.equal(data.retryAfterSeconds, 86460);
+    }
+  }
+  assert.equal(f.sql.prepare('SELECT count(*) n FROM work_jobs').get().n, 200);
+});
+
+void test('a collision without a quota indication does not clear a ticket, and racing edits conflict', async t => {
+  const f = fixture(t), body = input(), ticket = key();
+  const results = await Promise.all([f.start(body, ticket), f.start({...body, values: {...body.values, password:'changed'}}, ticket)]);
+  assert.deepEqual(results.map(r=>r.status).sort((a,b)=>a-b), [202,409]);
+  const foreign = await f.start(body, key());
+  assert.equal(foreign.status, 429);
+  assert.equal(foreign.headers.get('Retry-After'), null);
+  assert.equal((await foreign.json()).code, undefined);
+  assert.equal(f.calls.length, 1);
+});
