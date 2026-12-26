@@ -63,6 +63,8 @@ const PSP_ACCOUNTS = {
   bank_manual: 'bank:manual',
 } as const satisfies Record<AkiraRail, string>;
 
+/** 試験用の帳簿から出す振込の表の、どの行にも付ける文。文字の決まりが違う表計算の道具でも読めるように、英字も入れる。 */
+export const AKIRA_TEST_CSV = 'TEST ONLY - DO NOT PAY（試験用。振り込まない）';
 export const akiraAccounts = {
   person: (ownerId: string) => `person:${ownerId}`,
   company: 'company',
