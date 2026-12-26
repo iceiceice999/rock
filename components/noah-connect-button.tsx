@@ -8,6 +8,9 @@ import { useNoahLocale } from './noah-locale';
  */
 import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import Link from 'next/link';
+import { NOAH_CONNECT_MENU_HEADER, keepNoahConnectMenu, type NoahConnectMenu } from '@/lib/noah-connect-menu';
+import { withNoahCapacityRetry } from '@/lib/noah-capacity';
+import NoahCapacityWait from './noah-capacity-wait';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import type { NoahPlanView } from '@/lib/noah-connect-source';
 import {
@@ -21,7 +24,7 @@ import { prepareNoahConnectionSound, type NoahConnectionSound } from '@/lib/noah
 import type { NoahPass } from '@/lib/noah-pass';
 import overview from './noah-detail-overview.module.css';
 
-type Reply = Partial<NoahPlanView> & { ownerScope?: string | null; id?: string; state?: string; revision?: number; error?: string; connection?: NoahReadyConnection; pass?: NoahPass };
+type Reply = Partial<NoahPlanView> & { toolMenu?: NoahConnectMenu; ownerScope?: string | null; id?: string; state?: string; revision?: number; error?: string; retry?: unknown; retryAfterSeconds?: unknown; connection?: NoahReadyConnection; pass?: NoahPass };
 const validPass = (value: unknown): value is NoahPass => !!value && typeof value === 'object' && Number.isSafeInteger((value as NoahPass).holders) && ((value as NoahPass).number === null || Number.isSafeInteger((value as NoahPass).number));
 const asConnection = (body: Reply): NoahReadyConnection | null =>
   typeof body.id === 'string' && typeof body.state === 'string' && typeof body.revision === 'number' ? { id: body.id, state: body.state, revision: body.revision, error: body.error ?? null, ...(validPass(body.pass) ? { pass: body.pass } : {}) } : null;
@@ -33,6 +36,8 @@ const asConnection = (body: Reply): NoahReadyConnection | null =>
  */
 export type NoahConnectShare = {
   busy: boolean; setBusy: (busy: boolean) => void; error: string; setError: (error: string) => void; notice: string; setNotice: (notice: string) => void;
+  capacityAt: number | null; setCapacityAt: (at: number | null) => void;
+  retryWaitRef: { current: AbortController | null };
   /** 進んでいる操作があるか。押した時に、その場で立てる（描き直しを待たない）。 */
   lockRef: { current: boolean };
   /** 応答が届かなかった「接続」の操作 ID。もう片方のボタンで押し直しても、同じ ID で送る。 */
@@ -44,7 +49,8 @@ export function useNoahConnectShare(): NoahConnectShare {
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [confirmation, setConfirmation] = useState<NoahConnectShare['confirmation']>(null);
   const lockRef = useRef(false), operationRef = useRef<string | null>(null);
-  return { busy, setBusy, error, setError, notice, setNotice, lockRef, operationRef, confirmation, setConfirmation };
+  const [capacityAt, setCapacityAt] = useState<number | null>(null), retryWaitRef = useRef<AbortController | null>(null);
+  return { busy, setBusy, error, setError, notice, setNotice, lockRef, operationRef, confirmation, setConfirmation, capacityAt, setCapacityAt, retryWaitRef };
 }
 
 export default function NoahConnectButton({ agentId, listed, signedIn, ownerScope, connection, onChange, resume = false, askAs = 'link', packageId = null, initialTool = null, onboarding, inline, connectLabel, share, second = false }: {
@@ -80,7 +86,7 @@ export default function NoahConnectButton({ agentId, listed, signedIn, ownerScop
   const {t}=useNoahLocale();
 
   const own = useNoahConnectShare();
-  const { busy, setBusy, error, setError, notice, setNotice, lockRef, operationRef, confirmation: opened, setConfirmation } = share ?? own;
+  const { busy, setBusy, error, setError, notice, setNotice, lockRef, operationRef, confirmation: opened, setConfirmation, capacityAt, setCapacityAt, retryWaitRef } = share ?? own;
   // このボタンの下に出す確かめの箱。もう片方で開くと、こちらは閉じる。
   const confirmation = opened?.second === second ? opened.example : null;
   const confirmationId = useId();
@@ -88,7 +94,8 @@ export default function NoahConnectButton({ agentId, listed, signedIn, ownerScop
   const trigger = useRef<HTMLElement | null>(null);
   useEffect(() => { if (confirmation !== null) cancel.current?.focus(); }, [confirmation]);
   // 応答が届かなかった「接続」は、押し直した時に、同じ操作 ID で送る（行と握手が増えない）。応答が届いたら、次は新しい ID。
-  const started = useRef(false);
+  const started = useRef(false), activeAttempt = useRef<AbortController | null>(null);
+  useEffect(() => () => activeAttempt.current?.abort(), [agentId, ownerScope]);
   const sound = useRef<NoahConnectionSound | null>(null), feedbackPending = useRef(false), inFlight = useRef(false);
   const detail = noahReadyDetailHref(agentId, { tool: initialTool, from: packageId });
   const base = noahConnectButtonView({ connection, busy, listed });
@@ -101,10 +108,10 @@ export default function NoahConnectButton({ agentId, listed, signedIn, ownerScop
   }
   useEffect(() => () => clearFeedback(), []);
 
-  async function call(path: string, body?: unknown): Promise<{ status: number; body: Reply }> {
+  async function call(path: string, body?: unknown, signal?: AbortSignal): Promise<{ status: number; body: Reply }> {
     const response = await fetch(path, {
-      cache: 'no-store', method: body ? 'POST' : 'GET',
-      headers: body ? { 'Content-Type': 'application/json', ...(ownerScope ? { [OWNER_SCOPE_HEADER]: ownerScope } : {}) } : {},
+      cache: 'no-store', method: body ? 'POST' : 'GET', signal,
+      headers: body ? { 'Content-Type': 'application/json', [NOAH_CONNECT_MENU_HEADER]: '1', ...(ownerScope ? { [OWNER_SCOPE_HEADER]: ownerScope } : {}) } : {},
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
     return { status: response.status, body: await response.json() as Reply };
@@ -116,7 +123,13 @@ export default function NoahConnectButton({ agentId, listed, signedIn, ownerScop
   /** 応答を、画面へ映す。つながった時は、動く所を 3 秒だけ出す。 */
   function settle(reply: { status: number; body: Reply }, id: string | null) {
     operationRef.current = null;
+    if (reply.body.ownerScope && reply.body.ownerScope !== ownerScope) {
+      clearFeedback(); setError(NOAH_READY_TEXT.offline); return;
+    }
     const next = asConnection(reply.body) ?? reply.body.connection ?? null;
+    if (next?.state === 'connected' && reply.status === 200 && reply.body.ownerScope === ownerScope && reply.body.toolMenu) {
+      keepNoahConnectMenu(next.id, ownerScope, reply.body.toolMenu);
+    }
     if (next) onChange(next);
     if (reply.status === 401 && id) { clearFeedback(); openEsimGuide(id); return; }
     if (reply.status !== 200) { clearFeedback(); setError(reply.body.error ?? NOAH_READY_TEXT.offline); return; }
@@ -124,20 +137,55 @@ export default function NoahConnectButton({ agentId, listed, signedIn, ownerScop
     // つなぐ途中で止まって、後始末が切った接続: 理由を出す（ボタンは「接続」に戻る。押すと、新しい操作として、つなぎ直す）。
     else if (!next || !noahConnectionPreparing(next.state)) { clearFeedback(); if (next?.error) setError(next.error); }
   }
-  async function run(action: () => Promise<void>) {
+  async function run(action: (controller: AbortController) => Promise<void>) {
     if (inFlight.current || lockRef.current) return;
+    const controller = new AbortController();
+    activeAttempt.current = controller;
     inFlight.current = true; lockRef.current = true; feedbackPending.current = true;
     inline?.onBusy(true);
     setBusy(true); setError(''); setNotice(''); setConfirmation(null);
-    try { await action(); } catch { clearFeedback(); setError(NOAH_READY_TEXT.offline); } finally {
+    try { await action(controller); } catch {
+      clearFeedback();
+      if (!controller.signal.aborted) setError(NOAH_READY_TEXT.offline);
+    } finally {
+      activeAttempt.current = null;
+      retryWaitRef.current = null;
+      setCapacityAt(null);
       inFlight.current = false; lockRef.current = false;
       setBusy(false);
       inline?.onBusy(false);
     }
   }
-  const connect = (id: string) => run(async () => {
+  function sendConnection(
+    initial: () => Promise<{ status: number; body: Reply }>, controller: AbortController, operationId: string | null,
+  ) {
+    let activeConnection: NoahReadyConnection | null = null;
+    const remember = (reply: { status: number; body: Reply }) => {
+      if (reply.body.ownerScope === ownerScope) activeConnection = asConnection(reply.body) ?? reply.body.connection ?? null;
+      return reply;
+    };
+    return withNoahCapacityRetry<{ status: number; body: Reply }>((previous) => {
+      if (!previous) return initial().then(remember);
+      const next = asConnection(previous.body) ?? previous.body.connection;
+      if (!next) throw new Error('Missing connection revision');
+      return call(`/api/noah/connect/${next.id}`, { action: 'retry', revision: next.revision }, controller.signal).then(remember);
+    }, {
+      ownerScope, signal: controller.signal, connection: true, onWait: (until) => {
+        const waiting = until === null ? null : controller;
+        retryWaitRef.current = waiting;
+        setCapacityAt(until);
+        if (waiting) {
+          operationRef.current = null;
+          const pending = activeConnection;
+          if (pending) onChange(pending);
+        }
+      },
+    }).then((reply) => settle(reply, operationId));
+  }
+  const connect = (id: string) => run(async (controller) => {
     operationRef.current = id;
-    const plan = await call(`/api/noah/connect-plan?${new URLSearchParams({ agent: agentId }).toString()}`);
+    const plan = await call(`/api/noah/connect-plan?${new URLSearchParams({ agent: agentId }).toString()}`, undefined, controller.signal);
+    controller.signal.throwIfAborted();
     if (plan.status !== 200 || typeof plan.body.planSha256 !== 'string') { clearFeedback(); setError(plan.body.error ?? NOAH_READY_TEXT.offline); return; }
     if (inline) {
       const { agentId: plannedAgent, ownerScope: plannedOwner, badge, cost, place, price, sendsTo } = plan.body;
@@ -149,10 +197,10 @@ export default function NoahConnectButton({ agentId, listed, signedIn, ownerScop
         return;
       }
     }
-    settle(await call('/api/noah/connect', { id, agentId, planSha256: plan.body.planSha256, ...(packageId ? { packageId } : {}) }), id);
+    await sendConnection(() => call('/api/noah/connect', { id, agentId, planSha256: plan.body.planSha256, ...(packageId ? { packageId } : {}) }, controller.signal), controller, id);
   });
-  const retry = (current: NoahReadyConnection) => run(async () => {
-    settle(await call(`/api/noah/connect/${current.id}`, { action: 'retry', revision: current.revision }), null);
+  const retry = (current: NoahReadyConnection) => run(async (controller) => {
+    await sendConnection(() => call(`/api/noah/connect/${current.id}`, { action: 'retry', revision: current.revision }, controller.signal), controller, null);
   });
   function press(useExample = false, confirmed = false) {
     if (view.disabled || inFlight.current || lockRef.current) return;
@@ -216,8 +264,8 @@ export default function NoahConnectButton({ agentId, listed, signedIn, ownerScop
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingId]);
 
-  const note = error || view.note;
-  const waiting = busy || (!!pendingId && !error);
+  const note = capacityAt ? '' : error || view.note;
+  const waiting = !capacityAt && (busy || (!!pendingId && !error));
   function dismissConfirmation() {
     setConfirmation(null);
     trigger.current?.focus();
@@ -230,13 +278,14 @@ export default function NoahConnectButton({ agentId, listed, signedIn, ownerScop
       press(trigger.current?.getAttribute('value') === 'example');
     }}>
       <button type="submit" className={styles.primary} disabled={view.disabled} aria-expanded={confirmation !== null} aria-controls={confirmation !== null ? confirmationId : undefined}>{t(view.label)}</button>
-    </form> : <button ref={inline?.button} type="button" className={styles.primary} disabled={view.disabled} aria-busy={busy || undefined} onClick={() => press()}>{busy ? <NoahLoading compact label={t(view.label)} /> : t(view.label)}</button>;
+    </form> : <button ref={inline?.button} type="button" className={styles.primary} disabled={view.disabled} aria-busy={busy || undefined} onClick={() => press()}>{capacityAt ? t('空きを待っています…') : busy ? <NoahLoading compact label={t(view.label)} /> : t(view.label)}</button>;
   // 出す物が無い時（詳細の画面で、つながった後）は、区切りの線も出さない。
   if (!main && !notice && !note) return null;
   return <div data-eye-lock="connect" className={styles.connect} data-noah-inline-connect={inline ? '' : undefined}>
     {waiting && !second && (inline ? <output>{t('接続しています…')}</output> :
       <div className={styles.connectionOverlay} data-noah-connection-loading="true"><NoahLoading variant="connection" label={t('接続しています…')} /></div>)}
     {main}
+    {capacityAt && !second && <NoahCapacityWait until={capacityAt} onCancel={() => retryWaitRef.current?.abort()} />}
     {onboarding && confirmation !== null && <fieldset id={confirmationId} className={overview.confirmation} data-noah-connect-confirmation data-eye-lock="confirm">
       <legend>{t('接続を確認')}</legend>
       {onboarding.host && <p data-eye-lock="destination">{t('送信先: {host}', { host: onboarding.host })}</p>}

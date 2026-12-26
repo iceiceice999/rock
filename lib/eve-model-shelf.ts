@@ -116,6 +116,8 @@ export function chooseShelfModel(candidates: ShelfCandidate[], options: { sponso
   const n = kept.length;
   const reasonJa = sponsored
     ? `例題に通り、品質と費用が同じ幅の候補 ${n} 件のうち、掲載枠の提供元を優先しました。`
-    : `例題に通り、品質と費用が同じ幅の候補 ${n} 件のうち、費用が一番小さい物を選びました。`;
+    : ordered[0].unitCost === null
+      ? `例題に通り、品質が同じ幅の候補 ${n} 件のうち、一番速い物を選びました。`
+      : `例題に通り、品質と費用が同じ幅の候補 ${n} 件のうち、費用が一番小さい物を選びました。`;
   return { chosen, sponsored, reasonJa, band: n, considered: passed.length };
 }

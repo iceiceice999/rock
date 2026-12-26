@@ -15,6 +15,26 @@ export type RegistrationDependencies = {
 };
 type RegistrationWork = WorkJob & { noahRegistration: RegistrationRecord };
 const DAY = 86400000, MAX_BODY = 8192;
+const OWNER_LIMIT = 10, TOTAL_LIMIT = 200;
+
+// An ignored insert may also mean a racing replay. Only an exhausted allowance with
+// no saved job for this ticket can safely return the user to the consent form.
+async function registrationDelay(db: RegistrationDependencies['db'], owner: string, at: number) {
+  const cutoff = new Date(at - DAY).toISOString();
+  const row = await db.prepare(`SELECT
+    (SELECT json_extract(payload,'$.createdAt') AS stamp FROM work_jobs
+      WHERE user_id=? AND json_extract(payload,'$.createdAt')>=? ORDER BY stamp DESC LIMIT 1 OFFSET ?) AS own,
+    (SELECT json_extract(payload,'$.createdAt') AS stamp FROM work_jobs
+      WHERE json_extract(payload,'$.templateId')='noah-registration' AND json_extract(payload,'$.createdAt')>=?
+      ORDER BY stamp DESC LIMIT 1 OFFSET ?) AS total`)
+    .bind(owner, cutoff, OWNER_LIMIT - 1, cutoff, TOTAL_LIMIT - 1).first<{own: string | null; total: string | null}>();
+  const starts = [row?.own, row?.total].flatMap(value => typeof value === 'string' ? [Date.parse(value)] : []);
+  if (!starts.length || !starts.every(Number.isFinite)) return null;
+  // The inclusion of the exact boundary in the write predicate matters. Don't
+  // disclose the instant another person registered or the size of either set.
+  const ms = Math.max(...starts) + DAY + 1 - at;
+  return ms > 0 && ms <= DAY + 1 ? Math.ceil(ms / 60000) * 60 : null;
+}
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 function fail(message: string, status = 400): never { throw new NoahAgentError(message, status); }
 function hasControl(value: string) { for (let i = 0; i < value.length; i++) { const code = value.charCodeAt(i); if (code < 32 || code === 127) return true; } return false; }
@@ -187,12 +207,23 @@ export function createNoahRegistrationApi(deps: RegistrationDependencies) {
         plan: { schemaVersion: 1, objective: `${provider.name}の登録Agentへ依頼し、結果を本人が確認する`, approvalGates: [] },
         noahRegistration: { schema: 'noah-registration/1', providerId: provider.id, providerName: provider.name, providerRevision: provider.revision, providerDigest, providerOrigin: provider.providerOrigin, agentId: String(input.agentId), requestDigest, termsVersion: provider.termsVersion, state: 'running', startedAt: at, lastCheckedAt: at, expiresAt: at + DAY, verification: 'registration_agent_reported' } };
       const created = await deps.db.prepare(`INSERT OR IGNORE INTO work_jobs(id,user_id,payload,revision,updated_at) SELECT ?,?,?,0,?
-        WHERE (SELECT COUNT(*) FROM work_jobs WHERE user_id=? AND json_extract(payload,'$.createdAt')>=?)<10
-        AND (SELECT COUNT(*) FROM work_jobs WHERE json_extract(payload,'$.templateId')='noah-registration' AND json_extract(payload,'$.createdAt')>=?)<200`)
-        .bind(job.id, owner, JSON.stringify(job), iso, owner, new Date(at - DAY).toISOString(), new Date(at - DAY).toISOString()).run();
+        WHERE (SELECT COUNT(*) FROM work_jobs WHERE user_id=? AND json_extract(payload,'$.createdAt')>=?)<?
+        AND (SELECT COUNT(*) FROM work_jobs WHERE json_extract(payload,'$.templateId')='noah-registration' AND json_extract(payload,'$.createdAt')>=?)<?`)
+        .bind(job.id, owner, JSON.stringify(job), iso, owner, new Date(at - DAY).toISOString(), OWNER_LIMIT, new Date(at - DAY).toISOString(), TOTAL_LIMIT).run();
       if (created.meta.changes !== 1) {
         const replay = await deps.db.prepare('SELECT payload FROM work_jobs WHERE user_id=? AND id=?').bind(owner, job.id).first<{ payload: string }>();
-        if (replay) { const saved = await read(owner, job.id); if (saved.noahRegistration.requestDigest === requestDigest) return json({ job: await present(saved) }); }
+        if (replay) {
+          const saved = await read(owner, job.id);
+          if (saved.noahRegistration.requestDigest !== requestDigest) fail('同じ仕事の内容は変更できません。現在の状況を確認してください。', 409);
+          return json({ job: await present(saved) });
+        }
+        const retryAfterSeconds = await registrationDelay(deps.db, owner, at);
+        if (retryAfterSeconds !== null) {
+          const response = json({ error: '登録の受付上限に達しました。登録先には送信していません。',
+            code: 'registration_not_started', id: job.id, retryAfterSeconds }, 429);
+          response.headers.set('Retry-After', String(retryAfterSeconds));
+          return response;
+        }
         fail('登録の受付上限または同じ仕事の内容を確認してください。時間をおいてお試しください。', 429);
       }
       const run = (async()=>{
