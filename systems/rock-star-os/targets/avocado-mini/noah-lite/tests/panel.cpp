@@ -29,6 +29,7 @@ static const char *motionLabel() { return ""; }
 namespace desk { static bool visible(); static void paint(); static void keys(); }
 namespace spoken { static void open(); static void tick(); }
 namespace pocket { static void open(); static void tick(); }
+namespace lesson { static void open(); static void tick(); static void select(unsigned index,bool edit); static void motion(); }
 #include "../src/panel.h"
 #include "../src/pocket_ui.h"
 namespace direct { bool active=false; }
@@ -38,6 +39,7 @@ static bool waveEnabled() { return false; }
 #include "../src/work_runtime.h"
 #include "panel_mock/voice.h"
 #include "../src/voice_ui.h"
+#include "../src/lesson_ui.h"
 
 static void step(bool enter=false,bool del=false) {
     auto &keys=M5Cardputer.Keyboard.value;
@@ -309,9 +311,11 @@ static void checkPocket() {
 }
 
 #include "voice_ui_cases.h"
+#include "lesson_ui_cases.h"
 int main() {
     checkPocket();
     checkSpoken();
+    checkLessons();
     memset(flash,0xff,sizeof flash);
     restore();
     checkVoice();
