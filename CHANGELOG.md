@@ -1,5 +1,5 @@
 ## 2026-12-27
-- 続けて任せる: 実行の印を取ってから受付に渡すまでの間や、受付が「始めていない」と答えた後の片付けで、DB が 1 回失敗しても、出来事と印を待ちに戻して、次の合図でやり直す（前は、始まっていないのに印が残り、5 分後に「結果が分からない」の知らせになった）。知らせを書けない時は、長すぎる出来事も、期限切れの出来事も、消さずに待つ（`lib/noah-standing-engine.ts`・`tests/noah-standing-start-cut.test.mjs`）。設定 `NOAH_STANDING` は閉じたまま。migration は無い（PR #____）。
+- 続けて任せる: まだ始まっていない実行で DB が 1 回失敗しても、出来事と印を待ちに戻してやり直す（前は、5 分後に「結果が分からない」の知らせになった）。知らせと、出来事を終える文を 1 つのまとまりで書き、知らせだけ・終えるだけになる事と、「取り消した」と知らせた後に動く事を無くした。やめた Agent の頼みは、待ちに戻さない（`lib/noah-standing-engine.ts`・`lib/noah-standing-store.ts`・`tests/noah-standing-start-cut.test.mjs`）。設定 `NOAH_STANDING` は閉じたまま。migration は無い（PR #____）。
 
 ## 2026-12-26
 - 外の会社の公式の決まりを読んで記録した: 「仕事を作る」の Instagram の 5 行は、どれも `unknown` のまま。自動の投稿・自動の返事・AI の表示の 3 行に、頁・読んだ日・引用を入れた（`lib/noah-create-official-rules.ts`）。条件と、守れていない所は設計書に書いた。アカウントの数と作る事は、頁を読めなかった。自動で動く工程は今も 0、設定 `NOAH_CREATE` は閉じたまま（`docs/services/noah-create-influencer.md`）。支援枠の 3 社は、枠が切れた後に自動で有料へ替わる事を、頁の引用つきで書いた（`docs/noah/startup-credits-applications-20261211.md` の 1c 章）。申込は送っていない（[PR #460](https://github.com/iceiceice999/rock/pull/460)）。
