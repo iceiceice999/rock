@@ -101,7 +101,8 @@ static void configure(bool run,bool radio) {
     panel::dirty=true;
 }
 static bool canStart() {
-    return !inbox::busy && !resident::isolating && panel::mode==panel::HOME && !panel::hold.down &&
+    return !inbox::busy && !resident::isolating && !resident::running() &&
+           panel::mode==panel::HOME && !panel::hold.down &&
            !panel::local.test && !waveEnabled() && !sensing::active() && !direct::active;
 }
 static void start() {

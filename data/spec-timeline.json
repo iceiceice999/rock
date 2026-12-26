@@ -76,6 +76,20 @@
   ],
   "points": [
     {
+      "date": "2026-12-27",
+      "time": null,
+      "area": "device",
+      "title": "Mac なしでマイコンだけで自分用 Agent を作る",
+      "detail": "条件と動作を本体で確かめて保存。実行は別操作。音声の外部送信と Noah への同期は行わない。実機未確認。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-27 本人指示「見つけた4件全部直して、Macなしでマイコンだけ"
+      },
+      "status": "code",
+      "evidence": "systems/rock-star-os/targets/avocado-mini/noah-lite/src/pocket_ui.h",
+      "id": "2026-12-27-device-7fb4d3"
+    },
+    {
       "date": "2026-12-26",
       "time": "15:35",
       "area": "ops",

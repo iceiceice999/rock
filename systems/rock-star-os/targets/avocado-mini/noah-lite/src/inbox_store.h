@@ -17,63 +17,85 @@ struct InboxStore {
     // One waiting request shares the sector (NoteDisk below). It is carried as bytes through every
     // settings write, even when damaged, so that damage is never turned into an empty place.
     static constexpr size_t noteAt=256, noteSize=256;
+    // The device owns the format and integrity checks of this opaque block.
+    // Old sectors have erased bytes here. Never treat a damaged block as empty.
+    static constexpr size_t localAt=512, localSize=1024;
+    static_assert(sizeof(Data)<=noteAt && noteAt+noteSize<=localAt && localAt+localSize<=sector,
+                  "Inbox records overlap or exceed the sector");
     uint8_t note[noteSize];
-    InboxStore() { memset(note,0xff,noteSize); }
-    static bool blankNote(const uint8_t *n) {
-        for(size_t i=0;i<noteSize;i++) if(n[i]!=0xff) return false;
+    uint8_t local[localSize];
+    InboxStore() { memset(note,0xff,noteSize); memset(local,0xff,localSize); }
+    static bool erased(const uint8_t *n,size_t size) {
+        for(size_t i=0;i<size;i++) if(n[i]!=0xff) return false;
         return true;
     }
+    static bool blankNote(const uint8_t *n) { return erased(n,noteSize); }
     static uint32_t checksum(const Data &d) {
         return esp_rom_crc32_le(0,reinterpret_cast<const uint8_t*>(&d),offsetof(Data,crc));
     }
-    bool read(unsigned slot,Data &d,uint8_t *extra=nullptr) {
+    // Inspect in place: keep the second 1 KiB copy off the task stack.
+    template<class Check> bool inspect(unsigned slot,Check check) {
         const void* bytes=nullptr;
         spi_flash_mmap_handle_t handle;
-        if(esp_partition_mmap(part,slot*sector,noteAt+noteSize,SPI_FLASH_MMAP_DATA,&bytes,&handle)!=ESP_OK) return false;
-        memcpy(&d,bytes,sizeof d);
-        if(extra) memcpy(extra,static_cast<const uint8_t*>(bytes)+noteAt,noteSize);
+        if(esp_partition_mmap(part,slot*sector,localAt+localSize,SPI_FLASH_MMAP_DATA,&bytes,&handle)!=ESP_OK) return false;
+        const bool ok=check(static_cast<const uint8_t*>(bytes));
         spi_flash_munmap(handle);
-        return true;
+        return ok;
     }
     bool begin(){
         part=esp_partition_find_first(ESP_PARTITION_TYPE_DATA,static_cast<esp_partition_subtype_t>(0x43),"mii_cloud");
-        if(!part || part->address!=0x41e000 || part->size!=sector*2) return false;
-        Data blank;
-        memset(&blank,0xff,sizeof blank);
+        if(!part || part->address!=0x41e000 || part->size!=sector*2) { part=nullptr; return false; }
+        current=Data{};
+        memset(note,0xff,noteSize);
+        memset(local,0xff,localSize);
         bool empty=true;
         for(unsigned slot=0;slot<2;slot++){
-            Data d{};
-            uint8_t extra[noteSize];
-            if(!read(slot,d,extra)) return false;
-            if(!memcmp(&d,&blank,sizeof d)) continue;
-            empty=false;
-            if(d.magic!=magic || (d.seq&1)!=slot || d.seq<=current.seq || d.crc!=checksum(d) ||
-               d.ssid[32] || d.pass[63] || d.run[16] || d.receipt[47]) continue;
-            current=d;
-            memcpy(note,extra,noteSize);
+            if(!inspect(slot,[&](const uint8_t *bytes){
+                if(erased(bytes,sizeof(Data))) return true;
+                empty=false;
+                Data d;
+                memcpy(&d,bytes,sizeof d);
+                if(d.magic!=magic || (d.seq&1)!=slot || d.seq<=current.seq || d.crc!=checksum(d) ||
+                   d.ssid[32] || d.pass[63] || d.run[16] || d.receipt[47]) return true;
+                current=d;
+                memcpy(note,bytes+noteAt,noteSize);
+                memcpy(local,bytes+localAt,localSize);
+                return true;
+            })) { part=nullptr; return false; }
         }
-        return empty || current.seq!=0;
+        if(!empty && !current.seq) { part=nullptr; return false; }
+        return true;
     }
-    bool save(Data d){ return save(d,note); }
-    bool save(Data d,const uint8_t *next){
-        if(!part || current.seq==UINT32_MAX) return false;
+    bool save(Data d){ return save(d,note,local); }
+    bool save(Data d,const uint8_t *next){ return save(d,next,local); }
+    bool saveLocal(const uint8_t *next){ return save(current,note,next); }
+    bool save(Data d,const uint8_t *next,const uint8_t *agents){
+        if(!part || !next || !agents || current.seq==UINT32_MAX) return false;
         d.magic=magic;
         d.seq=current.seq+1;
         d.crc=checksum(d);
         const unsigned slot=d.seq&1;
-        Data saved{};
-        uint8_t kept[noteSize];
-        // The settings record goes last: until it is complete, the other slot is still the current one.
+        // Verify both blocks before committing the settings record. A short write
+        // must never make an incomplete sector newer than the last good one.
         if(esp_partition_erase_range(part,slot*sector,sector)!=ESP_OK ||
            (!blankNote(next) && esp_partition_write(part,slot*sector+noteAt,next,noteSize)!=ESP_OK) ||
-           esp_partition_write(part,slot*sector,&d,sizeof d)!=ESP_OK ||
-           !read(slot,saved,kept) || memcmp(&d,&saved,sizeof d) || memcmp(next,kept,noteSize)) return false;
-        current=saved;
-        memcpy(note,kept,noteSize);
+           (!erased(agents,localSize) && esp_partition_write(part,slot*sector+localAt,agents,localSize)!=ESP_OK) ||
+           !inspect(slot,[&](const uint8_t *bytes){
+               return !memcmp(bytes+noteAt,next,noteSize) && !memcmp(bytes+localAt,agents,localSize);
+           })) return false;
+        // If the final write may have reached flash, never reuse the cached older sequence.
+        if(esp_partition_write(part,slot*sector,&d,sizeof d)!=ESP_OK ||
+           !inspect(slot,[&](const uint8_t *bytes){ return !memcmp(bytes,&d,sizeof d); })) {
+            part=nullptr;
+            return false;
+        }
+        current=d;
+        if(note!=next) memcpy(note,next,noteSize);
+        if(local!=agents) memcpy(local,agents,localSize);
         return true;
     }
     bool clear(){
-        // Everything the owner put on the device goes, the waiting request included.
+        // MII CLEAR clears network settings and pending work, never device-local Agents.
         uint8_t none[noteSize];
         memset(none,0xff,noteSize);
         if(!save(Data{},none)) return false;
