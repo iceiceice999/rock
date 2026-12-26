@@ -79,6 +79,20 @@
       "date": "2026-12-27",
       "time": null,
       "area": "device",
+      "title": "本体で音声送信を確認し処理後は音を残さない",
+      "detail": "音声の送信と、文字を確かめた後の保存・実行を分ける。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-27 本人の回答「Wi-Fi利用可。端末で確認"
+      },
+      "status": "code",
+      "evidence": "systems/rock-star-os/targets/avocado-mini/noah-lite/src/voice_ui.h",
+      "id": "2026-12-27-device-38613b"
+    },
+    {
+      "date": "2026-12-27",
+      "time": null,
+      "area": "device",
       "title": "Mac なしでマイコンだけで自分用 Agent を作る",
       "detail": "条件と動作を本体で確かめて保存。実行は別操作。音声の外部送信と Noah への同期は行わない。実機は G で作成画面まで確認。保存と実行は模擬試験で確認。",
       "source": {
@@ -88,6 +102,34 @@
       "status": "code",
       "evidence": "systems/rock-star-os/targets/avocado-mini/noah-lite/src/pocket_ui.h",
       "id": "2026-12-27-device-7fb4d3"
+    },
+    {
+      "date": "2026-12-27",
+      "time": null,
+      "area": "device",
+      "title": "マイコンだけで日本語の声から自分用 Agent を作る",
+      "detail": "オフラインは短い合図と動作を教える。自由な日本語の指示を受ける経路は模擬試験まで。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-27 本人指示「Macなしでマイコンだけで日本語"
+      },
+      "status": "code",
+      "evidence": "systems/rock-star-os/targets/avocado-mini/noah-lite/src/voice_book.h",
+      "id": "2026-12-27-device-bb27d5"
+    },
+    {
+      "date": "2026-12-27",
+      "time": null,
+      "area": "device",
+      "title": "日本語音声は費用なしの試作と模擬試験まで",
+      "detail": "受け口は未配備。本人用ファームの書き込みと起動確認は許可。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-27 本人の回答「費用が発生しない範囲"
+      },
+      "status": "code",
+      "evidence": "systems/rock-star-os/targets/avocado-mini/noah-lite/voice-worker/test.mjs",
+      "id": "2026-12-27-device-e90760"
     },
     {
       "date": "2026-12-27",

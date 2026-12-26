@@ -175,8 +175,16 @@ void test('the seven original partitions stay, and device settings use only the 
   ]);
 });
 
+void test('voice worker uses synthetic input, no provider and a local counter', () => {
+  const suite = new URL('voice-worker/test.mjs', LITE);
+  const testRun = spawnSync(process.execPath, ['--test', fileURLToPath(suite)], { encoding: 'utf8', env: { ...process.env, NODE_TEST_CONTEXT: undefined } });
+  assert.equal(testRun.status, 0, testRun.stdout + testRun.stderr);
+});
+
 const compiler = ['c++', 'g++', 'clang++'].find((name) => spawnSync(name, ['--version']).status === 0);
 for (const { title, name, flags } of [
+  { title: 'voice waveform compression', name: 'voice_codec', flags: [] },
+  { title: 'voice cue matching and corruption', name: 'voice_cue', flags: [] },
   { title: 'work, handed-over device', name: 'work', flags: ['-Itests', '-lz'] },
   { title: 'voice confirmation, restored receipt and work radio', name: 'panel', flags: ['-Itests/panel_mock', '-Itests', '-lz'] },
   { title: 'work, owner prototype', name: 'work', flags: ['-DNOAH_OWNER_PROTOTYPE=1', '-Itests', '-lz'] },
