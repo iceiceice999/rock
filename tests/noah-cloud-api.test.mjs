@@ -10,6 +10,10 @@ import { noahWorkAgentHref } from '../lib/noah-work-view.ts';
 import { noahBrowserRequestAllowed } from '../lib/noah-browser-session.ts';
 import { ownerScopeFor } from '../lib/owner-intent.ts';
 import { fixture } from './fixtures/noah/intake.mjs';
+import { screen } from './fixtures/noah/screen.mjs';
+import * as cloudContract from '../lib/noah-cloud-contract.ts';
+import * as ownerIntent from '../lib/owner-intent.ts';
+import * as engineering from '../lib/noah-engineering.ts';
 import { NOAH_CLOUD_MODEL, NOAH_CLOUD_REASONING_MODEL, NOAH_CLOUD_PROFILES, NOAH_EVE_HERMES_PROJECT, NOAH_PERSONAL_TEXT_PURPOSE } from '../lib/noah-cloud-contract.ts';
 import { NoahAgentError } from '../lib/noah-agent-upload.ts';
 import { noahModel } from '../lib/noah-model-catalog.mjs';
@@ -610,4 +614,110 @@ void test('Eve compares text models with explicit confirmation, isolated jobs an
   assert.equal(saved.agent.model,NOAH_CLOUD_REASONING_MODEL);
   assert.equal(saved.agent.build.model,NOAH_CLOUD_MODEL);
   assert.equal((await save(NOAH_CLOUD_MODEL)).status,409);
+});
+
+void test('only an explicitly confirmed saved Eve cloud Agent can receive read-only Sky300 evidence, with a stable replay', async t => {
+  const w = await world(t, true), personalAgentId = id(190), store = personalAgents(w.f.db);
+  const plan = { name: '選定', summary: '公開資料を比較する', input: '用途', outcome: '候補', acceptance: '出典つき', steps: [{ role: '比較', output: '候補' }] };
+  await store.create('owner-a', store.record(personalAgentId, plan, plan.name), 32);
+  const input = { action: 'start', connectionId: id(6), jobId: id(191), personalAgentId, prompt: '公開資料を比較する' };
+  const sky300Find = { query: '32', mode: 'review' };
+  assert.equal((await w.request({ ...input, sky300Find })).status, 400);
+  assert.equal((await w.request({ ...input, personalAgentId: undefined, sky300Find, confirm: true })).status, 400);
+  assert.equal(w.calls(), 0);
+  assert.equal((await w.request({ ...input, jobId: id(192) })).status, 202);
+  assert.equal(w.starts[0].prompt, personalWorkPrompt(plan, input.prompt));
+  const optedIn = { ...input, sky300Find, confirm: true };
+  assert.equal((await w.request(optedIn)).status, 202);
+  const first = w.starts[1];
+  assert.equal(first.purpose, NOAH_PERSONAL_TEXT_PURPOSE);
+  assert.match(first.prompt, /Heroicons/iu);
+  assert.match(first.prompt, /2026-12-25/u);
+  assert.doesNotMatch(first.prompt, /sky300_icon/u);
+  assert.equal((await w.request({ ...optedIn, sky300Find: { ...sky300Find, query: '47' } })).status, 409);
+  assert.equal((await w.request(optedIn)).status, 202);
+  const last = w.starts.at(-1);
+  assert.equal(last.prompt, first.prompt);
+  assert.equal(last.jobId, first.jobId);
+});
+
+const sky300SelectionPlan = { name: '選定', summary: '公開資料を比較する', input: '用途', outcome: '候補', acceptance: '出典つき', steps: [{ role: '比較', output: '候補' }] };
+const selectionPrompt = 'Sky300で「Heroicons」を調べてください。';
+
+void test('the usual saved Eve Agent form can send a Sky300 instruction without an extra UI field or a change to confirmation', async t => {
+  const w = await world(t, true);
+  const agent = id(193), connectionId = id(6), ownerScope = await ownerScopeFor('owner-a');
+  const store = personalAgents(w.f.db);
+  await store.create('owner-a', store.record(agent, sky300SelectionPlan, sky300SelectionPlan.name), 32);
+  const requests = [];
+  const ui = screen({
+    modules: {
+      '@/lib/noah-cloud-contract': cloudContract, '@/lib/owner-intent': ownerIntent,
+      '@/lib/noah-engineering': engineering, './noah-ready-detail': { default: () => null },
+    },
+    async fetch({ method, body, headers }) {
+      if (method === 'GET') return { body: { ownerScope, connection: { id: connectionId, state: 'connected' }, jobs: [] } };
+      requests.push(body);
+      const response = await w.request(body, { [ownerIntent.OWNER_SCOPE_HEADER]: headers[ownerIntent.OWNER_SCOPE_HEADER] });
+      return { status: response.status, body: await response.json() };
+    },
+  });
+  const page = ui.mount('components/noah-cloud-agent.tsx', {
+    projectId: project, profile: 'hermes', providerFamilyId: null,
+    personal: { id: agent, ownerScope, name: sky300SelectionPlan.name, input: '用途' },
+  });
+  await page.tick(0);
+  await page.change(page.find('textarea')[0], selectionPrompt);
+  await page.submit(page.find('form')[0]);
+  await page.flush();
+  assert.equal(requests[0].prompt, selectionPrompt);
+  assert.equal(requests[0].confirm, false);
+  assert.equal(requests[0].sky300Find, undefined);
+  const [first] = w.starts;
+  assert.equal(first.purpose, NOAH_PERSONAL_TEXT_PURPOSE);
+  assert.match(first.prompt, /Sky300の選定資料/u);
+  assert.match(first.prompt, /2026-12-25/u);
+  assert.match(first.prompt, /github\.com\/tailwindlabs\/heroicons/u);
+  assert.doesNotMatch(first.prompt, /sky300_icon/u);
+  assert.equal((await w.request(requests[0])).status, 202);
+  assert.equal(w.starts.at(-1).prompt, first.prompt);
+});
+
+void test('text commands cannot skip a required confirmation and ordinary or automated requests add no evidence', async t => {
+  const w = await world(t, true);
+  const agent = id(194), store = personalAgents(w.f.db);
+  await store.create('owner-a', store.record(agent, sky300SelectionPlan, sky300SelectionPlan.name), 32);
+  const input = { action: 'start', connectionId: id(6), jobId: id(195), personalAgentId: agent };
+  w.requireConfirmation();
+  const waiting = await w.request({ ...input, prompt: selectionPrompt, confirm: false });
+  assert.equal(waiting.status, 409);
+  assert.equal((await waiting.json()).confirmationRequired, true);
+  assert.equal(w.calls(), 0);
+  for (const [i, prompt] of ['Sky300でアイコンを調べないで', 'Sky300の例です。', selectionPrompt + '\n長い資料があります'].entries()) {
+    assert.equal((await w.request({ ...input, jobId: id(210 + i), prompt, confirm: true })).status, 202);
+    assert.equal(w.starts.at(-1).prompt, personalWorkPrompt(sky300SelectionPlan, prompt));
+  }
+  assert.equal((await w.request({ ...input, personalAgentId: undefined, prompt: selectionPrompt, confirm: true })).status, 202);
+  assert.equal(w.starts.at(-1).prompt, selectionPrompt);
+  const standing = await world(t, true, { personalPrompt: (_plan, prompt) => prompt, workMark: { standing: true } });
+  const standingStore = personalAgents(standing.f.db);
+  await standingStore.create('owner-a', standingStore.record(agent, sky300SelectionPlan, sky300SelectionPlan.name), 32);
+  assert.equal((await standing.request({ ...input, prompt: selectionPrompt })).status, 202);
+  assert.equal(standing.starts[0].prompt, selectionPrompt);
+});
+
+void test('a text command admitted without evidence before this feature can still replay its original cloud input', async t => {
+  const w = await world(t, true);
+  const agent = id(196), store = personalAgents(w.f.db);
+  await store.create('owner-a', store.record(agent, sky300SelectionPlan, sky300SelectionPlan.name), 32);
+  const input = { action: 'start', connectionId: id(6), jobId: id(197), personalAgentId: agent };
+  assert.equal((await w.request({ ...input, prompt: '以前の依頼' })).status, 202);
+  const stored = JSON.parse(w.f.sql.prepare('SELECT payload FROM work_jobs WHERE id=?').get(input.jobId).payload);
+  stored.noahRemote.prompt = selectionPrompt;
+  stored.noahRemote.inputSha256 = await cloudContract.noahCloudDigest(JSON.stringify([
+    project, 'hermes', distribution, input.connectionId, selectionPrompt, 'noah-personal-v1', agent, '1',
+  ]));
+  w.f.sql.prepare('UPDATE work_jobs SET payload=? WHERE id=?').run(JSON.stringify(stored), input.jobId);
+  assert.equal((await w.request({ ...input, prompt: selectionPrompt })).status, 202);
+  assert.equal(w.starts.at(-1).prompt, personalWorkPrompt(sky300SelectionPlan, selectionPrompt));
 });

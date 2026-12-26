@@ -4,7 +4,7 @@
  * 開いていない時（GET が { open: false }）と、読み込み中は、HTML に何も足さない。
  * 変える操作は、全部 POST（同じ Noah から・OWNER_SCOPE_HEADER・JSON）。知らせの本文と記憶の文は、画面に出すだけ。
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { NOAH_STANDING_CONFIRM, NOAH_STANDING_EVERY, NOAH_STANDING_LIMITS, type NoahStandingDigestBody } from '@/lib/noah-standing-contract';
 import { useNoahLocale } from './noah-locale';
@@ -124,6 +124,8 @@ export function standingThreads(messages: StandingMessage[]): StandingMessage[][
   return [...new Set(threads.values())].sort((a, b) => b[b.length - 1].createdAt - a[a.length - 1].createdAt);
 }
 
+class StandingCapacityRefusal extends Error {}
+
 /** /api/noah/standing へ POST する（同じ Noah から・OWNER_SCOPE_HEADER・JSON）。返すのは、GET と同じ形の今の状態。 */
 export async function postStanding(ownerScope: string, body: Record<string, unknown>): Promise<StandingView> {
   const response = await fetch('/api/noah/standing', {
@@ -133,8 +135,13 @@ export async function postStanding(ownerScope: string, body: Record<string, unkn
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(20_000),
   });
-  const value = await response.json().catch(() => ({})) as StandingView & { error?: string };
-  if (!response.ok) throw Error(value.error || '続けて任せる設定を保存できません。');
+  const value = await response.json().catch(() => ({})) as StandingView & { error?: string; code?: string; accepted?: boolean; retryAt?: number | null };
+  if (!response.ok) {
+    const message = value?.error || '続けて任せる設定を保存できません。';
+    if (body.action === 'enable' && response.status === 409 && value?.code === 'standing_capacity' &&
+        value.accepted === false && value.retryAt === null && value.ownerScope === ownerScope) throw new StandingCapacityRefusal(message);
+    throw Error(message);
+  }
   if (value.ownerScope !== ownerScope) throw Error('アカウントが変わりました。読み直してください。');
   return value;
 }
@@ -189,7 +196,7 @@ export function StandingMessageItem({ message, answerChars, busy, closedRuns, on
 
 const EVERY_LABEL: Record<number, string> = { 0: '1回だけ', 3_600_000: '1時間ごと', 86_400_000: '毎日', 604_800_000: '毎週' };
 
-export default function NoahStanding({ personalAgentId, connectionId, agentName, prompt = '', blocked = false }: { personalAgentId: string; connectionId: string; /** 記録が届く前のコマの姿を、記録のコマと同じにするための名前。 */ agentName?: string; prompt?: string; blocked?: boolean }) {
+export default function NoahStanding({ personalAgentId, connectionId, agentName, prompt = '', blocked = false, expectedOwnerScope }: { personalAgentId: string; connectionId: string; expectedOwnerScope?: string; /** 記録が届く前のコマの姿を、記録のコマと同じにするための名前。 */ agentName?: string; prompt?: string; blocked?: boolean }) {
   const { t, locale } = useNoahLocale();
   const [view, setView] = useState<StandingView | null>(null), [error, setError] = useState(''), [pending, setPending] = useState(false);
   // 毎回の依頼は、本人が書き換えるまで、上の入力欄の文に合わせる（null の間）。
@@ -209,8 +216,8 @@ export default function NoahStanding({ personalAgentId, connectionId, agentName,
     try {
       const value = await readStanding(endpoint);
       if (n !== generation.current) return;
+      if (!value || (expectedOwnerScope && value.ownerScope !== expectedOwnerScope)) { setView(null); return; }
       setView(value);
-      if (!value) return;
       noteStandingFlag(value, false);
       // 開いた時に 1 回だけ「読んだ」を送る（GET は何も変えないので、POST で送る。失敗しても画面は止めない）。
       if (readSent.current || !value.agents.some(item => item.agentId === personalAgentId)) return;
@@ -220,26 +227,39 @@ export default function NoahStanding({ personalAgentId, connectionId, agentName,
     } catch {
       // 読めない時は、開いているか分からないので、何も出さない（前に読めていた時は、その状態を残す）。
     }
-  }, [endpoint, personalAgentId]);
+  }, [endpoint, personalAgentId, expectedOwnerScope]);
   useEffect(() => {
-    const version = generation.current;
     const id = setTimeout(() => void read(), 0);
-    return () => { clearTimeout(id); generation.current = version + 1; };
+    return () => { clearTimeout(id); generation.current += 1; };
   }, [read]);
 
+  const requestText = request ?? prompt;
+  const currentRequest = useRef<{ read: typeof read } | null>(null);
+  useLayoutEffect(() => {
+    currentRequest.current = { read };
+    return () => { currentRequest.current = null; };
+  }, [read, view?.ownerScope, connectionId, requestText, first, every, daily, untilMode, until, goal]);
+
   async function act(body: Record<string, unknown>): Promise<boolean> {
-    if (!view || pending) return false;
+    if (!view || pending || (expectedOwnerScope && view.ownerScope !== expectedOwnerScope)) return false;
+    const submitted = currentRequest.current, startedAt = generation.current;
+    const stillCurrent = () => submitted !== null && submitted === currentRequest.current && startedAt === generation.current;
     setPending(true); setError('');
     setStarting(body.action === 'enable' || body.action === 'runNow');
     try {
       const value = await postStanding(view.ownerScope, body);
+      if (!stillCurrent()) {
+        void currentRequest.current?.read();
+        return false;
+      }
       ++generation.current;
       setView(value);
       noteStandingFlag(value, false);
       return true;
     } catch (e) {
-      setError(e instanceof Error ? e.message : '続けて任せる設定を保存できません。');
-      void read();
+      const current = stillCurrent();
+      if (current) setError(e instanceof Error ? e.message : '続けて任せる設定を保存できません。');
+      if (!current || !(e instanceof StandingCapacityRefusal)) void currentRequest.current?.read();
       return false;
     } finally { setPending(false); setStarting(false); }
   }
@@ -257,13 +277,12 @@ export default function NoahStanding({ personalAgentId, connectionId, agentName,
 
   const agent = view?.agents.find(item => item.agentId === personalAgentId);
 
-  if (!view) return null;
+  if (!view || (expectedOwnerScope && view.ownerScope !== expectedOwnerScope)) return null;
   const limits = view.limits;
   const startName = agent?.name ?? agentName;
   const startedRun = starting ? noahPanelRunStarted(startName ? { id: personalAgentId, name: startName } : null) : null;
   const entrusted = agent && !(agent.state === 'paused' && agent.reason === 'stopped') ? agent : null;
   const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const requestText = request ?? prompt;
   const goalText = goal ?? agent?.goal ?? '', goalValue = goalText.replace(/[\t\n]/gu, ' ').trim();
   const dailyRuns = daily ?? limits.dailyRunsDefault;
   const firstAt = first ? new Date(first).getTime() : NaN;

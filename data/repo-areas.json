@@ -1,6 +1,6 @@
 {
   "schema": "rock-repo-areas/1",
-  "updatedAt": "2026-12-18",
+  "updatedAt": "2026-12-27",
   "note": "リポジトリの地図の定義。scripts/map.mjs が読む。上から順に当てて、最初に当たった所がそのファイルの持ち場。直したら npm run map:sync と npm run map:check。説明は docs/structure/09-repo-layout.md。",
   "maxUnmappedPercent": 3,
   "skip": [
@@ -810,6 +810,7 @@
         "docs/contracts/sky-*",
         "docs/design-validation/**",
         "lib/sky-*",
+        "lib/sky300-*",
         "lib/use-sky-*",
         "lib/catalog.ts",
         "lib/amc-sky-web.ts",
@@ -829,6 +830,7 @@
         "data/sky-*",
         "scripts/*sky*",
         "tests/sky-*",
+        "tests/sky300-*",
         "codex/tasks/*sky*",
         "tests/test_sky_*"
       ],
@@ -861,7 +863,7 @@
         {
           "id": "mcp",
           "name": "MCP コネクタと接続",
-          "words": ["mcp", "connections", "connection", "connected"],
+          "words": ["mcp", "sky300", "connections", "connection", "connected"],
           "design": ["docs/sky-mcp-architecture.md", "docs/sky-mcp-connector.md"]
         },
         {

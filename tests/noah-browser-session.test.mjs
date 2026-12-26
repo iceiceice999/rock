@@ -79,6 +79,23 @@ void test('existing identities and auth outages never mint replacement owners', 
   assert.equal((await missing(request(undefined, { method: 'POST' }))).status, 503);
 });
 
+void test('the browser owner can use only the same-origin Sky300 lookup POST', async () => {
+  const sessions = createNoahBrowserSessions(keyset());
+  const cookie = (await sessions.issue(request())).split(';')[0];
+  const owner = await sessions.authenticate(request(undefined, { cookie }));
+  const path = '/api/sky/sky300';
+  assert.equal(await sessions.authenticate(request(path, { method: 'POST', cookie })), owner);
+  await assert.rejects(() => sessions.authenticate(request(path, { method: 'POST' })), /UNAUTHORIZED/);
+  await assert.rejects(() => sessions.authenticate(request(path, { method: 'POST', cookie, origin: 'https://attacker.test' })), /ORIGIN/);
+  await assert.rejects(() => sessions.authenticate(request(path, { method: 'POST', cookie, Authorization: 'Bearer broken' })), /UNAUTHORIZED/);
+  for (const method of ['GET', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']) {
+    await assert.rejects(() => sessions.authenticate(request(path, { method, cookie })), /UNAUTHORIZED/);
+  }
+  for (const other of ['/api/sky/hub', '/api/sky/exports', '/api/sky/sky300/execute']) {
+    await assert.rejects(() => sessions.authenticate(request(other, { method: 'POST', cookie })), /UNAUTHORIZED/);
+  }
+});
+
 void test('continuous work retains browser ownership and does not grant the scheduler or other callbacks', async () => {
   const sessions = createNoahBrowserSessions(keyset());
   const cookie = (await sessions.issue(request())).split(';')[0];
