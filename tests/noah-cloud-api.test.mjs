@@ -684,7 +684,11 @@ void test('the usual saved Eve Agent form can send a Sky300 instruction without 
   const evidence = JSON.parse(jobInput.split('\n').at(-1));
   const heroicons = evidence.candidates.find(row => row.id === 32);
   assert.equal(heroicons.url, 'https://heroicons.com/');
-  assert.ok(heroicons.sources.includes('https://github.com/tailwindlabs/heroicons/blob/master/LICENSE'));
+  assert.deepEqual(heroicons.sources, [
+    'https://github.com/tailwindlabs/heroicons/blob/master/LICENSE',
+    'https://github.com/tailwindlabs/heroicons/blob/master/README.md',
+    'https://github.com/iconify/icon-sets/blob/master/json/heroicons.json',
+  ]);
   assert.doesNotMatch(first.prompt, /sky300_icon/u);
   assert.equal((await w.request(requests[0])).status, 202);
   assert.equal(w.starts.at(-1).prompt, first.prompt);
