@@ -19,7 +19,69 @@
 
 順番は、型（W-5）→ 公式の決まりを読む（W-6）→ この種類（W-1）。型は、計画 → 作る → 検査 → 出す → 数字を読む → 直す、の 1 つだけで、この種類より先に作った。2 種類目は、部品を 1 つ作り、`lib/noah-create-kinds.ts` に印を 1 行足す。候補は、稼ぎ方の事例集から選ぶ（自分のデジタルの品など）。
 
-読む決まりは 5 つ: 自動の投稿、自動の返事、AI の表示、1 人が持てるアカウントの数、アカウントを作る事。`lib/noah-create-official-rules.ts` の表に、頁・読んだ日・短い引用を 1 行ずつ持つ。**今（2026-12-25）は 5 行とも `unknown`。**実装の時に、外の頁を読めなかった。読んでいない頁や引用は書かない。`unknown` の工程は、本人がする。自動では動かさない。自動の投稿と返事は、AI の表示の決まり（`ai-label`）も読めていない間は、出さない。禁じられた工程は、作らない。自動の投稿か、アカウントを作る事が禁じられていれば、この種類をやめて、別の種類へ入れ替える。
+読む決まりは 5 つ: 自動の投稿、自動の返事、AI の表示、1 人が持てるアカウントの数、アカウントを作る事。`lib/noah-create-official-rules.ts` の表に、頁・読んだ日・短い引用を 1 行ずつ持つ。**今（2026-12-26）も 5 行とも `unknown`。**2026-12-26 に公式の頁を読んだ。どの行も、条件が付くか、頁が問いに答えていないか、頁が読めなかった。読んだ結果は、下の「公式の頁を読んだ結果」に書いた。読んでいない頁や引用は書かない。`unknown` の工程は、本人がする。自動では動かさない。自動の投稿と返事は、AI の表示の決まり（`ai-label`）も読めていない間は、出さない。禁じられた工程は、作らない。自動の投稿か、アカウントを作る事が禁じられていれば、この種類をやめて、別の種類へ入れ替える。
+
+## 公式の頁を読んだ結果（2026-12-26）
+
+読んだのは Meta と Instagram の公式の頁だけ。読む道具は、頁を保存した写しを返す。写しの日付が分かる物は書いた。日付が分からない写しもある。今日の頁と同じかは、確かめられていない。引用は、頁の英語の原文のまま。「（文の途中まで）」は、長い文の頭だけを写した印。別の担当が、同じ頁を開き直して、引用がある事を確かめた。
+
+**結果: 5 行とも `unknown` のまま。`forbidden` と読める行は無かった。この種類の入れ替えは起きない。**表（`lib/noah-create-official-rules.ts`）の値は変えていない。自動の投稿と返事は、今までどおり動かない。
+
+| 決まり | 問い（何を、だれが、どうやって） | 頁に書いてあった事 | 判定と理由 |
+| --- | --- | --- | --- |
+| 自動の投稿 `auto-post` | Agent が、本人のプロ用のアカウントへ、公式の口で予約の投稿を出してよいか | 公式の口で出せる。数に上限がある | `unknown`。条件が付き、今のコードは条件を守れる形になっていない |
+| 自動の返事 `auto-reply` | Agent が、コメントと DM に、公式の口で自動で返してよいか | 公式の口でコメントに返せる。DM は決まった時間の内だけ返せる。法律が求める所では、自動である事を相手に知らせる | `unknown`。条件が付き、今のコードは条件を守れる形になっていない |
+| AI の表示 `ai-label` | AI が作った人物・画像の投稿に、AI の表示が要るか。どう付けるか | 表示の無い、本物らしい AI の中身は、おすすめに出なくなる。公式の口に、出す時に AI の表示を付ける項目がある | `unknown`。「必ず付ける」と書いた文は、読んだ頁に無かった。今のコードは、表示を付ける項目を送っていない |
+| アカウントの数 `account-count` | 1 人が、インスタのアカウントをいくつ持ってよいか | アプリに足して切り替えられる数だけが書いてある | `unknown`。頁が問いに答えていない |
+| アカウントを作る事 `account-create` | 登録エージェントが入力までを進め、本人がログインと本人確認をする形でよいか。自動で作ってよいか | 利用規約の本文は読めなかった。別の頁に、自動の手段で作ったアカウントには、追加の情報を求める事がある、と書いてある | `unknown`。利用規約が読めていない |
+
+### 自動の投稿
+
+- 頁: <https://developers.facebook.com/docs/instagram-platform/content-publishing/>（写しの日付は不明）。引用: "Instagram accounts are limited to 100 API-published posts within a 24-hour moving period."
+- 同じ頁の、いくつもの画像を並べる投稿の節には、別の数がある。引用: "Accounts are limited to 50 published posts within a 24-hour period." 頁の中で 100 と 50 が合っていない。守る側に倒して、小さい方の 50 を上限と見る。今の 1 日 3 件（候補）は、どちらよりも小さい。
+- 頁: <https://developers.facebook.com/documentation/instagram-platform/overview>（写しの日付は不明）。引用: "The Instagram Platform is a collection of APIs that allows your app to access data for Instagram professional accounts"（文の途中まで）。相手は、プロ用のアカウントだけ。
+- 同じ頁。引用: "Your app must complete Meta App Review to be granted Advanced Access." 見直しの担当の読みでは、この審査が要るのは、自分の物でないアカウントを扱う時。Noah は利用者のアカウントを扱うので、審査が要る見込み。
+- 条件: ① Meta の公式の口だけで出す。② プロ用のアカウントだけ。③ 24 時間に 50 件まで（頁の小さい方の数）。④ Meta のアプリの審査と、投稿の許可（`instagram_business_content_publish`）。⑤ AI の表示（下の節）。
+- 今のコードが守れていない所: 今の `IG_SCOPES` に投稿の許可が無い。アプリの審査を通った記録が無い。AI の表示の項目を送っていない。この 3 つがそろうまで `unknown`。
+
+### 自動の返事
+
+- 頁: <https://developers.facebook.com/documentation/instagram-platform/overview>（写しの日付は不明）。引用: "Your app can use the API to get comments, reply to comments, delete comments, hide/unhide comments, and disable/enable"（文の途中まで）
+- 同じ頁。引用: "Your app can use the API to respond during the standard messaging window." と "For most user actions, it lasts 24 hours." DM に返せるのは、相手が動いてから、多くの場合 24 時間の内。見直しの担当の読みでは、広告から始まった会話と、人が返す時の印には、7 日までの別の枠がある。
+- 同じ頁。引用: "When required by applicable law, automated chat experiences must disclose that a person is interacting with an automated"（文の途中まで）。法律が求める所では、自動の相手である事を知らせる。知らせる時は、会話の始め・長く間があいた後・人から自動へ替わった時（この 3 つは、頁の要約。引用ではない）。
+- 頁: <https://developers.facebook.com/documentation/business-messaging/messenger-platform/policy.md>（2026-10-27 の写し）。引用: "Our Developer Policies apply to Messenger Platform and Instagram Messaging API"（文の途中まで）
+- 条件: ① 公式の口だけで返す。② DM は、決まった時間の内だけ。③ 法律が求める所では、自動である事を相手に知らせる。④ Meta のアプリの審査。
+- 今のコードが守れていない所: 返事に「自動である」と知らせる文を必ず入れる仕組みが無い。どの国の法律が求めるかを決めていない。時間の枠を過ぎた DM を送らない事を、この種類の試験で確かめていない。返事の印の表 `noah_create_replies` も無い。そろうまで `unknown`。
+
+### AI の表示
+
+- 頁: <https://about.fb.com/news/2024/04/metas-approach-to-labeling-ai-generated-content-and-manipulated-media/>（2026-12-25 の写し）。「Update on December 2, 2026」の追記。引用: "Starting today, we'll begin making unlabeled realistic AI content"（文の途中まで）。続きの要約: インスタと Facebook のおすすめに出さない。出した側のプロフィールも、おすすめに出なくなる事がある。
+- 同じ追記。引用: "When we detect undisclosed AI-generated content that requires a label"（文の途中まで）。続きの要約: 出した人に、届く範囲を狭めたと知らせる。出した人が自分で AI の表示を付けると、おすすめに戻れる。
+- 頁: <https://developers.secure.facebook.com/documentation/instagram-platform/changelog/>（写しの日付は不明）。2026-06-22 の行。引用: "The Content Publishing API now supports self-disclosure of AI-generated content at publish time." 項目の名前は `is_ai_generated`。
+- 同じ頁の 2026-04-22 の行に、出す時に広告の表示（Paid partnership）を付ける項目 `is_paid_partnership` がある。この種類は、投稿に広告・紹介の表示を必ず付けるので、同じ時に使う。
+- 分からなかった事: 「AI で作った物には、必ず表示を付ける」と書いた文は、読んだ頁に無かった。「表示が要る中身」という言葉はあるので、付けなくてよいとも読めない。インスタのヘルプの頁は、本文が読めなかった。
+- 条件（守る側の読み）: AI の人物の投稿は、全部、出す時に `is_ai_generated` を付ける。
+- 今のコードが守れていない所: 出す前の検査 a は、文の中の表示を見る。公式の口へ `is_ai_generated` を送っていない。送る形になるまで `unknown`。この行が `unknown` の間は、自動の投稿も返事も出ない（今の作りのまま）。
+
+### 1 人が持てるアカウントの数
+
+- 頁: <https://help.instagram.com/1682672155283228>（写しの日付は不明。古い写しに見える）。引用: "You can now add up to 5 Instagram accounts and quickly switch between them without having to log out and log back in."
+- これは、アプリに足して切り替えられる数。1 人が持ってよい数は、この頁に書いていない。ほかのヘルプの頁は、本文が読めなかった。
+- この種類は、本人のアカウント 1 つだけを使う（同時に育てる物は 1 人 1 つ）。数を増やす工程は無い。`unknown` のままで、動きは変わらない。
+
+### アカウントを作る事
+
+- 利用規約 <https://help.instagram.com/termsofuse> は、本文が読めなかった（題だけが返った）。Facebook の側にある同じ規約の頁は、読む道具が断られた。**規約の文を、記憶から書かない。**
+- 頁: <https://transparency.meta.com/policies/community-standards/account-integrity/>（写しの日付は不明）。引用: "In the following scenarios, we may request additional information about an account to ascertain ownership"（文の途中まで）。その下の項目の引用: "Creating or using an account or other entity through automated means, such as scripting"。見直しの担当の読みでは、この項目には「認められた道すじを通る時を除く」という但し書きが続く。
+- 読めた事: 自動の手段でアカウントを作ると、Meta が追加の情報を求める事がある。これは「禁じる」と書いた文ではない。禁じるかどうかを書いているはずの利用規約は、読めていない。
+- だから `forbidden` にも `allowed` にもしない。`unknown` のままで、アカウントを作る事と、ログイン・本人確認は、本人がする（設計の (1) のとおり）。
+- 利用規約を人が読むまで、登録エージェントは、インスタのアカウントを作る画面を自動で進めない方が安全。今、登録エージェントの本物の送り先はつないでいないので、動いている物は無い。
+
+### 自動にできる工程と、できない工程（今）
+
+- 自動にできる工程: 外へ出ない物だけ。計画を作る、画像と文を作る、出す前の検査、数字を読んで計画を直す（数字を読む許可が付いた後）。
+- 自動にできない工程: 投稿を出す、コメントと DM に返す、アカウントを作る・増やす。どれも本人がする。
+- 自動の投稿と返事を開ける前に要る事は、上の「今のコードが守れていない所」と、下の「開ける前の条件」。利用規約とヘルプの頁は、道具では読めなかったので、人がブラウザで読んで、表に頁・読んだ日・引用を入れる。
 
 ## 工程と、だれがやるか（W-2）
 

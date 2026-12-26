@@ -2,7 +2,7 @@
 
 作成: 2026-12-11（Claude Fable 5.2）。申し込む順番は 2026-12-11 の本人の決定（R-company-credits-01）。申込の作業は Opus がします。設計は [モデルの棚の設計書 6.2](model-shelf-design-20261211.md)。
 
-**今の状態（2026-12-25）: まだ送っていません。** 申込の欄に書く会社の事実が、まだ確かめられていません（1 章）。事実と違う事を書いて送ると、枠を取り消されるだけでなく、うその申込になります。1 章がそろったら、2〜4 章の文に入れます。本人が、その申込を送ってよいと言ったら、Cloudflare → AWS → Azure の順に、1 社ずつ送ります。許可は申込ごとに要ります（R-company-credits-04）。2026-12-11 の答えは順番の決定で、それぞれの申込を送る許可には使いません。
+**今の状態（2026-12-26）: まだ送っていません。** 申込の欄に書く会社の事実が、まだ確かめられていません（1 章）。事実と違う事を書いて送ると、枠を取り消されるだけでなく、うその申込になります。1 章がそろったら、2〜4 章の文に入れます。本人が、その申込を送ってよいと言ったら、Cloudflare → AWS → Azure の順に、1 社ずつ送ります。許可は申込ごとに要ります（R-company-credits-04）。2026-12-11 の答えは順番の決定で、それぞれの申込を送る許可には使いません。
 
 送る時の決まり:
 
@@ -48,15 +48,20 @@
 
 ## 1c. 枠が切れた時（使い始める前に確かめる）
 
-この章の外の情報は、2026-12-25 に 1 回見た物です。送る前に、公式のページでもう一度確かめます。
+2026-12-26 に、3 社の公式の頁を読み直した。読む道具は、頁を保存した写しを返す。写しの日付を書いた。引用は、頁の英語の原文のまま。「（文の途中まで）」は、長い文の頭だけを写した印。別の担当が、同じ頁を開き直して、引用がある事を確かめた。送る前に、公式の頁でもう一度確かめる。
 
-**Cloudflare と AWS は、枠が切れた後、自動で止まらず、有料の請求に替わります。Azure の新しい枠は、同じかどうかが未確認です。** 3 社とも、使い始める前に、下の「止め方」を確かめます。確かめるまで、その会社で新しい計算を始めません。
+**3 社とも、枠が切れると、自動では止まらず、有料の請求に替わる。3 社とも、支払いの方法（カード）の登録が要る。**「枠が切れた時に、有料へ替わらない」会社は、無かった。だから、どの会社も `stopsAtEnd` を `true` にしない。
 
-| 会社 | 公式のページの記載（2026-12-25） | 止め方 |
-| --- | --- | --- |
-| Cloudflare | 枠が切れると、登録した支払いの方法に請求する。Workers AI は、初めから請求になる | 未確認 |
-| AWS | 枠を超えた分と、枠の対象外のサービスは、登録したカードに請求する | 未確認 |
-| Azure | 今の利用者は、期限の後、従量の請求の契約に替わる。新しい枠で同じかは、ページに書いていない | 未確認 |
+| 会社 | 切れた後 | カードの登録 | 頁と引用（読んだ日 2026-12-26） |
+| --- | --- | --- | --- |
+| Cloudflare | 登録した支払いの方法に請求する。前払いの契約を結んだ時だけ別 | 要る | [Startup Program](https://www.cloudflare.com/startups/)（2026-12-25 の写し）。"Upon expiration of credits, Cloudflare will bill your payment method on file unless you enter into a contract for prepai"（文の途中まで）。"You will be required to create a Cloudflare account and upload a valid payment method on file." |
+| AWS | 枠を超えた分は、AWS のアカウントに請求する。期限を過ぎた枠は使えない | 有料の段のアカウントが要る（1b 章） | [AWS Promotional Credit Terms](https://aws.amazon.com/awscredits/)（2026-12-25 の写し。頁の日付は "Last Updated: September 24, 2026"）。"Your AWS account will be billed for all fees and charges for use of any Eligible Services in excess"（文の途中まで） |
+| Azure | 契約が、自動で従量の請求に替わる。動いている物は止まらない | 要る | [Activate Azure Credits](https://learn.microsoft.com/en-us/microsoft-for-startups/benefits/azure)（2026-12-24 の写し。頁の日付は 2026-11-05）。"Credits eventually run out, and the subscription transitions to pay-as-you-go so applications can keep running." "You need a credit card for identity verification, services not covered by credits, and automatic transition to"（文の途中まで） |
+
+- Cloudflare は、枠の中でも、R2 などの上限を超えた分を自動で請求する。Workers AI と Registrar は、初めから請求になる（同じ頁の要約。引用ではない）。
+- AWS の申込の質問の頁（<https://aws.amazon.com/activate/faq>）は、別の場所へ移っていて、読む道具では開けなかった。枠の期限と、切れる前の知らせは、未確認。
+- Azure の頁は、予算の知らせについて、知らせるだけと書いている（"Azure budgets notify you when actual or forecasted spend crosses thresholds."）。予算で止まるとは書いていない。2026-12-25 に「新しい枠で同じかは未確認」と書いた点は、この頁で「替わる」と確かめた。
+- **止め方は、3 社とも未確認のまま。**読んだ頁には、枠が切れた時に自動で止める設定は書いていなかった。使い始める前に、各社の請求の画面で、上限・知らせ・止める手順を確かめる。確かめるまで、その会社で新しい計算を始めない。期限の前に、動いている物を自分で止めるのが、今わかっている、ただ 1 つの確かな止め方。
 
 枠が取れたら、運営の画面（利用状況の「Noah全体」）に、会社・残り・期限を出します。サーバーの設定 `NOAH_COMPANY_CREDITS` に、各社の請求の画面で見た数を書きます（形は `.env.example`）。残りが 2 割（候補）を切った時と、期限の 14 日前（候補）から、その画面に知らせが出ます。数は自動では変わりません。止まる事を確かめた会社だけ、`stopsAtEnd` を `true` にします。
 
@@ -115,6 +120,12 @@
 | Azure | まだ | — | — | — | 1 章の事実が「まだ」。この申込を送る許可も、まだ |
 
 ## 6. 出典
+
+2026-12-26 に確かめた公開ページ（1c 章）:
+
+- [Cloudflare の Startup Program](https://www.cloudflare.com/startups/)
+- [AWS Promotional Credit Terms](https://aws.amazon.com/awscredits/)
+- [Microsoft for Startups: Activate Azure Credits](https://learn.microsoft.com/en-us/microsoft-for-startups/benefits/azure)
 
 2026-12-25 に確かめた公開ページ:
 

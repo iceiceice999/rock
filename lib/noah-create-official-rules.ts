@@ -23,7 +23,10 @@ export const NOAH_CREATE_OFFICIAL_QUOTE_MAX = 200;
 
 const unread = (topic: NoahCreateOfficialTopic): NoahCreateOfficialRule => ({ topic, verdict: 'unknown', page: null, readOn: null, quote: null });
 
-/** provider ごとの表。instagram の 5 行は、どれもまだ公式の頁を読めていない。 */
+/**
+ * provider ごとの表。instagram の 5 行は、2026-12-26 に公式の頁を読んだ後も unknown のまま。
+ * どの行も、条件が付くか、頁が問いに答えていないか、頁が読めなかった。読んだ頁と引用は docs/services/noah-create-influencer.md にある。
+ */
 export const NOAH_CREATE_OFFICIAL_RULES: Readonly<Record<'instagram', readonly NoahCreateOfficialRule[]>> = {
   instagram: NOAH_CREATE_OFFICIAL_TOPICS.map(unread),
 };
