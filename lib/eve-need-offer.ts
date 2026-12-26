@@ -49,7 +49,9 @@ export function eveNeedBuildAnswer(value: unknown): { id: string; action: EveNee
 
 export function eveNeedBuildText(row: { state: EveNeedBuildState; people: number; reason: string | null; tomorrow: boolean; solved: boolean }, name: string): string {
   switch (row.state) {
-    case 'queued': return row.tomorrow ? '明日の順番です。' : '順番を待っています。';
+    case 'queued':
+      if (row.reason === 'renew') return '頼みの文の保存期限が過ぎました。続けるには、もう一度頼みの文を送ってください。';
+      return row.tomorrow ? '明日の順番です。' : '順番を待っています。';
     case 'building': return 'Eve が作っています。';
     case 'trial': return row.tomorrow ? '続きは明日の順番です。' : '作った物を、試しています。';
     case 'offered': return eveNeedOffer(row.people >= EVE_SHARED_BUILD_MIN_PEOPLE

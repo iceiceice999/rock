@@ -37,17 +37,55 @@ export function mcpBuildResult(ask: Partial<NoahAskItem>, id: string): McpBuild 
 // In-memory only. Coalesce concurrent reads, expire errors immediately, and never cache results or prompts.
 export function modelDirectory(fetcher: typeof fetch = fetch) {
   const cache = new Map<string, { until: number; task: Promise<DirectoryReply> }>();
+  const path = '/api/noah/connect';
+
+  async function read(path: string, owner: string, signal: AbortSignal) {
+    signal.throwIfAborted();
+    const response = await fetcher(path, { cache: 'no-store', signal });
+    const data = await response.json() as DirectoryReply;
+    signal.throwIfAborted();
+    if (data?.ownerScope !== owner) throw Error('unavailable');
+    return { response, data };
+  }
+
+  async function connectionsFor(owner: string, signal: AbortSignal): Promise<DirectoryReply> {
+    // A stale cursor invalidates the collected pages. Retry the list once from the start.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const connections = new Map<string, ModelConnection>();
+      const seenCursors = new Set<string>();
+      let cursor: string | null = null;
+      for (;;) {
+        const pagePath = cursor === null ? path : `${path}?${new URLSearchParams({ cursor })}`;
+        const { response, data } = await read(pagePath, owner, signal);
+        if (response.status === 409 && data.restart === true) break;
+        if (!response.ok || !Array.isArray(data.connections)) throw Error('unavailable');
+        const before = connections.size;
+        for (const row of data.connections) {
+          if (!row || typeof row.id !== 'string' || !row.id) throw Error('unavailable');
+          if (!connections.has(row.id)) connections.set(row.id, row);
+        }
+        const next = data.nextCursor;
+        if (next == null) return { ...data, connections: [...connections.values()] };
+        if (typeof next !== 'string' || !next || seenCursors.has(next) || connections.size === before) throw Error('unavailable');
+        seenCursors.add(next);
+        cursor = next;
+      }
+    }
+    throw Error('unavailable');
+  }
+
+  async function toolsFor(owner: string, id: string, signal: AbortSignal): Promise<DirectoryReply> {
+    const { response, data } = await read(`${path}/${encodeURIComponent(id)}/tools`, owner, signal);
+    if (!response.ok || !data.host || !Array.isArray(data.tools)) throw Error('unavailable');
+    return data;
+  }
+
   function load(owner: string, connection?: ModelConnection, force = false) {
     const key = JSON.stringify([owner, connection?.id, connection?.revision]);
     const hit = cache.get(key);
     if (!force && hit && hit.until > Date.now()) return hit.task;
-    const path = '/api/noah/connect' + (connection ? '/' + encodeURIComponent(connection.id) + '/tools' : '');
-    const task = fetcher(path, { cache: 'no-store', signal: AbortSignal.timeout(12000) }).then(async response => {
-      const data = await response.json() as DirectoryReply;
-      if (!response.ok || data.ownerScope !== owner ||
-          (connection ? !data.host || !Array.isArray(data.tools) : !Array.isArray(data.connections))) throw Error('unavailable');
-      return data;
-    });
+    const signal = AbortSignal.timeout(12000);
+    const task = connection ? toolsFor(owner, connection.id, signal) : connectionsFor(owner, signal);
     if (cache.size >= 24) cache.delete(cache.keys().next().value!);
     cache.set(key, { task, until: Date.now() + (connection ? 300000 : 30000) });
     void task.catch(() => { if (cache.get(key)?.task === task) cache.delete(key); });
@@ -55,7 +93,7 @@ export function modelDirectory(fetcher: typeof fetch = fetch) {
   }
   return load;
 }
-type DirectoryReply = { ownerScope: string; host?: string; tools?: NoahAskTool[]; connections?: ModelConnection[] };
+type DirectoryReply = { ownerScope: string; host?: string; tools?: NoahAskTool[]; connections?: ModelConnection[]; nextCursor?: string | null; restart?: boolean };
 
 // One pending round trip per tab. No prompts, credentials or provider tool definitions.
 export type TimelineModel = { model: string } | { connectionId: string };

@@ -6,7 +6,7 @@ import { createNoahStandingApi } from '../lib/noah-standing-api.ts';
 import { createNoahStandingStore } from '../lib/noah-standing-store.ts';
 import { NoahAgentError } from '../lib/noah-agent-upload.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from '../lib/owner-intent.ts';
-import { NOAH_STANDING_CONFIRM } from '../lib/noah-standing-contract.ts';
+import { NOAH_STANDING_CONFIRM, NOAH_STANDING_LIMITS } from '../lib/noah-standing-contract.ts';
 
 const ORIGIN = 'https://noah.test', URL_ = `${ORIGIN}/api/noah/standing`;
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -276,4 +276,171 @@ void test('別の本人: 読めない・変えられない（404）', async (t) 
   ]) assert.equal((await w.post(body)).status, 404, body.action);
   assert.equal(w.snapshot(), before);
   void NOW;
+});
+
+void test('続ける設定は、予定 INSERT または目標 INSERT が失敗しても一部だけ保存されない', async (t) => {
+  const w = world(t), { f } = w;
+  const enable = w.enableBody({ goal: '献立の整理' });
+  for (const table of ['noah_standing_timers', 'noah_standing_memory']) {
+    const before = w.snapshot();
+    f.sql.exec(`CREATE TRIGGER fail_plan BEFORE INSERT ON ${table} BEGIN SELECT RAISE(ABORT, 'fixture failure'); END`);
+    assert.equal((await w.post(enable)).status, 503);
+    assert.equal(w.snapshot(), before);
+    f.sql.exec('DROP TRIGGER fail_plan');
+  }
+  const added = await w.post(enable);
+  assert.equal(added.status, 201);
+  const { connectionId: _connectionId, ...change } = enable;
+  const update = { ...change, action: 'update', revision: added.body.agents[0].revision, firstAt: f.time() + 2 * HOUR, goal: '明日の献立', dailyRuns: 2 };
+  const before = w.snapshot();
+  f.sql.exec("CREATE TRIGGER fail_activation BEFORE UPDATE ON noah_standing_timers WHEN new.state = 'active' BEGIN SELECT RAISE(ABORT, 'fixture failure'); END");
+  assert.equal((await w.post(update)).status, 503);
+  assert.equal(w.snapshot(), before);
+  f.sql.exec('DROP TRIGGER fail_activation');
+  const retried = await w.post(update);
+  assert.equal(retried.status, 200);
+  const read = (await w.get()).body.agents[0];
+  assert.deepEqual([read.revision, read.dailyRuns, read.schedule.dueAt, read.goal], [update.revision + 1, 2, update.firstAt, update.goal]);
+  assert.equal((await w.post({ ...update, revision: read.revision, goal: '' })).status, 200);
+  assert.equal((await w.get()).body.agents[0].goal, undefined);
+});
+
+void test('同時の開始・更新・停止では、有効な版の組だけを保存する', async (t) => {
+  const w = world(t);
+  const original = w.enableBody({ goal: '献立の整理' });
+  const saved = await Promise.all([w.post(original), w.post({ ...original, goal: '別の献立', dailyRuns: 1 })]);
+  assert.deepEqual(saved.map(result => result.status).sort((left, right) => left - right), [201, 409]);
+  const before = (await w.get()).body.agents[0];
+  assert.deepEqual([before.dailyRuns, before.goal], saved[0].status === 201 ? [4, '献立の整理'] : [1, '別の献立']);
+  const { connectionId: _connectionId, ...change } = original;
+  const updated = { ...change, action: 'update', revision: before.revision, dailyRuns: 2, goal: '新しい献立', firstAt: w.f.time() + 2 * HOUR };
+  const race = await Promise.all([w.post(updated), w.post({ action: 'stop', agentId: original.agentId, revision: before.revision })]);
+  assert.deepEqual(race.map(result => result.status).sort((left, right) => left - right), [200, 409]);
+  const current = (await w.get()).body.agents[0];
+  assert.deepEqual([current.dailyRuns, current.goal, current.schedule?.dueAt], race[0].status === 200
+    ? [2, updated.goal, updated.firstAt] : [before.dailyRuns, before.goal, undefined]);
+});
+
+void test('1,000 人からの同時登録で、既定枠の全件に予定が 1 件ずつ保存される', async (t) => {
+  const f = standingFixture(t);
+  const create = async (index) => {
+    const owner = `fixture-${index}`, agentId = f.uuid();
+    f.agents.set(`${owner}:${agentId}`, { name: '献立係', revision: 1, plan: PLAN });
+    const api = createNoahStandingApi({
+      open: true, store: f.store, engine: f.engine, cipher: f.cipher, now: f.time, uuid: f.uuid,
+      authenticate: async () => owner, agents: { get: async (o, i) => f.agents.get(`${o}:${i}`) ?? null },
+      inspect: async () => f.rt.inspect, authorize: async () => {}, closedRuns: async () => false,
+    });
+    return api(new Request(URL_, { method: 'POST', headers: { Origin: ORIGIN, 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: await ownerScopeFor(owner) },
+      body: JSON.stringify({ action: 'enable', agentId, connectionId: CONN, confirm: NOAH_STANDING_CONFIRM,
+        request: '献立を考えて', firstAt: f.time() + HOUR, everyMs: DAY, dailyRuns: 4, timeZone: 'Asia/Tokyo' }),
+    }));
+  };
+  const responses = await Promise.all(Array.from({ length: 1_000 }, (_, index) => create(index)));
+  const saved = responses.filter(response => response.status === 201);
+  const crowded = responses.filter(response => response.status === 409);
+  assert.equal(saved.length, NOAH_STANDING_LIMITS.ownersOpen);
+  assert.equal(crowded.length + saved.length, 1_000);
+  for (const response of crowded) assert.match((await response.json()).error, /いっぱい/u);
+  const keys = table => f.rows(table).map(row => `${String(row.owner_id)}:${String(row.agent_id)}`).sort((left, right) => left.localeCompare(right));
+  assert.deepEqual(keys('noah_standing_agents'), keys('noah_standing_timers'));
+  assert.equal(new Set(keys('noah_standing_timers')).size, saved.length);
+  assert.equal(f.rt.starts.length, 0);
+});
+
+void test('予定が更新されてから古い合図が届いても、古い時刻と依頼では始まらない', async (t) => {
+  const w = world(t), { f } = w;
+  const original = w.enableBody({ firstAt: f.time() + MIN });
+  const enabled = await w.post(original);
+  const { connectionId: _connectionId, ...change } = original;
+  f.advance(MIN);
+  const dueTimers = f.store.dueTimers.bind(f.store);
+  f.store.dueTimers = async (...args) => {
+    const stale = await dueTimers(...args);
+    assert.equal(stale.length, 1);
+    const updated = await w.post({ ...change, action: 'update', revision: enabled.body.agents[0].revision,
+      firstAt: f.time() + HOUR, request: '新しい依頼' });
+    assert.equal(updated.status, 200);
+    return stale;
+  };
+  await f.engine.tick();
+  f.store.dueTimers = dueTimers;
+  assert.equal(f.rows('noah_standing_events').length, 0);
+  assert.equal(f.rt.starts.length, 0);
+  f.advance(HOUR);
+  await f.engine.tick();
+  assert.equal(f.rt.starts.length, 1);
+  assert.equal(f.context().request, '新しい依頼');
+});
+
+void test('一度きりの予定を変更すると、終わった旧予定の待ちも消す', async (t) => {
+  const w = world(t), { f } = w;
+  const original = w.enableBody({ firstAt: f.time() + MIN, everyMs: 0 });
+  assert.equal((await w.post(original)).status, 201);
+  f.advance(MIN);
+  f.rt.outcomes.push({ kind: 'not-started', why: 'full' });
+  await f.engine.tick();
+  assert.equal(f.rt.starts.length, 1);
+  assert.equal((await w.get()).body.agents[0].schedule, null);
+  assert.equal(f.rows('noah_standing_events')[0].status, 'pending');
+  const { connectionId: _connectionId, ...change } = original;
+  const updated = await w.post({ ...change, action: 'update', revision: f.agentRow().revision, firstAt: f.time() + HOUR, request: '新しい依頼' });
+  assert.equal(updated.status, 200);
+  assert.deepEqual(f.rows('noah_standing_events').map(row => [row.status, row.reason, row.payload_cipher]), [['skipped', 'schedule-changed', null]]);
+  f.advance(MIN);
+  await f.engine.tick();
+  assert.equal(f.rt.starts.length, 1);
+  f.advance(HOUR);
+  await f.engine.tick();
+  assert.equal(f.rt.starts.length, 2);
+  assert.equal(f.context().request, '新しい依頼');
+});
+
+void test('停止後に不受理が届いても待ちに戻さない。再登録の時刻までは開始しない', async (t) => {
+  for (const why of ['full', 'other']) {
+    const stop = async () => {
+      const stopped = await w.post({ action: 'stop', agentId: AGENT, revision: w.f.agentRow().revision });
+      assert.equal(stopped.status, 200);
+      return { kind: 'not-started', why };
+    };
+    const w = world(t, { onStart: () => w.f.rt.starts.length === 1 ? stop() : null });
+    const { f } = w;
+    assert.equal((await w.post(w.enableBody({ firstAt: f.time() + MIN }))).status, 201);
+    if (why === 'other') {
+      f.sql.exec("ALTER TABLE noah_standing_agents ADD COLUMN purpose TEXT; UPDATE noah_standing_agents SET purpose = 'earn'");
+    }
+    f.advance(MIN);
+    await f.engine.tick();
+    assert.equal(f.rt.starts.length, 1);
+    assert.deepEqual(f.rows('noah_standing_events').map(row => [row.status, row.reason, row.payload_cipher, row.attempts]), [['skipped', 'stopped', null, 0]]);
+    assert.equal((await w.post(w.enableBody({ firstAt: f.time() + HOUR, request: '新しい依頼' }))).status, 201);
+    f.advance(MIN);
+    await f.engine.tick();
+    assert.equal(f.rt.starts.length, 1);
+    f.advance(HOUR);
+    await f.engine.tick();
+    assert.equal(f.rt.starts.length, 2);
+    assert.equal(f.context().request, '新しい依頼');
+  }
+});
+
+void test('3 版に更新してから 2 版と同じ予定番号・引数を受けても、設定を変更しない', async (t) => {
+  const w = world(t), { f } = w;
+  const save = f.store.saveOwnerPlan.bind(f.store);
+  const writes = [];
+  f.store.saveOwnerPlan = input => { writes.push(input); return save(input); };
+  const original = w.enableBody({ goal: '最初の目標' });
+  const enabled = await w.post(original);
+  const { connectionId: _connectionId, ...change } = original;
+  const second = await w.post({ ...change, action: 'update', revision: enabled.body.agents[0].revision, firstAt: f.time() + 2 * HOUR, dailyRuns: 2, goal: '二つ目の目標' });
+  const third = await w.post({ ...change, action: 'update', revision: second.body.agents[0].revision, firstAt: f.time() + 3 * HOUR, dailyRuns: 3, goal: '三つ目の目標' });
+  assert.deepEqual([enabled.status, second.status, third.status], [201, 200, 200]);
+  const before = w.snapshot();
+  for (const replay of writes) {
+    assert.equal(await save(replay), false);
+    assert.equal(w.snapshot(), before);
+  }
+  const [current] = (await w.get()).body.agents;
+  assert.deepEqual([current.revision, current.dailyRuns, current.goal, current.schedule.dueAt], [3, 3, '三つ目の目標', f.time() + 3 * HOUR]);
+  assert.ok(f.rows('noah_standing_timers').every(row => row.note === ''));
 });
