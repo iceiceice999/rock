@@ -444,9 +444,10 @@
           "name": "実行と引き渡し（runtime・ソース・Noah への引き渡し・端末・検証の記録）",
           "words": [
             "runtime", "source", "noah", "tool", "run", "runs", "device", "any", "sync", "start", "work", "progress", "verify",
-            "verifications", "evidence", "fund", "participant", "local", "existing", "pending", "interaction", "presence", "gateway"
+            "verifications", "evidence", "fund", "participant", "local", "existing", "pending", "interaction", "presence", "gateway", "download"
           ],
-          "design": ["docs/services/eve-any-device.md", "docs/services/eve-noah-agent-fund.md", "docs/services/eve-evidence-text.md"]
+          "design": ["docs/services/eve-any-device.md", "docs/services/eve-noah-agent-fund.md", "docs/services/eve-evidence-text.md", "docs/services/eve-device-download.md"],
+          "also": ["ダウンロード", "インストーラー"]
         }
       ],
       "also": ["エージェント", "イブ"]
