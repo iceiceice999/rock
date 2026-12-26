@@ -286,3 +286,5 @@
 /* シルバと Eve への文字の入口（R-noah-home-11）。一覧の表示設定の中に、押す所を 2 つ並べる（44px 以上。.layoutSwitch の形）。 */
 .textEntrances { display:grid; gap:8px; min-width:0; }
 .textEntrances a { display:flex; align-items:center; text-decoration:none; overflow-wrap:anywhere; }
+/* 道具の一覧（/noah?tab=tools）をスマホで開いた時は、一覧だけを出す。前は、全画面の並びが一覧の上に重なり、どちらも読めなかった。 */
+@media (max-width: 600px) { .besideTools { display: none; } }

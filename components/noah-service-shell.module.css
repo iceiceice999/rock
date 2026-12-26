@@ -543,6 +543,20 @@
 .shell[data-theme="dark"] :is(.content, .gridBody) :global([data-noah-embedded] .rock-main-column) { background: transparent; }
 .shell[data-theme="dark"] :is(.content, .gridBody) :global([data-noah-embedded] .rock-bottom-note) { background: transparent; border-color: #3b3b41; color: #b6b6c0; }
 .shell[data-theme="dark"] :is(.content, .gridBody) :global([data-noah-embedded] .rock-bottom-note a) { color: #f4f4f5; }
+/* 古い道具の一覧（/noah?tab=tools）。app/workspace.css は白い画面だけを考えた色なので、Noah の中では、明るい・暗いの両方で Noah の色にする。 */
+.shell .gridBody :global([data-noah-embedded].rock-workspace) { color: var(--noah-theme-text); }
+.shell .gridBody :global(.noah-workspace-heading) :is(h1, h2) { color: var(--noah-theme-text); }
+.shell .gridBody :global(.noah-workspace-heading) :is(a, button) { border: 1px solid var(--noah-theme-line); background: var(--noah-theme-panel); color: var(--noah-theme-text); }
+.shell .gridBody :global(.sky-main-feed.sky-main-feed) :is(:global(.sky-feed-column), :global(.sky-feed), :global(.sky-feed-header), :global(.sky-feed-scopes), :global(.sky-assistant), :global(.sky-feed-search), :global(.sky-feed-post), :global(.sky-route-reply)) { border-color: var(--noah-theme-line); background: var(--noah-theme-panel); color: var(--noah-theme-text); box-shadow: none; }
+.shell .gridBody :global([data-noah-embedded] .rock-main.sky-main-feed) { background: transparent; }
+.shell .gridBody :global(.sky-main-feed.sky-main-feed) :is(h1, h2, h3, strong, input, textarea) { color: var(--noah-theme-text); }
+/* 下の 2 行の !important は、app/workspace.css の同じ所が !important で色を決めているため。 */
+.shell .gridBody :global(.sky-main-feed.sky-main-feed) :is(p, small, :global(.sky-post-author), :global(.sky-post-state), :global(.sky-post-description), :global(.sky-feed-reason), :global(.sky-feed-search), :global([data-slot="tabs-trigger"])) { color: var(--noah-theme-muted) !important; }
+.shell .gridBody :global(.sky-main-feed.sky-main-feed) :global([data-slot="tabs-trigger"][data-active]) { color: var(--noah-theme-text) !important; }
+.shell .gridBody :global(.sky-main-feed.sky-main-feed) input::placeholder { color: var(--noah-theme-muted) !important; }
+.shell .gridBody :global(.sky-main-feed.sky-main-feed) :is(:global(.sky-marketplace-link), :global(.sky-post-actions) a, :global(.sky-post-actions) button, :global(.sky-header-action)) { color: var(--noah-theme-link); }
+.shell .gridBody :global(.sky-main-feed.sky-main-feed) :is(:global(.sky-feed-scopes) button, :global(.sky-role-list) button) { border-color: var(--noah-theme-line); background: transparent; color: var(--noah-theme-text); }
+.shell .gridBody :global(.sky-main-feed.sky-main-feed) :is(:global(.sky-feed-scopes) button:global(.is-active), :global(.sky-assistant-composer) button, :global(.sky-post-actions) :global(.sky-post-primary)) { border-color: var(--noah-action); background: var(--noah-action); color: var(--noah-on-action); }
 
 @font-face {
   font-family: "Noah Mobile Labels";

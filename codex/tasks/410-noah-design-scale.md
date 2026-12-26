@@ -17,6 +17,7 @@
 4. 仕事の詳細に「頼んだ仕事の 1 行」（印・状態・動く時計。`components/noah-run-line.tsx`）。
 5. 空のボードの表紙・Ark・Cabin に、方舟の甲板の板（`public/noah/ark-planks.webp`）。
 6. 飾りだけの英語のラベルを外した（「FIND YOUR AGENT」など）。事実を言うラベルは残した。
+7. スマホの `/noah/tools`（古い道具の一覧）で、全画面の並びが一覧の上に重なり、どちらも読めなかったのを直した。スマホでは一覧だけを出し、色を Noah にそろえた。
 
 ## 合格の条件
 
@@ -29,7 +30,12 @@
 
 ## 途中の枝を取り込む人へ
 
-171 枚の CSS の数を動かしたので、`components/noah-*.module.css` を触っている枝は、取り込みでぶつかる。次の順で直す。①ぶつかった CSS は、枝の側（新しい機能）を残す。②`npm run noah:design:fix` を動かす。③`npm run noah:design:check` を通す。
+CSS の数を広く動かしたので、`components/noah-*.module.css` を触っている枝は、取り込みでぶつかる。先に、枝の側の数も同じ段にそろえると、ぶつかる所がほとんど無くなる（#473 の取り込みでは 19 枚が 9 枚になり、残りは色だけだった）。
+
+1. 枝で、道具と表だけを main から取る: `git checkout origin/main -- scripts/noah-design-scale.mjs data/noah-design-scale.json`
+2. `node scripts/noah-design-scale.mjs fix` を動かして、コミットする。
+3. main を取り込む。残ったぶつかりは、色の名前が `--noah-theme-*` の側を残す。
+4. `npm run noah:design:check` を通す。
 
 ## 残っている事
 
