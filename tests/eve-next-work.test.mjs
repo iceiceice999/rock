@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { nextWork, checkProposals, describeWork, resultNote } from '../lib/eve-next-work.ts';
-import { orderInput, workPass } from '../scripts/eve-next-work.mjs';
+import { orderInput, ownerWorkSource, workPass } from '../scripts/eve-next-work.mjs';
 
 const item = id => ({ id, description:'集計表を作る', owner:'本人', input:'公開資料', output:'表', acceptance:'元の件数と一致' });
 function fixture(t, ids=['A','B','C','C']) {
@@ -86,6 +87,14 @@ const GOAL='集計する';
 const job = (id, conditions=['件数が合う','合計が合う']) => ({ ...item(id), acceptance:conditions.join('／'), conditions });
 const back = (state, work=job('A'), extra={}) => ({ goal:GOAL, work, state, ...extra });
 const plan = (results, patch={}) => ({ goal:GOAL, incoming:[], active:[], done:[], acceptance:['件数が合う','合計が合う'], results, ...patch });
+
+function refs(root, workId) {
+  const db = new DatabaseSync(join(root, 'proposals.sqlite'));
+  try {
+    return db.prepare("SELECT id, body FROM proposals WHERE state='ready' AND id LIKE 'owner#%' ORDER BY rowid").all()
+      .filter(row => JSON.parse(row.body).id === workId).map(row => row.id.slice('owner#'.length));
+  } finally { db.close(); }
+}
 
 void test('落ちた結果から、残りの条件だけの仕事が 1 件できる。担当・渡す物・成果物は変わらない',()=>{
   const batch=plan([back('rejected',job('A'),{missing:['合計が合う'],next:'税の行を足す'})],{done:['A'],incoming:[item('A')]});
@@ -231,4 +240,96 @@ void test('新着だけでは予約番号を提案できず、重複した候補
   const [legitimate] = decision.candidates;
   const injected = { ...legitimate, owner: '別の担当', input: '差し替えられた資料' };
   assert.throws(() => checkProposals({ ...decision, candidates: [legitimate, injected] }, [{ id: legitimate.id }]));
+});
+
+void test('Mac の定期実行は検収を保存し、直しと照会を再起動しても一度ずつ出し、合格で止まる', async (t) => {
+  const { root, run, calls } = fixture(t);
+  const inbox = join(root, 'inbox.json'), file = join(root, 'result-history.json');
+  const input = { goal: GOAL, acceptance: ['件数が合う', '合計が合う'], incoming: [{ ...job('A'), reason: '新しい資料がある' }], active: [], done: [] };
+  const wake = () => run({ batches: [ownerWorkSource(root)] });
+  const report = (...outcomes) => writeFileSync(file, JSON.stringify(outcomes));
+  writeFileSync(inbox, JSON.stringify(input));
+  assert.equal((await wake()).created, 1);
+  const [original] = refs(root, 'A');
+  report({ id: original, revision: 1, state: 'unknown' });
+  assert.equal((await wake()).created, 1);
+  assert.equal((await wake()).created, 0);
+  assert.match(readFileSync(join(root, '次の仕事.txt'), 'utf8'), /番号　A#ask:1/u);
+  report({ id: original, revision: 2, state: 'rejected', missing: ['合計が合う'], next: '元の明細で照合した' });
+  assert.equal((await wake()).created, 1);
+  assert.match(readFileSync(join(root, '次の仕事.txt'), 'utf8'), /番号　A#fix:1[^\n]*\n[^]*?合格条件　合計が合う/u);
+  const [repair] = refs(root, 'A#fix:1');
+  report({ id: repair, revision: 1, state: 'accepted' });
+  input.incoming.push({ ...job('B'), reason: '別の新着' });
+  writeFileSync(inbox, JSON.stringify(input));
+  assert.equal((await wake()).ownerGoalState, 'achieved');
+  rmSync(file);
+  assert.equal((await wake()).ownerGoalState, 'achieved', '検収原本を読み直せない回も、SQLite の履歴で止まる');
+  assert.deepEqual(calls, []);
+  const db = new DatabaseSync(join(root, 'proposals.sqlite'));
+  t.after(() => db.close());
+  assert.equal(db.prepare('SELECT count(*) AS count FROM result_history').get().count, 3);
+  assert.deepEqual(db.prepare('SELECT body FROM proposals ORDER BY rowid').all().map(row => JSON.parse(row.body).id), ['A', 'A#ask:1', 'A#fix:1']);
+});
+
+void test('Mac の定期実行は元の仕事を置き換えさせず、同じ版の結果が食い違う時に達成しない', async (t) => {
+  const { root, run, calls } = fixture(t);
+  const input = { goal: GOAL, acceptance: ['件数が合う', '合計が合う'], incoming: [{ ...job('A'), reason: '資料がある' }], active: [], done: [] };
+  const inbox = join(root, 'inbox.json'), file = join(root, 'result-history.json');
+  const wake = () => run({ batches: [ownerWorkSource(root)] });
+  const put = (...results) => writeFileSync(file, JSON.stringify(results));
+  writeFileSync(inbox, JSON.stringify(input));
+  assert.equal((await wake()).created, 1);
+  const accepted = { id: refs(root, 'A')[0], revision: 3, state: 'accepted' };
+  put({ ...accepted, work: job('別の担当') });
+  assert.equal((await wake()).ownerGoalState, 'unconfirmed');
+  put({ ...accepted, id: '違う仕事' });
+  assert.equal((await wake()).ownerGoalState, 'unconfirmed');
+  put(accepted);
+  assert.equal((await wake()).ownerGoalState, 'achieved');
+  put({ ...accepted, state: 'unknown' });
+  const conflict = await wake();
+  assert.equal(conflict.ownerGoalState, 'wait');
+  assert.equal(conflict.created, 0);
+  assert.deepEqual(calls, []);
+  put({ ...accepted, revision: 4 });
+  assert.equal((await wake()).ownerGoalState, 'achieved');
+  writeFileSync(inbox, JSON.stringify({ ...input, acceptance: ['来月の件数が合う'], incoming: [] }));
+  assert.equal((await wake()).ownerGoalState, 'wait', '合格の条件が変われば前の結果は引き継がない');
+});
+
+void test('前版の控えは本人が確認してから提案を出し直し、同じ仕事の番号でも変えた目的の検収と分ける', async (t) => {
+  const { root, run } = fixture(t);
+  const input = { goal: GOAL, acceptance: ['件数が合う'], incoming: [{ ...job('A', ['件数が合う']), reason: '資料がある' }], active: [], done: [] };
+  const inbox = join(root, 'inbox.json'), file = join(root, 'result-history.json');
+  const wake = () => run({ batches: [ownerWorkSource(root)] });
+  // An existing installation has a ready row with no goal or criteria snapshot.
+  assert.equal((await run({ batches: [{ name: 'owner', read: () => input }] })).created, 1);
+  writeFileSync(inbox, JSON.stringify(input));
+  writeFileSync(file, JSON.stringify([{ id: 'A', revision: 10, state: 'accepted' }]));
+  const legacy = await wake();
+  assert.deepEqual(legacy.legacyOwnerWork, ['A']);
+  assert.equal(legacy.created, 0);
+  writeFileSync(inbox, JSON.stringify({ ...input, reconfirm: ['A'] }));
+  assert.equal((await wake()).created, 1);
+  const [first] = refs(root, 'A');
+  writeFileSync(file, JSON.stringify([{ id: first, revision: 1, state: 'accepted' }]));
+  assert.equal((await wake()).ownerGoalState, 'achieved');
+
+  const changed = { ...input, goal: '別の目的', acceptance: ['新しい条件'], incoming: [{ ...job('A', ['新しい条件']), reason: '別の資料がある' }] };
+  writeFileSync(inbox, JSON.stringify(changed));
+  assert.equal((await wake()).created, 1);
+  const [, second] = refs(root, 'A');
+  assert.notEqual(first, second);
+  assert.equal((await wake()).ownerGoalState, 'wait', '前の報告を残しても別の目標の達成にならない');
+  writeFileSync(file, JSON.stringify([{ id: first, revision: 2, state: 'rejected' }, { id: second, revision: 1, state: 'accepted' }]));
+  assert.equal((await wake()).ownerGoalState, 'achieved');
+});
+
+void test('元の仕事と修正のどちらかの検収が食い違う間は、その仕事を直さない', () => {
+  const original = back('rejected', job('A'), { revision: 1, missing: ['合計が合う'] });
+  const [repair] = nextWork(plan([original])).candidates;
+  const conflicting = [back('accepted', repair, { revision: 1 }), back('rejected', repair, { revision: 1 })];
+  assert.deepEqual(nextWork(plan([original, ...conflicting], { incoming: [item('B')] })).candidates.map(work => work.id), ['B']);
+  assert.equal(nextWork(plan([original], { active: ['A#fix:2#ask:1'] })).state, 'wait');
 });

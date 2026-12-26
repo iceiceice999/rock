@@ -17,15 +17,31 @@ import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import type { RegistrationField, RegistrationProvider, RegistrationStatus } from '@/lib/noah-registration-contract';
 import NoahRegistrationSeal from './noah-registration-seal';
 import styles from './noah-registration.module.css';
-const STORAGE = 'noah-registration-work-v1';
+function reopeningTime(seconds: number) { return Date.now() + seconds * 1_000; }
+const LEGACY_STORAGE = 'noah-registration-work-v1';
+const GUEST_STORAGE = 'noah-registration-work-v2';
 type Pending = { id: string; key: string };
-const HISTORY = `${STORAGE}-history`;
+
 const isPending = (v: unknown): v is Pending => !!v && typeof v === 'object' && 'id' in v && 'key' in v && typeof v.id === 'string' && /^[a-f0-9-]{36}$/.test(v.id) && typeof v.key === 'string' && /^[a-f0-9]{64}$/.test(v.key);
 const labels = { running: '登録Agentが処理しています', needs_user: '本人による確認を待っています', completed: '登録Agentから完了報告が届きました', failed: '登録を完了できませんでした', unknown: '登録の結果を確認できていません' };
 // identityFill: Apple・Google で名前とメールを入れる部品を描く関数（noah-registration-page.tsx・noah-registration-sheet.tsx が渡す）。
-export default function NoahRegistration({ agentId,onReturn,identityFill }: { agentId: string;onReturn?:()=>void;identityFill?:(slot:NoahIdentityFillSlot)=>ReactNode }) {
+type RegistrationProps = { agentId: string; onReturn?: () => void; identityFill?: (slot: NoahIdentityFillSlot) => ReactNode };
+type TicketCache = Map<string, Pending>;
+export default function NoahRegistration(props: RegistrationProps) {
+  const vault = useNoahProfile();
+  const [tickets] = useState<TicketCache>(() => new Map());
+  // A capability is enough to read a job. Never restore it for another account,
+  // including the interval before the browser knows who is signed in.
+  const storage = vault.profile?.ownerScope ? `${GUEST_STORAGE}:${vault.profile.ownerScope}` : vault.guest ? GUEST_STORAGE : '';
+  return <RegistrationPanel key={JSON.stringify([storage, props.agentId])} {...props} vault={vault} storage={storage} tickets={tickets} />;
+}
+
+function RegistrationPanel({ agentId, onReturn, identityFill, vault, storage, tickets }: RegistrationProps & {
+  vault: ReturnType<typeof useNoahProfile>; storage: string; tickets: TicketCache;
+}) {
   const {t,locale}=useNoahLocale();
-  const vault=useNoahProfile();
+  const [legacyNotice, setLegacyNotice] = useState(false);
+  const historyKey = `${storage}-history`;
   const [excluded,setExcluded]=useState<string[]>([]),[saveNext,setSaveNext]=useState(true),[sealChoice,setSealChoice]=useState({to:'',id:''});
   const [providers, setProviders] = useState<RegistrationProvider[] | null>(null), [selected, setSelected] = useState(''), [agent, setAgent] = useState(agentId);
   const [history,setHistory]=useState<Pending[]>([]);
@@ -37,7 +53,8 @@ export default function NoahRegistration({ agentId,onReturn,identityFill }: { ag
   const celebrated=useRef(''),observedPending=useRef('');
   const statusBudget = useRef({ id: '', reads: 0 });
   const provider = providers?.find(p => p.id === selected), generation = active.current.generation;
-  const retryAt=provider?.accountState==='cooldown'?provider.retryAt:job?.state==='failed'?job.retryAt:undefined;
+  const [admissionUntil, setAdmissionUntil] = useState(0);
+  const retryAt=provider?.accountState==='cooldown'?provider.retryAt:job?.state==='failed'?job.retryAt:admissionUntil || undefined;
   const [clock,setClock]=useState(()=>Date.now());
   const cooling=typeof retryAt==='number'&&retryAt>clock;
   useEffect(()=>{
@@ -66,9 +83,6 @@ export default function NoahRegistration({ agentId,onReturn,identityFill }: { ag
   const saveable = newFields.filter(f => f.type !== 'password' && profileField(f.profileField));
   const canSave = Boolean(vault.profile?.available && saveable.some(f => f.required || values[f.key]?.trim()));
   const shownValue=(key:string)=>{const f=provider?.fields.find(f=>f.key===key);return reusable.includes(key)&&f?.profileField?(profileField(f.profileField)?vault.profile?.fields[f.profileField]:'')??'':values[key]??'';};
-  const previousOwner=useRef<string|null>(null);
-  useEffect(()=>{const next=vault.profile?.ownerScope;if(next){if(previousOwner.current&&previousOwner.current!==next){setValues({});setSealChoice({to:'',id:''});}previousOwner.current=next;}else if(vault.guest&&previousOwner.current){setValues({});previousOwner.current=null;}},[vault.profile?.ownerScope,vault.guest]);
-
   useEffect(() => {
     const state = active.current; state.mounted = true;
     const controller = new AbortController(), current = ++state.generation;
@@ -77,16 +91,30 @@ export default function NoahRegistration({ agentId,onReturn,identityFill }: { ag
       if (!response.ok || !Array.isArray(data.providers)) throw Error(data.error ?? '登録先を取得できません。再読み込みしてください。');
       if (!controller.signal.aborted && current === state.generation) { setProviders(data.providers); setSelected(data.providers[0]?.id ?? ''); setAgent(agentId || data.providers[0]?.agentIds[0] || ''); }
     }).catch((e: unknown) => { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : '登録先を確認できません。'); });
-    try {
-      const older:unknown=JSON.parse(sessionStorage.getItem(HISTORY)??'[]');
-      if(Array.isArray(older))queueMicrotask(()=>{if(state.mounted&&current===state.generation)setHistory(older.filter(isPending));});
-      const saved: unknown = JSON.parse(sessionStorage.getItem(STORAGE) ?? 'null');
-      if (saved && typeof saved === 'object' && 'id' in saved && 'key' in saved && typeof saved.id === 'string' && /^[a-f0-9-]{36}$/.test(saved.id) && typeof saved.key === 'string' && /^[a-f0-9]{64}$/.test(saved.key)) { const restored = { id: saved.id, key: saved.key }; queueMicrotask(() => { if (state.mounted && current === state.generation) setPending(restored); }); }
-    } catch { /* Storage is optional. Nothing sensitive is restored. */ }
+    if (storage) {
+      // v1 holds bearer keys with no owner binding. Keep them quarantined even
+      // after sign-out. Never copy or query them as the current guest or owner.
+      let legacy = false;
+      let restored = tickets.get(storage);
+      let older: Pending[] = [];
+      try {
+        legacy = Boolean(sessionStorage.getItem(LEGACY_STORAGE) || sessionStorage.getItem(LEGACY_STORAGE + '-history'));
+        const saved: unknown = JSON.parse(sessionStorage.getItem(storage) ?? 'null');
+        if (!restored && isPending(saved)) restored = { id: saved.id, key: saved.key };
+        const archive: unknown = JSON.parse(sessionStorage.getItem(historyKey) ?? '[]');
+        if (Array.isArray(archive)) older = archive.filter(isPending);
+      } catch { /* The open tab can still retain its own in-memory ticket. */ }
+      queueMicrotask(() => {
+        if (!state.mounted || current !== state.generation) return;
+        setLegacyNotice(legacy);
+        if (restored) setPending(restored);
+        setHistory(older);
+      });
+    }
     return () => { state.mounted = false; state.generation++; controller.abort(); };
-  }, [agentId, reload, vault.profile?.ownerScope]);
+  }, [agentId, reload, storage, historyKey, tickets]);
   async function run(start: boolean) {
-    if (active.current.busy || generation !== active.current.generation || !active.current.mounted || (start && (!provider || provider.accountState || pending || !profileReady || missingRequired || vault.busy))) return;
+    if (active.current.busy || generation !== active.current.generation || !active.current.mounted || (start && (!storage || admissionUntil > clock || !provider || provider.accountState || pending || !profileReady || missingRequired || vault.busy))) return;
     active.current.busy = true; setActivity(start ? 'preparing' : 'reading'); setError('');
     const current = active.current.generation;
     let ticket = pending, dispatched = false;
@@ -110,8 +138,9 @@ export default function NoahRegistration({ agentId,onReturn,identityFill }: { ag
       if (start) {
         const key = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, '0')).join('');
         ticket = { id: crypto.randomUUID(), key };
+        tickets.set(storage, ticket);
         setPending(ticket);
-        try { sessionStorage.setItem(STORAGE, JSON.stringify(ticket)); } catch { /* In-memory operation still works. */ }
+        try { sessionStorage.setItem(storage, JSON.stringify(ticket)); } catch { /* In-memory operation still works. */ }
       }
       if (!ticket) return;
       dispatched = start;
@@ -122,8 +151,23 @@ export default function NoahRegistration({ agentId,onReturn,identityFill }: { ag
       });
       // No credentials survive a dispatch, including uncertain outcomes.
       if (current === active.current.generation) { setValues({}); setSealId(''); }
-      const data = await response.json() as { job?: RegistrationStatus; error?: string };
+      const data = await response.json() as { job?: RegistrationStatus; error?: string; code?: string; id?: string; retryAfterSeconds?: number };
       if (!active.current.mounted || current !== active.current.generation) return;
+      const seconds = data.retryAfterSeconds;
+      if (start && response.status === 429 && data.code === 'registration_not_started'
+          && !data.job && data.id === ticket.id && typeof seconds === 'number' && Number.isSafeInteger(seconds)
+          && seconds > 0 && seconds <= 86460 && response.headers.get('Retry-After') === String(seconds)) {
+        // Only a matched, explicit pre-dispatch rejection. A lost reply or an
+        // upstream 429 still needs the original ticket for status-only reads.
+        tickets.delete(storage);
+        try {
+          const stored: unknown = JSON.parse(sessionStorage.getItem(storage) ?? 'null');
+          if (isPending(stored) && stored.id === ticket.id && stored.key === ticket.key) sessionStorage.removeItem(storage);
+        } catch { /* No automatic resubmission, even without storage. */ }
+        setAdmissionUntil(reopeningTime(seconds));
+        setPending(null); setJob(null);
+        return;
+      }
       if (!response.ok || !data.job) throw Error(data.error ?? '受付結果が不明です。登録し直さず、状況を確認してください。');
       setJob(data.job);
       if(data.job.state==='running'||data.job.state==='needs_user')observedPending.current=data.job.id;
@@ -156,18 +200,21 @@ export default function NoahRegistration({ agentId,onReturn,identityFill }: { ag
   function retryFailed() {
     if(active.current.busy||job?.state!=='failed'||!pending||(job.retryAt&&job.retryAt>Date.now()))return;
     const older=[...history.filter(p=>p.id!==pending.id),pending];
-    try{sessionStorage.setItem(HISTORY,JSON.stringify(older));sessionStorage.removeItem(STORAGE);}catch{/* The mounted screen still retains every ticket. */}
+    tickets.delete(storage);
+    try{sessionStorage.setItem(historyKey,JSON.stringify(older));sessionStorage.removeItem(storage);}catch{/* The mounted screen still retains every ticket. */}
     setHistory(older);active.current.generation++;setJob(null);setPending(null);setValues({});setError('');
   }
   function restore(ticket:Pending){
     if(active.current.busy)return;
     active.current.generation++;setPending(ticket);setJob(null);setValues({});setError('');
-    try{sessionStorage.setItem(STORAGE,JSON.stringify(ticket));}catch{/* In-memory operation still works. */}
+    tickets.set(storage, ticket);
+    try{sessionStorage.setItem(storage,JSON.stringify(ticket));}catch{/* In-memory operation still works. */}
   }
   function clear() {
     if (active.current.busy) return;
     active.current.generation++; setJob(null); setPending(null); setValues({});    setError('');
-    try { sessionStorage.removeItem(STORAGE); } catch { /* Private mode. */ }
+    tickets.delete(storage);
+    try { sessionStorage.removeItem(storage); } catch { /* Private mode. */ }
   }
   function fieldInput(field: RegistrationField) {
     const autofill = profileField(field.profileField) ? NOAH_PROFILE_FIELDS[field.profileField].autocomplete : field.type === 'email' ? 'email' : field.type === 'password' ? 'new-password' : 'off';
@@ -203,6 +250,7 @@ export default function NoahRegistration({ agentId,onReturn,identityFill }: { ag
         : <p>{t('保存した情報を使って、次のAgentもスムーズに。送る内容を確認したら、そのまま続けられます。')}</p>)}
     </header>
     {error && <p role="alert" className={styles.error}>{t(error)}</p>}
+    {legacyNotice && !pending && <p>{t('旧版の登録はここでは照会できません。再登録の前に登録先で状況を確認してください。')}</p>}
     {providers === null && !error && <NoahLoading label={t("登録先を確認しています…")} />}
     {providers === null && error && <button disabled={busy} onClick={() => setReload(n => n + 1)}>{t("再読み込み")}</button>}
     {provider?.accountState&&providers&&providers.length>1&&<label>{t('登録するサービス')}<select value={selected} disabled={busy} onChange={e=>{setSelected(e.target.value);setAgent(agentId||providers.find(p=>p.id===e.target.value)?.agentIds[0]||'');setValues({});}}>{providers.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
@@ -213,7 +261,11 @@ export default function NoahRegistration({ agentId,onReturn,identityFill }: { ag
       {(!job || ['running','needs_user','unknown'].includes(job.state)) && <><p>{t("同じ登録を繰り返さず、この仕事の状況を確認します。")}</p><button disabled={busy} onClick={() => { void run(false); }}>{busy ? t("確認中…") : t("登録の状況を確認")}</button></>}
       {job?.state==='failed'&&<>{retryAt&&<p>{t('登録先の受付が混み合っています。')}</p>}{cooldownNotice}<button disabled={busy||cooling} onClick={retryFailed}>{t('もう一度')}</button></>}
       <details><summary>{t("このブラウザから記録を消す")}</summary><p>{t("登録処理は取り消されません。確認用の情報を消すと、この画面から状況を確認できなくなります。結果が不明な時は、登録先で状況を確認してから新しい依頼を行ってください。")}</p><button disabled={busy} onClick={clear}>{t("ブラウザの確認情報を消す")}</button></details>
-    </section> : providers?.length === 0 ? <section className={styles.panel}><h2>{t("このAgentの登録担当は準備中です")}</h2><p>{t("登録Agentの接続と必要項目が設定されると、ここから依頼できます。接続前に登録情報を集めることはありません。")}</p><Link href="/noah/explore">{t("Agentを探す")}</Link></section> : provider && !profileReady ? <section className={styles.panel}>{vault.error ? <><p role="alert">{t(vault.error)}</p><button type="button" onClick={()=>{void vault.reload();}}>{t('再読み込み')}</button></> : <NoahLoading label={t('保存情報を読み込んでいます…')}/>}</section> : provider?.requiresAccount && !vault.profile ? <section className={styles.panel}>{vault.guest?<><h2>{t("接続を安全に引き継ぐ")}</h2><p>{t("接続を確認すると、登録情報と成果を引き継げます。")}</p><a href={noahEsimAccessHref(`/noah/registration?agent=${encodeURIComponent(agent)}`)}>{t("接続を確認して続ける")}</a></>:vault.error?<><p role="alert">{vault.error}</p><button onClick={()=>{void vault.reload();}}>{t("再読み込み")}</button></>:<NoahLoading label={t("保存情報を読み込んでいます…")}/>}</section> : provider && <form onSubmit={e => { e.preventDefault(); void run(true); }}>
+    </section> : providers?.length === 0 ? <section className={styles.panel}><h2>{t("このAgentの登録担当は準備中です")}</h2><p>{t("登録Agentの接続と必要項目が設定されると、ここから依頼できます。接続前に登録情報を集めることはありません。")}</p><Link href="/noah/explore">{t("Agentを探す")}</Link></section> : provider && !profileReady ? <section className={styles.panel}>{vault.error ? <><p role="alert">{t(vault.error)}</p><button type="button" onClick={()=>{void vault.reload();}}>{t('再読み込み')}</button></> : <NoahLoading label={t('保存情報を読み込んでいます…')}/>}</section> : provider?.requiresAccount && !vault.profile ? <section className={styles.panel}>{vault.guest?<><h2>{t("接続を安全に引き継ぐ")}</h2><p>{t("接続を確認すると、登録情報と成果を引き継げます。")}</p><a href={noahEsimAccessHref(`/noah/registration?agent=${encodeURIComponent(agent)}`)}>{t("接続を確認して続ける")}</a></>:vault.error?<><p role="alert">{vault.error}</p><button onClick={()=>{void vault.reload();}}>{t("再読み込み")}</button></>:<NoahLoading label={t("保存情報を読み込んでいます…")}/>}</section> : provider && admissionUntil > clock ? <section aria-live="polite" className={styles.panel}>
+      <p>{t('登録の受付上限に達しました。登録先には送信していません。')}</p>
+      {cooldownNotice}
+      <p>{t('自動では送信しません。受付再開後に内容を確認して登録してください。')}</p>
+    </section> : provider && <form onSubmit={e => { e.preventDefault(); void run(true); }}>
       <section className={styles.panel}>
         {providers&&providers.length>1?<label>{t('登録するサービス')}<select value={selected} disabled={busy} onChange={e=>{setSelected(e.target.value);setExcluded([]);setSealId('');setSaveNext(true);setAgent(agentId||providers.find(p=>p.id===e.target.value)?.agentIds[0]||'');setValues({});}}>{providers.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>:null}
         {!agentId&&<label>{t('使うAgent')}<select value={agent} disabled={busy} onChange={e=>{setAgent(e.target.value);setValues({});}}>{provider.agentIds.map(id=><option key={id} value={id}>{id}</option>)}</select></label>}

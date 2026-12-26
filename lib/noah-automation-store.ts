@@ -1,3 +1,4 @@
+import type { NoahBrowserQuotaGuard } from './noah-browser-quota.ts';
 import { ownerRevisionJsonStore } from './owner-revision-json-store.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { workspaceDigest } from './noah-workspace.ts';
@@ -54,6 +55,11 @@ export function automationStore<T>(
       noahAutomation: { schema: 'noah-automation/1', kind, value },
     };
   }
+  function prepareCreate(owner: string, row: AutomationRecord<T>, cap: number, guard?: NoahBrowserQuotaGuard) {
+    return db.prepare(
+      `INSERT INTO work_jobs(id,user_id,payload,revision,updated_at) SELECT ?,?,?,?,? WHERE (SELECT COUNT(*) FROM work_jobs WHERE user_id=? AND json_extract(payload,'$.noahAutomation.kind')=? AND COALESCE(json_extract(payload,'$.noahAutomation.value.deleted'),0)=0)<?${guard?.clause ?? ''} ON CONFLICT(id) DO NOTHING`,
+    ).bind(row.id, owner, JSON.stringify(row), row.revision, row.updatedAt, owner, kind, cap, ...(guard?.bindings ?? []));
+  }
   return {
     get,
     record,
@@ -68,22 +74,9 @@ export function automationStore<T>(
         (r) => JSON.parse(r.payload) as AutomationRecord<T>,
       );
     },
+    prepareCreate,
     async create(owner: string, row: AutomationRecord<T>, cap: number) {
-      await db
-        .prepare(
-          "INSERT INTO work_jobs(id,user_id,payload,revision,updated_at) SELECT ?,?,?,?,? WHERE (SELECT COUNT(*) FROM work_jobs WHERE user_id=? AND json_extract(payload,'$.noahAutomation.kind')=? AND COALESCE(json_extract(payload,'$.noahAutomation.value.deleted'),0)=0)<? ON CONFLICT(id) DO NOTHING",
-        )
-        .bind(
-          row.id,
-          owner,
-          JSON.stringify(row),
-          row.revision,
-          row.updatedAt,
-          owner,
-          kind,
-          cap,
-        )
-        .run();
+      await prepareCreate(owner, row, cap).run();
       return get(owner, row.id);
     },
     async save(owner: string, row: AutomationRecord<T>, value: T) {

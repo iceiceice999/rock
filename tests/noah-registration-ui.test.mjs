@@ -17,7 +17,7 @@ function harness(fetcher, initial = [], profileOptions = {}) {
   const slots = [], effects = [], exports = {}, calls = [], storage = new Map(initial); let cursor = 0, tree;
   const timers = new Map(), listeners = new Map(); let timerId=0;
   const document = { hidden: false, addEventListener: (name, fn) => listeners.set(name, fn), removeEventListener: (name, fn) => { if(listeners.get(name)===fn) listeners.delete(name); } };
-  const jsx = (type, props) => ({ type, props });
+  const jsx = (type, props, key) => ({ type, props, key });
   runInNewContext(code, { exports, URLSearchParams, Error, Date:profileOptions.now?class extends Date{static now(){return profileOptions.now();}}:Date, crypto, Uint8Array, AbortController, AbortSignal, queueMicrotask, document,
     setTimeout: (fn, ms) => { const id=++timerId; timers.set(id,{fn,ms}); return id; }, clearTimeout: id => timers.delete(id),
     sessionStorage: { getItem: k => storage.get(k), setItem: (k,v) => storage.set(k,v), removeItem: k => storage.delete(k) },
@@ -48,7 +48,17 @@ function harness(fetcher, initial = [], profileOptions = {}) {
       throw Error(id);
     },
   });
-  const render = () => { cursor = 0; tree = exports.default({ agentId: 'agent' }); effects.splice(0).forEach(fn => fn()); };
+  let currentKey;
+  const render = () => {
+    cursor = 0;
+    const panel = exports.default({agentId: 'agent'});
+    if (currentKey !== panel.key) {
+      slots.splice(cursor).forEach(s => s.cleanup?.());
+      currentKey = panel.key;
+    }
+    tree = panel.type(panel.props);
+    effects.splice(0).forEach(fn => fn());
+  };
   const walk = value => Array.isArray(value) ? value.flatMap(walk) : value && typeof value === 'object' ? [value, ...walk(value.props?.children)] : [];
   const text = value => Array.isArray(value) ? value.map(text).join('') : value && typeof value === 'object' ? text(value.props?.children) : value == null || typeof value === 'boolean' ? '' : String(value);
   const button = label => { const n = walk(tree).find(n => n.type === 'button' && text(n).includes(label)); assert.ok(n, label); return n; };
@@ -92,7 +102,7 @@ void test('lost submission response offers status-only recovery and never resend
 });
 void test('restored browser capability only checks an existing job; an empty registry collects no information', async t => {
   const capability = {id:crypto.randomUUID(),key:'b'.repeat(64)};
-  const h = harness(async u => u.includes('?job=') ? Response.json({job:job('running')}) : Response.json({providers:[]}), [['noah-registration-work-v1',JSON.stringify(capability)]]); t.after(()=>h.close()); await h.flush();
+  const h = harness(async u => u.includes('?job=') ? Response.json({job:job('running')}) : Response.json({providers:[]}), [['noah-registration-work-v2',JSON.stringify(capability)]]); t.after(()=>h.close()); await h.flush();
   h.click('登録の状況を確認'); await h.flush(); assert.equal(h.calls.at(-1).options.headers['X-Noah-Registration-Key'],capability.key); assert.equal(h.calls.some(c=>c.options.method==='POST'),false);
   h.click('ブラウザの確認情報を消す'); await h.flush(); assert.equal(h.storage.size,0); assert.match(h.text(),/準備中/); assert.equal(h.nodes().filter(n=>n.type==='input').length,0);
 });
@@ -107,7 +117,7 @@ void test('editing before the consent button sends the latest values without an 
 void test('registration resumes status checks and checks again on return without resending any registration', async t => {
   const capability={id:crypto.randomUUID(),key:'c'.repeat(64)};
   let state='needs_user';
-  const h=harness(async u=>u.includes('?job=') ? Response.json({job:job(state)}) : config(), [['noah-registration-work-v1',JSON.stringify(capability)]]);
+  const h=harness(async u=>u.includes('?job=') ? Response.json({job:job(state)}) : config(), [['noah-registration-work-v2',JSON.stringify(capability)]]);
   t.after(()=>h.close()); await h.flush(); await h.tick();
   assert.match(h.text(), /本人による確認を待っています/);
   const before=h.calls.length;
@@ -120,7 +130,7 @@ void test('registration resumes status checks and checks again on return without
 void test('registration status polling stops after a bounded number of reads and clears on unmount', async t => {
   const capability={id:crypto.randomUUID(),key:'d'.repeat(64)};
   let reads=0;
-  const h=harness(async u=>u.includes('?job=') ? Response.json({job:job(++reads%2 ? 'running' : 'needs_user')}) : config(), [['noah-registration-work-v1',JSON.stringify(capability)]]);
+  const h=harness(async u=>u.includes('?job=') ? Response.json({job:job(++reads%2 ? 'running' : 'needs_user')}) : config(), [['noah-registration-work-v2',JSON.stringify(capability)]]);
   t.after(()=>h.close()); await h.flush();
   for(let i=0;i<20;i++) await h.tick();
   // Even when the state changes, automatic reads stay bounded.
@@ -149,13 +159,13 @@ void test('failed saving retains typed input and never starts registration',asyn
 void test('a confirmed failure returns to input without a dispatch or losing its receipt; unknown cannot retry',async t=>{
  const ticket={id:'00000000-0000-4000-8000-000000000099',key:'a'.repeat(64)};
  const respond=(url)=>Response.json(url.includes('?job=')?{job:{...job('failed'),id:ticket.id}}:{providers:[provider]});
- const h=harness(respond,[['noah-registration-work-v1',JSON.stringify(ticket)]]);t.after(()=>h.close());await h.flush();await h.tick();
+ const h=harness(respond,[['noah-registration-work-v2',JSON.stringify(ticket)]]);t.after(()=>h.close());await h.flush();await h.tick();
  h.click('もう一度');await h.flush();assert.ok(h.nodes().some(n=>n.type==='form'));assert.match(h.text(),/以前の登録/);
- assert.equal(JSON.parse(h.storage.get('noah-registration-work-v1-history'))[0].key,ticket.key);
+ assert.equal(JSON.parse(h.storage.get('noah-registration-work-v2-history'))[0].key,ticket.key);
  assert.equal(h.calls.some(c=>c.options?.method==='POST'),false);
  const restored=harness(respond,[...h.storage]);t.after(()=>restored.close());await restored.flush();restored.click('登録の状況を確認');await restored.flush();await restored.tick();
  assert.match(restored.text(),/登録を完了できませんでした/);assert.equal(restored.calls.some(c=>c.options?.method==='POST'),false);
- const unknown=harness(url=>Response.json(url.includes('?job=')?{job:job('unknown')}:{providers:[provider]}),[['noah-registration-work-v1',JSON.stringify(ticket)]]);t.after(()=>unknown.close());await unknown.flush();await unknown.tick();
+ const unknown=harness(url=>Response.json(url.includes('?job=')?{job:job('unknown')}:{providers:[provider]}),[['noah-registration-work-v2',JSON.stringify(ticket)]]);t.after(()=>unknown.close());await unknown.flush();await unknown.tick();
  assert.equal(unknown.nodes().some(n=>n.type==='button'&&n.props.onClick?.name==='retryFailed'),false);
 });
 
@@ -170,7 +180,7 @@ void test('uncertain or unreadable account never offers a second registration',a
 
 void test('rate limited receipt waits until its deadline and never automatically registers again',async t=>{
  let at=Date.now();const until=at+120000,ticket={id:'00000000-0000-4000-8000-000000000098',key:'a'.repeat(64)};
- const h=harness(url=>Response.json(url.includes('?job=')?{job:{...job('failed'),id:ticket.id,retryAt:until}}:{providers:[provider]}),[['noah-registration-work-v1',JSON.stringify(ticket)]],{now:()=>at});t.after(()=>h.close());
+ const h=harness(url=>Response.json(url.includes('?job=')?{job:{...job('failed'),id:ticket.id,retryAt:until}}:{providers:[provider]}),[['noah-registration-work-v2',JSON.stringify(ticket)]],{now:()=>at});t.after(()=>h.close());
  await h.flush();await h.tick();assert.match(h.text(),/受付再開の目安/);assert.equal(h.button('もう一度').props.disabled,true);
  h.button('もう一度').props.onClick();await h.flush();assert.equal(h.nodes().some(n=>n.type==='form'),false);
  at=until+1;await h.tick();assert.equal(h.button('もう一度').props.disabled,false);assert.equal(h.calls.some(c=>c.options?.method==='POST'),false);
@@ -395,4 +405,78 @@ void test('a number taken from the sealed box does not block registration, and n
   h.submit(); await h.flush();
   assert.equal(JSON.parse(h.calls.find(c => c.options.method === 'POST').options.body).profile.sealId, 'seal-1');
   assert.deepEqual([signed[1].sealId, signed[1].destination, structuredClone(signed[1].values)], ['seal-1', p.id, { [p.fields[0].key]: 'saved@example.com' }]);
+});
+
+void test('a matching pre-dispatch refusal stops polling, forgets secrets and requires fresh consent when the window returns', async t => {
+  let at=Date.now();
+  const h=harness(async (_url,options) => {
+    if (options.method !== 'POST') return config();
+    const { id } = JSON.parse(options.body);
+    return Response.json({ id, code:'registration_not_started', retryAfterSeconds:60 }, {status:429,headers:{'Retry-After':'60'}});
+  }, [], {now:()=>at});
+  t.after(()=>h.close());await h.flush();fill(h);h.submit();await h.flush();
+  assert.match(h.text(),/登録先には送信していません/);
+  assert.match(h.text(),/受付再開の目安/);
+  assert.equal(h.nodes().some(n=>n.type==='form'),false);
+  assert.equal(h.storage.has('noah-registration-work-v2'),false);
+  await h.visibility(true);await h.visibility(false);await h.tick();
+  assert.equal(h.calls.some(c=>c.url.includes('?job=')),false);
+  at+=60000; await h.visibility(false); await h.flush();
+  assert.equal(h.calls.filter(c=>c.options.method==='POST').length,1);
+  assert.equal(h.nodes().find(n=>n.props.name==='password').props.value,'');
+  assert.equal(h.button('同意して登録').props.disabled,true);
+});
+
+void test('an upstream 429 or a mismatched receipt preserves the original ticket and can only check status', async t => {
+  for (const data of [{}, {id:'other',code:'registration_not_started',retryAfterSeconds:60}]) {
+    const h=harness(async (url,opts) => opts.method==='POST' ? Response.json(data,{status:429,headers:{'Retry-After':'60'}}) : url.includes('?job=') ? Response.json({job:job('unknown')}) : config());
+    t.after(()=>h.close());await h.flush();fill(h);h.submit();await h.flush();
+    assert.equal(h.storage.has('noah-registration-work-v2'),true);
+    assert.equal(h.nodes().some(n=>n.type==='form'),false);
+    h.click('登録の状況を確認');await h.flush();
+    assert.equal(h.calls.at(-1).options.method,'GET');
+    assert.equal(h.calls.filter(c=>c.options.method==='POST').length,1);
+  }
+});
+
+void test('a slow registration stays with the initiating account and cannot lock the next owner', async t => {
+  let settle;
+  const h = harness(async (url, options) => {
+    if (options.method === 'POST') return new Promise(resolve => { settle = resolve; });
+    if (url.includes('?job=')) return Response.json({job:job('completed')});
+    return config();
+  }, [], {profile:reusableProfile({})});
+  t.after(() => h.close());
+  await h.flush(); fill(h); h.submit(); await h.flush();
+  const {id} = JSON.parse(h.calls.find(c=>c.options.method==='POST').options.body);
+  h.setProfile(reusableProfile({}, {ownerScope:'owner-b'}));
+  await h.flush(); await h.tick();
+  assert.equal(h.nodes().find(n=>n.props.name==='email').props.value,'');
+  fill(h);
+  assert.equal(h.button('同意して登録').props.disabled,false);
+  settle(Response.json({job:job('completed')}));
+  await h.flush(); await h.tick();
+  assert.equal(h.calls.some(c=>c.url.includes('?job=')),false);
+  assert.doesNotMatch(h.text(),/完了報告/);
+  h.setProfile(null); await h.flush(); await h.tick();
+  assert.equal(h.calls.some(c=>c.url.includes('?job=')),false);
+  h.setProfile(reusableProfile({})); await h.flush(); await h.tick();
+  assert.equal(h.calls.filter(c=>c.url.endsWith('?job='+id)).length,1);
+  assert.match(h.text(),/完了報告/);
+  assert.equal(h.calls.filter(c=>c.options.method==='POST').length,1);
+});
+
+void test('unbound pre-upgrade capabilities cannot be used after a sign-in or sign-out', async t => {
+  const ticket = { id: crypto.randomUUID(), key: 'e'.repeat(64) };
+  const saved = [['noah-registration-work-v1',JSON.stringify(ticket)], ['noah-registration-work-v1-history',JSON.stringify([ticket])]];
+  const h = harness(config, saved);
+  t.after(()=>h.close());
+  for (const profile of [null,reusableProfile({}),null]) {
+    h.setProfile(profile); await h.flush(); await h.tick();
+    assert.match(h.text(),/旧版の登録/);
+    assert.doesNotMatch(h.text(),new RegExp(ticket.id));
+    assert.ok(h.nodes().some(n=>n.type==='form'));
+    assert.equal(h.calls.some(c=>c.url.includes('?job=')||c.options.method==='POST'),false);
+  }
+  assert.deepEqual([...h.storage],saved);
 });

@@ -1,10 +1,10 @@
 import type { CloudOrders } from './eve-revenue-trade.ts';
 import { prioritize } from './eve-revenue-roles.ts';
-import { nextWork, checkProposals, describeWork } from './eve-next-work.ts';
+import { nextWork, checkProposals, describeWork, type EveWorkResult } from './eve-next-work.ts';
 import { screenPosting } from './sky-gig-desk.ts';
 import { readableVenue } from './noah-hands.ts';
 import type { RankBoard, PoolReport } from './eve-revenue-pool.ts';
-import { roles, revenueRules, inspectDraft } from './eve-revenue-rules.ts';
+import { roles, revenueRules, inspectDraft, DRAFT_BOUNDARY, DRAFT_CRITERIA, type RevenueRole } from './eve-revenue-rules.ts';
 import { engineeringInstructions } from './eve-agent-engineering.ts';
 import {
   noahGenomeFuse,
@@ -22,8 +22,12 @@ import {
   readCoconalaRequest,
 } from './noah-coconala-pages.ts';
 import type { StandingRuntime } from './noah-standing-engine.ts';
+import { NOAH_CLOUD_LIMITS } from './noah-cloud-contract.ts';
 
 const interval = 900000;
+const draftGoal = '登録したスキルで対応できる募集の試作を準備する';
+const encoder = new TextEncoder();
+const fits = (text: string) => encoder.encode(text).length <= NOAH_CLOUD_LIMITS.promptBytes;
 type Listing = {
   id: string;
   title: string;
@@ -40,6 +44,31 @@ type Trial = {
   candidate: Version;
   retry: boolean;
 };
+
+function draftWork(listing: Listing, role: RevenueRole) {
+  // The role, delivery and acceptance come from Eve, never from listing text.
+  return {
+    id: listing.id, description: listing.title.replace(/\s+/gu, ' ').trim(),
+    owner: role[2] + 'の提案担当', input: '募集の題名と公開本文',
+    output: role[3], acceptance: DRAFT_CRITERIA.join('／') + '。応募はしない。', conditions: [...DRAFT_CRITERIA],
+    reason: '登録スキル「' + role[2] + '」と募集中の仕事が一致',
+  };
+}
+
+function includePreviousDraft(prompt: string, previous: string) {
+  const whole = prompt + '\n前回の試作（資料） ' + JSON.stringify(previous) + '\nこの条件に関わらない箇所はそのまま残してください。';
+  if (fits(whole)) return whole;
+  const chars = Array.from(previous);
+  let shortest = 1, longest = chars.length - 1, result = prompt;
+  while (shortest <= longest) {
+    const count = Math.floor((shortest + longest) / 2);
+    const excerpt = prompt + '\n前回の試作の抜粋（資料） ' + JSON.stringify(chars.slice(0, count).join('')) +
+      '\n抜粋のうち修正条件に関わらない箇所を残してください。';
+    if (fits(excerpt)) { result = excerpt; shortest = count + 1; }
+    else longest = count - 1;
+  }
+  return result;
+}
 export type RevenueState = {
   owner: string;
   agentId: string;
@@ -183,6 +212,7 @@ export async function revenueTick(deps: RevenueDeps) {
   let listing: Listing | undefined,
     candidate: Version | undefined,
     retry = false;
+  let failedDraft: { criteria: string[]; previous: string | null } | undefined;
   if (s.pending) {
     const p = s.pending;
     if (p.revision !== profile.revision) return finish('登録情報の変更', 0);
@@ -221,6 +251,7 @@ export async function revenueTick(deps: RevenueDeps) {
     }
     if (s.planOnly) return finish('前の試作を確認してください', 0);
     retry = true;
+    failedDraft = { criteria: errors, previous: errors.includes(DRAFT_BOUNDARY) ? null : result };
     const version = p.candidate.version + 1;
     const previous = p.candidate.genome;
     candidate = {
@@ -293,19 +324,14 @@ export async function revenueTick(deps: RevenueDeps) {
     ([key]) => key === listing.role && skills.includes(key),
   );
   if (!role) return finish('対応外', 0);
-  // The role, delivery and acceptance come from Eve, never from listing text.
+  const original = draftWork(listing, role);
+  const results: EveWorkResult[] = failedDraft ? [{ goal: draftGoal, work: original,
+    state: 'rejected', missing: failedDraft.criteria }] : [];
   const batch = nextWork({
-    goal: '登録したスキルで対応できる募集の試作を準備する',
-    active: [], done: s.seen,
-    incoming: [{
-      id: listing.id, description: listing.title.replace(/\s+/gu, ' ').trim(),
-      owner: role[2] + 'の提案担当', input: '募集の題名と公開本文',
-      output: role[3], acceptance: '依頼文に沿う試作・検収方法・本人への確認事項をそろえる。応募はしない。',
-      reason: '登録スキル「' + role[2] + '」と募集中の仕事が一致',
-    }],
+    goal: draftGoal, active: [], done: s.seen, acceptance: original.conditions, results, incoming: [original],
   });
   if (!batch.candidates.length) return finish('次回待ち');
-  const [work] = checkProposals(batch, [{ id: listing.id }]);
+  const [work] = checkProposals(batch, [{ id: batch.candidates[0].id }]);
   if (s.planOnly) {
     if ((await deps.profile(s.owner))?.revision !== profile.revision) return finish('登録情報の変更', 0);
     s.seen.unshift(listing.id);
@@ -318,10 +344,13 @@ export async function revenueTick(deps: RevenueDeps) {
   const instructions = engineeringInstructions(
     revenueRules(role, candidate.feedback),
   );
-  const prompt =
+  const repair = failedDraft ? '\n修正する条件 ' + JSON.stringify(work.conditions) : '';
+  const basePrompt =
     instructions +
     '\n公開資料 ' +
-    JSON.stringify({ title: work.description, brief: listing.brief });
+    JSON.stringify({ title: work.description, brief: listing.brief }) + repair;
+  if (!fits(basePrompt)) return finish('前の試作を確認してください', 0);
+  const prompt = failedDraft?.previous ? includePreviousDraft(basePrompt, failedDraft.previous) : basePrompt;
   const runId = crypto.randomUUID();
   s.pending = {
     listing,

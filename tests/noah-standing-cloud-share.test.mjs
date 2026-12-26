@@ -186,8 +186,10 @@ void test('人数の上限: 超えた人は新しく始められず、返事に�
   assert.equal((await enable(AGENT)).status, 201, '12 人目');
   owner = OTHER;
   const refused = await enable(AGENT);
-  assert.deepEqual(refused, { status: 409, body: { error: FULL } });
-  assert.doesNotMatch(JSON.stringify(refused.body), /\d/u);
+  assert.deepEqual(refused, { status: 409, body: {
+    error: FULL, code: 'standing_capacity', accepted: false, retryAt: null, ownerScope: await ownerScopeFor(OTHER),
+  } });
+  assert.doesNotMatch(JSON.stringify(refused.body.error), /\d/u);
   assert.equal(f.count('noah_standing_agents', 'owner_id = ?', OTHER), 0);
   assert.doesNotMatch(JSON.stringify((await call()).body), /ownersOpen|maxOwners|seat|あと/u);
   f.sql.prepare("UPDATE noah_standing_agents SET state = 'paused', reason = 'stopped' WHERE owner_id = 'guest-0'").run();

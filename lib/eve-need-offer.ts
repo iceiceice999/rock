@@ -14,6 +14,7 @@ import type { NoahNeedEvent } from './noah-need-sources.ts';
 export type EveNeedBuildState = 'queued' | 'building' | 'trial' | 'offered' | 'accepted' | 'declined' | 'failed';
 export const EVE_NEED_BUILD_ACTIONS = ['accept', 'decline', 'solved'] as const;
 export type EveNeedBuildAction = (typeof EVE_NEED_BUILD_ACTIONS)[number];
+export const EVE_NEED_TYPE_TRIAL_TEXT = '例題に通った型で用意しました。自分用 Agent の画面から試運転できます。';
 /** 作れなかった理由。表には、この鍵だけを書く。 */
 export const EVE_NEED_FAIL_TEXT = Object.freeze({
   missing: '頼みの文が見つからないので、作れませんでした。明日もう一度頼めます。',
@@ -32,6 +33,7 @@ export type EveNeedBuildView = {
   /** 画面に出す 1 文。 */
   text: string;
   agentId: string | null;
+  needsTrial?: true;
   solved: boolean;
   createdAt: number;
   signature: string[];
@@ -51,9 +53,9 @@ export function eveNeedBuildText(row: { state: EveNeedBuildState; people: number
   switch (row.state) {
     case 'queued':
       if (row.reason === 'renew') return '頼みの文の保存期限が過ぎました。続けるには、もう一度頼みの文を送ってください。';
-      return row.tomorrow ? '明日の順番です。' : '順番を待っています。';
+      return row.tomorrow ? '次の受付枠を待っています。' : '順番を待っています。';
     case 'building': return 'Eve が作っています。';
-    case 'trial': return row.tomorrow ? '続きは明日の順番です。' : '作った物を、試しています。';
+    case 'trial': return row.tomorrow ? '次の試行枠を待っています。' : '作った物を、試しています。';
     case 'offered': return eveNeedOffer(row.people >= EVE_SHARED_BUILD_MIN_PEOPLE
       ? { action: 'build-shared', kind: 'gap', key: '', people: row.people, signature: [], weight: 0 }
       : { action: 'trial-personal', kind: 'gap', key: '', person: '', brief: '', weight: 0 }, name);
@@ -65,7 +67,7 @@ export function eveNeedBuildText(row: { state: EveNeedBuildState; people: number
 
 /** 画面に出す 1 文。慎重な負は、Agent の名前（困り方と分野から付く）を出さない。 */
 export function eveNeedBuildLine(build: Pick<EveNeedBuildView, 'state' | 'text' | 'solved' | 'sensitive'>): string {
-  if (!build.sensitive) return build.text;
+  if (!build.sensitive || build.text === EVE_NEED_TYPE_TRIAL_TEXT) return build.text;
   if (build.state === 'offered') return '頼まれた物を、試しに作っておきました。使う？';
   if (build.state === 'accepted') return build.solved ? '困りごとが消えました。' : '頼まれた物を使っています。困りごとは消えましたか？';
   return build.text;

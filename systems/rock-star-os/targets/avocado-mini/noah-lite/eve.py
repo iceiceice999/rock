@@ -25,6 +25,11 @@ ROOT = Path.home() / "Documents" / "Eve-Cardputer"
 MODEL = ROOT / "ggml-base.bin"
 
 
+class TooLong(last_result.Refused):
+    def __init__(self):
+        super().__init__("短く話し直してください。")
+
+
 def transcribe(pcm):
     if not 16000 <= len(pcm) <= 320000:
         raise ValueError("Audio duration")
@@ -36,7 +41,9 @@ def transcribe(pcm):
         subprocess.run(["whisper-cli", "-m", str(MODEL), "-l", "ja", "-nt", "-otxt",
                         "-f", str(path)], capture_output=True, timeout=55, check=True)
         text = " ".join(Path(str(path)+".txt").read_text().split())
-        if not text or len(text) > 48 or not text.isprintable():
+        if len(text) > 48:
+            raise TooLong()
+        if not text or not text.isprintable():
             raise ValueError("Repeat with a short request")
         return text
 
@@ -181,20 +188,18 @@ def session(port, pool, server=None, assistant=None, api_port=None, household=No
                     tell(port, "エージェントを作りました。" if isinstance(spoken, Created) else spoken)
                     if lost:
                         tell(port, HISTORY_LOST)
-                elif household:
-                    pending, who = task.result()
-                    utterance = str(uuid.uuid4())
-                    if assistant:
-                        pending = assistant.confirm(pending)
-                        expires = time.monotonic() + 60
-                    port.write(("EVE ASK "+household.line(who, pending)+"\n").encode())
                 else:
-                    pending = task.result()
-                    utterance = str(uuid.uuid4())
+                    request, who = task.result() if household else (task.result(), None)
                     if assistant:
-                        pending = assistant.confirm(pending)
+                        request = assistant.confirm(request)
                         expires = time.monotonic() + 60
-                    port.write(("EVE ASK "+pending+"\n").encode())
+                    prompt = household.line(who, request) if household else request
+                    # The device has a 160-byte buffer including the final NUL.
+                    if not prompt or len(prompt.encode()) >= 160:
+                        raise TooLong()
+                    port.write(("EVE ASK "+prompt+"\n").encode())
+                    pending = request
+                    utterance = str(uuid.uuid4())
             except steps.Stopped:
                 print("Stopped by the owner", flush=True)
                 pending = who = None
@@ -208,6 +213,8 @@ def session(port, pool, server=None, assistant=None, api_port=None, household=No
                 if isinstance(exc, subprocess.CalledProcessError) and exc.stderr:
                     print(str(exc.stderr)[-350:], flush=True)
                 pending = who = None
+                if isinstance(exc, TooLong):
+                    port.write(b"EVE SHORT\n")  # Older firmware falls back to FAIL.
                 port.write(b"EVE FAIL\n")
                 if isinstance(exc, last_result.Refused):
                     print(str(exc), flush=True)

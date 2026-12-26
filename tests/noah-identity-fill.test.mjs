@@ -454,7 +454,12 @@ function registration({ fields, identityFill }) {
       throw Error(`登録の画面が、知らない部品 ${id} を読んだ`);
     },
   });
-  const render = () => { cursor = 0; tree = exports.default({ agentId: 'agent', identityFill }); effects.splice(0).forEach((fn) => fn()); };
+  const render = () => {
+    cursor = 0;
+    const panel = exports.default({ agentId: 'agent', identityFill });
+    tree = panel.type(panel.props);
+    effects.splice(0).forEach((fn) => fn());
+  };
   const walk = (value) => (Array.isArray(value) ? value.flatMap(walk) : value && typeof value === 'object' ? [value, ...walk(value.props?.children)] : []);
   render();
   return {
