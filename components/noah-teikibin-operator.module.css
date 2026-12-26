@@ -165,6 +165,11 @@ button:disabled {
   font-size: 0.8rem;
   color: var(--os-muted, #71717a);
 }
+/* 送る予定の一覧の開け閉め。 */
+.send summary {
+  padding: 11px 0;
+  cursor: pointer;
+}
 /* 送る人の表と、戻ってきた振込。スマホ幅でも、番号・額・印の欄が 1 画面に入るように、入力欄を縮める。押す所は 44px。 */
 .send {
   display: grid;
