@@ -139,10 +139,12 @@ export default function NoahAkiraOperator() {
         setNotice(refused?.error ?? '表を受け取れませんでした。');
         return;
       }
+      // 試験用の帳簿の表は、入口が file の名前を付けて返す。帳簿の種類をまだ読めていない時も、その名前を使う。
+      const named = /filename="([A-Za-z0-9.-]+)"/u.exec(response.headers.get('Content-Disposition') ?? '')?.[1];
       const url = URL.createObjectURL(await response.blob());
       const anchor = document.createElement('a');
       anchor.href = url;
-      anchor.download = `akira-bank-${realm === 'test' ? 'TEST-ONLY-' : ''}${month}.csv`;
+      anchor.download = named ?? `akira-bank-${realm === 'test' ? 'TEST-ONLY-' : ''}${month}.csv`;
       anchor.click();
       URL.revokeObjectURL(url);
     } catch {

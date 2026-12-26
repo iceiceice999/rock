@@ -271,6 +271,23 @@ void test('the operator screen says when the ledger is a test one, and the credi
   }
 });
 
+void test('the bank table keeps the file name the ledger gave it, even before the screen knows which ledger it is', async () => {
+  for (const [headers, realm, name] of [
+    [{ 'Content-Disposition': 'attachment; filename="akira-bank-TEST-ONLY-2026-12.csv"' }, undefined, /^akira-bank-TEST-ONLY-2026-12\.csv$/u],
+    [{}, 'live', /^akira-bank-\d{4}-\d{2}\.csv$/u],
+  ]) {
+    const saved = [];
+    const desk = screen({ modules, document: { createElement: () => { const anchor = { click: () => saved.push(anchor.download) }; return anchor; } },
+      fetch: async ({ url }) => (url.includes('export=') ? { headers, body: 'payout_id' } : { body: { audit: {}, realm, statements: [], ownerScope: 'scope-a' } }) });
+    const ui = desk.mount('components/noah-akira-operator.tsx', {});
+    await ui.flush();
+    await ui.click('銀行振込の CSV');
+    await ui.flush();
+    assert.equal(saved.length, 1);
+    assert.match(saved[0], name);
+  }
+});
+
 void test('the operator refund draft says the paired support line goes back too, before anything is sent', async () => {
   const desk = screen({ modules, fetch: async () => ({ body: { audit: {}, statements: [], ownerScope: 'scope-a' } }) });
   const ui = desk.mount('components/noah-akira-operator.tsx', {});
