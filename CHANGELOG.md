@@ -1,4 +1,5 @@
 ## 2026-12-26
+- 巡回「Eve model selection and AMC patrol」の 12/26 05:41Z の失敗を調べた。小さいモデルの答えが、出力の上限（32 トークン）で切れ、その回の点検を保留にして「やり直し」と記録した物。直近 100 回で失敗は 2 回だけで、前の 1 回は次の回で通っている。コードは変えていない（run 51904425406）。
 - 見張り「Noah availability keep-alive」: 12-17 の夜から落ち続けた原因は、Hugging Face の tree API が `securityFileStatus` を返さなくなった事。安全の門は変えず、結果が無いだけの時は「検査の結果待ち」と理由を分け（`toolkits/spider-guard/huggingface-scan.mjs`）、見張りは失敗と分けて警告にする（`scripts/noah-prod-keepalive.mjs`）。Agent の一覧は「直近の確認で失敗・再確認中」と出す（`components/noah-verified-agents.tsx`）。本番では、公開の後に確かめる（枝 `claude/fix-red-20261226-keepalive`）。
 - native の試験 `test_game_sdk_examples` が、たまに時間切れで落ちる原因は、共有の検査機でディスクの待ちが伸び、クライアントの締切（全体で 1 秒）を答えが越える事。答えが遅れた時だけ、製品の約束どおり、同じ鍵で照合し直す形にした。ほかの失敗は、すぐ落ちる。締切と期待は変えていない。試験を 2 つ足した（`systems/rock-star-os/tests/test_game_sdk_examples.py`。枝 `claude/fix-red-20261226-flaky`）。
 - 続けて任せる・稼ぐ Agent の小さい直しの 2 回目: 「稼ぐ」の出来事は、知らせを書けた時だけ消す（DB が 1 回失敗しても、黙って消えない）。混雑のやり直しで後ろに回った人にも、1 回の合図で 1 つの番を残す。「また始める」の後に様子を読めない時は、開き直すと分かる 1 行を出す（`lib/noah-standing-engine.ts`・`lib/noah-standing-store.ts`・`components/eve-earn-plan.tsx`）。設定 `NOAH_STANDING`・`EVE_EARN_PHRASE` は閉じたまま（[PR #456](https://github.com/iceiceice999/rock/pull/456)）。
