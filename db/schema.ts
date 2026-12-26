@@ -5430,6 +5430,35 @@ export const noahTeikibinSentReturns = sqliteTable('noah_teikibin_sent_returns',
   check('noah_teikibin_sent_returns_at', sql`typeof(${t.returnedAt}) = 'integer' AND ${t.returnedAt} > 0`),
 ]);
 
+// 定期便を銀行で送る前に置く「送る予定」と、その終わり。DDL は drizzle/0145_noah_teikibin_send_claims.sql（足すだけ。行は変えられず、消せない）。
+export const noahTeikibinSendClaims = sqliteTable('noah_teikibin_send_claims', {
+  id: text('id').primaryKey().notNull(),
+  month: text('month').notNull(),
+  personId: text('person_id').notNull(),
+  attempt: integer('attempt').notNull(),
+  claimedBy: text('claimed_by').notNull(),
+  claimedAt: integer('claimed_at').notNull(),
+}, t => [
+  foreignKey({ columns: [t.month, t.personId], foreignColumns: [noahTeikibinLines.month, noahTeikibinLines.personId] }),
+  uniqueIndex('noah_teikibin_send_claims_attempt').on(t.month, t.personId, t.attempt),
+  check('noah_teikibin_send_claims_id', sql`length(${t.id}) BETWEEN 1 AND 64`),
+  check('noah_teikibin_send_claims_month', sql`${t.month} GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]'`),
+  check('noah_teikibin_send_claims_attempt_range', sql`typeof(${t.attempt}) = 'integer' AND ${t.attempt} BETWEEN 1 AND 1000`),
+  check('noah_teikibin_send_claims_by', sql`length(${t.claimedBy}) BETWEEN 1 AND 256`),
+  check('noah_teikibin_send_claims_at', sql`typeof(${t.claimedAt}) = 'integer' AND ${t.claimedAt} > 0`),
+]);
+
+export const noahTeikibinSendClaimEnds = sqliteTable('noah_teikibin_send_claim_ends', {
+  claimId: text('claim_id').primaryKey().notNull().references(() => noahTeikibinSendClaims.id),
+  endedBy: text('ended_by').notNull(),
+  endedAt: integer('ended_at').notNull(),
+  reason: text('reason').notNull(),
+}, t => [
+  check('noah_teikibin_send_claim_ends_by', sql`length(${t.endedBy}) BETWEEN 1 AND 256`),
+  check('noah_teikibin_send_claim_ends_at', sql`typeof(${t.endedAt}) = 'integer' AND ${t.endedAt} > 0`),
+  check('noah_teikibin_send_claim_ends_reason', sql`${t.reason} IN ('marked', 'released')`),
+]);
+
 export const noahRewardLensSets = sqliteTable('noah_reward_lens_sets', {
   id: text('id').primaryKey().notNull(),
   ownerId: text('owner_id').notNull(),

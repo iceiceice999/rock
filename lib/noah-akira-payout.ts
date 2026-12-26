@@ -7,7 +7,7 @@
  * - 率・額の数字は、この file に書かない。全部 rules から読む。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
-import {
+import { AKIRA_TEST_CSV,
   akiraAccounts, akiraAllocate, akiraMonth, akiraMonthOf, akiraPayoutFailedMoves, akiraPayoutHoldMoves, akiraPayoutPaidMoves,
   akiraPayoutPlan, akiraMonthStart,
 } from './noah-akira.ts';
@@ -461,14 +461,17 @@ export function createNoahAkiraPayout(store: NoahAkiraStore, deps: {
     };
   }
 
-  /** 銀行振込の、まだ振り込んでいない行の CSV。口座の番号は出さない（持っていない）。振り込むための表なので、寄港日にだけ出す。 */
+  /**
+   * 銀行振込の、まだ振り込んでいない行の CSV。口座の番号は出さない（持っていない）。振り込むための表なので、寄港日にだけ出す。
+   * 試験用の帳簿の表は、見出しと全部の行の先頭に「試験用。振り込まない」を付ける（同じ人が、本物の定期便の CSV にも出るため）。本物の帳簿の表は変えない。設定（NOAH_AKIRA）が閉じている間も、中身は前のまま（file の名前と運営の画面には、試験用と出る）。
+   */
   async function exportCsv(monthInput: unknown) {
     const month = akiraMonth(monthInput);
     // 設定が閉じていて、種か表がまだ無い環境では、今までどおり出す（閉じている間は、払い出しの行を作れない）。
     if (store.settingOpen || (await store.portDay.state()) === 'ready') await needPortDay('振込の表は、寄港日に出します。');
     const rows = await all<AkiraPayoutRow>("SELECT * FROM noah_akira_payouts WHERE realm=? AND month=? AND rail='bank_manual' AND state='pending' ORDER BY id", realm, month);
     const lines = ['payout_id,owner_ref,net_minor', ...rows.map(row => `${row.id},${row.owner_id.slice(0, 12).replace(/[",\r\n]/gu, '_')},${row.net_minor}`)];
-    return `${lines.join('\n')}\n`;
+    return `${(realm === 'live' || !store.settingOpen ? lines : lines.map((line, index) => `${index ? AKIRA_TEST_CSV : 'test_only'},${line}`)).join('\n')}\n`;
   }
 
   /** 決済会社の記録と、帳簿を比べる（J12）。読むだけ。1 回に 200 件まで。 */
