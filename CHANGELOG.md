@@ -1,6 +1,7 @@
 ## 2026-12-27
 - 定期便: 銀行で送る前に「送る予定」を置く 2 段の形を足した。予定がある人は、受け取り残高への取り込みと、別の運営の表に入らないので、銀行と残高の 2 重・2 人の運営の 2 重が起きない（`lib/noah-teikibin-store.ts`・`lib/noah-akira-lines.ts`・`components/noah-teikibin-send.tsx`、[spec-124](docs/noah/spec-124-teikibin-ledger.md) の 4.10 章と R27〜R29）。migration `0145_noah_teikibin_send_claims`（足すだけ。本番には未適用）。設定 `NOAH_TEIKIBIN`・`NOAH_AKIRA` は閉じたまま（PR #____）。
 - 定期便の取り込みの直し: 試験用の帳簿の取り込みが、本物の定期便の行を振込済みにしない。試験用の銀行振込の CSV は、file の名前と全部の行に「試験用。振り込まない」と出し、運営の画面にも「試験用の帳簿」と出す。取り込み済みの人が多い月でも、残りの人まで進み、途中で銀行の印か保留が入った人は、その人だけを飛ばす（`lib/noah-akira-lines.ts`・`lib/noah-akira-payout.ts`・`components/noah-akira-operator.tsx`。PR #____）。
+- mii の端末の Eve（`noah-lite`）: 「10回で止めました」の文が次の別の答えの画面にも出る誤りと、`history.jsonl` を書けない時に読み上げが消える誤りを直した（`eve.py`。書けない時は、声で伝える。画面には、ほかに出す文が無い時だけ。画像の時は声だけ）。作業票 301 の「Mac が無い時の道」は、送る前の依頼 1 件を `mii_cloud` の中に残す場所（`src/inbox_store.h`）と、受け口へ同じ番号で送り・聞き直す部品（`src/intake.h`）まで。本体の画面・Wi-Fi・声を文にする所・端末の鍵にはつないでいない。実機は未確認（PR #461）。
 
 ## 2026-12-26
 - Noah の接続と Eve の継続を同時利用・途中失敗で検査し、先例を照合する道具と設計を追加（[作業票 406](codex/tasks/406-noah-eve-precedents.md)、[PR #457](https://github.com/iceiceice999/rock/pull/457)。本番未検証）。

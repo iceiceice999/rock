@@ -41,6 +41,26 @@ def transcribe(pcm):
         return text
 
 
+HISTORY_LOST = "依頼の履歴は残せませんでした。"
+
+
+def tell(port, text):
+    try:
+        speak(port, text)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        print("Speech unavailable, result retained", flush=True)
+
+
+def recorded(household, slot, request):
+    """The result is already saved. A history that cannot be written is reported, not raised."""
+    try:
+        household.spaces.remember(slot, request)
+        return True
+    except OSError as error:
+        print("Request history not kept:", type(error).__name__, flush=True)
+        return False
+
+
 class Created(str):
     """The device message for a saved agent, told apart by type and not by its words."""
 
@@ -136,6 +156,7 @@ def session(port, pool, server=None, assistant=None, api_port=None, household=No
                 if pending:
                     result, spoken = task.result()
                     slot = household.spaces.key(who) if household else None
+                    lost = bool(household) and not recorded(household, slot, pending)
                     if isinstance(result, Path):
                         if result.name == "preview.png":
                             previous = ""
@@ -143,20 +164,23 @@ def session(port, pool, server=None, assistant=None, api_port=None, household=No
                                 household.spaces.keep(slot, "")
                         send_image(port, result)
                     else:
+                        left = None
+                        if isinstance(result, dict):
+                            # Said once, about this result. The next answer must not show it again.
+                            left = result.get("left")
+                            result = {key: value for key, value in result.items() if key != "left"}
                         if household:
                             household.spaces.keep(slot, result)
                         else:
                             previous = result
-                        left = result.get("left") if isinstance(result, dict) else None
                         shown = spoken if isinstance(spoken, Created) else left
+                        if lost and not shown:
+                            shown = "Mac に保存しました。" + HISTORY_LOST
                         port.write(("EVE SAVED "+shown+"\n").encode() if shown else b"EVE SAVED\n")
-                    if household:
-                        household.spaces.remember(slot, pending)
                     pending = who = None
-                    try:
-                        speak(port, "エージェントを作りました。" if isinstance(spoken, Created) else spoken)
-                    except (OSError, ValueError, subprocess.SubprocessError):
-                        print("Speech unavailable, result retained", flush=True)
+                    tell(port, "エージェントを作りました。" if isinstance(spoken, Created) else spoken)
+                    if lost:
+                        tell(port, HISTORY_LOST)
                 elif household:
                     pending, who = task.result()
                     utterance = str(uuid.uuid4())
