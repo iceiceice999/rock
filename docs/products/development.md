@@ -6,6 +6,8 @@
 
 ## 新しい記録（上が新しい）
 
+- 2026-12-26　発言、訂正、反対根拠を端末で突合する[審議の手順](../services/statement-precedents.md)を追加。原文の無い記録は全文照合済みに数えない。（作業票 406。本番未検証）
+
 新しい記録は、この見出しのすぐ下に `- YYYY-MM-DD 内容（task 番号・PR）` の形で足します。
 
 - 2026-12-11 作業の最初に、リポジトリの地図を使うようにした。`node scripts/map.mjs` で役割の一覧、`node scripts/map.mjs noah teikibin` のように役割と話題を渡すと、そのファイルだけが行数と 1 行の説明つきで出る。大きいファイルは `node scripts/map.mjs outline <file>` で行範囲を見て、その範囲だけ読む。場所が分からない時は `node scripts/map.mjs where <語>`。仕組みは [09-repo-layout.md](../structure/09-repo-layout.md)（[PR #256](https://github.com/iceiceice999/rock/pull/256)、task 09）。

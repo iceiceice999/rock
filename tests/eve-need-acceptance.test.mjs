@@ -36,7 +36,7 @@ async function panel(state, { reply = () => ({ builder: false }), ownerScope = '
   let held = state;
   const view = screen({
     navigator: { onLine: !offline },
-    fetch: async (request) => ({ body: reply(request) }),
+    fetch: async (request) => ({ body: { ownerScope, ...reply(request) } }),
     modules: {
       '@/lib/noah-need-store': {
         ...needStore, noahNeedClock: () => NOW, noahNeedTimezoneOffset: () => TZ,
@@ -52,6 +52,46 @@ async function panel(state, { reply = () => ({ builder: false }), ownerScope = '
 }
 const headings = (page) => page.nodes().filter((node) => node.type === 'h3').map((node) => page.text(node));
 const posts = (calls) => calls.filter((call) => call.method !== 'GET');
+
+void test('Eveに頼んだ事の続きを同じ本人の一覧に追加し、別人の返事は出さない', async () => {
+  const build = index => ({ id: `build-${index}`, text: `試運転記録 ${index}`, state: 'offered', agentId: null, solved: false,
+    createdAt: NOW, signature: [], coarse: null, sensitive: false });
+  const nextBuild = 'opaque-v1+20/last';
+  let wrongOwner = false;
+  const reply = ({ url }) => {
+    const after = new URL(url, 'https://avoado.si').searchParams.get('after');
+    if (!after) return { builder: true, builds: Array.from({ length: 20 }, (_, index) => build(index + 1)), nextBuild };
+    assert.equal(after, nextBuild);
+    return { ...(wrongOwner ? { ownerScope: 'someone-else' } : {}), builder: true, builds: [build(20), build(21)] };
+  };
+  const { page, calls } = await panel(opened([]), { reply });
+  assert.equal(page.find('button', '使う').length, 20);
+  await page.click('続きを読む');
+  assert.equal(page.find('button', '使う').length, 21);
+  assert.equal(page.find('button', '続きを読む').length, 0);
+  assert.equal(calls.every(call => call.method === 'GET' && call.headers['X-Rock-Owner-Scope'] === 'me'), true);
+
+  wrongOwner = true;
+  const later = await panel(opened([]), { reply });
+  await later.page.click('続きを読む');
+  assert.equal(later.page.find('button', '使う').length, 0);
+  assert.equal(later.page.find('button', '続きを読む').length, 0);
+
+  const thirdCursor = 'opaque-v1+40/last';
+  const ranged = (start, count) => Array.from({ length: count }, (_, index) => build(start + index));
+  const history = await panel(opened([]), { reply: ({ url }) => {
+    const after = new URL(url, 'https://avoado.si').searchParams.get('after');
+    if (!after) return { builder: true, builds: ranged(1, 20), nextBuild };
+    if (after === nextBuild) return { builder: true, builds: [build(20), ...ranged(21, 20)], nextBuild: thirdCursor };
+    assert.equal(after, thirdCursor);
+    return { builder: true, builds: [build(1), build(41)] };
+  } });
+  await history.page.click('続きを読む');
+  assert.equal(history.page.find('button', '使う').length, 40);
+  await history.page.click('続きを読む');
+  assert.equal(history.page.find('button', '使う').length, 41);
+  assert.equal(history.page.find('button', '続きを読む').length, 0);
+});
 
 void test('作る処理が閉じている間: 頼んだ後の文と、Eve の相談画面へ行くボタンが出て、直した 1 文だけが渡る（R-02）', async () => {
   const { page, calls, storage } = await panel(opened([told(MENU)]), { reply: (request) => request.method === 'POST' ? { recorded: true } : { builder: false } });

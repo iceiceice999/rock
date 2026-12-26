@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createEveNeedRequestsApi, createEveNeedRequestStore, EVE_NEED_REQUEST_KEY, eveNeedPerson, eveNeedRequestFile } from '../lib/eve-need-requests.ts';
+import { sha256Hex } from '../lib/noah-connect-requirements.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from '../lib/owner-intent.ts';
 
 class Bucket {
@@ -140,7 +141,7 @@ void test('ほかの人の頼みは見えず、返事に owner と person が無
   assert.deepEqual(briefs(body.requests), ['アリスの頼み']);
   for (const secret of [alice, bob, 'ボブの頼み', '混ざった頼み', '"person"', '"owner"', '"alice"']) assert.equal(text.includes(secret), false);
   const keyed = await createEveNeedRequestStore(bucket, () => NOW).keyed('alice');
-  assert.deepEqual([...keyed.values()].map((request) => request.brief), ['アリスの頼み']);
+  assert.deepEqual(new Set(Array.from(keyed.values(), (request) => request.brief)), new Set(['アリスの頼み']));
 });
 
 void test('record が返す鍵で、keyed から同じ頼みを引ける', async () => {
@@ -188,4 +189,61 @@ void test('列に入らなかった頼みの返事にだけ、tomorrow が付く
     const body = await response.json();
     assert.deepEqual([response.status, body.recorded, body.builder, body.tomorrow], [200, true, true, queued ? undefined : true]);
   }
+});
+
+void test('旧版→新版→旧版の書き込みで、新版の本文と新旧の参照を保持する', async () => {
+  const bucket = new KeyedBucket(), person = await eveNeedPerson('alice'), file = eveNeedRequestFile(person);
+  const store = createEveNeedRequestStore(bucket, () => NOW);
+  const schema = 'eve-need-requests/1';
+  const old = { ...ask('新版の前に届いた頼み'), person, at: NOW - 60_000 };
+  bucket.seed(file, JSON.stringify({ schema, requests: [old] }));
+  const modern = await store.record('alice', { ...ask('新版から届いた頼み'), missing: ['gather'] });
+  assert.ok(modern);
+  // 旧版は、知らない欄のある行を読み飛ばし、残りと新しい行でファイルを書き直す。
+  const fields = new Set(['person', 'at', 'brief', 'sensitive', 'signature', 'frame', 'missing']);
+  const seenByOld = stored(bucket, file).filter(item => Object.keys(item).every(key => fields.has(key)));
+  const last = { ...ask('旧版へ戻して届いた頼み'), person, at: NOW };
+  bucket.seed(file, JSON.stringify({ schema, requests: [last, ...seenByOld] }));
+  const legacyKey = request => sha256Hex([request.person, request.signature.join(','), request.brief, Math.floor(request.at / 86_400_000)].join('\u0000'));
+  const keyed = await store.keyed('alice');
+  assert.deepEqual(keyed.get(modern.key), modern.request);
+  assert.deepEqual(keyed.get(await legacyKey(old)), old);
+  assert.deepEqual(keyed.get(await legacyKey(last)), last);
+  assert.equal((await store.requestsFor('alice')).length, 3);
+});
+
+void test('同じ旧参照を持つ複数の条件から、どちらかの本文を勝手に選ばない', async () => {
+  const bucket = new KeyedBucket(), person = await eveNeedPerson('alice'), store = createEveNeedRequestStore(bucket, () => NOW);
+  const body = ask('同じ頼み');
+  const first = await store.record('alice', body);
+  const second = await store.record('alice', { ...body, sensitive: true });
+  assert.ok(first && second);
+  const oldKey = await sha256Hex([person, body.signature[0], body.brief, Math.floor(NOW / 86_400_000)].join('\u0000'));
+  const keyed = await store.keyed('alice');
+  assert.equal(keyed.has(oldKey), false);
+  assert.equal(keyed.get(first.key).sensitive, false);
+  assert.equal(keyed.get(second.key).sensitive, true);
+});
+
+void test('保存先の破損を空の一覧と扱わない。POST は読めない保存先を書き換えない', async () => {
+  const bucket = new KeyedBucket(), person = await eveNeedPerson('alice'), file = eveNeedRequestFile(person);
+  for (const damaged of ['', '{', '{"schema":"other","requests":[]}', '{"schema":"eve-need-requests/1","requests":[null]}']) {
+    bucket.seed(file, damaged);
+    const before = bucket.objects.get(file);
+    const write = await req(bucket, 'POST', ask('新しい頼み'));
+    assert.equal(write.status, 503);
+    assert.equal(bucket.objects.get(file), before);
+    assert.equal((await req(bucket, 'GET')).status, 503);
+  }
+});
+
+void test('共有の旧ファイル全体が読めなくても、個人の保存先は読めて書ける。共有ファイルは保つ', async () => {
+  const bucket = new KeyedBucket();
+  bucket.seed(EVE_NEED_REQUEST_KEY, '{"schema":"eve-need-requests/1"');
+  const old = bucket.objects.get(EVE_NEED_REQUEST_KEY);
+  assert.equal((await req(bucket, 'POST', ask('本人の新しい頼み'))).status, 200);
+  const read = await req(bucket, 'GET');
+  assert.equal(read.status, 200);
+  assert.deepEqual(briefs((await read.json()).requests), ['本人の新しい頼み']);
+  assert.equal(bucket.objects.get(EVE_NEED_REQUEST_KEY), old);
 });

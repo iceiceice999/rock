@@ -38,3 +38,60 @@ void test('every cookie-backed identity is isolated from the shared anonymous fi
     null,
   ]);
 });
+
+void test('1000 cold anonymous reads share one request, and 1000 cookie reads stay private', async () => {
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  const cookies = [];
+  const api = async request => {
+    const cookie = request.headers.get('cookie');
+    cookies.push(cookie);
+    await held;
+    return Response.json(pageFor(cookie));
+  };
+  const deps = { api, now: () => 1 };
+  const read = cookie => noahHomeFirstPage({ cookie, url: 'https://noah.test/noah' }, deps);
+  const anonymous = Array.from({ length: 1000 }, () => read(null));
+  const owners = Array.from({ length: 1000 }, (_, i) => read('account=' + i));
+  release();
+  assert.ok((await Promise.all(anonymous)).every(page => page?.page.ownerScope === null));
+  assert.ok((await Promise.all(owners)).every((page, i) => page?.page.ownerScope === 'account=' + i));
+  assert.equal(cookies.filter(cookie => cookie === null).length, 1);
+  assert.equal(cookies.length, 1001);
+  assert.equal((await read(null))?.page.ownerScope, null);
+  assert.equal(cookies.length, 1001);
+});
+
+void test('anonymous errors or owner-scoped pages are never reused', async () => {
+  let calls = 0;
+  const api = async () => {
+    calls++;
+    if (calls === 1) throw Error('unavailable');
+    return Response.json(pageFor(calls === 2 ? 'unexpected-owner' : null));
+  };
+  const input = { cookie: null, url: 'https://noah.test/noah' };
+  const read = () => noahHomeFirstPage(input, { api });
+  assert.deepEqual(await Promise.all([read(), read()]), [null, null]);
+  assert.equal(calls, 1);
+  assert.equal(await read(), null);
+  assert.equal((await read())?.page.ownerScope, null);
+  assert.equal((await read())?.page.ownerScope, null);
+  assert.equal(calls, 3);
+  assert.equal(await noahHomeFirstPage(input, { api: async () => new Response(null, { status: 503 }) }), null);
+});
+
+void test('a timed-out anonymous response body does not stay in front of the next read', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let calls = 0;
+  const api = async () => {
+    if (++calls === 1) return new Response(new ReadableStream());
+    return Response.json(pageFor(null));
+  };
+  const read = () => noahHomeFirstPage({ cookie: null, url: 'https://noah.test/noah' }, { api });
+  const first = read();
+  const joined = read();
+  t.mock.timers.tick(1_200);
+  assert.deepEqual(await Promise.all([first, joined]), [null, null]);
+  assert.equal((await read())?.page.ownerScope, null);
+  assert.equal(calls, 2);
+});

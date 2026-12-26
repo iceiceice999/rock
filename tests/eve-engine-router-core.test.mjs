@@ -135,6 +135,19 @@ void test('classifyStall は、手がかりを 4 つ＋不明に分け、あい�
   assert.equal(classifyStall({ refused: true, status: 504 }), 'content-refusal');
 });
 
+void test('明示の拒否は、原因・HTTP ステータス・道具不足が同時に届いても優先する', () => {
+  const choice = profile({ fallback: ['cloud', 'device'] });
+  for (const cause of ['timeout', 'rate-limit', 'tool-missing', 'unknown', 'content-refusal', 'unexpected', null]) {
+    for (const status of [408, 429, 504, undefined]) {
+      const classified = classifyStall({ refused: true, cause, toolMissing: true, status });
+      assert.equal(classified, 'content-refusal');
+      assert.deepEqual(decideFallback(classified, choice), { action: 'hold', holdKind: 'content-review' });
+    }
+  }
+  assert.equal(classifyStall({ refused: 'true', cause: 'timeout' }), 'timeout');
+  assert.deepEqual(decideFallback(classifyStall({ unexpected: true }), choice), { action: 'stop' });
+});
+
 void test('decideFallback は、中身を断られた工程を必ず止める。無検閲もほかのモデルも返さない', () => {
   // どのカルテでも hold:content-review。place も model も付けない。
   for (const over of [{ fallback: ['cloud'] }, { fallback: ['cloud', 'device'] }, { minSmarts: 3 }]) {
