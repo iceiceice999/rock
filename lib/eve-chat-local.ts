@@ -33,6 +33,27 @@ export function eveDesignModelsWith(old: unknown, designId: string, model: unkno
   for (const id of ids.slice(0, Math.max(0, ids.length - EVE_DESIGN_MODELS_MAX))) delete next[id];
   return Object.keys(next).length ? next : undefined;
 }
+/** 本文を保存する時は、同じ発言に対して先に保存された記録と選択を引き継ぐ。 */
+function chatWithSavedDesigns(chat: EveLocalChat, stored: EveLocalChat | undefined): EveLocalChat {
+  const before = stored?.models, after = chat.models;
+  // 役割表で手順づくりのモデルを選び直した時や、手順づくりが自動選択で役割表を変更した時は、設計案ごとの選択を解除する。
+  const clearDesignModels = stored && (before?.build !== after?.build ||
+    (!after?.build && (before?.design !== after?.design || before?.run !== after?.run)));
+  const existing = new Map(stored?.messages.map(message => [message.id, message]));
+  const models = chat.messages.flatMap(message => {
+    if (!message.plan || clearDesignModels) return [];
+    const model = eveDesignModel(existing.has(message.id) ? stored : chat, message.id);
+    return model ? [[message.id, model] as const] : [];
+  });
+  const designModels = models.length ? Object.fromEntries(models.slice(-EVE_DESIGN_MODELS_MAX)) : undefined;
+  const messages = chat.messages.map(message => {
+    const old = existing.get(message.id);
+    if (!old) return message;
+    const { usage: _usage, probed: _probed, ...content } = message;
+    return { ...content, ...(old.usage ? { usage: old.usage } : {}), ...(old.probed ? { probed: old.probed } : {}) };
+  });
+  return { ...chat, designModels, messages };
+}
 export type EveLocalSummary = Pick<EveLocalChat, 'id' | 'owner' | 'updatedAt' | 'title'>;
 export type EveLocalDesignSummary = { chatId: string; id: string; name: string; updatedAt: number };
 export const newEveChat = (owner: string): EveLocalChat => ({ id: crypto.randomUUID(), owner, revision: 0, updatedAt: Date.now(), title: '新しい相談', draft: '', messages: [] });
@@ -103,10 +124,12 @@ export function eveLocalStore(factory: IDBFactory = indexedDB) {
       try { return await new Promise((resolve, reject) => {
         const tx = db.transaction('chats', 'readwrite'), store = tx.objectStore('chats');
         const request = store.get([chat.owner, chat.id]);
-        const next = { ...chat, revision: chat.revision + 1, updatedAt: Date.now() };
+        let next: EveLocalChat;
         let conflict = false;
         request.onsuccess = () => {
-          if ((request.result?.revision ?? 0) !== chat.revision) { conflict = true; tx.abort(); return; }
+          const stored = request.result as EveLocalChat | undefined;
+          if ((stored?.revision ?? 0) !== chat.revision) { conflict = true; tx.abort(); return; }
+          next = { ...chatWithSavedDesigns(chat, stored), revision: chat.revision + 1, updatedAt: Date.now() };
           store.put(next);
         };
         tx.oncomplete = () => resolve(next);

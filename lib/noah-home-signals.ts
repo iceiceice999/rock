@@ -75,6 +75,17 @@ export function applyNoahHomeSignal(day: NoahHomeSignalDay, signal: NoahHomeSign
   return next;
 }
 
+/** 同じ日の未保存分を足す。分野は既存の分類だけを使う。 */
+export function addNoahHomeSignalCounts(day: NoahHomeSignalDay, counts: NoahHomeSignalDay): NoahHomeSignalDay {
+  const zeroTopics = { ...day.zeroTopics };
+  for (const topic of TOPICS) zeroTopics[topic] += counts.zeroTopics[topic];
+  return {
+    ...day, zeroTopics,
+    homeOpen: day.homeOpen + counts.homeOpen, homeCard: day.homeCard + counts.homeCard,
+    search: day.search + counts.search, searchZero: day.searchZero + counts.searchZero,
+  };
+}
+
 const rate = (part: number, whole: number) => whole > 0 ? part / whole : null;
 export type NoahHomeSignalRow = NoahHomeSignalDay & { cardRate: number | null; zeroRate: number | null };
 export type NoahHomeSignalsReport = {

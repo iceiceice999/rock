@@ -2,6 +2,7 @@
 - 続けて任せる: まだ始まっていない実行で DB が 1 回失敗しても、出来事と印を待ちに戻してやり直す（前は、5 分後に「結果が分からない」の知らせになった）。知らせと、出来事を終える文を 1 つのまとまりで書き、知らせだけ・終えるだけになる事と、「取り消した」と知らせた後に動く事を無くした。やめた Agent の頼みは、待ちに戻さない（`lib/noah-standing-engine.ts`・`lib/noah-standing-store.ts`・`tests/noah-standing-start-cut.test.mjs`）。設定 `NOAH_STANDING` は閉じたまま。migration は無い（PR #____）。
 
 ## 2026-12-26
+- Noah の接続と Eve の継続を同時利用・途中失敗で検査し、先例を照合する道具と設計を追加（[作業票 406](codex/tasks/406-noah-eve-precedents.md)、[PR #457](https://github.com/iceiceice999/rock/pull/457)。本番未検証）。
 - 外の会社の公式の決まりを読んで記録した: 「仕事を作る」の Instagram の 5 行は、どれも `unknown` のまま。自動の投稿・自動の返事・AI の表示の 3 行に、頁・読んだ日・引用を入れた（`lib/noah-create-official-rules.ts`）。条件と、守れていない所は設計書に書いた。アカウントの数と作る事は、頁を読めなかった。自動で動く工程は今も 0、設定 `NOAH_CREATE` は閉じたまま（`docs/services/noah-create-influencer.md`）。支援枠の 3 社は、枠が切れた後に自動で有料へ替わる事を、頁の引用つきで書いた（`docs/noah/startup-credits-applications-20261211.md` の 1c 章）。申込は送っていない（[PR #460](https://github.com/iceiceice999/rock/pull/460)）。
 - 巡回「Eve model selection and AMC patrol」の 12/26 05:41Z の失敗を調べた。小さいモデルの答えが、出力の上限（32 トークン）で切れ、その回の点検を保留にして「やり直し」と記録した物。直近 100 回で失敗は 2 回だけで、前の 1 回は次の回で通っている。コードは変えていない（run 51904425406）。
 - 見張り「Noah availability keep-alive」: 12-17 の夜から落ち続けた原因は、Hugging Face の tree API が `securityFileStatus` を返さなくなった事。安全の門は変えず、結果が無いだけの時は「検査の結果待ち」と理由を分け（`toolkits/spider-guard/huggingface-scan.mjs`）、見張りは失敗と分けて警告にする（`scripts/noah-prod-keepalive.mjs`）。Agent の一覧は「直近の確認で失敗・再確認中」と出す（`components/noah-verified-agents.tsx`）。本番では、公開の後に確かめる（枝 `claude/fix-red-20261226-keepalive`）。

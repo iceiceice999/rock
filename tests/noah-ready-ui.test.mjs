@@ -41,6 +41,18 @@ const posts = (ui) => ui.calls.filter((call) => call.method === 'POST');
 const cards = (page) => page.find('article').filter((card) => page.nodes(card).some((node) => node.type === 'ul' && node.props['aria-label'] === 'つなぎ方'));
 /** 何をしますか？行（押せる）を除いた、画面のボタンの文。 */
 const actions = (page) => page.find('button').filter((node) => node.props.className !== 'toolButton').map((node) => page.text(node));
+
+void test('a connection response from another account never appears with the current account intake', async t => {
+  const w = await world(t, { [hostOf(1)]: mcpServer() });
+  assert.equal((await w.as('owner-b').connect(familyId(1), uuid(1))).body.state, 'connected');
+  const current = w.browser({ user: 'owner-a' }), other = w.browser({ user: 'owner-b' });
+  const ui = screen({ modules: MODULES, now: w.f.time(), fetch: request => request.url.startsWith('/api/noah/connect') ? other(request) : current(request) });
+  const page = ui.mount(LIST);
+  await page.flush();
+  assert.equal(page.nodes().some(node => node.props.id === 'noah-ready-connected'), false);
+  assert.equal(page.find('a', '頼む').length, 0);
+  assert.equal(ui.calls.filter(call => call.url === '/api/noah/connect').length, 1);
+});
 /**
  * task 276（本人 2026-12-13）: 掲載中の Agent の詳細は、予測市場の並び。題名の絵のボタン 2 つ（共有・リンクを写す。文字は無く aria-label だけ）、
  * ルールと口コミのタブが今までのボタンの前に、一番下の帯の「取引」（狭い幅）が主操作の前に入る。主操作（接続など）は、一番下の帯へ動いた。

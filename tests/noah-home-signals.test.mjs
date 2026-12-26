@@ -100,7 +100,7 @@ void test('noahHomeSignalRates gives null when there is nothing to divide by', (
   assert.equal(report.total.zeroTopics.life, 1);
 });
 
-void test('the API counts both of two colliding writes, refuses other sites and needs no bucket', async () => {
+void test('the API counts concurrent signals, refuses other sites and needs no bucket', async () => {
   const bucket = fakeBucket();
   const api = createNoahHomeSignalApi({ bucket, now: () => NOW });
   const [one, two] = await Promise.all([api(post({ kind: 'home_open' })), api(post({ kind: 'home_open' }))]);
@@ -109,7 +109,7 @@ void test('the API counts both of two colliding writes, refuses other sites and 
   assert.equal(await one.text(), '');
   const key = noahHomeSignalKey('2026-12-11');
   assert.equal(JSON.parse(bucket.objects.get(key).value).homeOpen, 2);
-  assert.ok(bucket.puts > 2, 'ぶつかって、読み直して書いた');
+  assert.equal(bucket.puts, 1, '同じ日の数をまとめて書く');
 
   // 残した物は、数と分野だけ（決まった鍵だけ）。
   await api(post({ kind: 'search_zero', topic: 'life' }, { Origin: 'https://avoado.si' }));
@@ -140,12 +140,34 @@ void test('the API counts both of two colliding writes, refuses other sites and 
   assert.equal(JSON.parse(deferred.objects.get(key).value).homeCard, 1);
 });
 
-void test('a write gives up after three collisions', async () => {
+void test('1000 simultaneous signals share one daily write, with other days and buckets separate', async () => {
+  const first = fakeBucket(), second = fakeBucket(), yesterday = NOW - 86_400_000;
+  const batch = Array.from({ length: 1000 }, (_, index) =>
+    recordNoahHomeSignal(first, { kind: 'search_zero', topic: index % 2 ? 'life' : 'other' }, NOW));
+  const results = await Promise.all([...batch,
+    recordNoahHomeSignal(first, { kind: 'home_open' }, yesterday),
+    recordNoahHomeSignal(second, { kind: 'home_card' }, NOW),
+  ]);
+  assert.ok(results.every(Boolean));
+  assert.deepEqual([first.puts, second.puts], [2, 1]);
+  const report = await noahHomeSignalsReport(first, NOW, 2);
+  assert.deepEqual(report.days.map(({ homeOpen, homeCard, search, searchZero, zeroTopics }) =>
+    [homeOpen, homeCard, search, searchZero, zeroTopics.life, zeroTopics.other]), [[0, 0, 1000, 1000, 500, 500], [1, 0, 0, 0, 0, 0]]);
+  assert.equal((await noahHomeSignalsReport(second, NOW, 1)).total.homeCard, 1);
+});
+
+void test('a batch reports all unrecorded signals after three conflicts, or an unconfirmed write without a retry', async t => {
   const bucket = fakeBucket();
+  const warn = t.mock.method(console, 'warn', () => {});
   let puts = 0;
   const always = { get: key => bucket.get(key), put: async () => { puts++; return null; } };
-  assert.equal(await recordNoahHomeSignal(always, { kind: 'home_open' }, NOW), false);
+  assert.deepEqual(await Promise.all(Array.from({ length: 20 }, () => recordNoahHomeSignal(always, { kind: 'home_open' }, NOW))), Array(20).fill(false));
   assert.equal(puts, 3);
+  assert.deepEqual(warn.mock.calls[0].arguments, ['noah_home_signals_unrecorded', { date: noahHomeSignalDate(NOW), events: 20 }]);
+  const unconfirmed = { ...always, put: async () => { puts++; throw Error('response lost'); } };
+  assert.equal(await recordNoahHomeSignal(unconfirmed, { kind: 'home_open' }, NOW), false);
+  assert.equal(puts, 4);
+  assert.deepEqual(warn.mock.calls[1].arguments, ['noah_home_signals_unconfirmed', { date: noahHomeSignalDate(NOW), events: 1 }]);
   assert.equal(await recordNoahHomeSignal(bucket, { kind: 'search' }, NOW), true);
 });
 

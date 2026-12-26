@@ -304,3 +304,46 @@ void test('2 つの片付けが、同じ期限切れを重ねて知らせない�
   assert.deepEqual(await Promise.all([f.store.expireTold(since, f.time(), row('2026-12-14')), f.store.expireTold(since, f.time(), row('2026-12-15'))]), [1, 0]);
   assert.deepEqual(codes(f), ['expired']);
 });
+
+void test('期限の切れた出来事が、知らせられずに残っていても、同じ本人のほかの Agent は動く（全員の合図でも、本人の画面からの合図でも）', async (t) => {
+  for (const pass of ['tick', 'pump']) {
+    const f = standingFixture(t);
+    await f.entrust({ firstAt: f.time() + 20 * DAY }); await f.message(); f.advance(DAY + MIN);
+    await f.entrust({ agentId: AGENT2, firstAt: f.time() + 20 * DAY }); await f.message(OWNER, AGENT2, '新しい頼み'); await f.engine.checkClosed(OWNER);
+    f.sql.exec(NO_NOTE);
+    // 期限の切れた物だけの Agent は、候補にも入らない（1 回に始める数が 1 つでも、番を使わない）。
+    assert.deepEqual((await f.store.candidates(f.time(), 1, pass === 'pump' ? OWNER : undefined, L.startRetries, 1e9, f.time() - L.pendingTtlMs)).map((agent) => agent.agentId), [AGENT2], pass);
+    await f.engine[pass](OWNER);
+    assert.deepEqual(f.rt.starts.map((start) => start.agentId), [AGENT2], pass);
+    assert.equal(f.rows('noah_standing_events', 'agent_id = ?', AGENT)[0].status, 'pending', `${pass}: 知らせるまで消さない`);
+  }
+});
+
+void test('断られ切った頼みと一緒に取った新しい頼みは、終えも数えもしない。次の回に、受付に 1 回だけ聞く', async (t) => {
+  const f = await refusedEarn(t, 'other'); f.sql.exec(NO_NOTE);
+  for (let i = 0; i < 40; i += 1) { await f.engine.tick(); f.advance(MIN); }
+  await f.message(OWNER, AGENT, '新しい頼み');
+  const asked = f.rt.starts.length, fresh = () => mine(f).find((row) => row.attempts < 1_000 && row.status !== 'failed');
+  for (let i = 0; i < 30; i += 1) { await f.engine.tick(); f.advance(MIN); }
+  assert.deepEqual([f.rt.starts.length, fresh().attempts, fresh().status], [asked, 0, 'pending'], '書けない間も、新しい頼みの回数は増えない');
+  f.sql.exec('DROP TRIGGER no_note'); f.rt.outcomes = [];
+  for (let i = 0; i < 3; i += 1) { await f.engine.tick(); f.advance(MIN); }
+  assert.deepEqual([f.rt.starts.length, f.context().wokenBy.map((w) => w.text), codes(f), f.agentRow().fail_streak], [asked + 1, ['新しい頼み'], ['earn:failed'], 1]);
+});
+
+void test('送る前の印を書いた返事だけが失われた時も、送っていないと分かるので、待ちに戻す。準備の間に設定が変わった時は送らない', async (t) => {
+  for (const broken of ['返事', '版']) {
+    const f = standingFixture(t), working = { ...f.store };
+    await f.entrust({ firstAt: f.time() + 20 * DAY }); await f.message(); await f.engine.checkClosed(OWNER);
+    f.store.beginDispatch = async (...args) => {
+      if (broken === '版') f.sql.exec('UPDATE noah_standing_agents SET revision = revision + 1');
+      const done = await working.beginDispatch(...args);
+      if (broken === '返事') throw Error('D1 reset');
+      return done;
+    };
+    await f.engine.startRuns({});
+    assert.deepEqual([f.rt.starts.length, f.agentRow().running_run_id, mine(f)[0].status, mine(f)[0].attempts], [0, null, 'pending', 0], broken);
+    Object.assign(f.store, working); f.advance(MIN); await f.engine.tick();
+    assert.equal(f.rt.starts.length, 1, broken);
+  }
+});

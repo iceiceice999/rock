@@ -56,9 +56,9 @@ export const noahMakeWords = (value: string) => value.normalize('NFKC').toLowerC
 export function noahMakeTypeRead(value: unknown): NoahMakeType | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const row = value as NoahMakeTypeRow;
-  if (!reference(row.id) || !label(row.name, 60) || !path(row.href) || !Array.isArray(row.keys) || !Array.isArray(row.connections ?? [])) return null;
+  const connections = row.connections ?? [];
+  if (!reference(row.id) || !label(row.name, 60) || !path(row.href) || !Array.isArray(row.keys) || !Array.isArray(connections) || connections.length > 8) return null;
   const keys = [...new Set(row.keys.filter((key): key is string => label(key, 30)).map(noahMakeWords).filter(key => Array.from(key).length >= 2))].slice(0, 12);
-  const connections = (row.connections ?? []).slice(0, 8);
   if (!keys.length || connections.some(item => !item || !reference(item.id) || !label(item.name, 40))) return null;
   return { id: row.id, name: row.name, keys, href: row.href, connections: connections.map(item => ({ id: item.id, name: item.name })) };
 }

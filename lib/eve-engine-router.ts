@@ -279,8 +279,8 @@ export function classifyStall(signal: unknown): StallCause {
   if (isStallCause(signal)) return signal;
   if (!signal || typeof signal !== 'object') return 'unknown';
   const s = signal as StallSignal;
-  if (isStallCause(s.cause)) return s.cause;
   if (s.refused === true) return 'content-refusal';
+  if (isStallCause(s.cause)) return s.cause;
   if (s.toolMissing === true) return 'tool-missing';
   if (s.status === 429) return 'rate-limit';
   if (s.status === 408 || s.status === 504) return 'timeout';
