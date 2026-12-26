@@ -42,6 +42,15 @@ void test('task detail uses the owned item response and stops with its displayed
   }});const page=ui.mount('components/noah-task-detail.tsx',{id:base.id});await page.flush();
   await page.click('停止');const sent=ui.calls.find(c=>c.method==='POST');assert.equal(sent.headers[ownerIntent.OWNER_SCOPE_HEADER],'scope-a');assert.deepEqual(sent.body,{action:'stop',revision:2});assert.match(page.text(),/停止を確認中/);
 });
+void test('task detail shows one run line: the clock runs only while the work runs, and only an arrived answer is marked done',async()=>{
+  const mounted=async item=>{const ui=screen({modules,fetch:async({url})=>({body:url==='/api/noah/ask'?{ownerScope:'scope-a',asks:[item]}:item})});const page=ui.mount('components/noah-task-detail.tsx',{id:base.id});await page.flush();return page;};
+  const tone=page=>page.find('div').map(node=>node.props['data-tone']).find(Boolean);
+  const running=await mounted({...base,ownerScope:'scope-a'});assert.equal(tone(running),'working');assert.match(running.text(),/頼んでから/);
+  const done=await mounted({...base,ownerScope:'scope-a',state:'succeeded',createdAt:1_000,finishedAt:62_900});assert.equal(tone(done),'done');assert.match(done.text(),/かかった時間\s*1:01/);assert.doesNotMatch(done.text(),/頼んでから/);
+  const hours=await mounted({...base,ownerScope:'scope-a',state:'failed',createdAt:0,finishedAt:3_661_000});assert.equal(tone(hours),'ended');assert.match(hours.text(),/1:01:01/);
+  assert.equal(tone(await mounted({...base,ownerScope:'scope-a',state:'needs_user'})),'waiting');
+  assert.equal(tone(await mounted({...base,ownerScope:'scope-a',state:'unknown',finishedAt:9})),'ended');
+});
 void test('task detail hides a result without an authenticated item owner scope',async()=>{
   const item={...base,state:'succeeded',finishedAt:3,result:{text:'Private result'}};
   const ui=screen({modules,fetch:async({url})=>({body:url==='/api/noah/ask'?{ownerScope:'different-owner',asks:[]}:item})});

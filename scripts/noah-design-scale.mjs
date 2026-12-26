@@ -1,16 +1,17 @@
 #!/usr/bin/env node
 // Noah・Eve の画面の大きさ（余白・字・角・太さ・字の間）を、data/noah-design-scale.json の段だけにそろえる道具。
-//   node scripts/noah-design-scale.mjs check          段に無い値を、ファイルと行と「直すとこうなる」で出す（1 つでもあれば終了コード 1）
+//   node scripts/noah-design-scale.mjs check          段に無い値を、ファイルと行と「直すとこうなる」で出す。値の無い色の名前も出す（1 つでもあれば終了コード 1）
 //   node scripts/noah-design-scale.mjs fix            段に無い値を、いちばん合う段へ書き直す
 //   node scripts/noah-design-scale.mjs report         使っている値の数を出す
 //   check と fix は、後ろにファイルを並べると、その分だけを見る。
 // 段の値を変えたい時は、表の px だけを直して fix を実行する。全部の画面が一度に変わる。
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { join, relative, resolve } from 'node:path';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
+const SHELL = 'components/noah-service-shell.module.css'; // 共通の色（明るい・暗い）を決めている所
 export const SCALE = JSON.parse(readFileSync(join(root, 'data/noah-design-scale.json'), 'utf8'));
 
 // scroll-margin・scroll-padding は、固定のヘッダーを避ける位置なので、余白として扱わない。
@@ -155,6 +156,22 @@ export function scaleCss(css, path = '', scale = SCALE) {
   return { findings, css: next + css.slice(copied), used };
 }
 
+/**
+ * どこにも値が無い色の名前（`--noah-theme-*`・`--os-*`・`--sky-*`）を探す。
+ * 無い名前は、予備の色（たいてい片方の表示だけの色）が出て、暗い表示で「白い箱に白い字」になる。
+ */
+export function unknownColors(files = scopeFiles(), read = (path) => readFileSync(join(root, path), 'utf8')) {
+  const names = (css) => [...css.matchAll(/(--(?:noah-theme|os|sky)-[\w-]+)['"]?\]?\s*:/g)].map((match) => match[1]);
+  const sources = execFileSync('git', ['ls-files', '-z', '--', 'app/*.css', 'app/*.tsx', 'components/*.css', 'components/*.tsx', 'components/*.ts', 'lib/*.ts'], { cwd: root, encoding: 'utf8' }).split('\0').filter((path) => path && existsSync(join(root, path)));
+  // --noah-theme-* は、殻の値だけを数える。1 つの画面の中だけの値は、ほかの画面では使えない。
+  const shared = new Set(names(readFileSync(join(root, SHELL), 'utf8')));
+  for (const path of sources) for (const name of names(readFileSync(join(root, path), 'utf8'))) if (!name.startsWith('--noah-theme-')) shared.add(name);
+  return files.flatMap((path) => {
+    const css = read(path); const own = new Set(names(css));
+    return [...new Set([...css.matchAll(/var\(\s*(--(?:noah-theme|os|sky)-[\w-]+)/g)].map((match) => match[1]))].filter((name) => !shared.has(name) && !own.has(name)).map((name) => ({ path, name }));
+  });
+}
+
 function main() {
   const [command = 'check', ...named] = process.argv.slice(2);
   if (!['check', 'fix', 'report'].includes(command)) { console.error('使い方: node scripts/noah-design-scale.mjs check|fix|report [ファイル…]'); process.exit(2); }
@@ -180,9 +197,11 @@ function main() {
   if (command === 'fix') console.log(`noah design scale: ${files.length} 枚を見て、${findings.length} か所を段にそろえた。`);
   else {
     for (const { path, line, property, value, want } of findings.slice(0, 80)) console.error(`${path}:${line} ${property}: ${value} → ${want}`);
-    if (findings.length) console.error(`noah design scale: 段に無い値が ${findings.length} か所。npm run noah:design:fix で直る（決まりは design/noah-design-scale.md）。`);
+    if (findings.length) console.error(`noah design scale: 段に無い値が ${findings.length} か所。npm run noah:design:fix で直る（決まりは DESIGN.md）。`);
     for (const item of stale) console.error(`noah design scale: 使われていない例外 ${item.file} ${item.selector ?? ''}。data/noah-design-scale.json から消す。`);
-    if (findings.length || stale.length) process.exitCode = 1;
+    const unknown = unknownColors(files);
+    for (const { path, name } of unknown) console.error(`noah design scale: ${path} の ${name} は、どこにも値が無い。使える名前は DESIGN.md の Colors。`);
+    if (findings.length || stale.length || unknown.length) process.exitCode = 1;
     else console.log(`noah design scale: ${files.length} 枚の CSS は、全部の余白・字・角・太さ・字の間が決まりの中。例外 ${SCALE.exceptions.length} 件。`);
   }
 }

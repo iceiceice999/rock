@@ -1591,10 +1591,10 @@
 }
 /* RockstarOS / Studio — shared dark launch system */
 .studio-chat-shell {
-  --studio-ink: var(--sky-text, #f7f7f2);
-  --studio-muted: var(--sky-muted, #92958d);
-  --studio-line: var(--sky-line, #ffffff20);
-  --studio-green: var(--noah-theme-link, #bedce6);
+  --studio-ink: #f7f7f2;
+  --studio-muted: #92958d;
+  --studio-line: #ffffff20;
+  --studio-green: #bedce6;
   width: 100%;
   min-height: 100dvh;
   padding: 0 0 28px;
@@ -7016,6 +7016,8 @@
   border-radius: 24px 24px 0 0;
   overflow: clip;
 }
+/* Noah の明るい表示の中では、補足の字を Noah と同じ濃さにする。 */
+[data-theme="light"] .sky-main-feed { --sky-muted: #62626a; }
 .sky-feed-layout {
   grid-template-columns: minmax(0, 730px) minmax(270px, 320px);
   gap: 30px;

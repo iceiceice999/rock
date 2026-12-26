@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "about": "Noah・Eve の画面で使ってよい大きさの一覧。意味と使い方は design/noah-design-scale.md。値を変える時は、この表の px だけを直して npm run noah:design:fix を実行する。",
+  "about": "Noah・Eve の画面で使ってよい大きさの一覧。意味と使い方は DESIGN.md。値を変える時は、この表の px だけを直して npm run noah:design:fix を実行する。",
   "decidedAt": "2026-12-27",
   "space": {
     "properties": "margin・padding・gap",
@@ -258,17 +258,18 @@
   },
   "exceptions": [
     {
-      "file": "components/noah-work-panels.module.css",
-      "why": "漫画のコマ。枠・吹き出し・擬音は絵の一部（2026-12-10）"
+      "file": "components/noah-editorial.module.css",
+      "selector": ".contestMark",
+      "why": "コンテストの印。絵として組んだ文字"
     },
     {
       "file": "components/noah-identity-fill.module.css",
       "why": "Apple と Google のボタン。両社の決まりの大きさを変えない（2026-12-04）"
     },
     {
-      "file": "components/noah-service-shell.module.css",
-      "selector": "data-era=\"showa\"",
-      "why": "昭和のパソコンの画面。等幅の 16px・角 0 で作る（2026-12-13）"
+      "file": "components/noah-scam-guard.module.css",
+      "selector": ".guard.large",
+      "why": "高齢の人が使う大きい表示。文字は 18px 以上（R-noah-senior-01 の候補）"
     },
     {
       "file": "components/noah-service-shell.module.css",
@@ -276,19 +277,14 @@
       "why": "30px の円の中の数字。大きくすると円からはみ出す（2026-12-04）"
     },
     {
-      "file": "components/noah-timeline.module.css",
-      "selector": ".art",
-      "why": "表紙の絵として描いた文字"
+      "file": "components/noah-service-shell.module.css",
+      "selector": "data-era=\"showa\"",
+      "why": "昭和のパソコンの画面。等幅の 16px・角 0 で作る（2026-12-13）"
     },
     {
       "file": "components/noah-shell.module.css",
       "selector": ".agentMonogram",
       "why": "表紙の絵として描いた頭文字"
-    },
-    {
-      "file": "components/noah-editorial.module.css",
-      "selector": ".contestMark",
-      "why": "コンテストの印。絵として組んだ文字"
     },
     {
       "file": "components/noah-teikibin.module.css",
@@ -303,6 +299,15 @@
       "file": "components/noah-tiger-game.module.css",
       "selector": ".score",
       "why": "ゲームの点数の表示"
+    },
+    {
+      "file": "components/noah-timeline.module.css",
+      "selector": ".art",
+      "why": "表紙の絵として描いた文字"
+    },
+    {
+      "file": "components/noah-work-panels.module.css",
+      "why": "漫画のコマ。枠・吹き出し・擬音は絵の一部（2026-12-10）"
     }
   ]
 }

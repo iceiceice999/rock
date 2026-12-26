@@ -76,7 +76,7 @@
 .collage { display:grid; grid-template-columns:2fr 1fr; grid-template-rows:1fr 1fr; gap:2px; aspect-ratio:3 / 2; border-radius:20px; overflow:hidden; background:var(--noah-theme-raised, #efeff1); }
 .collage span { display:grid; place-items:center; background:var(--pin-bg); color:var(--pin-ink); font-weight:700; font-size:22px; }
 .collage span:first-child { grid-row:1 / 3; font-size:28px; }
-/* まだ何も貼っていない所は、方舟の板（public/noah/ark-planks.webp。作り方は design/noah-design-scale.md の「素材」）。 */
+/* まだ何も貼っていない所は、方舟の板（public/noah/ark-planks.webp。作り方は docs/noah/design-tools-20261227.md）。 */
 .collage span[data-empty] { background:#a5825c url('/noah/ark-planks.webp') center / 320px auto; }
 .boardCard strong { display:block; margin:8px 4px 0; font-size:15px; }
 .boardCard small { display:block; margin:0 4px; color:var(--noah-theme-muted, #71717a); font-size:13px; }
