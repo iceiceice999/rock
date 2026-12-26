@@ -56,7 +56,7 @@
 │<br>
 ● 2026-12-25 06:23　**応募の採点（案を複数作り、作者を隠して選ぶ）**　— Dove のサーバーの流れにつないだ（作業票 361）。採点者の点は仮説で、証拠は返事と採用の数。割れた時は本人が選ぶ。設定は閉じたまま、本物のモデルではまだ動かしていない。　〔コードあり: `docs/services/noah-proposal-scoring.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L124)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
-● 2026-12-25　**ほかの人の端末に計算を頼む芯**　— 閉じた芯と偽の相手の試験だけ。設定 EVE\_PEER\_COMPUTE は閉。先に端末の LLM の測定が要る。　〔コードあり: `lib/eve-peer-compute.ts`〕　[出どころ](../../CHANGELOG.md#L32)　（主な分野: みんなの計算・端末の LLM）<br>
+● 2026-12-25　**ほかの人の端末に計算を頼む芯**　— 閉じた芯と偽の相手の試験だけ。設定 EVE\_PEER\_COMPUTE は閉。先に端末の LLM の測定が要る。　〔コードあり: `lib/eve-peer-compute.ts`〕　[出どころ](../../CHANGELOG.md#L38)　（主な分野: みんなの計算・端末の LLM）<br>
 │<br>
 ● 2026-12-25　**携帯やMacを操作しない間も案件の処理を進める**　— 権限と確認がそろった工程だけ自動で進め、ほかの案件を止めない。無人の実取引は接続と検収を待つ。　〔コードあり: `scripts/eve-revenue-unattended.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L128)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
@@ -64,11 +64,11 @@
 │<br>
 ● 2026-12-25　**新着がある時だけ次の仕事を作る**　— 進行中・完了・提案済みの仕事を除き、文章の生成が要る時だけLLMを呼ぶ。　〔コードあり: `lib/eve-next-work.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1432)<br>
 │<br>
-● 2026-12-25　**端末のモデルの取り込みを、続きから再開・照合する**　— 一部。本物のモデルと実機では未測定。本番にはつないでいない。　〔コードあり: `lib/noah-model-fetch.mjs`〕　[出どころ](../../CHANGELOG.md#L32)<br>
+● 2026-12-25　**端末のモデルの取り込みを、続きから再開・照合する**　— 一部。本物のモデルと実機では未測定。本番にはつないでいない。　〔コードあり: `lib/noah-model-fetch.mjs`〕　[出どころ](../../CHANGELOG.md#L38)<br>
 │<br>
 ● 2026-12-25　**Agentモードで設計する**　— 目的から渡す物、手順、成果と合格条件をまとめる。Macでの端末内設計は同意済みのモデルを選ぶ。　〔コードあり: `components/noah-engineering-eve.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L133)<br>
 │<br>
-● 2026-12-25　**通信が無い間に、外へ送る物をためる箱**　— 一部。芯と画面の 1 行だけ。実際の送信にはつないでいない。　〔コードあり: `lib/eve-offline-outbox.ts`〕　[出どころ](../../CHANGELOG.md#L32)<br>
+● 2026-12-25　**通信が無い間に、外へ送る物をためる箱**　— 一部。芯と画面の 1 行だけ。実際の送信にはつないでいない。　〔コードあり: `lib/eve-offline-outbox.ts`〕　[出どころ](../../CHANGELOG.md#L38)<br>
 │<br>
 ● 2026-12-25　**MacのEveでAgentを設計し、別のLLMに渡す**　— 端末内で設計し、本人が修正した設計書と合格条件をそのまま引き継ぐ。　〔コードあり: `scripts/eve-mac.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1435)<br>
 │<br>

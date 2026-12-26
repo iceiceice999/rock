@@ -272,8 +272,8 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
    */
   async function takeWork(agent: StandingAgentRow, now: number) {
     const runId = uuid();
-    if (!await store.claimRunning(agent.ownerId, agent.agentId, runId, now)) return 'busy-owner' as const;
     try {
+      if (!await store.claimRunning(agent.ownerId, agent.agentId, runId, now)) return 'busy-owner' as const;
       const events = await store.claimEvents(agent.ownerId, agent.agentId, runId, now, L.eventsPerRun);
       if (!events.length) { await store.releaseRunning(agent.ownerId, agent.agentId, runId, now); return 'empty' as const; }
       if (!await hasNewWork(agent, events, runId)) {
@@ -286,15 +286,20 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
       const schedule = await store.ownerSchedule(agent.ownerId, agent.agentId), goal = await goalIn(schedule);
       if (goal) await store.markRunGoal(runId, `~${goal.goalId}`);
       return { runId, events, schedule, goal };
-    } catch (error) {
-      await putBack(agent, runId, now).catch(() => { log({ stage: 'put-back', outcome: 'error' }); });
-      throw error;
-    }
+    } catch (error) { return undo(agent, runId, now, error); }
   }
   /** 取った出来事を、時の来た待ちのまま戻す（始めていない。回数も失敗の数も増やさない）。 */
   async function putBack(agent: StandingAgentRow, runId: string, now: number) {
     await store.returnEvents(runId, null, now, { bump: false, maxAttempts: L.startRetries });
     await store.releaseRunning(agent.ownerId, agent.agentId, runId, now);
+  }
+  /**
+   * 途中で失敗した時に、取った物を待ちに戻してから、その失敗を投げ直す。
+   * 使ってよいのは、受付（runtime.start）に渡す前と、受付が「始めていない」と答えた後だけ。受付の返事が分からない時・受け付けた後には使わない（2 回動く）。
+   */
+  async function undo(agent: StandingAgentRow, runId: string, now: number, error: unknown): Promise<never> {
+    await putBack(agent, runId, now).catch(() => { log({ stage: 'put-back', outcome: 'error' }); });
+    throw error;
   }
   /**
    * 上限か枠を使い切った時に、始めずに見る。モデルを使わない見張りだけなら、いつもどおり終えて、その結果を返す（枠切れとは言わない）。
@@ -333,22 +338,11 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
     }
     const taken = await takeWork(agent, now);
     if (typeof taken === 'string') return taken;
-    const { runId, events, schedule, goal } = taken;
-    // 手を持つ回（設定が開いていて、設計に手があり、生きている委任状がある回）だけ v2 の文。それ以外は今の v1 のまま。
-    const v2 = deps.hands ? await deps.hands.prepare({ ownerId: agent.ownerId, agentId: agent.agentId, runId, plan: record.plan }).catch(() => null) : null;
-    // 手が止まったまま v1 で動く時は、本人に 1 回知らせる（同じ鍵の知らせは 1 行にしかならない）。
-    const halted = v2 ? null : await deps.hands?.stopped?.({ ownerId: agent.ownerId, agentId: agent.agentId, plan: record.plan }).catch(() => null);
-    if (halted) await notice(agent, halted.code, halted.key, halted.immediate);
-    const render = v2?.render ?? personalStandingPrompt;
-    const context = await buildContext(agent, record.plan, events, schedule, render);
-    if (context === null) {
-      // 「稼ぐ」の Agent（かもしれない物）は、知らせを書けた時だけ、出来事を終える。
-      if (await maybeEarn(agent) !== false) await store.insertMessage(dayRow(agent, 'too-large'));
-      await store.finishEvents(runId, 'skipped', 'too-large', now);
-      await store.releaseRunning(agent.ownerId, agent.agentId, runId, now);
-      await dayNotice(agent, 'too-large');
-      return 'too-large';
-    }
+    const { runId, goal } = taken;
+    // 入力を組む所までは、まだ何も始めていない。失敗したら、取った物を待ちに戻す（次の合図で、やり直す）。
+    const input = await buildInput(agent, record.plan, taken, now).catch((error: unknown) => undo(agent, runId, now, error));
+    if (!input) return 'too-large';
+    const { v2, render, context } = input;
     let outcome: StandingStartOutcome;
     try {
       outcome = await deps.runtime.start(agent.ownerId, {
@@ -367,6 +361,29 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
       }
       return 'admitted';
     }
+    // 受付が「始めていない」と答えた。片付けの途中で失敗しても、印を残さない（残すと、5 分後に「結果が分からない」失敗になる）。
+    if (outcome.kind !== 'uncertain') return notStarted(agent, taken, outcome, after).catch((error: unknown) => undo(agent, runId, after, error));
+    // 受付の返事が分からない: 出来事も印もそのまま。受ける段（5.4）が確かめる。送り直さない。
+    return 'uncertain';
+  }
+  /** 取った実行の、入力を組む。長すぎて組めない時は、知らせて終えて、null。 */
+  async function buildInput(agent: StandingAgentRow, plan: SavedPersonalPlan, { runId, events, schedule }: Exclude<Awaited<ReturnType<typeof takeWork>>, string>, now: number) {
+    // 手を持つ回（設定が開いていて、設計に手があり、生きている委任状がある回）だけ v2 の文。それ以外は今の v1 のまま。
+    const v2 = deps.hands ? await deps.hands.prepare({ ownerId: agent.ownerId, agentId: agent.agentId, runId, plan }).catch(() => null) : null;
+    // 手が止まったまま v1 で動く時は、本人に 1 回知らせる（同じ鍵の知らせは 1 行にしかならない）。
+    const halted = v2 ? null : await deps.hands?.stopped?.({ ownerId: agent.ownerId, agentId: agent.agentId, plan }).catch(() => null);
+    if (halted) await notice(agent, halted.code, halted.key, halted.immediate);
+    const render = v2?.render ?? personalStandingPrompt;
+    const context = await buildContext(agent, plan, events, schedule, render);
+    if (context !== null) return { v2, render, context };
+    // 知らせを書けた時だけ、出来事を終える（書けない時は、待ちに戻って、次の合図でやり直す）。
+    await store.insertMessage(dayRow(agent, 'too-large'));
+    await store.finishEvents(runId, 'skipped', 'too-large', now);
+    await store.releaseRunning(agent.ownerId, agent.agentId, runId, now);
+    return null;
+  }
+  /** 受付が「始めていない」と答えた実行を、片付ける。 */
+  async function notStarted(agent: StandingAgentRow, { runId, events }: Exclude<Awaited<ReturnType<typeof takeWork>>, string>, outcome: Extract<StandingStartOutcome, { kind: 'not-started' | 'attention' }>, after: number): Promise<string> {
     if (outcome.kind === 'not-started') {
       if (outcome.why === 'quota') {
         await store.returnEvents(runId, standingNextUtcMidnight(after), after, { bump: false, maxAttempts: L.startRetries, reset: await isEarn(agent) });
@@ -406,13 +423,9 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
       if (failed > 0) await maybePause(agent);
       return failed > 0 ? 'not-started-failed' : 'not-started';
     }
-    if (outcome.kind === 'attention') {
-      await store.returnEvents(runId, after, after, { bump: false, maxAttempts: L.startRetries });
-      if (await store.releaseRunning(agent.ownerId, agent.agentId, runId, after, { attention: outcome.why })) await dayNotice(agent, `attention:${outcome.why}`);
-      return 'attention';
-    }
-    // 受付の返事が分からない: 出来事も印もそのまま。受ける段（5.4）が確かめる。送り直さない。
-    return 'uncertain';
+    await store.returnEvents(runId, after, after, { bump: false, maxAttempts: L.startRetries });
+    if (await store.releaseRunning(agent.ownerId, agent.agentId, runId, after, { attention: outcome.why })) await dayNotice(agent, `attention:${outcome.why}`);
+    return 'attention';
   }
   /**
    * fail_streak に数えるのは、Agent 自身の実行の失敗（始まらない・返事が読めない）だけ（W-noah-standing-10）。
@@ -692,16 +705,20 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
         swept += await store.expirePending(since, now, { ownerId: agent.ownerId, agentId: agent.agentId });
       } catch { earnLeft = true; log({ stage: 'sweep', outcome: 'error' }); }
     }
-    const lost = await store.expiredAgents(since, L.expiredPerTick, scope.ownerId).catch(() => []);
-    for (const agent of lost) {
+    const lost = await store.expiredAgents(since, L.expiredPerTick, scope.ownerId).catch(() => null);
+    // どの Agent でも、知らせを書けた時だけ消す。書けない時と、「稼ぐ」の物かを読めない時は、次の合図でやり直す（その間は、下の、まとめて消す文も動かさない）。
+    let untold = false;
+    for (const agent of lost ?? []) {
       try {
-        if (!await isEarn(agent)) await dayNotice(agent, 'expired');
+        const earn = await maybeEarn(agent);
+        if (earn === null) { untold = true; continue; }
+        if (!earn) await store.insertMessage(dayRow(agent, 'expired'));
         else if (earnLeft) continue;
         swept += await store.expirePending(since, now, { ownerId: agent.ownerId, agentId: agent.agentId });
-      } catch { log({ stage: 'sweep', outcome: 'error' }); }
+      } catch { untold = true; log({ stage: 'sweep', outcome: 'error' }); }
     }
     // 残り（開いている間だけ進む人の分など）は、人数が多くても 1 つの文で消す。
-    if (lost.length < L.expiredPerTick && earning !== null) swept += await store.expirePending(since, now, { ownerId: scope.ownerId, exceptEarn: earnLeft }).catch(() => 0);
+    if (lost !== null && lost.length < L.expiredPerTick && earning !== null && !untold) swept += await store.expirePending(since, now, { ownerId: scope.ownerId, exceptEarn: earnLeft }).catch(() => 0);
     for (const agent of await store.idleAgents(now, L.idleMs, L.idleReports, scope.ownerId)) {
       try {
         // 開かれなくても止めない。知らせを月 1 回のまとめにする。止めるのは、本人が「見ない時は止めて」を選んだ時だけ（R-noah-standing-06）。
