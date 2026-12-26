@@ -1,7 +1,7 @@
 // 続けて任せる Agent の本人の入口（作業票 290・仕様書 7 章・9.3）。手元の記憶の中の D1 と、偽のクラウドだけで確かめる。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { standingFixture, OWNER, OTHER, AGENT, AGENT2, NOW, MIN, HOUR, DAY, CONN, PLAN } from './fixtures/noah/standing.mjs';
+import { standingFixture, OWNER, OTHER, AGENT, AGENT2, NOW, MIN, HOUR, DAY, CONN, DIGEST, PLAN } from './fixtures/noah/standing.mjs';
 import { createNoahStandingApi } from '../lib/noah-standing-api.ts';
 import { createNoahStandingStore } from '../lib/noah-standing-store.ts';
 import { NoahAgentError } from '../lib/noah-agent-upload.ts';
@@ -79,7 +79,8 @@ void test('enable: 1 人が続けて任せられるのは 5 つまで', async (t
   const w = world(t);
   for (let i = 0; i < 6; i += 1) w.f.agents.set(`${OWNER}:${id(500 + i)}`, { name: `係${i}`, revision: 1, plan: PLAN });
   for (let i = 0; i < 5; i += 1) assert.equal((await w.post(w.enableBody({ agentId: id(500 + i) }))).status, 201);
-  assert.equal((await w.post(w.enableBody({ agentId: id(505) }))).status, 409);
+  const personalLimit = await w.post(w.enableBody({ agentId: id(505) }));
+  assert.deepEqual(personalLimit, { status: 409, body: { error: '続けて任せられる Agent は 5 つまでです。' } });
   // やめた物は数えない。
   const row = w.f.agentRow(OWNER, id(500));
   assert.equal((await w.post({ action: 'stop', agentId: id(500), revision: row.revision })).status, 200);
@@ -341,11 +342,58 @@ void test('1,000 人からの同時登録で、既定枠の全件に予定が 1 
   const crowded = responses.filter(response => response.status === 409);
   assert.equal(saved.length, NOAH_STANDING_LIMITS.ownersOpen);
   assert.equal(crowded.length + saved.length, 1_000);
-  for (const response of crowded) assert.match((await response.json()).error, /いっぱい/u);
+  await Promise.all(responses.map(async (response, index) => {
+    if (response.status !== 409) return;
+    assert.deepEqual(await response.json(), {
+      error: '今は、続けて任せられる人の数がいっぱいです。',
+      code: 'standing_capacity', accepted: false, retryAt: null, ownerScope: await ownerScopeFor(`fixture-${index}`),
+    });
+    assert.equal(response.headers.has('retry-after'), false);
+  }));
   const keys = table => f.rows(table).map(row => `${String(row.owner_id)}:${String(row.agent_id)}`).sort((left, right) => left.localeCompare(right));
   assert.deepEqual(keys('noah_standing_agents'), keys('noah_standing_timers'));
   assert.equal(new Set(keys('noah_standing_timers')).size, saved.length);
   assert.equal(f.rt.starts.length, 0);
+});
+
+void test('enable: 初めの確かめと保存時の満員だけが、未受付を返す', async (t) => {
+  const w = world(t), { f } = w;
+  const expected = { status: 409, body: {
+    error: '今は、続けて任せられる人の数がいっぱいです。',
+    code: 'standing_capacity', accepted: false, retryAt: null, ownerScope: await ownerScopeFor(OWNER),
+  } };
+  const save = f.store.saveOwnerPlan.bind(f.store);
+  let attempts = 0;
+  f.store.saveOwnerPlan = async () => { attempts += 1; return false; };
+  assert.deepEqual(await w.post(w.enableBody()), { status: 409, body: { error: '他の所で変わりました。読み直してください。' } });
+  assert.equal(attempts, 1);
+
+  f.store.saveOwnerPlan = async input => {
+    attempts += 1;
+    for (let i = 0; i < NOAH_STANDING_LIMITS.ownersOpen; i += 1) {
+      await f.store.enableAgent({ ownerId: `other-${i}`, agentId: AGENT, connectionId: CONN, profileDigest: DIGEST,
+        agentRevision: 1, timeZone: 'Asia/Tokyo', dailyRuns: 1, now: f.time() });
+    }
+    return save(input);
+  };
+  assert.deepEqual(await w.post(w.enableBody({ goal: '献立を作る' })), expected, '保存時に枠が埋まった');
+  assert.equal(attempts, 2);
+  assert.equal(f.agentRow(OWNER, AGENT), undefined);
+  assert.equal(f.count('noah_standing_timers'), 0);
+  assert.equal(f.count('noah_standing_events'), 0);
+  assert.equal(f.count('noah_standing_memory'), 0);
+  assert.deepEqual(await w.post(w.enableBody()), expected, 'すでに枠が埋まっている');
+  assert.equal(attempts, 2, '書き込みを試さない');
+});
+
+void test('enable: 定員の確認に必要な表が無い時は、満員と返さない', async (t) => {
+  const w = world(t);
+  w.f.sql.exec('DROP TABLE noah_standing_agents');
+  const unavailable = await w.post(w.enableBody());
+  assert.equal(unavailable.status, 503);
+  assert.equal(unavailable.body.accepted, undefined);
+  assert.equal(unavailable.body.code, undefined);
+  assert.equal(w.f.count('noah_standing_timers'), 0);
 });
 
 void test('予定が更新されてから古い合図が届いても、古い時刻と依頼では始まらない', async (t) => {

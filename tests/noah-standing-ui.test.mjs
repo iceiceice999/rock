@@ -38,7 +38,8 @@ const buttonExact = (page, label) => page.find('button').find(node => page.text(
 const checkbox = page => page.find('input').find(node => node.props.type === 'checkbox');
 
 void test('closed (open: false), still loading, or unreadable: the three parts add nothing to the HTML, and the pump sends nothing without the flag', async () => {
-  for (const reply of [{ body: { open: false } }, { status: 500, body: { error: 'x' } }, { status: 401, body: { error: 'x' } }]) {
+  for (const reply of [{ body: { open: false } }, { body: view({ agents: undefined }) }, { body: view({ messages: undefined }) },
+    { status: 500, body: { error: 'x' } }, { status: 401, body: { error: 'x' } }]) {
     const localStorage = memoryStore();
     const ui = screen({ now: NOW, localStorage, document: { visibilityState: 'visible' }, fetch: () => reply });
     const standing = ui.mount('components/noah-standing.tsx', { personalAgentId: agentId, connectionId, prompt: '毎朝まとめて' });
@@ -125,6 +126,112 @@ void test('start: the button stays disabled until the check is ticked, any chang
   const reopened = ui.mount('components/noah-standing.tsx', { personalAgentId: agentId, connectionId });
   await reopened.tick(60_000);
   assert.deepEqual(posts(ui.calls).map(call => call.body), [enable.body, { action: 'read', agentId }], '任せている Agent の画面を開いた時に、read を 1 回だけ送る');
+});
+
+void test('満員で未受付と分かった同じ依頼だけ、読み直しを省く', async () => {
+  const other = await intent.ownerScopeFor('standing-ui-other');
+  const capacity = { error: '今は、続けて任せられる人の数がいっぱいです。', code: 'standing_capacity', accepted: false, retryAt: null, ownerScope: owner };
+  const cases = [
+    { name: 'same request', status: 409, body: capacity, reads: 1 },
+    { name: 'different request', status: 409, body: capacity, newPrompt: '来週の予定をまとめて', reads: 2 },
+    { name: 'different response owner', status: 409, body: { ...capacity, ownerScope: other }, nextOwner: other, reads: 2 },
+    { name: 'owner mismatch', status: 409, body: { error: 'アカウントが変わりました。' }, nextOwner: other, reads: 2 },
+    { name: 'other conflict', status: 409, body: { error: '他の所で変わりました。読み直してください。' }, reads: 2 },
+    { name: 'incomplete outcome', status: 409, body: { ...capacity, accepted: undefined }, reads: 2 },
+    { name: 'outage', status: 503, body: capacity, reads: 2 },
+    { name: 'network failure', fail: true, reads: 2 },
+  ];
+  for (const example of cases) {
+    let finish;
+    const result = new Promise((resolve, reject) => { finish = () => example.fail ? reject(new Error('network')) : resolve(example); });
+    let sent = false;
+    const ui = screen({ now: NOW, localStorage: memoryStore(), fetch({ method, url }) {
+      if (!url.startsWith('/api/noah/standing')) return { body: { open: false } };
+      if (method === 'GET') return { body: view({ ownerScope: sent && example.nextOwner ? example.nextOwner : owner }) };
+      sent = true;
+      return result;
+    } });
+    const props = { personalAgentId: agentId, connectionId, prompt: '毎朝まとめて' };
+    const page = ui.mount('components/noah-standing.tsx', props);
+    await page.tick(0);
+    await page.change(page.find('input').find(node => node.props.type === 'datetime-local'), '2026-11-22T09:00');
+    checkbox(page).props.onChange({ target: { checked: true } });
+    page.render();
+    assert.equal(buttonExact(page, '始める').props.disabled, false, example.name);
+    const submitting = page.submit(page.find('form')[0]);
+    if (example.newPrompt) {
+      props.prompt = example.newPrompt;
+      page.render();
+    }
+    finish();
+    await submitting;
+    assert.deepEqual(ui.calls.filter(call => call.url.startsWith('/api/noah/standing')).map(call => call.method), ['GET', 'POST', ...(example.reads === 2 ? ['GET'] : [])], example.name);
+    assert.equal(posts(ui.calls)[0].body.request, '毎朝まとめて');
+    assert.equal(page.find('textarea')[0].props.value, example.newPrompt ?? '毎朝まとめて');
+  }
+});
+
+void test('本人が一致しても不完全な 2xx 応答は適用せず、現在の状態を読み直す', async () => {
+  for (const field of ['agents', 'messages']) {
+    const localStorage = memoryStore();
+    let posted = false;
+    const ui = screen({ now: NOW, localStorage, fetch({ method, url }) {
+      if (!url.startsWith('/api/noah/standing')) return { body: { open: false } };
+      if (method === 'GET') return { body: view({ closedRuns: posted }) };
+      posted = true;
+      const incomplete = view({ agents: [agent()] });
+      delete incomplete[field];
+      return { status: 201, body: incomplete };
+    } });
+    const page = ui.mount('components/noah-standing.tsx', { personalAgentId: agentId, connectionId, expectedOwnerScope: owner, prompt: '毎朝まとめて' });
+    await page.tick(0);
+    await page.change(page.find('input').find(node => node.props.type === 'datetime-local'), '2026-11-22T09:00');
+    checkbox(page).props.onChange({ target: { checked: true } });
+    page.render();
+    await page.submit(page.find('form')[0]);
+    const calls = ui.calls.filter(call => call.url.startsWith('/api/noah/standing'));
+    assert.deepEqual(calls.map(call => call.method), ['GET', 'POST', 'GET'], field);
+    assert.match(page.text(), /閉じても続きます。/u, field);
+    assert.match(page.text(), /操作の結果を確認できませんでした。/u, field);
+    assert.doesNotMatch(page.text(), /続けています/u, field);
+    assert.equal(localStorage.getItem(FLAG), null, field);
+  }
+});
+
+void test('本人・Agent の切り替えに古い POST の成功や失敗を適用しない', async () => {
+  const nextOwner = await intent.ownerScopeFor('standing-ui-next-owner');
+  const nextAgent = '9205e2dd-4221-49b2-bf81-7c0d44e97e4c';
+  for (const changeAgent of [false, true]) {
+    for (const reply of [{ status: 201, body: view({ agents: [agent()] }) }, { status: 409, body: { error: '古い依頼の返事' } }]) {
+      let finish, switched = false;
+      const delayed = new Promise(resolve => { finish = () => resolve(reply); });
+      const localStorage = memoryStore();
+      const ui = screen({ now: NOW, localStorage, fetch({ method, url }) {
+        if (!url.startsWith('/api/noah/standing')) return { body: { open: false } };
+        if (method === 'POST') return delayed;
+        return { body: view({ ownerScope: switched && !changeAgent ? nextOwner : owner }) };
+      } });
+      const props = { personalAgentId: agentId, connectionId, expectedOwnerScope: owner, prompt: '依頼' };
+      const page = ui.mount('components/noah-standing.tsx', props);
+      await page.tick(0);
+      await page.change(page.find('input').find(node => node.props.type === 'datetime-local'), '2026-11-22T09:00');
+      checkbox(page).props.onChange({ target: { checked: true } });
+      page.render();
+      const submitting = page.submit(page.find('form')[0]);
+      switched = true;
+      if (changeAgent) props.personalAgentId = nextAgent;
+      else props.expectedOwnerScope = nextOwner;
+      page.render();
+      finish();
+      await submitting;
+      assert.doesNotMatch(page.text(), /続けています|古い依頼の返事/u);
+      assert.equal(localStorage.getItem(FLAG), null);
+      const calls = ui.calls.filter(call => call.url.startsWith('/api/noah/standing'));
+      assert.deepEqual(calls.map(call => call.method), ['GET', 'POST', 'GET']);
+      assert.equal(calls[1].headers[intent.OWNER_SCOPE_HEADER], owner);
+      assert.equal(calls[2].url, '/api/noah/standing?personalAgentId=' + (changeAgent ? nextAgent : agentId));
+    }
+  }
 });
 
 void test('「稼ぐ」の Agent の知らせ: 次の日へ回した時の文は、閉じても続く人と、開いている間だけの人で分かれる。取り消した時の文も、6 つの言葉で出る', async () => {
