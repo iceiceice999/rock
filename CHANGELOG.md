@@ -1,4 +1,5 @@
 ## 2026-12-27
+- Cardputer ADV で確認操作・受信結果・Wi-Fi の 4 件を修正。Mac なしで自分用のルール型 Agent を作成・保存・実行できるようにした（`noah-lite`、作業票 301、PR #466。本人用アプリ更新後、実機は起動と G で作成画面まで確認。保存と実行は模擬試験で確認）。
 - Eveで工程別に担当モデルを指定し、本人が承認した配布物だけを取得・照合・保存する流れを設計。実装と実機確認は未着手（[設計書](docs/services/eve-device-download.md)・[作業票408](codex/tasks/408-eve-device-download.md)・[PR #467](https://github.com/iceiceice999/rock/pull/467)）。
 - Noah の同時受付と外部登録の復旧、Eve の型の再利用・本人の試運転・継続の検収を実装（[作業票407](codex/tasks/407-noah-eve-launch.md)、[PR #465](https://github.com/iceiceice999/rock/pull/465)。合成試験。一般提供と本番確認は未了）。
 - Hugging Face の検査の結果を取れる口を調べた。版を名指しする公式の口（tree と `paths-info`）はあるが、結果が付いたのは 143 回中 4 回、確かめた Agent の Space では 104 回中 1 回だけだった。安全の門とコードは変えず、事実と 4 つの案を設計書に書いた。おすすめは、門を閉じたまま待つ事。どの案にするかは本人の決定待ち（`docs/spider-guard.md`。PR #462）。

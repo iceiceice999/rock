@@ -178,6 +178,7 @@ void test('the seven original partitions stay, and device settings use only the 
 const compiler = ['c++', 'g++', 'clang++'].find((name) => spawnSync(name, ['--version']).status === 0);
 for (const { title, name, flags } of [
   { title: 'work, handed-over device', name: 'work', flags: ['-Itests', '-lz'] },
+  { title: 'voice confirmation, restored receipt and work radio', name: 'panel', flags: ['-Itests/panel_mock', '-Itests', '-lz'] },
   { title: 'work, owner prototype', name: 'work', flags: ['-DNOAH_OWNER_PROTOTYPE=1', '-Itests', '-lz'] },
 ]) {
   void test(`firmware host test: ${title}`, { skip: compiler ? false : 'no C++ compiler' }, (t) => {
