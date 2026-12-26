@@ -9,7 +9,7 @@
 namespace intake {
 static const char *const path="/api/eve/device-intake";
 struct Reply { int code; char id[37], state[8], name[96]; };
-// What the owner is told. DECLINED waits for the owner: it is not sent again by itself.
+// What the owner is told. FULL and DECLINED wait for the owner (Outbox::resend), also after a reboot.
 enum Told { NOTHING, MADE, CHECKING, FULL, REFUSED, DECLINED, BROKEN };
 
 // The number of one utterance: UUID version 4 from 16 random bytes.
@@ -51,11 +51,12 @@ template<class Box> static typename Box::Reply judge(const Reply &r,const char *
 // One exchange for the oldest request. The box already remembers the attempt before anything is sent.
 template<class Box,class Link> static Told step(Box &box,Link &link,Reply &reply) {
     reply=Reply{};
+    const typename Box::Entry *first=box.front();
     if(!box.healthy) return BROKEN;
-    if(!box.front()) return NOTHING;
-    const typename Box::Entry row=*box.front();
+    if(!first) return NOTHING;
+    const typename Box::Entry row=*first;
     const typename Box::Act act=box.next();
-    if(act==Box::HELD) return REFUSED;
+    if(act==Box::HELD) return row.state==Box::FULLED ? FULL : row.state==Box::DECLINED ? DECLINED : REFUSED;
     if(act==Box::IDLE) return BROKEN;
     if(act==Box::SEND) {
         char json[400];
@@ -66,13 +67,14 @@ template<class Box,class Link> static Told step(Box &box,Link &link,Reply &reply
         snprintf(ask,sizeof ask,"%s?id=%s",path,row.id);
         reply=link.get(ask);
     }
-    const typename Box::Reply answer=judge<Box>(reply,row.id);
-    if(!box.answer(row.id,answer)) return BROKEN;
+    typename Box::Reply answer=judge<Box>(reply,row.id);
+    // Asked and not there: the next step sends the same number. Sent and turned down: the owner decides.
+    if(answer==Box::MISSING && act==Box::SEND) answer=Box::DECLINE;
+    if(!box.answer(row.id,answer)) return box.healthy && !box.front() ? NOTHING : BROKEN;   // cleared meanwhile
     if(answer==Box::MADE) return MADE;
     if(answer==Box::FULL) return FULL;
     if(answer==Box::REFUSE) return REFUSED;
-    // Asked and not there: the next step sends the same number. Sent and turned down: the owner decides.
-    return answer==Box::MISSING && act==Box::SEND ? DECLINED : CHECKING;
+    return answer==Box::DECLINE ? DECLINED : CHECKING;
 }
 static inline const char *line(Told told) {
     switch(told) {

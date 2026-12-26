@@ -166,4 +166,15 @@ void test('the device part keeps one confirmed request and reaches the intake on
     for (let n = 0; n < 2; n++) assert.deepEqual(await boot(w), { told: '作れない依頼です。Delで消せます', left: 1 });
     assert.deepEqual(sent, ['POST']);
     assert.equal(await w.count(), 1);
+
+    // 今日の上限は、起動し直しても、日が変わっても、本人が押すまで自動で送り直さない。
+    rmSync(flash);
+    for (let n = 101; n <= 119; n++) assert.equal((await w.send(n)).state, 'made');
+    assert.equal(keep(4, text), 0);
+    sent.length = 0;
+    for (let n = 0; n < 3; n++) {
+      assert.deepEqual(await boot(w), { told: '今日の上限です。残してあります', left: 1 });
+      w.advance(86_400_000);
+    }
+    assert.deepEqual(sent, ['POST']);
   });

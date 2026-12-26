@@ -105,6 +105,61 @@ static void words() {
     assert(judge(0,"",one)==Box::UNKNOWN && judge(409,"pending",one)==Box::UNKNOWN);
 }
 
+// What was turned down stays, and no later step sends it until the owner asks for it.
+static void held() {
+    struct Fixed {
+        int code; const char *state; int posts=0, gets=0;
+        intake::Reply answer() const {
+            intake::Reply r{};
+            r.code=code; strcpy(r.id,one); strcpy(r.state,state);
+            return r;
+        }
+        intake::Reply post(const char*,const char*) { posts++; return answer(); }
+        intake::Reply get(const char*) { gets++; return answer(); }
+    };
+    const struct { int code; const char *state; intake::Told told; } turned[]={
+        {409,"missing",intake::DECLINED},{429,"full",intake::FULL}};
+    for(const auto &t:turned) {
+        memset(flash,0xff,sizeof flash);
+        Boot boot;
+        Fixed link{t.code,t.state};
+        intake::Reply reply;
+        assert(boot.up && boot.box.add(one,"議事録をまとめる係を作って"));
+        for(int i=0;i<4;i++) assert(intake::step(boot.box,link,reply)==t.told);
+        Boot again;
+        for(int i=0;i<4;i++) assert(intake::step(again.box,link,reply)==t.told);
+        assert(link.posts==1 && !link.gets && again.box.front());
+        assert(again.box.resend(one) && intake::step(again.box,link,reply)==t.told && link.posts==2);
+    }
+}
+// Clearing the device while the box is in use: nothing is asked, sent or written back.
+static void cleared() {
+    struct Clearing {
+        InboxStore *store; bool during; int talks=0;
+        intake::Reply answer() { talks++; if(during) assert(store->clear()); return intake::Reply{}; }
+        intake::Reply post(const char*,const char*) { return answer(); }
+        intake::Reply get(const char*) { return answer(); }
+    };
+    for(int sent=0;sent<3;sent++) {
+        memset(flash,0xff,sizeof flash);
+        Boot boot;
+        Clearing link{&boot.store,sent==2};
+        intake::Reply reply;
+        assert(boot.up && boot.box.add(one,"議事録をまとめる係を作って"));
+        if(sent==1) assert(boot.box.next()==Box::SEND);
+        if(sent==2) assert(intake::step(boot.box,link,reply)==intake::NOTHING);
+        else assert(boot.store.clear());
+        const int before=link.talks;
+        assert(!boot.box.answer(one,Box::MISSING) && !boot.box.drop(one) && !boot.box.resend(one));
+        assert(intake::step(boot.box,link,reply)==intake::NOTHING && link.talks==before && !boot.box.front());
+        assert(boot.store.wifi("cafe","sample-only"));
+        for(size_t i=InboxStore::noteAt;i<4096;i++) assert(flash[i]==0xff && flash[4096+i]==0xff);
+        assert(boot.box.add(two,"別の係を作って"));
+        Boot next;
+        assert(next.up && !strcmp(next.box.front()->id,two));
+    }
+}
+
 struct Pipe {
     intake::Reply talk(const char *method,const char *path,const char *body) {
         std::cout<<method<<'\t'<<path<<'\t'<<body<<std::endl;
@@ -124,7 +179,7 @@ struct Pipe {
 };
 
 int main(int argc,char **argv) {
-    if(argc==1) { place(); words(); return 0; }
+    if(argc==1) { place(); words(); held(); cleared(); return 0; }
     memset(flash,0xff,sizeof flash);
     if(FILE *in=fopen(argv[1],"rb")) { assert(fread(flash,1,sizeof flash,in)==sizeof flash); fclose(in); }
     const std::string file=argv[1];
