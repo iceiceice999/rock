@@ -1,3 +1,6 @@
+## 2026-12-27
+- mii の端末の Eve（`noah-lite`）: 「10回で止めました」の文が次の別の答えの画面にも出る誤りと、`history.jsonl` を書けない時に読み上げが消える誤りを直した（`eve.py`。書けない時は、声で伝える。画面には、ほかに出す文が無い時だけ。画像の時は声だけ）。作業票 301 の「Mac が無い時の道」は、送る前の依頼 1 件を `mii_cloud` の中に残す場所（`src/inbox_store.h`）と、受け口へ同じ番号で送り・聞き直す部品（`src/intake.h`）まで。本体の画面・Wi-Fi・声を文にする所・端末の鍵にはつないでいない。実機は未確認（PR #461）。
+
 ## 2026-12-26
 - Noah の接続と Eve の継続を同時利用・途中失敗で検査し、先例を照合する道具と設計を追加（[作業票 406](codex/tasks/406-noah-eve-precedents.md)、[PR #457](https://github.com/iceiceice999/rock/pull/457)。本番未検証）。
 - 外の会社の公式の決まりを読んで記録した: 「仕事を作る」の Instagram の 5 行は、どれも `unknown` のまま。自動の投稿・自動の返事・AI の表示の 3 行に、頁・読んだ日・引用を入れた（`lib/noah-create-official-rules.ts`）。条件と、守れていない所は設計書に書いた。アカウントの数と作る事は、頁を読めなかった。自動で動く工程は今も 0、設定 `NOAH_CREATE` は閉じたまま（`docs/services/noah-create-influencer.md`）。支援枠の 3 社は、枠が切れた後に自動で有料へ替わる事を、頁の引用つきで書いた（`docs/noah/startup-credits-applications-20261211.md` の 1c 章）。申込は送っていない（[PR #460](https://github.com/iceiceice999/rock/pull/460)）。
