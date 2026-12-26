@@ -106,7 +106,7 @@
 
 ### 記録
 
-20. 記録は、枝 `claude/publish-main-411-20261227` に足して push する。この枝には、この作業票が入っている。PR は Claude が開いている（番号は、PR を開いた後に書く）。**新しい PR を作らない。公開する物は S0 で、この枝ではない。この枝は、記録を書くためだけに使う。** push の前に `git pull --no-rebase origin claude/publish-main-411-20261227`。author は `noellesugar99`。書く物は次の 4 つ。
+20. 記録は、枝 `claude/publish-main-411-20261227` に足して push する。この枝には、この作業票が入っている。PR は Claude が開いている（PR #）。**新しい PR を作らない。公開する物は S0 で、この枝ではない。この枝は、記録を書くためだけに使う。** push の前に `git pull --no-rebase origin claude/publish-main-411-20261227`。author は `noellesugar99`。書く物は次の 4 つ。
     - この作業票の一番下の「確かめた結果」に、手順の番号ごとの結果。
     - `CHANGELOG.md` の先頭（`## 2026-12-27` のすぐ下）に 1 行: 何を・S0 の SHA・公開版の番号（前 → 後）・公開した時刻（JST）・当てた migration の名前（Sites の出力に出た時。出ない時は「名前は出力に出ない」と、手順 16 で見えた表の名前）・手順 18 と 19 の結果。
     - `docs/products/noah.md` の「新しい記録」の先頭に、日付付きで 2〜4 行。
