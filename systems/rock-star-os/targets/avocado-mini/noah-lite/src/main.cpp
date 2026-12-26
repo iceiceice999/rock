@@ -4,6 +4,10 @@
 #include <soc/usb_serial_jtag_reg.h>
 #include "job.h"
 
+// NimBLE normally tries to format the entire settings partition when
+// initialization fails. Refuse that recovery in both firmware profiles.
+extern "C" esp_err_t __wrap_nvs_flash_erase(void) { return ESP_ERR_INVALID_STATE; }
+
 static Store storage;
 static Job job{};
 static OfflineClock timing;
@@ -20,7 +24,11 @@ static bool visible();
 static void paint();
 static void keys();
 }
+namespace spoken { static void open(); static void tick(); }
+namespace pocket { static void open(); static void tick(); }
+namespace lesson { static void open(); static void tick(); static void select(unsigned index,bool edit); static void motion(); }
 #include "panel.h"
+#include "pocket_ui.h"
 #include "share.h"
 #include "direct.h"
 static bool waveEnabled();
@@ -30,6 +38,9 @@ static bool waveEnabled() { return hand::stage!=hand::OFF; }
 
 #include "mini.h"
 #include "work_runtime.h"
+#include "voice_link.h"
+#include "voice_ui.h"
+#include "lesson_ui.h"
 
 static void pollSensor() {
     // USB SOF counter stops on detach or bus suspend. Never infer cable removal from serial silence.
@@ -43,6 +54,10 @@ static void pollSensor() {
 }
 
 static void respond(char *line) {
+    if((panel::mode==panel::VOICE || panel::mode==panel::LESSON) && strcmp(line,"EVE PING")) {
+        Serial.println("EVE BUSY");
+        return;
+    }
     if (!strcmp(line,"MINI PORT")) { mini::report(true); return; }
     if (!strcmp(line,"MINI STATE")) { mini::report(); return; }
     if (!strcmp(line,"HAND STATE")) { hand::report(); return; }
@@ -106,8 +121,8 @@ void setup() {
     if (timer.test) timer=LocalFocus{};
     timer.last=millis();
     desk::afterBoot();
+    inbox::begin();  // Restore the receipt before the first HOME paint.
     panel::begin();
-    inbox::begin();
     if (resident::running()) WiFi.mode(WIFI_OFF);
     timing.lastFrameAt = millis();
 }

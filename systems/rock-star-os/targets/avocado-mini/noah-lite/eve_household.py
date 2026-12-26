@@ -371,8 +371,8 @@ def identify(household, evidence, parts, *, present=None, declared=None):
 SCREEN_BYTES = 150  # 本体の表示欄は 159 バイト。余白を残す。
 
 
-def screen_line(household, decision, request):
-    """確認画面の 1 行。頭に誰として受けるかを付ける。依頼の文は表示用だけ切り詰める。"""
+def screen_line(household, decision, request, *, confirmation=False):
+    """省略は見本だけ。確定に使う文は話者と依頼が全部入る時だけ返す。"""
     if decision.kind == "person":
         head = household.name(decision.member) + "｜"
     elif decision.kind == "ask":
@@ -382,6 +382,8 @@ def screen_line(household, decision, request):
     room = SCREEN_BYTES - len(head.encode("utf-8"))
     body = request
     if len(body.encode("utf-8")) > room:
+        if confirmation:
+            return None
         while body and len((body + "…").encode("utf-8")) > room:
             body = body[:-1]
         body += "…"
@@ -455,4 +457,4 @@ class Listener:
         return request, decision
 
     def line(self, decision, request):
-        return screen_line(self.household, decision, request)
+        return screen_line(self.household, decision, request, confirmation=True)

@@ -1,4 +1,10 @@
 ## 2026-12-27
+- Cardputer ADV に H で手順を記録し、声・傾き・周囲の動きから提案する試作と、任意の Bluetooth LE 日本語入力を追加。本人用アプリだけを更新し、全領域を照合して起動を確認（`noah-lite`、作業票 301、[PR #470](https://github.com/iceiceice999/rock/pull/470)）。
+- Cardputer ADV の U にオフラインの声の合図を追加。日本語の自由な依頼と文章処理の受け口は費用なしの模擬試験まで。配備・端末の鍵発行なし。本人用アプリを更新し、更新範囲外の全バイト一致と起動を確認（`noah-lite`、作業票 301、PR #469）。
+- Eve が本人の依頼で Sky300 の候補に出典を添える経路、Noah の継続の未受付と本人交代の照合、仕様年表の利用条件を追加（[作業票409](codex/tasks/409-noah-eve-coverage.md)、[PR #468](https://github.com/iceiceice999/rock/pull/468)。本番は未確認）。
+- Cardputer ADV で確認操作・受信結果・Wi-Fi の 4 件を修正。Mac なしで自分用のルール型 Agent を作成・保存・実行できるようにした（`noah-lite`、作業票 301、PR #466。本人用アプリ更新後、実機は起動と G で作成画面まで確認。保存と実行は模擬試験で確認）。
+- Eveで工程別に担当モデルを指定し、本人が承認した配布物だけを取得・照合・保存する流れを設計。実装と実機確認は未着手（[設計書](docs/services/eve-device-download.md)・[作業票408](codex/tasks/408-eve-device-download.md)・[PR #467](https://github.com/iceiceice999/rock/pull/467)）。
+- Noah の同時受付と外部登録の復旧、Eve の型の再利用・本人の試運転・継続の検収を実装（[作業票407](codex/tasks/407-noah-eve-launch.md)、[PR #465](https://github.com/iceiceice999/rock/pull/465)。合成試験。一般提供と本番確認は未了）。
 - Hugging Face の検査の結果を取れる口を調べた。版を名指しする公式の口（tree と `paths-info`）はあるが、結果が付いたのは 143 回中 4 回、確かめた Agent の Space では 104 回中 1 回だけだった。安全の門とコードは変えず、事実と 4 つの案を設計書に書いた。おすすめは、門を閉じたまま待つ事。どの案にするかは本人の決定待ち（`docs/spider-guard.md`。PR #462）。
 - mii の端末の Eve（`noah-lite`）: 「10回で止めました」の文が次の別の答えの画面にも出る誤りと、`history.jsonl` を書けない時に読み上げが消える誤りを直した（`eve.py`。書けない時は、声で伝える。画面には、ほかに出す文が無い時だけ。画像の時は声だけ）。作業票 301 の「Mac が無い時の道」は、送る前の依頼 1 件を `mii_cloud` の中に残す場所（`src/inbox_store.h`）と、受け口へ同じ番号で送り・聞き直す部品（`src/intake.h`）まで。本体の画面・Wi-Fi・声を文にする所・端末の鍵にはつないでいない。実機は未確認（PR #461）。
 - 12/25〜12/26 に変わった画面を、手元で合わせた後の姿のまま、360・390・1280 px で測り直した。暗い表示で字が読めない所（自分の Agent・組み合わせ例・応援・お金の画面・アキラ決済の帳簿・受け取り箱の「確認する」・保存先を開けない時の知らせなど）と、白い帯・押す所・そろえを直した。同じ誤りを防ぐ試験 `tests/noah-dark-colors.test.mjs` を足し、測る道具がスマホの幅のはみ出しを見落とす誤りも直した（`components/*.module.css`・`scripts/noah-page-measure.mjs`。本番と実機では未確認。PR #____）。

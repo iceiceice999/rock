@@ -138,6 +138,126 @@ int main() {
 `, { 'esp_partition.h': partition('mii_cloud', '0x43', '0x41e000') });
 });
 
+void test('mii_cloud: local Agents survive power cuts, outbox and settings changes, and MII CLEAR', { skip: compiler ? false : 'no C++ compiler' }, (t) => {
+  runCpp(t, `${MAIN_HEAD}
+struct String : std::string { using std::string::string;
+  void toCharArray(char *d, size_t n) const { snprintf(d, n, "%s", c_str()); } };
+#include "inbox_store.h"
+#include "outbox.h"
+using Box = Outbox<NoteDisk,1>;
+static_assert(InboxStore::localAt == 512 && InboxStore::localSize == 1024, "Unexpected local storage");
+int main() {
+  const char *id = "00000000-0000-4000-8000-000000000001";
+  const char *receipt = "MII1-5a5dd98c-029b-44e7-a39e-0ff05d7a3a43-7";
+  memset(flash, 0xff, sizeof flash);
+  InboxStore first;
+  NoteDisk disk{first};
+  Box box{disk};
+  assert(first.begin() && first.wifi("home", "sample-only") && first.selectRun("49225439551"));
+  assert(first.received(receipt) && box.begin() && box.add(id,"議事録をまとめる係を作って"));
+  InboxStore legacy;
+  assert(legacy.begin() && InboxStore::erased(legacy.local,sizeof legacy.local));
+  uint8_t old[1024], next[1024], before[sizeof flash];
+  memset(old, 0x3c, sizeof old);
+  memset(next, 0xc3, sizeof next);
+  assert(first.saveLocal(old));
+  memcpy(before,flash,sizeof flash);
+  const long whole = 4096 + 256 + 1024 + long(sizeof(InboxStore::Data));
+  for (long cut=0; cut<=whole; ++cut) {
+    memcpy(flash,before,sizeof flash);
+    InboxStore running;
+    assert(running.begin());
+    power=cut;
+    const bool saved=running.saveLocal(next);
+    assert(saved == (cut==whole));
+    power=-1;
+    InboxStore boot;
+    assert(boot.begin() && !memcmp(boot.local,saved ? next : old,sizeof old));
+    assert(!memcmp(boot.note,first.note,sizeof boot.note));
+    assert(!strcmp(boot.current.run,"49225439551") && !strcmp(boot.current.receipt,receipt));
+    assert(!strcmp(boot.current.ssid,"home") && !strcmp(boot.current.pass,"sample-only"));
+  }
+  InboxStore updated;
+  NoteDisk changes{updated};
+  Box pending{changes};
+  assert(updated.begin() && pending.begin() && pending.next()==Box::SEND);
+  assert(updated.wifi("new","sample-only") && updated.selectRun("49225439552") && updated.received(receipt));
+  InboxStore check;
+  assert(check.begin() && !memcmp(check.local,next,sizeof next));
+  // An unrecognised payload must be carried intact, even by the USB clear command.
+  flash[(check.current.seq&1)*4096 + 512 + 999] ^= 1;
+  next[999] ^= 1;
+  assert(check.begin() && check.clear());
+  InboxStore cleared;
+  assert(cleared.begin() && !memcmp(cleared.local,next,sizeof next));
+  assert(InboxStore::blankNote(cleared.note) && !cleared.current.ssid[0] && !cleared.current.receipt[0]);
+  memset(next,0xff,sizeof next);
+  assert(cleared.saveLocal(next) && check.begin() && !memcmp(check.local,next,sizeof next));
+  flash[0]^=1;
+  flash[4096]^=1;
+  memcpy(before,flash,sizeof flash);
+  assert(!check.begin() && !check.saveLocal(old) && !memcmp(before,flash,sizeof flash));
+}
+`, { 'esp_partition.h': partition('mii_cloud', '0x43', '0x41e000') });
+});
+
+void test('mii_cloud: voice Agent updates are atomic and preserve the request, local Agents and settings', { skip: compiler ? false : 'no C++ compiler' }, (t) => {
+  runCpp(t, `${MAIN_HEAD}
+struct String : std::string { using std::string::string;
+  void toCharArray(char *d, size_t n) const { snprintf(d, n, "%s", c_str()); } };
+#include "inbox_store.h"
+#include "outbox.h"
+static_assert(InboxStore::voiceAt == 1536 && InboxStore::voiceSize == 2560, "Unexpected voice storage");
+int main() {
+  memset(flash,0xff,sizeof flash);
+  InboxStore store;
+  NoteDisk disk{store};
+  Outbox<NoteDisk,1> box{disk};
+  const char *id="00000000-0000-4000-8000-000000000001";
+  const char *receipt="MII1-5a5dd98c-029b-44e7-a39e-0ff05d7a3a43-7";
+  uint8_t local[1024], sparse[2560], next[2560], before[sizeof flash];
+  memset(local,0x71,sizeof local);
+  memset(sparse,0xff,sizeof sparse);
+  for(size_t i=0;i<sizeof next;i++) next[i]=uint8_t(i);
+  assert(store.begin() && store.wifi("home","sample-only") && store.selectRun("49225439551"));
+  assert(store.received(receipt) && store.saveLocal(local) && box.begin() && box.add(id,"確認する係を作って"));
+  // Both older sectors end in erased bytes. A reboot must leave their contents alone.
+  memcpy(before,flash,sizeof flash);
+  assert(store.begin() && !memcmp(store.voice,sparse,sizeof sparse) && !memcmp(before,flash,sizeof flash));
+  assert(!store.saveVoice(nullptr) && !memcmp(before,flash,sizeof flash));
+  // A single unrecognised byte at the very end must survive every other writer.
+  sparse[2559]=0xfe;
+  assert(store.saveVoice(sparse) && box.next()==decltype(box)::SEND);
+  assert(store.wifi("cafe","other-sample") && store.selectRun("49225439552") && store.received(receipt));
+  local[1023]^=1;
+  assert(store.saveLocal(local) && store.begin() && !memcmp(store.voice,sparse,sizeof sparse));
+  memcpy(before,flash,sizeof flash);
+  const long whole=4096+256+1024+2560+long(sizeof(InboxStore::Data));
+  for(long cut=0;cut<=whole;++cut) {
+    memcpy(flash,before,sizeof flash);
+    InboxStore running;
+    assert(running.begin());
+    power=cut;
+    const bool saved=running.saveVoice(next);
+    power=-1;
+    assert(saved==(cut==whole) && !memcmp(running.voice,saved ? next : sparse,sizeof next));
+    InboxStore boot;
+    assert(boot.begin() && !memcmp(boot.voice,saved ? next : sparse,sizeof next));
+    assert(!memcmp(boot.local,local,sizeof local) && !memcmp(boot.note,store.note,sizeof boot.note));
+    assert(!strcmp(boot.current.ssid,"cafe") && !strcmp(boot.current.pass,"other-sample"));
+    assert(!strcmp(boot.current.run,"49225439552") && !strcmp(boot.current.receipt,receipt));
+  }
+  assert(store.begin() && !memcmp(store.voice,next,sizeof next));
+  assert(store.clear() && store.begin() && !memcmp(store.voice,next,sizeof next));
+  assert(!memcmp(store.local,local,sizeof local) && !store.current.ssid[0] && !store.current.receipt[0]);
+  assert(InboxStore::blankNote(store.note));
+  memset(sparse,0xff,sizeof sparse);
+  assert(store.saveVoice(sparse) && store.begin() && !memcmp(store.voice,sparse,sizeof sparse));
+  assert(!memcmp(store.local,local,sizeof local));
+}
+`, { 'esp_partition.h': partition('mii_cloud', '0x43', '0x41e000') });
+});
+
 void test('noah: a power cut at every byte keeps the last good job and stays inside its own 8 KiB', { skip: compiler ? false : 'no C++ compiler' }, (t) => {
   runCpp(t, `${MAIN_HEAD}
 #include "store.h"

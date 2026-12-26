@@ -1,3 +1,4 @@
+import { eveOneTapTrialRun } from './eve-one-tap.ts';
 import { evePersonalBuildId, evePersonalPlan } from './eve-personal-build.ts';
 import { boundedNoahBody } from './noah-agent-api.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
@@ -16,6 +17,7 @@ import { noahProjectSources } from './noah-provider-resolve.ts';
 import { noahFirstEarningStore } from './noah-first-earning.ts';
 import { NOAH_THINKING_TOOL, noahThinkingSteps, runNoahThinking } from './noah-thinking-direct.ts';
 import type { NoahAgentRange } from './noah-cabin.ts';
+import { SKY300_FIND, SKY300_UNAVAILABLE, sky300FindFromPrompt, sky300FindInput, sky300PromptEvidence } from './sky300-find.ts';
 
 type Dependencies = {
   authenticate: (request: Request) => Promise<string>;
@@ -165,7 +167,7 @@ export function createNoahCloudApi(deps: Dependencies) {
       if (mutate && request.headers.get(OWNER_SCOPE_HEADER) !== scope) throw new NoahAgentError('利用者が変わりました。読み直してください。', 409);
       if (mutate && !request.headers.get('content-type')?.startsWith('application/json')) throw new NoahAgentError('JSONで操作してください。', 415);
       const input = mutate ? JSON.parse(new TextDecoder().decode(await boundedNoahBody(request, 16000))) as Record<string, unknown> : Object.fromEntries(new URL(request.url).searchParams);
-      if (!input || Array.isArray(input) || Object.keys(input).some(key => !['action', 'projectId', 'id', 'jobId', 'connectionId', 'prompt', 'confirm', 'purpose', 'proposalLanguage', 'personalAgentId', 'trialModel', 'trialPlan'].includes(key)) || typeof input.projectId !== 'string' || !/^project-[a-f0-9]{64}$/.test(input.projectId)) throw new NoahAgentError('Agentの指定を確認してください。');
+      if (!input || Array.isArray(input) || Object.keys(input).some(key => !['action', 'projectId', 'id', 'jobId', 'connectionId', 'prompt', 'confirm', 'purpose', 'proposalLanguage', 'personalAgentId', 'trialModel', 'trialPlan', 'sky300Find'].includes(key)) || typeof input.projectId !== 'string' || !/^project-[a-f0-9]{64}$/.test(input.projectId)) throw new NoahAgentError('Agentの指定を確認してください。');
       const project = input.projectId;
       const consultation = input.purpose === 'eve-engineering';
       if (input.purpose !== undefined && (!consultation || project !== NOAH_EVE_HERMES_PROJECT)) throw new NoahAgentError('相談の実行先を確認してください。');
@@ -190,6 +192,10 @@ export function createNoahCloudApi(deps: Dependencies) {
             noahAutomation: { value: { ...design, model } as SavedPersonalPlan } }
         : saved;
       if (personalId !== undefined && !personal) throw new NoahAgentError('自分のAgentが見つかりません。', 404);
+      const allowedSky300 = action === 'start' && !!saved && !preview && !deps.personalPrompt && !deps.workMark;
+      const explicitSky300 = input.sky300Find === undefined ? null : sky300FindInput(input.sky300Find);
+      if (input.sky300Find !== undefined && (!explicitSky300 || !allowedSky300 || input.confirm !== true))
+        throw new NoahAgentError('本人が確かめた自分のAgentの依頼で、Sky300の検索語を指定してください。');
       const language = input.proposalLanguage;
       if (language !== undefined && (!consultation || action !== 'start' || !NOAH_LOCALES.includes(language as NoahLocale))) throw new NoahAgentError('相談の言語を確認してください。');
       // Existing owned work remains stoppable/readable after catalog removal or outage.
@@ -237,12 +243,20 @@ export function createNoahCloudApi(deps: Dependencies) {
       if (!noahCloudId(input.jobId)) throw new NoahAgentError('依頼IDを確認してください。');
       let work = await jobs.get(owner, input.jobId);
       if (action === 'start') {
+        const savedPlan = personal?.noahAutomation.value;
+        if (savedPlan?.typeExamplePassed && savedPlan.trial !== 'passed' && !eveOneTapTrialRun(savedPlan, input.prompt))
+          throw new NoahAgentError('まだ使えません（試験に通っていません）', 409);
         if (typeof input.prompt !== 'string' || !input.prompt.trim() || new TextEncoder().encode(input.prompt).length > NOAH_CLOUD_LIMITS.promptBytes || !noahCloudId(input.connectionId)) throw new NoahAgentError('依頼と接続を確認してください。');
         const hashParts = [project, profile, NOAH_CLOUD_PROFILES[profile].sha256, input.connectionId, input.prompt];
         if (design) hashParts.push('eve-trial-v1', JSON.stringify(design));
         if (personal) hashParts.push('noah-personal-v1', personal.id, String(personal.revision));
         if (deps.personalPrompt) hashParts.push(deps.promptVersion ?? NOAH_STANDING_PROMPT_VERSION);
         if (language) hashParts.push('eve-combination', language as NoahLocale);
+        // An admitted job with no evidence keeps the original request, even when its text matches the new form.
+        const promptedSky300 = allowedSky300 && !explicitSky300 && (!work || work.noahRemote?.cloud?.sky300Evidence)
+          ? sky300FindFromPrompt(input.prompt) : null;
+        const sky300 = explicitSky300 ?? promptedSky300;
+        if (sky300) hashParts.push(explicitSky300 ? SKY300_FIND : 'sky300-prompt-v1', JSON.stringify(sky300));
         const hash = await noahCloudDigest(JSON.stringify(hashParts));
         if (work && (work.noahRemote?.cloud?.projectId !== project || work.noahRemote?.inputSha256 !== hash || work.noahRemote.cloud.purpose !== input.purpose)) throw new NoahAgentError('同じ依頼IDの内容は変更できません。', 409);
         if (work && !active(work)) return json({ job: view(work), ownerScope: scope });
@@ -296,7 +310,15 @@ export function createNoahCloudApi(deps: Dependencies) {
         const targets = language ? work?.noahRemote?.cloud?.proposalTargets ?? eveProposalTargets(directory) : undefined;
         const brief = work?.noahRemote?.cloud?.proposalBrief ?? (targets ? eveProposalBrief(input.prompt, language as NoahLocale, targets) : '');
         const renderPersonalPrompt = deps.personalPrompt ?? (work && !work.noahRemote?.cloud?.runtimePurpose ? legacyPersonalHermesPrompt : personalWorkPrompt);
-        const runtimePrompt = personal ? renderPersonalPrompt(personal.noahAutomation.value, input.prompt) : brief + input.prompt;
+        const prompt = input.prompt;
+        const sky300Evidence = sky300
+          ? (work ? work.noahRemote?.cloud?.sky300Evidence : sky300PromptEvidence(sky300, now()))
+          : undefined;
+        if (sky300 && !sky300Evidence) throw new NoahAgentError(SKY300_UNAVAILABLE, 503);
+        const promptFor = (evidence: string | undefined) => personal
+          ? renderPersonalPrompt(personal.noahAutomation.value, evidence ? prompt + '\n\n' + evidence : prompt)
+          : brief + prompt;
+        const runtimePrompt = promptFor(sky300Evidence);
         if (new TextEncoder().encode(runtimePrompt).length > NOAH_CLOUD_LIMITS.promptBytes) throw new NoahAgentError(personal ? '設計と入力を合わせると長すぎます。今回渡す入力を短くしてください。' : '組み合わせの相談文が長すぎます。目的と渡したい素材に絞ってください。');
         if (!work && (personal || language) && (!deps.receiptKey || deps.receiptKey.length < 32)) throw new NoahAgentError('Noahの無料クラウドを現在利用できません。', 503);
         let trial;
@@ -317,7 +339,7 @@ export function createNoahCloudApi(deps: Dependencies) {
           const created = createNoahRemoteWork(input.jobId, { connectionId: input.connectionId, familyKey: project, digest: NOAH_CLOUD_PROFILES[profile].sha256, agentName: language ? 'Eve' : entry!.card.name, host: 'Noahクラウド', tool: 'cloud-agent', toolSha256: NOAH_CLOUD_PROFILES[profile].sha256, toolsSha256: NOAH_CLOUD_PROFILES[profile].sha256, args: { prompt: input.prompt }, inputSha256: hash }, now());
           if (personal) created.title = personal.title;
           if (language) created.title = 'Eveの組み合わせ相談';
-          created.noahRemote = { ...created.noahRemote!, prompt: input.prompt, cloud: { ...(personal ? { personalAgentId: personal.id, runtimePurpose: NOAH_PERSONAL_TEXT_PURPOSE, runtimeModel: personal.noahAutomation.value.model ?? NOAH_CLOUD_MODEL } : {}), projectId: project, profile, version: NOAH_CLOUD_PROFILES[profile].version, ...(consultation ? { purpose: 'eve-engineering' } : {}), ...(targets ? { runtimePurpose: NOAH_EVE_ADVICE_PURPOSE, runtimeModel: NOAH_CLOUD_MODEL, proposalBrief: brief, proposalTargets: targets } : {}), ...(deps.freeRuntime ? { freeTier: true } : {}), ...(personal && deps.workMark ? { standing: true as const } : {}) } };
+          created.noahRemote = { ...created.noahRemote!, prompt: input.prompt, cloud: { ...(personal ? { personalAgentId: personal.id, runtimePurpose: NOAH_PERSONAL_TEXT_PURPOSE, runtimeModel: personal.noahAutomation.value.model ?? NOAH_CLOUD_MODEL } : {}), projectId: project, profile, version: NOAH_CLOUD_PROFILES[profile].version, ...(consultation ? { purpose: 'eve-engineering' } : {}), ...(targets ? { runtimePurpose: NOAH_EVE_ADVICE_PURPOSE, runtimeModel: NOAH_CLOUD_MODEL, proposalBrief: brief, proposalTargets: targets } : {}), ...(sky300Evidence ? { sky300Evidence } : {}), ...(deps.freeRuntime ? { freeTier: true } : {}), ...(personal && deps.workMark ? { standing: true as const } : {}) } };
           // 学習の入口の印: 工程の種類と合格条件は、Eve の設計が持つ物をそのまま写す（文から推し量らない）。
           work = await jobs.create(owner, personal ? stampLearningStep(created, { stepRef: personal.noahAutomation.value.workload, acceptance: personal.noahAutomation.value.acceptance }) : created);
           if (!work || work.noahRemote?.inputSha256 !== hash || work.noahRemote.cloud?.personalAgentId !== personalId) throw new NoahAgentError('依頼IDが使用されています。', 409);
@@ -340,7 +362,12 @@ export function createNoahCloudApi(deps: Dependencies) {
         // Cabin の範囲（作業票 285）。読めない・持っていない時は、何も添えない（今の動きのまま）。
         const range = !personal && !consultation && entry && deps.cabinRange ? await deps.cabinRange(owner, entry.families).catch(() => null) : null;
         const cabinRun = range && (range.dailyRuns !== null || range.priority) ? { range: { dailyRuns: range.dailyRuns, priority: range.priority } } : {};
-        try { remote = await call({ action, jobId, connectionId: input.connectionId, prompt: runtimePrompt, receipt, ...(personal && deps.workMark ? { standing: true } : {}), ...(trial ? { trial } : {}), ...(runtimePurpose ? { purpose: runtimePurpose } : {}), ...personalRun, ...cabinRun }, trial && pilot ? () => pilot.settle(scope, jobId, 0) : undefined); }
+        const recordedEvidence = work.noahRemote?.cloud?.sky300Evidence;
+        if (sky300 && !recordedEvidence) throw new NoahAgentError(SKY300_UNAVAILABLE, 503);
+        const dispatchPrompt = recordedEvidence !== sky300Evidence ? promptFor(recordedEvidence) : runtimePrompt;
+        if (new TextEncoder().encode(dispatchPrompt).length > NOAH_CLOUD_LIMITS.promptBytes)
+          throw new NoahAgentError('設計と入力を合わせると長すぎます。今回渡す入力を短くしてください。');
+        try { remote = await call({ action, jobId, connectionId: input.connectionId, prompt: dispatchPrompt, receipt, ...(personal && deps.workMark ? { standing: true } : {}), ...(trial ? { trial } : {}), ...(runtimePurpose ? { purpose: runtimePurpose } : {}), ...personalRun, ...cabinRun }, trial && pilot ? () => pilot.settle(scope, jobId, 0) : undefined); }
         catch (error) {
           // A definitive admission rejection did not start a guest. Transport failures remain uncertain.
           if (error instanceof NoahAgentError && [400, 403, 409, 429].includes(error.status)) {

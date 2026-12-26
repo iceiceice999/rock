@@ -82,14 +82,19 @@ export function orderEveBuildCandidates({
   return sorted.map(row => row.id);
 }
 
-function passedMeasurement(value: unknown): boolean {
+function passedMeasurement(value: unknown, expected: number): boolean {
+  const allPassed = (rows: unknown[]) => rows.length === expected && Array.from(rows).every(item => item === true ||
+    (item && typeof item === 'object' && (item as { passed?: unknown }).passed === true));
   if (typeof value === 'boolean') return value;
-  if (Array.isArray(value)) return value.length > 0 && value.every(item => item === true || (item && typeof item === 'object' && (item as { passed?: unknown }).passed === true));
+  if (Array.isArray(value)) return allPassed(value);
   if (!value || typeof value !== 'object') return false;
   const result = value as { passed?: unknown; results?: unknown; total?: unknown };
-  if (Array.isArray(result.results)) return result.results.length > 0 && result.results.every(item => item === true || (item && typeof item === 'object' && (item as { passed?: unknown }).passed === true));
-  if (typeof result.passed === 'boolean') return result.passed;
-  return typeof result.passed === 'number' && typeof result.total === 'number' && result.passed === result.total;
+  if (result.results !== undefined) {
+    return Array.isArray(result.results) && allPassed(result.results) && (result.total === undefined || result.total === expected) &&
+      (result.passed === undefined || result.passed === true || result.passed === expected);
+  }
+  if (typeof result.passed === 'boolean') return result.passed && (result.total === undefined || result.total === expected);
+  return result.passed === expected && result.total === expected;
 }
 
 function measurementReason(value: unknown) {
@@ -124,7 +129,7 @@ export function selectEveBuildModel({
   for (const model of ordered) {
     try {
       const result = measure(model, examples);
-      if (passedMeasurement(result)) return { model, reason: '固定例題の条件を満たした最初の候補', measured: true };
+      if (passedMeasurement(result, examples.length)) return { model, reason: '固定例題の条件を満たした最初の候補', measured: true };
       failures.push(`${model}: ${measurementReason(result)}`);
     } catch (error) {
       failures.push(`${model}: ${error instanceof Error ? error.message : '計測に失敗しました。'}`);

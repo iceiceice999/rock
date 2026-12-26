@@ -15,3 +15,6 @@ export function eveOneTapConfig(): { open: boolean; extensionId: string | null; 
     return { open, extensionId: open ? noahInPlaceExtensionId(config.NOAH_IN_PLACE_EXTENSION_ID) : null, ready: open && config.EVE_MAKE_READY === 'true' };
   } catch { return { open: false, extensionId: null, ready: false }; }
 }
+
+/** 順番待ちから用意した型も、本人が選んで試せる。 */
+export const eveNeedTypeTrialOpen = () => (env as unknown as { EVE_NEED_BUILDER?: string }).EVE_NEED_BUILDER === 'true';

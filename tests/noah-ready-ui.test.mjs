@@ -326,7 +326,7 @@ void test('not signed in: pressing 接続 goes to sign-in, and the detail screen
   // W-noah-data-commons-11: 設定 NOAH_OPEN_DATA が閉の時は、みんなの表を引かない。
   // 作業票 284: 掲載中の Agent は、応援の合計も読む（GET /api/noah/akira?support=。読むだけ。閉の時は 404 で、何も出さない）。
   // W-noah-character-1: 本人が着せた姿も 1 回だけ読む（GET。読むだけ）。
-  assert.deepEqual(seen.filter((call) => !pinCalls(call)), [['GET', '/api/noah/intake'], ['GET', '/api/noah/point-market'], ['GET', '/api/noah/characters'], ['GET', '/api/noah/registration'], ['GET', '/api/noah/ask'], ['GET', '/api/noah/akira'], ['GET', '/api/noah/connect-plan'], ['POST', '/api/noah/connect'], ['GET', `/api/noah/connect/${handoff.id}/tools`]]);
+  assert.deepEqual(seen.filter((call) => !pinCalls(call)), [['GET', '/api/noah/intake'], ['GET', '/api/noah/point-market'], ['GET', '/api/noah/characters'], ['GET', '/api/noah/registration'], ['GET', '/api/noah/ask'], ['GET', '/api/noah/akira'], ['GET', '/api/noah/connect-plan'], ['POST', '/api/noah/connect']]);
   assert.ok(seen.filter(pinCalls).every(([method]) => method === 'GET'));
   assert.equal(posts(ui)[0].body.id, handoff.id);
   assert.deepEqual([w.rows().length, w.rows()[0].id, w.rows()[0].state, w.rows()[0].owner_id], [1, handoff.id, 'connected', 'owner-a']);
@@ -396,9 +396,10 @@ void test('the detail screen: where the input goes is shown before connecting; t
   assert.equal(page.find('details').find(node => node.props.className === 'agentDetails').props.open, undefined);
   assert.equal(handshakes(server), 0, '開いただけでは、相手へ送らない');
 
-  // 「接続」1 回で、道具の一覧まで出る。
+  // 「接続」1 回で、同じ握手から道具の一覧まで出る。
   await page.click('接続');
   assert.equal(w.rows()[0].state, 'connected');
+  assert.equal(handshakes(server), 1);
   assert.match(page.text(), /何をしますか？4 個/);
   const rows = page.find('ul').find(node => node.props.className === 'tools');
   assert.deepEqual(page.nodes(rows).filter((node) => node.type === 'li').map((node) => page.text(node)), [

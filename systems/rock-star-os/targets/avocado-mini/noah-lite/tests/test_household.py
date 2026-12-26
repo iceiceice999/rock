@@ -367,6 +367,31 @@ class EveSessionTest(unittest.TestCase):
         self.assertIn("画像を作って", history)
         self.assertNotIn("タイマー", history)
 
+    def test_hidden_agent_request_and_question_are_both_rejected_before_enter(self):
+        # Both utterances fit Whisper's 48 characters. Adding the speaker hides the verb.
+        prefix = "私が毎週月曜日に今週の予定を整理して、朝一番に家族全員が読むための短い文章を用意する"
+        requests = [prefix + "係を作って", prefix + "方法は何"]
+        listener = self.listener([full(probe(.6, .55))] * 2)
+        spoken = []
+        with patch.object(self.eve, "speak", lambda port, text: spoken.append(text)):
+            asks = self.run_session(listener, requests, [b"EVE BUILD"] * 2)
+        self.assertEqual(asks, [])
+        self.assertEqual(self.calls, [])
+        self.assertEqual(list(self.base.iterdir()), [])
+        self.assertEqual([s for s in self.sent if s != b"EVE PING\n"], [b"EVE SHORT\n", b"EVE FAIL\n"] * 2)
+        self.assertEqual(spoken, ["短く話し直してください。"] * 2)
+
+    def test_one_byte_over_then_exact_fit_accepts_only_new_complete_text(self):
+        listener = self.listener([full(probe(.6, .55))] * 2)
+        fits = "文" * 42 + "…"
+        prompt = "ノエルさん？｜" + fits
+        self.assertEqual(len(prompt.encode()), eh.SCREEN_BYTES)
+        asks = self.run_session(listener, [fits + "a", fits], [b"EVE BUILD"] * 2)
+        self.assertEqual(asks, ["EVE ASK " + prompt])
+        self.assertEqual(self.calls, [(fits, "", self.base / "People" / A)])
+        self.assertEqual(self.sent.count(b"EVE SHORT\n"), 1)
+        self.assertEqual(self.sent.count(b"EVE SAVED\n"), 1)
+
     def test_ask_then_cancel_runs_nothing_and_guest_keeps_no_history(self):
         listener = self.listener([full(probe(.6, .55)), full(probe(.1, .05)), full(probe(.1, .05))])
         asks = self.run_session(listener, ["タイマー作って", "天気は？", "15分に変更して"],

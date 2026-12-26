@@ -24,11 +24,25 @@ export type SavedPersonalPlan = PersonalPlan & {
   shelf?: EveShelfChoiceRecord;
   /** 1 回押しで作った物が、Jev の試験に通ったか。無い時は、1 回押しで作った物ではない。モデルへ渡す文には入れない。 */
   trial?: 'untested' | 'passed';
+  /** 型の例題の合格。この本人用 Agent の試行結果は trial が持つ。 */
+  typeExamplePassed?: true;
 };
 /** 1 人が保存できる自分用 Agent の数。 */
 export const PERSONAL_AGENT_CAP = 32;
 export const PERSONAL_AGENT_FULL = '自分用 Agent の数が上限に達しているので、作れません。';
 export const personalAgents = (db: AutomationDb) => automationStore<SavedPersonalPlan>(db, 'personal-agent');
+
+/** 型の例題に通った手順を本人用に保存する。本人の実行環境の試験は別に行う。 */
+export async function saveReusablePersonalAgent(db: AutomationDb, owner: string, id: string, plan: PersonalPlan, instructions: string, now: () => number = Date.now) {
+  const agents = personalAgents(db), quota = createNoahBrowserQuota(db, now);
+  const value = { ...plan, build: { model: NOAH_CLOUD_MODEL, instructions }, typeExamplePassed: true } satisfies SavedPersonalPlan;
+  const record = agents.record(id, { ...value, trial: 'untested' }, plan.name);
+  await quota.writeRegistration(owner, guard => agents.prepareCreate(owner, record, PERSONAL_AGENT_CAP, guard));
+  const saved = await agents.get(owner, id);
+  if (!saved) return await quota.hasRoom(owner, 'agents') ? 'full' : 'browser-full';
+  const { trial, ...stored } = saved.noahAutomation.value;
+  return (trial === 'untested' || trial === 'passed') && JSON.stringify(stored) === JSON.stringify(value) ? 'saved' : 'changed';
+}
 
 // Previously admitted Hermes jobs include this exact string in their runtime fingerprint.
 export function legacyPersonalHermesPrompt(plan: PersonalPlan, input: string) {
@@ -41,7 +55,7 @@ export function legacyPersonalHermesPrompt(plan: PersonalPlan, input: string) {
 }
 export function personalWorkPrompt(plan: SavedPersonalPlan, input: string) {
   // 選んだ理由の記録（shelf）は、モデルへ渡す文に入れない。
-  const { model: _model, build, shelf: _shelf, trial: _trial, ...design } = plan;
+  const { model: _model, build, shelf: _shelf, trial: _trial, typeExamplePassed: _typeExamplePassed, ...design } = plan;
   return [
     'Produce the finished text requested by the owner, using the current job input. Follow the saved design for the expected input, deliverable, and acceptance criteria.',
     'Write in the language requested by the owner, otherwise the language of the current input. Preserve the supplied names, dates, and facts. Identify missing information when it matters.',
@@ -64,7 +78,7 @@ const standingFollowsLine = (context: string) => (context.includes('"alreadyTold
 /** 続けて任せた回に、自分用 Agent へ渡す文（作業票 290・仕様書 4.1）。この文は後から変えない。 */
 export function personalStandingPrompt(plan: SavedPersonalPlan, context: string) {
   // 手（hands）は v1 の文に入れない（手を持つ設計でも、v1 の回の文は手を持たない設計と 1 字も変わらない。作業票 293）。
-  const { model: _model, build, shelf: _shelf, trial: _trial, hands: _hands, ...design } = plan;
+  const { model: _model, build, shelf: _shelf, trial: _trial, typeExamplePassed: _typeExamplePassed, hands: _hands, ...design } = plan;
   return [
     "You are the owner's own agent. Events woke you while the owner may be away. Produce the finished text for the owner, following the saved design and the standing request.",
     'Write in the language requested by the owner, otherwise the language of the saved design. Preserve the supplied names, dates, and facts. Identify missing information when it matters.',
@@ -92,7 +106,7 @@ export const NOAH_STANDING_PROMPT_VERSION_V2 = 'noah-standing-v2';
  * handLines は lib/noah-hands.ts の handPromptLines、destinations は名前を出してよい相手の ID（本人情報の値は入れない）。
  */
 export function personalStandingPromptV2(plan: SavedPersonalPlan, context: string, handLines: readonly string[], destinations: readonly string[]) {
-  const { model: _model, build, shelf: _shelf, trial: _trial, ...design } = plan;
+  const { model: _model, build, shelf: _shelf, trial: _trial, typeExamplePassed: _typeExamplePassed, ...design } = plan;
   return [
     "You are the owner's own agent. Events woke you while the owner may be away. Produce the finished text for the owner, following the saved design and the standing request.",
     'Write in the language requested by the owner, otherwise the language of the saved design. Preserve the supplied names, dates, and facts. Identify missing information when it matters.',
@@ -139,6 +153,7 @@ export function createNoahPersonalAgentsApi(deps: {
   handConnected?: HandConnected;
   /** 1 回押しで作る流れ（設定 EVE_MAKE_ONE_TAP）が開いているか。閉じている時は、oneTap の求めを受け付けない。 */
   oneTapOpen?: boolean;
+  typeTrialOpen?: boolean;
   /** サーバーの中から呼ぶ流れ（lib/eve-need-builder.ts）が、設計図の例題で試した時の入力。設計案の入力例のほかに、この文で試した回も「試験の回」と見る。要求の本文からは受け取らない。 */
   trialInputs?: readonly string[];
   now?: () => number;
@@ -153,6 +168,7 @@ export function createNoahPersonalAgentsApi(deps: {
       const store = personalAgents(deps.db);
       const present = (row: NonNullable<Awaited<ReturnType<typeof store.get>>>) => ({
         id: row.id, ...row.noahAutomation.value, model: row.noahAutomation.value.model ?? NOAH_CLOUD_MODEL,
+        ...(row.noahAutomation.value.typeExamplePassed && deps.typeTrialOpen ? { typeTrialOpen: true } : {}),
       });
       if (request.method === 'GET') {
         const id = url.searchParams.get('id');
@@ -217,7 +233,7 @@ export function createNoahPersonalAgentsApi(deps: {
         }
       }
       if (!record) throw new NoahAgentError('保存できません。保存数と設計の内容を確認してください。', 409);
-      const { model: _runtimeModel, build: savedBuild, shelf: _savedShelf, trial: _savedTrial, ...savedPlan } = record.noahAutomation.value;
+      const { model: _runtimeModel, build: savedBuild, shelf: _savedShelf, trial: _savedTrial, typeExamplePassed: _typeExamplePassed, ...savedPlan } = record.noahAutomation.value;
       if ((savedBuild && 'source' in savedBuild && savedBuild.source === 'mcp' ? savedBuild.askId : undefined) !== mcpId)
         throw new NoahAgentError('保存済みの手順とMCPの依頼が一致しません。', 409);
       if (runModel && _runtimeModel !== runModel) throw new NoahAgentError('保存済みの実行モデルと一致しません。', 409);

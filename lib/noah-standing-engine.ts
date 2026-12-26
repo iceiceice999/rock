@@ -311,10 +311,11 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
   }
   async function startOne(agent: StandingAgentRow): Promise<string> {
     const now = deps.now(), day = standingUtcDay(now);
+    // A watch-only tick can finish locally, even when the run provider or its connection is unavailable.
+    const watched = await watchOnly(agent, now);
+    if (watched !== null) return watched;
     const runsToday = agent.runDay === day ? agent.runCount : 0;
     if (runsToday >= agent.dailyRuns) {
-      const watched = await watchOnly(agent, now);
-      if (watched !== null) return watched;
       await store.capPending(agent.ownerId, agent.agentId, standingNextUtcMidnight(now), now);
       await dayNotice(agent, 'quota');
       return 'daily-cap';
@@ -443,7 +444,7 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
       tried += 1;
       try {
         // 全員の合図では、閉じても続く人の物だけ。始める直前にも確かめる（契約が切れた人を動かさない）。
-        if (!scope.ownerId && !await checkClosed(agent.ownerId, L.closedCheckMs)) continue;
+        if (!scope.ownerId && await checkClosedStatus(agent.ownerId, L.closedCheckMs) !== true) continue;
         if (allOut) {
           // みんなの分の枠が無いと分かった後は、クラウドへ聞かずに、枠が戻る時刻まで待たせる。
           if (await watchOnly(agent, now) !== null) continue;
@@ -463,11 +464,17 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
     return started;
   }
   /** 閉じても続く人かを書き直す（始める時・画面を開いた時・closedCheckMs ごと）。 */
-  async function checkClosed(ownerId: string, minAgeMs = 0): Promise<boolean> {
-    const value = await deps.closedRuns(ownerId).then((v) => v === true, () => null);
-    await store.setClosed(ownerId, value, deps.now(), minAgeMs);
+  async function checkClosedStatus(ownerId: string, minAgeMs = 0): Promise<boolean | null> {
+    const value = await Promise.resolve().then(() => deps.closedRuns(ownerId)).then((v) => v === true, () => null);
+    const now = deps.now();
+    await store.setClosed(ownerId, value, now, minAgeMs);
+    // 読めない人は自動の列で間を空ける。本人が画面から進める場合と、出来事の期限は同じまま。
+    if (value === null) await store.delayAutomaticCheck(ownerId, now, now + L.closedCheckMs);
     if (value === false) await trialEndedNotice(ownerId).catch(() => { log({ stage: 'trial-ended', outcome: 'error' }); });
-    return value === true;
+    return value;
+  }
+  async function checkClosed(ownerId: string, minAgeMs = 0): Promise<boolean> {
+    return await checkClosedStatus(ownerId, minAgeMs) === true;
   }
   /**
    * 試しが終わって「開いている間だけ」に戻った事を、本人に 1 回だけ知らせる（W-noah-standing-1）。
@@ -487,7 +494,7 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
   async function refreshClosed(scope: Scope): Promise<void> {
     for (const ownerId of await store.closedToCheck(deps.now() - L.closedCheckMs, L.closedChecksPerTick)) {
       if (late(scope)) break;
-      await checkClosed(ownerId).catch(() => { log({ stage: 'closed', outcome: 'error' }); });
+      await checkClosedStatus(ownerId).catch(() => { log({ stage: 'closed', outcome: 'error' }); });
     }
   }
 

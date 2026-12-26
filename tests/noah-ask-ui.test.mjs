@@ -21,6 +21,7 @@ import { world, familyId, hostOf, uuid } from './fixtures/noah/connect-world.mjs
 import * as profileContract from '../lib/noah-profile-contract.ts';
 import { screen as baseScreen } from './fixtures/noah/screen.mjs';
 import * as workPanels from '../lib/noah-work-panels.ts';
+import { noahCapacityHint } from '../lib/noah-capacity.ts';
 
 /** 画面の試験の台に、コマの lib の本物を足す（通信も保存もしない式だけ）。 */
 const screen = options => baseScreen({ ...options, modules: { '@/lib/noah-work-panels': workPanels, ...options.modules } });
@@ -61,6 +62,31 @@ async function opened(t, server, options = {}) {
   const rows = () => page.find('ul').filter((node) => node.props.className === 'work').flatMap((node) => page.nodes(node).filter((child) => child.type === 'li').map((child) => page.text(child)));
   return { w, ui, page, waiting, toolButton, field, form, rows };
 }
+
+void test('switching the form owner while a preflight refusal waits cancels the retry', async () => {
+  const ownerScope = await ownerIntent.ownerScopeFor('owner-a');
+  const definition = formLib.noahToolForm(lookup);
+  const ui = screen({ modules: MODULES, fetch: async request => {
+    assert.equal(request.headers[ownerIntent.OWNER_SCOPE_HEADER], ownerScope);
+    return { status: 429, body: { ownerScope, ...noahCapacityHint(0, 60_000) } };
+  } });
+  const props = {
+    connectionId: uuid(1), ownerScope, host: hostOf(1),
+    tool: { name: lookup.name, summary: lookup.description, sha256: await formLib.noahToolSha256(lookup), readOnly: true, usable: true, needsConfirm: false, form: definition },
+    titled: false, starter: null, confirmedHere: new Set(), onAsked() { throw Error('refused request was counted as accepted'); }, onChanged() {},
+  };
+  const page = ui.mount('components/noah-ask.tsx#NoahAskForm', props);
+  const field = page.nodes().find(node => node.props['data-field-name'] === 'query');
+  await page.change(page.nodes(field).find(node => ['input', 'textarea'].includes(node.type)), 'initial player');
+  await page.submit(page.find('form')[0]);
+  assert.match(page.text(), /再試行します/);
+  assert.equal(asksSent(ui).length, 1);
+  props.ownerScope = await ownerIntent.ownerScopeFor('owner-b');
+  page.render();
+  await page.tick(62_000);
+  assert.equal(asksSent(ui).length, 1);
+  assert.doesNotMatch(page.text(), /再試行します/);
+});
 
 void test('choosing a tool: usable ones can be pressed; the form shows required fields first, the rest folded, and where the input goes', async (t) => {
   const server = mcpServer({ tools: [lookup, nested, stats, publish] });
@@ -550,7 +576,9 @@ void test('頼む画面: 受け付けの応答から、コマを「受け付け�
   const { seen, ...stub } = panelProps();
   Object.assign(MODULES, stub);
   t.after(() => { for (const key of Object.keys(stub)) delete MODULES[key]; });
-  const view = await opened(t, mcpServer({ tools: [lookup] }), { background: true });
+  const { gate, release } = held();
+  t.after(release);
+  const view = await opened(t, mcpServer({ tools: [lookup], before: (body) => body?.method === 'tools/call' ? gate : undefined }), { background: true });
   await view.page.change(view.field('Player'), 'ichiro');
   assert.equal(seen.length, 0, '頼む前は出さない');
   await view.page.submit(view.form());

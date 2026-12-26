@@ -8,7 +8,7 @@ import { randomBytes } from 'node:crypto';
 import { createNoahBrowserSessions, noahBrowserRequestAllowed } from '../lib/noah-browser-session.ts';
 import { createEveTrialRetryApi, eveRetrialJobId } from '../lib/eve-trial-retry.ts';
 import { createNoahMakeCandidatesApi } from '../lib/noah-make-candidates-api.ts';
-import { NOAH_MAKE_READY_MIN_TYPES, NOAH_MAKE_TYPES_PATH } from '../lib/noah-make-candidates.ts';
+import { NOAH_MAKE_ADOPT_PATH, NOAH_MAKE_READY_MIN_TYPES, NOAH_MAKE_TYPES_PATH } from '../lib/noah-make-candidates.ts';
 import { EVE_RETRIAL_PATH } from '../lib/eve-trial-retry-run.ts';
 import { personalAgents } from '../lib/noah-personal-agents.ts';
 import { ownerScopeFor } from '../lib/owner-intent.ts';
@@ -52,7 +52,11 @@ void test('受入 3: ブラウザだけの人も、確かめた型の一覧を�
 void test('開けるのは、要る操作だけ（試す口は POST だけ・一覧は GET だけ・似た住所は閉じたまま）', () => {
   const allowed = (path, method) => noahBrowserRequestAllowed(new Request(origin + path, { method }));
   assert.equal(allowed(EVE_RETRIAL_PATH, 'POST'), true); assert.equal(allowed(NOAH_MAKE_TYPES_PATH, 'GET'), true);
-  for (const method of ['GET', 'PUT', 'DELETE', 'PATCH']) assert.equal(allowed(EVE_RETRIAL_PATH, method), false, method);
+  assert.equal(allowed(NOAH_MAKE_ADOPT_PATH, 'POST'), true);
+  for (const method of ['GET', 'PUT', 'DELETE', 'PATCH']) {
+    assert.equal(allowed(EVE_RETRIAL_PATH, method), false, method);
+    assert.equal(allowed(NOAH_MAKE_ADOPT_PATH, method), false, method);
+  }
   for (const method of ['POST', 'PUT', 'DELETE', 'PATCH']) assert.equal(allowed(NOAH_MAKE_TYPES_PATH, method), false, method);
-  for (const path of [EVE_RETRIAL_PATH + '/x', NOAH_MAKE_TYPES_PATH + '/x', '/api/noah/personal-agents/publish']) for (const method of ['GET', 'POST']) assert.equal(allowed(path, method), false, path);
+  for (const path of [EVE_RETRIAL_PATH + '/x', NOAH_MAKE_TYPES_PATH + '/x', NOAH_MAKE_ADOPT_PATH + '/x', '/api/noah/personal-agents/publish']) for (const method of ['GET', 'POST']) assert.equal(allowed(path, method), false, path);
 });

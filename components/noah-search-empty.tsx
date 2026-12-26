@@ -1,12 +1,13 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { noahReadWish } from '@/lib/noah-wish';
 import { NOAH_WISH_CAST } from '@/lib/noah-wish-cast';
 import { NOAH_WISH_EVE_KEY } from '@/lib/noah-wish-store';
 import type { NoahInstantId } from '@/lib/noah-wish-instant';
 import { noahMakeSearchAnswer } from '@/lib/noah-make-on-miss';
-import { NOAH_MAKE_TYPES_PATH, noahMakeEvidence, noahMakeTypeListRead, noahMakeTypesReuse, type NoahMakeTypeList, type NoahMakeTypesKept } from '@/lib/noah-make-candidates';
+import { NOAH_MAKE_ADOPT_PATH, NOAH_MAKE_TYPES_PATH, noahMakeEvidence, noahMakeTypeListRead, noahMakeTypesReuse, type NoahMakeTypeList, type NoahMakeTypesKept } from '@/lib/noah-make-candidates';
+import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { eveMakeHref, eveMakePress } from '@/lib/eve-make-handoff';
 import { useEveOneTap } from './eve-one-tap';
 import { useNoahLocale } from './noah-locale';
@@ -73,12 +74,54 @@ function useNoahMakeTypes(enabled: boolean, ownerScope: string | null | undefine
   return read && loaded?.asked === asked ? loaded.list : null;
 }
 
+function NoahUseReadyType({ id, name, ownerScope }: { id: string; name: string; ownerScope: string }) {
+  const { t } = useNoahLocale();
+  const request = useRef<AbortController | null>(null);
+  const [status, setStatus] = useState<'idle' | 'saving' | 'error' | 'owner' | 'full' | 'browser-full'>('idle');
+  useEffect(() => () => request.current?.abort(), []);
+  async function adopt() {
+    if (request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setStatus('saving');
+    try {
+      const response = await fetch(NOAH_MAKE_ADOPT_PATH, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: ownerScope },
+        body: JSON.stringify({ typeId: id }), signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
+      });
+      const body = await response.json() as { id?: unknown; ownerScope?: unknown; error?: unknown };
+      if (controller.signal.aborted) return;
+      if (response.ok && body.ownerScope === ownerScope && typeof body.id === 'string' &&
+        /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u.test(body.id)) {
+        window.location.assign('/noah/engineering?personal=' + encodeURIComponent(body.id));
+        return;
+      }
+      if (body.error === 'owner_changed') setStatus('owner');
+      else if (body.error === 'agent_limit') setStatus('full');
+      else if (body.error === 'browser_agent_limit') setStatus('browser-full');
+      else setStatus('error');
+    } catch {
+      if (!controller.signal.aborted) setStatus('error');
+    } finally { request.current = null; }
+  }
+  return <>
+    <button className={own.helper} type="button" disabled={status === 'saving'} data-noah-make-ready={id} onClick={() => void adopt()}>
+      <strong>{name}</strong><span>{t(status === 'saving' ? '準備しています…' : '自分用に保存')}</span>
+    </button>
+    {status === 'owner' && <p role="alert">{t('アカウントが変わりました。画面を読み直してください。')}</p>}
+    {status === 'full' && <p role="alert">{t('自分用 Agent の数が上限に達しているので、作れません。')}</p>}
+    {status === 'browser-full' && <p role="alert">{t('今日は、ブラウザだけの保存先からの受付が、Noah 全体の上限に達しました。時間をおいて（日本時間の 9 時を過ぎてから）、また試してください。')}</p>}
+    {status === 'error' && <p role="alert">{t('接続を確認して、もう一度お試しください。')}</p>}
+  </>;
+}
+
 export function NoahSearchMakeOffer({ words, compact = false, ownerScope }: { words: string; compact?: boolean; ownerScope?: string | null }) {
   const { t, locale } = useNoahLocale();
   const { open, ready } = useEveOneTap();
   // 候補を渡す。言葉と型を合わせるのは、この端末の中だけ。一覧が無い時・合う型が無い時は、今までと同じ答えになる。
   const list = useNoahMakeTypes(open && ready === true, ownerScope);
-  const evidence = useMemo(() => noahMakeEvidence(words, list), [words, list]);
+  const evidence = useMemo(() => noahMakeEvidence(words,
+    list && !ownerScope ? { ...list, types: list.types.filter(type => !type.adopt) } : list), [words, list, ownerScope]);
   const answer = noahMakeSearchAnswer(words, evidence);
   // 出した型が合わない時も、作る方へ進める（R-eve-search-to-build-05）。押した 1 回が「送って作る」の合図なので、送る事を、押す所のすぐ上に書く。
   const anyway = <>
@@ -86,17 +129,23 @@ export function NoahSearchMakeOffer({ words, compact = false, ownerScope }: { wo
     <Link className={styles.recovery} href={eveMakeHref(noahSearchEveHref(locale))} data-noah-make-anyway=""
       onClick={() => { eveMakePress(t('「{query}」に合う Agent を作りたいです。', { query: words })); }}>{t('合わない時は、この Agent を作る')}</Link>
   </>;
-  if (answer?.kind === 'ready') return <section className={own.makeOffer} data-noah-make-offer="ready">
-    <h2 className={own.heading}>{t('すぐ使える')}</h2>
-    <p>{t(answer.reason)}</p>
-    <ul className={own.helperList}>
-      {answer.candidateIds.map((id) => {
-        const type = evidence.types.get(id);
-        return type ? <li key={id}><Link className={own.helper} href={type.href} data-noah-make-ready={id}><strong>{type.name}</strong><span>{t('使う')}</span></Link></li> : null;
-      })}
-    </ul>
-    {anyway}
-  </section>;
+  if (answer?.kind === 'ready') {
+    const adopt = answer.candidateIds.some(id => evidence.types.get(id)?.adopt);
+    return <section className={own.makeOffer} data-noah-make-offer={adopt ? 'type-trial' : 'ready'}>
+      <h2 className={own.heading}>{t(adopt ? '試運転できる型' : 'すぐ使える')}</h2>
+      <p>{t(adopt ? '例題に通った型を自分用に保存して、試運転できます。' : answer.reason)}</p>
+      <ul className={own.helperList}>
+        {answer.candidateIds.map((id) => {
+          const type = evidence.types.get(id);
+          if (!type || (type.adopt && !ownerScope)) return null;
+          return <li key={id}>{type.adopt && ownerScope
+            ? <NoahUseReadyType key={ownerScope} id={id} name={type.name} ownerScope={ownerScope} />
+            : <Link className={own.helper} href={type.href} data-noah-make-ready={id}><strong>{type.name}</strong><span>{t('使う')}</span></Link>}</li>;
+        })}
+      </ul>
+      {anyway}
+    </section>;
+  }
   const connectType = answer?.kind === 'connect' ? evidence.types.get(answer.candidateId) : undefined;
   if (answer?.kind === 'connect' && connectType) return <section className={own.makeOffer} data-noah-make-offer="connect">
     <h2 className={own.heading}>{t('つなげば使える')}</h2>

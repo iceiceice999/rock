@@ -117,6 +117,11 @@ static void tick() {
             if(panel::speaker.tone(880,140)) ++tones;
         }
         report();
+        if(phase==READY && panel::mode==panel::HOME && !panel::hold.down &&
+           !M5Cardputer.Keyboard.isPressed()) {
+            lesson::motion();
+            if(!active()) return;
+        }
     }
     if(detector.threshold) phase=READY;
     if(phase==CAL) snprintf(label,sizeof label,"M CAL %u/32",detector.samples);
