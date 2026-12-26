@@ -76,6 +76,34 @@
   ],
   "points": [
     {
+      "date": "2026-12-27",
+      "time": null,
+      "area": "eve",
+      "title": "承認したインストーラーを Eve が自動で取得する設計",
+      "detail": "専用の Tool が取得・照合・保存をまとめて進める。手元に同じ物があれば再取得せず、転送と導入は別に扱う。実行は未接続。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-27 本人指示（Eveの承認後の自動取得）。必要なインストーラー"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/407-eve-device-download.md",
+      "id": "2026-12-27-eve-56b2cf"
+    },
+    {
+      "date": "2026-12-27",
+      "time": null,
+      "area": "eve",
+      "title": "Eve の同じ仕事で、工程ごとにモデルを選ぶ",
+      "detail": "GPT・Claude は本人が接続して選んだ工程に限る。無検閲を含む端末内モデルも本人が事前に指定し、拒否を理由に自動で転送しない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-27 本人指示（Eveの工程別の分担）。同じ仕事の中で、GPT、"
+      },
+      "status": "docs",
+      "evidence": "docs/services/eve-device-download.md",
+      "id": "2026-12-27-eve-8a4a0d"
+    },
+    {
       "date": "2026-12-26",
       "time": "15:35",
       "area": "ops",
