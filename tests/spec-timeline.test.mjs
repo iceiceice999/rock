@@ -1,4 +1,8 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import {
   addPoint, autoPointFor, autoTitleOf, buildOutputs, coverageReport, escapeMd, healData, isAutoPoint, findUncoveredLines, normalizeData, renderAreaPage, renderIndex,
@@ -69,6 +73,61 @@ void test("add が id を付けて並べ直し、同じ題の 2 回目に -2 を
   assert.ok(added.some((p) => p.id.endsWith("-2")));
   assert.equal(d.points[0].date, "2026-12-14");
   assert.deepEqual(validateData(d), []);
+});
+
+void test("コードありの点は使える範囲を省略でき、4 種類だけを受け付ける", () => {
+  const uses = ["open", "gated", "partial", "not-default"];
+  const point = sample().points.find((p) => p.status === "code");
+  const validate = (extra) => validateData({ version: 1, points: [{ ...point, ...extra }] });
+  assert.deepEqual(validate({}), []);
+  for (const use of uses) assert.deepEqual(validate({ use }), []);
+  for (const use of [null, "", "unknown", "constructor", 1, ["open"]]) {
+    assert.match(validate({ use }).join("\n"), /use は open・gated・partial・not-default/);
+  }
+  for (const status of ["docs", "none", "unchecked", "replaced"]) {
+    assert.match(validate({ status, use: "open" }).join("\n"), /use は status が code の点だけ/);
+  }
+});
+
+void test("README と分野に利用条件を出し、入口は省略時と本番検証の読み方を示す", () => {
+  const point = sample().points.find((p) => p.status === "code");
+  const area = AREAS.find((a) => a.id === point.area);
+  const labels = { open: "使える", gated: "設定で閉じている", partial: "途中", "not-default": "既定の画面ではない" };
+  for (const [use, label] of Object.entries(labels)) {
+    const annotated = { ...point, use };
+    assert.ok(renderReadmeSection([annotated]).includes(`〔コードあり（${label}）〕`));
+    assert.ok(renderAreaPage(area, [annotated]).includes(`〔コードあり（${label}）: \`lib/x.ts\`〕`));
+  }
+  assert.ok(renderAreaPage(area, [point]).includes("〔コードあり: `lib/x.ts`〕"));
+  assert.match(renderIndex([point]), /使えるかは未確認/);
+  assert.match(renderIndex([point]), /本番への配備や本番での動作は、それぞれの検証記録で確認/);
+});
+
+void test("CLI の add --use は有効な値だけを書き込む", (t) => {
+  const root = mkdtempSync(join(realpathSync(tmpdir()), "spec-timeline-use-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  for (const dir of ["data", "scripts"]) mkdirSync(join(root, dir));
+  const script = join(root, "scripts", "spec-timeline.mjs");
+  const file = join(root, "data", "spec-timeline.json");
+  copyFileSync(new URL("../scripts/spec-timeline.mjs", import.meta.url), script);
+  const original = JSON.stringify(sample());
+  writeFileSync(file, original);
+  const add = (status, ...flags) => spawnSync(process.execPath, [
+    script, "add", "--date", "2026-12-14", "--area", "chat", "--title", "新しい点", "--detail", "説明",
+    "--status", status, "--source-file", src.file, "--source-key", src.key, ...flags,
+  ], { encoding: "utf8" });
+
+  const bad = add("code", "--use", "wrong");
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /use は open・gated・partial・not-default/);
+  const misplaced = add("docs", "--use", "gated");
+  assert.equal(misplaced.status, 1);
+  assert.match(misplaced.stderr, /use は status が code の点だけ/);
+  assert.equal(readFileSync(file, "utf8"), original);
+
+  const valid = add("code", "--use", "gated");
+  assert.equal(valid.status, 0, valid.stderr);
+  assert.equal(JSON.parse(readFileSync(file, "utf8")).points[0].use, "gated");
 });
 
 void test("検査 3: 点の無い新しい行を見つける", () => {
