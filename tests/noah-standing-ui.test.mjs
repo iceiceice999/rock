@@ -38,7 +38,8 @@ const buttonExact = (page, label) => page.find('button').find(node => page.text(
 const checkbox = page => page.find('input').find(node => node.props.type === 'checkbox');
 
 void test('closed (open: false), still loading, or unreadable: the three parts add nothing to the HTML, and the pump sends nothing without the flag', async () => {
-  for (const reply of [{ body: { open: false } }, { status: 500, body: { error: 'x' } }, { status: 401, body: { error: 'x' } }]) {
+  for (const reply of [{ body: { open: false } }, { body: view({ agents: undefined }) }, { body: view({ messages: undefined }) },
+    { status: 500, body: { error: 'x' } }, { status: 401, body: { error: 'x' } }]) {
     const localStorage = memoryStore();
     const ui = screen({ now: NOW, localStorage, document: { visibilityState: 'visible' }, fetch: () => reply });
     const standing = ui.mount('components/noah-standing.tsx', { personalAgentId: agentId, connectionId, prompt: '毎朝まとめて' });
@@ -167,6 +168,33 @@ void test('満員で未受付と分かった同じ依頼だけ、読み直しを
     assert.deepEqual(ui.calls.filter(call => call.url.startsWith('/api/noah/standing')).map(call => call.method), ['GET', 'POST', ...(example.reads === 2 ? ['GET'] : [])], example.name);
     assert.equal(posts(ui.calls)[0].body.request, '毎朝まとめて');
     assert.equal(page.find('textarea')[0].props.value, example.newPrompt ?? '毎朝まとめて');
+  }
+});
+
+void test('本人が一致しても不完全な 2xx 応答は適用せず、現在の状態を読み直す', async () => {
+  for (const field of ['agents', 'messages']) {
+    const localStorage = memoryStore();
+    let posted = false;
+    const ui = screen({ now: NOW, localStorage, fetch({ method, url }) {
+      if (!url.startsWith('/api/noah/standing')) return { body: { open: false } };
+      if (method === 'GET') return { body: view({ closedRuns: posted }) };
+      posted = true;
+      const incomplete = view({ agents: [agent()] });
+      delete incomplete[field];
+      return { status: 201, body: incomplete };
+    } });
+    const page = ui.mount('components/noah-standing.tsx', { personalAgentId: agentId, connectionId, expectedOwnerScope: owner, prompt: '毎朝まとめて' });
+    await page.tick(0);
+    await page.change(page.find('input').find(node => node.props.type === 'datetime-local'), '2026-11-22T09:00');
+    checkbox(page).props.onChange({ target: { checked: true } });
+    page.render();
+    await page.submit(page.find('form')[0]);
+    const calls = ui.calls.filter(call => call.url.startsWith('/api/noah/standing'));
+    assert.deepEqual(calls.map(call => call.method), ['GET', 'POST', 'GET'], field);
+    assert.match(page.text(), /閉じても続きます。/u, field);
+    assert.match(page.text(), /操作の結果を確認できませんでした。/u, field);
+    assert.doesNotMatch(page.text(), /続けています/u, field);
+    assert.equal(localStorage.getItem(FLAG), null, field);
   }
 });
 

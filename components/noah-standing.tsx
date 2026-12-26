@@ -124,6 +124,12 @@ export function standingThreads(messages: StandingMessage[]): StandingMessage[][
   return [...new Set(threads.values())].sort((a, b) => b[b.length - 1].createdAt - a[a.length - 1].createdAt);
 }
 
+function isStandingView(value: unknown): value is StandingView {
+  const view = value as Partial<StandingView> | null;
+  return view?.open === true && typeof view.ownerScope === 'string' && view.ownerScope.length > 0 &&
+    Array.isArray(view.agents) && Array.isArray(view.messages);
+}
+
 class StandingCapacityRefusal extends Error {}
 
 /** /api/noah/standing へ POST する（同じ Noah から・OWNER_SCOPE_HEADER・JSON）。返すのは、GET と同じ形の今の状態。 */
@@ -135,22 +141,22 @@ export async function postStanding(ownerScope: string, body: Record<string, unkn
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(20_000),
   });
-  const value = await response.json().catch(() => ({})) as StandingView & { error?: string; code?: string; accepted?: boolean; retryAt?: number | null };
+  const value = await response.json().catch(() => null) as { ownerScope?: string; error?: string; code?: string; accepted?: boolean; retryAt?: number | null } | null;
   if (!response.ok) {
     const message = value?.error || '続けて任せる設定を保存できません。';
     if (body.action === 'enable' && response.status === 409 && value?.code === 'standing_capacity' &&
         value.accepted === false && value.retryAt === null && value.ownerScope === ownerScope) throw new StandingCapacityRefusal(message);
     throw Error(message);
   }
+  if (!isStandingView(value)) throw Error('操作の結果を確認できませんでした。');
   if (value.ownerScope !== ownerScope) throw Error('アカウントが変わりました。読み直してください。');
   return value;
 }
 /** GET で今の状態を読む（何も変えない）。開いていない・読めない時は null。 */
 export async function readStanding(url: string): Promise<StandingView | null> {
   const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
-  const value = await response.json().catch(() => null) as StandingView | null;
-  if (!response.ok || value?.open !== true || !Array.isArray(value.agents) || !Array.isArray(value.messages) || !value.ownerScope) return null;
-  return value;
+  const value: unknown = await response.json().catch(() => null);
+  return response.ok && isStandingView(value) ? value : null;
 }
 
 /** 1 つの質問（ask）。選択肢のボタン（無い時は入力欄）と「答える」。 */
