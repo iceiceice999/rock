@@ -677,7 +677,14 @@ void test('the usual saved Eve Agent form can send a Sky300 instruction without 
   assert.equal(first.purpose, NOAH_PERSONAL_TEXT_PURPOSE);
   assert.match(first.prompt, /Sky300の選定資料/u);
   assert.match(first.prompt, /2026-12-25/u);
-  assert.match(first.prompt, /github\.com\/tailwindlabs\/heroicons/u);
+  const prefix = 'Current job input: ';
+  const inputLine = first.prompt.split('\n').find(line => line.startsWith(prefix));
+  assert.ok(inputLine);
+  const jobInput = JSON.parse(inputLine.slice(prefix.length));
+  const evidence = JSON.parse(jobInput.split('\n').at(-1));
+  const heroicons = evidence.candidates.find(row => row.id === 32);
+  assert.equal(heroicons.url, 'https://heroicons.com/');
+  assert.ok(heroicons.sources.includes('https://github.com/tailwindlabs/heroicons/blob/master/LICENSE'));
   assert.doesNotMatch(first.prompt, /sky300_icon/u);
   assert.equal((await w.request(requests[0])).status, 202);
   assert.equal(w.starts.at(-1).prompt, first.prompt);
