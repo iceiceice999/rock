@@ -63,9 +63,18 @@ int main() {
     assert(done.next()==Box::SEND && done.next()==Box::ASK);
     assert(done.answer(id(20).c_str(),Box::UNKNOWN) && done.next()==Box::ASK);
     assert(done.answer(id(20).c_str(),Box::MISSING) && done.next()==Box::SEND);
-    assert(done.answer(id(20).c_str(),Box::FULL) && done.next()==Box::SEND);
+    // Turned down for today, or for now: held across a reboot, and sent again only after the owner says so.
+    for (auto reply : {Box::FULL, Box::DECLINE}) {
+        assert(done.answer(id(20).c_str(),reply));
+        for (int i=0;i<4;i++) assert(done.next()==Box::HELD);
+        Box again(flash);
+        assert(again.begin() && again.next()==Box::HELD && again.front()->state==(reply==Box::FULL ? Box::FULLED : Box::DECLINED));
+        assert(!done.resend(id(21).c_str()) && done.resend(id(20).c_str()) && done.next()==Box::SEND);
+        assert(!done.resend(id(20).c_str()));
+    }
     // A refused request is held until the owner discards it. Nothing is dropped silently.
     assert(done.answer(id(20).c_str(),Box::REFUSE) && done.next()==Box::HELD && done.book.count==2);
+    assert(!done.resend(id(20).c_str()));
     assert(!done.drop(id(21).c_str()) && done.drop(id(20).c_str()) && done.front()->id==id(21));
 
     // Cut at every byte of a write: the earlier book is still there and nothing is reported as kept.
