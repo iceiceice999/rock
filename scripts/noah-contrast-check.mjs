@@ -3,7 +3,7 @@
 //   npm run noah:contrast:check -- http://localhost:3000 [--themes=dark,light] [--paths=/noah,/noah/help] [--width=390]
 // 合格: 差が 4.5 以上（22px 以上の太い字と 24px 以上の字は 3 以上）。1 つでも足りなければ終了コード 1。
 // 写真・動画・グラデーションの上の字は、地の色が 1 つに決まらないので測らない（写真で確かめる）。読み取りだけで、何も送らない。
-// 2026-12-27 に、暗い表示で「白い箱に白い字」が 488 か所あった事から作った。
+// 2026-12-27 に、暗い表示で「白い箱に白い字」など、読めない字が両方の表示で 431 か所あった事から作った。
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 

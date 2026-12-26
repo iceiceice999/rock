@@ -80,7 +80,7 @@
 │<br>
 ● 2026-11-26　**avoado.siの公開画面を必要なページだけに整理**　— 別企画・旧OS・テスト画面は公開しない。旧URLは条件を保って転送。task139。　〔コードあり: `scripts/check-noah-page-routes.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L626)<br>
 │<br>
-● 2026-11-26　**黒・白の表示モードを全Noah画面に反映する**　— 公開詳細・本人用詳細・利用条件・入力欄・口コミにも。写真・動画・図解の色は保持。2026-12-27 に、明るい・暗いの両方の色を全部定義し、読めない字を 488 か所から 0 にした（サインインなしの画面）。　〔コードあり: `components/noah-service-shell.module.css`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1326)<br>
+● 2026-11-26　**黒・白の表示モードを全Noah画面に反映する**　— 公開詳細・本人用詳細・利用条件・入力欄・口コミにも。写真・動画・図解の色は保持。2026-12-27 に、明るい・暗いの両方の色を全部定義し、読めない字を 431 か所から 0 にした（サインインなしの画面）。　〔コードあり: `components/noah-service-shell.module.css`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1326)<br>
 │<br>
 ● 2026-11-26　**既存画面12か所に星座名の短いURL**　— 人型アイコンから開く登録情報は \`/aries\`。　〔コードあり: `scripts/test-noah-profile-autofill-browser.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L608)<br>
 │<br>
