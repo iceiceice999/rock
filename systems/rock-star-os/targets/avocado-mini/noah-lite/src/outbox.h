@@ -4,18 +4,19 @@
 #include <stdint.h>
 #include <string.h>
 
-// Confirmed requests waiting for the network. Ten at most (candidate), sent one at a time in order.
+// Confirmed requests waiting for the network, sent one at a time in order. Ten at most (candidate);
+// a device that keeps them beside its settings holds one (Outbox<NoteDisk,1>, inbox_store.h).
 // Disk has: bool read(unsigned slot, void*, size_t) and bool write(unsigned slot, const void*, size_t).
 // Two slots take turns, so a cut during a write leaves the earlier book readable.
-template<typename Disk> struct Outbox {
-    static constexpr unsigned limit = 10;
+template<typename Disk, unsigned Limit = 10> struct Outbox {
+    static constexpr unsigned limit = Limit;
     static constexpr uint32_t magic = 0x3158424f;
     enum State : uint32_t { FRESH, SENT, REFUSED };
     enum Reply { MADE, MISSING, UNKNOWN, FULL, REFUSE };
     enum Act { IDLE, SEND, ASK, HELD };
     struct Entry { char id[37]; char text[147]; State state; };   // 48 characters of UTF-8
     struct Book { uint32_t magic, seq, count; Entry rows[limit]; uint32_t crc; } book{};
-    static_assert(sizeof(Entry)==188 && sizeof(Book)==1896, "Unexpected outbox layout");
+    static_assert(sizeof(Entry)==188 && sizeof(Book)==16+188*Limit, "Unexpected outbox layout");
     Disk &disk;
     bool healthy = false;
     explicit Outbox(Disk &d) : disk(d) {}

@@ -1,7 +1,11 @@
 // 端末から Wi-Fi で届く依頼の受け口（W-eve-on-device-3）。保存と上限は、本物の表と入口で確かめる。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createEveDeviceIntake, EVE_DEVICE_PER_DAY, eveDevicePlan } from '../lib/eve-device-intake.ts';
 import { evePersonalBuildModel } from '../lib/eve-personal-build.ts';
 import { createNoahPersonalAgentsApi, personalAgents } from '../lib/noah-personal-agents.ts';
@@ -25,7 +29,7 @@ function world(t, { open = true, build, lose = false } = {}) {
     return { status: response.status, ...await response.json() };
   };
   const ask = async (n, owner = 'owner-a') => (await api(new Request(origin + '/api/eve/device-intake?id=' + id(n), { headers: { Cookie: owner } }))).json();
-  return { send, ask, builds, paths, count: async (owner = 'owner-a') => (await personalAgents(f.db).list(owner)).length, advance: ms => { time += ms; } };
+  return { api, send, ask, builds, paths, count: async (owner = 'owner-a') => (await personalAgents(f.db).list(owner)).length, advance: ms => { time += ms; } };
 }
 
 void test('a confirmed sentence makes one Agent, and only the save route is used', async t => {
@@ -91,3 +95,75 @@ void test('closed by default; unconfirmed, foreign or other requests make nothin
   assert.deepEqual([await w.count(), w.builds.length], [0, 0]);
   assert.equal(eveDevicePlan('エージェントを作って').name, '自分用Agent');
 });
+
+// 端末の置き場と送り方（noah-lite/src/intake.h）を、本物の受け口に当てる。1 回の実行が、端末の 1 回の起動にあたる。
+const LITE = fileURLToPath(new URL('../systems/rock-star-os/targets/avocado-mini/noah-lite/', import.meta.url));
+const compiler = ['c++', 'g++', 'clang++'].find(name => spawnSync(name, ['--version']).status === 0);
+
+void test('the device part keeps one confirmed request and reaches the intake once, across lost replies and reboots',
+  { skip: compiler ? false : 'no C++ compiler' }, async t => {
+    const dir = mkdtempSync(join(tmpdir(), 'mii-intake-')), binary = join(dir, 'device'), flash = join(dir, 'flash');
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const built = spawnSync(compiler, ['-std=c++17', '-Wall', '-Wextra', '-Itests', 'tests/intake.cpp', '-lz', '-o', binary], { cwd: LITE, encoding: 'utf8' });
+    assert.equal(built.status, 0, built.stderr);
+    const alone = spawnSync(binary, { encoding: 'utf8' });
+    assert.equal(alone.status, 0, alone.stderr);
+
+    const keep = (n, words) => spawnSync(binary, [flash, id(n), words]).status;
+    const sent = [];
+    /** 1 回起動して、1 回だけやり取りする。lose: 受け口は受けたが、返事が端末に届かない。cut: 送る前に電波が無い。 */
+    const boot = (w, { lose = false, cut = false } = {}) => new Promise((resolve, reject) => {
+      const device = spawn(binary, [flash]); let out = '', asked = false, told = null;
+      device.on('error', reject); device.stdin.on('error', () => {});
+      device.stdout.setEncoding('utf8').on('data', async chunk => {
+        try {
+          out += chunk;
+          told = /^TOLD\t([^\t]*)\t(\d)\n/m.exec(out) ?? told;
+          const line = /^(GET|POST)\t([^\t]*)\t(.*)\n/.exec(out);
+          if (!line || asked) return;
+          asked = true;
+          const [, method, path, body] = line; sent.push(method);
+          if (cut) return device.stdin.end();
+          const reply = await w.raw(method, path, body);
+          if (lose) return device.stdin.end();
+          device.stdin.end([reply.status, reply.id ?? '', reply.state ?? '', reply.name ?? ''].join('\n') + '\n');
+        } catch (error) { device.kill(); reject(error); }
+      });
+      device.on('close', status => resolve(told ? { told: told[1], left: Number(told[2]) } : { status }));
+    });
+    const deviceWorld = options => {
+      const w = world(t, options);
+      return { ...w, raw: async (method, path, body) => {
+        const response = await w.api(new Request(origin + path, { method, headers: { Cookie: 'owner-a', Origin: origin, 'Content-Type': 'application/json',
+          'X-Rock-Owner-Scope': await ownerScopeFor('owner-a') }, ...(method === 'POST' ? { body } : {}) }));
+        return { status: response.status, ...await response.json() };
+      } };
+    };
+
+    // 閉じた受け口は「まだ無い」と読まない。送り直しも、できた事にもしない。
+    const closed = deviceWorld({ open: false });
+    assert.equal(keep(1, text), 0);
+    assert.equal(keep(2, '別の係を作って'), 3, '2 件目は受けず、前の 1 件を消さない');
+    for (const method of ['POST', 'GET', 'GET']) {
+      assert.deepEqual(await boot(closed), { told: 'できたか確かめ中', left: 1 });
+      assert.equal(sent.at(-1), method);
+    }
+
+    // 電波が無い → まだ無いと分かる → 同じ番号で送る → 返事が切れる → 聞き直す。できたのは 1 体。
+    sent.length = 0;
+    const w = deviceWorld();
+    assert.deepEqual(await boot(w, { cut: true }), { status: 9 });
+    assert.deepEqual(await boot(w), { told: 'できたか確かめ中', left: 1 });
+    assert.deepEqual(await boot(w, { lose: true }), { status: 9 });
+    assert.deepEqual(await boot(w), { told: 'つくった: 議事録をまとめる', left: 0 });
+    assert.deepEqual(sent, ['GET', 'GET', 'POST', 'GET']);
+    assert.deepEqual([await w.count(), w.builds.length], [1, 1]);
+    assert.deepEqual(await boot(w), { told: '', left: 0 });
+
+    // 作れない文は、本人が捨てるまで残す。もう送らない。
+    assert.equal(keep(3, 'タイマーのアプリを作って'), 0);
+    sent.length = 0;
+    for (let n = 0; n < 2; n++) assert.deepEqual(await boot(w), { told: '作れない依頼です。Delで消せます', left: 1 });
+    assert.deepEqual(sent, ['POST']);
+    assert.equal(await w.count(), 1);
+  });

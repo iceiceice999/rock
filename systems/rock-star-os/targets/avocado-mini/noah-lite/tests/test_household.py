@@ -381,6 +381,38 @@ class EveSessionTest(unittest.TestCase):
         self.assertEqual([rest[3:] for rest in self.rest], [(False,), (False,)])
         self.assertEqual(len({rest[1] for rest in self.rest}), 2)
 
+    def test_an_unwritable_history_is_told_and_does_not_silence_the_answer(self):
+        spoken = []
+        def speak(port, text):
+            spoken.append(text)
+            if text == "できました" and len(spoken) > 2:
+                raise ValueError("Playback stopped")
+        listener = self.listener([full(probe(.8, .1))] * 3)
+        path = self.base / "People" / A / "history.jsonl"
+        path.mkdir(parents=True)  # os.open for writing fails, whoever runs the test
+        with patch.object(self.eve, "speak", speak):
+            self.run_session(listener, ["カウンターを作って", "短く直して", "色を変えて"], [b"EVE BUILD"] * 3)
+        lost = "依頼の履歴は残せませんでした。"
+        # 答えの読み上げが途中で止まっても、残せなかった事は別に伝える。
+        self.assertEqual(spoken, ["できました", lost] * 3)
+        self.assertEqual([x.decode() for x in self.sent if x.startswith(b"EVE SAVED")],
+                         [f"EVE SAVED Mac に保存しました。{lost}\n"] * 3)
+        self.assertNotIn(b"EVE FAIL\n", self.sent)
+        # 直前の成果は、履歴が書けなくても続けて直せる。
+        self.assertEqual(self.calls[1][1], "<html>カウンターを作って</html>")
+
+    def test_what_was_left_is_not_repeated_for_the_next_answer(self):
+        page = dict(kind="code", id="x", edits=0, request="赤く", content="<html></html>")
+        left = "10回で止めました。残り1つ: 色"
+        def generate(request, previous, folder, *rest):
+            self.calls.append((request, previous, folder))
+            return (previous, "晴れです。") if previous else (dict(page, left=left), left)
+        listener = self.listener([full(probe(.8, .1))] * 2)
+        with patch.object(self.eve, "generate", generate):
+            self.run_session(listener, ["赤くして", "天気は？"], [b"EVE BUILD"] * 2)
+        self.assertEqual([x.decode() for x in self.sent if x.startswith(b"EVE SAVED")], [f"EVE SAVED {left}\n", "EVE SAVED\n"])
+        self.assertEqual(self.calls[1][1], page)
+
     def test_agent_name_and_edit_stay_with_the_person_who_made_it(self):
         made = dict(kind="agent", id="1", edits=0, request="文章を整える係を作って")
         def generate(request, previous, folder, *rest):
