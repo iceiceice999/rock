@@ -1,4 +1,4 @@
-# 407　Eve の工程ごとの担当と、承認した配布物の自動取得
+# 408　Eve の工程ごとの担当と、承認した配布物の自動取得
 
 2026-12-27　[設計書](../../docs/services/eve-device-download.md)と[正本](../../docs/structure/04-eve-noa-amc-sky.md#eve-device-download)。この作業票で完了するのは設計。以下は実装時に必要な変更と受入条件。実際の端末、外部接続、配布元にはまだつながない。
 

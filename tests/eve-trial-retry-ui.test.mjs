@@ -17,8 +17,8 @@ const owner = await intent.ownerScopeFor('eve-trial-retry-ui');
 const id = 'b535ad77-8070-4019-9ed6-ba9ba224cd03', JOB = '00000000-0000-4000-8000-000000000777';
 const none = { default: () => null };
 
-function setup({ open = true, trial = 'untested', asks = [{ state: 'start', jobId: JOB }, { state: 'passed' }], result = '期限: 1月10日', locale, hold = {}, startReply, localStorage, lost } = {}) {
-  const agent = { id, name: '期限一覧', summary: '請求書の期限をまとめる', input: '請求書の文。例：A社 1月10日、B社 1月20日', outcome: '期限の一覧', acceptance: '「期限」を含む。10行以内', ...(trial ? { trial } : {}) };
+function setup({ open = true, trial = 'untested', asks = [{ state: 'start', jobId: JOB }, { state: 'passed' }], result = '期限: 1月10日', locale, hold = {}, startReply, localStorage, lost, fromType = false } = {}) {
+  const agent = { id, ...(fromType ? { typeExamplePassed: true, typeTrialOpen: true } : {}), name: '期限一覧', summary: '請求書の期限をまとめる', input: '請求書の文。例：A社 1月10日、B社 1月20日', outcome: '期限の一覧', acceptance: '「期限」を含む。10行以内', ...(trial ? { trial } : {}) };
   const next = list => (list.length > 1 ? list.shift() : list[0]);
   const ui = screen({ locale, localStorage, modules: { '@/lib/noah-cloud-contract': cloud, '@/lib/owner-intent': intent, '@/lib/noah-engineering': engineering, './noah-ready-detail': none,
     './noah-app-icon': none, './noah-art-motion': { NoahPinMotion: () => null }, './noah-appearance': { useNoahAppearance: () => 'dark' }, './noah-adult': { NoahAdultGate: () => null, useNoahAdultAllowed: () => false },
@@ -160,4 +160,17 @@ void test('足した文は、5 つの言葉に訳がある。試す入力の見�
     assert.ok(studio.includes(`return '${sample.replaceAll('\n', '\\n')}';`), name);
   }
   assert.equal(eveOneTapTrialInput({ name: 'ニュース要約', summary: '', input: '記事。例：A社が発表' }), 'A社が発表', '入力例がある時は、入力例');
+});
+
+
+void test('型から保存した Agent は本人の試運転に通るまで通常の依頼を出さない', async () => {
+  const s = setup({ open: false, fromType: true });
+  await s.page.flush();
+  assert.equal(s.marked(), true);
+  assert.equal(s.page.find('button', '試運転する').length, 1);
+  assert.equal(s.ui.calls.filter(call => call.url.startsWith('/api/noah/cloud-agents')).length, 0);
+  await s.page.click('試運転する'); await s.page.flush(); await s.page.tick(1500); await s.page.flush();
+  assert.equal(s.starts().length, 1);
+  assert.equal(s.marked(), false);
+  assert.equal(s.page.find('a').some(node => node.props.href === '#noah-personal-use' && s.page.text(node) === '使う'), true);
 });

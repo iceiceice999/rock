@@ -157,8 +157,8 @@ void test('7 つの状態の全部に文がある。金額を約束しない', (
   const row = { state: 'queued', people: 1, reason: null, tomorrow: false, solved: false };
   const all = ['queued', 'building', 'trial', 'offered', 'accepted', 'declined', 'failed'].map((state) => eveNeedBuildText({ ...row, state }, '献立の係'));
   assert.equal(new Set(all).size, 7);
-  assert.equal(eveNeedBuildText({ ...row, tomorrow: true }, ''), '明日の順番です。');
-  assert.equal(eveNeedBuildText({ ...row, state: 'trial', tomorrow: true }, ''), '続きは明日の順番です。');
+  assert.equal(eveNeedBuildText({ ...row, tomorrow: true }, ''), '次の受付枠を待っています。');
+  assert.equal(eveNeedBuildText({ ...row, state: 'trial', tomorrow: true }, ''), '次の試行枠を待っています。');
   assert.match(all[3], /献立の係/u);
   assert.match(all[4], /困りごとは消えましたか？/u);
   assert.match(eveNeedBuildText({ ...row, state: 'offered', people: 3 }, '献立の係'), /3人/u);

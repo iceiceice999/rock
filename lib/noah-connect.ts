@@ -19,6 +19,8 @@ import { nextNoahConnectionState, type NoahConnectionEvent, type NoahConnectionS
 import { canonicalJson, diffNoahConnect, parseNoahConnect, sha256Hex, type NoahConnect } from './noah-connect-requirements.ts';
 import { NOAH_INTAKE_PERMISSIONS, noahPlaceLabel, noahProviderTarget, planNoahSubject, readNoahSubject, type NoahConnectableSubject } from './noah-connect-source.ts';
 import { noahAllowed, type NoahFlags } from './noah-flags.ts';
+import { noahCapacityHint, noahHandshakeRetryAt } from './noah-capacity.ts';
+import { NOAH_CONNECT_MENU_HEADER } from './noah-connect-menu.ts';
 import { NOAH_HOST_BUSY, noahConnectGate, noahToolForm, noahToolMenu, type NoahConfirmedTool } from './noah-form.ts';
 import { intakeStatement } from './noah-intake-db.ts';
 import { NOAH_LISTING_SQL } from './noah-intake-listing.ts';
@@ -194,11 +196,8 @@ export function createNoahConnectService(deps: NoahConnectDependencies) {
     const host = hostOf(row.target_url);
     if (!host) return {};
     try {
-      const busy = await prepare('SELECT not_before,user_window_at,user_count FROM noah_probe_hosts WHERE host=?', host)
-        .first<{ not_before: number; user_window_at: number; user_count: number }>();
-      if (!busy) return {};
-      const windowEnds = busy.user_count >= flags.askLimits.hostHandshakes ? busy.user_window_at + 60_000 : 0;
-      return retryHint(Math.max(row.updated_at + NOAH_CONNECT_LIMITS.retryAfterMs, busy.not_before, windowEnds));
+      const retryAt = await noahHandshakeRetryAt(db, host, flags.askLimits.hostHandshakes);
+      return noahCapacityHint(now(), Math.max(row.updated_at + NOAH_CONNECT_LIMITS.retryAfterMs, retryAt));
     } catch { return {}; }
   }
   /** つないでいる接続には、その Agent の Pass を添える（つないだ直後の詳細に、番号を出すため。読めなければ添えない）。 */
@@ -209,11 +208,30 @@ export function createNoahConnectService(deps: NoahConnectDependencies) {
   /** セッションを閉じる要求は、本人を待たせない（結果と状態を書き終えた後に送る。届かなくても、結果は変わらない）。 */
   const afterwards = async (work: Promise<unknown>) => { if (deps.waitUntil) deps.waitUntil(work); else await work; };
 
+  async function toolMenuReply(
+    host: string, handshake: Extract<NoahUserHandshake, { ok: true }>['handshake'], confirmed: NoahConfirmedTool[], toolName: string | null,
+  ): Promise<NoahConnectReply> {
+    const definitions = new Map(handshake.tools.map((tool) => [tool.name, tool]));
+    const menu = await noahToolMenu(handshake.tools, confirmed);
+    const head = { host, toolsSha256: handshake.toolsSha256 };
+    if (toolName !== null) {
+      const item = menu.find((entry) => entry.name === toolName), definition = definitions.get(toolName);
+      if (!item || !definition) return failed(404, NOAH_CONNECT_MESSAGES.missingTool);
+      return reply(200, { ...head, tools: [{ ...item, form: item.usable ? noahToolForm(definition) : null, description: Array.from(definition.description).slice(0, NOAH_CONNECT_LIMITS.toolDescriptionChars).join('') }] });
+    }
+    // 入力欄の定義は、並びの先頭から決まった数の、使える道具にだけ付ける。それより後ろは、?tool= で 1 つずつ読む。
+    let forms = 0;
+    return reply(200, { ...head, tools: menu.map((item) => {
+      const definition = definitions.get(item.name);
+      return { ...item, form: item.usable && definition && forms++ < NOAH_CONNECT_LIMITS.toolForms ? noahToolForm(definition) : null };
+    }) });
+  }
+
   /**
    * 握手して、その結果で接続を進める（probing → connected か failed）。row は、probing に進めた後の行。
    * 途中で切られていた（revision が変わった）時は、書かずに、今の行を返す。
    */
-  async function probe(row: Row, target: NoahUserHandshakeTarget): Promise<Row> {
+  async function probe(row: Row, target: NoahUserHandshakeTarget, includeTools: boolean): Promise<NoahConnectReply> {
     let result: NoahUserHandshake | null = null, error: string = NOAH_CONNECT_MESSAGES.interrupted;
     try {
       result = await handshake(target,{owner:row.owner_id});
@@ -232,11 +250,17 @@ export function createNoahConnectService(deps: NoahConnectDependencies) {
     // 握手は、道具の一覧を読んだ所で終わり。セッションを使う相手には、閉じる要求を送る（結果を書いた後）。
     if (result?.ok) await afterwards(result.close());
     // 握手の間に切られていた時は、書かれていない。今の行を返す。
-    return written.meta.changes === 1 ? next : (await readOne(row.owner_id, row.id)) ?? row;
+    if (written.meta.changes !== 1) return reply(200, await shown((await readOne(row.owner_id, row.id)) ?? row));
+    const connection = await shown(next);
+    if (!includeTools || !result?.ok || next.state !== 'connected') return reply(200, connection);
+    // The same owner has already obtained this menu in the successful handshake.
+    // Return it only on this write and leave fresh schema/permission validation to ask.
+    const menu = await toolMenuReply(target.host, result.handshake, confirmedTools(next.confirmed_tools_json), null).catch(() => null);
+    return reply(200, menu ? { ...connection, toolMenu: menu.body } : connection);
   }
 
   /** `POST /api/noah/connect`。spec-74 の 11.3。 */
-  async function connect(owner: string, reviewer: boolean, input: { id: string; agentId: string; planSha256: string; packageId?: string | null }): Promise<NoahConnectReply> {
+  async function connect(owner: string, reviewer: boolean, input: { id: string; agentId: string; planSha256: string; packageId?: string | null }, includeTools = false): Promise<NoahConnectReply> {
     if (!noahAllowed(flags, 'ask', reviewer)) return failed(503, NOAH_CONNECT_MESSAGES.closed);
     const requestSha256 = await sha256Hex(canonicalJson({ agentId: input.agentId, planSha256: input.planSha256 }));
     // 同じ操作 ID の再送は、今の行を返す（握手をやり直さない。1 回目が一覧や計画を変えた後でも、同じ応答になる）。
@@ -338,7 +362,7 @@ export function createNoahConnectService(deps: NoahConnectDependencies) {
       place: 'provider', state, error: null, revision: 2, created_at: at, updated_at: at, connected_at: null, last_used_at: null, disconnected_at: null,
       agent_name: subject.name, target_url: target.url,
     };
-    return reply(200, await shown(await probe(row, { candidateId: subject.candidateId, connectSha256: target.connectSha256, url: target.url, host: target.host })));
+    return probe(row, { candidateId: subject.candidateId, connectSha256: target.connectSha256, url: target.url, host: target.host }, includeTools);
   }
 
   /** 1 件。別の本人の ID は、無い物として扱う。 */
@@ -397,7 +421,7 @@ export function createNoahConnectService(deps: NoahConnectDependencies) {
   }
 
   /** `retry`: 失敗した接続を、計画の確かめからやり直す。行は作らないので、つなぐ前の上限は見ない。 */
-  async function retry(owner: string, reviewer: boolean, id: string, revision: number): Promise<NoahConnectReply> {
+  async function retry(owner: string, reviewer: boolean, id: string, revision: number, includeTools = false): Promise<NoahConnectReply> {
     if (!noahAllowed(flags, 'ask', reviewer)) return failed(503, NOAH_CONNECT_MESSAGES.closed);
     const row = await readOne(owner, id);
     if (!row) return failed(404, NOAH_CONNECT_MESSAGES.missing);
@@ -429,7 +453,7 @@ export function createNoahConnectService(deps: NoahConnectDependencies) {
     }
     const probing: Row = { ...row, state, digest: subject.digest, connect_json: target.connectJson, connect_sha256: target.connectSha256, plan_sha256: planned.planSha256,
       error: null, revision: revision + 1, updated_at: at, agent_name: subject.name, target_url: target.url };
-    return reply(200, await shown(await probe(probing, { candidateId: subject.candidateId, connectSha256: target.connectSha256, url: target.url, host: target.host })));
+    return probe(probing, { candidateId: subject.candidateId, connectSha256: target.connectSha256, url: target.url, host: target.host }, includeTools);
   }
 
   /**
@@ -475,24 +499,21 @@ export function createNoahConnectService(deps: NoahConnectDependencies) {
     // 同じ接続で、続けて開かない（同じ接続先へ、続けて握手しない）。握手の前に時刻を書いて、同時の 2 回目も止める。
     const at = now();
     const claimed = await prepare("UPDATE noah_connections SET last_used_at=? WHERE id=? AND owner_id=? AND state='connected' AND (last_used_at IS NULL OR last_used_at<=?)", at, id, owner, at - NOAH_CONNECT_LIMITS.toolsEveryMs).run();
-    if (claimed.meta.changes !== 1) return failed(429, NOAH_CONNECT_MESSAGES.toolsWait);
+    if (claimed.meta.changes !== 1) {
+      // A disconnect between usable() and the atomic claim is a connection error.
+      await usable(owner, id);
+      return failed(429, NOAH_CONNECT_MESSAGES.toolsWait, noahCapacityHint(now(), at + NOAH_CONNECT_LIMITS.toolsEveryMs));
+    }
     const result = await handshake(target,{owner});
-    if (!result.ok) return failed(result.code === 'host_busy' || result.code === 'rate_limited' ? 429 : result.code === 'auth_required' || result.code === 'payment_required' ? 409 : 502, result.message);
-    try {
-      const definitions = new Map(result.handshake.tools.map((tool) => [tool.name, tool]));
-      const menu = await noahToolMenu(result.handshake.tools, confirmed);
-      const head = { host: target.host, toolsSha256: result.handshake.toolsSha256 };
-      if (toolName !== null) {
-        const item = menu.find((entry) => entry.name === toolName), definition = definitions.get(toolName);
-        if (!item || !definition) return failed(404, NOAH_CONNECT_MESSAGES.missingTool);
-        return reply(200, { ...head, tools: [{ ...item, form: item.usable ? noahToolForm(definition) : null, description: Array.from(definition.description).slice(0, NOAH_CONNECT_LIMITS.toolDescriptionChars).join('') }] });
+    if (!result.ok) {
+      if (result.code === 'host_busy' || result.code === 'rate_limited') {
+        const retryAt = await noahHandshakeRetryAt(db, target.host, flags.askLimits.hostHandshakes);
+        return failed(429, result.message, noahCapacityHint(now(), Math.max(retryAt, at + NOAH_CONNECT_LIMITS.toolsEveryMs)));
       }
-      // 入力欄の定義は、並びの先頭から決まった数の、使える道具にだけ付ける。それより後ろは、?tool= で 1 つずつ読む。
-      let forms = 0;
-      return reply(200, { ...head, tools: menu.map((item) => {
-        const definition = definitions.get(item.name);
-        return { ...item, form: item.usable && definition && forms++ < NOAH_CONNECT_LIMITS.toolForms ? noahToolForm(definition) : null };
-      }) });
+      return failed(result.code === 'auth_required' || result.code === 'payment_required' ? 409 : 502, result.message);
+    }
+    try {
+      return await toolMenuReply(target.host, result.handshake, confirmed, toolName);
     } finally {
       await afterwards(result.close());
     }
@@ -510,7 +531,8 @@ function reconsent(consentedJson: string, current: NoahConnect | string): boolea
   }
 }
 
-const json = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'no-store, private', 'X-Content-Type-Options': 'nosniff' } });
+const json = (data: unknown, status = 200, retryAfter?: unknown) => Response.json(data, { status, headers: {
+  ...(typeof retryAfter === 'number' ? { 'Retry-After': String(retryAfter) } : {}), 'Cache-Control': 'no-store, private', 'X-Content-Type-Options': 'nosniff' } });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const HEX64 = /^[a-f0-9]{64}$/;
 const plain = (value: unknown, min: number, max: number): value is string => typeof value === 'string' && value.length >= min && value.length <= max && !Array.from(value).some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127);
@@ -538,7 +560,7 @@ export function createNoahConnectApi(deps: NoahConnectApiDependencies) {
         if (!request.headers.get('content-type')?.startsWith('application/json')) return json({ error: 'JSONで操作してください。' }, 415);
       }
       const result = await handle({ owner, reviewer: deps.reviewers.includes(owner), ownerScope, url });
-      return result instanceof Response ? result : json({ ...result.body, ownerScope }, result.status);
+      return result instanceof Response ? result : json({ ...result.body, ownerScope }, result.status, result.status === 429 ? result.body.retryAfterSeconds : undefined);
     } catch (error) {
       return failure(error);
     }
@@ -565,14 +587,14 @@ export function createNoahConnectApi(deps: NoahConnectApiDependencies) {
       const body = await input(request, ['id', 'agentId', 'planSha256'], ['packageId']);
       if (typeof body.id !== 'string' || !UUID.test(body.id) || !plain(body.agentId, 3, 400) || typeof body.planSha256 !== 'string' || !HEX64.test(body.planSha256)) throw new NoahAgentError('操作ID・Agent・計画を確認してください。');
       if (body.packageId !== undefined && (typeof body.packageId !== 'string' || !/^pkg:[a-z0-9][a-z0-9-]{1,62}$/u.test(body.packageId))) throw new NoahAgentError('カードの ID を確認してください。');
-      return service.connect(owner, reviewer, { id: body.id, agentId: body.agentId, planSha256: body.planSha256, packageId: body.packageId ?? null });
+      return service.connect(owner, reviewer, { id: body.id, agentId: body.agentId, planSha256: body.planSha256, packageId: body.packageId ?? null }, request.headers.get(NOAH_CONNECT_MENU_HEADER) === '1');
     }),
     item: (request: Request, id: string) => respond(request, ['GET', 'POST'], async ({ owner, reviewer }) => {
       if (!UUID.test(id)) return missing();
       if (request.method === 'GET') return service.get(owner, id);
       const body = await input(request, ['action', 'revision']);
       if ((body.action !== 'disconnect' && body.action !== 'retry') || !Number.isSafeInteger(body.revision) || Number(body.revision) < 1) throw new NoahAgentError('操作と版を確認してください。');
-      return body.action === 'disconnect' ? service.disconnect(owner, id, Number(body.revision)) : service.retry(owner, reviewer, id, Number(body.revision));
+      return body.action === 'disconnect' ? service.disconnect(owner, id, Number(body.revision)) : service.retry(owner, reviewer, id, Number(body.revision), request.headers.get(NOAH_CONNECT_MENU_HEADER) === '1');
     }),
     tools: (request: Request, id: string) => respond(request, ['GET'], async ({ owner, reviewer, url }) => {
       if (!UUID.test(id)) return missing();

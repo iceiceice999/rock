@@ -506,7 +506,7 @@
           "id": "home",
           "name": "ホームと入口（願い・探す・おすすめ・ストアの表・ガイド）",
           "words": [
-            "wish", "need", "ask", "intent", "recommendations", "recommendation", "search", "home", "feed", "explore", "pain", "goal", "goals",
+            "wish", "need", "ask", "make-adopt", "make-catalog", "intent", "recommendations", "recommendation", "search", "home", "feed", "explore", "pain", "goal", "goals",
             "first", "discovery", "discover", "directory", "verified", "store", "storefront", "marketplace", "editorial", "features",
             "entrance", "guides", "guide", "blog", "learn", "help"
           ],
@@ -579,7 +579,7 @@
           "ownerRole": "DEV05",
           "name": "つなぐ（接続計画・口・OAuth・提供元・MCP）",
           "words": [
-            "connect", "connection", "connections", "oauth", "provider", "mouth", "terminal", "remote", "form", "plan", "one", "mcp", "acp",
+            "connect", "connection", "connections", "capacity", "oauth", "provider", "mouth", "terminal", "remote", "form", "plan", "one", "mcp", "acp",
             "gradio", "user"
           ],
           "design": ["docs/noah/spec-74-one-click-connect.md", "docs/noah/spec-96-connect-plan.md", "docs/noah/spec-86-remote-mouth.md"]

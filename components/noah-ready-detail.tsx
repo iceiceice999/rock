@@ -24,6 +24,7 @@ import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { NOAH_CONNECT_HANDOFF_MS, NOAH_READY_TEXT, noahBadgeText, noahCheckedText, noahConnectionStateText, noahObservedAgentId, noahPriceText, noahUsersText, type NoahReadyConnection, type NoahReadyItem } from '@/lib/noah-ready-view';
 import NoahRegistrationSheet from './noah-registration-sheet';
 import NoahAsk from './noah-ask';
+import { forgetNoahConnectMenu } from '@/lib/noah-connect-menu';
 import NoahWorkList from './noah-work-list';
 import NoahConnectButton, { useNoahConnectShare } from './noah-connect-button';
 import NoahPassLine from './noah-pass-line';
@@ -217,7 +218,7 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
         setConnection({ id: body.id, state: body.state, revision: body.revision, error: null });
         // 切ると、終わっていない依頼は止まる。仕事の一覧を、読み直す。
         setAsked((n) => n + 1);
-        try { window.sessionStorage.removeItem(`noah-tools:${current.id}`); } catch { /* 控えが残っても、次に開く時は読み直す。 */ }
+        forgetNoahConnectMenu(current.id, detail.ownerScope);
       } else {
         // 版が古かった時は、返ってきた今の接続に合わせる（もう 1 回押せば、切れる）。
         if (body.connection) setConnection(body.connection);
@@ -304,7 +305,7 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
     summary={lead || t('（説明はありません）')} artSummary={detail.summary || undefined} overviewTitle={pitch}
     original={translated && lead === translated ? detail.summary : undefined}
     feedbackId={detail.listed ? feedbackId ?? detail.id : undefined}
-    actionNote={detail.listed ? t(noahDetailActionNote({ signedIn, connected, typed: detail.connect.typed, need: detail.connect.need ?? null })) : undefined}
+    actionNote={detail.listed && !connectShare.capacityAt ? t(noahDetailActionNote({ signedIn, connected, typed: detail.connect.typed, need: detail.connect.need ?? null })) : undefined}
     facts={<ul aria-label={t('つなぎ方')}>{facts.map((text) => <li key={text}>{t(text)}</li>)}</ul>}
     explain={<NoahDetailPlain steps={detail.explanation?.steps} signedIn={signedIn} connected={connected} uses={!guide} onTry={detail.host ? tryExample : undefined} />}
     exchange={ioMoved && detail.explanation ? <div className={pageStyles.exchange}><NoahExplanationIo explanation={detail.explanation} connected={connected} /></div> : undefined}

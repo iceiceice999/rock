@@ -1,6 +1,6 @@
 # Eve が工程ごとに担当を選び、承認した配布物を自動で取得する
 
-2026-12-27　[設計の正本](../structure/04-eve-noa-amc-sky.md#eve-device-download)・[作業票407](../../codex/tasks/407-eve-device-download.md)。設計段階。現在の Eve からこの操作は実行できない。
+2026-12-27　[設計の正本](../structure/04-eve-noa-amc-sky.md#eve-device-download)・[作業票408](../../codex/tasks/408-eve-device-download.md)。設計段階。現在の Eve からこの操作は実行できない。
 
 - 本人が言う一言　「この端末で音楽を作れるようにして」
 - Goal　本人の目的、端末の状態、許可された資料から必要な物をそろえる。取得には対象と保存先の承認が要る。例の予算上限は 0 円。

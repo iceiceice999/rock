@@ -2,6 +2,7 @@
 import { createRequire } from 'node:module';
 import { mkdir, writeFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import { NOAH_PROFILE_DATA_HREF } from '../lib/noah-management-routes.ts';
 import { PROFILE_CONSENT_VERSION } from '../lib/noah-profile-contract.ts';
 const { chromium } = createRequire(import.meta.url)(process.env.NOAH_PLAYWRIGHT_PACKAGE || 'playwright-core');
 const base = process.env.NOAH_TEST_URL || 'http://localhost:5197';
@@ -45,7 +46,9 @@ try {
         listed: true, ownerScope: 'fixture-only', section: 'ran', tools: 1, users: 0, checkedAt: Date.now(), connection: null,
         connect: { badge: 'one_click', taps: 1, typed: 0, placeLabel: '提供元', price: { model: 'unknown' }, level: 2 }
       } : { items: [] };
+      else if (url.pathname === '/api/noah/oauth') body = { ownerScope: profile.ownerScope, available: false, providers: [] };
       else if (url.pathname === '/api/noah/ask') body = { asks: [] };
+      else return route.fulfill({ status: 404, json: { error: 'not_found' } });
       await route.fulfill({ json: body });
     });
     await page.goto(`${base}/noah/registration?agent=fixture-agent`);
@@ -93,7 +96,7 @@ try {
     await page.getByRole('button', { name: '同意して登録・続ける' }).click();
     await page.getByRole('link', { name: 'Agentへ戻って続ける' }).waitFor();
     assert.equal(saves.length, 1); assert.equal(sends.length, 3);
-    await page.goto(`${base}/noah/manage/connections?view=profile-data`);
+    await page.goto(`${base}${NOAH_PROFILE_DATA_HREF}`);
     await page.getByRole('region', { name: '保存・送信・料金' }).waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.evaluate(() => window.scrollTo(0, 0));
