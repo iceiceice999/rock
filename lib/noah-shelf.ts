@@ -623,9 +623,12 @@ export function noahLiveCards(connections: readonly { packageId: string | null }
  * つなぐ前の上限を、料金ごとの数で見る。数え方は今の noahConnectGate のまま（直近 60 秒・直近 24 時間の数は、料金で変えない）。
  * adding は、これからつなぐ物が、もうつないであるパッケージの続きか（続きなら、カードの数は増えない）。
  */
-export function noahPlanConnectGate(plan: NoahPlan, counts: { liveCards: number; lastMinute: number; lastDay: number }, adding: 'new_card' | 'same_package'): NoahConnectGate {
+export function noahPlanConnectGate(
+  plan: NoahPlan, counts: { liveCards: number; lastMinute: number; lastDay: number }, adding: 'new_card' | 'same_package',
+  limits: Pick<typeof NOAH_ASK_LIMITS, 'connectPerMinute' | 'connectPerDay'> = NOAH_ASK_LIMITS,
+): NoahConnectGate {
   const live = adding === 'same_package' ? Math.max(0, counts.liveCards - 1) : counts.liveCards;
-  const gate = noahConnectGate({ live, lastMinute: counts.lastMinute, lastDay: counts.lastDay }, { ...NOAH_ASK_LIMITS, connectLive: NOAH_PLAN_CARDS[plan] ?? Number.POSITIVE_INFINITY });
+  const gate = noahConnectGate({ live, lastMinute: counts.lastMinute, lastDay: counts.lastDay }, { ...limits, connectLive: NOAH_PLAN_CARDS[plan] ?? Number.POSITIVE_INFINITY });
   if (!gate.ok && gate.code === 'live' && plan === 'free') {
     return { ...gate, message: `無料でつなげるのは ${NOAH_PLAN_CARDS.free} 個までです。使っていないものを切ると、空きができます。` };
   }

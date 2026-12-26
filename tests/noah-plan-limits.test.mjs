@@ -101,6 +101,56 @@ void test('done (113): a free person connects six cards, the seventh is 409 with
   assert.equal(w.rows("owner_id='owner-f' AND disconnected_at IS NULL").length, 7);
 });
 
+void test('two steps of one verified package share the last slot, and a replay cannot attach another package', async t => {
+  const { w, connect } = await plans(t);
+  for (const family of [1, 2, 3, 4, 5]) assert.equal((await connect('owner-f', family)).body.state, 'connected');
+  const batch = w.f.db.batch.bind(w.f.db);
+  let release;
+  let waiting = new Promise(resolve => { release = resolve; });
+  let arrived = 0, tail = Promise.resolve();
+  w.f.db.batch = async statements => {
+    if (++arrived === 2) release();
+    await waiting;
+    const write = tail.then(() => batch(statements));
+    tail = write.catch(() => {});
+    return write;
+  };
+  const steps = await Promise.all([7, 8].map(family => connect('owner-f', family, 'pkg:pair')));
+  assert.ok(steps.every(({ status, body }) => status === 200 && body.state === 'connected'));
+  assert.equal((await w.as('owner-f').list()).body.cards.live, 6);
+
+  const owner = w.as('owner-p');
+  const agentId = familyId(7), planSha256 = (await owner.plan(agentId)).body.planSha256, id = uuid(999);
+  arrived = 0;
+  waiting = new Promise(resolve => { release = resolve; });
+  // Wait until the unpackaged request is queued before sending the replay.
+  let firstArrived;
+  const first = new Promise(resolve => { firstArrived = resolve; });
+  const queued = w.f.db.batch.bind(w.f.db);
+  w.f.db.batch = statements => {
+    firstArrived();
+    return queued(statements);
+  };
+  const original = owner.raw({ id, agentId, planSha256 });
+  await first;
+  const replayed = owner.raw({ id, agentId, planSha256, packageId: 'pkg:pair' });
+  assert.ok((await Promise.all([original, replayed])).every(({ status }) => status === 200));
+  assert.equal(w.f.sql.prepare('SELECT COUNT(*) AS n FROM noah_package_connections WHERE connection_id=?').get(id).n, 0);
+  assert.equal((await owner.get(id)).body.state, 'connected');
+});
+
+void test('a package retired between the limit check and the write does not get a connection', async t => {
+  const { w, connect } = await plans(t);
+  const batch = w.f.db.batch.bind(w.f.db);
+  w.f.db.batch = statements => {
+    w.f.sql.prepare("UPDATE noah_packages SET status='retired' WHERE id='pkg:pair'").run();
+    return batch(statements);
+  };
+  assert.equal((await connect('owner-p', 7, 'pkg:pair')).status, 409);
+  assert.equal(w.rows("owner_id='owner-p'").length, 0);
+  assert.equal(w.net.hosts.length, 0);
+});
+
 void test('a paid person goes past six; a card that does not hold that agent counts as its own; a malformed card ID is refused', async (t) => {
   const { w, connect } = await plans(t);
   for (const family of [1, 2, 3, 4, 5, 6, 9]) assert.deepEqual(state(await connect('owner-p', family)), [200, 'connected', null], `family ${family}`);
@@ -121,6 +171,24 @@ void test('task 279: a paid person (eSIM) connects the 51st and beyond; a free p
   }
   const cards = (await w.as('owner-p').list()).body.cards;
   assert.deepEqual(cards, { live: 53, limit: null, plan: 'paid' }, 'past 50 without a limit');
+  const ui = screen({ fetch: w.browser({ user: 'owner-p' }), modules: MODULES, now: w.f.time() });
+  const list = ui.mount('components/noah-ready.tsx');
+  await list.flush();
+  const connectedLinks = () => list.nodes(list.find('section').find(section => section.props['aria-labelledby'] === 'noah-ready-connected'))
+    .filter(node => node.type === 'a' && list.text(node) === '頼む');
+  const oldest = (links) => links.find(link => link.props.href === `/noah/ready/agent?id=${encodeURIComponent(familyId(1))}`);
+  assert.equal(connectedLinks().length, 50);
+  assert.equal(oldest(connectedLinks()), undefined);
+  const more = list.find('button').find(button => button.props['aria-label']?.includes('続きを読む'));
+  await list.press(more);
+  assert.equal(connectedLinks().length, 53);
+  assert.ok(oldest(connectedLinks()));
+  assert.ok(ui.calls.some(call => call.url.startsWith('/api/noah/connect?cursor=')));
+  assert.ok(list.text().includes('53 個（無限）'));
+  const detail = ui.mount('components/noah-ready-detail.tsx', { id: familyId(1) });
+  await detail.flush();
+  await detail.click('切る');
+  assert.equal((await w.as('owner-p').list()).body.cards.live, 52);
   // 無料は、同じ世界でも 7 個目で止まる（無料の 6 は変えない）。
   for (const family of [1, 2, 3, 4, 5, 6]) assert.equal((await connect('owner-f', family)).body.state, 'connected');
   assert.deepEqual(state(await connect('owner-f', 9)), [409, null, FULL]);
@@ -397,7 +465,7 @@ void test('W-mii-hardware-4: while NOAH_PLAN_LIMITS is closed nothing changes, e
   for (const i of upTo(7)) { w.f.advance(100); const reply = await ask(i); assert.deepEqual(Object.keys(reply.body).sort(), ['id', 'mode', 'ownerScope', 'revision', 'state', 'workId']); }
   await settle(() => held.length === 7);
   assert.equal(running(), 7);
-  assert.deepEqual(Object.keys((await a.list()).body).sort(), ['connections', 'ownerScope']);
+  assert.deepEqual(Object.keys((await a.list()).body).sort(), ['connections', 'nextCursor', 'ownerScope']);
   assert.ok(w.asked().every((row) => !('waiting' in w.work(row.work_id).noahRemote)));
 });
 

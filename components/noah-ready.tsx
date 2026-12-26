@@ -22,14 +22,27 @@ type ListReply = { items?: NoahReadyItem[]; nextCursor?: string | null; counts?:
 type Mine = NoahReadyConnection & { agentId: string; name: string; placeLabel: string | null };
 /** つなげる数を、料金ごとのカードの数にしている時だけ、入口が返す（task 113）。 */
 type Cards = { live: number; limit: number | null };
+type MinePage = { scope: string; list: Mine[]; cards: Cards | null; nextCursor: string | null };
+type MineReply = { ownerScope?: string; connections?: Mine[]; cards?: Cards; nextCursor?: string | null; restart?: boolean };
+async function readConnections(cursor: string | null, signal: AbortSignal) {
+  const suffix = cursor ? `?${new URLSearchParams({ cursor })}` : '';
+  const response = await fetch(`/api/noah/connect${suffix}`, { cache: 'no-store', signal });
+  return { status: response.status, body: await response.json() as MineReply };
+}
+function readCards(cards: Cards | undefined): Cards | null {
+  return cards && Number.isSafeInteger(cards.live) && (cards.limit === null || Number.isSafeInteger(cards.limit)) ? cards : null;
+}
 type Page = { state: 'loading' | 'ready' | 'closed' | 'error'; items: NoahReadyItem[]; nextCursor: string | null; counts: { ran: number; new: number } | null; ownerScope: string | null; accountSignedIn: boolean; more: boolean };
 const EMPTY: Page = { state: 'loading', items: [], nextCursor: null, counts: null, ownerScope: null, accountSignedIn: false, more: false };
 
 /** shelf: 一番上に出す棚（app/noah/ready/page.tsx が components/noah-shelf.tsx を渡す）。探している間は出さない。 */
-export default function NoahReady({ shelf, initialQuery = '', onQueryChange }: { shelf?: ReactNode; initialQuery?: string; onQueryChange?: (query:string)=>void } = {}) {
+export default function NoahReady({ shelf, initialQuery = '', onQueryChange, connectionsOnly = false }: { shelf?: ReactNode; initialQuery?: string; onQueryChange?: (query:string)=>void; connectionsOnly?: boolean } = {}) {
   const {t}=useNoahLocale();
   // 読んだ頁は、どの問い合わせ（探す語・絞り込み・やり直し）の物かと一緒に持つ。問い合わせが変わったら、届くまでは「読み込み中」。
-  const [result, setResult] = useState<{ key: string; page: Page } | null>(null), [mineOf, setMineOf] = useState<{ scope: string; list: Mine[]; cards: Cards | null } | null>(null);
+  const [result, setResult] = useState<{ key: string; page: Page } | null>(null), [mineOf, setMineOf] = useState<MinePage | null>(null);
+  const [mineAttempt, setMineAttempt] = useState(0), [minePendingScope, setMinePendingScope] = useState<string | null>(null);
+  const [mineErrorScope, setMineErrorScope] = useState<string | null>(null);
+  const mineRequest = useRef<AbortController | null>(null);
   const [query, setQuery] = useState(initialQuery.slice(0, 80)), [search, setSearch] = useState(''), [oneTap, setOneTap] = useState(false), [attempt, setAttempt] = useState(0);
   useEffect(()=>{onQueryChange?.(query);},[query,onQueryChange]);
   const epoch = useRef(0), sentinel = useRef<HTMLDivElement | null>(null);
@@ -70,6 +83,11 @@ export default function NoahReady({ shelf, initialQuery = '', onQueryChange }: {
     setPage((old) => ({ ...old, more: true }));
     void read(cursor).then(({ status, body }) => {
       if (current !== epoch.current) return;
+      if (status === 409 || (status === 200 && (body.ownerScope ?? null) !== page.ownerScope)) {
+        setMineOf(null);
+        setAttempt((old) => old + 1);
+        return;
+      }
       if (status !== 200 || !Array.isArray(body.items)) { setPage((old) => ({ ...old, more: false, nextCursor: null })); return; }
       const added = body.items;
       setPage((old) => ({ ...old, more: false, nextCursor: body.nextCursor ?? null, items: [...old.items, ...added.filter((item) => !old.items.some((seen) => seen.id === item.id))] }));
@@ -90,24 +108,71 @@ export default function NoahReady({ shelf, initialQuery = '', onQueryChange }: {
   const scope = page.ownerScope;
   useEffect(() => {
     if (scope === null) return;
-    let stopped = false;
-    void fetch('/api/noah/connect', { cache: 'no-store' }).then(async (response) => {
-      const body = await response.json() as { connections?: Mine[]; cards?: Cards };
-      const list = body.connections;
-      if (!stopped && response.status === 200 && Array.isArray(list)) setMineOf({ scope, list, cards: body.cards && Number.isSafeInteger(body.cards.live) && (body.cards.limit === null || Number.isSafeInteger(body.cards.limit)) ? body.cards : null });
+    const stop = new AbortController();
+    void readConnections(null, stop.signal).then(({ status, body }) => {
+      if (stop.signal.aborted) return;
+      if (status !== 200 || body.ownerScope !== scope || !Array.isArray(body.connections)) {
+        setMineOf((old) => old?.scope === scope ? null : old);
+        return;
+      }
+      setMineOf({ scope, list: body.connections, cards: readCards(body.cards), nextCursor: body.nextCursor ?? null });
     }).catch(() => undefined);
-    return () => { stopped = true; };
-  }, [scope]);
+    return () => {
+      stop.abort();
+      mineRequest.current?.abort();
+    };
+  }, [scope, mineAttempt]);
   // 別の account の接続を、混ぜない。
-  const mine = mineOf !== null && mineOf.scope === scope ? mineOf.list : [];
-  const planCards = mineOf !== null && mineOf.scope === scope ? mineOf.cards : null;
-  const setMine = (next: (old: Mine[]) => Mine[]) => { if (scope !== null) setMineOf((old) => ({ scope, list: next(old !== null && old.scope === scope ? old.list : []), cards: old !== null && old.scope === scope ? old.cards : null })); };
+  const minePage = mineOf?.scope === scope ? mineOf : null;
+  const mine = minePage?.list ?? [], planCards = minePage?.cards;
+  const mineMore = scope !== null && minePendingScope === scope;
+
+  function moreConnections() {
+    const cursor = minePage?.nextCursor;
+    if (!scope || !cursor || mineRequest.current && !mineRequest.current.signal.aborted) return;
+    const stop = new AbortController();
+    mineRequest.current = stop;
+    setMinePendingScope(scope);
+    setMineErrorScope(null);
+    void readConnections(cursor, stop.signal).then(({ status, body }) => {
+      if (stop.signal.aborted) return;
+      if (status === 401 || ((status === 200 || status === 409) && body.ownerScope !== scope)) {
+        setMineOf(null);
+        setAttempt((old) => old + 1);
+        return;
+      }
+      if (status === 409 && body.restart) {
+        setMineOf(null);
+        setMinePendingScope(null);
+        setMineAttempt((old) => old + 1);
+        return;
+      }
+      if (status !== 200 || !Array.isArray(body.connections)) { setMineErrorScope(scope); return; }
+      const added = body.connections;
+      setMineOf((old) => {
+        if (old?.scope !== scope || old.nextCursor !== cursor) return old;
+        const unique = new Map(added.map((connection) => [connection.id, connection]));
+        for (const connection of old.list) unique.delete(connection.id);
+        return { scope, list: [...old.list, ...unique.values()], cards: readCards(body.cards) ?? old.cards, nextCursor: body.nextCursor === cursor ? null : body.nextCursor ?? null };
+      });
+    }).catch(() => { if (!stop.signal.aborted) setMineErrorScope(scope); }).finally(() => {
+      if (mineRequest.current !== stop) return;
+      mineRequest.current = null;
+      setMinePendingScope(null);
+    });
+  }
 
   const connectionOf = (agentId: string) => mine.find((connection) => connection.agentId === agentId) ?? null;
-  const changed = (item: NoahReadyItem) => (connection: NoahReadyConnection) => setMine((old) => [
-    { ...connection, agentId: item.id, name: item.name, placeLabel: item.connect.placeLabel },
-    ...old.filter((other) => other.agentId !== item.id),
-  ]);
+  const changed = (item: NoahReadyItem) => (connection: NoahReadyConnection) => {
+    if (!scope) return;
+    setMineOf((old) => {
+      const current = old?.scope === scope ? old : null;
+      return { scope, list: [
+        { ...connection, agentId: item.id, name: item.name, placeLabel: item.connect.placeLabel },
+        ...(current?.list.filter((other) => other.agentId !== item.id) ?? []),
+      ], cards: current?.cards ?? null, nextCursor: current?.nextCursor ?? null };
+    });
+  };
   const cards = (items: NoahReadyItem[]) => <NoahAgentPinGrid>{items.map((item) => <NoahCard key={item.id} item={item} signedIn={page.accountSignedIn} ownerScope={scope} connection={connectionOf(item.id)} onChange={changed(item)} />)}</NoahAgentPinGrid>;
   const connections = (items: Mine[]) => <NoahAgentPinGrid>{items.map((connection) => {
     const href = noahReadyDetailHref(connection.agentId);
@@ -120,6 +185,24 @@ export default function NoahReady({ shelf, initialQuery = '', onQueryChange }: {
   // 切っていない接続。つながっている物と、そうでない物（失敗・途中・取り下げ）を、分けて出す（見出しと中身を、合わせる）。
   const live = mine.filter((connection) => connection.state !== 'disconnected');
   const working = live.filter((connection) => connection.state === 'connected'), broken = live.filter((connection) => connection.state !== 'connected');
+  const connectionSections = <>
+    {working.length > 0 && <section className={styles.section} aria-labelledby="noah-ready-connected">
+      <h2 id="noah-ready-connected">{t(NOAH_READY_TEXT.connected)}{planCards ? <small>{planCards.limit === null ? <>{planCards.live} {t("個")}（{t("無限")}）</> : <>{planCards.limit} {t("個のうち")} {planCards.live} {t("個")}</>}</small> : null}</h2>
+      {connections(working)}
+    </section>}
+    {broken.length > 0 && <section className={styles.section} aria-labelledby="noah-ready-broken">
+      <h2 id="noah-ready-broken">{t(NOAH_READY_TEXT.notConnected)}</h2>
+      {connections(broken)}
+    </section>}
+    {minePage?.nextCursor && <div className={styles.more}>
+      {mineErrorScope === scope && <output>{t(NOAH_READY_TEXT.unavailable)}</output>}
+      <button type="button" className={styles.secondary} aria-label={`${t(NOAH_READY_TEXT.connected)} · ${t("続きを読む")}`} disabled={mineMore} onClick={moreConnections}>
+        {mineMore ? <NoahLoading compact label={t("読み込んでいます…")} /> : t("続きを読む")}
+      </button>
+    </div>}
+  </>;
+
+  if (connectionsOnly) return live.length || minePage?.nextCursor ? <div className={styles.page}>{connectionSections}</div> : null;
 
   return <main className={`${base.page} ${styles.page}`}>
     <header className={ui.heading}><h1>{t('Agent')}</h1></header>
@@ -136,14 +219,7 @@ export default function NoahReady({ shelf, initialQuery = '', onQueryChange }: {
       <div className={ui.purposes}>{([{label:'商品紹介',query:'image',Icon:Package},{label:'文章作成',query:'text',Icon:FileText},{label:'調べもの',query:'search',Icon:Search},{label:'出品準備',query:'commerce',Icon:Tag}]).map(item=><button type="button" key={item.label} aria-pressed={query===item.query} onClick={()=>setQuery(query===item.query?'':item.query)}><item.Icon size={25}/><strong>{t(item.label)}</strong></button>)}</div>
       {!search&&shelf&&<details className={styles.curated}><summary>{t('関連するAgent')}</summary>{shelf}</details>}
 
-      {working.length > 0 && !search && <section className={styles.section} aria-labelledby="noah-ready-connected">
-        <h2 id="noah-ready-connected">{t(NOAH_READY_TEXT.connected)}{planCards ? <small>{planCards.limit === null ? <>{planCards.live} {t("個")}（{t("無限")}）</> : <>{planCards.limit} {t("個のうち")} {planCards.live} {t("個")}</>}</small> : null}</h2>
-        {connections(working)}
-      </section>}
-      {broken.length > 0 && !search && <section className={styles.section} aria-labelledby="noah-ready-broken">
-        <h2 id="noah-ready-broken">{t(NOAH_READY_TEXT.notConnected)}</h2>
-        {connections(broken)}
-      </section>}
+      {!search && connectionSections}
 
       {page.state === 'loading' && <p className={base.loading}><NoahLoading label={t("読み込んでいます…")} /></p>}
       {page.state === 'error' && <div className={base.empty} role="alert"><p>{t(NOAH_READY_TEXT.unavailable)}</p><button type="button" onClick={() => setAttempt((n) => n + 1)}>{t("読み直す")}</button></div>}

@@ -7,7 +7,8 @@
  * 本人の確認（cookie）は読まない。IP も残さない。残すのは数と分野の id だけ。
  */
 import {
-  NOAH_HOME_SIGNAL_MAX_BYTES, applyNoahHomeSignal, noahHomeSignalDate, noahHomeSignalKey, noahHomeSignalRates,
+  NOAH_HOME_SIGNAL_MAX_BYTES, addNoahHomeSignalCounts, applyNoahHomeSignal, emptyNoahHomeSignalDay,
+  noahHomeSignalDate, noahHomeSignalKey, noahHomeSignalRates,
   parseNoahHomeSignal, readNoahHomeSignalDay, type NoahHomeSignal, type NoahHomeSignalDay, type NoahHomeSignalsReport,
 } from './noah-home-signals.ts';
 
@@ -22,21 +23,63 @@ export type NoahHomeSignalDeps = {
   waitUntil?: (promise: Promise<unknown>) => void;
 };
 
-/** ぶつかった時のやり直しを含めて、書く回数の上限。3 回ぶつかったら、その 1 回は数えない。 */
+/** ぶつかった時のやり直しを含めて、同じ合計を書く回数の上限。 */
 export const NOAH_HOME_SIGNAL_ATTEMPTS = 3;
 
-/** 読む → 1 足す → 書く。書けたら true。 */
-export async function recordNoahHomeSignal(bucket: NoahHomeSignalBucket, signal: NoahHomeSignal, now: number): Promise<boolean> {
-  const date = noahHomeSignalDate(now), key = noahHomeSignalKey(date);
+async function writeCounts(bucket: NoahHomeSignalBucket, counts: NoahHomeSignalDay): Promise<boolean> {
+  const key = noahHomeSignalKey(counts.date);
   for (let attempt = 0; attempt < NOAH_HOME_SIGNAL_ATTEMPTS; attempt++) {
     const object = await bucket.get(key);
-    const day = applyNoahHomeSignal(readNoahHomeSignalDay(object ? await object.text() : null, date), signal);
+    const day = addNoahHomeSignalCounts(readNoahHomeSignalDay(object ? await object.text() : null, counts.date), counts);
     const saved = await bucket.put(key, JSON.stringify(day), {
       onlyIf: object ? { etagMatches: object.etag } : { etagDoesNotMatch: '*' }, httpMetadata: { contentType: 'application/json' },
     });
     if (saved) return true;
   }
   return false;
+}
+
+type PendingCounts = { counts: NoahHomeSignalDay; events: number; completion: Promise<boolean> };
+type DayWrites = { pending?: PendingCounts; active?: Promise<boolean> };
+const writesByBucket = new WeakMap<NoahHomeSignalBucket, Map<string, DayWrites>>();
+
+/** 同じ保存先と日の未送信分をまとめる。共有するのは日別の数と保存の成否だけ。 */
+export function recordNoahHomeSignal(bucket: NoahHomeSignalBucket, signal: NoahHomeSignal, now: number): Promise<boolean> {
+  const date = noahHomeSignalDate(now);
+  let days = writesByBucket.get(bucket);
+  if (!days) {
+    days = new Map();
+    writesByBucket.set(bucket, days);
+  }
+  let writes = days.get(date);
+  if (!writes) {
+    writes = {};
+    days.set(date, writes);
+  }
+  if (writes.pending) {
+    writes.pending.counts = applyNoahHomeSignal(writes.pending.counts, signal);
+    writes.pending.events++;
+    return writes.pending.completion;
+  }
+  const dayWrites = writes, bucketDays = days;
+  const completion = Promise.resolve(dayWrites.active).then(async () => {
+    delete dayWrites.pending;
+    dayWrites.active = completion;
+    try {
+      if (await writeCounts(bucket, pending.counts)) return true;
+      console.warn('noah_home_signals_unrecorded', { date, events: pending.events });
+    } catch {
+      // 結果が不明な書込を再送すると、同じ件数を 2 度入れるおそれがある。
+      console.warn('noah_home_signals_unconfirmed', { date, events: pending.events });
+    } finally {
+      delete dayWrites.active;
+      if (!dayWrites.pending) bucketDays.delete(date);
+    }
+    return false;
+  });
+  const pending = { counts: applyNoahHomeSignal(emptyNoahHomeSignalDay(date), signal), events: 1, completion };
+  dayWrites.pending = pending;
+  return completion;
 }
 
 /** 直近 days 日（今日を含む。日本時間）の数を読む。無い日は 0 の日。 */

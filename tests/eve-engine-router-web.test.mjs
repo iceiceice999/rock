@@ -1137,3 +1137,28 @@ void test('「モデルを繋ぐ」の一覧: 選べるモデルに提供元と�
   assert.deepEqual(JSON.parse(timeline.storage.get(key)).selection, { model: large });
   assert.match(timeline.visits.at(-1), /^\/noah\/engineering\?/);
 });
+
+void test('別のタブの本文保存で、モデルの選択と解除・使用記録・試行済みの印が戻らない', async () => {
+  const db = tinyIndexedDb(), a = local.eveLocalStore(db), b = local.eveLocalStore(db);
+  for (const initial of [undefined, large]) {
+    const first = await a.save({ ...local.newEveChat(scope), designModels: initial ? { a: initial } : undefined,
+      messages: [{ id: 'a', role: 'assistant', content: '案', plan: { name: 'A' } }] });
+    const stale = await b.get(scope, first.id);
+    await a.amend(scope, first.id, chat => ({ ...chat,
+      designModels: local.eveDesignModelsWith(chat.designModels, 'a', initial ? undefined : large),
+      messages: chat.messages.map(message => ({ ...message, probed: true, usage: [eveUsageRow('run:1', 'run', small, 10, 5)] })),
+    }));
+    const after = await b.save({ ...stale, draft: '新しい本文', designModels: { ...stale.designModels, b: small },
+      messages: [...stale.messages, { id: 'b', role: 'assistant', content: '新規の案', plan: { name: 'B' }, usage: [eveUsageRow('build:1', 'build', small, 12, 6)] }] });
+    const reread = await a.get(scope, first.id);
+    assert.deepEqual(reread, after);
+    assert.equal(reread.draft, '新しい本文');
+    assert.equal(local.eveDesignModel(reread, 'a'), initial ? undefined : large);
+    assert.equal(local.eveDesignModel(reread, 'b'), small);
+    assert.equal(reread.messages[0].probed, true);
+    assert.equal(reread.messages[0].usage[0].id, 'run:1');
+    assert.equal(reread.messages[1].usage[0].id, 'build:1');
+    assert.equal((await b.save({ ...after, models: { build: small } })).designModels, undefined);
+    await assert.rejects(a.save(stale), { message: local.EVE_LOCAL_CONFLICT });
+  }
+});

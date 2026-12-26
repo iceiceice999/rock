@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { EVE_NEED_LEASE_MS, EVE_NEED_MAX_ATTEMPTS, eveNeedBuilderTick, eveNeedCompose, eveNeedDeskFrom, eveNeedHalt, eveNeedPersonalPlan } from '../lib/eve-need-builder.ts';
 import { EVE_NEED_DAILY_BUILDS } from '../lib/eve-need-birth.ts';
 import { EVE_NEED_FAIL_TEXT } from '../lib/eve-need-offer.ts';
-import { createEveNeedRequestsApi } from '../lib/eve-need-requests.ts';
+import { createEveNeedRequestsApi, EVE_NEED_REQUEST_KEY, eveNeedPerson, eveNeedRequestFile } from '../lib/eve-need-requests.ts';
 import { eveNeedSpec } from '../lib/eve-need-spec.ts';
 import { createEveNeedShelf, EVE_NEED_SHELF_PREFIX, eveNeedOperatorType } from '../lib/eve-need-types.ts';
 import { EVE_BUILD_INSTRUCTIONS_LIMIT } from '../lib/eve-personal-build.ts';
@@ -83,9 +83,9 @@ function world(t, { open = true } = {}) {
   w.tick = () => eveNeedBuilderTick(w.config, w.sources);
   /** 毎分の合図を、続けて何回か。until が真になったら止める。 */
   w.run = async (turns = 30, until = () => false) => { for (let n = 0; n < turns && !until(); n += 1) { await w.tick(); f.advance(MINUTE); } };
-  w.call = async (owner, body) => {
+  w.call = async (owner, body, query = '') => {
     const api = createEveNeedRequestsApi({ authenticate: async () => owner, bucket, now: f.time, builder: eveNeedDeskFrom(w.config, () => w.deskDb, f.time) });
-    const response = await api(new Request('https://avoado.si/api/eve/need-requests', { method: body ? 'POST' : 'GET', ...(body ? { body: JSON.stringify(body) } : {}),
+    const response = await api(new Request('https://avoado.si/api/eve/need-requests' + query, { method: body ? 'POST' : 'GET', ...(body ? { body: JSON.stringify(body) } : {}),
       headers: { Origin: 'https://avoado.si', 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: await ownerScopeFor(owner) } }));
     return { status: response.status, body: await response.json() };
   };
@@ -654,10 +654,74 @@ void test('千人が同時に頼み、合図が重なっても、消えた頼み
   assert.equal(new Set(w.cellBuilds().map((input) => input.plan.name)).size, w.cellBuilds().length);
 });
 
-void test('順番待ちが 30 日を超えても、様子は見え続ける', async (t) => {
-  const w = world(t); await w.ask('a'); w.f.advance(31 * DAY);
-  assert.equal((await w.view('a')).length, 1);
-  await w.run(40, settled(w)); assert.equal(w.rows()[0].state, 'offered');
+void test('29・30・31・50 日の待ちと追加受付。期限後の本文は読まず、再入力と同時の合図でも同じ行を 1 回だけ進める', async (t) => {
+  for (const days of [29, 30, 31, 50]) {
+    const w = world(t);
+    const original = (await w.ask('a')).builds[0].id;
+    const oldKey = w.rows()[0].request_key;
+    w.f.advance(days * DAY);
+    const later = { signature: ['別'], brief: '別の頼み' };
+    await w.ask('a', later);
+    const view = (await w.view('a')).find(build => build.id === original);
+    assert.ok(view);
+    assert.equal((await w.view('b')).length, 0);
+    if (days < 30) {
+      assert.notEqual(view.text, EVE_NEED_FAIL_TEXT.missing);
+      await w.run(40, settled(w));
+      assert.equal(w.rows().find(row => row.id === original).state, 'offered');
+      continue;
+    }
+    assert.match(view.text, /保存期限/u);
+    assert.deepEqual(view.signature, []);
+    await w.tick();
+    assert.equal(w.rows().find(row => row.id === original).reason, 'renew');
+    await Promise.all([w.ask('a'), w.ask('a'), w.tick()]);
+    const renewed = w.rows().find(row => row.id === original);
+    assert.notEqual(renewed.request_key, oldKey);
+    assert.equal(renewed.reason, null);
+    assert.equal(w.rows().length, 2);
+    await w.run(60, settled(w));
+    assert.equal(w.rows().find(row => row.id === original).state, 'offered');
+    assert.equal(w.rows().filter(row => row.signature_hash === renewed.signature_hash).length, 1);
+  }
+});
+
+void test('期限切れの頼みを止めたら、後から届いた入力で復活しない。条件を変えた入力は別の頼みになる', async (t) => {
+  const w = world(t);
+  const original = (await w.ask('a')).builds[0].id;
+  w.f.advance(31 * DAY);
+  await w.tick();
+  assert.equal(w.rows()[0].reason, 'renew');
+  const changed = (await w.ask('a', { sensitive: true })).builds.find(build => build.id !== original);
+  assert.ok(changed);
+  assert.equal((await w.call('b', { id: original, action: 'decline' })).status, 409);
+  assert.equal((await w.call('a', { id: original, action: 'decline' })).status, 200);
+  await Promise.all([w.ask('a'), w.tick()]);
+  assert.equal(w.rows().find(row => row.id === original).state, 'declined');
+  assert.equal(w.rows().length, 2);
+});
+
+void test('保存中の頼みを 300 件まで保持し、あふれる新規要求と再送が競合しても消さない。本人の一覧をページで読める', async (t) => {
+  const w = world(t);
+  const request = n => ({ signature: [`負${n}`], brief: `頼み${n}`, sensitive: false, frame: FRAME });
+  for (let n = 0; n < 299; n += 1) await w.ask('a', request(n));
+  const race = await Promise.all([w.call('a', request(299)), w.call('a', request(300)), w.call('a', request(0))]);
+  assert.equal(race[2].status, 200);
+  assert.deepEqual(race.slice(0, 2).map(reply => reply.status).sort((left, right) => left - right), [200, 409]);
+  assert.match(race.find(reply => reply.status === 409).body.error, /いっぱい/u);
+  assert.equal(w.rows().length, 300);
+  assert.equal((await w.call('a')).body.requests.length, 300);
+  const seen = new Set();
+  let page = (await w.call('a')).body;
+  assert.equal((await w.call('b', null, '?after=' + page.nextBuild)).body.builds.length, 0);
+  let pages = 0;
+  while (page) {
+    for (const build of page.builds) { assert.ok(!seen.has(build.id)); seen.add(build.id); }
+    pages += 1;
+    page = page.nextBuild ? (await w.call('a', null, '?after=' + page.nextBuild)).body : null;
+  }
+  assert.equal(pages, 15);
+  assert.equal(seen.size, 300);
 });
 
 void test('設定が閉じている時は、合図も口も今までと同じ。D1 に触らない', async (t) => {
@@ -696,4 +760,156 @@ void test('毎分の合図の口: 作る番が失敗しても、返事の形と�
   assert.deepEqual(await route(eveNeedBuilderTick), same);
   assert.deepEqual(await route(async () => { throw Error('だめ'); }), same);
   assert.deepEqual(await route(eveNeedBuilderTick, { EVE_NEED_BUILDER: 'true', BUCKET: memoryBucket() }), same);
+});
+
+void test('時計が依頼より少し遅い番は再入力にせず待ち、同じ行を元の時刻から進める', async (t) => {
+  const w = world(t);
+  const [queued] = (await w.ask('a')).builds;
+  w.f.advance(-10);
+  await w.tick();
+  const [after] = await w.view('a');
+  assert.equal(after.id, queued.id);
+  assert.equal(after.text, '順番を待っています。');
+  assert.deepEqual(after.signature, []);
+  assert.equal(w.rows()[0].reason, null);
+  assert.equal(w.builds.length, 0);
+  assert.equal((await w.call('a', { id: queued.id, action: 'decline' })).status, 409);
+  w.f.advance(10);
+  await w.run(40, settled(w));
+  assert.equal(w.rows()[0].state, 'offered');
+  assert.equal((await w.view('a'))[0].id, queued.id);
+});
+
+void test('次ページの位置を受け取った後に末尾の提案を採用しても、もとの位置から残りを読める', async (t) => {
+  const w = world(t);
+  for (let n = 0; n < 21; n += 1) {
+    await w.ask('a', { signature: [`負${n}`], brief: `頼み${n}` });
+    w.f.advance(1);
+  }
+  const first = (await w.call('a')).body;
+  assert.equal(first.builds.length, 20);
+  assert.ok(first.nextBuild);
+  const terminal = first.builds.at(-1).id;
+  w.f.sql.prepare("UPDATE eve_need_builds SET state = 'offered' WHERE id = ?").run(terminal);
+  assert.equal((await w.call('a', { id: terminal, action: 'accept' })).status, 200);
+  const next = await w.call('a', null, '?after=' + encodeURIComponent(first.nextBuild));
+  assert.equal(next.status, 200);
+  const [remaining] = w.rows();
+  assert.deepEqual(next.body.builds.map(build => build.id), [remaining.id]);
+  assert.equal(next.body.nextBuild, undefined);
+  assert.equal((await w.call('a', null, '?after=' + terminal)).status, 409);
+  assert.equal((await w.call('b', null, '?after=' + encodeURIComponent(first.nextBuild))).body.builds.length, 0);
+});
+
+void test('保存期限直後、合図より先に再入力待ちの依頼を取り消せる', async (t) => {
+  const w = world(t);
+  const [original] = (await w.ask('a')).builds;
+  w.f.advance(30 * DAY);
+  assert.match((await w.view('a'))[0].text, /保存期限/u);
+  assert.equal(w.rows()[0].reason, null);
+  assert.equal((await w.call('a', { id: original.id, action: 'decline' })).status, 200);
+  await w.tick();
+  assert.equal(w.rows()[0].state, 'declined');
+  assert.equal((await w.view('a')).length, 0);
+  assert.equal(w.builds.length, 0);
+});
+
+void test('一人分の依頼ファイルが破損しても、本人の待ちと原本を保ち、ほかの人の依頼を試して届ける', async (t) => {
+  for (const state of ['queued', 'building', 'trial']) {
+    const w = world(t);
+    const [original] = (await w.ask('a')).builds;
+    const file = eveNeedRequestFile(await eveNeedPerson('a'));
+    const intact = w.bucket.files.get(file);
+    const damaged = { ...intact, value: intact.value.slice(0, -1) };
+    w.bucket.files.set(file, damaged);
+    w.f.sql.prepare('UPDATE eve_need_builds SET state = ? WHERE id = ?').run(state, original.id);
+    w.f.advance(MINUTE);
+    const [healthy] = (await w.ask('b', { signature: ['別の頼み'] })).builds;
+    for (let n = 0; n < 12; n += 1) {
+      await w.tick();
+      w.f.advance(MINUTE);
+    }
+    const stalled = w.rows().find(row => row.id === original.id);
+    assert.deepEqual([stalled.state, stalled.reason, stalled.attempts], [state === 'trial' ? 'trial' : 'queued', null, 0]);
+    assert.equal(w.rows().find(row => row.id === healthy.id).state, 'offered');
+    assert.equal(w.bucket.files.get(file), damaged);
+    assert.equal((await w.call('a', { signature: ['再送'], brief: '再送', sensitive: true, frame: FRAME })).status, 503);
+    assert.equal(w.bucket.files.get(file), damaged);
+    if (state === 'queued') {
+      w.bucket.files.set(file, intact);
+      await w.run(45, () => w.rows().find(row => row.id === original.id).state === 'offered');
+      assert.equal(w.rows().find(row => row.id === original.id).state, 'offered');
+    }
+  }
+});
+
+void test('先に並んだ試行の本文が読めなくても、同じ合図で別の人の試行を進める', async (t) => {
+  const w = world(t);
+  const [original] = (await w.ask('a')).builds;
+  w.f.sql.prepare("UPDATE eve_need_builds SET state = 'trial', lease_until = ? WHERE id = ?").run(w.f.time() + DAY, original.id);
+  w.f.advance(MINUTE);
+  const [healthy] = (await w.ask('b', { signature: ['別の頼み'] })).builds;
+  const healthyRow = () => w.rows().find(row => row.id === healthy.id);
+  await w.run(12, () => healthyRow().state === 'trial');
+  assert.equal(healthyRow().state, 'trial');
+  const file = eveNeedRequestFile(await eveNeedPerson('a')), originalFile = w.bucket.files.get(file);
+  w.bucket.files.set(file, { ...originalFile, value: originalFile.value.slice(0, -1) });
+  w.f.sql.prepare('UPDATE eve_need_builds SET lease_until = NULL WHERE id = ?').run(original.id);
+  const before = healthyRow().updated_at;
+  await w.tick();
+  assert.ok(healthyRow().updated_at > before);
+});
+
+void test('共有の旧ファイルに別の本人の壊れた行があっても、正常な本人は依頼を送り成果を受け取れる', async (t) => {
+  const w = world(t);
+  const a = await eveNeedPerson('a'), b = await eveNeedPerson('b');
+  const schema = 'eve-need-requests/1';
+  const entry = { person: b, at: w.f.time() - MINUTE, signature: ['見直し'], brief: '引き継いだ頼み', sensitive: false };
+  const legacy = JSON.stringify({ schema, requests: [
+    { ...entry, person: a, brief: 42 },
+    { ...entry, person: a, brief: '別の人の頼み' },
+    entry,
+  ] });
+  w.bucket.files.set(EVE_NEED_REQUEST_KEY, { value: legacy, etag: 'legacy' });
+  const initial = await w.call('b');
+  assert.equal(initial.status, 200);
+  assert.deepEqual(initial.body.requests.map(request => request.brief), [entry.brief]);
+  assert.deepEqual((await w.call('a')).body.requests.map(request => request.brief), ['別の人の頼み']);
+  const [saved] = (await w.ask('b')).builds;
+  await w.run(30, () => w.rows()[0].state === 'offered');
+  const accepted = await w.call('b', { id: saved.id, action: 'accept' });
+  assert.equal(accepted.status, 200);
+  assert.equal(accepted.body.builds[0].state, 'accepted');
+  assert.equal(w.bucket.files.get(EVE_NEED_REQUEST_KEY).value, legacy);
+  assert.equal(w.bucket.files.get(EVE_NEED_REQUEST_KEY).etag, 'legacy');
+});
+
+void test('作成設定が閉じても 301 件目は未期限の待ちの本文を押し出さない', async (t) => {
+  const w = world(t);
+  const request = n => ({ signature: [`負${n}`], brief: `頼み${n}`, sensitive: false, frame: FRAME });
+  const [first] = (await w.ask('a', request(0))).builds;
+  const file = eveNeedRequestFile(await eveNeedPerson('a'));
+  delete w.config.EVE_NEED_BUILDER;
+  for (let n = 1; n < 300; n += 1) {
+    w.f.advance(1);
+    assert.equal((await w.call('a', request(n))).status, 200);
+  }
+  const full = w.bucket.files.get(file);
+  const rejected = await w.call('a', request(300));
+  assert.equal(rejected.status, 409);
+  assert.match(rejected.body.error, /いっぱい/u);
+  assert.equal((await w.call('a', request(0))).status, 200);
+  assert.equal(w.bucket.files.get(file), full);
+  w.config.EVE_NEED_BUILDER = 'true';
+  const [pending] = await w.view('a');
+  assert.equal(pending.id, first.id);
+  assert.equal(pending.text, '順番を待っています。');
+  assert.deepEqual(pending.signature, ['負0']);
+  await w.run(30, () => w.rows()[0].state === 'offered');
+  assert.equal(w.rows()[0].state, 'offered');
+  delete w.config.EVE_NEED_BUILDER;
+  w.f.advance(30 * DAY);
+  const expired = await w.call('a', request(300));
+  assert.equal(expired.status, 200);
+  assert.deepEqual(expired.body.requests.map(entry => entry.brief), ['頼み300']);
 });

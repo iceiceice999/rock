@@ -29,9 +29,9 @@ type Props = { ownerScope?: string | null };
 type Connection = { type?: string; saveData?: boolean };
 type CardFile = { cards: NoahPartCard[] };
 /** 頼みの口の返事。builds は、作る処理が開いている時だけ付く。tomorrow は、同じ日にもう終わっていて、列に入らなかった時だけ付く。 */
-type NeedReply = { error?: string; builder?: unknown; tomorrow?: unknown; builds?: EveNeedBuildView[] };
+type NeedReply = { error?: string; builder?: unknown; tomorrow?: unknown; builds?: EveNeedBuildView[]; ownerScope?: string; nextBuild?: string };
 /** 届いた物。scope は、読んだ時の本人の印（本人が変わったら出さない）。 */
-type Builds = { scope: string; items: EveNeedBuildView[] };
+type Builds = { scope: string; items: EveNeedBuildView[]; nextBuild: string | null };
 
 const profiles: NoahCardProfile[] = noahCardProfiles((cardsFile as CardFile).cards);
 const vectorFile = vectorsFile as unknown as NoahVectorFile;
@@ -47,6 +47,10 @@ function modelAllowed() {
   return connection?.saveData !== true && connection?.type !== 'cellular';
 }
 export default function NoahNeedPanel({ ownerScope = null }: Props) {
+  return <NoahNeedAccountPanel key={ownerScope === null ? 'anonymous' : `owner:${ownerScope}`} ownerScope={ownerScope} />;
+}
+
+function NoahNeedAccountPanel({ ownerScope }: { ownerScope: string | null }) {
   const [store, setStore] = useState<NoahNeedStoreState | null>(null);
   const [result, setResult] = useState<NoahNeedEngineResult | null>(null);
   const [brief, setBrief] = useState('');
@@ -56,13 +60,17 @@ export default function NoahNeedPanel({ ownerScope = null }: Props) {
   /** 頼んだ後の様子。null: まだ頼んでいない。building: Eve が自動で作る。manual: まだ自動では作れない（続きは Eve の画面で本人がする）。tomorrow: 今日はもう頼めない。 */
   const [sent, setSent] = useState<{ mode: 'building' | 'manual' | 'tomorrow'; brief: string } | null>(null);
   const [builds, setBuilds] = useState<Builds | null>(null);
+  const [buildPageScope, setBuildPageScope] = useState<string | null>(null);
   const [answering, setAnswering] = useState(false);
   /** 届いた物に当てる、端末の中の過去の記録。サーバーへは送らない。 */
   const [past, setPast] = useState<EveNeedPast | null>(null);
   const { locale } = useNoahLocale();
   const lastRun = useRef('');
+  const lifetime = useRef<AbortController | null>(null);
+  const continuation = useRef<AbortController | null>(null);
 
-  async function calculate(next: NoahNeedStoreState, now: number, tzOffsetMinutes: number) {
+  async function calculate(next: NoahNeedStoreState, now: number, tzOffsetMinutes: number, signal: AbortSignal) {
+    if (signal.aborted) return;
     if (!Object.values(next.consent).some(Boolean) || next.events.length === 0) {
       setResult(null);
       setPast(null);
@@ -94,88 +102,143 @@ export default function NoahNeedPanel({ ownerScope = null }: Props) {
           // モデルを読むのは計算の途中なので、計算ごとやり直す。モデルが無い・取得できない端末では、言葉の重なりで合わせる。
         }
       }
+      if (signal.aborted) return;
       nextResult ??= await run(noahHashEmbedder(), null);
+      if (signal.aborted) return;
       setResult(nextResult);
       setPast({ frames: nextResult.frames, events: next.events, now, tzOffsetMinutes });
       setBrief(nextResult.gaps[0]?.sensitive ? '' : nextResult.gaps[0]?.example ?? '');
     } catch {
+      if (signal.aborted) return;
       setResult(null);
       setPast(null);
       setError('この端末の中で計算できませんでした。少し待ってから、もう一度開いてください。');
     } finally {
-      setBusy(false);
+      if (!signal.aborted) setBusy(false);
     }
   }
 
   useEffect(() => {
-    let cancelled = false;
+    const lifetimeController = new AbortController();
+    const { signal } = lifetimeController;
+    lifetime.current = lifetimeController;
     void noahNeedStoreLoad().then(async next => {
-      if (cancelled) return;
+      if (signal.aborted) return;
       setStore(next);
       const now = noahNeedClock();
-      await calculate(next, now, noahNeedTimezoneOffset(now));
+      await calculate(next, now, noahNeedTimezoneOffset(now), signal);
     });
-    return () => { cancelled = true; };
+    return () => lifetimeController.abort();
   }, []);
 
   /** 返事に届いた物が付いている時だけ、画面に入れる。作る処理が閉じている時は、何も出さない。 */
-  function showBuilds(scope: string, data: NeedReply) {
-    setBuilds(data.builder === true && Array.isArray(data.builds) ? { scope, items: data.builds } : null);
+  function showBuilds(scope: string, data: NeedReply, after: string | null = null) {
+    if (data.ownerScope !== scope || data.builder !== true || !Array.isArray(data.builds)) {
+      setBuilds(old => old?.scope === scope ? null : old);
+      return;
+    }
+    const items = data.builds;
+    const nextBuild = typeof data.nextBuild === 'string' && data.nextBuild && data.nextBuild !== after ? data.nextBuild : null;
+    if (after === null) {
+      setBuilds({ scope, items, nextBuild });
+      return;
+    }
+    setBuilds(old => {
+      if (old?.scope !== scope || old.nextBuild !== after) return old;
+      return { scope, items: [...new Map([...old.items, ...items].map(build => [build.id, build])).values()], nextBuild };
+    });
   }
 
-  async function fetchBuilds(scope: string, signal?: AbortSignal): Promise<NeedReply | null> {
+  async function fetchBuilds(scope: string, signal?: AbortSignal, after: string | null = null) {
     try {
-      const response = await fetch('/api/eve/need-requests?builds=1', { headers: { [OWNER_SCOPE_HEADER]: scope }, cache: 'no-store', signal });
-      return response.ok ? await response.json() as NeedReply : null;
+      const params = new URLSearchParams({ builds: '1', ...(after ? { after } : {}) });
+      const response = await fetch(`/api/eve/need-requests?${params}`, { headers: { [OWNER_SCOPE_HEADER]: scope }, cache: 'no-store', signal });
+      return { status: response.status, data: await response.json() as NeedReply };
     } catch {
       // 届いた物を読めない時も、道の一覧は今までどおり使える。
       return null;
     }
   }
-  async function readBuilds(scope: string, signal?: AbortSignal) {
-    const data = await fetchBuilds(scope, signal);
-    if (data && !signal?.aborted) showBuilds(scope, data);
+  async function readBuilds(scope: string, signal: AbortSignal) {
+    const response = await fetchBuilds(scope, signal);
+    if (signal.aborted) return;
+    if (response?.status === 200) showBuilds(scope, response.data);
+    else if (response?.status === 401 || response?.status === 409) setBuilds(old => old?.scope === scope ? null : old);
   }
 
   useEffect(() => {
     if (!ownerScope) return;
     const stop = new AbortController();
-    void fetchBuilds(ownerScope, stop.signal).then((data) => {
-      if (data && !stop.signal.aborted) setBuilds(data.builder === true && Array.isArray(data.builds) ? { scope: ownerScope, items: data.builds } : null);
+    void fetchBuilds(ownerScope, stop.signal).then(response => {
+      if (stop.signal.aborted) return;
+      if (response?.status === 200) showBuilds(ownerScope, response.data);
+      else if (response?.status === 401 || response?.status === 409) setBuilds(old => old?.scope === ownerScope ? null : old);
     });
-    return () => stop.abort();
+    return () => {
+      stop.abort();
+      continuation.current?.abort();
+    };
+    // 本人が同じ間は最初の頁を読み直さない。
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [ownerScope]);
 
-  async function postNeed(scope: string, body: unknown, failed: string) {
+  async function moreBuilds() {
+    if (!ownerScope || !builds?.nextBuild || builds.scope !== ownerScope || continuation.current && !continuation.current.signal.aborted) return;
+    const scope = ownerScope, after = builds.nextBuild, stop = new AbortController();
+    continuation.current = stop;
+    setBuildPageScope(scope);
+    setError('');
+    try {
+      const response = await fetchBuilds(scope, stop.signal, after);
+      if (stop.signal.aborted) return;
+      if (response?.status === 200) showBuilds(scope, response.data, after);
+      else if (response?.status === 401 || response?.status === 409) setBuilds(old => old?.scope === scope ? null : old);
+      else setError('続きを読めませんでした。もう一度お試しください。');
+    } finally {
+      if (continuation.current === stop) {
+        continuation.current = null;
+        if (lifetime.current?.signal.aborted === false) setBuildPageScope(null);
+      }
+    }
+  }
+
+  async function postNeed(scope: string, body: unknown, failed: string, signal: AbortSignal) {
+    continuation.current?.abort();
     const response = await fetch('/api/eve/need-requests', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: scope }, body: JSON.stringify(body),
+      method: 'POST', headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: scope }, body: JSON.stringify(body), signal,
     });
     const data = await response.json().catch(() => ({})) as NeedReply;
-    if (!response.ok) throw new Error(data.error || failed);
+    if (signal.aborted) return null;
+    if (!response.ok || data.ownerScope !== scope) throw new Error(data.error || failed);
     showBuilds(scope, data);
     return data;
   }
 
   async function answerBuild(id: string, action: EveNeedBuildAction) {
-    if (!ownerScope || answering) return;
+    const signal = lifetime.current?.signal;
+    if (!signal || signal.aborted || !ownerScope || answering) return;
     setAnswering(true); setError('');
     try {
-      await postNeed(ownerScope, { id, action }, '答えを保存できませんでした。');
+      await postNeed(ownerScope, { id, action }, '答えを保存できませんでした。', signal);
     } catch (reason) {
+      if (signal.aborted) return;
       setError(reason instanceof Error ? reason.message : '答えを保存できませんでした。');
       // ほかの画面で先に答えた時のために、今の様子を読み直す。
-      await readBuilds(ownerScope);
+      await readBuilds(ownerScope, signal);
     } finally {
-      setAnswering(false);
+      if (!signal.aborted) setAnswering(false);
     }
   }
 
   async function update(operation: (current: NoahNeedStoreState) => NoahNeedStoreState) {
+    const signal = lifetime.current?.signal;
+    if (!signal || signal.aborted) return;
     const now = noahNeedClock();
     const result = await noahNeedStoreUpdate(operation, now);
+    if (signal.aborted) return;
     setStore(result.state);
     if (!result.saved) setError('このブラウザーに設定を保存できませんでした。');
-    await calculate(result.state, now, noahNeedTimezoneOffset(now));
+    await calculate(result.state, now, noahNeedTimezoneOffset(now), signal);
   }
 
   async function declineRoute(route: NoahNeedEngineResult['feed'][number]) {
@@ -209,18 +272,20 @@ export default function NoahNeedPanel({ ownerScope = null }: Props) {
   }
 
   async function sendGap() {
-    if (!store || !result?.gaps[0] || !ownerScope || !brief.trim() || sending) return;
+    const signal = lifetime.current?.signal;
+    if (!signal || signal.aborted || !store || !result?.gaps[0] || !ownerScope || !brief.trim() || sending) return;
     const gap = result.gaps[0];
     setSending(true); setError(''); setSent(null);
     try {
-      const data = await postNeed(ownerScope, eveNeedRequestBody(gap, brief), 'Eveに頼めませんでした。');
+      const data = await postNeed(ownerScope, eveNeedRequestBody(gap, brief), 'Eveに頼めませんでした。', signal);
+      if (!data || signal.aborted) return;
       // 型からすぐ届いた時は、もう「使う」が出ている。これから作るとは言わない。
       if (data.builder === true && data.builds?.some(build => build.state === 'offered' && sameNeed(build.signature, gap.signature))) return;
       setSent({ mode: data.tomorrow === true ? 'tomorrow' : data.builder === true ? 'building' : 'manual', brief: brief.trim() });
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Eveに頼めませんでした。');
+      if (!signal.aborted) setError(reason instanceof Error ? reason.message : 'Eveに頼めませんでした。');
     } finally {
-      setSending(false);
+      if (!signal.aborted) setSending(false);
     }
   }
 
@@ -293,6 +358,11 @@ export default function NoahNeedPanel({ ownerScope = null }: Props) {
           </>}
         </li>)}
       </ul>
+      {builds?.scope === ownerScope && builds.nextBuild && <footer>
+        <button className={styles.decline} type="button" disabled={buildPageScope === ownerScope || answering || sending} onClick={() => void moreBuilds()}>
+          {buildPageScope === ownerScope ? '読み込んでいます…' : '続きを読む'}
+        </button>
+      </footer>}
     </div>}
     {error && <p className={styles.error} role="alert">{error}</p>}
   </section>;

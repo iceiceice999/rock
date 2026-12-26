@@ -1424,6 +1424,8 @@
         "SECURITY.md",
         "docs/README.md",
         "docs/timeline/**",
+        "scripts/statement-precedents.mjs",
+        "tests/statement-precedents.test.mjs",
         "scripts/spec-timeline.mjs",
         "tests/spec-timeline.test.mjs",
         "tests/voice-minutes.test.mjs",

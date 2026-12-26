@@ -45,6 +45,20 @@ void test('Jev の例題に通っていない型・部品が欠けた型・形�
   assert.equal(extra.length, NOAH_MAKE_READY_MIN_TYPES); assert.doesNotMatch(JSON.stringify(extra), /秘密|owner-a|本人の入力/u);
 });
 
+void test('接続を 9 件必要とする型は候補から外れ、先頭 8 件だけで使えるとは返さない', async () => {
+  const query = '書類を分類する';
+  const connections = Array.from({ length: 9 }, (_, i) => ({ id: 'service-' + i, name: '接続 ' + i }));
+  const tooMany = row(99, { keys: [query], connections });
+  assert.equal(noahMakeTypeRead(tooMany), null);
+  assert.equal(noahMakeTypeListRead({ types: [tooMany] }), null);
+  assert.deepEqual(noahMakeTypesServe([...rows(NOAH_MAKE_READY_MIN_TYPES - 1), tooMany]), []);
+  const { body } = await world({ shelf: async () => [...rows(NOAH_MAKE_READY_MIN_TYPES), tooMany],
+    connected: async () => connections.slice(0, 8).map(connection => connection.id) }).get();
+  assert.equal(body.types.length, NOAH_MAKE_READY_MIN_TYPES);
+  assert.equal(noahMakeSearchAnswer(query, noahMakeEvidence(query, body)).kind, 'wait');
+  assert.equal(noahMakeTypeRead({ ...tooMany, connections: connections.slice(0, 8) })?.connections.length, 8);
+});
+
 void test('受入 5: 口は、検索の言葉を受け取らない（問いの付いた求めは 400）。読むだけ', async () => {
   const w = world();
   for (const path of ['?q=%E8%AB%8B%E6%B1%82%E6%9B%B8', '?words=x', '?']) {

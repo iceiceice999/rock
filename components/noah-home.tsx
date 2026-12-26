@@ -14,6 +14,7 @@ import type { NoahPinHomePage } from './noah-pin-home';
 import type { EveShelfResult } from '@/lib/eve-shelf-results';
 const CompanyTimeline = dynamic(() => import('./noah-company-timeline'), { loading: () => <NoahLoading variant="page" /> });
 const MarketDetail = dynamic(() => import('./sky-marketplace'), { ssr: false, loading: () => <NoahLoading variant="page" /> });
+const NoahReady = dynamic(() => import('./noah-ready'));
 // パッケージの列（task 126 の 3.2）。棚が開いている時に読む。
 const NoahPackageRow = dynamic(() => import('./noah-package-row'));
 // Search and legacy timeline anchors use the same home, without replacing it.
@@ -62,7 +63,9 @@ export default function NoahHome({ mode = 'local', tools, section = 'home', init
     && !tools && !query && !source && !topic && !legacyWish
     && !params.has('pack') && !params.has('revenueAgent');
   const eraParam = params.get('era');
+  const showConnections = mode === 'public' && section === 'home' && params.get('tab') === 'ready' && !tools && !query && !source && !topic;
   return <>
+    {showConnections && <NoahReady connectionsOnly />}
     {/* 棚が開いている場合、PC の正規ホームは、単発 Agent 一覧の直前に置く。
         旧 1 枚表示の深いリンクでは、願いの入口の次の 1 枚を維持する。 */}
     <NoahPinHome key={`${section}:${view ?? ''}:${source}:${params.get('tab') ?? ''}`} learn={section === 'learn'} view={view === 'discover' ? view : undefined} searchQuery={query} initialPage={initialPage} initialHowto={initialHowto} shelfResults={shelfResults} initialSource={source} onClearQuery={clearQuery} companion={mode === 'public' && view !== 'discover' && !query && !source && !tools ? <NoahCompanionTutorial/> : undefined} mobileHome={section === 'home' && mode === 'public' && !tools} showFirstJobs={section === 'home' && mode === 'public' && !query}
