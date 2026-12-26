@@ -37,7 +37,7 @@ export function measureContrast() {
     let opacity = 1; let unknown = false; const layers = [];
     for (let node = element; node; node = node.parentElement) {
       const s = getComputedStyle(node); const own = node.getBoundingClientRect();
-      if (s.clipPath !== 'none' || s.clip !== 'auto' || (s.overflow !== 'visible' && own.width <= 2)) { unknown = true; break; } // 読み上げだけの字
+      if (s.clipPath !== 'none' || s.getPropertyValue('clip') !== 'auto' || (s.overflow !== 'visible' && own.width <= 2)) { unknown = true; break; } // 読み上げだけの字
       opacity *= Number(s.opacity);
       if (s.mixBlendMode !== 'normal' || s.backgroundImage !== 'none' || getComputedStyle(node, '::before').backgroundImage !== 'none') { unknown = true; break; }
       const color = parse(s.backgroundColor);

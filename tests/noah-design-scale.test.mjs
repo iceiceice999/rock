@@ -80,7 +80,7 @@ void test('共通の色の名前は、明るい・暗いの両方に値があり
     if (selector === '.shell[data-theme="dark"]') defined.dark.add(property);
   });
   assert.ok(defined.light.size >= 9);
-  assert.deepEqual([...defined.light].sort(), [...defined.dark].sort(), '片方の表示だけに色があると、白い地に白い字になる');
+  assert.deepEqual(defined.light, defined.dark, '片方の表示だけに色があると、白い地に白い字になる');
   assert.deepEqual(unknownColors(), [], '使える名前は DESIGN.md の Colors の表');
   assert.deepEqual(unknownColors(['x.css'], () => '.a { color: var(--noah-theme-bg, #fff) }'), [{ path: 'x.css', name: '--noah-theme-bg' }]);
 });
