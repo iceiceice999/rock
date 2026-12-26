@@ -2,7 +2,7 @@
 
 <!-- 手で直さない。`npm run timeline:sync` が data/spec-timeline.json から書き直します。 -->
 
-[年表の入口](README.md)　点 96
+[年表の入口](README.md)　点 98
 
 ## 2026-12
 
@@ -50,9 +50,13 @@
 │<br>
 ● 2026-12-19 02:27　**話した人を声で見分けて、その人の保存先と履歴へ振り分ける**　— Cardputer と Mac の Eve。迷ったら名前に「？」を付けて聞き返す。見分けは承認・支払・署名・鍵に使わない。Wi-Fi は在室の候補を減らすだけ。クラウドの記憶へのつなぎは次の段。　〔コードあり: `systems/rock-star-os/targets/avocado-mini/noah-lite/eve_household.py`〕　[出どころ](../structure/07-decisions-from-minutes.md#L137)　（主な分野: Eve の仕様）<br>
 │<br>
-○ 2026-12-19　**同意した家族の話者を端末上で照合する案**　— 判断が曖昧なら本人に確認し、ゲストのときは家族の記憶を使わない。 今あるコード（eve\_speaker.py）は、登録した 1 人の声に近いかを見るだけで、だれが話したかの区別はしない。本人確認・許可・支払いには使わない。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L128)　（主な分野: チャット・音声）<br>
+● 2026-12-19　**同意した家族の話者を端末上で照合する案**　— 判断が曖昧なら本人に確認し、ゲストのときは家族の記憶を使わない。 --household を付けた時だけ動く。実機の 2 人の試験は未確認。　〔コードあり（途中）: `systems/rock-star-os/targets/avocado-mini/noah-lite/eve_household.py`〕　[出どころ](../structure/07-decisions-from-minutes.md#L128)　（主な分野: チャット・音声）<br>
 │<br>
 ◐ 2026-12-18　**RockstarOS の端末内実行と復旧を設計する**　— Pixel 10 の一件と Linux 仮想機の障害試験を並行し、再開・権限・更新を同じ基準で確かめる。設計評価と実機合格を分ける。 結果を書く表と検査はある。仮想機の試験は未実施。　〔設計書だけ: `docs/structure/02-rockstaros.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L192)<br>
+│<br>
+◐ 2026-12-17　**宇宙のコロニーの運用にも、共通の RockstarOS を使う**　— 工程と期間は提案。　〔設計書だけ: `docs/structure/10-colony-roadmap.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L198)<br>
+│<br>
+◐ 2026-12-16　**RockstarOS は全体を支える一つの OS と明記する**　— Eve と Noah は公開入口、mii は対応端末。権限・料金・実行経路は変えない。　〔設計書だけ: `docs/structure/02-rockstaros.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L200)<br>
 │<br>
 ◐ 2026-12-14 03:56　**身分証の書類は、投函口の箱に寄せる**　— 身分証の書類は Dove の設計書 5 章の投函口の箱（Dove の作業票 292）に寄せる。拡張機能が書類を持つ形は作らない。この設計書では作業票を作らない（設計書 10 章）。　〔設計書だけ: `docs/noah/memo-20261214-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L224)<br>
 │<br>
