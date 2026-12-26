@@ -19,7 +19,51 @@
 
 順番は、型（W-5）→ 公式の決まりを読む（W-6）→ この種類（W-1）。型は、計画 → 作る → 検査 → 出す → 数字を読む → 直す、の 1 つだけで、この種類より先に作った。2 種類目は、部品を 1 つ作り、`lib/noah-create-kinds.ts` に印を 1 行足す。候補は、稼ぎ方の事例集から選ぶ（自分のデジタルの品など）。
 
-読む決まりは 5 つ: 自動の投稿、自動の返事、AI の表示、1 人が持てるアカウントの数、アカウントを作る事。`lib/noah-create-official-rules.ts` の表に、頁・読んだ日・短い引用を 1 行ずつ持つ。**今（2026-12-25）は 5 行とも `unknown`。**実装の時に、外の頁を読めなかった。読んでいない頁や引用は書かない。`unknown` の工程は、本人がする。自動では動かさない。自動の投稿と返事は、AI の表示の決まり（`ai-label`）も読めていない間は、出さない。禁じられた工程は、作らない。自動の投稿か、アカウントを作る事が禁じられていれば、この種類をやめて、別の種類へ入れ替える。
+読む決まりは 5 つ: 自動の投稿、自動の返事、AI の表示、1 人が持てるアカウントの数、アカウントを作る事。`lib/noah-create-official-rules.ts` の表に、頁・読んだ日・短い引用を 1 行ずつ持つ。**今（2026-12-26）も、5 行とも `unknown`。**3 行は頁を読めたが、条件を今のコードが守れない。2 行は頁を読めなかった。条件と理由は、すぐ下の「公式の頁を読んだ結果」に書く。読んでいない頁や引用は書かない。`unknown` の工程は、本人がする。自動では動かさない。自動の投稿と返事は、AI の表示の決まり（`ai-label`）も読めていない間は、出さない。禁じられた工程は、作らない。自動の投稿か、アカウントを作る事が禁じられていれば、この種類をやめて、別の種類へ入れ替える。
+
+### 公式の頁を読んだ結果（2026-12-26）
+
+読んだのは、Meta の開発者向けの頁（developers.facebook.com）と、Meta の公式の知らせ（about.fb.com）。どれも 2026-12-26 に、その日の頁を開いた。引用は頁の原文で、1 つ 200 字まで。別の担当が、同じ日に頁を開き直し、引用が頁にある事を確かめた。
+
+**5 行とも `unknown` のまま。自動で動く工程は、今も 0。**禁じている頁は、見つかっていない。この種類の入れ替えは、起きない。3 行は、頁を読めた。けれども、どの行にも条件が付き、今のコードがその条件を守る形になっていない。残りの 2 行は、頁を読めなかった。
+
+| 決まり | 問い（何を、だれが、どうやって） | 結果 | 読んだ頁 |
+| --- | --- | --- | --- |
+| 自動の投稿（`auto-post`） | Agent が、本人のプロ用のアカウントへ、公式の口で、予約した投稿を出してよいか | `unknown`（頁は、公式の口での投稿を認めている。条件の 2 つを、今のコードが守れない） | [Content Publishing](https://developers.facebook.com/documentation/instagram-platform/content-publishing) |
+| 自動の返事（`auto-reply`） | Agent が、コメントと DM へ、公式の口で、人を挟まずに返してよいか | `unknown`（頁は読めた。条件を、今のコードが守れない） | [Send Messages](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/messaging-api) |
+| AI の表示（`ai-label`） | AI が作った人物・画像を出す時に、どんな表示が要るか | `unknown`（頁は読めた。条件を、今のコードが守れない。決まりの本体の頁は読めなかった） | [Meta の知らせ](https://about.fb.com/news/2024/04/metas-approach-to-labeling-ai-generated-content-and-manipulated-media/) |
+| 1 人が持てるアカウントの数（`account-count`） | 本人が、この仕事のためのアカウントを、今ある物のほかに持ってよいか | `unknown`（頁を読めなかった） | 無い |
+| アカウントを作る事（`account-create`） | 登録エージェントが、アカウントを作る所の入力をしてよいか | `unknown`（頁を読めなかった） | 無い |
+
+**自動の投稿。**頁は、公式の口での投稿と、その上限を定めている。引用:「Instagram accounts are limited to 100 API-published posts within a 24-hour moving period.」同じ頁は、予約して出すアプリを前提にして、アプリの側でも上限を守るように勧めている（「especially if your app allows app users to schedule posts to be published in the future」）。自動の投稿を禁じる文は、読んだ頁に無かった。ただし、「人が 1 件ずつ確かめなくてよい」と書いた文も無い。開発者の決まり（[Developer Policies](https://developers.facebook.com/devpolicy/)、2026-12-01 改訂）は、本人の同意を求めている。引用:「Obtain consent from people before publishing content or taking any other action on their behalf.」
+
+頁にある条件と、今のコード:
+
+- 公式の口だけを使う。守れる（`lib/noah-create-instagram.ts`）。
+- プロ用のアカウントだけ。守れる（公式の連携は、プロ用のアカウントにしかつながらない）。
+- 本人の同意。公式の連携の許可と、任せ方の `publish` の段で取る形になっている。
+- 投稿の許可 `instagram_business_content_publish`。今の `IG_SCOPES` には無い。無い間は、コードは出さない。ほかの人のアカウントに出すアプリは、Meta の審査と事業の確認（Advanced Access。[Overview](https://developers.facebook.com/documentation/instagram-platform/overview)）も要る。取れているかは、コードからは分からない。
+- **上限は、アカウント全体の数。守れない。**100 件は、そのアカウントが公式の口で出した全部の投稿を数える。この仕事の上限（1 日 3 件、候補）は、この仕事の投稿しか数えない。ほかのアプリが同じアカウントで出した分を、読んでいない（残りを読む口 `content_publishing_limit` を、呼んでいない）。同じ頁の、複数の画像の投稿の節は「50 published posts within a 24-hour period」と書いていて、数が合わない。小さい方の 50 で考える。
+- **広告の印。守れるかが分からない。**この仕事の投稿は、紹介の報酬の広告になる。広告の投稿に Instagram の「Paid partnership」の印が要るかは、読めなかった頁（ヘルプ）にある。投稿の頁によると、この印を公式の口で付ける欄は、Facebook ログインの口にしか無い。Noah が使う Instagram ログインの口では付けられない。
+- 画像は JPEG だけで、外から読める場所に置く。Facebook ページにつながったアカウントは、ページの側の確認（PPA）が済むまで出せない事がある。今のコードは、どれも先に確かめていない（出す時に、口が断る）。
+
+`allowed` にできる時: 太字の 2 つが片付いた時。上限は、出す前に残りを読む形にする。広告の印は、人がヘルプを読んで、要るかを決める。
+
+**自動の返事。**コメントへの返事と DM は、公式の口にある（[Comment Moderation](https://developers.facebook.com/documentation/instagram-platform/comment-moderation)）。DM は、相手が先に送った時だけ返せる。返せる間は、ふつう 24 時間。コメントから DM を送る時は、1 つのコメントに 1 通だけで、7 日以内（[Private Replies](https://developers.facebook.com/documentation/instagram-platform/private-replies)）。そのうえで、自動の会話には次の条件が付く。引用:「When required by applicable law, automated chat experiences must disclose that a person is interacting with an automated service:」伝える時は 3 つ: 会話の初め、長く間があいた後、人から自動へ替わった時。頁は、カリフォルニアとドイツの相手に特に気を付けるように書いている。法律が求めない所でも、伝える事を勧めている。
+
+`unknown` のままにした理由は 3 つ。
+
+- 今の検査（`lib/noah-create-check.ts`）は、返事に「AI の表示がある」という申告を読むだけ。会話の初めと、間があいた後に、自動である事を文で伝える仕組みが無い。相手がどの国・州の人かも読めないので、全部の会話で伝える形にするのが安全。
+- 開発者の決まりは、DM を断る道も求めている。引用:「Provide an appropriate legally sufficient means for people to request an opt-out of this messaging functionality, on an ongoing basis.」今のコードに、相手が「もう送らないで」と言った時に止める仕組みは、見当たらない。同じ決まりは、迷惑な送信を禁じ、悪い反応が多い口を止める事があると書いている。
+- 返事の印の表 `noah_create_replies` が無い。
+
+1 日の返事の数の上限は、読んだ頁に無かった。あるのは、呼び出しの回数の上限（[Overview](https://developers.facebook.com/documentation/instagram-platform/overview)）。コメントからの DM は、1 時間に 750 回まで。コメントへの返事などの呼び出しは、24 時間に「4800 × そのアカウントが見られた数」まで。見られた数が少ない新しいアカウントは、枠が小さい。この仕事の上限（1 日 50 件、候補）が枠に入るかは、アカウントごとに違う。
+
+**AI の表示。**2024-02 の知らせ（[Labeling AI-Generated Images](https://about.fb.com/news/2024/02/labeling-ai-generated-images-on-facebook-instagram-and-threads/)）は、本物に見える動画と、本物に聞こえる音声について、申告を求め、しない時は罰を付ける事があると書いている。画像については、2026-12-02 の追記が、写真のように見える画像を対象に入れ、申告の無い物を「おすすめ」に出さないとした。この追記の言葉は「申告を勧める」で、義務とは書いていない。引用:「When we detect undisclosed AI-generated content that requires a label, you will be notified that your content’s reach is limited.」同じ追記によると、その投稿だけでなく、プロフィールごと「おすすめ」から外れる事がある。どの中身に「表示が要る」かの決まりの本体は、別の頁（Transparency Center）にある。その頁は、読めなかった。
+
+`unknown` のままにした理由: 申告は、公式の口では、投稿を作る時の欄 `is_ai_generated=true` でできる（投稿の頁の「AI Content」の節）。今のコードは、この欄を送っていない。本文の中の表示だけでは、Meta への申告にならない。この欄を送れば決まりを全部満たすとは、頁に書いていない。返事（文だけ）にこの決まりが当たるかも、頁に書いていない。**この行は、自動の投稿を止めている最後の門。**`allowed` にする前に、人が決まりの本体の頁を読む。
+
+**アカウントの数・アカウントを作る事。**この 2 つの答えは、Instagram の利用規約とヘルプにある。どちらも読めなかった。`help.instagram.com` は、機械が自動で読む事を、サイトの決まり（robots.txt）で断っている。`www.facebook.com/help` も、同じ理由で開けなかった。読む道具に残っていた古い写しには、題しか無かった。断られた頁を、別の道具で読みには行かなかった。開発者の決まりには、利用者のアカウントの数と作り方の行は無い。人が頁を開いて読むまで、この 2 つは本人がする。コードには、アカウントを作る口も、増やす口も無い。
 
 ## 工程と、だれがやるか（W-2）
 
@@ -89,7 +133,11 @@
 
 設定 `NOAH_CREATE` は、既定で閉じている。開けるのは本人。次の物が全部そろうまで開けない。
 
-- 公式の決まりの 5 行を、人が頁を読んで埋める。1 日の上限も、読んだ決まりより小さいかを確かめる。
+- 公式の決まりの 5 行を埋める（「公式の頁を読んだ結果」）。利用規約・ヘルプ・AI の表示の決まりの本体は、人が頁を開いて読む。
+- 投稿を出す前に、アカウント全体の残りの数を読む（`content_publishing_limit`）。1 日の投稿の上限（3 件、候補）は、読んだ決まり（24 時間に 100 件。別の節は 50 件）より小さい。
+- 投稿を作る時に、AI の申告の欄 `is_ai_generated=true` を送る。
+- DM の会話の初めと、間があいた後に、自動である事を文で伝える。相手が断ったら、送るのを止める。
+- 広告の投稿に「Paid partnership」の印が要るかを、人がヘルプで読む。要る時は、今の口（Instagram ログイン）では付けられない。
 - 計画と、画像と、投稿と返事の文を作る口。仕事を進める定期の呼び出し（5 分より細かく）。本人への知らせ。
 - 任せ方・Broker・Wallet と、本人が済ませた事を読む口の、本物のつなぎ。
 - インスタの投稿の許可と、数字を読む許可。今の `IG_SCOPES` には無い。足すと、本人の同意の取り直しが要る見込み。

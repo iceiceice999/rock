@@ -289,13 +289,13 @@ human・tap・review の工程には、必ず理由を持たせる（画面に�
 
 この表は、今の一覧（`noahBlueprints`）に無い型を見つけるための物です。この使い方は Claude の案です。事例集の使ってよい条件は、先に読んで確かめました。型の名前は、自分の言葉で書きました。個別の事例の本文は読んでいません。事例集を毎日取りに行く仕組みは作りません。資料にある数は、画面・広告・招待に出しません。
 
-「仕事を作る」の最初の 1 種類の行は、表の一番上にあります（W-noah-job-create-6。公式の頁は未確認）。
+「仕事を作る」の最初の 1 種類の行は、表の一番上にあります（W-noah-job-create-6。公式の頁は 2026-12-26 に 3 行ぶん読んだ。5 行とも未確認のまま）。
 
 5 つの物差しは、①その人の登録情報でできるか、②全部が遠隔で、全部を AI がするか、③止まってもまた作れるか、④手を離しても続くか、⑤始めるのにお金が要らないか、です。答えは Claude の見立てです。「—」は、足さないので見ていない印です。
 
 | 型 | 今の一覧にあるか（`model`） | 売り場 | 公式の決まりの頁 | 読んだ日 | ① | ② | ③ | ④ | ⑤ | 結論 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| AI のインフルエンサー（「仕事を作る」の最初の 1 種類。W-noah-job-create-6） | 無い（別の芯 `lib/noah-create.ts`。[設計書](../services/noah-create-influencer.md)） | Instagram | 未確認（自動の投稿・自動の返事・AI の表示・持てるアカウントの数・アカウントを作る事の 5 つとも） | — | — | — | — | — | — | 今は自動で動かさない（公式の頁を、まだ 1 つも読めていない。表は `lib/noah-create-official-rules.ts`） |
+| AI のインフルエンサー（「仕事を作る」の最初の 1 種類。W-noah-job-create-6） | 無い（別の芯 `lib/noah-create.ts`。[設計書](../services/noah-create-influencer.md)） | Instagram | [投稿](https://developers.facebook.com/documentation/instagram-platform/content-publishing)・[返事](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/messaging-api)・[AI の表示](https://about.fb.com/news/2024/04/metas-approach-to-labeling-ai-generated-content-and-manipulated-media/)（3 つとも、条件が残り未確認）。持てるアカウントの数と、アカウントを作る事は頁を読めず未確認 | 2026-12-26 | — | — | — | — | — | 今は自動で動かさない（3 行は頁を読めたが、条件を今のコードが守れない。2 行は頁を読めなかった。禁じている頁は無い。表は `lib/noah-create-official-rules.ts`） |
 | 写真の加工・古い写真の修復・商品の写真 | 無かった | ココナラ | [区分](https://coconala.com/categories)・[AI の範囲](https://help.coconala.com/hc/ja/articles/48479864968729) | 2026-12-25 | 一部（連絡先と口座は登録情報で足りる。書類と顔の撮影は本人） | 一部（遠隔で、作る工程は AI。出品と、納品の前の確かめは本人） | はい（出品は作り直せる。アカウントを止められた時は、その売り場では続けない） | いいえ（受注ごと） | はい | 足した（`photo-edit`） |
 | AI の音楽 | 無かった | ココナラ | [AI の音楽とナレーションの区分](https://coconala.com/news/1352) | 2026-12-25 | 一部（連絡先と口座は登録情報で足りる。書類と顔の撮影は本人） | 一部（遠隔で、作る工程は AI。出品と、納品の前の確かめは本人） | はい（出品は作り直せる。アカウントを止められた時は、その売り場では続けない） | いいえ（受注ごと） | はい | 足した（`bgm`） |
 | 合成の声の読み上げ | 無かった | ココナラ | [AI の音楽とナレーションの区分](https://coconala.com/news/1352) | 2026-12-25 | 一部（連絡先と口座は登録情報で足りる。書類と顔の撮影は本人） | 一部（遠隔で、作る工程は AI。出品と、納品の前の確かめは本人） | はい（出品は作り直せる。アカウントを止められた時は、その売り場では続けない） | いいえ（受注ごと） | はい | 足した（`narration`）。使ってよい声だけ。人の声をまねない |
