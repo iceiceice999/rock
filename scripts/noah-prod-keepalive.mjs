@@ -16,11 +16,14 @@
 // - 頼むのは、data/noah-reviewed-endpoints.json にある入口だけ。入力もそこに書いた物だけ（公開の値。本人の情報を入れない）。
 // - 同じ相手へは 1 回だけ。間を 6.5 秒あける。Noah の上限（1 分 6 件）を守る。
 // - 休んでいる相手は、入口の一覧を読み直す事で起きるのを待つ（75 秒 × 2 回まで）。仕事を頼むのは、起きた後の 1 回だけ。
+// - Hugging Face が検査の結果を出していない相手は、Spider が止める（正しい動き）。「検査の結果待ち」（scan-waiting）として失敗と分けて数え、
+//   警告を出す。印は付かないので、成功にも数えない。Hub に届かない・形が読めない時は、今までどおり失敗。
 // - Noah の runtime の中に「持ち主のいない仕事」を作らない。外から、本物の入口を通す。
 // - 返った文が期待と違う時は、成功に数えない（終わりの値が 1）。秘密の値・Cookie・成果の全文は出力しない。
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { HUGGING_FACE_SCAN_WAITING } from '../toolkits/spider-guard/huggingface-scan.mjs';
 
 /** 相手の repository を、確かめた入口の表・棚の台帳・稼働の一覧から、頼む先にする。 */
 export function noahKeepaliveTargets(reviewed, products, availability, ids = []) {
@@ -48,15 +51,26 @@ export function noahKeepaliveKind(view, probe) {
   return `not-finished-${view.state ?? 'unknown'}`;
 }
 
-export async function noahProdKeepalive({ origin, write = false, ids = [], reviewed, log = () => undefined }) {
-  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+/** 断られた理由が、検査の結果待ちだけかどうか。理由の文は、門と同じ 1 か所から読む。 */
+export function noahKeepaliveStopKind(error, otherwise) {
+  return error === HUGGING_FACE_SCAN_WAITING ? 'scan-waiting' : otherwise;
+}
+
+/** 赤にするのは、直す所がある時だけ。結果待ちの件数は、別に出す。 */
+export function noahKeepaliveVerdict(rows, write) {
+  const good = new Set(['no-probe', 'scan-waiting', write ? 'works' : 'planned']);
+  return { ok: rows.every((row) => good.has(row.kind)), waiting: rows.filter((row) => row.kind === 'scan-waiting').length };
+}
+
+export async function noahProdKeepalive({ origin, write = false, ids = [], reviewed, log = () => undefined, fetcher = fetch,
+  sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)) }) {
   const person = { cookie: '', scope: null };
   const call = async (path, { method = 'GET', body, raw = false } = {}) => {
     const headers = { Origin: origin, Accept: 'application/json', 'User-Agent': 'Mozilla/5.0 Noah-prod-check' };
     if (person.cookie) headers.Cookie = person.cookie;
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (person.scope && method !== 'GET') headers['X-Rock-Owner-Scope'] = person.scope;
-    const response = await fetch(origin + path, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }), redirect: 'manual', signal: AbortSignal.timeout(300_000) });
+    const response = await fetcher(origin + path, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }), redirect: 'manual', signal: AbortSignal.timeout(300_000) });
     const set = response.headers.get('set-cookie');
     if (set?.startsWith('__Host-noah_access=')) person.cookie = set.split(';')[0];
     const text = await response.text();
@@ -91,7 +105,7 @@ export async function noahProdKeepalive({ origin, write = false, ids = [], revie
         await sleep(75_000);
         ({ planned, endpoint } = await plan());
       }
-      if (planned.status !== 200 || !endpoint) { row.kind = 'plan-failed'; row.error = planned.data?.error ?? `入口 ${target.api} がありません。`; rows.push(row); continue; }
+      if (planned.status !== 200 || !endpoint) { row.error = planned.data?.error ?? `入口 ${target.api} がありません。`; row.kind = noahKeepaliveStopKind(row.error, 'plan-failed'); rows.push(row); continue; }
       row.fields = endpoint.fields.filter((field) => field.kind !== 'fixed').map((field) => `${field.name}:${field.kind}${field.optional ? '?' : ''}`);
       if (!write) { row.kind = 'planned'; rows.push(row); continue; }
       const wait = 6500 - (Date.now() - last);
@@ -99,7 +113,7 @@ export async function noahProdKeepalive({ origin, write = false, ids = [], revie
       last = Date.now();
       const id = randomUUID();
       const accepted = await call('/api/noah/provider', { method: 'POST', body: { id, projectId: target.projectId, api: target.api, digest: endpoint.digest, input: target.probe.input, confirm: true } });
-      if (![200, 202].includes(accepted.status)) { row.kind = 'refused'; row.error = accepted.data?.error ?? `HTTP ${accepted.status}`; rows.push(row); continue; }
+      if (![200, 202].includes(accepted.status)) { row.error = accepted.data?.error ?? `HTTP ${accepted.status}`; row.kind = noahKeepaliveStopKind(row.error, 'refused'); rows.push(row); continue; }
       // 仕事が終わるまで、相手の応答を Noah 経由で待つ（1 行ごとの JSON。最後の行が結果）。
       let view = null;
       for (let attempt = 0; attempt < 4 && !['succeeded', 'failed', 'stopped'].includes(view?.state); attempt++) {
@@ -110,7 +124,7 @@ export async function noahProdKeepalive({ origin, write = false, ids = [], revie
       }
       const read = await call(`/api/noah/ask/${id}`);
       const full = read.status === 200 && read.data?.state ? read.data : view;
-      row.kind = noahKeepaliveKind(full, target.probe);
+      row.kind = noahKeepaliveStopKind(full?.error, noahKeepaliveKind(full, target.probe));
       row.chars = (typeof full?.result?.text === 'string' ? full.result.text : '').length;
       if (row.kind !== 'works') row.error = String(full?.error ?? '').slice(0, 200) || null;
     } catch (error) {
@@ -124,7 +138,7 @@ export async function noahProdKeepalive({ origin, write = false, ids = [], revie
   const counts = {};
   for (const row of rows) counts[row.kind] = (counts[row.kind] ?? 0) + 1;
   return {
-    ok: rows.every((row) => row.kind === 'no-probe' || (write ? row.kind === 'works' : row.kind === 'planned')),
+    ...noahKeepaliveVerdict(rows, write),
     write, before, after: { total: after.data?.total ?? null, available: after.data?.available ?? null }, counts, rows,
   };
 }
@@ -136,5 +150,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const reviewed = JSON.parse(readFileSync(new URL('../data/noah-reviewed-endpoints.json', import.meta.url), 'utf8')).endpoints;
   const report = await noahProdKeepalive({ origin, write: args.includes('--write'), ids, reviewed, log: (line) => console.error(line) });
   console.log(JSON.stringify(report, null, 1));
+  // GitHub の画面に、警告として残す。赤にはしない。
+  if (report.waiting) console.log(`::warning title=Hugging Face の検査の結果待ち::${report.waiting} 件は、検査の結果が出るまで Spider が止めています。「利用可能」は付きません。`);
   process.exit(report.ok ? 0 : 1);
 }

@@ -605,6 +605,17 @@ void test('Spider reads the Hub scan of the fixed Space commit before any reques
     assert.ok(requests.every(url => new URL(url).origin !== origin), name);
   }
 });
+void test('a Space whose Hub scan results are omitted is stopped before contact, and the reason names the wait', async () => {
+  const space = { id: 'example/demo', private: false, sdk: 'gradio', host: origin, sha, siblings: [{ rfilename: 'app.py' }], runtime: { stage: 'RUNNING' } };
+  const requests = [];
+  const fetcher = async url => {
+    requests.push(url);
+    if (url === 'https://huggingface.co/api/spaces/example/demo') return Response.json(space);
+    return Response.json(hubTree(['app.py']).map(({ securityFileStatus: _omitted, ...entry }) => entry));
+  };
+  await assert.rejects(prepareProvider('example/demo', fetcher), error => error.status === 503 && /検査の結果待ち/.test(error.message));
+  assert.ok(requests.every(url => new URL(url).origin !== origin));
+});
 void test('a finding that appears after acceptance stops the Gradio POST', async (t) => {
   const w = setup(t),
     accepted = await w.runtime.accept('owner-a', false, await w.input());

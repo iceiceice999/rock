@@ -26,6 +26,9 @@ export function inspectHuggingFaceRevision(options: {
   signal?: AbortSignal;
 }): Promise<HuggingFaceScanReceipt | HuggingFaceScanStop>;
 
-export function huggingFaceScanMessage(status: HuggingFaceScanStop['status']): string;
+/** The message for files whose scan result the Hub has not published. */
+export const HUGGING_FACE_SCAN_WAITING: string;
+
+export function huggingFaceScanMessage(scan: HuggingFaceScanStop | HuggingFaceScanStop['status']): string;
 
 export function huggingFaceScanHttpStatus(status: HuggingFaceScanStop['status']): 422 | 503;

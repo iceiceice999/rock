@@ -94,6 +94,23 @@
       "id": "2026-12-26-ops-058085"
     },
     {
+      "date": "2026-12-26",
+      "time": null,
+      "area": "noah-connect",
+      "title": "検査の結果待ちの Agent を、見張りの失敗と分ける",
+      "detail": "Hugging Face が検査の結果を出していない Agent は止めたまま、「検査の結果待ち」と理由を言う。見張りは警告にし、赤にしない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-26 任された既定（赤い検査を直す仕事）。Hugging F"
+      },
+      "status": "code",
+      "evidence": "scripts/noah-prod-keepalive.mjs",
+      "also": [
+        "safety"
+      ],
+      "id": "2026-12-26-noah-connect-7d0586"
+    },
+    {
       "date": "2026-12-25",
       "time": "18:19",
       "area": "brand",
@@ -758,7 +775,7 @@
       "time": null,
       "area": "earn",
       "title": "「仕事を作る」の最初の 1 種類は AI のインフルエンサー",
-      "detail": "仮の決め。芯とボタンのコードはある。設定 NOAH_CREATE は閉。公式の決まりは未確認。本物の送り手は無い。",
+      "detail": "仮の決め。芯とボタンのコードはある。設定 NOAH_CREATE は閉。公式の決まりは 2026-12-26 に 3 行ぶん頁を読んだが、5 行とも未確認のまま。本物の送り手は無い。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-25 【仮の決め】「仕事を作る」の最初の 1 種"

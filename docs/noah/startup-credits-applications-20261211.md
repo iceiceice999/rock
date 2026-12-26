@@ -41,22 +41,31 @@
 | --- | --- | --- | --- | --- |
 | Cloudflare | 10,000 ドル（R2 は 2,500 ドルまで） | 設立から 10 年以内。初めての申込。公開中のサイト。サイトと一致する会社のメール。LinkedIn・X・GitHub のどれかで活動 | 1 年か、使い切るまで。延長なし | 12/11 に見た告知の記事は 5,000 ドル・5 年以内。**今の申込のページは 10,000 ドル・10 年以内。Workers AI は、2026-12-01 から枠の対象外** |
 | AWS | 最初は 1,000 ドル。一部は 5,000 ドルまで | 設立から 10 年以内。有料の段の AWS アカウント。初めての申込か、前より多い額の申込。仕事用のメールで作る Builder ID | ページに書いていない（枠を受け取る時に示される） | 無し |
-| Azure | 1,000 ドル。事業の確認の後に 4,000 ドル | これまで Azure のアカウントが無い会社。個人の Microsoft アカウントで登録 | 1,000 ドルは 90 日、4,000 ドルは 180 日 | 無し |
+| Azure | 1,000 ドル。事業の確認の後に 4,000 ドル（**2026-12-26 に読んだ別の頁は、200 ドルと 4,800 ドル**。下の行） | これまで Azure のアカウントが無い会社。個人の Microsoft アカウントで登録 | 1,000 ドルは 90 日、4,000 ドルは 180 日 | 額が合わない頁がある（下の行） |
 
 - **Cloudflare の枠は、今の Noah の無料クラウドの費用（Workers AI）には使えません。** Workers・D1・R2 などの費用に使えます。順番（Cloudflare が最初）は本人の決定なので、変えません。
+- Azure の額は、頁によって違います。2026-12-26 に読んだ [Program FAQs](https://learn.microsoft.com/en-us/startups/microsoft-for-startups/program-faqs) は「you can start with $200 of initial startup credits for 90 days, then an additional $4,800 for 180 days after business verification」と書いています。合計は同じ 5,000 ドルですが、最初の額が違います。送る前に、申込の画面で確かめます。
 - Cloudflare の条件の一覧には「12 か月以内に資金を受けた」もあります。同じページの一番下の段は「自己資金でよい。最低の調達額なし」と書いています。自己資金の会社にこの条件が当てはまるかは、ページだけでは分かりません。
 
 ## 1c. 枠が切れた時（使い始める前に確かめる）
 
-この章の外の情報は、2026-12-25 に 1 回見た物です。送る前に、公式のページでもう一度確かめます。
+2026-12-26 に、3 社の公式の頁を開いて読み直しました。引用は頁の原文です。送る前に、もう一度確かめます。
 
-**Cloudflare と AWS は、枠が切れた後、自動で止まらず、有料の請求に替わります。Azure の新しい枠は、同じかどうかが未確認です。** 3 社とも、使い始める前に、下の「止め方」を確かめます。確かめるまで、その会社で新しい計算を始めません。
+**3 社とも、枠が切れた後、自動では止まりません。登録した支払いの方法への、有料の請求に替わります。3 社とも、支払いの方法の登録が要ります（AWS と Azure の頁は「credit card」、Cloudflare の頁は「payment method」）。**起業向けの枠について「切れたら止まる」と書いた頁は、ありませんでした。止まると書いてあるのは AWS の無料の段だけで、その段は Activate の枠を受け取れません。だから、`stopsAtEnd` を `true` にできる会社は、今はありません。
 
-| 会社 | 公式のページの記載（2026-12-25） | 止め方 |
-| --- | --- | --- |
-| Cloudflare | 枠が切れると、登録した支払いの方法に請求する。Workers AI は、初めから請求になる | 未確認 |
-| AWS | 枠を超えた分と、枠の対象外のサービスは、登録したカードに請求する | 未確認 |
-| Azure | 今の利用者は、期限の後、従量の請求の契約に替わる。新しい枠で同じかは、ページに書いていない | 未確認 |
+| 会社 | 切れた後 | カードの登録 | 頁の原文（2026-12-26 に読んだ） |
+| --- | --- | --- | --- |
+| Cloudflare | 自動で有料になる（前払いの契約を結んだ時を除く）。R2 と PlanetScale の上限を超えた分も、自動で請求される | 要る | 「Upon expiration of credits, Cloudflare will bill your payment method on file unless you enter into a contract for prepaid services.」（[Cloudflare for Startups](https://www.cloudflare.com/startups/) の規約の段） |
+| AWS | 自動で有料になる。アカウントは閉じない。枠の対象外のサービスは、初めから請求される | 要る | 「Your AWS account will be billed for all fees and charges for use of any Eligible Services in excess of the amount of available Promotional Credit.」（[枠の決まり](https://aws.amazon.com/awscredits/)。[Activate の規約](https://aws.amazon.com/activate/terms/) は、Activate の枠がこの決まりに従うと書いている） |
+| Azure | 自動で従量の請求（pay-as-you-go）に替わる。動いている物は止まらない | 要る | 「When you use all your credits, your sponsorship subscriptions automatically switch to pay-as-you-go billing so you don't lose service.」（[Program FAQs](https://learn.microsoft.com/en-us/startups/microsoft-for-startups/program-faqs)） |
+
+頁ごとの細かい所:
+
+- **Cloudflare**: 同じ規約の段に「You will be required to create a Cloudflare account and upload a valid payment method on file.」とあります。Workers AI・AI Gateway・ドメインの登録は、枠の対象外で、初めから請求されます。期間が終わった時、有料の段へ移していない Enterprise のドメインは、無料の段へ戻ります。従量の機能（Workers・D1・R2 など）が同じように戻るかは、頁に書いていません。
+- **AWS**: [アカウントの段の説明](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/free-tier-plans.html)の比べる表は、有料の段を「Account doesn't close when credits are depleted」「Pay for charges that exceed the credit balance」と書いています。無料の段は、枠が切れるとアカウントが閉じますが、[FAQ](https://aws.amazon.com/startups/faq) によると、無料の段は Activate の枠を受け取れません。カードについては、枠の決まりに「You will be required to provide a valid credit card to activate an AWS account and redeem your promotional credit code.」とあります。AWS は、枠の 75%・100% を使った時と、期限の 60 日前・30 日前に、メールで知らせます（FAQ）。
+- **Azure**: カードについては、同じ頁に「You need a credit card for identity verification, usage of services not covered by startup credits, and seamless transition to pay-as-you-go once credits expire.」とあります。期間の中に次の条件を満たさない時も、同じです（「the sponsorship ends and the subscription converts to pay-as-you-go」）。
+
+**止め方は、3 社とも未確認のままです。**枠が切れる時に自動で止める設定（使う額の上限など）を、枠の頁は示していません。Azure の[枠の使い方](https://learn.microsoft.com/en-us/startups/build/getting-started/use-startup-credits)の頁には、予算の知らせ（Azure budgets）の作り方があります。これは知らせるだけで、止めるとは書いていません。Cloudflare は、期間が終わる前に、メールで 3 回知らせます。頁から言えるのは、切れる前に自分で使うのをやめない限り、請求が出るという事です（Claude の読み）。使い始める前に、各社の請求の画面で、止め方と知らせの設定を確かめます。確かめるまで、その会社で新しい計算を始めません。
 
 枠が取れたら、運営の画面（利用状況の「Noah全体」）に、会社・残り・期限を出します。サーバーの設定 `NOAH_COMPANY_CREDITS` に、各社の請求の画面で見た数を書きます（形は `.env.example`）。残りが 2 割（候補）を切った時と、期限の 14 日前（候補）から、その画面に知らせが出ます。数は自動では変わりません。止まる事を確かめた会社だけ、`stopsAtEnd` を `true` にします。
 
@@ -115,6 +124,12 @@
 | Azure | まだ | — | — | — | 1 章の事実が「まだ」。この申込を送る許可も、まだ |
 
 ## 6. 出典
+
+2026-12-26 に確かめた公開ページ（枠が切れた時）:
+
+- [Cloudflare for Startups（規約の段）](https://www.cloudflare.com/startups/)
+- [AWS の枠の決まり](https://aws.amazon.com/awscredits/)・[Activate の規約](https://aws.amazon.com/activate/terms/)・[AWS のアカウントの段の説明](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/free-tier-plans.html)・[AWS Startups の FAQ](https://aws.amazon.com/startups/faq)
+- [Microsoft for Startups の Program FAQs](https://learn.microsoft.com/en-us/startups/microsoft-for-startups/program-faqs)・[枠の使い方](https://learn.microsoft.com/en-us/startups/build/getting-started/use-startup-credits)
 
 2026-12-25 に確かめた公開ページ:
 

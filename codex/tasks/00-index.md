@@ -3,7 +3,7 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
-- 進行中 [406 Noah と Eve の先例照合、同時接続と継続の復旧](406-noah-eve-precedents.md)（2026-12-26。合成試験と実利用の判定を分ける）。
+- ✅ [406 Noah と Eve の先例照合、同時接続と継続の復旧](406-noah-eve-precedents.md)（2026-12-26、[PR #457](https://github.com/iceiceice999/rock/pull/457)。実装・合成試験を提出。一般開放は保留）。
 
 - ✅（2026-12-25、PR #441）[386 送りすぎと遅れの守り、Codex が戻った時の書き直し](386-eve-send-guards-and-rewrite.md)。本物の Mac と Codex での確かめは 379。
 - 未着手 [385 調べ物で読む場所の第 2 の組（法令・論文・補助金。発案）](385-eve-search-places-second.md)（先に要る物: 381。決まりと口を、本物で確かめてから）

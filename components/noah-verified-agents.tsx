@@ -9,7 +9,7 @@ import { NoahAgentPin, NoahAgentPinGrid } from './noah-agent-pin';
 import styles from './noah-timeline.module.css';
 
 const labels: Record<string, string> = { agent: '本体を確認', unverifiable: '確認不能・公開根拠不足', merged: '同一系列・関連配布', historical: '旧系統', announced: '提供開始前', template: 'テンプレート', framework: '開発基盤', tool: '道具・画面', model: 'モデル', resource: '教材・評価資料', other: 'その他・本体条件未充足' };
-const liveLabels = { available: '本番で成果を確認', connected: '接続確認・実行は未確認', unavailable: '接続を再確認中', stale: '確認期限切れ', unverified: '稼働未確認' };
+const liveLabels = { available: '本番で成果を確認', connected: '接続確認・実行は未確認', unavailable: '直近の確認で失敗・再確認中', stale: '確認期限切れ', unverified: '稼働未確認' };
 
 export default function NoahVerifiedAgents() {
   const [data, setData] = useState<VerifiedRegistry | null>(null), [error, setError] = useState('');
@@ -102,6 +102,7 @@ export default function NoahVerifiedAgents() {
           <p className={styles.researchNote}>調査時の状態：{p.status}</p>
           {p.id === 'AG0734' && <p>架空店舗の商品・注文データを使うデモです。実店舗の商品情報ではありません。</p>}
           {!!liveItem?.checkedAt && <p className={styles.researchNote}>接続確認：{new Date(liveItem.checkedAt).toLocaleString('ja-JP')}</p>}
+          {liveItem?.status === 'unavailable' && <p className={styles.researchNote}>直近の確認か実行が失敗しました。Agentを開いて「使う」を押すと、もう一度確かめます。使えない時は、理由を表示します。</p>}
           {liveItem && <Link href={liveItem.href}>{liveItem.status === 'available' ? 'Noahで使う' : '接続方法を確認する'}</Link>}
           <details><summary>確認資料・接続条件</summary><p>{p.summary}</p><ul>{p.requirements.map(r => <li key={r}>{r}</li>)}</ul>
             {p.assessment && <p>{p.assessment.method}：{p.assessment.note}（{new Date(p.assessment.reviewedAt).toLocaleDateString('ja-JP')}）</p>}

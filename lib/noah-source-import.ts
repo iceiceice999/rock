@@ -66,7 +66,7 @@ export async function importNoahSource(input: unknown, fetcher: typeof fetch = f
     paths = metadata.siblings.map(object).map(f => typeof f.rfilename === 'string' ? f.rfilename : '');
     // Spider: every file of the fixed commit, omitted weights included, must pass the Hub scan before any download.
     const scan = await inspectHuggingFaceRevision({ kind: repository.kind, repository: repoPath, commit, paths, fetcher, signal });
-    if (scan.status !== 'passed') throw fail(huggingFaceScanMessage(scan.status), huggingFaceScanHttpStatus(scan.status));
+    if (scan.status !== 'passed') throw fail(huggingFaceScanMessage(scan), huggingFaceScanHttpStatus(scan.status));
     malwareScan = scan;
   }
   const selected = paths.filter(name => sourceFile(name) && !excluded.has(name)).sort();

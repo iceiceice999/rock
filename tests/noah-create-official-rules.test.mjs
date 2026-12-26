@@ -10,12 +10,20 @@ const topics = ['auto-post', 'auto-reply', 'ai-label', 'account-count', 'account
 const read = (topic, over = {}) => ({ topic, verdict: 'allowed', page: 'https://example.com/rules', readOn: '2026-01-02', quote: 'sample', ...over });
 const table = (changed = {}) => topics.map((topic) => read(topic, changed[topic]));
 
-void test('today: five instagram rows, all unknown and empty, so no step is automatic', () => {
+void test('today: five instagram rows, all unknown, so no step is automatic; the three rows that were read keep their page', () => {
   const rules = NOAH_CREATE_OFFICIAL_RULES.instagram;
-  assert.deepEqual(rules, topics.map((topic) => ({ topic, verdict: 'unknown', page: null, readOn: null, quote: null })));
+  assert.deepEqual(rules.map(({ topic }) => topic), topics);
+  assert.deepEqual(rules.map(({ verdict }) => verdict), topics.map(() => 'unknown'));
   assert.deepEqual(topics.map((topic) => noahCreateOfficialGate(rules, topic)), topics.map(() => 'owner'));
   assert.deepEqual(checkNoahCreateOfficialRules(rules), []);
   assert.equal(noahCreateOfficialMustReplace(rules), false);
+  // 読んだ行は、頁・読んだ日・引用の 3 つがそろう。読めなかった行は、3 つとも空。
+  for (const { topic, page, readOn, quote } of rules) {
+    const read = ['auto-post', 'auto-reply', 'ai-label'].includes(topic);
+    assert.equal(page !== null && readOn !== null && quote !== null, read, topic);
+    assert.equal(page === null && readOn === null && quote === null, !read, topic);
+    if (read) assert.equal(new URL(page).protocol, 'https:', topic);
+  }
 });
 
 void test('allowed is automatic only with both a page and a read date', () => {
