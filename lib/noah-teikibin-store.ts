@@ -13,12 +13,15 @@ import type { NoahPlanSource } from './noah-plan.ts';
 import { noahTrialPayoutNeedsStart, noahTrialPayoutProblem } from './noah-trial-reach.ts';
 import {
   TEIKIBIN_ARK_CHILDREN_MAX,
+  TEIKIBIN_CLAIM_TABLES,
+  TEIKIBIN_CLAIMS_PER_RUN,
   TEIKIBIN_LEDGER_TABLES,
   TEIKIBIN_LIMITS,
   TEIKIBIN_PLAN_TERMS_LEGACY,
   TEIKIBIN_PLAN_TERMS_VERSION,
   TEIKIBIN_SENT_TABLES,
   TEIKIBIN_TABLES,
+  TeikibinClaimed,
   emptyTeikibinSums,
   teikibinCanonicalInput,
   teikibinClose,
@@ -254,6 +257,22 @@ const nextAttempt = (line: string) =>
  */
 const roomFor = (line: string) => `(SELECT COALESCE(SUM(k.amount_minor), 0) FROM noah_teikibin_sent_marks k WHERE k.month=${line}.month AND ${liveMark('k')}) + ${line}.cash_minor <= ${decidedCash(`${line}.month`)}
            AND (SELECT COALESCE(SUM(p.cash_minor), 0) FROM noah_teikibin_lines p WHERE p.month=${line}.month AND p.payout_state='paid') + ${line}.cash_minor <= ${decidedCash(`${line}.month`)}`;
+
+// ---------------------------------------------------------------------------
+// 銀行で送る前に置く「送る予定」（4.10 章。表は drizzle/0145_noah_teikibin_send_claims.sql）
+// ---------------------------------------------------------------------------
+
+const CLAIMS_MISSING = 'drizzle/0145_noah_teikibin_send_claims.sql を DB に当てるまで、送る予定は置けません。';
+const CLAIM_FIRST = 'あなたの送る予定が、まだありません。先に「送る予定」を置いてから、振込の表を出してください。';
+const CLAIM_OF_OTHER = 'この人は、別の運営の送る予定に入っています。終わらせられるのは、予定を置いた運営だけです。';
+const CLAIM_HOLD = '送る予定がある人は、保留にできません。まだ送っていない時は、先に予定を終わらせてください。';
+/** 終わっていない予定（生きた予定）だけを選ぶ条件。alias は、予定の表の別名。 */
+const liveClaim = (alias: string) => `NOT EXISTS (SELECT 1 FROM noah_teikibin_send_claim_ends z WHERE z.claim_id=${alias}.id)`;
+/** その行（人・月）に、生きた予定がある。line は、人ごとの行の別名。by が真の時は、予定を置いた運営も比べる（? が 1 つ増える）。 */
+const lineClaimed = (line: string, by = false) => `EXISTS (SELECT 1 FROM noah_teikibin_send_claims c WHERE ${by ? 'c.claimed_by=? AND ' : ''}c.month=${line}.month AND c.person_id=${line}.person_id AND ${liveClaim('c')})`;
+/** 送る人の表に出す、だれが送る予定かの一覧の数の上限（受け取り番号の順）。 */
+const CLAIMS_SHOWN = 500;
+
 /** 送る人の表に出す、戻った記録の数の上限（新しい順）。 */
 const SENT_RETURNS_SHOWN = 200;
 
@@ -389,6 +408,8 @@ const isUnique = (error: unknown) => /UNIQUE/iu.test(String(error instanceof Err
 const READY_DATABASES = new WeakSet<object>();
 /** 印の表（TEIKIBIN_SENT_TABLES）があると確かめた D1。無い間は、毎回確かめる。 */
 const SENT_DATABASES = new WeakSet<object>();
+/** 「送る予定」の表（0145）と印の表（0144）の 4 つがあると、一度確かめた DB。 */
+const CLAIM_DATABASES = new WeakSet<object>();
 
 /** 締めの率と値段が、保存した締めと同じか（R18。違う中身の送り直しを断る）。 */
 const sameCloseParams = (row: MonthRow, params: TeikibinCloseParams) =>
@@ -438,6 +459,21 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
     SENT_DATABASES.add(db);
     return true;
   }
+  /** 「送る予定」を使えるか（印の表 0144 と、予定の表 0145 が、全部ある）。 */
+  async function claimsReady(): Promise<boolean> {
+    if (CLAIM_DATABASES.has(db)) return true;
+    const names = [...TEIKIBIN_SENT_TABLES, ...TEIKIBIN_CLAIM_TABLES];
+    const rows = await all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type='table' AND name IN (${names.map(() => '?').join(', ')})`, ...names);
+    if (rows.length !== names.length) return false;
+    CLAIM_DATABASES.add(db);
+    return true;
+  }
+  /**
+   * 送る人の表と CSV を、2 段の形（予定を置いた人だけを出す）にするか。設定が開いている時か、その月に予定が 1 つでもある時。
+   * 設定が閉じていて、だれも予定を置いていない間は、前からの形のまま（返事は 1 文字も変わらない）。
+   */
+  const claimsUsed = async (month: string, open: boolean) =>
+    (await claimsReady()) && (open || (await one<{ used: number }>('SELECT 1 AS used FROM noah_teikibin_send_claims WHERE month=? LIMIT 1', month)) !== null);
 
   // -------------------------------------------------------------------------
   // 有料の値段と、同意を当てはめる月
@@ -1204,15 +1240,18 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
     };
   }
 
-  async function exportCsv(month: string) {
+  /** 振込待ちの CSV。viewer を渡し、2 段の形を使う時は、その運営の生きた予定がある人だけを出す（別の運営が送っている人・残高へ入れる人を混ぜない）。 */
+  async function exportCsv(month: string, viewer?: { owner: string; open: boolean }) {
     if (!(await one<{ ok: number }>("SELECT 1 AS ok FROM noah_teikibin_months WHERE month=? AND state='closed'", month))) {
       throw new NoahAgentError('この月はまだ締めていません。', 404);
     }
+    const mine = viewer && (await claimsUsed(month, viewer.open)) ? viewer.owner : null;
     const rows = await all<{ code: string; cash_minor: number }>(
       `SELECT p.code, l.cash_minor FROM noah_teikibin_lines l JOIN noah_teikibin_people p ON p.id=l.person_id
-        WHERE l.month=? AND l.payout_state='pending' ORDER BY p.code`,
-      month,
+        WHERE l.month=? AND l.payout_state='pending'${mine === null ? '' : ` AND ${lineClaimed('l', true)}`} ORDER BY p.code`,
+      month, ...(mine === null ? [] : [mine]),
     );
+    if (mine !== null && !rows.length) throw new NoahAgentError(CLAIM_FIRST, 409);
     return teikibinPayoutCsv(month, rows.map((row) => ({ code: row.code, cashMinor: row.cash_minor })));
   }
 
@@ -1250,6 +1289,9 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
       if (!changes) throw new NoahAgentError(NOT_PENDING, 409);
       return lineView((await lineOf(month, code))!);
     }
+    const balance = payoutRef.startsWith('akira:'), claims = await claimsReady();
+    // 受け取り残高へ入れる印は、銀行で送る予定がある人には付けない（読んでから書く間に予定が入っても、印を足す文が断る）。
+    const notClaimed = balance && claims ? `AND NOT ${lineClaimed('l')}` : '';
     const refInMarks = () => one<{ used: number }>('SELECT 1 AS used FROM noah_teikibin_sent_marks WHERE transfer_ref=?', payoutRef);
     if (await refInMarks()) throw await refusal(REF_USED);
     const id = uuid(), at = now();
@@ -1264,6 +1306,7 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
               WHERE l.month=? AND l.person_id=? AND l.payout_state='pending' AND l.cash_minor >= 1
                 AND EXISTS (SELECT 1 FROM noah_teikibin_months m WHERE m.month=l.month AND m.state='closed')
                 AND NOT EXISTS (SELECT 1 FROM noah_teikibin_sent_marks k WHERE k.month=l.month AND k.person_id=l.person_id AND ${liveMark('k')})
+                ${notClaimed}
                 AND ${roomFor('l')}`,
           )
           .bind(id, payoutRef, owner, at, month, line.person_id),
@@ -1274,6 +1317,16 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
               WHERE month=? AND person_id=? AND payout_state='pending' AND EXISTS (SELECT 1 FROM noah_teikibin_sent_marks WHERE id=?)`,
           )
           .bind(payoutRef, owner, at, month, line.person_id, id),
+        // 銀行の印は、その人の生きた予定を、同じ batch で終わらせる。予定の無い印も、別の運営の予定の印も、済んだ振込の記録なので受ける。
+        ...(claims
+          ? [db
+              .prepare(
+                `INSERT INTO noah_teikibin_send_claim_ends(claim_id, ended_by, ended_at, reason)
+                 SELECT c.id, ?, ?, 'marked' FROM noah_teikibin_send_claims c
+                  WHERE c.month=? AND c.person_id=? AND ${liveClaim('c')} AND EXISTS (SELECT 1 FROM noah_teikibin_sent_marks WHERE id=?)`,
+              )
+              .bind(owner, at, month, line.person_id, id)]
+          : []),
       ]);
       marked = Number(mark?.meta?.changes ?? 0);
     } catch (error) {
@@ -1289,7 +1342,98 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
     if (await one<{ live: number }>(`SELECT 1 AS live FROM noah_teikibin_sent_marks k WHERE k.month=? AND k.person_id=? AND ${liveMark('k')}`, month, line.person_id)) {
       throw new NoahAgentError(SENT_TWICE, 409);
     }
+    if (balance && claims && await claimOf(month, line.person_id)) throw new TeikibinClaimed();
     throw new NoahAgentError(SENT_OVER, 409);
+  }
+
+  // -------------------------------------------------------------------------
+  // 送る予定（銀行で送る前に置く。7.3 章）
+  // -------------------------------------------------------------------------
+
+  /** その人・その月の、生きた予定。 */
+  const claimOf = (month: string, personId: string) =>
+    one<{ id: string; claimed_by: string }>(`SELECT c.id, c.claimed_by FROM noah_teikibin_send_claims c WHERE c.month=? AND c.person_id=? AND ${liveClaim('c')}`, month, personId);
+
+  /**
+   * 銀行で送る前に、「送る予定」を置く。お金は送らない。置いた人だけを、その運営の送る人の表と CSV に出す。
+   * 予定がある間、受け取り残高への取り込みは、その人を飛ばす。別の運営は、その人に予定を置けない。
+   * 置けるのは、締めた月の、振込待ちで、生きた印も生きた予定も無い人だけ（1 つの文で確かめて置くので、同時に押しても、1 人に 1 つ）。
+   * codes は、選んだ受け取り番号。null の時は、まだ予定の無い人を、受け取り番号の順に TEIKIBIN_CLAIMS_PER_RUN 人まで。
+   * 置けなかった人は、理由つきで返す。もう自分の予定がある人は、置けた人として返す（同じ操作の送り直し）。
+   */
+  async function claim(owner: string, month: string, codes: string[] | null) {
+    if (!(await claimsReady())) throw new NoahAgentError(CLAIMS_MISSING, 409);
+    if (!(await one<{ ok: number }>("SELECT 1 AS ok FROM noah_teikibin_months WHERE month=? AND state='closed'", month))) throw new NoahAgentError('この月はまだ締めていません。', 404);
+    const batch = uuid(), at = now();
+    try {
+      await run(
+        `INSERT INTO noah_teikibin_send_claims(id, month, person_id, attempt, claimed_by, claimed_at)
+         SELECT ? || ':' || p.code, l.month, l.person_id,
+                (SELECT COUNT(*) FROM noah_teikibin_send_claims b WHERE b.month=l.month AND b.person_id=l.person_id) + 1, ?, ?
+           FROM noah_teikibin_lines l JOIN noah_teikibin_people p ON p.id=l.person_id
+          WHERE l.month=? AND l.payout_state='pending' AND l.cash_minor >= 1
+            AND EXISTS (SELECT 1 FROM noah_teikibin_months m WHERE m.month=l.month AND m.state='closed')
+            AND NOT EXISTS (SELECT 1 FROM noah_teikibin_sent_marks k WHERE k.month=l.month AND k.person_id=l.person_id AND ${liveMark('k')})
+            AND NOT ${lineClaimed('l')}
+            ${codes ? 'AND p.code IN (SELECT value FROM json_each(?))' : ''}
+          ORDER BY p.code LIMIT ?`,
+        batch, owner, at, month, ...(codes ? [JSON.stringify(codes)] : []), TEIKIBIN_CLAIMS_PER_RUN,
+      );
+    } catch (error) {
+      // 同じ人・同じ回の予定が、同時に入った。この文は丸ごと戻る。下で、今の予定を読んで答える。
+      if (!isUnique(error)) throw error;
+    }
+    if (!codes) {
+      const placed = await all<{ code: string }>(
+        'SELECT p.code FROM noah_teikibin_send_claims c JOIN noah_teikibin_people p ON p.id=c.person_id WHERE c.month=? AND c.claimed_by=? AND c.id = ? || \':\' || p.code ORDER BY p.code',
+        month, owner, batch,
+      );
+      return { claimed: placed.map((row) => row.code), refused: [] as { code: string; reason: string }[] };
+    }
+    const rows = await all<{ code: string; payout_state: TeikibinPayoutState; payout_ref: string | null; claimed_by: string | null }>(
+      `SELECT p.code, l.payout_state, l.payout_ref,
+              (SELECT c.claimed_by FROM noah_teikibin_send_claims c WHERE c.month=l.month AND c.person_id=l.person_id AND ${liveClaim('c')}) AS claimed_by
+         FROM noah_teikibin_lines l JOIN noah_teikibin_people p ON p.id=l.person_id WHERE l.month=? AND p.code IN (SELECT value FROM json_each(?))`,
+      month, JSON.stringify(codes),
+    );
+    const found = new Map(rows.map((row) => [row.code, row]));
+    const reasonOf = (row: (typeof rows)[number] | undefined) => {
+      if (!row) return 'その月の、その受け取り番号の行がありません。';
+      if (row.claimed_by !== null) return '別の運営が送っています。';
+      if (row.payout_state === 'held') return '保留です。';
+      if (row.payout_state === 'paid') return row.payout_ref?.startsWith('akira:') ? '受け取り残高へ、もう入れてあります。' : '「送った」の印が、もうあります。';
+      return row.payout_state === 'none' ? '現金で渡す分がありません。' : '予定を置けませんでした。読み直してください。';
+    };
+    const claimed = codes.filter((code) => found.get(code)?.claimed_by === owner);
+    return { claimed, refused: codes.filter((code) => found.get(code)?.claimed_by !== owner).map((code) => ({ code, reason: reasonOf(found.get(code)) })) };
+  }
+
+  /**
+   * 送らなかった人の予定を終わらせる。その人は、だれの予定でもない人に戻る（もう一度予定を置ける。取り込みにも入る）。
+   * 終わらせられるのは、予定を置いた運営だけ（送っている途中の予定を、ほかの人が外して、もう一度送る元にしない）。
+   * ended は、この操作で終わったか。もう終わっていた時・印が付いた時は false。
+   */
+  async function unclaim(owner: string, month: string, code: string) {
+    if (!(await claimsReady())) throw new NoahAgentError(CLAIMS_MISSING, 409);
+    const line = await requireLine(month, code);
+    const live = await claimOf(month, line.person_id);
+    if (live && live.claimed_by !== owner) throw new NoahAgentError(CLAIM_OF_OTHER, 409);
+    let ended = false;
+    if (live) {
+      try {
+        ended = (await run("INSERT INTO noah_teikibin_send_claim_ends(claim_id, ended_by, ended_at, reason) SELECT c.id, ?, ?, 'released' FROM noah_teikibin_send_claims c WHERE c.id=? AND c.claimed_by=?", owner, now(), live.id, owner)) > 0;
+      } catch (error) {
+        // 同じ予定の終わり（「送った」の印か、もう 1 回の取り消し）が、同時に入った。先に入った方が残る。
+        if (!isUnique(error)) throw error;
+      }
+    }
+    return { line: lineView((await lineOf(month, code))!), ended };
+  }
+
+  /** その月に、生きた予定がある人の受け取り番号（取り込みが、先に外すため。表が無い時は空）。 */
+  async function claimedCodes(month: string): Promise<string[]> {
+    if (!(await claimsReady())) return [];
+    return (await all<{ code: string }>(`SELECT p.code FROM noah_teikibin_send_claims c JOIN noah_teikibin_people p ON p.id=c.person_id WHERE c.month=? AND ${liveClaim('c')}`, month)).map((row) => row.code);
   }
 
   /** 印の表が入る前に書いた振込済みの行を、同じ番号でもう一度送られた時の答え（今の行をそのまま返す。違えば null）。 */
@@ -1377,12 +1521,14 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
    * 印のある人は、この表から消える。途中で止まっても、印の無い人だけが残るので、続きから送れる。
    * rows が false の時（寄港日の外）は、人の行を返さない。合計と、戻った記録（消さない記録）は、いつでも返す。
    */
-  async function sendTable(month: string, after: string, rows: boolean) {
+  async function sendTable(month: string, after: string, rows: boolean, viewer?: { owner: string; open: boolean }) {
     const closed = await one<{ decided: number | null }>(`SELECT ${DECIDED_CASH} AS decided FROM noah_teikibin_months WHERE month=? AND state='closed'`, month);
     if (!closed) throw new NoahAgentError('この月はまだ締めていません。', 404);
     const ready = await sentReady();
+    // 2 段の形では、この運営の生きた予定がある人だけを、送る人として出す。
+    const mine = viewer && (await claimsUsed(month, viewer.open)) ? viewer.owner : null;
     const page = TEIKIBIN_LIMITS.payoutsPage;
-    const [totals, waiting, returns, returnCount] = await Promise.all([
+    const [totals, waiting, returns, returnCount, claimSums, claimRows] = await Promise.all([
       one<Record<string, number | null>>(
         `SELECT SUM(payout_state='pending') AS left_count, SUM(CASE WHEN payout_state='pending' THEN cash_minor ELSE 0 END) AS left_cash,
                 SUM(payout_state='held') AS held_count, SUM(CASE WHEN payout_state='held' THEN cash_minor ELSE 0 END) AS held_cash,
@@ -1393,8 +1539,8 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
       rows
         ? all<{ code: string; cash_minor: number }>(
             `SELECT p.code, l.cash_minor FROM noah_teikibin_lines l JOIN noah_teikibin_people p ON p.id=l.person_id
-              WHERE l.month=? AND l.payout_state='pending' AND p.code>? ORDER BY p.code LIMIT ?`,
-            month, after, page + 1,
+              WHERE l.month=? AND l.payout_state='pending' AND p.code>?${mine === null ? '' : ` AND ${lineClaimed('l', true)}`} ORDER BY p.code LIMIT ?`,
+            month, after, ...(mine === null ? [] : [mine]), page + 1,
           )
         : Promise.resolve([]),
       ready
@@ -1408,6 +1554,15 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
       ready
         ? one<{ n: number }>('SELECT COUNT(*) AS n FROM noah_teikibin_sent_returns r JOIN noah_teikibin_sent_marks k ON k.id=r.mark_id WHERE k.month=?', month)
         : Promise.resolve(null),
+      mine !== null
+        ? one<{ mine: number; others: number }>(`SELECT COALESCE(SUM(c.claimed_by=?), 0) AS mine, COALESCE(SUM(c.claimed_by<>?), 0) AS others FROM noah_teikibin_send_claims c WHERE c.month=? AND ${liveClaim('c')}`, mine, mine, month)
+        : Promise.resolve(null),
+      mine !== null
+        ? all<{ code: string; mine: number; claimed_at: number }>(
+            `SELECT p.code, c.claimed_by=? AS mine, c.claimed_at FROM noah_teikibin_send_claims c JOIN noah_teikibin_people p ON p.id=c.person_id WHERE c.month=? AND ${liveClaim('c')} ORDER BY p.code LIMIT ?`,
+            mine, month, CLAIMS_SHOWN,
+          )
+        : Promise.resolve([]),
     ]);
     const n = (key: string) => Number(totals?.[key] ?? 0);
     const shown = waiting.slice(0, page);
@@ -1426,6 +1581,13 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
       /** 戻ってきた振込の記録（新しい順。消さない）。 */
       returned: returns.map((row) => ({ code: row.code, payoutRef: row.transfer_ref, returnRef: row.return_ref, amountMinor: row.amount_minor, attempt: row.attempt, markedAt: row.marked_at, returnedAt: row.returned_at })),
       returnedCount: Number(returnCount?.n ?? 0),
+      /** 送る予定（2 段の形の時だけ）。free は、まだだれの予定でもない、振込待ちの人の数。list に額は入れない（寄港日の外でも返すため）。 */
+      ...(claimSums
+        ? { claims: {
+            mine: Number(claimSums.mine), others: Number(claimSums.others), free: Math.max(0, n('left_count') - Number(claimSums.mine) - Number(claimSums.others)),
+            list: claimRows.map((row) => ({ code: row.code, mine: row.mine === 1, claimedAt: row.claimed_at })),
+          } }
+        : {}),
     };
   }
 
@@ -1433,7 +1595,13 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
     const line = await requireLine(month, code);
     const from = hold ? 'pending' : 'held', to = hold ? 'held' : 'pending';
     if (line.payout_state === to) return lineView(line);
-    const changes = await run('UPDATE noah_teikibin_lines SET payout_state=? WHERE month=? AND person_id=? AND payout_state=?', to, month, line.person_id, from);
+    // 送る予定がある人は、もう銀行で送っているかもしれない。保留にすると「送った」の印を付けられなくなるので、断る。
+    const claims = hold && (await claimsReady());
+    const changes = await run(
+      `UPDATE noah_teikibin_lines SET payout_state=? WHERE month=? AND person_id=? AND payout_state=?${claims ? ` AND NOT ${lineClaimed('noah_teikibin_lines')}` : ''}`,
+      to, month, line.person_id, from,
+    );
+    if (!changes && claims && (await claimOf(month, line.person_id))) throw new NoahAgentError(CLAIM_HOLD, 409);
     if (!changes) throw new NoahAgentError(hold ? 'この行は、振込待ちではありません。' : 'この行は、保留ではありません。', 409);
     return lineView((await lineOf(month, code))!);
   }
@@ -1519,6 +1687,10 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
     payouts,
     exportCsv,
     sentReady,
+    claimsReady,
+    claim,
+    unclaim,
+    claimedCodes,
     sendTable,
     markPaid,
     paidAs,

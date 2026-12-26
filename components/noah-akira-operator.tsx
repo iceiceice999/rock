@@ -300,7 +300,7 @@ export default function NoahAkiraOperator() {
         <h3>受け取り残高への取り込み（定期便）</h3>
         <p>定期便の現金と、作った人の分を、受け取り残高に入れます。設定（creditOpen）が開いている時だけ使えます。</p>
         <button type="button" className={styles.secondary} disabled={busy}
-          onClick={() => setDraft({ title: '定期便の現金を取り込む', body: { action: 'credit.teikibin', month }, lines: [`${month} の定期便の、振込待ちの現金を、受け取り残高に入れます。`, '先に定期便の行を払い済みにしてから、帳簿に書きます。銀行振込で払った行と、保留の行は入れません。'] })}>定期便の現金を取り込む（{month}）</button>
+          onClick={() => setDraft({ title: '定期便の現金を取り込む', body: { action: 'credit.teikibin', month }, lines: [`${month} の定期便の、振込待ちの現金を、受け取り残高に入れます。`, '先に定期便の行を払い済みにしてから、帳簿に書きます。銀行振込で払った行と、銀行で送る予定の行と、保留の行は入れません。'] })}>定期便の現金を取り込む（{month}）</button>
         {(['owner', 'entry', 'note'] as const).map((key) => (
           <label key={key} className={styles.field}>
             <span>{{ owner: '受け取る人の本人の番号', entry: '定期便の記録の番号（作った人の分）', note: '理由（10 字以上）' }[key]}</span>
