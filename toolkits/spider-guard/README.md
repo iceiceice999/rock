@@ -49,6 +49,7 @@ Noah が Hugging Face のリポジトリを使う前に、`huggingface-scan.mjs`
 
 - 照合は 3 か所で行います。コードを ZIP にする取り込み（`lib/noah-source-import.ts`）は、ファイルを 1 つも取る前に照合します。Mac への取り寄せ（`scripts/noah-source-fetch.mjs`）は、git が何かを取る前と、取った後のファイルの一覧で照合し、保存した本体を使い直す時にも照合し直します。公開 Gradio への依頼（`lib/noah-gradio.ts`）は、Space へ何かを送る前に照合し、依頼を送る直前にもう一度照合します。
 - 止まる時は 3 種類です。`blocked` は、どれかのファイルが `unsafe`・`suspicious`・`caution` と判定された時です。`unverified` は、検査がまだの時、結果が無い時、Hub に届かない時、Hub の一覧と取ったファイルの一覧が違う時です。`too_large` は、2 GB 以上のファイル（Hub の検査の対象外）がある時と、一覧が 600 件（50 件 × 12 ページ）を超える時です。
+- 2026-12-26 に確かめた事: Hub は、調べた公開リポジトリの全部（確かめた Agent の Space・`gpt2`・公開の危険な見本など）で、鍵なしの呼び出しに `securityFileStatus` を返しませんでした。12-04 に保存した応答にはあった項目です。本番の見張りの記録も、12-17 の夜からほぼ全部が `unverified` で止まっています。`unverified` のうち、一覧は全部読めて結果だけが無い時は、`huggingFaceScanMessage(結果)` が「検査の結果待ち」と言います。門は閉じたままです。`/scan` の `scansDone` は、更新の数十秒後の Space にも「済み」と返ったので、代わりに使いません。
 - 通った時は、受取証（`passed`・`hub-repository-files`・commit・ファイルの数）を、ZIP の `noah-import.json` と Mac の受取票に残します。
 - 確かめられるのは、Hub 上の配布ファイルまでです。公開 Gradio の Space は、Hub のファイルと違う版で動いていたり、動く時に外の依存を読み込んだりします。動いている Space の中身や、実行時に読む物は確かめられません。Hub の検査も、未知のマルウェアやモデルの中の振る舞いのバックドアまでは見つけられません。
 - 試験は `node --experimental-strip-types --test tests/spider-huggingface-scan.test.mjs` で回します。2026-12-04 に保存した本物の Hub の応答（`tests/fixtures/spider/huggingface-hub-samples.json`）を使い、Hub へはつなぎません。決まりと合格条件は [Agentビルド](../../docs/services/eve-agent-build.md#hugging-faceの配布元の検査結果との照合2026-12-04) にあります。

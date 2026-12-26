@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
+import { HUGGING_FACE_SCAN_WAITING, huggingFaceScanMessage } from '../toolkits/spider-guard/huggingface-scan.mjs';
 import { noahReviewedAgentEndpoint } from '../lib/noah-agent-availability.ts';
 import { noahHostedProviderHeld } from '../lib/noah-hosted-provider-policy.ts';
-import { noahKeepaliveKind, noahKeepaliveTargets } from '../scripts/noah-prod-keepalive.mjs';
+import { noahKeepaliveKind, noahKeepaliveTargets, noahProdKeepalive } from '../scripts/noah-prod-keepalive.mjs';
 
 const table = JSON.parse(readFileSync(new URL('../data/noah-reviewed-endpoints.json', import.meta.url), 'utf8'));
 
@@ -70,4 +71,42 @@ void test('keep-alive targets come from the table, and only an expected answer c
   assert.equal(noahKeepaliveKind({ state: 'failed', error: 'AuthenticationError' }, probe), 'failed');
   assert.equal(noahKeepaliveKind({ state: 'running' }, probe), 'not-finished-running');
   assert.equal(noahKeepaliveKind(null, probe), 'no-answer');
+});
+
+void test('a keep-alive run counts a waiting Hub scan apart from failures, and never as working', async () => {
+  const digest = 'd'.repeat(64), probe = { input: { message: 'hi' }, expect: '\\b60\\b' };
+  // Each letter is one Agent: where the gate stops it, and with which message.
+  const run = async (stops) => {
+    const names = Object.keys(stops);
+    const reviewed = names.map((name) => ({ repository: `owner/${name}`, api: 'respond', probe }));
+    const works = new Map();
+    const fetcher = async (url, init) => {
+      const { pathname, searchParams } = new URL(url);
+      if (pathname.endsWith('/agent-registry')) return Response.json({ products: names.map((name) => ({ id: name, url: `https://huggingface.co/spaces/owner/${name}` })) });
+      if (pathname.endsWith('/agent-availability')) return Response.json({ total: names.length, available: 0, items: names.map((name) => ({ id: name, projectId: name })) });
+      if (pathname.endsWith('/session')) return Response.json({});
+      if (pathname.endsWith('/profile')) return Response.json({ ownerScope: 'scope' });
+      if (searchParams.has('project')) {
+        const [at, message] = stops[searchParams.get('project')];
+        return at === 'plan' ? Response.json({ error: message }, { status: 503 }) : Response.json({ plan: { endpoints: [{ name: 'respond', digest, fields: [] }] } });
+      }
+      if (init.method === 'POST') {
+        const body = JSON.parse(init.body), [at, message] = stops[body.projectId];
+        if (at === 'accept') return Response.json({ error: message }, { status: 503 });
+        works.set(body.id, at === 'run' ? { state: 'failed', error: message } : { state: 'succeeded', result: { text: 'It is 60.' } });
+        return Response.json({}, { status: 202 });
+      }
+      return Response.json(works.get(searchParams.get('work') ?? pathname.split('/').at(-1)));
+    };
+    return noahProdKeepalive({ origin: 'https://noah.test', write: true, reviewed, fetcher, sleep: async () => undefined });
+  };
+  const waiting = await run({ a: ['plan', HUGGING_FACE_SCAN_WAITING], b: ['accept', HUGGING_FACE_SCAN_WAITING], c: ['run', HUGGING_FACE_SCAN_WAITING], d: ['none'] });
+  assert.deepEqual(waiting.counts, { 'scan-waiting': 3, works: 1 });
+  assert.equal(waiting.ok, true);
+  assert.equal(waiting.waiting, 3);
+  assert.ok(waiting.rows.filter((row) => row.kind === 'scan-waiting').every((row) => row.error === HUGGING_FACE_SCAN_WAITING));
+  // The gate closed for any other reason, and every other failure, still turns the run red.
+  const failed = await run({ a: ['plan', huggingFaceScanMessage('unverified')], b: ['accept', huggingFaceScanMessage('blocked')], c: ['run', '提供元の実行APIに接続できませんでした。'], d: ['plan', HUGGING_FACE_SCAN_WAITING] });
+  assert.deepEqual(failed.counts, { 'plan-failed': 1, refused: 1, failed: 1, 'scan-waiting': 1 });
+  assert.equal(failed.ok, false);
 });

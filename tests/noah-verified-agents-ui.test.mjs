@@ -24,3 +24,11 @@ void test('live catalog refreshes evidence, filters usable bodies, and expires a
   assert.ok(view.text().includes('稼働状態を更新できませんでした'));
   const calls=ui.calls.length;document.hidden=true;await view.tick(20000);assert.equal(ui.calls.length,calls);
 });
+void test('a stopped Agent says it cannot be used now and where the reason is, not only that it is being rechecked',async()=>{
+  const ui=screen({now,document:{hidden:false},fetch:async({url})=>url.endsWith('agent-registry')?{body:registry}
+    :{body:{asOf:now,total:786,available:0,connected:0,items:[{id:product.id,familyId:'f',projectId:'p',status:'unavailable',checkedAt:now,succeededAt:now-1000,expiresAt:now+15000,href:'/noah/discover/agent?id=p'}]}}});
+  const view=ui.mount('components/noah-verified-agents.tsx');await view.flush();
+  assert.match(view.text(),/今は使えません・再確認中/);
+  assert.match(view.text(),/安全の検査の結果を確認できないため、止めています/);
+  assert.equal(view.find('a','Noahで使う').length,0);
+});

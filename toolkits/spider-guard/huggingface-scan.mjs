@@ -18,6 +18,13 @@ const HUB_SCAN_FILE_LIMIT = 2_000_000_000; // The Hub malware scanner covers fil
 const FINDINGS = new Set(['unsafe', 'suspicious', 'caution']); // Verdicts seen in Hub responses.
 const BLOCKED = Object.freeze({ status: 'blocked' });
 const UNVERIFIED = Object.freeze({ status: 'unverified' });
+// The Hub answered for every file, and at least one file has no scan result yet.
+// Callers get the same closed gate as UNVERIFIED; only the explanation differs.
+// On 2026-12-26 the Hub omitted securityFileStatus for every repository tried,
+// although the answers saved on 2026-12-04 had it. Its repository-level
+// /scan answer is not a substitute: it says scansDone within
+// seconds of a push, names no commit and does not say which files were read.
+const WAITING = Object.freeze({ status: 'unverified' });
 const TOO_LARGE = Object.freeze({ status: 'too_large' });
 
 async function readPage(response) {
@@ -59,6 +66,8 @@ function nextPage(link, first) {
   return next;
 }
 
+const noResultYet = scan => scan === undefined || scan === null || scan.status === 'unscanned' || scan.status === 'queued';
+
 function reportsFinding(security) {
   if (!security || typeof security !== 'object') return false;
   return FINDINGS.has(security.status) ||
@@ -92,7 +101,7 @@ export async function inspectHuggingFaceRevision({ kind, repository, commit, pat
   const timeout = AbortSignal.timeout(20_000);
   const scanSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
   const files = new Set(), visited = new Set();
-  let url = first, unverified = false, oversized = false;
+  let url = first, unverified = false, waiting = false, oversized = false;
   try {
     for (let page = 0; page < MAX_PAGES; page++) {
       scanSignal.throwIfAborted();
@@ -113,7 +122,10 @@ export async function inspectHuggingFaceRevision({ kind, repository, commit, pat
         files.add(entry.path);
         const security = entry.securityFileStatus;
         if (reportsFinding(security)) return BLOCKED;
-        if (security?.status !== 'safe' || security?.avScan?.status !== 'safe') unverified = true;
+        if (security?.status !== 'safe' || security?.avScan?.status !== 'safe') {
+          if (noResultYet(security) || (security.status === 'safe' && noResultYet(security.avScan))) waiting = true;
+          else unverified = true;
+        }
         if (!Number.isSafeInteger(entry.size) || entry.size < 0) unverified = true;
         else if (entry.size >= HUB_SCAN_FILE_LIMIT) oversized = true;
       }
@@ -123,6 +135,7 @@ export async function inspectHuggingFaceRevision({ kind, repository, commit, pat
         const expected = paths && new Set(paths);
         if (unverified || !files.size || (expected && (expected.size !== paths.length || expected.size !== files.size ||
           [...expected].some(path => !files.has(path))))) return UNVERIFIED;
+        if (waiting) return WAITING;
         scanSignal.throwIfAborted();
         return { status: 'passed', provider: 'huggingface-hub', scope: 'hub-repository-files', commit, files: files.size };
       }
@@ -136,14 +149,18 @@ export async function inspectHuggingFaceRevision({ kind, repository, commit, pat
   }
 }
 
+export const HUGGING_FACE_SCAN_WAITING = 'Hugging Face から、この版のファイルのマルウェア検査の結果がまだ出ていません（検査の結果待ち）。結果を確認できるまで、Spider が使用を止めました。時間をおいて再試行してください。';
+
 const MESSAGES = {
   blocked: 'Hugging Face のマルウェア検査で、この版に危険または要注意と判定されたファイルがあります。Spider が使用を止めました。',
   too_large: 'この版は、ファイルの大きさ（2 GB 以上は Hugging Face の検査の対象外）か、ファイルの一覧（Spider の照合は 600 件まで）が上限を超えています。Spider が使用を止めました。',
   unverified: 'この版の全部のファイルについて、Hugging Face のマルウェア検査の結果を確認できません。Spider が使用を止めました。時間をおいて再試行してください。',
 };
 
-export function huggingFaceScanMessage(status) {
-  return MESSAGES[status] ?? MESSAGES.unverified;
+/** Takes the outcome itself, or only its status. Only the outcome can tell a missing result from an unreadable answer. */
+export function huggingFaceScanMessage(scan) {
+  if (scan === WAITING) return HUGGING_FACE_SCAN_WAITING;
+  return MESSAGES[scan?.status ?? scan] ?? MESSAGES.unverified;
 }
 
 // A pending or unreachable scan can change; a finding or a limit cannot.
