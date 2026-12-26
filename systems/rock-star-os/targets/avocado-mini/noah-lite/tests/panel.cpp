@@ -27,6 +27,7 @@ static void pollSensor() {}
 static const char *poolLabel() { return ""; }
 static const char *motionLabel() { return ""; }
 namespace desk { static bool visible(); static void paint(); static void keys(); }
+namespace spoken { static void open(); static void tick(); }
 namespace pocket { static void open(); static void tick(); }
 #include "../src/panel.h"
 #include "../src/pocket_ui.h"
@@ -35,6 +36,8 @@ namespace sensing { bool active() { return false; } }
 namespace mini { bool active=false; }
 static bool waveEnabled() { return false; }
 #include "../src/work_runtime.h"
+#include "panel_mock/voice.h"
+#include "../src/voice_ui.h"
 
 static void step(bool enter=false,bool del=false) {
     auto &keys=M5Cardputer.Keyboard.value;
@@ -305,8 +308,10 @@ static void checkPocket() {
     assert(inbox::prefs.begin());
 }
 
+#include "voice_ui_cases.h"
 int main() {
     checkPocket();
+    checkSpoken();
     memset(flash,0xff,sizeof flash);
     restore();
     checkVoice();

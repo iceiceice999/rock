@@ -1,4 +1,5 @@
 ## 2026-12-27
+- Cardputer ADV の U にオフラインの声の合図を追加。日本語の自由な依頼と文章処理の受け口は費用なしの模擬試験まで。配備・端末の鍵発行なし（`noah-lite`、作業票 301、PR 番号待ち）。
 - Cardputer ADV で確認操作・受信結果・Wi-Fi の 4 件を修正。Mac なしで自分用のルール型 Agent を作成・保存・実行できるようにした（`noah-lite`、作業票 301、PR #466。本人用アプリ更新後、実機は起動と G で作成画面まで確認。保存と実行は模擬試験で確認）。
 - Eveで工程別に担当モデルを指定し、本人が承認した配布物だけを取得・照合・保存する流れを設計。実装と実機確認は未着手（[設計書](docs/services/eve-device-download.md)・[作業票408](codex/tasks/408-eve-device-download.md)・[PR #467](https://github.com/iceiceice999/rock/pull/467)）。
 - Noah の同時受付と外部登録の復旧、Eve の型の再利用・本人の試運転・継続の検収を実装（[作業票407](codex/tasks/407-noah-eve-launch.md)、[PR #465](https://github.com/iceiceice999/rock/pull/465)。合成試験。一般提供と本番確認は未了）。

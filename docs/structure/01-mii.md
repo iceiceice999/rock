@@ -2,6 +2,8 @@
 
 [30章　Cardputer ADVとMacの設計](../mii/design/30-cardputer.md)にEveの音声操作、Noahの登録確認、判断履歴、起動後のWi-Fi受信と実機試験の範囲を記す。
 
+**2026-12-27 手持ち端末の日本語音声**　[声から作る手順](../mii/design/30-cardputer.md#voice-agent) は、本体の短い合図の照合と、Wi-Fi を使う自由な発話の認識を本人が選ぶ。外に送る前と、利用する指示文を保存・実行する前にそれぞれ確かめる。音声そのものは保存しない。今回は外部の推論サービスの配備と利用を行わない。
+
 **2026-12-27 手持ち端末**　[本体で作る Agent](../mii/design/30-cardputer.md#pocket-agent) は、所有者が条件と動作を指定し、確認してから保存する。作成と実行は別の操作とし、通信・公開・アカウントの権限は与えない。
 
 **2026-12-12 内部設計の改訂:** [29章](../mii/design/29-internal-architecture.md)に、TowerのセンサーとMCU、固定Hubと可搬Core、共通RockstarOS上のEve・Noah、独立停止を含む実機の受入順を記載。MacとESP32-S3のUSBエコーは108往復を実測。ESP32-S3の内蔵温度入力からEve・Noahの同じJob保存・再開・取消までをMac上で実測。Tower本体のセンサー統合、4台同期、部屋全体の表示は後続の実機試験。

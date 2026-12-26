@@ -17,14 +17,22 @@ struct InboxStore {
     // One waiting request shares the sector (NoteDisk below). It is carried as bytes through every
     // settings write, even when damaged, so that damage is never turned into an empty place.
     static constexpr size_t noteAt=256, noteSize=256;
-    // The device owns the format and integrity checks of this opaque block.
-    // Old sectors have erased bytes here. Never treat a damaged block as empty.
+    // Local and voice Agents own their formats and integrity checks. Preserve
+    // each block as-is, including unknown data. Older sectors have erased tails.
     static constexpr size_t localAt=512, localSize=1024;
-    static_assert(sizeof(Data)<=noteAt && noteAt+noteSize<=localAt && localAt+localSize<=sector,
+    static constexpr size_t voiceAt=1536, voiceSize=2560;
+    static_assert(sizeof(Data)<=noteAt && noteAt+noteSize<=localAt &&
+                  localAt+localSize<=voiceAt && voiceAt+voiceSize<=sector,
                   "Inbox records overlap or exceed the sector");
     uint8_t note[noteSize];
     uint8_t local[localSize];
-    InboxStore() { memset(note,0xff,noteSize); memset(local,0xff,localSize); }
+    uint8_t voice[voiceSize];
+    InboxStore() { resetBlocks(); }
+    void resetBlocks() {
+        memset(note,0xff,noteSize);
+        memset(local,0xff,localSize);
+        memset(voice,0xff,voiceSize);
+    }
     static bool erased(const uint8_t *n,size_t size) {
         for(size_t i=0;i<size;i++) if(n[i]!=0xff) return false;
         return true;
@@ -33,11 +41,11 @@ struct InboxStore {
     static uint32_t checksum(const Data &d) {
         return esp_rom_crc32_le(0,reinterpret_cast<const uint8_t*>(&d),offsetof(Data,crc));
     }
-    // Inspect in place: keep the second 1 KiB copy off the task stack.
+    // Compare directly in mapped flash, without a sector-sized copy on the task stack.
     template<class Check> bool inspect(unsigned slot,Check check) {
         const void* bytes=nullptr;
         spi_flash_mmap_handle_t handle;
-        if(esp_partition_mmap(part,slot*sector,localAt+localSize,SPI_FLASH_MMAP_DATA,&bytes,&handle)!=ESP_OK) return false;
+        if(esp_partition_mmap(part,slot*sector,sector,SPI_FLASH_MMAP_DATA,&bytes,&handle)!=ESP_OK) return false;
         const bool ok=check(static_cast<const uint8_t*>(bytes));
         spi_flash_munmap(handle);
         return ok;
@@ -46,8 +54,7 @@ struct InboxStore {
         part=esp_partition_find_first(ESP_PARTITION_TYPE_DATA,static_cast<esp_partition_subtype_t>(0x43),"mii_cloud");
         if(!part || part->address!=0x41e000 || part->size!=sector*2) { part=nullptr; return false; }
         current=Data{};
-        memset(note,0xff,noteSize);
-        memset(local,0xff,localSize);
+        resetBlocks();
         bool empty=true;
         for(unsigned slot=0;slot<2;slot++){
             if(!inspect(slot,[&](const uint8_t *bytes){
@@ -60,28 +67,33 @@ struct InboxStore {
                 current=d;
                 memcpy(note,bytes+noteAt,noteSize);
                 memcpy(local,bytes+localAt,localSize);
+                memcpy(voice,bytes+voiceAt,voiceSize);
                 return true;
             })) { part=nullptr; return false; }
         }
         if(!empty && !current.seq) { part=nullptr; return false; }
         return true;
     }
-    bool save(Data d){ return save(d,note,local); }
-    bool save(Data d,const uint8_t *next){ return save(d,next,local); }
-    bool saveLocal(const uint8_t *next){ return save(current,note,next); }
-    bool save(Data d,const uint8_t *next,const uint8_t *agents){
-        if(!part || !next || !agents || current.seq==UINT32_MAX) return false;
+    bool save(Data d){ return save(d,note,local,voice); }
+    bool save(Data d,const uint8_t *next){ return save(d,next,local,voice); }
+    bool save(Data d,const uint8_t *next,const uint8_t *agents){ return save(d,next,agents,voice); }
+    bool saveLocal(const uint8_t *next){ return save(current,note,next,voice); }
+    bool saveVoice(const uint8_t *next){ return save(current,note,local,next); }
+    bool save(Data d,const uint8_t *next,const uint8_t *agents,const uint8_t *voices){
+        if(!part || !next || !agents || !voices || current.seq==UINT32_MAX) return false;
         d.magic=magic;
         d.seq=current.seq+1;
         d.crc=checksum(d);
         const unsigned slot=d.seq&1;
-        // Verify both blocks before committing the settings record. A short write
+        // Verify all blocks before committing the settings record. A short write
         // must never make an incomplete sector newer than the last good one.
         if(esp_partition_erase_range(part,slot*sector,sector)!=ESP_OK ||
            (!blankNote(next) && esp_partition_write(part,slot*sector+noteAt,next,noteSize)!=ESP_OK) ||
            (!erased(agents,localSize) && esp_partition_write(part,slot*sector+localAt,agents,localSize)!=ESP_OK) ||
+           (!erased(voices,voiceSize) && esp_partition_write(part,slot*sector+voiceAt,voices,voiceSize)!=ESP_OK) ||
            !inspect(slot,[&](const uint8_t *bytes){
-               return !memcmp(bytes+noteAt,next,noteSize) && !memcmp(bytes+localAt,agents,localSize);
+               return !memcmp(bytes+noteAt,next,noteSize) && !memcmp(bytes+localAt,agents,localSize) &&
+                      !memcmp(bytes+voiceAt,voices,voiceSize);
            })) return false;
         // If the final write may have reached flash, never reuse the cached older sequence.
         if(esp_partition_write(part,slot*sector,&d,sizeof d)!=ESP_OK ||
@@ -92,6 +104,7 @@ struct InboxStore {
         current=d;
         if(note!=next) memcpy(note,next,noteSize);
         if(local!=agents) memcpy(local,agents,localSize);
+        if(voice!=voices) memcpy(voice,voices,voiceSize);
         return true;
     }
     bool clear(){

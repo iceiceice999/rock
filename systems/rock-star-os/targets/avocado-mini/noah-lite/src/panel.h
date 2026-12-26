@@ -8,7 +8,7 @@
 #include "frame.h"
 
 namespace panel {
-enum Mode { HOME, RECORD, DECODE, CHECK, BUILD, SAVED, ERROR, TRANSFER, IMAGE, APPROVE, HAND, ENTRY, POCKET };
+enum Mode { HOME, RECORD, DECODE, CHECK, BUILD, SAVED, ERROR, TRANSFER, IMAGE, APPROVE, HAND, ENTRY, POCKET, VOICE };
 static LocalFocus &local=storage.team.live.timer;
 static bool wasC;
 static bool localTone;
@@ -189,7 +189,7 @@ static void paint() {
         }
         if (mode==HOME && !notice && !armedKey && motionLabel()[0]) bottom=motionLabel();
         if(mode==HOME && !desk::visible() && !motionLabel()[0] && !notice && !armedKey &&
-           !hold.down && !local.test && !local.active && !inbox::busy) bottom=linked()?"R 仕事   G 係   Enter Eve":"G 係  Enter 5秒で作成";
+           !hold.down && !local.test && !local.active && !inbox::busy) bottom=linked()?"G 係   U 声   Enter Eve":"G 係  U 声   Enter 5秒";
         label(9, 111, bottom);
         dirty = false;
         previous = state;
@@ -269,7 +269,7 @@ static bool receive(char *line) {
     if (!strcmp(cmd, "PING")) {
         ping = millis();
         Serial.printf("EVE READY %d %d %d %d %d\n", int(M5.getBoard()), lcd.width(), lcd.height(), int(mode), mic.isEnabled());
-    } else if (mode==HAND || mode==ENTRY || mode==POCKET) { Serial.println("EVE BUSY");
+    } else if (mode==HAND || mode==ENTRY || mode==POCKET || mode==VOICE) { Serial.println("EVE BUSY");
     } else if (!strcmp(cmd,"LOCALTEST") && mode==HOME && !local.active && !inbox::busy) {
         local.start(millis(),true);
         dirty=true;
@@ -445,15 +445,19 @@ static void tick() {
     }
     if (local.test && !local.active) local=LocalFocus{};
     if (mode==HOME && before!=(local.left+999)/1000) dirty=true;
+    static bool wasU;
+    bool u=M5Cardputer.Keyboard.isKeyPressed('u');
+    bool openVoice=u && !wasU && M5Cardputer.Keyboard.isPressed()==1;
+    wasU=u;
     static bool wasG;
     bool g=M5Cardputer.Keyboard.isKeyPressed('g');
     bool openLocal=g && !wasG && M5Cardputer.Keyboard.isPressed()==1;
     wasG=g;
     // Let the existing timer continue while editing, but never reuse editor keys on HOME.
-    if (mode==POCKET) {
+    if (mode==POCKET || mode==VOICE) {
         hold.update(false,now);
         taps.update(down,false,now);
-        pocket::tick();
+        if(mode==VOICE) spoken::tick(); else pocket::tick();
         return;
     }
     if (mode == APPROVE) {
@@ -481,6 +485,7 @@ static void tick() {
     bool fire = hold.update(down && !muteHold, millis());
     // Five presses take the same way in as the long press. Counted on the home screen only.
     fire = taps.update(down, mode == HOME && !muteHold && !keys.del, millis()) || fire;
+    if (mode==HOME && !local.test && openVoice) { spoken::open(); return; }
     if (mode==HOME && !local.test && openLocal) { pocket::open(); return; }
     if (mode == IMAGE && (press || keys.del)) change(HOME);
     else if (mode == TRANSFER && millis()-started > 5000) change(ERROR, "受信時間切れ");

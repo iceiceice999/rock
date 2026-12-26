@@ -40,9 +40,16 @@ struct {
         void waitDisplay() {}
     } Display;
     struct {
-        bool begin() { return false; }
-        void end() {}
-        bool record(int16_t*,int,int) { return false; }
+        bool on=false,canRecord=false;
+        int calls=0;
+        void (*generate)(int16_t*,int)=nullptr;
+        bool begin() { calls=0; on=canRecord; return on; }
+        void end() { on=false; }
+        bool record(int16_t *data,int n,int frequency) {
+            if(!on || n!=800 || frequency!=16000 || !generate) return false;
+            generate(data,calls++);
+            return true;
+        }
         bool isRecording() { return false; }
         bool isEnabled() { return false; }
     } Mic;
