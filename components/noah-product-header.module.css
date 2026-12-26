@@ -2,24 +2,24 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: clamp(1rem, 3vw, 1.875rem);
-  padding-block: .5rem 1.4rem;
+  gap: clamp(1rem, 3vw, 2rem);
+  padding-block: .5rem 1.5rem;
 }
 .mark { --noah-app-icon-size: clamp(5rem, 23vw, 8rem); }
 .identity { min-width: 0; }
 .header .identity h1 {
   margin: 0;
   color: var(--noah-theme-text, #1d1d1f);
-  font-size: clamp(1.5rem, 3.4vw, 2.35rem);
-  font-weight: 740;
+  font-size: clamp(1.375rem, 3.4vw, 2.5rem);
+  font-weight: 700;
   line-height: 1.16;
   letter-spacing: -.035em;
   overflow-wrap: anywhere;
 }
 .header .identity p {
-  margin: .36rem 0 0;
+  margin: .5rem 0 0;
   color: var(--noah-theme-muted, #68686f);
-  font-size: .94rem;
+  font-size: .9375rem;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
@@ -28,12 +28,12 @@
   align-items: center;
   justify-content: center;
   min-height: 44px;
-  margin-top: .36rem;
-  padding-inline: .95rem;
-  border-radius: 2rem;
+  margin-top: .5rem;
+  padding-inline: 1rem;
+  border-radius: 1.25rem;
   background: var(--noah-theme-raised, #fff0e4);
   color: var(--noah-theme-link, #924008);
-  font-size: .88rem;
+  font-size: .9375rem;
   font-weight: 700;
   text-decoration: none;
 }

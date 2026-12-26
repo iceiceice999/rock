@@ -9,6 +9,8 @@
 }
 .sky :global(.rock-main) { padding: 0; color: var(--sky-text); background: var(--sky-bg); }
 .sky :global(.rock-main-column) { min-width: 0; background: var(--sky-bg); }
+/* 外の枠の決まり（.rock-workspace の中の白い列）より強くする。前は、暗い表示の時に、下の帯だけ白く残っていた。 */
+.sky:global([data-noah-embedded].rock-workspace) :global(.rock-main-column) { background: var(--sky-bg); }
 /* Legacy feature pages pair light text with a dark surface. Keep that pair
    inside Noah; the shared OS frame otherwise overrides only the background.
    The Tool feed has its own light palette and remains on that surface. */
@@ -24,7 +26,15 @@
   /* 外枠の地も同じ黒にする（紺色がかった黒が、PC の幅で左右の帯に見えていた）。 */
   background: var(--sky-bg);
 }
+/* 明るい表示の時も、Noah と同じ色の組にする。前は暗い組のまま残り、白い地に薄い字が出ていた（2026-12-27）。 */
+:global([data-theme="light"]) .sky:global([data-noah-embedded].rock-workspace) {
+  --sky-bg: #fff; --sky-panel: #fff; --sky-line: #e8e5ee; --sky-text: #202024; --sky-muted: #62626a; --sky-accent: #a14206;
+  color-scheme: light;
+  background: var(--sky-bg);
+}
+:global([data-theme="light"]) .sky:global([data-noah-embedded].rock-workspace) :global(.rock-main:not(.sky-main-feed)) { color-scheme: light; }
 .sky :global(.rock-topbar) { padding-inline: max(24px, calc((100% - 1160px) / 2)); border-color: var(--sky-line); background: var(--sky-bg); }
 .sky :global(.rock-bottom-note) { border-color: var(--sky-line); background: var(--sky-bg); }
+.sky:global([data-noah-embedded].rock-workspace) :global(.rock-bottom-note):global(.rock-bottom-note), .sky:global([data-noah-embedded].rock-workspace) :global(.rock-bottom-note) a { color: var(--sky-muted); }
 .sky :is(button, a, input, textarea, select, summary):focus-visible { outline: 2px solid var(--sky-accent); outline-offset: 3px; }
 @media (max-width: 640px) { .sky :global(.rock-topbar) { padding-inline: 16px; } }

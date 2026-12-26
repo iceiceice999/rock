@@ -802,7 +802,7 @@
 }
 .studio-card-title p {
   margin-top: 4px;
-  color: #748078;
+  color: var(--sky-muted, #748078);
   font-size: 11px;
   line-height: 1.6;
 }
@@ -847,7 +847,7 @@
   outline-offset: 2px;
 }
 .studio-intake small {
-  color: #78817b;
+  color: var(--sky-muted, #78817b);
   font-weight: 400;
 }
 .studio-two-column {
@@ -862,7 +862,7 @@
   border: 1px dashed #ccd4cd;
   border-radius: 9px;
   background: #fafcfa;
-  color: #7a847c;
+  color: var(--sky-muted, #7a847c);
   font-size: 12px;
   text-align: center;
 }
@@ -1030,7 +1030,7 @@
   opacity: 0.55;
 }
 .studio-token-list small {
-  color: #78827a;
+  color: var(--sky-muted, #78827a);
   font-size: 10px;
 }
 .studio-usage-table-wrap {
@@ -1058,7 +1058,7 @@
 }
 .studio-usage-table-wrap td small {
   margin-top: 3px;
-  color: #78827a;
+  color: var(--sky-muted, #78827a);
   font-size: 9px;
 }
 .studio-usage-empty {
@@ -1187,7 +1187,7 @@
 }
 .studio-chat-kicker {
   margin: 1px 0 12px;
-  color: #6a7b6d;
+  color: var(--sky-muted, #6a7b6d);
   font-size: 11px;
   font-weight: 750;
   letter-spacing: 1.5px;
@@ -1214,12 +1214,12 @@
   margin-left: auto;
   padding: 17px 19px;
   border-radius: 15px 15px 4px 15px;
-  background: #202a22;
-  color: #f6f9f6;
+  background: var(--sky-panel, #202a22);
+  color: var(--sky-text, #f6f9f6);
 }
 .studio-message-label {
   margin-bottom: 10px;
-  color: #aeb9b0;
+  color: var(--sky-muted, #aeb9b0);
   font-size: 10px;
   font-weight: 750;
   letter-spacing: 1.2px;
@@ -1244,7 +1244,7 @@
   font-size: 13px;
 }
 .studio-upload-card span {
-  color: #afbbb1;
+  color: var(--sky-muted, #afbbb1);
   font-size: 11px;
 }
 .studio-message-sky {
@@ -1367,7 +1367,7 @@
   background: #fbfcfb;
 }
 .studio-generated-grid small {
-  color: #7b857d;
+  color: var(--sky-muted, #7b857d);
   font-size: 10px;
 }
 .studio-generated-grid strong {
@@ -1397,8 +1397,8 @@
   max-height: 360px;
   margin-bottom: 14px;
   border-radius: 9px;
-  background: #172019;
-  color: #dfe9e1;
+  background: var(--sky-panel, #172019);
+  color: var(--sky-text, #dfe9e1);
 }
 .studio-code-block pre {
   padding: 20px;
@@ -1416,10 +1416,10 @@
   gap: 5px;
   margin: 9px 9px 0 0;
   padding: 6px 8px;
-  border: 1px solid #465249;
+  border: 1px solid var(--sky-line, #465249);
   border-radius: 6px;
-  background: #263129;
-  color: #e5ede6;
+  background: var(--sky-panel, #263129);
+  color: var(--sky-text, #e5ede6);
   font: inherit;
   font-size: 10px;
   cursor: pointer;
@@ -1456,7 +1456,7 @@
     monospace;
 }
 .studio-composer textarea::placeholder {
-  color: #909a92;
+  color: var(--sky-muted, #909a92);
 }
 .studio-composer-actions,
 .studio-composer-actions > div,
@@ -1490,7 +1490,7 @@
   cursor: pointer;
 }
 .studio-composer-actions span {
-  color: #8a948c;
+  color: var(--sky-muted, #8a948c);
   font-size: 10px;
 }
 .studio-send {
@@ -1501,12 +1501,12 @@
   border: 0;
   border-radius: 9px;
   background: #526d39;
-  color: #fff;
+  color: var(--sky-text, #fff);
   cursor: pointer;
 }
 .studio-send:disabled {
   background: #d7ded7;
-  color: #909a92;
+  color: var(--sky-muted, #909a92);
   cursor: default;
 }
 .studio-attachment {
@@ -1527,7 +1527,7 @@
   white-space: nowrap;
 }
 .studio-attachment small {
-  color: #748075;
+  color: var(--sky-muted, #748075);
 }
 .studio-attachment button {
   border: 0;
@@ -1543,7 +1543,7 @@
 }
 .studio-chat-footnote {
   margin-top: 12px;
-  color: #808b82;
+  color: var(--sky-muted, #808b82);
   font-size: 11px;
   text-align: center;
 }
@@ -1591,16 +1591,14 @@
 }
 /* RockstarOS / Studio — shared dark launch system */
 .studio-chat-shell {
-  --studio-ink: #f7f7f2;
-  --studio-muted: #92958d;
-  --studio-line: #ffffff20;
-  --studio-green: #bedce6;
+  --studio-ink: var(--sky-text, #f7f7f2);
+  --studio-muted: var(--sky-muted, #92958d);
+  --studio-line: var(--sky-line, #ffffff20);
+  --studio-green: var(--noah-theme-link, #bedce6);
   width: 100%;
   min-height: 100dvh;
   padding: 0 0 28px;
-  background:
-    radial-gradient(circle at 82% 12%, #293213 0, #12150d 14%, transparent 34%),
-    #080908;
+  background: var(--sky-bg, #080908);
   color: var(--studio-ink);
 }
 .studio-chat-header {
@@ -1633,7 +1631,7 @@
   letter-spacing: 0.12em;
 }
 .studio-product-name {
-  color: #72766d;
+  color: var(--sky-muted, #72766d);
   font-size: 0.72rem;
 }
 .studio-chat-nav {
@@ -1644,7 +1642,7 @@
   font-size: 0.7rem;
 }
 .studio-chat-nav > a {
-  color: #c4c6bf;
+  color: var(--sky-muted, #c4c6bf);
 }
 .studio-chat-private {
   color: var(--studio-muted);
@@ -1698,7 +1696,7 @@
 .studio-chat-intro h1 + p {
   max-width: 620px;
   margin-top: 28px;
-  color: #b8bab3;
+  color: var(--sky-muted, #b8bab3);
   font-size: 1rem;
   line-height: 1.8;
 }
@@ -1708,7 +1706,7 @@
 .studio-message-user {
   border: 1px solid #ffffff20;
   border-radius: 16px 16px 4px 16px;
-  background: #1a1d17;
+  background: var(--sky-panel, #1a1d17);
   color: var(--studio-ink);
 }
 .studio-message-label {
@@ -1734,22 +1732,22 @@
 }
 .studio-state-package_ready {
   background: #f6cf5b1a;
-  color: #f6cf5b;
+  color: var(--sky-muted, #f6cf5b);
 }
 .studio-reset {
   border-color: var(--studio-line);
-  background: #151714;
-  color: #c4c7bf;
+  background: var(--sky-bg, #151714);
+  color: var(--sky-muted, #c4c7bf);
 }
 .studio-result-note {
   border-left-color: var(--studio-green);
   background: #bedce60b;
-  color: #c5c9bf;
+  color: var(--sky-muted, #c5c9bf);
 }
 .studio-findings span {
   border-color: var(--studio-line);
-  background: #121411;
-  color: #b8bcb3;
+  background: var(--sky-bg, #121411);
+  color: var(--sky-muted, #b8bcb3);
 }
 .studio-findings svg {
   color: var(--studio-green);
@@ -1759,36 +1757,36 @@
   background: var(--studio-line);
 }
 .studio-generated-grid div {
-  background: #121411;
+  background: var(--sky-bg, #121411);
 }
 .studio-generated-grid small {
   color: var(--studio-muted);
 }
 .studio-generated-grid strong {
-  color: #e6e8e1;
+  color: var(--sky-text, #e6e8e1);
 }
 .studio-details {
   border-bottom-color: var(--studio-line);
 }
 .studio-details summary {
-  color: #c0c3bb;
+  color: var(--sky-muted, #c0c3bb);
 }
 .studio-code-block {
   border: 1px solid #ffffff18;
-  background: #070807;
-  color: #dfe7d5;
+  background: var(--sky-bg, #070807);
+  color: var(--sky-text, #dfe7d5);
 }
 .studio-code-block button {
   border-color: #ffffff24;
-  background: #181b16;
-  color: #e6e9df;
+  background: var(--sky-panel, #181b16);
+  color: var(--sky-text, #e6e9df);
 }
 .studio-composer {
   margin: 0 clamp(18px, 7vw, 76px) 26px;
   padding: 18px 18px 12px;
   border-color: #ffffff2b;
   border-radius: 18px;
-  background: #151714;
+  background: var(--sky-bg, #151714);
   box-shadow: 0 18px 50px #00000055;
 }
 .studio-composer:focus-within {
@@ -1803,15 +1801,15 @@
   font-size: 0.9rem;
 }
 .studio-composer textarea::placeholder {
-  color: #757970;
+  color: var(--sky-muted, #757970);
 }
 .studio-composer-actions button:not(.studio-send) {
   min-height: 38px;
   padding: 0 13px;
   border: 1px solid var(--studio-line);
   border-radius: 999px;
-  background: #20231e;
-  color: #c8cbc3;
+  background: var(--sky-panel, #20231e);
+  color: var(--sky-muted, #c8cbc3);
   font-size: 0.75rem;
 }
 .studio-composer-actions span {
@@ -1825,20 +1823,20 @@
   color: #090b06;
 }
 .studio-send:disabled {
-  background: #2b2e28;
+  background: var(--sky-panel, #2b2e28);
   color: #6f736b;
 }
 .studio-attachment {
   border-color: #bedce630;
   background: #bedce60d;
-  color: #d9ddd2;
+  color: var(--sky-text, #d9ddd2);
 }
 .studio-attachment small,
 .studio-attachment button {
   color: var(--studio-muted);
 }
 .studio-chat-error {
-  color: #ff8e7f;
+  color: var(--sky-muted, #ff8e7f);
 }
 .studio-chat-footnote {
   margin: 15px auto 0;
@@ -1954,7 +1952,7 @@
 .studio-install-row > div > span,
 .studio-primary-code-head > div > span,
 .studio-setup-number {
-  color: #76905c;
+  color: var(--sky-muted, #76905c);
   font:
     700 11px/1 ui-monospace,
     SFMono-Regular,
@@ -2009,8 +2007,8 @@
   white-space: nowrap;
 }
 .studio-primary-code {
-  background: #151d17;
-  color: #dce7dd;
+  background: var(--sky-panel, #151d17);
+  color: var(--sky-text, #dce7dd);
 }
 .studio-primary-code-head {
   display: flex;
@@ -2018,27 +2016,27 @@
   justify-content: space-between;
   gap: 16px;
   padding: 18px clamp(20px, 4vw, 38px);
-  border-bottom: 1px solid #344037;
+  border-bottom: 1px solid var(--sky-line, #344037);
 }
 .studio-primary-code-head > div > span {
-  color: #b8d09f;
+  color: var(--sky-muted, #b8d09f);
 }
 .studio-primary-code-head strong {
-  color: #f2f7f3;
+  color: var(--sky-text, #f2f7f3);
 }
 .studio-primary-code-head small {
-  color: #9aa89d;
+  color: var(--sky-muted, #9aa89d);
 }
 .studio-primary-code-head > button {
-  border-color: #47534a;
-  background: #263128;
-  color: #eff5ef;
+  border-color: var(--sky-line, #47534a);
+  background: var(--sky-panel, #263128);
+  color: var(--sky-text, #eff5ef);
 }
 .studio-primary-code pre {
   max-height: 620px;
   overflow: auto;
   padding: 28px clamp(20px, 4vw, 38px) 36px;
-  color: #cfe0d1;
+  color: var(--sky-text, #cfe0d1);
   font:
     12px/1.75 ui-monospace,
     SFMono-Regular,
@@ -2095,7 +2093,7 @@
   border: 0;
   border-radius: 9px;
   background: #526d39;
-  color: #fff;
+  color: var(--sky-text, #fff);
   font:
     650 13px/1 system-ui,
     sans-serif;
@@ -2148,7 +2146,7 @@
   font-size: 13px;
 }
 .studio-setup-card li svg {
-  color: #638148;
+  color: var(--sky-muted, #638148);
 }
 .studio-safety-note {
   display: flex;
@@ -11210,29 +11208,23 @@
 
 /* Studio keeps the same OS chrome while the code remains the primary surface. */
 .studio-chat-shell.studio-code-first {
-  --studio-ink: #f5f7f0;
-  --studio-muted: #9aa196;
-  --studio-line: #2b3028;
-  --studio-green: #bedce6;
+  --studio-ink: var(--sky-text, #f7f7f2);
+  --studio-muted: var(--sky-muted, #9aa196);
+  --studio-line: var(--sky-line, #2b3028);
+  --studio-green: var(--noah-theme-link, #bedce6);
   width: 100%;
   padding-bottom: 44px;
   color: var(--studio-ink);
-  background:
-    radial-gradient(
-      circle at 82% 8%,
-      rgba(190, 220, 230, 0.12),
-      transparent 25%
-    ),
-    #080a08;
+  background: var(--sky-bg, #080a08);
 }
 .studio-code-first .studio-chat-header {
   width: min(100% - 48px, 1420px);
   border-bottom-color: var(--studio-line);
 }
 .studio-code-first .studio-chat-brand > a {
-  border-color: #343a31;
-  color: #f4f6ef;
-  background: #141713;
+  border-color: var(--sky-line, #343a31);
+  color: var(--sky-text, #f4f6ef);
+  background: var(--sky-bg, #141713);
 }
 .studio-code-first .studio-chat-logo {
   border-radius: 50%;
@@ -11240,11 +11232,11 @@
   background: var(--studio-green);
 }
 .studio-code-first .studio-chat-brand strong {
-  color: #f7f8f3;
+  color: var(--sky-text, #f7f8f3);
 }
 .studio-code-first .studio-chat-brand span,
 .studio-code-first .studio-chat-private {
-  color: #969e92;
+  color: var(--sky-muted, #969e92);
 }
 .studio-code-first .studio-wordmark span {
   color: var(--studio-green);
@@ -11259,19 +11251,15 @@
 .studio-code-first .studio-code-main,
 .studio-code-first .studio-setup-card {
   border-color: var(--studio-line);
-  background: #101310;
+  background: var(--sky-bg, #101310);
   box-shadow: none;
 }
 .studio-code-first .studio-code-intro {
   border-bottom-color: var(--studio-line);
-  background: linear-gradient(
-    145deg,
-    rgba(190, 220, 230, 0.075),
-    transparent 48%
-  );
+  background: none;
 }
 .studio-code-first .studio-code-intro h1 {
-  color: #f7f8f3;
+  color: var(--sky-text, #f7f8f3);
 }
 .studio-code-first .studio-code-intro h1 + p,
 .studio-code-first .studio-install-row small,
@@ -11289,26 +11277,26 @@
 }
 .studio-code-first .studio-install-row > code,
 .studio-code-first .studio-token-result > code {
-  color: #dce5d5;
-  background: #090b09;
-  border: 1px solid #2c3229;
+  color: var(--sky-text, #dce5d5);
+  background: var(--sky-bg, #090b09);
+  border: 1px solid var(--sky-line, #2c3229);
 }
 .studio-code-first .studio-install-row > button,
 .studio-code-first .studio-primary-code-head > button,
 .studio-code-first .studio-token-result > button {
   min-height: 42px;
-  border-color: #3a4037;
-  color: #eff3e9;
-  background: #181c16;
+  border-color: var(--sky-line, #3a4037);
+  color: var(--sky-text, #eff3e9);
+  background: var(--sky-panel, #181c16);
 }
 .studio-code-first .studio-primary-code {
-  background: #070907;
+  background: var(--sky-bg, #070907);
 }
 .studio-code-first .studio-primary-code-head {
-  border-bottom-color: #2c3229;
+  border-bottom-color: var(--sky-line, #2c3229);
 }
 .studio-code-first .studio-primary-code pre {
-  color: #d7e3d0;
+  color: var(--sky-text, #d7e3d0);
 }
 .studio-code-first .studio-setup-icon,
 .studio-code-first .studio-key-button,
@@ -11317,18 +11305,18 @@
   background: var(--studio-green);
 }
 .studio-code-first .studio-setup-card h2 {
-  color: #f5f7f0;
+  color: var(--sky-text, #f5f7f0);
 }
 .studio-code-first .studio-setup-card li {
-  color: #c2c9bd;
+  color: var(--sky-muted, #c2c9bd);
 }
 .studio-code-first .studio-setup-card li svg {
   color: var(--studio-green);
 }
 .studio-code-first .studio-safety-note {
-  border-color: #4a4225;
-  color: #e7dcae;
-  background: #17150d;
+  border-color: var(--sky-line, #4a4225);
+  color: var(--sky-text, #e7dcae);
+  background: var(--sky-bg, #17150d);
 }
 
 @media (max-width: 767px) {
@@ -12816,6 +12804,7 @@
 }
 
 .sky-activation-heading h2 {
+  color: var(--card-foreground);
   margin: 0;
   font-size: 15px;
 }
@@ -13697,40 +13686,38 @@
 
 /* Studio inherits the OS shell without competing with content and status colors. */
 .studio-chat-shell.studio-code-first {
-  --studio-green: #bedce6;
-  background:
-    radial-gradient(circle at 82% 8%, #bedce61c, transparent 25%), #090b10;
+  background: var(--sky-bg, #090b10);
 }
 .studio-code-first .studio-chat-logo {
   color: #17232b;
   background: #dce7eb;
 }
 .studio-code-first .studio-chat-brand > a {
-  border-color: #3a444d;
-  background: #1b2229;
+  border-color: var(--sky-line, #3a444d);
+  background: var(--sky-panel, #1b2229);
 }
 .studio-code-first .studio-code-main,
 .studio-code-first .studio-setup-card {
-  border-color: #303942;
-  background: #12171b;
+  border-color: var(--sky-line, #303942);
+  background: var(--sky-bg, #12171b);
 }
 .studio-code-first .studio-code-intro {
-  border-bottom-color: #303942;
-  background: linear-gradient(145deg, #bedce611, transparent 48%);
+  border-bottom-color: var(--sky-line, #303942);
+  background: none;
 }
 .studio-code-first .studio-install-row > code,
 .studio-code-first .studio-token-result > code,
 .studio-code-first .studio-primary-code {
-  border-color: #303942;
-  color: #dce8ec;
-  background: #0b0f13;
+  border-color: var(--sky-line, #303942);
+  color: var(--sky-text, #dce8ec);
+  background: var(--sky-bg, #0b0f13);
 }
 .studio-code-first .studio-install-row > button,
 .studio-code-first .studio-primary-code-head > button,
 .studio-code-first .studio-token-result > button {
-  border-color: #3b4952;
-  color: #e8f0f3;
-  background: #1a2228;
+  border-color: var(--sky-line, #3b4952);
+  color: var(--sky-text, #e8f0f3);
+  background: var(--sky-panel, #1a2228);
 }
 .studio-code-first .studio-setup-icon,
 .studio-code-first .studio-key-button,
@@ -14722,6 +14709,7 @@
 }
 
 .sky-activation-heading h2 {
+  color: var(--card-foreground);
   margin: 0;
   font-size: 15px;
 }

@@ -1,10 +1,10 @@
 /* 指す部品のすぐ下（入らなければ、すぐ上）に置く、小さな案内。高さは noah-home-guide.tsx が決める。後ろのホームは、そのまま押せる（おおいを敷かない）。色と枠は、使い方のカード（noah-howto-card.module.css）と同じ変数。 */
-.guide { position: fixed; z-index: 45; inset-inline: 0; top: 72px; box-sizing: border-box; display: grid; gap: 6px; width: min(420px, calc(100% - 24px)); max-height: 40dvh; overflow-y: auto; margin-inline: auto; padding: 10px 12px; border: 1px solid var(--noah-theme-line, #e2dfe7); border-radius: 16px; background: var(--noah-theme-panel, #f8f6fb); color: var(--noah-theme-text, #29262e); box-shadow: 0 8px 24px #0003; overflow-wrap: anywhere; }
+.guide { position: fixed; z-index: 45; inset-inline: 0; top: 72px; box-sizing: border-box; display: grid; gap: 8px; width: min(420px, calc(100% - 24px)); max-height: 40dvh; overflow-y: auto; margin-inline: auto; padding: 12px 12px; border: 1px solid var(--noah-theme-line, #e2dfe7); border-radius: 20px; background: var(--noah-theme-panel, #f8f6fb); color: var(--noah-theme-text, #29262e); box-shadow: 0 8px 24px #0003; overflow-wrap: anywhere; }
 .guide:focus { outline: none; }
-.guide output { display: grid; gap: 4px; font-size: 14px; line-height: 1.5; }
+.guide output { display: grid; gap: 4px; font-size: 15px; line-height: 1.5; }
 .guide strong { font-size: 13px; font-variant-numeric: tabular-nums; }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.buttons button { min-width: 44px; min-height: 44px; padding: 0 14px; border: 1px solid var(--noah-theme-line, #e2dfe7); border-radius: 22px; background: transparent; color: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.buttons button { min-width: 44px; min-height: 44px; padding: 0 16px; border: 1px solid var(--noah-theme-line, #e2dfe7); border-radius: 20px; background: transparent; color: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
 .buttons .next { border-color: transparent; background: #a14206; color: #fff; }
 .buttons .close { display: inline-grid; place-items: center; margin-inline-start: auto; padding: 0; }
 .buttons button:focus-visible, .entry:focus-visible { outline: 2px solid var(--noah-action, #a14206); outline-offset: 2px; }

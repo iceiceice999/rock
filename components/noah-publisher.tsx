@@ -113,7 +113,7 @@ export default function NoahPublisher({ engineeringAgentId, embedded = false }: 
   const Container = engineeringAgentId || embedded ? 'section' : 'main';
   return <Container className={engineeringAgentId || embedded ? styles.formPage : `${styles.page} ${styles.formPage}`}>
     {!engineeringAgentId && !embedded && <><nav className={styles.nav}><Link href="/noah/explore"><NoahText text={"見つける"} /></Link><Link href="/noah/saved?tab=agents"><NoahText text={"自分のAgent"} /></Link><Link href="/noah/sell">販売管理</Link><Link href="/noah/usage?scope=publisher"><NoahText text={"利用状況"} /></Link><Link href="/noah/developers">継続改善を依頼</Link></nav>
-    <header className={styles.hero}><div><span className={styles.eyebrow}>PUBLISH YOUR AGENT</span><h1>Agentを公開する</h1><p>使い方・料金・接続方法を登録して審査へ提出します。本人用のコードは自動公開されません。</p></div></header></>}
+    <header className={styles.hero}><div><h1>Agentを公開する</h1><p>使い方・料金・接続方法を登録して審査へ提出します。本人用のコードは自動公開されません。</p></div></header></>}
     {error&&<p role="alert" className={styles.error}>{error} {!blocked&&<button onClick={()=>void load()}><NoahText text={"読み直す"} /></button>}</p>}
     {notice&&<output className={styles.notice}>{notice}</output>}
     {(!engineeringAgentId || selectedUpload) && <section aria-label="公開仕様の登録"><h2>1. 公開仕様を用意する</h2>

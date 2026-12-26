@@ -80,7 +80,6 @@ export default function SkyToolWorkspace({
         hideTopActions
       >
         <section className={styles.missing}>
-          <p className={styles.eyebrow}>TOOL NOT FOUND</p>
           <h1>このツールは見つかりません</h1>
           <Link className={styles.back} href="/sky/marketplace">
             <ArrowLeft size={16} /> ホームへ戻る
@@ -284,7 +283,6 @@ export default function SkyToolWorkspace({
         </div>
         {workspace && tool.id === 'rockstar-ip-studio' && (
           <section className={styles.openCard} aria-label="IPの音声・電話連携">
-            <p className={styles.eyebrow}>LIVEKIT AGENTS</p>
             <h2>キャラクターと話す</h2>
             <p>作ったIPとの音声会話や電話対応に使う接続先を登録できます。音声会話だけでも設定でき、電話回線は必要な場合に追加します。</p>
             <p>現在は設定の保存まで利用できます。IP Studio本体との音声・通話接続は準備中です。</p>

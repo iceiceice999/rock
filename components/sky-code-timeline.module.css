@@ -2,7 +2,7 @@
   margin: 0 0 24px;
   padding: 24px;
   border: 1px solid var(--border, var(--os-line, #dedee2));
-  border-radius: 18px;
+  border-radius: 20px;
   background: var(--os-panel, var(--background, #fff));
   color: var(--os-text, var(--foreground, #232329));
   min-width: 0;
@@ -16,11 +16,11 @@
 }
 .header h2,
 .header h3 {
-  margin: 6px 0;
+  margin: 8px 0;
   display: flex;
   align-items: center;
-  gap: 9px;
-  font-size: 20px;
+  gap: 8px;
+  font-size: 22px;
 }
 .header p {
   margin: 8px 0;
@@ -28,9 +28,9 @@
   font-size: 13px;
 }
 .eyebrow {
-  font-size: 10px;
-  font-weight: 650;
-  letter-spacing: 0.1em;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: normal;
   color: var(--os-muted, #777780);
 }
 .root button {
@@ -40,11 +40,11 @@
   border-radius: 8px;
   background: transparent;
   padding: 8px 12px;
-  font-size: 12px;
+  font-size: 13px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
 }
 .root button:disabled {
   opacity: 0.45;
@@ -59,25 +59,25 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
-  margin: 18px 0 8px;
+  gap: 12px;
+  margin: 16px 0 8px;
 }
 .toolbar span {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   align-items: center;
-  font-size: 12px;
+  font-size: 13px;
   margin-right: auto;
 }
 .hint {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--os-muted, #74747e);
   line-height: 1.7;
 }
 .editor,
 .detail {
-  margin: 18px 0;
-  padding: 20px;
+  margin: 16px 0;
+  padding: 16px;
   background: var(--os-panel, #fafafd);
   border: 1px solid var(--os-line, #dddde5);
   border-radius: 12px;
@@ -85,8 +85,8 @@
 }
 .root label {
   display: grid;
-  gap: 6px;
-  font-size: 12px;
+  gap: 8px;
+  font-size: 13px;
   margin: 12px 0;
 }
 .root input,
@@ -96,15 +96,15 @@
   min-width: 0;
   width: 100%;
   border: 1px solid var(--os-line, #d7d7df);
-  border-radius: 7px;
+  border-radius: 8px;
   background: var(--os-bg, white);
-  padding: 10px;
+  padding: 12px;
   color: var(--os-text, #202027);
   font: inherit;
 }
 .root textarea {
   font-family: ui-monospace, monospace;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.6;
   tab-size: 2;
   resize: vertical;
@@ -121,21 +121,21 @@
   gap: 12px;
 }
 .fileEditor {
-  margin: 14px 0;
+  margin: 16px 0;
 }
 .protection {
-  padding: 10px 16px;
+  padding: 12px 16px;
   background: var(--os-raised, #f0f0f6);
-  border-radius: 9px;
-  margin: 18px 0;
+  border-radius: 8px;
+  margin: 16px 0;
 }
 .protection p {
-  font-size: 12px;
+  font-size: 13px;
 }
 .root .check {
   display: flex;
   align-items: flex-start;
-  gap: 9px;
+  gap: 8px;
   line-height: 1.7;
 }
 .check input {
@@ -144,12 +144,12 @@
   margin-top: 4px;
 }
 .feed {
-  margin-top: 18px;
+  margin-top: 16px;
 }
 .card {
   display: flex;
-  gap: 14px;
-  padding: 19px 0;
+  gap: 16px;
+  padding: 16px 0;
   border-top: 1px solid var(--os-line, #e6e6ec);
   min-width: 0;
 }
@@ -157,19 +157,19 @@
   min-width: 0;
 }
 .card h3 {
-  margin: 5px 0;
+  margin: 4px 0;
 }
 .card h3 button {
-  font-size: 16px;
+  font-size: 17px;
   border: 0;
   padding: 0;
   text-align: left;
-  font-weight: 650;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 .card p {
   font-size: 13px;
-  margin: 7px 0;
+  margin: 8px 0;
   overflow-wrap: anywhere;
 }
 .commitIcon {
@@ -186,10 +186,10 @@
 .badge {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   background: var(--os-raised, #eeeef5);
-  border-radius: 5px;
-  padding: 4px 7px;
+  border-radius: 8px;
+  padding: 4px 8px;
   font-size: 11px;
   max-width: 100%;
   overflow-wrap: anywhere;
@@ -199,14 +199,14 @@
   font-size: 13px;
   color: var(--os-muted, #777780);
   line-height: 1.9;
-  padding: 25px 0;
+  padding: 24px 0;
 }
 .error {
   background: var(--os-error-bg, #fff2ef);
   color: var(--os-error, #8a3121);
   border-radius: 8px;
   padding: 12px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.8;
   overflow-wrap: anywhere;
 }
@@ -214,13 +214,13 @@
   background: var(--os-success-bg, #eef5f2);
   border-radius: 8px;
   padding: 12px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .actions {
   display: flex;
-  gap: 7px;
+  gap: 8px;
   flex-wrap: wrap;
-  margin: 14px 0;
+  margin: 16px 0;
 }
 .codeFile {
   border: 1px solid var(--os-line, #e0e0e8);
@@ -230,10 +230,10 @@
 }
 .codeFile h4 {
   font:
-    12px ui-monospace,
+    13px ui-monospace,
     monospace;
   margin: 0;
-  padding: 10px 12px;
+  padding: 12px 12px;
   background: var(--os-raised, #eeeef4);
   overflow-wrap: anywhere;
 }
@@ -244,7 +244,7 @@
   max-height: 420px;
   background: var(--os-bg, #fff);
   font:
-    12px/1.7 ui-monospace,
+    13px/1.7 ui-monospace,
     monospace;
 }
 .codeFile span {
@@ -264,7 +264,7 @@
 }
 .hash {
   font:
-    10px/1.8 ui-monospace,
+    11px/1.8 ui-monospace,
     monospace;
   overflow-wrap: anywhere;
   color: var(--os-subtle, #7c7c86);
@@ -288,16 +288,16 @@
     grid-template-columns: 1fr;
   }
   .header h2 {
-    font-size: 18px;
+    font-size: 17px;
   }
   .toolbar {
-    gap: 7px;
+    gap: 8px;
   }
   .toolbar span {
     width: 100%;
   }
   .card {
-    gap: 9px;
+    gap: 8px;
   }
 }
 

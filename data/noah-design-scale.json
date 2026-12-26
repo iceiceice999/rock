@@ -1,0 +1,308 @@
+{
+  "schemaVersion": 1,
+  "about": "Noah・Eve の画面で使ってよい大きさの一覧。意味と使い方は design/noah-design-scale.md。値を変える時は、この表の px だけを直して npm run noah:design:fix を実行する。",
+  "decidedAt": "2026-12-27",
+  "space": {
+    "properties": "margin・padding・gap",
+    "steps": [
+      {
+        "name": "1",
+        "px": 4,
+        "from": 2.5,
+        "to": 5.5,
+        "use": "字と印の間"
+      },
+      {
+        "name": "2",
+        "px": 8,
+        "from": 5.5,
+        "to": 9.5,
+        "use": "同じまとまりの中"
+      },
+      {
+        "name": "3",
+        "px": 12,
+        "from": 9.5,
+        "to": 13.5,
+        "use": "押す所の中、短い一覧の行の間"
+      },
+      {
+        "name": "4",
+        "px": 16,
+        "from": 13.5,
+        "to": 20.5,
+        "use": "カードの中、スマホの画面の左右"
+      },
+      {
+        "name": "5",
+        "px": 24,
+        "from": 20.5,
+        "to": 28.5,
+        "use": "PC の画面の左右、まとまりの間"
+      },
+      {
+        "name": "6",
+        "px": 32,
+        "from": 28.5,
+        "to": 40.5,
+        "use": "節の中の大きい区切り"
+      },
+      {
+        "name": "7",
+        "px": 48,
+        "from": 40.5,
+        "to": 56.5,
+        "use": "節と節の間"
+      },
+      {
+        "name": "8",
+        "px": 64,
+        "from": 56.5,
+        "to": 68.5,
+        "use": "頁の大きい区切り"
+      }
+    ],
+    "smallest": {
+      "below": 2.5,
+      "rule": "0・1px・2px は、線の太さと字の位置合わせに使ってよい"
+    },
+    "large": {
+      "above": 68.5,
+      "upTo": 200,
+      "multipleOf": 8,
+      "rule": "68px より大きい余白（固定のバーを避ける下の余白など）は 8 の倍数"
+    },
+    "oneSide": {
+      "from": 30,
+      "multipleOf": 8,
+      "rule": "左右の片側だけの 30px 以上は、重なる部品をよける幅。8 の倍数へ切り上げる"
+    }
+  },
+  "text": {
+    "properties": "font-size と font の大きさ",
+    "steps": [
+      {
+        "name": "caption",
+        "px": 11,
+        "from": 0,
+        "to": 11.9,
+        "apple": "Caption 2",
+        "use": "いちばん小さい字。これより小さくしない"
+      },
+      {
+        "name": "note",
+        "px": 13,
+        "from": 11.9,
+        "to": 13.9,
+        "apple": "Footnote",
+        "use": "補足、印、日付"
+      },
+      {
+        "name": "sub",
+        "px": 15,
+        "from": 13.9,
+        "to": 15.9,
+        "apple": "Subheadline",
+        "use": "説明の文、ボタン"
+      },
+      {
+        "name": "body",
+        "px": 17,
+        "from": 15.9,
+        "to": 19.5,
+        "apple": "Body・Headline",
+        "use": "本文、カードの題、入力欄"
+      },
+      {
+        "name": "title",
+        "px": 22,
+        "from": 19.5,
+        "to": 24.5,
+        "apple": "Title 2",
+        "use": "節の見出し"
+      },
+      {
+        "name": "heading",
+        "px": 28,
+        "from": 24.5,
+        "to": 30.5,
+        "apple": "Title 1",
+        "use": "画面の見出し（スマホ）"
+      },
+      {
+        "name": "large",
+        "px": 34,
+        "from": 30.5,
+        "to": 36.5,
+        "apple": "Large Title",
+        "use": "画面の見出し（PC）"
+      }
+    ],
+    "display": {
+      "above": 36.5,
+      "multipleOf": 8,
+      "rule": "36px より大きい字は、頁に 1 つの大見出しと金額だけ。8 の倍数"
+    }
+  },
+  "radius": {
+    "properties": "border-radius",
+    "steps": [
+      {
+        "name": "control",
+        "px": 8,
+        "from": 3.5,
+        "to": 9.6,
+        "use": "小さい印、入力欄、画像の小さい物"
+      },
+      {
+        "name": "card",
+        "px": 12,
+        "from": 9.6,
+        "to": 14.9,
+        "use": "ボタン、カード"
+      },
+      {
+        "name": "sheet",
+        "px": 20,
+        "from": 14.9,
+        "to": 40,
+        "use": "大きいカード、下から出る面、ダイアログ"
+      },
+      {
+        "name": "pill",
+        "px": 999,
+        "from": 40,
+        "to": 100000,
+        "use": "丸い札"
+      }
+    ],
+    "rule": "0 と 50%（円）と、3px 以下の線の端は使ってよい。吹き出しの角だけは 4px のとがりを 1 つ持ってよい"
+  },
+  "weight": {
+    "properties": "font-weight と font の太さ",
+    "steps": [
+      {
+        "name": "regular",
+        "value": 400,
+        "from": 0,
+        "to": 449,
+        "use": "本文"
+      },
+      {
+        "name": "medium",
+        "value": 500,
+        "from": 449,
+        "to": 549,
+        "use": "押せる字"
+      },
+      {
+        "name": "semibold",
+        "value": 600,
+        "from": 549,
+        "to": 669,
+        "use": "カードの題、ボタン"
+      },
+      {
+        "name": "bold",
+        "value": 700,
+        "from": 669,
+        "to": 1000,
+        "use": "見出し"
+      }
+    ]
+  },
+  "tracking": {
+    "properties": "letter-spacing",
+    "em": 0.05,
+    "px": 0.5,
+    "rule": "字の間は 0.05em（0.5px）まで。小さいラベルの字の間を広く空けない。詰めるのはよい"
+  },
+  "scope": {
+    "why": "avoado.si で公開している Noah と Eve の画面が読み込む CSS。",
+    "include": [
+      "^components/(noah|eve)-[^/]+\\.css$",
+      "^app/noah/.+\\.css$"
+    ],
+    "shared": [
+      "app/sky/compute-grid/sky-compute-grid.module.css",
+      "components/coconala-team-workspace.module.css",
+      "components/os-account-access.module.css",
+      "components/product-app-header.module.css",
+      "components/rockstar-account.module.css",
+      "components/sky-add-zoom-prototype.module.css",
+      "components/sky-agent-library.module.css",
+      "components/sky-application.module.css",
+      "components/sky-citation-agent.module.css",
+      "components/sky-code-timeline.module.css",
+      "components/sky-columbia-tools.module.css",
+      "components/sky-commerce.module.css",
+      "components/sky-connection-center.module.css",
+      "components/sky-device-agent-connections.module.css",
+      "components/sky-free-cloud-panel.module.css",
+      "components/sky-library.module.css",
+      "components/sky-linux-service.module.css",
+      "components/sky-marketplace.module.css",
+      "components/sky-mcp-center.module.css",
+      "components/sky-network.module.css",
+      "components/sky-output-center.module.css",
+      "components/sky-owned-agents.module.css",
+      "components/sky-publisher-form.module.css",
+      "components/sky-service-help.module.css",
+      "components/sky-surface.module.css",
+      "components/sky-tool-card.module.css",
+      "components/sky-tool-overview.module.css",
+      "components/sky-tool-workspace.module.css",
+      "components/tool-character.module.css"
+    ],
+    "sharedWhy": "名前は noah- でないが、Noah の画面が今も読み込む共通の部品。"
+  },
+  "exceptions": [
+    {
+      "file": "components/noah-work-panels.module.css",
+      "why": "漫画のコマ。枠・吹き出し・擬音は絵の一部（2026-12-10）"
+    },
+    {
+      "file": "components/noah-identity-fill.module.css",
+      "why": "Apple と Google のボタン。両社の決まりの大きさを変えない（2026-12-04）"
+    },
+    {
+      "file": "components/noah-service-shell.module.css",
+      "selector": "data-era=\"showa\"",
+      "why": "昭和のパソコンの画面。等幅の 16px・角 0 で作る（2026-12-13）"
+    },
+    {
+      "file": "components/noah-service-shell.module.css",
+      "selector": ".usageDialFigure",
+      "why": "30px の円の中の数字。大きくすると円からはみ出す（2026-12-04）"
+    },
+    {
+      "file": "components/noah-timeline.module.css",
+      "selector": ".art",
+      "why": "表紙の絵として描いた文字"
+    },
+    {
+      "file": "components/noah-shell.module.css",
+      "selector": ".agentMonogram",
+      "why": "表紙の絵として描いた頭文字"
+    },
+    {
+      "file": "components/noah-editorial.module.css",
+      "selector": ".contestMark",
+      "why": "コンテストの印。絵として組んだ文字"
+    },
+    {
+      "file": "components/noah-teikibin.module.css",
+      "selector": ".code",
+      "why": "1 字ずつ読み取る受け取りの番号"
+    },
+    {
+      "file": "components/noah-theater.module.css",
+      "why": "映画の画面の見た目で作る場面。札・点数・字幕は映画の組み方に合わせる"
+    },
+    {
+      "file": "components/noah-tiger-game.module.css",
+      "selector": ".score",
+      "why": "ゲームの点数の表示"
+    }
+  ]
+}

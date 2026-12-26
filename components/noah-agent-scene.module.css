@@ -18,7 +18,7 @@
   padding:.08em .24em;
   color:#252422;
   background:#fff6df;
-  font:650 clamp(13px,2vw,25px)/1.23 Georgia,serif;
+  font:600 clamp(13px,2vw,28px)/1.23 Georgia,serif;
   overflow-wrap:anywhere;
 }
 .frame[data-painted] + .still { display:none; }

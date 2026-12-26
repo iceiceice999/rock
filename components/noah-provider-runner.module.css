@@ -4,11 +4,11 @@
   border: 1px solid var(--noah-theme-line, #eae6ef);
   border-radius: 20px;
   background: var(--noah-theme-panel, white);
-  font-size: 16px;
+  font-size: 17px;
   min-width: 0;
 }
 .panel h2 {
-  font-size: 20px;
+  font-size: 22px;
   margin: 0 0 12px;
 }
 .panel p {
@@ -24,7 +24,7 @@
   display: grid;
   gap: 8px;
   margin: 16px 0;
-  font-size: 16px;
+  font-size: 17px;
 }
 .field input:not([type='checkbox']),
 .field textarea,
@@ -66,7 +66,7 @@
   opacity: 0.6;
 }
 .destination {
-  font-size: 14px;
+  font-size: 15px;
   color: var(--noah-theme-muted, #62596b);
   overflow-wrap: anywhere;
 }
@@ -88,6 +88,6 @@
 }
 @media (max-width: 520px) {
   .panel {
-    padding: 18px 14px;
+    padding: 16px 16px;
   }
 }

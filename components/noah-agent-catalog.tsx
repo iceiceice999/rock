@@ -203,7 +203,7 @@ export default function NoahAgentCatalog({ embedded = false }: { embedded?: bool
         <div className={styles.rightInner}>
           <div className={styles.sideSearch}><Search size={18} /><input aria-label="サイドバーからAgentを検索" placeholder="Agentを検索" value={query} onChange={e => setQuery(e.target.value)} /></div>
           <section className={styles.sidePanel}><h2>気になるAgentから。</h2><p>できることを見て、<br />自分に合ったAgentを見つけよう。</p><Link href="/noah/agents/anicca" className={styles.suggestion}><span className={`${styles.avatar} ${styles.aniccaAvatar}`}>a</span><span><strong>Anicca</strong><small>このMac · Life Manager</small></span><span className={styles.smallButton}><NoahText text={"見る"} /></span></Link><Link href="/noah/discover" className={styles.moreLink}>もっと探す <ArrowRight size={14} /></Link></section>
-          <section className={styles.sidePanel}><span className={styles.sideEyebrow}>YOUR SPACE</span><h2><NoahText text={"自分のAgent"} /></h2><p>追加したAgentの設定や接続を、<br />ひとつの場所で。</p><Link className={styles.libraryLink} href="/noah/saved?tab=agents"><Bot size={20} /><span>ライブラリを開く</span><ChevronRight size={17} /></Link></section>
+          <section className={styles.sidePanel}><h2><NoahText text={"自分のAgent"} /></h2><p>追加したAgentの設定や接続を、<br />ひとつの場所で。</p><Link className={styles.libraryLink} href="/noah/saved?tab=agents"><Bot size={20} /><span>ライブラリを開く</span><ChevronRight size={17} /></Link></section>
           <div className={styles.sideFooter}><Link href="/sky/help"><CircleHelp size={13} /><NoahText text={"使い方"} /></Link><Link href="/noah">マーケット</Link><span>Noah · avokado</span></div>
         </div>
       </aside>

@@ -124,7 +124,6 @@ export default function RockStudio() {
       <section className="studio-code-workspace" aria-label="Noah SDK組み込み">
         <div className="studio-code-main">
           <div className="studio-code-intro">
-            <p className="studio-chat-kicker">ADD NOAH TO YOUR TOOL</p>
             <h1>このコードを、<br />あなたのツールに付ける。</h1>
             <p>起動すると、このPCのAgent一覧へ自動で追加されます。公開登録する場合だけ、公開MCP URLと開発者キーを設定します。PC内で使う間は入力・出力や利用記録をNoah Cloudへ送りません。</p>
           </div>

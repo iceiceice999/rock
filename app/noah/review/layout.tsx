@@ -16,7 +16,7 @@ export default async function ReviewLayout({ children }: { children: React.React
   if (!allowed) notFound();
   // 運営の画面の入口は Eye の 1 つ（W-noah-eye-3）。確かめが済んだ人にだけ、戻る所を出す。
   return <>
-    <nav aria-label="運営" style={{ maxWidth: 1160, margin: 'auto', padding: '12px clamp(18px, 3vw, 36px) 0' }}>
+    <nav aria-label="運営" style={{ maxWidth: 1160, margin: 'auto', padding: '12px clamp(16px, 3vw, 32px) 0' }}>
       <Link prefetch={false} href="/eye?for=avokado" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, color: 'inherit' }}>← Eye に戻る</Link>
     </nav>
     {children}

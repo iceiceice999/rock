@@ -2,27 +2,27 @@
 .earn > header strong { margin: 0; }
 .ask { min-width: 0; margin: 0; padding: 0; border: 0; }
 .ask legend { padding: 0; }
-.ask > div { display: grid; margin-top: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 8px; }
-.ask button { min-width: 0; min-height: 48px; padding: 8px 12px; border: 1px solid var(--noah-theme-line, #e8e5ee); border-radius: 14px; background: var(--os-bg, #fff); color: var(--noah-theme-text, #202024); font: inherit; font-size: 15px; font-weight: 650; line-height: 1.4; overflow-wrap: anywhere; cursor: pointer; }
+.ask > div { display: grid; margin-top: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 8px; }
+.ask button { min-width: 0; min-height: 48px; padding: 8px 12px; border: 1px solid var(--noah-theme-line, #e8e5ee); border-radius: 12px; background: var(--os-bg, #fff); color: var(--noah-theme-text, #202024); font: inherit; font-size: 15px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; cursor: pointer; }
 .ask button:hover { background: var(--noah-theme-raised, #f7f7f9); }
 .options, .gains { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
-.options > li { display: grid; gap: 6px; min-width: 0; padding: 12px 2px; border-top: 1px solid var(--noah-theme-line, #e8e5ee); color: var(--noah-theme-text, #202024); }
-.options p { margin: 0; font-size: 14px; line-height: 1.6; }
+.options > li { display: grid; gap: 8px; min-width: 0; padding: 12px 2px; border-top: 1px solid var(--noah-theme-line, #e8e5ee); color: var(--noah-theme-text, #202024); }
+.options p { margin: 0; font-size: 15px; line-height: 1.6; }
 .name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
-.name strong { min-width: 0; font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
-.name em { padding: 2px 8px; border-radius: 10px; background: var(--noah-theme-raised, #f2f2f6); font-size: 12px; font-style: normal; font-weight: 650; }
+.name strong { min-width: 0; font-size: 17px; line-height: 1.4; overflow-wrap: anywhere; }
+.name em { padding: 2px 8px; border-radius: 12px; background: var(--noah-theme-raised, #f2f2f6); font-size: 13px; font-style: normal; font-weight: 600; }
 .options dl { display: grid; gap: 4px; margin: 0; font-size: 13px; line-height: 1.6; }
 .options dl > div { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 8px; }
 .options dt { color: var(--noah-theme-muted, #62626a); }
 .options dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .gains { gap: 8px; }
-.gains a { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; padding: 8px 14px; border-radius: 14px; background: var(--noah-theme-raised, #f2f2f6); color: var(--noah-theme-text, #202024); font-size: 14px; line-height: 1.5; text-decoration: none; }
+.gains a { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 16px; border-radius: 12px; background: var(--noah-theme-raised, #f2f2f6); color: var(--noah-theme-text, #202024); font-size: 15px; line-height: 1.5; text-decoration: none; }
 .gains a span { min-width: 0; overflow-wrap: anywhere; }
 .gains a svg { flex-shrink: 0; }
-.gains p { margin: 6px 14px 0; color: var(--noah-theme-text, #202024); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.gains p { margin: 8px 16px 0; color: var(--noah-theme-text, #202024); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
 .promise { margin: 0; color: var(--noah-theme-muted, #62626a); font-size: 13px; line-height: 1.6; }
 /* 「稼ぐ」の Agent を、また始める・目的を替える所（W-eve-earn-phrase-3）。押す所は 44px 以上。 */
-.act { justify-self: start; min-width: 0; max-width: 100%; min-height: 48px; padding: 8px 16px; border: 1px solid var(--noah-theme-line, #e8e5ee); border-radius: 14px; background: var(--os-bg, #fff); color: var(--noah-theme-text, #202024); font: inherit; font-size: 15px; font-weight: 650; line-height: 1.4; overflow-wrap: anywhere; cursor: pointer; }
+.act { justify-self: start; min-width: 0; max-width: 100%; min-height: 48px; padding: 8px 16px; border: 1px solid var(--noah-theme-line, #e8e5ee); border-radius: 12px; background: var(--os-bg, #fff); color: var(--noah-theme-text, #202024); font: inherit; font-size: 15px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; cursor: pointer; }
 .act:hover { background: var(--noah-theme-raised, #f7f7f9); }
 .act:disabled { opacity: 0.6; cursor: default; }
 .loose { display: grid; gap: 4px; margin: 0; font-size: 13px; line-height: 1.6; }
@@ -34,5 +34,5 @@
 .sheet > button { max-width: 100%; min-height: 48px; font: inherit; text-align: left; }
 .sheet p, .sheet h3 { margin: 8px 0; }
 .sheet dl { margin: 0; }
-.sheet dt { margin-top: 8px; font-weight: 650; }
+.sheet dt { margin-top: 8px; font-weight: 600; }
 .sheet dd { margin: 0; }
