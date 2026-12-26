@@ -248,6 +248,8 @@
     background: var(--noah-theme-panel);
     color: var(--noah-theme-text);
   }
+  /* 順位の字の左を、スマホのカードの題と下の行（7px）にそろえる。 */
+  [data-mobile-home-grid] .rank { margin-inline: 7px; }
   .feedControls .timelineTools:has(.timelineOptions[open]) { padding-bottom: 12px; flex-wrap: wrap; }
   .feedControls .timelineOptions[open] { flex: 0 0 100%; }
   .feedControls .timelineOptions[open] > summary { margin-inline-start: auto; }
