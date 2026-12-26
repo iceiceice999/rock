@@ -1,5 +1,7 @@
 ## 2026-12-27
 - Noah と Eve の画面の余白・字・角を 1 つの段にそろえた（CSS 171 枚。余白 8 段・字 7 段・角 4 段。`DESIGN.md`・`npm run noah:design:check`）。明るい・暗いの両方に共通の色を定義し、読めない字を 431 か所から 0 に（94 の道、サインインなし、`npm run noah:contrast:check`）。仕事の詳細に、動く時計の付いた「頼んだ仕事の 1 行」。空のボード・Ark・Cabin に方舟の板。X の 5 つの投稿の道具の記録は `docs/noah/design-tools-20261227.md`（[作業票410](codex/tasks/410-noah-design-scale.md)、[PR #471](https://github.com/iceiceice999/rock/pull/471)。本番は未公開）。
+- 定期便: 銀行で送る前に「送る予定」を置く 2 段の形を足した。予定がある人は、受け取り残高への取り込みと、別の運営の表に入らないので、銀行と残高の 2 重・2 人の運営の 2 重が起きない（`lib/noah-teikibin-store.ts`・`lib/noah-akira-lines.ts`・`components/noah-teikibin-send.tsx`、[spec-124](docs/noah/spec-124-teikibin-ledger.md) の 4.10 章と R27〜R29）。migration `0145_noah_teikibin_send_claims`（足すだけ。本番には未適用）。設定 `NOAH_TEIKIBIN`・`NOAH_AKIRA` は閉じたまま（PR #463）。
+- 定期便の取り込みの直し: 試験用の帳簿の取り込みが、本物の定期便の行を振込済みにしない。試験用の銀行振込の CSV は、file の名前と全部の行に「試験用。振り込まない」と出し、運営の画面にも「試験用の帳簿」と出す。取り込み済みの人が多い月でも、残りの人まで進み、途中で銀行の印か保留が入った人は、その人だけを飛ばす（`lib/noah-akira-lines.ts`・`lib/noah-akira-payout.ts`・`components/noah-akira-operator.tsx`。PR #463）。
 - Cardputer ADV に H で手順を記録し、声・傾き・周囲の動きから提案する試作と、任意の Bluetooth LE 日本語入力を追加。本人用アプリだけを更新し、全領域を照合して起動を確認（`noah-lite`、作業票 301、[PR #470](https://github.com/iceiceice999/rock/pull/470)）。
 - Cardputer ADV の U にオフラインの声の合図を追加。日本語の自由な依頼と文章処理の受け口は費用なしの模擬試験まで。配備・端末の鍵発行なし。本人用アプリを更新し、更新範囲外の全バイト一致と起動を確認（`noah-lite`、作業票 301、PR #469）。
 - Eve が本人の依頼で Sky300 の候補に出典を添える経路、Noah の継続の未受付と本人交代の照合、仕様年表の利用条件を追加（[作業票409](codex/tasks/409-noah-eve-coverage.md)、[PR #468](https://github.com/iceiceice999/rock/pull/468)。本番は未確認）。
