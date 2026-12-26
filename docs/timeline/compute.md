@@ -6,25 +6,25 @@
 
 ## 2026-12
 
-● 2026-12-25　**ほかの人の端末に計算を頼む芯**　— 閉じた芯と偽の相手の試験だけ。設定 EVE\_PEER\_COMPUTE は閉。先に端末の LLM の測定が要る。　〔コードあり: `lib/eve-peer-compute.ts`〕　[出どころ](../../CHANGELOG.md#L45)<br>
+● 2026-12-25　**ほかの人の端末に計算を頼む芯**　— 閉じた芯と偽の相手の試験だけ。設定 EVE\_PEER\_COMPUTE は閉。先に端末の LLM の測定が要る。　〔コードあり: `lib/eve-peer-compute.ts`〕　[出どころ](../../CHANGELOG.md#L52)<br>
 │<br>
-● 2026-12-25　**鍵や本人の書類を使う工程は、ほかの人の端末へ出さない**　— 審議の読み。鍵らしい文字を含む依頼を断る。検査だけでは 0 件を約束できない。　〔コードあり: `docs/noah/memo-20261214-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L68)<br>
+● 2026-12-25　**鍵や本人の書類を使う工程は、ほかの人の端末へ出さない**　— 審議の読み。鍵らしい文字を含む依頼を断る。検査だけでは 0 件を約束できない。　〔コードあり（途中）: `lib/noah-compute-pool-secrets.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L68)<br>
 │<br>
 ● 2026-12-25　**クラウドへ回した計算は、本人のニューロンから 1 回だけ引く**　— 審議の読み。会社の仕事の分は会社が持つ。設定 EVE\_REVENUE\_NEURONS は閉。先に Worker の配備が要る。　〔コードあり: `lib/noah-compute-neurons.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L69)<br>
 │<br>
-● 2026-12-25　**端末のモデルの取り込みを、続きから再開・照合する**　— 一部。本物のモデルと実機では未測定。本番にはつないでいない。　〔コードあり: `lib/noah-model-fetch.mjs`〕　[出どころ](../../CHANGELOG.md#L45)　（主な分野: Eve の仕様）<br>
+● 2026-12-25　**端末のモデルの取り込みを、続きから再開・照合する**　— 一部。本物のモデルと実機では未測定。本番にはつないでいない。　〔コードあり: `lib/noah-model-fetch.mjs`〕　[出どころ](../../CHANGELOG.md#L52)　（主な分野: Eve の仕様）<br>
 │<br>
 ● 2026-12-22　**Eveで制作と学習を分担し、モデルの条件を比較する**　— 端末内で設計、読み上げ、事前確認を行う。miiの距離計とeSIMは保存済みの記録で試験する。　〔コードあり: `lib/eve-workshop.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L166)　（主な分野: Eve の仕様）<br>
 │<br>
 ○ 2026-12-19　**電力は将来の調達を考え、先に需要を減らす**　— 推論先の振り分けと端末内計算を優先する。電力事業への着手は未決。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L127)<br>
 │<br>
-○ 2026-12-19　**Eve の作成工程ごとに推論先を選ぶ**　— 調査・実装・軽い処理を分け、個人データを扱う工程は端末内に置く。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L123)　（主な分野: Eve の仕様）<br>
+● 2026-12-19　**Eve の作成工程ごとに推論先を選ぶ**　— 調査・実装・軽い処理を分け、個人データを扱う工程は端末内に置く。 工程ごとの振り分けはある。個人データの工程を必ず端末に置く決まりは、この file では確かめられない。　〔コードあり（途中）: `lib/eve-engine-router.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L123)　（主な分野: Eve の仕様）<br>
 │<br>
 ● 2026-12-18　**高齢の方にも渡せる端末内の計算体験**　— 買い物メモと募集の比較を各自の端末で実行。eSIM経由の参加、計算枠、受取を確認した収益を区別する。 一部: 中身は LLM を使わない体験。LLM の試しは、測る頁まで（2026-12-25）。　〔コードあり: `toolkits/noah-compute-trial/tasks.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L185)<br>
 │<br>
 ◐ 2026-12-18　**家電に合わせて電力を抑える計算を Agent がする案**　— 案としては考えの段。家の中の計算だけコードがある（NOAH\_HOME\_POWER は既定で閉）。 送る側は保留。　〔設計書だけ: `docs/services/noah-home-power.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L97)　（主な分野: そのほか）<br>
 │<br>
-◐ 2026-12-14 03:56　**鍵を使う工程は、人の端末へ出さない**　— 預かった鍵で眠っているスマホが働く形は作らない。鍵を使う工程は本人の端末と会社の実行環境だけ（設計した人の判断。本人の確かめ待ち）。自分の端末の輪は作業票 303（設計書 9.2）。　〔設計書だけ: `docs/noah/memo-20261214-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L222)<br>
+● 2026-12-14 03:56　**鍵を使う工程は、人の端末へ出さない**　— 預かった鍵で眠っているスマホが働く形は作らない。鍵を使う工程は本人の端末と会社の実行環境だけ（設計した人の判断。本人の確かめ待ち）。自分の端末の輪は作業票 303。 みんなの計算は、鍵らしい文字を含む依頼を断る。検査だけでは 0 件を約束できない。　〔コードあり（途中）: `lib/noah-compute-pool-secrets.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L222)<br>
 │<br>
 ● 2026-12-14 03:56　**速い便: 払う人は並列で速くなる**　— つなげる数は無限のまま。追加の払いは速さに付ける。幅 5・30、上乗せ 50%・100% は候補。切り替え NOAH\_COMPUTE\_EXPRESS（設計書 9 章、作業票 300）。 PR #366 で main にある。設定は既定で閉。　〔コードあり: `lib/noah-compute-pool-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L221)<br>
 │<br>

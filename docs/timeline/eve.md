@@ -2,7 +2,7 @@
 
 <!-- 手で直さない。`npm run timeline:sync` が data/spec-timeline.json から書き直します。 -->
 
-[年表の入口](README.md)　点 140
+[年表の入口](README.md)　点 141
 
 ## 2026-12
 
@@ -36,7 +36,7 @@
 │<br>
 ◐ 2026-12-25 15:50　**Mac の画面から、設計書を担当に分けて AMC へ渡す**　— 分ける → 分担の表 → 採用 → 進み具合 → 成果。発案。Codex 向けの作業票。　〔設計書だけ: `codex/tasks/378-eve-mac-team.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L104)<br>
 │<br>
-○ 2026-12-25 15:50　**絵を作る仕事を任せるモデルは未定**　— モデルの名前が確かでない。本人の返事まで、仕事の種類に「絵」を足さない。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L105)<br>
+✕ 2026-12-25 15:50　**絵を作る仕事を任せるモデルは未定**　— 同じ日の 17:25 の答えで置き換わった（2026-12-25-eve-2facd4）。絵の仕事は足した。本物の Mac の絵のモデルは作業票 384。　〔置き換え済み: `scripts/eve-crew.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L105)<br>
 │<br>
 ● 2026-12-25 15:50　**イブは設計だけ。工程ごとに合う・安いエンジンへ振り分ける**　— 2026-12-19 の設計を実装する。純粋関数で、同じ入力なら同じ割り当て。無検閲は自動で選ばない。断られた工程は held: content-review にして本人を待つ。　〔コードあり: `lib/eve-engine-router.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L106)<br>
 │<br>
@@ -48,7 +48,7 @@
 │<br>
 ◐ 2026-12-25 14:53　**無検閲のモデルの出す先を、携帯だけの利用者へ広げる**　— 携帯は、通常版でブラウザを測る所から始める。無検閲を携帯で開ける条件は 6 つ。開けるのは本人。　〔設計書だけ: `codex/tasks/368-eve-phone-local-model.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L108)　（主な分野: mii・RockstarOS）<br>
 │<br>
-● 2026-12-25 14:53　**稼ぐ入口を、会話からボタンに変える**　— 最初の 1 回だけ紙に同意し、2 回目からは 1 つ押す形（形は Claude の案）。聞かずに応募まで送れる売り場は、今の表に 0。紙の読み取りは実装。開始・送信と本番公開は未実施。設定は閉じたまま。　〔コードあり: `codex/tasks/380-publish-all-and-earn-button-live.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L110)　（主な分野: 稼ぐ仕組み）<br>
+● 2026-12-25 14:53　**稼ぐ入口を、会話からボタンに変える**　— 最初の 1 回だけ紙に同意し、2 回目からは 1 つ押す形（形は Claude の案）。聞かずに応募まで送れる売り場は、今の表に 0。紙の読み取りは実装。開始・送信と本番公開は未実施。設定は閉じたまま。　〔コードあり（途中）: `lib/eve-earn-button.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L110)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
 ● 2026-12-25 14:53　**新しいモデルを、公式の口だけで集めて候補の表を作る**　— Hugging Face・GitHub・Hacker News・Zenn・Qiita などの口とフィードを読む。Reddit・Ollama の一覧・X は読まない。モデルを取らず、選ばない。入れるかは、人が測って決める。　〔コードあり: `scripts/eve-model-watch.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L109)<br>
 │<br>
@@ -66,9 +66,9 @@
 │<br>
 ◐ 2026-12-25 13:38　**会社の目標の設計を、18の役から選ぶ形にする**　— 役ごとの席は表が決める。設計の席は、モデルに持たせる役の中から選ぶ。作業票 362 の結果の後。　〔設計書だけ: `codex/tasks/364-eve-company-seats.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L118)<br>
 │<br>
-● 2026-12-25 06:23　**応募の採点（案を複数作り、作者を隠して選ぶ）**　— Dove のサーバーの流れにつないだ（作業票 361）。採点者の点は仮説で、証拠は返事と採用の数。割れた時は本人が選ぶ。設定は閉じたまま、本物のモデルではまだ動かしていない。　〔コードあり: `docs/services/noah-proposal-scoring.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L138)　（主な分野: 稼ぐ仕組み）<br>
+● 2026-12-25 06:23　**応募の採点（案を複数作り、作者を隠して選ぶ）**　— Dove のサーバーの流れにつないだ（作業票 361）。採点者の点は仮説で、証拠は返事と採用の数。割れた時は本人が選ぶ。設定は閉じたまま、本物のモデルではまだ動かしていない。　〔コードあり（設定で閉じている）: `lib/noah-proposal-scoring-run.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L138)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
-● 2026-12-25　**ほかの人の端末に計算を頼む芯**　— 閉じた芯と偽の相手の試験だけ。設定 EVE\_PEER\_COMPUTE は閉。先に端末の LLM の測定が要る。　〔コードあり: `lib/eve-peer-compute.ts`〕　[出どころ](../../CHANGELOG.md#L45)　（主な分野: みんなの計算・端末の LLM）<br>
+● 2026-12-25　**ほかの人の端末に計算を頼む芯**　— 閉じた芯と偽の相手の試験だけ。設定 EVE\_PEER\_COMPUTE は閉。先に端末の LLM の測定が要る。　〔コードあり: `lib/eve-peer-compute.ts`〕　[出どころ](../../CHANGELOG.md#L52)　（主な分野: みんなの計算・端末の LLM）<br>
 │<br>
 ● 2026-12-25　**携帯やMacを操作しない間も案件の処理を進める**　— 権限と確認がそろった工程だけ自動で進め、ほかの案件を止めない。無人の実取引は接続と検収を待つ。　〔コードあり: `scripts/eve-revenue-unattended.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L142)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
@@ -76,11 +76,11 @@
 │<br>
 ● 2026-12-25　**新着がある時だけ次の仕事を作る**　— 進行中・完了・提案済みの仕事を除き、文章の生成が要る時だけLLMを呼ぶ。　〔コードあり: `lib/eve-next-work.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1446)<br>
 │<br>
-● 2026-12-25　**端末のモデルの取り込みを、続きから再開・照合する**　— 一部。本物のモデルと実機では未測定。本番にはつないでいない。　〔コードあり: `lib/noah-model-fetch.mjs`〕　[出どころ](../../CHANGELOG.md#L45)<br>
+● 2026-12-25　**端末のモデルの取り込みを、続きから再開・照合する**　— 一部。本物のモデルと実機では未測定。本番にはつないでいない。　〔コードあり: `lib/noah-model-fetch.mjs`〕　[出どころ](../../CHANGELOG.md#L52)<br>
 │<br>
 ● 2026-12-25　**Agentモードで設計する**　— 目的から渡す物、手順、成果と合格条件をまとめる。Macでの端末内設計は同意済みのモデルを選ぶ。　〔コードあり: `components/noah-engineering-eve.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L147)<br>
 │<br>
-● 2026-12-25　**通信が無い間に、外へ送る物をためる箱**　— 一部。芯と画面の 1 行だけ。実際の送信にはつないでいない。　〔コードあり: `lib/eve-offline-outbox.ts`〕　[出どころ](../../CHANGELOG.md#L45)<br>
+● 2026-12-25　**通信が無い間に、外へ送る物をためる箱**　— 一部。芯と画面の 1 行だけ。実際の送信にはつないでいない。　〔コードあり: `lib/eve-offline-outbox.ts`〕　[出どころ](../../CHANGELOG.md#L52)<br>
 │<br>
 ● 2026-12-25　**MacのEveでAgentを設計し、別のLLMに渡す**　— 端末内で設計し、本人が修正した設計書と合格条件をそのまま引き継ぐ。　〔コードあり: `scripts/eve-mac.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1449)<br>
 │<br>
@@ -97,6 +97,8 @@
 ● 2026-12-25　**合う Agent が無い負は、Eve が作って届ける**　— コードはある。設定 EVE\_NEED\_BUILDER は閉。本番の表は未適用。確かめた型は 2 人目から使う。本物のクラウドでは未確認。　〔コードあり: `lib/eve-need-builder.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L65)<br>
 │<br>
 ● 2026-12-25　**Sky300でサービスの利用条件を比べる**　— 300件の調査台帳から最大3件をEveに渡す。PC用のSky MCP接続で24件のデータや仕様を使う。 確かめられていない行を呼べない守りと試験がある。未確認の 154 件は残る。クラウド側の検索は、まだ無い。 12月27日にクラウド用の照会を追加（2026-12-27-external-9cf352）。本番での照会は未確認。　〔コードあり（途中）: `toolkits/sky-mcp-connector/sky300/tools.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L143)　（主な分野: 取り入れた外の仕組み）<br>
+│<br>
+● 2026-12-25　**端末の Eve で、続けて仕事を作る Agent を設計して引き継ぐ**　— 設計と成果の不足から次の一件を選ぶ。テスト例が必要な時だけ端末の LLM を使う。　〔コードあり（途中）: `scripts/eve-progress.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1450)<br>
 │<br>
 ● 2026-12-24 15:09　**Dove を先に作る（応募は本人の Mac から 1 件ずつ）**　— 募集を読む → 門 → 暗号の箱 → 本人の Mac が 1 回だけ送る → 結果を Agent へ。設定は閉じたまま。　〔コードあり: `docs/services/noah-dove.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L153)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
@@ -130,7 +132,7 @@
 │<br>
 ● 2026-12-19 02:27　**話した人を声で見分けて、その人の保存先と履歴へ振り分ける**　— Cardputer と Mac の Eve。迷ったら名前に「？」を付けて聞き返す。見分けは承認・支払・署名・鍵に使わない。Wi-Fi は在室の候補を減らすだけ。クラウドの記憶へのつなぎは次の段。　〔コードあり: `systems/rock-star-os/targets/avocado-mini/noah-lite/eve_household.py`〕　[出どころ](../structure/07-decisions-from-minutes.md#L137)<br>
 │<br>
-○ 2026-12-19　**Eve の作成工程ごとに推論先を選ぶ**　— 調査・実装・軽い処理を分け、個人データを扱う工程は端末内に置く。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L123)<br>
+● 2026-12-19　**Eve の作成工程ごとに推論先を選ぶ**　— 調査・実装・軽い処理を分け、個人データを扱う工程は端末内に置く。 工程ごとの振り分けはある。個人データの工程を必ず端末に置く決まりは、この file では確かめられない。　〔コードあり（途中）: `lib/eve-engine-router.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L123)<br>
 │<br>
 ● 2026-12-19　**Eveの相談で決めた設計をMacで試す**　— 最新の設計と例題で回答を比較し、全例の語句条件に合うモデルがあれば本人用ZIPを作る。登録と検収は別に行う。　〔コードあり: `scripts/eve-conversation-trial.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L182)<br>
 │<br>

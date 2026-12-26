@@ -567,13 +567,13 @@
       "time": "15:50",
       "area": "eve",
       "title": "絵を作る仕事を任せるモデルは未定",
-      "detail": "モデルの名前が確かでない。本人の返事まで、仕事の種類に「絵」を足さない。",
+      "detail": "同じ日の 17:25 の答えで置き換わった（2026-12-25-eve-2facd4）。絵の仕事は足した。本物の Mac の絵のモデルは作業票 384。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-25 音声メモ（同じ録音）。絵を作る仕事を、絵のモデルに任せる話"
       },
-      "status": "none",
-      "evidence": "",
+      "status": "replaced",
+      "evidence": "scripts/eve-crew.mjs",
       "id": "2026-12-25-eve-6e7675"
     },
     {
@@ -682,11 +682,12 @@
         "key": "2026-12-25 本人指示（14:53「稼ぐボタンを作る感じ」「会話なくても"
       },
       "status": "code",
-      "evidence": "codex/tasks/380-publish-all-and-earn-button-live.md",
+      "evidence": "lib/eve-earn-button.ts",
       "also": [
         "eve"
       ],
-      "id": "2026-12-25-earn-75fb88"
+      "id": "2026-12-25-earn-75fb88",
+      "use": "partial"
     },
     {
       "date": "2026-12-25",
@@ -846,11 +847,12 @@
         "key": "2026-12-25 本人指示「それ作って」（06:23、応募の採点）。"
       },
       "status": "code",
-      "evidence": "docs/services/noah-proposal-scoring.md",
+      "evidence": "lib/noah-proposal-scoring-run.ts",
       "also": [
         "eve"
       ],
-      "id": "2026-12-25-earn-aa4cc0"
+      "id": "2026-12-25-earn-aa4cc0",
+      "use": "gated"
     },
     {
       "date": "2026-12-25",
@@ -880,11 +882,12 @@
         "key": "2026-12-25 【審議の読み】鍵・ログインした状態・本人の書"
       },
       "status": "code",
-      "evidence": "docs/noah/memo-20261214-design.md",
+      "evidence": "lib/noah-compute-pool-secrets.ts",
       "also": [
         "safety"
       ],
-      "id": "2026-12-25-compute-11422d"
+      "id": "2026-12-25-compute-11422d",
+      "use": "partial"
     },
     {
       "date": "2026-12-25",
@@ -1007,8 +1010,9 @@
         "key": "2026-12-25 給付の頁の入金は、本人が通帳や通知で確かめた物"
       },
       "status": "code",
-      "evidence": "docs/services/noah-benefit-finder.md",
-      "id": "2026-12-25-earn-45be5e"
+      "evidence": "lib/noah-benefit-finder.ts",
+      "id": "2026-12-25-earn-45be5e",
+      "use": "gated"
     },
     {
       "date": "2026-12-25",
@@ -1021,8 +1025,9 @@
         "key": "2026-12-25 【Claude の決め】給付の頁の答えは、既定では端末にも残さない"
       },
       "status": "code",
-      "evidence": "docs/services/noah-benefit-finder.md",
-      "id": "2026-12-25-earn-75667d"
+      "evidence": "lib/noah-benefit-finder.ts",
+      "id": "2026-12-25-earn-75667d",
+      "use": "gated"
     },
     {
       "date": "2026-12-25",
@@ -1133,14 +1138,15 @@
       "time": null,
       "area": "esim",
       "title": "自社の端末は Agent だけを動かし、通信は行き先の表にある物だけ",
-      "detail": "行き先の表は仮の決めで、今は試験の中だけ。実機は未確認。",
+      "detail": "行き先の表は仮の決め。今のファームのインターネットへの通信は、この表を通る（Bluetooth は表の外）。端末が配る Wi-Fi は試験の中だけ。実機は未確認。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-25 【審議】自社の端末は、人が使う普通のアプリを動かさな"
       },
-      "status": "docs",
-      "evidence": "docs/structure/03-esim.md",
-      "id": "2026-12-25-esim-150632"
+      "status": "code",
+      "evidence": "systems/rock-star-os/targets/avocado-mini/noah-lite/src/destinations.h",
+      "id": "2026-12-25-esim-150632",
+      "use": "partial"
     },
     {
       "date": "2026-12-25",
@@ -1167,8 +1173,9 @@
         "key": "2026-12-25 【審議】eSIM の案内と契約の画面に「いつでも解約"
       },
       "status": "code",
-      "evidence": "docs/structure/03-esim.md",
-      "id": "2026-12-25-esim-540c53"
+      "evidence": "lib/esim-cancellation.ts",
+      "id": "2026-12-25-esim-540c53",
+      "use": "partial"
     },
     {
       "date": "2026-12-25",
@@ -1608,8 +1615,8 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-25 Eye の運営者の一覧は、掲載の審査者の一"
       },
-      "status": "docs",
-      "evidence": "docs/services/noah-eye.md",
+      "status": "code",
+      "evidence": "lib/noah-operator.ts",
       "id": "2026-12-25-ops-2588fb"
     },
     {
@@ -1730,43 +1737,45 @@
     {
       "date": "2026-12-25",
       "time": null,
-      "area": "other",
-      "title": "審議の記録のとおりに実装（P-20261222-793e20・P-2026122",
-      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "area": "money",
+      "title": "定期便は全員同じ額。端数は次の月へ回す",
+      "detail": "同じ行に、最初の入金の後も無料・最初の入金は売り場を問わず照合済みの着金だけ・無料と eSIM の画面で押せる物を同じにする・ニューロンが無い時はクラウドの計算だけ止める、もある。定期便の設定は閉じたまま。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-25 審議の記録のとおりに実装（P-20261222-793e2"
       },
-      "status": "unchecked",
-      "evidence": "",
-      "id": "2026-12-25-other-89fdc2"
+      "status": "code",
+      "evidence": "lib/noah-teikibin-store.ts",
+      "id": "2026-12-25-other-89fdc2",
+      "use": "partial"
     },
     {
       "date": "2026-12-25",
       "time": null,
-      "area": "other",
-      "title": "SNS: 【仮の決め】ルールか送信を止めた・ルールを直した・アカウントを外してつ",
-      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "area": "earn",
+      "title": "SNS を止めた・直した・つなぎ直した時、待っていた返事は捨てる",
+      "detail": "仮の決め。もう一度動かしても、許可が出ても送らない。その後に来た物だけに返す。使えると確かめた SNS は 0 個。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-25 SNS: 【仮の決め】ルールか送信を止めた・ルールを直した"
       },
-      "status": "unchecked",
-      "evidence": "",
-      "id": "2026-12-25-other-9e2dfb"
+      "status": "code",
+      "evidence": "lib/noah-sns-store.ts",
+      "id": "2026-12-25-other-9e2dfb",
+      "use": "partial"
     },
     {
       "date": "2026-12-25",
       "time": null,
-      "area": "other",
-      "title": "遺伝子・系統: 【仮の決め】質の数は、血の割合とは別の数にし、作者への分配には使",
-      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "area": "character",
+      "title": "質の数は、血の割合とは別の数にする",
+      "detail": "仮の決め。作者への分配に使わない。照合済みの成績ができるまで、画面に出さない。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-25 遺伝子・系統: 【仮の決め】質の数は、血の割合とは別の数に"
       },
-      "status": "unchecked",
-      "evidence": "",
+      "status": "docs",
+      "evidence": "docs/noah/agent-genome.md",
       "id": "2026-12-25-other-ac7cca"
     },
     {
@@ -1786,44 +1795,47 @@
     {
       "date": "2026-12-25",
       "time": null,
-      "area": "other",
-      "title": "遺伝子・系統: 【仮の決め】登録した組み合わせと、外の台帳から載せた Agent",
-      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "area": "character",
+      "title": "登録した組み合わせと外の台帳の Agent は、親に選べない",
+      "detail": "仮の決め。作者の印を持てないため。名義が移ると、前の持ち主の印は効かない。設定 NOAH_GENE_MERGE は閉じたまま。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-25 遺伝子・系統: 【仮の決め】登録した組み合わせと、外の台帳"
       },
-      "status": "unchecked",
-      "evidence": "",
-      "id": "2026-12-25-other-b79851"
+      "status": "code",
+      "evidence": "lib/noah-gene-store.ts",
+      "id": "2026-12-25-other-b79851",
+      "use": "gated"
     },
     {
       "date": "2026-12-25",
       "time": null,
-      "area": "other",
-      "title": "遺伝子・系統: 【仮の決め】利用者が合わせる操作は 2 つずつを基本にする。3",
-      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "area": "character",
+      "title": "Agent を合わせる操作は、2 つずつ",
+      "detail": "仮の決め。3 つ以上の親の記録は受ける。設定 NOAH_GENE_MERGE は閉じたまま。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-25 遺伝子・系統: 【仮の決め】利用者が合わせる操作は 2 つ"
       },
-      "status": "unchecked",
-      "evidence": "",
-      "id": "2026-12-25-other-d76dd5"
+      "status": "code",
+      "evidence": "lib/noah-gene.ts",
+      "id": "2026-12-25-other-d76dd5",
+      "use": "gated"
     },
     {
       "date": "2026-12-25",
       "time": null,
-      "area": "other",
-      "title": "ローカルのEveで継続的に仕事を作るAgentを設計してCodexに引き継ぐ。最",
-      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "area": "eve",
+      "title": "端末の Eve で、続けて仕事を作る Agent を設計して引き継ぐ",
+      "detail": "設計と成果の不足から次の一件を選ぶ。テスト例が必要な時だけ端末の LLM を使う。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-25 本人指示。ローカルのEveで継続的に仕事を作るAgentを"
       },
-      "status": "unchecked",
-      "evidence": "",
-      "id": "2026-12-25-other-d87c03"
+      "status": "code",
+      "evidence": "scripts/eve-progress.mjs",
+      "id": "2026-12-25-other-d87c03",
+      "use": "partial"
     },
     {
       "date": "2026-12-25",
@@ -2260,8 +2272,9 @@
         "key": "2026-12-22 音声メモ（「お年寄りの方々にまず使ってもらいたい」）と C"
       },
       "status": "code",
-      "evidence": "docs/services/noah-benefit-finder.md",
-      "id": "2026-12-22-earn-35ba82"
+      "evidence": "lib/noah-benefit-finder.ts",
+      "id": "2026-12-22-earn-35ba82",
+      "use": "gated"
     },
     {
       "date": "2026-12-22",
@@ -2413,17 +2426,18 @@
       "time": "05:21",
       "area": "money",
       "title": "EveとNoahの日常利用を無料にする",
-      "detail": "料金は完成した製品の代金、eSIM利用料、Agent会社のM&A成立時の手数料のみ。売り手の手数料は、元のAgentの作者への分配を含めて売買代金の16%。",
+      "detail": "料金は完成した製品の代金、eSIM利用料、Agent会社のM&A成立時の手数料のみ。売り手の手数料は、元のAgentの作者への分配を含めて売買代金の16%。 会社に入る行を 3 つの名目に限るコードはある。お金の口の設定は閉じている。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "運営が料金を受け取るのは、完成した製品の代金"
       },
-      "status": "docs",
-      "evidence": "docs/structure/05-business.md",
+      "status": "code",
+      "evidence": "lib/noah-fee-policy.ts",
       "also": [
         "market"
       ],
-      "id": "2026-12-21-money-77d4aa"
+      "id": "2026-12-21-money-77d4aa",
+      "use": "partial"
     },
     {
       "date": "2026-12-21",
@@ -2537,9 +2551,10 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-20 年表の記録。設計に関わる発言と判断を年表へ記録する"
       },
-      "status": "unchecked",
-      "evidence": "",
-      "id": "2026-12-20-ops-5b44cf"
+      "status": "code",
+      "evidence": "scripts/spec-timeline.mjs",
+      "id": "2026-12-20-ops-5b44cf",
+      "use": "open"
     },
     {
       "date": "2026-12-19",
@@ -2634,17 +2649,18 @@
       "time": null,
       "area": "chat",
       "title": "同意した家族の話者を端末上で照合する案",
-      "detail": "判断が曖昧なら本人に確認し、ゲストのときは家族の記憶を使わない。 今あるコード（eve_speaker.py）は、登録した 1 人の声に近いかを見るだけで、だれが話したかの区別はしない。本人確認・許可・支払いには使わない。",
+      "detail": "判断が曖昧なら本人に確認し、ゲストのときは家族の記憶を使わない。本人確認・許可・支払いには使わない。 --household を付けた時だけ動く。実機の 2 人の試験は未確認。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-19 年表の記録。同意した家族の話者を端末上で照合する案"
       },
-      "status": "none",
-      "evidence": "",
+      "status": "code",
+      "evidence": "systems/rock-star-os/targets/avocado-mini/noah-lite/eve_household.py",
       "also": [
         "device"
       ],
-      "id": "2026-12-19-chat-5c0e5f"
+      "id": "2026-12-19-chat-5c0e5f",
+      "use": "partial"
     },
     {
       "date": "2026-12-19",
@@ -2668,18 +2684,19 @@
       "time": null,
       "area": "earn",
       "title": "最初の仕事は利用者本人の名義で扱う",
-      "detail": "会社が一括で受ける案は採用しない。4,000〜5,000人は当時の検討上の目安。",
+      "detail": "会社が一括で受ける案は採用しない。4,000〜5,000人は当時の検討上の目安。 売り場の表は本人の口だけを使う。手の設定は閉じたまま。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-19 年表の記録。最初の仕事は利用者本人の名義で扱う"
       },
-      "status": "none",
-      "evidence": "",
+      "status": "code",
+      "evidence": "lib/noah-business.ts",
       "also": [
         "safety",
         "money"
       ],
-      "id": "2026-12-19-earn-13974c"
+      "id": "2026-12-19-earn-13974c",
+      "use": "partial"
     },
     {
       "date": "2026-12-19",
@@ -2691,12 +2708,13 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-19 年表の記録。仕事を探す前に本人の登録情報と不足を整理する"
       },
-      "status": "none",
-      "evidence": "",
+      "status": "code",
+      "evidence": "lib/eve-earn-plan.ts",
       "also": [
         "esim"
       ],
-      "id": "2026-12-19-earn-70d3b4"
+      "id": "2026-12-19-earn-70d3b4",
+      "use": "gated"
     },
     {
       "date": "2026-12-19",
@@ -2721,18 +2739,19 @@
       "time": null,
       "area": "eve",
       "title": "Eve の作成工程ごとに推論先を選ぶ",
-      "detail": "調査・実装・軽い処理を分け、個人データを扱う工程は端末内に置く。",
+      "detail": "調査・実装・軽い処理を分け、個人データを扱う工程は端末内に置く。 工程ごとの振り分けはある。個人データの工程を必ず端末に置く決まりは、この file では確かめられない。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-19 年表の記録。Eve の作成工程ごとに推論先を選ぶ"
       },
-      "status": "none",
-      "evidence": "",
+      "status": "code",
+      "evidence": "lib/eve-engine-router.ts",
       "also": [
         "compute",
         "ops"
       ],
-      "id": "2026-12-19-eve-c30c65"
+      "id": "2026-12-19-eve-c30c65",
+      "use": "partial"
     },
     {
       "date": "2026-12-19",
@@ -2987,16 +3006,17 @@
     {
       "date": "2026-12-18",
       "time": null,
-      "area": "other",
-      "title": "登録が足りない時は、足すと何が増えるかを言う。額は約束しない（P-2026121",
-      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "area": "earn",
+      "title": "登録が足りない時は、足すと何が増えるかを言う",
+      "detail": "応募できる売り場と稼ぎ方が、いくつ増えるかを出す。額は約束しない。設定 EVE_EARN_PHRASE は閉じたまま。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-18 本人希望。登録が足りない時は、足すと何が増えるかを言う。額"
       },
-      "status": "unchecked",
-      "evidence": "",
-      "id": "2026-12-18-other-9d170c"
+      "status": "code",
+      "evidence": "lib/eve-earn-plan.ts",
+      "id": "2026-12-18-other-9d170c",
+      "use": "gated"
     },
     {
       "date": "2026-12-18",
@@ -3057,43 +3077,43 @@
     {
       "date": "2026-12-17",
       "time": null,
-      "area": "other",
-      "title": "宇宙を旅する居住可能なコロニーの運用には共通の RockstarOS を使う。[",
-      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "area": "device",
+      "title": "宇宙のコロニーの運用にも、共通の RockstarOS を使う",
+      "detail": "工程と期間は提案。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-17 本人指定。宇宙を旅する居住可能なコロニーの運用には共通の "
       },
-      "status": "unchecked",
-      "evidence": "",
+      "status": "docs",
+      "evidence": "docs/structure/10-colony-roadmap.md",
       "id": "2026-12-17-other-a11aa0"
     },
     {
       "date": "2026-12-17",
       "time": null,
       "area": "other",
-      "title": "avokado プロジェクトの長期目標は、宇宙を旅する居住可能なコロニーを作るこ",
-      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "title": "長期の目標は、宇宙を旅する居住可能なコロニーを作る事",
+      "detail": "全体像に記録。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-17 本人決定。avokado プロジェクトの長期目標は、宇宙を"
       },
-      "status": "unchecked",
-      "evidence": "",
+      "status": "docs",
+      "evidence": "docs/structure/00-overview.md",
       "id": "2026-12-17-other-e3c6fc"
     },
     {
       "date": "2026-12-16",
       "time": null,
-      "area": "other",
-      "title": "本人の質問「rockstarosは全てでしょ？」と役割整理の依頼を受け、既存の設",
-      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "area": "device",
+      "title": "RockstarOS は全体を支える一つの OS と明記する",
+      "detail": "Eve と Noah は公開入口、mii は対応端末。権限・料金・実行経路は変えない。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-16 本人の質問「rockstarosは全てでしょ？」と役割整理"
       },
-      "status": "unchecked",
-      "evidence": "",
+      "status": "docs",
+      "evidence": "docs/structure/02-rockstaros.md",
       "id": "2026-12-16-other-41832f"
     },
     {
@@ -3123,8 +3143,8 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-15 年表の記録。avokado の入口で会社の目的を伝える"
       },
-      "status": "none",
-      "evidence": "",
+      "status": "docs",
+      "evidence": "design/avokado-entrance/README.md",
       "id": "2026-12-15-brand-699626"
     },
     {
@@ -3200,14 +3220,15 @@
       "time": "03:56",
       "area": "compute",
       "title": "鍵を使う工程は、人の端末へ出さない",
-      "detail": "預かった鍵で眠っているスマホが働く形は作らない。鍵を使う工程は本人の端末と会社の実行環境だけ（設計した人の判断。本人の確かめ待ち）。自分の端末の輪は作業票 303（設計書 9.2）。",
+      "detail": "預かった鍵で眠っているスマホが働く形は作らない。鍵を使う工程は本人の端末と会社の実行環境だけ（設計した人の判断。本人の確かめ待ち）。自分の端末の輪は作業票 303。 みんなの計算は、鍵らしい文字を含む依頼を断る。検査だけでは 0 件を約束できない。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "鍵を使う工程は、人の端末へ出さない"
       },
-      "status": "docs",
-      "evidence": "docs/noah/memo-20261214-design.md",
-      "id": "2026-12-14-compute-001c21"
+      "status": "code",
+      "evidence": "lib/noah-compute-pool-secrets.ts",
+      "id": "2026-12-14-compute-001c21",
+      "use": "partial"
     },
     {
       "date": "2026-12-14",
@@ -3263,7 +3284,8 @@
       },
       "status": "code",
       "evidence": "systems/rock-star-os/targets/avocado-mini/noah-lite/eve.py",
-      "id": "2026-12-14-device-c8ac55"
+      "id": "2026-12-14-device-c8ac55",
+      "use": "partial"
     },
     {
       "date": "2026-12-14",
@@ -3420,17 +3442,18 @@
       "time": "03:52",
       "area": "noah-connect",
       "title": "委任状の範囲の中は、初めての相手でも聞かずに進める",
-      "detail": "1 回だけ同意。渡した時に知らせる。応募 1 日 10・登録 月 5・12 か月（確認待ち）。作業票 293。",
+      "detail": "1 回だけ同意。送った事は、今は 1 日 1 回のまとめで知らせる（止まった時はすぐ）。応募 1 日 10・登録 月 5・12 か月（確認待ち）。作業票 293。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-14 本人の音声メモ（03:52）。委任状:「もう全く俺は触"
       },
-      "status": "docs",
-      "evidence": "docs/noah/dove-and-registration-20261214.md",
+      "status": "code",
+      "evidence": "lib/noah-hands.ts",
       "also": [
         "safety"
       ],
-      "id": "2026-12-14-noah-connect-2c78ef"
+      "id": "2026-12-14-noah-connect-2c78ef",
+      "use": "gated"
     },
     {
       "date": "2026-12-14",
@@ -3652,29 +3675,29 @@
     {
       "date": "2026-12-14",
       "time": null,
-      "area": "other",
-      "title": "Eye の変更一覧はページをまたいで表示。運営者には送信時刻と運営者または編集鍵",
-      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "area": "ops",
+      "title": "Eye の変更一覧は、ページをまたいで時刻と名札を出す",
+      "detail": "運営者か編集鍵の名札を出す。匿名のローカル編集は送らない。設定 NOAH_EYE_PUBLISH が開いている時だけ動く。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-14 本人指示。Eye の変更一覧はページをまたいで表示。運営者"
       },
-      "status": "unchecked",
-      "evidence": "",
+      "status": "code",
+      "evidence": "lib/noah-eye-store.ts",
       "id": "2026-12-14-other-3ad99a"
     },
     {
       "date": "2026-12-14",
       "time": null,
-      "area": "other",
-      "title": "共有用の /eye は保存済みの表示にかかわらず英語の guest で開く。運営",
-      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "area": "ops",
+      "title": "共有用の /eye は、いつも英語の guest で開く",
+      "detail": "保存済みの表示にかかわらない。運営者は /eye?for=avokado を使う。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-14 本人指示。共有用の /eye は保存済みの表示にかかわらず"
       },
-      "status": "unchecked",
-      "evidence": "",
+      "status": "code",
+      "evidence": "lib/eye/flag.ts",
       "id": "2026-12-14-other-47d8f0"
     },
     {
@@ -3708,29 +3731,29 @@
     {
       "date": "2026-12-14",
       "time": null,
-      "area": "other",
-      "title": "eSIMの利用開始時に会員登録も済ませる。Eyeの運転で別の登録やパスワードを求",
-      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "area": "esim",
+      "title": "eSIM の利用開始で会員登録も済ませる",
+      "detail": "Eye の運転で別の登録やパスワードを求めない。設計は 2026-12-25-esim-75a165 と同じ。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-14 本人指示。eSIMの利用開始時に会員登録も済ませる。Eye"
       },
-      "status": "unchecked",
-      "evidence": "",
+      "status": "docs",
+      "evidence": "docs/structure/03-esim.md",
       "id": "2026-12-14-other-8f04be"
     },
     {
       "date": "2026-12-14",
       "time": null,
-      "area": "other",
-      "title": "新規の個別鍵は即時公開を既定にし、公開を取り消した後も履歴を残す。",
-      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "area": "ops",
+      "title": "Eye の個別鍵は即時公開が既定。取り消しても履歴を残す",
+      "detail": "取り下げた後も、送った時刻と値の行が残る。設定 NOAH_EYE_PUBLISH が開いている時だけ動く。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-14 本人指示。新規の個別鍵は即時公開を既定にし、公開を取り消し"
       },
-      "status": "unchecked",
-      "evidence": "",
+      "status": "code",
+      "evidence": "lib/noah-eye-store.ts",
       "id": "2026-12-14-other-ab5393"
     },
     {
@@ -3750,15 +3773,15 @@
     {
       "date": "2026-12-14",
       "time": null,
-      "area": "other",
-      "title": "画面分離後も /eye はメニューを挟まず英語のゲスト用の扉を直接開く。",
-      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "area": "ops",
+      "title": "/eye は、メニューを挟まずゲストの扉を開く",
+      "detail": "画面を分けた後も同じ。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-14 本人指示。画面分離後も /eye はメニューを挟まず英語の"
       },
-      "status": "unchecked",
-      "evidence": "",
+      "status": "code",
+      "evidence": "lib/eye/flag.ts",
       "id": "2026-12-14-other-d11831"
     },
     {
@@ -3995,13 +4018,14 @@
       "area": "esim",
       "title": "無料は「お金を稼ぐ体感を得るまで」。どの稼ぎ方でも数える",
       "detail": "「ココナラとかなら報酬一件目まで、だけどココナラ以外二何万通りも稼ぎ方はあるはず」",
-      "status": "docs",
-      "evidence": "docs/noah/pass-cabin-ark-20261213.md",
+      "status": "code",
+      "evidence": "lib/noah-first-earning.ts",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 本人回答（18:54。無料と eSIM）"
       },
-      "id": "2026-12-13-esim-3ea4b2"
+      "id": "2026-12-13-esim-3ea4b2",
+      "use": "gated"
     },
     {
       "date": "2026-12-13",

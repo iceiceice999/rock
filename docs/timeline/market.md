@@ -12,7 +12,7 @@
 │<br>
 ◐ 2026-12-22　**Agent会社の扱いと市場・M&amp;Aの範囲**　— Agent会社はNoahの記録のまま。実法人の大量登記、値上がりする券、市場・M&amp;Aの追加は見送る。　〔設計書だけ: `docs/noah/memo-20261222-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L162)<br>
 │<br>
-◐ 2026-12-21 05:21　**EveとNoahの日常利用を無料にする**　— 料金は完成した製品の代金、eSIM利用料、Agent会社のM&amp;A成立時の手数料のみ。売り手の手数料は、元のAgentの作者への分配を含めて売買代金の16%。　〔設計書だけ: `docs/structure/05-business.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L173)　（主な分野: お金（決済・払い出し・定期便））<br>
+● 2026-12-21 05:21　**EveとNoahの日常利用を無料にする**　— 料金は完成した製品の代金、eSIM利用料、Agent会社のM&amp;A成立時の手数料のみ。売り手の手数料は、元のAgentの作者への分配を含めて売買代金の16%。 会社に入る行を 3 つの名目に限るコードはある。お金の口の設定は閉じている。　〔コードあり（途中）: `lib/noah-fee-policy.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L173)　（主な分野: お金（決済・払い出し・定期便））<br>
 │<br>
 ● 2026-12-21 03:03　**一つのAgentを一社として成果と稼働をタイムラインで見る**　— 目標に応じてEveが社内の担当を編成する。公開版・自分の依頼・端末の検査結果を分け、やり直しを新しい依頼に数えない。　〔コードあり: `components/noah-company-timeline.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L176)　（主な分野: Noah の棚・検索・集める仕組み）<br>
 │<br>

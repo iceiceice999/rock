@@ -2,7 +2,7 @@
 
 <!-- 手で直さない。`npm run timeline:sync` が data/spec-timeline.json から書き直します。 -->
 
-[年表の入口](README.md)　点 136
+[年表の入口](README.md)　点 140
 
 ## 2026-12
 
@@ -14,7 +14,7 @@
 │<br>
 ● 2026-12-25　**リンクのページの市場の 3 つの数**　— 作られた・外から開かれた・使われたページの数を、運営の画面に週ごとに出す。数え方は仮の決め。　〔コードあり: `lib/noah-link-market.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L70)　（主な分野: Noah の棚・検索・集める仕組み）<br>
 │<br>
-◐ 2026-12-25　**Eye の運営者の一覧は、掲載の審査者の一覧と同じ物**　— 審査だけを頼む人は足さない。要る時は、先に役を分ける。　〔設計書だけ: `docs/services/noah-eye.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L45)<br>
+● 2026-12-25　**Eye の運営者の一覧は、掲載の審査者の一覧と同じ物**　— 審査だけを頼む人は足さない。要る時は、先に役を分ける。　〔コードあり: `lib/noah-operator.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L45)<br>
 │<br>
 ● 2026-12-25　**一般へ出す Agent の段は 3 つ（自分たちだけ・招いた人・一般）**　— 段は記録だけで、付くのは自分たちが作って一般へ出す Agent だけ（今は 0 体）。本番の表は未適用。　〔コードあり: `lib/noah-agent-stages.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L95)<br>
 │<br>
@@ -36,9 +36,9 @@
 │<br>
 ● 2026-12-21　**Noahの依頼を画面を閉じても続け、保存した成果を検査する**　— 仕事の版と送信権限を照合し、巡回で次の工程を引き継ぐ。　〔コードあり: `lib/noah-package-worker.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L172)　（主な分野: つなげる・動かす・クラウド）<br>
 │<br>
-◌ 2026-12-20 05:37　**設計に関わる発言と判断を年表へ記録する**　— 発言、設計案、決まったことの状態を分ける。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L121)<br>
+● 2026-12-20 05:37　**設計に関わる発言と判断を年表へ記録する**　— 発言、設計案、決まったことの状態を分ける。　〔コードあり（使える）: `scripts/spec-timeline.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L121)<br>
 │<br>
-○ 2026-12-19　**Eve の作成工程ごとに推論先を選ぶ**　— 調査・実装・軽い処理を分け、個人データを扱う工程は端末内に置く。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L123)　（主な分野: Eve の仕様）<br>
+● 2026-12-19　**Eve の作成工程ごとに推論先を選ぶ**　— 調査・実装・軽い処理を分け、個人データを扱う工程は端末内に置く。 工程ごとの振り分けはある。個人データの工程を必ず端末に置く決まりは、この file では確かめられない。　〔コードあり（途中）: `lib/eve-engine-router.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L123)　（主な分野: Eve の仕様）<br>
 │<br>
 ● 2026-12-18　**AMC が24時間、担当別に改善を続ける**　— 担当を順番に選び、作業者と別の担当が検収する。本人の選択が必要な範囲を保留して他の作業を進める。　〔コードあり: `scripts/amc-patrol.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L191)<br>
 │<br>
@@ -57,6 +57,14 @@
 ● 2026-12-14 14:23　**Eye で、押せばほかの頁へ進み、どの頁も変えられる**　— 選んだ部分をもう一度押すと（間が空いても）開くか押す。バーの 1 行目に開く・押す。帯の「ページ」でほかの頁へ。扉は 1 タブで 1 回。短い文字も選べる。　〔コードあり: `lib/eye/kit.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L202)<br>
 │<br>
 ◐ 2026-12-14　**進め方の訂正: 実装は Opus、見張る役は Sonnet**　— 2026-12-13 18:54 の行の読み違いを直す。設計と作業票は Fable。読みが合っているかは本人に確認中。　〔設計書だけ: `docs/structure/07-decisions-from-minutes.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L232)<br>
+│<br>
+● 2026-12-14　**Eye の変更一覧は、ページをまたいで時刻と名札を出す**　— 運営者か編集鍵の名札を出す。匿名のローカル編集は送らない。設定 NOAH\_EYE\_PUBLISH が開いている時だけ動く。　〔コードあり: `lib/noah-eye-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1435)<br>
+│<br>
+● 2026-12-14　**共有用の /eye は、いつも英語の guest で開く**　— 保存済みの表示にかかわらない。運営者は /eye?for=avokado を使う。　〔コードあり: `lib/eye/flag.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L207)<br>
+│<br>
+● 2026-12-14　**Eye の個別鍵は即時公開が既定。取り消しても履歴を残す**　— 取り下げた後も、送った時刻と値の行が残る。設定 NOAH\_EYE\_PUBLISH が開いている時だけ動く。　〔コードあり: `lib/noah-eye-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1436)<br>
+│<br>
+● 2026-12-14　**/eye は、メニューを挟まずゲストの扉を開く**　— 画面を分けた後も同じ。　〔コードあり: `lib/eye/flag.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L206)<br>
 │<br>
 ● 2026-12-13 23:54　**共通の管理者画面 Eye を本物の頁の上で avoado.si/eye に**　— 写しではなく本物の Noah の頁の上で動かす。入口 /eye。詳細やほかの頁へ Eye のまま進める。変えた物はこのブラウザの中だけ（段 2 の保存は別）。　〔コードあり: `docs/services/noah-eye.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L242)<br>
 │<br>
