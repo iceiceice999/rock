@@ -2,7 +2,7 @@
 
 <!-- 手で直さない。`npm run timeline:sync` が data/spec-timeline.json から書き直します。 -->
 
-[年表の入口](README.md)　点 62
+[年表の入口](README.md)　点 63
 
 ## 2026-12
 
@@ -12,15 +12,17 @@
 │<br>
 ● 2026-12-25　**応援した人に、作った人が選ぶ 2 つの物（要望・名前）が開く**　— 応援の額で使える範囲は変えない。返金・取り消しで外れる。設定 NOAH\_SUPPORT は閉。本番の表は未適用。　〔コードあり: `lib/noah-supporter-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L74)<br>
 │<br>
+● 2026-12-25　**定期便は全員同じ額。端数は次の月へ回す**　— 同じ行に、最初の入金の後も無料・最初の入金は売り場を問わず照合済みの着金だけ・無料と eSIM の画面で押せる物を同じにする・ニューロンが無い時はクラウドの計算だけ止める、もある。定期便の設定は閉じたまま。　〔コードあり（途中）: `lib/noah-teikibin-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L134)<br>
+│<br>
 ● 2026-12-25　**寄港日は毎月、先を予測できない方法で決める**　— 満月や固定日に戻さない。運営側の設定が無ければ開かない。72 時間前の予告は候補。本番未検証。　〔コードあり: `lib/noah-port-day.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L135)<br>
 │<br>
 ◌ 2026-12-22　**通常の仕事の売上から運営が受け取る割合の案**　— 既存の本人決定は手数料を引かない。新しい会話の数字は未確認。　〔未確認: `docs/noah/memo-20261222-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L156)<br>
 │<br>
 ◌ 2026-12-22　**音声メモの金額目標**　— 金額は候補。画面・広告・招待で入金の約束に使わない。　〔未確認: `docs/noah/memo-20261222-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L160)<br>
 │<br>
-◐ 2026-12-21 05:21　**EveとNoahの日常利用を無料にする**　— 料金は完成した製品の代金、eSIM利用料、Agent会社のM&amp;A成立時の手数料のみ。売り手の手数料は、元のAgentの作者への分配を含めて売買代金の16%。　〔設計書だけ: `docs/structure/05-business.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L173)<br>
+● 2026-12-21 05:21　**EveとNoahの日常利用を無料にする**　— 料金は完成した製品の代金、eSIM利用料、Agent会社のM&amp;A成立時の手数料のみ。売り手の手数料は、元のAgentの作者への分配を含めて売買代金の16%。 会社に入る行を 3 つの名目に限るコードはある。お金の口の設定は閉じている。　〔コードあり（途中）: `lib/noah-fee-policy.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L173)<br>
 │<br>
-○ 2026-12-19　**最初の仕事は利用者本人の名義で扱う**　— 会社が一括で受ける案は採用しない。4,000〜5,000人は当時の検討上の目安。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L126)　（主な分野: 稼ぐ仕組み）<br>
+● 2026-12-19　**最初の仕事は利用者本人の名義で扱う**　— 会社が一括で受ける案は採用しない。4,000〜5,000人は当時の検討上の目安。 売り場の表は本人の口だけを使う。手の設定は閉じたまま。　〔コードあり（途中）: `lib/noah-business.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L126)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
 ○ 2026-12-19　**登録 Agent と回線の継続利用を検討した**　— 月800円は当時の案。料金の現行判断は2026-12-21の日常利用無料の決定を参照。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L124)　（主な分野: eSIM・料金・本人確認）<br>
 │<br>

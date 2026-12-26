@@ -2,15 +2,15 @@
 
 <!-- 手で直さない。`npm run timeline:sync` が data/spec-timeline.json から書き直します。 -->
 
-[年表の入口](README.md)　点 40
+[年表の入口](README.md)　点 41
 
 ## 2026-12
 
-◐ 2026-12-25　**自社の端末は Agent だけを動かし、通信は行き先の表にある物だけ**　— 行き先の表は仮の決めで、今は試験の中だけ。実機は未確認。　〔設計書だけ: `docs/structure/03-esim.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L63)<br>
+● 2026-12-25　**自社の端末は Agent だけを動かし、通信は行き先の表にある物だけ**　— 行き先の表は仮の決め。今のファームのインターネットへの通信は、この表を通る（Bluetooth は表の外）。端末が配る Wi-Fi は試験の中だけ。実機は未確認。　〔コードあり（途中）: `systems/rock-star-os/targets/avocado-mini/noah-lite/src/destinations.h`〕　[出どころ](../structure/07-decisions-from-minutes.md#L63)<br>
 │<br>
 ◐ 2026-12-25　**eSIM の力は、クラウドへのつなぎに置く**　— 回線は借りる。回線の量を売り物にしない。設計書だけ。　〔設計書だけ: `docs/structure/03-esim.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L62)<br>
 │<br>
-● 2026-12-25　**eSIM の解約は 1 つの画面で終える**　— コードはある。設定 ESIM\_CANCELLATION\_ENABLED は閉。本番の表は未適用。基本月額をやめる道が、まだ無い。　〔コードあり: `docs/structure/03-esim.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L60)<br>
+● 2026-12-25　**eSIM の解約は 1 つの画面で終える**　— コードはある。設定 ESIM\_CANCELLATION\_ENABLED は閉。本番の表は未適用。基本月額をやめる道が、まだ無い。　〔コードあり（途中）: `lib/esim-cancellation.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L60)<br>
 │<br>
 ◐ 2026-12-25　**eSIM の利用開始が、そのまま会員登録になる**　— 設計書だけ。今は、購入の前のサインインが 1 回残る。eSIM が無い人は、登録なしで無料の Noah を使える。　〔設計書だけ: `docs/structure/03-esim.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L64)<br>
 │<br>
@@ -24,13 +24,15 @@
 │<br>
 ● 2026-12-22　**Eveで制作と学習を分担し、モデルの条件を比較する**　— 端末内で設計、読み上げ、事前確認を行う。miiの距離計とeSIMは保存済みの記録で試験する。　〔コードあり: `lib/eve-workshop.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L166)　（主な分野: Eve の仕様）<br>
 │<br>
-○ 2026-12-19　**仕事を探す前に本人の登録情報と不足を整理する**　— 利用できる方法と足りない条件を表示し、本人が選ぶ。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L125)　（主な分野: 稼ぐ仕組み）<br>
+● 2026-12-19　**仕事を探す前に本人の登録情報と不足を整理する**　— 利用できる方法と足りない条件を表示し、本人が選ぶ。　〔コードあり（設定で閉じている）: `lib/eve-earn-plan.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L125)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
 ○ 2026-12-19　**登録 Agent と回線の継続利用を検討した**　— 月800円は当時の案。料金の現行判断は2026-12-21の日常利用無料の決定を参照。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L124)<br>
 │<br>
 ● 2026-12-14 03:52　**登録エージェントが、パスポートまで預かる（投函口の箱）**　— ブラウザの中で封。開けるのは登録を実行する役だけ。だれにも表示しない。マイナンバーは預からない。作業票 292。 設定は閉。公開鍵は空。 2026-12-25: 画像は預からず、番号などの文字だけにした。本人の端末の署名 1 つで 1 回だけ開ける。本番の表は未適用。　〔コードあり: `lib/noah-identity-seal.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L227)<br>
 │<br>
-◐ 2026-12-13 18:54　**無料は「お金を稼ぐ体感を得るまで」。どの稼ぎ方でも数える**　— 「ココナラとかなら報酬一件目まで、だけどココナラ以外二何万通りも稼ぎ方はあるはず」　〔設計書だけ: `docs/noah/pass-cabin-ark-20261213.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L275)<br>
+◐ 2026-12-14　**eSIM の利用開始で会員登録も済ませる**　— Eye の運転で別の登録やパスワードを求めない。設計は 2026-12-25-esim-75a165 と同じ。　〔設計書だけ: `docs/structure/03-esim.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L205)<br>
+│<br>
+● 2026-12-13 18:54　**無料は「お金を稼ぐ体感を得るまで」。どの稼ぎ方でも数える**　— 「ココナラとかなら報酬一件目まで、だけどココナラ以外二何万通りも稼ぎ方はあるはず」　〔コードあり（設定で閉じている）: `lib/noah-first-earning.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L275)<br>
 │<br>
 ◐ 2026-12-13 18:54　**目標は月 40 万円（eSIM 800 円・2,000 回線）**　— 「40万円、八百円が2000人」。1 回線に約 213 円が残る計算。　〔設計書だけ: `docs/noah/pass-cabin-ark-20261213.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L271)<br>
 │<br>

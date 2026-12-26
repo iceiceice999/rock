@@ -2,10 +2,16 @@
 
 <!-- 手で直さない。`npm run timeline:sync` が data/spec-timeline.json から書き直します。 -->
 
-[年表の入口](README.md)　点 33
+[年表の入口](README.md)　点 36
 
 ## 2026-12
 
+◐ 2026-12-25　**質の数は、血の割合とは別の数にする**　— 仮の決め。作者への分配に使わない。照合済みの成績ができるまで、画面に出さない。　〔設計書だけ: `docs/noah/agent-genome.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L30)<br>
+│<br>
+● 2026-12-25　**登録した組み合わせと外の台帳の Agent は、親に選べない**　— 仮の決め。作者の印を持てないため。名義が移ると、前の持ち主の印は効かない。設定 NOAH\_GENE\_MERGE は閉じたまま。　〔コードあり（設定で閉じている）: `lib/noah-gene-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L33)<br>
+│<br>
+● 2026-12-25　**Agent を合わせる操作は、2 つずつ**　— 仮の決め。3 つ以上の親の記録は受ける。設定 NOAH\_GENE\_MERGE は閉じたまま。　〔コードあり（設定で閉じている）: `lib/noah-gene.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L29)<br>
+│<br>
 ● 2026-12-14　**Eve のキャラクターから Web 版の Eve を開く**　— Noah のホームで Eve を押すと Web 版の Eve を開く。　〔コードあり: `components/noah-home-mascots.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L209)<br>
 │<br>
 ● 2026-12-14　**Noah のホームで白虎と Eve が歩く**　— 元のドット絵を使い、利用者が散歩を止められるようにする。　〔コードあり: `components/noah-home-mascots.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L236)<br>

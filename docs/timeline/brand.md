@@ -14,7 +14,7 @@
 │<br>
 ◐ 2026-12-15　**Eve の作成画面を三つの案で比較する**　— 計器・遺伝子・一点集中の見本 3 つを 1 枚に並べ、本人が 1 つ選ぶ。選ぶまで、製品の型・トラ・見出しは変えない。　〔設計書だけ: `codex/tasks/371-eve-create-screen.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L130)　（主な分野: Eve の仕様）<br>
 │<br>
-○ 2026-12-15　**avokado の入口で会社の目的を伝える**　— 短い見出しと画像で問いと取り組みを示し、最初の利用先へつなぐ。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L129)<br>
+◐ 2026-12-15　**avokado の入口で会社の目的を伝える**　— 短い見出しと画像で問いと取り組みを示し、最初の利用先へつなぐ。　〔設計書だけ: `design/avokado-entrance/README.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L129)<br>
 │<br>
 ● 2026-12-14 15:05　**Eye は自分の住所（/eye/…）の中だけ。普通の頁には出さない**　— 普通の住所には保存した物があっても Eye を出さず、前の印は消す。/eye/&lt;住所&gt; がその頁の Eye。Eye の中で進んだ先も /eye/… のまま、アカウント無しで全部変えられる。　〔コードあり: `lib/eye/flag.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L201)　（主な分野: 進め方・リポジトリの決まり）<br>
 │<br>
