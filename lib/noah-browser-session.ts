@@ -39,6 +39,7 @@ export function noahBrowserRequestAllowed(request: Request): boolean {
   // 1 回押しで作った Agent を後からもう一度試す口と、確かめた型の一覧を読む口（W-eve-search-to-build-12・3）。作る口（eve-chat・personal-agents・cloud-agents）と同じ本人で使う。
   if (method === 'POST' && path === '/api/noah/personal-agents/trial') return true;
   if (method === 'GET' && path === '/api/noah/make-candidates') return true;
+  if (method === 'POST' && path === '/api/noah/make-adopt') return true;
   return method === 'GET' && /^\/api\/noah\/profile\/documents\/[A-Za-z0-9._:-]{1,160}$/.test(path);
 }
 

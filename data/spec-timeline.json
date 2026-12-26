@@ -76,6 +76,23 @@
   ],
   "points": [
     {
+      "date": "2026-12-27",
+      "time": null,
+      "area": "noah-connect",
+      "title": "辞書の未実装案を検討し、1,000 人の同時利用と本番を確認する",
+      "detail": "受付、再操作、本人の成果と実際の配備を別に測る。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "Noah と Eve の未実装案は発言辞書と照合"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/407-noah-eve-launch.md",
+      "also": [
+        "eve"
+      ],
+      "id": "2026-12-27-noah-connect-f27616"
+    },
+    {
       "date": "2026-12-26",
       "time": "15:35",
       "area": "ops",

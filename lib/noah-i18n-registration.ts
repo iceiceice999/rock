@@ -2,6 +2,9 @@ import { NOAH_IDENTITY_FILL_MESSAGES } from './noah-i18n-identity-fill.ts';
 /** Consent and pricing remain visible in every supported locale. */
 export const NOAH_REGISTRATION_MESSAGES: Record<string, readonly [string, string, string, string, string]> = {
   ...NOAH_IDENTITY_FILL_MESSAGES,
+  '旧版の登録はここでは照会できません。再登録の前に登録先で状況を確認してください。': ['This screen cannot check registrations from an earlier version. Check with the service before registering again.', '此处无法查询旧版的注册情况。再次注册前，请先向相关服务确认。', '이전 버전의 등록 상태는 여기에서 확인할 수 없습니다. 다시 등록하기 전에 해당 서비스에서 상태를 확인하세요.', 'Aquí no se pueden consultar los registros de versiones anteriores. Comprueba el estado en el servicio antes de volver a registrarte.', 'لا يمكن التحقق هنا من التسجيلات التي تمت في إصدار سابق. تحقّق من حالة التسجيل لدى الخدمة قبل التسجيل مرة أخرى.'],
+  '登録の受付上限に達しました。登録先には送信していません。': ['Registration is at capacity. Nothing was sent to the service.', '注册名额已满。未向该服务发送任何信息。', '등록 한도에 도달했습니다. 서비스에 아무것도 전송하지 않았습니다.', 'Se alcanzó el límite de registros. No se envió nada al servicio.', 'اكتمل عدد التسجيلات المتاحة. لم يتم إرسال أي شيء إلى الخدمة.'],
+  '自動では送信しません。受付再開後に内容を確認して登録してください。': ['Nothing will be sent automatically. Review the details and register when space opens up.', '不会自动发送。恢复受理后，请核对信息并注册。', '자동으로 전송하지 않습니다. 접수가 재개되면 내용을 확인하고 등록하세요.', 'No se enviará nada automáticamente. Cuando se reanuden los registros, revisa los datos y regístrate.', 'لن يتم إرسال أي شيء تلقائيًا. راجع البيانات وسجّل عند استئناف التسجيل.'],
   'ホームのガチャで相棒に出会えます。': ['Open a capsule on the home page to meet your companion.', '在首页打开扭蛋，遇见你的伙伴。', '홈에서 캡슐을 열어 나의 파트너를 만나 보세요.', 'Abre una cápsula en el inicio para conocer a tu acompañante.', 'افتح كبسولة في الصفحة الرئيسية للتعرّف على رفيقك.'],
   'ホームへ戻る': ['Back to home', '返回首页', '홈으로 돌아가기', 'Volver al inicio', 'العودة إلى الرئيسية'],
   'なんて呼べばいい？': ['What should I call you?', '我该怎么称呼你？', '뭐라고 부르면 될까?', '¿Cómo te llamo?', 'بماذا أناديك؟'],

@@ -7,7 +7,7 @@ import { noahCloudRuntime } from '@/lib/noah-cloud-api';
 import { NOAH_CLOUD_PROFILES, NOAH_EVE_HERMES_PROJECT, noahCloudDigest } from '@/lib/noah-cloud-contract';
 import { noahProfileStore } from '@/lib/noah-profile-server';
 import { eveShelfServer } from '@/lib/eve-shelf-server';
-import { eveOneTapConfig } from '@/lib/eve-one-tap-server';
+import { eveNeedTypeTrialOpen, eveOneTapConfig } from '@/lib/eve-one-tap-server';
 import { eveBuildRecorder } from '@/lib/eve-build-record-server';
 import { eveAgentRecordsPort } from '@/lib/eve-agent-records';
 import { noahHandConnected, noahHandsOpen } from '@/lib/noah-hands-server';
@@ -27,6 +27,7 @@ function handle(request: Request) {
     handsOpen: noahHandsOpen(),
     handConnected: noahHandConnected,
     oneTapOpen: eveOneTapConfig().open,
+    typeTrialOpen: eveNeedTypeTrialOpen(),
     // 自分の Agent の名義と成績を受け取る口（W-company-role-5）。EVE_BUILD_RESULTS が閉なら undefined。
     records: eveAgentRecordsPort(env as unknown as Record<string, string | undefined>, database()),
   })(request);

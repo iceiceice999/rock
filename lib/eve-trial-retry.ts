@@ -63,6 +63,8 @@ export function createEveTrialRetryApi(deps: {
   db: AutomationDb;
   /** 設定 EVE_MAKE_ONE_TAP が開いているか。 */
   open: boolean;
+  /** 順番待ちから用意した型だけにも、試す口を使う。 */
+  typeTrialOpen?: boolean;
 }) {
   const { db } = deps;
   /** 今の回の数（行が無い時は 0）。 */
@@ -83,7 +85,7 @@ export function createEveTrialRetryApi(deps: {
   return async (request: Request) => {
     try {
       // 閉じている間は、本人も DB も読まない（今ある口の返事を変えず、新しい記録も増やさない）。
-      if (!deps.open) return json({ error: 'not_found' }, 404);
+      if (!deps.open && !deps.typeTrialOpen) return json({ error: 'not_found' }, 404);
       if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
       const url = new URL(request.url);
       const owner = await deps.authenticate(request), ownerScope = await ownerScopeFor(owner);
@@ -96,6 +98,7 @@ export function createEveTrialRetryApi(deps: {
       const agentId = body.id, store = personalAgents(db);
       // 本人の Agent だけを読む。ほかの人の Agent は、ここで見つからない。
       let record = await store.get(owner, agentId);
+      if (!deps.open && !record?.noahAutomation.value.typeExamplePassed) return json({ error: 'not_found' }, 404);
       if (!record) throw new NoahAgentError('自分のAgentが見つかりません。', 404);
       const reply = (state: EveRetrialReply['state'], extra: Partial<EveRetrialReply> = {}) =>
         json({ ownerScope, trial: state === 'passed' ? 'passed' : 'untested', state, ...extra } satisfies EveRetrialReply);

@@ -5,6 +5,7 @@
 .heading { margin: 0; color: var(--noah-theme-muted, #71717a); font-size: 13px; font-weight: 650; }
 .helperList { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 8px; min-width: 0; }
 .helper { box-sizing: border-box; display: grid; gap: 4px; min-height: 44px; height: 100%; padding: 12px 14px; border: 1px solid var(--noah-theme-line, #e7e1ef); border-radius: 12px; background: var(--noah-theme-panel, #fff); color: var(--noah-theme-text, #493756); text-decoration: none; overflow-wrap: anywhere; }
+button.helper { width: 100%; height: auto; text-align: start; font-family: inherit; }
 .helper strong { font-size: 15px; }
 .helper span { font-size: 13px; line-height: 1.6; }
 .helper small { color: var(--noah-theme-muted, #71717a); font-size: 12px; line-height: 1.6; }

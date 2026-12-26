@@ -323,6 +323,8 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-allowance') return noahAllowance;
       if (id === '@/lib/noah-form') return noahform;
       if (id === '@/lib/noah-ask-view') return noahaskview;
+      if (id === '@/lib/noah-capacity') return load('lib/noah-capacity.ts');
+      if (id === '@/lib/noah-connect-menu') return load('lib/noah-connect-menu.ts');
       if (id === '@/lib/noah-ready-view') return noahreadyview;
       if (id === '@/lib/noah-bot-notice') return noahbotnotice;
       if (id === '@/lib/noah-model-catalog.mjs') return modelCatalog;

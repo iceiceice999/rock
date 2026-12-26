@@ -1,3 +1,4 @@
+import { eveOneTapTrialRun } from './eve-one-tap.ts';
 import { evePersonalBuildId, evePersonalPlan } from './eve-personal-build.ts';
 import { boundedNoahBody } from './noah-agent-api.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
@@ -237,6 +238,9 @@ export function createNoahCloudApi(deps: Dependencies) {
       if (!noahCloudId(input.jobId)) throw new NoahAgentError('依頼IDを確認してください。');
       let work = await jobs.get(owner, input.jobId);
       if (action === 'start') {
+        const savedPlan = personal?.noahAutomation.value;
+        if (savedPlan?.typeExamplePassed && savedPlan.trial !== 'passed' && !eveOneTapTrialRun(savedPlan, input.prompt))
+          throw new NoahAgentError('まだ使えません（試験に通っていません）', 409);
         if (typeof input.prompt !== 'string' || !input.prompt.trim() || new TextEncoder().encode(input.prompt).length > NOAH_CLOUD_LIMITS.promptBytes || !noahCloudId(input.connectionId)) throw new NoahAgentError('依頼と接続を確認してください。');
         const hashParts = [project, profile, NOAH_CLOUD_PROFILES[profile].sha256, input.connectionId, input.prompt];
         if (design) hashParts.push('eve-trial-v1', JSON.stringify(design));
