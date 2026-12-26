@@ -5,6 +5,7 @@ import { NoahText } from '@/components/noah-locale';
  * 運営の画面「定期便の台帳」の中の、送る人の表（審査者だけ。W-noah-distribution-5。仕様: docs/noah/spec-124-teikibin-ledger.md の 7.3 章）。日本語だけ。
  * この画面は、お金を送らない。運営が自分で振り込んだ後に、「送った」の印を、振込の番号と一緒に付ける。
  * - 人の行（だれにいくら）は、寄港日の間だけ出る。外では「寄港日に出す」と出す（人の行は、入口が返さない）。
+ * - 送る前に「送る予定」を置く（claims がある時）。人の行は、この運営の予定の人だけ。予定がある間は、別の運営の予定と、受け取り残高への取り込みに入らない。
  * - 印を付けた人は表から消える。途中で止まっても、残った人から続けられる。
  * - 戻ってきた振込は「送れていない」に戻す。元の印と戻った記録は残る。
  * 振込の番号は、URL に入れない（書き込みは、親の画面の post が本文で送る）。
@@ -26,6 +27,8 @@ type SendTable = {
   next: string | null;
   returned: { code: string; payoutRef: string; returnRef: string; amountMinor: number; attempt: number; markedAt: number; returnedAt: number }[];
   returnedCount: number;
+  /** 送る予定。2 段の形を使わない時（予定の表が無い・設定が閉じている）は無い。 */
+  claims?: { mine: number; others: number; free: number; list: { code: string; mine: boolean; claimedAt: number }[] };
   portDay: { open: boolean; message: string };
 };
 type Props = {
@@ -125,7 +128,49 @@ export default function NoahTeikibinSend({ month, revision, busy, notice, post, 
       {notice && <p className={styles.notice}>{notice}</p>}
       {error && <p className={styles.warn}>{error}</p>}
       {!table.portDay.open && <p className={styles.warn}><strong>寄港日に出す</strong>　{table.portDay.message}</p>}
-      {table.portDay.open && table.rows.length === 0 && <p className={styles.help}>送る人は、もういません。</p>}
+      {table.claims && (
+        <>
+          <p className={styles.help}>銀行で送る前に、「送る予定」を置いてください。予定を置いた人だけが、下の表と振込の CSV に出ます。予定がある間は、別の運営の表と、受け取り残高への取り込みに、その人は入りません。予定の無い人へは、送らないでください。</p>
+          <p className={styles.help}>あなたの送る予定 {table.claims.mine} 人・別の運営が送っています {table.claims.others} 人・まだ予定の無い人 {table.claims.free} 人</p>
+          {table.portDay.open && table.claims.free > 0 && (
+            <>
+              <p><button type="button" disabled={busy} onClick={() => void post({ action: 'claim', month })}>次の 100 人までを、送る予定にする</button></p>
+              <form
+                className={styles.inline}
+                aria-label="選んだ人を、送る予定にする"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const form = event.currentTarget;
+                  void post({ action: 'claim', month, codes: [field(form, 'code')] }, () => form.reset());
+                }}
+              >
+                <input name="code" required placeholder="K7QM-2XPA" aria-label="送る予定にする人の受け取り番号" autoComplete="off" />
+                <button type="submit" disabled={busy}>この人を、送る予定にする</button>
+              </form>
+            </>
+          )}
+          {table.claims.list.length > 0 && (
+            <details>
+              <summary>送る予定の一覧</summary>
+              <table className={styles.table}>
+                <thead><tr><th>番号・置いた時刻</th><th>予定</th></tr></thead>
+                <tbody>
+                  {table.claims.list.map((row) => (
+                    <tr key={row.code}>
+                      <td>{row.code}<br />{when(row.claimedAt)}</td>
+                      <td>{row.mine
+                        ? <button type="button" disabled={busy} aria-label={`${row.code} の送る予定を終わらせる`} onClick={() => void post({ action: 'unclaim', month, code: row.code })}>送らなかった</button>
+                        : '別の運営が送っています'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className={styles.help}>「送らなかった」は、銀行でまだ送っていない時だけ押してください。もう送った時は、表で「送った」の印を付けます。</p>
+            </details>
+          )}
+        </>
+      )}
+      {table.portDay.open && table.rows.length === 0 && <p className={styles.help}>{table.claims?.free ? 'あなたの送る予定の人は、いません。' : '送る人は、もういません。'}</p>}
       {/* 頁を読む間に寄港日が終わった時は、前に読んだ行も出さない（最後に読んだ頁の答えに合わせる）。 */}
       {table.portDay.open && table.rows.length > 0 && (
         <table className={styles.table}>

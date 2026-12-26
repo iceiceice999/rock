@@ -5,6 +5,7 @@
  * - 月額は、定期便の差し引きで払った人には足さない（R30）。前の月の締めの前は、待つ。
  * - 使った分は、本人が決めた月の上限を超えた分を請求しない（超えた分は会社が持つ）。
  * - 取り込みは、定期便の行を先に「払い済み」にしてから、帳簿に書く。途中で止まっても、次の回が続きを書く。
+ *   銀行で送る予定がある人は飛ばす。試験用の帳簿（realm が test）の取り込みは、本物の定期便の行を読むだけで、変えない。
  * - 月額（plan）は eSIM の利用料（名目は esim_fee）。入口で使える月額の鍵は、eSIM の物だけ（akiraEsimPlanKey）。
  * - 使った分（accrueUsage）のうち cloud_usage は、2026-12-21 の本人決定で使わない（R-noah-fees-02）。入口は、運営の操作も 409。関数と試験は残す。
  *   agent_usage（使った人から、作った人へ渡る代金。会社の取り分 0）は、今までどおり使う（R-noah-fees-01）。
@@ -13,6 +14,7 @@
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { AKIRA_CHARGE_CLOSED, akiraAccounts, akiraAmount, akiraCanCharge, akiraMonth, akiraMonthOf, type AkiraLineKind } from './noah-akira.ts';
 import type { NoahAkiraStore } from './noah-akira-store.ts';
+import { TeikibinClaimed } from './noah-teikibin.ts';
 
 const REFERENCE_MAX = 200;
 const PLAN_KEY = /^[a-z0-9-]{2,24}$/u;
@@ -51,6 +53,8 @@ export type AkiraPlanDeduction = 'none' | 'wait' | 'deducted' | 'not_deducted';
 export type AkiraTeikibinPort = {
   planDeductionFor: (owner: string, month: string) => Promise<AkiraPlanDeduction>;
   markPaid: (actor: string, month: string, code: string, payoutRef: string) => Promise<unknown>;
+  /** 銀行で送る予定がある人の受け取り番号（spec-124 の 7.3 章）。取り込みは、この人たちを飛ばす。省いても、markPaid の側が断るので、2 重にはならない。 */
+  claimedCodes?: (month: string) => Promise<string[]>;
 } | null;
 
 function ownerOf(value: unknown) {
@@ -227,23 +231,42 @@ export function createNoahAkiraLines(store: NoahAkiraStore, deps: { db: D1Databa
     if (!(await one("SELECT month FROM noah_teikibin_months WHERE month=? AND state='closed'", month))) {
       throw new NoahAgentError('定期便で、その月を締めてから取り込んでください。', 409);
     }
-    const rows = await all<{ code: string; owner_id: string; cash_minor: number; payout_state: string; payout_ref: string | null }>(
-      `SELECT p.code, p.owner_id, l.cash_minor, l.payout_state, l.payout_ref FROM noah_teikibin_lines l JOIN noah_teikibin_people p ON p.id=l.person_id
-        WHERE l.month=? AND l.cash_minor >= 1 AND (l.payout_state='pending' OR (l.payout_state='paid' AND l.payout_ref = 'akira:' || l.month || ':' || p.code))
-        ORDER BY p.code LIMIT ?`,
-      month, CREDIT_PER_RUN * 2,
-    );
-    let credited = 0;
-    for (const row of rows) {
-      if (credited >= CREDIT_PER_RUN) break;
-      const reference = `teikibin:${month}:${row.code}`;
-      if (row.payout_state === 'paid' && await one("SELECT id FROM noah_akira_entries WHERE realm=? AND kind='credit' AND reference=? AND state='posted'", realm, reference)) continue;
-      // 先に定期便の行を払い済みにする（運営の銀行振込と重ならない）。
-      if (row.payout_state === 'pending') await deps.teikibin!.markPaid(actor, month, row.code, `akira:${month}:${row.code}`);
-      await store.post({ kind: 'credit', reference, ...creditMove(row.owner_id, row.cash_minor), note: '定期便の現金', actor });
-      credited++;
+    // 試験用の帳簿（realm が test）は、本物の定期便の行を読むだけ。振込済みにしない（すると、その人は送る人の表から消えて、お金を受け取らないままになる）。
+    const real = realm === 'live';
+    // 銀行で送る予定がある人は、入れない（銀行と残高の 2 重を防ぐ。spec-124 の 7.3 章）。
+    const claimed = new Set(real ? (await deps.teikibin!.claimedCodes?.(month)) ?? [] : []);
+    let credited = 0, skipped = 0, changed = 0, after = '';
+    for (;;) {
+      // まだこの帳簿に入れていない行だけを、受け取り番号の順に読む。入れた行・予定の行が多くても、残りの人まで進む。
+      const rows = await all<{ code: string; owner_id: string; cash_minor: number; payout_state: string }>(
+        `SELECT p.code, p.owner_id, l.cash_minor, l.payout_state FROM noah_teikibin_lines l JOIN noah_teikibin_people p ON p.id=l.person_id
+          WHERE l.month=? AND l.cash_minor >= 1 AND (l.payout_state='pending'${real ? " OR (l.payout_state='paid' AND l.payout_ref = 'akira:' || l.month || ':' || p.code)" : ''})
+            AND NOT EXISTS (SELECT 1 FROM noah_akira_entries e WHERE e.realm=? AND e.kind='credit' AND e.state='posted' AND e.reference = 'teikibin:' || l.month || ':' || p.code)
+            AND p.code > ? ORDER BY p.code LIMIT ?`,
+        month, realm, after, CREDIT_PER_RUN,
+      );
+      for (const row of rows) {
+        if (credited >= CREDIT_PER_RUN) break;
+        if (row.payout_state === 'pending' && claimed.has(row.code)) { skipped++; continue; }
+        // 先に定期便の行を払い済みにする（運営の銀行振込と重ならない）。読んでから書く間に予定が入った人は、markPaid が断るので、飛ばす。
+        if (real && row.payout_state === 'pending') {
+          try { await deps.teikibin!.markPaid(actor, month, row.code, `akira:${month}:${row.code}`); }
+          catch (error) {
+            if (error instanceof TeikibinClaimed) { skipped++; continue; }
+            // 読んでから書く間に、銀行の印か保留が入った人も飛ばす。行がまだ振込待ちなら、別の理由（額の誤りなど）なので、止めて知らせる。
+            const line = await one<{ payout_state: string }>('SELECT l.payout_state FROM noah_teikibin_lines l JOIN noah_teikibin_people p ON p.id=l.person_id WHERE l.month=? AND p.code=?', month, row.code);
+            if (!(error instanceof NoahAgentError) || !line || !['paid', 'held'].includes(line.payout_state)) throw error;
+            changed++;
+            continue;
+          }
+        }
+        await store.post({ kind: 'credit', reference: `teikibin:${month}:${row.code}`, ...creditMove(row.owner_id, row.cash_minor), note: '定期便の現金', actor });
+        credited++;
+      }
+      if (credited >= CREDIT_PER_RUN || rows.length < CREDIT_PER_RUN) break;
+      after = rows.at(-1)!.code;
     }
-    return { month, credited };
+    return { month, credited, ...(skipped ? { claimed: skipped } : {}), ...(changed ? { changed } : {}) };
   }
 
   async function creditCreatorShare(input: { ownerId: unknown; entryId: unknown; note: unknown; actor: string }) {
