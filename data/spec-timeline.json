@@ -77,6 +77,24 @@
   "points": [
     {
       "date": "2026-12-26",
+      "time": "15:35",
+      "area": "ops",
+      "title": "Noah と Eve の新案を発言の先例に照らして審議する",
+      "detail": "前後の発言・訂正・反対根拠から設計と検証へたどる。1,000 人の同時利用と実際の成果受領は別に測る。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-26 本人指示（15:35）。Noah と Eve の新しい案は"
+      },
+      "status": "code",
+      "evidence": "scripts/statement-precedents.mjs",
+      "also": [
+        "eve",
+        "noah-connect"
+      ],
+      "id": "2026-12-26-ops-058085"
+    },
+    {
+      "date": "2026-12-26",
       "time": null,
       "area": "noah-connect",
       "title": "検査の結果待ちの Agent を、見張りの失敗と分ける",
@@ -1558,15 +1576,15 @@
     {
       "date": "2026-12-25",
       "time": null,
-      "area": "other",
-      "title": "審議の記録（寄港日。R-noah-port-day-02・03、先例 P-202",
-      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "area": "money",
+      "title": "寄港日は毎月、先を予測できない方法で決める",
+      "detail": "満月や固定日に戻さない。運営側の設定が無ければ開かない。72 時間前の予告は候補。本番未検証。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-25 審議の記録（寄港日。R-noah-port-day-02・"
       },
-      "status": "unchecked",
-      "evidence": "",
+      "status": "code",
+      "evidence": "lib/noah-port-day.ts",
       "id": "2026-12-25-other-afa0c0"
     },
     {
@@ -3879,8 +3897,8 @@
       "time": "18:54",
       "area": "money",
       "title": "寄港日: お金の出し入れは月に 1 回、満月の日だけ",
-      "detail": "「月１だけ現金で入金したり出金できる日があって毎月その日にちが変わる」。小さい応援もこの日にまとめる。",
-      "status": "code",
+      "detail": "月 1 回の条件は継続。満月という日付の決め方だけが 12 月 25 日の決定で置き換わった。",
+      "status": "replaced",
       "evidence": "lib/noah-port-day.ts",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",

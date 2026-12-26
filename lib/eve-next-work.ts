@@ -22,6 +22,8 @@ export type EveWorkResult = {
   goal: string;
   work: EveWork;
   state: 'accepted' | 'rejected' | 'unknown';
+  /** 同じ実行の原本が持つ単調増加の版。受信時刻や配列の添字は渡さない。 */
+  revision?: number;
   missing?: string[];
   next?: string;
 };
@@ -33,7 +35,7 @@ export type EveWorkBatch = {
   done: string[];
   /** 目的の合格の条件。全部が accepted になったら `achieved` で止まる。無い時は、達成を測らない。 */
   acceptance?: string[];
-  /** 前回までの結果（古い順）。無い時は、今までと同じ答えになる。 */
+  /** 前回までの結果。版の無い履歴は、実行結果の古い順で渡す。 */
   results?: EveWorkResult[];
 };
 
@@ -73,13 +75,37 @@ function cleanWork(item: EveWork, id: string, goalConditions: readonly string[])
   };
 }
 
+type WorkReading = { goal: string; work: EveWork; state: EveWorkResult['state']; missing: string[]; note: string };
+type WorkHistoryEntry = {
+  revision: number | undefined;
+  reading: WorkReading;
+  /** 同じ版の照合では、表示用に切る前の結果を比べる。 */
+  details: { missing: string[]; next: string | null };
+};
+
+const readingContents = ({ reading, details }: WorkHistoryEntry) => JSON.stringify([reading, details]);
+
+function newestReading(history: WorkHistoryEntry[]): WorkReading | undefined {
+  // 旧来の呼出側は、版の無い履歴を原本の古い順で渡す。
+  let newest: WorkHistoryEntry | undefined;
+  for (const entry of history) {
+    if (entry.revision !== undefined && (newest?.revision === undefined || entry.revision > newest.revision)) newest = entry;
+  }
+  if (!newest) return history.at(-1)?.reading;
+  const candidate = readingContents(newest);
+  const revision = newest.revision;
+  // 版なしの記録を含む時も、内容を照合できれば同じ結果として扱う。
+  return history.some(entry => (entry.revision === undefined || entry.revision === revision)
+    && readingContents(entry) !== candidate) ? undefined : newest.reading;
+}
+
 /** 前回の結果から、使い済みの番号・達成したか・直しと照会の仕事を出す。 */
 function readResults(goal: string, acceptance: readonly string[], raw: readonly EveWorkResult[]) {
-  // 同じ仕事の結果が 2 つある時は、後の物が勝つ。
-  const latest = new Map<string, { goal: string; work: EveWork; state: EveWorkResult['state']; missing: string[]; note: string }>();
+  const histories = new Map<string, WorkHistoryEntry[]>();
   for (const result of raw) {
     if (!result || typeof result !== 'object' || !['accepted', 'rejected', 'unknown'].includes(result.state) ||
-        (result.missing !== undefined && !Array.isArray(result.missing))) throw Error('前回の結果の形式を確認してください');
+        (result.missing !== undefined && !Array.isArray(result.missing)) ||
+        (result.revision !== undefined && (!Number.isSafeInteger(result.revision) || result.revision < 1))) throw Error('前回の結果の形式を確認してください');
     const id = workId(result.work.id), resultGoal = field(result.goal);
     // 前の目的の控えの条件は、今の目的の条件に無くてよい（番号だけを使う）。
     const work = cleanWork(result.work, id, resultGoal === goal ? acceptance : result.work.conditions ?? []);
@@ -87,18 +113,39 @@ function readResults(goal: string, acceptance: readonly string[], raw: readonly 
     if (own.length) work.conditions = own;
     const known = own.filter(c => result.missing?.includes(c));
     const other = (result.missing ?? []).filter(c => !own.includes(c));
-    latest.delete(id);
-    latest.set(id, { goal: resultGoal, work, state: result.state,
-      // 受け持ちの条件と結び付かない「足りない」は、条件を作り替えず、受け持ちの全部をやり直す。
-      missing: known.length ? known : own, note: resultNote([...other, result.next]) });
+    const history = histories.get(id) ?? [];
+    history.push({
+      revision: result.revision,
+      reading: { goal: resultGoal, work, state: result.state,
+        // 受け持ちの条件と結び付かない「足りない」は、条件を作り替えず、受け持ちの全部をやり直す。
+        missing: known.length ? known : own, note: resultNote([...other, result.next]) },
+      details: { missing: (result.missing ?? []).filter(value => typeof value === 'string'),
+        next: typeof result.next === 'string' ? result.next : null },
+    });
+    histories.delete(id);
+    histories.set(id, history);
   }
-  const met = new Set<string>();
+  let unconfirmed = false;
+  const outcomes = new Map<string, Map<string, { round: number; passed: boolean }>>();
   const follow: EveWork[] = [];
-  for (const [id, { goal: resultGoal, work, state, missing, note }] of latest) {
-    if (resultGoal !== goal || ASK.test(id)) continue; // 照会の後は、元の仕事の結果を入れ直す。
+  for (const [id, history] of histories) {
+    if (ASK.test(id)) continue; // 照会の後は、元の仕事の結果を入れ直す。
+    const result = newestReading(history);
+    if (!result) {
+      if (history.some(entry => entry.reading.goal === goal)) unconfirmed = true;
+      continue;
+    }
+    const { goal: resultGoal, work, state, missing, note } = result;
+    if (resultGoal !== goal) continue;
+    const baseId = id.replace(FIX, '');
+    const completedRound = Number(FIX.exec(id)?.[1] ?? 0);
     for (const condition of work.conditions ?? []) {
-      if (state === 'accepted' || (state === 'rejected' && !missing.includes(condition))) met.add(condition);
-      else met.delete(condition);
+      const passed = state === 'accepted' || (state === 'rejected' && !missing.includes(condition));
+      const byWork = outcomes.get(condition) ?? new Map<string, { round: number; passed: boolean }>();
+      const prior = byWork.get(baseId);
+      // 同じ仕事の直しは、該当する条件だけを更新する。別の仕事の矛盾は、配列の順で解決しない。
+      if (!prior || completedRound > prior.round || (completedRound === prior.round && !passed)) byWork.set(baseId, { round: completedRound, passed });
+      outcomes.set(condition, byWork);
     }
     if (state === 'accepted') continue;
     const base = { owner: work.owner, input: work.input, ...(note ? { note } : {}) };
@@ -106,15 +153,15 @@ function readResults(goal: string, acceptance: readonly string[], raw: readonly 
       description: clip('結果を照会する（作り直さない）: ' + work.description), output: '前回の仕事の状態（終わった・終わっていない・分からない）',
       acceptance: '前回の仕事の状態を記録で確かめる。同じ仕事をもう一度始めない。', reason: '前回の結果が分からない' });
     else {
-      const round = Number(FIX.exec(id)?.[1] ?? 0) + 1;
-      follow.push({ ...base, id: id.replace(FIX, '') + '#fix:' + round,
+      follow.push({ ...base, id: baseId + '#fix:' + (completedRound + 1),
         description: work.description, output: work.output,
         acceptance: missing.length ? field(missing.join('／')) : work.acceptance,
         ...(missing.length ? { conditions: missing } : {}), reason: '前回の結果で、合格の条件が足りなかった' });
     }
   }
+  const met = new Set([...outcomes].filter(([, byWork]) => Array.from(byWork.values()).every(result => result.passed)).map(([condition]) => condition));
   return {
-    used: [...latest.keys()], achieved: acceptance.length > 0 && acceptance.every(c => met.has(c)),
+    used: [...histories.keys()], achieved: !unconfirmed && acceptance.length > 0 && acceptance.every(c => met.has(c)),
     // 直した後の結果で満たした条件は、もう直さない。
     follow: follow.flatMap(work => {
       if (!work.conditions) return [work];
@@ -139,7 +186,8 @@ export function nextWork(batch: EveWorkBatch, seen: readonly string[] = []) {
   const unique = new Map<string, EveWork>();
   for (const item of batch.incoming) {
     const id = workId(item.id, 150);
-    if (blocked.has(id)) continue;
+    // 直しと照会の番号は、元の実行記録から組み立てた候補だけに使う。
+    if (blocked.has(id) || /#fix:\d+$/u.test(id) || ASK.test(id)) continue;
     const work = cleanWork(item, id, acceptance);
     const prior = unique.get(id);
     if (prior && JSON.stringify(prior) !== JSON.stringify(work))
@@ -175,6 +223,7 @@ export function wakeWork(events: readonly EveWakeEvent[]) {
 export function checkProposals(batch: ReturnType<typeof nextWork>, replies: unknown) {
   if (!Array.isArray(replies) || replies.length > 3) throw Error('提案は3件までです');
   const eligible = new Map(batch.candidates.map(w => [w.id, w]));
+  if (eligible.size !== batch.candidates.length) throw Error('同じ番号の候補が重複しています');
   return replies.map((reply: unknown) => {
     if (!reply || typeof reply !== 'object' || Array.isArray(reply)) throw Error('提案の形式を確認してください');
     const row = reply as Record<string, unknown>;
