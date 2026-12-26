@@ -175,6 +175,7 @@ MiniはR5の1本自律・200mm以内・別Hub不要の空間端末、Proは独�
 - [Draft配布物を取り違えずに取得する](release-artifact-access.md)（手順）
 - [RockstarOS 最低公開条件](release-minimum-gates.md)（手順）
 - [Protected release signing control](release-signing-operations.md)（手順）
+- [avoado.si の公開の手順（2026-12-27 版）](release-20261227.md)（手順）
 - [設計に使った一次資料](research.md)（監査・記録）
 - [Rock First-party Settlement Wallet — 2026-09-13](rock-first-party-settlement-wallet-20260913.md)（設計）
 - [Rock Wallet本番受取レール — 2026-09-13](rock-wallet-production-rail-20260913.md)（設計）

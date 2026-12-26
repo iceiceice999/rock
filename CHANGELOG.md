@@ -1,3 +1,6 @@
+## 2026-12-27
+- avoado.si の次の公開の手順書を作った（[docs/release-20261227.md](docs/release-20261227.md)）。12-25 と 12-26 の PR 66 本と設計書から、公開の前の確かめ・当てる migration 35 本（0096〜0144。全部「足すだけ」）・順番・公開で変わる事・設定ごとの「開ける前に要る事」・戻し方・公開の後の確かめを集めた。文書だけ。本番には何もしていない。本番の D1 の台帳と定義は、まだ読めていない（[PR #____](https://github.com/iceiceice999/rock/pull/____)）。
+
 ## 2026-12-26
 - Noah の接続と Eve の継続を同時利用・途中失敗で検査し、先例を照合する道具と設計を追加（[作業票 406](codex/tasks/406-noah-eve-precedents.md)、[PR #457](https://github.com/iceiceice999/rock/pull/457)。本番未検証）。
 - 外の会社の公式の決まりを読んで記録した: 「仕事を作る」の Instagram の 5 行は、どれも `unknown` のまま。自動の投稿・自動の返事・AI の表示の 3 行に、頁・読んだ日・引用を入れた（`lib/noah-create-official-rules.ts`）。条件と、守れていない所は設計書に書いた。アカウントの数と作る事は、頁を読めなかった。自動で動く工程は今も 0、設定 `NOAH_CREATE` は閉じたまま（`docs/services/noah-create-influencer.md`）。支援枠の 3 社は、枠が切れた後に自動で有料へ替わる事を、頁の引用つきで書いた（`docs/noah/startup-credits-applications-20261211.md` の 1c 章）。申込は送っていない（[PR #460](https://github.com/iceiceice999/rock/pull/460)）。
