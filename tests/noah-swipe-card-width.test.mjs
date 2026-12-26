@@ -35,7 +35,7 @@ async function rendered() {
     export const deck = (get) => renderToStaticMarkup(<NoahDeck top={null} shortTop pages={[{ key: 'a', label: 'a', render: () => <div className={wish.cardPage}>{one(get, true)}</div> }]} />);
     export const plain = (get) => renderToStaticMarkup(one(get, false));`;
   const { outputFiles } = await build({ stdin: { contents: entry, resolveDir: root, loader: 'tsx' }, outdir: 'out', bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic', logLevel: 'silent',
-    external: ['/brand/*'],
+    external: ['/brand/*', '/noah/*'],
     define: { 'process.env.NODE_ENV': '"production"' }, loader: { '.module.css': 'local-css' }, plugins: [{ name: 'aliases', setup(builder) {
       // 日本語のほかの言葉の表は、build の時に作る物で、ここでは読まない。
       builder.onResolve({ filter: /\/generated\/noah-locale-/ }, (args) => ({ path: args.path, external: true }));
