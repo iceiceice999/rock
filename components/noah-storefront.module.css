@@ -71,9 +71,9 @@
   .pricingActions a { flex: 1 1 145px; padding-inline: 12px; }
   .problems, .agentShelf { margin-bottom: 44px; }
   .problemGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .problemGrid a { display: flex; flex-direction: column; min-height: 124px; padding: 12px; gap: 7px; }
+  .problemGrid a { display: flex; flex-direction: column; align-items: flex-start; min-height: 124px; padding: 12px; gap: 7px; }
   .problemGrid svg { flex: none; }
-  .problemGrid strong { margin-top: auto; font-size: 14px; }
+  .problemGrid strong { align-self: flex-start; margin-top: auto; font-size: 14px; }
   .problemGrid span { font-size: 11px; }
   .agentRow, .agentShelf[data-portrait] .agentRow { gap: 5px; }
   .agentRow strong { margin-top: 7px; font-size: 12px; }

@@ -1,10 +1,11 @@
+/* 色は、Noah の表示モードの変数を先に使う（暗い表示で、暗い字を暗い地に出さない）。うしろの値は、明るい表示の時の色。 */
 .shell {
-  --os-text: #28231f;
-  --os-muted: #625951;
-  --os-line: #e1dbd4;
-  --os-panel: #fff;
-  --os-focus: #a44208;
-  --os-accent: #a44208;
+  --os-text: var(--noah-theme-text, #28231f);
+  --os-muted: var(--noah-theme-muted, #625951);
+  --os-line: var(--noah-theme-line, #e1dbd4);
+  --os-panel: var(--noah-theme-panel, #fff);
+  --os-focus: var(--noah-theme-link, #a44208);
+  --os-accent: var(--noah-theme-link, #a44208);
   --os-accent-ink: #fff;
   --os-success: #176d51;
   --os-success-bg: #e8f4ed;
@@ -23,7 +24,7 @@
 .shell a:focus-visible { outline: 2px solid var(--os-focus); outline-offset: 3px; }
 .jumps { gap: 0 1.2rem; }
 .section h2 { scroll-margin-top: 1rem; }
-.handoff { display: grid; gap: .45rem; margin: .6rem 0 .35rem; padding: 10px 14px; border-left: 2px solid #d47335; background: #fff7f0; }
+.handoff { display: grid; gap: .45rem; margin: .6rem 0 .35rem; padding: 10px 14px; border-left: 2px solid #d47335; background: var(--noah-theme-raised, #fff7f0); }
 .handoff > div { display: grid; grid-template-columns: 2.5em minmax(0,1fr); gap: .45rem; font-size: .94rem; }
 .handoff dt { font-weight: 650; }
 .handoff dd { margin: 0; }
@@ -67,7 +68,7 @@
 .step::before { content: ''; position: absolute; left: 13px; top: 28px; bottom: 0; width: 1px; background: var(--os-line); }
 .step:last-child::before { display: none; }
 .num { position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--os-text); background: var(--os-panel); font-size: .875rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-.stepOwner .num { color: var(--os-accent-ink); background: var(--os-accent); }
+.stepOwner .num { color: var(--noah-on-action, #fff); background: var(--noah-action, #a44208); }
 .stepTitle { margin: 2px 0 4px; font-size: 1rem; font-weight: 650; line-height: 1.45; }
 .stepMeta { margin: 4px 0 0; color: var(--os-muted); font-size: .875rem; overflow-wrap: anywhere; }
 .problem { margin: 6px 0 0; padding: 6px 8px; color: var(--os-warning); background: var(--os-warning-bg); font-size: .875rem; }

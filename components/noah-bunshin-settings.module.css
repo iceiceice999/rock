@@ -47,4 +47,4 @@
 .panel summary { display:flex; align-items:center; min-height:44px; }
 .list { display:grid; gap:8px; margin:0; padding:0; list-style:none; }
 .list li { display:grid; gap:8px; min-width:0; padding:10px; border:1px solid var(--noah-theme-line, #d4d4d8); border-radius:10px; }
-.error { color:var(--noah-theme-error, #9b1c1c); font-weight:600; }
+.error { color:var(--noah-theme-danger, #9b1c1c); font-weight:600; }

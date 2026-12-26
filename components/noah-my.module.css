@@ -1,19 +1,20 @@
+/* 色は、Noah の表示モードの変数を先に使う（暗い表示で、暗い字を暗い地に出さない）。うしろの値は、明るい表示の時の色。 */
 .hub {
-  --os-bg: #fff;
-  --os-text: #251c17;
-  --os-line: #e3dbd4;
-  --os-muted: #675c52;
-  --os-raised: #faf7f3;
-  --os-panel: #fff;
-  --os-accent: #a63e0b;
-  --os-focus: #a63e0b;
-  --os-accent-ink: #fff;
-  --sky-text: #251c17;
-  --sky-muted: #675c52;
-  --sky-line: #e3dbd4;
-  --sky-panel: #fff;
-  --noah-raised: #faf7f3;
-  --sky-accent: #a63e0b;
+  --os-bg: var(--noah-theme-panel, #fff);
+  --os-text: var(--noah-theme-text, #251c17);
+  --os-line: var(--noah-theme-line, #e3dbd4);
+  --os-muted: var(--noah-theme-muted, #675c52);
+  --os-raised: var(--noah-theme-raised, #faf7f3);
+  --os-panel: var(--noah-theme-panel, #fff);
+  --os-accent: var(--noah-action, #a63e0b);
+  --os-focus: var(--noah-theme-link, #a63e0b);
+  --os-accent-ink: var(--noah-on-action, #fff);
+  --sky-text: var(--noah-theme-text, #251c17);
+  --sky-muted: var(--noah-theme-muted, #675c52);
+  --sky-line: var(--noah-theme-line, #e3dbd4);
+  --sky-panel: var(--noah-theme-panel, #fff);
+  --noah-raised: var(--noah-theme-raised, #faf7f3);
+  --sky-accent: var(--noah-theme-link, #a63e0b);
   width: min(100%, 760px);
   margin-inline: auto;
   padding: clamp(16px, 3vw, 28px) clamp(12px, 3vw, 24px) 24px;

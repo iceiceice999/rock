@@ -2,7 +2,7 @@
   --impact-line: var(--noah-theme-line, #e3dbd4);
   --impact-muted: var(--noah-theme-muted, #675c52);
   --impact-text: var(--noah-theme-text, #251c17);
-  --impact-panel: var(--noah-theme-bg, #fff);
+  --impact-panel: var(--noah-theme-panel, #fff);
   color: var(--impact-text);
   border-bottom: 1px solid var(--impact-line);
   padding-block: 10px 20px;
