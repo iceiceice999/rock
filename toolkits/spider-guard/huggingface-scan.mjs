@@ -68,6 +68,13 @@ function nextPage(link, first) {
 
 const noResultYet = scan => scan === undefined || scan === null || scan.status === 'unscanned' || scan.status === 'queued';
 
+// Only the aggregate or the antivirus result is missing. A scanner that failed or answered with an unknown status is not a wait.
+function onlyWaits(security) {
+  if (security === undefined || security === null) return true;
+  if (!noResultYet(security) && !(security.status === 'safe' && noResultYet(security.avScan))) return false;
+  return Object.values(security).every(scan => !scan || typeof scan !== 'object' || scan.status === 'safe' || noResultYet(scan));
+}
+
 function reportsFinding(security) {
   if (!security || typeof security !== 'object') return false;
   return FINDINGS.has(security.status) ||
@@ -123,7 +130,7 @@ export async function inspectHuggingFaceRevision({ kind, repository, commit, pat
         const security = entry.securityFileStatus;
         if (reportsFinding(security)) return BLOCKED;
         if (security?.status !== 'safe' || security?.avScan?.status !== 'safe') {
-          if (noResultYet(security) || (security.status === 'safe' && noResultYet(security.avScan))) waiting = true;
+          if (onlyWaits(security)) waiting = true;
           else unverified = true;
         }
         if (!Number.isSafeInteger(entry.size) || entry.size < 0) unverified = true;
@@ -149,7 +156,7 @@ export async function inspectHuggingFaceRevision({ kind, repository, commit, pat
   }
 }
 
-export const HUGGING_FACE_SCAN_WAITING = 'Hugging Face から、この版のファイルのマルウェア検査の結果がまだ出ていません（検査の結果待ち）。結果を確認できるまで、Spider が使用を止めました。時間をおいて再試行してください。';
+export const HUGGING_FACE_SCAN_WAITING = 'Hugging Face が、この版のファイルのマルウェア検査の結果を返していません（検査の結果待ち）。結果を確認できるまで、Spider が使用を止めました。時間をおいて再試行してください。';
 
 const MESSAGES = {
   blocked: 'Hugging Face のマルウェア検査で、この版に危険または要注意と判定されたファイルがあります。Spider が使用を止めました。',

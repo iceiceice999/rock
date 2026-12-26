@@ -237,6 +237,9 @@ void test('a file without a scan result stays stopped and is named as waiting; a
     ['unknown status', page(hubTree(spacePaths, { 'app.py': 'reviewed' }))],
     ['results omitted and a file missing from the listing', page(omitted.slice(1))],
     ['one file waiting and another with a scanner error', page(hubTree(spacePaths, { 'app.py': null, 'README.md': 'error' }))],
+    ['unscanned with a failed antivirus scan', page(edited('app.py', entry => ({ ...entry, securityFileStatus: { status: 'unscanned', avScan: { status: 'error' } } })))],
+    ['queued with an unknown scanner status', page(edited('app.py', entry => ({ ...entry, securityFileStatus: { status: 'queued', jFrogScan: { status: 'reviewed' } } })))],
+    ['antivirus result missing beside a failed scanner', page(edited('app.py', entry => ({ ...entry, securityFileStatus: { status: 'safe', pickleImportScan: { status: 'error' } } })))],
     ['a status object without a status', page(edited('app.py', entry => ({ ...entry, securityFileStatus: {} })))],
   ]) {
     const outcome = await read(answer);
