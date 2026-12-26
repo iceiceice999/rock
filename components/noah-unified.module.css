@@ -193,7 +193,7 @@
 }
 .track li[data-state='active']:before {
   border-color: var(--noah-action, #a14206);
-  box-shadow: 0 0 0 4px #efe2ff;
+  box-shadow: 0 0 0 4px var(--noah-soft, #fff0e2);
 }
 .track li[data-state='done']:after {
   background: var(--noah-action, #a14206);

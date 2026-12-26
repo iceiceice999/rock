@@ -13,8 +13,6 @@
 .composeEyebrow { display:block; color:var(--noah-theme-info, #8554ba); font-size:11px; font-weight:700; letter-spacing:normal; margin-bottom:8px; }
 .composeEntry strong { display:block; color:var(--noah-theme-info, #38204f); font-size:clamp(17px,3.7vw,28px); letter-spacing:-1px; line-height:1.45; }
 .composeEntry small { display:block; color:var(--noah-theme-muted, #85798e); font-size:11px; margin-top:8px; }
-.composeAction { flex-shrink:0; display:flex; align-items:center; justify-content:center; gap:4px; padding:12px 16px; border-radius:20px; background:#792ddd; color:#fff; box-shadow:0 5px 16px #792ddd22; transition:transform .18s,box-shadow .18s; }
-.composeAction > span { font-size:13px; font-weight:700; }.composeEntry:hover .composeAction { transform:translateY(-2px); box-shadow:0 8px 22px #792ddd38; }
 .conversationHints { display:flex; gap:16px; flex-wrap:wrap; margin-top:16px; color:var(--noah-theme-muted, #8b739c); font-size:11px; }
 .conversationHints span:before { content:'↗'; margin-right:4px; color:var(--noah-theme-info, #a684c3); }
 .timelineSearch { display:flex; align-items:center; gap:8px; margin:16px 16px; padding:4px 12px; border:1px solid var(--noah-theme-line, #eeebf1); border-radius:20px; background:var(--noah-theme-panel, #f8f7fa); color:var(--noah-theme-muted, #9a91a5); }
