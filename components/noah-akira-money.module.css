@@ -6,6 +6,8 @@
 .balance { font-size: clamp(2.125rem, 9vw, 3rem); letter-spacing: 0.01em; white-space: nowrap; }
 .badge { justify-self: start; padding: 4px 12px; border-radius: 999px; font-size: 0.8125rem; background: var(--os-raised, #f7f5fa); border: 1px solid var(--os-line, #e8e5ee); }
 .box { display: grid; gap: 12px; padding: 16px 16px; border-radius: 20px; border: 1px solid var(--os-line, #e8e5ee); background: var(--os-panel, #fff); min-width: 0; }
+/* 詳細の「応援」。上の「保存」の行に、くっつかないようにする。 */
+.apart { margin-top: 12px; }
 .box h1, .box h2, .box h3 { margin: 0; }
 .box h2 { font-size: 1.0625rem; }
 .box p { margin: 0; line-height: 1.7; overflow-wrap: anywhere; }

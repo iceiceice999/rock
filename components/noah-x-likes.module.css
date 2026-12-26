@@ -3,7 +3,7 @@
 .panel strong,.jobs h2{font-size:1.0625rem;margin:0}
 .panel p,.jobs p{margin:4px 0 0;color:var(--noah-theme-muted,#62626a);line-height:1.55}
 .note{font-size:.9375rem;color:var(--noah-theme-muted,#62626a)}
-.error{color:#a33;font-size:.9375rem}
+.error{color:var(--noah-theme-danger,#a33);font-size:.9375rem}
 .consent{display:flex;align-items:flex-start;gap:12px;line-height:1.55;min-height:44px;padding:8px 0}
 .consent input{width:20px;height:20px;flex:none;margin-top:2px}
 .action,.iconButton{min-height:44px;border:1px solid currentColor;border-radius:999px;background:transparent;padding:8px 16px;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
@@ -15,3 +15,5 @@
 .jobs a{display:inline-flex;align-items:center;gap:4px;min-height:44px;color:inherit}
 .jobs time,.jobs span{font-size:.8125rem;color:var(--noah-theme-muted,#62626a)}
 @media (min-width:700px){.panel,.jobs{padding:24px}}
+/* プロフィールの中で、下の見出しに、くっつかないようにする。 */
+.jobs{margin-block:12px}

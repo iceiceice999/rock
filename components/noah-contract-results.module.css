@@ -10,5 +10,5 @@
 .job dt { color: var(--noah-theme-text, #5a4b41); }
 .job dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .result { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
-.page footer { background: transparent; display: flex; align-items: center; flex-wrap: wrap; gap: 16px; margin-block-start: 24px; }
+.page footer { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; margin-block-start: 24px; padding: 0; border: 0; background: transparent; }
 .page button { min-height: 44px; padding-inline: 16px; border: 1px solid var(--noah-theme-line, #bcaea4); border-radius: 8px; background: var(--noah-theme-panel, white); color: inherit; font: inherit; cursor: pointer; }

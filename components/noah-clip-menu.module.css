@@ -4,6 +4,11 @@
   padding: 24px;
 }
 
+/* 節の箱どうしが、くっつかないようにする。 */
+.page > section + section {
+  margin-top: 12px;
+}
+
 .lead {
   max-width: 760px;
   margin: 0 0 16px;
@@ -219,6 +224,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(120px, 1fr));
   gap: 8px;
+  align-items: end;
   min-width: min(100%, 300px);
 }
 
@@ -331,6 +337,7 @@
   font-size: 13px;
 }
 
+.page .menuControls a,
 .page .clipActions a {
   display: inline-flex;
   align-items: center;
