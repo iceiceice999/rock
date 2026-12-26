@@ -139,9 +139,9 @@ export default function NoahConnectButton({ agentId, listed, signedIn, ownerScop
   }
   async function run(action: (controller: AbortController) => Promise<void>) {
     if (inFlight.current || lockRef.current) return;
+    inFlight.current = true; lockRef.current = true; feedbackPending.current = true;
     const controller = new AbortController();
     activeAttempt.current = controller;
-    inFlight.current = true; lockRef.current = true; feedbackPending.current = true;
     inline?.onBusy(true);
     setBusy(true); setError(''); setNotice(''); setConfirmation(null);
     try { await action(controller); } catch {
