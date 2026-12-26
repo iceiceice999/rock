@@ -7,7 +7,9 @@ import test from 'node:test';
 import { createNoahTeikibinApi } from '../lib/noah-teikibin-api.ts';
 import { TEIKIBIN_CLAIM_TABLES, TEIKIBIN_CLAIMS_PER_RUN, TEIKIBIN_TABLES } from '../lib/noah-teikibin.ts';
 import { parseAkiraRules } from '../lib/noah-akira-config.ts';
+import { createNoahAkiraApi } from '../lib/noah-akira-api.ts';
 import { createNoahAkiraLines } from '../lib/noah-akira-lines.ts';
+import { createNoahAkiraPayout } from '../lib/noah-akira-payout.ts';
 import { createNoahAkiraStore } from '../lib/noah-akira-store.ts';
 import * as ownerIntent from '../lib/owner-intent.ts';
 import { AKIRA_SQL } from './fixtures/noah/akira.mjs';
@@ -23,11 +25,11 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf
 const ascending = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** names の人を確かめ、1 人 2,000 円の月を締めて、寄港日の中へ進める。運営は 2 人。取り込み（本物と試験用の帳簿）も、同じ DB につなぐ。 */
-async function ledger(t, names = ['alice', 'bob', 'carol'], options = {}) {
+async function ledger(t, names = ['alice', 'bob', 'carol'], { each = 2000, ...options } = {}) {
   const f = teikibinFixture(t, { migrations: MIGRATIONS, ...options });
   const codes = {};
   for (const name of names) codes[name] = await f.member(name);
-  await f.operator({ action: 'entry', month: MONTH, kind: 'income', amount: 2000 * names.length, source: 'noah', reference: 'n-11' });
+  await f.operator({ action: 'entry', month: MONTH, kind: 'income', amount: each * names.length, source: 'noah', reference: 'n-11' });
   assert.equal((await f.close(MONTH, { dividend: 10_000 })).status, 200);
   f.goto(PORT_DAY);
   f.sql.exec(AKIRA_SQL.replaceAll('--> statement-breakpoint', ''));
@@ -395,4 +397,53 @@ void test('operator screen: claim first, then the rows appear; a refusal shows i
   assert.match(page.text(), /送る予定を終わらせました。/u);
   assert.equal(button(`${l.codes.bob} の送る予定を終わらせる`), undefined, '別の運営の予定は、押せない');
   for (const call of ui.calls.filter((item) => item.method === 'POST')) assert.equal(call.url, '/api/noah/teikibin');
+});
+
+void test('a claim that refused the credit and ended right after is skipped, not reported as an amount error; a mark or a hold in between skips that person only', async (t) => {
+  const l = await ledger(t, ['a', 'b', 'c', 'd']), real = { ...l.f.db }, order = Object.keys(l.codes).sort((x, y) => ascending(l.codes[x], l.codes[y]));
+  const markPaid = async (actor, month, code, ref) => {
+    if (code === l.codes[order[0]]) {
+      await l.claim(OTHER, [order[0]]);
+      // 印の batch が断られた直後に、予定が取り消される。
+      l.f.db.batch = async (statements) => { const done = await real.batch(statements); Object.assign(l.f.db, real); await l.unclaim(OTHER, order[0]); return done; };
+    }
+    if (code === l.codes[order[1]]) assert.equal((await l.paid(OTHER, order[1], 'gmo-0001')).status, 200);
+    if (code === l.codes[order[2]]) assert.equal((await l.ask(OTHER, { action: 'hold', month: MONTH, code })).status, 200);
+    return l.f.store.markPaid(actor, month, code, ref);
+  };
+  assert.deepEqual(await l.credit('live', { markPaid }), { month: MONTH, credited: 1, claimed: 1, changed: 2 });
+  assert.deepEqual(Object.keys(l.balances()), [`person:${order[3]}`]);
+  assert.deepEqual(await l.credit(), { month: MONTH, credited: 1 }, '取り消された人は、次の回に入る。銀行の印と保留の人は入らない');
+  // 額の余地が無い時は、今までどおり、止めて知らせる。
+  const m = await ledger(t, ['a']);
+  m.f.sql.exec("UPDATE noah_teikibin_months SET pool_minor=0");
+  await assert.rejects(m.credit(), /配ると決まった額を超えます/u);
+});
+
+void test('the bank CSV of the test ledger says so in its name and on every row; the live one keeps its shape', async (t) => {
+  for (const realm of ['test', 'live']) {
+    const l = await ledger(t, ['alice', 'bob'], { each: 10_000 }), rules = parseAkiraRules(JSON.stringify({ creditOpen: true, payoutOpen: true }));
+    await l.credit(realm);
+    const store = createNoahAkiraStore({ db: l.f.db, now: l.f.deps.now, rules, realm, portDaySeed: l.f.deps.portDaySeed });
+    const payout = createNoahAkiraPayout(store, { db: l.f.db, now: l.f.deps.now, stripe: null });
+    for (const name of ['alice', 'bob']) { await payout.setManual(name, true); await store.agreePayout(name, 'akira-payout-1'); }
+    l.f.goto(Date.UTC(2027, 0, 22, 3));
+    await payout.payoutRun('2026-12', { actor: REVIEWER, after: '' });
+    const api = createNoahAkiraApi({ ...l.f.deps, rules, flags: { open: true, realm, merchant: null }, stripe: null, authenticate: async () => REVIEWER, reviewers: [REVIEWER] });
+    const response = await api(new Request('https://noah.test/api/noah/akira?export=2026-12')), text = await response.text(), rows = text.trim().split('\n');
+    assert.equal(rows.length, 3, realm);
+    if (realm === 'test') {
+      assert.match(response.headers.get('content-disposition'), /TEST-ONLY/u);
+      for (const row of rows.slice(1)) assert.match(row, /^TEST ONLY - DO NOT PAY（試験用。振り込まない）,/u);
+      const shut = createNoahAkiraApi({ ...l.f.deps, rules, flags: { open: false, realm, merchant: null }, stripe: null, authenticate: async () => REVIEWER, reviewers: [REVIEWER] });
+      assert.match((await shut(new Request('https://noah.test/api/noah/akira?export=2026-12'))).headers.get('content-disposition'), /TEST-ONLY/u, '設定が閉じていても、file の名前には出る');
+      assert.equal((await l.claim(REVIEWER)).body.claimed.length, 2, '本物の定期便の行は、送る人の表に残っている');
+      assert.doesNotMatch((await l.csv(REVIEWER)).body, /TEST ONLY/u);
+    } else {
+      assert.equal(response.headers.get('content-disposition'), null);
+      assert.equal(rows[0], 'payout_id,owner_ref,net_minor');
+      assert.doesNotMatch(text, /TEST|試験用/u);
+      assert.equal((await l.claim(REVIEWER)).body.claimed.length, 0, '残高へ入れた人は、定期便の CSV に出ない');
+    }
+  }
 });

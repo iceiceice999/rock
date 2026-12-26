@@ -36,6 +36,8 @@ const thisMonth = () => new Intl.DateTimeFormat('sv-SE', { year: 'numeric', mont
 export default function NoahAkiraOperator() {
   const [audit, setAudit] = useState<Audit | null>(null);
   const [scope, setScope] = useState<string | null>(null);
+  /** 帳簿が、本物のお金（live）か、試験用（test）か。読めるまでは null。 */
+  const [realm, setRealm] = useState<string | null>(null);
   const [missing, setMissing] = useState(false);
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -65,8 +67,9 @@ export default function NoahAkiraOperator() {
   const readAudit = useCallback(async () => {
     const response = await fetch('/api/noah/akira?audit=1', { cache: 'no-store' });
     if (response.status === 404) { setMissing(true); return; }
-    const body = (await response.json()) as { audit?: Audit; ownerScope?: string };
+    const body = (await response.json()) as { audit?: Audit; ownerScope?: string; realm?: string };
     setAudit(body.audit ?? null);
+    setRealm(body.realm ?? null);
     if (body.ownerScope) setScope(body.ownerScope);
   }, []);
 
@@ -82,9 +85,10 @@ export default function NoahAkiraOperator() {
       .then(async (response) => {
         if (!live) return;
         if (response.status === 404) { setMissing(true); return; }
-        const body = (await response.json()) as { audit?: Audit; ownerScope?: string };
+        const body = (await response.json()) as { audit?: Audit; ownerScope?: string; realm?: string };
         if (!live) return;
         setAudit(body.audit ?? null);
+        setRealm(body.realm ?? null);
         if (body.ownerScope) setScope(body.ownerScope);
       })
       .catch(() => { if (live) setNotice('読み込めませんでした。'); });
@@ -138,7 +142,7 @@ export default function NoahAkiraOperator() {
       const url = URL.createObjectURL(await response.blob());
       const anchor = document.createElement('a');
       anchor.href = url;
-      anchor.download = `akira-bank-${month}.csv`;
+      anchor.download = `akira-bank-${realm === 'test' ? 'TEST-ONLY-' : ''}${month}.csv`;
       anchor.click();
       URL.revokeObjectURL(url);
     } catch {
@@ -190,6 +194,7 @@ export default function NoahAkiraOperator() {
   return (
     <main className={styles.page}>
       <h1>アキラ決済の帳簿</h1>
+      {realm === 'test' && <p className={styles.notice} data-akira-realm="test"><strong>試験用の帳簿</strong>　ここの額は、本物のお金ではありません。銀行振込の CSV を使って、本物の振込をしないでください。</p>}
       {notice && <output className={styles.notice}>{notice}</output>}
       {draft && (
         <section className={styles.draft} aria-label="下書き">
@@ -300,7 +305,9 @@ export default function NoahAkiraOperator() {
         <h3>受け取り残高への取り込み（定期便）</h3>
         <p>定期便の現金と、作った人の分を、受け取り残高に入れます。設定（creditOpen）が開いている時だけ使えます。</p>
         <button type="button" className={styles.secondary} disabled={busy}
-          onClick={() => setDraft({ title: '定期便の現金を取り込む', body: { action: 'credit.teikibin', month }, lines: [`${month} の定期便の、振込待ちの現金を、受け取り残高に入れます。`, '先に定期便の行を払い済みにしてから、帳簿に書きます。銀行振込で払った行と、銀行で送る予定の行と、保留の行は入れません。'] })}>定期便の現金を取り込む（{month}）</button>
+          onClick={() => setDraft({ title: '定期便の現金を取り込む', body: { action: 'credit.teikibin', month }, lines: realm === 'test'
+            ? [`${month} の定期便の、振込待ちの現金の額を、試験用の帳簿の残高に写します。本物のお金ではありません。`, '本物の定期便の行は変えません。払い済みにもしません。本物の振込は、定期便の画面の、送る人の表から行います。']
+            : [`${month} の定期便の、振込待ちの現金を、受け取り残高に入れます。`, '先に定期便の行を払い済みにしてから、帳簿に書きます。銀行振込で払った行と、銀行で送る予定の行と、保留の行は入れません。'] })}>定期便の現金を取り込む（{month}）</button>
         {(['owner', 'entry', 'note'] as const).map((key) => (
           <label key={key} className={styles.field}>
             <span>{{ owner: '受け取る人の本人の番号', entry: '定期便の記録の番号（作った人の分）', note: '理由（10 字以上）' }[key]}</span>

@@ -257,6 +257,20 @@ void test('port day rules on the money screen: billing on the port day, the cap 
   assert.doesNotMatch(operator, /href=\{`\/api/u);
 });
 
+void test('the operator screen says when the ledger is a test one, and the credit draft tells what really happens there', async () => {
+  for (const realm of ['test', 'live']) {
+    const desk = screen({ modules, fetch: async () => ({ body: { audit: {}, realm, statements: [], ownerScope: 'scope-a' } }) });
+    const ui = desk.mount('components/noah-akira-operator.tsx', {});
+    await ui.flush();
+    const [button] = ui.find('button').filter((node) => ui.text(node).startsWith('定期便の現金を取り込む'));
+    button.props.onClick();
+    await ui.flush();
+    assert.equal(ui.text().includes('試験用の帳簿　ここの額は、本物のお金ではありません。'), realm === 'test', realm);
+    assert.equal(ui.text().includes('本物の定期便の行は変えません。払い済みにもしません。'), realm === 'test', realm);
+    assert.equal(ui.text().includes('先に定期便の行を払い済みにしてから、帳簿に書きます。'), realm === 'live', realm);
+  }
+});
+
 void test('the operator refund draft says the paired support line goes back too, before anything is sent', async () => {
   const desk = screen({ modules, fetch: async () => ({ body: { audit: {}, statements: [], ownerScope: 'scope-a' } }) });
   const ui = desk.mount('components/noah-akira-operator.tsx', {});

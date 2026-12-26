@@ -1,6 +1,6 @@
 ## 2026-12-27
 - 定期便: 銀行で送る前に「送る予定」を置く 2 段の形を足した。予定がある人は、受け取り残高への取り込みと、別の運営の表に入らないので、銀行と残高の 2 重・2 人の運営の 2 重が起きない（`lib/noah-teikibin-store.ts`・`lib/noah-akira-lines.ts`・`components/noah-teikibin-send.tsx`、[spec-124](docs/noah/spec-124-teikibin-ledger.md) の 4.10 章と R27〜R29）。migration `0145_noah_teikibin_send_claims`（足すだけ。本番には未適用）。設定 `NOAH_TEIKIBIN`・`NOAH_AKIRA` は閉じたまま（PR #____）。
-- 定期便の取り込みの直し: 試験用の帳簿の取り込みが、本物の定期便の行を振込済みにしない。取り込み済みの人が多い月でも、残りの人まで進む（前は、先頭の 200 人から先へ進まなかった。`lib/noah-akira-lines.ts`。PR #____）。
+- 定期便の取り込みの直し: 試験用の帳簿の取り込みが、本物の定期便の行を振込済みにしない。試験用の銀行振込の CSV は、file の名前と全部の行に「試験用。振り込まない」と出し、運営の画面にも「試験用の帳簿」と出す。取り込み済みの人が多い月でも、残りの人まで進み、途中で銀行の印か保留が入った人は、その人だけを飛ばす（`lib/noah-akira-lines.ts`・`lib/noah-akira-payout.ts`・`components/noah-akira-operator.tsx`。PR #____）。
 
 ## 2026-12-26
 - 外の会社の公式の決まりを読んで記録した: 「仕事を作る」の Instagram の 5 行は、どれも `unknown` のまま。自動の投稿・自動の返事・AI の表示の 3 行に、頁・読んだ日・引用を入れた（`lib/noah-create-official-rules.ts`）。条件と、守れていない所は設計書に書いた。アカウントの数と作る事は、頁を読めなかった。自動で動く工程は今も 0、設定 `NOAH_CREATE` は閉じたまま（`docs/services/noah-create-influencer.md`）。支援枠の 3 社は、枠が切れた後に自動で有料へ替わる事を、頁の引用つきで書いた（`docs/noah/startup-credits-applications-20261211.md` の 1c 章）。申込は送っていない（[PR #460](https://github.com/iceiceice999/rock/pull/460)）。

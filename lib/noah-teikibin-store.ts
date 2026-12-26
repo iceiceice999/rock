@@ -1342,7 +1342,9 @@ export function createNoahTeikibinStore(deps: TeikibinDependencies) {
     if (await one<{ live: number }>(`SELECT 1 AS live FROM noah_teikibin_sent_marks k WHERE k.month=? AND k.person_id=? AND ${liveMark('k')}`, month, line.person_id)) {
       throw new NoahAgentError(SENT_TWICE, 409);
     }
-    if (balance && claims && await claimOf(month, line.person_id)) throw new TeikibinClaimed();
+    // 残高へ入れる印が書けず、額にはまだ入る余地がある時は、予定に当たった（今は、もう取り消されているかもしれない）。額の誤りとは言わない。
+    if (balance && claims && ((await claimOf(month, line.person_id))
+      || (await one<{ room: number }>(`SELECT 1 AS room FROM noah_teikibin_lines l WHERE l.month=? AND l.person_id=? AND ${roomFor('l')}`, month, line.person_id)))) throw new TeikibinClaimed();
     throw new NoahAgentError(SENT_OVER, 409);
   }
 

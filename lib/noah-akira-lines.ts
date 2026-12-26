@@ -235,7 +235,7 @@ export function createNoahAkiraLines(store: NoahAkiraStore, deps: { db: D1Databa
     const real = realm === 'live';
     // 銀行で送る予定がある人は、入れない（銀行と残高の 2 重を防ぐ。spec-124 の 7.3 章）。
     const claimed = new Set(real ? (await deps.teikibin!.claimedCodes?.(month)) ?? [] : []);
-    let credited = 0, skipped = 0, after = '';
+    let credited = 0, skipped = 0, changed = 0, after = '';
     for (;;) {
       // まだこの帳簿に入れていない行だけを、受け取り番号の順に読む。入れた行・予定の行が多くても、残りの人まで進む。
       const rows = await all<{ code: string; owner_id: string; cash_minor: number; payout_state: string }>(
@@ -251,7 +251,14 @@ export function createNoahAkiraLines(store: NoahAkiraStore, deps: { db: D1Databa
         // 先に定期便の行を払い済みにする（運営の銀行振込と重ならない）。読んでから書く間に予定が入った人は、markPaid が断るので、飛ばす。
         if (real && row.payout_state === 'pending') {
           try { await deps.teikibin!.markPaid(actor, month, row.code, `akira:${month}:${row.code}`); }
-          catch (error) { if (!(error instanceof TeikibinClaimed)) throw error; skipped++; continue; }
+          catch (error) {
+            if (error instanceof TeikibinClaimed) { skipped++; continue; }
+            // 読んでから書く間に、銀行の印か保留が入った人も飛ばす。行がまだ振込待ちなら、別の理由（額の誤りなど）なので、止めて知らせる。
+            const line = await one<{ payout_state: string }>('SELECT l.payout_state FROM noah_teikibin_lines l JOIN noah_teikibin_people p ON p.id=l.person_id WHERE l.month=? AND p.code=?', month, row.code);
+            if (!(error instanceof NoahAgentError) || !line || !['paid', 'held'].includes(line.payout_state)) throw error;
+            changed++;
+            continue;
+          }
         }
         await store.post({ kind: 'credit', reference: `teikibin:${month}:${row.code}`, ...creditMove(row.owner_id, row.cash_minor), note: '定期便の現金', actor });
         credited++;
@@ -259,7 +266,7 @@ export function createNoahAkiraLines(store: NoahAkiraStore, deps: { db: D1Databa
       if (credited >= CREDIT_PER_RUN || rows.length < CREDIT_PER_RUN) break;
       after = rows.at(-1)!.code;
     }
-    return { month, credited, ...(skipped ? { claimed: skipped } : {}) };
+    return { month, credited, ...(skipped ? { claimed: skipped } : {}), ...(changed ? { changed } : {}) };
   }
 
   async function creditCreatorShare(input: { ownerId: unknown; entryId: unknown; note: unknown; actor: string }) {

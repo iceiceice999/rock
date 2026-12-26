@@ -174,7 +174,10 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
       if (query.has('audit')) return json({ open: enabled(), realm: store.realm, audit: { ...(await store.audit()), J17: await lines.auditJ17(), J18: await payout.auditJ18(), ...(await supportAudit()) }, ownerScope: await ownerScopeFor(owner as string) });
       if (query.has('payouts')) return json(await payout.list(query.get('payouts'), cursor(query.get('after')) ?? ''));
       if (query.has('export')) {
-        return new Response(await payout.exportCsv(query.get('export')), { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'no-store' } });
+        const csv = await payout.exportCsv(query.get('export'));
+        // 試験用の帳簿の表は、file の名前でも分かるようにする（本物の帳簿の返事は変えない）。
+        const named: Record<string, string> = store.realm === 'live' ? {} : { 'Content-Disposition': `attachment; filename="akira-bank-TEST-ONLY-${akiraMonth(query.get('export'))}.csv"` };
+        return new Response(csv, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'no-store', ...named } });
       }
       if (query.has('ledger')) return json(await store.listMoves(query.get('ledger') ?? '', cursor(query.get('after'))));
       if (query.has('trades')) return json(await title.active(cursor(query.get('after'))));
