@@ -15,6 +15,7 @@ spec=importlib.util.spec_from_file_location('owner_example',ROOT/'examples/game/
 
 class RunnableExamples(unittest.TestCase):
     def setUp(self):
+        self.late=0
         # The example reads the real clock, so its 90-day public fixtures must be
         # issued now; a fixed issue date silently expired on 2026-12-08.
         self.f=support.ExchangeTLS();self.f.start_now=int(time.time());self.f.setUp();self.addCleanup(self.f.doCleanups)
@@ -27,25 +28,38 @@ class RunnableExamples(unittest.TestCase):
             'connection_keys':keys(self.f.gateway.keys.records.values()),'exchange_keys':keys(self.f.runtimes['alice']._exchanges.keys.records.values()),
             'games':[{'record':dict(asdict(a.game),scopes=list(a.game.scopes)),'proof_origin':'https://127.0.0.1:'+str(server.server_port),
                 'player_session':a.public_session('alice')} for a,server in zip(self.f.authorities,self.f.game_servers)]}
+    def owner(self,state):
+        """The public example, with its own exchange limit observed but unchanged."""
+        client=example.OwnerExample(self.config,state);exchange=client.transport.exchange
+        def observed(request):
+            try:return exchange(request)
+            except OSError as exc:
+                cause=exc.__cause__
+                if isinstance(cause,TimeoutError) or str(cause)=='frame deadline expired':self.late+=1
+                raise
+        client.transport.exchange=observed
+        return client
     def settled(self,operation,*arguments,attempts=4):
-        """Repeat one public step with its own saved keys while the authority is up.
+        """Repeat one public step, with its own saved keys, only after a late reply.
 
-        The client gives a whole exchange one second. A runner that stalls on
-        fsync can pass that limit after the authority has committed, so the
-        outcome is unknown, not failed. The product contract is to retry the
-        same operation and key; the authority then returns the same receipt.
-        A read that missed the limit says so itself (a stale snapshot, or no
-        contact) and is asked again. The limit and every assertion stay as they
-        are; the last attempt is returned, or raises, unchanged.
+        The client gives a whole exchange one second. A stalled runner can pass
+        that limit after the authority has committed, so the outcome is unknown,
+        not failed. The product contract is to retry the same operation and key;
+        the authority then returns the same receipt. Every other error, denial
+        or changed receipt is raised at once. The limit and the assertions stay
+        as they are; the last attempt is returned, or raises, unchanged.
         """
         for _ in range(attempts-1):
+            before=self.late
             try:value=operation(*arguments)
-            except OSError:continue
-            if value.get('contact')!='OWNER_TLS_UNAVAILABLE' and value.get('backend',{}).get('stale') is not True:return value
+            except OSError:
+                if self.late==before:raise
+                continue
+            if self.late==before:return value
         return operation(*arguments)
 
     def test_new_client_registration_consent_quote_purchase_history_and_diagnosis(self):
-        state=self.f.root/'example';client=example.OwnerExample(self.config,state)
+        state=self.f.root/'example';client=self.owner(state)
         try:
             initial=self.settled(client.diagnose);self.assertEqual(initial['contact'],'VERIFIED_OWNER_TLS');self.assertEqual(initial['pending'],[])
             setup=self.settled(client.setup_wallet);self.assertEqual(setup['available_minor'],15000)
@@ -56,7 +70,7 @@ class RunnableExamples(unittest.TestCase):
                 self.workers[name].once();status=self.settled(client.status,game,'same-key');self.assertEqual(status['state'],'COMPLETED')
             self.assertEqual(client.diagnose()['pending'],[])
         finally:client.close()
-        client=example.OwnerExample(self.config,state)
+        client=self.owner(state)
         try:
             self.assertEqual(self.settled(client.status,'public-game-a','same-key')['state'],'COMPLETED')
             self.assertEqual(self.settled(client.setup_wallet)['available_minor'],14794) # replay exact setup cannot recredit/re-enroll
@@ -65,7 +79,7 @@ class RunnableExamples(unittest.TestCase):
         finally:client.close()
 
     def test_diagnosis_marks_cached_snapshot_unavailable_and_retains_original_pending(self):
-        client=example.OwnerExample(self.config,self.f.root/'offline-example');self.addCleanup(client.close)
+        client=self.owner(self.f.root/'offline-example');self.addCleanup(client.close)
         self.assertEqual(self.settled(client.diagnose)['contact'],'VERIFIED_OWNER_TLS')
         self.settled(client.setup_wallet)
         self.settled(client.connect,'public-game-a')
@@ -81,7 +95,7 @@ class RunnableExamples(unittest.TestCase):
         self.assertEqual(diagnosed['pending'],pending);self.assertEqual(client.sdk.pending(),pending)
 
     def test_reply_later_than_the_client_limit_is_settled_by_the_same_key_once(self):
-        client=example.OwnerExample(self.config,self.f.root/'late-example');self.addCleanup(client.close)
+        client=self.owner(self.f.root/'late-example');self.addCleanup(client.close)
         self.settled(client.setup_wallet)
         runtime=self.f.runtimes['alice'];dispatch=runtime.dispatch;replies=[]
         def late(principal,request,**options):
@@ -97,5 +111,20 @@ class RunnableExamples(unittest.TestCase):
         self.assertTrue(all(reply==replies[0] for reply in replies),replies)
         self.assertEqual(consent,replies[0]['result'])
         self.assertEqual(client.sdk.connections['public-game-a'].pending(),[])
+
+    def test_only_a_late_reply_is_repeated(self):
+        for failure,calls in ((TimeoutError('timed out'),2),(ConnectionResetError('reset'),1),(ValueError('changed receipt'),1)):
+            with self.subTest(failure=failure):
+                client=self.owner(self.f.root/('only-late-'+type(failure).__name__));self.addCleanup(client.close)
+                seen=[]
+                def step():
+                    seen.append(None)
+                    if len(seen)==1:client.transport.exchange({'v':1,'op':'snapshot'})
+                    return 'settled'
+                with mock.patch('wallet_backend.client.http.client.HTTPSConnection.getresponse',side_effect=failure):
+                    if calls==2:self.assertEqual(self.settled(step),'settled')
+                    else:
+                        with self.assertRaises(OSError):self.settled(step)
+                self.assertEqual(len(seen),calls)
 
 if __name__=='__main__':unittest.main()
