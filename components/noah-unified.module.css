@@ -95,12 +95,15 @@
   margin: auto;
   padding: 26px;
 }
-/* 保存先を開けなかった時の知らせ。Noah の殻の外に出るので、色を自分で持つ（地は app/noah/layout.tsx の #080808）。 */
+/* 保存先を開けなかった時の知らせ。Noah の殻の外に出るので、色を自分で持つ（地は app/noah/layout.tsx が決める。暗い表示と昭和の画面は #080808、明るい表示は #ffffff）。 */
 .gateFailed {
   max-width: 800px;
   margin: auto;
   padding: 16px;
   color: #f4f4f5;
+}
+:global(html[data-noah-appearance="light"]:not([data-noah-era="showa"])) .gateFailed {
+  color: #202024;
 }
 .page > .gateFailed {
   padding: 0;
