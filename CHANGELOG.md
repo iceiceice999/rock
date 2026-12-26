@@ -1,7 +1,7 @@
 ## 2026-12-27
 - Hugging Face の検査の結果を取れる口を調べた。版を名指しする公式の口（tree と `paths-info`）はあるが、結果が付いたのは 143 回中 4 回、確かめた Agent の Space では 104 回中 1 回だけだった。安全の門とコードは変えず、事実と 4 つの案を設計書に書いた。おすすめは、門を閉じたまま待つ事。どの案にするかは本人の決定待ち（`docs/spider-guard.md`。PR #462）。
 - mii の端末の Eve（`noah-lite`）: 「10回で止めました」の文が次の別の答えの画面にも出る誤りと、`history.jsonl` を書けない時に読み上げが消える誤りを直した（`eve.py`。書けない時は、声で伝える。画面には、ほかに出す文が無い時だけ。画像の時は声だけ）。作業票 301 の「Mac が無い時の道」は、送る前の依頼 1 件を `mii_cloud` の中に残す場所（`src/inbox_store.h`）と、受け口へ同じ番号で送り・聞き直す部品（`src/intake.h`）まで。本体の画面・Wi-Fi・声を文にする所・端末の鍵にはつないでいない。実機は未確認（PR #461）。
-- 続けて任せる: まだ始まっていない実行で DB が 1 回失敗しても、出来事と印を待ちに戻してやり直す（前は、5 分後に「結果が分からない」の知らせになった）。知らせと、出来事を終える文を 1 つのまとまりで書き、知らせだけ・終えるだけになる事と、「取り消した」と知らせた後に動く事を無くした。やめた Agent の頼みは、待ちに戻さない（`lib/noah-standing-engine.ts`・`lib/noah-standing-store.ts`・`tests/noah-standing-start-cut.test.mjs`）。設定 `NOAH_STANDING` は閉じたまま。migration は無い（PR #____）。
+- 続けて任せる: まだ始まっていない実行で DB が 1 回失敗しても、出来事と印を待ちに戻してやり直す（前は、5 分後に「結果が分からない」の知らせになった）。知らせと、出来事を終える文を 1 つのまとまりで書き、知らせだけ・終えるだけになる事と、「取り消した」と知らせた後に動く事を無くした。やめた Agent の頼みは、待ちに戻さない（`lib/noah-standing-engine.ts`・`lib/noah-standing-store.ts`・`tests/noah-standing-start-cut.test.mjs`）。設定 `NOAH_STANDING` は閉じたまま。migration は無い（PR #464）。
 
 ## 2026-12-26
 - Noah の接続と Eve の継続を同時利用・途中失敗で検査し、先例を照合する道具と設計を追加（[作業票 406](codex/tasks/406-noah-eve-precedents.md)、[PR #457](https://github.com/iceiceice999/rock/pull/457)。本番未検証）。
