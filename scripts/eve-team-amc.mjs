@@ -356,7 +356,7 @@ async function generate(engine, child, inputs, feedback, signal, chat, look, onS
 // A small model sometimes hands the request back, or says the same thing again and again. Both used to pass
 // the word checks (2026-12-28, qwen2.5:1.5b on a real run), so the work goes back before anyone relies on it.
 const plainText = text => text.normalize('NFKC').replace(/[\s#*_>|`・\-:：「」（）()【】]/gu,'');
-export function emptyWork(answer, asked, { repeats = true, before = '' } = {}) {
+export function emptyWork(answer, asked, { repeats = true, before = '', long = false } = {}) {
   const source = plainText(asked), earlier = plainText(before), seen = new Set();
   let total = 0, copied = 0, again = 0, handed = 0;
   for (const line of answer.split(/[。\n]/u).map(plainText)) {
@@ -367,6 +367,8 @@ export function emptyWork(answer, asked, { repeats = true, before = '' } = {}) {
     if (earlier.includes(line)) handed += line.length;
     seen.add(line);
   }
+  // One sentence that only announces the work, for a job with several parts (2026-12-28, qwen3:4b on a real run).
+  if (long && plainText(answer).length < 80) return '成果が短すぎます。何を書くかの説明ではなく、頼まれた中身を全部書いてください。';
   if (total < 30) return null;
   if (copied >= total * 0.4) return '頼まれた文の写しになっています。条件を書き写さず、成果そのものを書いてください。';
   if (handed >= total * 0.8) return '前の担当の成果の写しになっています。それを使って、自分の仕事の成果を書いてください。';
@@ -430,7 +432,7 @@ export function teamAdapters(request,p,{chat = liveCrewChat, look = lookUp, pain
         const {engine} = context(repo,spec);
         if (!missing.length && engine.seat && !isPicture(child) && !child.rules.some(r=>r.kind==='quote' || r.kind==='carries')) {
           const idle = emptyWork(record.answer,[inputs.依頼 ?? '',child.goal,child.expect].join('\n'),{
-            repeats:engine.work !== 'code',before:Object.entries(inputs).filter(([name])=>name !== '依頼').map(([,text])=>text).join('\n')});
+            repeats:engine.work !== 'code',long:child.goal.length >= 100,before:Object.entries(inputs).filter(([name])=>name !== '依頼').map(([,text])=>text).join('\n')});
           if (idle) missing.push(idle);
         }
         const accepted = !missing.length;
