@@ -27,9 +27,61 @@ type EarnDeps = {
 };
 const aad = (row: Pick<EveEarnRow, 'id' | 'agentId' | 'blueprintId' | 'combinationVersion'>) =>
   ['eve-earn-run/1', row.agentId, row.id, row.blueprintId, row.combinationVersion].join('\0');
+const OMIT = Symbol('eve-earn-omit');
+const decodeRepeated = (value: string) => {
+  let decoded = value;
+  for (let i = 0; i < 8; i++) {
+    let next: string;
+    try { next = decodeURIComponent(decoded); } catch { return `${decoded}\u0000invalid-percent-escape`; }
+    if (next === decoded) break;
+    decoded = next;
+  }
+  return /%[a-f0-9]{2}/iu.test(decoded) ? decoded + '\u0000invalid-percent-escape' : decoded;
+};
+
+const estimateKey = (key: string) => {
+  const normalized = decodeRepeated(key).normalize('NFKC').replace(/[\s_.-]+/gu, '').toLowerCase();
+  return /^(?:expected|estimate|estimated|forecast|projected|predicted|potential)(?:amount|price|revenue|income|profit|earning|earnings|yen|jpy|value|charge|total|rate|sales)?(?:yen|jpy)?$/u.test(normalized) ||
+    /^(?:見込み|推定|予想|想定|概算|見積(?:もり)?|予測)(?:額|金額|価格|単価|売上|収益|利益|報酬|円|合計|値)?$/u.test(normalized);
+};
+
+const estimateText = (value: string) => {
+  const text = decodeRepeated(value).normalize('NFKC');
+  if (!/見込み|推定|予想|想定|概算|見積|予測|estimate|expected|forecast|projected|predicted|potential/iu.test(text)) return false;
+  const word = '(?:見込み|推定|予想|想定|概算|見積(?:もり)?|予測|estimate(?:d)?|expected|forecast|projected|predicted|potential)';
+  const money = '(?:(?:¥|￥|\\$|€|£)\\s*[0-9][0-9,]{0,24}(?:\\.[0-9]+)?|[0-9][0-9,]{0,24}(?:\\.[0-9]+)?\\s*(?:円|円相当|JPY|YEN|USD|ドル|dollars?))';
+  const amountWord = '(?:額|金額|価格|単価|売上|収益|利益|報酬|amount|price|revenue|income|profit|earning|earnings|yen|jpy|value|charge)';
+  return new RegExp(`${word}[^\\n]{0,80}${money}|${money}[^\\n]{0,80}${word}|${word}[^\\n]{0,60}${amountWord}[^\\n]{0,60}[0-9][0-9,]{0,24}(?:\\.[0-9]+)?`, 'iu').test(text);
+};
+
+const sanitizeEstimates = (key: string | undefined, value: unknown): unknown => {
+  if (key !== undefined && estimateKey(key)) return OMIT;
+  if (typeof value === 'string' && ((key === 'basis' && /(?:見込み|推定|予想|想定|概算|見積|予測|estimate|expected|forecast|projected|predicted|potential)/iu.test(decodeRepeated(value))) || estimateText(value))) return OMIT;
+  if (Array.isArray(value)) return value.map((item, index) => sanitizeEstimates(String(index), item)).filter((item) => item !== OMIT);
+  if (value && typeof value === 'object') {
+    const result = Object.create(null) as Record<string, unknown>;
+    for (const [childKey, child] of Object.entries(value)) {
+      const clean = sanitizeEstimates(childKey, child);
+      if (clean !== OMIT) result[childKey] = clean;
+    }
+    if (Object.keys(value).length > 0 && Object.keys(result).length === 0) return OMIT;
+    return result;
+  }
+  return value;
+};
+
 // 見込みは選択にだけ使う。本人が後で読む出力や暗号化する記録には移さない。
-const withoutEstimates = (value: unknown) => JSON.parse(JSON.stringify(value, (key, item) =>
-  ['expectedYen', 'expectedPriceYen'].includes(key) || (key === 'basis' && typeof item === 'string' && item.includes('見込み')) ? undefined : item)) as unknown;
+export const withoutEstimates = (value: unknown) => {
+  const clean = sanitizeEstimates(undefined, value);
+  return clean === OMIT || clean === undefined ? undefined : JSON.parse(JSON.stringify(clean)) as unknown;
+};
+
+const SECRET_TEXT = /password|passwd|passcode|secret|token|api[_-]?key|private[_-]?key|\b(?:pin|card(?:[_-]?number)?|credit[_-]?card|account[_-]?number|bank(?:ing)?(?:[ _-]+(?:account|information|info|details))?|routing[_-]?number|sort[_-]?code)\b|パスワード|暗証(?:番号)?|口座(?:番号|情報)?|銀行(?:情報|口座|番号)|カード番号|秘密鍵|-----BEGIN/iu;
+const SECRET_VALUE = /(?<!\d)(?:\d[ -]?){13,19}(?!\d)|(?:pin|passcode|暗証(?:番号)?|口座(?:番号|情報)?|銀行(?:情報|口座|番号)|account[_-]?number|routing[_-]?number|sort[_-]?code)\s*[:=：]\s*[\p{N}A-Za-z][\p{N}A-Za-z -]{2,}/iu;
+const hasSecret = (value: string) => {
+  const decoded = decodeRepeated(value).normalize('NFKC');
+  return decoded.includes('\u0000invalid-percent-escape') || SECRET_TEXT.test(decoded) || SECRET_VALUE.test(decoded);
+};
 const usable = (row: EveEarnRow) => row.state !== 'finished' && row.state !== 'stopped';
 const free = { perRunYen: noahBusinessAllowance({ seedYen: 0, approvedYen: 0, spentYen: 0 }), trialYen: 0 };
 
@@ -83,7 +135,7 @@ export function eveEarnAnswer(step: EveStep, given: unknown) {
   const value = (given as Record<string, unknown>)[field];
   if (typeof value !== 'string' || !value.trim() || !Object.hasOwn(given, field)) throw Error('invalid-answer');
   if (field === 'note' && value !== '済んだ') throw Error('invalid-answer');
-  if (/password|secret|api[_-]?key|access[_-]?token|パスワード|暗証|口座|カード番号|秘密鍵|-----BEGIN/iu.test(value)) throw Error('invalid-answer');
+  if (hasSecret(value)) throw Error('invalid-answer');
   if (field === 'csv') {
     if (new TextEncoder().encode(value).length > 500_000) throw Error('invalid-answer');
     const [heading, ...rows] = eveParseCsv(value);
@@ -97,9 +149,11 @@ export function eveEarnAnswer(step: EveStep, given: unknown) {
       (id >= 0 && !/^[a-zA-Z0-9_-]{1,64}$/u.test(r[id])))) throw Error('invalid-answer');
   }
   if (field === 'url' || field === 'affiliateUrl') {
+    if (value.length > 8192) throw Error('invalid-answer');
     let url: URL;
     try { url = new URL(value); } catch { throw Error('invalid-answer'); }
-    if (url.protocol !== 'https:' || url.username || url.password || /password|secret|token|api[_-]?key|口座/iu.test(decodeURIComponent(url.href))) throw Error('invalid-answer');
+    const parts = [url.href, url.search, url.hash, ...Array.from(url.searchParams).flatMap(([key, item]) => [key, item, `${key}=${item}`])];
+    if (url.protocol !== 'https:' || url.username || url.password || parts.some(hasSecret)) throw Error('invalid-answer');
   }
   return { [field]: value };
 }
