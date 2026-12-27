@@ -7,6 +7,7 @@
 - 設計 [412 稼ぐボタンの残り（同意・始める・止める）と、設定を運営の人だけに開ける形](412-earn-button-start.md)（2026-12-27。束 1・2 は [PR #478](https://github.com/iceiceice999/rock/pull/478)。束 3〜6（紙・始める・止める・画面）は、設計の直しが入るまで止めている。369 の続き。設定は開けない）
 - ✅ [414 Eve の相談の進め方を絵の 2 択で選ぶ](414-eve-ask-first-picture-choice.md)（2026-12-27、[PR #480](https://github.com/iceiceice999/rock/pull/480)。Web 版を実装。本番公開は見た目の確認後）
 - [413 サインインした画面の直し（PR #479）を、本番へ公開する](413-publish-noah-screen-fixes.md)（2026-12-27。Codex。migration 0 本。[PR #479](https://github.com/iceiceice999/rock/pull/479) が main に入った後に始める）
+- Codex 待ち [416 最新の main を本番へ出し、できている機能を、運営の本人だけに開ける](416-publish-and-open-for-owner.md)（2026-12-28）
 - 実装中 [415 稼ぎ方の設計図を、毎日ひとりでに回す](415-earn-engine-daily-run.md)（束 1 の回の保存・実行は [PR #481](https://github.com/iceiceice999/rock/pull/481)。束 2 の選択・入れ替えは[PR #483](https://github.com/iceiceice999/rock/pull/483)。稼ぐボタンは[PR #484](https://github.com/iceiceice999/rock/pull/484)。設定は既定で閉）
 - ✅ [411 最新の main を本番へ公開する](411-publish-main-to-production.md)（2026-12-27、[PR #472](https://github.com/iceiceice999/rock/pull/472)。main `0d917ea9d` を avoado.si の Sites v434 に公開。本番検査と試験用データの後片付けを実施）
 - ✅ [410 Noah と Eve の画面の大きさと色を、1 つの決まりにそろえる](410-noah-design-scale.md)（2026-12-27、[PR #471](https://github.com/iceiceice999/rock/pull/471)。同じ日の 15:43 に v434 で公開。夕方に、サインインした画面と本番も測って直した（[PR #479](https://github.com/iceiceice999/rock/pull/479)））

@@ -1,4 +1,5 @@
 import { env } from 'cloudflare:workers';
+import { noahSettingOpenFor, noahSettingOpenForOwner, noahSettingOpenForSome } from './noah-setting-server';
 import { requestUser } from './fund-store';
 import { NoahAgentError } from './noah-agent-upload';
 import { boundedNoahBody } from './noah-bounded-body';
@@ -6,18 +7,19 @@ import { noahRewardLensStore } from './noah-reward-lens-store';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent';
 
 const config = () => env as unknown as { NOAH_REWARD_LENS?: string; DB?: D1Database };
-export const noahRewardLensOpen = () => config().NOAH_REWARD_LENS === 'on' && !!config().DB;
+/** だれかに開いているか。人ごとの確かめは、入口と順番の読み取りがする。 */
+export const noahRewardLensOpen = () => noahSettingOpenForSome(config().NOAH_REWARD_LENS) && !!config().DB;
 const json = (value: unknown, status = 200) => Response.json(value, { status, headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', Vary: 'Cookie, Authorization' } });
 
 export async function noahRewardOrder(owner: string, db: D1Database) {
-  if (!noahRewardLensOpen()) return null;
+  if (!noahRewardLensOpen() || !await noahSettingOpenForOwner(owner, config().NOAH_REWARD_LENS)) return null;
   const view = await noahRewardLensStore(db).view(owner);
   return { setId: view.selected.id, ids: view.ranked.slice(0, 20).map(item => item.id) };
 }
 
 export async function noahRewardLensRequest(request: Request) {
   const { DB } = config();
-  if (!DB || !noahRewardLensOpen()) return request.method === 'GET' ? json({ open: false }) : json({ error: 'not_found' }, 404);
+  if (!DB || !await noahSettingOpenFor(request, config().NOAH_REWARD_LENS)) return request.method === 'GET' ? json({ open: false }) : json({ error: 'not_found' }, 404);
   try {
     const owner = await requestUser(request);
     const ownerScope = await ownerScopeFor(owner);
