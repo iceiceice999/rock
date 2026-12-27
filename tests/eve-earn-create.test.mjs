@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { standingFixture, OWNER, AGENT, DAY } from './fixtures/noah/standing.mjs';
 import { createEveEarnStore } from '../lib/eve-earn-store.ts';
-import { createEveEarnEngine, eveEarnCombination } from '../lib/eve-earn-engine.ts';
+import { eveButtonPlans, eveButtonProgress } from '../lib/eve-earn-button-flow.ts';
+import { createEveEarnEngine, eveEarnCombination, eveEarnCreateOpen } from '../lib/eve-earn-engine.ts';
 import { createEveEarnParts, EVE_EARN_VERIFIED_PARTS } from '../lib/eve-earn-parts.ts';
 import { EVE_DEMAND_FILE, EVE_VERIFIED } from '../lib/eve-combination-catalog.ts';
 import { noahPlanBlueprints } from '../lib/noah-business.ts';
@@ -12,7 +13,10 @@ import { eveNodeRasterizer } from '../lib/eve-part-image-node.ts';
 import { NOAH_CREATE_FIRST_BLUEPRINT as id } from '../lib/noah-create-kinds.ts';
 import { NOAH_CREATE_INFLUENCER, NOAH_CREATE_AD_LABEL, NOAH_CREATE_AI_LABEL } from '../lib/noah-create-influencer.ts';
 import { NOAH_CREATE_DAILY_POST_LIMIT } from '../lib/noah-create-check.ts';
-import { eveCreates, eveCreateDayCount, eveCreatePlanForRun, eveCreateBrief, eveCreateOwnerPost } from '../lib/eve-earn-create.ts';
+import { eveEarnChoices } from '../lib/eve-earn-selection.ts';
+import { NOAH_CREATE_OFFICIAL_RULES } from '../lib/noah-create-official-rules.ts';
+import { eveRunInputHash } from '../lib/eve-combination-run.ts';
+import { eveCreates, eveCreateOfficial, eveCreateDayCount, eveCreatePlanForRun, eveCreateBrief, eveCreateOwnerPost } from '../lib/eve-earn-create.ts';
 import { eveEarnFiles } from '../lib/eve-earn-files.ts';
 import { evePrepareSnsPost } from '../lib/eve-part-sns.ts';
 
@@ -61,7 +65,7 @@ async function runToPost(t) {
     if (agent.ref === 'eve-part:eyecatch-image') return { output: await eveMakeEyecatch(input, eveNodeRasterizer()) };
     return shared.call(agent, input);
   } };
-  const engine = createEveEarnEngine({ store, parts, now: f.time, cipher: f.cipher, uuid: f.uuid, open: async () => true, live: async () => true });
+  const engine = createEveEarnEngine({ createOpen: true, store, parts, now: f.time, cipher: f.cipher, uuid: f.uuid, open: async () => true, live: async () => true });
   const c = await eveEarnCombination(plan, parts);
   assert.equal(await engine.start(who, c, 'selected'), true);
   assert.equal(await engine.start(who, c, {}), false);
@@ -91,6 +95,8 @@ void test('1つの暗号化した回で計画・本文・画像・点検まで�
   const h = await runToPost(t);
   const { run, combination: c, createPlan } = h;
   assert.equal(h.createKind, NOAH_CREATE_INFLUENCER);
+  assert.equal(eveButtonProgress([h]).turns.length, 0);
+  assert.equal(eveButtonProgress([h], true).turns.some((s) => s.stepId === 'publish:instagram'), true);
   const post = run.steps['publish:instagram'];
   assert.equal(post.state, 'owner');
   assert.ok(post.prepared.text.startsWith(NOAH_CREATE_AD_LABEL));
@@ -112,6 +118,18 @@ void test('1つの暗号化した回で計画・本文・画像・点検まで�
     return copy;
   };
   const saved = await restore();
+  for (const [id, key, value] of [['copy', 'brief', eveCreateBrief(createPlan)], ['image', 'title', createPlan.items[0].brief]]) {
+    const step = c.steps.find((s) => s.id === id);
+    assert.equal(step.agent.args[key], value);
+    assert.equal(await eveRunInputHash(step, saved), saved.steps[id].inputSha256);
+    // 入力の指紋までそろえて差し替えても、元の計画と違えば本人に見せない。
+    const changed = structuredClone(c);
+    const other = changed.steps.find((s) => s.id === id);
+    other.agent.args[key] = 'ほかの計画の指示';
+    const edited = structuredClone(saved);
+    edited.steps[id].inputSha256 = await eveRunInputHash(other, edited);
+    await assert.rejects(() => eveCreateOwnerPost(changed, edited, createPlan, 0), /create-instructions/u);
+  }
   const ready = await eveCreateOwnerPost(c, saved, createPlan, 0);
   assert.equal(ready.text, post.prepared.text);
   assert.equal(ready.publish, 'owner-required');
@@ -119,6 +137,9 @@ void test('1つの暗号化した回で計画・本文・画像・点検まで�
   await assert.rejects(() => eveCreateOwnerPost(c, saved, createPlan, NOAH_CREATE_DAILY_POST_LIMIT));
   await assert.rejects(() => eveCreateOwnerPost(c, saved, { ...createPlan, profile: {} }, 0));
   for (const corrupt of [
+    (steps) => { steps.copy.inputSha256 = '0'.repeat(64); },
+    (steps) => { steps.image.inputSha256 = '0'.repeat(64); },
+    (steps) => { steps[post.id].inputSha256 = '0'.repeat(64); },
     (steps) => { steps.copy.output += '差替え'; },
     (steps) => { steps.image.part.version = 'changed'; },
     (steps) => { steps.disclose.state = 'failed'; },
@@ -139,6 +160,10 @@ void test('1つの暗号化した回で計画・本文・画像・点検まで�
   assert.deepEqual(after.createPlan, createPlan);
   assert.equal(eveCreateDayCount([after], now), 1);
   assert.equal(eveCreateDayCount([after], now + DAY), 0);
+  const ordinary = { ...after, createKind: undefined };
+  const another = { ...after, combination: { ...c, blueprint: 'affiliate:beauty:instagram' } };
+  assert.equal(eveCreateDayCount([ordinary, another], now), 0);
+  assert.equal(eveCreateDayCount([after, ordinary, another], now), 1);
 });
 
 void test('合図で選んだ3回のうち印のある1件だけを作る。自由なテーマや入力の印では種類を替えない', async (t) => {
@@ -152,7 +177,7 @@ void test('合図で選んだ3回のうち印のある1件だけを作る。自�
     const store = createEveEarnStore(f.db);
     const who = { ownerId: OWNER, agentId: AGENT };
     const parts = { versionOf: async () => null, call: async () => assert.fail('未確認の部品は呼ばない') };
-    const engine = createEveEarnEngine({ store, parts, now: f.time, cipher: f.cipher, uuid: f.uuid,
+    const engine = createEveEarnEngine({ createOpen: true, store, parts, now: f.time, cipher: f.cipher, uuid: f.uuid,
       open: async () => true, live: async () => true, accounts: async () => ['instagram', 'asp-a8'] });
     if (!selected) {
       const c = await eveEarnCombination(plan, parts);
@@ -168,4 +193,79 @@ void test('合図で選んだ3回のうち印のある1件だけを作る。自�
       assert.equal(h.createPlan, undefined);
     }
   }
+});
+
+void test('禁止なら対象を候補から外し、開始済みでも部品を呼ばず停止。未確認なら本人の番まで', async (t) => {
+  const f = standingFixture(t, { now });
+  for (const name of ['0142_noah_standing_purpose', '0148_noah_standing_blueprint_runs']) {
+    f.sql.exec(readFileSync(new URL('../drizzle/' + name + '.sql', import.meta.url), 'utf8'));
+  }
+  await f.entrust();
+  f.sql.exec("UPDATE noah_standing_agents SET purpose = 'earn'");
+  const store = createEveEarnStore(f.db);
+  const who = { ownerId: OWNER, agentId: AGENT };
+  let calls = 0;
+  const parts = { versionOf, call: async () => { calls++; throw Error('禁止'); } };
+  const engine = createEveEarnEngine({ createOpen: true, store, parts, now: f.time, cipher: f.cipher, uuid: f.uuid,
+    open: async () => true, live: async () => true });
+  const c = await eveEarnCombination(plan, parts);
+  assert.equal(eveCreateOfficial(), 'unconfirmed');
+  assert.equal(await engine.start(who, c, 'selected'), true);
+  const accounts = new Set(['instagram', 'asp-a8']);
+  assert.equal(eveEarnChoices(accounts, [], true)[0].id, id);
+  const rules = NOAH_CREATE_OFFICIAL_RULES.instagram;
+  for (const topic of ['auto-post', 'account-create', 'account-count', 'ai-label']) {
+    const rule = rules.find((item) => item.topic === topic);
+    const original = rule.verdict;
+    try {
+      rule.verdict = 'forbidden';
+      assert.equal(eveCreateOfficial(), 'never');
+      const choices = eveEarnChoices(accounts, [], true);
+      assert.equal(choices.length, 3);
+      assert.equal(choices.some((item) => item.id === id), false);
+      assert.throws(() => eveCreatePlanForRun(id, research, now), /official-never/u);
+      await assert.rejects(() => eveCreateOwnerPost(c, {}, {}, 0), /official-never/u);
+      if (topic === 'auto-post') {
+        await engine.advance(who, f.time() + 30_000, async () => {});
+        assert.equal((await store.list(OWNER, AGENT))[0].state, 'stopped');
+        assert.equal(calls, 0);
+      }
+      assert.equal(await engine.start(who, c, 'selected'), false);
+    } finally { rule.verdict = original; }
+  }
+  assert.equal(eveCreateOfficial(), 'unconfirmed');
+});
+
+void test('仕事を作る設定が閉じた時は選ばず、計画や部品も動かさない。ほかの稼ぎ方は残す', async (t) => {
+  const f = standingFixture(t, { now });
+  for (const name of ['0142_noah_standing_purpose', '0148_noah_standing_blueprint_runs']) {
+    f.sql.exec(readFileSync(new URL('../drizzle/' + name + '.sql', import.meta.url), 'utf8'));
+  }
+  await f.entrust();
+  f.sql.exec("UPDATE noah_standing_agents SET purpose = 'earn'");
+  const store = createEveEarnStore(f.db);
+  const who = { ownerId: OWNER, agentId: AGENT };
+  const accounts = ['instagram', 'asp-a8'];
+  assert.equal(eveEarnCreateOpen({}), false);
+  assert.equal(eveEarnCreateOpen({ NOAH_CREATE: 'ON' }), false);
+  const plans = eveButtonPlans(accounts, []);
+  assert.equal(plans.length, 3);
+  assert.equal(plans.some((p) => p.id === id), false);
+  assert.deepEqual(plans.map((p) => p.id), eveEarnChoices(new Set(accounts)).map((p) => p.id));
+  assert.equal(eveButtonPlans(accounts, [], true)[0].id, id);
+  let calls = 0;
+  const parts = { versionOf, call: async () => { calls++; throw Error('closed'); } };
+  const deps = { store, parts, now: f.time, cipher: f.cipher, uuid: f.uuid,
+    open: async () => true, live: async () => true };
+  const c = await eveEarnCombination(plan, parts);
+  const closed = createEveEarnEngine(deps);
+  assert.equal(await closed.start(who, c, 'selected'), false);
+  assert.equal((await store.list(OWNER, AGENT)).length, 0);
+  const enabled = createEveEarnEngine({ ...deps, createOpen: eveEarnCreateOpen({ NOAH_CREATE: 'on' }) });
+  assert.equal(await enabled.start(who, c, 'selected'), true);
+  await closed.advance(who, f.time() + 30_000, async () => assert.fail('通知しない'));
+  const [row] = await store.list(OWNER, AGENT);
+  assert.equal(row.state, 'preparing');
+  assert.equal((await closed.read(row)).createPlan, undefined);
+  assert.equal(calls, 0);
 });

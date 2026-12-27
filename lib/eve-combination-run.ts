@@ -56,6 +56,24 @@ async function sha256(text: string) {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+// 実行時も、保存した回から計画との対応を確かめ直す時も、同じ入力を組み立てる。
+function stepMaterials(step: EveStep, inputs: EveRun['inputs'], steps: EveRun['steps']) {
+  const input: Record<string, unknown> = {};
+  for (const name of step.flow?.inputs ?? []) if (Object.hasOwn(inputs, name)) input[name] = inputs[name];
+  for (const { from, material } of step.flow?.dataFrom ?? []) input[material] = steps[from]?.output;
+  return input;
+}
+
+function withAgentArgs(step: EveStep, inputs: EveRun['inputs'], input: Record<string, unknown>) {
+  const args = Object.fromEntries(Object.entries(step.agent?.args ?? {}).map(([k, v]) => [k, v.replace(/\{([^}]+)\}/gu, (_, key: string) => { const v = inputs[key]; return typeof v === 'string' || typeof v === 'number' ? String(v) : ''; })]));
+  return { ...input, ...args };
+}
+
+export function eveRunInputHash(step: EveStep, run: EveRun) {
+  const materials = stepMaterials(step, run.inputs, run.steps);
+  return sha256(eveStableJson(withAgentArgs(step, run.inputs, materials)));
+}
+
 export function eveNewRun(c: EveCombination, runId: string, inputs: Record<string, unknown>, now: number): EveRun {
   if (!/^[a-z0-9][a-z0-9-]{2,63}$/u.test(runId)) throw new Error('回の id は英小文字・数字・- の 3〜64 文字です。');
   const at = new Date(now).toISOString();
@@ -147,7 +165,6 @@ export async function eveAdvanceRun(
   const now = deps.now ?? (() => Date.now());
   const steps: Record<string, EveRunStep> = { ...run.steps };
   let costYen = run.costYen;
-  const outputOf = (id: string) => steps[id]?.output;
   const levels = deps.onlyStep === undefined ? noahBlueprintLevels(c.steps)
     : [eveReadySteps(c, run).filter((s) => s.id === deps.onlyStep).slice(0, 1)];
   for (const level of levels) {
@@ -164,9 +181,7 @@ export async function eveAdvanceRun(
       if (broken) { set('waiting', `待っている工程（${broken}）が止まったので、動かしません。`); continue; }
       const notYet = after.filter((id) => steps[id]?.state !== 'done');
       if (notYet.length) { set('waiting', `待っている工程: ${notYet.join('・')}`); continue; }
-      const input: Record<string, unknown> = {};
-      for (const name of step.flow?.inputs ?? []) if (Object.hasOwn(run.inputs, name)) input[name] = run.inputs[name];
-      for (const { from, material } of step.flow?.dataFrom ?? []) input[material] = outputOf(from);
+      const input = stepMaterials(step, run.inputs, steps);
       const ask = (needs: readonly string[]) => ({ label: step.label, reason: step.reason ?? OWNER_TEXT[step.kind] ?? '', needs, give: ownerGive(step) });
       if (step.account && deps.registeredStep === step.id && (
         (step.kind === 'human' && step.id === 'signup:' + step.account) ||
@@ -204,8 +219,7 @@ export async function eveAdvanceRun(
         continue;
       }
       if (costYen + (step.costYen ?? 0) > c.budget.perRunYen) { set('refused', `1 回の上限 ${c.budget.perRunYen} 円を超えるので、呼びません。`); continue; }
-      const args = Object.fromEntries(Object.entries(step.agent.args ?? {}).map(([k, v]) => [k, v.replace(/\{([^}]+)\}/gu, (_, key: string) => { const v = run.inputs[key]; return typeof v === 'string' || typeof v === 'number' ? String(v) : ''; })]));
-      const callInput = { ...input, ...args };
+      const callInput = withAgentArgs(step, run.inputs, input);
       const inputSha256 = await sha256(eveStableJson(callInput));
       const part = { ref: step.agent.ref, version: step.agent.version };
       // 期限を失った時や、呼び出す印が保存できなかった時は部品を呼ばない。

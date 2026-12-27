@@ -9,7 +9,7 @@ import { eveBoundDigitalFiles, eveDigitalFiles, eveEarnDigitalSteps } from './ev
 import { eveToolReady } from './eve-part-tools.ts';
 import { eveGigSource } from './eve-earn-gig.ts';
 import { NOAH_CREATE_INFLUENCER } from './noah-create-influencer.ts';
-import { eveCreates, eveCreateBrief, eveCreateDayCount, eveCreatePlanForRun, eveCreateOwnerPost } from './eve-earn-create.ts';
+import { eveCreates, eveCreateOfficial, eveCreateBrief, eveCreateDayCount, eveCreatePlanForRun, eveCreateOwnerPost } from './eve-earn-create.ts';
 import { EveEarnPartPreparingError } from './eve-earn-parts.ts';
 import { eveParseCsv, eveReadResults } from './eve-part-results.ts';
 import { eveOfferFromDemand } from './eve-part-offers.ts';
@@ -19,11 +19,15 @@ import { NOAH_STANDING_LIMITS as L } from './noah-standing-contract.ts';
 import type { NoahSnsCipher } from './noah-sns-accounts.ts';
 import type { createEveEarnStore, EveEarnRow } from './eve-earn-store.ts';
 
+export { parseNoahCreateFlag as eveEarnCreateOpen } from './noah-create.ts';
+
 export type EarnParts = { call: EveAgentCaller; versionOf(ref: string): Promise<string | null> };
 export type EarnIdentity = { ownerId: string; agentId: string };
 export type EarnPayload = { combination: EveCombination; run: EveRun; ledger?: ReturnType<typeof eveEarnTrial>; createKind?: typeof NOAH_CREATE_INFLUENCER; createPlan?: ReturnType<typeof eveCreatePlanForRun> };
 type Store = ReturnType<typeof createEveEarnStore>;
 type EarnDeps = {
+  /** 専用の運転を動かさず、計画を作る時も既存の NOAH_CREATE の門を通す。 */
+  createOpen?: boolean;
   store: Store;
   cipher: NoahSnsCipher;
   parts: EarnParts;
@@ -292,7 +296,10 @@ export function createEveEarnEngine(deps: EarnDeps) {
     // 選択時にだけ種類を暗号内へ固定する。本人の入力・部品の出力から印を受け取らない。
     const inputs = source === 'selected' ? { テーマ: c.title, 需要の台帳: EVE_DEMAND_FILE } : source;
     const data: EarnPayload = { combination: c, run: eveNewRun(c, id, withoutEstimates(inputs) as Record<string, unknown>, at) };
-    if (source === 'selected' && eveCreates(c.blueprint)) data.createKind = NOAH_CREATE_INFLUENCER;
+    if (source === 'selected' && eveCreates(c.blueprint)) {
+      if (deps.createOpen !== true || eveCreateOfficial() === 'never') return false;
+      data.createKind = NOAH_CREATE_INFLUENCER;
+    }
     row.payloadCipher = await cipher.seal(who.ownerId, aad(row), data);
     return store.create(row);
   }
@@ -301,6 +308,7 @@ export function createEveEarnEngine(deps: EarnDeps) {
     const row = (await store.list(who.ownerId, who.agentId)).find((r) => r.id === id && usable(r) && !r.inFlight);
     if (!row || !await allowed(who, row.blueprintId)) return false;
     const current = await read(row);
+    if (current.createKind && (deps.createOpen !== true || eveCreateOfficial() === 'never')) return false;
     const { combination, run } = current;
     const step = combination.steps.find((s) => s.id === stepId);
     if (!step || run.steps[stepId]?.state !== 'owner') return false;
@@ -320,7 +328,7 @@ export function createEveEarnEngine(deps: EarnDeps) {
   }
   async function fill(who: EarnIdentity, rows: EveEarnRow[], owned: Set<string>, until: number, limit = 3) {
     let started = 0;
-    for (const plan of eveEarnChoices(owned, rows).slice(0, limit)) {
+    for (const plan of eveEarnChoices(owned, rows, deps.createOpen).slice(0, limit)) {
       if (now() >= until || !await allowed(who)) break;
       const c = await eveEarnCombination(plan, parts);
       if (now() >= until) break;
@@ -369,6 +377,10 @@ export function createEveEarnEngine(deps: EarnDeps) {
     };
     // 呼んだ印と結果の保存の間で落ちた回。届いていないと証明できないので呼び直さない。
     if (held.inFlight) return save('stopped', 'stopped', held.inFlight, 'unknown-result');
+    const creating = payload.createKind === NOAH_CREATE_INFLUENCER;
+    if (payload.createKind !== undefined && (!creating || !eveCreates(row.blueprintId))) return save('stopped', 'stopped', null, 'create-blueprint');
+    if (creating && eveCreateOfficial() === 'never') return save('stopped', 'stopped', null, 'official-never');
+    if (creating && deps.createOpen !== true) return save('preparing', 'preparing', null, 'create-closed');
     const ready = eveReadySteps(c, run);
     let next: EveStep | undefined;
     let registeredStep: string | undefined;
@@ -438,8 +450,6 @@ export function createEveEarnEngine(deps: EarnDeps) {
       return save('finished', 'finished', null, 'complete');
     }
     if (now() >= until || !await allowed(who, row.blueprintId)) return false;
-    const creating = payload.createKind === NOAH_CREATE_INFLUENCER;
-    if (payload.createKind !== undefined && (!creating || !eveCreates(row.blueprintId))) return save('stopped', 'stopped', next.id, 'create-blueprint');
     if (creating && (next.id === 'copy' || next.id === 'image')) {
       const research = run.steps.research;
       if (research?.state !== 'done' || !next.agent) return save('preparing', 'preparing', next.id, 'create-research');
@@ -450,6 +460,7 @@ export function createEveEarnEngine(deps: EarnDeps) {
         // 版を変えず、実際に渡す指示をこの1工程の入力の指紋にも含める。
         const bound = { ...next, agent: { ...next.agent, args: { ...next.agent.args, ...args } } };
         c = { ...c, steps: c.steps.map((s) => s.id === bound.id ? bound : s) };
+        payload.combination = c;
       } catch { return save('stopped', 'stopped', next.id, 'create-plan'); }
     }
     if (next.id === 'promote' && row.blueprintId.startsWith('digital:') &&
