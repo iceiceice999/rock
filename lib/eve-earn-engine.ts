@@ -2,7 +2,9 @@
 import { eveAdvanceRun, eveNewRun, eveReadySteps, eveSubmitOwner, type EveRun } from './eve-combination-run.ts';
 import { eveCombinationFromBlueprint, eveStepIsOutward, type EveCombination, type EveStep } from './eve-combination.ts';
 import type { EveAgentCaller } from './eve-combination-paper.ts';
-import { EVE_VERIFIED, eveCombinationFile } from './eve-combination-catalog.ts';
+import { EVE_DEMAND_FILE, EVE_VERIFIED, eveCombinationFile } from './eve-combination-catalog.ts';
+import { eveEarnActive as usable, eveEarnChoices, eveEarnOwned, eveEarnRegistration, type EarnHistory } from './eve-earn-selection.ts';
+import { eveEarnTrial } from './eve-earn-trial.ts';
 import { EveEarnPartPreparingError } from './eve-earn-parts.ts';
 import { eveParseCsv, eveReadResults } from './eve-part-results.ts';
 import { EVE_VERIFY_TASKS } from './eve-verify.ts';
@@ -13,7 +15,7 @@ import type { createEveEarnStore, EveEarnRow } from './eve-earn-store.ts';
 
 export type EarnParts = { call: EveAgentCaller; versionOf(ref: string): Promise<string | null> };
 export type EarnIdentity = { ownerId: string; agentId: string };
-export type EarnPayload = { combination: EveCombination; run: EveRun };
+export type EarnPayload = { combination: EveCombination; run: EveRun; ledger?: ReturnType<typeof eveEarnTrial> };
 type Store = ReturnType<typeof createEveEarnStore>;
 type EarnDeps = {
   store: Store;
@@ -23,6 +25,8 @@ type EarnDeps = {
   /** 設定を先に確認する。閉じた人の DB を読まない。 */
   open(owner: string): Promise<boolean>;
   live(who: EarnIdentity): Promise<boolean>;
+  /** 本人が再利用を許した接続先の番号だけ。明示した回 1 つだけを進める従来の使い方では省略。 */
+  accounts?(owner: string): Promise<readonly string[]>;
   uuid?: () => string;
 };
 const aad = (row: Pick<EveEarnRow, 'id' | 'agentId' | 'blueprintId' | 'combinationVersion'>) =>
@@ -92,7 +96,6 @@ function privateUrlPart(value: string) {
     return estimateKey(key) || /^(?:(?:contact|user|owner|billing|shipping|home|mobile)?(?:email|mail|emailaddress|phone|phonenumber|telephone|tel|address|postcode|zipcode|fullname|firstname|lastname)|氏名|電話(?:番号)?|住所|郵便番号|メール(?:アドレス)?)$/iu.test(key);
   });
 }
-const usable = (row: EveEarnRow) => row.state !== 'finished' && row.state !== 'stopped';
 const free = { perRunYen: noahBusinessAllowance({ seedYen: 0, approvedYen: 0, spentYen: 0 }), trialYen: 0 };
 
 function partArgs(step: EveStep) {
@@ -200,6 +203,19 @@ export function createEveEarnEngine(deps: EarnDeps) {
     const finished = combination.steps.every((s) => updated.steps[s.id]?.state === 'done');
     return store.save(held, { state: finished ? 'finished' : 'running', event: 'submitted', stepId, reason: 'owner-returned', payloadCipher, now: now(), nextAt: now() });
   }
+  async function historyFor(rows: EveEarnRow[]): Promise<EarnHistory[]> {
+    return Promise.all(rows.map(async (row) => ({ row, ...await read(row) })));
+  }
+  async function fill(who: EarnIdentity, rows: EveEarnRow[], owned: Set<string>, until: number, limit = 3) {
+    let started = 0;
+    for (const plan of eveEarnChoices(owned, rows).slice(0, limit)) {
+      if (now() >= until || !await allowed(who)) break;
+      const c = await eveEarnCombination(plan, parts);
+      if (now() >= until) break;
+      if (await start(who, c, { テーマ: plan.label, 需要の台帳: EVE_DEMAND_FILE })) started++;
+    }
+    return started;
+  }
   async function advance(who: EarnIdentity, until: number, notify: (at: number) => Promise<void>) {
     if (!await allowed(who) || now() >= until) return false;
     // 保存後・通知前に落ちても同じ日の報告番号で再開する。新しい印は古い便で消さない。
@@ -210,7 +226,20 @@ export function createEveEarnEngine(deps: EarnDeps) {
       await store.noticed(pending.id, who.ownerId, pending.at);
     };
     await deliver();
-    const rows = await store.list(who.ownerId, who.agentId);
+    let rows = await store.list(who.ownerId, who.agentId);
+    let history: EarnHistory[] = [];
+    let owned = new Set<string>();
+    if (deps.accounts) {
+      const connected = await deps.accounts(who.ownerId).catch(() => null);
+      if (!connected || !await allowed(who)) return false;
+      history = await historyFor(rows);
+      owned = eveEarnOwned(connected, history);
+      if (await fill(who, rows, owned, until)) {
+        rows = await store.list(who.ownerId, who.agentId);
+        history = await historyFor(rows);
+      }
+    }
+    if (now() >= until) return false;
     const row = rows.filter((r) => usable(r) && r.nextAt <= now() && (r.leaseUntil ?? 0) <= now())
       .sort((a, b) => a.nextAt - b.nextAt || a.createdAt - b.createdAt)[0];
     if (!row) return false;
@@ -229,7 +258,13 @@ export function createEveEarnEngine(deps: EarnDeps) {
     if (held.inFlight) return save('stopped', 'stopped', held.inFlight, 'unknown-result');
     const ready = eveReadySteps(c, run);
     let next: EveStep | undefined;
+    let registeredAccount: string | undefined;
     for (let step of ready) {
+      if (deps.accounts) {
+        const registration = eveEarnRegistration(step, row, history, owned);
+        if (registration === 'defer') continue;
+        if (registration === 'reuse') registeredAccount = step.account;
+      }
       if (!step.agent && step.kind === 'auto' && step.accept && step.capability) {
         // まだ一度も版を選べなかった工程に限り、見本の合格後に初めて版を固定する。
         const ref = EVE_VERIFIED[step.capability]?.[0];
@@ -251,6 +286,10 @@ export function createEveEarnEngine(deps: EarnDeps) {
       return save('finished', 'finished', null, 'complete');
     }
     if (now() >= until || !await allowed(who)) return false;
+    const trial = deps.accounts && next.capability === 'optimize.rules'
+      ? eveEarnTrial(history.filter((h) => h.row.blueprintId === row.blueprintId), now()) : null;
+    // 見積もりは持たず、本人の暗号化した回に実測と判定だけを残す。
+    if (trial) payload.ledger = trial;
     const controller = new AbortController();
     const cancelled = Error('not-dispatched');
     const expired = () => controller.signal.aborted || now() >= until || now() >= held.leaseUntil!;
@@ -260,7 +299,8 @@ export function createEveEarnEngine(deps: EarnDeps) {
         timer = setTimeout(() => { controller.abort(); reject(Error('deadline')); }, Math.max(1, until - now()));
       });
       payload.run = await Promise.race([deadline, eveAdvanceRun(c, run, {
-        onlyStep: next.id, now,
+        onlyStep: next.id, now, registeredAccount,
+        ...(trial ? { trial: { 判断: ({ stop: '止める', continue: '続ける', scale: '増やす', wait: '待つ' })[trial.decision], 理由: trial.reason } } : {}),
         preparing: (err) => err instanceof EveEarnPartPreparingError,
         call: async (agent, input) => {
           const result = await parts.call(agent, input);
@@ -284,6 +324,14 @@ export function createEveEarnEngine(deps: EarnDeps) {
     const outcome = payload.run.steps[next.id];
     if (outcome.state === 'failed' || outcome.state === 'refused') return save('stopped', 'stopped', next.id, outcome.state);
     if (outcome.state === 'waiting') return save('preparing', 'preparing', next.id, 'version');
+    if (trial?.decision === 'stop' && outcome.state === 'done') {
+      const saved = await save('stopped', 'stopped', next.id, trial.reason);
+      if (saved && now() < until) {
+        // ここでは回の用意だけ。新しい部品を呼ぶのは次の合図。
+        await fill(who, await store.list(who.ownerId, who.agentId), owned, until, 1);
+      }
+      return saved;
+    }
     const owner = outcome.state === 'owner';
     const remaining = eveReadySteps(c, payload.run);
     const waiting = Object.values(payload.run.steps).some((s) => s.state === 'owner');

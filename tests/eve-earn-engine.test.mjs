@@ -7,6 +7,7 @@ import { createNoahStandingEngine } from '../lib/noah-standing-engine.ts';
 import { NOAH_STANDING_LIMITS as L } from '../lib/noah-standing-contract.ts';
 import { eveEarnOpen } from '../lib/eve-earn-api.ts';
 import { createEveEarnEngine, eveEarnCombination, eveEarnAnswer } from '../lib/eve-earn-engine.ts';
+import { eveEarnChoices, eveEarnOwned, eveEarnActive } from '../lib/eve-earn-selection.ts';
 import { createEveEarnStore } from '../lib/eve-earn-store.ts';
 import { eveCombinationFile, EVE_VERIFIED, EVE_DEMAND_FILE } from '../lib/eve-combination-catalog.ts';
 import { noahPlanBlueprints } from '../lib/noah-business.ts';
@@ -354,4 +355,129 @@ void test('415.3 古い未送信の後片付けは同じ工程の新しい印を
   assert.ok(await h.store.mark(second, 'research', NOW));
   assert.equal(await h.store.releaseUnsent(first, 'research', NOW), false);
   assert.equal((await h.row()).inFlight, 'research');
+});
+
+
+async function selection(t, connected = []) {
+  const h = await setup(t, { parts: { call: async ({ ref }) => {
+    h.calls.push(ref);
+    if (!output[ref]) throw Error('unexpected part');
+    return { output: output[ref] };
+  } } });
+  const engine = createEveEarnEngine({ ...h.deps, accounts: async () => connected });
+  const all = async () => Promise.all((await h.store.list(OWNER, AGENT)).map(async (row) => ({ row, ...await engine.read(row) })));
+  const tick = async () => {
+    const count = h.calls.length;
+    const result = await h.tick(engine);
+    assert.ok(h.calls.length - count <= 1);
+    h.f.advance(MIN);
+    return result;
+  };
+  return { ...h, engine, all, tick };
+}
+
+void test('415.4 既存の式の上位 3 つ。金融・後回し・部品不足・停止済みの回を飛ばす', async (t) => {
+  for (const connected of [[], ['hosting', 'asp-a8']]) {
+    const owned = new Set(connected);
+    const wanted = noahPlanBlueprints(EVE_VERIFIED, owned).filter((p) => !p.finance && !p.hold && !p.gaps.length);
+    assert.deepEqual(eveEarnChoices(owned).map((p) => p.id), wanted.slice(0, 3).map((p) => p.id));
+    const rows = wanted.slice(0, 2).map((p, n) => ({ blueprintId: p.id, state: n ? 'owner' : 'stopped' }));
+    assert.deepEqual(eveEarnChoices(owned, rows).map((p) => p.id), wanted.slice(2, 4).map((p) => p.id));
+    const h = await selection(t, connected);
+    await h.tick();
+    const history = await h.all();
+    assert.equal(history.length, 3);
+    assert.deepEqual(history.map((r) => r.row.blueprintId).sort(), wanted.slice(0, 3).map((p) => p.id).sort());
+    if (connected.length) for (const { combination } of history) {
+      assert.ok(!combination.steps.some((s) => s.id.startsWith('signup:') || s.id.startsWith('rules:')));
+    }
+  }
+});
+void test('415.4,5 1 つが登録待ちでも別の回が進み、同じ登録は現在・後続の回で共有する', async (t) => {
+  const h = await selection(t);
+  const pending = (history) => history.filter((r) => r.run.steps['signup:hosting']?.state === 'owner');
+  let history = [];
+  for (let n = 0; n < 10 && !pending(history).length; n++) {
+    await h.tick();
+    history = await h.all();
+  }
+  const [first] = pending(history);
+  assert.ok(first);
+  const done = (items) => items.filter((r) => r.row.id !== first.row.id)
+    .flatMap((r) => Object.values(r.run.steps)).filter((s) => s.state === 'done').length;
+  const count = done(history);
+  for (let n = 0; n < 5; n++) await h.tick();
+  history = await h.all();
+  assert.equal(pending(history).length, 1);
+  assert.ok(done(history) > count);
+  assert.ok(await h.engine.submit(identity, first.row.id, 'signup:hosting', { note: '済んだ' }));
+  for (let n = 0; n < 9; n++) {
+    h.f.advance(DAY);
+    await h.tick();
+    history = await h.all();
+    assert.equal(pending(history).length, 0);
+    if (history.every((r) => r.run.steps['signup:hosting']?.state === 'done')) break;
+  }
+  assert.ok(history.every((r) => r.run.steps['signup:hosting']?.state === 'done'));
+  assert.equal(history.flatMap((r) => r.run.owner.filter((v) => v.step === 'signup:hosting')).length, 1);
+  const owned = eveEarnOwned([], history);
+  assert.deepEqual([...owned], ['hosting']);
+  assert.ok(eveEarnChoices(owned).every((p) => p.steps.every((s) => s.id !== 'signup:hosting')));
+});
+void test('415.1,6 閉じた人・再利用の停止中は接続先を読まず候補も作らない', async (t) => {
+  const h = await selection(t);
+  for (const gate of ['open', 'live']) {
+    const engine = createEveEarnEngine({ ...h.deps, [gate]: async () => false, accounts: () => assert.fail() });
+    assert.equal(await engine.advance(identity, NOW + MIN, () => assert.fail()), false);
+  }
+  const unreadable = createEveEarnEngine({ ...h.deps, accounts: async () => { throw Error('offline'); } });
+  assert.equal(await unreadable.advance(identity, NOW + MIN, () => assert.fail()), false);
+  assert.deepEqual(await h.all(), []);
+  assert.deepEqual(h.calls, []);
+});
+
+void test('415.7 実際の公開 10 件と 14 日で停止。理由を残し同じ合図では次の 1 回の用意だけをする', async (t) => {
+  const h = await selection(t);
+  const plans = noahPlanBlueprints(EVE_VERIFIED).filter((p) => !p.finance && !p.hold && !p.gaps.length);
+  const combo = await eveEarnCombination(plans[0], h.deps.parts);
+  for (let i = 0; i < 10; i++) {
+    assert.ok(await h.engine.start(identity, combo, args));
+    const row = (await h.store.list(OWNER, AGENT)).find(eveEarnActive);
+    const held = await h.store.claim(row, h.f.time(), h.f.time() + MIN);
+    const data = await h.engine.read(held);
+    const at = new Date(h.f.time()).toISOString();
+    const out = { url: 'https://example.org/test/' + i, publishedBy: 'owner' };
+    const csvText = '日付,クリック,発生,承認,承認報酬\n' + at.slice(0, 10) + ',1,0,0,0\n';
+    const results = eveReadResults({ csv: csvText });
+    for (const step of combo.steps) {
+      if (i === 9 && ['decide', 'payout'].includes(step.id)) continue;
+      const output = step.id === 'publish:blog' ? out : step.id === 'track' ? results
+        : step.id === 'export:asp-a8' ? { csv: csvText } : {};
+      data.run.steps[step.id] = { id: step.id, at, state: 'done', output, costYen: 0, ms: 0, reason: '試験' };
+    }
+    data.run.owner.push({ step: 'publish:blog', at, sha256: 'a'.repeat(64) });
+    const aad = ['eve-earn-run/1', row.agentId, row.id, row.blueprintId, row.combinationVersion].join('\0');
+    assert.ok(await h.store.save(held, {
+      state: i < 9 ? 'finished' : 'running', event: i < 9 ? 'finished' : 'advanced', reason: 'measured',
+      stepId: 'track', now: h.f.time(), nextAt: h.f.time(), payloadCipher: await h.f.cipher.seal(OWNER, aad, data),
+    }));
+    h.f.advance(DAY);
+  }
+  h.f.advance(4 * DAY);
+  assert.ok(await h.tick());
+  const history = await h.all();
+  const stopped = history.filter((h) => h.row.state === 'stopped');
+  assert.equal(stopped.length, 1);
+  assert.equal(stopped[0].row.blueprintId, plans[0].id);
+  assert.equal(stopped[0].run.steps.decide.output.判断, '止める');
+  assert.equal(stopped[0].ledger.outputs, 10);
+  assert.equal(stopped[0].ledger.approvedYen, 0);
+  assert.equal(stopped[0].ledger.allowanceYen, 0);
+  const event = h.f.sql.prepare("SELECT reason FROM noah_standing_blueprint_events WHERE event = 'stopped'").get();
+  assert.ok(event.reason.length && !event.reason.includes('\n'));
+  assert.deepEqual(history.filter((h) => eveEarnActive(h.row)).map((h) => h.row.blueprintId).sort(),
+    plans.slice(1, 4).map((p) => p.id).sort());
+  assert.equal(h.calls.length, 0);
+  await h.tick();
+  assert.equal((await h.all()).filter((h) => h.row.blueprintId === plans[0].id).length, 10);
 });

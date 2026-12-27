@@ -113,6 +113,14 @@ export async function advanceEveEarn(
   const store = createEveEarnStore(resources.db, agent.revision + 1);
   const engine = createEveEarnEngine({
     store, cipher: resources.cipher, now: Date.now, open: eveEarnEngineOpen, live,
+    accounts: async (owner) => {
+      const profile = (await noahProfileStore().load(owner)).profile;
+      const active = (await createNoahSnsStore({ db: resources.db }).listAccounts(owner))
+        .filter((account) => account.status === 'active').map((account) => account.provider);
+      const facts = eveEarnFacts(profile, active, Date.now());
+      if (facts.reuse !== 'ok') throw Error('reuse-stopped');
+      return facts.accounts;
+    },
     parts: createEveEarnParts({ llm: eveWorkerLlm({
       owner: runtimeOwner,
       runtime: async (body) => {
