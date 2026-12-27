@@ -147,6 +147,20 @@
     },
     {
       "date": "2026-12-28",
+      "time": "01:29",
+      "area": "other",
+      "title": "本人の答え（01:29「エージェントモードはイブのエージェントを作るモード」「そ",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-28 本人の答え（01:29「エージェントモードはイブのエージェ"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-28-other-fe6f60"
+    },
+    {
+      "date": "2026-12-28",
       "time": null,
       "area": "earn",
       "title": "稼ぎ方の設計図を毎日回す束 4-3　小さな道具",
