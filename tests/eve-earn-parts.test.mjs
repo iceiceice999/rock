@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   EVE_EARN_PARTS,
   EVE_EARN_VERIFIED_PARTS,
@@ -16,6 +19,11 @@ import {
   eveWorkerLlm,
 } from '../lib/eve-earn-parts.ts';
 import { EVE_PART_FILES } from '../lib/eve-part-registry.ts';
+import { EVE_VERIFIED } from '../lib/eve-combination-catalog.ts';
+import { eveCheckAccept } from '../lib/eve-combination.ts';
+import { EVE_VERIFY_TASKS } from '../lib/eve-verify.ts';
+import { noahPlanBlueprints } from '../lib/noah-business.ts';
+import { original, additions } from './fixtures/noah/eve-verified.mjs';
 
 const owner = 'a'.repeat(64);
 const jobId = '11111111-1111-4111-8111-111111111111';
@@ -31,7 +39,13 @@ function savedPasses() {
 
 void test('existing verification records cover every existing part and source hashes still match', () => {
   const passes = savedPasses();
-  assert.equal(Object.keys(EVE_EARN_PARTS).length, 11);
+  assert.equal(Object.keys(original).length, 11);
+  const expected = Object.assign({}, original, ...additions.map(({ parts }) => parts));
+  assert.deepEqual(EVE_VERIFIED, expected);
+  assert.deepEqual(Object.fromEntries(Object.entries(EVE_EARN_PARTS).map(([key, p]) => [key, [p.ref]])), expected);
+  const refs = Object.values(expected).flat().sort((a, b) => a.localeCompare(b));
+  assert.deepEqual(Object.keys(EVE_PART_FILES).sort((a, b) => a.localeCompare(b)), refs);
+  assert.deepEqual(EVE_EARN_VERIFIED_PARTS.map((p) => p.ref).sort((a, b) => a.localeCompare(b)), refs);
   for (const record of EVE_EARN_VERIFIED_PARTS) {
     const pass = passes.find((candidate) => candidate.ref === record.ref && candidate.version === record.version);
     assert.ok(pass, `${record.ref}: existing JSON pass is required`);
@@ -40,6 +54,8 @@ void test('existing verification records cover every existing part and source ha
     const source = spec.files.map(read).join('\n') + (spec.llm ? `\nmodel:${record.model}` : '');
     assert.equal(hash(source), record.version, `${record.ref}: source/model version changed`);
     assert.deepEqual(pass.files, spec.files, `${record.ref}: record files follow registry`);
+    assert.equal(spec.capability, pass.capability);
+    assert.deepEqual(expected[pass.capability], [record.ref]);
   }
 });
 
@@ -124,4 +140,78 @@ void test('fixed sample is checked by Jev and only the passed version is reporte
   });
   assert.deepEqual([result.state, result.ok, calls, result.outputHash?.length], ['verified', true, 1, 64]);
   assert.match(result.inputHash, /^[a-f0-9]{64}$/u);
+});
+
+void test('415.11 追加した部品の組ごとに、従来の設計図も含めて数える', () => {
+  const verified = { ...original };
+  const completed = () => {
+    const plans = noahPlanBlueprints(verified);
+    assert.equal(plans.length, 569);
+    return new Set(plans.filter((p) => !p.gaps.length).map((p) => p.id));
+  };
+  let ids = completed();
+  assert.equal(ids.size, 58);
+  for (const { parts, complete } of additions) {
+    Object.assign(verified, parts);
+    const next = completed();
+    assert.equal(next.size, complete);
+    for (const id of ids) assert.ok(next.has(id), id);
+    ids = next;
+  }
+});
+
+void test('415.8,10 追加部品は見本と同じ版・入力・出力だけを通す。版違いは呼ばない', async () => {
+  const passes = savedPasses();
+  const unexpected = () => assert.fail('見本にモデルや通信は不要');
+  const live = createEveEarnParts({ read, llm: unexpected, fetch: unexpected });
+  const stale = createEveEarnParts({ read: (file) => read(file) + ' ', llm: unexpected, fetch: unexpected });
+  for (const { parts } of additions) for (const [capability, [ref]] of Object.entries(parts)) {
+    const version = await live.versionOf(ref);
+    assert.match(version, /^[a-f0-9]{64}$/u);
+    const record = passes.find((p) => p.ref === ref && p.version === version);
+    assert.equal(record.verification.ok, true);
+    const check = await eveVerifyEarnPart(capability, live);
+    assert.equal(check.ok, true, capability);
+    assert.equal(check.inputHash, record.verification.inputHash);
+    assert.equal(check.outputHash, record.verification.outputHash);
+    assert.deepEqual(check.sample, record.sample);
+    const task = EVE_VERIFY_TASKS.find((t) => t.capability === capability);
+    assert.equal(eveCheckAccept(task.accept, {}).ok, false);
+    for (const field of task.accept.required ?? []) {
+      const missing = { ...record.sample };
+      delete missing[field];
+      assert.equal(eveCheckAccept(task.accept, missing).ok, false);
+    }
+    for (const field of task.accept.mustBeTrue ?? []) {
+      assert.equal(eveCheckAccept(task.accept, { ...record.sample, [field]: false }).ok, false);
+    }
+    assert.equal(await stale.versionOf(ref), null);
+    await assert.rejects(() => stale.call({ ref, version, tool: 'run' }, task.input), EveEarnPartPreparingError);
+    await assert.rejects(() => live.call({ ref, version: '0'.repeat(64), tool: 'run' }, task.input), /版が変わり/u);
+  }
+});
+
+void test('見本の検査はモデル不要なら接続せず、指定違い・壊れた記録では上書きしない', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'eve-parts-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, 'samples.json');
+  const caps = () => read('data/noah-business-capabilities.json');
+  const before = caps();
+  const probe = (only) => spawnSync(process.execPath, [
+    '--experimental-strip-types', 'scripts/eve-verify-parts.mjs', '--only', only,
+    '--llm', 'http://127.0.0.1:1', '--out', file,
+  ], { encoding: 'utf8', cwd: new URL('../', import.meta.url) });
+  const result = probe('publish.sns');
+  assert.equal(result.status, 0, result.stderr);
+  const sample = readFileSync(file, 'utf8');
+  const { runs } = JSON.parse(sample);
+  assert.equal(runs.length, 1);
+  assert.equal(runs[0].model, null);
+  assert.deepEqual(runs[0].parts.map((p) => [p.capability, p.verification.ok]), [['publish.sns', true]]);
+  assert.equal(probe('publish.sns,unknown').status, 1);
+  assert.equal(readFileSync(file, 'utf8'), sample);
+  writeFileSync(file, '{');
+  assert.equal(probe('publish.sns').status, 1);
+  assert.equal(readFileSync(file, 'utf8'), '{');
+  assert.equal(caps(), before);
 });

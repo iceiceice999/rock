@@ -11,6 +11,7 @@
 import { eveCheckAccept, type EveAcceptRule, type EveAgentRef } from './eve-combination.ts';
 import type { EveAgentCaller } from './eve-combination-paper.ts';
 import { eveStableJson } from './eve-glue.ts';
+import cover from '../data/eve-verifications/415-cover.json' with { type: 'json' };
 
 export type EveVerifyTask = { capability: string; label: string; input: Readonly<Record<string, unknown>>; accept: EveAcceptRule };
 
@@ -120,6 +121,18 @@ export const EVE_VERIFY_TASKS: readonly EveVerifyTask[] = [
       提携承認または申請結果: { affiliateUrl: 'https://px.a8.net/svt/ejp?a8mat=SAMPLE' },
     },
     accept: { type: 'json', required: ['title', 'html', 'wxr'] },
+  },
+  {
+    capability: 'publish.sns',
+    label: 'SNS に出す用意をする',
+    input: {
+      account: 'instagram',
+      '図・画像素材': cover,
+      公開用コンテンツ: 'PR｜広告を含みます。\n作業を始める前に道具の使い方を公式サイトで確かめてください。\n{{AFFILIATE_URL}}',
+      '広告表示・表現の確認結果': { ok: true, problems: [] },
+      提携承認または申請結果: { affiliateUrl: 'https://px.a8.net/svt/ejp?a8mat=SAMPLE' },
+    },
+    accept: { type: 'json', required: ['text', 'status', 'instructions', 'bodyTemplate', 'provider', 'ownerRequired'], mustBeTrue: ['ownerRequired'], minItems: 1 },
   },
 ];
 
