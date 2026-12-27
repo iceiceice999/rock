@@ -16,7 +16,7 @@ function parts() {
   const db = database(), dove = noahDoveParts(db), standing = noahStandingService();
   if (!dove || !standing.open) return null;
   const tell: AfterTell = { now: Date.now, enqueue: standing.enqueue, notice: (owner, agentId) => standing.gatherNotice(owner, agentId, NOAH_AFTER_NOTICE), sent: (owner, agentId) => standing.gatherNotice(owner, agentId, NOAH_AFTER_SENT_NOTICE) };
-  return { db, cipher: dove.cipher, store: createNoahHandsAfterStore({ db }), tell, handNotice: standing.handNotice, gatherNotice: standing.gatherNotice };
+  return { allows: 'allows' in standing ? standing.allows : undefined, db, cipher: dove.cipher, store: createNoahHandsAfterStore({ db }), tell, handNotice: standing.handNotice, gatherNotice: standing.gatherNotice };
 }
 const closed = () => createNoahHandsAfterApi({ open: false, authenticate: requestUser, store: createNoahHandsAfterStore({ db: null }), cipher: null });
 
@@ -25,8 +25,12 @@ export async function noahHandsAfterRoute(request: Request): Promise<Response> {
   let service: ReturnType<typeof parts> = null;
   try { service = parts(); } catch { service = null; }
   if (!service) return closed()(request);
-  const { store, cipher, tell } = service;
-  return createNoahHandsAfterApi({ open: true, authenticate: requestUser, store, cipher, settled: (item, result) => noahAfterOwnerSettled(tell, item, result) })(request);
+  const { store, cipher, tell, allows } = service;
+  const api = (authenticate: (input: Request) => Promise<string>) => createNoahHandsAfterApi({ open: true, authenticate, store, cipher, settled: (item, result) => noahAfterOwnerSettled(tell, item, result) });
+  if (!allows) return api(requestUser)(request);
+  // 人を限っている時（作業票 412 の D7）: 開いていない人への返事は、閉じている時と同じ。
+  const { noahScopedEntry } = await import('./noah-setting-scope');
+  return noahScopedEntry({ authenticate: requestUser, allows, closed: closed(), open: (owner) => api(async () => owner) })(request);
 }
 
 /** 毎分の合図から呼ぶ見回り。進めた行の数を返す。閉じている時・組み立てられない時は 0（D1 に触らない）。 */

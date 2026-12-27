@@ -5,6 +5,8 @@
  * 2 つを 1 つの設定にまとめない（動く人も、触る物も違う）。並べて見せるだけで、ここからは止めも開けもしない。
  * 人の番号・依頼の中身は返さない。読めない時は「閉じている」とは言わず、読めないと返す。
  */
+import { readNoahSetting } from './noah-setting-scope.ts';
+
 export type NoahAutomationSwitch = {
   id: 'standing' | 'revenue';
   /** null は「読めない」。 */
@@ -14,6 +16,8 @@ export type NoahAutomationSwitch = {
   /** 最後に動いた時刻。null は、まだ動いた記録が無い（lastRunKnown が偽の時は、読めない）。 */
   lastRunAt: number | null;
   lastRunKnown: boolean;
+  /** 設定が、人を限って開いている時だけ付く（全員に開いている時は付かない）。 */
+  limited?: true;
 };
 
 const time = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null);
@@ -28,11 +32,12 @@ export async function noahStandingSwitch(input: { setting: string | undefined; r
     if (error instanceof Error && /no such table: noah_standing_/u.test(error.message)) { table = false; lastRunKnown = true; }
   }
   const base = { id: 'standing' as const, lastRunAt, lastRunKnown };
-  if (input.setting !== 'on') return { ...base, open: false, reason: 'setting' };
+  const setting = readNoahSetting(input.setting);
+  if (!setting) return { ...base, open: false, reason: 'setting' };
   let ready = false;
   try { ready = input.ready(); } catch { ready = false; }
   if (!ready) return { ...base, open: false, reason: 'incomplete' };
-  return table ? { ...base, open: true, reason: null } : { ...base, open: false, reason: 'table' };
+  return table ? { ...base, open: true, reason: null, ...(setting.everyone ? {} : { limited: true as const }) } : { ...base, open: false, reason: 'table' };
 }
 
 /** 最後に動いた時刻は、募集を最後に調べた時刻（lastChecked）。 */
