@@ -162,4 +162,10 @@ Sites の道具が、設定の変更・鍵の入力・料金や契約への同�
 
 ## 確かめた結果
 
-（Codex が、手順の番号ごとに書く。）
+1. **停止した手順は 10（Sites に保存する前）。** S0 を別の worktree でビルドし、配布物の照合は `PASS`（2,867 ファイル、SQL 109 本、Worker 優先の設定を維持）。S0 の commit・tree、両 migration ディレクトリの tree、手順 4 の 2 つの SQL 検査は合格。
+2. **Sites の応答は `auth_mode: "http_extra_header"`。** この方式では Sites のソースを同期する道具に Git 認証トークンの入力が必要なため、§1・§5 に従って停止した。トークンは入力・使用・記録していない。
+3. **本番の版は v433。** 戻す方法は、保存済みの v433 を指定して Sites の `deploy_site_version` を呼ぶこと。今回は実行していない。
+4. **`GET /api/health` の結果は `{"status":"ok"}`。**
+5. **本番は何も変えていない。** 手元の梱包まで。Sites への保存・公開と D1 migration の適用は未実施。
+
+手順 7 では Sites の `read_database_overview` で `DB` の表名を 50 件取得した。この道具にページ指定・名前指定はなく、50 件より先は見えなかった。手順 8 では、指定の 3 項目のうち `SKY_PAYMENTS_MODE` は `live`、`NOAH_AKIRA` と `NOAH_AKIRA_LIVE` は値を読めなかった。
