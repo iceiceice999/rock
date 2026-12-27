@@ -245,11 +245,7 @@
 }
 
 .coach { width: min(100%, 920px); margin: 12px auto; text-align: start; }
-.coach > button { border-radius: 999px; gap: 8px; font-size: .9375rem; }
-.coach > button span { font-size: .8125rem; letter-spacing: .04em; opacity: .8; }
-.coach > button[aria-pressed="true"] { color: var(--noah-theme-link, #a44208); border-color: currentColor; }
 .coachBody { padding: 12px 4px 8px; overflow-wrap: anywhere; }
-.coachBody p { font-weight: 600; margin: 0 0 12px; line-height: 1.6; }
 .coachBody small { display: block; margin-top: 8px; color: var(--noah-theme-muted, #6b625a); }
 .coachBody button { font-size: .9375rem; }
 .roles { display:grid; gap:12px; padding-block:8px 12px; }
@@ -264,12 +260,13 @@
 
 .coachBody .fold { margin-block: 8px; }
 .coachBody .composer { margin-bottom: 16px; }
-.coachBody .composer p { font-weight: 400; }
+.coachBody .composer p { margin: 0 0 12px; font-weight: 400; line-height: 1.6; }
 .coachBody .composer .plan { min-width: 0; margin: 0; }
-.coachBody > small + .actions { margin-top: 12px; }
 
 .coachBody > details > summary { font-size: .9375rem; cursor: pointer; padding-block: 12px; min-height: 44px; box-sizing: border-box; }
+.composer[data-agent-mode] { position: relative; }
 .buildComposer[data-agent-mode] > div:has(> textarea) {
+  position: relative;
   display: grid;
   grid-template-columns: 1fr auto auto;
   border-radius: 20px;
