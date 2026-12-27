@@ -536,7 +536,7 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
         const d = db();
         await d.prepare(`UPDATE noah_standing_events SET status = 'claimed', run_id = ?, claimed_at = ?, reason = NULL,
             not_before = CASE WHEN reason LIKE '${HELD}%' OR reason LIKE '${CLOSED_RECHECK}%' THEN ${waitingSinceOf()} ELSE not_before END
-          WHERE id IN (SELECT id FROM noah_standing_events WHERE owner_id = ? AND agent_id = ? AND status = 'pending' AND not_before <= ? AND ${waitingSinceOf()} > ?${earnOnly ? " AND (source = 'schedule' OR (source = 'owner_message' AND (event_key GLOB 'earn:*' OR event_key GLOB 'earn-resume:*')))" : ''} ORDER BY created_at, id LIMIT ?)
+          WHERE id IN (SELECT id FROM noah_standing_events WHERE owner_id = ? AND agent_id = ? AND status = 'pending' AND not_before <= ? AND ${waitingSinceOf()} > ?${earnOnly ? " AND (source = 'schedule' OR (source = 'owner_message' AND (event_key GLOB 'earn:*' OR event_key GLOB 'earn-resume:*' OR event_key GLOB 'earn-switch:*')))" : ''} ORDER BY created_at, id LIMIT ?)
             AND ${GUARD}`)
           .bind(runId, now, ownerId, agentId, now, waitingSince, limit, ownerId, agentId, runId).run();
         return (await all(d.prepare(`SELECT ${EVENT_COLUMNS} FROM noah_standing_events WHERE owner_id = ? AND agent_id = ?

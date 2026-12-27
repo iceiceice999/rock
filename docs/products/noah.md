@@ -6,7 +6,7 @@ Noahのストア、ホーム、検索、Agentの詳細、登録、クラウド�
 
 ## 新しい記録（上が新しい）
 
-- 2026-12-27　作業票415の束1（回の台帳・1工程ずつ進める処理・部品呼出しの骨組み・migration `0148_noah_standing_blueprint_runs.sql`）を、PR #481 に実装中。設定は既定で閉じ、本番（avoado.si・D1・Sites・Worker）への配備、外部送信、実収益は無い。Rock star verification と新部品の検証は未完で、未検証の部品版は準備中。[作業票415](../../codex/tasks/415-earn-engine-daily-run.md)・[PR #481](https://github.com/iceiceice999/rock/pull/481)
+- 2026-12-27　[作業票 415](../../codex/tasks/415-earn-engine-daily-run.md) の束 1（[PR #481](https://github.com/iceiceice999/rock/pull/481)）。既存の稼ぐ運転の予定・開始・再開・切り替えから 1 工程ずつ進め、回と出来事を保存する（Web D1 の追加分 `0148`）。本人の返答は広告リンク・公開 URL・成果 CSV・完了の 4 種類。設定 `EVE_EARN_ENGINE` は既定で閉。部品がそろうのは 58 / 569 通り。無料クラウドのモデルと画像はその版の合格記録を待つ。配備・外部送信・収益なし。
 
 - 2026-12-27 19:15 JST、サインインした画面の配色・操作部・状態文言の修正を Sites v435 として公開。94 画面の文字コントラストは明暗とも指摘 0。画面検査で一度タイムアウトした `/capricorn` は同じ条件で再検査し HTTP 200。 [作業票 413](../../codex/tasks/413-publish-noah-screen-fixes.md)
 

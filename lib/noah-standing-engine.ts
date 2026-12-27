@@ -337,7 +337,7 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
     let earn = false;
     if (deps.earnEngine && await deps.earnEngine.open(agent.ownerId) && await isEarn(agent)) {
       const waiting = await store.pendingEvents(agent.ownerId, agent.agentId, now, L.eventsPerRun, now - L.pendingTtlMs);
-      earn = waiting.some((e) => e.source === 'schedule' || (e.source === 'owner_message' && /^earn(?:-resume)?:/u.test(e.eventKey)));
+      earn = waiting.some((e) => e.source === 'schedule' || (e.source === 'owner_message' && /^earn(?:-(?:resume|switch))?:/u.test(e.eventKey)));
       if (earn && (slot.used || late(scope) || !deps.preflight)) return 'later';
     }
     if (!earn) {
@@ -369,9 +369,15 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
         const events = await store.claimEvents(owner, id, runId, now, L.eventsPerRun, now - L.pendingTtlMs, true);
         if (!events.length) return 'empty';
         const advanced = await deps.earnEngine.advance(agent, scope.until ?? now + L.tickMs, (at) => ownerTurn(agent, at));
-        if (advanced) await store.markStarted(owner, id, runId, day, deps.now());
-        await store.finishEvents(runId, advanced ? 'done' : 'skipped', advanced ? null : 'no-new-work', deps.now());
-        return advanced ? 'earn-step' : 'no-new-work';
+        if (!advanced) {
+          // 回の作成前・時刻待ち・保存の競合では、開始の合図を消費しない。
+          const after = deps.now();
+          await store.returnRun(owner, id, runId, after, { notBefore: after + L.startRetryMs });
+          return 'later';
+        }
+        await store.markStarted(owner, id, runId, day, deps.now());
+        await store.finishEvents(runId, 'done', null, deps.now());
+        return 'earn-step';
       } finally {
         // 未完了の合図だけ待ちに戻す。部品の再呼出しは回のリース・版・呼び出し印で防ぐ。
         await store.returnPreparation(owner, id, runId, deps.now());

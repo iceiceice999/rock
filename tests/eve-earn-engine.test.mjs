@@ -281,3 +281,32 @@ void test('415.6 リースの途中で停止・再開しても古い運転の版
     payloadCipher: held.payloadCipher, now: NOW, nextAt: NOW }), false);
   assert.equal((await h.row()).state, 'running');
 });
+
+void test('415.3 切替の合図も専用の経路を通り、進めない時は待ちに戻して 1 回だけ終える', async (t) => {
+  const { f } = await setup(t);
+  let attempts = 0, starts = 0;
+  const engine = createNoahStandingEngine({
+    store: f.store, cipher: f.cipher, now: f.time, uuid: f.uuid, spreadMs: 0, log() {},
+    agents: { get: async (o, id) => f.agents.get(o + ':' + id) },
+    runtime: { inspect: async () => f.rt.inspect, start: () => { starts++; throw Error('unexpected invocation'); } },
+    closedRuns: async () => true, preflight: async () => null,
+    earnEngine: { open: async () => true, advance: async () => ++attempts === 2 },
+  });
+  await f.message(OWNER, AGENT, '試験', 'earn-switch:abc');
+  const event = () => f.sql.prepare("SELECT * FROM noah_standing_events WHERE event_key = 'earn-switch:abc'").get();
+  await engine.tick();
+  assert.equal(attempts, 1);
+  assert.equal(event().status, 'pending');
+  assert.equal(event().not_before, f.time() + L.startRetryMs);
+  assert.equal(f.agentRow().running_run_id, null);
+  assert.equal(f.agentRow().run_count, 0);
+  await engine.tick();
+  assert.equal(attempts, 1);
+  f.advance(L.startRetryMs);
+  await engine.tick();
+  assert.equal(event().status, 'done');
+  assert.equal(f.agentRow().run_count, 1);
+  await engine.tick();
+  assert.equal(attempts, 2);
+  assert.equal(starts, 0);
+});

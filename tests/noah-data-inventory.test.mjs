@@ -178,6 +178,9 @@ void test('置き場所の一覧と台帳: 台帳に無い置き場所が増え�
   const tables = d1Places(source('db/schema.ts'));
   for (const name of ['noah_pain_records', 'noah_eye_ops', 'tool_runs']) assert.ok(tables.some(place => place.name === name), `読み取り方が ${name} を見つける`);
   assert.deepEqual(unlisted(tables).map(place => place.name), [], '新しい D1 の表があります。人のデータを集める表なら、lib/noah-data-inventory.ts の NOAH_DATA_INVENTORY に 1 行足す。そうでなければ、この試験の BEFORE_D1 に足す');
+  const revenuePlaces = row(NOAH_DATA_INVENTORY, 'revenue-operation').places;
+  for (const name of ['noah_standing_blueprint_runs', 'noah_standing_blueprint_events'])
+    assert.ok(revenuePlaces.some(place => place.store === 'D1' && place.name === name), `収益 Agent の運転記録に ${name} を登録する`);
   // 気づける事そのもの
   assert.deepEqual(unlisted(r2Places("put(`noah/voice-notes/v1/${id}.json`)")), [{ store: 'R2', name: 'noah/voice-notes/v1/' }]);
   assert.deepEqual(unlisted(d1Places("sqliteTable('noah_pain_records', {}) sqliteTable(\n  'noah_pain_notes', {})")), [{ store: 'D1', name: 'noah_pain_notes' }]);
