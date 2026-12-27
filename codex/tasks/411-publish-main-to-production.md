@@ -57,13 +57,15 @@
 
 | 項目 | 値 |
 | --- | --- |
-| 公開する commit（この作業票では S0 と呼ぶ） | `4464b9daefb966f1cfa5ab07b8cc2bfb7e1828dc` |
-| S0 の tree | `a2e84d2f7483ab90d38b17b6d3ec449671b4ae9f` |
-| S0 の検査 | main への push の検査「Rock star verification」が成功（run 52023672914。同じ commit の、ほかの 3 つの検査も成功） |
+| 公開する commit（この作業票では S0 と呼ぶ） | `0d917ea9dccb60a20d50bcea36220531390a0abc` |
+| S0 の tree | `3a742e8d22a431283b04746ef0da438b24b14b63` |
+| S0 の検査 | main への push の検査「Rock star verification」が成功（run 52032788107。同じ commit の、ほかの 4 つの検査も成功） |
 | S0 の `drizzle/` と `drizzle-main/` | 同じ tree（`f1a2596c0d13c942015847fe8319a31cf2064806`） |
 | S0 の 0096 から後ろの file | 36 本（`0096_noah_identity_seals.sql`〜`0145_noah_teikibin_send_claims.sql`）。消す文・書き換える文 0、初めの値の無い `NOT NULL` の列 0、前からある表に付く trigger 0 |
 | 公開の前の本番の測り | 2026-12-27 06:49〜07:03 JST。94 画面を、390 px と 1280 px・本人の有無の 4 つの組で測った。4 つの組とも、はみ出し 0・44 px より小さい押す所 1（`/noah/benefits` の「Noah」のリンク。56×20）・押しても何も起きない所 0・画面の誤り 0。ほかに、見つからない画面（404）1（同じ `/noah/benefits`）。**この 2 つは「前からある」。** 道具の終わりの値も、この 2 つのために 1 になる。API の probe は、500 番台 0。最初のカードまで 4.22 秒（中央値。クラウドから測った値で、道具の目安 2.5 秒より遅い）。`/api/health` は `ok`。**注意: この測りの後に、main で、はみ出しの測り方が直った**（PR #473。前の道具は、スマホの幅で、はみ出しを 0 と読む事があった）。S0 の道具で、390 px のはみ出しが新しく出た時は、「測り方が変わったため、前からあるかもしれない」と書く。「新しい」と決めない |
 | 決済（外から見た結果） | 閉じている。名前なしの `GET /api/noah/akira` は `{"open":false,"signedIn":false}`。お金の種類（試験か本物か）は、外からは見えない |
+
+S0 は、2026-12-27 15:05 JST に、その時の main の先頭へ決め直した（Codex へ渡す直前。main は 09:39 JST から変わっていない）。migration は、前の候補（PR #464 までの main）と同じ（`drizzle-main` の tree が同じ）。だから、file の中身の確かめと、試しの DB の結果は、そのまま当てはまる。前の候補との違いは、PR #471（画面の大きさと色をそろえる）と、記録の PR #475・#476。
 
 **S0 を決めた後に main が進んでも、追いかけない。** 進んだ分は、次の公開に回す。`AGENTS.md` §8 の「最新 main と照合する」は、この作業票では「S0 と照合する」と読む。理由: 追いかけると、公開が終わらない。
 
@@ -72,10 +74,10 @@
 ### 準備
 
 1. `git fetch origin`。
-2. 公開に使う作業場所を、S0 にする。いつも公開に使っている場所に、まだ commit していない変更がある時や、ほかのスレッドが使っている時は、そこを動かさずに、別の worktree を作る: `git worktree add ../rock-publish-411 4464b9daefb966f1cfa5ab07b8cc2bfb7e1828dc`。
+2. 公開に使う作業場所を、S0 にする。いつも公開に使っている場所に、まだ commit していない変更がある時や、ほかのスレッドが使っている時は、そこを動かさずに、別の worktree を作る: `git worktree add ../rock-publish-411 0d917ea9dccb60a20d50bcea36220531390a0abc`。
 3. その場所で、次の 4 つを確かめる。1 つでも違えば、§5 の形で書いて止まる。
-   - `git rev-parse HEAD` が `4464b9daefb966f1cfa5ab07b8cc2bfb7e1828dc`。
-   - `git rev-parse 'HEAD^{tree}'` が `a2e84d2f7483ab90d38b17b6d3ec449671b4ae9f`。
+   - `git rev-parse HEAD` が `0d917ea9dccb60a20d50bcea36220531390a0abc`。
+   - `git rev-parse 'HEAD^{tree}'` が `3a742e8d22a431283b04746ef0da438b24b14b63`。
    - `git status --porcelain` が空。
    - `git rev-parse HEAD:drizzle` と `git rev-parse HEAD:drizzle-main` が同じ値。
 4. 次の 2 行を実行する。どちらも、**何も出ない事**が合格。1 行でも出たら、その行を写して、§5 の形で書いて止まる（自分で「問題ない」と決めない）。
@@ -99,7 +101,7 @@
 ### 保存と公開
 
 10. S0 を Sites に保存する。v431〜v433 の時と同じ、いつもの手順で行う。`file:vendor/braces` の依存で止まる時は、PR #357 を入れずに、417 版・419 版の時のやり方で進める（380 の A-6 と同じ）。梱包のしかたは、手順書の 3.1 の 3〜5 と同じ。梱包した物の SQL の数が、S0 の `drizzle-main/*.sql` の数（109）と同じである事を見る。S0 は GitHub の検査が成功しているので、手元の `npm run verify` は省いてよい。
-11. 保存した Sites のソースの tree を、`a2e84d2f7483ab90d38b17b6d3ec449671b4ae9f` と照合する。違う時は、公開せずに、§5 の形で書いて止まる。
+11. 保存した Sites のソースの tree を、`3a742e8d22a431283b04746ef0da438b24b14b63` と照合する。違う時は、公開せずに、§5 の形で書いて止まる。
 12. 公開する（Sites のいつもの公開）。出力を全部残す。特に、当てた migration の名前の行と、新しい版の番号と、時刻。
 13. **公開が終わったら（成功でも失敗でも）、すぐに、§3 の 20 の枝へ 1 回 push する。** 書く事は 3 行でよい: 成功か失敗か・版の番号（前 → 後）・時刻。長い確かめは、その後に行う。クラウドの Claude が、この push を見て、外から本番を測り始める。
 14. 公開が migration の所で失敗した時は、次のとおりにする。
@@ -117,7 +119,7 @@
     - 次の表があるか（一覧に出る範囲で。名前で 1 つ調べられる時は、全部）: `noah_hand_devices`・`noah_hand_dispatches`（0095）、`noah_identity_seals`・`noah_identity_handovers`（0096）、`noah_teikibin_send_claims`・`noah_teikibin_send_claim_ends`（順番の最後の file 0145）、`noah_hand_after_items`・`noah_hand_payments`（0141）、`noah_teikibin_sent_marks`・`noah_teikibin_sent_returns`（0144）、`esim_cancellations`（0113）、`eve_build_results`（0109）、`eve_need_builds`（0111）、`noah_teikibin_entry_origins`・`noah_first_earning_receipts`（0102）
     - 0095 の 2 つが無い時と、見えない時は、「`NOAH_HANDS` と `NOAH_DOVE` は、確かめられるまで開けない」と書く。
     - 一覧に出ない表は、「一覧に出ないので、見えなかった」と書く。**見えなかった事を、失敗として扱わない。**
-17. 版の番号が新しくなった事と、公開中のソースの tree が `a2e84d2f7483ab90d38b17b6d3ec449671b4ae9f` である事を確かめる。
+17. 版の番号が新しくなった事と、公開中のソースの tree が `3a742e8d22a431283b04746ef0da438b24b14b63` である事を確かめる。
 18. 読むだけの確かめ: `npm run noah:prod:check -- https://avoado.si --out=<Git の外の dir>`。はみ出し・44 px より小さい押す所・押しても何も起きない所・画面の誤りを数える。0 でない物は、§2 の「公開の前の本番の測り」と比べて、「前からある」と「新しい」に分けて書く。
 19. 書き込みのある確かめ（`AGENTS.md` §8。接続と依頼の流れが変わったため）: `npm run noah:prod:check -- https://avoado.si --write --out=<Git の外の dir>`。作った物が最後に消えた事を、出力で確かめる。Agent が「検査の結果待ち」（Hugging Face の検査の結果が無い）で使えない事だけが理由の失敗は、前から分かっている事（PR #458・#462）。公開の失敗として数えない。そう書く。
 19a. 閉じている物が、閉じたままである事を見る（手順書の 7 章の 6）。印（Cookie）の無い `curl` で、`/noah/benefits` と `/api/noah/pain-ledger?view=open` は 404、`/api/noah/standing` と `/api/noah/hands` は `open: false`。 公開の前（2026-12-27 08:41 JST）は、`/api/noah/pain-ledger?view=open` だけが、前の版の動きで 200 の `{"rows":[]}`。ほかの 3 つは、もう上のとおり。
@@ -152,7 +154,7 @@ Sites の道具が、設定の変更・鍵の入力・料金や契約への同�
 
 ## 6. 合格
 
-- 公開中のソースの tree が `a2e84d2f7483ab90d38b17b6d3ec449671b4ae9f`。
+- 公開中のソースの tree が `3a742e8d22a431283b04746ef0da438b24b14b63`。
 - 公開が、migration の失敗なしで終わった。
 - `/api/health` が `ok`。
 - 手順 18 に「新しい」誤りが無い。ある時は、1 つずつ書いてある。
