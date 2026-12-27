@@ -41,7 +41,7 @@
 - 一部 [373 友だちの紹介のお礼](373-noah-referral-reward.md)（2026-12-25、PR #435、枝 `claude/integrate-split-2`）。コードと試験、migration 0104。設定 `NOAH_REFERRAL` は閉。本番の表は未適用。
 - 一部 [372 米国の学生のテスターの募集](372-noah-us-testers.md)（2026-12-25、PR #435、枝 `claude/integrate-split-2`）。文書だけ。求人は出していない。本番で 1 回通す確かめは、まだ。
 - 未着手 [379 377 を本物の Mac と Codex で確かめる。利用枠切れの見分けの材料を集める](379-eve-ready-check-on-mac.md)（先に要る物: 377。Mac の上で動かす。確認の窓の 3 回は本人が押す）
-- 未着手 [378 Mac の Agent モードから、設計書を担当に分けて AMC へ渡す（発案）](378-eve-mac-team.md)（先に要る物: 377）
+- 途中 [378 Mac の Agent モードから、設計書を担当に分けて AMC へ渡す（発案）](378-eve-mac-team.md)（2026-12-28 に実装。残りは、書き直しのボタンと本人の Mac での受入）
 - ✅（2026-12-25、PR #436）[377 Eve の決まりのファイル（EVE.md）と、送る前の確かめ](377-eve-rules-and-ready-check.md)。本物の Mac・Codex・確認の窓での確かめは 379。
 - ✅（2026-12-25、PR #431）[365 新着モデルの見張り（公式の口だけで候補の表）](365-eve-model-watch.md)。試験 28 件。本物の口で確かめ済み。
 - ✅（2026-12-25、PR #433）[370 エンジンの振り分けの実装](370-eve-engine-router.md)。純粋関数と試験 12 件。既存の eve-engine-router.test.mjs も通ったまま。 Web の手順ごとのモデルと理由を一部実装（[PR #451](https://github.com/iceiceice999/rock/pull/451)。棚から選ぶ設定は閉じたまま）。

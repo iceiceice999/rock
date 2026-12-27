@@ -1,14 +1,15 @@
 // Eve agents use the existing AMC local Goal cycle, receipts and stop control.
+import catalog from '../data/amc/company-roles.json' with { type:'json' };
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { compileEve, planEve } from '../lib/eve-language.ts';
 import { checkEveAnswer, parseEveJson, runEve } from '../lib/eve-language-run.ts';
 import { json, read, replayProposer } from './eve-language-files.mjs';
 import { localProposer, selectedModel } from './eve-language-local.mjs';
-import { pinTeam, rewriteParts, teamAdapters, teamContract, teamStatus } from './eve-team-amc.mjs';
+import { pinTeam, rewriteParts, teamAdapters, teamContract, teamStatus, verifiedOutputs } from './eve-team-amc.mjs';
 import { designTeam } from './eve-team-design.mjs';
 import { crewStatus, warned } from './eve-crew.mjs';
 import { outsideReady } from './eve-operation.mjs';
@@ -25,7 +26,6 @@ const mode = 'eve-local';
 const artifact = 'result.json';
 const isTeam = source => /^\s*(?:#[^\n]*\n\s*)*eve\s+2\b/u.test(source);
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
-const catalog = readCycleJson(fileURLToPath(new URL('../data/amc/company-roles.json', import.meta.url)));
 
 function contract(request) {
   const { source, data, replay, model } = request;
@@ -162,6 +162,15 @@ export function status(directory) {
   return result;
 }
 
+// What each finished step returned, also when another step stopped the plan. Checked against its receipt.
+export function finished(directory) {
+  const { state, p } = openJob(directory);
+  if (p.schema !== 'eve-language/2') return [];
+  const outputs = verifiedOutputs(state,p);
+  return p.children.filter(c => c.scheme === 'think' && outputs.has(c.name))
+    .map(c => ({ name:c.name, role:c.role, text:outputs.get(c.name) }));
+}
+
 const NOT_YET = new Map([
   ['offline', 'この端末がネットにつながっていないので、まだ書き直せません。'],
   ['signed-out', 'Codex のログインを確かめられないので、まだ書き直せません。'],
@@ -205,7 +214,7 @@ export function companyReport(directories) {
   return report;
 }
 
-export async function runJobs(directories) {
+export async function runJobs(directories, options) {
   const results = [];
   // A repeated path or alias in this batch is the same job. Keep one result
   // per argument without competing for the same supervisor lock.
@@ -226,7 +235,7 @@ export async function runJobs(directories) {
       const [directory, indices] = queue[next++];
       let result;
       try {
-        await runGoalCycle({ directory, ...eveAdapters(directory) });
+        await runGoalCycle({ directory, ...eveAdapters(directory, options) });
         result = status(directory);
       } catch (error) {
         result = { phase:'error', reason:error.message };
@@ -351,6 +360,7 @@ async function main([command, directory, ...args]) {
   console.log(JSON.stringify(status(directory),null,2));
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Bundled into Eve for Mac, import.meta.main is false and the command line stays out.
+if (import.meta.main !== false && process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main(process.argv.slice(2)).catch(error => { console.error(error.message); process.exitCode = 2; });
 }
