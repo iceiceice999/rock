@@ -29,6 +29,7 @@ import * as currencyFormat from '../../../lib/currency-format.ts';
 // 画面の部品（components/*.tsx）を、ブラウザなしで動かす台。
 // 部品のファイルを TypeScript で JS に直し、小さな React の代わり（関数の部品を入れ子で描く・useState・useRef・useEffect を、木の中の場所ごとに持つ）で動かす。
 // fetch・sessionStorage・location・時計（setTimeout・setInterval）は、試験が渡す物。見た目（CSS）は確かめない。確かめるのは、出る文・押せる物・送る要求。
+import * as agentCharacter from '../../../lib/noah-agent-character.ts';
 import * as pins from '../../../lib/noah-pins.ts';
 import * as workPanelsLib from '../../../lib/noah-work-panels.ts';
 import * as panelExportLib from '../../../lib/noah-panel-export.ts';
@@ -242,6 +243,7 @@ export function screen(options = {}) {
       if (id === './noah-page-routes.ts' || id === '@/lib/noah-page-routes') return load('lib/noah-page-routes.ts');
       if (id === './noah-marketplace-view.ts') return load('lib/noah-marketplace-view.ts');
       if (id === 'next/image') return { default: 'img' };
+      if (id === '@/data/noah-business-capabilities.json') return { default: JSON.parse(readFileSync(new URL('../../../data/noah-business-capabilities.json', import.meta.url), 'utf8')) };
       if (id === '@/data/noah-part-cards.json') return { default: noahNeedCards };
       if (id === '@/data/noah-part-card-vectors.json') return { default: noahNeedVectors };
       if (id === 'lucide-react') return new Proxy({}, { get: (_, name) => String(name) });
@@ -405,6 +407,9 @@ export function screen(options = {}) {
       if (id === '@/lib/eve-make-handoff' || id === './eve-make-handoff.ts') return load('lib/eve-make-handoff.ts');
       if (id === '@/lib/noah-in-place-make') return load('lib/noah-in-place-make.ts');
       if (id === '@/lib/eve-one-tap') return load('lib/eve-one-tap.ts');
+      if (id === '@/lib/eve-invent') return load('lib/eve-invent.ts');
+      if (id === '@/lib/eve-thread') return load('lib/eve-thread.ts');
+      if (id === '@/lib/noah-agent-character') return agentCharacter;
       if (id === '@/lib/jev-trial' || id === './jev-trial.ts') return load('lib/jev-trial.ts');
       // 後からもう一度試す流れの式（W-eve-search-to-build-12）。通信は、台の fetch を通る。
       if (id === '@/lib/eve-trial-retry-run') return load('lib/eve-trial-retry-run.ts');

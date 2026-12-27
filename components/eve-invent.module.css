@@ -1,0 +1,16 @@
+/* 新しい商売を考える（components/eve-invent.tsx）。「Agentを作る」を選んだ時の欄の中に置く。 */
+.invent { min-width: 0; }
+.invent > * + * { margin-top: 12px; }
+.invent > label { display: block; font-size: 13px; color: var(--noah-theme-muted, #6b625a); }
+.invent textarea { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid var(--noah-theme-line, #e1d8ce); border-radius: 12px; background: var(--noah-theme-panel, #fff); color: inherit; font: inherit; resize: vertical; }
+.invent .check { display: flex; align-items: center; gap: 8px; min-height: 44px; color: inherit; }
+.check input { width: 24px; height: 24px; flex: none; accent-color: var(--noah-theme-link, #a44208); }
+.invent ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 256px), 1fr)); gap: 12px; padding: 0; list-style: none; }
+.invent li { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 16px; border: 1px solid var(--noah-theme-line, #e1d8ce); border-radius: 20px; }
+.invent li p, .invent dl { margin: 0; }
+.invent li > button { margin-top: auto; }
+.level { font-size: 13px; color: var(--noah-theme-link, #a44208); }
+.invent dl { display: grid; gap: 8px; font-size: 13px; }
+.invent dt { color: var(--noah-theme-muted, #6b625a); }
+.invent dd { margin: 0; }
+.invent small { display: block; font-size: 13px; color: var(--noah-theme-muted, #6b625a); }

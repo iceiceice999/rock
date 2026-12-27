@@ -38,7 +38,7 @@
 - 未着手 [374 名義の代金を「預かってから渡す」に直す](374-akira-title-custody.md)（2026-12-25、PR #435、枝 `claude/integrate-3-20261225`。文書だけ）。第 2 段階を開ける前の作業。決済の会社の契約・だれが預かるかの本人の選択・専門家の答えがそろってから。
 - 一部 [376 手放す物: 本人の Mac での受入](376-noah-letting-go-mac-acceptance.md)（2026-12-25、PR #435、枝 `claude/integrate-3-20261225`。番号を 278 から付け直した）。未実施。
 - 一部 [375 手放す物を見分けるの完成](375-noah-letting-go-complete.md)（2026-12-25、PR #435、枝 `claude/integrate-3-20261225`。番号を 277 から付け直した）。コードと試験。設定は閉。Mac では未確認。
-- 本人待ち [371 Agent を作る画面の見た目を、3 つの見本から選んで仕上げる](371-eve-create-screen.md)（2026-12-25、PR #435、枝 `claude/integrate-3-20261225`）。型と、トラか Eve かが選ばれるのを待っている。
+- 実装中 [371 Agent を作る画面の見た目を、3 つの見本から選んで仕上げる](371-eve-create-screen.md)（2026-12-25、PR #435、枝 `claude/integrate-3-20261225`）。 2026-12-28 に「一点集中」と Eve の絵で作った。残りは作業票の「今」。
 - 一部 [373 友だちの紹介のお礼](373-noah-referral-reward.md)（2026-12-25、PR #435、枝 `claude/integrate-split-2`）。コードと試験、migration 0104。設定 `NOAH_REFERRAL` は閉。本番の表は未適用。
 - 一部 [372 米国の学生のテスターの募集](372-noah-us-testers.md)（2026-12-25、PR #435、枝 `claude/integrate-split-2`）。文書だけ。求人は出していない。本番で 1 回通す確かめは、まだ。
 - 未着手 [379 377 を本物の Mac と Codex で確かめる。利用枠切れの見分けの材料を集める](379-eve-ready-check-on-mac.md)（先に要る物: 377。Mac の上で動かす。確認の窓の 3 回は本人が押す）

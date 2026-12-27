@@ -77,6 +77,48 @@
   "points": [
     {
       "date": "2026-12-28",
+      "time": "01:32",
+      "area": "earn",
+      "title": "Eve が新しい商売を自分で考える",
+      "detail": "困りごとから、払う人・成果・払う時が違う案を作り、根拠の無い物は仮説と書く。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-28 本人指示（01:32）。Eve が、困りごとから新しい商売"
+      },
+      "status": "code",
+      "evidence": "lib/eve-invent.ts",
+      "id": "2026-12-28-earn-884134"
+    },
+    {
+      "date": "2026-12-28",
+      "time": "01:32",
+      "area": "eve",
+      "title": "Eve の糸が、たまごになってキャラが出る",
+      "detail": "待つ・考える・組む で形が変わり、試験に通った時だけ、たまごから Agent の姿が出る。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-28 本人指示（01:32）。Agent を作る画面を作り直す。"
+      },
+      "status": "code",
+      "evidence": "components/eve-thread.tsx",
+      "id": "2026-12-28-eve-01c0d7"
+    },
+    {
+      "date": "2026-12-28",
+      "time": "01:32",
+      "area": "eve",
+      "title": "Eve の 2 択は「ふつうに相談」と「Agentを作る」",
+      "detail": "質問や調べ物にはその場で答え、作る方を選んだ時だけ Agent を設計する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-28 本人指示（01:32）。Eve の画面の 2 択は「ふつう"
+      },
+      "status": "code",
+      "evidence": "components/eve-ask-choice.tsx",
+      "id": "2026-12-28-eve-7c627a"
+    },
+    {
+      "date": "2026-12-28",
       "time": null,
       "area": "earn",
       "title": "稼ぎ方の設計図を毎日回す束 4-3　小さな道具",
