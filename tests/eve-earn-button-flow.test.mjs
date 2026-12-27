@@ -364,3 +364,101 @@ await test('受注のある紙は同意後だけ委任し、予定の期限を�
   assert.equal((await w.flow.view(OWNER)).state, 'running');
   assert.equal(mandate.calls.filter((c) => c.op === 'agree').length, 2);
 });
+
+function deferred() {
+  let resolve;
+  const promise = new Promise((done) => { resolve = done; });
+  return { promise, resolve };
+}
+
+async function gigRaceWorld(t, mandate) {
+  let rows = [];
+  const w = await world(t, { mandate, history: async () => rows });
+  const setup = await w.flow.view(OWNER);
+  assert.equal(await w.flow.act(OWNER, startBody(setup.sheet.version, 'button:seed')), 'started');
+  rows = pendingHistory('run-gig-race', 'gig:writing:coconala');
+  const gigView = await w.flow.view(OWNER);
+  const paper = await buttonPromise(true, gigView.sheet.plans, gigView.sheet.missing);
+  await eveButtonConsents(w.f.db).agree(OWNER, paper.sheet.version, paper.text, w.f.time());
+  const current = await w.flow.view(OWNER);
+  assert.equal(current.sheet.version, paper.sheet.version);
+  return { w, sheetVersion: current.sheet.version };
+}
+
+for (const [label, secondSendId] of [
+  ['同じsendId', 'button:gig-race-same'],
+  ['別sendId', 'button:gig-race-other'],
+]) {
+  await test(`gig開始中の${label}の重複は委任・wake・予定を増やさず再開状態を保つ`, async (t) => {
+    const gate = deferred();
+    const entered = deferred();
+    const mandate = mandateSpy({ status: { active: false } });
+    const originalAgree = mandate.agree.bind(mandate);
+    let agreeAttempts = 0;
+    let agreeCompleted = 0;
+    mandate.agree = async (owner, agentId) => {
+      agreeAttempts += 1;
+      if (agreeAttempts === 1) entered.resolve();
+      await gate.promise;
+      agreeCompleted += 1;
+      mandate.state.status.active = true;
+      return originalAgree(owner, agentId);
+    };
+    const { w, sheetVersion } = await gigRaceWorld(t, mandate);
+    const first = w.flow.act(OWNER, startBody(sheetVersion, 'button:gig-race-same'));
+    await entered.promise;
+
+    const on = await w.f.store.earnAgent(OWNER, w.fixed);
+    assert.equal(on?.state, 'on', '委任のawait中でもAgentだけ先にonになる');
+    assert.equal(w.f.rows('noah_standing_timers', "owner_id = ? AND agent_id = ? AND note = 'earn-button' AND state <> 'done'", OWNER, w.fixed).length, 1);
+    assert.equal(agreeCompleted, 0, '委任はまだ作成完了していない');
+
+    const second = w.flow.act(OWNER, startBody(sheetVersion, secondSendId));
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(agreeCompleted, 0, '重複受付中も最初の委任を待つ');
+    gate.resolve();
+    const results = await Promise.all([first, second]);
+    assert.ok(results.includes('started'), JSON.stringify(results));
+    assert.ok(results.every((result) => result === 'started' || result === 'same'), JSON.stringify(results));
+    assert.equal(agreeAttempts, 1, '委任は一度だけ試みる');
+    assert.equal(agreeCompleted, 1, '委任は一度だけ完了する');
+
+    const events = w.f.rows('noah_standing_events', "owner_id = ? AND agent_id = ? AND event_key GLOB 'earn-button:button:gig-race-*'", OWNER, w.fixed);
+    assert.equal(events.length, 1, 'gig開始のwakeは1回だけ');
+    assert.equal(w.f.rows('noah_standing_timers', "owner_id = ? AND agent_id = ? AND note = 'earn-button' AND state <> 'done'", OWNER, w.fixed).length, 1, '生きた予定は1件だけ');
+    assert.equal((await w.f.store.earnAgent(OWNER, w.fixed)).state, 'on');
+    assert.equal((await w.flow.view(OWNER)).state, 'running', '重複後も再開可能な運転中のまま');
+  });
+}
+
+await test('gig委任のawait中に停止しても、保留中の開始はwakeへ進まない', async (t) => {
+  const gate = deferred();
+  const entered = deferred();
+  const mandate = mandateSpy({ status: { active: false } });
+  const originalAgree = mandate.agree.bind(mandate);
+  let agreeAttempts = 0;
+  mandate.agree = async (owner, agentId) => {
+    agreeAttempts += 1;
+    entered.resolve();
+    await gate.promise;
+    mandate.state.status.active = true;
+    return originalAgree(owner, agentId);
+  };
+  const { w, sheetVersion } = await gigRaceWorld(t, mandate);
+  const start = w.flow.act(OWNER, startBody(sheetVersion, 'button:gig-race-stop'));
+  await entered.promise;
+  const on = await w.f.store.earnAgent(OWNER, w.fixed);
+  const stop = w.flow.act(OWNER, { op: 'button-stop', sendId: 'button:gig-race-stop-now', revision: on.revision });
+  const stopResult = await stop;
+  assert.equal(stopResult, 'stopped');
+  gate.resolve();
+  const startResult = await start;
+  assert.notEqual(startResult, 'started', '停止後に保留中の開始を進めない');
+  assert.ok(startResult === 'changed' || startResult === 'paused', startResult);
+  assert.equal(agreeAttempts, 1, '停止競合でも委任の再試行をしない');
+  assert.ok(mandate.calls.filter((call) => call.op === 'revoke').length >= 1, '停止時に委任を取り消す');
+  assert.equal(w.f.rows('noah_standing_events', "owner_id = ? AND agent_id = ? AND event_key GLOB 'earn-button:button:gig-race-stop*'", OWNER, w.fixed).length, 0, '停止後のwakeを作らない');
+  assert.equal(w.f.rows('noah_standing_timers', "owner_id = ? AND agent_id = ? AND note = 'earn-button' AND state <> 'done'", OWNER, w.fixed).length, 0, '停止後に生きた予定を残さない');
+  assert.equal((await w.f.store.earnAgent(OWNER, w.fixed)).state, 'paused');
+  assert.equal((await w.flow.view(OWNER)).state, 'stopped');
+});
