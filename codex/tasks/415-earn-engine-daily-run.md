@@ -65,7 +65,7 @@
 | 順 | 能力 | 使う物 |
 | --- | --- | --- |
 | 1 | `publish.sns`（183） | 今ある予約投稿 `lib/noah-sns-posts.ts` と SNS の口。口の決まりを読めていない SNS は、出す一式を作って「あなたの番」にする |
-| 2 | `product.digital`（283 前後。数え直す） | 今ある文と画像の部品で、PDF・表・テンプレートを作る |
+| 2 | `product.digital`（273） | 今ある文と画像の部品で、PDF・表・テンプレートを作る |
 | 3 | `tool.spec`・`tool.build`・`tool.test` | `lib/eve-part-extension.ts` と、今ある小さな道具の案の一覧（`docs/services/eve-small-tools.md`） |
 | 4 | `gig.apply`・`gig.deliver` | 今ある手（`earn.sources.read`・`earn.proposal.send`・納品の手）。2 つ目を作らない |
 | 5 | `content.voice`・`content.video` | 無料で動く形だけ（画像・声・字幕を重ねた縦の動画）。無料で合格の見本に届かない時は、どこが足りないかを書いて止める。有料の生成は呼ばない |
