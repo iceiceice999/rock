@@ -249,7 +249,7 @@ async function wired(t, { setting = 'on', purpose = true, button = false } = {})
     }
     env.EVE_EARN_BUTTON = await ownerScopeFor(world.owner);
     env.EVE_EARN_ENGINE = 'operator';
-    for (const name of ['eve-earn-engine', 'eve-earn-store', 'eve-earn-button-flow', 'eve-earn-button', 'eve-earn-parts', 'eve-earn-selection', 'noah-standing-contract']) {
+    for (const name of ['eve-earn-engine', 'eve-earn-store', 'eve-earn-button-flow', 'eve-earn-button', 'eve-earn-parts', 'eve-earn-selection', 'eve-earn-public-read', 'noah-standing-contract']) {
       earnDeps.set(`./${name}`, await lib(name));
     }
     earnDeps.set('./noah-operator', { noahIsOperator: async (who) => who === 'owner-a' });

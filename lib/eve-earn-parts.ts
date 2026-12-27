@@ -314,7 +314,7 @@ export function eveEarnPartRunners(deps: EveEarnPartRunnerDeps): Readonly<Record
     },
     'eve-part:script-writer': async (input) => (await eveWriteScript(input, needLlm())).text,
     'eve-part:terms-reader': async (input) => {
-      if (!hasTermsText(input) && typeof input.url === 'string' && !deps.fetch) {
+      if (!hasTermsText(input) && (typeof input.url !== 'string' || !input.url || !deps.fetch)) {
         throw new EveEarnPartPreparingError('eve-part:terms-reader', '規約 URL の読み取り口が未接続です。');
       }
       return eveReadTerms(input, { llm: needLlm(), fetch: deps.fetch ?? noExternalFetch, now: deps.now });

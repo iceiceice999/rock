@@ -28,6 +28,8 @@ export type EveRunStep = {
   inputSha256?: string;
   outputSha256?: string;
   output?: unknown;
+  /** 本人の以前の承認を再利用した回の番号。本人の新しい返事とは数えない。 */
+  approvalFrom?: string;
   /** 外へ出す工程で、部品が作った「出す一式」（本人が出して URL を返すまで、ここに置く）。 */
   prepared?: unknown;
   /** 本人の番の時、本人に頼む事。 */
@@ -131,6 +133,7 @@ export async function eveAdvanceRun(
     onlyStep?: string;
     /** 同じ本人が完了した登録だけ。本人の返答をもう一度作らない。 */
     registeredStep?: string;
+    affiliateApproval?: { step: string; affiliateUrl: string; sourceRunId: string };
     trial?: { 判断: string; 理由: string };
     beforeCall?: (step: EveStep) => Promise<void>;
     /** 版や接続口が未準備で、まだ呼んでいない時だけ。 */
@@ -166,6 +169,11 @@ export async function eveAdvanceRun(
         (step.kind === 'human' && step.id === 'signup:' + step.account) ||
         (step.kind === 'tap' && step.id === 'media:' + step.account))) {
         set('done', '完了済みの登録を使いました。');
+        continue;
+      }
+      if (deps.affiliateApproval?.step === step.id && step.kind === 'tap' && step.flow?.outputs?.includes('提携承認または申請結果')) {
+        const output = { status: 'approved', affiliateUrl: eveAffiliateUrl(deps.affiliateApproval).href };
+        set('done', '同じ案件の本人の提携承認を使いました。', { output, outputSha256: await sha256(eveStableJson(output)), approvalFrom: deps.affiliateApproval.sourceRunId });
         continue;
       }
       if (step.kind !== 'auto' || c.keepForSelf.includes(step.id)) {

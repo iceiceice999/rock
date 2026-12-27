@@ -50,18 +50,18 @@ export function eveEarnOwned(connected: readonly string[], history: readonly Ear
 }
 
 /** 空いた分だけ。試した結果止めたもの、途中で失敗・結果不明になったものは再開しない。 */
-export function eveEarnChoices(owned: ReadonlySet<string>, rows: readonly EveEarnRow[] = []) {
+export function eveEarnChoices(owned: ReadonlySet<string>, rows: readonly EveEarnRow[] = [], allowGig = true, revoked = new Set<string>()) {
   const active = rows.filter(eveEarnActive);
   const free = EVE_EARN_LIMIT - active.length;
   if (free <= 0) return [];
-  const used = new Set(rows.filter((r) => r.state !== 'finished').map((r) => r.blueprintId));
+  const used = new Set(rows.filter((r) => r.state !== 'finished' && !revoked.has(r.id)).map((r) => r.blueprintId));
   return noahPlanBlueprints(EVE_VERIFIED, new Set(owned))
-    .filter((plan) => !plan.finance && !plan.hold && plan.gaps.length === 0 && !used.has(plan.id))
+    .filter((plan) => !plan.finance && !plan.hold && (allowGig || plan.model !== 'gig') && plan.gaps.length === 0 && !used.has(plan.id))
     .slice(0, free);
 }
 
 // ASP の口と、そこに登録した掲載先は別。ブログの登録で SNS の登録や個別の提携を済ませない。
-function registrationKey(step: EveStep, blueprint: string) {
+export function registrationKey(step: EveStep, blueprint: string) {
   if (!step.account) return null;
   if (step.kind === 'human' && step.id === 'signup:' + step.account) return step.id;
   if (step.kind !== 'tap' || step.id !== 'media:' + step.account) return null;
@@ -79,4 +79,20 @@ export function eveEarnRegistration(step: EveStep, row: EveEarnRow, history: rea
   const needs = related.filter((h) => eveEarnActive(h.row));
   const first = needs.find((h) => h.run.steps[step.id]?.state === 'owner') ?? needs[0];
   return first && first.row.id !== row.id ? 'defer' : 'ask';
+}
+
+/** 取り消しを本人から返された回だけ、次に同じ設計図を試してよい。通常の停止は従来どおり。 */
+export const eveEarnRevokedRows = (history: readonly EarnHistory[]) =>
+  new Set(history.filter(h => h.retryAfterRevoked === true).map(h => h.row.id));
+
+/** 設計図ごとの最後の提携印。取り消された印を飛ばして古い承認へ戻らない。 */
+export function eveEarnApprovalRows(history: readonly EarnHistory[]) {
+  const latest = new Map<string, EarnHistory>();
+  for (const item of history) {
+    if (!item.row.blueprintId.startsWith('affiliate:')) continue;
+    const applied = item.run.steps.apply;
+    const output = applied?.output as { status?: string } | undefined;
+    if (applied?.state === 'done' && output?.status === 'approved') latest.set(item.row.blueprintId, item);
+  }
+  return [...latest.values()].filter(h => !h.approvalRevoked);
 }

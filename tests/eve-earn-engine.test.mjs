@@ -1,12 +1,16 @@
 // 本物の SQLite と暗号、偽の時刻・モデルだけ。送信・公開はしない。
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { ownerScopeFor } from '../lib/owner-intent.ts';
+import { createHash } from 'node:crypto';
+import { readNoahArchive } from '../lib/noah-source-archive.ts';
 import { readFileSync } from 'node:fs';
 import { standingFixture, OWNER, OTHER, AGENT, DAY, MIN } from './fixtures/noah/standing.mjs';
 import { createNoahStandingEngine } from '../lib/noah-standing-engine.ts';
 import { NOAH_STANDING_LIMITS as L } from '../lib/noah-standing-contract.ts';
-import { eveEarnOpen } from '../lib/eve-earn-api.ts';
-import { createEveEarnEngine, eveEarnCombination, eveEarnAnswer } from '../lib/eve-earn-engine.ts';
+import { createEveEarnApi, eveEarnOpen } from '../lib/eve-earn-api.ts';
+import { createEveButtonFlow, buttonPromise, eveButtonConsents } from '../lib/eve-earn-button-flow.ts';
+import { createEveEarnEngine, eveEarnCombination, eveEarnAnswer, eveEarnPublication, eveEarnReusableApproval } from '../lib/eve-earn-engine.ts';
 import { PROFILE_CONSENT_VERSION } from '../lib/noah-profile-contract.ts';
 import { eveEarnConnections, eveEarnChoices, eveEarnOwned, eveEarnActive, eveEarnRegistration } from '../lib/eve-earn-selection.ts';
 import { createEveEarnStore } from '../lib/eve-earn-store.ts';
@@ -27,11 +31,12 @@ const a8 = eveCombinationFile('affiliate:ai-agent-cloud:blog:a8');
 const migration = '0148_noah_standing_blueprint_runs.sql';
 const csv = '日付,クリック,発生,承認,承認報酬\n2026-12-26,40,2,1,1200\n';
 const args = { テーマ: 'AIエージェントのクラウド', 需要の台帳: EVE_DEMAND_FILE };
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jDsQAAAAASUVORK5CYII=', 'base64');
 const output = {
   'eve-part:terms-reader': { requirements: [{}, {}, {}] },
   'eve-part:keyword-research': { topic: args.テーマ, keywords: ['料金', '使い方', 'サーバー', '始め方', 'セキュリティ'] },
   'eve-part:article-writer': [EVE_ARTICLE_LABEL, '# 題', '本文です。'.repeat(325), '[公式](' + EVE_AFFILIATE_PLACEHOLDER + ')'].join('\n\n'),
-  'eve-part:eyecatch-image': { mime: 'image/png', bytes: 10, sha256: 'ab'.repeat(32), width: 1200, height: 630, alt: '題', base64: 'iVBORw0KGgo=' },
+  'eve-part:eyecatch-image': { mime: 'image/png', bytes: png.length, sha256: createHash('sha256').update(png).digest('hex'), width: 1200, height: 630, alt: '題', base64: png.toString('base64') },
 };
 const real = {
   'eve-part:offer-compare': (input) => eveCompareOffers(input, { now: () => NOW }),
@@ -82,7 +87,51 @@ void test('415.2,3,8,9,10 既存の紹介を 1 工程ずつ、本人の返答・
     const { run } = await h.data();
     const pending = Object.values(run.steps).find((s) => s.state === 'owner');
     if (pending) {
-      if (['lp-host', 'publish:blog'].includes(pending.id)) assert.equal(pending.prepared.status, 'prepared');
+      if (['lp-host', 'publish:blog'].includes(pending.id)) {
+        assert.equal(pending.prepared.status, 'prepared');
+        const item = { row: await h.row(), ...await h.data() };
+        const zip = await eveEarnPublication(item, pending.id);
+        assert.ok(zip, pending.id);
+        const files = new Map(readNoahArchive(zip).map(file => [file.name, Buffer.from(file.bytes)]));
+        assert.match(files.get('index.html').toString(), /https:\/\/px\.a8\.net\/test/u);
+        assert.match(files.get('index.html').toString(), /PR/u);
+        assert.deepEqual(files.get('eyecatch.png'), png);
+        assert.ok(files.has('README.txt'));
+        if (pending.id === 'publish:blog') assert.match(files.get('post.xml').toString(), /<wp:status>draft<\/wp:status>/u);
+        assert.equal(await eveEarnPublication({ ...item, approvalRevoked: true }, pending.id), null);
+        if (pending.id === 'publish:blog') {
+          h.f.sql.exec(readFileSync(new URL('../drizzle/0147_eve_earn_consents.sql', import.meta.url), 'utf8'));
+          const paper = await buttonPromise(false);
+          await eveButtonConsents(h.f.db).agree(OWNER, paper.sheet.version, paper.text, h.f.time());
+          let owner = OWNER, state = 'on', reuse = 'ok', open = true, revoked = false;
+          const row = { button: true, agentId: AGENT, revision: 3, own: false, get state() { return state; } };
+          let readyReads = 0, historyReads = 0;
+          const agent = { ready: async () => { readyReads++; return true; }, buttonStatus: async () => ({ version: paper.sheet.version }) };
+          const flow = createEveButtonFlow({ db: h.f.db, store: { purposeReady: async () => true,
+            earnAgent: async who => who === OWNER ? row : null }, agent,
+            open: async () => open, mandate: { open: async () => false }, facts: async () => ({ reuse, accounts: [] }),
+            history: async () => { historyReads++; return [{ ...item, approvalRevoked: revoked || undefined }]; }, now: h.f.time });
+          const api = createEveEarnApi({ setting: 'on', buttonSetting: await ownerScopeFor(OWNER), agent, button: flow, operator: async who => who === OWNER,
+            authenticate: async () => { if (!owner) throw Error('UNAUTHORIZED'); return owner; }, agentAllows: async () => open });
+          const get = revision => api(new Request('https://example.test/api/eve/earn?action=publication&revision=' + revision + '&runId=' + item.row.id + '&stepId=' + pending.id));
+          const res = await get(3);
+          assert.equal(res.status, 200);
+          assert.equal(res.headers.get('cache-control'), 'private, no-store');
+          assert.match(res.headers.get('content-disposition'), /attachment/u);
+          assert.deepEqual(readNoahArchive(new Uint8Array(await res.arrayBuffer())).map(f => f.name), [...files.keys()]);
+          assert.equal((await get(2)).status, 404);
+          const beforeClosed = [readyReads, historyReads];
+          owner = OTHER; assert.equal((await get(3)).status, 404);
+          assert.deepEqual([readyReads, historyReads], beforeClosed);
+          owner = null; assert.equal((await get(3)).status, 404);
+          owner = OWNER; state = 'paused'; assert.equal((await get(3)).status, 404);
+          state = 'on'; reuse = 'stopped'; assert.equal((await get(3)).status, 404);
+          reuse = 'ok'; revoked = true; assert.equal((await get(3)).status, 404);
+          revoked = false; open = false; const beforeEngineClosed = [readyReads, historyReads];
+          assert.equal((await get(3)).status, 404);
+          assert.deepEqual([readyReads, historyReads], beforeEngineClosed);
+        }
+      }
       assert.equal(await h.engine.submit({ ...identity, ownerId: OTHER }, run.runId, pending.id, { note: '済んだ' }), false);
       assert.equal(await h.engine.submit(identity, run.runId, pending.id, answers[pending.id] ?? { note: '済んだ' }), true);
       log.push(pending.id);
@@ -105,6 +154,37 @@ void test('415.2,3,8,9,10 既存の紹介を 1 工程ずつ、本人の返答・
   assert.equal(h.notices.length, log.length);
   assert.equal(await h.tick(), false);
   assert.doesNotMatch(JSON.stringify([await h.row(), h.notices]), /px\.a8|blog\.example|承認報酬|済んだ/u);
+  const previous = { row: await h.row(), ...await h.data() };
+  assert.ok(await h.engine.start(identity, a8, args));
+  const nextRow = () => h.store.list(OWNER, AGENT).then(rows => rows.at(-1));
+  const nextData = async () => ({ row: await nextRow(), ...await h.engine.read(await nextRow()) });
+  const apply = a8.steps.find(s => s.id === 'apply');
+  for (let n = 0; n < 30; n++) {
+    const next = await nextData();
+    if (next.run.steps.apply?.state === 'done') break;
+    const pending = Object.values(next.run.steps).find(s => s.state === 'owner');
+    if (pending) {
+      assert.notEqual(pending.id, 'apply', '同じ案件を再申請しない');
+      await h.engine.submit(identity, next.row.id, pending.id, { note: '済んだ' });
+    } else assert.ok(await h.tick());
+    h.f.advance(MIN);
+  }
+  const next = await nextData();
+  assert.equal(next.run.steps.apply.state, 'done');
+  assert.equal(next.run.steps.apply.approvalFrom, previous.row.id);
+  assert.equal(next.run.steps.apply.output.affiliateUrl, 'https://px.a8.net/test');
+  assert.equal(next.run.owner.some(o => o.step === 'apply'), false);
+  const different = structuredClone(next);
+  different.run.steps.offers.output.chosen = 'different-offer';
+  different.run.steps.offers.output.offers.push({ id: 'different-offer' });
+  assert.equal(eveEarnReusableApproval(apply, different, [previous]), undefined);
+  assert.equal(eveEarnReusableApproval(apply, next, [{ ...previous, approvalRevoked: true }]), undefined);
+  assert.equal(await h.engine.revokeApproval({ ...identity, ownerId: OTHER }, next.row.id, next.row.revision), false);
+  assert.ok(await h.engine.revokeApproval(identity, next.row.id, next.row.revision));
+  assert.equal((await nextData()).approvalRevoked, true);
+  assert.equal((await nextRow()).state, 'stopped');
+  assert.equal(await h.engine.revokeApproval(identity, next.row.id, next.row.revision), false);
+
 });
 
 void test('415.3,6,8 同時の合図、再開、再利用停止、運転停止、期限切れ', async (t) => {
@@ -411,7 +491,15 @@ void test('415.4,5 1 つが登録待ちでも別の回が進み、同じ登録�
   history = await h.all();
   assert.equal(pending(history).length, 1);
   assert.ok(done(history) > count);
+  const sharedWait = (items) => items.filter(r => r.row.id !== first.row.id && r.row.state === 'preparing'
+    && eveReadySteps(r.combination, r.run).some(s => s.id === 'signup:hosting'));
+  for (let n = 0; n < 18 && !sharedWait(history).length; n++) { await h.tick(); history = await h.all(); }
+  const waiting = sharedWait(history);
+  assert.ok(waiting.length > 0);
+  assert.ok(waiting.every(r => r.row.nextAt > h.f.time()));
   assert.ok(await h.engine.submit(identity, first.row.id, 'signup:hosting', { note: '済んだ' }));
+  const awakened = await h.all();
+  for (const other of waiting) assert.equal(awakened.find(r => r.row.id === other.row.id).row.nextAt, h.f.time());
   for (let n = 0; n < 9; n++) {
     h.f.advance(DAY);
     await h.tick();
@@ -603,4 +691,25 @@ void test('本人の番は公開できる本文だけを返す。古い回に混
     if (!extra.html?.includes('href')) assert.equal(eveEarnMaterial(value), undefined);
   }
   assert.equal(sample({ status: 'prepared', html: '<p>試験の本文</p>' }).material, '試験の本文');
+});
+
+void test('NOAH_STANDING が本人に閉じている時は EVE_EARN_ENGINE が開いていても部品・回・知らせを動かさない', async (t) => {
+  const h = await setup(t);
+  await h.engine.start(identity, a8, args);
+  const before = await h.store.list(OWNER, AGENT);
+  const { f } = h;
+  const engine = createNoahStandingEngine({
+    store: f.store, cipher: f.cipher, now: f.time, uuid: f.uuid, spreadMs: 0, log() {},
+    allows: async owner => { assert.equal(owner, OWNER); return false; },
+    agents: { get: () => assert.fail('agent') },
+    runtime: { inspect: () => assert.fail('inspect'), start: () => assert.fail('start'), poll: () => assert.fail('poll') },
+    closedRuns: async () => true, preflight: () => assert.fail('preflight'),
+    notify: () => assert.fail('notify'),
+    earnEngine: { open: async () => true, advance: () => assert.fail('earn step') },
+  });
+  await f.message(OWNER, AGENT, '試験', 'earn:closed-standing');
+  await engine.tick();
+  assert.deepEqual(await h.store.list(OWNER, AGENT), before);
+  assert.deepEqual(h.calls, []);
+  assert.deepEqual(h.notices, []);
 });

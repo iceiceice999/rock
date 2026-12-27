@@ -56,3 +56,34 @@ void test('415.9 本人の連絡先や見込み金額を URL の中にも残さ�
     }
   }
 });
+
+void test('公開読み取りは固定の規約URLとWikipedia検索だけに制限し、転送・大きな応答・停止を拒否する', async () => {
+  const { eveEarnPublicRead, EVE_EARN_TERMS_URL, EVE_PUBLIC_READ_MAX_BYTES: cap } = await import('../lib/eve-earn-public-read.ts');
+  const { eveWikipediaHits } = await import('../lib/eve-part-research.ts');
+  const calls = [];
+  let live = true, big = false, redirect = false;
+  const read = eveEarnPublicRead({ live: async () => live, until: Date.now() + 60_000, fetcher: async (url, init) => {
+    calls.push({ url: url.href, init });
+    if (redirect) return new Response(null, { status: 302, headers: { Location: 'https://private.invalid' } });
+    if (big) return new Response(new Uint8Array(cap + 1), { headers: { 'content-type': 'text/html' } });
+    return new Response(url.hostname === 'ja.wikipedia.org' ? '{"query":{"searchinfo":{"totalhits":12}}}' : '規約本文', {
+      headers: { 'content-type': url.hostname === 'ja.wikipedia.org' ? 'application/json' : 'text/plain' },
+    });
+  }});
+  for (const url of ['http://www.a8.net/compliance/media-userpolicy.php', 'https://www.a8.net.evil.invalid/compliance/media-userpolicy.php',
+    'https://www.a8.net/compliance/media-userpolicy.php?secret=1', 'https://ja.wikipedia.org/w/api.php?action=edit', 'https://127.0.0.1/']) {
+    await assert.rejects(read(url));
+  }
+  assert.equal(calls.length, 0);
+  assert.equal((await eveWikipediaHits('猫', read)).hits, 12);
+  assert.equal(await (await read(EVE_EARN_TERMS_URL['asp-a8'], { headers: { Cookie: 'fake', Authorization: 'fake' } })).text(), '規約本文');
+  assert.ok(calls.every(({ init }) => init.redirect === 'error' && init.credentials === 'omit' && !init.headers.Cookie && !init.headers.Authorization));
+  big = true;
+  await assert.rejects(read(EVE_EARN_TERMS_URL['asp-a8']));
+  big = false; redirect = true;
+  await assert.rejects(read(EVE_EARN_TERMS_URL['asp-a8']));
+  live = false;
+  const before = calls.length;
+  await assert.rejects(read(EVE_EARN_TERMS_URL['asp-a8']));
+  assert.equal(calls.length, before);
+});
