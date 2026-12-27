@@ -93,6 +93,21 @@
       "date": "2026-12-28",
       "time": null,
       "area": "earn",
+      "title": "稼ぎ方の設計図を毎日回す束 4-7　仕事を作る",
+      "detail": "AI の道具を紹介する Instagram の計画・本文・見出し画像・広告と AI 表示の検査を同じ回に接続。既存の 1 件で総数に増減なし。公式の決まりと開放条件が未確認のため投稿は本人。無料 Worker 版の未確認部品は準備中。部品のそろった設計図は 273 / 569。PR #502。配備・外部送信・実収益なし。",
+      "source": {
+        "file": "codex/tasks/415-earn-engine-daily-run.md",
+        "key": "| 4-7 | [#502](https://github.com/iceiceice999/rock/pull/502) |"
+      },
+      "status": "code",
+      "use": "partial",
+      "evidence": "lib/eve-earn-create.ts",
+      "id": "2026-12-28-earn-0df6d0"
+    },
+    {
+      "date": "2026-12-28",
+      "time": null,
+      "area": "earn",
       "title": "稼ぎ方の設計図を毎日回す束 4-3　小さな道具",
       "detail": "一覧から本人の端末だけで動く道具を選び、価格判断を挟み組み立てる。Web 版 6 件の全ファイルを Chrome の動作検査と照合。拡張版はブラウザで読み込めず未確認。実画面の写真と問い合わせ返信は準備中。部品のそろった設計図は 273 / 569。PR #493。配備・外部送信・実収益なし。",
       "source": {
