@@ -242,6 +242,8 @@ function App() {
         controller.signal.throwIfAborted();
         if (reply.model) setModel(reply.model);
         setEarn(reply.earn ?? null);
+        // The small model picks weak offers. Codex writes these, after the owner allows it on this Mac.
+        if (reply.earn && !ruled) setWork('codex');
         update(reply.design);
         window.scrollTo(0, 0);
       }

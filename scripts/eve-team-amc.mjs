@@ -356,18 +356,20 @@ async function generate(engine, child, inputs, feedback, signal, chat, look, onS
 // A small model sometimes hands the request back, or says the same thing again and again. Both used to pass
 // the word checks (2026-12-28, qwen2.5:1.5b on a real run), so the work goes back before anyone relies on it.
 const plainText = text => text.normalize('NFKC').replace(/[\s#*_>|`・\-:：「」（）()【】]/gu,'');
-export function emptyWork(answer, asked, { repeats = true } = {}) {
-  const source = plainText(asked), seen = new Set();
-  let total = 0, copied = 0, again = 0;
+export function emptyWork(answer, asked, { repeats = true, before = '' } = {}) {
+  const source = plainText(asked), earlier = plainText(before), seen = new Set();
+  let total = 0, copied = 0, again = 0, handed = 0;
   for (const line of answer.split(/[。\n]/u).map(plainText)) {
     if (line.length < 10) continue;
     total += line.length;
     if (source.includes(line)) copied += line.length;
     else if (repeats && seen.has(line)) again += line.length;
+    if (earlier.includes(line)) handed += line.length;
     seen.add(line);
   }
   if (total < 30) return null;
   if (copied >= total * 0.4) return '頼まれた文の写しになっています。条件を書き写さず、成果そのものを書いてください。';
+  if (handed >= total * 0.8) return '前の担当の成果の写しになっています。それを使って、自分の仕事の成果を書いてください。';
   return (again + copied) >= total * 0.4 ? '同じ文を繰り返しています。1回ずつ書いてください。' : null;
 }
 
@@ -427,7 +429,8 @@ export function teamAdapters(request,p,{chat = liveCrewChat, look = lookUp, pain
         if (wrong && !missing.includes(wrong)) missing.push(wrong);
         const {engine} = context(repo,spec);
         if (!missing.length && engine.seat && !isPicture(child) && !child.rules.some(r=>r.kind==='quote' || r.kind==='carries')) {
-          const idle = emptyWork(record.answer,[inputs.依頼 ?? '',child.goal,child.expect].join('\n'),{repeats:engine.work !== 'code'});
+          const idle = emptyWork(record.answer,[inputs.依頼 ?? '',child.goal,child.expect].join('\n'),{
+            repeats:engine.work !== 'code',before:Object.entries(inputs).filter(([name])=>name !== '依頼').map(([,text])=>text).join('\n')});
           if (idle) missing.push(idle);
         }
         const accepted = !missing.length;

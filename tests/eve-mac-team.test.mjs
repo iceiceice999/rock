@@ -11,6 +11,7 @@ import { allowCodex, eveMacServer, liveTalk, validTalk } from '../scripts/eve-ma
 import { validDesign } from '../scripts/eve-mac-plan.ts';
 import { macCrew, macTeam, teamGoal } from '../scripts/eve-mac-team.mjs';
 import { emptyWork } from '../scripts/eve-team-amc.mjs';
+import { crewChat } from '../scripts/eve-crew.mjs';
 
 const signal = new AbortController().signal;
 const EARN = '月に300万円稼げるようにAgentを設計して。文章が得意。';
@@ -191,6 +192,8 @@ void test('頼んだ文の写しと、同じ文の繰り返しは、成果とし
   assert.match(emptyWork('会議のメモを表に直す仕事を1件3万円で受けます。\n'.repeat(4), asked), /繰り返し/);
   assert.equal(emptyWork('1. 会議メモの整理。買う人は小さな会社の総務で、値段は3万円。\n2. 業界の調べ物。買う人は企画の担当で、値段は10万円。', asked), null);
   assert.equal(emptyWork('できました', asked), null);
+  const before = '1. 会議メモの整理。値段は3万円で、渡す物は表です。\n2. 業界の調べ物。値段は10万円で、渡す物は資料です。';
+  assert.match(emptyWork(before, asked, { before }), /前の担当/);
   const row = '<li class="item">見本の行です</li>\n'.repeat(5);
   assert.equal(emptyWork(row, asked, { repeats:false }), null);
 
@@ -207,4 +210,27 @@ void test('頼んだ文の写しと、同じ文の繰り返しは、成果とし
   const now = team.status(plan);
   assert.equal(now.phase, 'awaiting_owner_acceptance');
   assert.equal(now.agents[0].attempts, 2);
+});
+
+void test('考えすぎて切れた時だけ、同じモデルに1回、考え込まずに答えさせる', async () => {
+  const qwen = installed.find(m => m.name === 'qwen3:4b');
+  const engine = { provider:'local', model:qwen.name, digest:qwen.digest, work:'write', seat:'qwen' };
+  const run = async first => {
+    const sent = [];
+    const reply = await crewChat(engine, { list, transport:async (url, { body }) => {
+      assert.match(url, /^http:\/\/127\.0\.0\.1:11434\//);
+      const data = JSON.parse(body);
+      sent.push(data);
+      const row = sent.length === 1 ? first : { message:{ content:JSON.stringify({ 回答:'短い答え' }) }, done_reason:'stop' };
+      return new Response(JSON.stringify({ model:qwen.name, done:true, ...row }) + '\n');
+    } })([{ role:'user', content:'x' }]);
+    return { reply, sent };
+  };
+  const cut = await run({ message:{ content:'' }, done_reason:'length' });
+  assert.equal(cut.reply, '短い答え');
+  assert.deepEqual(cut.sent.map(d => d.think), [true, false]);
+  assert.ok(cut.sent.every(d => d.model === qwen.name));
+  const fine = await run({ message:{ content:'考えた答え' }, done_reason:'stop' });
+  assert.equal(fine.reply, '考えた答え');
+  assert.equal(fine.sent.length, 1);
 });
