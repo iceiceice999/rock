@@ -8,6 +8,7 @@ import { eveEarnTrial } from './eve-earn-trial.ts';
 import { eveBoundDigitalFiles, eveDigitalFiles, eveEarnDigitalSteps } from './eve-earn-digital.ts';
 import { eveToolReady } from './eve-part-tools.ts';
 import { eveGigSource } from './eve-earn-gig.ts';
+import { eveCreates, eveCreateBrief, eveCreateDayCount, eveCreatePlanForRun, eveCreateOwnerPost } from './eve-earn-create.ts';
 import { EveEarnPartPreparingError } from './eve-earn-parts.ts';
 import { eveParseCsv, eveReadResults } from './eve-part-results.ts';
 import { eveOfferFromDemand } from './eve-part-offers.ts';
@@ -19,7 +20,7 @@ import type { createEveEarnStore, EveEarnRow } from './eve-earn-store.ts';
 
 export type EarnParts = { call: EveAgentCaller; versionOf(ref: string): Promise<string | null> };
 export type EarnIdentity = { ownerId: string; agentId: string };
-export type EarnPayload = { combination: EveCombination; run: EveRun; ledger?: ReturnType<typeof eveEarnTrial> };
+export type EarnPayload = { combination: EveCombination; run: EveRun; ledger?: ReturnType<typeof eveEarnTrial>; createPlan?: ReturnType<typeof eveCreatePlanForRun> };
 type Store = ReturnType<typeof createEveEarnStore>;
 type EarnDeps = {
   store: Store;
@@ -293,7 +294,8 @@ export function createEveEarnEngine(deps: EarnDeps) {
     if (!await allowed(who)) return false;
     const row = (await store.list(who.ownerId, who.agentId)).find((r) => r.id === id && usable(r) && !r.inFlight);
     if (!row || !await allowed(who, row.blueprintId)) return false;
-    const { combination, run } = await read(row);
+    const current = await read(row);
+    const { combination, run } = current;
     const step = combination.steps.find((s) => s.id === stepId);
     if (!step || run.steps[stepId]?.state !== 'owner') return false;
     if (stepId === 'publish' && row.blueprintId.startsWith('digital:') &&
@@ -301,7 +303,7 @@ export function createEveEarnEngine(deps: EarnDeps) {
     if (stepId === 'promote' && row.blueprintId.startsWith('digital:') &&
         (await eveBoundDigitalFiles({ row, combination, run })).length !== 4) return false;
     const updated = await eveSubmitOwner(combination, run, stepId, eveEarnAnswer(step, given), now());
-    const payloadCipher = await cipher.seal(who.ownerId, aad(row), { combination, run: updated });
+    const payloadCipher = await cipher.seal(who.ownerId, aad(row), { ...current, run: updated });
     const held = await store.claim(row, now(), now() + L.tickMs);
     if (!held || !await allowed(who, row.blueprintId)) return false;
     const finished = combination.steps.every((s) => updated.steps[s.id]?.state === 'done');
@@ -430,6 +432,19 @@ export function createEveEarnEngine(deps: EarnDeps) {
       return save('finished', 'finished', null, 'complete');
     }
     if (now() >= until || !await allowed(who, row.blueprintId)) return false;
+    const creating = eveCreates(row.blueprintId);
+    if (creating && (next.id === 'copy' || next.id === 'image')) {
+      const research = run.steps.research;
+      if (research?.state !== 'done' || !next.agent) return save('preparing', 'preparing', next.id, 'create-research');
+      try {
+        const plan = eveCreatePlanForRun(row.blueprintId, research.output, Date.parse(research.at));
+        payload.createPlan = plan;
+        const args: Record<string, string> = next.id === 'copy' ? { brief: eveCreateBrief(plan) } : { title: plan.items[0].brief };
+        // 版を変えず、実際に渡す指示をこの1工程の入力の指紋にも含める。
+        const bound = { ...next, agent: { ...next.agent, args: { ...next.agent.args, ...args } } };
+        c = { ...c, steps: c.steps.map((s) => s.id === bound.id ? bound : s) };
+      } catch { return save('stopped', 'stopped', next.id, 'create-plan'); }
+    }
     if (next.id === 'promote' && row.blueprintId.startsWith('digital:') &&
         (await eveBoundDigitalFiles({ row, combination: c, run })).length !== 4) {
       return save('stopped', 'stopped', next.id, 'invalid-product');
@@ -497,6 +512,19 @@ export function createEveEarnEngine(deps: EarnDeps) {
       return saved;
     }
     const owner = outcome.state === 'owner';
+    if (creating && owner && next.id === 'publish:instagram') {
+      try {
+        if (!payload.createPlan) throw Error('create-plan');
+        const count = eveCreateDayCount(deps.accounts ? history : await historyFor(rows), now());
+        const draft = await eveCreateOwnerPost(c, payload.run, payload.createPlan, count);
+        if (!eveEarnMaterial(draft)) throw Error('create-material');
+        outcome.prepared = draft;
+      } catch {
+        // 検査を通らなかった一式は本人の番にも履歴にも置かない。再実行もしない。
+        payload.run = run;
+        return save('stopped', 'stopped', next.id, 'create-inspection');
+      }
+    }
     if (owner && next.id === 'publish' && row.blueprintId.startsWith('digital:') &&
         (await eveDigitalFiles({ row, combination: c, run: payload.run })).length !== 4) {
       return save('stopped', 'stopped', next.id, 'invalid-product');
