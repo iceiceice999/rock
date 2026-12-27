@@ -2,7 +2,7 @@
 import { matchNoahSnsRule, renderNoahSnsFixed, requireNoahSnsRule, type NoahSnsRule, type NoahSnsAccount,
   type NoahSnsEvent } from './noah-sns-core.ts';
 import { authorizeNoahSnsSend } from './noah-sns-broker.ts';
-import { instagramAdapter } from './noah-sns-instagram.ts';
+import { instagramReplyLimits } from './noah-sns-instagram-limits.ts';
 import { ownerScopeFor } from './owner-intent.ts';
 import { handArgs, NOAH_VENUES, readableVenue } from './noah-hands.ts';
 import { afterSendWay, afterVenueStamp, messageHold, replyOutOfScope, type AfterMessage } from './noah-hands-after.ts';
@@ -24,7 +24,7 @@ async function sns(raw: unknown, now: number) {
       (approval.startedAt ?? approval.approvedAt) > event.occurredAt || event.kind !== 'comment' ||
       event.isSelf !== false || event.isEcho !== false || !event.actorId || event.actorId === rule.accountId ||
       !event.eventKey || !event.text?.trim() || !Array.isArray(event.shares) || event.shares.length) return refuse();
-  const spec = requireNoahSnsRule(rule.spec, instagramAdapter);
+  const spec = requireNoahSnsRule(rule.spec, instagramReplyLimits);
   if (spec.action !== 'reply' || spec.writing.mode !== 'fixed' || spec.writing.links.length ||
       spec.writing.replyTexts.length !== 1 || /[{}@<>]|https?:|www[.]/iu.test(spec.writing.replyTexts[0]) ||
       !matchNoahSnsRule(spec, event, now)) return refuse();
@@ -32,7 +32,7 @@ async function sns(raw: unknown, now: number) {
   // 受信文や相手の名前を返事や記録に移さない。Broker 自身が版・承認・有効期限・本人・文面を再検査する。
   if (text !== spec.writing.replyTexts[0] || replyOutOfScope(event.text, text)) return refuse();
   await authorizeNoahSnsSend({
-    rule: { ...rule, spec }, account, event, now, adapter: instagramAdapter, ownerScope: await ownerScopeFor(rule.ownerId),
+    rule: { ...rule, spec }, account, event, now, adapter: instagramReplyLimits, ownerScope: await ownerScopeFor(rule.ownerId),
     outgoing: { provider: 'instagram', action: 'reply', text, accountId: rule.accountId, targetRef: event.targetRef },
   });
   return { text, route: 'sns.reply' };

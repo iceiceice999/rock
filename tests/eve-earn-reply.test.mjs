@@ -7,6 +7,14 @@ import { noahPlanBlueprints } from '../lib/noah-business.ts';
 import { eveEarnCombination, eveEarnMaterial } from '../lib/eve-earn-engine.ts';
 import { EVE_EARN_VERIFIED_PARTS } from '../lib/eve-earn-parts.ts';
 
+void test('返信の検査はつなぎ役と同じ制限だけを使い、送信機能を持たない', async () => {
+  const { instagramReplyLimits } = await import('../lib/noah-sns-instagram-limits.ts');
+  const { instagramAdapter } = await import('../lib/noah-sns-instagram.ts');
+  assert.deepEqual(Object.keys(instagramReplyLimits).sort(), ['capabilities', 'provider']);
+  assert.equal(instagramReplyLimits.provider, instagramAdapter.provider);
+  assert.deepEqual(instagramReplyLimits.capabilities, instagramAdapter.capabilities);
+});
+
 const sample = () => structuredClone(EVE_VERIFY_TASKS.find((task) => task.capability === 'support.reply').input);
 const order = () => ({ blueprint: 'gig:writing:crowdworks', channel: 'order', now: sample().now, receipt: {
   source: 'crowdworks-jobs', order: 'crowdworks_345', message: 'm-1',
@@ -82,14 +90,16 @@ void test('道具96件と受注51件は、確認できた受信と正式な版�
 
 void test('受信と承認を照合する見本の版、入力、出力を再検査する。合格印で返信や登録を許可しない', async () => {
   const { EVE_DRAFT_FILES } = await import('../lib/eve-part-registry.ts');
-  const { eveVerifyCapability } = await import('../lib/eve-verify.ts');
+  const { eveVerifyCapability, eveMergeVerified } = await import('../lib/eve-verify.ts');
   const { createHash } = await import('node:crypto');
   const { readFileSync } = await import('node:fs');
   const { spawnSync } = await import('node:child_process');
   const read = (file) => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
   const records = JSON.parse(read('data/eve-verifications/2026-12-28-parts.json')).runs.flatMap((r) => r.parts);
   const task = EVE_VERIFY_TASKS.find((t) => t.capability === 'support.reply');
-  const saved = records.find((r) => r.capability === task.capability && r.draftOnly);
+  const history = records.filter((r) => r.capability === task.capability && r.draftOnly);
+  assert.ok(history.length > 0 && history.every((r) => r.sample.sent === false));
+  const saved = history.at(-1);
   const files = EVE_DRAFT_FILES[saved.ref].files;
   assert.deepEqual(saved.files, files);
   const version = createHash('sha256').update(files.map(read).join('\n')).digest('hex');
@@ -101,6 +111,13 @@ void test('受信と承認を照合する見本の版、入力、出力を再検
   assert.equal(result.outputHash, saved.verification.outputHash);
   assert.deepEqual(await evePrepareReply(task.input), saved.sample);
   assert.equal(saved.sample.sent, false);
+  const empty = { schema: 'noah-business-capabilities/1', note: '', verified: {} };
+  assert.deepEqual(eveMergeVerified(empty, [result]), empty);
+  for (const sent of [true, null, 0, undefined]) {
+    const [bad] = await eveVerifyCapability(task, [{ ref: saved.ref, version, tool: 'run' }],
+      async () => ({ output: { ...saved.sample, sent } }));
+    assert.equal(bad.ok, false);
+  }
   const probe = spawnSync(process.execPath, ['--experimental-strip-types', 'scripts/eve-verify-parts.mjs', '--only', 'support.reply', '--write'], { encoding: 'utf8' });
   assert.notEqual(probe.status, 0);
   assert.match(probe.stderr, /下書きだけの見本/u);
