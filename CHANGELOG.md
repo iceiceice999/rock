@@ -1,5 +1,6 @@
 ## 2026-12-28
 - 閉じている機能を、運営の本人だけに開けられる形にした（`lib/noah-setting-server.ts`。`NOAH_CHARACTERS`・`NOAH_BUNSHIN`・`NOAH_REWARD_LENS`・`EVE_MAKE_ONE_TAP` に `operator` を足した）。公開して開ける手順は作業票 416。名義の売り買いの条件から、評価額の下限を無くした（作業票 274 の 1.1）。設定は開けていない。
+- [作業票 415](codex/tasks/415-earn-engine-daily-run.md) の束 4-1（[PR #486](https://github.com/iceiceice999/rock/pull/486)）。SNS の本文と、画像がある場合はその PNG を本人へ渡す。未確認の投稿先では予約しない。追加 125 件のうち、金融 25 件は開始禁止、提携先の案件が台帳にない 15 件は準備中。無料 Worker 版の未確認部品は準備中。部品がそろった設計図は 183 / 569。配備・外部送信・実収益なし。
 - たまに落ちる試験 `tests/esim-ios-install.test.mjs` を直した。応答の本文を、受け取ってすぐ読む形にした（後で読むと、メモリの掃除の時に undici が本文を閉じる）。確かめる中身は同じ。
 
 ## 2026-12-27

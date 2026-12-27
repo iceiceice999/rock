@@ -21,16 +21,25 @@ const source = (...files) => files.map((f) => readFileSync(resolve(root, f), 'ut
 const sha = (text) => createHash('sha256').update(text).digest('hex');
 
 const llm = eveLocalLlm(values.llm);
-const probe = await llm({ messages: [{ role: 'user', content: '「はい」とだけ答えてください。' }], maxTokens: 5, temperature: 0 });
-const model = probe.model;
 
 // 部品の一覧（ファイルの一覧は lib/eve-part-registry.ts、呼び方は scripts/eve-parts.mjs。実行役と同じ物を使う）。
 const runners = evePartRunners(llm);
 const parts = Object.fromEntries(Object.entries(EVE_PART_FILES).map(([ref, spec]) => [spec.capability, { ref, files: spec.files, llm: spec.llm, run: runners[ref] }]));
 
+// 純粋な部品だけならモデルの起動確認も要らない。指定を誤った時は記録を作る前に止める。
+const wanted = values.only?.split(',');
+const selected = EVE_VERIFY_TASKS.filter((task) => !wanted || wanted.includes(task.capability));
+if (!selected.length || wanted?.some((c) => !selected.some((task) => task.capability === c)) ||
+    selected.some(({ capability }) => typeof parts[capability]?.run !== 'function')) {
+  throw new Error('指定した能力の見本か部品が見つかりません。');
+}
+const model = selected.some(({ capability }) => parts[capability].llm)
+  ? (await llm({ messages: [{ role: 'user', content: '「はい」とだけ答えてください。' }], maxTokens: 5, temperature: 0 })).model
+  : null;
+
 const record = { schema: 'eve-verifications/1', at: new Date().toISOString(), kind: 'eve-parts', model, note: 'Eve が作った部品を、Noah の候補と同じ見本の仕事と Jev の判定で 1 回ずつ確かめた記録。部品の出力は Eve の物なので見本として残す。', parts: [] };
 const results = [];
-for (const task of EVE_VERIFY_TASKS.filter((t) => !values.only || values.only.split(',').includes(t.capability))) {
+for (const task of selected) {
   const part = parts[task.capability];
   const version = sha(source(...part.files) + (part.llm ? `\nmodel:${model}` : ''));
   const ref = { ref: part.ref, version, tool: 'run' };
@@ -49,7 +58,14 @@ for (const task of EVE_VERIFY_TASKS.filter((t) => !values.only || values.only.sp
 const outPath = resolve(root, values.out);
 mkdirSync(dirname(outPath), { recursive: true });
 let file = { schema: 'eve-verifications/1', kind: 'eve-parts', note: record.note, runs: [] };
-try { file = JSON.parse(readFileSync(outPath, 'utf8')); } catch { /* 最初の回 */ }
+try {
+  file = JSON.parse(readFileSync(outPath, 'utf8'));
+  if (file.schema !== record.schema || file.kind !== record.kind || !Array.isArray(file.runs)) {
+    throw new Error('既存の確かめた記録を読めません。');
+  }
+} catch (error) {
+  if (error.code !== 'ENOENT') throw error;
+}
 file.runs.push({ at: record.at, model: record.model, parts: record.parts });
 writeFileSync(outPath, JSON.stringify(file, null, 2) + '\n');
 if (values.write) {
@@ -58,3 +74,4 @@ if (values.write) {
   writeFileSync(capPath, JSON.stringify(merged, null, 2) + '\n');
 }
 console.log(JSON.stringify({ passed: results.filter((r) => r.ok).length, of: results.length, out: values.out, wrote: values.write }));
+if (results.some((result) => !result.ok)) process.exitCode = 1;

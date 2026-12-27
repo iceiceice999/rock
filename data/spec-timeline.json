@@ -90,6 +90,21 @@
       "id": "2026-12-28-ops-9812ba"
     },
     {
+      "date": "2026-12-28",
+      "time": null,
+      "area": "earn",
+      "title": "稼ぎ方の設計図を毎日回す束 4-1　SNSの投稿準備",
+      "detail": "SNS の本文と、画像がある場合はその PNG を本人へ渡す。未確認の投稿先では予約しない。追加 125 件のうち、金融 25 件は開始禁止、提携先の案件が台帳にない 15 件は準備中。無料 Worker 版の未確認部品は準備中。部品のそろった設計図は 183 / 569。PR #486。配備・外部送信・実収益なし。",
+      "source": {
+        "file": "codex/tasks/415-earn-engine-daily-run.md",
+        "key": "| 4-1 | [#486](https://github.com/iceiceice999/rock/pull/486) |"
+      },
+      "status": "code",
+      "use": "partial",
+      "evidence": "lib/eve-part-sns.ts",
+      "id": "2026-12-28-earn-66f70a"
+    },
+    {
       "date": "2026-12-27",
       "time": "05:30",
       "area": "brand",
