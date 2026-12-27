@@ -1,0 +1,296 @@
+/** 作業票 415。続けて任せる「稼ぐ」の行から、時の来た回を 1 工程だけ進める。 */
+import { eveAdvanceRun, eveNewRun, eveReadySteps, eveSubmitOwner, type EveRun } from './eve-combination-run.ts';
+import { eveCombinationFromBlueprint, eveStepIsOutward, type EveCombination, type EveStep } from './eve-combination.ts';
+import type { EveAgentCaller } from './eve-combination-paper.ts';
+import { EVE_VERIFIED, eveCombinationFile } from './eve-combination-catalog.ts';
+import { EveEarnPartPreparingError } from './eve-earn-parts.ts';
+import { eveParseCsv, eveReadResults } from './eve-part-results.ts';
+import { EVE_VERIFY_TASKS } from './eve-verify.ts';
+import { NOAH_BUILTIN_CAPABILITIES, noahBusinessAllowance, type NoahBlueprintPlan } from './noah-business.ts';
+import { NOAH_STANDING_LIMITS as L } from './noah-standing-contract.ts';
+import type { NoahSnsCipher } from './noah-sns-accounts.ts';
+import type { createEveEarnStore, EveEarnRow } from './eve-earn-store.ts';
+
+export type EarnParts = { call: EveAgentCaller; versionOf(ref: string): Promise<string | null> };
+export type EarnIdentity = { ownerId: string; agentId: string };
+export type EarnPayload = { combination: EveCombination; run: EveRun };
+type Store = ReturnType<typeof createEveEarnStore>;
+type EarnDeps = {
+  store: Store;
+  cipher: NoahSnsCipher;
+  parts: EarnParts;
+  now: () => number;
+  /** 設定を先に確認する。閉じた人の DB を読まない。 */
+  open(owner: string): Promise<boolean>;
+  live(who: EarnIdentity): Promise<boolean>;
+  uuid?: () => string;
+};
+const aad = (row: Pick<EveEarnRow, 'id' | 'agentId' | 'blueprintId' | 'combinationVersion'>) =>
+  ['eve-earn-run/1', row.agentId, row.id, row.blueprintId, row.combinationVersion].join('\0');
+const OMIT = Symbol('eve-earn-omit');
+const decodeRepeated = (value: string) => {
+  let decoded = value;
+  for (let i = 0; i < 8; i++) {
+    let next: string;
+    try { next = decodeURIComponent(decoded); } catch { return `${decoded}\u0000invalid-percent-escape`; }
+    if (next === decoded) break;
+    decoded = next;
+  }
+  return /%[a-f0-9]{2}/iu.test(decoded) ? decoded + '\u0000invalid-percent-escape' : decoded;
+};
+
+const estimateKey = (key: string) => {
+  const normalized = decodeRepeated(key).normalize('NFKC').replace(/[\s_.-]+/gu, '').toLowerCase();
+  return /^(?:expected|estimate|estimated|forecast|projected|predicted|potential)(?:amount|price|revenue|income|profit|earning|earnings|yen|jpy|value|charge|total|rate|sales)?(?:yen|jpy)?$/u.test(normalized) ||
+    /^(?:見込み|推定|予想|想定|概算|見積(?:もり)?|予測)(?:額|金額|価格|単価|売上|収益|利益|報酬|円|合計|値)?$/u.test(normalized);
+};
+
+const estimateText = (value: string) => {
+  const text = decodeRepeated(value).normalize('NFKC');
+  if (!/見込み|推定|予想|想定|概算|見積|予測|estimate|expected|forecast|projected|predicted|potential/iu.test(text)) return false;
+  const word = '(?:見込み|推定|予想|想定|概算|見積(?:もり)?|予測|estimate(?:d)?|expected|forecast|projected|predicted|potential)';
+  const money = '(?:(?:¥|￥|\\$|€|£)\\s*[0-9][0-9,]{0,24}(?:\\.[0-9]+)?|[0-9][0-9,]{0,24}(?:\\.[0-9]+)?\\s*(?:円|円相当|JPY|YEN|USD|ドル|dollars?))';
+  const amountWord = '(?:額|金額|価格|単価|売上|収益|利益|報酬|amount|price|revenue|income|profit|earning|earnings|yen|jpy|value|charge)';
+  return new RegExp(`${word}[^\\n]{0,80}${money}|${money}[^\\n]{0,80}${word}|${word}[^\\n]{0,60}${amountWord}[^\\n]{0,60}[0-9][0-9,]{0,24}(?:\\.[0-9]+)?`, 'iu').test(text);
+};
+
+const sanitizeEstimates = (key: string | undefined, value: unknown): unknown => {
+  if (key !== undefined && estimateKey(key)) return OMIT;
+  if (typeof value === 'string' && ((key === 'basis' && /(?:見込み|推定|予想|想定|概算|見積|予測|estimate|expected|forecast|projected|predicted|potential)/iu.test(decodeRepeated(value))) || estimateText(value))) return OMIT;
+  if (Array.isArray(value)) return value.map((item, index) => sanitizeEstimates(String(index), item)).filter((item) => item !== OMIT);
+  if (value && typeof value === 'object') {
+    const result = Object.create(null) as Record<string, unknown>;
+    for (const [childKey, child] of Object.entries(value)) {
+      const clean = sanitizeEstimates(childKey, child);
+      if (clean !== OMIT) result[childKey] = clean;
+    }
+    if (Object.keys(value).length > 0 && Object.keys(result).length === 0) return OMIT;
+    return result;
+  }
+  return value;
+};
+
+// 見込みは選択にだけ使う。本人が後で読む出力や暗号化する記録には移さない。
+export const withoutEstimates = (value: unknown) => {
+  const clean = sanitizeEstimates(undefined, value);
+  return clean === OMIT || clean === undefined ? undefined : JSON.parse(JSON.stringify(clean)) as unknown;
+};
+
+const SECRET_TEXT = /password|passwd|passcode|secret|token|api[_-]?key|private[_-]?key|\b(?:pin|card(?:[_-]?number)?|credit[_-]?card|account[_-]?number|bank(?:ing)?(?:[ _-]+(?:account|information|info|details))?|routing[_-]?number|sort[_-]?code)\b|パスワード|暗証(?:番号)?|口座(?:番号|情報)?|銀行(?:情報|口座|番号)|カード番号|秘密鍵|-----BEGIN/iu;
+const SECRET_VALUE = /(?<!\d)(?:\d[ -]?){13,19}(?!\d)|(?:pin|passcode|暗証(?:番号)?|口座(?:番号|情報)?|銀行(?:情報|口座|番号)|account[_-]?number|routing[_-]?number|sort[_-]?code)\s*[:=：]\s*[\p{N}A-Za-z][\p{N}A-Za-z -]{2,}/iu;
+const hasSecret = (value: string) => {
+  const decoded = decodeRepeated(value).normalize('NFKC');
+  return decoded.includes('\u0000invalid-percent-escape') || SECRET_TEXT.test(decoded) || SECRET_VALUE.test(decoded);
+};
+// 埋め込み URL・フラグメントも同じ検査を通す。問い合わせ先や見込み額を回に残さない。
+function privateUrlPart(value: string) {
+  if (hasSecret(value)) return true;
+  const decoded = decodeRepeated(value).normalize('NFKC').replace(/\+/gu, ' ');
+  if (/[^\s/?#=&@]+@[^\s/?#=&@]+\.[^\s/?#=&@]+|(?:^|[^\d])(?:0|\+?81)[\d ()-]{8,15}\d(?!\d)/u.test(decoded) || estimateText(decoded)) return true;
+  return decoded.split(/[?&#;=]/u).some((piece) => {
+    const key = piece.replace(/[\s_.-]+/gu, '');
+    return estimateKey(key) || /^(?:(?:contact|user|owner|billing|shipping|home|mobile)?(?:email|mail|emailaddress|phone|phonenumber|telephone|tel|address|postcode|zipcode|fullname|firstname|lastname)|氏名|電話(?:番号)?|住所|郵便番号|メール(?:アドレス)?)$/iu.test(key);
+  });
+}
+const usable = (row: EveEarnRow) => row.state !== 'finished' && row.state !== 'stopped';
+const free = { perRunYen: noahBusinessAllowance({ seedYen: 0, approvedYen: 0, spentYen: 0 }), trialYen: 0 };
+
+function partArgs(step: EveStep) {
+  const args: Record<string, string> = { ...step.agent?.args };
+  if (step.capability === 'research.market') args.topic = '{テーマ}';
+  if (step.capability === 'research.terms' && step.account) args.account = step.account;
+  return args;
+}
+
+/** 登録や外へ出す工程を自動に替えない。確認済みの部品と、同じ見本の検査を一緒に当てる。 */
+export async function eveEarnCombination(plan: NoahBlueprintPlan, parts: EarnParts): Promise<EveCombination> {
+  const { combination } = eveCombinationFromBlueprint(plan, { budget: free });
+  const steps: EveStep[] = [];
+  // A8 ブログの接続済みの工程を使う。登録・媒体の先後は設計図のまま、
+  // 公開物を組む前に広告の検査と本人の提携結果がそろう形にする。
+  const template = eveCombinationFile('affiliate:ai-agent-cloud:blog:a8')!;
+  const wired = plan.model === 'affiliate' && plan.accounts.includes('asp-a8') && plan.id.endsWith(':blog');
+  const original = new Map(combination.steps.map((s) => [s.id, s]));
+  const fromSample = (id: string) => template.steps.find((s) => s.id === id)!;
+  const source = wired ? [
+    ...combination.steps.filter((s) => s.id.startsWith('rules:') || s.id.startsWith('signup:') || s.id.startsWith('media:')),
+    original.get('research')!,
+    { ...fromSample('offers'), after: original.get('offers')!.after },
+    original.get('apply')!, ...template.steps.slice(template.steps.findIndex((s) => s.id === 'brief')),
+  ] : combination.steps.flatMap((s): EveStep[] => {
+    if (s.capability !== 'tracking.results') return [s];
+    const id = 'export:results';
+    return [{ id, kind: 'human', label: '成果の CSV を書き出す', reason: '売り場にログインして書き出すのは本人です。',
+      after: s.after, flow: { inputs: [], outputs: ['成果の CSV'] } },
+    { ...s, after: [id], flow: { inputs: ['成果の CSV'], outputs: ['成果・売上の集計'], dataFrom: [{ from: id, material: '成果の CSV' }] } }];
+  });
+  for (const step of source) {
+    const ref = step.capability && EVE_VERIFIED[step.capability]?.[0];
+    const accept = step.accept ?? EVE_VERIFY_TASKS.find((t) => t.capability === step.capability)?.accept;
+    if (step.kind !== 'auto' || !ref || !accept) { steps.push(step); continue; }
+    const version = await parts.versionOf(ref).catch(() => null);
+    const args = partArgs(step);
+    steps.push({ ...step, accept: step.capability === 'compliance.check' && accept.type === 'json'
+      ? { ...accept, mustBeTrue: ['ok'] } : accept, agent: version ? { ref, version, tool: 'run', args } : undefined });
+  }
+  return { ...combination, steps };
+}
+
+/** 値は暗号の中だけ。画面からは 1 項目、決めた形だけを受け取り、最後に既存の検査を通す。 */
+export function eveEarnAnswer(step: EveStep, given: unknown) {
+  if (!given || typeof given !== 'object' || Array.isArray(given) || Object.keys(given).length !== 1) throw Error('invalid-answer');
+  const outputs = step.flow?.outputs ?? [];
+  const field = outputs.includes('提携承認または申請結果') ? 'affiliateUrl' : outputs.includes('成果の CSV') ? 'csv'
+    : step.kind === 'auto' && eveStepIsOutward(step) ? 'url' : 'note';
+  const value = (given as Record<string, unknown>)[field];
+  if (typeof value !== 'string' || !value.trim() || !Object.hasOwn(given, field)) throw Error('invalid-answer');
+  if (field === 'note' && value !== '済んだ') throw Error('invalid-answer');
+  if (hasSecret(value)) throw Error('invalid-answer');
+  if (field === 'csv') {
+    if (new TextEncoder().encode(value).length > 500_000) throw Error('invalid-answer');
+    const [heading, ...rows] = eveParseCsv(value);
+    const result = eveReadResults({ csv: value });
+    const width = result.format === 'daily' ? 5 : 4;
+    // 成果に不要な個人情報の列を保管しない。件数や報酬を推測で埋めない。
+    if (!heading || heading.length !== width || !rows.length || rows.some((r) => r.length !== width)) throw Error('invalid-answer');
+    const date = heading.findIndex((v) => v.trim() === (result.format === 'daily' ? '日付' : '売上日時'));
+    const id = heading.findIndex((v) => v.trim() === '売上番号');
+    if (rows.some((r) => !/^\d{4}[-/]\d{1,2}[-/]\d{1,2}(?: \d{1,2}:\d\d(?::\d\d)?)?$/u.test(r[date]) ||
+      (id >= 0 && !/^[a-zA-Z0-9_-]{1,64}$/u.test(r[id])))) throw Error('invalid-answer');
+  }
+  if (field === 'url' || field === 'affiliateUrl') {
+    if (value.length > 8192) throw Error('invalid-answer');
+    let url: URL;
+    try { url = new URL(value); } catch { throw Error('invalid-answer'); }
+    const parts = [url.href, url.search, url.hash, ...Array.from(url.searchParams).flatMap(([key, item]) => [key, item, `${key}=${item}`])];
+    if (url.protocol !== 'https:' || url.username || url.password || parts.some(privateUrlPart)) throw Error('invalid-answer');
+  }
+  return { [field]: value };
+}
+
+export function createEveEarnEngine(deps: EarnDeps) {
+  const { store, now, cipher, parts } = deps;
+  const allowed = async (who: EarnIdentity) => await deps.open(who.ownerId) && await deps.live(who);
+  async function read(row: EveEarnRow) {
+    const data = await cipher.open<EarnPayload>(row.ownerId, aad(row), row.payloadCipher);
+    if (data.run.runId !== row.id || data.combination.blueprint !== row.blueprintId || data.run.version !== row.combinationVersion
+      || data.combination.id !== data.run.combinationId || data.combination.version !== row.combinationVersion) throw Error('wrong-run');
+    return data;
+  }
+  async function start(who: EarnIdentity, combination: EveCombination, inputs: Record<string, unknown>) {
+    if (!combination.blueprint || combination.finance || !await allowed(who)) return false;
+    const id = deps.uuid?.() ?? crypto.randomUUID(), at = now();
+    const row: EveEarnRow = { ...who, id, blueprintId: combination.blueprint, combinationVersion: combination.version,
+      state: 'running', nextAt: at, leaseUntil: null, revision: 1, payloadCipher: '', createdAt: at, updatedAt: at, inFlight: null };
+    const c = { ...combination, demand: null, budget: free };
+    row.payloadCipher = await cipher.seal(who.ownerId, aad(row), { combination: c, run: eveNewRun(c, id, withoutEstimates(inputs) as Record<string, unknown>, at) });
+    return store.create(row);
+  }
+  async function submit(who: EarnIdentity, id: string, stepId: string, given: unknown) {
+    if (!await allowed(who)) return false;
+    const row = (await store.list(who.ownerId, who.agentId)).find((r) => r.id === id && usable(r) && !r.inFlight);
+    if (!row) return false;
+    const { combination, run } = await read(row);
+    const step = combination.steps.find((s) => s.id === stepId);
+    if (!step || run.steps[stepId]?.state !== 'owner') return false;
+    const updated = await eveSubmitOwner(combination, run, stepId, eveEarnAnswer(step, given), now());
+    const payloadCipher = await cipher.seal(who.ownerId, aad(row), { combination, run: updated });
+    const held = await store.claim(row, now(), now() + L.tickMs);
+    if (!held || !await allowed(who)) return false;
+    const finished = combination.steps.every((s) => updated.steps[s.id]?.state === 'done');
+    return store.save(held, { state: finished ? 'finished' : 'running', event: 'submitted', stepId, reason: 'owner-returned', payloadCipher, now: now(), nextAt: now() });
+  }
+  async function advance(who: EarnIdentity, until: number, notify: (at: number) => Promise<void>) {
+    if (!await allowed(who) || now() >= until) return false;
+    // 保存後・通知前に落ちても同じ日の報告番号で再開する。新しい印は古い便で消さない。
+    const deliver = async () => {
+      const pending = await store.pendingNotice(who.ownerId, who.agentId);
+      if (!pending || !await allowed(who)) return;
+      await notify(pending.at);
+      await store.noticed(pending.id, who.ownerId, pending.at);
+    };
+    await deliver();
+    const rows = await store.list(who.ownerId, who.agentId);
+    const row = rows.filter((r) => usable(r) && r.nextAt <= now() && (r.leaseUntil ?? 0) <= now())
+      .sort((a, b) => a.nextAt - b.nextAt || a.createdAt - b.createdAt)[0];
+    if (!row) return false;
+    const held = await store.claim(row, now(), now() + L.leaseStuckMs);
+    if (!held) return false;
+    const payload = await read(held);
+    let { combination: c } = payload;
+    const { run } = payload;
+    const save = async (state: EveEarnRow['state'], event: Parameters<Store['save']>[1]['event'], stepId: string | null, reason: string) => {
+      const payloadCipher = await cipher.seal(who.ownerId, aad(row), payload);
+      if (!await allowed(who)) return false;
+      const nextAt = now() + (state === 'preparing' || state === 'owner' ? 86_400_000 : 0);
+      return store.save(held, { state, event, stepId, reason, nextAt, now: now(), payloadCipher });
+    };
+    // 呼んだ印と結果の保存の間で落ちた回。届いていないと証明できないので呼び直さない。
+    if (held.inFlight) return save('stopped', 'stopped', held.inFlight, 'unknown-result');
+    const ready = eveReadySteps(c, run);
+    let next: EveStep | undefined;
+    for (let step of ready) {
+      if (!step.agent && step.kind === 'auto' && step.accept && step.capability) {
+        // まだ一度も版を選べなかった工程に限り、見本の合格後に初めて版を固定する。
+        const ref = EVE_VERIFIED[step.capability]?.[0];
+        const version = ref && await parts.versionOf(ref).catch(() => null);
+        if (ref && version) {
+          const bound = { ...step, agent: { ref, version, tool: 'run', args: partArgs(step) } };
+          c = { ...c, steps: c.steps.map((s) => s.id === bound.id ? bound : s) };
+          payload.combination = c;
+          step = bound;
+        }
+      }
+      if (step.kind !== 'auto' || step.glue || c.keepForSelf.includes(step.id) || NOAH_BUILTIN_CAPABILITIES.includes(step.capability as never)) { next = step; break; }
+      if (!step.agent || !step.accept || (step.costYen ?? 0) > 0 || !EVE_VERIFIED[step.capability ?? '']?.includes(step.agent.ref)) continue;
+      if (await parts.versionOf(step.agent.ref).catch(() => null) === step.agent.version) { next = step; break; }
+    }
+    if (!next) {
+      if (ready.length) return save('preparing', 'preparing', ready[0].id, 'unverified-or-unavailable');
+      if (Object.values(run.steps).some((s) => s.state === 'owner')) return save('owner', 'advanced', null, 'awaiting-owner');
+      return save('finished', 'finished', null, 'complete');
+    }
+    if (now() >= until || !await allowed(who)) return false;
+    const controller = new AbortController();
+    const cancelled = Error('not-dispatched');
+    const expired = () => controller.signal.aborted || now() >= until || now() >= held.leaseUntil!;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const deadline = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => { controller.abort(); reject(Error('deadline')); }, Math.max(1, until - now()));
+      });
+      payload.run = await Promise.race([deadline, eveAdvanceRun(c, run, {
+        onlyStep: next.id, now,
+        preparing: (err) => err instanceof EveEarnPartPreparingError,
+        call: async (agent, input) => {
+          const result = await parts.call(agent, input);
+          return { ...result, output: withoutEstimates(result.output) };
+        },
+        versionOf: async (ref) => await parts.versionOf(ref) ?? '',
+        beforeCall: async (step) => {
+          if (expired() || !await allowed(who) || !await store.mark(held, step.id, now())) throw cancelled;
+          // 印の保存中に、停止・同意の取り消し・期限切れが起きることがある。
+          // この時点でだけ未送信を保証できる。部品に渡した後の失敗では印を戻さない。
+          if (expired() || !await allowed(who).catch(() => false) || expired()) {
+            await store.releaseUnsent(held, step.id, now());
+            throw cancelled;
+          }
+        },
+      })]);
+    } catch (error) {
+      if (error === cancelled) return false;
+      throw error;
+    } finally { clearTimeout(timer); }
+    const outcome = payload.run.steps[next.id];
+    if (outcome.state === 'failed' || outcome.state === 'refused') return save('stopped', 'stopped', next.id, outcome.state);
+    if (outcome.state === 'waiting') return save('preparing', 'preparing', next.id, 'version');
+    const owner = outcome.state === 'owner';
+    const remaining = eveReadySteps(c, payload.run);
+    const waiting = Object.values(payload.run.steps).some((s) => s.state === 'owner');
+    const state = remaining.length ? 'running' : waiting ? 'owner' : 'finished';
+    const saved = await save(state, owner ? 'owner' : state === 'finished' ? 'finished' : 'advanced', next.id, outcome.state);
+    if (saved && owner) await deliver();
+    return saved;
+  }
+  return { start, advance, submit, read };
+}

@@ -89,3 +89,37 @@ export async function eveEarnPreflightFor(agent: { ownerId: string; agentId: str
     reuse: async (owner) => eveEarnFacts((await noahProfileStore().load(owner)).profile, [], Date.now()).reuse,
   })(agent);
 }
+
+/** 既定で閉。本人の印を調べるまで、回の置き場は作らない。 */
+export async function eveEarnEngineOpen(owner: string) {
+  const config = env as unknown as NoahOperatorConfig & { EVE_EARN_ENGINE?: string };
+  return eveEarnOpen(config.EVE_EARN_ENGINE, owner, (who) => noahIsOperator(who, config));
+}
+
+type EarnResources = Pick<StandingParts, 'db' | 'store' | 'cipher'>;
+export async function advanceEveEarn(
+  resources: EarnResources, agent: { ownerId: string; agentId: string; revision: number }, until: number, notify: (at: number) => Promise<void>,
+  runtimeOwner: string, runtime: (body: Record<string, unknown>) => Promise<Response>,
+) {
+  if (!await eveEarnEngineOpen(agent.ownerId)) return false;
+  const [{ createEveEarnStore }, { createEveEarnEngine }, { createEveEarnParts, eveWorkerLlm }] = await Promise.all([
+    import('./eve-earn-store'), import('./eve-earn-engine'), import('./eve-earn-parts'),
+  ]);
+  const live = async () => {
+    const row = await resources.store.earnAgent(agent.ownerId);
+    return !!row && row.state === 'on' && !row.own && row.agentId === agent.agentId && row.revision === agent.revision + 1
+      && !!row.runningRunId && await eveEarnPreflightFor(row) === null;
+  };
+  const store = createEveEarnStore(resources.db, agent.revision + 1);
+  const engine = createEveEarnEngine({
+    store, cipher: resources.cipher, now: Date.now, open: eveEarnEngineOpen, live,
+    parts: createEveEarnParts({ llm: eveWorkerLlm({
+      owner: runtimeOwner,
+      runtime: async (body) => {
+        if (Date.now() >= until || !await live()) throw Error('stopped');
+        return runtime(body);
+      },
+    }) }),
+  });
+  return engine.advance({ ownerId: agent.ownerId, agentId: agent.agentId }, until, notify);
+}

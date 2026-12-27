@@ -219,6 +219,15 @@ export function noahStandingService() {
     };
     const engine = createNoahStandingEngine({
       store, cipher, now: Date.now, agents, runtime, closedRuns, ...(hands ? { hands } : {}), digested: noahDigestedSince(db), preflight, ...(allows ? { allows } : {}),
+      ...(config.EVE_EARN_ENGINE?.trim() ? { earnEngine: {
+        open: async (owner) => (await import('./eve-earn-server')).eveEarnEngineOpen(owner),
+        advance: async (agent, until, notify) => (await import('./eve-earn-server')).advanceEveEarn(
+          { db, store, cipher }, agent, until, notify, await noahCloudDigest(agent.ownerId), async (body) => {
+            await base.authorize(agent.ownerId, NOAH_EVE_HERMES_PROJECT, 'run', await noahCloudDigest(JSON.stringify(NOAH_CLOUD_PROFILES.hermes)), false);
+            return base.runtime(body);
+          },
+        ),
+      } } : {}),
       ...(trial ? { trialEndedAt: async (owner: string) => { const now = await trial(owner); return now.state === 'ended' ? now.at : null; } } : {}),
       notify: async (owner, source) => { if (!await noahPushService().notifyOwner(owner, source)) throw new Error('push-closed'); },
     });

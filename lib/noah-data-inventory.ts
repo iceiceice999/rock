@@ -35,7 +35,11 @@ export const NOAH_DATA_INVENTORY = [
   { ...HOME, id: 'home-search-zero', item: '0 件だった検索の分野と数（直近 14 日）', purpose: '足りない Agent の分野を知るため' },
   {
     id: 'revenue-operation', source: '収益 Agent', item: '運転の記録（状態・回った数・仕事案・試作の結果）', purpose: '運転の続きをし、結果を運営者に見せるため', consent: true,
-    places: [{ store: 'R2', name: 'noah-private/eve-revenue/v1/' }], expires: '消す日は、まだ決まっていません（止めても残ります）',
+    places: [
+      { store: 'D1', name: 'noah_standing_blueprint_runs' },
+      { store: 'D1', name: 'noah_standing_blueprint_events' },
+      { store: 'R2', name: 'noah-private/eve-revenue/v1/' },
+    ], expires: '消す日は、まだ決まっていません（止めても残ります）',
   },
   {
     id: 'pain-records', source: '困りごとの台帳', item: '困りごとの型・試した道・消えたかどうか・期待した金額・公開への同意・同意を外した回数', purpose: '次の人に、うまくいった道を先に見せるため', consent: true,

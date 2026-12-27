@@ -531,12 +531,12 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
     },
     /** claimRunning が取った実行の印がある間だけ、待ちの出来事を古い順に取る。waitingSince までに待ち始めた物（期限が切れた物）は取らない。知らせて消すのは、片付けの段だけ。
      * 待たせていた印（held:・closed:）は、ここで消える。数え始めの時刻は not_before に写すので、始められずに待ちへ戻しても、期限は延びない。 */
-    async claimEvents(ownerId: string, agentId: string, runId: string, now: number, limit: number, waitingSince = -1): Promise<StandingEventRow[]> {
+    async claimEvents(ownerId: string, agentId: string, runId: string, now: number, limit: number, waitingSince = -1, earnOnly = false): Promise<StandingEventRow[]> {
       return write(async () => {
         const d = db();
         await d.prepare(`UPDATE noah_standing_events SET status = 'claimed', run_id = ?, claimed_at = ?, reason = NULL,
             not_before = CASE WHEN reason LIKE '${HELD}%' OR reason LIKE '${CLOSED_RECHECK}%' THEN ${waitingSinceOf()} ELSE not_before END
-          WHERE id IN (SELECT id FROM noah_standing_events WHERE owner_id = ? AND agent_id = ? AND status = 'pending' AND not_before <= ? AND ${waitingSinceOf()} > ? ORDER BY created_at, id LIMIT ?)
+          WHERE id IN (SELECT id FROM noah_standing_events WHERE owner_id = ? AND agent_id = ? AND status = 'pending' AND not_before <= ? AND ${waitingSinceOf()} > ?${earnOnly ? " AND (source = 'schedule' OR (source = 'owner_message' AND (event_key GLOB 'earn:*' OR event_key GLOB 'earn-resume:*' OR event_key GLOB 'earn-switch:*')))" : ''} ORDER BY created_at, id LIMIT ?)
             AND ${GUARD}`)
           .bind(runId, now, ownerId, agentId, now, waitingSince, limit, ownerId, agentId, runId).run();
         return (await all(d.prepare(`SELECT ${EVENT_COLUMNS} FROM noah_standing_events WHERE owner_id = ? AND agent_id = ?

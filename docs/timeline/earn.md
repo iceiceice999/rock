@@ -2,10 +2,12 @@
 
 <!-- 手で直さない。`npm run timeline:sync` が data/spec-timeline.json から書き直します。 -->
 
-[年表の入口](README.md)　点 111
+[年表の入口](README.md)　点 112
 
 ## 2026-12
 
+● 2026-12-27　**稼ぎ方の設計図を毎日回す束 1**　— PR #481 で既存の稼ぐ運転に暗号化した回の台帳と日次の1工程実行を追加。無料クラウドのモデル4部品と見出し画像は、Worker 版の見本合格まで準備中。設定は閉じたまま。配備・送信・収益なし。　〔コードあり（途中）: `lib/eve-earn-engine.ts`〕　[出どころ](../../codex/tasks/415-earn-engine-daily-run.md#L118)<br>
+│<br>
 ● 2026-12-27　**続けて任せる・手・Dove を、運営の人だけに開けられる形にする**　— 人を限れる設定は NOAH\_STANDING の 1 つ。手と Dove は、その範囲の中だけで開く（形は Claude の設計）。設定は閉じたまま。本番には未公開。　〔コードあり（設定で閉じている）: `lib/noah-setting-scope.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L2)<br>
 │<br>
 ◐ 2026-12-25 18:19　**紹介リンク（選んだ時だけ、共有の URL に番号を足す）**　— 来た本人が登録を押した時だけ結ぶ。数は人を特定せずに数える。お礼は作業票 373 のまま。設定は閉。作業票 402。　〔設計書だけ: `docs/noah/agent-card-and-referral-20261225.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L39)<br>
