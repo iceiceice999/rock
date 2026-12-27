@@ -14,9 +14,9 @@ function object(v: unknown): Input {
   return v && typeof v === 'object' && !Array.isArray(v) ? v as Input : {};
 }
 
-function prepare(input: Input) {
+function prepare(input: Input, listing = false) {
   const extra = Object.keys(input).filter((k) => !['account', '図・画像素材', '公開用コンテンツ', '広告表示・表現の確認結果', '提携承認または申請結果',
-    'provider', 'ownerConfirmed', 'accountId', 'officialRules', 'connection', 'localTime', 'timeZone', 'now', 'imageRefs'].includes(k));
+    ...(listing ? ['販売ページ文', '公開中の販売商品', '表紙・見本画像'] : []), 'provider', 'ownerConfirmed', 'accountId', 'officialRules', 'connection', 'localTime', 'timeZone', 'now', 'imageRefs'].includes(k));
   if (extra.length) throw Error('秘密・個人情報・推定値などの追加の入力は使いません。');
   const check = object(input['広告表示・表現の確認結果']);
   for (const [key, allowed] of [
@@ -25,6 +25,8 @@ function prepare(input: Input) {
     ['提携承認または申請結果', ['status', 'affiliateUrl']],
     ['広告表示・表現の確認結果', ['ok', 'problems', 'documents']],
     ['図・画像素材', ['width', 'height', 'mime', 'bytes', 'sha256', 'base64', 'alt']],
+    ['表紙・見本画像', ['width', 'height', 'mime', 'bytes', 'sha256', 'base64', 'alt']],
+    ['公開中の販売商品', ['url', 'publishedBy', 'prepared']],
   ] as [string, string[]][]) {
     if (Object.keys(object(input[key])).some((name) => !allowed.includes(name))) throw Error('秘密や個人情報を受け取る欄はありません。');
   }
@@ -34,7 +36,7 @@ function prepare(input: Input) {
   // Pinterest は公式の口が無いので、本人に渡す原稿だけにする。
   if (provider !== 'pinterest' && (!NOAH_SNS_PROVIDERS.includes(provider as NoahSnsProvider) ||
     provider === 'mail' || provider === 'slack')) throw Error('SNS の投稿先が分かりません。');
-  const raw = input['公開用コンテンツ'];
+  const raw = listing ? input['販売ページ文'] : input['公開用コンテンツ'];
   if (typeof raw !== 'string' || !raw.trim() || raw.length > 20_000) throw Error('公開する文を確かめてください。');
   const text = raw.normalize('NFC').trim();
   const normalized = text.normalize('NFKC');
@@ -47,11 +49,18 @@ function prepare(input: Input) {
   if (/(?:見込|推定|予想|概算|forecast|estimated|projected).{0,60}(?:[0-9]|円|金額)/iu.test(normalized)) throw Error('推定値は書けません。');
   if (!/^PR(?:[｜|：:\s]|$)/u.test(normalized) || !eveCheckAd(text).ok) throw Error('広告の表示・表現の点検に通っていません。');
   if (text.split(link).length > 2 || /[{}]/u.test(text.replace(link, ''))) throw Error('リンクの置き場を確かめてください。');
-  const bodyTemplate = text.includes(link) ? text : text + '\n' + link;
+  const product = object(input['公開中の販売商品']);
+  if (listing && (product.publishedBy !== 'owner' || typeof product.url !== 'string' || !input['表紙・見本画像'] ||
+    Object.hasOwn(input, '図・画像素材') || text.includes(link) ||
+    provider !== 'x' || !Object.hasOwn(input, '販売ページ文') || Object.hasOwn(input, '公開用コンテンツ') ||
+    Object.hasOwn(input, '提携承認または申請結果'))) throw Error('紹介する自分の商品の公開を確認できません。');
+  const bodyTemplate = listing ? text + '\n（公開前に販売ページのリンクを入れてください）'
+    : text.includes(link) ? text : text + '\n' + link;
   const problem = noahSnsPostProblem(bodyTemplate, { maxChars: 20_000, maxImages: 0 });
   if (problem) throw Error(problem);
   const approval = object(input['提携承認または申請結果']);
-  const url = eveAffiliateUrl(approval);
+  const url = listing ? new URL(String(product.url)) : eveAffiliateUrl(approval);
+  if (url.protocol !== 'https:' || url.href.length > 8192) throw Error('公開したページの URL を確かめてください。');
   let decoded = url.href;
   for (let i = 0; i < 8 && /%[a-f0-9]{2}/iu.test(decoded); i++) decoded = decodeURIComponent(decoded);
   if (/%[a-f0-9]{2}|@|(?:token|password|secret|api[_-]?key|email|tel|phone|address|口座|暗証番号)\s*=/iu.test(decoded.normalize('NFKC'))) {
@@ -60,20 +69,22 @@ function prepare(input: Input) {
   if (url.username || url.password || approval.status !== undefined && approval.status !== 'approved') {
     throw Error('承認を受けた紹介リンクが要ります。');
   }
+  if (listing) return { provider: 'x' as const, bodyTemplate, url: null };
   return { provider: provider as NoahSnsProvider | 'pinterest', url, bodyTemplate };
 }
 
 /** 実際の URL・アカウント識別子・予約時刻を見本の記録や画面に返さない。 */
 export async function evePrepareSnsPost(input: Input) {
-  const { provider, bodyTemplate, url } = prepare(input);
+  const { provider, bodyTemplate, url } = prepare(input, Object.hasOwn(input, '販売ページ文'));
   const text = bodyTemplate.replace(link, '（公開前にリンクを入れてください）');
-  const image = input['図・画像素材'] === undefined ? null : await evePublicImage(input['図・画像素材']);
+  const imageInput = input[url ? '図・画像素材' : '表紙・見本画像'];
+  const image = imageInput === undefined ? null : await evePublicImage(imageInput);
   return {
     status: 'prepared', text, bodyTemplate, ownerRequired: true, provider, publish: 'owner-required',
     ...(image ? { image: { path: image.path, sha256: image.sha256 } } : {}),
-    affiliateHost: url.host, officialRules: 'unconfirmed', connection: 'missing',
+    ...(url ? { affiliateHost: url.host } : {}), officialRules: 'unconfirmed', connection: 'missing',
     instructions: [
-      '投稿先で広告表示と本文を読み、承認された紹介リンクを入れてください。',
+      url ? '投稿先で広告表示と本文を読み、承認された紹介リンクを入れてください。' : '紹介文を読み、公開した販売ページのリンクを入れてください。',
       '公式の投稿口を確認できない場合は、自分で投稿してください。投稿後に URL を返してください。',
     ],
   };
@@ -83,6 +94,7 @@ export async function evePrepareSnsPost(input: Input) {
 export function evePrepareSnsDraft(input: Input) {
   if (input.ownerConfirmed !== true) throw Error('本人の明示確認が必要です。');
   const { provider, bodyTemplate, url } = prepare(input);
+  if (!url || Object.hasOwn(input, '販売ページ文')) throw Error('販売ページの紹介は本人が行います。');
   const rules = object(input.officialRules);
   if (provider === 'pinterest' || provider !== input.provider || typeof rules.checkedOn !== 'string' || !rules.checkedOn ||
       typeof rules.scope !== 'string' || !rules.scope || !Number.isSafeInteger(rules.maxChars) || !Number.isSafeInteger(rules.maxImages)) {
