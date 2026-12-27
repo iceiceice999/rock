@@ -39,7 +39,7 @@ function run(id, { url, csv, costYen = 0, trackOutput } = {}) {
   });
 }
 
-test('公開 URL と重なる daily CSV は一意に数え、実費と seed 0 の allowance を集計する', () => {
+void test('公開 URL と重なる daily CSV は一意に数え、実費と seed 0 の allowance を集計する', () => {
   const first = DAILY + '2026-01-02,10,1,0,0\n2026-01-03,20,2,1,100\n';
   const second = DAILY + '2026-01-03,20,2,1,100\n2026-01-04,30,1,1,200\n';
   const one = run('r1', { url: 'https://example.test/article', csv: first, costYen: 10 });
@@ -54,7 +54,7 @@ test('公開 URL と重なる daily CSV は一意に数え、実費と seed 0 �
   assert.equal(result.decision, 'scale');
 });
 
-test('本人が返した異なる publish URL 10 件は stop 判定の出力数になる', () => {
+void test('本人が返した異なる publish URL 10 件は stop 判定の出力数になる', () => {
   const csv = DAILY + '2026-01-02,19,0,0,0\n';
   const history = Array.from({ length: 10 }, (_, i) => ({
     combination,
@@ -69,7 +69,7 @@ test('本人が返した異なる publish URL 10 件は stop 判定の出力数�
   assert.match(result.reason, /14日/u);
 });
 
-test('rentracks はクリック未測定を null のままにし、承認と実費だけで scale できる', () => {
+void test('rentracks はクリック未測定を null のままにし、承認と実費だけで scale できる', () => {
   const csv = RENTRACKS + '2026-01-02,sale-1,200,承認\n';
   const result = eveEarnTrial([{ combination, run: run('sale', { url: 'https://example.test/sale', csv, costYen: 100 }) }], NOW);
   assert.equal(result.clicks, null);
@@ -81,7 +81,7 @@ test('rentracks はクリック未測定を null のままにし、承認と実�
   assert.match(result.reason, /増や/u);
 });
 
-test('欠けた実費は null と待つにし、0 円と推測しない', () => {
+void test('欠けた実費は null と待つにし、0 円と推測しない', () => {
   const missingCost = run('missing-cost', {
     url: 'https://example.test/missing-cost',
     csv: DAILY + '2026-01-02,1,1,1,100\n',
@@ -94,7 +94,7 @@ test('欠けた実費は null と待つにし、0 円と推測しない', () => 
   assert.match(result.reason, /実費/u);
 });
 
-test('同じ売上番号は一度だけ。保留から承認になった同じ行は承認側を採る', () => {
+void test('同じ売上番号は一度だけ。保留から承認になった同じ行は承認側を採る', () => {
   const pending = RENTRACKS + '2026-01-02,sale-1,200,保留\n';
   const approved = RENTRACKS + '2026-01-02,sale-1,200,承認\n2026-01-03,sale-2,50,承認\n';
   const result = eveEarnTrial([
@@ -107,7 +107,7 @@ test('同じ売上番号は一度だけ。保留から承認になった同じ�
   assert.equal(result.approvedYen, 250);
 });
 
-test('CSV の空欄やハイフンは 0 にせず、未測定として待つ', () => {
+void test('CSV の空欄やハイフンは 0 にせず、未測定として待つ', () => {
   const csv = DAILY + '2026-01-02,,1,-,\n';
   const result = eveEarnTrial([{ combination, run: run('blank', { url: 'https://example.test/blank', csv }) }], NOW);
   assert.equal(result.approved, null);
@@ -115,7 +115,7 @@ test('CSV の空欄やハイフンは 0 にせず、未測定として待つ', (
   assert.equal(result.decision, 'wait');
 });
 
-test('CSV と範囲だけの集計が部分重複する時は合算せず待つ', () => {
+void test('CSV と範囲だけの集計が部分重複する時は合算せず待つ', () => {
   const first = run('aggregate-1', { url: 'https://example.test/aggregate-1', trackOutput: {
     format: 'daily', clicks: 10, occurred: 1, approved: 1, pending: 0, rejected: 0, approvedYen: 100, pendingYen: 0, currency: 'JPY', rows: 1, from: '2026-01-01', to: '2026-01-03',
   } });
@@ -129,7 +129,7 @@ test('CSV と範囲だけの集計が部分重複する時は合算せず待つ'
   assert.match(result.reason, /重なった記録/u);
 });
 
-test('実費の合計が safe integer を越えた時は不明に倒す', () => {
+void test('実費の合計が safe integer を越えた時は不明に倒す', () => {
   const first = run('overflow-1', { url: 'https://example.test/overflow-1', csv: DAILY + '2026-01-02,1,0,0,0\n', costYen: Number.MAX_SAFE_INTEGER });
   const second = run('overflow-2', { url: 'https://example.test/overflow-2', csv: DAILY + '2026-01-03,1,0,0,0\n', costYen: Number.MAX_SAFE_INTEGER });
   const result = eveEarnTrial([{ combination, run: first }, { combination, run: second }], NOW);
