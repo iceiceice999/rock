@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EVE_GIG_DESIGN, EVE_GIG_PROMISE } from '../lib/eve-earn-mandate.ts';
+import { EVE_GIG_DESIGN, EVE_GIG_DESTINATIONS, EVE_GIG_PROMISE } from '../lib/eve-earn-mandate.ts';
 import { eveButtonMandate } from '../lib/eve-earn-mandate-server.ts';
 import { checkPersonalPlanHands } from '../lib/noah-personal-agents.ts';
 import { handMonthsLater } from '../lib/noah-hands.ts';
@@ -101,7 +101,7 @@ void test('同じgig委任状は作り直さず、既存APIのagree/revokeを本
   assert.equal(await mandate.agree(OWNER, AGENT), true);
   assert.equal(f.calls.filter((call) => call.action === 'mandate.agree').length, 1);
   assert.deepEqual(f.calls[0].hands, EVE_GIG_DESIGN.hands);
-  assert.deepEqual(f.calls[0].destinations, ['coconala-requests']);
+  assert.deepEqual(f.calls[0].destinations, EVE_GIG_DESTINATIONS);
   assert.equal(f.calls[0].level, 'none');
   assert.equal(f.calls[0].future, 'ask');
   assert.deepEqual(f.calls[0].workKinds, allKinds);

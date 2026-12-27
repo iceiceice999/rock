@@ -1,4 +1,4 @@
-import { EVE_GIG_DESIGN, type EveButtonMandate } from './eve-earn-mandate.ts';
+import { EVE_GIG_DESIGN, EVE_GIG_DESTINATIONS, type EveButtonMandate } from './eve-earn-mandate.ts';
 import { checkPersonalPlanHands } from './noah-personal-agents.ts';
 import { NOAH_HANDS_LIMITS, NOAH_MANDATE_TEXT_VERSION, handMonthsLater, type HandConnected, type HandName } from './noah-hands.ts';
 import { NOAH_MANDATE_TERMS, mandateWorkKinds } from './noah-hand-terms.ts';
@@ -6,12 +6,12 @@ import type { HandRegistration } from './noah-hands-registration.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent.ts';
 
 const ORIGIN = 'https://avoado.si';
-const DESTINATION = 'coconala-requests';
 const GIG_HANDS: readonly HandName[] = ['earn.sources.read', 'earn.proposal.send'];
 
 type HandsResponse = {
   open?: unknown;
   scope?: { workKinds?: unknown; priceCapYenDefault?: unknown };
+  mandate?: { textVersion?: unknown };
   mandates?: unknown;
   calls?: unknown;
   dove?: { sentToday?: unknown; waiting?: unknown };
@@ -39,23 +39,26 @@ function mandateIsActive(value: unknown, agentId: string, now: number): value is
   return Number.isSafeInteger(value.expiresAt) && (value.expiresAt as number) > now;
 }
 
-function sameGigMandate(value: unknown, agentId: string, now: number): boolean {
+function sameGigMandate(value: unknown, agentId: string, now: number, currentTextVersion?: unknown): boolean {
   if (!mandateIsActive(value, agentId, now)) return false;
   const hands = Array.isArray(value.hands) ? value.hands.filter((item): item is string => typeof item === 'string').sort() : [];
   const destinations = Array.isArray(value.destinations) ? value.destinations.filter((item): item is string => typeof item === 'string').sort() : [];
   const scope = object(value.scope) ? value.scope : null;
-  const workKinds = scope && Array.isArray(scope.workKinds) ? scope.workKinds.filter((item): item is string => typeof item === 'string').sort() : [];
+  const rawWorkKinds = scope?.workKinds ?? value.workKinds;
+  const workKinds = Array.isArray(rawWorkKinds) ? rawWorkKinds.filter((item): item is string => typeof item === 'string').sort() : [];
+  const priceCapYen = scope?.priceCapYen ?? value.priceCapYen;
+  const term = scope?.term ?? value.term;
   const agreedAt = value.agreedAt;
   const expiresAt = value.expiresAt;
-  return sameSet(hands, [...GIG_HANDS].sort()) && sameSet(destinations, [DESTINATION])
+  return sameSet(hands, [...GIG_HANDS].sort()) && sameSet(destinations, [...EVE_GIG_DESTINATIONS].sort())
     && value.level === 'none' && value.future === 'ask'
     && value.sendsPerDay === NOAH_HANDS_LIMITS.sendsPerDayDefault && value.signupsPerMonth === 0
     && value.mode === 'auto' && Array.isArray(value.acks) && value.acks.length === 0
-    && value.textVersion === NOAH_MANDATE_TEXT_VERSION
+    && value.reagree !== true && (value.textVersion ?? currentTextVersion) === NOAH_MANDATE_TEXT_VERSION
     && Number.isSafeInteger(agreedAt) && Number.isSafeInteger(expiresAt)
     && expiresAt === handMonthsLater(agreedAt as number, 1)
-    && !!scope && sameSet(workKinds, GIG_WORK_KINDS) && scope.priceCapYen === NOAH_MANDATE_TERMS.priceCapYenDefault
-    && (scope.term === undefined || scope.term === 1);
+    && sameSet(workKinds, GIG_WORK_KINDS) && priceCapYen === NOAH_MANDATE_TERMS.priceCapYenDefault
+    && (term === undefined || term === 1);
 }
 
 function statusFromView(view: HandsResponse, agentId: string, now: number) {
@@ -63,7 +66,7 @@ function statusFromView(view: HandsResponse, agentId: string, now: number) {
   // A live mandate for the same Agent is not enough: the button may reuse only
   // the exact gig paper (hands, venue, scope/cap, limits, mode, text version,
   // and one-month term).
-  const active = mandates.find((mandate) => sameGigMandate(mandate, agentId, now));
+  const active = mandates.find((mandate) => sameGigMandate(mandate, agentId, now, object(view.mandate) ? view.mandate.textVersion : undefined));
   const dove = object(view.dove) ? view.dove : {};
   let sent = finiteCount(dove.sentToday), waiting = finiteCount(dove.waiting);
   // A mocked or older hand API may not have the Dove counts.  The HTTP view's
@@ -138,8 +141,8 @@ export function eveButtonMandate(overrides: EveButtonMandateServerDeps = {}): Ev
     if (!owner) return ['登録情報の確認'];
     try {
       const registration = overrides.registration ?? defaultRegistration;
-      const result = await registration(owner, 'earn.proposal.send', DESTINATION);
-      return [...new Set(result.missing.filter((item): item is string => typeof item === 'string' && item.length > 0))];
+      const results = await Promise.all(EVE_GIG_DESTINATIONS.map((destination) => registration(owner, 'earn.proposal.send', destination)));
+      return [...new Set(results.flatMap((result) => result.missing.filter((item): item is string => typeof item === 'string' && item.length > 0)))];
     } catch {
       // An unreadable registration store is not permission to proceed.  Do not
       // expose an exception or any profile value to the button.
@@ -179,13 +182,13 @@ export function eveButtonMandate(overrides: EveButtonMandateServerDeps = {}): Ev
   const agreeOnce = async (owner: string, agentId: string): Promise<boolean> => {
     if (!owner || !agentId) return false;
     const before = await read(owner, agentId);
-    if (before && Array.isArray(before.mandates) && before.mandates.some(mandate => sameGigMandate(mandate, agentId, now()))) return true;
+    if (before && Array.isArray(before.mandates) && before.mandates.some(mandate => sameGigMandate(mandate, agentId, now(), object(before.mandate) ? before.mandate.textVersion : undefined))) return true;
     if (!await permitted(owner)) return false;
 
     const latest = await read(owner, agentId);
-    if (latest && Array.isArray(latest.mandates) && latest.mandates.some(mandate => sameGigMandate(mandate, agentId, now()))) return true;
+    if (latest && Array.isArray(latest.mandates) && latest.mandates.some(mandate => sameGigMandate(mandate, agentId, now(), object(latest.mandate) ? latest.mandate.textVersion : undefined))) return true;
     const body: Record<string, unknown> = {
-      action: 'mandate.agree', agentId, hands: [...GIG_HANDS], level: 'none', destinations: [DESTINATION], future: 'ask',
+      action: 'mandate.agree', agentId, hands: [...GIG_HANDS], level: 'none', destinations: [...EVE_GIG_DESTINATIONS], future: 'ask',
       sendsPerDay: NOAH_HANDS_LIMITS.sendsPerDayDefault, signupsPerMonth: 0, months: 1, mode: 'auto', acks: [], textVersion: NOAH_MANDATE_TEXT_VERSION,
     };
     const scope = latest?.scope;

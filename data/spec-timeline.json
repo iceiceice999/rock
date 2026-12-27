@@ -205,6 +205,21 @@
       "date": "2026-12-27",
       "time": null,
       "area": "earn",
+      "title": "稼ぎ方の設計図を毎日回す束 3　稼ぐボタン",
+      "detail": "稼ぐボタンの紙・同意・停止・再開と本人の返事を既存の運転につないだ。委任状を使うのは受注の稼ぎ方を選んだ時だけ。運営の登録席の修正は別コミット。無料クラウド版の未確認部品は準備中。部品のそろった設計図は 58 / 569。PR #484。配備・外部送信・実収益なし。",
+      "source": {
+        "file": "codex/tasks/415-earn-engine-daily-run.md",
+        "key": "| 3 | [#484](https://github.com/iceiceice999/rock/pull/484) |"
+      },
+      "status": "code",
+      "use": "partial",
+      "evidence": "lib/eve-earn-button-flow.ts",
+      "id": "2026-12-27-earn-09277f"
+    },
+    {
+      "date": "2026-12-27",
+      "time": null,
+      "area": "earn",
       "title": "稼ぎ方の設計図を毎日回す束 1",
       "detail": "PR #481 で既存の稼ぐ運転に暗号化した回の台帳と日次の1工程実行を追加。無料クラウドのモデル4部品と見出し画像は、Worker 版の見本合格まで準備中。設定は閉じたまま。配備・送信・収益なし。",
       "source": {

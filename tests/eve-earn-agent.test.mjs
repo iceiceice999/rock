@@ -500,3 +500,43 @@ await test('委任の紙は売り場の全行・委任状の文と版・上限�
   assert.notEqual(paper.sheet.version, (await buttonPromise(false)).sheet.version);
   assert.equal((await buttonPromise(false)).sheet.mandate, null);
 });
+
+await test('実際の手の入口と範囲の表で委任・照合・停止。手の実行や応募はない', async (t) => {
+  const { handsFixture, AGENT } = await import('./fixtures/noah/hands.mjs');
+  const { createNoahHandsApi } = await lib('noah-hands-api');
+  const { createNoahHandTerms } = await lib('noah-hand-terms');
+  const { noahHandRule } = await lib('noah-hands-rule');
+  const { EVE_GIG_DESIGN } = await lib('eve-earn-mandate');
+  const { eveButtonMandate } = await lib('eve-earn-mandate-server');
+  const f = handsFixture(t);
+  for (const name of ['0095_noah_hand_dispatches', '0140_noah_hand_applications']) {
+    f.sql.exec(readFileSync(new URL(`../drizzle/${name}.sql`, import.meta.url), 'utf8'));
+  }
+  const handle = createNoahHandsApi({
+    open: true, authenticate: async () => OWNER, store: f.handsStore, now: f.time, uuid: f.uuid,
+    isOperator: async () => false, destinations: () => [],
+    agents: { get: async (o, id) => o === OWNER && id === AGENT ? { plan: EVE_GIG_DESIGN } : null },
+    rule: (hand, id) => noahHandRule(hand, id, '2026-12-14'), terms: createNoahHandTerms({ db: f.db }),
+  });
+  const params = {
+    hands: async (owner, request) => {
+      assert.equal(owner, OWNER);
+      const res = await handle(request);
+      assert.equal(res.status, 200);
+      return res;
+    },
+    handsOpen: async () => true, doveOpen: async () => true, connected: () => true,
+    registration: async () => ({ attached: true, missing: [] }), now: f.time,
+  };
+  const auth = eveButtonMandate(params);
+  assert.equal(await auth.agree(OWNER, AGENT), true);
+  const first = await auth.status(OWNER, AGENT);
+  assert.equal(first.active, true);
+  assert.ok(first.until > f.time());
+  assert.equal(await eveButtonMandate(params).agree(OWNER, AGENT), true);
+  assert.equal(f.count('noah_mandates'), 1);
+  assert.deepEqual((await f.handsStore.mandates(OWNER))[0].acks, []);
+  assert.equal(await auth.revoke(OWNER, AGENT), true);
+  assert.equal((await auth.status(OWNER, AGENT)).active, false);
+  assert.equal(f.count('noah_hand_calls'), 0);
+});
