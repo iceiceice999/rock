@@ -74,13 +74,25 @@ async function localReply(engine, messages, schema, signal, { list = inventory, 
     return item.alias ?? item.name;
   }
   const model = await handle();
+  const thinks = engine.model === 'qwen3:4b';
+  try { return await say(thinks); }
+  catch (error) {
+    // It thought until the limit and never answered (2026-12-28, real run: 3,800 tokens and still going).
+    // The same model on this device answers once more without thinking. Nothing is sent anywhere else.
+    if (!thinks || !error.cut || signal.aborted) throw error;
+    return say(false);
+  }
+  async function say(think) {
+  // Without thinking this model writes its reasoning into the answer unless the shape is fixed.
+  const quick = thinks && !think && !schema;
+  const shape = quick ? { type:'object', properties:{ 回答:{ type:'string' } }, required:['回答'], additionalProperties:false } : schema;
   const response = await transport('http://127.0.0.1:11434/api/chat', {
     method:'POST', redirect:'error', signal, headers:{ 'content-type':'application/json' },
     // Streaming keeps a slow local answer from hitting fetch's header timeout.
-    body:JSON.stringify({ model, messages, stream:true, ...(schema ? { format:schema } : {}),
-      ...(engine.model === 'qwen3:4b' ? { think:true } : {}),
+    body:JSON.stringify({ model, messages, stream:true, ...(shape ? { format:shape } : {}),
+      ...(thinks ? { think } : {}),
       options:{ temperature:0.2, repeat_penalty:1.15, num_ctx:16384,
-        num_predict:engine.model === 'qwen3:4b' ? 6000 : 3000 } }),
+        num_predict:think ? 6000 : 3000 } }),
   });
   if (!response.ok) throw Error('応答なし');
   let text = '', rest = '', done = null;
@@ -101,7 +113,13 @@ async function localReply(engine, messages, schema, signal, { list = inventory, 
   take(rest + decoder.decode());
   if (done !== 'stop') throw Object.assign(Error('途中で終わりました。'), { cut:done === 'length' });
   await handle();
+  if (quick) {
+    const reply = parseEveJson(text)?.回答;
+    if (typeof reply !== 'string') throw Error('応答なし');
+    return reply;
+  }
   return schema ? parseEveJson(text) : text;
+  }
 }
 
 export function crewChat(engine, { signal: parent, invoke = commandWithin(LIMIT), timeouts = CREW_HANDOFF_TIMEOUTS, onSwitch,

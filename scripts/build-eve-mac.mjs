@@ -15,6 +15,8 @@ export async function bundleEve() {
     ...opts,
     entryPoints: ['scripts/eve-mac-ui.tsx'],
     jsx: 'automatic',
+    // The other languages load on demand on the Web. Eve for Mac is Japanese only.
+    external: ['@/lib/generated/*'],
     outfile: 'eve.js',
     format: 'iife',
     define: { 'process.env.NODE_ENV': '"production"' },
