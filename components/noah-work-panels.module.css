@@ -247,3 +247,9 @@
 .previous .character, .book[data-compact] .character { width: min(100%, 130px); }
 
 @media (min-width: 720px) { .episode { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* コマの中の字は、いつも白い紙の上の墨の色。置いた画面の「補足の字」の色（一覧の p など）が当たると、紙の上で消える。 */
+.book :is(.bubble, .sign, .sfx, .progress) { color: var(--comic-ink); }
+/* コマの外（画面の地の上）の字は、画面の字の色。 */
+.book :is(.save label, .save output, .more, .story > p) { color: var(--noah-theme-text, var(--comic-ink)); }
+.book .save :is(button, input):focus-visible { outline-color: var(--noah-theme-link, var(--comic-ink)); }

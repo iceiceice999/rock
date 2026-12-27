@@ -138,6 +138,7 @@ const unavailablePage = (status) => {
 *{box-sizing:border-box}
 body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:24px;background:#080808;color:#f4f4f5;font:16px/1.7 -apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif}
 main{width:min(100%,440px);text-align:center}
+a.mark{display:inline-block;line-height:0}
 img{width:56px;height:56px}
 p.code{margin:20px 0 4px;font-size:13px;letter-spacing:.12em;color:#a1a1aa}
 h1{margin:0 0 12px;font-size:24px;line-height:1.4;text-wrap:balance;word-break:auto-phrase}
@@ -152,7 +153,7 @@ a.home{width:100%;border:0;background:#a8480d;color:#fff}
 </head>
 <body>
 <main>
-<a href="/noah" aria-label="Noah"><img src="/brand/noah-icon-v2.png" alt="" width="56" height="56"></a>
+<a class="mark" href="/noah" aria-label="Noah"><img src="/brand/noah-icon-v2.png" alt="" width="56" height="56"></a>
 <p class="code">${status}</p>
 <h1>${title}</h1>
 <p>${lead}</p>

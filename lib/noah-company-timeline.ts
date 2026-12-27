@@ -55,7 +55,7 @@ export function myCompanies(asks: NoahAskItem[], cards: {id:string; feedbackId?:
     const company = (['agent', 'form'].includes(ask.mode) ? 'connection' : ask.mode) + ':' + identity;
     const returned = ask.state === 'succeeded' && !ask.delivery;
     const waiting = ['queued', 'running'].includes(ask.state) && !ask.stopRequested && !ask.delivery;
-    const label = ask.state === 'your_turn' ? '確認待ち' : ask.state === 'limit' ? '上限に到達' : noahWorkState(ask);
+    const label = noahWorkState(ask);
     rows.push({
       key: 'work:' + (ask.workId || ask.id), company, at: ask.updatedAt,
       name: names.get(identity) || ask.host || identity, stage: returned ? 'returned' : waiting ? 'pending' : 'attention',

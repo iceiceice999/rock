@@ -126,3 +126,10 @@ void test('closed league and market pages can explain availability without sitem
   }
   assert.equal(mainPageStatus('/os/eve'), 410);
 });
+
+void test('the unavailable page keeps its Noah mark at the full 56px press area', async () => {
+  const app = withMiniSite({ fetch() { assert.fail('unknown page reached native worker'); } }, () => assert.fail('unknown page reached Mini'));
+  const html = await (await app.fetch(new Request('https://avoado.si/noah/benefits/unknown'))).text();
+  assert.match(html, /a\.mark\{display:inline-block;line-height:0\}/u);
+  assert.match(html, /<a class="mark" href="\/noah" aria-label="Noah"><img [^>]*width="56" height="56">/u);
+});
