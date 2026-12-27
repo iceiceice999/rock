@@ -398,7 +398,7 @@ void test('creation assistant is chat-local, preserves user input and only reque
   const { ui, page, storage } = setup({buildHome: true});
   await page.flush();
   await page.change(page.find('textarea')[0], '会議を整理');
-  await page.click('Agentモード');
+  await page.press(page.find('button').find(button => button.props['aria-label'] === '聞いてから作る'));
   await page.click('質問から始める');
   assert.ok(ui.calls.every(call => call.method === 'GET'));
   assert.match(page.find('textarea')[0].props.value, /^会議を整理\n.*一問ずつ/);
@@ -416,7 +416,7 @@ void test('creation assistant is chat-local, preserves user input and only reque
   await page.submit(page.find('form')[0]); await page.flush();
   assert.match(ui.calls.at(-1).body.messages[1].content, /議事録/);
   assert.match(ui.calls.at(-1).body.messages[2].content, /具体的な入力例と期待する出力例.*正常.*入力不足.*矛盾/);
-  await page.click('Agentモード');
+  await page.press(page.find('button').find(button => button.props['aria-label'] === 'すぐ作る'));
   await page.change(page.find('textarea')[0], '普通の相談');
   await page.submit(page.find('form')[0]); await page.flush();
   assert.equal(ui.calls.at(-1).body.assist, undefined);
@@ -439,7 +439,7 @@ void test('Agent mode keeps device-only goals and designs out of chat, including
   } });
   await page.flush();
   assert.equal(page.find('button', 'Huihuiで設計する').length, 0);
-  await page.click('Agentモード');
+  await page.press(page.find('button').find(button => button.props['aria-label'] === '聞いてから作る'));
   const field = id => page.find('textarea').find(n => n.props.id === id);
   await page.change(field('eve-question'), '普通の相談');
   await page.change(field('eve-local-goal'), goal);
@@ -463,13 +463,13 @@ void test('the work planner starts in Agent mode without sending and respects a 
   const starter = 'work-planner';
   const { ui, page, storage } = setup({ starter, buildHome: true });
   await page.flush();
-  assert.equal(page.find('button', 'Agentモード')[0].props['aria-pressed'], true);
+  assert.equal(page.find('button').find(button => button.props['aria-label'] === '聞いてから作る').props['aria-pressed'], true);
   assert.ok(page.find('textarea')[0].props.value?.trim());
-  await page.click('Agentモード');
+  await page.press(page.find('button').find(button => button.props['aria-label'] === 'すぐ作る'));
   assert.ok(ui.calls.every(c => c.method === 'GET'));
   const resumed = setup({ starter, buildHome: true, saved: [...storage.values()] });
   await resumed.page.flush();
-  assert.equal(resumed.page.find('button', 'Agentモード')[0].props['aria-pressed'], false);
+  assert.equal(resumed.page.find('button').find(button => button.props['aria-label'] === '聞いてから作る').props['aria-pressed'], false);
   assert.ok(resumed.ui.calls.every(c => c.method === 'GET'));
 });
 

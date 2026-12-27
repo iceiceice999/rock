@@ -1,0 +1,78 @@
+.choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: min(100%, 352px);
+}
+
+.choices > button[type='button'] {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 64px;
+  padding: 8px 4px;
+  border: 1px solid var(--noah-theme-line);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--noah-theme-muted);
+  cursor: pointer;
+}
+
+.choices > button[aria-pressed='true'] {
+  background: var(--noah-theme-raised);
+  border-color: currentColor;
+  color: var(--noah-theme-link);
+}
+
+.choices > button:focus-visible {
+  outline: 2px solid var(--noah-theme-link);
+  outline-offset: 3px;
+}
+
+.picture {
+  display: block;
+  width: 100%;
+  max-width: 160px;
+  height: 32px;
+}
+
+.label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.mark {
+  position: absolute;
+  top: 0;
+  left: 12px;
+  width: 24px;
+  height: 24px;
+  transform: translateY(-50%);
+  color: var(--noah-theme-link);
+  pointer-events: none;
+}
+
+.markBubble {
+  fill: var(--noah-theme-raised);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .picture[data-animate] .step {
+    animation: reveal-step 180ms ease-out both;
+  }
+
+  .picture[data-animate] .step:nth-child(2) { animation-delay: 170ms; }
+  .picture[data-animate] .step:nth-child(3) { animation-delay: 340ms; }
+  .picture[data-animate] .step:nth-child(4) { animation-delay: 510ms; }
+
+  @keyframes reveal-step {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+}
