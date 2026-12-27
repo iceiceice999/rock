@@ -1,13 +1,13 @@
-.choices { margin-block: .75rem; padding: 0 1rem .25rem; border: 1px solid var(--noah-theme-line,#d6ddd7); border-radius: .85rem; background: var(--noah-theme-bg,#fff); color: var(--noah-theme-text,#182f2c); font-size: 1rem; line-height: 1.55; overflow-wrap:anywhere; min-width:0; }
-.choices summary { cursor:pointer; font-weight:650; padding:.75rem 0; min-height:44px; }
-.choices summary span { font-weight:500; font-size:.875rem; margin-inline-start: .6rem; }
-.choices p, .lead q { display:block; color:var(--noah-theme-muted,#555e5a); font-size:.875rem; margin:.2rem 0 .6rem; }
-.task,.lead { display:flex; align-items:center; gap:.6rem; padding-block:.5rem; border-block-start:1px solid var(--noah-theme-line,#d6ddd7); }
+.choices { margin-block: .75rem; padding: 0 1rem .25rem; border: 1px solid var(--noah-theme-line,#d6ddd7); border-radius: .75rem; background: var(--noah-theme-panel,#fff); color: var(--noah-theme-text,#182f2c); font-size: 1.0625rem; line-height: 1.55; overflow-wrap:anywhere; min-width:0; }
+.choices summary { cursor:pointer; font-weight:600; padding:.75rem 0; min-height:44px; }
+.choices summary span { font-weight:500; font-size:.9375rem; margin-inline-start: .75rem; }
+.choices p, .lead q { display:block; color:var(--noah-theme-muted,#555e5a); font-size:.9375rem; margin:.25rem 0 .75rem; }
+.task,.lead { display:flex; align-items:center; gap:.75rem; padding-block:.5rem; border-block-start:1px solid var(--noah-theme-line,#d6ddd7); }
 .task { justify-content:space-between; flex-wrap:wrap; }
 .task span { flex:1 1 42%; }
 .lead { align-items:flex-start; cursor:pointer; }
-.lead input { margin-top: .2rem; min-width: 1.15rem; height:1.15rem; accent-color:#12624c; }
-.choices button,.task select { font:inherit; color:inherit; background:transparent; min-height:44px; padding:.45rem .75rem; max-width:100%; border-radius:.6rem; border:1px solid var(--noah-theme-line,#d6ddd7); cursor:pointer; }
-.choices button { margin-block:.4rem; }
-.choices .apply { background:#184d3e; color:white; display:block; width:100%; margin-block:.65rem; }
+.lead input { margin-top: .25rem; min-width: 1.15rem; height:1.15rem; accent-color:#12624c; }
+.choices button,.task select { font:inherit; color:inherit; background:transparent; min-height:44px; padding:.5rem .75rem; max-width:100%; border-radius:.5rem; border:1px solid var(--noah-theme-line,#d6ddd7); cursor:pointer; }
+.choices button { margin-block:.5rem; }
+.choices .apply { background:#184d3e; color:white; display:block; width:100%; margin-block:.75rem; }
 .choices button:disabled { opacity:.55; cursor:default; }

@@ -1,5 +1,5 @@
 .guide {
-  margin: 10px 0 24px;
+  margin: 12px 0 24px;
 }
 
 .cards {
@@ -10,8 +10,8 @@
 .card {
   min-width: 0;
   margin: 0;
-  padding: clamp(16px, 2.2vw, 25px);
-  border-radius: 18px;
+  padding: clamp(16px, 2.2vw, 24px);
+  border-radius: 20px;
   background: #e6efea;
   color: #102f2d;
 }
@@ -22,35 +22,35 @@
 }
 
 .card h3 {
-  margin: 0 0 6px;
+  margin: 0 0 8px;
   font-size: clamp(17px, 2vw, 22px);
   line-height: 1.35;
 }
 
 .card p {
   margin: 0;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.55;
 }
 
 .transition {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  gap: 10px;
+  gap: 12px;
   align-items: start;
   margin-top: 16px;
 }
 
 .transition > span {
   align-self: start;
-  margin-top: clamp(16px, 5vw, 35px);
-  font-size: 19px;
+  margin-top: clamp(16px, 5vw, 32px);
+  font-size: 17px;
 }
 
 .transition > div > span,
 .camera p {
   display: block;
-  margin-top: 6px;
+  margin-top: 8px;
   font-size: 13px;
   font-weight: 600;
 }
@@ -60,7 +60,7 @@
   position: relative;
   aspect-ratio: 16 / 9;
   overflow: hidden;
-  border-radius: 7px;
+  border-radius: 8px;
 }
 
 .water {
@@ -93,9 +93,9 @@
 .frames {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 5px;
-  padding: 6px;
-  border-radius: 10px;
+  gap: 4px;
+  padding: 8px;
+  border-radius: 12px;
   background: #4c3429;
 }
 
@@ -129,20 +129,20 @@
   display: flex;
   align-items: stretch;
   gap: 8px;
-  margin: 14px 0 0;
+  margin: 16px 0 0;
 }
 
 .flow div {
   flex: 1 1 0;
   min-width: 0;
-  padding: 9px 11px;
+  padding: 8px 12px;
   border: 1px solid currentColor;
-  border-radius: 9px;
+  border-radius: 8px;
   overflow-wrap: anywhere;
 }
 
 .flow div + div {
-  margin-inline-start: 17px;
+  margin-inline-start: 16px;
   position: relative;
 }
 
@@ -155,19 +155,19 @@
 }
 
 .flow dt {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
 }
 
 .flow dd {
   margin: 4px 0 0;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.45;
 }
 
 .diagram {
   max-width: 580px;
-  margin: 10px 0;
+  margin: 12px 0;
 }
 
 .icon {
@@ -200,7 +200,7 @@
 
 .agent > strong {
   min-width: 0;
-  font-size: 14px;
+  font-size: 15px;
 }
 
 .purpose {

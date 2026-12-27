@@ -127,6 +127,17 @@ export const TEIKIBIN_TABLES = [...TEIKIBIN_LEDGER_TABLES, 'noah_teikibin_plan_c
  * 戻ってきた振込の記録と、合計の上限の確かめは、表がある時だけ動く。
  */
 export const TEIKIBIN_SENT_TABLES = ['noah_teikibin_sent_marks', 'noah_teikibin_sent_returns'] as const;
+/**
+ * 銀行で送る前に置く「送る予定」と、その終わりの表（drizzle/0145_noah_teikibin_send_claims.sql）。上の 2 つと同じく、利用者に開ける条件には入れない。
+ * 予定は、「送った」の印の表と 4 つそろった時だけ使う。無い間は、今ある口の返事を 1 文字も変えない。
+ */
+export const TEIKIBIN_CLAIM_TABLES = ['noah_teikibin_send_claims', 'noah_teikibin_send_claim_ends'] as const;
+/** 受け取り残高への取り込みが、銀行で送る予定の人に当たった。取り込みは、この人を飛ばして続ける。 */
+export class TeikibinClaimed extends NoahAgentError {
+  constructor() { super('銀行で送る予定の人です。受け取り残高へは入れません。', 409); }
+}
+/** 1 回に置ける「送る予定」の人数。 */
+export const TEIKIBIN_CLAIMS_PER_RUN = 100;
 
 export function parseNoahTeikibinFlags(env: Record<string, string | undefined>): NoahTeikibinFlags {
   const warnings: string[] = [];

@@ -73,6 +73,10 @@
 
 ### Mac が無い時の道の進み具合（2026-12-27）
 
+**スマホなし優先**　[手順の操作と検収例](../../systems/rock-star-os/targets/avocado-mini/noah-lite/README.md#lessons)。H で、押した動作、実際に計った時間、U に教えた合図を組み合わせる。G と同じ保存枠に入れて声・傾きから開ける。周囲の変化は M の計測中だけ提案。保存と実行には本体の確認が必要。補助の iPhone アプリは、端末内で認識した日本語か手入力の文だけを Bluetooth LE で送る。自由発話を本体で文字にする機能、任意のコードの実行、Noah への登録を含まない。
+
+検査は `node --experimental-strip-types --test tests/noah-cardputer.test.mjs tests/mii-hardware-acceptance.test.mjs`、noah-lite で `pio run -e esp32s3 -e owner`、lesson-ios で `sh Tests/check.sh`。実機との境界は PR に記録する。
+
 **本体だけの作成**　[本体の Eve](../../systems/rock-star-os/targets/avocado-mini/noah-lite/README.md#pocket-agent) で、キーで条件や動作を決める自分用 Agent を作成・保存・編集・削除・実行できる。G、または Mac OFF の時に Enter 5 秒。模擬試験で保存前の確認、再起動、4 種類の処理を確認。実機では本人が G で「＋ 新しく作る」まで確認。実機での保存と再起動後の呼び出しは未確認。
 
 **本体での声の作成**　[U の操作](../../systems/rock-star-os/targets/avocado-mini/noah-lite/README.md#voice-agent)。本人の短い声に、通知か既存の本体の係を結び付ける。合図の特徴は確認後に本体にだけ保存する。聞き分けた後にも実行前の確認がある。

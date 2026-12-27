@@ -133,7 +133,7 @@ export default function NoahSupportLine({ agentRef }: { agentRef: string }) {
     : summary.reason === 'no_creator' ? 'この Agent は、作った人がいないため、応援できません'
     : !signedIn ? 'サインインすると、応援できます' : null;
 
-  return <section data-eye-lock="money" className={styles.box} aria-label={t('応援する')} data-noah-support>
+  return <section data-eye-lock="money" className={`${styles.box} ${styles.apart}`} aria-label={t('応援する')} data-noah-support>
     <div className={styles.row}>
       <p className={styles.figure}>{t('応援 {total}・{people} 人', { total: yen(summary.totalMinor), people: new Intl.NumberFormat(locale).format(summary.people) })}</p>
       {summary.canSupport && <button type="button" className={styles.primary} aria-expanded={open} onClick={() => { setOpen((v) => !v); setMessage(''); }}>

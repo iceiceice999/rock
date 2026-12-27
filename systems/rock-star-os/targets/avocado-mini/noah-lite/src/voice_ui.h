@@ -233,7 +233,7 @@ static void commit(bool remove) {
     if(remove) { choice=0; menu(); }
     else show(SAVED_OK);
 }
-static void detect() {
+static void detect(int *compose=nullptr) {
     if(!word.trim() || word.start+word.length>=word.count-1) { alert("短い声でもう一度"); return; }
     if(screen==TEACH) {
         for(unsigned i=0;i<book.used;i++)
@@ -244,6 +244,7 @@ static void detect() {
     } else {
         int id=book.match(word);
         clearSpeech();
+        if(compose) { *compose=id; return; }
         if(id<0 || (cueSelected() && int(choice-2)!=id)) { alert("一致しません"); return; }
         choice=unsigned(id)+2;
         show(MATCHED);
@@ -272,7 +273,7 @@ static void record(Screen next) {
     }
     show(next);
 }
-static void capture(bool enter,bool del) {
+static void capture(bool enter,bool del,int *compose=nullptr) {
     bool online=screen==SPEAK;
     if(del || millis()-since>(online?11000u:5500u)) {
         panel::mic.end();
@@ -293,7 +294,7 @@ static void capture(bool enter,bool del) {
     slot^=1;
     if(!last && !stopped) return;
     panel::mic.end();
-    if(!online) { detect(); return; }
+    if(!online) { detect(compose); return; }
     clearSpeech();
     if(!stopped) { alert("短く話して下さい"); return; }
     if(blocks<10) { alert("もう少し長く"); return; }

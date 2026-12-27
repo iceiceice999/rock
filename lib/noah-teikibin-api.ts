@@ -16,6 +16,7 @@ import { boundedNoahBody } from './noah-agent-api.ts';
 import { createNoahPortDay } from './noah-port-day.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 import {
+  TEIKIBIN_CLAIMS_PER_RUN,
   TEIKIBIN_CONTRIBUTION_KINDS,
   TEIKIBIN_ENTRY_KINDS,
   TEIKIBIN_FORMS,
@@ -131,7 +132,7 @@ export function createNoahTeikibinApi(deps: TeikibinApiDependencies) {
         const gated = deps.flags.open || (await portDay.state()) === 'ready';
         const closed = gated ? await portDay.closedReason(now(), '振込の表は、寄港日に出します。') : null;
         if (closed) throw new NoahAgentError(closed.message, closed.status);
-        return new Response(await store.exportCsv(month), {
+        return new Response(await store.exportCsv(month, { owner: owner as string, open: deps.flags.open }), {
           status: 200,
           headers: { ...HEADERS, 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="noah-teikibin-${month}.csv"` },
         });
@@ -143,7 +144,7 @@ export function createNoahTeikibinApi(deps: TeikibinApiDependencies) {
         const after = query.get('after') ?? '';
         const closed = await portDay.closedReason(now(), '送る人の表は、寄港日に出します。');
         return json({
-          ...(await store.sendTable(month, after === '' ? '' : teikibinCode(after), closed === null)),
+          ...(await store.sendTable(month, after === '' ? '' : teikibinCode(after), closed === null, { owner: owner as string, open: deps.flags.open })),
           portDay: closed ? { open: false, message: closed.message } : { open: true, message: '' },
           ownerScope,
         });
@@ -310,6 +311,29 @@ export function createNoahTeikibinApi(deps: TeikibinApiDependencies) {
           throw error;
         }
         return json({ line: await store.markPaid(owner, month, code, payoutRef, deps.flags.open) });
+      }
+      case 'claim': {
+        // 銀行で送る前に置く「送る予定」。お金を送る前の段なので、送る人の表と同じく、寄港日の中だけ（R-noah-port-day-03）。
+        exactly(input, ['month'], ['codes']);
+        const month = teikibinMonth(input.month, now());
+        let codes: string[] | null = null;
+        if (input.codes !== undefined) {
+          if (!Array.isArray(input.codes) || !input.codes.length || input.codes.length > TEIKIBIN_CLAIMS_PER_RUN) {
+            throw new NoahAgentError(`受け取り番号は、1 回に 1〜${TEIKIBIN_CLAIMS_PER_RUN} 人までです。`);
+          }
+          codes = [...new Set(input.codes.map((code) => teikibinCode(code)))];
+        }
+        const closed = await portDay.closedReason(now(), '送る予定は、寄港日に置きます。');
+        if (closed) throw new NoahAgentError(closed.message, closed.status);
+        const result = await store.claim(owner, month, codes);
+        const said = result.claimed.length ? `${result.claimed.length} 人を、あなたの送る予定にしました。` : '新しく送る予定にした人は、いません。';
+        return json({ ...result, message: [said, ...result.refused.map((row) => `${row.code}: ${row.reason}`)].join(' ') });
+      }
+      case 'unclaim': {
+        // 送らなかった人の予定を終わらせる。お金は動かないので、寄港日の外でも書ける。
+        exactly(input, ['month', 'code']);
+        const result = await store.unclaim(owner, teikibinMonth(input.month, now()), teikibinCode(input.code));
+        return json({ ...result, message: result.ended ? '送る予定を終わらせました。' : result.line.payoutState === 'paid' ? 'この人は、もう振込済みです。予定は変えていません。' : 'この人に、あなたの送る予定は、もうありません。' });
       }
       case 'returned':
         // 戻ってきた振込を「送れていない」に戻す。payoutRef は、送った時の振込の番号（今の印の番号と同じ時だけ戻す）。

@@ -45,7 +45,6 @@ export default function CowAgentMacGuide() {
         __html: JSON.stringify(video).replace(/</g, '\\u003c'),
       }} />
       <header>
-        <p className={styles.eyebrow}>NOAH / COWAGENT</p>
         <h1><NoahText text={title} /></h1>
         <p><NoahText text="まず配布元と利用条件を確かめます。Macを実行先にする場合は、現在のNoah Runnerの手順で接続します。" /></p>
       </header>

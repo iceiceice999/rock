@@ -92,7 +92,7 @@ export default function NoahRevenuePack(){
       {!state?<p>初回は本人用の接続リンクをこのブラウザで開いてください。パスワードやカード情報の入力は不要です。</p>:<>
         <form onSubmit={submit}><label htmlFor="revenue-brief">作りたいもの</label><textarea id="revenue-brief" value={brief} onChange={e=>setBrief(e.target.value)} maxLength={3000} rows={6} disabled={!!locked} required placeholder="対象のお客様、作りたい原稿、確認済みの商品情報など"/>
           <button type="button" disabled={!!locked} onClick={()=>{void api<{brief:string}>('example').then(d=>setBrief(d.brief)).catch(e=>setMessage(e.message));}}>架空店舗のサンプルを入れる</button>
-          <label style={{display:'flex',alignItems:'flex-start',gap:10,fontWeight:400}}><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)} disabled={!!locked} required style={{width:20,height:20,flexShrink:0}}/>依頼と前段の下書きを匿名無料クラウドへ送り、本人用クラウドに保存します。秘密や顧客の個人情報は含めません。</label>
+          <label style={{display:'flex',alignItems:'flex-start',gap:12,fontWeight:400}}><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)} disabled={!!locked} required style={{width:20,height:20,flexShrink:0}}/>依頼と前段の下書きを匿名無料クラウドへ送り、本人用クラウドに保存します。秘密や顧客の個人情報は含めません。</label>
           <button className={styles.primary} disabled={busy||state.active||!consent} type="submit">{pending?'同じ依頼の受付を確認':'3担当を実行する'}</button>
         </form>
         <div className={styles.files} style={{marginTop:16}}><button disabled={busy||!state.active} onClick={()=>{void api('stop',{}).then(async()=>{setMessage('次の処理を停止しました。送信済みの処理は取り消されません。');await refresh();}).catch(e=>setMessage(e.message));}}>次の処理を停止</button><button onClick={()=>{void refresh();}}><NoahText text={"状態を更新"} /></button></div>

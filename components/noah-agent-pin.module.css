@@ -24,13 +24,13 @@ button.face[aria-pressed='true'] > span:first-child { box-shadow: inset 0 0 0 3p
 /* ピンの動画（spec-115 の 10 章）は縦 3:4。 */
 .face > span:first-child:has(> [data-noah-pin-video]) { aspect-ratio: 3 / 4; padding: 0; }
 .face[data-noah-wide-cover] > span:first-child { aspect-ratio: 16 / 9; max-height: none; padding: 0; }
-.wideCoverName { display: block; margin: 8px 3px 0; font-size: 16px; line-height: 1.3; font-weight: 750; overflow-wrap: anywhere; }
+.wideCoverName { display: block; margin: 8px 4px 0; font-size: 17px; line-height: 1.3; font-weight: 700; overflow-wrap: anywhere; }
 :is(a,button).face:hover > span:first-child { filter: brightness(.96); }
 .face:focus-visible { outline: 2px solid var(--noah-action, #a14206); outline-offset: 3px; }
-.name,.summary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; margin-inline: 3px; }
-.name { margin-top: 7px; font-size: 16px; font-weight: 700; line-height: 1.35; }
-.summary { margin-top: 3px; font-size: 13px; line-height: 1.45; color: var(--noah-pin-summary, #606067); }
-.meta { margin: 4px 3px 0; overflow-wrap: anywhere; color: var(--noah-pin-meta, #62626a); font-size: 13px; line-height: 1.4; }
+.name,.summary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; margin-inline: 4px; }
+.name { margin-top: 8px; font-size: 17px; font-weight: 700; line-height: 1.35; }
+.summary { margin-top: 4px; font-size: 13px; line-height: 1.45; color: var(--noah-pin-summary, #606067); }
+.meta { margin: 4px 4px 0; overflow-wrap: anywhere; color: var(--noah-pin-meta, #62626a); font-size: 13px; line-height: 1.4; }
 .actions { min-width: 0; overflow-wrap: anywhere; }
 @media(max-width:560px) { .grid { --column-gap: 8px; } }
 [data-search-results] .grid { --column-gap: 16px; --column-min: 200px; }
@@ -50,8 +50,8 @@ button.face[aria-pressed='true'] > span:first-child { box-shadow: inset 0 0 0 3p
  * 2026-11-28: 説明付きのカードでも、「…」と保存が絵の上に出たままで、絵の中の題（例: Enzo's の「Enz」）を隠していた。全部のカードで同じ決まりにした。
  */
 .card[data-menu] .actions > :is(button, details) { transition: opacity .15s ease; }
-.card[data-menu] .actions > details > div { position: absolute; z-index: 3; top: 40px; inset-inline-start: 0; display: grid; min-width: 148px; padding: 6px; border: 1px solid var(--noah-theme-line, #ececef); border-radius: 12px; background: var(--noah-theme-panel, #fff); box-shadow: 0 8px 24px #19141f1f; }
-.card[data-menu] .actions > details > div > button { min-height: 44px; padding: 10px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--noah-theme-text, #202024); font-size: 14px; text-align: start; white-space: nowrap; cursor: pointer; }
+.card[data-menu] .actions > details > div { position: absolute; z-index: 3; top: 40px; inset-inline-start: 0; display: grid; min-width: 148px; padding: 8px; border: 1px solid var(--noah-theme-line, #ececef); border-radius: 12px; background: var(--noah-theme-panel, #fff); box-shadow: 0 8px 24px #19141f1f; }
+.card[data-menu] .actions > details > div > button { min-height: 44px; padding: 12px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--noah-theme-text, #202024); font-size: 15px; text-align: start; white-space: nowrap; cursor: pointer; }
 .card[data-menu] .actions > details > div > button:hover { background: var(--noah-theme-panel, #f7f7f8); }
 @media (hover:hover) {
   .card[data-menu] .actions > :is(button, details) { opacity: 0; pointer-events: none; }
@@ -65,7 +65,7 @@ button.face[aria-pressed='true'] > span:first-child { box-shadow: inset 0 0 0 3p
   /* 説明付きのカードの下の行（提供元 · 状態）は、字だけで押す所が無いので、右下の「…」の点（カードの右端から 5〜23px）が字に重ならない分だけ空ける。
      「スマホで今すぐ」の「ぐ」だけが次の行に落ちないよう、語の途中では折り返さない（はみ出す時だけ、どこでも折る）。 */
   .card[data-menu]:not([data-plain]) .meta { padding-inline-end: 24px; word-break: keep-all; }
-  .card[data-menu]:not([data-plain]) .actions { padding-inline-end: 36px; }
+  .card[data-menu]:not([data-plain]) .actions { padding-inline-end: 40px; }
   .card[data-menu] .actions > button { display: none; }
   .card[data-menu] .actions > details { top: auto; bottom: 4px; inset-inline-start: auto; inset-inline-end: -8px; }
   .card[data-menu] .actions > details > summary { width: 44px; height: 44px; background: transparent; color: var(--noah-theme-text, #4a4a52); }
@@ -77,13 +77,13 @@ button.face[aria-pressed='true'] > span:first-child { box-shadow: inset 0 0 0 3p
 .videoPanel { position:relative; isolation:isolate; padding:0; }
 .videoTitle { position:absolute; z-index:1; inset:auto 16px 20px; display:grid; gap:8px; color:#fff; mix-blend-mode:difference; pointer-events:none; }
 .videoTitle strong,.videoTitle>span { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere; }
-.videoTitle strong { font-size:clamp(20px,2.4vw,32px); line-height:1.15; font-weight:750; letter-spacing:-.035em; }
+.videoTitle strong { font-size:clamp(22px,2.4vw,34px); line-height:1.15; font-weight:700; letter-spacing:-.035em; }
 .videoTitle>span { font-size:13px; line-height:1.4; }
-@media(max-width:560px) { .videoTitle { inset:auto 12px 14px; gap:6px; } .videoTitle strong { font-size:20px; } .videoTitle>span { font-size:13px; } }
+@media(max-width:560px) { .videoTitle { inset:auto 12px 14px; gap:8px; } .videoTitle strong { font-size:22px; } .videoTitle>span { font-size:13px; } }
 /* 横長の動画の表紙に重ねる日本語の短い題（仕様書 251 の 1.4）。色・太さ・字の詰め・重ね方は、上の名前の重ね方と同じ。
-   字の大きさと余白は、小さい画面の名前の重ね方（20px）にそろえる。横長の表紙は低いので、PC の大きさ（最大 32px）では絵を隠すため。 */
+   字の大きさと余白は、小さい画面の名前の重ね方（22px）にそろえる。横長の表紙は低いので、PC の大きさ（最大 32px）では絵を隠すため。 */
 .videoTitle[data-title-ja] { inset:auto 12px 14px; }
-.videoTitle[data-title-ja] strong { font-size:20px; }
+.videoTitle[data-title-ja] strong { font-size:22px; }
 @media(forced-colors:active) { .videoTitle { mix-blend-mode:normal; color:CanvasText; background:Canvas; } }
 
 @media (max-width: 600px) {
@@ -96,11 +96,11 @@ button.face[aria-pressed='true'] > span:first-child { box-shadow: inset 0 0 0 3p
     display: flex;
     align-items: center;
     gap: 4px;
-    padding: 6px 9px;
+    padding: 8px 8px;
     border-radius: 999px;
     background: var(--os-accent, #a14206);
     color: var(--os-accent-ink, #fff);
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 700;
     pointer-events: none;
   }
@@ -131,7 +131,7 @@ button.face[aria-pressed='true'] > span:first-child { box-shadow: inset 0 0 0 3p
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .grid[data-mobile-home-grid] .card { display: flex; flex-direction: column; padding-bottom: 2px; }
-  .grid[data-mobile-home-grid] .face > span:first-child { border-radius: 18px; padding: 0; }
+  .grid[data-mobile-home-grid] .face > span:first-child { border-radius: 20px; padding: 0; }
   .grid[data-mobile-home-grid] .face[data-shape='0'] > span:first-child { aspect-ratio: 2 / 3; }
   .grid[data-mobile-home-grid] .face[data-shape='1'] > span:first-child { aspect-ratio: 4 / 5; }
   .grid[data-mobile-home-grid] .face[data-shape='2'] > span:first-child { aspect-ratio: 9 / 16; }
@@ -148,27 +148,27 @@ button.face[aria-pressed='true'] > span:first-child { box-shadow: inset 0 0 0 3p
     display: block;
     min-height: 44px;
     margin: 0;
-    padding: 0 7px;
+    padding: 0 8px;
     overflow: hidden;
     font-size: 13px;
-    font-weight: 550;
+    font-weight: 600;
     line-height: 44px;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .grid[data-mobile-home-grid] .card:has(.actions > details) :is(.name, .wideCoverName, .mobileVideoName) {
-    padding-inline-end: 46px;
+    padding-inline-end: 48px;
   }
   .grid[data-mobile-home-grid] :is(.summary, .videoTitle) { display: none; }
   .grid[data-mobile-home-grid] .videoTitle[data-title-ja] { display: grid; }
-  .grid[data-mobile-home-grid] .meta { order: 1; margin: -3px 7px 4px; font-size: 11px; padding-inline-end: 0; }
+  .grid[data-mobile-home-grid] .meta { order: 1; margin: -4px 8px 4px; font-size: 11px; padding-inline-end: 0; }
   .grid[data-mobile-home-grid] .actions { padding-inline-end: 0; }
   .grid[data-mobile-home-grid] .card[data-menu] .actions > button { display: none; }
   .grid[data-mobile-home-grid] .card[data-menu] .actions > details {
     display: block;
     position: relative;
     width: 44px;
-    margin: -44px 0 0 auto;
+    margin: -48px 0 0 auto;
     inset: auto;
     opacity: 1;
     pointer-events: auto;

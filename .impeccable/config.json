@@ -1,0 +1,66 @@
+{
+  "telemetry": false,
+  "detector": {
+    "ignoreRules": [
+      "design-system-color"
+    ],
+    "ignoreFiles": [
+      "components/amc-*",
+      "components/spider-*",
+      "components/campus-*",
+      "components/csv-*",
+      "components/fashion-*",
+      "components/material-*",
+      "components/connection-*",
+      "components/conversation-*",
+      "components/home-screen.*",
+      "components/ui/**",
+      "components/noah-work-panels.*",
+      "components/noah-theater.*",
+      "components/noah-identity-fill.*",
+      "components/sky-community-directory.*",
+      "components/sky-discovery-dialog.*",
+      "components/sky-discovery-feed.*",
+      "components/sky-fitness-plugin.*",
+      "components/sky-information-market.*",
+      "components/sky-linux-local-lab.*",
+      "components/sky-optional-features.*",
+      "components/sky-social-timeline.*",
+      "components/sky-workspace.*",
+      "components/sky-x-account.*",
+      "components/work-composition-workspace.*",
+      "components/product-domain-navigation.*",
+      "components/rockstar-addons.*"
+    ],
+    "ignoreValues": [
+      {
+        "rule": "bounce-easing",
+        "value": "*",
+        "files": [
+          "components/noah-detail-top.module.css",
+          "components/noah-neurons-out.module.css"
+        ],
+        "reason": "「ぽよん」と、手が当たって跳ね返る動きは、本人が選んだ（2026-11-24、R-noah-neuron-05）"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "components/noah-timeline.module.css"
+        ],
+        "reason": "一行のタブの選択下線。本人の参照（2026-11-26）"
+      },
+      {
+        "rule": "codex-grid-background",
+        "value": "*",
+        "files": [
+          "components/noah-timeline.module.css"
+        ],
+        "reason": "表紙の絵の地"
+      }
+    ]
+  },
+  "hook": {
+    "enabled": false
+  }
+}

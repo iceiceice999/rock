@@ -9,7 +9,7 @@
 .gallery {
   width: min(93%, 1250px);
   margin: auto;
-  padding: clamp(20px, 4vw, 52px) 0 100px;
+  padding: clamp(16px, 4vw, 48px) 0 104px;
 }
 .gallery header,
 .tools,
@@ -33,12 +33,12 @@
 .gallery h1 {
   margin: 0;
   line-height: 1.2;
-  font-size: clamp(1.8rem, 3.3vw, 2.7rem);
+  font-size: clamp(1.75rem, 3.3vw, 2.5rem);
   letter-spacing: -0.05em;
 }
 .gallery nav {
-  margin: 20px 0 30px;
-  gap: 5px;
+  margin: 16px 0 32px;
+  gap: 4px;
 }
 .gallery button,
 .media button,
@@ -47,15 +47,15 @@
   justify-content: center;
   min-height: 44px;
   min-width: 44px;
-  padding: 0 15px;
+  padding: 0 16px;
   cursor: pointer;
   border: 1px solid var(--rule);
-  border-radius: 30px;
+  border-radius: 20px;
   color: inherit;
   background: transparent;
   font: inherit;
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
   text-decoration: none;
 }
 .gallery button[aria-pressed="true"],
@@ -66,7 +66,7 @@
 .shelf {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 28px 24px;
+  gap: 24px 24px;
 }
 .tile {
   display: block;
@@ -80,39 +80,39 @@
   aspect-ratio: 1200/630;
   width: 100%;
   height: auto;
-  border-radius: 11px;
+  border-radius: 12px;
   box-shadow: 0 3px 14px #0001;
   pointer-events: none;
 }
 .caption {
   padding: 12px 2px;
-  gap: 14px;
+  gap: 16px;
 }
 .caption strong {
   flex: none;
-  font-size: 1rem;
+  font-size: 1.0625rem;
 }
 .caption span {
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   opacity: 0.8;
   text-overflow: ellipsis;
   overflow: hidden;
   white-space: nowrap;
 }
 .gallery p {
-  margin: 18px 0 10px;
-  font-size: 0.92rem;
+  margin: 16px 0 12px;
+  font-size: 0.9375rem;
 }
 .media {
   max-width: 900px;
   width: 100%;
   margin: auto;
-  padding: 10px 12px 0;
+  padding: 12px 12px 0;
   --ink: var(--noah-theme-text, #161718);
 }
 .media .tools {
   justify-content: center;
-  margin: 14px 0 4px;
+  margin: 16px 0 4px;
 }
 .try {
   display: block;
@@ -133,28 +133,28 @@
   }
   .shelf {
     grid-template-columns: minmax(0, 1fr);
-    gap: 18px;
+    gap: 16px;
   }
   .gallery nav {
-    margin: 14px 0 22px;
+    margin: 16px 0 24px;
   }
   .gallery nav button {
     flex: 1;
-    padding: 0 6px;
+    padding: 0 8px;
   }
   .tools,
   .tools button,
   .tools a {
-    gap: 5px;
+    gap: 4px;
   }
   .tools button,
   .tools a {
-    padding-inline: 10px;
+    padding-inline: 12px;
   }
   .media {
-    padding: 6px 3px 0;
+    padding: 8px 4px 0;
   }
 }
 
-.media { padding-top: calc(76px + env(safe-area-inset-top, 0px)); }
-@media(max-width:625px){.media{padding-top:calc(68px + env(safe-area-inset-top, 0px))}}
+.media { padding-top: calc(80px + env(safe-area-inset-top, 0px)); }
+@media(max-width:625px){.media{padding-top:calc(64px + env(safe-area-inset-top, 0px))}}

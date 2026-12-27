@@ -186,6 +186,7 @@ export function screen(options = {}) {
           headers: new Headers(reply.headers),
           json: async () => structuredClone(reply.body ?? {}),
           arrayBuffer: async () => new Uint8Array(reply.bytes ?? []).slice().buffer,
+          blob: async () => new Blob([reply.bytes ?? String(reply.body ?? '')]),
           body: { cancel: async () => undefined },
         };
       } finally { inflight--; }

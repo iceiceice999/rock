@@ -22,6 +22,8 @@ export const NOAH_EXTRA_MESSAGES: Record<
   "実行中を確認": ["View ongoing work", "查看运行中的任务", "진행 중인 작업 보기", "Ver tareas en curso", "عرض العمل الجاري"],
   "結果を確認できません": ["Result unavailable", "无法确认结果", "결과를 확인할 수 없습니다", "Resultado no disponible", "النتيجة غير متاحة"],
   "通信が途切れました。同じ依頼の受付を確認できます。": ["Connection lost. You can check the same request.", "连接中断。您可以确认同一请求的接收状态。", "연결이 끊겼습니다. 같은 요청의 접수 상태를 확인할 수 있습니다.", "Se perdió la conexión. Puedes comprobar la misma solicitud.", "انقطع الاتصال. يمكنك التحقق من الطلب نفسه."],
+  "頼んでから": ["Since you asked", "提交后", "요청한 뒤", "Desde tu solicitud", "منذ طلبك"],
+  "かかった時間": ["Time taken", "用时", "걸린 시간", "Tiempo empleado", "الوقت المستغرق"],
   "成果が届くまで、この画面を開いたままにしてください。": ["Keep this page open until the result arrives.", "请保持此页面打开，直到收到结果。", "결과가 도착할 때까지 화면을 열어 두세요.", "Mantén esta página abierta hasta recibir el resultado.", "أبقِ هذه الصفحة مفتوحة حتى تصل النتيجة."],
 
   以前の登録: ['Previous registrations','以前的注册','이전 등록','Registros anteriores','التسجيلات السابقة'],

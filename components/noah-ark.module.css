@@ -2,10 +2,18 @@
 .ark {
   display: grid;
   gap: 12px;
-  padding: 20px 22px;
+  padding: 16px 24px;
   border-radius: 20px;
   background: var(--os-panel, #fff);
   border: 1px solid var(--os-line, #e8e5ee);
+  overflow: hidden;
+}
+/* 箱の上の縁は、方舟の板。 */
+.ark::before {
+  content: '';
+  height: 48px;
+  margin: -16px -24px 0;
+  background: #a5825c url('/noah/ark-planks.webp') center / 320px auto;
 }
 .head {
   display: flex;
@@ -16,11 +24,11 @@
 }
 .head h2 {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: 1.0625rem;
   letter-spacing: 0.04em;
 }
 .head strong {
-  font-size: 1rem;
+  font-size: 1.0625rem;
 }
 .count {
   margin: 0;
@@ -37,8 +45,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 12px;
-  padding: 10px 0;
+  gap: 8px 12px;
+  padding: 12px 0;
   border-top: 1px solid var(--os-line, #e8e5ee);
 }
 .name {
@@ -59,8 +67,8 @@
 .form {
   display: grid;
   gap: 12px;
-  padding: 14px 16px;
-  border-radius: 16px;
+  padding: 16px 16px;
+  border-radius: 20px;
   background: var(--noah-theme-panel, #fff8ec);
 }
 .notes {
@@ -75,7 +83,7 @@
   gap: 4px;
 }
 .form label span {
-  font-size: 0.9rem;
+  font-size: 0.9375rem;
 }
 .form small {
   color: var(--os-muted, #71717a);
@@ -100,7 +108,7 @@
 .secondary,
 .danger {
   min-height: 44px;
-  padding: 0 20px;
+  padding: 0 16px;
   border-radius: 999px;
   font: inherit;
   cursor: pointer;

@@ -1,5 +1,5 @@
-.loading, .page { display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%; min-width:0; color:var(--noah-theme-muted, #71717a); font-size:14px; }
-.loading { min-height:96px; padding:20px 0; }
+.loading, .page { display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%; min-width:0; color:var(--noah-theme-muted, #71717a); font-size:15px; }
+.loading { min-height:96px; padding:16px 0; }
 .page { min-height:calc(100svh - 64px); padding:24px; }
 .compact { display:inline; color:var(--noah-theme-muted, #71717a); }
 .srOnly { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
@@ -30,7 +30,7 @@
   inset: 0;
   background: conic-gradient(
     transparent 0deg var(--noah-loading-unfilled-angle),
-    var(--noah-theme-accent, #d45113) var(--noah-loading-unfilled-angle) 360deg
+    #d45113 var(--noah-loading-unfilled-angle) 360deg
   );
   animation: noah-loading-color 2s ease-in-out infinite;
 }
@@ -40,19 +40,19 @@
   100% { --noah-loading-unfilled-angle: 0deg; opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mark::after { animation: none; background: var(--noah-theme-accent, #d45113); }
+  .mark::after { animation: none; background: #d45113; }
 }
 
 /* カードの形の枠（docs/noah/spec-251-first-result.md の 2.5）。1 枚は、表紙 3:4 と、下の 2 行。色は、テーマの盛り上がった面の色。 */
 .cards { display: block; width: 100%; min-width: 0; }
 .shape { display: flex; flex-direction: column; min-width: 0; padding: 0 0 16px; }
 .face, .line { display: block; background: var(--noah-theme-raised, #ececef); animation: noah-loading-shape 1.6s ease-in-out infinite alternate; }
-.face { width: 100%; aspect-ratio: 3 / 4; border-radius: 16px; }
-.line { height: 14px; margin: 9px 3px 0; border-radius: 7px; }
-.short { width: 55%; margin-top: 6px; }
+.face { width: 100%; aspect-ratio: 3 / 4; border-radius: 20px; }
+.line { height: 14px; margin: 8px 4px 0; border-radius: 8px; }
+.short { width: 55%; margin-top: 8px; }
 @media (max-width: 600px) {
   .shape { padding-bottom: 2px; }
-  .face { border-radius: 18px; }
+  .face { border-radius: 20px; }
 }
 @keyframes noah-loading-shape {
   from { opacity: 1; }

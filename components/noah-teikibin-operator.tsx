@@ -346,14 +346,15 @@ export default function NoahTeikibinOperator() {
         headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: scope },
         body: JSON.stringify(body),
       });
-      const answer = (await response.json()) as { error?: string; changed?: boolean };
+      const answer = (await response.json()) as { error?: string; changed?: boolean; message?: string };
       if (!response.ok) {
         setNotice(answer.error ?? '操作できませんでした。');
         return;
       }
       done?.();
       // changed: false は、戻してある印の送り直し（何も書いていない）。「保存しました」と出さない。
-      setNotice(answer.changed === false ? 'この番号の印は、もう戻してあります。変わりませんでした。' : '保存しました。');
+      // message は、入口が書いた結果（送る予定を置けなかった人の理由など）。
+      setNotice(answer.message ? answer.message : answer.changed === false ? 'この番号の印は、もう戻してあります。変わりませんでした。' : '保存しました。');
       setPreview(null);
       await refresh(target, month);
     } catch {

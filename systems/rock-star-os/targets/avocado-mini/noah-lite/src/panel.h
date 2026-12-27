@@ -8,7 +8,7 @@
 #include "frame.h"
 
 namespace panel {
-enum Mode { HOME, RECORD, DECODE, CHECK, BUILD, SAVED, ERROR, TRANSFER, IMAGE, APPROVE, HAND, ENTRY, POCKET, VOICE };
+enum Mode { HOME, RECORD, DECODE, CHECK, BUILD, SAVED, ERROR, TRANSFER, IMAGE, APPROVE, HAND, ENTRY, POCKET, VOICE, LESSON };
 static LocalFocus &local=storage.team.live.timer;
 static bool wasC;
 static bool localTone;
@@ -189,7 +189,7 @@ static void paint() {
         }
         if (mode==HOME && !notice && !armedKey && motionLabel()[0]) bottom=motionLabel();
         if(mode==HOME && !desk::visible() && !motionLabel()[0] && !notice && !armedKey &&
-           !hold.down && !local.test && !local.active && !inbox::busy) bottom=linked()?"G 係   U 声   Enter Eve":"G 係  U 声   Enter 5秒";
+           !hold.down && !local.test && !local.active && !inbox::busy) bottom=linked()?"G 係 U 声 H 手順 Enter Eve":"G 係 U 声 H 手順 Enter5秒";
         label(9, 111, bottom);
         dirty = false;
         previous = state;
@@ -269,7 +269,7 @@ static bool receive(char *line) {
     if (!strcmp(cmd, "PING")) {
         ping = millis();
         Serial.printf("EVE READY %d %d %d %d %d\n", int(M5.getBoard()), lcd.width(), lcd.height(), int(mode), mic.isEnabled());
-    } else if (mode==HAND || mode==ENTRY || mode==POCKET || mode==VOICE) { Serial.println("EVE BUSY");
+    } else if (mode==HAND || mode==ENTRY || mode==POCKET || mode==VOICE || mode==LESSON) { Serial.println("EVE BUSY");
     } else if (!strcmp(cmd,"LOCALTEST") && mode==HOME && !local.active && !inbox::busy) {
         local.start(millis(),true);
         dirty=true;
@@ -454,10 +454,15 @@ static void tick() {
     bool openLocal=g && !wasG && M5Cardputer.Keyboard.isPressed()==1;
     wasG=g;
     // Let the existing timer continue while editing, but never reuse editor keys on HOME.
-    if (mode==POCKET || mode==VOICE) {
+    static bool wasH;
+    bool h=M5Cardputer.Keyboard.isKeyPressed('h');
+    bool openSteps=h && !wasH && M5Cardputer.Keyboard.isPressed()==1;
+    wasH=h;
+    if (mode==POCKET || mode==VOICE || mode==LESSON) {
         hold.update(false,now);
         taps.update(down,false,now);
-        if(mode==VOICE) spoken::tick(); else pocket::tick();
+        if(mode==LESSON) lesson::tick();
+        else if(mode==VOICE) spoken::tick(); else pocket::tick();
         return;
     }
     if (mode == APPROVE) {
@@ -485,6 +490,7 @@ static void tick() {
     bool fire = hold.update(down && !muteHold, millis());
     // Five presses take the same way in as the long press. Counted on the home screen only.
     fire = taps.update(down, mode == HOME && !muteHold && !keys.del, millis()) || fire;
+    if (mode==HOME && !local.test && openSteps) { lesson::open(); return; }
     if (mode==HOME && !local.test && openVoice) { spoken::open(); return; }
     if (mode==HOME && !local.test && openLocal) { pocket::open(); return; }
     if (mode == IMAGE && (press || keys.del)) change(HOME);

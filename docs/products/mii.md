@@ -6,6 +6,8 @@ miiの構造、短編、配線図、通信、火災警報、研修の比較試�
 
 ## 新しい記録（上が新しい）
 
+- 2026-12-27　[H で手順を覚える](../../systems/rock-star-os/targets/avocado-mini/noah-lite/README.md#lessons) 試作を追加。実際の秒数を計る、短い合図を組み合わせる、傾きから係を選ぶ操作は本体だけで使える。既存の M で周囲の変化からも提案。任意の iPhone 入力は端末内で認識した文字を Bluetooth LE で渡す。本人用アプリの更新、更新範囲外の全バイト一致と再起動を確認。手順と無線の試験範囲は [PR #470](https://github.com/iceiceice999/rock/pull/470) に記録。
+
 - 2026-12-27　[本体で声から作る手順](../../systems/rock-star-os/targets/avocado-mini/noah-lite/README.md#voice-agent) を追加。U で短い声の合図を 3 件まで保存し、オフラインでタイマーや既存の係を呼び出す。自由な日本語の依頼と実行は模擬試験まで。費用の発生し得る受け口は未配備。実機は本人用アプリ更新後の全領域照合と起動を確認（作業票 301、PR #469）。
 
 - 2026-12-27　[Cardputer ADV 本体の Agent](../../systems/rock-star-os/targets/avocado-mini/noah-lite/README.md#pocket-agent) を G または Mac OFF で Enter 5 秒から作れるようにした。条件と動作を指定し、本体に 8 体まで保存できる。確認画面より先の Enter、家族の長文の省略、停止後に隠れる受信結果、測定中の自動募集検索も修正。本人用アプリを更新し、更新範囲外の全バイトが変わらず、実機で G を押すと「＋ 新しく作る」が出ることを確認。保存・実行は模擬試験まで。Mac なしの自由発話と Noah 登録は未実装（作業票 301・PR #466）。

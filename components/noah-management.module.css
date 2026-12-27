@@ -1,7 +1,7 @@
 .page {
   max-width: 1200px;
   margin-inline: auto;
-  padding: 28px clamp(12px, 3vw, 36px) 56px;
+  padding: 24px clamp(12px, 3vw, 32px) 48px;
   min-width: 0;
 }
 
@@ -10,11 +10,11 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
-  margin-block-end: 18px;
+  margin-block-end: 16px;
 }
 
 .heading svg { flex: none; }
-.heading h1 { margin: 0; font-size: clamp(24px, 4vw, 34px); }
+.heading h1 { margin: 0; font-size: clamp(22px, 4vw, 34px); }
 
 .tabs {
   display: flex;
@@ -27,7 +27,7 @@
 .tabs a {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-height: 44px;
   padding-inline: 12px;
   border-bottom: 2px solid transparent;
@@ -44,25 +44,25 @@
 
 .tabs a:hover { color: var(--noah-theme-text, #232129); }
 .tabs a[aria-current='page'] {
-  border-color: var(--noah-theme-accent, #b14e12);
+  border-color: var(--noah-theme-link, #a14206);
   color: var(--noah-theme-text, #232129);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .profileTabs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px 16px;
+  gap: 8px 16px;
 }
 .profileTabs a {
   display: flex;
   align-items: center;
   gap: 8px;
   min-height: 44px;
-  padding: 6px 12px;
+  padding: 8px 12px;
   background: var(--noah-theme-raised);
   color: var(--noah-theme-text);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   overflow-wrap: anywhere;
   text-decoration: none;
 }
@@ -91,14 +91,14 @@
   transform: rotate(45deg);
 }
 .usage[open] summary::after { transform: rotate(225deg); }
-.usagePanel { padding-block-end: 12px; font-size: 0.875rem; }
+.usagePanel { padding-block-end: 12px; font-size: 0.9375rem; }
 .usagePanel ul { display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; }
-.usagePanel label { display: flex; justify-content: space-between; gap: 10px; }
-.usagePanel meter { width: 100%; accent-color: var(--noah-theme-accent, #b14e12); }
+.usagePanel label { display: flex; justify-content: space-between; gap: 12px; }
+.usagePanel meter { width: 100%; accent-color: var(--noah-theme-link, #a14206); }
 
 /* 残りの枠（docs/noah/spec-129-usage-ring.md）。利用状況の管理画面の一番上。右上の円と同じ数を、枠ごとの大きい円で見せる。 */
 .allowances {
-  margin: 0 auto 20px;
+  margin: 0 auto 16px;
   max-width: 1050px;
   padding-inline: 16px;
   scroll-margin-top: 88px;
@@ -110,27 +110,27 @@
   gap: 4px 12px;
   margin-block-end: 12px;
 }
-.allowancesHead h2 { margin: 0; font-size: 1.25rem; }
+.allowancesHead h2 { margin: 0; font-size: 1.375rem; }
 .allowancesHead time { color: var(--noah-theme-muted, #71717a); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
 .allowancesHead button,
 .allowancesMessage button {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-height: 44px;
-  padding-inline: 14px;
+  padding-inline: 16px;
   border: 1px solid var(--noah-theme-line, #e7e4eb);
-  border-radius: 22px;
+  border-radius: 20px;
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   cursor: pointer;
 }
 .allowancesHead button { margin-inline-start: auto; }
 .allowancesHead button:hover,
 .allowancesMessage button:hover { background: var(--noah-theme-raised, #fff8f1); }
-.allowancesMessage { display: block; margin: 8px 0; color: var(--noah-theme-muted, #65616a); font-size: 0.875rem; }
+.allowancesMessage { display: block; margin: 8px 0; color: var(--noah-theme-muted, #65616a); font-size: 0.9375rem; }
 .allowancesMessage a { display: inline-flex; align-items: center; min-height: 44px; }
 .allowanceList {
   display: grid;
@@ -149,7 +149,7 @@
   min-width: 0;
   padding: 16px;
   border: 1px solid var(--noah-theme-line, #e7e4eb);
-  border-radius: 16px;
+  border-radius: 20px;
   background: var(--noah-theme-panel, #fff);
   min-height: 256px;
   box-sizing: border-box;
@@ -169,32 +169,32 @@
   grid-template-columns: 76px minmax(0, 1fr);
   align-items: center;
   gap: 16px;
-  margin-block-end: 10px;
+  margin-block-end: 12px;
 }
 /* 共通の円（noah-service-shell.module.css の .usageDial は 30px）より強く、ここでは大きくする。 */
 .allowanceHead > .allowanceDial { width: 76px; height: 76px; }
-.allowanceHead h3 { margin: 0; font-size: 0.9375rem; font-weight: 650; }
-.allowanceStatus { margin: 2px 0 0; font-size: 1.375rem; font-weight: 750; line-height: 1.3; font-variant-numeric: tabular-nums; text-wrap: balance; }
+.allowanceHead h3 { margin: 0; font-size: 0.9375rem; font-weight: 600; }
+.allowanceStatus { margin: 2px 0 0; font-size: 1.375rem; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; text-wrap: balance; }
 .allowanceList > li[data-tone='low'] .allowanceStatus { color: var(--noah-theme-warning, #9a5b00); }
 .allowanceList > li[data-tone='out'] .allowanceStatus { color: var(--noah-theme-danger, #b42318); }
 .allowanceMeta { margin: 0; color: var(--noah-theme-muted, #65616a); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
 .allowanceNote {
-  margin: 10px 0 0;
-  padding: 8px 10px;
-  border-radius: 10px;
+  margin: 12px 0 0;
+  padding: 8px 12px;
+  border-radius: 12px;
   background: var(--noah-soft, #fff1e2);
   font-size: 0.8125rem;
 }
-.allowanceAbout { margin: 10px 0 0; color: var(--noah-theme-muted, #65616a); font-size: 0.8125rem; }
-.allowanceFoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-block-start: auto; padding-block-start: 6px; }
+.allowanceAbout { margin: 12px 0 0; color: var(--noah-theme-muted, #65616a); font-size: 0.8125rem; }
+.allowanceFoot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-block-start: auto; padding-block-start: 8px; }
 /* 色は Noah の共通の決まり（.shell a は文字の色）に合わせ、太字と矢印で押せる事を示す。 */
 .allowanceFoot a {
   display: inline-flex;
   align-items: center;
   gap: 2px;
   min-height: 44px;
-  font-size: 0.875rem;
-  font-weight: 650;
+  font-size: 0.9375rem;
+  font-weight: 600;
 }
 .allowanceFoot a:dir(rtl) svg { transform: scaleX(-1); }
 .allowanceBadge {
@@ -205,14 +205,14 @@
   border-radius: 12px;
   background: var(--noah-soft, #fff1e2);
   color: var(--noah-ink, #913c04);
-  font-size: 0.75rem;
-  font-weight: 650;
+  font-size: 0.8125rem;
+  font-weight: 600;
 }
 @media (max-width: 520px) {
-  .allowanceList > li { padding: 14px; }
-  .allowanceHead { grid-template-columns: 64px minmax(0, 1fr); gap: 14px; }
+  .allowanceList > li { padding: 16px; }
+  .allowanceHead { grid-template-columns: 64px minmax(0, 1fr); gap: 16px; }
   .allowanceHead > .allowanceDial { width: 64px; height: 64px; }
-  .allowanceStatus { font-size: 1.25rem; }
+  .allowanceStatus { font-size: 1.375rem; }
 }
 
 .status { max-width: 44rem; }
@@ -221,7 +221,7 @@
 .status button, .status a { display: inline-flex; align-items: center; min-height: 44px; }
 
 @media (max-width: 520px) {
-  .page { padding-block-start: 20px; }
-  .tabs { gap: 0 6px; }
+  .page { padding-block-start: 16px; }
+  .tabs { gap: 0 8px; }
   .tabs a { padding-inline: 8px; }
 }

@@ -228,7 +228,7 @@ export default function SkyOutputCenter({
       {listState === 'loading' && <p className={styles.notice}>本人の仕事を読み込んでいます…</p>}
       {listState === 'signed_out' && <p className={styles.notice}><Link href={`/signin-with-chatgpt?return_to=${encodeURIComponent(outputPath)}`}>サインイン</Link>すると、自分の成果を確認できます。</p>}
       {listState === 'unavailable' && <p className={styles.notice} role="alert">仕事を読み込めませんでした。接続を確認して更新してください。</p>}
-      {listState === 'ready' && jobs.length === 0 && <div className={styles.empty}><h2>まだ成果はありません</h2><p>Noahで保存されたエージェント成果がここに並びます。対応アプリでは、その成果をアプリ専用の画面で表示できます。</p><Link href={home}>Skyを開く <ArrowRight size={15} /></Link></div>}
+      {listState === 'ready' && jobs.length === 0 && <div className={styles.empty}><h2>まだ成果はありません</h2><p>Noahで保存されたエージェント成果がここに並びます。対応アプリでは、その成果をアプリ専用の画面で表示できます。</p><Link href={home}>Noahを開く <ArrowRight size={15} /></Link></div>}
       {listState === 'ready' && jobs.length > 0 && <div className={styles.layout}>
         <section className={styles.list} aria-label="仕事一覧">
           <div className={styles.sectionHead}><h2>仕事</h2><span>{jobs.length}件</span></div>

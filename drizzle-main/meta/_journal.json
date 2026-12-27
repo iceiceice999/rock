@@ -757,6 +757,13 @@
       "when": 4102444800100,
       "tag": "0141_noah_hand_after",
       "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "6",
+      "when": 4102444800101,
+      "tag": "0145_noah_teikibin_send_claims",
+      "breakpoints": true
     }
   ]
 }

@@ -37,7 +37,7 @@
   height: 44px;
   place-items: center;
   border: 0;
-  border-radius: 14px;
+  border-radius: 12px;
   color: inherit;
   background: transparent;
   cursor: pointer;
@@ -57,14 +57,14 @@
   position: absolute;
   top: 50px;
   right: 0;
-  padding: 6px 9px;
+  padding: 8px 8px;
   border: 1px solid var(--search-line);
   border-radius: 8px;
   color: var(--search-text);
   background: var(--search-raised);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
   content: attr(data-tooltip);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1;
   opacity: 0;
   pointer-events: none;
@@ -89,7 +89,7 @@
   padding: 0 4px 0 16px;
   border: 1px solid
     color-mix(in srgb, var(--search-accent) 56%, var(--search-line));
-  border-radius: 16px;
+  border-radius: 20px;
   background: var(--search-bg);
   box-shadow: 0 12px 34px rgba(0, 0, 0, 0.28);
 }
@@ -111,7 +111,7 @@
   color: inherit;
   background: transparent;
   font: inherit;
-  font-size: 16px;
+  font-size: 17px;
 }
 
 .form:focus-within input:focus-visible {
@@ -128,10 +128,10 @@
 .panel {
   max-height: min(680px, calc(100dvh - 76px));
   margin-top: 8px;
-  padding: 20px;
+  padding: 16px;
   overflow: auto;
   border: 1px solid var(--search-line);
-  border-radius: 18px;
+  border-radius: 20px;
   background: var(--search-panel);
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.42);
   overscroll-behavior: contain;
@@ -140,8 +140,8 @@
 .panel h3 {
   margin: 0;
   color: inherit;
-  font-size: 14px;
-  font-weight: 720;
+  font-size: 15px;
+  font-weight: 700;
   letter-spacing: 0.01em;
 }
 
@@ -156,13 +156,13 @@
 .sectionHeading button,
 .catalogStatus button {
   min-height: 44px;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border: 0;
   border-radius: 8px;
   color: var(--search-accent);
   background: transparent;
   font: inherit;
-  font-size: 12px;
+  font-size: 13px;
   cursor: pointer;
 }
 
@@ -185,17 +185,17 @@
 .recentList {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
+  gap: 8px;
 }
 
 .recentList button {
   display: flex;
   min-height: 44px;
   align-items: center;
-  gap: 7px;
-  padding: 7px 12px;
+  gap: 8px;
+  padding: 8px 12px;
   border: 1px solid var(--search-line);
-  border-radius: 11px;
+  border-radius: 12px;
   color: inherit;
   background: var(--search-raised);
   font: inherit;
@@ -214,8 +214,8 @@
   min-height: 44px;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  margin: 10px 0 0;
+  gap: 16px;
+  margin: 12px 0 0;
   color: var(--search-muted);
   font-size: 13px;
 }
@@ -224,8 +224,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(240px, 0.85fr);
   gap: 24px;
-  margin-top: 22px;
-  padding-top: 20px;
+  margin-top: 24px;
+  padding-top: 16px;
   border-top: 1px solid var(--search-line);
 }
 
@@ -238,8 +238,8 @@
 .ideaList .agentLink {
   display: block;
   min-height: 100%;
-  padding: 7px;
-  border-radius: 13px;
+  padding: 8px;
+  border-radius: 12px;
   background: var(--search-raised);
 }
 
@@ -247,14 +247,14 @@
   display: block;
   height: 92px;
   overflow: hidden;
-  border-radius: 9px;
+  border-radius: 8px;
   background: #2b2822;
 }
 
 .ideaList .agentText {
   display: grid;
-  gap: 3px;
-  padding: 8px 3px 3px;
+  gap: 4px;
+  padding: 8px 4px 4px;
 }
 
 .popularList {
@@ -266,22 +266,22 @@
   display: grid;
   grid-template-columns: 24px 1fr;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
 }
 
 .rank {
   color: var(--search-accent);
   font-variant-numeric: tabular-nums;
-  font-weight: 760;
+  font-weight: 700;
 }
 
 .popularList .agentLink {
   display: grid;
   grid-template-columns: 52px minmax(0, 1fr);
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-height: 66px;
-  padding: 7px;
+  padding: 8px;
   border-radius: 12px;
 }
 
@@ -290,7 +290,7 @@
   width: 52px;
   height: 52px;
   overflow: hidden;
-  border-radius: 10px;
+  border-radius: 12px;
   background: #2b2822;
 }
 
@@ -362,11 +362,11 @@
   }
   .panel {
     padding: 16px;
-    border-radius: 15px;
+    border-radius: 20px;
   }
   .catalogGrid {
     grid-template-columns: 1fr;
-    gap: 22px;
+    gap: 24px;
   }
   .ideaList .agentArt {
     height: 110px;

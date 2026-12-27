@@ -68,7 +68,7 @@ export default function NoahVerifiedAgents() {
     (r.name + ' ' + r.reason + ' ' + r.key).toLocaleLowerCase().includes(query.toLocaleLowerCase())) ?? [], [data, decision, query]);
   const total = view === 'products' ? products.length : reviews.length, pages = Math.max(1, Math.ceil(total / 25)), current = Math.min(page, pages - 1);
   const start = current * 25;
-  return <main className={styles.feed} style={{ maxWidth: 1000, margin: '0 auto', padding: 24 }}>
+  return <main className={`${styles.surface} ${styles.feed}`} data-noah-catalog="embedded" style={{ maxWidth: 1000, margin: '0 auto', padding: 24 }}>
     <Link href="/noah/explore"><NoahText text={"Agentを探す"} /></Link>
     <header className={styles.feedHeader}><h1>本体を確認したAgent</h1>
       {data && <p>{data.summary.families.toLocaleString('ja-JP')}系列 · {data.summary.categories}分類 · 今回 {data.summary.added}系列追加</p>}

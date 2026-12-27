@@ -21,7 +21,7 @@ function teikibinPort(config: Record<string, string | undefined>) {
   const flags = parseNoahTeikibinFlags(config);
   if (!flags.open) return null;
   const store = createNoahTeikibinStore({ db: database(), now: Date.now });
-  return { planDeductionFor: store.planDeductionFor, markPaid: store.markPaid };
+  return { planDeductionFor: store.planDeductionFor, markPaid: store.markPaid, claimedCodes: store.claimedCodes };
 }
 
 /**

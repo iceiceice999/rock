@@ -11,7 +11,8 @@
 //   押さずに、React が要素に付けた props と、onclick と、pressWatcher が覚えた addEventListener だけを読む。親が受ける物は「処理がある」とする。
 //   何も起きないと決めるのは、scripts/noah-prod-check.mjs の noahDeadPresses。
 export function measureNoahPage() {
-  const overflow = Math.max(0, document.documentElement.scrollWidth - window.innerWidth);
+  // スマホの表示では、中身が広いと window.innerWidth も一緒に広がり、はみ出しが 0 に見える。画面の幅は clientWidth で読む。
+  const overflow = Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth);
   const hidden = (element) => {
     const style = getComputedStyle(element);
     return style.visibility === 'hidden' || style.display === 'none' || Number(style.opacity) === 0 || !!element.closest('[hidden], [aria-hidden="true"], [inert]');

@@ -83,7 +83,7 @@ async function ledger(t, names = ['alice', 'bob', 'carol'], options = {}) {
 async function creditLedger(t, names = ['alice', 'bob']) {
   const l = await ledger(t, names);
   l.f.sql.exec(AKIRA_SQL.replaceAll('--> statement-breakpoint', ''));
-  const store = createNoahAkiraStore({ db: l.f.db, now: l.f.deps.now, rules: parseAkiraRules(JSON.stringify({ creditOpen: true })), realm: 'test' });
+  const store = createNoahAkiraStore({ db: l.f.db, now: l.f.deps.now, rules: parseAkiraRules(JSON.stringify({ creditOpen: true })), realm: 'live' });
   const lines = createNoahAkiraLines(store, { db: l.f.db, now: l.f.deps.now, teikibin: { planDeductionFor: l.f.store.planDeductionFor, markPaid: l.f.store.markPaid } });
   const balances = () => Object.fromEntries(l.f.sql.prepare("SELECT m.to_account AS account, SUM(m.amount_minor) AS cash FROM noah_akira_moves m JOIN noah_akira_entries e ON e.id=m.entry_id WHERE e.state='posted' GROUP BY m.to_account").all().map((row) => [row.account, row.cash]));
   return { ...l, lines, balances };

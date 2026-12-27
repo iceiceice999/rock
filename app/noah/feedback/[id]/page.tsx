@@ -7,7 +7,7 @@ export default async function Page({
 }) {
   const { id } = await params;
   return (
-    <main style={{ maxWidth: 760, margin: 'auto', padding: '24px 20px' }}>
+    <main style={{ maxWidth: 760, margin: 'auto', padding: '24px 16px' }}>
       <Link
         href={
           (id.startsWith('release-') || id.startsWith('project-'))

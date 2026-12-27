@@ -23,7 +23,7 @@ for (const path of paths) {
   await page.goto(base + path, { waitUntil: 'domcontentloaded', timeout: 45_000 });
   await page.waitForTimeout(6000);
   const found = await page.evaluate(() => {
-    const overflow = document.documentElement.scrollWidth - window.innerWidth;
+    const overflow = document.documentElement.scrollWidth - document.documentElement.clientWidth;
     const small = [...document.querySelectorAll('button, a[href], select, summary, [role=button]')].filter((e) => {
       const box = e.getBoundingClientRect();
       if (!box.width || !box.height || getComputedStyle(e).visibility === 'hidden') return false;

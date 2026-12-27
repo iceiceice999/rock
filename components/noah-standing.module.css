@@ -1,39 +1,39 @@
 /* 続けて任せる Agent（作業票 290・仕様書 8 章）。新しい色・字・影は足さず、Noah の面・線・薄い字の変数と、
    noah-cloud-agent.module.css・noah-workspace-panel.module.css の形（角 12〜20px・押す所 44px 以上）だけを使う。 */
-.panel{margin:24px 0;padding:20px;border:1px solid var(--noah-theme-line, #e7e1ee);border-radius:20px;background:var(--noah-theme-panel, #fff);min-width:0;overflow-wrap:anywhere;line-height:1.7}
-.panel h2,.panel h3{margin:0 0 8px;font-size:19px}
-.panel h4,.panel h5{margin:20px 0 8px;font-size:16px}
+.panel{margin:24px 0;padding:16px;border:1px solid var(--noah-theme-line, #e7e1ee);border-radius:20px;background:var(--noah-theme-panel, #fff);min-width:0;overflow-wrap:anywhere;line-height:1.7}
+.panel h2,.panel h3{margin:0 0 8px;font-size:17px}
+.panel h4,.panel h5{margin:16px 0 8px;font-size:17px}
 .panel p{margin:8px 0}
-.note{font-size:14px;color:var(--noah-theme-muted, #706979);line-height:1.7}
+.note{font-size:15px;color:var(--noah-theme-muted, #706979);line-height:1.7}
 .error{color:var(--noah-theme-danger, #8b4138);background:var(--noah-theme-panel, #fff6f4);padding:12px;border-radius:12px}
 .panel label{display:block;font-weight:600;margin:16px 0 8px}
-.panel textarea,.panel input:not([type='checkbox']),.panel select{display:block;width:100%;max-width:100%;min-width:0;min-height:44px;box-sizing:border-box;margin-top:8px;padding:10px 12px;border:1px solid var(--noah-theme-line, #d8d1df);border-radius:12px;font:inherit;font-size:16px;color:var(--noah-theme-text, #242329);background:var(--noah-theme-panel, #fff)}
+.panel textarea,.panel input:not([type='checkbox']),.panel select{display:block;width:100%;max-width:100%;min-width:0;min-height:44px;box-sizing:border-box;margin-top:8px;padding:12px 12px;border:1px solid var(--noah-theme-line, #d8d1df);border-radius:12px;font:inherit;font-size:17px;color:var(--noah-theme-text, #242329);background:var(--noah-theme-panel, #fff)}
 .panel textarea{resize:vertical;line-height:1.6}
-.panel .check{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600}
+.panel .check{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:600}
 .panel .check input{width:22px;height:22px;flex:none;margin:0}
-.panel button{font:inherit;min-height:44px;min-width:44px;padding:10px 16px;border:1px solid var(--noah-theme-line, #e4ddec);background:var(--noah-theme-panel, #fff6ee);color:var(--noah-theme-link, #5c381d);border-radius:12px;cursor:pointer;overflow-wrap:anywhere}
+.panel button{font:inherit;min-height:44px;min-width:44px;padding:12px 16px;border:1px solid var(--noah-theme-line, #e4ddec);background:var(--noah-theme-panel, #fff6ee);color:var(--noah-theme-link, #5c381d);border-radius:12px;cursor:pointer;overflow-wrap:anywhere}
 .panel button:disabled{opacity:.6;cursor:default}
 .panel button[aria-pressed=true]{background:var(--noah-theme-raised, #fff1e2);border-color:#b15b1b}
 .panel button:focus-visible,.panel textarea:focus-visible,.panel input:focus-visible,.panel select:focus-visible,.panel summary:focus-visible,.actions a:focus-visible,.row:focus-visible{outline:3px solid #ab4a08;outline-offset:3px}
 .actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}
-.actions a{display:inline-flex;align-items:center;min-height:44px;min-width:44px;padding:10px 4px;box-sizing:border-box;color:var(--noah-theme-link, #5c381d);overflow-wrap:anywhere}
+.actions a{display:inline-flex;align-items:center;min-height:44px;min-width:44px;padding:12px 4px;box-sizing:border-box;color:var(--noah-theme-link, #5c381d);overflow-wrap:anywhere}
 .actions p{flex:1 1 200px;min-width:0}
 .choices{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;margin:12px 0;padding:0;border:0}
-.choices legend{padding:0;margin-bottom:8px;font-size:14px;color:var(--noah-theme-muted, #706979)}
+.choices legend{padding:0;margin-bottom:8px;font-size:15px;color:var(--noah-theme-muted, #706979)}
 .status{margin:12px 0}
-.messages{margin-top:20px}
-.message{padding:14px 0;border-top:1px solid var(--noah-theme-line, #eee9f2)}
+.messages{margin-top:16px}
+.message{padding:16px 0;border-top:1px solid var(--noah-theme-line, #eee9f2)}
 .message strong{display:block}
 .follows{margin-inline-start:12px;padding-inline-start:12px;border-inline-start:2px solid var(--noah-theme-line, #eee9f2)}
 .body,.question{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}
 .question{font-weight:600}
-.memory{margin-top:20px;border-top:1px solid var(--noah-theme-line, #eee9f2)}
-.memory summary{min-height:44px;padding:10px 0;box-sizing:border-box;cursor:pointer;font-weight:650;color:var(--noah-theme-link, #83401a)}
-.item{padding:10px 0;border-top:1px dashed var(--noah-theme-line, #eee9f2)}
-.item ul{margin:0 0 8px;padding-inline-start:20px}
+.memory{margin-top:16px;border-top:1px solid var(--noah-theme-line, #eee9f2)}
+.memory summary{min-height:44px;padding:12px 0;box-sizing:border-box;cursor:pointer;font-weight:600;color:var(--noah-theme-link, #83401a)}
+.item{padding:12px 0;border-top:1px dashed var(--noah-theme-line, #eee9f2)}
+.item ul{margin:0 0 8px;padding-inline-start:16px}
 .rows{list-style:none;margin:12px 0 0;padding:0}
 .rows li+li{border-top:1px solid var(--noah-theme-line, #eee9f2)}
-.row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:44px;padding:10px 0;box-sizing:border-box;color:inherit;text-decoration:none}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:44px;padding:12px 0;box-sizing:border-box;color:inherit;text-decoration:none}
 .row strong{flex:1 1 160px;min-width:0;color:var(--noah-theme-link, #5c381d)}
-.row span{font-size:14px;color:var(--noah-theme-muted, #706979)}
-@media(max-width:520px){.panel{padding:16px 14px}.actions button{flex:1 1 auto}}
+.row span{font-size:15px;color:var(--noah-theme-muted, #706979)}
+@media(max-width:520px){.panel{padding:16px 16px}.actions button{flex:1 1 auto}}

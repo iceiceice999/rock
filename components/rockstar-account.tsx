@@ -162,7 +162,6 @@ export default function RockstarAccount({ service = 'os' }: { service?: 'os' | '
     {noah ? <nav className={styles.top} aria-label={t("Noahのアカウント")}><Link href="/noah"><img src="/company-mark.png" alt="" width="32" height="32" />Noah</Link><Link href={returnNavigation.href}>{t("戻る")}</Link></nav>
       : <nav className={styles.top}><Link href="/noah"><img src="/company-mark.png" alt="" width="28" height="28" />Noah</Link><Link href="/os/eve">Eve</Link><Link href={returnNavigation.href}>{t(returnNavigation.label)}</Link></nav>}
     <section className={styles.card} aria-labelledby="account-title" aria-busy={busy}>
-      <p className={styles.eyebrow}>{noah ? 'NOAH ACCOUNT' : 'YOUR OWN SPACE'}</p>
       <h1 id="account-title">{showChoices && !recoveryCode && !complete ? t("利用開始") : complete || configured ? noah ? t("あなたのNoahへ。") : t("自分のNoahとEveへ。") : mode === 'login' ? t("おかえりなさい。") : mode === 'recover' ? t("続きを、取り戻そう。") : noah ? t("あなたの成果を、ここに。") : t("登録して、はじめよう。")}</h1>
       <p className={styles.description}>{noah ? signedIn ? t("Agentとの仕事と成果を引き継げます。") : t("Agentの接続と成果を保存できます。閲覧だけなら登録は不要です。") : signedIn ? t("今までの会話・仕事・成果を引き継ぎます。") : t("自分のNoahとEveを、PixelでもWebでも。ChatGPTアカウントは必要ありません。")}</p>
       {signedIn && !recoveryCode && <NoahContractLinks />}

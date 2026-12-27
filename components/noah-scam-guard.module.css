@@ -1,9 +1,9 @@
 .guard { max-width: 720px; margin-inline: auto; color:var(--noah-theme-text,#242329); }
-.guard textarea, .guard input { box-sizing:border-box; width:100%; min-width:0; min-height:48px; font:inherit; font-size:16px; margin:6px 0; padding:12px; border:1px solid var(--noah-theme-line,#d8d1df); border-radius:12px; color:inherit; background:var(--noah-theme-panel,#fff); }
+.guard textarea, .guard input { box-sizing:border-box; width:100%; min-width:0; min-height:48px; font:inherit; font-size:17px; margin:8px 0; padding:12px; border:1px solid var(--noah-theme-line,#d8d1df); border-radius:12px; color:inherit; background:var(--noah-theme-panel,#fff); }
 .guard textarea { resize:vertical; min-height:120px; }
 .guard textarea:focus-visible, .guard summary:focus-visible { outline:3px solid #ab4a08; outline-offset:3px; }
 .guard label{ display:block; font-weight:600; }
-.guard button.primary, .guard button.primary[aria-pressed=true] { background:var(--noah-theme-text,#242329); color:var(--noah-theme-panel,#fff); font-weight:650; }
+.guard button.primary, .guard button.primary[aria-pressed=true] { background:var(--noah-theme-text,#242329); color:var(--noah-theme-panel,#fff); font-weight:600; }
 .guard button.main { flex: 1; min-width:min(100%,160px); }
 .guard summary, .guard a { display:flex; align-items:center; min-height:46px; cursor:pointer; color:inherit; font-weight:600; }
 .guard summary::before { content:'＋'; margin-right:8px; }
@@ -11,12 +11,12 @@
 .guard section, .guard details, .result { padding-block:12px; margin-top:12px; border-top:1px solid var(--noah-theme-line,#e7e1ee); }
 .guard code{user-select:all; letter-spacing:.04em}
 .guard ul { padding-inline-start:1.25em; margin-block:8px; }
-.guard .stop { border-inline-start:4px solid var(--noah-theme-danger,#ac392c); padding-inline-start:14px; }
-.guard .stop h3 { color:var(--noah-theme-danger,#ac392c); font-size:20px; }
-.guard small { display:block; margin-block:6px; font-size:14px; }
+.guard .stop { border-inline-start:4px solid var(--noah-theme-danger,#ac392c); padding-inline-start:16px; }
+.guard .stop h3 { color:var(--noah-theme-danger,#ac392c); font-size:22px; }
+.guard small { display:block; margin-block:8px; font-size:15px; }
 .guard button { max-width:100%; }
 /* 仕事の画面の入口。渡された人が迷わないよう、文字 18px・押す所 56px（どちらも候補。R-noah-senior-01）。 */
 .guard.large button, .guard.large a, .guard.large summary { min-height:56px; font-size:18px; }
 .guard.large p, .guard.large li, .guard.large label, .guard.large small, .guard.large output, .guard.large textarea { font-size:18px; }
-.guard.large h2, .guard.large h3 { font-size:20px; }
+.guard.large h2, .guard.large h3 { font-size:22px; }
 .guard button.start { width:100%; }

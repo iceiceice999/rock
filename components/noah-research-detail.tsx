@@ -35,7 +35,7 @@ export default function NoahResearchDetail({ id }: { id: string }) {
     {error && <div className={styles.error} role="alert">{error} <button onClick={() => { setError(''); setAttempt(n => n + 1); }}><NoahText text={"再試行"} /></button></div>}
     {!entry && !error && <output>詳細を読み込んでいます…</output>}
     {entry && <>
-      <header className={styles.hero}><div><span className={styles.eyebrow}>WORLD AGENT CATALOG</span><h1>{entry.name}</h1><p>{entry.summary}</p></div></header>
+      <header className={styles.hero}><div><h1>{entry.name}</h1><p>{entry.summary}</p></div></header>
       <div className={styles.facts}>
         <div><small>分類</small><strong>{researchKindLabels[entry.kind]}</strong></div>
         <div><small>資料の確認</small><strong>{entry.level === 'primary' ? '一次資料を確認' : '発見・分類確認待ち'}</strong></div>

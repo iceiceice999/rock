@@ -129,7 +129,7 @@ export default function SkyAgentLibrary({ publicRuntime = true, embedded = false
       {!creator && <NoahNavigation active="library" />}
       <header className={styles.hero}>
         <div><Link className={styles.back} href="/#timeline">Noah <ChevronRight size={13} /> マイエージェント</Link>
-          <p className={styles.eyebrow}>YOUR AGENTS, YOUR WAY</p><Heading>{creator ? 'アイデアを、使える担当へ。' : 'あなたのエージェント。'}</Heading>
+          <Heading>{creator ? 'アイデアを、使える担当へ。' : 'あなたのエージェント。'}</Heading>
           <p>やってほしいことに合う担当を作り、使うSIや端末につなぎます。依頼と成果の確認はEveで進められます。</p></div>
         <button className={styles.primary} onClick={() => open(null)} disabled={loading || busy || dirty || signedOut}><Plus size={17} /> エージェントを作る</button>
       </header>
@@ -159,7 +159,7 @@ export default function SkyAgentLibrary({ publicRuntime = true, embedded = false
         </section>
         <section ref={editorRef} className={styles.editor} aria-labelledby="agent-settings-title">
           {!selected && !creating ? <div className={styles.welcome}><Settings2 size={32} strokeWidth={1.3} /><h2 id="agent-settings-title">使い方まで、あなたに合わせる。</h2><p>やってほしいことを選んで作るか、左の担当を選んで設定できます。</p><button disabled={signedOut} onClick={() => open(null)}>エージェントを作る <Plus size={16} /></button></div> : <form onSubmit={e => void save(e)}>
-            <div className={styles.editorHeading}><div><p className={styles.eyebrow}>{selected?.source === 'sky-tool' ? 'ADDED FROM NOAH' : 'YOUR PERSONAL AGENT'}</p><h2 id="agent-settings-title">{creating ? selected?.sourceTool ? 'Toolの担当を設定' : '新しいエージェント' : 'エージェントの設定'}</h2></div><Settings2 size={21} /></div>
+            <div className={styles.editorHeading}><div><h2 id="agent-settings-title">{creating ? selected?.sourceTool ? 'Toolの担当を設定' : '新しいエージェント' : 'エージェントの設定'}</h2></div><Settings2 size={21} /></div>
             {creating && <ol className={styles.steps} aria-label="作成の手順">
               {['役割', 'モデル', '確認'].map((label, index) => <li key={label} aria-current={creationStep === index ? 'step' : undefined}><span>{index + 1}</span>{label}</li>)}
             </ol>}

@@ -14,7 +14,7 @@ static uint32_t touched,started,remaining;
 static char input[width+1],result[2*width+1];
 static const char *hint;
 static const char *kindName(Kind kind) {
-    static const char *names[]={"言葉で振り分け","数で振り分け","最初の語を置換","指定時間後に通知"};
+    static const char *names[]={"言葉で振り分け","数で振り分け","最初の語を置換","指定時間後に通知","覚えた手順"};
     return names[kind];
 }
 static const char *conditionLabel(Kind kind) {
@@ -53,7 +53,8 @@ static void draw() {
                 const auto &rule=library.items[selected];
                 label(8,29,rule.name,panel::green);
                 label(8,47,kindName(rule.kind));
-                row(65,conditionLabel(rule.kind),rule.condition);
+                if(rule.kind==ROUTINE) row(65,"合図",lesson::eventName(rule.no[0]-'0'));
+                else row(65,conditionLabel(rule.kind),rule.condition);
                 label(8,84,"E 編集   X 削除");
                 footer="Enter 使う  N 次  Del 終了";
             }
@@ -159,6 +160,7 @@ static void accept() {
                 show(CHOOSE);
             } else {
                 draft=library.items[selected];
+                if(draft.kind==ROUTINE) { lesson::select(selected,false); return; }
                 if(draft.kind==REMIND) {
                     uint32_t minutes=0;
                     number(draft.condition,minutes);
@@ -254,7 +256,10 @@ static void tick() {
         } else if(selected<library.count) {
             draft=library.items[selected];
             if(keyboard.isKeyPressed('x')) show(ERASE);
-            else if(keyboard.isKeyPressed('e')) show(CHOOSE);
+            else if(keyboard.isKeyPressed('e')) {
+                if(draft.kind==ROUTINE) lesson::select(selected,true);
+                else show(CHOOSE);
+            }
         }
     } else if(page==CHOOSE && keyboard.isKeyPressed('n')) {
         draft.kind=Kind((draft.kind+1)%4);

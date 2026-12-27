@@ -15,7 +15,7 @@ function setup(t, options = {}) {
   const tk = teikibinFixture(t);
   tk.sql.exec(AKIRA_SQL.replaceAll('--> statement-breakpoint', ''));
   const rules = parseAkiraRules(JSON.stringify({ creditOpen: options.creditOpen ?? true, ...options.rules }));
-  const store = createNoahAkiraStore({ db: tk.db, now: tk.deps.now, rules, realm: 'test' });
+  const store = createNoahAkiraStore({ db: tk.db, now: tk.deps.now, rules, realm: options.realm ?? 'test' });
   const port = options.noTeikibin ? null : { planDeductionFor: tk.store.planDeductionFor, markPaid: tk.store.markPaid };
   const lines = createNoahAkiraLines(store, { db: tk.db, now: tk.deps.now, teikibin: port });
   const method = (owner, cap = 0) => {
@@ -121,7 +121,8 @@ void test('usage: finished days only, one line per day, over-cap usage is not bi
 });
 
 void test('teikibin cash is credited once, after the teikibin line is marked paid, resumes after a stop, and pays a plan by offset', async (t) => {
-  const { tk, store, lines, balances } = setup(t);
+  // 定期便の行を振込済みにするのは、本物の帳簿だけ（試験用の帳簿は tests/noah-teikibin-claims.test.mjs で確かめる）。
+  const { tk, store, lines, balances } = setup(t, { realm: 'live' });
   const rows = await closeNovember(tk);
   // bob の行は、運営が先に銀行振込で払った。
   await tk.operator({ action: 'paid', month: '2026-11', code: rows.bob.code, payoutRef: 'bank-transfer-1' });
@@ -151,7 +152,7 @@ void test('teikibin cash is credited once, after the teikibin line is marked pai
   // 取り込んだ残高で、800 円の月額が相殺だけで払える。
   const added = await lines.accruePlan({ ownerId: 'alice', planKey: 'noah-pro', month: '2026-12', amountMinor: 800, label: '月額', consent: CONSENT });
   assert.deepEqual(added, { ok: false, reason: 'paid_by_teikibin' }, 'alice は定期便で差し引いたので、月額の行はできない');
-  tk.sql.prepare("INSERT INTO noah_akira_people (realm, owner_id, offset_opt, monthly_cap_minor, created_at, updated_at) VALUES ('test', 'alice', 1, 0, 1, 1) ON CONFLICT(realm, owner_id) DO NOTHING").run();
+  tk.sql.prepare("INSERT INTO noah_akira_people (realm, owner_id, offset_opt, monthly_cap_minor, created_at, updated_at) VALUES ('live', 'alice', 1, 0, 1, 1) ON CONFLICT(realm, owner_id) DO NOTHING").run();
   const usage = await store.addLine({ ownerId: 'alice', kind: 'purchase', amountMinor: 800, reference: 'buy-1', label: '買い切り', month: '2026-12', instant: true });
   const statement = await store.formStatement({ ownerId: 'alice', cause: 'instant', lineIds: [usage.line.id] });
   assert.equal(statement.statement.collect_minor, 0);
