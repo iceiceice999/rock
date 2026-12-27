@@ -3,6 +3,7 @@ import { NOAH_ACCOUNTS, noahBlueprints, type NoahBlueprintPlan } from './noah-bu
 import { EVE_EARN_SEND_ID, eveEarnAgentId, type EveEarnAgent } from './eve-earn-agent.ts';
 import { EVE_GIG_DESIGN, EVE_GIG_PROMISE, type EveButtonMandate } from './eve-earn-mandate.ts';
 import { eveEarnActive, eveEarnChoices, eveEarnOwned, type EarnHistory } from './eve-earn-selection.ts';
+import { eveCreateOfficial } from './eve-earn-create.ts';
 import { eveEarnAnswer, eveEarnMaterial } from './eve-earn-engine.ts';
 import { eveNeedsPageUrl } from './eve-combination-run.ts';
 import type { EveStep } from './eve-combination.ts';
@@ -23,6 +24,7 @@ export type EarnButtonView = {
 };
 type ButtonStore = Pick<NoahStandingStore, 'earnAgent' | 'stopAgent' | 'purposeReady'>;
 export type EarnButtonDeps = {
+  createOpen?: boolean;
   db: D1Database;
   store: ButtonStore;
   agent: EveEarnAgent;
@@ -34,14 +36,14 @@ export type EarnButtonDeps = {
   now(): number;
 };
 type Plan = Pick<NoahBlueprintPlan, 'id' | 'label' | 'model'>;
-export function eveButtonPlans(connected: readonly string[], history: EarnHistory[]) {
+export function eveButtonPlans(connected: readonly string[], history: EarnHistory[], createOpen = false) {
   const rows = history.map((h) => h.row);
   const catalog = new Map(noahBlueprints().map((p) => [p.id, p]));
   const active = rows.filter(eveEarnActive).flatMap((row) => {
     const plan = catalog.get(row.blueprintId);
     return plan ? [plan] : [];
   });
-  return [...active, ...eveEarnChoices(eveEarnOwned(connected, history), rows)];
+  return [...active, ...eveEarnChoices(eveEarnOwned(connected, history), rows, createOpen)];
 }
 
 /** 版に含めるのは約束だけ。登録欄の有無や、選択の結果が変わっても同じ約束。 */
@@ -70,13 +72,17 @@ function turnField(step: EveStep): EarnButtonTurn['field'] {
   return eveNeedsPageUrl(step) ? 'url' : 'note';
 }
 const order = (step: string) => /^(?:signup|media):/u.test(step) ? 0 : step === 'apply' ? 1 : step.startsWith('export:') ? 3 : 2;
-export function eveButtonProgress(history: EarnHistory[]) {
+export function eveButtonProgress(history: EarnHistory[], createOpen = false) {
   const turns: EarnButtonTurn[] = [];
   const active: EarnButtonView['active'] = [];
   const labels = new Map(noahBlueprints().map((p) => [p.id, p.label]));
-  for (const { row, run, combination } of history) {
+  for (const { row, run, combination, createKind } of history) {
     if (!eveEarnActive(row)) continue;
     const label = labels.get(row.blueprintId) ?? combination.title;
+    if (createKind && (createOpen !== true || eveCreateOfficial() === 'never')) {
+      active.push({ label, step: '準備中' });
+      continue;
+    }
     const pending = combination.steps.filter((s) => run.steps[s.id]?.state === 'owner');
     const step = pending[0]?.label ?? (row.state === 'preparing' ? '準備中' : combination.steps.find((s) => run.steps[s.id]?.state !== 'done')?.label);
     active.push({ label, step: step ?? '成果を確認中' });
@@ -128,7 +134,7 @@ export function createEveButtonFlow(deps: EarnButtonDeps) {
     const row = await store.earnAgent(owner, id);
     const facts = await deps.facts(owner);
     const history = row && !row.own && facts.reuse === 'ok' ? await deps.history(owner, row.agentId) : [];
-    const plans = eveButtonPlans(facts.accounts, history);
+    const plans = eveButtonPlans(facts.accounts, history, deps.createOpen);
     const gig = plans.some((p) => p.model === 'gig');
     const { text, sheet } = await eveButtonPaper(plans, gig ? await mandate.missing(owner) : []);
     const agreed = await consents.has(owner, sheet.version);
@@ -146,7 +152,7 @@ export function createEveButtonFlow(deps: EarnButtonDeps) {
       : facts.reuse !== 'ok' ? '登録情報の再利用が止まっています。'
       : gig && row && !status?.active ? '委任状がありません。再開すると、もう1か月任せます。'
       : row?.reason === 'stopped' ? 'あなたの操作で止まっています。' : '続けるには確認が必要です。';
-    const progress = state === 'running' ? eveButtonProgress(history) : { active: [], turns: [] };
+    const progress = state === 'running' ? eveButtonProgress(history, deps.createOpen) : { active: [], turns: [] };
     for (const turn of progress.turns) {
       const files = await eveEarnFiles(history.find((h) => h.row.id === turn.runId), turn.stepId);
       if (files.length) turn.files = files;
