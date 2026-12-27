@@ -83,3 +83,13 @@
 - 結果 成功
 - 版 v434 → v435
 - 時刻 2026-12-27 19:15:38 JST
+
+- **1**。指定の `git fetch origin` は削除済みの `refs/heads/claude/memo-20261222-design` をローカルの取得設定が参照していたため失敗。 `refs/heads/main:refs/remotes/origin/main` を指定して取得し、`origin/main` の作業票を通読。
+- **2・3**。独立した worktree に S0 `f57388ca120ef6d877ccd66867abe3cd549395fb` を置いた。ツリーは `607a109c61825dc3ddbe97313df67b50c3882432`、作業ツリーに未コミット差分なし。v434 の元 `0d917ea9d` から `drizzle/`・`drizzle-main/` の差分は 0。S0 の `verify` を含む 6 検査はすべて成功。 [verify](https://github.com/iceiceice999/rock/actions/runs/52089805378)
+- **4・5**。公開前は Sites v434、`/api/health` は `{"status":"ok"}`。必要な場合は以前の保存版 v434 を `deploy_site_version` で再公開できる。
+- **6・7**。Sites の一時認証でソースを同期し、Git 設定に認証を保持していない。配信用と同じ内容の JSON と WASM の重複を照合して外し、tar には初めから拡張属性・小数部つき時刻を入れなかった。展開後 265,256,960 バイト。2,867 ファイル、SQL 109 本を照合し、v435 を保存。保存ソース `a5b522ec270f31593511671d7236083da8f73928` のツリーは S0 と一致。
+- **8・9**。Sites の配備は 19:15:38 JST に `succeeded`、v434 → v435。配備 ID は `appgdep_6b30e51a58e481919552d26f2f99819d`。公開直後に 3 行の速報を `d588492dc` で指定の枝へ push。
+- **10・11**。初回の確認で `/api/health` は HTTP 200 で `{"status":"ok"}`。`/` と `/noah` も HTTP 200。公開中の v435 の配備・保存ソース・ツリーは S0 と一致。
+- **12**。`npm run noah:prod:check -- https://avoado.si --out=/private/tmp/rock-413-release/qa`。94 画面を 390 px・1280 px と未ログイン・ブラウザ利用者の 4 条件で測定。測定できた画面では、はみ出し・44 px 未満の操作・反応しない操作がすべて 0。既知の `/noah/benefits` は各条件とも 404 で、戻りリンクのサイズの指摘は 0。初回は 1280 px のブラウザ利用者条件で `/capricorn` の画面遷移に 45 秒のタイムアウトが 1 件あり、コマンドは終了 1。同じ画面・幅・利用者条件で再検査し、HTTP 200、画面エラーを含む 4 項目すべて 0、終了 0。公開 API は 448 応答で 5xx・タイムアウト 0。最初のカード表示は中央値 3.05 秒（目安 2.5 秒）。
+- **13**。`npm run noah:contrast:check -- https://avoado.si` は 94 画面 × 明暗 2 テーマで読みにくい字 0 か所、終了 0。本番の自動検査は未ログイン・ブラウザ利用者の範囲。
+- **14・記録**。migration は 0 本。公開設定の変更なし。書き込み検査は対象外。公開先は [avoado.si](https://avoado.si)。
