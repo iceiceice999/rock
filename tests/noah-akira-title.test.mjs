@@ -289,7 +289,7 @@ void test('market open: an Agent below the conditions gets 409 with the checks o
     const result = await f.post('seller', body);
     assert.equal(result.status, 409, JSON.stringify(result.body));
     const failed = result.body.checks.filter((check) => !check.ok).map((check) => check.key);
-    assert.deepEqual(failed, ['months', 'buyers', 'value']);
+    assert.deepEqual(failed, ['months', 'buyers']);
     assert.match(result.body.checks.find((check) => check.key === 'months').text, /あと 12 か月/u);
     assert.doesNotMatch(JSON.stringify(result.body), /\d{3},\d{3}|3000000/u);
   }

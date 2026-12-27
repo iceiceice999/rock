@@ -119,6 +119,20 @@
     },
     {
       "date": "2026-12-28",
+      "time": "01:32",
+      "area": "ops",
+      "title": "できている機能を、運営の本人だけに開ける",
+      "detail": "閉じている設定を、本人の名義だけに開ける。お金・書類・給付・こどもの物は開けない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-28 本人指示（01:32）。作ってあるのに閉じている機能を、運"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/416-publish-and-open-for-owner.md",
+      "id": "2026-12-28-ops-9812ba"
+    },
+    {
+      "date": "2026-12-28",
       "time": null,
       "area": "earn",
       "title": "稼ぎ方の設計図を毎日回す束 4-3　小さな道具",

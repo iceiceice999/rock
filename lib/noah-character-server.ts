@@ -8,13 +8,12 @@ import type { NoahCharacterDependencies } from './noah-character-api';
 
 /**
  * キャラクターの入口の依存（作業票 281）。環境変数を読むのは、この file だけ。
- * 開くのは NOAH_CHARACTERS=on の時だけ（既定は閉じている）。券を配れるのは、審査者だけ。
+ * 開くのは NOAH_CHARACTERS=on の時だけ（既定は閉じている）。operator・owner-v1:… で、人を限って開ける（lib/noah-setting-scope.ts）。券を配れるのは、審査者だけ。
  * eSIM を始めた時の券は、別の設定 NOAH_CHARACTER_ESIM_TICKET=on の時だけ（既定は閉じている）。
  * 乱数は、要求ごとに crypto.getRandomValues で 1 つ作る（Math.random は使わない）。
  */
-export function noahCharacterDependencies(): NoahCharacterDependencies {
+export function noahCharacterDependencies(open = (env as unknown as Record<string, string | undefined>).NOAH_CHARACTERS === 'on'): NoahCharacterDependencies {
   const config = env as unknown as Record<string, string | undefined>;
-  const open = config.NOAH_CHARACTERS === 'on';
   return {
     // 閉じている時は、DB の口も取らない（GET は { open: false } だけ、POST は 404）。
     db: open ? database() : null,
@@ -36,4 +35,10 @@ export function noahCharacterDependencies(): NoahCharacterDependencies {
       return { granted: typeof body.granted === 'number' ? body.granted : 0 };
     },
   };
+}
+
+/** 入口の依存。設定が人を限っている時は、開いている人だけに開く。 */
+export async function noahCharacterDependenciesFor(request: Request): Promise<NoahCharacterDependencies> {
+  const { noahSettingOpenFor } = await import('./noah-setting-server');
+  return noahCharacterDependencies(await noahSettingOpenFor(request, (env as unknown as Record<string, string | undefined>).NOAH_CHARACTERS));
 }

@@ -7,12 +7,12 @@ import { noahCloudRuntime } from '@/lib/noah-cloud-api';
 import { NOAH_CLOUD_PROFILES, NOAH_EVE_HERMES_PROJECT, noahCloudDigest } from '@/lib/noah-cloud-contract';
 import { noahProfileStore } from '@/lib/noah-profile-server';
 import { eveShelfServer } from '@/lib/eve-shelf-server';
-import { eveNeedTypeTrialOpen, eveOneTapConfig } from '@/lib/eve-one-tap-server';
+import { eveNeedTypeTrialOpen, eveOneTapConfigFor } from '@/lib/eve-one-tap-server';
 import { eveBuildRecorder } from '@/lib/eve-build-record-server';
 import { eveAgentRecordsPort } from '@/lib/eve-agent-records';
 import { noahHandConnected, noahHandsOpenFor } from '@/lib/noah-hands-server';
 
-function handle(request: Request) {
+async function handle(request: Request) {
   const config = env as unknown as { NOAH_CLOUD_URL?: string; NOAH_CLOUD_KEY?: string };
   return createNoahPersonalAgentsApi({
     authenticate: requestUser,
@@ -26,7 +26,7 @@ function handle(request: Request) {
     buildRecord: eveBuildRecorder(),
     handsOpen: noahHandsOpenFor,
     handConnected: noahHandConnected,
-    oneTapOpen: eveOneTapConfig().open,
+    oneTapOpen: (await eveOneTapConfigFor(() => request)).open,
     typeTrialOpen: eveNeedTypeTrialOpen(),
     // 自分の Agent の名義と成績を受け取る口（W-company-role-5）。EVE_BUILD_RESULTS が閉なら undefined。
     records: eveAgentRecordsPort(env as unknown as Record<string, string | undefined>, database()),

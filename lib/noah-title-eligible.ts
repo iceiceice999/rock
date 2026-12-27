@@ -1,12 +1,12 @@
 /**
  * 名義を売りに出せるかの判定と、同じ物を出さない約束の見張り（codex/tasks/222 の 2.2・2.9。設計は docs/noah/agent-market.md の 5.2・5.3）。
  * 通信も保存もしない関数だけ。呼ぶ所（task 217 の title.offer・売り場）は、まだ作らない（task 217 と帳簿の保存が要るため）。
- * 数（12 か月・10 人・300 万円）は、全部、候補。変えるのは本人。
+ * 数（12 か月・10 人）は、候補。変えるのは本人。評価額の下限は無い（2026-12-11 の本人の決定。作業票 274 の 1.1）。「value」の条件は、並びを変えないために残し、いつも通る。
  * 「value」の文には、額を書かない。評価額の数を一般の画面に出すのは、質問表の Q48 の答えの後のため（持ち主にも、数は出さない）。
  */
 import type { NoahGenome } from './noah-genome.ts';
 
-export const NOAH_TITLE_RULES = { months: 12, buyers: 10, minValueYen: 3_000_000 } as const; // 全部、候補
+export const NOAH_TITLE_RULES = { months: 12, buyers: 10, minValueYen: 0 } as const; // 月数と人数は候補。評価額の下限は、本人の決定（2026-12-11）で無くした
 
 export type NoahTitleCheckKey = 'inside' | 'months' | 'buyers' | 'verified' | 'clean' | 'value' | 'people' | 'company';
 export type NoahTitleCheck = { key: NoahTitleCheckKey; ok: boolean; text: string };
@@ -42,7 +42,8 @@ const count = (value: number) => (Number.isSafeInteger(value) && value >= 0 ? va
 export function noahTitleEligible(input: NoahTitleEligibleInput, rules: { months: number; buyers: number; minValueYen: number } = NOAH_TITLE_RULES): { ok: boolean; checks: NoahTitleCheck[] } {
   const months = count(input.months), buyers = count(input.buyers);
   const disputes = count(input.openDisputes), frozen = count(input.frozenTrades);
-  const valueOk = input.valueMidYen !== null && Number.isFinite(input.valueMidYen) && input.valueMidYen >= rules.minValueYen;
+  // 下限が 0 の時は、試算が出せない Agent も、売る人が値段を決めて出せる。
+  const valueOk = rules.minValueYen <= 0 || input.valueMidYen !== null && Number.isFinite(input.valueMidYen) && input.valueMidYen >= rules.minValueYen;
   const checks: NoahTitleCheck[] = [
     { key: 'inside', ok: input.inside === true, text: input.inside === true ? '入金は、全部 Noah の帳簿を通っています。' : 'この Agent は、Noah の外のアカウントで入金を受けています。今は、売りに出せません。' },
     { key: 'months', ok: months >= rules.months, text: months >= rules.months ? `記録は ${rules.months} か月以上あります（今 ${months} か月）。` : `記録が、あと ${rules.months - months} か月要ります（今 ${months} か月）。` },
@@ -55,7 +56,7 @@ export function noahTitleEligible(input: NoahTitleEligibleInput, rules: { months
       key: 'clean', ok: disputes === 0 && frozen === 0,
       text: disputes > 0 ? '確かめ中の請求があります。' : frozen > 0 ? '止められた売り買いがあります。' : '確かめ中の請求と、止められた売り買いはありません。',
     },
-    { key: 'value', ok: valueOk, text: valueOk ? '試算の評価額は、届いています。' : '試算の評価額が、まだ届いていません。' },
+    { key: 'value', ok: valueOk, text: rules.minValueYen <= 0 ? '値段は、売る人が決めます。' : valueOk ? '試算の評価額は、届いています。' : '試算の評価額が、まだ届いていません。' },
     {
       key: 'people', ok: input.sellerVerified !== false,
       text: input.sellerVerified === true ? '本人の確認が済んでいます。' : input.sellerVerified === null ? '本人の確認の仕組みは、まだありません。今は、この条件を見ていません。' : '本人の確認を、済ませてください。',
