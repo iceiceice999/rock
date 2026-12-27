@@ -197,6 +197,34 @@ function addSafe(left: number, right: number): number | null {
   return isSafeNonNegative(result) ? result : null;
 }
 
+function csvAggregate(ledger: CsvLedger): AggregateLedger | null {
+  const records = new Map<string, LedgerRecord>();
+  for (const record of ledger.records) {
+    const current = records.get(record.key);
+    if (!current || record.format === 'daily' || (record.format === 'rentracks' && record.approved > current.approved)) records.set(record.key, record);
+  }
+  const list = [...records.values()];
+  let approved = 0, approvedYen = 0, clicks = 0;
+  for (const record of list) {
+    const nextApproved = addSafe(approved, record.approved);
+    const nextYen = addSafe(approvedYen, record.approvedYen);
+    if (nextApproved === null || nextYen === null) return null;
+    approved = nextApproved;
+    approvedYen = nextYen;
+    if (record.clicks !== null) {
+      const nextClicks = addSafe(clicks, record.clicks);
+      if (nextClicks === null) return null;
+      clicks = nextClicks;
+    }
+  }
+  const days = list.map((record) => record.day).filter((value): value is string => value !== null).sort();
+  return { format: ledger.format, clicks: ledger.format === 'daily' ? clicks : null, approved, approvedYen, from: days[0] ?? null, to: days.at(-1) ?? null, rows: list.length };
+}
+
+function sameAggregate(a: AggregateLedger, b: AggregateLedger): boolean {
+  return a.format === b.format && a.clicks === b.clicks && a.approved === b.approved && a.approvedYen === b.approvedYen && a.from === b.from && a.to === b.to;
+}
+
 function decisionReason(decision: EveEarnTrialResult['decision'], missing: string[], clicks: number | null) {
   if (missing.length && decision === 'wait') return `未測定のため待ちます（${missing.join('、')}）。`;
   if (decision === 'scale') return '承認収益が実費の2倍以上なので増やします。';
@@ -240,14 +268,20 @@ export function eveEarnTrial(history: readonly EveEarnTrialHistoryItem[], now: n
 
   const records = new Map<string, LedgerRecord>();
   const formats = new Set<Format>();
+  const csvRanges: AggregateLedger[] = [];
+  let ambiguousOverlap = false;
   for (const item of observations) {
     if (item.kind !== 'csv') continue;
     formats.add(item.ledger.format);
+    const range = csvAggregate(item.ledger);
+    if (!range) ambiguousOverlap = true;
+    else csvRanges.push(range);
     for (const record of item.ledger.records) {
       const current = records.get(record.key);
       // A later approved rentracks row is a useful final state for the same sale;
-      // it replaces a prior pending row but is never added a second time.
-      if (!current || (record.format === 'rentracks' && record.approved > current.approved)) records.set(record.key, record);
+      // it replaces a prior pending row but is never added a second time. Daily
+      // rows are snapshots, so the later row is the newest value for that day.
+      if (!current || record.format === 'daily' || (record.format === 'rentracks' && record.approved > current.approved)) records.set(record.key, record);
     }
   }
 
@@ -258,7 +292,14 @@ export function eveEarnTrial(history: readonly EveEarnTrialHistoryItem[], now: n
     const { ledger } = item;
     formats.add(ledger.format);
     if (summarySignatures.has(item.signature)) continue;
-    if (summaries.some((current) => overlaps(current, ledger))) continue;
+    const duplicateCsv = csvRanges.some((current) => sameAggregate(current, ledger));
+    if (duplicateCsv) continue;
+    if (csvRanges.some((current) => overlaps(current, ledger)) || summaries.some((current) => overlaps(current, ledger))) {
+      // A range-only aggregate cannot tell which rows overlap a CSV. Do not
+      // silently skip or add it; the conservative result is an undecidable trial.
+      ambiguousOverlap = true;
+      continue;
+    }
     summarySignatures.add(item.signature);
     summaries.push(ledger);
   }
@@ -266,19 +307,41 @@ export function eveEarnTrial(history: readonly EveEarnTrialHistoryItem[], now: n
   let approved: number | null = null;
   let approvedYen: number | null = null;
   let clicks: number | null = null;
-  const measured = observations.length > 0 && !invalidLedger;
+  const measured = observations.length > 0 && !invalidLedger && !ambiguousOverlap;
   if (measured) {
-    approved = [...records.values()].reduce((sum, record) => sum + record.approved, 0);
-    approvedYen = [...records.values()].reduce((sum, record) => sum + record.approvedYen, 0);
-    for (const summary of summaries) {
-      approved += summary.approved;
-      approvedYen += summary.approvedYen;
+    approved = 0;
+    approvedYen = 0;
+    for (const record of records.values()) {
+      const nextApproved = addSafe(approved, record.approved);
+      const nextYen = addSafe(approvedYen, record.approvedYen);
+      if (nextApproved === null || nextYen === null) { invalidLedger = true; break; }
+      approved = nextApproved;
+      approvedYen = nextYen;
     }
-    if (formats.size === 1 && formats.has('daily')) {
-      clicks = [...records.values()].reduce((sum, record) => sum + (record.clicks ?? 0), 0);
-      for (const summary of summaries) clicks += summary.clicks ?? 0;
+    for (const summary of summaries) {
+      if (approved === null || approvedYen === null) break;
+      const nextApproved = addSafe(approved, summary.approved);
+      const nextYen = addSafe(approvedYen, summary.approvedYen);
+      if (nextApproved === null || nextYen === null) { invalidLedger = true; break; }
+      approved = nextApproved;
+      approvedYen = nextYen;
+    }
+    if (!invalidLedger && formats.size === 1 && formats.has('daily')) {
+      clicks = 0;
+      for (const record of records.values()) {
+        const nextClicks = addSafe(clicks, record.clicks ?? 0);
+        if (nextClicks === null) { invalidLedger = true; break; }
+        clicks = nextClicks;
+      }
+      for (const summary of summaries) {
+        if (clicks === null) break;
+        const nextClicks = addSafe(clicks, summary.clicks ?? 0);
+        if (nextClicks === null) { invalidLedger = true; break; }
+        clicks = nextClicks;
+      }
     }
   }
+  if (invalidLedger) { approved = null; approvedYen = null; clicks = null; }
   const actualCost = costKnown ? costYen : null;
   const allowanceYen = approvedYen !== null && actualCost !== null
     ? noahBusinessAllowance({ seedYen: 0, approvedYen, spentYen: actualCost }) : 0;
@@ -287,6 +350,7 @@ export function eveEarnTrial(history: readonly EveEarnTrialHistoryItem[], now: n
   if (approved === null || approvedYen === null) missing.push('承認/承認収益');
   if (clicks === null) missing.push('クリック');
   if (actualCost === null) missing.push('実費');
+  if (ambiguousOverlap) missing.push('重なった記録');
   const nowAt = timestamp(now);
   if (startedAt === null || nowAt === null) missing.push('開始時刻');
 
