@@ -2,7 +2,7 @@
 /* oxlint-disable next/no-html-link-for-pages -- Draft navigation keeps the editor's native lifecycle. */
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, Plus, Download, Mic, Square, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, Plus, Download, Mic, Square } from 'lucide-react';
 import { engineeringEveDraft, engineeringStarters, type EngineeringStarter } from '@/lib/noah-engineering-eve';
 import { eveChatFromSearch, eveChatHref, eveChatToOpen, noahPushUrl, noahReplaceUrl } from '@/lib/noah-back-navigation';
 import type { NoahEngineeringStep } from '@/lib/noah-engineering';
@@ -40,6 +40,7 @@ import { EveDesignUsageLine, EveStepEngines } from './eve-design-engines';
 import { eveBuildUsage, eveDesignTurnUsage, eveUsageAdd, type EveUsageRow } from '@/lib/eve-design-usage';
 import EveParticipantRun from './eve-participant-run';
 import EveWorkChoices from './eve-work-choices';
+import { EveAskChoice, EveAskMark } from './eve-ask-choice';
 import { NoahTiger } from './noah-character';
 import { neuronsOutError, NoahNeuronSlap, NoahNeuronsOutText, useNoahNeuronGate } from './noah-neurons-out';
 import { EveEarnInChat } from './eve-earn-plan';
@@ -1277,16 +1278,12 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const roleTable = chat && <EveRoleTable key={chat.owner} owner={chat.owner} models={chat.models ?? {}} agentMode={chat.assist}
     disabled={busy || trialBusy || confirmation || !!storageError} onChange={chooseRoles} shelf={shelf} />;
   const coaching = chat && !importOpen && !confirmation && <div className={styles.coach}>
-    <button type="button" aria-pressed={!!chat.assist} disabled={coachingDisabled || (!ready && !manualDesign && !chat.assist)}
-      onClick={() => void persist({ ...chat, draft, assist: !chat.assist })}>
-      <Sparkles size={17} aria-hidden="true" />{t('Agentモード')}
-      <span>{chat.assist ? 'ON' : 'OFF'}</span>
-    </button>
+    <EveAskChoice key={chat.id} ask={!!chat.assist} disabled={coachingDisabled}
+      askAvailable={ready || !!manualDesign} rtl={locale === 'ar'}
+      labels={{ group: t('Eve の進め方'), makeNow: t('すぐ作る'), askFirst: t('聞いてから作る') }}
+      onChange={assist => void persist({ ...chat, draft, assist })} />
     {chat.assist && <div className={styles.coachBody}>
       {starter === 'work-planner' && <a className={styles.personalLink} href="/eye/operations">{t('公開募集から仕事を作り続ける・運営用')}</a>}
-      <p>{latest?.plan ? t('今の設計で、どこが気になりますか？') :
-        chat.messages.length ? t('Eveの質問に答えるか、次に相談したいことを選んでください。') :
-        t('何を任せたいですか？ Eveが入力、手順、成果の受取先、合格条件を設計します。')}</p>
       {manualDesign ? <LocalAgentDesign key={chat.id + manualDesign.digest} owner={chat.owner} model={manualDesign} disabled={coachingDisabled} /> :
         <details><summary>{t('このMacだけで設計する')}</summary><small>{t('Mac版では「このMac・MCPの設定」で同意して準備したHuihui（無検閲）を選び、端末内で設計できます。')}</small></details>}
       <div className={styles.actions}>
@@ -1300,7 +1297,6 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         ]).map(([label, request]) => <button type="button" key={label} disabled={!ready || coachingDisabled}
           onClick={() => suggest(t(request))}>{t(label)}</button>)}
       </div>
-      <small>{t('選ぶと入力欄に追加します。送信後、Eveが直近の相談をもとに答えます。')}</small>
       {roleTable}
       <small>{t('設計（Eveとの相談）')} · {t('Noahの無料クラウド')} · {chat.models?.design ? buildModelNames[chat.models.design] : t('標準（GPT-OSS 20B）')}</small>
     </div>}
@@ -1409,7 +1405,6 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     {storageError && <p role="alert" className={styles.error}>{t(storageError)}</p>}
     {!importOpen && error && <p role="alert" className={styles.error}>{t(error)}</p>}
     {toolOptions()}
-    {coaching}
     {chat && !importOpen && !confirmation && !tap && <EveWorkChoices key={chat.id + chat.owner}
       draft={draft} previous={chat.messages.findLast(message => message.role === 'user')?.content ?? ''}
       disabled={coachingDisabled} append={text => {
@@ -1420,10 +1415,12 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         void persist({ ...current.current, draft: combined, assist: true });
         question.current?.focus();
       }} />}
+    {coaching}
     {confirmation ? <div className={styles.confirm}><p>{t('この相談をクラウドへ送信してよいですか？')}</p><button type="button" disabled={busy} onClick={confirmSend}>{t('確認して送信')}</button><button type="button" disabled={busy} onClick={editAgain}>{t('編集に戻る')}</button></div> :
     <form data-agent-mode={chat?.assist || undefined} className={buildLanding ? `${wish.form} ${styles.buildComposer}` : styles.composer} onSubmit={event => { event.preventDefault(); submitDraft(); }}>
       <label className={styles.srOnly} htmlFor="eve-question">{t('Eveに相談する')}</label>
       <div className={buildLanding ? wish.field : styles.conversationField}>
+        {chat?.assist && <EveAskMark rtl={locale === 'ar'} />}
         {chat && !latest && <BuildModelPicker extras={<>{attachments}<a href="/noah/engineering?personal=list">{t('自分用Agentを開く')}</a></>} openTimeline={() => void openTimeline()} id={`composer-${chat.id}`} selected={conversationModel}
           directory={directory} device={device} cloudReady={ready} disabled={busy || madeElsewhere || !!storageError} compact
           onChange={model => { setPendingTools(undefined); setConversationModels(previous => ({ ...previous, [chat.id]: model })); }} />}
