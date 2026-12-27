@@ -21,7 +21,7 @@ const list = async () => ({ installed, maxModelBytes:Infinity, codex:true, claud
 const defaults = () => ({ path:null, found:false, rules:EVE_RULES_DEFAULT });
 const answer = messages => {
   const text = messages.at(-1).content;
-  return ['値段', '応募しない', '［', '見本', 'AI', '14日'].filter(word => text.includes('「' + word + '」')).join(' ') + ' の成果';
+  return ['値段', '応募しない', '［', '見本', 'AI', '14日'].filter(word => text.includes('「' + word + '」')).join(' ') + ' の成果。' + Array.from({ length:12 }, (_, i) => '項目' + i + 'の中身').join('、');
 };
 
 function service(t, extra = {}) {
@@ -192,6 +192,8 @@ void test('頼んだ文の写しと、同じ文の繰り返しは、成果とし
   assert.match(emptyWork('会議のメモを表に直す仕事を1件3万円で受けます。\n'.repeat(4), asked), /繰り返し/);
   assert.equal(emptyWork('1. 会議メモの整理。買う人は小さな会社の総務で、値段は3万円。\n2. 業界の調べ物。買う人は企画の担当で、値段は10万円。', asked), null);
   assert.equal(emptyWork('できました', asked), null);
+  assert.match(emptyWork('応募の条件についての説明文を作成する。', asked, { long:true }), /短すぎ/);
+  assert.equal(emptyWork('はい', asked), null);
   const before = '1. 会議メモの整理。値段は3万円で、渡す物は表です。\n2. 業界の調べ物。値段は10万円で、渡す物は資料です。';
   assert.match(emptyWork(before, asked, { before }), /前の担当/);
   const row = '<li class="item">見本の行です</li>\n'.repeat(5);
