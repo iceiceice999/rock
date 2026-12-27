@@ -8,6 +8,7 @@ import { eveEarnTrial } from './eve-earn-trial.ts';
 import { eveBoundDigitalFiles, eveDigitalFiles, eveEarnDigitalSteps } from './eve-earn-digital.ts';
 import { eveToolReady } from './eve-part-tools.ts';
 import { eveGigSource } from './eve-earn-gig.ts';
+import { NOAH_CREATE_INFLUENCER } from './noah-create-influencer.ts';
 import { eveCreates, eveCreateBrief, eveCreateDayCount, eveCreatePlanForRun, eveCreateOwnerPost } from './eve-earn-create.ts';
 import { EveEarnPartPreparingError } from './eve-earn-parts.ts';
 import { eveParseCsv, eveReadResults } from './eve-part-results.ts';
@@ -20,7 +21,7 @@ import type { createEveEarnStore, EveEarnRow } from './eve-earn-store.ts';
 
 export type EarnParts = { call: EveAgentCaller; versionOf(ref: string): Promise<string | null> };
 export type EarnIdentity = { ownerId: string; agentId: string };
-export type EarnPayload = { combination: EveCombination; run: EveRun; ledger?: ReturnType<typeof eveEarnTrial>; createPlan?: ReturnType<typeof eveCreatePlanForRun> };
+export type EarnPayload = { combination: EveCombination; run: EveRun; ledger?: ReturnType<typeof eveEarnTrial>; createKind?: typeof NOAH_CREATE_INFLUENCER; createPlan?: ReturnType<typeof eveCreatePlanForRun> };
 type Store = ReturnType<typeof createEveEarnStore>;
 type EarnDeps = {
   store: Store;
@@ -281,13 +282,18 @@ export function createEveEarnEngine(deps: EarnDeps) {
       || data.combination.id !== data.run.combinationId || data.combination.version !== row.combinationVersion) throw Error('wrong-run');
     return data;
   }
-  async function start(who: EarnIdentity, combination: EveCombination, inputs: Record<string, unknown>) {
+  async function start(who: EarnIdentity, combination: EveCombination, source: Record<string, unknown> | 'selected') {
     if (!combination.blueprint || combination.finance || !await allowed(who, combination.blueprint)) return false;
     const id = deps.uuid?.() ?? crypto.randomUUID(), at = now();
     const row: EveEarnRow = { ...who, id, blueprintId: combination.blueprint, combinationVersion: combination.version,
       state: 'running', nextAt: at, leaseUntil: null, revision: 1, payloadCipher: '', createdAt: at, updatedAt: at, inFlight: null };
     const c = { ...combination, demand: null, budget: free };
-    row.payloadCipher = await cipher.seal(who.ownerId, aad(row), { combination: c, run: eveNewRun(c, id, withoutEstimates(inputs) as Record<string, unknown>, at) });
+    // 同じ設計図でも、既存の回やテーマを指定した紹介を途中から「仕事を作る」に替えない。
+    // 選択時にだけ種類を暗号内へ固定する。本人の入力・部品の出力から印を受け取らない。
+    const inputs = source === 'selected' ? { テーマ: c.title, 需要の台帳: EVE_DEMAND_FILE } : source;
+    const data: EarnPayload = { combination: c, run: eveNewRun(c, id, withoutEstimates(inputs) as Record<string, unknown>, at) };
+    if (source === 'selected' && eveCreates(c.blueprint)) data.createKind = NOAH_CREATE_INFLUENCER;
+    row.payloadCipher = await cipher.seal(who.ownerId, aad(row), data);
     return store.create(row);
   }
   async function submit(who: EarnIdentity, id: string, stepId: string, given: unknown) {
@@ -318,7 +324,7 @@ export function createEveEarnEngine(deps: EarnDeps) {
       if (now() >= until || !await allowed(who)) break;
       const c = await eveEarnCombination(plan, parts);
       if (now() >= until) break;
-      if (await start(who, c, { テーマ: plan.label, 需要の台帳: EVE_DEMAND_FILE })) started++;
+      if (await start(who, c, 'selected')) started++;
     }
     return started;
   }
@@ -432,7 +438,8 @@ export function createEveEarnEngine(deps: EarnDeps) {
       return save('finished', 'finished', null, 'complete');
     }
     if (now() >= until || !await allowed(who, row.blueprintId)) return false;
-    const creating = eveCreates(row.blueprintId);
+    const creating = payload.createKind === NOAH_CREATE_INFLUENCER;
+    if (payload.createKind !== undefined && (!creating || !eveCreates(row.blueprintId))) return save('stopped', 'stopped', next.id, 'create-blueprint');
     if (creating && (next.id === 'copy' || next.id === 'image')) {
       const research = run.steps.research;
       if (research?.state !== 'done' || !next.agent) return save('preparing', 'preparing', next.id, 'create-research');
