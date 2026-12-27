@@ -181,7 +181,7 @@ void test('下書きの実ファイルの版・見本・Jevの判定を照合す
   const records = JSON.parse(read('data/eve-verifications/2026-12-28-parts.json')).runs.flatMap((r) => r.parts);
   for (const [capability, fn] of [['gig.apply', evePrepareApplication], ['gig.deliver', evePrepareDelivery]]) {
     const task = EVE_VERIFY_TASKS.find((t) => t.capability === capability);
-    const saved = records.find((r) => r.capability === capability && r.draftOnly);
+    const saved = records.findLast((r) => r.capability === capability && r.draftOnly);
     const files = EVE_DRAFT_FILES[saved.ref].files;
     assert.deepEqual(saved.files, files);
     const version = createHash('sha256').update(files.map(read).join('\n')).digest('hex');
@@ -217,4 +217,18 @@ void test('稼ぐ運転で読む手の記録は募集の公開番号と判定だ
   assert.deepEqual(Object.keys(hit), ['id', 'propose']);
   assert.equal(typeof hit.propose, 'boolean');
   assert.doesNotMatch(out.summary, /example|予算|price|title|why|Yen/u);
+});
+
+void test('手順書の欄に任意の文章や識別情報を入れても納品文へ転記しない', () => {
+  const input = sample('gig.deliver');
+  for (const line of ['password abc', 'api key abc', 'bank account 123', 'card number 1234', 'sk-' + 'x'.repeat(16),
+    'account_number=abc', 'routing number abc', 'Example Person', '架空太郎', 'Tokyo Shibuya', 'open\n追記', 'constructor', '__proto__']) {
+    for (const change of [{ notes: line }, { steps: ['open', line] }, { checks: ['save', line] }]) {
+      assert.throws(() => evePrepareDelivery({ ...input, 交付要件: { ...input.交付要件, ...change } }));
+    }
+  }
+  const variant = evePrepareDelivery({ ...input, 交付要件: { ...input.交付要件, steps: ['open', 'sort', 'total'], checks: ['match', 'duplicate'], notes: 'period' } });
+  assert.match(variant.text, /日付の古い順/u);
+  assert.match(variant.text, /重複していないか/u);
+  assert.match(variant.text, /集計した期間/u);
 });

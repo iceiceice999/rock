@@ -12,7 +12,7 @@ function fields(value: unknown, keys: readonly string[]): Input {
   return value as Input;
 }
 const signal = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0 && value.length <= 1500 &&
-  !/[\p{Cc}<>{}@%]|[:：]|(?:\d[\s().-]*){7,}|(?:https?|www[.]|暗証|パスワード|口座|秘密鍵|氏名|電話|メール|住所|見込|予測|推定|概算|連絡先|api[_-]?key|secret|passwd|token)/iu.test(value.normalize('NFKC'));
+  !/[\p{Cc}<>{}@%]|[:：]|(?:\d[\s().-]*){7,}|(?:https?|www[.]|暗証|パスワード|口座|秘密鍵|氏名|電話|メール|住所|見込|予測|推定|概算|連絡先|api[\s_-]*key|secret|pass(?:word|wd|code)|token|(?:bank|card|account|routing)[\s_-]*(?:account|number)|private[\s_-]*key|\bsk-|\bAKIA|\bgh[pousr]_|\bxox[abprs]-)/iu.test(value.normalize('NFKC'));
 
 function route(blueprint: unknown, source: unknown) {
   if (typeof source !== 'string' || typeof blueprint !== 'string' || !readableVenue(source) ||
@@ -58,6 +58,27 @@ export function evePrepareApplication(input: Input) {
     instructions: ['応募の内容を本人が確かめてください。応募しただけでは受注になりません。'] };
 }
 
+// 売り場の自由記述を原稿に複写しない。確認済みの操作を、定義した日本語の説明に組み立てる。
+const operations = {
+  open: '集計表を開きます。', date: '日付の欄を記入します。', total: '数値の合計を計算します。',
+  sort: '日付の古い順に並べます。', filter: '対象の期間で行を絞り込みます。',
+};
+const checks = {
+  empty: '空欄を調べます。', save: '集計表を保存します。', match: '合計が元の表と合うことを確かめます。',
+  duplicate: '同じ行が重複していないか調べます。',
+};
+const notes = { saved: '次の担当者には保存した日付を伝えます。', period: '次の担当者には集計した期間を伝えます。' };
+function phrase(table: Record<string, string>, key: unknown) {
+  if (typeof key !== 'string' || !Object.hasOwn(table, key)) throw Error('確認できた操作だけを使います。');
+  return table[key];
+}
+function phrases(table: Record<string, string>, keys: unknown) {
+  if (!Array.isArray(keys) || keys.length < 2 || keys.length > Object.keys(table).length || new Set(keys).size !== keys.length) {
+    throw Error('手順と検査の項目を確かめてください。');
+  }
+  return Array.from(keys, (key) => phrase(table, key));
+}
+
 /** 受注済みの手順書。本人が先に確かめた資料からだけ作る。納品の手は再度、保存された条件で検収する。 */
 export function evePrepareDelivery(input: Input) {
   fields(input, ['blueprint', '応募・受注情報', '交付要件']);
@@ -66,16 +87,14 @@ export function evePrepareDelivery(input: Input) {
   const brief = fields(input['交付要件'], ['source', 'posting', 'order', 'version', 'steps', 'checks', 'notes', 'acceptance']);
   if (source !== brief.source || brief.posting !== proposal.posting || brief.order !== proposal.order || proposal.offer !== 'manual-doc' ||
      typeof proposal.posting !== 'string' || !readableVenue(source)?.posting.test(proposal.posting) ||
-     !Array.isArray(brief.steps) || brief.steps.length < 2 || !brief.steps.every(signal) ||
-     !Array.isArray(brief.checks) || brief.checks.length < 2 || !brief.checks.every(signal) ||
-     !signal(brief.notes) || !signal(brief.acceptance) || orderPersonHold([...brief.steps, ...brief.checks, brief.notes])) {
-    throw Error('受注と手順書の資料を確認できません。');
-  }
+     !signal(brief.acceptance)) throw Error('受注と手順書の資料を確認できません。');
+  const steps = phrases(operations, brief.steps), tests = phrases(checks, brief.checks), note = phrase(notes, brief.notes);
+  if (orderPersonHold([...steps, ...tests, note])) throw Error('本人の対応が必要です。');
   const needs = jevTrialNeeds(brief.acceptance);
   const words = (needs ?? []).flatMap((need) => need.kind === 'include' ? [need.word] : []);
   if (!words.some((a) => words.some((b) => !a.includes(b) && !b.includes(a)))) throw Error('納品の検収条件を読めません。');
-  const text = ['手順書', ...brief.steps.map((line, i) => String(i + 1) + '. ' + line), '', '確認リスト',
-    ...brief.checks.map((line) => '□ ' + line), '', '引き継ぎの注意点', brief.notes].join('\n');
+  const text = ['手順書', ...steps.map((line, i) => String(i + 1) + '. ' + line), '', '確認リスト',
+    ...tests.map((line) => '□ ' + line), '', '引き継ぎの注意点', note].join('\n');
   if (!handArgs('earn.delivery.submit', { source, order: brief.order, version: brief.version, text }) ||
     jevTrialVerdict(brief.acceptance, text).verdict !== 'pass') throw Error('納品前の検査に通りません。');
   return { status: 'prepared', text, hand: 'earn.delivery.submit', checked: true, ownerRequired: true, sent: false };
