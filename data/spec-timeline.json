@@ -78,6 +78,20 @@
     {
       "date": "2026-12-28",
       "time": "01:32",
+      "area": "earn",
+      "title": "Eve が新しい商売を自分で考える",
+      "detail": "困りごとから、払う人・成果・払う時が違う案を作り、根拠の無い物は仮説と書く。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-28 本人指示（01:32）。Eve が、困りごとから新しい商売"
+      },
+      "status": "code",
+      "evidence": "lib/eve-invent.ts",
+      "id": "2026-12-28-earn-884134"
+    },
+    {
+      "date": "2026-12-28",
+      "time": "01:32",
       "area": "eve",
       "title": "Eve の糸が、たまごになってキャラが出る",
       "detail": "待つ・考える・組む で形が変わり、試験に通った時だけ、たまごから Agent の姿が出る。",

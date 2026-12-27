@@ -243,6 +243,7 @@ export function screen(options = {}) {
       if (id === './noah-page-routes.ts' || id === '@/lib/noah-page-routes') return load('lib/noah-page-routes.ts');
       if (id === './noah-marketplace-view.ts') return load('lib/noah-marketplace-view.ts');
       if (id === 'next/image') return { default: 'img' };
+      if (id === '@/data/noah-business-capabilities.json') return { default: JSON.parse(readFileSync(new URL('../../../data/noah-business-capabilities.json', import.meta.url), 'utf8')) };
       if (id === '@/data/noah-part-cards.json') return { default: noahNeedCards };
       if (id === '@/data/noah-part-card-vectors.json') return { default: noahNeedVectors };
       if (id === 'lucide-react') return new Proxy({}, { get: (_, name) => String(name) });
@@ -406,6 +407,7 @@ export function screen(options = {}) {
       if (id === '@/lib/eve-make-handoff' || id === './eve-make-handoff.ts') return load('lib/eve-make-handoff.ts');
       if (id === '@/lib/noah-in-place-make') return load('lib/noah-in-place-make.ts');
       if (id === '@/lib/eve-one-tap') return load('lib/eve-one-tap.ts');
+      if (id === '@/lib/eve-invent') return load('lib/eve-invent.ts');
       if (id === '@/lib/eve-thread') return load('lib/eve-thread.ts');
       if (id === '@/lib/noah-agent-character') return agentCharacter;
       if (id === '@/lib/jev-trial' || id === './jev-trial.ts') return load('lib/jev-trial.ts');
