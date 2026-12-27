@@ -1,4 +1,6 @@
 import { ownerScopeFor } from './owner-intent.ts';
+// 設定を「運営の人だけ」に開ける形（作業票 412）。運営の一覧を読む組み立ては、ここから一緒に受け取る。
+export { noahScopedEntry, noahSettingAllows, readNoahSetting, type NoahSetting } from './noah-setting-scope.ts';
 
 /** Resolve a server-pinned account scope after authentication. This object is request-local. */
 export function noahReviewerAccess(authenticate: (request: Request) => Promise<string>, ids = '', scopes = '') {

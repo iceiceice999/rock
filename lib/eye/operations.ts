@@ -355,8 +355,8 @@ const SWITCH_NAMES: Record<NoahAutomationSwitch['id'], string> = { standing: '�
 const SWITCH_REASONS: Record<NonNullable<NoahAutomationSwitch['reason']>, string> = {
   setting: '設定 NOAH_STANDING が閉じています。',
   stopped: '停止中です。',
-  incomplete: '設定は on ですが、鍵かクラウドの準備が足りません。',
-  table: '設定は on ですが、表がまだありません。',
+  incomplete: '設定は開いていますが、鍵かクラウドの準備が足りません。',
+  table: '設定は開いていますが、表がまだありません。',
   unreadable: '状態を読めませんでした。',
 };
 const SWITCH_STOPS: Record<NoahAutomationSwitch['id'], string> = {
@@ -367,7 +367,7 @@ const SWITCH_STOPS: Record<NoahAutomationSwitch['id'], string> = {
 export function automationLines(item: NoahAutomationSwitch): { name: string; state: string; last: string; help: string } {
   return {
     name: SWITCH_NAMES[item.id],
-    state: item.open === null ? '読めません' : item.open ? '開いている' : '閉じている',
+    state: item.open === null ? '読めません' : item.open ? (item.limited ? '一部の人に開いている' : '開いている') : '閉じている',
     last: '最後に動いた時刻　' + (!item.lastRunKnown ? '読めません' : item.lastRunAt ? when(item.lastRunAt) : 'まだ動いていません'),
     help: item.reason ? SWITCH_REASONS[item.reason] : SWITCH_STOPS[item.id],
   };

@@ -23,7 +23,9 @@ export function noahProposalScoring(): NoahProposalScoringRun | null {
   const config = env as unknown as Record<string, string | undefined>;
   const db = database(), dove = noahDoveParts(db), cipher = noahSnsCipher(config.NOAH_HANDS_KEY, NOAH_PROPOSAL_SCORING_CIPHER_INFO);
   if (!dove || !cipher) return null;
+  const service = noahStandingService();
   return createNoahProposalScoringRun({
+    ...('allows' in service && service.allows ? { allows: service.allows } : {}),
     store: createNoahProposalScoringStore({ db }), cipher, dispatch: createProposalDispatchExecutor(dove), now: Date.now,
     runtime: noahCloudRuntime({ url: config.NOAH_CLOUD_URL, key: config.NOAH_CLOUD_KEY, timeoutMs: CALL_TIMEOUT_MS }),
     readPosting: async (source, posting) => (config.NOAH_WORK_SHARE_PUBLIC_READ === 'true' ? readVenuePosting(readVenuePublicPage, source, posting) : null),

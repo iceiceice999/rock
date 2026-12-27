@@ -38,6 +38,8 @@ export type EveEarnDependencies = {
   run?(owner: string): Promise<EveEarnRun | null>;
   /** 続けて任せる仕組みへのつなぎ（W-eve-earn-phrase-3）。閉じている時は、渡さないか null。 */
   agent?: EveEarnAgent | null;
+  /** 続けて任せる仕組みが、その人に開いているか。人を限っている時だけ渡る（作業票 412 の D7）。 */
+  agentAllows?(owner: string): Promise<boolean>;
   now(): number;
 };
 
@@ -70,10 +72,10 @@ const json = (body: EveEarnView | EveEarnSheetView | { error: string }, status =
   status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie, Authorization', 'X-Content-Type-Options': 'nosniff' },
 });
 
-/** 運転につなげるか。続けて任せる仕組みが閉じている時・印の列が無い時・読めない時は null（選び出しだけにする）。 */
-async function agentOf(deps: Pick<EveEarnDependencies, 'agent'>): Promise<EveEarnAgent | null> {
+/** 運転につなげるか。続けて任せる仕組みが閉じている時・その人に開いていない時・印の列が無い時・読めない時は null（選び出しだけにする）。 */
+async function agentOf(deps: Pick<EveEarnDependencies, 'agent' | 'agentAllows'>, owner: string): Promise<EveEarnAgent | null> {
   if (!deps.agent) return null;
-  try { return await deps.agent.ready() ? deps.agent : null; } catch { return null; }
+  try { return (!deps.agentAllows || await deps.agentAllows(owner)) && await deps.agent.ready() ? deps.agent : null; } catch { return null; }
 }
 const pickOf = (value: unknown) => (EVE_EARN_PICKS.some((item) => item.id === value) ? value as string : null);
 
@@ -102,7 +104,7 @@ export function createEveEarnApi(deps: EveEarnDependencies) {
       const facts = owner ? eveEarnFacts(profile, accounts, deps.now()) : EVE_EARN_UNKNOWN;
       const plan = eveEarnPlan(facts, params.get('pick'));
       // 運転の様子。つなげない時・読めない時は、選び出しだけを返す（運転の様子を、推し量って出さない）。
-      const agent = owner ? await agentOf(deps) : null;
+      const agent = owner ? await agentOf(deps, owner) : null;
       const seen = owner && agent ? await agent.view(owner, await ownerScopeFor(owner), facts.accounts).catch(() => null) : null;
       // 「任せる事の紙」（lib/eve-earn-button.ts。見せるだけで、何も動かさない）を読める本人にだけ付ける印。運転の様子がある時も、無い時も同じ。
       const sheet = await earnButtonOpen(deps.buttonSetting, owner, deps.operator) ? { sheetAvailable: true as const } : {};
@@ -121,10 +123,10 @@ const OPS = ['start', 'resume', 'switch'] as const;
  * body: { op: start（「稼ぎたい」を送った）・resume（本人が「また始める」を押した）・switch（別の候補を押した）, sendId, timeZone?, pick?, optionId?, revision? }。revision は、resume の時だけ（画面が見ていた行の版）。
  * 返すのは結果の符号。その人に開いていない時・運転につなげない時・形の合わない求めには null（呼んだ口が「知らない操作」と同じ返事をする）。
  */
-export function createEveEarnAction(deps: Pick<EveEarnDependencies, 'setting' | 'operator' | 'profile' | 'accounts' | 'agent' | 'now'>) {
+export function createEveEarnAction(deps: Pick<EveEarnDependencies, 'setting' | 'operator' | 'profile' | 'accounts' | 'agent' | 'agentAllows' | 'now'>) {
   return async (owner: string, body: Record<string, unknown>): Promise<EveEarnResult | null> => {
     if (!owner || !deps.setting?.trim() || !await eveEarnOpen(deps.setting, owner, deps.operator)) return null;
-    const agent = await agentOf(deps);
+    const agent = await agentOf(deps, owner);
     const op = OPS.find((item) => item === body.op);
     if (!agent || !op || typeof body.sendId !== 'string' || !EVE_EARN_SEND_ID.test(body.sendId)
       || (body.pick !== undefined && body.pick !== null && pickOf(body.pick) === null)

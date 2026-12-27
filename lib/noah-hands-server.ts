@@ -1,6 +1,6 @@
 /**
  * 手の組み立て（作業票 293）。環境変数・D1・登録の入口・公開の募集の読み取りをつなぐ。環境変数を読むのは、この file だけ。
- * 開いているのは NOAH_HANDS === 'on' の時だけ。閉じている時は、入口は GET { open: false }・POST 404、続けて任せる本体には何も渡さない
+ * 開いているのは NOAH_HANDS === 'on' の時だけ。人ごとの入口は、続けて任せる（NOAH_STANDING）がその人に開いている時だけ開く（作業票 412 の D7）。閉じている時は、入口は GET { open: false }・POST 404、続けて任せる本体には何も渡さない
  * （本体の動きと v1 の文は、今と 1 バイトも変わらない）。
  * - earn.sources.read は NOAH_WORK_SHARE_PUBLIC_READ === 'true' の時だけつながる（今ある「探す」と同じ読み方）。
  * - registration.start は、今ある登録の入口（createNoahRegistrationApi）を、サーバーの中から本人として呼ぶ。中身は変えない。
@@ -28,7 +28,7 @@ import { noahProfileStore } from './noah-profile-server';
 import { createNoahRegistrationApi, parseRegistrationProviders, registrationFingerprint, type ConfiguredRegistration } from './noah-registration';
 import { registrationProfileResolver } from './noah-registration-profile';
 import { noahRegistrationRuntime } from './noah-registration-runtime-server';
-import { noahReviewerAccess } from './noah-reviewer';
+import { noahReviewerAccess, noahScopedEntry, noahSettingAllows, readNoahSetting } from './noah-reviewer';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent';
 import { NOAH_HAND_DISPATCH_CIPHER_INFO, createNoahHandDispatchStore, createProposalDispatchExecutor, handOwnerSends, type HandDispatchRef } from './noah-hands-dispatch';
 import { noahHandRule } from './noah-hands-rule';
@@ -44,7 +44,12 @@ import { createNoahHandTerms } from './noah-hand-terms';
 const ORIGIN = 'https://avoado.si';
 type Config = Record<string, string | undefined>;
 const config = () => env as unknown as Config;
+/** 手の設定が開いているか（仕組みを立てるか）。その人に開いているかは、下の noahHandsOpenFor。 */
 export const noahHandsOpen = () => config().NOAH_HANDS === 'on';
+/** 続けて任せるが、その人に開いているか。値の読み方は lib/noah-setting-scope.ts。 */
+const standingAllows = (owner: string) => noahSettingAllows(readNoahSetting(config().NOAH_STANDING), owner, async (who) => (await import('./noah-operator')).noahIsOperator(who, config()));
+/** 手が、その人に開いているか（手を持つ設計の保存と、手の入口）。 */
+export const noahHandsOpenFor = async (owner: string) => noahHandsOpen() && await standingAllows(owner);
 const day = () => new Date().toISOString().slice(0, 10);
 /**
  * 相手の決まり。登録先の段（known）を渡すと、本人確認の書類が要る登録は、いつも本人に渡る。
@@ -62,10 +67,12 @@ export function noahDoveParts(db: D1Database) {
   const cipher = noahSnsCipher(config().NOAH_HANDS_KEY, NOAH_HAND_DISPATCH_CIPHER_INFO);
   return cipher ? { cipher, store: createNoahHandDispatchStore({ db }) } : null;
 }
-/** Eve が、応募の手を持つ設計を出してよいか。 */
+/** Dove の仕組みが立っているか。 */
 export function noahDoveOpen() {
-  try { return config().NOAH_STANDING === 'on' && noahDoveParts(database()) !== null; } catch { return false; }
+  try { return !!readNoahSetting(config().NOAH_STANDING) && noahDoveParts(database()) !== null; } catch { return false; }
 }
+/** Eve が、その人に、応募の手を持つ設計を出してよいか。 */
+export const noahDoveOpenFor = async (owner: string) => noahDoveOpen() && await standingAllows(owner);
 /** 応募の案を複数作り、採点して選ぶ流れ（作業票 361）を使うか。Dove が開いていて、NOAH_DOVE_SCORING が 'on' の時だけ。 */
 export function noahDoveScoringOpen(): boolean {
   return config().NOAH_DOVE_SCORING === 'on' && noahDoveOpen();
@@ -246,13 +253,14 @@ export function noahHandsService() {
   const closed = createNoahHandsApi({
     open: false, authenticate: requestUser, store: createNoahHandsStore({ db: null }), agents: { get: async () => null }, destinations: () => [], isOperator: async () => false,
   });
-  if (!noahHandsOpen()) return closed;
+  const setting = readNoahSetting(c.NOAH_STANDING);
+  if (!noahHandsOpen() || !setting) return closed;
   try {
     const db = database();
     const providers = registrationProviders();
     const dove = noahDoveParts(db);
-    return createNoahHandsApi({
-      open: true, authenticate: requestUser, store: createNoahHandsStore({ db }), connected: noahHandConnected, ...(dove ? {
+    const api = (authenticate: (request: Request) => Promise<string>) => createNoahHandsApi({
+      open: true, authenticate, store: createNoahHandsStore({ db }), connected: noahHandConnected, ...(dove ? {
         rule: ruleFor(destinations(providers)), dispatch: dove.store, dispatchCipher: dove.cipher, acceptanceReadable: noahAfterAcceptanceReadable,
         // 続けて任せるの組み立ては、この file を読む。輪にならないよう、使う時に読む。
         settled: async (ref: HandDispatchRef, state: 'sent' | 'failed') => {
@@ -283,6 +291,7 @@ export function noahHandsService() {
         return access.reviewers.includes(owner);
       },
     });
+    return setting.everyone ? api(requestUser) : noahScopedEntry({ authenticate: requestUser, allows: standingAllows, closed, open: (owner) => api(async () => owner) });
   } catch {
     return closed;
   }

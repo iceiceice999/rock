@@ -33,7 +33,7 @@
 | 端末の口 | `POST /api/noah/hands/device`（`take`・`report`。鍵だけで見分ける。Cookie は読まない） |
 | 本人の入口 | `/api/noah/hands` の `device.add`・`device.revoke`・`proposal.report`。採点が開いている時だけ `proposal.choose`・`proposal.outcome`。鍵を返すのは、足した時の 1 回だけ |
 | 見回り | `/api/noah/automation/tick` |
-| 設定 | `NOAH_DOVE=on` と `NOAH_HANDS_KEY`（16 進 64 文字）。`NOAH_HANDS`・`NOAH_STANDING` も要る。募集を読むには `NOAH_WORK_SHARE_PUBLIC_READ=true` も要る。案を複数作って採点する流れは `NOAH_DOVE_SCORING=on` |
+| 設定 | `NOAH_DOVE=on` と `NOAH_HANDS_KEY`（16 進 64 文字）。`NOAH_HANDS`・`NOAH_STANDING` も要る（人を限るのは `NOAH_STANDING` の値。[手](noah-hands.md) の 5 章）。募集を読むには `NOAH_WORK_SHARE_PUBLIC_READ=true` も要る。案を複数作って採点する流れは `NOAH_DOVE_SCORING=on` |
 
 ## 3. まだ無い物
 

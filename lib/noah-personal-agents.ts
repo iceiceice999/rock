@@ -147,8 +147,8 @@ export function createNoahPersonalAgentsApi(deps: {
   runtime: (body: Record<string, unknown>) => Promise<Response>;
   /** つなげる LLM を棚から選ぶ（lib/eve-shelf-server.ts）。無い時・null の時・投げた時は、今の動きのまま。 */
   shelf?: (plan: PersonalPlan, namedByUser: boolean) => Promise<{ model: NoahPersonalModel; record: EveShelfChoiceRecord } | null>;
-  /** 設定 NOAH_HANDS が開いているか（作業票 293）。閉じている時は、手を持つ設計を保存させない。 */
-  handsOpen?: boolean;
+  /** 手が開いているか（作業票 293）。人ごとに答える形でもよい（作業票 412）。閉じている時は、手を持つ設計を保存させない。 */
+  handsOpen?: boolean | ((owner: string) => Promise<boolean>);
   /** その手が、今つながっているか（lib/noah-hands-server.ts の noahHandConnected）。つながっていない手を持つ設計は、保存させない。省くと、見ない。 */
   handConnected?: HandConnected;
   /** 1 回押しで作る流れ（設定 EVE_MAKE_ONE_TAP）が開いているか。閉じている時は、oneTap の求めを受け付けない。 */
@@ -192,7 +192,7 @@ export function createNoahPersonalAgentsApi(deps: {
       const planned = plannedHands(body.plan?.hands);
       if (planned.length) throw new NoahAgentError(`まだ使えない手（予定）が入っているので、作れません: ${planned.map(h => NOAH_HAND_LEDGER[h].label).join('・')}`);
       const plan = evePersonalPlan(body.plan);
-      if (!plan || (plan.hands && !deps.handsOpen)) throw new NoahAgentError('設計案の入力・成果・手順・合格条件を確認してください。');
+      if (!plan || (plan.hands && !(typeof deps.handsOpen === 'function' ? await deps.handsOpen(owner) : deps.handsOpen))) throw new NoahAgentError('設計案の入力・成果・手順・合格条件を確認してください。');
       if (plan.hands && deps.handConnected && !designHands(plan.hands, deps.handConnected)) throw new NoahAgentError('この設計には、まだつながっていない手が入っています。Eve に、今使える手だけの設計を頼んでください。');
       const runModel = body.runModel;
       if (runModel !== undefined && !isEveCloudBuildModel(runModel)) throw new NoahAgentError('実行モデルを選び直してください。');
