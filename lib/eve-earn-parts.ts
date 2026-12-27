@@ -23,6 +23,9 @@ import { eveReadTerms } from './eve-part-terms.ts';
 import { eveWriteScript } from './eve-part-writer.ts';
 import { eveBuildLp } from './eve-part-lp.ts';
 import { evePrepareBlogPost } from './eve-part-blog.ts';
+import { eveSpecifyTool, eveAssembleTool, eveTestTool } from './eve-part-tools.ts';
+import { eveMakeDigitalProduct } from './eve-part-digital.ts';
+import { evePrepareSnsPost } from './eve-part-sns.ts';
 import { evePrepareBundle } from './eve-part-host.ts';
 import { EVE_PART_FILES, evePartVersion } from './eve-part-registry.ts';
 import { EVE_VERIFY_TASKS, type EveVerifyTask } from './eve-verify.ts';
@@ -31,7 +34,7 @@ import { type EveLlm, type EveLlmMessage } from './eve-part-llm.ts';
 /** 現在配備済みの noah-cloud-agents Worker が持つ、読み取り専用のモデル action。 */
 export const EVE_EARN_WORKER_ACTION = 'chat' as const;
 
-/** 束 1・項目 4 で使う既存部品。新しい部品の ref や別の実行 action は作らない。 */
+/** 既存の実行役で、見本を確かめた版だけを呼ぶ。 */
 export const EVE_EARN_PARTS = Object.freeze({
   'tracking.results': { ref: 'eve-part:results-csv', kind: 'pure' },
   'content.script': { ref: 'eve-part:script-writer', kind: 'llm' },
@@ -44,6 +47,11 @@ export const EVE_EARN_PARTS = Object.freeze({
   'site.build': { ref: 'eve-part:lp-builder', kind: 'pure' },
   'site.host': { ref: 'eve-part:static-bundle', kind: 'pure' },
   'publish.blog': { ref: 'eve-part:blog-package', kind: 'pure' },
+  'tool.test': { ref: 'eve-part:small-tool-test', kind: 'pure' },
+  'tool.build': { ref: 'eve-part:small-tool-builder', kind: 'pure' },
+  'tool.spec': { ref: 'eve-part:small-tool-spec', kind: 'pure' },
+  'product.digital': { ref: 'eve-part:digital-product', kind: 'pure' },
+  'publish.sns': { ref: 'eve-part:sns-package', kind: 'pure' },
 } as const);
 
 export type EveEarnCapability = keyof typeof EVE_EARN_PARTS;
@@ -308,6 +316,11 @@ export function eveEarnPartRunners(deps: EveEarnPartRunnerDeps): Readonly<Record
     'eve-part:lp-builder': async (input) => eveBuildLp(input),
     'eve-part:static-bundle': async (input) => evePrepareBundle(input),
     'eve-part:blog-package': async (input) => evePrepareBlogPost(input),
+    'eve-part:small-tool-test': async (input) => eveTestTool(input),
+    'eve-part:small-tool-builder': async (input) => eveAssembleTool(input),
+    'eve-part:small-tool-spec': async (input) => eveSpecifyTool(input),
+    'eve-part:digital-product': async (input) => eveMakeDigitalProduct(input),
+    'eve-part:sns-package': async (input) => evePrepareSnsPost(input),
     'eve-part:keyword-research': async (input) => {
       if (!deps.fetch) throw new EveEarnPartPreparingError('eve-part:keyword-research', '検索結果の読み取り口が未接続です。');
       return eveResearchKeywords(input, { llm: needLlm(), fetch: deps.fetch, now: deps.now });
@@ -355,6 +368,11 @@ export const EVE_EARN_VERIFIED_PARTS: readonly EveEarnVerificationRecord[] = [
   { ref: 'eve-part:lp-builder', version: '457fe7efa9361b02de8f987efa88b08308ef4c6b319ecd9831ef5353411cc35f' },
   { ref: 'eve-part:static-bundle', version: 'c6b4ddf2119a5f54f02682720b44a8a5862b6aa468819c3896a44020cabe5a4d' },
   { ref: 'eve-part:blog-package', version: 'c4d2354e831afcd2853acac5b9af9d0b4264dc3c02875de0c1a6947e3024dbad' },
+  { ref: 'eve-part:sns-package', version: '8c85b75be6effd43312646e3ea41c91b0fc0e3840ee066edf68f53b2e2987ff7' },
+  { ref: 'eve-part:digital-product', version: 'b71a241d60e00a587e9b550c5ab0d6db2e655f0995dd6ff48429f0944021627c' },
+  { ref: 'eve-part:small-tool-spec', version: 'ff4cdc556b0ce1db2231429fa46cb42a2d4b99cac3076369cef97566961f1b80' },
+  { ref: 'eve-part:small-tool-builder', version: 'ff4cdc556b0ce1db2231429fa46cb42a2d4b99cac3076369cef97566961f1b80' },
+  { ref: 'eve-part:small-tool-test', version: 'ff4cdc556b0ce1db2231429fa46cb42a2d4b99cac3076369cef97566961f1b80' },
 ] as const;
 
 export type EveEarnVersionOptions = {

@@ -14,8 +14,14 @@
     "content.script": [
       "eve-part:script-writer"
     ],
+    "product.digital": [
+      "eve-part:digital-product"
+    ],
     "publish.blog": [
       "eve-part:blog-package"
+    ],
+    "publish.sns": [
+      "eve-part:sns-package"
     ],
     "research.market": [
       "eve-part:keyword-research"
@@ -31,6 +37,15 @@
     ],
     "site.host": [
       "eve-part:static-bundle"
+    ],
+    "tool.build": [
+      "eve-part:small-tool-builder"
+    ],
+    "tool.spec": [
+      "eve-part:small-tool-spec"
+    ],
+    "tool.test": [
+      "eve-part:small-tool-test"
     ],
     "tracking.results": [
       "eve-part:results-csv"

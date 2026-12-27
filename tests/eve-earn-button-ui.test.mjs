@@ -163,7 +163,7 @@ await test('CSV の実部品は改行を保持して既存の回答検査に通�
   for (const [field, stepId, label, value] of cases) {
     const state = world({ state: 'running', turns: [{ ...turn, field, stepId }] });
     await state.page.flush();
-    assert.match(state.page.text(), new RegExp(label));
+    assert.ok(state.page.text().includes(label));
     const tag = field === 'csv' ? 'textarea' : 'input';
     assert.equal(state.page.find(tag).length, 1);
     assert.equal(state.page.find(field === 'csv' ? 'input' : 'textarea').length, 0);

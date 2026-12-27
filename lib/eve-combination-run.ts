@@ -16,6 +16,7 @@ import { NOAH_BUILTIN_CAPABILITIES } from './noah-business.ts';
 import { eveCheckAccept, eveStepIsOutward, type EveCombination, type EveStep } from './eve-combination.ts';
 import type { EveAgentCaller } from './eve-combination-paper.ts';
 import { eveStableJson, runEveGlue } from './eve-glue.ts';
+import { eveCheckedProductFiles } from './eve-earn-product-check.ts';
 import { eveAffiliateUrl } from './eve-part-host.ts';
 
 export type EveRunState = 'done' | 'owner' | 'waiting' | 'failed' | 'refused';
@@ -69,12 +70,17 @@ const OWNER_TEXT: Record<string, string> = {
   review: '本人が中身を確かめる工程です。確かめたら、結果を Eve に返してください。',
 };
 
+export function eveNeedsPageUrl(step: EveStep) {
+  return (step.kind === 'auto' && eveStepIsOutward(step)) ||
+    (step.kind === 'tap' && step.capability === 'publish.listing' && step.flow?.outputs?.includes('公開中の販売商品'));
+}
+
 /** 本人が返す物の形（工程の出す素材で決める）。 */
 function ownerGive(step: EveStep): string {
   const outs = step.flow?.outputs ?? [];
   if (outs.includes('提携承認または申請結果')) return '{"affiliateUrl":"https://…（ASP の画面の広告リンク）"}';
   if (outs.includes('成果の CSV')) return '{"csv":"…（ASP の画面から書き出した CSV の中身）"}';
-  if (step.kind === 'auto' && eveStepIsOutward(step)) return '{"url":"https://…（出したページの URL）"}';
+  if (eveNeedsPageUrl(step)) return '{"url":"https://…（出したページの URL）"}';
   return '{"note":"…（済んだ事を 1 行で。パスワードや口座の番号は書かない）"}';
 }
 
@@ -98,7 +104,7 @@ export async function eveSubmitOwner(c: EveCombination, run: EveRun, stepId: str
   else if (outs.includes('成果の CSV')) {
     if (typeof value.csv !== 'string' || !value.csv.trim()) throw new Error('CSV の中身（csv）がありません。');
     output = value.csv;
-  } else if (step.kind === 'auto' && eveStepIsOutward(step)) {
+  } else if (eveNeedsPageUrl(step)) {
     let url: URL;
     try {
       url = new URL(typeof value.url === 'string' ? value.url : '');
@@ -216,7 +222,8 @@ export async function eveAdvanceRun(
         const res = await deps.call(step.agent, callInput);
         const spent = Number.isSafeInteger(res.costYen) && (res.costYen as number) >= 0 ? (res.costYen as number) : (step.costYen ?? 0);
         costYen += spent;
-        const verdict = step.accept ? eveCheckAccept(step.accept, res.output) : { ok: true, reason: '合格条件の無い工程です。' };
+        const verdict = step.capability === 'product.digital' && (await eveCheckedProductFiles(res.output, input['表紙・見本画像'])).length !== 4
+          ? { ok: false, reason: '商品のファイルを確認できません。' } : step.accept ? eveCheckAccept(step.accept, res.output) : { ok: true, reason: '合格条件の無い工程です。' };
         const outputSha256 = await sha256(eveStableJson(res.output));
         if (!verdict.ok) set('failed', `Jev の判定に通りません: ${verdict.reason}`, { part, inputSha256, outputSha256, output: res.output, costYen: spent });
         else if (eveStepIsOutward(step)) set('owner', '出す一式を作りました。出すのは本人です。出したら URL を返してください。', { part, inputSha256, outputSha256, prepared: res.output, costYen: spent, ask: ask(['出す一式']) });

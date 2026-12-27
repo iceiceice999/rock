@@ -1,5 +1,6 @@
 // 本物の SQLite と暗号、偽の時刻・モデルだけ。送信・公開はしない。
 import test from 'node:test';
+import { original } from './fixtures/noah/eve-verified.mjs';
 import assert from 'node:assert/strict';
 import { ownerScopeFor } from '../lib/owner-intent.ts';
 import { createHash } from 'node:crypto';
@@ -93,7 +94,9 @@ void test('415.2,3,8,9,10 既存の紹介を 1 工程ずつ、本人の返答・
         const zip = await eveEarnPublication(item, pending.id);
         assert.ok(zip, pending.id);
         const files = new Map(readNoahArchive(zip).map(file => [file.name, Buffer.from(file.bytes)]));
-        assert.match(files.get('index.html').toString(), /https:\/\/px\.a8\.net\/test/u);
+        const links = [...files.get('index.html').toString().matchAll(/\bhref="([^"]*)"/gu)].map(([, href]) => href);
+        assert.ok(links.length > 0);
+        assert.deepEqual([...new Set(links)], ['https://px.a8.net/test']);
         assert.match(files.get('index.html').toString(), /PR/u);
         assert.deepEqual(files.get('eyecatch.png'), png);
         assert.ok(files.has('README.txt'));
@@ -243,8 +246,10 @@ void test('415.9 返す形は 4 つだけ。本人情報や余分な列を受け
 });
 
 void test('415.11 最初の 58 通りを変換。金融は開始せず、他は本人待ちまたは準備中まで', async () => {
-  const plans = noahPlanBlueprints(EVE_VERIFIED).filter((p) => !p.gaps.length);
+  const plans = noahPlanBlueprints(original).filter((p) => !p.gaps.length);
   assert.equal(plans.length, 58);
+  const current = new Set(noahPlanBlueprints(EVE_VERIFIED).filter((p) => !p.gaps.length).map((p) => p.id));
+  assert.ok(plans.every((p) => current.has(p.id)));
   const parts = { versionOf, call: async (ref) => ({ output: output[ref.ref] }) };
   for (const p of plans) {
     const c = await eveEarnCombination(p, parts);

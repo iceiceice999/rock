@@ -1,0 +1,378 @@
+{
+  "schema": "eve-verifications/1",
+  "kind": "eve-parts",
+  "note": "Eve が作った部品を、Noah の候補と同じ見本の仕事と Jev の判定で 1 回ずつ確かめた記録。部品の出力は Eve の物なので見本として残す。",
+  "runs": [
+    {
+      "at": "2026-12-27T16:07:16.042Z",
+      "model": null,
+      "parts": [
+        {
+          "capability": "publish.sns",
+          "ref": "eve-part:sns-package",
+          "version": "02583618237522b4a4554363f79fea0086ed96c93bb7099bf84b9e7662146f13",
+          "files": [
+            "lib/eve-part-sns.ts",
+            "lib/eve-part-adcheck.ts",
+            "lib/eve-part-host.ts",
+            "lib/eve-part-shared.ts",
+            "lib/eve-part-writer.ts",
+            "lib/eve-part-llm.ts",
+            "lib/noah-sns-core.ts",
+            "lib/noah-sns-post-draft.ts",
+            "lib/noah-sns-posts.ts",
+            "lib/noah-sns-text-weight.ts",
+            "lib/noah-connect-requirements.ts"
+          ],
+          "model": null,
+          "ms": 23,
+          "verification": {
+            "capability": "publish.sns",
+            "ref": "eve-part:sns-package",
+            "version": "02583618237522b4a4554363f79fea0086ed96c93bb7099bf84b9e7662146f13",
+            "ok": true,
+            "reason": "形が合っています。",
+            "inputHash": "633e2523c1797b06ceab927939d53a2f0c6e70fe3744fb050ef94274f716be30",
+            "outputHash": "55ffe55fa1c139dade5669121eb5bcbf1281ec95c73af1e5c75d67e291f5bcbf",
+            "at": "2026-12-27T16:07:16.053Z"
+          },
+          "sample": {
+            "status": "prepared",
+            "text": "PR｜広告を含みます。\n作業を始める前に道具の使い方を公式サイトで確かめてください。\n（公開前にリンクを入れてください）",
+            "bodyTemplate": "PR｜広告を含みます。\n作業を始める前に道具の使い方を公式サイトで確かめてください。\n{{AFFILIATE_URL}}",
+            "ownerRequired": true,
+            "provider": "instagram",
+            "publish": "owner-required",
+            "affiliateHost": "px.a8.net",
+            "officialRules": "unconfirmed",
+            "connection": "missing",
+            "instructions": [
+              "投稿先で広告表示と本文を読み、承認された紹介リンクを入れてください。",
+              "公式の投稿口を確認できない場合は、自分で投稿してください。投稿後に URL を返してください。"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "at": "2026-12-27T16:29:25.012Z",
+      "model": null,
+      "parts": [
+        {
+          "capability": "publish.sns",
+          "ref": "eve-part:sns-package",
+          "version": "5547ef18bb196d1aa6a6c132c3d128492d7c5728855019df72dfba322c1e8915",
+          "files": [
+            "lib/eve-part-sns.ts",
+            "lib/eve-part-adcheck.ts",
+            "lib/eve-part-host.ts",
+            "lib/eve-part-shared.ts",
+            "lib/eve-part-writer.ts",
+            "lib/eve-part-llm.ts",
+            "lib/noah-sns-core.ts",
+            "lib/noah-sns-post-draft.ts",
+            "lib/noah-sns-posts.ts",
+            "lib/noah-sns-text-weight.ts",
+            "lib/noah-connect-requirements.ts",
+            "lib/eve-part-public-image.ts",
+            "lib/noah-sns-x-policy.ts",
+            "lib/noah-agent-upload.ts",
+            "lib/noah-cover.ts",
+            "lib/noah-author-guide.ts",
+            "lib/noah-runtime-contract.mjs",
+            "lib/noah-terminal-contract.mjs"
+          ],
+          "model": null,
+          "ms": 31,
+          "verification": {
+            "capability": "publish.sns",
+            "ref": "eve-part:sns-package",
+            "version": "5547ef18bb196d1aa6a6c132c3d128492d7c5728855019df72dfba322c1e8915",
+            "ok": true,
+            "reason": "形が合っています。",
+            "inputHash": "05028a99fef3cccd0e40cce48d38a5be9900bfecc8b231e369f746c23b246aaa",
+            "outputHash": "14b60653418d0ee0991894c2b00fa0fc720a13c823e5f719b6537e58969b6947",
+            "at": "2026-12-27T16:29:25.019Z"
+          },
+          "sample": {
+            "status": "prepared",
+            "text": "PR｜広告を含みます。\n作業を始める前に道具の使い方を公式サイトで確かめてください。\n（公開前にリンクを入れてください）",
+            "bodyTemplate": "PR｜広告を含みます。\n作業を始める前に道具の使い方を公式サイトで確かめてください。\n{{AFFILIATE_URL}}",
+            "ownerRequired": true,
+            "provider": "instagram",
+            "publish": "owner-required",
+            "image": {
+              "path": "cover.png",
+              "sha256": "d7de7fdca8a7eb74ea2590fcac5f862d96a2905a5ab91638f57227bf9f009cda"
+            },
+            "affiliateHost": "px.a8.net",
+            "officialRules": "unconfirmed",
+            "connection": "missing",
+            "instructions": [
+              "投稿先で広告表示と本文を読み、承認された紹介リンクを入れてください。",
+              "公式の投稿口を確認できない場合は、自分で投稿してください。投稿後に URL を返してください。"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "at": "2026-12-27T17:02:15.710Z",
+      "model": null,
+      "parts": [
+        {
+          "capability": "publish.sns",
+          "ref": "eve-part:sns-package",
+          "version": "8c85b75be6effd43312646e3ea41c91b0fc0e3840ee066edf68f53b2e2987ff7",
+          "files": [
+            "lib/eve-part-sns.ts",
+            "lib/eve-part-adcheck.ts",
+            "lib/eve-part-host.ts",
+            "lib/eve-part-shared.ts",
+            "lib/eve-part-writer.ts",
+            "lib/eve-part-llm.ts",
+            "lib/noah-sns-core.ts",
+            "lib/noah-sns-post-draft.ts",
+            "lib/noah-sns-posts.ts",
+            "lib/noah-sns-text-weight.ts",
+            "lib/noah-connect-requirements.ts",
+            "lib/eve-part-public-image.ts",
+            "lib/noah-sns-x-policy.ts",
+            "lib/noah-agent-upload.ts",
+            "lib/noah-cover.ts",
+            "lib/noah-author-guide.ts",
+            "lib/noah-runtime-contract.mjs",
+            "lib/noah-terminal-contract.mjs"
+          ],
+          "model": null,
+          "ms": 31,
+          "verification": {
+            "capability": "publish.sns",
+            "ref": "eve-part:sns-package",
+            "version": "8c85b75be6effd43312646e3ea41c91b0fc0e3840ee066edf68f53b2e2987ff7",
+            "ok": true,
+            "reason": "形が合っています。",
+            "inputHash": "05028a99fef3cccd0e40cce48d38a5be9900bfecc8b231e369f746c23b246aaa",
+            "outputHash": "14b60653418d0ee0991894c2b00fa0fc720a13c823e5f719b6537e58969b6947",
+            "at": "2026-12-27T17:02:15.716Z"
+          },
+          "sample": {
+            "status": "prepared",
+            "text": "PR｜広告を含みます。\n作業を始める前に道具の使い方を公式サイトで確かめてください。\n（公開前にリンクを入れてください）",
+            "bodyTemplate": "PR｜広告を含みます。\n作業を始める前に道具の使い方を公式サイトで確かめてください。\n{{AFFILIATE_URL}}",
+            "ownerRequired": true,
+            "provider": "instagram",
+            "publish": "owner-required",
+            "image": {
+              "path": "cover.png",
+              "sha256": "d7de7fdca8a7eb74ea2590fcac5f862d96a2905a5ab91638f57227bf9f009cda"
+            },
+            "affiliateHost": "px.a8.net",
+            "officialRules": "unconfirmed",
+            "connection": "missing",
+            "instructions": [
+              "投稿先で広告表示と本文を読み、承認された紹介リンクを入れてください。",
+              "公式の投稿口を確認できない場合は、自分で投稿してください。投稿後に URL を返してください。"
+            ]
+          }
+        },
+        {
+          "capability": "product.digital",
+          "ref": "eve-part:digital-product",
+          "version": "b71a241d60e00a587e9b550c5ab0d6db2e655f0995dd6ff48429f0944021627c",
+          "files": [
+            "lib/eve-part-digital.ts"
+          ],
+          "model": null,
+          "ms": 6,
+          "verification": {
+            "capability": "product.digital",
+            "ref": "eve-part:digital-product",
+            "version": "b71a241d60e00a587e9b550c5ab0d6db2e655f0995dd6ff48429f0944021627c",
+            "ok": true,
+            "reason": "形が合っています。",
+            "inputHash": "a59ee28c17c3ba7af2240f5d39a920d4ece9c68d1565b5efd1d5608df220302e",
+            "outputHash": "98e5a19adb3d1582e17182303495c206ffb02621df89030016d759ee924c3e1b",
+            "at": "2026-12-27T17:02:15.743Z"
+          },
+          "sample": {
+            "status": "prepared",
+            "title": "作業の手順",
+            "text": "広告表示を除いた本文から、PDF・CSV・Markdownと同梱画像の下書きを作りました。本人が内容を確認してから利用してください。",
+            "files": [
+              {
+                "path": "product.pdf",
+                "mime": "application/pdf",
+                "bytes": 5959,
+                "sha256": "30493b3b2b4907f672d18f9726654ffa8a7ba103883c14d9adfb640446b09234",
+                "base64": "JVBERi0xLjQKJSBkaWdpdGFsLWRyYWZ0CjEgMCBvYmoKPDwgL1R5cGUgL0NhdGFsb2cgL1BhZ2VzIDIgMCBSID4+CmVuZG9iagoyIDAgb2JqCjw8IC9UeXBlIC9QYWdlcyAvS2lkcyBbMyAwIFJdIC9Db3VudCAxID4+CmVuZG9iagozIDAgb2JqCjw8IC9UeXBlIC9QYWdlIC9QYXJlbnQgMiAwIFIgL01lZGlhQm94IFswIDAgNTk1IDg0Ml0gL1Jlc291cmNlcyA8PCAvRm9udCA8PCAvRjEgNSAwIFIgPj4gPj4gL0NvbnRlbnRzIDQgMCBSID4+CmVuZG9iago0IDAgb2JqCjw8IC9MZW5ndGggMzE1OSA+PgpzdHJlYW0KcSAwLjk5NSAwLjk5OCAwLjk5NyByZyAwIDAgNTk1IDg0MiByZSBmIFEKcSAwLjk0IDAuOTcgMC45NiByZyA0OCA3NDIgNDk5IDYwIHJlIGYgUQpxIDAuMTAgMC4zNSAwLjM2IHJnIDQ4IDc0MiA4IDYwIHJlIGYgUQpxIDAuMTAgMC4zNSAwLjM2IHJnIDQzMCA3NjUgMTAwIDIxIHJlIGYgUQpxIDAuMTAgMC4zNSAwLjM2IFJHIDAuOCB3IDM3NSA3MDggMTYyIDI0IHJlIFMgUQpxIDAuOTg1IDAuOTkyIDAuOTkgcmcgNTQgNDA1IDQ4NyAyMjEgcmUgZiBRCnEgMC4xMCAwLjM1IDAuMzYgcmcgNTQgMzUwIDIzNSAyNSByZSBmIFEKcSAwLjEwIDAuMzUgMC4zNiByZyAzMDYgMzUwIDIzNSAyNSByZSBmIFEKcSAwLjk4NSAwLjk5MiAwLjk5IHJnIDU0IDEwMCAyMzUgMjUwIHJlIGYgUQpxIDAuOTg1IDAuOTkyIDAuOTkgcmcgMzA2IDEwMCAyMzUgMjUwIHJlIGYgUQpxIDAuNzIgMC44MiAwLjgxIFJHIDAuOCB3IDU0IDEwMCAyMzUgMjUwIHJlIFMgUQpxIDAuNzIgMC44MiAwLjgxIFJHIDAuOCB3IDMwNiAxMDAgMjM1IDI1MCByZSBTIFEKcSAwLjA4IDAuMTggMC4yMiByZyBCVCAvRjEgMTcgVGYgNjggNzY2IFRkIDw0RjVDNjk2RDMwNkU2MjRCOTgwNj4gVGogRVQgUQpxIDEgMSAxIHJnIEJUIC9GMSA5IFRmIDQ1MiA3NzIgVGQgPDRGNUM2OTZEMzBCNzMwRkMzMEM4PiBUaiBFVCBRCnEgMC4wOCAwLjE4IDAuMjIgcmcgQlQgL0YxIDguNSBUZiAzODMgNzE2IFRkIDw4QTE4NTE2NTY1RTUzMDAwMzAwMDMwMDA1RTc0MzAwMDMwMDA2NzA4MzAwMDMwMDA2NUU1PiBUaiBFVCBRCnEgMC4wOCAwLjE4IDAuMjIgcmcgQlQgL0YxIDEwIFRmIDU0IDcxNiBUZCA8OEE2NjMwNTczMDVGNTE4NTVCQjkzMDY4N0Q1MDY3OUMzMDkyOEExODkzMzIzMDU3MzA3RTMwNTczMDg3MzA0NjMwMDI+IFRqIEVUIFEKcSAwLjEwIDAuMzUgMC4zNiByZyBCVCAvRjEgOC41IFRmIDU0IDY4OCBUZCA8MzBBRDMwRkMzMEVGMzBGQzMwQzkwMDNBMDAyMDZFOTY1MDk5MzAwMTYyNDA4OTgxNjY0Mjk1OTMzMDAxOEExODkzMzIzMDAxNzhCQThBOEQzMDAxNUYxNTMwNEQ3RDk5MzA0RT4gVGogRVQgUQpxIDAuMTAgMC4zNSAwLjM2IHJnIEJUIC9GMSAxMC41IFRmIDY2IDYwNiBUZCA8NEY1QzY5NkQzMDZFOTAzMjMwODE2NUI5PiBUaiBFVCBRCnEgMC4wOCAwLjE4IDAuMjIgcmcgQlQgL0YxIDEwIFRmIDY2IDU4NCBUZCA8NTIxRDMwODEzMDZCNjczQTMwNkU0RTBBMzA2QjVGQzU4OTgxMzA2QTMwODIzMDZFMzA2MDMwNTEzMDkyNEUyNjMwNzkzMDdFMzA1OTMwMDI2MjRCOTgwNjMwOTI4QTY2MzA1OTY2NDI5NTkzMzA2ODMwMDE3MjQ3NEVEODMwNTEzMDhCNjY0Mjk1OTMzMDkyNTIyNTMwMDUzMDZCMzA2ODMwNjMzMDY2MzA0QTMwNEQ+IFRqIEVUIFEKcSAwLjA4IDAuMTggMC4yMiByZyBCVCAvRjEgMTAgVGYgNjYgNTcwIFRkIDwzMDdFMzA1OTMwMDI+IFRqIEVUIFEKcSAwLjA4IDAuMTggMC4yMiByZyBCVCAvRjEgMTAgVGYgNjYgNTU2IFRkIDwzMDcyMzA2ODMwNjQ4QTY2MzA1NzMwNUYzMDg5MzAwMTg4NjgzMDZFNTQwQzMwNTg4ODRDMzA2QjMwMDEzMDQ2MzA3RTMwNEYzMDQ0MzA2MzMwNUYzMDUzMzA2ODMwNjg4RkY3MzA2MzMwNUYzMDUzMzA2ODMwOTI4QTE4OTMzMjMwNTczMDdFMzA1NzMwODczMDQ2MzAwMj4gVGogRVQgUQpxIDAuMDggMC4xOCAwLjIyIHJnIEJUIC9GMSAxMCBUZiA2NiA1NDIgVGQgPDZCMjEzMDZCOEE2NjMwNTk0RUJBMzA0QzU0MEMzMDU4NTgzNDYyNDAzMDRCMzA4OTU5Q0IzMDgxMzA4OTMwOEMzMDhCMzA4ODMwNDYzMDZCMzAwMTY3MDA1RjhDMzA2QjZCOEIzMDYzMzA1RjRGNUM2OTZEMzA5MjhBMTg1MTY1MzA1NzMwNjYzMDRBMzA0RDMwN0UzMDU5MzAwMj4gVGogRVQgUQpxIDAuMDggMC4xOCAwLjIyIHJnIEJUIC9GMSAxMCBUZiA2NiA1MjggVGQgPDVGMTUzMDREN0Q5OTMwNEUzMDZFNjY0MjMwNkY4ODY4MzA5Mjk1OEIzMDQ0MzA2NjMwMDE2QjIxMzA2QjUzRDYzMDhBMzA0QjMwNEIzMDhCODg0QzMwOTI0RThDNEVCQTMwNjc3OEJBMzA0QjMwODEzMDdFMzA1OTMwMDI+IFRqIEVUIFEKcSAxIDEgMSByZyBCVCAvRjEgMTEgVGYgNjYgMzU5IFRkIDw4QTY2MzA1NzMwNUYzMDUzMzA2OD4gVGogRVQgUQpxIDEgMSAxIHJnIEJUIC9GMSAxMSBUZiAzMTggMzU5IFRkIDw2QjIxMzA2Qjc4QkEzMDRCMzA4MTMwOEIzMDUzMzA2OD4gVGogRVQgUQpxIDAuNzIgMC44MiAwLjgxIFJHIDAuNiB3IDY2IDMyOCBtIDI3NyAzMjggbCBTIFEKcSAwLjcyIDAuODIgMC44MSBSRyAwLjYgdyAzMTggMzI4IG0gNTI5IDMyOCBsIFMgUQpxIDAuNzIgMC44MiAwLjgxIFJHIDAuNiB3IDY2IDMwMCBtIDI3NyAzMDAgbCBTIFEKcSAwLjcyIDAuODIgMC44MSBSRyAwLjYgdyAzMTggMzAwIG0gNTI5IDMwMCBsIFMgUQpxIDAuNzIgMC44MiAwLjgxIFJHIDAuNiB3IDY2IDI3MiBtIDI3NyAyNzIgbCBTIFEKcSAwLjcyIDAuODIgMC44MSBSRyAwLjYgdyAzMTggMjcyIG0gNTI5IDI3MiBsIFMgUQpxIDAuNzIgMC44MiAwLjgxIFJHIDAuNiB3IDY2IDI0NCBtIDI3NyAyNDQgbCBTIFEKcSAwLjcyIDAuODIgMC44MSBSRyAwLjYgdyAzMTggMjQ0IG0gNTI5IDI0NCBsIFMgUQpxIDAuNzIgMC44MiAwLjgxIFJHIDAuNiB3IDY2IDIxNiBtIDI3NyAyMTYgbCBTIFEKcSAwLjcyIDAuODIgMC44MSBSRyAwLjYgdyAzMTggMjE2IG0gNTI5IDIxNiBsIFMgUQpxIDAuNzIgMC44MiAwLjgxIFJHIDAuNiB3IDY2IDE4OCBtIDI3NyAxODggbCBTIFEKcSAwLjcyIDAuODIgMC44MSBSRyAwLjYgdyAzMTggMTg4IG0gNTI5IDE4OCBsIFMgUQpxIDAuNzIgMC44MiAwLjgxIFJHIDAuNiB3IDY2IDE2MCBtIDI3NyAxNjAgbCBTIFEKcSAwLjcyIDAuODIgMC44MSBSRyAwLjYgdyAzMTggMTYwIG0gNTI5IDE2MCBsIFMgUQpxIDAuNzIgMC44MiAwLjgxIFJHIDAuNiB3IDY2IDEzMiBtIDI3NyAxMzIgbCBTIFEKcSAwLjcyIDAuODIgMC44MSBSRyAwLjYgdyAzMTggMTMyIG0gNTI5IDEzMiBsIFMgUQpxIDAuMDggMC4xOCAwLjIyIHJnIEJUIC9GMSA4LjUgVGYgNTQgNzMgVGQgPDYzMkYzMDhBOEZENDMwOEEzMDZCNEY3RjMwNDY2NUU1NEVEODMwODI4QTE4NTE2NTMwNTczMDY2MzA0RjMwNjAzMDU1MzA0NDMwMDI+IFRqIEVUIFEKcSAwLjA4IDAuMTggMC4yMiByZyBCVCAvRjEgOC41IFRmIDQ5NCA3MyBUZCA8RkYxMTAwMjBGRjBGMDAyMEZGMTE+IFRqIEVUIFEKZW5kc3RyZWFtCmVuZG9iago1IDAgb2JqCjw8IC9UeXBlIC9Gb250IC9TdWJ0eXBlIC9UeXBlMCAvQmFzZUZvbnQgL0hlaXNlaUtha3VHby1XNSAvRW5jb2RpbmcgL1VuaUpJUy1VVEYxNi1IIC9EZXNjZW5kYW50Rm9udHMgWzYgMCBSXSAvVG9Vbmljb2RlIDcgMCBSID4+CmVuZG9iago2IDAgb2JqCjw8IC9UeXBlIC9Gb250IC9TdWJ0eXBlIC9DSURGb250VHlwZTAgL0Jhc2VGb250IC9IZWlzZWlLYWt1R28tVzUgL0NJRFN5c3RlbUluZm8gPDwgL1JlZ2lzdHJ5IChBZG9iZSkgL09yZGVyaW5nIChKYXBhbjEpIC9TdXBwbGVtZW50IDQgPj4gL0RXIDEwMDAgPj4KZW5kb2JqCjcgMCBvYmoKPDwgL0xlbmd0aCAxNzkyID4+CnN0cmVhbQovQ0lESW5pdCAvUHJvY1NldCBmaW5kcmVzb3VyY2UgYmVnaW4KMTIgZGljdCBiZWdpbgpiZWdpbmNtYXAKL0NJRFN5c3RlbUluZm8gPDwgL1JlZ2lzdHJ5IChBZG9iZSkgL09yZGVyaW5nIChVQ1MpIC9TdXBwbGVtZW50IDAgPj4gZGVmCi9DTWFwTmFtZSAvQWRvYmUtSWRlbnRpdHktVUNTIGRlZgovQ01hcFR5cGUgMiBkZWYKMSBiZWdpbmNvZGVzcGFjZXJhbmdlCjwwMDAwPiA8RkZGRj4KZW5kY29kZXNwYWNlcmFuZ2UKMTAwIGJlZ2luYmZjaGFyCjwwMDIwPiA8MDAyMD4KPDAwM0E+IDwwMDNBPgo8MzAwMD4gPDMwMDA+CjwzMDAxPiA8MzAwMT4KPDMwMDI+IDwzMDAyPgo8MzAwNT4gPDMwMDU+CjwzMDQ0PiA8MzA0ND4KPDMwNDY+IDwzMDQ2Pgo8MzA0QT4gPDMwNEE+CjwzMDRCPiA8MzA0Qj4KPDMwNEM+IDwzMDRDPgo8MzA0RD4gPDMwNEQ+CjwzMDRFPiA8MzA0RT4KPDMwNEY+IDwzMDRGPgo8MzA1MT4gPDMwNTE+CjwzMDUzPiA8MzA1Mz4KPDMwNTU+IDwzMDU1Pgo8MzA1Nz4gPDMwNTc+CjwzMDU4PiA8MzA1OD4KPDMwNTk+IDwzMDU5Pgo8MzA1Rj4gPDMwNUY+CjwzMDYwPiA8MzA2MD4KPDMwNjM+IDwzMDYzPgo8MzA2ND4gPDMwNjQ+CjwzMDY2PiA8MzA2Nj4KPDMwNjc+IDwzMDY3Pgo8MzA2OD4gPDMwNjg+CjwzMDZBPiA8MzA2QT4KPDMwNkI+IDwzMDZCPgo8MzA2RT4gPDMwNkU+CjwzMDZGPiA8MzA2Rj4KPDMwNzI+IDwzMDcyPgo8MzA3OT4gPDMwNzk+CjwzMDdFPiA8MzA3RT4KPDMwODE+IDwzMDgxPgo8MzA4Mj4gPDMwODI+CjwzMDg3PiA8MzA4Nz4KPDMwODg+IDwzMDg4Pgo8MzA4OT4gPDMwODk+CjwzMDhBPiA8MzA4QT4KPDMwOEI+IDwzMDhCPgo8MzA4Qz4gPDMwOEM+CjwzMDkyPiA8MzA5Mj4KPDMwQUQ+IDwzMEFEPgo8MzBCNz4gPDMwQjc+CjwzMEM4PiA8MzBDOD4KPDMwQzk+IDwzMEM5Pgo8MzBFRj4gPDMwRUY+CjwzMEZDPiA8MzBGQz4KPDRFMEE+IDw0RTBBPgo8NEUyNj4gPDRFMjY+Cjw0RThDPiA8NEU4Qz4KPDRFQkE+IDw0RUJBPgo8NEVEOD4gPDRFRDg+Cjw0RjVDPiA8NEY1Qz4KPDRGN0Y+IDw0RjdGPgo8NTA5OT4gPDUwOTk+Cjw1MTY1PiA8NTE2NT4KPDUxODU+IDw1MTg1Pgo8NTIxRD4gPDUyMUQ+Cjw1MjI1PiA8NTIyNT4KPDUzRDY+IDw1M0Q2Pgo8NTQwQz4gPDU0MEM+Cjw1ODM0PiA8NTgzND4KPDU5Q0I+IDw1OUNCPgo8NUJCOT4gPDVCQjk+Cjw1RTc0PiA8NUU3ND4KPDVGMTU+IDw1RjE1Pgo8NUY4Qz4gPDVGOEM+Cjw1RkM1PiA8NUZDNT4KPDYyNDA+IDw2MjQwPgo8NjI0Qj4gPDYyNEI+Cjw2MzJGPiA8NjMyRj4KPDY1Qjk+IDw2NUI5Pgo8NjVFNT4gPDY1RTU+Cjw2NjQyPiA8NjY0Mj4KPDY3MDA+IDw2NzAwPgo8NjcwOD4gPDY3MDg+Cjw2NzNBPiA8NjczQT4KPDY3OUM+IDw2NzlDPgo8Njk2RD4gPDY5NkQ+Cjw2QjIxPiA8NkIyMT4KPDZCOEI+IDw2QjhCPgo8NkU5Nj4gPDZFOTY+Cjw3MjQ3PiA8NzI0Nz4KPDc4QkE+IDw3OEJBPgo8N0Q1MD4gPDdENTA+Cjw3RDk5PiA8N0Q5OT4KPDg4NEM+IDw4ODRDPgo8ODg2OD4gPDg4Njg+Cjw4OTgxPiA8ODk4MT4KPDhBMTg+IDw4QTE4Pgo8OEE2Nj4gPDhBNjY+Cjw4QThEPiA8OEE4RD4KPDhGRDQ+IDw4RkQ0Pgo8OEZGNz4gPDhGRjc+Cjw5MDMyPiA8OTAzMj4KPDkzMzI+IDw5MzMyPgo8OTU4Qj4gPDk1OEI+Cjw5NTkzPiA8OTU5Mz4KZW5kYmZjaGFyCjMgYmVnaW5iZmNoYXIKPDk4MDY+IDw5ODA2Pgo8RkYwRj4gPEZGMEY+CjxGRjExPiA8RkYxMT4KZW5kYmZjaGFyCmVuZGNtYXAKQ01hcE5hbWUgY3VycmVudGRpY3QgL0NNYXAgZGVmaW5lcmVzb3VyY2UgcG9wCmVuZAplbmQKZW5kc3RyZWFtCmVuZG9iago4IDAgb2JqCjw8IC9UaXRsZSA8RkVGRjRGNUM2OTZEMzA2RTYyNEI5ODA2PiAvUHJvZHVjZXIgKEV2ZSBkaWdpdGFsIGRyYWZ0KSA+PgplbmRvYmoKeHJlZgowIDkKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDI1IDAwMDAwIG4gCjAwMDAwMDAwNzQgMDAwMDAgbiAKMDAwMDAwMDEzMSAwMDAwMCBuIAowMDAwMDAwMjU3IDAwMDAwIG4gCjAwMDAwMDM0NjcgMDAwMDAgbiAKMDAwMDAwMzYxMSAwMDAwMCBuIAowMDAwMDAzNzc1IDAwMDAwIG4gCjAwMDAwMDU2MTggMDAwMDAgbiAKdHJhaWxlcgo8PCAvU2l6ZSA5IC9Sb290IDEgMCBSIC9JbmZvIDggMCBSID4+CnN0YXJ0eHJlZgo1NzAzCiUlRU9GCg=="
+              },
+              {
+                "path": "product.csv",
+                "mime": "text/csv; charset=utf-8",
+                "bytes": 845,
+                "sha256": "fc8ae53686d141bb85f54dea2b293e4783fc0aa69eedf4d8b0b086b27b1e74f2",
+                "base64": "IumgheebriIsIuWApCINCiLjg4bjg7zjg54iLCLkvZzmpa3jga7miYvpoIYiDQoi6aGM5p2QIiwi5L2c5qWt44Gu5omL6aCGIg0KIuOCreODvOODr+ODvOODiSIsIua6luWCmeOAgeaJgOimgeaZgumWk+OAgeiomOmMsuOAgeeiuuiqjeOAgeW8leOBjee2meOBjiINCiLmnKzmlociLCLliJ3jgoHjgavmnLrjga7kuIrjgavlv4XopoHjgarjgoLjga7jgaDjgZHjgpLkuKbjgbnjgb7jgZnjgILmiYvpoIbjgpLoqabjgZnmmYLplpPjgajjgIHniYfku5jjgZHjgovmmYLplpPjgpLliKXjgIXjgavjgajjgaPjgabjgYrjgY3jgb7jgZnjgIIK44Gy44Go44Gk6Kmm44GX44Gf44KJ44CB6KGo44Gu5ZCM44GY6KGM44Gr44CB44GG44G+44GP44GE44Gj44Gf44GT44Go44Go6L+344Gj44Gf44GT44Go44KS6KiY6Yyy44GX44G+44GX44KH44GG44CCCuasoeOBq+ippuOBmeS6uuOBjOWQjOOBmOWgtOaJgOOBi+OCieWni+OCgeOCieOCjOOCi+OCiOOBhuOBq+OAgeacgOW+jOOBq+aui+OBo+OBn+S9nOalreOCkuiomOWFpeOBl+OBpuOBiuOBjeOBvuOBmeOAggrlvJXjgY3ntpnjgY7jga7mmYLjga/ooajjgpLplovjgYTjgabjgIHmrKHjgavlj5bjgorjgYvjgYvjgovooYzjgpLkuozkurrjgafnorrjgYvjgoHjgb7jgZnjgIIiDQoi6KGo57SZ55S75YOPIiwiY292ZXIucG5nIg0KDQoi56K66KqN44GZ44KL6aCF55uuIiwi6Kmm44GX44Gf44GT44GoIiwi57WQ5p6cIiwi5qyh44Gr56K644GL44KB44KL44GT44GoIg0KIua6luWCmSIsIiIsIiIsIiINCiLmiYDopoHmmYLplpMiLCIiLCIiLCIiDQoi6KiY6YyyIiwiIiwiIiwiIg0KIueiuuiqjSIsIiIsIiIsIiINCiLlvJXjgY3ntpnjgY4iLCIiLCIiLCIiDQo="
+              },
+              {
+                "path": "product.md",
+                "mime": "text/markdown; charset=utf-8",
+                "bytes": 1019,
+                "sha256": "e252e5226b5d73335017f1c3cb58d681f6a8c8b8698900cc6f55440683b5a8b4",
+                "base64": "IyDkvZzmpa3jga7miYvpoIYKCiMjIOS9nOalreOBrumAsuOCgeaWuQoKPiDliJ3jgoHjgavmnLrjga7kuIrjgavlv4XopoHjgarjgoLjga7jgaDjgZHjgpLkuKbjgbnjgb7jgZnjgILmiYvpoIbjgpLoqabjgZnmmYLplpPjgajjgIHniYfku5jjgZHjgovmmYLplpPjgpLliKXjgIXjgavjgajjgaPjgabjgYrjgY3jgb7jgZnjgIIKPiDjgbLjgajjgaToqabjgZfjgZ/jgonjgIHooajjga7lkIzjgZjooYzjgavjgIHjgYbjgb7jgY/jgYTjgaPjgZ/jgZPjgajjgajov7fjgaPjgZ/jgZPjgajjgpLoqJjpjLLjgZfjgb7jgZfjgofjgYbjgIIKPiDmrKHjgavoqabjgZnkurrjgYzlkIzjgZjloLTmiYDjgYvjgonlp4vjgoHjgonjgozjgovjgojjgYbjgavjgIHmnIDlvozjgavmrovjgaPjgZ/kvZzmpa3jgpLoqJjlhaXjgZfjgabjgYrjgY3jgb7jgZnjgIIKPiDlvJXjgY3ntpnjgY7jga7mmYLjga/ooajjgpLplovjgYTjgabjgIHmrKHjgavlj5bjgorjgYvjgYvjgovooYzjgpLkuozkurrjgafnorrjgYvjgoHjgb7jgZnjgIIKCiMjIOiqv+afu+ODoeODogoKLSDpoYzmnZA6IOS9nOalreOBruaJi+mghgotIOOCreODvOODr+ODvOODiTog5rqW5YKZ44CB5omA6KaB5pmC6ZaT44CB6KiY6Yyy44CB56K66KqN44CB5byV44GN57aZ44GOCgojIyDoqJjpjLIKCi0g6KiY5YWl5pel44CAX19fX+W5tF9fX1/mnIhfX19f5pelCi0g5LuK5Zue44Gu55uu5qiZ44CAX19fX19fX19fX19fX19fXwoKLSBbIF0g5rqW5YKZCi0gWyBdIOaJgOimgeaZgumWkwotIFsgXSDoqJjpjLIKLSBbIF0g56K66KqNCi0gWyBdIOW8leOBjee2meOBjgoKIyMjIOippuOBl+OBn+OBk+OBqAoKX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fCgojIyMg5qyh44Gr56K644GL44KB44KL44GT44GoCgpfX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX19fX18KCiMjIOihqOe0meODu+imi+acrOeUu+WDjwoK5ZCM5qKx44GuIGBjb3Zlci5wbmdgIOOCkuS9v+OBhOOBvuOBmeOAggo="
+              },
+              {
+                "path": "cover.png",
+                "mime": "image/png",
+                "bytes": 11240,
+                "sha256": "d7de7fdca8a7eb74ea2590fcac5f862d96a2905a5ab91638f57227bf9f009cda",
+                "base64": "iVBORw0KGgoAAAANSUhEUgAABLAAAAJ2CAYAAABPQHtcAAArr0lEQVR4nO3dTYwk5Z3n8dybrbGQffFoENKOuU1r7YN9AA1c1kgcwGYPbmlZD7MHXvpkPFgCSzC4Dy0PSGMk8MupeTnsgpdD+7D2wAEJ5tKs2gezEox6b80eECN8wUK28G0mftmT05nRT2RlZkVU/avq85GKimqyMl4ysqTnqyci/8N/vOfxf5kBAAAAQFECFgAAAAClCVgAAAAAlCZgAQAAAFCagAUAAABAaQIWAAAAAKUJWAAAAACUJmABAAAAUJqABQAAAEBpAhYAAAAApQlYAAAAAJQmYAEAAABQmoAFAAAAQGkCFgAAAAClCVgAAAAAlCZgAQAAAFCagAUAAABAaQIWAAAAAKUJWAAAAACUJmABAAAAUJqABQAAAEBpAhYAAAAApQlYAAAAAJQmYAEAAABQmoAFAAAAQGkCFgAAAAClCVgAAAAAlCZgAQAAAFCagAUAAABAaQIWAAAAAKUJWAAAAACUJmABAAAAUJqABQAAAEBpAhYAAAAApQlYAAAAAJQmYAEAAABQmoAFAAAAQGkCFgAAAAClCVgAAAAAlCZgAQAAAFCagAUAAABAaQIWAAAAAKUJWAAAAACUJmABAAAAUJqABQAAAEBpAhYAAAAApQlYAAAAAJQmYAEAAABQmoAFAAAAQGkCFgAAAAClCVgAAAAAlCZgAQAAAFCagAUAAABAaQIWAAAAAKUJWAAAAACUJmABAAAAUJqABQAAAEBpAhYAAAAApQlYAAAAAJQmYAEAAABQmoAFAAAAQGkCFgAAAAClCVgAAAAAlCZgAQAAAFCagAUAAABAaQIWAAAAAKUJWAAAAACUJmABAAAAUJqABQAAAEBpAhYAAAAApQlYAAAAAJQmYAEAAABQmoAFAAAAQGkCFgAAAAClCVgAAAAAlCZgAQAAAFCagAUAAABAaQIWAAAAAKUJWAAAAACUJmABAAAAUJqABQAAAEBpAhYAAAAApQlYAAAAAJQmYAEAAABQmoAFAAAAQGkCFgAAAAClCVgAAAAAlCZgAQAAAFCagAUAAABAaQIWAAAAAKUJWAAAAACUJmABAAAAUJqABQAAAEBpAhYAAAAApQlYAAAAAJQmYAEAAABQmoAFAAAAQGkCFgAAAAClCVgAAAAAlCZgAQAAAFCagAUAAABAaQIWAAAAAKUJWAAAAACUJmABAAAAUJqABQAAAEBpAhYAAAAApQlYAAAAAJQmYAEAAABQmoAFAAAAQGkCFgAAAAClCVgAAAAAlCZgAQAAAFCagAUAAABAaQIWAAAAAKUJWAAAAACUJmABAAAAUJqABQAAAEBpAhYAAAAApQlYAAAAAJQmYAEAAABQmoAFAAAAQGkCFgAAAAClCVgAAAAAlCZgAQAAAFCagAUAAABAaQIWAAAAAKUJWAAAAACUJmABAAAAUJqABQAAAEBpAhYAAAAApQlYAAAAAJQmYAEAAABQmoAFAAAAQGkCFgAAAAClCVgAAAAAlCZgAQAAAFCagAUAAABAaQIWAAAAAKUJWAAAAACUJmABAAAAUJqABQAAAEBpAhYAAAAApQlYAAAAAJQmYAEAAABQmoAFAAAAQGkCFgAAAAClCVgAAAAAlCZgAQAAAFCagAUAAABAaQIWAAAAAKUd+4D14pP/vfvvsAd++D+6/wIAAABQlYAlYAEAAACUJmAJWAAAAAClCVgCFgAAAEBpApaABQAAAFCagCVgAQAAAJQmYAlYAAAAAKUJWAIWAAAAQGkCloAFAAAAUJqAJWABAAAAlCZgCVgAAAAApQlYAhYAAABAaQKWgAUAAABQmoAlYAEAAACUJmAJWAAAAAClCVgCFgAAAEBpApaABQAAAFCagCVgAQAAAJQmYAlYAAAAAKUJWAIWAAAAQGkCloAFAAAAUJqAJWABAAAAlCZgCVgAAAAApQlYAhYAAABAaQKWgAUAAABQmoAlYAEAAACUJmAJWAAAAAClCVgCFgAAAEBpApaABQAAAFCagCVgAQAAAJQmYAlYAAAAAKUJWAIWAAAAQGkCloAFAAAAUJqAJWABAAAAlCZgCVgAAAAApQlYAhYAAABAaQKWgAUAAABQmoAlYAEAAACUJmAJWAAAAAClCVgCFgAAAEBpApaABQAAAFCagCVgAQAAAJQmYAlYAAAAAKUJWAIWAAAAQGkCloAFAAAAUJqAJWABAAAAlCZgCVgAAAAApQlYAhYAAABAaQKWgAUAAABQmoAlYAEAAACUJmAJWAAAAAClCVgCFgAAAEBpApaABQAAAFCagCVgAQAAAJQmYAlYAAAAAKUJWAIWAAAAQGkCloAFAAAAUJqAJWABAAAAlCZgCVgAAAAApQlYAhYAAABAaQKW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igUsAAAAAFYJWAIWAAAAQGkCloAFAAAAUJqAJWABAAAAlCZgCVgAAAAApQlYAhYAAABAaQKWgAUAAABQmoAlYAEAAACUJmAJWAAAAAClCVgCFgAAAEBpApaABQAAAFCagCVgAQAAAJQmYAlYAAAAAKUJWAIWAAAAQGkCloAFAAAAUJqAJWABAAAAlCZgCVgAAAAApQlYAhYAAABAaQKWgAUAAABQmoAlYAEAAACUJmAJWAAAAAClCVgCFgAAAEBpApaABQAAAFCagCVgAQAAAJQmYAlYAAAAAKUJWAIWAAAAQGkCloAFAAAAUJqAJWABAAAAlCZgCVgAAAAApQlYAhYAAABAaQKWgAUAAABQmoAlYAEAAACUJmAJWAAAAAClCVgCFgAAAEBpApaABQAAAFCagCVgAQAAAJQmYAlYAAAAAKUJWAIWAAAAQGkCloAFAAAAUJqAJWABAAAAlCZgCVgAAAAApQlYAhYAAABAaQKWgAUAAABQmoAlYAEAAACUJmAJWAAAAAClCVgCFgAAAEBpApaABQAAAFCagCVgAQAAAJQmYAlYAAAAAKUJWAIWAAAAQGkCloAFAAAAUJqAJWABAAAAlCZgCVgAAAAApQlYAhYAAABAaQKWgAUAAABQmoAlYAEAAACUJmAJWAAAAAClCVgCFgAAAEBpApaABQAAAFCagCVgAQAAAJQmYAlYAAAAAKUJWAIWAAAAQGkCloAFAAAAUJqAJWABAAAAlCZgCVgAAAAApQlYAhYAAABAaQKWgAUAAABQmoAlYAEAAACUJmAJWAAAAAClCVgCFgAAAEBpApaABQAAAFCagCVgAQAAAJQmYAlYAAAAAKUJWAIWAAAAQGkCloAFAAAAUJqAJWABAAAAlCZgCVgAAAAApQlYAhYAAABAaQKWgAUAAABQmoAlYAEAAACUJmAJWAAAAAClCVgCFgAAAEBpApaABQAAAFCagCVgAQAAAJQmYAlYAAAAAKUJWAIWAAAAQGkCloAFAAAAUJqAJWABAAAAlCZgCVgAAAAApQlYAhYAAABAaQKWgAUAAABQmoAlYAEAAACUJmAJWAAAAAClCVgCFgAAAEBpApaABQAAAFCagCVgAQAAAJQmYAlYAAAAAKUJWAIWAAAAQGkCloAFAAAAUJqAJWABAAAAlCZgCVgAAAAApQlYAhYAAABAaQKWgAUAAABQmoAlYAEAAACUJmAJWAAAAAClCVgCFgAAAEBpApaABQAAAFCagCVgAQAAAJQmYAlYAAAAAKUJWAIWAAAAQGkCloAFAAAAUJqAJWABAAAAlCZgCVgAAAAApQlYAhYAAABAaQKWgAUAAABQmoAlYAEAAACUJmAJWAAAAAClCVgCFgAAAEBpApaABQAAAFCagCVgAQAAAJQmYAlYAAAAAKUJWAIWAAAAQGkCloAFAAAAUJqAJWABAAAAlCZgCVgAAAAApQlYAhYAAABAaQKWgAUAAABQmoAlYAEAAACUJmAJWAAAAAClHfuABQAAAMDRJmABAAAAUJqABQAAAEBpAhYAAAAApQlYAAAAAJQmYAEAAABQmoAFAAAAQGkCFgAAAAClCVgAAAAAlCZgAQAAAFCagAUAAABAaQIWAAAAAKUJWAAAAACUJmABAAAAUJqABQAAAEBpAhYAAAAApQlYAAAAAJQmYAEAAABQmoAFAAAAQGkCFgAAAAClCVgAAAAAlCZgAQAAAFCagAUAAABAaQIWAAAAAKUJWAAAAACUJmABAAAAUJqABQAAAEBpAhYAAAAApQlYAAAAAJQmYAEAAABQmoAFAAAAQGkCFgAAAAClCVgAAAAAlCZgAQAAAFCagAUAAABAaQIWAAAAAKUJWAAAAACUJmABAAAAUJqABQAAAEBpAhYAAAAApQlYAAAAAJQmYAEAAABQmoAFAAAAQGkCFgAAAAClCVgAAAAAlCZgAQAAAFCagAUAAABAaQIWAAAAAKUJWAAAAACUJmABAAAAUJqABQAAAEBpAhYAAAAApQlYAAAAAJQmYAEAAABQmoAFAAAAQGkCFgAAAAClCVgAAAAAlCZgAQAAAFCagAUAAABAaQIWAAAAAKUJWAAAAACUJmABAAAAUJqABQAAAEBpAhYAAAAApQlYAAAAAJQmYAEAAABQmoAFAAAAQGkCFgAAAAClCVgAAAAAlCZgAQAAAFCagAUAAABAaQIWAAAAAKUJWAAAAACUJmABAAAAUJqABQAAAEBpAhYAAAAApQlYAAAAAJQmYAEAAABQmoAFAAAAQGkCFgAAAAClCVgAAAAAlCZgAQAAAFCagAUAAABAaQIWAAAAAKUJWAAAAACUJmABAAAAUJqABQAAAEBpAhYAAAAApQlYAAAAAJQmYAEAAABQmoAFAAAAQGkCFgAAAAClCVgAAAAAlCZgAQAAAFCagAUAAABAaQIWAAAAAKUJWAAAAACUJmABAAAAUJqABQAAAEBpAhYAAAAApQlYAAAAAJQmYAEAAABQmoAFAAAAQGkCFgAAAAClCVgAAAAAlCZgAQAAAFCagAUAAABAaQIWAAAAAKUJWAAAAACUJmABAAAAUJqABQAAAEBpAhYAAAAApQlYAAAAAJQmYAEAAABQmoAFAAAAQGkCFgAAAAClCVgAAAAAlCZgAQAAAFCagAUAAABAaQIWAAAAAKUJWAAAAACUJmABAAAAUJqABQAAAEBpAhYAAAAApQlYAAAAAJQmYAEAAABQmoAFAAAAQGkCFgAAAAClCVgAAAAAlCZgAQAAAFCagAUAAABAaQIWAAAAAKUJWAAAAACUJmABAAAAUJqABQAAAEBpAhYAAAAApQlYAAAAAJQmYAEAAABQmoAFAAAAQGkCFgAAAAClCVgAAAAAlCZgAQAAAFCagAUAAABAaQIWAAAAAKUJWAAAAACUJmABAAAAUJqABQAAAEBpAhYAAAAApQlYAAAAAJQmYAEAAABQ2r8CIubyfNjbQBsAAAAASUVORK5CYII="
+              }
+            ],
+            "instructions": [
+              "4つのファイルを本人が開き、本文・題材・画像の対応を確認します。",
+              "cover.png は PDF と同じ場所に置き、表紙・見本画像として確認します。",
+              "販売先への登録・公開は、本人が内容と提供元の規約を確認して行います。"
+            ],
+            "ownerRequired": true
+          }
+        }
+      ]
+    },
+    {
+      "at": "2026-12-27T17:36:50.690Z",
+      "model": null,
+      "parts": [
+        {
+          "capability": "tool.spec",
+          "ref": "eve-part:small-tool-spec",
+          "version": "ff4cdc556b0ce1db2231429fa46cb42a2d4b99cac3076369cef97566961f1b80",
+          "files": [
+            "lib/eve-part-tools.ts",
+            "lib/eve-part-extension.ts",
+            "lib/noah-small-tools.ts",
+            "lib/noah-small-tools-catalog.ts",
+            "lib/noah-small-tools-sources.generated.ts",
+            "lib/eve-glue.ts",
+            "data/eve-verifications/415-browser-tools.json"
+          ],
+          "model": null,
+          "ms": 57,
+          "verification": {
+            "capability": "tool.spec",
+            "ref": "eve-part:small-tool-spec",
+            "version": "ff4cdc556b0ce1db2231429fa46cb42a2d4b99cac3076369cef97566961f1b80",
+            "ok": true,
+            "reason": "形が合っています。",
+            "inputHash": "5d3f472a5d635c6dc48f5ec691ce58d370b1362ec2f0153b85eff1e146443728",
+            "outputHash": "b2cbe54fc9d90b9f477f9a223313decb1b598cb96bde436ba66c5ec62b7318d7",
+            "at": "2026-12-27T17:36:50.706Z"
+          },
+          "sample": {
+            "blueprint": "tool:text:own-site",
+            "id": "text-count",
+            "job": "選んだ文字や貼った文字の数を、その場で数える",
+            "label": "文字数を数える",
+            "target": "web",
+            "localOnly": true,
+            "ownerRequired": true,
+            "submissionAllowed": false,
+            "saleAllowed": false
+          }
+        },
+        {
+          "capability": "tool.build",
+          "ref": "eve-part:small-tool-builder",
+          "version": "ff4cdc556b0ce1db2231429fa46cb42a2d4b99cac3076369cef97566961f1b80",
+          "files": [
+            "lib/eve-part-tools.ts",
+            "lib/eve-part-extension.ts",
+            "lib/noah-small-tools.ts",
+            "lib/noah-small-tools-catalog.ts",
+            "lib/noah-small-tools-sources.generated.ts",
+            "lib/eve-glue.ts",
+            "data/eve-verifications/415-browser-tools.json"
+          ],
+          "model": null,
+          "ms": 18,
+          "verification": {
+            "capability": "tool.build",
+            "ref": "eve-part:small-tool-builder",
+            "version": "ff4cdc556b0ce1db2231429fa46cb42a2d4b99cac3076369cef97566961f1b80",
+            "ok": true,
+            "reason": "形が合っています。",
+            "inputHash": "dd8359bbd62b9a22c399b887de4cd56e912dc830f1bcb56fd01252040638c416",
+            "outputHash": "09e3e6734293f18d4f88cfe52bc20bb71035f535a67441f89ea11a254f054aa9",
+            "at": "2026-12-27T17:36:50.753Z"
+          },
+          "sample": {
+            "spec": {
+              "blueprint": "tool:text:own-site",
+              "id": "text-count",
+              "job": "選んだ文字や貼った文字の数を、その場で数える",
+              "label": "文字数を数える",
+              "target": "web",
+              "localOnly": true,
+              "ownerRequired": true,
+              "submissionAllowed": false,
+              "saleAllowed": false
+            },
+            "files": {
+              "index.html": "<!doctype html>\n<html lang=\"ja\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>文字数カウント | 選んだ文字や貼った文字の数を、その場で数える</title>\n<meta name=\"description\" content=\"ページで選んだ文字や、貼った文字の数を、その場で数えます。空白あり・なし、行数、バイト数も出ます。\">\n<link rel=\"stylesheet\" href=\"/tools/text-count/app/style.css\">\n<style>:root{color-scheme:light dark;--bg:#ffffff;--fg:#1d1d1f;--muted:#5f6368;--line:#d9dde3;--accent:#1f4e79;--accent-fg:#ffffff}\n@media (prefers-color-scheme:dark){:root{--bg:#121417;--fg:#eceff3;--muted:#a7adb6;--line:#2c3138;--accent:#7fb2e5;--accent-fg:#0b1220}}\n*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 system-ui,-apple-system,\"Hiragino Sans\",\"Noto Sans JP\",sans-serif}\n.page{max-width:680px;margin:0 auto;padding:16px}.page h1{font-size:26px;line-height:1.4;margin:8px 0 12px}.page h2{font-size:20px;margin:32px 0 8px}\n.page ol,.page ul{padding-left:1.4em}.cta{display:inline-block;background:var(--accent);color:var(--accent-fg);text-decoration:none;font-weight:700;border-radius:8px;padding:12px 18px;margin:8px 0}\n.note{color:var(--muted);font-size:14px}.box{border:1px solid var(--line);border-radius:12px;padding:4px 6px;margin:16px 0}.box .app{width:100%}\n.example{border:1px solid var(--line);border-radius:8px;padding:8px 12px;overflow-wrap:anywhere}.page footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);margin-top:32px;padding-top:12px}\n.page a{color:var(--accent)}</style>\n</head>\n<body>\n<div class=\"page\">\n<h1>文字数カウント</h1>\n<p>ページで選んだ文字や、貼った文字の数を、その場で数えます。空白あり・なし、行数、バイト数も出ます。</p>\n<p class=\"note\">このページでそのまま使えます。</p><div class=\"box\"><main class=\"app\" id=\"app\"></main></div>\n<h2>使い方</h2><ol><li>ページの文字を選びます。</li><li>アイコンを押して「選んだ文字を数える」を押します。</li><li>文字数・行数・バイト数が出ます。</li></ol>\n<h2>料金</h2><p>販売を始めるまでは、回数の上限なしで無料です。販売を始めた後は、1 日 5 回まで無料で使えます。 それより多く使う時は有料です。今の状態と値段は、「販売者の表示」のページに出ます。</p>\n<h2>拡張機能として使う</h2>\n<p class=\"note\">ストアでの公開の前です。</p>\n<h2>拡張機能が使う権限</h2><ul><li><code>storage</code>: 無料の回数と設定を、この端末の中に残すため。</li><li><code>activeTab</code>: アイコンを押した時だけ、開いているページで選んだ文字を読むため。</li><li><code>scripting</code>: 選んだ文字を読む短い処理を、そのページで動かすため。</li></ul>\n<h2>プライバシー</h2><p>この道具は、開いているページの中身や、打った文字を外へ送りません。処理は端末の中で終わります。有料版を有効にする時だけ、購入した鍵を確かめ先へ送ります。</p>\n<footer><p><a href=\"/tools\">小さな道具の一覧</a> / <a href=\"/tools/legal\">販売者の表示</a> / <a href=\"/tools/text-count/en\">English</a></p></footer>\n</div>\n<script type=\"module\" src=\"/tools/text-count/app/app.js\"></script>\n</body>\n</html>\n",
+              "en/index.html": "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Character Counter | Count characters in text.</title>\n<meta name=\"description\" content=\"Count the characters in text you select on a page or paste in. Shows counts with and without spaces, lines and bytes.\">\n<link rel=\"stylesheet\" href=\"/tools/text-count/app/style.css\">\n<style>:root{color-scheme:light dark;--bg:#ffffff;--fg:#1d1d1f;--muted:#5f6368;--line:#d9dde3;--accent:#1f4e79;--accent-fg:#ffffff}\n@media (prefers-color-scheme:dark){:root{--bg:#121417;--fg:#eceff3;--muted:#a7adb6;--line:#2c3138;--accent:#7fb2e5;--accent-fg:#0b1220}}\n*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.8 system-ui,-apple-system,\"Hiragino Sans\",\"Noto Sans JP\",sans-serif}\n.page{max-width:680px;margin:0 auto;padding:16px}.page h1{font-size:26px;line-height:1.4;margin:8px 0 12px}.page h2{font-size:20px;margin:32px 0 8px}\n.page ol,.page ul{padding-left:1.4em}.cta{display:inline-block;background:var(--accent);color:var(--accent-fg);text-decoration:none;font-weight:700;border-radius:8px;padding:12px 18px;margin:8px 0}\n.note{color:var(--muted);font-size:14px}.box{border:1px solid var(--line);border-radius:12px;padding:4px 6px;margin:16px 0}.box .app{width:100%}\n.example{border:1px solid var(--line);border-radius:8px;padding:8px 12px;overflow-wrap:anywhere}.page footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);margin-top:32px;padding-top:12px}\n.page a{color:var(--accent)}</style>\n</head>\n<body>\n<div class=\"page\">\n<h1>Character Counter</h1>\n<p>Count the characters in text you select on a page or paste in. Shows counts with and without spaces, lines and bytes.</p>\n<p class=\"note\">You can use it right on this page.</p><div class=\"box\"><main class=\"app\" id=\"app\"></main></div>\n<h2>How to use</h2><ol><li>Select text on a page.</li><li>Click the icon, then “Count the selected text”.</li><li>The counts appear.</li></ol>\n<h2>Price</h2><p>Until sales start, it is free with no limit. After sales start: Free for up to 5 uses per day. More uses need the paid plan. The current status and price are on the “Seller information” page.</p>\n<h2>Use it as a browser extension</h2>\n<p class=\"note\">Not yet published in the store.</p>\n<h2>Permissions the extension uses</h2><ul><li><code>storage</code>: To keep the free-use count and settings on this device.</li><li><code>activeTab</code>: To read the text you selected on the open page, only when you click the icon.</li><li><code>scripting</code>: To run a short function on that page that reads the selection.</li></ul>\n<h2>Privacy</h2><p>This tool does not send page content or the text you type anywhere. All processing stays on your device. Only when you activate the paid plan, the license key is sent to the license server.</p>\n<footer><p><a href=\"/tools/en\">All small tools</a> / <a href=\"/tools/en/legal\">Seller information</a> / <a href=\"/tools/text-count\">日本語</a></p></footer>\n</div>\n<script type=\"module\" src=\"/tools/text-count/app/app.js\"></script>\n</body>\n</html>\n",
+              "app/app.js": "/**\n * 小さな道具の共通の枠（拡張機能のポップアップと、Web のページの両方で同じ物を使う）。\n * 道具の中身は engine.js。ここは、名前・無料の回数・有料の案内・写す・保存する・開いているページを読む、を受け持つ。\n */\nimport { BUILD } from './build.js';\nimport { h } from './dom.js';\nimport { mount, TEXT } from './engine.js';\nimport { gateActivate, gateRefresh, gateSpend, gateStatus } from './gate.js';\nimport { isExtension } from './store.js';\n\nconst uiLanguage = isExtension ? chrome.i18n.getUILanguage() : document.documentElement.lang || navigator.language;\nconst lang = uiLanguage.toLowerCase().startsWith('ja') ? 'ja' : 'en';\ndocument.documentElement.lang = lang;\n// 入口のページは、開いた時の設定（例: 変換の種類）を html の data-preset に持つ。URL の ? の設定が勝つ。\nconst params = new URLSearchParams(document.documentElement.dataset.preset ?? '');\nfor (const [key, value] of new URLSearchParams(location.search)) params.set(key, value);\n\nconst SHELL = {\n  ja: {\n    left: (n) => `無料の残り: ${n} 回`,\n    paid: '有料版を使っています。',\n    used: '無料の回数を使い切りました。',\n    price: (p) => `有料版: ${p}`,\n    buy: '購入のページを開く',\n    key: '購入した鍵',\n    activate: '有効にする',\n    notConnected: 'この版は決済につながっていません（開発版）。',\n    done: '有効になりました。',\n    format: '鍵の形が違います。',\n    invalid: 'この鍵は使えません。',\n    network: '確かめ先につながりません。少し後でもう一度試してください。',\n    noTab: '開いているページが見つかりません。',\n    blockedPage: 'このページでは使えません（ブラウザの設定の画面やストアのページなど）。',\n    copied: '写しました。',\n    copyFailed: '写せませんでした。下の文字を選んで写してください。',\n  },\n  en: {\n    left: (n) => `Free uses left: ${n}`,\n    paid: 'You are on the paid plan.',\n    used: 'You have used all free uses.',\n    price: (p) => `Paid plan: ${p}`,\n    buy: 'Open the purchase page',\n    key: 'License key',\n    activate: 'Activate',\n    notConnected: 'This build is not connected to payments (development build).',\n    done: 'Activated.',\n    format: 'The key format is not correct.',\n    invalid: 'This key cannot be used.',\n    network: 'Cannot reach the license server. Try again later.',\n    noTab: 'No open page was found.',\n    blockedPage: 'This page cannot be used (browser settings pages, the store, and so on).',\n    copied: 'Copied.',\n    copyFailed: 'Could not copy. Select the text below and copy it.',\n  },\n};\nconst shell = SHELL[lang];\nconst status = h('p', { class: 'status', role: 'status', id: 'status' });\nconst gate = h('footer', { class: 'gate', id: 'gate', 'aria-live': 'polite' });\n\nlet settled = 0;\n\nconst say = (text) => {\n  status.textContent = text;\n};\n\nfunction friendly(error) {\n  const message = error instanceof Error ? error.message : String(error);\n  return /cannot access|cannot be scripted|extensions gallery|chrome:\\/\\//iu.test(message) ? shell.blockedPage : message;\n}\n\nconst ctx = {\n  lang,\n  web: !isExtension,\n  params,\n  t: (key) => (TEXT[lang] ?? TEXT.en)[key] ?? key,\n  say,\n  /** 開いているページ。開発版だけ、試験用に ?tabUrl= で始まるページを選べる。 */\n  async tab() {\n    const forced = BUILD.devTab ? ctx.params.get('tabUrl') : null;\n    if (forced) {\n      const tabs = await chrome.tabs.query({ url: 'http://127.0.0.1/*' });\n      const found = tabs.find((tab) => tab.url?.startsWith(forced));\n      if (found) return found;\n    }\n    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });\n    if (!tab?.id) throw new Error(shell.noTab);\n    return tab;\n  },\n  /** 開いているページの中で関数を動かし、結果を受け取る。関数は外の変数を使えない。 */\n  async inPage(func, args = []) {\n    const tab = await ctx.tab();\n    const [frame] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func, args });\n    return frame?.result;\n  },\n  /** 無料の回数に数えない操作（探す・元に戻すなど）。 */\n  async act(work) {\n    say('');\n    try {\n      await work();\n      return true;\n    } catch (error) {\n      say(friendly(error));\n      return false;\n    }\n  },\n  /**\n   * 無料の回数に数える 1 回分の仕事。残りがある時か、有料の時だけ動かす。失敗した時は数えない。\n   * 終わるたびに、#app の data-settled の数を 1 つ増やす（回数の表示まで直し終えた印。確かめが、これを待って画面を読む）。\n   */\n  async run(work) {\n    try {\n      const before = await gateStatus();\n      if (!before.allowed) {\n        await renderGate();\n        return false;\n      }\n      if (!(await ctx.act(work))) return false;\n      await gateSpend();\n      await renderGate();\n      return true;\n    } finally {\n      settled += 1;\n      root.dataset.settled = String(settled);\n    }\n  },\n  async copy(text) {\n    try {\n      await navigator.clipboard.writeText(text);\n      say(shell.copied);\n      return true;\n    } catch {\n      say(shell.copyFailed);\n      return false;\n    }\n  },\n  download(name, text, mime) {\n    const url = URL.createObjectURL(new Blob([text], { type: mime }));\n    const link = h('a', { href: url, download: name });\n    document.body.append(link);\n    link.click();\n    link.remove();\n    setTimeout(() => URL.revokeObjectURL(url), 10_000);\n  },\n};\n\nasync function renderGate() {\n  const state = await gateStatus();\n  gate.dataset.state = state.paid ? 'paid' : state.allowed ? 'free' : 'blocked';\n  if (!BUILD.paywall) {\n    gate.replaceChildren();\n    return;\n  }\n  if (state.paid) {\n    gate.replaceChildren(h('p', {}, shell.paid));\n    return;\n  }\n  const parts = [h('p', { 'data-left': state.left }, state.allowed ? shell.left(state.left) : shell.used)];\n  const price = BUILD.priceLabel?.[lang] ?? BUILD.priceLabel?.en;\n  if (price) parts.push(h('p', { class: 'price' }, shell.price(price)));\n  if (!BUILD.license) {\n    parts.push(h('p', { class: 'muted' }, shell.notConnected));\n    gate.replaceChildren(...parts);\n    return;\n  }\n  const key = h('input', { type: 'text', id: 'license-key', autocomplete: 'off', spellcheck: 'false', 'aria-label': shell.key, placeholder: shell.key });\n  const result = h('p', { class: 'muted', id: 'license-result' });\n  const activate = async () => {\n    const outcome = await gateActivate(key.value);\n    if (outcome.ok) {\n      await renderGate();\n      say(shell.done);\n      return;\n    }\n    result.textContent = outcome.reason === 'format' ? shell.format : outcome.reason === 'invalid' ? shell.invalid : outcome.reason === 'not-connected' ? shell.notConnected : shell.network;\n  };\n  const open = () => (isExtension ? chrome.tabs.create({ url: BUILD.license.checkoutUrl }) : window.open(BUILD.license.checkoutUrl, '_blank', 'noopener'));\n  parts.push(\n    h('button', { type: 'button', class: state.allowed ? '' : 'primary', id: 'buy', onclick: open }, shell.buy),\n    h('div', { class: 'row' }, key, h('button', { type: 'button', id: 'activate', onclick: activate }, shell.activate)),\n    result,\n  );\n  gate.replaceChildren(...parts);\n}\n\nconst root = document.getElementById('app');\nconst tool = h('section', { class: 'tool', id: 'tool' });\n// 入口のページでは、ページの側に見出しがあるので、道具の中に名前を重ねない。\nif (isExtension) root.append(h('h1', {}, BUILD.name[lang] ?? BUILD.name.en));\nroot.append(tool, status, gate);\nmount(tool, ctx);\nawait gateRefresh();\nawait renderGate();\nroot.dataset.ready = '1';\n",
+              "app/gate.js": "/**\n * 無料の回数と、有料の確かめ。\n *\n * - 無料の回数は端末の中で数える。入れ直すと 0 に戻る（少額の道具なので、ここは追わない）。\n * - 有料の確かめは、鍵を決済の側の確かめ先（BUILD.license.verifyUrl）へ送る。送るのは道具の名前と鍵だけ。\n * - 確かめた結果は LICENSE_TTL_MS の間だけ端末で信じる。その間は通信できなくても使える。解約した鍵は、長くても 24 時間で止まる。\n * - BUILD.license が無い版（開発版）では、有料にできない。売る版は、作る側の検査が license の無い物を通さない。\n * - Web のページでは、同じサイトに道具が並ぶ。無料の回数は道具ごとに数え、鍵は 1 つを全部の道具で使う。\n */\nimport { BUILD } from './build.js';\nimport { isExtension, load, save } from './store.js';\n\n// 拡張機能は 1 本ごとに保存先が分かれている。Web は同じ保存先を分け合うので、名前を分ける。\nconst KEY = isExtension ? 'gate' : `gate:${BUILD.id}`;\nconst LICENSE_KEY = isExtension ? KEY : 'license';\nexport const LICENSE_TTL_MS = 24 * 3_600_000;\n\nasync function read(now) {\n  const s = await load(KEY, {});\n  const license = LICENSE_KEY === KEY ? s : await load(LICENSE_KEY, {});\n  let used = Number.isSafeInteger(s.used) && s.used > 0 ? s.used : 0;\n  let periodStart = Number.isSafeInteger(s.periodStart) ? s.periodStart : now;\n  if (BUILD.periodMs > 0 && now - periodStart >= BUILD.periodMs) {\n    used = 0;\n    periodStart = now;\n  }\n  return {\n    used,\n    periodStart,\n    licenseKey: typeof license.licenseKey === 'string' ? license.licenseKey : '',\n    paidUntil: Number.isSafeInteger(license.paidUntil) ? license.paidUntil : 0,\n  };\n}\n\nasync function write(s) {\n  if (LICENSE_KEY === KEY) {\n    await save(KEY, s);\n    return;\n  }\n  await save(KEY, { used: s.used, periodStart: s.periodStart });\n  await save(LICENSE_KEY, { licenseKey: s.licenseKey, paidUntil: s.paidUntil });\n}\n\nexport async function gateStatus(now = Date.now()) {\n  const s = await read(now);\n  if (!BUILD.paywall) return { allowed: true, paid: false, left: null };\n  if (s.paidUntil > now) return { allowed: true, paid: true, left: null };\n  const left = Math.max(0, BUILD.freeUses - s.used);\n  return { allowed: left > 0, paid: false, left };\n}\n\n/** 1 回使った。有料の間と、無料の線が無い版では数えない。 */\nexport async function gateSpend(now = Date.now()) {\n  const s = await read(now);\n  if (!BUILD.paywall || s.paidUntil > now) return;\n  await write({ ...s, used: s.used + 1 });\n}\n\nexport async function gateActivate(key, now = Date.now()) {\n  const trimmed = String(key).trim();\n  if (!BUILD.license) return { ok: false, reason: 'not-connected' };\n  if (!/^[A-Za-z0-9-]{8,128}$/u.test(trimmed)) return { ok: false, reason: 'format' };\n  let body;\n  try {\n    const res = await fetch(BUILD.license.verifyUrl, {\n      method: 'POST',\n      headers: { 'content-type': 'application/json' },\n      body: JSON.stringify({ product: BUILD.id, key: trimmed }),\n    });\n    if (!res.ok) return { ok: false, reason: 'server' };\n    body = await res.json();\n  } catch {\n    return { ok: false, reason: 'network' };\n  }\n  if (!body || body.valid !== true) return { ok: false, reason: 'invalid' };\n  const until = Number.isSafeInteger(body.until) ? Math.min(body.until, now + LICENSE_TTL_MS) : now + LICENSE_TTL_MS;\n  const s = await read(now);\n  await write({ ...s, licenseKey: trimmed, paidUntil: until });\n  return { ok: true, until };\n}\n\n/** 保存した鍵で、有料の状態を確かめ直す（画面を開いた時に呼ぶ）。残りが半分を切るまでは通信しない。 */\nexport async function gateRefresh(now = Date.now()) {\n  const s = await read(now);\n  if (!s.licenseKey || !BUILD.license || s.paidUntil - now > LICENSE_TTL_MS / 2) return;\n  await gateActivate(s.licenseKey, now);\n}\n",
+              "app/store.js": "/** 保存先。拡張機能では chrome.storage.local、Web のページでは localStorage。どちらも端末の中だけに置く。 */\nconst ext = typeof chrome !== 'undefined' && !!chrome.storage?.local;\n\nexport const isExtension = ext;\n\nexport async function load(key, fallback) {\n  if (ext) {\n    const got = await chrome.storage.local.get(key);\n    return got[key] ?? fallback;\n  }\n  try {\n    const raw = localStorage.getItem(`small-tools:${key}`);\n    return raw === null ? fallback : JSON.parse(raw);\n  } catch {\n    return fallback;\n  }\n}\n\nexport async function save(key, value) {\n  if (ext) {\n    await chrome.storage.local.set({ [key]: value });\n    return;\n  }\n  try {\n    localStorage.setItem(`small-tools:${key}`, JSON.stringify(value));\n  } catch {\n    // 保存できない時（プライベートの窓など）は、その場の動作だけ続ける。\n  }\n}\n",
+              "app/dom.js": "/** 画面の部品を作る。文字は必ず文字として入れる（HTML として読ませない）。 */\nexport function h(tag, props = {}, ...children) {\n  const el = document.createElement(tag);\n  for (const [key, value] of Object.entries(props)) {\n    if (value === false || value === null || value === undefined) continue;\n    if (key === 'class') el.className = value;\n    else if (key.startsWith('on')) el.addEventListener(key.slice(2), value);\n    else el.setAttribute(key, value === true ? '' : String(value));\n  }\n  el.append(...children.flat().filter((child) => child !== null && child !== undefined && child !== false));\n  return el;\n}\n",
+              "app/style.css": ":root {\n  color-scheme: light dark;\n  --bg: #ffffff;\n  --fg: #1d1d1f;\n  --muted: #5f6368;\n  --line: #d9dde3;\n  --field: #f5f6f8;\n  --accent: #1f4e79;\n  --accent-fg: #ffffff;\n  --back: #eef1f4;\n}\n@media (prefers-color-scheme: dark) {\n  :root {\n    --bg: #17191c;\n    --fg: #eceff3;\n    --muted: #a7adb6;\n    --line: #2f343b;\n    --field: #20242a;\n    --accent: #7fb2e5;\n    --accent-fg: #0b1220;\n    --back: #0e1013;\n  }\n}\n* { box-sizing: border-box; }\nhtml { background: var(--bg); }\nbody { margin: 0; background: var(--bg); color: var(--fg); }\n.app {\n  width: 360px;\n  max-width: 100%;\n  padding: 12px 14px 14px;\n  font: 14px/1.6 system-ui, -apple-system, \"Hiragino Sans\", \"Noto Sans JP\", sans-serif;\n}\n.app h1 { font-size: 16px; line-height: 1.4; margin: 0 0 10px; }\n.row { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }\nbutton, select, input, textarea {\n  font: inherit;\n  color: inherit;\n  background: var(--field);\n  border: 1px solid var(--line);\n  border-radius: 6px;\n}\nbutton { min-height: 36px; padding: 6px 12px; cursor: pointer; }\nbutton.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; }\nbutton:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }\nselect, input { min-height: 36px; padding: 6px 8px; min-width: 0; flex: 1; }\ntextarea { display: block; width: 100%; padding: 8px; resize: vertical; margin: 0 0 8px; }\ndl.stats { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin: 0 0 8px; }\ndl.stats dt { color: var(--muted); }\ndl.stats dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }\nul.list { list-style: none; margin: 0 0 8px; padding: 0; }\nul.list li { border-top: 1px solid var(--line); padding: 6px 0; }\n.indent-2 { padding-left: 12px; } .indent-3 { padding-left: 24px; } .indent-4 { padding-left: 36px; } .indent-5 { padding-left: 48px; } .indent-6 { padding-left: 60px; }\n.status { min-height: 1.6em; margin: 0 0 6px; color: var(--muted); }\n.gate { border-top: 1px solid var(--line); padding-top: 8px; color: var(--muted); font-size: 13px; }\n.gate p { margin: 0 0 6px; }\n.gate[data-state=\"blocked\"] { color: var(--fg); }\n.muted { color: var(--muted); }\n.warn { color: #9a5b00; }\n@media (prefers-color-scheme: dark) { .warn { color: #f0b860; } }\n/* 広い画面（Web のページ・ストア用の画面写真）では、道具を中央に置く。 */\n@media (min-width: 800px) {\n  body.wide { background: var(--back); min-height: 100vh; display: grid; place-items: center; }\n  body.wide .app { width: 420px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px 20px; }\n}\n",
+              "app/core.js": "/** 文字の数え方（決まった式）。見た目の 1 文字（絵文字や結合文字も 1 つ）で数える。 */\nconst segmenter = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('ja', { granularity: 'grapheme' }) : null;\n\nexport const graphemes = (text) => (segmenter ? [...segmenter.segment(text)].map((part) => part.segment) : Array.from(text));\n\nexport function countText(text) {\n  const all = graphemes(text);\n  const noSpace = all.filter((char) => !/^\\s+$/u.test(char));\n  return {\n    chars: all.length,\n    charsNoSpace: noSpace.length,\n    lines: text.length ? text.split(/\\r\\n|\\r|\\n/u).length : 0,\n    words: (text.match(/[A-Za-z0-9À-ɏ]+(?:['’-][A-Za-z0-9À-ɏ]+)*/gu) ?? []).length,\n    bytes: new TextEncoder().encode(text).length,\n    sheets: Math.ceil(noSpace.length / 400),\n  };\n}\n",
+              "app/engine.js": "import { h } from './dom.js';\nimport { countText } from './core.js';\n\nexport const TEXT = {\n  ja: {\n    selection: '選んだ文字を数える',\n    count: '下の文字を数える',\n    paste: 'ここに文字を貼っても数えられます',\n    chars: '文字数（空白と改行を含む）',\n    charsNoSpace: '文字数（空白と改行を除く）',\n    lines: '行数',\n    words: '英単語の数',\n    bytes: 'バイト数（UTF-8）',\n    sheets: '原稿用紙（400 字）の目安',\n    noSelection: 'ページの文字を選んでから押してください。',\n    empty: '文字がありません。',\n  },\n  en: {\n    selection: 'Count the selected text',\n    count: 'Count the text below',\n    paste: 'You can also paste text here',\n    chars: 'Characters (with spaces)',\n    charsNoSpace: 'Characters (no spaces)',\n    lines: 'Lines',\n    words: 'Words',\n    bytes: 'Bytes (UTF-8)',\n    sheets: 'Manuscript pages (400 chars)',\n    noSelection: 'Select text on the page first.',\n    empty: 'There is no text.',\n  },\n};\n\nconst ORDER = ['chars', 'charsNoSpace', 'lines', 'words', 'bytes', 'sheets'];\n\nexport function mount(root, ctx) {\n  const input = h('textarea', { rows: 5, id: 'text', 'aria-label': ctx.t('paste'), placeholder: ctx.t('paste') });\n  const out = h('dl', { class: 'stats', id: 'stats' });\n  const show = (text) => {\n    const result = countText(text);\n    out.replaceChildren(...ORDER.flatMap((key) => [h('dt', {}, ctx.t(key)), h('dd', { 'data-stat': key }, String(result[key]))]));\n  };\n  const buttons = [];\n  if (!ctx.web) {\n    buttons.push(h('button', {\n      type: 'button', class: 'primary', 'data-action': 'selection',\n      onclick: () => ctx.run(async () => {\n        const text = await ctx.inPage(() => String(getSelection()));\n        if (!text) throw new Error(ctx.t('noSelection'));\n        input.value = text;\n        show(text);\n      }),\n    }, ctx.t('selection')));\n  }\n  buttons.push(h('button', {\n    type: 'button', class: ctx.web ? 'primary' : '', 'data-action': 'count',\n    onclick: () => ctx.run(async () => {\n      if (!input.value) throw new Error(ctx.t('empty'));\n      show(input.value);\n    }),\n  }, ctx.t('count')));\n  root.append(h('div', { class: 'row' }, buttons), input, out);\n}\n",
+              "app/build.js": "/** 作る側が書いた設定（手で直さない）。売る設定は、開いた時にサイトから読む。 */\nconst base = {\n  \"id\": \"text-count\",\n  \"mode\": \"release\",\n  \"name\": {\n    \"ja\": \"文字数カウント\",\n    \"en\": \"Character Counter\"\n  },\n  \"paywall\": true,\n  \"freeUses\": 5,\n  \"periodMs\": 86400000,\n  \"priceLabel\": null,\n  \"license\": null,\n  \"devTab\": false\n};\nlet sales = { selling: false };\ntry {\n  const response = await fetch(\"/api/tools/config\", { cache: 'no-store' });\n  if (response.ok) sales = await response.json();\n} catch {\n  // 読めない時は、無料のまま動かす。\n}\nconst selling = sales && sales.selling === true && sales.license && typeof sales.license.checkoutUrl === 'string' && typeof sales.license.verifyUrl === 'string';\nexport const BUILD = {\n  ...base,\n  paywall: Boolean(selling),\n  priceLabel: selling ? sales.priceLabel ?? null : null,\n  license: selling ? { checkoutUrl: sales.license.checkoutUrl, verifyUrl: sales.license.verifyUrl } : null,\n};\n"
+            },
+            "digest": "de61934dbffad3edc99f03a2f7d97593223c63cbae2c084ead3df5791694f68f",
+            "assembled": true,
+            "saleAllowed": false,
+            "submissionAllowed": false
+          }
+        },
+        {
+          "capability": "tool.test",
+          "ref": "eve-part:small-tool-test",
+          "version": "ff4cdc556b0ce1db2231429fa46cb42a2d4b99cac3076369cef97566961f1b80",
+          "files": [
+            "lib/eve-part-tools.ts",
+            "lib/eve-part-extension.ts",
+            "lib/noah-small-tools.ts",
+            "lib/noah-small-tools-catalog.ts",
+            "lib/noah-small-tools-sources.generated.ts",
+            "lib/eve-glue.ts",
+            "data/eve-verifications/415-browser-tools.json"
+          ],
+          "model": null,
+          "ms": 5,
+          "verification": {
+            "capability": "tool.test",
+            "ref": "eve-part:small-tool-test",
+            "version": "ff4cdc556b0ce1db2231429fa46cb42a2d4b99cac3076369cef97566961f1b80",
+            "ok": true,
+            "reason": "形が合っています。",
+            "inputHash": "44be862b2f97783b74bde7d1caa062eeaf1649baea04d153ab4484fb564fb899",
+            "outputHash": "e293427739c20f288184c3a7fcd322c2b15159722a2ba7e41c4db1c7491e346b",
+            "at": "2026-12-27T17:36:50.774Z"
+          },
+          "sample": {
+            "id": "text-count",
+            "target": "web",
+            "digest": "de61934dbffad3edc99f03a2f7d97593223c63cbae2c084ead3df5791694f68f",
+            "browser": "Chromium 159.0.8154.113",
+            "checkedAt": "2026-12-27T17:16:49.377Z",
+            "checks": 3,
+            "ok": true,
+            "saleAllowed": false,
+            "submissionAllowed": false
+          }
+        }
+      ]
+    }
+  ]
+}

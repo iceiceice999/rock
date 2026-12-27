@@ -11,6 +11,9 @@
 import { eveCheckAccept, type EveAcceptRule, type EveAgentRef } from './eve-combination.ts';
 import type { EveAgentCaller } from './eve-combination-paper.ts';
 import { eveStableJson } from './eve-glue.ts';
+import { eveCheckedProductFiles } from './eve-earn-product-check.ts';
+import cover from '../data/eve-verifications/415-cover.json' with { type: 'json' };
+import example from '../data/eve-verifications/415-tool-example.json' with { type: 'json' };
 
 export type EveVerifyTask = { capability: string; label: string; input: Readonly<Record<string, unknown>>; accept: EveAcceptRule };
 
@@ -121,6 +124,47 @@ export const EVE_VERIFY_TASKS: readonly EveVerifyTask[] = [
     },
     accept: { type: 'json', required: ['title', 'html', 'wxr'] },
   },
+  {
+    capability: 'publish.sns',
+    label: 'SNS に出す用意をする',
+    input: {
+      account: 'instagram',
+      '図・画像素材': cover,
+      公開用コンテンツ: 'PR｜広告を含みます。\n作業を始める前に道具の使い方を公式サイトで確かめてください。\n{{AFFILIATE_URL}}',
+      '広告表示・表現の確認結果': { ok: true, problems: [] },
+      提携承認または申請結果: { affiliateUrl: 'https://px.a8.net/svt/ejp?a8mat=SAMPLE' },
+    },
+    accept: { type: 'json', required: ['text', 'status', 'instructions', 'bodyTemplate', 'provider', 'ownerRequired'], mustBeTrue: ['ownerRequired'], minItems: 1 },
+  },
+  {
+    capability: 'product.digital',
+    label: '作業の手順を PDF・表・記入用のひな形にする',
+    input: {
+      テーマ: '作業の手順',
+      本文: 'PR\n初めに机の上に必要なものだけを並べます。手順を試す時間と、片付ける時間を別々にとっておきます。\nひとつ試したら、表の同じ行に、うまくいったことと迷ったことを記録しましょう。\n次に試す人が同じ場所から始められるように、最後に残った作業を記入しておきます。\n引き継ぎの時は表を開いて、次に取りかかる行を二人で確かめます。',
+      調査結果: { topic: '作業の手順', keywords: ['準備', '所要時間', '記録', '確認', '引き継ぎ'] },
+      '表紙・見本画像': cover,
+    },
+    accept: { type: 'json', required: ['title', 'status', 'text', 'files', 'instructions', 'ownerRequired'], minItems: 4, mustBeTrue: ['ownerRequired'] },
+  },
+  {
+    capability: 'tool.spec', label: '文字数を数える仕事を一覧から選ぶ',
+    input: {
+      blueprint: 'tool:text:own-site', 調査結果: { keywords: ['文字数カウント', '段落', '文章', '行数', '原稿'] },
+      登録要件の確認結果: { account: 'hosting', requirements: [{ item: '目的を記す' }, { item: '権限を記す' }, { item: '公開前に確認する' }] },
+    },
+    accept: { type: 'json', required: ['id', 'blueprint', 'job', 'target', 'ownerRequired', 'localOnly'], mustBeTrue: ['ownerRequired', 'localOnly'] },
+  },
+  {
+    capability: 'tool.build', label: '同じ中身の Web の道具を組み立てる',
+    input: { 道具の仕様: example.spec, 値段と無料の回数: { note: '済んだ' } },
+    accept: { type: 'json', required: ['spec', 'files', 'digest', 'assembled'], mustBeTrue: ['assembled'] },
+  },
+  {
+    capability: 'tool.test', label: '全ファイルをブラウザで動かした版と突き合わせる',
+    input: { 道具の一式: example },
+    accept: { type: 'json', required: ['id', 'target', 'digest', 'browser', 'checkedAt', 'checks', 'ok'], mustBeTrue: ['ok'] },
+  },
 ];
 
 export type EveVerification = {
@@ -152,7 +196,8 @@ export async function eveVerifyCapability(
     const at = new Date(now()).toISOString();
     try {
       const res = await call(ref, task.input);
-      const verdict = eveCheckAccept(task.accept, res.output);
+      const verdict = task.capability === 'product.digital' && (await eveCheckedProductFiles(res.output, task.input['表紙・見本画像'])).length !== 4
+        ? { ok: false, reason: '商品のファイルを確認できません。' } : eveCheckAccept(task.accept, res.output);
       out.push({ capability: task.capability, ref: ref.ref, version: ref.version, ok: verdict.ok, reason: verdict.reason, inputHash, outputHash: await sha256(eveStableJson(res.output)), at });
     } catch (e) {
       out.push({ capability: task.capability, ref: ref.ref, version: ref.version, ok: false, reason: `呼び出しが失敗しました: ${e instanceof Error ? e.message : String(e)}`, inputHash, outputHash: null, at });

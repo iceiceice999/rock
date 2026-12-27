@@ -566,6 +566,16 @@ function EveEarnButtonFlow({ view, initialButton, sendId }: { view: OpenView; in
             return <article key={key}>
               <strong>{t(turn.label)}</strong><p>{t(turn.why)}（{t(turn.where)}）</p>
               {turn.material && <pre>{turn.material}</pre>}
+              {turn.files?.map((file) => <button type="button" key={file.path} className={styles.act}
+                onClick={() => {
+                  const bytes = Uint8Array.from(atob(file.base64), (c) => c.charCodeAt(0));
+                  const url = URL.createObjectURL(new Blob([bytes], { type: file.mime }));
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = file.path;
+                  a.click();
+                  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+                }}>{file.path}</button>)}
               {turn.publication && typeof button.revision === 'number' && <a className={styles.buttonLink} download="eve-publication.zip"
                 href={`/api/eve/earn?action=publication&${new URLSearchParams({ revision: String(button.revision), runId: turn.runId, stepId: turn.stepId })}`}>{t('公開用の一式を受け取る')}</a>}
               {turn.field === 'note' ? <button type="button" className={styles.act} disabled={busy} onClick={() => void answer(turn)}>{t('済んだ')}</button> : <>
