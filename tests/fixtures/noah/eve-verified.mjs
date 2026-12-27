@@ -16,4 +16,5 @@ export const original = {
 // 各束を順に重ね、ひとつ前までの数と、新しく進める設計図を同時に点検する。
 export const additions = [
   { parts: { 'publish.sns': ['eve-part:sns-package'] }, complete: 183 },
+  { parts: { 'product.digital': ['eve-part:digital-product'] }, complete: 273 },
 ];
