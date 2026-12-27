@@ -11,11 +11,12 @@ export function noahWorkAgentHref(mode: string, agentId: string) {
 export function noahWorkState(
   ask: Pick<NoahAskItem, 'state' | 'stopRequested' | 'delivery' | 'mode'>,
 ): string {
-  if (ask.state === 'needs_user') return '確認待ち';
+  if (ask.state === 'needs_user' || ask.state === 'your_turn') return '確認待ち';
   if (ask.delivery==='missing_image')return '画像が未受取';
   if (ask.state === 'succeeded') return ask.mode === 'revenue' ? '収益記録を作成済み' : '応答を受信';
   if (ask.state === 'failed') return '失敗';
   if (ask.state === 'unknown') return '結果を確認できません';
+  if (ask.state === 'limit') return '上限に到達';
   if (ask.state === 'cancelled' || ask.state === 'stopped') return '停止済み';
   if (ask.stopRequested) return '停止を確認中';
   if (ask.state === 'queued') return '順番待ち';
@@ -26,7 +27,7 @@ export function noahWorkGroups(asks: NoahAskItem[]) {
     {
       label: '確認待ち',
       items: asks.filter(
-        (a) => a.delivery==='missing_image' || a.state === 'failed' || a.state === 'needs_user' || a.state === 'unknown',
+        (a) => a.delivery==='missing_image' || a.state === 'failed' || a.state === 'needs_user' || a.state === 'your_turn' || a.state === 'unknown',
       ),
     },
     {
@@ -36,7 +37,8 @@ export function noahWorkGroups(asks: NoahAskItem[]) {
           !a.delivery && a.finishedAt === undefined &&
           a.state !== 'failed' &&
           a.state !== 'unknown' &&
-          a.state !== 'needs_user',
+          a.state !== 'needs_user' &&
+          a.state !== 'your_turn',
       ),
     },
     {
@@ -46,7 +48,8 @@ export function noahWorkGroups(asks: NoahAskItem[]) {
           !a.delivery && a.finishedAt !== undefined &&
           a.state !== 'failed' &&
           a.state !== 'unknown' &&
-          a.state !== 'needs_user',
+          a.state !== 'needs_user' &&
+          a.state !== 'your_turn',
       ),
     },
   ].filter((group) => group.items.length);

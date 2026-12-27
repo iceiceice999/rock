@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // 読めない字を探す道具。Noah の全部の画面を、暗い表示と明るい表示で開き、字と地の明るさの差（WCAG の対比）を測る。
-//   npm run noah:contrast:check -- http://localhost:3000 [--themes=dark,light] [--paths=/noah,/noah/help] [--width=390]
+//   npm run noah:contrast:check -- http://localhost:3000 [--themes=dark,light] [--paths=/noah,/noah/help] [--width=390] [--account]
+//   --account は、サインインした試験の人で開く（手元のサーバーだけ）。
 // 合格: 差が 4.5 以上（22px 以上の太い字と 24px 以上の字は 3 以上）。1 つでも足りなければ終了コード 1。
 // 写真・動画・グラデーションの上の字は、地の色が 1 つに決まらないので測らない（写真で確かめる）。読み取りだけで、何も送らない。
 // 2026-12-27 に、暗い表示で「白い箱に白い字」など、読めない字が両方の表示で 431 か所あった事から作った。
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
+import { noahTestAccount } from './noah-page-measure.mjs';
 
 const KEY = 'noah-detail-theme'; // app/noah/layout.tsx の表示の設定
 
@@ -65,7 +67,9 @@ async function main() {
   const browser = await chromium.launch(); const rows = [];
   try {
     for (const theme of themes) {
-      const context = await browser.newContext({ viewport: { width: Number(flag('width') ?? 390), height: 844 }, locale: 'ja-JP' });
+      const context = await browser.newContext({ viewport: { width: Number(flag('width') ?? 390), height: 844 }, locale: 'ja-JP',
+        reducedMotion: 'reduce', // 出てくる途中の薄い字を数えないように、動きの終わった形で測る
+        ...(args.includes('--account') ? { extraHTTPHeaders: noahTestAccount(origin) } : {}) });
       await context.addInitScript(([key, value]) => { try { localStorage.setItem(key, value); } catch { /* 保存できない所は、初期の表示で測る */ } }, [KEY, theme]);
       const queue = [...paths];
       await Promise.all(Array.from({ length: 3 }, async () => {
