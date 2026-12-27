@@ -1,10 +1,11 @@
 /** 作業票 415。続けて任せる「稼ぐ」の行から、時の来た回を 1 工程だけ進める。 */
-import { eveAdvanceRun, eveNewRun, eveReadySteps, eveSubmitOwner, type EveRun } from './eve-combination-run.ts';
-import { eveCombinationFromBlueprint, eveStepIsOutward, type EveCombination, type EveStep } from './eve-combination.ts';
+import { eveAdvanceRun, eveNewRun, eveReadySteps, eveSubmitOwner, eveNeedsPageUrl, type EveRun } from './eve-combination-run.ts';
+import { eveCombinationFromBlueprint, type EveCombination, type EveStep } from './eve-combination.ts';
 import type { EveAgentCaller } from './eve-combination-paper.ts';
 import { EVE_DEMAND_FILE, EVE_VERIFIED, eveCombinationFile } from './eve-combination-catalog.ts';
 import { eveEarnActive as usable, eveEarnChoices, eveEarnOwned, eveEarnRegistration, type EarnHistory } from './eve-earn-selection.ts';
 import { eveEarnTrial } from './eve-earn-trial.ts';
+import { eveBoundDigitalFiles, eveDigitalFiles, eveEarnDigitalSteps } from './eve-earn-digital.ts';
 import { EveEarnPartPreparingError } from './eve-earn-parts.ts';
 import { eveParseCsv, eveReadResults } from './eve-part-results.ts';
 import { eveOfferFromDemand } from './eve-part-offers.ts';
@@ -127,8 +128,12 @@ function partArgs(step: EveStep, steps: readonly EveStep[]) {
     const asp = NOAH_ACCOUNTS.find((a) => a.kind === 'asp' && steps.some((s) => s.account === a.id));
     if (asp) args.asp = asp.label;
   }
-  if (step.capability === 'content.script') args.brief = '{テーマ}を比べる時に公式案内で確かめる事を短く書く。';
-  if (step.capability === 'content.image' && step.after?.includes('copy')) args.title = '{テーマ}';
+  if (step.capability === 'content.script') {
+    args.brief = step.id === 'write' ? '{テーマ}の作業用シートの使い方を書く。手順を挙げ、初めての人にも分かる例を入れる。'
+      : step.id === 'listing' ? '{テーマ}の作業用シートの使い方を紹介する。PDF・表・テンプレートが含まれる。'
+      : '{テーマ}を比べる時に公式案内で確かめる事を短く書く。';
+  }
+  if (step.capability === 'content.image' && (step.after?.includes('copy') || step.id === 'cover')) args.title = '{テーマ}';
   if (step.capability === 'publish.sns' && step.account) args.account = step.account;
   return args;
 }
@@ -188,7 +193,7 @@ export async function eveEarnCombination(plan: NoahBlueprintPlan, parts: EarnPar
     original.get('research')!,
     { ...fromSample('offers'), after: original.get('offers')!.after },
     original.get('apply')!, ...template.steps.slice(template.steps.findIndex((s) => s.id === 'brief')),
-  ] : prepared.flatMap((s): EveStep[] => {
+  ] : (plan.model === 'digital' ? eveEarnDigitalSteps(prepared) : prepared).flatMap((s): EveStep[] => {
     // 紹介文・LP の点検を済ませてから、本人が公開する一式を作る。文字だけの媒体で画像を待たない。
     if (sns && s.id === 'lp-host') return [];
     if (sns && s.id === 'disclose') {
@@ -223,7 +228,7 @@ export function eveEarnAnswer(step: EveStep, given: unknown) {
   if (!given || typeof given !== 'object' || Array.isArray(given) || Object.keys(given).length !== 1) throw Error('invalid-answer');
   const outputs = step.flow?.outputs ?? [];
   const field = outputs.includes('提携承認または申請結果') ? 'affiliateUrl' : outputs.includes('成果の CSV') ? 'csv'
-    : step.kind === 'auto' && eveStepIsOutward(step) ? 'url' : 'note';
+    : eveNeedsPageUrl(step) ? 'url' : 'note';
   const value = (given as Record<string, unknown>)[field];
   if (typeof value !== 'string' || !value.trim() || !Object.hasOwn(given, field)) throw Error('invalid-answer');
   if (field === 'note' && value !== '済んだ') throw Error('invalid-answer');
@@ -276,6 +281,10 @@ export function createEveEarnEngine(deps: EarnDeps) {
     const { combination, run } = await read(row);
     const step = combination.steps.find((s) => s.id === stepId);
     if (!step || run.steps[stepId]?.state !== 'owner') return false;
+    if (stepId === 'publish' && row.blueprintId.startsWith('digital:') &&
+        (await eveDigitalFiles({ row, combination, run })).length !== 4) return false;
+    if (stepId === 'promote' && row.blueprintId.startsWith('digital:') &&
+        (await eveBoundDigitalFiles({ row, combination, run })).length !== 4) return false;
     const updated = await eveSubmitOwner(combination, run, stepId, eveEarnAnswer(step, given), now());
     const payloadCipher = await cipher.seal(who.ownerId, aad(row), { combination, run: updated });
     const held = await store.claim(row, now(), now() + L.tickMs);
@@ -375,6 +384,10 @@ export function createEveEarnEngine(deps: EarnDeps) {
       return save('finished', 'finished', null, 'complete');
     }
     if (now() >= until || !await allowed(who, row.blueprintId)) return false;
+    if (next.id === 'promote' && row.blueprintId.startsWith('digital:') &&
+        (await eveBoundDigitalFiles({ row, combination: c, run })).length !== 4) {
+      return save('stopped', 'stopped', next.id, 'invalid-product');
+    }
     const trial = deps.accounts && next.capability === 'optimize.rules'
       ? eveEarnTrial(history.filter((h) => h.row.blueprintId === row.blueprintId), now()) : null;
     // 見積もりは持たず、本人の暗号化した回に実測と判定だけを残す。
@@ -422,9 +435,15 @@ export function createEveEarnEngine(deps: EarnDeps) {
       return saved;
     }
     const owner = outcome.state === 'owner';
+    if (owner && next.id === 'publish' && row.blueprintId.startsWith('digital:') &&
+        (await eveDigitalFiles({ row, combination: c, run: payload.run })).length !== 4) {
+      return save('stopped', 'stopped', next.id, 'invalid-product');
+    }
     if (owner) {
       // prepared は表示用。返事の原本は前の工程で検査した物だけを使い、ここに複写しない。
-      const text = eveEarnMaterial(outcome.prepared);
+      const text = next.capability === 'publish.listing' && c.blueprint?.startsWith('digital:')
+        ? eveEarnMaterial({ status: 'prepared', text: payload.run.steps.listing?.output })
+        : eveEarnMaterial(outcome.prepared);
       outcome.prepared = text ? { status: 'prepared', text } : { status: 'prepared' };
     }
     const remaining = eveReadySteps(c, payload.run);

@@ -4,7 +4,8 @@ import { EVE_EARN_SEND_ID, eveEarnAgentId, type EveEarnAgent } from './eve-earn-
 import { EVE_GIG_DESIGN, EVE_GIG_PROMISE, type EveButtonMandate } from './eve-earn-mandate.ts';
 import { eveEarnActive, eveEarnChoices, eveEarnOwned, type EarnHistory } from './eve-earn-selection.ts';
 import { eveEarnAnswer, eveEarnMaterial } from './eve-earn-engine.ts';
-import { eveStepIsOutward, type EveStep } from './eve-combination.ts';
+import { eveNeedsPageUrl } from './eve-combination-run.ts';
+import type { EveStep } from './eve-combination.ts';
 import type { NoahStandingStore } from './noah-standing-store.ts';
 import { standingTimeZone } from './noah-standing-contract.ts';
 import { eveEarnFiles, type EarnDownload } from './eve-earn-files.ts';
@@ -66,7 +67,7 @@ export async function buttonPromise(gig: boolean, plans: string[] = [], missing:
 function turnField(step: EveStep): EarnButtonTurn['field'] {
   if (step.flow?.outputs?.includes('提携承認または申請結果')) return 'affiliateUrl';
   if (step.flow?.outputs?.includes('成果の CSV')) return 'csv';
-  return step.kind === 'auto' && eveStepIsOutward(step) ? 'url' : 'note';
+  return eveNeedsPageUrl(step) ? 'url' : 'note';
 }
 const order = (step: string) => /^(?:signup|media):/u.test(step) ? 0 : step === 'apply' ? 1 : step.startsWith('export:') ? 3 : 2;
 export function eveButtonProgress(history: EarnHistory[]) {

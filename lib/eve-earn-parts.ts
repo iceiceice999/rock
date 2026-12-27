@@ -23,6 +23,7 @@ import { eveReadTerms } from './eve-part-terms.ts';
 import { eveWriteScript } from './eve-part-writer.ts';
 import { eveBuildLp } from './eve-part-lp.ts';
 import { evePrepareBlogPost } from './eve-part-blog.ts';
+import { eveMakeDigitalProduct } from './eve-part-digital.ts';
 import { evePrepareSnsPost } from './eve-part-sns.ts';
 import { evePrepareBundle } from './eve-part-host.ts';
 import { EVE_PART_FILES, evePartVersion } from './eve-part-registry.ts';
@@ -45,6 +46,7 @@ export const EVE_EARN_PARTS = Object.freeze({
   'site.build': { ref: 'eve-part:lp-builder', kind: 'pure' },
   'site.host': { ref: 'eve-part:static-bundle', kind: 'pure' },
   'publish.blog': { ref: 'eve-part:blog-package', kind: 'pure' },
+  'product.digital': { ref: 'eve-part:digital-product', kind: 'pure' },
   'publish.sns': { ref: 'eve-part:sns-package', kind: 'pure' },
 } as const);
 
@@ -310,6 +312,7 @@ export function eveEarnPartRunners(deps: EveEarnPartRunnerDeps): Readonly<Record
     'eve-part:lp-builder': async (input) => eveBuildLp(input),
     'eve-part:static-bundle': async (input) => evePrepareBundle(input),
     'eve-part:blog-package': async (input) => evePrepareBlogPost(input),
+    'eve-part:digital-product': async (input) => eveMakeDigitalProduct(input),
     'eve-part:sns-package': async (input) => evePrepareSnsPost(input),
     'eve-part:keyword-research': async (input) => {
       if (!deps.fetch) throw new EveEarnPartPreparingError('eve-part:keyword-research', '検索結果の読み取り口が未接続です。');
@@ -358,7 +361,8 @@ export const EVE_EARN_VERIFIED_PARTS: readonly EveEarnVerificationRecord[] = [
   { ref: 'eve-part:lp-builder', version: '457fe7efa9361b02de8f987efa88b08308ef4c6b319ecd9831ef5353411cc35f' },
   { ref: 'eve-part:static-bundle', version: 'c6b4ddf2119a5f54f02682720b44a8a5862b6aa468819c3896a44020cabe5a4d' },
   { ref: 'eve-part:blog-package', version: 'c4d2354e831afcd2853acac5b9af9d0b4264dc3c02875de0c1a6947e3024dbad' },
-  { ref: 'eve-part:sns-package', version: '5547ef18bb196d1aa6a6c132c3d128492d7c5728855019df72dfba322c1e8915' },
+  { ref: 'eve-part:sns-package', version: '8c85b75be6effd43312646e3ea41c91b0fc0e3840ee066edf68f53b2e2987ff7' },
+  { ref: 'eve-part:digital-product', version: 'b71a241d60e00a587e9b550c5ab0d6db2e655f0995dd6ff48429f0944021627c' },
 ] as const;
 
 export type EveEarnVersionOptions = {
