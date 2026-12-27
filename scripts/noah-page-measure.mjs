@@ -88,3 +88,13 @@ export function pressWatcher() {
     return Reflect.apply(add, this, [type, listener, options]);
   };
 }
+
+/**
+ * 手元のサーバーで、サインインした試験の人になる見出し。lib/request-auth.ts は、localhost の時だけ、門番の無いこの見出しを受け取る。
+ * 本番では作れない（本人になりすます事になるので、送る前に止める）。
+ */
+export function noahTestAccount(origin) {
+  const { hostname } = new URL(origin);
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(hostname)) throw new Error(`サインインした試験の人は、手元のサーバー（localhost）だけで使えます: ${hostname}`);
+  return { 'oai-authenticated-user-id': 'noah-page-check' };
+}

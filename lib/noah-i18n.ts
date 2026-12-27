@@ -323,6 +323,7 @@ export const NOAH_MESSAGES: Record<
     'Requiere atención',
     'بانتظار التأكيد',
   ],
+  上限に到達: ['Limit reached', '已达上限', '한도 도달', 'Límite alcanzado', 'تم بلوغ الحد'],
   作業中: ['Working', '处理中', '작업 중', 'Trabajando', 'جارٍ العمل'],
   確認する: ['Review', '确认', '확인', 'Revisar', 'مراجعة'],
   停止: ['Stop', '停止', '중지', 'Detener', 'إيقاف'],

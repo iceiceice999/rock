@@ -83,12 +83,12 @@
 .boardHead { display:flex; flex-wrap:wrap; align-items:center; gap:12px 16px; margin:8px 0 16px; }
 .boardHead h1 { margin:0; font-size:28px; letter-spacing:-.6px; }
 .boardHead small { color:var(--noah-theme-muted, #71717a); }
-.boardHead button,.boardHead a.button { min-height:40px; padding:0 16px; border:0; border-radius:20px; background:var(--noah-theme-raised, #efeff1); font-weight:600; cursor:pointer; }
+.boardHead button,.boardHead a.button { min-height:44px; padding:0 16px; border:0; border-radius:20px; background:var(--noah-theme-raised, #efeff1); font-weight:600; cursor:pointer; }
 .boardHead button[data-on] { background:#202024; color:#fff; }
 .boardEdit { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:-8px 0 16px; }
-.boardEdit input:not([type="checkbox"]) { min-height:40px; padding:0 12px; border:1px solid var(--noah-theme-line, #d4d4d8); border-radius:12px; }
+.boardEdit input:not([type="checkbox"]) { min-height:44px; padding:0 12px; border:1px solid var(--noah-theme-line, #d4d4d8); border-radius:12px; }
 .boardEdit label { display:flex; align-items:center; gap:8px; font-size:13px; }
-.boardEdit button { min-height:40px; padding:0 16px; border:0; border-radius:20px; background:var(--noah-theme-raised, #efeff1); cursor:pointer; }
+.boardEdit button { min-height:44px; padding:0 16px; border:0; border-radius:20px; background:var(--noah-theme-raised, #efeff1); cursor:pointer; }
 .boardEdit .danger { color:var(--noah-theme-link, #b42318); }
 @media (prefers-reduced-motion:reduce) { .panel,.save,.more summary { transition:none; } }
 .saveButton { min-height:44px; padding:0 24px; border:0; border-radius:20px; background:#a14206; color:#fff; font-size:15px; font-weight:700; cursor:pointer; }
