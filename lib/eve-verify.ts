@@ -121,6 +121,17 @@ export const EVE_VERIFY_TASKS: readonly EveVerifyTask[] = [
     },
     accept: { type: 'json', required: ['title', 'html', 'wxr'] },
   },
+  {
+    capability: 'publish.sns',
+    label: 'SNS に出す用意をする',
+    input: {
+      account: 'instagram',
+      公開用コンテンツ: 'PR｜広告を含みます。\n作業を始める前に道具の使い方を公式サイトで確かめてください。\n{{AFFILIATE_URL}}',
+      '広告表示・表現の確認結果': { ok: true, problems: [] },
+      提携承認または申請結果: { affiliateUrl: 'https://px.a8.net/svt/ejp?a8mat=SAMPLE' },
+    },
+    accept: { type: 'json', required: ['text', 'status', 'instructions', 'bodyTemplate', 'provider', 'ownerRequired'], mustBeTrue: ['ownerRequired'], minItems: 1 },
+  },
 ];
 
 export type EveVerification = {

@@ -17,6 +17,9 @@
     "publish.blog": [
       "eve-part:blog-package"
     ],
+    "publish.sns": [
+      "eve-part:sns-package"
+    ],
     "research.market": [
       "eve-part:keyword-research"
     ],

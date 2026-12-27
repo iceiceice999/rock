@@ -8,7 +8,7 @@ import { eveEarnTrial } from './eve-earn-trial.ts';
 import { EveEarnPartPreparingError } from './eve-earn-parts.ts';
 import { eveParseCsv, eveReadResults } from './eve-part-results.ts';
 import { EVE_VERIFY_TASKS } from './eve-verify.ts';
-import { NOAH_BUILTIN_CAPABILITIES, noahBusinessAllowance, type NoahBlueprintPlan } from './noah-business.ts';
+import { NOAH_ACCOUNTS, NOAH_BUILTIN_CAPABILITIES, noahBusinessAllowance, type NoahBlueprintPlan } from './noah-business.ts';
 import { NOAH_STANDING_LIMITS as L } from './noah-standing-contract.ts';
 import type { NoahSnsCipher } from './noah-sns-accounts.ts';
 import type { createEveEarnStore, EveEarnRow } from './eve-earn-store.ts';
@@ -118,10 +118,17 @@ export function eveEarnMaterial(value: unknown): string | undefined {
 
 const free = { perRunYen: noahBusinessAllowance({ seedYen: 0, approvedYen: 0, spentYen: 0 }), trialYen: 0 };
 
-function partArgs(step: EveStep) {
+function partArgs(step: EveStep, steps: readonly EveStep[]) {
   const args: Record<string, string> = { ...step.agent?.args };
   if (step.capability === 'research.market') args.topic = '{テーマ}';
   if (step.capability === 'research.terms' && step.account) args.account = step.account;
+  if (step.capability === 'research.offer') {
+    const asp = NOAH_ACCOUNTS.find((a) => a.kind === 'asp' && steps.some((s) => s.account === a.id));
+    if (asp) args.asp = asp.label;
+  }
+  if (step.capability === 'content.script') args.brief = '{テーマ}を比べる時に公式案内で確かめる事を短く書く。';
+  if (step.capability === 'content.image' && step.after?.includes('copy')) args.title = '{テーマ}';
+  if (step.capability === 'publish.sns' && step.account) args.account = step.account;
   return args;
 }
 
@@ -135,12 +142,40 @@ export async function eveEarnCombination(plan: NoahBlueprintPlan, parts: EarnPar
   const wired = plan.model === 'affiliate' && plan.accounts.includes('asp-a8') && plan.id.endsWith(':blog');
   const original = new Map(combination.steps.map((s) => [s.id, s]));
   const fromSample = (id: string) => template.steps.find((s) => s.id === id)!;
+  // SNS の紹介も同じ無料部品を使う。案件は設計図が選んだ ASP の物だけ。
+  const sns = plan.model === 'affiliate' && combination.steps.some((s) => s.capability === 'publish.sns');
+  const prepared = combination.steps.map((step): EveStep => {
+    if (!sns) return step;
+    if (step.id === 'offers') return { ...fromSample('offers'), after: step.after };
+    if (step.id === 'lp') return fromSample(step.id);
+    if (step.id === 'copy') return { ...step, flow: { ...step.flow!, outputs: ['文章・コピー', '公開用コンテンツ'] } };
+    if (step.id === 'image') return { ...fromSample('image'), after: ['copy'],
+      flow: { inputs: ['文章・コピー'], outputs: ['図・画像素材'], dataFrom: [{ from: 'copy', material: '文章・コピー' }] } };
+    if (step.id === 'disclose') return { ...step, after: ['copy', 'lp'], flow: {
+      inputs: ['公開用コンテンツ', '紹介 LP'], outputs: ['広告表示・表現の確認結果'], gate: true,
+      dataFrom: [{ from: 'copy', material: '公開用コンテンツ' }, { from: 'lp', material: '紹介 LP' }],
+    } };
+    if (step.capability === 'publish.sns') return { ...step, after: [...new Set([...step.after ?? [], 'copy', 'disclose', 'lp-host'])],
+      flow: { ...step.flow!, dataFrom: [...step.flow?.dataFrom ?? [], { from: 'copy', material: '公開用コンテンツ' }] } };
+    return step;
+  });
   const source = wired ? [
     ...combination.steps.filter((s) => s.id.startsWith('rules:') || s.id.startsWith('signup:') || s.id.startsWith('media:')),
     original.get('research')!,
     { ...fromSample('offers'), after: original.get('offers')!.after },
     original.get('apply')!, ...template.steps.slice(template.steps.findIndex((s) => s.id === 'brief')),
-  ] : combination.steps.flatMap((s): EveStep[] => {
+  ] : prepared.flatMap((s): EveStep[] => {
+    // 紹介文・LP の点検を済ませてから、本人が公開する一式を作る。文字だけの媒体で画像を待たない。
+    if (sns && s.id === 'lp-host') return [];
+    if (sns && s.id === 'disclose') {
+      const host = fromSample('lp-host');
+      if (original.has('image')) return [s, host];
+      const flow = host.flow!;
+      return [s, { ...host, after: host.after?.filter((id) => id !== 'image'), flow: {
+        ...flow, inputs: flow.inputs.filter((key) => key !== '図・画像素材'),
+        dataFrom: flow.dataFrom?.filter(({ from }) => from !== 'image'),
+      } }];
+    }
     if (s.capability !== 'tracking.results') return [s];
     const id = 'export:results';
     return [{ id, kind: 'human', label: '成果の CSV を書き出す', reason: '売り場にログインして書き出すのは本人です。',
@@ -152,7 +187,7 @@ export async function eveEarnCombination(plan: NoahBlueprintPlan, parts: EarnPar
     const accept = step.accept ?? EVE_VERIFY_TASKS.find((t) => t.capability === step.capability)?.accept;
     if (step.kind !== 'auto' || !ref || !accept) { steps.push(step); continue; }
     const version = await parts.versionOf(ref).catch(() => null);
-    const args = partArgs(step);
+    const args = partArgs(step, source);
     steps.push({ ...step, accept: step.capability === 'compliance.check' && accept.type === 'json'
       ? { ...accept, mustBeTrue: ['ok'] } : accept, agent: version ? { ref, version, tool: 'run', args } : undefined });
   }
@@ -292,7 +327,7 @@ export function createEveEarnEngine(deps: EarnDeps) {
         const ref = EVE_VERIFIED[step.capability]?.[0];
         const version = ref && await parts.versionOf(ref).catch(() => null);
         if (ref && version) {
-          const bound = { ...step, agent: { ref, version, tool: 'run', args: partArgs(step) } };
+          const bound = { ...step, agent: { ref, version, tool: 'run', args: partArgs(step, c.steps) } };
           c = { ...c, steps: c.steps.map((s) => s.id === bound.id ? bound : s) };
           payload.combination = c;
           step = bound;

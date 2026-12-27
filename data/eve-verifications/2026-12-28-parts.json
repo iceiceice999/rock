@@ -1,0 +1,58 @@
+{
+  "schema": "eve-verifications/1",
+  "kind": "eve-parts",
+  "note": "Eve が作った部品を、Noah の候補と同じ見本の仕事と Jev の判定で 1 回ずつ確かめた記録。部品の出力は Eve の物なので見本として残す。",
+  "runs": [
+    {
+      "at": "2026-12-27T16:07:16.042Z",
+      "model": null,
+      "parts": [
+        {
+          "capability": "publish.sns",
+          "ref": "eve-part:sns-package",
+          "version": "02583618237522b4a4554363f79fea0086ed96c93bb7099bf84b9e7662146f13",
+          "files": [
+            "lib/eve-part-sns.ts",
+            "lib/eve-part-adcheck.ts",
+            "lib/eve-part-host.ts",
+            "lib/eve-part-shared.ts",
+            "lib/eve-part-writer.ts",
+            "lib/eve-part-llm.ts",
+            "lib/noah-sns-core.ts",
+            "lib/noah-sns-post-draft.ts",
+            "lib/noah-sns-posts.ts",
+            "lib/noah-sns-text-weight.ts",
+            "lib/noah-connect-requirements.ts"
+          ],
+          "model": null,
+          "ms": 23,
+          "verification": {
+            "capability": "publish.sns",
+            "ref": "eve-part:sns-package",
+            "version": "02583618237522b4a4554363f79fea0086ed96c93bb7099bf84b9e7662146f13",
+            "ok": true,
+            "reason": "形が合っています。",
+            "inputHash": "633e2523c1797b06ceab927939d53a2f0c6e70fe3744fb050ef94274f716be30",
+            "outputHash": "55ffe55fa1c139dade5669121eb5bcbf1281ec95c73af1e5c75d67e291f5bcbf",
+            "at": "2026-12-27T16:07:16.053Z"
+          },
+          "sample": {
+            "status": "prepared",
+            "text": "PR｜広告を含みます。\n作業を始める前に道具の使い方を公式サイトで確かめてください。\n（公開前にリンクを入れてください）",
+            "bodyTemplate": "PR｜広告を含みます。\n作業を始める前に道具の使い方を公式サイトで確かめてください。\n{{AFFILIATE_URL}}",
+            "ownerRequired": true,
+            "provider": "instagram",
+            "publish": "owner-required",
+            "affiliateHost": "px.a8.net",
+            "officialRules": "unconfirmed",
+            "connection": "missing",
+            "instructions": [
+              "投稿先で広告表示と本文を読み、承認された紹介リンクを入れてください。",
+              "公式の投稿口を確認できない場合は、自分で投稿してください。投稿後に URL を返してください。"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
