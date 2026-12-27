@@ -225,7 +225,7 @@ export function noahStandingService() {
           { db, store, cipher }, agent, until, notify, await noahCloudDigest(agent.ownerId), async (body) => {
             await base.authorize(agent.ownerId, NOAH_EVE_HERMES_PROJECT, 'run', await noahCloudDigest(JSON.stringify(NOAH_CLOUD_PROFILES.hermes)), false);
             return base.runtime(body);
-          },
+          }, hands,
         ),
       } } : {}),
       ...(trial ? { trialEndedAt: async (owner: string) => { const now = await trial(owner); return now.state === 'ended' ? now.at : null; } } : {}),
