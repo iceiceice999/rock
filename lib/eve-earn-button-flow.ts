@@ -7,10 +7,11 @@ import { eveEarnAnswer, eveEarnMaterial } from './eve-earn-engine.ts';
 import { eveStepIsOutward, type EveStep } from './eve-combination.ts';
 import type { NoahStandingStore } from './noah-standing-store.ts';
 import { standingTimeZone } from './noah-standing-contract.ts';
+import { eveEarnFiles, type EarnDownload } from './eve-earn-files.ts';
 
 export type EarnButtonTurn = {
   runId: string; stepId: string; label: string; why: string; where: string;
-  field: 'affiliateUrl' | 'url' | 'csv' | 'note'; material?: string;
+  field: 'affiliateUrl' | 'url' | 'csv' | 'note'; material?: string; files?: EarnDownload[];
 };
 export type EarnButtonView = {
   open: true; state: 'setup' | 'running' | 'stopped'; revision: number | null; reason: string | null;
@@ -144,8 +145,13 @@ export function createEveButtonFlow(deps: EarnButtonDeps) {
       : facts.reuse !== 'ok' ? '登録情報の再利用が止まっています。'
       : gig && row && !status?.active ? '委任状がありません。再開すると、もう1か月任せます。'
       : row?.reason === 'stopped' ? 'あなたの操作で止まっています。' : '続けるには確認が必要です。';
+    const progress = state === 'running' ? eveButtonProgress(history) : { active: [], turns: [] };
+    for (const turn of progress.turns) {
+      const files = await eveEarnFiles(history.find((h) => h.row.id === turn.runId), turn.stepId);
+      if (files.length) turn.files = files;
+    }
     return { open: true, sheet, state, revision: row?.revision ?? null, reason: state === 'stopped' ? reason : null,
-      ...(state === 'running' ? eveButtonProgress(history) : { active: [], turns: [] }),
+      ...progress,
       ...(status ? { gig: { sent: status.sent, waiting: status.waiting } } : {}) };
   }
   async function act(owner: string, body: Record<string, unknown>): Promise<string | null> {

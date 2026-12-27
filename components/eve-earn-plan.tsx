@@ -558,6 +558,16 @@ function EveEarnButtonFlow({ view, initialButton, sendId }: { view: OpenView; in
             return <article key={key}>
               <strong>{t(turn.label)}</strong><p>{t(turn.why)}（{t(turn.where)}）</p>
               {turn.material && <pre>{turn.material}</pre>}
+              {turn.files?.map((file) => <button type="button" key={file.path} className={styles.act}
+                onClick={() => {
+                  const bytes = Uint8Array.from(atob(file.base64), (c) => c.charCodeAt(0));
+                  const url = URL.createObjectURL(new Blob([bytes], { type: file.mime }));
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = file.path;
+                  a.click();
+                  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+                }}>{file.path}</button>)}
               <label><span>{t('返答')}</span><input type="text" value={value} disabled={busy} onChange={(event) => setAnswers((old) => ({ ...old, [key]: event.target.value }))} /></label>
               <button type="button" className={styles.act} disabled={busy || !value.trim()} onClick={() => void answer(turn)}>{t('返す')}</button>
             </article>;
