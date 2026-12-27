@@ -8,6 +8,12 @@
 
 export type EvePartSpec = { capability: string; files: readonly string[]; llm: boolean };
 
+// 下書きの見本だけを調べる候補。実行用の一覧と、verified へ書ける部品には含めない。
+export const EVE_DRAFT_FILES: Readonly<Record<string, EvePartSpec>> = {
+  'eve-part:gig-delivery': { capability: 'gig.deliver', files: ['lib/eve-part-gig.ts', 'lib/noah-hands.ts', 'lib/noah-hand-gate.ts', 'lib/noah-hand-terms.ts', 'lib/noah-hand-caps.ts', 'lib/noah-hands-registration.ts', 'lib/sky-gig-desk.ts', 'lib/sky-gig-offers.ts', 'lib/sky-company-order.ts', 'lib/sky-recipe-planner.ts', 'lib/jev-trial.ts'], llm: false },
+  'eve-part:gig-application': { capability: 'gig.apply', files: ['lib/eve-part-gig.ts', 'lib/noah-hands.ts', 'lib/noah-hand-gate.ts', 'lib/noah-hand-terms.ts', 'lib/noah-hand-caps.ts', 'lib/noah-hands-registration.ts', 'lib/sky-gig-desk.ts', 'lib/sky-gig-offers.ts', 'lib/sky-company-order.ts', 'lib/sky-recipe-planner.ts', 'lib/jev-trial.ts'], llm: false },
+};
+
 export const EVE_PART_FILES: Readonly<Record<string, EvePartSpec>> = {
   'eve-part:results-csv': { capability: 'tracking.results', files: ['lib/eve-part-results.ts'], llm: false },
   'eve-part:script-writer': { capability: 'content.script', files: ['lib/eve-part-writer.ts', 'lib/eve-part-llm.ts'], llm: true },

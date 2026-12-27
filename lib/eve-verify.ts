@@ -165,6 +165,27 @@ export const EVE_VERIFY_TASKS: readonly EveVerifyTask[] = [
     input: { 道具の一式: example },
     accept: { type: 'json', required: ['id', 'target', 'digest', 'browser', 'checkedAt', 'checks', 'ok'], mustBeTrue: ['ok'] },
   },
+  {
+    capability: 'gig.apply', label: '合成の手順書の募集を読み、応募の手が扱える文を準備する',
+    input: { blueprint: 'gig:writing:coconala', '公開募集・応募条件': {
+      source: 'coconala-requests', today: '2027-01-02', posting: {
+        id: 'coconala_123456', channel: 'coconala', title: '手順書の文章を作りたい',
+        body: '新しい人に操作を説明するマニュアル、手順書を作成してください。文章は短い文で、作業後にチェックできる確認リストを付けてください。',
+        budgetMinYen: 10000, budgetMaxYen: 20000, closesOn: '2027-01-10', deliveryOn: '2027-01-21', clientRequiresNda: false,
+      },
+    } },
+    accept: { type: 'json', required: ['status', 'text', 'ownerRequired', 'hand', 'sent'], mustBeTrue: ['ownerRequired'] },
+  },
+  {
+    capability: 'gig.deliver', label: '合成の受注資料から手順書を作って検収する',
+    input: { blueprint: 'gig:writing:coconala',
+      '応募・受注情報': { source: 'coconala-requests', posting: 'coconala_123456', order: 'coconala_654321', offer: 'manual-doc' },
+      交付要件: { source: 'coconala-requests', posting: 'coconala_123456', order: 'coconala_654321', version: 1,
+        steps: ['集計表を開きます。', '日付の欄を記入します。'], checks: ['空欄を調べます。', '集計表を保存します。'],
+        notes: '次の担当者には保存した日付を伝えます。', acceptance: '「集計表」と「日付」を含む。' },
+    },
+    accept: { type: 'json', required: ['status', 'text', 'ownerRequired', 'checked', 'hand', 'sent'], mustBeTrue: ['ownerRequired', 'checked'] },
+  },
 ];
 
 export type EveVerification = {

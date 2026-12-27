@@ -1,0 +1,82 @@
+/** 作業票415。既存の募集判定・応募文・納品の手の引数検査で、本人が確かめる下書きを作る。 */
+import { handArgs, NOAH_VENUES, readableVenue, type ProposalSendArgs } from './noah-hands.ts';
+import { proposalContentOk } from './noah-hand-gate.ts';
+import { COCONALA_DESK_POLICY, draftProposal, orderPersonHold, triageGig, type GigPosting } from './sky-gig-desk.ts';
+import { SKY_GIG_CAPABILITIES, SKY_GIG_OFFERS } from './sky-gig-offers.ts';
+import { jevTrialNeeds, jevTrialVerdict } from './jev-trial.ts';
+
+type Input = Readonly<Record<string, unknown>>;
+function fields(value: unknown, keys: readonly string[]): Input {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || keys.length !== Object.keys(value).length ||
+    keys.some((key) => !Object.hasOwn(value, key))) throw Error('募集・受注の入力欄を確認できません。');
+  return value as Input;
+}
+const signal = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0 && value.length <= 1500 &&
+  !/[\p{Cc}<>{}@%]|[:：]|(?:\d[\s().-]*){7,}|(?:https?|www[.]|暗証|パスワード|口座|秘密鍵|氏名|電話|メール|住所|見込|予測|推定|概算|連絡先|api[_-]?key|secret|passwd|token)/iu.test(value.normalize('NFKC'));
+
+function route(blueprint: unknown, source: unknown) {
+  if (typeof source !== 'string' || typeof blueprint !== 'string' || !readableVenue(source) ||
+      !Object.hasOwn(NOAH_VENUES, source) || !handArgs('earn.sources.read', { source, max: 1 })) throw Error('確認された募集の読み取り口がありません。');
+  const venue = NOAH_VENUES[source];
+  if (blueprint !== 'gig:writing:' + venue.account || (venue.terms.state !== 'allowed' && venue.terms.state !== 'silent')) {
+    throw Error('この売り場・仕事の委任範囲を確認できません。');
+  }
+  return { source, venue };
+}
+const dateOk = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/u.test(s) &&
+  Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
+
+/** 手が読んだ募集だけを使う。判定・受注の印・見込み額を入力から採用しない。 */
+export function eveGigProposal(input: Input): ProposalSendArgs {
+  const { blueprint, '公開募集・応募条件': request } = fields(input, ['blueprint', '公開募集・応募条件']);
+  const { source, posting, today } = fields(request, ['source', 'posting', 'today']);
+  const checked = route(blueprint, source);
+  const p = fields(posting, ['id', 'channel', 'title', 'body', 'closesOn', 'deliveryOn', 'budgetMinYen', 'budgetMaxYen', 'clientRequiresNda']);
+  if (typeof p.id !== 'string' || p.channel !== checked.venue.account || !dateOk(today) || !dateOk(p.closesOn) ||
+      !dateOk(p.deliveryOn) || p.closesOn <= today || p.deliveryOn <= today || !signal(p.title) || !signal(p.body) ||
+      p.clientRequiresNda !== false || !Number.isSafeInteger(p.budgetMinYen) || !Number.isSafeInteger(p.budgetMaxYen) ||
+      Number(p.budgetMinYen) < 1 || Number(p.budgetMaxYen) < Number(p.budgetMinYen)) throw Error('未確認の条件では応募を作りません。');
+  const job = { ...p, url: null, applicants: null, category: null } as GigPosting;
+  const triage = triageGig({ posting: job, offers: SKY_GIG_OFFERS, capabilities: SKY_GIG_CAPABILITIES, policy: COCONALA_DESK_POLICY, today });
+  const offer = SKY_GIG_OFFERS.find((o) => o.id === triage.offerId);
+  if (triage.decision !== 'propose' || offer?.id !== 'manual-doc') throw Error('手順書の仕事として応募できません。');
+  // 募集文や依頼者が付けた題を画面・記録へ複写しない。提案額と期日は既存の判定が決める。
+  const draft = draftProposal({ ...job, title: offer.name }, triage, offer, { name: '制作担当' }, 'owner');
+  // 納品日を日本語で示し、連続した数字を隠す画面の検査はそのまま通す。
+  const [year, month, day] = draft.deliverOn.split('-');
+  const text = draft.text.replace(draft.deliverOn, year + '年' + month + '月' + day + '日');
+  const args = { source: checked.source, posting: p.id, offer: offer.id, priceYen: draft.priceYen, dueOn: draft.deliverOn, text };
+  if (!handArgs('earn.proposal.send', args) || !proposalContentOk(args, today, (id) => id === offer.id ? offer.floorYen : null)) {
+    throw Error('既存の応募の検査を通りません。');
+  }
+  return args;
+}
+
+export function evePrepareApplication(input: Input) {
+  const { text } = eveGigProposal(input);
+  return { status: 'prepared', text, ownerRequired: true, hand: 'earn.proposal.send', sent: false,
+    instructions: ['応募の内容を本人が確かめてください。応募しただけでは受注になりません。'] };
+}
+
+/** 受注済みの手順書。本人が先に確かめた資料からだけ作る。納品の手は再度、保存された条件で検収する。 */
+export function evePrepareDelivery(input: Input) {
+  fields(input, ['blueprint', '応募・受注情報', '交付要件']);
+  const proposal = fields(input['応募・受注情報'], ['source', 'posting', 'order', 'offer']);
+  const { source } = route(input.blueprint, proposal.source);
+  const brief = fields(input['交付要件'], ['source', 'posting', 'order', 'version', 'steps', 'checks', 'notes', 'acceptance']);
+  if (source !== brief.source || brief.posting !== proposal.posting || brief.order !== proposal.order || proposal.offer !== 'manual-doc' ||
+     typeof proposal.posting !== 'string' || !readableVenue(source)?.posting.test(proposal.posting) ||
+     !Array.isArray(brief.steps) || brief.steps.length < 2 || !brief.steps.every(signal) ||
+     !Array.isArray(brief.checks) || brief.checks.length < 2 || !brief.checks.every(signal) ||
+     !signal(brief.notes) || !signal(brief.acceptance) || orderPersonHold([...brief.steps, ...brief.checks, brief.notes])) {
+    throw Error('受注と手順書の資料を確認できません。');
+  }
+  const needs = jevTrialNeeds(brief.acceptance);
+  const words = (needs ?? []).flatMap((need) => need.kind === 'include' ? [need.word] : []);
+  if (!words.some((a) => words.some((b) => !a.includes(b) && !b.includes(a)))) throw Error('納品の検収条件を読めません。');
+  const text = ['手順書', ...brief.steps.map((line, i) => String(i + 1) + '. ' + line), '', '確認リスト',
+    ...brief.checks.map((line) => '□ ' + line), '', '引き継ぎの注意点', brief.notes].join('\n');
+  if (!handArgs('earn.delivery.submit', { source, order: brief.order, version: brief.version, text }) ||
+    jevTrialVerdict(brief.acceptance, text).verdict !== 'pass') throw Error('納品前の検査に通りません。');
+  return { status: 'prepared', text, hand: 'earn.delivery.submit', checked: true, ownerRequired: true, sent: false };
+}
