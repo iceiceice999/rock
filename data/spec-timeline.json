@@ -77,6 +77,20 @@
   "points": [
     {
       "date": "2026-12-28",
+      "time": "01:32",
+      "area": "ops",
+      "title": "本番で本人が使えた時を「終わり」とする",
+      "detail": "main に入っただけでは終わりにしない。残り全部の順番を 1 枚にまとめた。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-28 本人指示（01:32）。まだ終わっていない物を全部仕上げる"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/417-finish-everything-left.md",
+      "id": "2026-12-28-ops-17d463"
+    },
+    {
+      "date": "2026-12-28",
       "time": null,
       "area": "earn",
       "title": "稼ぎ方の設計図を毎日回す束 4-1　SNSの投稿準備",
