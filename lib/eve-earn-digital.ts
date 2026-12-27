@@ -44,6 +44,17 @@ export async function eveDigitalFiles(history?: EarnHistory): Promise<EarnDownlo
   if (!history || !history.row.blueprintId.startsWith('digital:') || history.row.blueprintId !== history.combination.blueprint ||
     history.run.steps.publish?.state !== 'owner' || history.run.steps.disclose?.state !== 'done' ||
     !history.combination.steps.some((s) => s.id === 'publish' && s.kind === 'tap' && s.capability === 'publish.listing')) return [];
+  return eveBoundDigitalFiles(history);
+}
+
+/** 出品と紹介に同じ表紙を使う。両方の工程の版、結果全体、同梱した PNG の中身まで照合する。 */
+export async function eveBoundDigitalFiles(history: EarnHistory): Promise<EarnDownload[]> {
+  if (history.row.blueprintId !== history.combination.blueprint || !history.row.blueprintId.startsWith('digital:')) return [];
+  const cover = history.run.steps.cover;
+  const image = history.combination.steps.find((s) => s.id === 'cover' && s.capability === 'content.image');
+  const version = EVE_EARN_VERIFIED_PARTS.find((p) => p.ref === 'eve-part:eyecatch-image');
+  if (!version || cover?.state !== 'done' || cover.part?.ref !== version.ref || cover.part.version !== version.version ||
+      image?.agent?.ref !== version.ref || image.agent.version !== version.version) return [];
   const step = history.run.steps.make;
   const source = history.combination.steps.find((s) => s.id === 'make' && s.capability === 'product.digital');
   const pin = EVE_EARN_VERIFIED_PARTS.find((p) => p.ref === 'eve-part:digital-product');
@@ -51,6 +62,7 @@ export async function eveDigitalFiles(history?: EarnHistory): Promise<EarnDownlo
       source?.agent?.ref !== pin.ref || source.agent.version !== pin.version) return [];
   try {
     if (await sha256(new TextEncoder().encode(eveStableJson(step.output))) !== step.outputSha256) return [];
-    return eveCheckedProductFiles(step.output);
+    if (await sha256(new TextEncoder().encode(eveStableJson(cover.output))) !== cover.outputSha256) return [];
+    return eveCheckedProductFiles(step.output, cover.output);
   } catch { return []; }
 }

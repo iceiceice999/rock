@@ -5,7 +5,7 @@ import type { EveAgentCaller } from './eve-combination-paper.ts';
 import { EVE_DEMAND_FILE, EVE_VERIFIED, eveCombinationFile } from './eve-combination-catalog.ts';
 import { eveEarnActive as usable, eveEarnChoices, eveEarnOwned, eveEarnRegistration, type EarnHistory } from './eve-earn-selection.ts';
 import { eveEarnTrial } from './eve-earn-trial.ts';
-import { eveDigitalFiles, eveEarnDigitalSteps } from './eve-earn-digital.ts';
+import { eveBoundDigitalFiles, eveDigitalFiles, eveEarnDigitalSteps } from './eve-earn-digital.ts';
 import { EveEarnPartPreparingError } from './eve-earn-parts.ts';
 import { eveParseCsv, eveReadResults } from './eve-part-results.ts';
 import { eveOfferFromDemand } from './eve-part-offers.ts';
@@ -283,6 +283,8 @@ export function createEveEarnEngine(deps: EarnDeps) {
     if (!step || run.steps[stepId]?.state !== 'owner') return false;
     if (stepId === 'publish' && row.blueprintId.startsWith('digital:') &&
         (await eveDigitalFiles({ row, combination, run })).length !== 4) return false;
+    if (stepId === 'promote' && row.blueprintId.startsWith('digital:') &&
+        (await eveBoundDigitalFiles({ row, combination, run })).length !== 4) return false;
     const updated = await eveSubmitOwner(combination, run, stepId, eveEarnAnswer(step, given), now());
     const payloadCipher = await cipher.seal(who.ownerId, aad(row), { combination, run: updated });
     const held = await store.claim(row, now(), now() + L.tickMs);
@@ -382,6 +384,10 @@ export function createEveEarnEngine(deps: EarnDeps) {
       return save('finished', 'finished', null, 'complete');
     }
     if (now() >= until || !await allowed(who, row.blueprintId)) return false;
+    if (next.id === 'promote' && row.blueprintId.startsWith('digital:') &&
+        (await eveBoundDigitalFiles({ row, combination: c, run })).length !== 4) {
+      return save('stopped', 'stopped', next.id, 'invalid-product');
+    }
     const trial = deps.accounts && next.capability === 'optimize.rules'
       ? eveEarnTrial(history.filter((h) => h.row.blueprintId === row.blueprintId), now()) : null;
     // 見積もりは持たず、本人の暗号化した回に実測と判定だけを残す。

@@ -1,4 +1,8 @@
 import test from 'node:test';
+import { createHash } from 'node:crypto';
+import { eveStableJson } from '../lib/eve-glue.ts';
+import { eveNodeRasterizer } from '../lib/eve-part-image-node.ts';
+import { eveMakeEyecatch } from '../lib/eve-part-image.ts';
 import assert from 'node:assert/strict';
 import { EVE_VERIFIED, EVE_DEMAND_LEDGER } from '../lib/eve-combination-catalog.ts';
 import { defineCombination, eveCombinationProblems } from '../lib/eve-combination.ts';
@@ -71,8 +75,21 @@ void test('商品ファイルは本人の出品待ちだけ。版違い・書き
   const files = await eveDigitalFiles(history());
   assert.deepEqual(files.map((f) => f.path), ['product.pdf', 'product.csv', 'product.md', 'cover.png']);
   assert.ok(files.every((f) => Object.keys(f).length === 3));
+  const alternate = await eveMakeEyecatch({ title: '別の作業用シート' }, eveNodeRasterizer());
+  const otherCover = (h) => {
+    h.run.steps.cover.output = alternate;
+    h.run.steps.cover.outputSha256 = createHash('sha256').update(eveStableJson(alternate)).digest('hex');
+  };
+  assert.notEqual(alternate.sha256, sample['表紙・見本画像'].sha256);
+  const [verification] = await eveVerifyCapability({ ...EVE_VERIFY_TASKS.find((s) => s.capability === 'product.digital'),
+    input: { ...sample, '表紙・見本画像': alternate } }, [run.steps.make.part], async () => ({ output: run.steps.make.output }));
+  assert.equal(verification.ok, false);
   for (const alter of [
+    otherCover,
     (h) => { h.run.steps.make.part.version = '0'.repeat(64); },
+    (h) => { h.run.steps.cover.part.version = '0'.repeat(64); },
+    (h) => { h.run.steps.cover.output.sha256 = '0'.repeat(64); },
+    (h) => { h.run.steps.cover.state = 'waiting'; },
     (h) => { h.run.steps.make.output.files[1].base64 = btoa('injected'); },
     (h) => { h.run.steps.make.output.files[1].path = 'malicious.html'; },
     (h) => { h.run.steps.disclose.state = 'waiting'; },
@@ -106,6 +123,9 @@ void test('商品ファイルは本人の出品待ちだけ。版違い・書き
   assert.equal(run.steps.publish.output.url, published.url);
   assert.equal(run.steps.promote.prepared.image.sha256, sample['表紙・見本画像'].sha256);
   assert.equal((await eveEarnFiles(history(), 'promote'))[0].base64, files[3].base64);
+  const changed = structuredClone(history());
+  otherCover(changed);
+  assert.deepEqual(await eveEarnFiles(changed, 'promote'), []);
   assert.doesNotMatch(JSON.stringify(run.steps.promote.prepared), /store\.example|item-demo/u);
   assert.match(eveEarnMaterial(run.steps.promote.prepared), /販売ページのリンク/u);
   assert.equal(run.costYen, 0);

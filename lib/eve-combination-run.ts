@@ -214,7 +214,7 @@ export async function eveAdvanceRun(
         const res = await deps.call(step.agent, callInput);
         const spent = Number.isSafeInteger(res.costYen) && (res.costYen as number) >= 0 ? (res.costYen as number) : (step.costYen ?? 0);
         costYen += spent;
-        const verdict = step.capability === 'product.digital' && (await eveCheckedProductFiles(res.output)).length !== 4
+        const verdict = step.capability === 'product.digital' && (await eveCheckedProductFiles(res.output, input['表紙・見本画像'])).length !== 4
           ? { ok: false, reason: '商品のファイルを確認できません。' } : step.accept ? eveCheckAccept(step.accept, res.output) : { ok: true, reason: '合格条件の無い工程です。' };
         const outputSha256 = await sha256(eveStableJson(res.output));
         if (!verdict.ok) set('failed', `Jev の判定に通りません: ${verdict.reason}`, { part, inputSha256, outputSha256, output: res.output, costYen: spent });

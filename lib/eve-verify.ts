@@ -177,7 +177,7 @@ export async function eveVerifyCapability(
     const at = new Date(now()).toISOString();
     try {
       const res = await call(ref, task.input);
-      const verdict = task.capability === 'product.digital' && (await eveCheckedProductFiles(res.output)).length !== 4
+      const verdict = task.capability === 'product.digital' && (await eveCheckedProductFiles(res.output, task.input['表紙・見本画像'])).length !== 4
         ? { ok: false, reason: '商品のファイルを確認できません。' } : eveCheckAccept(task.accept, res.output);
       out.push({ capability: task.capability, ref: ref.ref, version: ref.version, ok: verdict.ok, reason: verdict.reason, inputHash, outputHash: await sha256(eveStableJson(res.output)), at });
     } catch (e) {
