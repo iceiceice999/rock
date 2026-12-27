@@ -150,6 +150,21 @@
       "id": "2026-12-28-earn-a1607b"
     },
     {
+      "date": "2026-12-28",
+      "time": null,
+      "area": "earn",
+      "title": "稼ぎ方の設計図を毎日回す束 4-5　音声と縦動画",
+      "detail": "無料の手元見本で音声と画像・字幕入りの縦動画を作成。15 秒の全 4 区間で画像・字幕・声を読み戻した。Mac 依存で Worker 版・商用利用の確認がなく、既存の制作費を無料扱いできないため登録は保留。部品のそろった設計図は 273 / 569。PR #498。配備・外部送信・実収益なし。",
+      "source": {
+        "file": "codex/tasks/415-earn-engine-daily-run.md",
+        "key": "| 4-5 | [#498](https://github.com/iceiceice999/rock/pull/498) |"
+      },
+      "status": "code",
+      "use": "partial",
+      "evidence": "scripts/eve-check-media.mjs",
+      "id": "2026-12-28-earn-bfcd07"
+    },
+    {
       "date": "2026-12-27",
       "time": "05:30",
       "area": "brand",
