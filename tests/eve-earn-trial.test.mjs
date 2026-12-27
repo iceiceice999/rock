@@ -136,3 +136,15 @@ void test('実費の合計が safe integer を越えた時は不明に倒す', (
   assert.equal(result.costYen, null);
   assert.equal(result.decision, 'wait');
 });
+
+void test('同じ日の成果を日別と売上明細の両方で受け取っても二重に数えない', () => {
+  const daily = { combination, run: run('daily', { csv: DAILY + '2026-01-02,3,1,1,200\n' }) };
+  const sales = { combination, run: run('sale', { csv: RENTRACKS + '2026-01-02,sale-1,200,承認\n' }) };
+  for (const history of [[daily, sales], [sales, daily]]) {
+    const result = eveEarnTrial(history, NOW);
+    assert.equal(result.decision, 'wait');
+    assert.equal(result.approved, null);
+    assert.equal(result.approvedYen, null);
+    assert.equal(result.allowanceYen, 0);
+  }
+});

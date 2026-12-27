@@ -7,7 +7,8 @@ import { createNoahStandingEngine } from '../lib/noah-standing-engine.ts';
 import { NOAH_STANDING_LIMITS as L } from '../lib/noah-standing-contract.ts';
 import { eveEarnOpen } from '../lib/eve-earn-api.ts';
 import { createEveEarnEngine, eveEarnCombination, eveEarnAnswer } from '../lib/eve-earn-engine.ts';
-import { eveEarnChoices, eveEarnOwned, eveEarnActive } from '../lib/eve-earn-selection.ts';
+import { PROFILE_CONSENT_VERSION } from '../lib/noah-profile-contract.ts';
+import { eveEarnConnections, eveEarnChoices, eveEarnOwned, eveEarnActive, eveEarnRegistration } from '../lib/eve-earn-selection.ts';
 import { createEveEarnStore } from '../lib/eve-earn-store.ts';
 import { eveCombinationFile, EVE_VERIFIED, EVE_DEMAND_FILE } from '../lib/eve-combination-catalog.ts';
 import { noahPlanBlueprints } from '../lib/noah-business.ts';
@@ -480,4 +481,89 @@ void test('415.7 実際の公開 10 件と 14 日で停止。理由を残し同�
   assert.equal(h.calls.length, 0);
   await h.tick();
   assert.equal((await h.all()).filter((h) => h.row.blueprintId === plans[0].id).length, 10);
+});
+
+void test('415.5 同じ ASP の同じ掲載媒体の登録だけを共有し、別媒体と個別の提携申請は共有しない', async (t) => {
+  const h = await selection(t, ['hosting', 'asp-a8']);
+  await h.tick();
+  const id = 'media:asp-a8';
+  const waiting = (all) => all.filter((h) => h.run.steps[id]?.state === 'owner');
+  const [first] = waiting(await h.all());
+  assert.ok(first);
+  await h.tick();
+  await h.tick();
+  assert.equal(waiting(await h.all()).length, 1);
+  assert.ok(await h.engine.submit(identity, first.row.id, id, { note: '済んだ' }));
+  const [done] = (await h.all()).filter((h) => h.row.id === first.row.id);
+  const media = done.combination.steps.find((s) => s.id === id);
+  const apply = done.combination.steps.find((s) => s.id === 'apply');
+  const other = { ...first.row, blueprintId: 'affiliate:ai-tools:other-channel', id: 'other' };
+  assert.equal(eveEarnRegistration(media, other, [done], new Set()), 'ask');
+  assert.equal(eveEarnRegistration(apply, first.row, [done], new Set()), 'other');
+  for (let n = 0; n < 8; n++) {
+    h.f.advance(DAY);
+    await h.tick();
+    const all = await h.all();
+    assert.equal(waiting(all).length, 0);
+    if (all.every((r) => r.run.steps[id]?.state === 'done')) break;
+  }
+  const all = await h.all();
+  assert.equal(all.filter((r) => r.run.steps[id]?.state === 'done').length, 3);
+  assert.equal(all.flatMap((r) => r.run.owner.filter((o) => o.step === id)).length, 1);
+});
+
+void test('415.5 SNS に接続していない本人でも、以前に返した hosting と A8 の完了印を次の選択に使う', async (t) => {
+  const h = await selection(t);
+  const combo = await eveEarnCombination(eveEarnChoices(new Set())[0], h.deps.parts);
+  assert.ok(await h.engine.start(identity, combo, args));
+  // 本人がすでに持っている口も、登録の工程で本人が済んだと確かめてから使う。
+  const single = createEveEarnEngine(h.deps);
+  for (const id of ['signup:hosting', 'signup:asp-a8']) {
+    for (let i = 0; i < 6; i++) {
+      const [current] = await h.all();
+      if (current.run.steps[id]?.state === 'owner') break;
+      await single.advance(identity, h.f.time() + MIN, async () => {});
+    }
+    const [current] = await h.all();
+    assert.ok(await single.submit(identity, current.row.id, id, { note: '済んだ' }));
+  }
+  const [old] = await h.all();
+  const held = await h.store.claim(old.row, h.f.time(), h.f.time() + MIN);
+  assert.ok(await h.store.save(held, { state: 'stopped', event: 'stopped', reason: 'test', stepId: null,
+    nextAt: h.f.time(), now: h.f.time(), payloadCipher: old.row.payloadCipher }));
+  // サーバーと同じく接続先一覧には A8 も hosting もない。新しいエンジンで本人の保存済み履歴を読む。
+  const fresh = createEveEarnEngine({ ...h.deps, accounts: async () => [] });
+  await fresh.advance(identity, h.f.time() + MIN, async () => {});
+  const active = (await h.all()).filter((r) => eveEarnActive(r.row));
+  assert.equal(active.length, 3);
+  for (const { combination } of active) {
+    assert.ok(!combination.steps.some((s) => ['signup:hosting', 'signup:asp-a8'].includes(s.id)));
+    assert.ok(combination.steps.some((s) => s.id === 'media:asp-a8'));
+    assert.ok(combination.steps.some((s) => s.id === 'apply'));
+  }
+});
+
+void test('415.5 他の本人や登録中の口は数えない。SNS 以外も既存の登録の状態が ready の時だけ使う', async () => {
+  const profile = { reuseEnabled: true, paused: false, consents: [{ version: PROFILE_CONSENT_VERSION, action: 'save' }] };
+  const sns = async (owner) => {
+    assert.equal(owner, OWNER);
+    return [{ provider: 'x', status: 'active' }, { provider: 'youtube', status: 'expired' }];
+  };
+  const registration = (owner) => {
+    assert.equal(owner, OWNER);
+    return {
+      providers: ['asp-a8', 'hosting', 'asp-other'].map((id) => ({ id, requiresAccount: true })),
+      accountStates: async (_request, providers) => {
+        assert.deepEqual(providers.map((p) => p.id), ['asp-a8', 'hosting']);
+        return { 'asp-a8': 'ready', hosting: 'pending', 'asp-other': 'ready' };
+      },
+    };
+  };
+  const ids = await eveEarnConnections(OWNER, profile, sns, registration);
+  assert.deepEqual(ids, ['x', 'asp-a8']);
+  const choice = eveEarnChoices(new Set(ids))[0];
+  assert.ok(!choice.steps.some((s) => s.id === 'signup:asp-a8'));
+  for (const disabled of [null, { ...profile, paused: true }, { ...profile, reuseEnabled: false }, { ...profile, consents: [] }]) {
+    assert.deepEqual(await eveEarnConnections(OWNER, disabled, () => assert.fail('sns'), () => assert.fail('registration')), []);
+  }
 });

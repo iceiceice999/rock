@@ -258,12 +258,12 @@ export function createEveEarnEngine(deps: EarnDeps) {
     if (held.inFlight) return save('stopped', 'stopped', held.inFlight, 'unknown-result');
     const ready = eveReadySteps(c, run);
     let next: EveStep | undefined;
-    let registeredAccount: string | undefined;
+    let registeredStep: string | undefined;
     for (let step of ready) {
       if (deps.accounts) {
         const registration = eveEarnRegistration(step, row, history, owned);
         if (registration === 'defer') continue;
-        if (registration === 'reuse') registeredAccount = step.account;
+        if (registration === 'reuse') registeredStep = step.id;
       }
       if (!step.agent && step.kind === 'auto' && step.accept && step.capability) {
         // まだ一度も版を選べなかった工程に限り、見本の合格後に初めて版を固定する。
@@ -299,7 +299,7 @@ export function createEveEarnEngine(deps: EarnDeps) {
         timer = setTimeout(() => { controller.abort(); reject(Error('deadline')); }, Math.max(1, until - now()));
       });
       payload.run = await Promise.race([deadline, eveAdvanceRun(c, run, {
-        onlyStep: next.id, now, registeredAccount,
+        onlyStep: next.id, now, registeredStep,
         ...(trial ? { trial: { 判断: ({ stop: '止める', continue: '続ける', scale: '増やす', wait: '待つ' })[trial.decision], 理由: trial.reason } } : {}),
         preparing: (err) => err instanceof EveEarnPartPreparingError,
         call: async (agent, input) => {

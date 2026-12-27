@@ -1,13 +1,39 @@
 /** 作業票 415 束 2。優先順は設計図の既存の点数だけで決める。 */
-import { noahPlanBlueprints } from './noah-business.ts';
+import { NOAH_ACCOUNTS, noahPlanBlueprints } from './noah-business.ts';
 import { EVE_VERIFIED } from './eve-combination-catalog.ts';
 import { EVE_EARN_LIMIT } from './eve-earn-plan.ts';
 import type { EarnPayload } from './eve-earn-engine.ts';
 import type { EveEarnRow } from './eve-earn-store.ts';
 import type { EveStep } from './eve-combination.ts';
+import { hasCurrentProfileConsent, type NoahProfile } from './noah-profile-contract.ts';
+import type { ConfiguredRegistration } from './noah-registration.ts';
+import type { RegistrationAvailability } from './noah-registration-contract.ts';
 
 export type EarnHistory = EarnPayload & { row: EveEarnRow };
 export const eveEarnActive = (row: EveEarnRow) => row.state !== 'finished' && row.state !== 'stopped';
+
+type RegistrationStates = {
+  providers: ConfiguredRegistration[];
+  accountStates(request: Request, providers: ConfiguredRegistration[]): Promise<Record<string, RegistrationAvailability>>;
+};
+
+/** 登録の置き場が本人について確認した接続先だけ。値や表示名、似た名前から推測しない。 */
+export async function eveEarnConnections(
+  owner: string, profile: NoahProfile | null,
+  sns: (owner: string) => Promise<readonly { status: string; provider: string }[]>,
+  registration: (owner: string) => RegistrationStates,
+) {
+  if (!profile?.reuseEnabled || profile.paused || !hasCurrentProfileConsent(profile)) return [];
+  const active = new Set((await sns(owner)).filter((a) => a.status === 'active').map((a) => a.provider));
+  const runtime = registration(owner);
+  const providers = runtime.providers.filter((p) => p.requiresAccount && NOAH_ACCOUNTS.some((a) => a.id === p.id));
+  if (providers.length) {
+    // 既存の availability 判定をサーバー内で呼ぶだけで登録やログインはしない。
+    const states = await runtime.accountStates(new Request('https://internal.invalid/api/noah/registration'), providers);
+    for (const { id } of providers) if (states[id] === 'ready') active.add(id);
+  }
+  return [...active];
+}
 
 /** 暗号を開くのは同じ本人・同じ運転の履歴だけ。値を移さず、本人の登録完了の印だけを使う。 */
 export function eveEarnOwned(connected: readonly string[], history: readonly EarnHistory[]) {
@@ -34,12 +60,23 @@ export function eveEarnChoices(owned: ReadonlySet<string>, rows: readonly EveEar
     .slice(0, free);
 }
 
+// ASP の口と、そこに登録した掲載先は別。ブログの登録で SNS の登録や個別の提携を済ませない。
+function registrationKey(step: EveStep, blueprint: string) {
+  if (!step.account) return null;
+  if (step.kind === 'human' && step.id === 'signup:' + step.account) return step.id;
+  if (step.kind !== 'tap' || step.id !== 'media:' + step.account) return null;
+  const [model, , channel] = blueprint.split(':');
+  return model === 'affiliate' && channel ? step.id + ':' + channel : null;
+}
+
 /** 先に頼んだ回を優先。まだなら、作成順と回の番号で同じ登録の担当を 1 つに決める。 */
 export function eveEarnRegistration(step: EveStep, row: EveEarnRow, history: readonly EarnHistory[], owned: ReadonlySet<string>) {
-  if (step.kind !== 'human' || !step.account || step.id !== 'signup:' + step.account) return 'other';
-  if (owned.has(step.account)) return 'reuse';
-  const needs = history.filter((h) => eveEarnActive(h.row) &&
-    h.combination.steps.some((s) => s.id === step.id && s.account === step.account));
+  const key = registrationKey(step, row.blueprintId);
+  if (key === null) return 'other';
+  if (step.kind === 'human' && step.account && owned.has(step.account)) return 'reuse';
+  const related = history.filter((h) => h.combination.steps.some((s) => registrationKey(s, h.row.blueprintId) === key));
+  if (related.some((h) => h.run.steps[step.id]?.state === 'done' && h.run.owner.some((item) => item.step === step.id))) return 'reuse';
+  const needs = related.filter((h) => eveEarnActive(h.row));
   const first = needs.find((h) => h.run.steps[step.id]?.state === 'owner') ?? needs[0];
   return first && first.row.id !== row.id ? 'defer' : 'ask';
 }

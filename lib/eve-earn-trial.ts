@@ -188,7 +188,7 @@ function canonicalUrl(value: unknown): string | null {
 }
 
 function overlaps(a: AggregateLedger, b: AggregateLedger): boolean {
-  if (a.format !== b.format || !a.from || !a.to || !b.from || !b.to) return false;
+  if (!a.from || !a.to || !b.from || !b.to) return true;
   return a.from <= b.to && b.from <= a.to;
 }
 
@@ -275,7 +275,11 @@ export function eveEarnTrial(history: readonly EveEarnTrialHistoryItem[], now: n
     formats.add(item.ledger.format);
     const range = csvAggregate(item.ledger);
     if (!range) ambiguousOverlap = true;
-    else csvRanges.push(range);
+    else {
+      // 日別集計と個別明細が同じ期間を含む時は、同じ成果かを識別できない。
+      if (csvRanges.some((other) => other.format !== range.format && overlaps(other, range))) ambiguousOverlap = true;
+      csvRanges.push(range);
+    }
     for (const record of item.ledger.records) {
       const current = records.get(record.key);
       // A later approved rentracks row is a useful final state for the same sale;

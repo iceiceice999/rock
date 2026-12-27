@@ -130,7 +130,7 @@ export async function eveAdvanceRun(
     /** 続けて任せる時だけ、今始められる 1 工程を指定する。省略時は従来どおり全部。 */
     onlyStep?: string;
     /** 同じ本人が完了した登録だけ。本人の返答をもう一度作らない。 */
-    registeredAccount?: string;
+    registeredStep?: string;
     trial?: { 判断: string; 理由: string };
     beforeCall?: (step: EveStep) => Promise<void>;
     /** 版や接続口が未準備で、まだ呼んでいない時だけ。 */
@@ -162,7 +162,9 @@ export async function eveAdvanceRun(
       for (const name of step.flow?.inputs ?? []) if (Object.hasOwn(run.inputs, name)) input[name] = run.inputs[name];
       for (const { from, material } of step.flow?.dataFrom ?? []) input[material] = outputOf(from);
       const ask = (needs: readonly string[]) => ({ label: step.label, reason: step.reason ?? OWNER_TEXT[step.kind] ?? '', needs, give: ownerGive(step) });
-      if (step.kind === 'human' && step.account && deps.registeredAccount === step.account && step.id === 'signup:' + step.account) {
+      if (step.account && deps.registeredStep === step.id && (
+        (step.kind === 'human' && step.id === 'signup:' + step.account) ||
+        (step.kind === 'tap' && step.id === 'media:' + step.account))) {
         set('done', '完了済みの登録を使いました。');
         continue;
       }
