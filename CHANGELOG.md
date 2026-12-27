@@ -1,4 +1,5 @@
 ## 2026-12-27
+- [作業票 411](codex/tasks/411-publish-main-to-production.md)。main `0d917ea9dccb60a20d50bcea36220531390a0abc` を avoado.si に公開（Sites v433 → v434、15:43:37 JST）。個別の migration 名は出力に出ない。Sites の一覧に `esim_cancellations`、`eve_build_events`、`eve_build_results` が新たに表示された。読み取り・書き込みの検査は既知の `/noah/benefits` の 404 と小さいリンクで終了 1。接続・依頼の受入 16 項目とスマホ幅の一周、試験用データの後片付けを確認。
 - Cardputer ADV の U にオフラインの声の合図を追加。日本語の自由な依頼と文章処理の受け口は費用なしの模擬試験まで。配備・端末の鍵発行なし。本人用アプリを更新し、更新範囲外の全バイト一致と起動を確認（`noah-lite`、作業票 301、PR #469）。
 - Eve が本人の依頼で Sky300 の候補に出典を添える経路、Noah の継続の未受付と本人交代の照合、仕様年表の利用条件を追加（[作業票409](codex/tasks/409-noah-eve-coverage.md)、[PR #468](https://github.com/iceiceice999/rock/pull/468)。本番は未確認）。
 - Cardputer ADV で確認操作・受信結果・Wi-Fi の 4 件を修正。Mac なしで自分用のルール型 Agent を作成・保存・実行できるようにした（`noah-lite`、作業票 301、PR #466。本人用アプリ更新後、実機は起動と G で作成画面まで確認。保存と実行は模擬試験で確認）。

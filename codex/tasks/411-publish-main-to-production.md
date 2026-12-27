@@ -163,6 +163,8 @@ Sites の道具が、設定の変更・鍵の入力・料金や契約への同�
 
 ## 確かめた結果
 
+### 前回の停止時点
+
 1. **停止した手順は 10（Sites に保存する前）。** S0 を別の worktree でビルドし、配布物の照合は `PASS`（2,867 ファイル、SQL 109 本、Worker 優先の設定を維持）。S0 の commit・tree、両 migration ディレクトリの tree、手順 4 の 2 つの SQL 検査は合格。
 2. **Sites の応答は `auth_mode: "http_extra_header"`。** この方式では Sites のソースを同期する道具に Git 認証トークンの入力が必要なため、§1・§5 に従って停止した。トークンは入力・使用・記録していない。
 3. **本番の版は v433。** 戻す方法は、保存済みの v433 を指定して Sites の `deploy_site_version` を呼ぶこと。今回は実行していない。
@@ -176,3 +178,18 @@ Sites の道具が、設定の変更・鍵の入力・料金や契約への同�
 - 結果 成功
 - 版 v433 → v434
 - 時刻 2026-12-27 15:43:41 JST
+
+### 再開後の確かめ
+
+- **10・11**。Sites 標準の同期でソース `f5a0fa6367f03f2bdda7cec11db3819f1c0e19b9` を保存。同期には Sites が自動発行した一時認証だけを使い、Git の設定には保持していない。最初の梱包は展開時の 256 MiB 上限を超えた。tar の拡張属性と小数部つき時刻を除いて再梱包し、2,867 ファイル・SQL 109 本の照合に合格。保存版の tree は S0 と同じ `3a742e8d22a431283b04746ef0da438b24b14b63`。
+- **12〜14**。2026-12-27 15:43:37 JST、v433 から v434 への公開が Sites で `succeeded`。migration の失敗は報告されなかった。個別の migration 名は Sites の出力に出なかった。速報は `6efa0199b`。
+- **15**。`/api/health` は最初の測定で HTTP 200、`{"status":"ok"}`。トップと `/noah` も HTTP 200。
+- **16**。公開前後とも Sites の `DB` の一覧は 50 件。公開後の一覧で `esim_cancellations`、`eve_build_events`、`eve_build_results` の 3 件が新たに表示された。以前の一覧の末尾にあった `eve_device_presence`、`eve_fund_forecasts`、`eve_learning_batches` は公開後の 50 件の一覧に出ず、表の存否は確認できない。一覧からの脱落を表の削除としては数えない。全件を取得できないため、表の消失 0 件は照合できなかった。
+  - 指定表のうち一覧で確認できた表は `esim_cancellations`（0113）、`eve_build_results`（0109）。
+  - 一覧に出ないので見えなかった表は `noah_hand_devices`、`noah_hand_dispatches`、`noah_identity_seals`、`noah_identity_handovers`、`noah_teikibin_send_claims`、`noah_teikibin_send_claim_ends`、`noah_hand_after_items`、`noah_hand_payments`、`noah_teikibin_sent_marks`、`noah_teikibin_sent_returns`、`eve_need_builds`、`noah_teikibin_entry_origins`、`noah_first_earning_receipts`。
+  - 0095 の 2 表を確かめられるまで `NOAH_HANDS` と `NOAH_DOVE` は開けない。
+- **17**。[avoado.si](https://avoado.si) の公開版は v434。公開成功の配備が指すソースの tree は S0 と一致。
+- **18**。`npm run noah:prod:check -- https://avoado.si --out=/private/tmp/rock-411-qa/read` は終了 1。94 画面を 390 px・1280 px、未ログイン・ブラウザ利用者の 4 条件で測定。全条件ではみ出し 0、反応しない操作 0、画面エラー 0、文言の指摘 0。既知の `/noah/benefits` の 404 と、同じ画面の「Noah」リンク（56 × 18 px、公開前は 56 × 20 px）が各条件 1 件。新たに該当した画面・操作は 0 件。API 448 応答で 5xx・タイムアウト 0。最初のカードは中央値 2.65 秒（目安 2.5 秒）。Mac・Linux のメニュー差は 0 件。
+- **19**。`npm run noah:prod:check -- https://avoado.si --write --out=/private/tmp/rock-411-qa/write` は既知の 404 と小さいリンクで終了 1。接続・依頼・結果取得を含む受入 16 項目と、スマホ幅の接続・道具の表示・解除・再読み込みの一周が合格。試験用の接続は `disconnected`。試験用の非公開ボード削除とプロフィール項目の消去も HTTP 200。画面と API の再測定は手順 18 と同じ結果（最初のカードの中央値は 2.93 秒）。
+- **19a**。Cookie なしで `/noah/benefits` と `/api/noah/pain-ledger?view=open` は 404、`/api/noah/standing` と `/api/noah/hands` は HTTP 200 で `open: false`。4 件とも期待どおり。
+- **20・21**。公開記録は PR #472 の同じ枝に追記。公開対象は S0 の 1 版。
