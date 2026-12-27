@@ -153,14 +153,15 @@ async function buttonLive(resources: EarnResources, owner: string, id: string, r
 
 function earnButton(parts: StandingParts, agent: EveEarnAgent): NonNullable<EveEarnDependencies['button']> {
   async function load() {
-    const [{ createEveButtonFlow }, { eveButtonMandate }, { createEveEarnStore }, { createEveEarnEngine }] = await Promise.all([
+    const [{ createEveButtonFlow }, { eveButtonMandate }, { createEveEarnStore }, { createEveEarnEngine, eveEarnCreateOpen }] = await Promise.all([
       import('./eve-earn-button-flow'), import('./eve-earn-mandate-server'), import('./eve-earn-store'), import('./eve-earn-engine'),
     ]);
+    const createOpen = eveEarnCreateOpen(env as unknown as Record<string, string | undefined>);
     // 画面からは既存の回を読むか、本人の返事だけを保存する。部品を実行する口を渡さない。
     function reader(revision?: number) {
       const store = createEveEarnStore(parts.db, revision);
       const engine = createEveEarnEngine({
-        store, cipher: parts.cipher, now: Date.now, open: buttonOpen,
+        store, cipher: parts.cipher, now: Date.now, open: buttonOpen, createOpen,
         gigAllowed: ({ ownerId, agentId }) => buttonLive(parts, ownerId, agentId, true),
         parts: { versionOf: async () => null, call: async () => { throw Error('no-execution'); } },
         live: async ({ ownerId, agentId }) => {
@@ -172,7 +173,7 @@ function earnButton(parts: StandingParts, agent: EveEarnAgent): NonNullable<EveE
       return { store, engine };
     }
     return createEveButtonFlow({
-      db: parts.db, store: parts.store, agent, mandate: eveButtonMandate(), now: Date.now,
+      db: parts.db, store: parts.store, agent, mandate: eveButtonMandate(), now: Date.now, createOpen,
       async open(owner) {
         if (!await buttonOpen(owner) || (parts.allows && !await parts.allows(owner))) return false;
         // 移行前なら、同意・設計・開始を一つも保存しない。
@@ -204,7 +205,7 @@ export async function advanceEveEarn(
   hands?: import('./noah-hands-runner').StandingHands,
 ) {
   if (!await eveEarnEngineOpen(agent.ownerId)) return false;
-  const [{ createEveEarnStore }, { createEveEarnEngine }, { createEveEarnParts, eveWorkerLlm }] = await Promise.all([
+  const [{ createEveEarnStore }, { createEveEarnEngine, eveEarnCreateOpen }, { createEveEarnParts, eveWorkerLlm }] = await Promise.all([
     import('./eve-earn-store'), import('./eve-earn-engine'), import('./eve-earn-parts'),
   ]);
   const live = async () => {
@@ -217,6 +218,7 @@ export async function advanceEveEarn(
   const canReadGig = async () => Date.now() < until && await live() && await buttonLive(resources, agent.ownerId, agent.agentId, true);
   const engine = createEveEarnEngine({
     store, cipher: resources.cipher, now: Date.now, open: eveEarnEngineOpen, live,
+    createOpen: eveEarnCreateOpen(env as unknown as Record<string, string | undefined>),
     gigReady: async () => {
       if (!hands || !await canReadGig()) return false;
       const { noahHandsOpenFor, noahHandConnected } = await import('./noah-hands-server');
