@@ -2,6 +2,8 @@
 
 Noah の画面を作る時に見る、参照の画像と、そこから取り入れる事の記録。本人の指示（2026-11-22 01:48）「実際に使えるように参照ライブラリの雛形を作って。ムードボードとコンポーネント用のフォルダ、記入例つきのREADME、AGENTS.mdに追記する文も入れて」で Codex が作った雛形を、Noah の実際の参照で埋めて rock に入れた。
 
+余白・字・角・色の決まりは、ルートの [DESIGN.md](../../DESIGN.md)。ここは、絵と置き方の参照。大きさがぶつかった時は、DESIGN.md のいちばん近い段にする。
+
 ## 使い方
 
 1. 画面を作る前に、このファイルと、対象の画面に関係する画像を見る。
@@ -219,3 +221,19 @@ Noah の画面を作る時に見る、参照の画像と、そこから取り入
 - **使う所** `components/noah-market-detail.tsx`・`noah-market-ticket.tsx`・`noah-market-chart.tsx`・`noah-market-detail.module.css`（掲載中の Agent の詳細だけ）。
 - **確かめる点** 設計書 7.2 の表。1280 px で左の中身 852・カード 340・間 32、390 px で左の中身が幅 − 32・行のボタンが 2 段目（高さ 44・間 12）・板は角丸 24 で Esc と外側で閉じる。横にはみ出さない。押す所は 44 px 以上（見た目が小さい所は `::after` で広げる）。暗い表示で字が読める。
 - **出典** 本人の指示（2026-12-13 02:27）と、[設計書 spec-276](../../docs/noah/spec-276-detail-as-prediction-market.md)（手本のページを 1280 px・390 px で測った値）。
+
+### 頼んだ仕事の 1 行（2026-12-27）
+
+- **画像** 入れない（見本のページ: https://www.affectui.com/components/tool-call-card ）。
+- **取り入れる事** 動いている間は、輪が回り、時計が 1 秒ごとに進む。できた時は、印が 1 筆で描かれ、かかった時間で止まる。
+- **使う所** `components/noah-run-line.tsx`（仕事の詳細 `components/noah-task-detail.tsx`）。
+- **確かめる点** 動いている・確認待ち・できた・終わったの 4 つで、印の形が違う（色だけで伝えない）。答えが届く前に「できた」にならない。「動きを減らす」の時は、輪が回らず、時計だけが進む。
+- **出典** 本人が渡した投稿（2026-12-27、X @aymenpursue の道具 10 個のリスト）と affectUI（MIT。`vendor/affectui/`）。
+
+### 甲板の板（素材。2026-12-27）
+
+- **画像** `public/noah/ark-planks.webp`（640×400、12KB。計算で作った絵で、写真ではない）。
+- **取り入れる事** 木目と節と、板の継ぎ目。方舟の世界の物だと、文を読まずに分かる。
+- **使う所** 空のボードの表紙（`components/noah-boards.tsx`）、Ark（`components/noah-ark.module.css`）と Cabin（`components/noah-cabin-box.module.css`）の箱の上の縁。
+- **確かめる点** 板の上に字を置かない。1 画面に 1 か所。390px で、絵が伸びて見えない。
+- **出典** 本人が渡した投稿（2026-12-27、X @studio_yebisu）の Matsynth（MPL-2.0）。作り方は `docs/noah/design-tools-20261227.md`。

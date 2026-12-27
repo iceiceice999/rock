@@ -5,6 +5,7 @@ import NoahPinHome from './noah-pin-home';
 import { useNoahShelfOpen } from './noah-shelf-open';
 import NoahCompanionTutorial from './noah-companion-tutorial';
 import NoahLoading from './noah-loading';
+import styles from './noah-pins.module.css';
 import { useState, type ReactNode } from 'react';
 import type { NoahSurfaceMode } from '@/lib/noah-surface';
 import { noahHomeView } from '@/lib/noah-page-routes';
@@ -64,15 +65,16 @@ export default function NoahHome({ mode = 'local', tools, section = 'home', init
     && !params.has('pack') && !params.has('revenueAgent');
   const eraParam = params.get('era');
   const showConnections = mode === 'public' && section === 'home' && params.get('tab') === 'ready' && !tools && !query && !source && !topic;
-  return <>
-    {showConnections && <NoahReady connectionsOnly />}
-    {/* 棚が開いている場合、PC の正規ホームは、単発 Agent 一覧の直前に置く。
-        旧 1 枚表示の深いリンクでは、願いの入口の次の 1 枚を維持する。 */}
-    <NoahPinHome key={`${section}:${view ?? ''}:${source}:${params.get('tab') ?? ''}`} learn={section === 'learn'} view={view === 'discover' ? view : undefined} searchQuery={query} initialPage={initialPage} initialHowto={initialHowto} shelfResults={shelfResults} initialSource={source} onClearQuery={clearQuery} companion={mode === 'public' && view !== 'discover' && !query && !source && !tools ? <NoahCompanionTutorial/> : undefined} mobileHome={section === 'home' && mode === 'public' && !tools} showFirstJobs={section === 'home' && mode === 'public' && !query}
+  // 棚が開いている場合、PC の正規ホームは、単発 Agent 一覧の直前に置く。
+  // 旧 1 枚表示の深いリンクでは、願いの入口の次の 1 枚を維持する。
+  const home = <NoahPinHome key={`${section}:${view ?? ''}:${source}:${params.get('tab') ?? ''}`} learn={section === 'learn'} view={view === 'discover' ? view : undefined} searchQuery={query} initialPage={initialPage} initialHowto={initialHowto} shelfResults={shelfResults} initialSource={source} onClearQuery={clearQuery} companion={mode === 'public' && view !== 'discover' && !query && !source && !tools ? <NoahCompanionTutorial/> : undefined} mobileHome={section === 'home' && mode === 'public' && !tools} showFirstJobs={section === 'home' && mode === 'public' && !query}
       activity={mode === 'public' && section === 'home' && !query && !tools ? <CompanyTimeline cards={initialPage?.page.items} /> : undefined}
       mascotEra={mascots ? eraParam : undefined}
       packages={packages ? <NoahPackageRow/> : undefined}
-      packagesPage={packages && !noPackages ? <NoahPackageRow deck onEmpty={() => setNoPackages(true)}/> : undefined}/>
+      packagesPage={packages && !noPackages ? <NoahPackageRow deck onEmpty={() => setNoPackages(true)}/> : undefined}/>;
+  return <>
+    {showConnections && <NoahReady connectionsOnly />}
+    {tools ? <div className={styles.besideTools}>{home}</div> : home}
     {tools}
   </>;
 }

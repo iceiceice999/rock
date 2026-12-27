@@ -14,8 +14,8 @@ const listing = {
 };
 const good =
   '課題 毎朝の集計が必要です。試作 ファイルを日付順に並べて読み込み、日付別の合計値を計算して前日の合計との比較表を書き出します。検収 合計を手計算と照合。提案 集計表を作ります。確認事項 列名は？';
-function fixture() {
-  let time = Date.now(),
+function fixture(start = Date.now()) {
+  let time = start,
     rev = 0;
   let value = {
     owner: 'a',
@@ -87,6 +87,15 @@ void test('independent ticks overlap, resume a pending run, refine once and skip
   await f.tick(900001);
   assert.equal(f.calls.length, 2);
   assert.equal(f.state().turns, 2);
+});
+void test('a draft redone after midnight is the same individual: a new version with the same birth date', async () => {
+  const f = fixture(Date.parse('2026-12-26T23:59:30Z'));
+  await revenueTick(f.deps);
+  await f.tick();
+  assert.equal(f.calls.length, 2);
+  await f.tick();
+  assert.equal(f.state().versions.code.version, 2);
+  assert.equal(f.state().versions.code.genome.born, '2026-12-26');
 });
 void test('stop during discovery fences dispatch and subsequent turns', async () => {
   const f = fixture();

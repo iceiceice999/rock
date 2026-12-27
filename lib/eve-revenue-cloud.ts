@@ -260,7 +260,7 @@ export async function revenueTick(deps: RevenueDeps) {
       genome: noahGenomeFuse({
         ref: 'eve-offer-' + listing.role + '@' + version,
         previous,
-        born: new Date(now).toISOString().slice(0, 10),
+        born: previous.born, // 作り直しは同じ個体の新しい版。日付をまたいでも、生まれた日は変えない。
         maker: 'eve',
         topic: listing.role,
         units: [

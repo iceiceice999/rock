@@ -313,7 +313,6 @@ export default function SkyCodeTimeline({
     >
       <header className={styles.header}>
         <div>
-          <span className={styles.eyebrow}>BUILD IN THE OPEN</span>
           <h2>
             <Code2 size={21} />
             エージェントコード

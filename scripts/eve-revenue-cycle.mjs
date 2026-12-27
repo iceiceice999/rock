@@ -125,6 +125,7 @@ export async function cycle({
           ? noahGenomeRoot(header)
           : noahGenomeFuse({
               ...header,
+              born: genome.born, // 新しい版でも、生まれた日は変えない。
               previous: genome,
               units: [
                 { key: 'self', inherit: genome.active[0].origin },

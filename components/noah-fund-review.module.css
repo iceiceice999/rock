@@ -3,26 +3,26 @@
 .page {
   max-width: 1080px;
   margin: 0 auto;
-  padding: 28px 16px 64px;
+  padding: 24px 16px 64px;
   display: grid;
-  gap: 22px;
+  gap: 24px;
   color: var(--noah-theme-text, #202024);
   min-width: 0;
 }
 .header {
   display: grid;
-  gap: 10px;
+  gap: 12px;
 }
 .eyebrow {
   margin: 0;
   color: var(--noah-ink, #913c04);
-  font-size: 12px;
-  font-weight: 650;
+  font-size: 13px;
+  font-weight: 600;
   letter-spacing: 0.04em;
 }
 .header h1 {
   margin: 0;
-  font-size: 1.55rem;
+  font-size: 1.75rem;
   letter-spacing: -0.02em;
 }
 .lead {
@@ -34,7 +34,7 @@
 .rules {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-  gap: 8px 18px;
+  gap: 8px 16px;
   margin: 4px 0 0;
 }
 .rules div {
@@ -46,7 +46,7 @@
 .rules dt,
 .fact dt {
   color: var(--noah-theme-muted, #71717a);
-  font-size: 12px;
+  font-size: 13px;
 }
 .rules dd {
   margin: 0;
@@ -60,7 +60,7 @@
 }
 .section > h2 {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: 1.0625rem;
 }
 .help {
   margin: 0;
@@ -71,8 +71,8 @@
 .notice {
   display: block;
   margin: 0;
-  padding: 10px 12px;
-  border-radius: 10px;
+  padding: 12px 12px;
+  border-radius: 12px;
   background: var(--noah-theme-raised, #fff8f1);
 }
 .warn {
@@ -81,14 +81,14 @@
 }
 .cards {
   display: grid;
-  gap: 14px;
+  gap: 16px;
 }
 .card {
   display: grid;
-  gap: 14px;
+  gap: 16px;
   min-width: 0;
-  padding: 18px;
-  border-radius: 16px;
+  padding: 16px;
+  border-radius: 20px;
   border: 1px solid var(--noah-theme-line, #e8e5ee);
   background: var(--noah-theme-panel, #fff);
 }
@@ -101,29 +101,29 @@
 }
 .cardHead h3 {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: 1.0625rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
 .meta {
   margin: 2px 0 0;
   color: var(--noah-theme-muted, #71717a);
-  font-size: 12px;
+  font-size: 13px;
   overflow-wrap: anywhere;
 }
 .runtime {
   flex: none;
-  padding: 4px 10px;
+  padding: 4px 12px;
   border-radius: 999px;
   border: 1px solid var(--noah-theme-line, #e8e5ee);
   background: var(--noah-theme-raised, #fff8f1);
-  font-size: 12px;
+  font-size: 13px;
   white-space: nowrap;
 }
 .facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 12px 18px;
+  gap: 12px 16px;
   margin: 0;
 }
 .fact {
@@ -139,13 +139,13 @@
   overflow-wrap: anywhere;
 }
 .value {
-  font-size: 1.3rem;
-  font-weight: 650;
+  font-size: 1.375rem;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .sub {
   color: var(--noah-theme-muted, #71717a);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.6;
 }
 .more {
@@ -157,13 +157,13 @@
   align-items: center;
   min-height: 44px;
   cursor: pointer;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
 }
 .moreBody {
   display: grid;
-  gap: 10px;
-  padding-bottom: 6px;
+  gap: 12px;
+  padding-bottom: 8px;
   min-width: 0;
 }
 /* 評価額の根拠（task 203）: 動物の組み合わせの名前のような、区切りの無い長い語で、横にはみ出さない。 */
@@ -183,7 +183,7 @@
 }
 .table th,
 .table td {
-  padding: 6px 8px;
+  padding: 8px 8px;
   border-bottom: 1px solid var(--noah-theme-line, #e8e5ee);
   text-align: right;
   white-space: nowrap;
@@ -203,7 +203,7 @@
 .form {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px 12px;
+  gap: 12px 12px;
   align-items: end;
 }
 .form label {
@@ -224,8 +224,8 @@
   width: 100%;
   min-width: 0;
   min-height: 44px;
-  padding: 0 10px;
-  border-radius: 10px;
+  padding: 0 12px;
+  border-radius: 12px;
   border: 1px solid var(--noah-theme-line, #e8e5ee);
   background: var(--noah-theme-panel, #fff);
   color: inherit;
@@ -240,12 +240,12 @@
 .primary {
   min-height: 44px;
   padding: 8px 16px;
-  border-radius: 10px;
+  border-radius: 12px;
   border: 1px solid var(--noah-theme-line, #e8e5ee);
   background: var(--noah-theme-raised, #fff8f1);
   color: inherit;
   font: inherit;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.4;
   text-align: left;
   cursor: pointer;
@@ -254,7 +254,7 @@
   border-color: var(--noah-action, #a14206);
   background: var(--noah-action, #a14206);
   color: var(--noah-on-action, #fff);
-  font-weight: 650;
+  font-weight: 600;
 }
 .button:disabled,
 .primary:disabled {
@@ -264,7 +264,7 @@
 .summary {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-  gap: 8px 18px;
+  gap: 8px 16px;
   margin: 0;
 }
 .forecasts {
@@ -272,13 +272,13 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 10px;
+  gap: 12px;
 }
 .forecast {
   display: grid;
   gap: 4px;
   min-width: 0;
-  padding: 12px 14px;
+  padding: 12px 16px;
   border-radius: 12px;
   border: 1px solid var(--noah-theme-line, #e8e5ee);
   background: var(--noah-theme-panel, #fff);
@@ -293,16 +293,16 @@
 }
 @media (max-width: 480px) {
   .page {
-    padding: 20px 16px 48px;
+    padding: 16px 16px 48px;
   }
   .header h1 {
-    font-size: 1.35rem;
+    font-size: 1.375rem;
   }
   .card {
     padding: 16px;
   }
   .value {
-    font-size: 1.15rem;
+    font-size: 1.0625rem;
   }
   .form {
     grid-template-columns: minmax(0, 1fr);
@@ -311,10 +311,10 @@
     justify-self: stretch;
   }
   .table {
-    font-size: 12px;
+    font-size: 13px;
   }
   .table th,
   .table td {
-    padding: 6px 4px;
+    padding: 8px 4px;
   }
 }

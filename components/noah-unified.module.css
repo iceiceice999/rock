@@ -4,16 +4,16 @@
   position: relative;
   align-items: center;
   justify-content: center;
-  gap: 14px;
+  gap: 16px;
   background: #f5f0fb;
-  color: #8766b1;
+  color: var(--noah-theme-link, #a14206);
   border: 1px solid #eee6f6;
-  border-radius: 10px;
+  border-radius: 12px;
   overflow: hidden;
 }
 .visual {
   height: 108px;
-  margin-block: 10px;
+  margin-block: 12px;
   width: 100%;
 }
 .visualSmall {
@@ -26,12 +26,12 @@
   place-items: center;
   padding: 8px;
   background: #fff;
-  border-radius: 9px;
+  border-radius: 8px;
 }
 .visualOutput {
   display: grid;
   grid-template-columns: 24px 28px;
-  gap: 5px;
+  gap: 4px;
   align-items: center;
 }
 .visualOutput svg {
@@ -51,8 +51,8 @@
 .purposes {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin: 18px 0 24px;
+  gap: 12px;
+  margin: 16px 0 24px;
 }
 .purposes button {
   display: flex;
@@ -60,7 +60,7 @@
   gap: 12px;
   min-height: 76px;
   text-align: start;
-  padding: 14px;
+  padding: 16px;
   border: 1px solid var(--noah-theme-line, #ded8e6);
   border-radius: 12px;
   color: var(--noah-theme-text, #292331);
@@ -81,19 +81,19 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 }
 .page[id="active-work"] { scroll-margin-top: 88px; }
-.heading h2 { margin: 0; font-size: 1.25rem; }
+.heading h2 { margin: 0; font-size: 1.375rem; }
 
 .heading h1 {
-  font-size: 25px;
+  font-size: 28px;
   margin: 0;
 }
 .page {
   max-width: 800px;
   margin: auto;
-  padding: 26px;
+  padding: 24px;
 }
 /* 保存先を開けなかった時の知らせ。Noah の殻の外に出るので、色を自分で持つ（地は app/noah/layout.tsx が決める。暗い表示と昭和の画面は #080808、明るい表示は #ffffff）。 */
 .gateFailed {
@@ -116,12 +116,12 @@
   display: flex;
   gap: 8px;
   align-items: center;
-  font-size: 18px;
+  font-size: 17px;
 }
 .count {
   background: var(--noah-theme-raised, #eee9f4);
-  border-radius: 30px;
-  padding: 1px 9px;
+  border-radius: 20px;
+  padding: 1px 8px;
   font-size: 13px;
 }
 .taskList {
@@ -133,7 +133,7 @@
 }
 .task {
   border: 1px solid var(--noah-theme-line, #e4dfeb);
-  border-radius: 14px;
+  border-radius: 12px;
   padding: 16px;
   background: var(--noah-theme-panel, #fff);
 }
@@ -156,7 +156,7 @@
 }
 .taskHead small {
   color: var(--noah-theme-muted, #746b7c);
-  font-size: 12px;
+  font-size: 13px;
 }
 .taskHead svg {
   flex-shrink: 0;
@@ -164,27 +164,19 @@
 .task a {
   display: block;
 }
-.state {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--noah-theme-info, #7546c8);
-  font-size: 13px;
-  margin-top: 8px;
-}
 .track {
   display: flex;
   list-style: none;
   padding: 0;
-  margin: 22px 0;
+  margin: 24px 0;
   gap: 0;
 }
 .track li {
   flex: 1;
   text-align: center;
   position: relative;
-  font-size: 12px;
-  padding-top: 30px;
+  font-size: 13px;
+  padding-top: 32px;
   color: var(--noah-theme-muted, #756a80);
 }
 .track li:before {
@@ -209,20 +201,20 @@
   background: var(--noah-theme-raised, #ddd5e6);
 }
 .track li[data-state='done']:before {
-  background: #7628df;
-  border-color: #7628df;
+  background: var(--noah-action, #a14206);
+  border-color: var(--noah-action, #a14206);
 }
 .track li[data-state='active']:before {
-  border-color: #7628df;
-  box-shadow: 0 0 0 4px #efe2ff;
+  border-color: var(--noah-action, #a14206);
+  box-shadow: 0 0 0 4px var(--noah-soft, #fff0e2);
 }
 .track li[data-state='done']:after {
-  background: #7628df;
+  background: var(--noah-action, #a14206);
 }
 .resultGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: 16px;
   list-style: none;
   padding: 0;
 }
@@ -239,7 +231,7 @@
 .resultCard h2 {
   font-size: 15px;
   overflow-wrap: anywhere;
-  margin: 10px 0;
+  margin: 12px 0;
 }
 .resultPreview {
   white-space: pre-wrap;
@@ -247,7 +239,7 @@
   background: var(--noah-theme-panel, #f8f6fb);
   margin: 0;
   padding: 12px;
-  font: 12px/1.6 inherit;
+  font: 13px/1.6 inherit;
   max-height: 160px;
   overflow: hidden;
   min-height: 100px;
@@ -257,9 +249,9 @@
 }
 .actions {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
-  margin-top: 18px;
+  margin-top: 16px;
 }
 .primary,
 .secondary {
@@ -269,16 +261,16 @@
   gap: 8px;
   min-height: 44px;
   border: 1px solid var(--noah-theme-line, #d9d0e4);
-  border-radius: 10px;
-  padding: 10px 18px;
+  border-radius: 12px;
+  padding: 12px 16px;
   cursor: pointer;
   background: var(--noah-theme-panel, #fff);
   color: var(--noah-theme-text, #493756);
 }
 .primary {
-  background: #7628df;
+  background: var(--noah-action, #a14206);
   color: white !important;
-  border-color: #7628df;
+  border-color: var(--noah-action, #a14206);
 }
 .primary:disabled,
 .secondary:disabled {
@@ -288,17 +280,17 @@
 .resultBody {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font: 14px/1.8 inherit;
-  margin: 18px 0;
-  padding: 18px;
+  font: 15px/1.8 inherit;
+  margin: 16px 0;
+  padding: 16px;
   border: 1px solid var(--noah-theme-line, #e5dfeb);
-  border-radius: 14px;
+  border-radius: 12px;
 }
 .empty {
-  padding: 48px 20px;
+  padding: 48px 16px;
   text-align: center;
   border: 1px solid var(--noah-theme-line, #eee9f4);
-  border-radius: 14px;
+  border-radius: 12px;
 }
 .empty svg {
   color: var(--noah-theme-info, #9c7ec0);
@@ -307,16 +299,16 @@
   color: var(--noah-theme-muted, #796b87);
 }
 .meta {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--noah-theme-muted, #82748f);
   overflow-wrap: anywhere;
 }
 .back {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   color: var(--noah-theme-info, #7628df) !important;
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 }
 .error {
   color: var(--noah-theme-danger, #a03147);
@@ -325,13 +317,13 @@
 .filters {
   display: flex;
   gap: 8px;
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 }
 .filters button {
   border: 1px solid var(--noah-theme-line, #ded5e8);
   background: var(--noah-theme-panel, #fff);
-  border-radius: 25px;
-  padding: 8px 14px;
+  border-radius: 20px;
+  padding: 8px 16px;
   cursor: pointer;
 }
 .filters button[aria-pressed='true'] {
@@ -344,24 +336,24 @@
     padding: 16px;
   }
   .heading h1 {
-    font-size: 23px;
+    font-size: 22px;
   }
   .purposes button {
     min-height: 75px;
     flex-direction: column;
-    gap: 5px;
+    gap: 4px;
     text-align: center;
-    font-size: 14px;
-    padding: 12px 6px;
+    font-size: 15px;
+    padding: 12px 8px;
   }
   .resultGrid {
-    gap: 10px;
+    gap: 12px;
   }
   .task {
-    padding: 14px;
+    padding: 16px;
   }
   .resultBody {
-    padding: 14px;
+    padding: 16px;
   }
   .visual {
     height: 90px;
@@ -370,7 +362,7 @@
 
 .settingsLinks {
   display: grid;
-  margin-top: 20px;
+  margin-top: 16px;
 }
 
 .settingsLinks a {

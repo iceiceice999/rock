@@ -1,23 +1,24 @@
 /* 色は、Noah の表示モードの変数を先に使う（暗い表示で、暗い字を暗い地に出さない）。うしろの値は、明るい表示の時の色。 */
 .hub {
-  --os-bg: var(--noah-theme-panel, #fff);
-  --os-text: var(--noah-theme-text, #251c17);
-  --os-line: var(--noah-theme-line, #e3dbd4);
-  --os-muted: var(--noah-theme-muted, #675c52);
-  --os-raised: var(--noah-theme-raised, #faf7f3);
-  --os-panel: var(--noah-theme-panel, #fff);
-  --os-accent: var(--noah-action, #a63e0b);
-  --os-focus: var(--noah-theme-link, #a63e0b);
-  --os-accent-ink: var(--noah-on-action, #fff);
-  --sky-text: var(--noah-theme-text, #251c17);
-  --sky-muted: var(--noah-theme-muted, #675c52);
-  --sky-line: var(--noah-theme-line, #e3dbd4);
-  --sky-panel: var(--noah-theme-panel, #fff);
-  --noah-raised: var(--noah-theme-raised, #faf7f3);
-  --sky-accent: var(--noah-theme-link, #a63e0b);
+  /* 部品が読む名前を、Noah の共通の色（明るい・暗い）につなぐ。固定の色を書くと、暗い表示で字が見えなくなる。 */
+  --os-bg: var(--noah-theme-panel);
+  --os-text: var(--noah-theme-text);
+  --os-line: var(--noah-theme-line);
+  --os-muted: var(--noah-theme-muted);
+  --os-raised: var(--noah-theme-raised);
+  --os-panel: var(--noah-theme-panel);
+  --os-accent: var(--noah-action);
+  --os-focus: var(--noah-theme-link);
+  --os-accent-ink: var(--noah-on-action);
+  --sky-text: var(--noah-theme-text);
+  --sky-muted: var(--noah-theme-muted);
+  --sky-line: var(--noah-theme-line);
+  --sky-panel: var(--noah-theme-panel);
+  --noah-raised: var(--noah-theme-raised);
+  --sky-accent: var(--noah-theme-link);
   width: min(100%, 760px);
   margin-inline: auto;
-  padding: clamp(16px, 3vw, 28px) clamp(12px, 3vw, 24px) 24px;
+  padding: clamp(16px, 3vw, 24px) clamp(12px, 3vw, 24px) 24px;
   box-sizing: border-box;
   color: var(--noah-theme-text, #251c17);
 }
@@ -28,13 +29,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 20px;
+  gap: 8px 16px;
   flex-wrap: wrap;
-  margin-block-end: 18px;
+  margin-block-end: 16px;
 }
 .hubHeader h1 {
   margin: 0;
-  font-size: clamp(23px, 3vw, 30px);
+  font-size: clamp(22px, 3vw, 28px);
   line-height: 1.18;
   letter-spacing: -0.04em;
 }
@@ -56,7 +57,7 @@
   padding-inline: 12px;
   color: var(--noah-theme-muted, #675c52);
   text-decoration: none;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   border-bottom: 2px solid transparent;
 }
@@ -76,7 +77,7 @@
   min-height: 44px;
   padding-inline: 12px;
   color: var(--noah-theme-link, #943905);
-  font-weight: 650;
+  font-weight: 600;
 }
 @media (max-width: 380px) {
   .filters a {

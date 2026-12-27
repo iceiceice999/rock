@@ -3,26 +3,26 @@
   max-width: 1020px;
   box-sizing: border-box;
   margin: 0 auto;
-  padding: 12px clamp(16px, 4vw, 44px) 64px;
+  padding: 12px clamp(16px, 4vw, 48px) 64px;
   color: var(--noah-theme-text, #201e1c);
 }
 .back { margin: 0 0 12px; }
-.page .back a { display: inline-flex; align-items: center; min-height: 44px; gap: 3px; color: var(--noah-theme-link, #984009); font-size: 14px; font-weight: 600; text-decoration: none; }
+.page .back a { display: inline-flex; align-items: center; min-height: 44px; gap: 4px; color: var(--noah-theme-link, #984009); font-size: 15px; font-weight: 600; text-decoration: none; }
 .back a:dir(rtl) svg { transform: rotate(180deg); }
 .overview { min-width: 0; }
 .appMark, .phoneMark { --noah-app-icon-size: 48px; flex: none; }
-.phoneMark { display: grid; place-items: center; width: var(--noah-app-icon-size); height: var(--noah-app-icon-size); border-radius: 14px; color: #fffaf5; background: linear-gradient(145deg, #ff9552, #e8590d 68%, #ce4500); }
-.starter { min-width: 0; margin: 8px 0 20px; padding: 16px; border: 1px solid var(--noah-theme-line, #ead9ca); border-radius: 16px; background: var(--noah-theme-raised, #f6ebe1); }
-.starter h2 { margin: 0; font-size: 14px; }
-.starter p { margin: 7px 0 12px; color: var(--noah-theme-text, #2c2520); font-size: 15px; font-weight: 600; line-height: 1.6; overflow-wrap: anywhere; }
-.starterAction { min-height: 44px; padding: 7px 13px; border: 1px solid var(--noah-theme-line, #c9ac9b); border-radius: 100px; background: var(--noah-theme-panel, #fffaf5); color: var(--noah-theme-link, #65351f); font-size: 13px; font-weight: 650; cursor: pointer; }
+.phoneMark { display: grid; place-items: center; width: var(--noah-app-icon-size); height: var(--noah-app-icon-size); border-radius: 12px; color: #fffaf5; background: linear-gradient(145deg, #ff9552, #e8590d 68%, #ce4500); }
+.starter { min-width: 0; margin: 8px 0 16px; padding: 16px; border: 1px solid var(--noah-theme-line, #ead9ca); border-radius: 20px; background: var(--noah-theme-raised, #f6ebe1); }
+.starter h2 { margin: 0; font-size: 15px; }
+.starter p { margin: 8px 0 12px; color: var(--noah-theme-text, #2c2520); font-size: 15px; font-weight: 600; line-height: 1.6; overflow-wrap: anywhere; }
+.starterAction { min-height: 44px; padding: 8px 12px; border: 1px solid var(--noah-theme-line, #c9ac9b); border-radius: 999px; background: var(--noah-theme-panel, #fffaf5); color: var(--noah-theme-link, #65351f); font-size: 13px; font-weight: 600; cursor: pointer; }
 .starterAction:hover { border-color: var(--noah-theme-link, #9e381e); }
 .request { scroll-margin-block-start: 80px; }
-.confirmation { grid-column: 1 / -1; min-width: 0; width: 100%; max-width: 510px; margin: 0; margin-inline-start: auto; padding: 14px 17px; border: 1px solid var(--noah-theme-line, #ded3c9); border-radius: 14px; background: var(--noah-theme-panel, #fffcf8); color: var(--noah-theme-text, #201e1c); box-sizing: border-box; }
-.confirmation legend { padding-inline: 5px; font-weight: 700; font-size: 16px; }
-.confirmation p { margin: 0 0 8px; color: var(--noah-theme-text, #4e453d); font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.confirmation { grid-column: 1 / -1; min-width: 0; width: 100%; max-width: 510px; margin: 0; margin-inline-start: auto; padding: 16px 16px; border: 1px solid var(--noah-theme-line, #ded3c9); border-radius: 12px; background: var(--noah-theme-panel, #fffcf8); color: var(--noah-theme-text, #201e1c); box-sizing: border-box; }
+.confirmation legend { padding-inline: 4px; font-weight: 700; font-size: 17px; }
+.confirmation p { margin: 0 0 8px; color: var(--noah-theme-text, #4e453d); font-size: 15px; line-height: 1.6; overflow-wrap: anywhere; }
 .confirmationActions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
-.confirmationActions > button { min-width: 80px; padding-inline: 13px; border-radius: 100px; }
+.confirmationActions > button { min-width: 80px; padding-inline: 12px; border-radius: 999px; }
 .confirmationActions > button:first-child { background: transparent; color: var(--noah-theme-link, #65351f); border-color: var(--noah-theme-line, #c9ac9b); }
 .confirmationActions > button:first-child:hover { background: var(--noah-theme-raised, #f6ebe1); }
 .memo {
@@ -31,55 +31,55 @@
   flex-direction: column;
   min-width: 0;
   margin: 0;
-  padding: 22px 22px 23px;
+  padding: 24px 24px 24px;
   background: linear-gradient(118deg, #1f2225, #2c2a2d);
   color: #fffaf4;
-  border-radius: 18px;
+  border-radius: 20px;
   overflow: hidden;
 }
-.memo figcaption { display: inline-flex; align-items: center; gap: 8px; color: #ffb77f; font-size: 13px; font-weight: 650; }
-.wave { display: flex; align-items: center; gap: 3px; width: 100%; height: 32px; margin: 17px 0 13px; }
-.wave i { flex: 1; min-width: 0; max-width: 5px; border-radius: 4px; background: #ff9756; }
-.memo h3 { margin: 0; color: #fffaf4; font-size: clamp(19px, 2.25vw, 24px); font-weight: 700; letter-spacing: -.035em; line-height: 1.39; text-wrap: balance; }
-.sample { display: grid; gap: 9px; padding: 0; margin: 13px 0 0; }
+.memo figcaption { display: inline-flex; align-items: center; gap: 8px; color: #ffb77f; font-size: 13px; font-weight: 600; }
+.wave { display: flex; align-items: center; gap: 4px; width: 100%; height: 32px; margin: 16px 0 12px; }
+.wave i { flex: 1; min-width: 0; max-width: 5px; border-radius: 8px; background: #ff9756; }
+.memo h3 { margin: 0; color: #fffaf4; font-size: clamp(17px, 2.25vw, 22px); font-weight: 700; letter-spacing: -.035em; line-height: 1.39; text-wrap: balance; }
+.sample { display: grid; gap: 8px; padding: 0; margin: 12px 0 0; }
 .sample div { display: grid; gap: 4px; }
-.sample dt { color: #e5b79c; font-size: 12px; font-weight: 650; }
-.sample dd { margin: 0; color: #fffaf4; font-size: 14px; line-height: 1.6; }
-.block { min-width: 0; border-top: 1px solid var(--noah-theme-line, #e9e4df); padding: 23px 0 26px; scroll-margin-top: 75px; }
-.block h2 { margin: 0 0 15px; font-size: clamp(20px, 2.3vw, 25px); line-height: 1.32; letter-spacing: -.035em; }
-.example { border-inline-start: 3px solid var(--noah-theme-line, #e79a66); padding-inline-start: 15px; }
-.example + .example { margin-top: 17px; }
-.example h3 { margin: 0 0 8px; color: var(--noah-theme-text, #272422); font-size: 16px; line-height: 1.5; }
-.example dl,.requirements { display: grid; gap: 10px; margin: 0; }
+.sample dt { color: #e5b79c; font-size: 13px; font-weight: 600; }
+.sample dd { margin: 0; color: #fffaf4; font-size: 15px; line-height: 1.6; }
+.block { min-width: 0; border-top: 1px solid var(--noah-theme-line, #e9e4df); padding: 24px 0 24px; scroll-margin-top: 75px; }
+.block h2 { margin: 0 0 16px; font-size: clamp(22px, 2.3vw, 28px); line-height: 1.32; letter-spacing: -.035em; }
+.example { border-inline-start: 3px solid var(--noah-theme-line, #e79a66); padding-inline-start: 16px; }
+.example + .example { margin-top: 16px; }
+.example h3 { margin: 0 0 8px; color: var(--noah-theme-text, #272422); font-size: 17px; line-height: 1.5; }
+.example dl,.requirements { display: grid; gap: 12px; margin: 0; }
 .example dl > div,.requirements > div { display: grid; grid-template-columns: minmax(76px, 105px) minmax(0,1fr); align-items: baseline; gap: 12px; }
 .example dt,.requirements dt { margin: 0; font-size: 13px; line-height: 1.5; font-weight: 600; color: var(--noah-theme-muted, #615d58); overflow-wrap: anywhere; }
-.example dd,.requirements dd { margin: 0; font-size: 14px; line-height: 1.75; color: var(--noah-theme-text, #383430); overflow-wrap: anywhere; }
-.links { display: flex; flex-wrap: wrap; gap: 0 18px; margin-top: 4px; }
+.example dd,.requirements dd { margin: 0; font-size: 15px; line-height: 1.75; color: var(--noah-theme-text, #383430); overflow-wrap: anywhere; }
+.links { display: flex; flex-wrap: wrap; gap: 0 16px; margin-top: 4px; }
 .links a { min-height: 44px; display: inline-flex; align-items: center; gap: 2px; color: var(--noah-theme-link, #994209); font-size: 13px; font-weight: 600; }
 .exchange { margin: 0 0 12px; }
 .exchange dl { margin-bottom: 0; }
 /* 「開発者向けの定義」（工程の図と道具の定義。仕様書 251 の 3.3）。上に人の言葉の一覧がある時は、最初は閉じておく。 */
-.definitions { min-width: 0; margin-top: 18px; border-top: 1px solid var(--noah-theme-line, #ececef); scroll-margin-top: 75px; }
-.definitions > summary { display: flex; align-items: center; min-height: 44px; color: var(--noah-theme-link, #994209); font-size: 15px; font-weight: 650; cursor: pointer; }
+.definitions { min-width: 0; margin-top: 16px; border-top: 1px solid var(--noah-theme-line, #ececef); scroll-margin-top: 75px; }
+.definitions > summary { display: flex; align-items: center; min-height: 44px; color: var(--noah-theme-link, #994209); font-size: 15px; font-weight: 600; cursor: pointer; }
 .definitions > section { margin-top: 0; border-top: 0; }
 /* Noah の中では頼めない Agent（3.6）。名前のすぐ下の 1 行と、主操作。 */
-.unavailable { margin: -6px 0 12px; padding: 10px 12px; border: 1px solid var(--noah-theme-line, #ead9ca); border-radius: 12px; background: var(--noah-theme-raised, #f6ebe1); color: var(--noah-theme-text, #2c2520); font-size: 14px; font-weight: 650; line-height: 1.6; overflow-wrap: anywhere; }
+.unavailable { margin: -8px 0 12px; padding: 12px 12px; border: 1px solid var(--noah-theme-line, #ead9ca); border-radius: 12px; background: var(--noah-theme-raised, #f6ebe1); color: var(--noah-theme-text, #2c2520); font-size: 15px; font-weight: 600; line-height: 1.6; overflow-wrap: anywhere; }
 .unavailableActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-.unavailableActions > :is(a, button) { border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 7px 14px; text-decoration: none; }
+.unavailableActions > :is(a, button) { border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 16px; text-decoration: none; }
 .unavailableActionsStart { justify-content: flex-start; margin-bottom: 12px; }
-.unavailableAction { border: 1px solid var(--noah-theme-line, #c9ac9b); background: var(--noah-theme-panel, #fffaf5); color: var(--noah-theme-link, #65351f); font-size: 14px; font-weight: 650; }
+.unavailableAction { border: 1px solid var(--noah-theme-line, #c9ac9b); background: var(--noah-theme-panel, #fffaf5); color: var(--noah-theme-link, #65351f); font-size: 15px; font-weight: 600; }
 .overview :is(button,a,summary):focus-visible { outline: 3px solid #c05a16; outline-offset: 3px; }
 @media (min-width: 760px) {
   .memo { padding: 24px; }
-  .starter { padding: 21px; }
+  .starter { padding: 24px; }
   .examples,.requirements { max-width: 80ch; }
 }
 @media (max-width: 520px) {
   .unavailableActions { justify-content: flex-start; }
-  .back { margin-bottom: 6px; }
-  .memo { padding: 18px 19px 20px; }
+  .back { margin-bottom: 8px; }
+  .memo { padding: 16px 16px 16px; }
   .appMark, .phoneMark { --noah-app-icon-size: 42px; }
   .sample dd { font-size: 13px; }
-  .example dl > div,.requirements > div { grid-template-columns: 5.2em minmax(0,1fr); gap: 9px; }
-  .wave { height: 27px; margin: 13px 0 11px; }
+  .example dl > div,.requirements > div { grid-template-columns: 5.2em minmax(0,1fr); gap: 8px; }
+  .wave { height: 27px; margin: 12px 0 12px; }
 }

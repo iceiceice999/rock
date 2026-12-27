@@ -1,7 +1,7 @@
 .guide {
   width: min(100%, 720px);
   margin: 0 auto;
-  padding: 32px clamp(18px, 5vw, 40px) 64px;
+  padding: 32px clamp(16px, 5vw, 32px) 64px;
   color: #27272a;
   line-height: 1.75;
 }
@@ -14,20 +14,12 @@
 
 .guide h2 {
   margin: 32px 0 8px;
-  font-size: clamp(20px, 4vw, 26px);
+  font-size: clamp(22px, 4vw, 28px);
 }
 
 .guide header > p:last-child,
 .guide figcaption {
   color: #52525b;
-}
-
-.eyebrow {
-  margin: 0;
-  color: #6d28d9;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: .14em;
 }
 
 .guide figure {
@@ -41,7 +33,7 @@
   height: auto;
   aspect-ratio: 4 / 5;
   margin: 0 auto 8px;
-  border-radius: 16px;
+  border-radius: 20px;
   background: #f4f4f5;
 }
 
@@ -50,20 +42,20 @@
 }
 
 .notice {
-  padding: 2px 20px 20px;
-  border: 1px solid #ddd6fe;
-  border-radius: 16px;
+  padding: 2px 16px 16px;
+  border: 1px solid var(--noah-theme-line, #e8e5ee);
+  border-radius: 20px;
   background: #faf5ff;
 }
 
 .notice h2 {
-  margin-top: 18px;
+  margin-top: 16px;
 }
 
 .notice a,
 .guide li a {
-  color: #6d28d9;
-  font-weight: 650;
+  color: var(--noah-theme-link, #a14206);
+  font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -88,14 +80,14 @@
   align-items: center;
   justify-content: center;
   padding: 8px 16px;
-  border: 1px solid #7c3aed;
-  border-radius: 24px;
-  color: #6d28d9;
+  border: 1px solid var(--noah-action, #a14206);
+  border-radius: 20px;
+  color: var(--noah-theme-link, #a14206);
   font-weight: 700;
   text-align: center;
 }
 
 .actions a:first-child {
-  background: #7c3aed;
+  background: var(--noah-action, #a14206);
   color: #fff;
 }

@@ -236,7 +236,7 @@ function CommercePage({ title, description, children, embedded = false }: { titl
   return <WorkspaceShell title="Noah Market" tone="sky" hideTopActions contentClassName={styles.shell}>
     <div className={styles.page}>
       <Link href="/noah/marketplace" className={styles.back}><ArrowLeft size={15} /> マーケットへ</Link>
-      <header className={styles.header}><div><span className={styles.eyebrow}>NOAH MARKET</span><h1>{title}</h1><p>{description}</p></div><CommerceNavigation /></header>
+      <header className={styles.header}><div><h1>{title}</h1><p>{description}</p></div><CommerceNavigation /></header>
       {children}
     </div>
   </WorkspaceShell>;

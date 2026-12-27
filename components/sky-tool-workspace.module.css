@@ -25,7 +25,7 @@
   align-items: center;
   gap: 8px;
   color: var(--sky-muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   text-decoration: none;
 }
@@ -55,20 +55,20 @@
   width: 64px;
   height: 64px;
   place-items: center;
-  border: 1px solid #465f6b;
-  border-radius: 17px;
-  color: #d2eaf5;
-  background: #223743;
+  border: 1px solid var(--sky-line, #465f6b);
+  border-radius: 20px;
+  color: var(--sky-text, #d2eaf5);
+  background: var(--sky-panel, #223743);
 }
 .markButton {
   grid-template-rows: 33px 12px;
-  padding: 7px 0;
+  padding: 8px 0;
   font: inherit;
   cursor: pointer;
 }
 .markButton span {
-  color: #d8edf6;
-  font-size: 9px;
+  color: var(--sky-text, #d8edf6);
+  font-size: 11px;
   font-weight: 700;
   line-height: 1;
 }
@@ -88,21 +88,21 @@
   line-height: 1.5;
 }
 .heading h1 {
-  margin: 4px 0 6px;
+  margin: 4px 0 8px;
   overflow-wrap: anywhere;
   color: var(--sky-text);
-  font-size: clamp(25px, 3.4vw, 36px);
-  font-weight: 650;
+  font-size: clamp(28px, 3.4vw, 34px);
+  font-weight: 600;
   line-height: 1.25;
   letter-spacing: -0.04em;
 }
 .status {
   display: flex;
   align-items: flex-start;
-  gap: 6px;
+  gap: 8px;
   margin: 0;
   color: var(--sky-muted);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.5;
 }
 .status svg {
@@ -116,9 +116,9 @@
 }
 .body {
   min-width: 0;
-  padding: 26px;
+  padding: 24px;
   border: 1px solid var(--sky-line);
-  border-radius: 18px;
+  border-radius: 20px;
   color: var(--sky-text);
   background: var(--sky-panel);
 }
@@ -131,8 +131,8 @@
 .openCard h2 {
   margin: 0;
   color: var(--sky-text);
-  font-size: clamp(21px, 3vw, 27px);
-  font-weight: 650;
+  font-size: clamp(22px, 3vw, 28px);
+  font-weight: 600;
   line-height: 1.4;
   letter-spacing: -0.035em;
 }
@@ -147,8 +147,8 @@
   display: grid;
   gap: 8px;
   margin: 4px 0;
-  padding-left: 19px;
-  color: #c5d5df;
+  padding-left: 16px;
+  color: var(--sky-muted, #c5d5df);
   font-size: 13px;
   line-height: 1.6;
 }
@@ -158,9 +158,9 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  margin-top: 6px;
-  padding: 10px 15px;
-  border-radius: 10px;
+  margin-top: 8px;
+  padding: 12px 16px;
+  border-radius: 12px;
   color: #11222b;
   background: var(--sky-accent);
   font-size: 13px;
@@ -175,28 +175,28 @@
   background: #e3f3fb;
 }
 .guide {
-  margin-top: 18px;
+  margin-top: 16px;
   border: 1px solid var(--sky-line);
-  border-radius: 13px;
+  border-radius: 12px;
   color: var(--sky-muted);
   background: var(--sky-panel);
 }
 .guide summary {
-  padding: 16px 18px;
-  color: #c6d9e4;
+  padding: 16px 16px;
+  color: var(--sky-muted, #c6d9e4);
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 600;
   cursor: pointer;
 }
 .guide summary:focus-visible {
   outline: 2px solid var(--sky-accent);
   outline-offset: 3px;
-  border-radius: 13px;
+  border-radius: 12px;
 }
 .guide ol {
   display: grid;
-  gap: 10px;
-  margin: 0 20px 18px 38px;
+  gap: 12px;
+  margin: 0 16px 16px 32px;
   padding: 0;
   font-size: 13px;
   line-height: 1.7;
@@ -205,8 +205,8 @@
   padding-left: 4px;
 }
 .license {
-  margin: 0 18px 14px;
-  font-size: 12px;
+  margin: 0 16px 16px;
+  font-size: 13px;
   line-height: 1.6;
 }
 .license a {
@@ -219,10 +219,10 @@
 }
 .note {
   margin: 0;
-  padding: 14px 18px;
+  padding: 16px 16px;
   border-top: 1px solid var(--sky-line);
   color: var(--sky-muted);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.75;
 }
 .missing {
@@ -230,7 +230,7 @@
   padding-top: 64px;
 }
 .missing h1 {
-  font-size: clamp(26px, 4vw, 38px);
+  font-size: clamp(28px, 4vw, 40px);
   letter-spacing: -0.04em;
 }
 
@@ -263,13 +263,13 @@
 .body :global(.bench-field [data-slot='select-trigger']),
 .body :global(.fashion-quick-form input),
 .body :global(.fashion-quick-form textarea) {
-  border-color: #49606e;
+  border-color: var(--sky-line, #49606e);
   color: var(--sky-text);
-  background: #0d151c;
+  background: var(--sky-bg, #0d151c);
 }
 .body input::placeholder,
 .body textarea::placeholder {
-  color: #8d9fab;
+  color: var(--sky-muted, #8d9fab);
 }
 .body :global(.bench-output),
 .body :global(.mr-workbench pre),
@@ -279,9 +279,9 @@
   background: #0d151c;
 }
 .body :global(.outline-tag) {
-  border-color: #49606e;
-  color: #c6dfe9;
-  background: #1d303b;
+  border-color: var(--sky-line, #49606e);
+  color: var(--sky-text, #c6dfe9);
+  background: var(--sky-panel, #1d303b);
 }
 .body :global(.black-button) {
   border-color: var(--sky-accent);
@@ -294,9 +294,9 @@
 .body :global(.secondary-button),
 .body :global(.output-actions button),
 .body :global(.output-actions a) {
-  border-color: #49606e;
+  border-color: var(--sky-line, #49606e);
   color: var(--sky-accent);
-  background: #20333f;
+  background: var(--sky-panel, #20333f);
 }
 .body :global(.text-link) {
   color: var(--sky-accent);
@@ -323,21 +323,21 @@
 .body :global(.fashion-ops-status > svg),
 .body :global(.fashion-quick-result > section > svg) {
   flex: none;
-  margin-top: 3px;
+  margin-top: 4px;
   color: var(--sky-accent);
 }
 .body :global(.fashion-quick-form label) {
-  gap: 7px;
+  gap: 8px;
 }
 .body :global(.fashion-quick-form input),
 .body :global(.fashion-quick-form textarea) {
   width: 100%;
   min-width: 0;
   min-height: 44px;
-  padding: 10px 12px;
-  border: 1px solid #49606e;
-  border-radius: 9px;
-  font-size: 14px;
+  padding: 12px 12px;
+  border: 1px solid var(--sky-line, #49606e);
+  border-radius: 8px;
+  font-size: 15px;
   line-height: 1.6;
 }
 .body :global(.fashion-quick-form textarea) {
@@ -345,14 +345,14 @@
   resize: vertical;
 }
 .body :global(.fashion-quick-result) {
-  padding: 18px;
+  padding: 16px;
   border: 1px solid var(--sky-line);
   border-radius: 12px;
 }
 .body :global(.fashion-quick-result p),
 .body :global(.fashion-ops-status p),
 .body :global(.fashion-mcp-advanced > p) {
-  margin: 5px 0;
+  margin: 4px 0;
   color: var(--sky-muted);
   font-size: 13px;
   line-height: 1.7;
@@ -363,7 +363,7 @@
   padding-top: 16px;
 }
 .body :global(.fashion-mcp-advanced summary) {
-  margin-bottom: 14px;
+  margin-bottom: 16px;
   color: var(--sky-accent);
   cursor: pointer;
 }
@@ -378,10 +378,10 @@
   .page,
   .missing {
     width: calc(100% - 28px);
-    padding-top: 14px;
+    padding-top: 16px;
   }
   .headerTop {
-    gap: 10px;
+    gap: 12px;
   }
   .back,
   .skyLink {
@@ -389,32 +389,32 @@
   }
   .heading {
     grid-template-columns: 56px minmax(0, 1fr);
-    gap: 13px;
-    margin-top: 18px;
+    gap: 12px;
+    margin-top: 16px;
   }
   .mark {
     width: 56px;
     height: 60px;
-    border-radius: 15px;
+    border-radius: 20px;
   }
   .heading h1 {
-    font-size: 24px;
+    font-size: 22px;
   }
   .status {
     font-size: 11px;
   }
   .header {
-    padding-bottom: 18px;
+    padding-bottom: 16px;
   }
   .body {
-    padding: 18px;
-    border-radius: 15px;
+    padding: 16px;
+    border-radius: 20px;
   }
   .action {
     max-width: 100%;
   }
   .guide summary {
-    padding: 14px 16px;
+    padding: 16px 16px;
   }
 }
 
@@ -454,8 +454,8 @@
 .body :global(.legal-runner) :is(h3, h4, strong),
 .body :global(.legal-runner-progress) li:global(.current) { color: var(--sky-text); }
 .body :global(.legal-runner) :is(textarea, input:not([type='checkbox']), select) {
-  min-width: 0; max-width: 100%; border-color: #49606e;
-  color: var(--sky-text); background: #101820; font-size: 16px;
+  min-width: 0; max-width: 100%; border-color: var(--sky-line, #49606e);
+  color: var(--sky-text); background: var(--sky-bg, #101820); font-size: 17px;
 }
 .body :global(.legal-runner) input[type='checkbox'] { accent-color: var(--sky-accent); }
 .body :global(.legal-agent-avatar),
@@ -463,7 +463,7 @@
 .body :global(.legal-runner-privacy),
 .body :global(.legal-runner-progress) li > span,
 .body :global(.legal-runner-triage) {
-  border-color: #49606e; color: #c3e1f0 !important; background: #20333f;
+  border-color: var(--sky-line, #49606e); color: var(--sky-text, #c3e1f0) !important; background: var(--sky-panel, #20333f);
 }
 .body :global(.legal-runner-progress) li:global(.current) > span {
   color: #11222b !important; background: var(--sky-accent);
@@ -475,4 +475,4 @@
 .body :global(.legal-runner-back),
 .body :global(.legal-runner) :is(a, summary) { color: var(--sky-accent); }
 .body :global(.legal-agent-thread) { height: 220px; }
-.body :global(.legal-agent-content) { padding: 14px !important; }
+.body :global(.legal-agent-content) { padding: 16px !important; }

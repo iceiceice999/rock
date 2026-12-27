@@ -16,9 +16,9 @@ void test('a colour variable the Noah shell never sets is not used with a white 
     for (const [, property, name] of css.matchAll(/(?<![-\w])((?:background|color|background-color)|--[\w-]+)\s*:\s*var\((--(?:os|sky|noah-theme)-[\w-]+)\s*,\s*(?:#fff|#ffffff|white)\)/giu))
       if (!shell.has(name) && !local.has(name)) found.push(`${file} ${property}: ${name}`);
   }
-  // 詳細の 3 コマの箱は、すぐ下で、暗い表示の地を自分で決めている。リンクのページの設定は、その変数を決めているプロフィールの中だけに出る。
-  // eve-sync・eve-tool は、端末の作業場（/noah/engineering?mode=device）だけに出る。まだ測っていないので、直さずに名指しで残す。
-  assert.deepEqual(found.sort(), ['eve-sync-workspace.module.css background: --os-shell-panel', 'eve-tool-workspace.module.css background: --os-surface', 'noah-detail-top.module.css background: --noah-theme-bg', 'noah-link-page-editor.module.css color: --noah-theme-bg']);
+  // eve-sync は、端末の作業場（/noah/engineering?mode=device）だけに出る。そこは字も地も --os-shell-* の明るい組なので、読める。
+  // 前にあった残り 3 つ（eve-tool・詳細の 3 コマの箱・リンクのページの設定）は、作業票 410 で表示モードの色にした。
+  assert.deepEqual(found.sort(), ['eve-sync-workspace.module.css background: --os-shell-panel']);
   assert.match(read('components/noah-profile.module.css'), /--noah-theme-bg: #130e10/u);
   assert.match(read('components/noah-detail-top.module.css'), /\[data-theme="dark"\]\) \.frame \{ background: #1b1b1b/u);
 });

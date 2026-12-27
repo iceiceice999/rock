@@ -1,6 +1,6 @@
 .panel { display: grid; gap: 16px; min-width: 0; line-height: 1.6; color: var(--noah-theme-text); overflow-wrap: anywhere; }
 .panel :is(h3, h4, p, ul) { margin-block: 0; }
-.card { box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; margin: 0; padding: 16px; border: 1px solid var(--noah-theme-line); border-radius: 16px; background: var(--noah-theme-panel); }
+.card { box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; margin: 0; padding: 16px; border: 1px solid var(--noah-theme-line); border-radius: 20px; background: var(--noah-theme-panel); }
 .card legend { padding-inline: 4px; font-weight: 700; }
 .panel label { display: grid; gap: 4px; min-width: 0; }
 .panel :is(button, select, input) { box-sizing: border-box; min-height: 48px; min-width: 0; max-width: 100%; padding: 8px 12px; color: inherit; font: inherit; border: 1px solid var(--noah-theme-line); border-radius: 12px; background: var(--noah-theme-panel); }

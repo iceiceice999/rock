@@ -1,29 +1,29 @@
 .shell { background: var(--sky-bg); color: var(--sky-text); }
-.page { width: min(850px, calc(100% - 40px)); margin: 0 auto; padding: 28px 0 64px; }
+.page { width: min(850px, calc(100% - 40px)); margin: 0 auto; padding: 24px 0 64px; }
 .page header { padding: 24px 0; }
-.page h1 { font-size: clamp(26px, 5vw, 38px); letter-spacing: -.03em; }
-.page h2 { font-size: 20px; margin: 0 0 16px; }
+.page h1 { font-size: clamp(28px, 5vw, 40px); letter-spacing: -.03em; }
+.page h2 { font-size: 22px; margin: 0 0 16px; }
 .page section { border-top: 1px solid var(--sky-line); padding: 24px 0; scroll-margin-top: 24px; }
 .page p, .page li, .page dd { line-height: 1.8; overflow-wrap: anywhere; }
 .page p, .page li { color: var(--sky-muted); }
 /* 段が続く節（外の提供者への説明）は、段の間をあける。 */
-.notice p + p { margin-top: 14px; }
-.page li + li { margin-top: 10px; }
+.notice p + p { margin-top: 16px; }
+.page li + li { margin-top: 12px; }
 .page a { color: var(--sky-text); text-underline-offset: 4px; }
 /* 文の外に 1 つで置いたリンク（「ホームへ戻る」・節の最後の案内）は、押す所を 44px 以上にする（task 129 の D7）。文の中のリンクは、文の行の高さのまま。 */
 .page > a, .page section > a { display: inline-flex; align-items: center; min-height: 44px; }
 .page a:focus-visible { outline: 2px solid var(--sky-accent); outline-offset: 4px; }
 .page dl { margin: 0; }
-.page dl > div { display: grid; grid-template-columns: minmax(120px, 1fr) 3fr; gap: 16px; padding: 10px 0; }
+.page dl > div { display: grid; grid-template-columns: minmax(120px, 1fr) 3fr; gap: 16px; padding: 12px 0; }
 .page dd { margin: 0; color: var(--sky-muted); }
 @media (max-width: 540px) { .page dl > div { grid-template-columns: 1fr; gap: 4px; } }
 /* はじめての流れ: 番号つきの 4 つの段。太い字の題を上に、説明を下に置く。 */
-.steps { display: grid; gap: 14px; padding-left: 26px; margin: 0 0 16px; list-style: decimal; }
+.steps { display: grid; gap: 16px; padding-left: 24px; margin: 0 0 16px; list-style: decimal; }
 .steps li::marker { color: var(--sky-text); font-weight: 700; }
 .steps li + li { margin-top: 0; }
-.steps strong { display: block; color: var(--sky-text); font-size: 16px; }
+.steps strong { display: block; color: var(--sky-text); font-size: 17px; }
 /* 以前からあるツールの説明は、畳んで残す。開け閉めの見出しは 44px 以上。 */
-.legacy { margin-top: 18px; border: 1px solid var(--sky-line); border-radius: 12px; padding: 0 14px; }
+.legacy { margin-top: 16px; border: 1px solid var(--sky-line); border-radius: 12px; padding: 0 16px; }
 .legacy summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; color: var(--sky-text); font-weight: 600; }
-.legacy[open] { padding-bottom: 14px; }
+.legacy[open] { padding-bottom: 16px; }
 .legacy summary:focus-visible { outline: 2px solid var(--sky-accent); outline-offset: 2px; }

@@ -86,11 +86,15 @@ void test('shared frame overrides legacy blue workspace surfaces without replaci
   assert.match(frame, /\.rock-workspace\.rock-workspace \.rock-bottom-note\s*\{[^}]*background:\s*var\(--os-shell-panel\)/);
 });
 
-void test('Noah dark text and links remain readable on the page, panels and raised controls', () => {
-  const source = read('components/noah-service-shell.module.css');
-  for (const background of ['#080808', token(source, 'noah-theme-panel'), token(source, 'noah-theme-raised')]) {
-    for (const role of ['text', 'muted', 'link', 'danger', 'success', 'info', 'warning']) {
-      assert.ok(contrast(token(source, `noah-theme-${role}`), background) >= 4.5, `${role} on ${background}`);
+void test('Noah text and links remain readable on the page, panels and raised controls in both themes', () => {
+  const source = `\n${read('components/noah-service-shell.module.css')}`;
+  const rule = selector => source.split(selector + ' {')[1]?.split('}')[0] ?? '';
+  // 明るい表示は .shell、暗い表示は [data-theme="dark"]。片方だけに色が無いと、白い地に白い字になる（2026-12-27）。
+  for (const [theme, css, page] of [['light', rule('\n.shell'), '#ffffff'], ['dark', rule('\n.shell[data-theme="dark"]'), '#080808']]) {
+    for (const background of [page, token(css, 'noah-theme-panel'), token(css, 'noah-theme-raised')]) {
+      for (const role of ['text', 'muted', 'link', 'danger', 'success', 'info', 'warning']) {
+        assert.ok(contrast(token(css, `noah-theme-${role}`), background) >= 4.5, `${theme}: ${role} on ${background}`);
+      }
     }
   }
 });

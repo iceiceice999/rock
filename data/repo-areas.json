@@ -470,6 +470,8 @@
         "lib/noah-*",
         "components/noah-*",
         "components/use-noah-*",
+        "DESIGN.md",
+        ".impeccable/config.json",
         "app/noah/**",
         "app/(noah-embed)/**",
         "app/api/noah/**",
@@ -791,10 +793,11 @@
           "words": [
             "i18n", "locale", "navigation", "back", "shell", "global", "page", "surface", "loading", "haptics", "swipe", "tap", "route",
             "layout", "error", "unified", "embed", "web", "app", "account", "preferences", "push", "session", "guided", "step", "steps",
-            "interaction", "thinking", "visible", "add", "product", "service", "hash", "public", "manifest"
+            "interaction", "thinking", "visible", "add", "product", "service", "hash", "public", "manifest",
+            "design", "scale", "contrast"
           ],
-          "design": ["docs/noah/spec-128-back-and-feel.md"],
-          "also": ["翻訳", "文言", "多言語"]
+          "design": ["DESIGN.md", "docs/noah/design-tools-20261227.md", "docs/noah/spec-128-back-and-feel.md"],
+          "also": ["翻訳", "文言", "多言語", "余白", "字の大きさ", "角", "色", "デザインの決まり", "読めない字"]
         }
       ],
       "also": ["エージェント", "ストア", "Runner"]

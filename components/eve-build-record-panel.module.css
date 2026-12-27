@@ -1,8 +1,8 @@
 /* Eve の精度の表の下の「Eve の穴を記録する」（作業票 295）。押す所は 44px 以上。狭い幅では縦に並べる。 */
-.form { display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; margin-top:12px; max-width:100%; }
+.form { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; margin-top:12px; max-width:100%; }
 .form label { display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--noah-theme-muted, #6b6b75); min-width:0; }
 .form label.wide { flex:1 1 260px; }
-.form select, .form input, .form button { min-height:44px; max-width:100%; box-sizing:border-box; padding:6px 12px; color:inherit; background:var(--noah-theme-panel, #fff); border:1px solid var(--noah-theme-line, #dedee5); border-radius:9px; font:inherit; font-size:14px; }
+.form select, .form input, .form button { min-height:44px; max-width:100%; box-sizing:border-box; padding:8px 12px; color:inherit; background:var(--noah-theme-panel, #fff); border:1px solid var(--noah-theme-line, #dedee5); border-radius:8px; font:inherit; font-size:15px; }
 .form button { cursor:pointer; font-weight:600; }
 .form button:disabled { cursor:default; opacity:.6; }
 .status { display:block; margin:8px 0 0; font-size:13px; line-height:1.6; }
