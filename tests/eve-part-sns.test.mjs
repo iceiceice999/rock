@@ -98,3 +98,24 @@ void test('SNS の全掲載先で見本以外の文も通す。予約は本人�
     await assert.rejects(() => evePrepareSnsPost({ ...sample(), 公開用コンテンツ: text }));
   }
 });
+
+void test('許可された欄でも埋め込みの秘密・連絡先・置き換えた画像を拒む', async () => {
+  for (const connection of [{ accessToken: 'synthetic' }, { email: 'person@example.test' }, { password: 'synthetic' }]) {
+    await assert.rejects(() => evePrepareSnsPost({ ...sample(), connection }), /秘密|個人情報/u);
+  }
+  for (const extra of ['https%3A%2F%2Fexample.test', 'test%2540example.test', 'a&#64;b.test', '口座 1234567', 'api_key=synthetic']) {
+    await assert.rejects(() => evePrepareSnsPost({ ...sample(), 公開用コンテンツ: EVE_SNS_SAMPLE_TEXT + extra }));
+  }
+  for (const suffix of ['?t%6fken=synthetic', '?next=a%2540example.test', '?email=synthetic']) {
+    await assert.rejects(() => evePrepareSnsPost({ ...sample(), 提携承認または申請結果: { affiliateUrl: 'https://example.test/' + suffix } }));
+  }
+  const { default: png } = await import('../data/eve-verifications/415-cover.json', { with: { type: 'json' } });
+  for (const account of ['instagram', 'pinterest']) {
+    const post = await evePrepareSnsPost({ ...sample(), account, '図・画像素材': png });
+    assert.deepEqual(post.image, { path: 'cover.png', sha256: png.sha256 });
+    assert.doesNotMatch(JSON.stringify(post), /base64|https/u);
+    for (const bad of [{ mime: 'text/html' }, { width: 1 }, { sha256: '0'.repeat(64) }, { base64: 'AAAA' }]) {
+      await assert.rejects(() => evePrepareSnsPost({ ...sample(), account, '図・画像素材': { ...png, ...bad } }));
+    }
+  }
+});

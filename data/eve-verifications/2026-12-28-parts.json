@@ -53,6 +53,68 @@
           }
         }
       ]
+    },
+    {
+      "at": "2026-12-27T16:29:25.012Z",
+      "model": null,
+      "parts": [
+        {
+          "capability": "publish.sns",
+          "ref": "eve-part:sns-package",
+          "version": "5547ef18bb196d1aa6a6c132c3d128492d7c5728855019df72dfba322c1e8915",
+          "files": [
+            "lib/eve-part-sns.ts",
+            "lib/eve-part-adcheck.ts",
+            "lib/eve-part-host.ts",
+            "lib/eve-part-shared.ts",
+            "lib/eve-part-writer.ts",
+            "lib/eve-part-llm.ts",
+            "lib/noah-sns-core.ts",
+            "lib/noah-sns-post-draft.ts",
+            "lib/noah-sns-posts.ts",
+            "lib/noah-sns-text-weight.ts",
+            "lib/noah-connect-requirements.ts",
+            "lib/eve-part-public-image.ts",
+            "lib/noah-sns-x-policy.ts",
+            "lib/noah-agent-upload.ts",
+            "lib/noah-cover.ts",
+            "lib/noah-author-guide.ts",
+            "lib/noah-runtime-contract.mjs",
+            "lib/noah-terminal-contract.mjs"
+          ],
+          "model": null,
+          "ms": 31,
+          "verification": {
+            "capability": "publish.sns",
+            "ref": "eve-part:sns-package",
+            "version": "5547ef18bb196d1aa6a6c132c3d128492d7c5728855019df72dfba322c1e8915",
+            "ok": true,
+            "reason": "形が合っています。",
+            "inputHash": "05028a99fef3cccd0e40cce48d38a5be9900bfecc8b231e369f746c23b246aaa",
+            "outputHash": "14b60653418d0ee0991894c2b00fa0fc720a13c823e5f719b6537e58969b6947",
+            "at": "2026-12-27T16:29:25.019Z"
+          },
+          "sample": {
+            "status": "prepared",
+            "text": "PR｜広告を含みます。\n作業を始める前に道具の使い方を公式サイトで確かめてください。\n（公開前にリンクを入れてください）",
+            "bodyTemplate": "PR｜広告を含みます。\n作業を始める前に道具の使い方を公式サイトで確かめてください。\n{{AFFILIATE_URL}}",
+            "ownerRequired": true,
+            "provider": "instagram",
+            "publish": "owner-required",
+            "image": {
+              "path": "cover.png",
+              "sha256": "d7de7fdca8a7eb74ea2590fcac5f862d96a2905a5ab91638f57227bf9f009cda"
+            },
+            "affiliateHost": "px.a8.net",
+            "officialRules": "unconfirmed",
+            "connection": "missing",
+            "instructions": [
+              "投稿先で広告表示と本文を読み、承認された紹介リンクを入れてください。",
+              "公式の投稿口を確認できない場合は、自分で投稿してください。投稿後に URL を返してください。"
+            ]
+          }
+        }
+      ]
     }
   ]
 }

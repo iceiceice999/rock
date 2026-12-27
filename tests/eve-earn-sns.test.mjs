@@ -2,9 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { eveAdvanceRun, eveNewRun } from '../lib/eve-combination-run.ts';
-import { eveEarnCombination, eveEarnMaterial } from '../lib/eve-earn-engine.ts';
+import { createEveEarnEngine, eveEarnCombination, eveEarnMaterial } from '../lib/eve-earn-engine.ts';
 import { createEveEarnParts } from '../lib/eve-earn-parts.ts';
-import { EVE_VERIFIED } from '../lib/eve-combination-catalog.ts';
+import { EVE_DEMAND_FILE, EVE_VERIFIED } from '../lib/eve-combination-catalog.ts';
 import { noahPlanBlueprints } from '../lib/noah-business.ts';
 
 const NOW = Date.parse('2026-12-27T03:00:00Z');
@@ -95,6 +95,58 @@ void test('415.4-1 生成部品の brief を偽の EveLlm に渡す', async () =
   assert.ok(modelCalls.every(({ messages }) => messages.some((message) => message.content.includes('合成試験の短い案内'))));
 });
 
+void test('金融25件は開始禁止を保ち、SNSへ金融表現の承認を渡さない', async () => {
+  const plans = noahPlanBlueprints(EVE_VERIFIED).filter((p) =>
+    !p.gaps.length && p.model === 'affiliate' && p.finance && p.steps.some((s) => s.capability === 'publish.sns'));
+  assert.equal(plans.length, 25);
+  for (const p of plans) {
+    const c = await eveEarnCombination(p, { versionOf: async () => SNS_VERSION });
+    const publish = c.steps.find((s) => s.capability === 'publish.sns');
+    assert.ok(publish, p.id);
+    assert.ok(publish.after.includes('finance-review'), p.id + ' の金融表現の承認を待つ');
+    assert.ok(publish.flow.inputs.includes('広告表示・表現の確認結果'));
+    assert.ok(!publish.flow.inputs.includes('金融表現の承認'));
+    assert.deepEqual(publish.flow.dataFrom.map(({ from }) => from),
+      ['disclose', 'apply', 'copy', ...(p.steps.some((s) => s.id === 'image') ? ['image'] : [])], p.id);
+    assert.ok(publish.flow.dataFrom.every(({ from }) => from !== 'finance-review'), p.id);
+  }
+});
+
+void test('非A8の15件は台帳入力を保持し、案件が無い間は印も部品呼び出しも行わず準備中で待つ', async () => {
+  const plan = noahPlanBlueprints(EVE_VERIFIED).find((p) => p.id === 'affiliate:books:instagram');
+  assert.ok(plan && !plan.accounts.includes('asp-a8'));
+  const calls = [], marks = [], saves = [];
+  const parts = { versionOf: async () => SNS_VERSION, call: async () => { calls.push(true); return { output: {} }; } };
+  const c = await eveEarnCombination(plan, parts);
+  const offers = c.steps.find((s) => s.id === 'offers');
+  assert.ok(offers.flow.inputs.includes('需要の台帳'));
+  assert.equal(offers.agent.args.asp, 'Amazonアソシエイト');
+  const run = eveNewRun(c, 'non-a8-offers', { テーマ: plan.label, 需要の台帳: EVE_DEMAND_FILE }, NOW);
+  const at = new Date(NOW).toISOString();
+  for (const step of c.steps) if (step.id !== 'offers') run.steps[step.id] = { id: step.id, state: 'done', reason: 'fixture', at, costYen: 0, ms: 0 };
+  const row = { id: run.runId, ownerId: 'owner', agentId: 'agent', blueprintId: c.blueprint, combinationVersion: c.version,
+    state: 'running', nextAt: NOW, leaseUntil: null, revision: 1, payloadCipher: JSON.stringify({ combination: c, run }),
+    createdAt: NOW, updatedAt: NOW, inFlight: null };
+  const cipher = { seal: async (_owner, _aad, value) => JSON.stringify(value), open: async (_owner, _aad, value) => JSON.parse(value) };
+  const store = {
+    pendingNotice: async () => null,
+    noticed: async () => {},
+    list: async () => [row],
+    claim: async (current, _at, leaseUntil) => ({ ...current, leaseUntil }),
+    mark: async (_current, stepId) => { marks.push(stepId); return true; },
+    save: async (_current, change) => { saves.push(change); return true; },
+  };
+  const engine = createEveEarnEngine({ store, cipher, parts, now: () => NOW, open: async () => true, live: async () => true });
+  assert.equal(await engine.advance({ ownerId: row.ownerId, agentId: row.agentId }, NOW + 60_000, async () => {}), true);
+  assert.deepEqual(calls, []);
+  assert.deepEqual(marks, []);
+  assert.equal(saves.length, 1);
+  assert.equal(saves[0].state, 'preparing');
+  assert.equal(saves[0].event, 'preparing');
+  assert.equal(saves[0].stepId, 'offers');
+  assert.equal(saves[0].reason, 'offer-ledger-unavailable');
+});
+
 void test('紹介の SNS 125 件で、元の申込・審査・広告の門を残し、掲載先と ASP を取り違えない', async () => {
   const { eveCombinationProblems, defineCombination } = await import('../lib/eve-combination.ts');
   const { EVE_DEMAND_LEDGER } = await import('../lib/eve-combination-catalog.ts');
@@ -123,4 +175,18 @@ void test('紹介の SNS 125 件で、元の申込・審査・広告の門を残
     assert.ok(c.steps.every((s) => !s.costYen));
   }
   assert.deepEqual(channels, new Set(['instagram', 'x', 'threads', 'pinterest', 'line-official']));
+});
+
+void test('画像媒体だけが SNS の公開工程へ画像素材を渡し、文字媒体には渡さない', async () => {
+  const plans = noahPlanBlueprints(EVE_VERIFIED).filter((p) =>
+    !p.gaps.length && p.model === 'affiliate' && p.steps.some((s) => s.capability === 'publish.sns'));
+  for (const p of plans) {
+    const c = await eveEarnCombination(p, { versionOf: async () => SNS_VERSION });
+    const publish = c.steps.find((s) => s.capability === 'publish.sns');
+    const image = p.steps.some((s) => s.id === 'image');
+    assert.equal(publish.after.includes('image'), image, p.id);
+    assert.equal(publish.flow.inputs.includes('図・画像素材'), image, p.id);
+    assert.equal(publish.flow.dataFrom.some(({ from, material }) => from === 'image' && material === '図・画像素材'), image, p.id);
+    assert.equal(publish.flow.dataFrom.some(({ from }) => from === 'finance-review'), false, p.id);
+  }
 });

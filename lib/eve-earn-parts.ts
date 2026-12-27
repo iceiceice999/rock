@@ -358,7 +358,7 @@ export const EVE_EARN_VERIFIED_PARTS: readonly EveEarnVerificationRecord[] = [
   { ref: 'eve-part:lp-builder', version: '457fe7efa9361b02de8f987efa88b08308ef4c6b319ecd9831ef5353411cc35f' },
   { ref: 'eve-part:static-bundle', version: 'c6b4ddf2119a5f54f02682720b44a8a5862b6aa468819c3896a44020cabe5a4d' },
   { ref: 'eve-part:blog-package', version: 'c4d2354e831afcd2853acac5b9af9d0b4264dc3c02875de0c1a6947e3024dbad' },
-  { ref: 'eve-part:sns-package', version: '02583618237522b4a4554363f79fea0086ed96c93bb7099bf84b9e7662146f13' },
+  { ref: 'eve-part:sns-package', version: '5547ef18bb196d1aa6a6c132c3d128492d7c5728855019df72dfba322c1e8915' },
 ] as const;
 
 export type EveEarnVersionOptions = {

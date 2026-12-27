@@ -1,6 +1,8 @@
 // 125 件の追加設計図と、非金融 Instagram 代表の一周を実 SQLite で確認する。
 // 外部 SNS・予約・実通信は呼ばず、本人の URL/CSV は合成値だけを使う。
 import test from 'node:test';
+import cover from '../data/eve-verifications/415-cover.json' with { type: 'json' };
+import { eveEarnFiles } from '../lib/eve-earn-files.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { standingFixture, OWNER, AGENT, MIN } from './fixtures/noah/standing.mjs';
@@ -32,7 +34,7 @@ const A8 = eveCombinationFile('affiliate:ai-agent-cloud:blog:a8');
 const output = {
   'eve-part:terms-reader': { requirements: [{}, {}, {}] },
   'eve-part:keyword-research': { topic: THEME, keywords: ['料金', '使い方', 'サーバー', '始め方', 'セキュリティ'] },
-  'eve-part:eyecatch-image': { mime: 'image/png', bytes: 10, sha256: 'ab'.repeat(32), width: 1200, height: 630, alt: '題', base64: 'iVBORw0KGgo=' },
+  'eve-part:eyecatch-image': cover,
 };
 const real = {
   'eve-part:offer-compare': (input) => eveCompareOffers(input, { now: () => NOW }),
@@ -149,6 +151,22 @@ void test('415.4-1 非金融 Instagram 設計図を開始から登録・広告�
         assert.equal(current.run.steps.disclose.state, 'done');
         assert.equal(current.run.steps['lp-host'].state, 'done');
         assert.equal(pending.prepared.status, 'prepared');
+        const history = { ...current, row: await h.row() };
+        const files = await eveEarnFiles(history, pending.id);
+        assert.deepEqual(files, [{ path: 'cover.png', mime: 'image/png', base64: cover.base64 }]);
+        assert.deepEqual(h.snsOutputs[0].image, { path: 'cover.png', sha256: cover.sha256 });
+        for (const alter of [
+          (x) => { x.run.steps.image.output.base64 = 'AAAA'; },
+          (x) => { x.run.steps.image.outputSha256 = '0'.repeat(64); },
+          (x) => { x.run.steps.image.part.version = '0'.repeat(64); },
+          (x) => { x.run.steps.disclose.state = 'failed'; },
+          (x) => { x.row.blueprintId = 'affiliate:other'; },
+          (x) => { x.run.steps[pending.id].state = 'done'; },
+        ]) {
+          const modified = structuredClone(history);
+          alter(modified);
+          assert.deepEqual(await eveEarnFiles(modified, pending.id), []);
+        }
         assert.equal(pending.prepared.text, h.outputs.get(SCRIPT_REF) + '\n（公開前にリンクを入れてください）');
         assert.doesNotMatch(JSON.stringify(pending.prepared), /expectedYen|expectedPriceYen|px\.a8\.net|instagram-post|SAMPLE/u);
       }
@@ -191,4 +209,67 @@ void test('415.4-1 非金融 Instagram 設計図を開始から登録・広告�
   assert.equal(h.modelCalls.length, 4, 'copy は本物の writer を偽 EveLlm で 4 部分呼ぶ');
   assert.equal(h.calls.filter((ref) => ref === SNS_REF).length, 1);
   assert.doesNotMatch(JSON.stringify(final.run.steps['publish:instagram'].prepared), /px\.a8\.net|SAMPLE/u);
+});
+
+void test('全掲載先で原稿を用意し、画像の有無を設計図と照合する。金融は開始しない', async (t) => {
+  const plans = noahPlanBlueprints(VERIFIED).filter((p) => !p.gaps.length && p.steps.some((s) => s.capability === 'publish.sns'));
+  const finance = plans.filter((p) => p.finance);
+  assert.equal(finance.length, 25);
+  for (const plan of finance) {
+    const combination = await eveEarnCombination(plan, { versionOf });
+    const engine = createEveEarnEngine({ open: () => assert.fail('金融は開始しない') });
+    assert.equal(await engine.start(IDENTITY, combination, ARGUMENTS), false);
+  }
+  const selected = plans.filter((p) => p.id.startsWith('affiliate:ai-tools:'));
+  assert.equal(selected.length, 5);
+  for (const plan of selected) {
+    const h = await setup(t);
+    const c = await eveEarnCombination(plan, h.deps.parts);
+    const publish = c.steps.find((s) => s.capability === 'publish.sns');
+    assert.equal(await h.engine.start(IDENTITY, c, ARGUMENTS), true);
+    for (let i = 0; i < 45; i++) {
+      const current = await h.data();
+      const pending = Object.values(current.run.steps).find((s) => s.state === 'owner');
+      if (pending?.id === publish.id) break;
+      if (!pending) assert.equal(await h.tick(), true, plan.id + ' ' + h.calls.at(-1));
+      else {
+        const answer = pending.id === 'apply' ? AFFILIATE : pending.id === 'lp-host' ? { url: 'https://example.test/page' } : { note: '済んだ' };
+        assert.equal(await h.engine.submit(IDENTITY, current.run.runId, pending.id, answer), true);
+      }
+      h.f.advance(MIN);
+    }
+    const current = await h.data();
+    assert.equal(current.run.steps[publish.id]?.state, 'owner', plan.id);
+    assert.equal(h.calls.filter((ref) => ref === SNS_REF).length, 1);
+    assert.equal(h.calls.filter((ref) => ref === 'eve-part:offer-compare').length, 1);
+    const files = await eveEarnFiles({ ...current, row: await h.row() }, publish.id);
+    assert.equal(files.length, plan.steps.some((s) => s.id === 'image') ? 1 : 0);
+    assert.equal(current.run.costYen, 0);
+  }
+});
+
+void test('案件がない二つの ASP は、別の案件で置き換えず呼出前の準備中で待つ', async (t) => {
+  const plans = noahPlanBlueprints(VERIFIED).filter((p) => !p.gaps.length && p.steps.some((s) => s.capability === 'publish.sns')
+    && !p.accounts.includes('asp-a8'));
+  assert.equal(plans.length, 15);
+  for (const asp of ['amazon-associates', 'asp-valuecommerce']) {
+    const plan = plans.find((p) => p.accounts.includes(asp));
+    const h = await setup(t);
+    const c = await eveEarnCombination(plan, h.deps.parts);
+    assert.equal(await h.engine.start(IDENTITY, c, ARGUMENTS), true);
+    for (let n = 0; n < 24; n++) {
+      const current = await h.data();
+      if ((await h.row()).state === 'preparing') break;
+      const pending = Object.values(current.run.steps).find((s) => s.state === 'owner');
+      if (pending) {
+        assert.match(pending.id, /^(?:signup|media):/u);
+        assert.equal(await h.engine.submit(IDENTITY, current.run.runId, pending.id, { note: '済んだ' }), true);
+      } else assert.equal(await h.tick(), true);
+      h.f.advance(MIN);
+    }
+    assert.equal((await h.row()).state, 'preparing', plan.id);
+    assert.equal((await h.row()).inFlight, null);
+    assert.equal(h.calls.includes('eve-part:offer-compare'), false);
+    assert.equal(h.calls.includes(SNS_REF), false);
+  }
 });

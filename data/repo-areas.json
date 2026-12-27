@@ -472,6 +472,7 @@
         "lib/eve-part-*.ts",
         "lib/eve-verify.ts",
         "data/eve-verifications/*-parts.json",
+        "data/eve-verifications/415-cover.json",
         "scripts/eve-*.mjs",
         "components/noah-*",
         "components/use-noah-*",

@@ -1,5 +1,6 @@
 /** 作業票 415。外に出す前の一式。予約と送信は既存の本人確認・SNS の門だけを通す。 */
 import { eveCheckAd } from './eve-part-adcheck.ts';
+import { evePublicImage } from './eve-part-public-image.ts';
 import { eveAffiliateUrl, eveRequireAdCheck } from './eve-part-host.ts';
 import { EVE_AFFILIATE_PLACEHOLDER as link } from './eve-part-shared.ts';
 import { NOAH_SNS_PROVIDERS, type NoahSnsProvider } from './noah-sns-core.ts';
@@ -14,10 +15,19 @@ function object(v: unknown): Input {
 }
 
 function prepare(input: Input) {
-  const extra = Object.keys(input).filter((k) => !['account', '公開用コンテンツ', '広告表示・表現の確認結果', '提携承認または申請結果',
+  const extra = Object.keys(input).filter((k) => !['account', '図・画像素材', '公開用コンテンツ', '広告表示・表現の確認結果', '提携承認または申請結果',
     'provider', 'ownerConfirmed', 'accountId', 'officialRules', 'connection', 'localTime', 'timeZone', 'now', 'imageRefs'].includes(k));
   if (extra.length) throw Error('秘密・個人情報・推定値などの追加の入力は使いません。');
   const check = object(input['広告表示・表現の確認結果']);
+  for (const [key, allowed] of [
+    ['connection', ['provider', 'accountId', 'status', 'sending', 'scopes']],
+    ['officialRules', ['checkedOn', 'scope', 'maxChars', 'maxImages', 'weight']],
+    ['提携承認または申請結果', ['status', 'affiliateUrl']],
+    ['広告表示・表現の確認結果', ['ok', 'problems', 'documents']],
+    ['図・画像素材', ['width', 'height', 'mime', 'bytes', 'sha256', 'base64', 'alt']],
+  ] as [string, string[]][]) {
+    if (Object.keys(object(input[key])).some((name) => !allowed.includes(name))) throw Error('秘密や個人情報を受け取る欄はありません。');
+  }
   eveRequireAdCheck(check);
   if (!Array.isArray(check.problems) || check.problems.length) throw Error('広告表示の点検結果を確認できません。');
   const provider = input.account === 'line-official' ? 'line' : input.account;
@@ -28,6 +38,9 @@ function prepare(input: Input) {
   if (typeof raw !== 'string' || !raw.trim() || raw.length > 20_000) throw Error('公開する文を確かめてください。');
   const text = raw.normalize('NFC').trim();
   const normalized = text.normalize('NFKC');
+  if (/%[a-f0-9]{2}|&#|&(?:commat|colon|lt|gt);|password|passwd|api[_-]?key|token|secret|パスワード|暗証番号|口座|秘密鍵/iu.test(normalized)) {
+    throw Error('秘密や個人情報を含む文は使えません。');
+  }
   if (/[<>]/u.test(normalized)) throw Error('HTML は使えません。');
   if (/(?:https?|mailto|tel|data|javascript):|www\./iu.test(normalized)) throw Error('実 URL を直接書けません。');
   if (/[@]|(?:\d[ ().-]*){7,}|(?:氏名|住所|電話|メール|名前)\s*[:：]/iu.test(normalized)) throw Error('個人情報は書けません。');
@@ -39,6 +52,11 @@ function prepare(input: Input) {
   if (problem) throw Error(problem);
   const approval = object(input['提携承認または申請結果']);
   const url = eveAffiliateUrl(approval);
+  let decoded = url.href;
+  for (let i = 0; i < 8 && /%[a-f0-9]{2}/iu.test(decoded); i++) decoded = decodeURIComponent(decoded);
+  if (/%[a-f0-9]{2}|@|(?:token|password|secret|api[_-]?key|email|tel|phone|address|口座|暗証番号)\s*=/iu.test(decoded.normalize('NFKC'))) {
+    throw Error('紹介リンクに秘密や個人情報を含めないでください。');
+  }
   if (url.username || url.password || approval.status !== undefined && approval.status !== 'approved') {
     throw Error('承認を受けた紹介リンクが要ります。');
   }
@@ -49,8 +67,10 @@ function prepare(input: Input) {
 export async function evePrepareSnsPost(input: Input) {
   const { provider, bodyTemplate, url } = prepare(input);
   const text = bodyTemplate.replace(link, '（公開前にリンクを入れてください）');
+  const image = input['図・画像素材'] === undefined ? null : await evePublicImage(input['図・画像素材']);
   return {
     status: 'prepared', text, bodyTemplate, ownerRequired: true, provider, publish: 'owner-required',
+    ...(image ? { image: { path: image.path, sha256: image.sha256 } } : {}),
     affiliateHost: url.host, officialRules: 'unconfirmed', connection: 'missing',
     instructions: [
       '投稿先で広告表示と本文を読み、承認された紹介リンクを入れてください。',

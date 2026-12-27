@@ -7,6 +7,7 @@ import { eveEarnActive as usable, eveEarnChoices, eveEarnOwned, eveEarnRegistrat
 import { eveEarnTrial } from './eve-earn-trial.ts';
 import { EveEarnPartPreparingError } from './eve-earn-parts.ts';
 import { eveParseCsv, eveReadResults } from './eve-part-results.ts';
+import { eveOfferFromDemand } from './eve-part-offers.ts';
 import { EVE_VERIFY_TASKS } from './eve-verify.ts';
 import { NOAH_ACCOUNTS, NOAH_BUILTIN_CAPABILITIES, noahBusinessAllowance, type NoahBlueprintPlan } from './noah-business.ts';
 import { NOAH_STANDING_LIMITS as L } from './noah-standing-contract.ts';
@@ -132,6 +133,15 @@ function partArgs(step: EveStep, steps: readonly EveStep[]) {
   return args;
 }
 
+/** 現行の需要台帳に、この設計図の ASP の案件があるかだけを先に確かめる。 */
+function offerLedgerReady(step: EveStep, steps: readonly EveStep[]) {
+  if (step.capability !== 'research.offer') return true;
+  const asp = step.agent?.args?.asp ?? NOAH_ACCOUNTS.find((account) =>
+    account.kind === 'asp' && steps.some((candidate) => candidate.account === account.id))?.label;
+  if (!asp) return true;
+  return EVE_DEMAND_FILE.some((demand) => eveOfferFromDemand(demand)?.place === asp);
+}
+
 /** 登録や外へ出す工程を自動に替えない。確認済みの部品と、同じ見本の検査を一緒に当てる。 */
 export async function eveEarnCombination(plan: NoahBlueprintPlan, parts: EarnParts): Promise<EveCombination> {
   const { combination } = eveCombinationFromBlueprint(plan, { budget: free });
@@ -144,6 +154,7 @@ export async function eveEarnCombination(plan: NoahBlueprintPlan, parts: EarnPar
   const fromSample = (id: string) => template.steps.find((s) => s.id === id)!;
   // SNS の紹介も同じ無料部品を使う。案件は設計図が選んだ ASP の物だけ。
   const sns = plan.model === 'affiliate' && combination.steps.some((s) => s.capability === 'publish.sns');
+  const hasImage = sns && original.has('image');
   const prepared = combination.steps.map((step): EveStep => {
     if (!sns) return step;
     if (step.id === 'offers') return { ...fromSample('offers'), after: step.after };
@@ -155,8 +166,21 @@ export async function eveEarnCombination(plan: NoahBlueprintPlan, parts: EarnPar
       inputs: ['公開用コンテンツ', '紹介 LP'], outputs: ['広告表示・表現の確認結果'], gate: true,
       dataFrom: [{ from: 'copy', material: '公開用コンテンツ' }, { from: 'lp', material: '紹介 LP' }],
     } };
-    if (step.capability === 'publish.sns') return { ...step, after: [...new Set([...step.after ?? [], 'copy', 'disclose', 'lp-host'])],
-      flow: { ...step.flow!, dataFrom: [...step.flow?.dataFrom ?? [], { from: 'copy', material: '公開用コンテンツ' }] } };
+    if (step.capability === 'publish.sns') {
+      const dataFrom = [
+        { from: 'disclose', material: '広告表示・表現の確認結果' },
+        { from: 'apply', material: '提携承認または申請結果' },
+        { from: 'copy', material: '公開用コンテンツ' },
+        ...(hasImage ? [{ from: 'image', material: '図・画像素材' }] : []),
+      ];
+      const inputs = [...new Set([
+        ...(step.flow?.inputs?.filter((input) => input !== '金融表現の承認') ?? []),
+        '広告表示・表現の確認結果',
+        ...(hasImage ? ['図・画像素材'] : []),
+      ])];
+      return { ...step, after: [...new Set([...step.after ?? [], 'copy', 'disclose', 'lp-host', ...(hasImage ? ['image'] : [])])],
+        flow: { ...step.flow!, inputs, dataFrom } };
+    }
     return step;
   });
   const source = wired ? [
@@ -316,11 +340,18 @@ export function createEveEarnEngine(deps: EarnDeps) {
     const ready = eveReadySteps(c, run);
     let next: EveStep | undefined;
     let registeredStep: string | undefined;
+    let preparingStep: EveStep | undefined;
     for (let step of ready) {
       if (deps.accounts) {
         const registration = eveEarnRegistration(step, row, history, owned);
         if (registration === 'defer') continue;
         if (registration === 'reuse') registeredStep = step.id;
+      }
+      // 案件の一覧がまだ台帳に無い ASP は、検索結果を作らず、部品も呼ばずに待つ。
+      // beforeCall より前に判定するので、呼び出しの印（inFlight）も残さない。
+      if (step.capability === 'research.offer' && !offerLedgerReady(step, c.steps)) {
+        preparingStep ??= step;
+        continue;
       }
       if (!step.agent && step.kind === 'auto' && step.accept && step.capability) {
         // まだ一度も版を選べなかった工程に限り、見本の合格後に初めて版を固定する。
@@ -338,6 +369,7 @@ export function createEveEarnEngine(deps: EarnDeps) {
       if (await parts.versionOf(step.agent.ref).catch(() => null) === step.agent.version) { next = step; break; }
     }
     if (!next) {
+      if (preparingStep) return save('preparing', 'preparing', preparingStep.id, 'offer-ledger-unavailable');
       if (ready.length) return save('preparing', 'preparing', ready[0].id, 'unverified-or-unavailable');
       if (Object.values(run.steps).some((s) => s.state === 'owner')) return save('owner', 'advanced', null, 'awaiting-owner');
       return save('finished', 'finished', null, 'complete');
