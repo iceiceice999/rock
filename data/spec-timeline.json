@@ -121,6 +121,20 @@
       "date": "2026-12-28",
       "time": "01:32",
       "area": "ops",
+      "title": "本番で本人が使えた時を「終わり」とする",
+      "detail": "main に入っただけでは終わりにしない。残り全部の順番を 1 枚にまとめた。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-28 本人指示（01:32）。まだ終わっていない物を全部仕上げる"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/417-finish-everything-left.md",
+      "id": "2026-12-28-ops-17d463"
+    },
+    {
+      "date": "2026-12-28",
+      "time": "01:32",
+      "area": "ops",
       "title": "できている機能を、運営の本人だけに開ける",
       "detail": "閉じている設定を、本人の名義だけに開ける。お金・書類・給付・こどもの物は開けない。",
       "source": {
