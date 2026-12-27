@@ -189,7 +189,14 @@ Sites の道具が、設定の変更・鍵の入力・料金や契約への同�
   - 一覧に出ないので見えなかった表は `noah_hand_devices`、`noah_hand_dispatches`、`noah_identity_seals`、`noah_identity_handovers`、`noah_teikibin_send_claims`、`noah_teikibin_send_claim_ends`、`noah_hand_after_items`、`noah_hand_payments`、`noah_teikibin_sent_marks`、`noah_teikibin_sent_returns`、`eve_need_builds`、`noah_teikibin_entry_origins`、`noah_first_earning_receipts`。
   - 0095 の 2 表を確かめられるまで `NOAH_HANDS` と `NOAH_DOVE` は開けない。
 - **17**。[avoado.si](https://avoado.si) の公開版は v434。公開成功の配備が指すソースの tree は S0 と一致。
-- **18**。`npm run noah:prod:check -- https://avoado.si --out=/private/tmp/rock-411-qa/read` は終了 1。94 画面を 390 px・1280 px、未ログイン・ブラウザ利用者の 4 条件で測定。全条件ではみ出し 0、反応しない操作 0、画面エラー 0、文言の指摘 0。既知の `/noah/benefits` の 404 と、同じ画面の「Noah」リンク（56 × 18 px、公開前は 56 × 20 px）が各条件 1 件。新たに該当した画面・操作は 0 件。API 448 応答で 5xx・タイムアウト 0。最初のカードは中央値 2.65 秒（目安 2.5 秒）。Mac・Linux のメニュー差は 0 件。
+- **18**。`npm run noah:prod:check -- https://avoado.si --out=/private/tmp/rock-411-qa/read` は終了 1。94 画面を 390 px・1280 px、未ログイン・ブラウザ利用者の 4 条件で測定。全条件ではみ出し 0、反応しない操作 0、画面エラー 0、文言の指摘 0。既知の `/noah/benefits` の 404 と、同じ画面の「Noah」リンク（56 × 18 px。クラウドの測りでは、公開の前も後も 56 × 20 px なので、公開で変わった物ではなく、測る端末の違いと見る）が各条件 1 件。新たに該当した画面・操作は 0 件。API 448 応答で 5xx・タイムアウト 0。最初のカードは中央値 2.65 秒（目安 2.5 秒）。Mac・Linux のメニュー差は 0 件。
 - **19**。`npm run noah:prod:check -- https://avoado.si --write --out=/private/tmp/rock-411-qa/write` は既知の 404 と小さいリンクで終了 1。接続・依頼・結果取得を含む受入 16 項目と、スマホ幅の接続・道具の表示・解除・再読み込みの一周が合格。試験用の接続は `disconnected`。試験用の非公開ボード削除とプロフィール項目の消去も HTTP 200。画面と API の再測定は手順 18 と同じ結果（最初のカードの中央値は 2.93 秒）。
 - **19a**。Cookie なしで `/noah/benefits` と `/api/noah/pain-ledger?view=open` は 404、`/api/noah/standing` と `/api/noah/hands` は HTTP 200 で `open: false`。4 件とも期待どおり。
 - **20・21**。公開記録は PR #472 の同じ枝に追記。公開対象は S0 の 1 版。
+
+### 外からの見直し（クラウドの Claude、2026-12-27 16:02〜16:16 JST）
+
+- **読むだけの測り**。S0 の道具で、同じ 94 画面を同じ 4 条件で測った。公開の前 → 後は、はみ出し 0 → 0、44 px より小さい押す所 1 → 1、押しても何も起きない所 0 → 0、画面の誤り 0 → 0、見つからない画面 1 → 1。1 の 2 つは、どちらも前からある `/noah/benefits`。**新しい誤りは 0。** 公開の前のはみ出しだけは、直す前の道具の値。API の 500 番台は 0 → 0。最初のカードは 4.22 秒 → 4.22 秒（中央値。目安の 2.5 秒より遅いのは、前から）。
+- **閉じている物**。`GET /api/noah/akira` は `{"open":false,"signedIn":false}` のまま。Eye の `/noah`・`/noah/agents`・`/noah/agents/detail` で公開中の変更は、0 件のまま。手順 19a の 4 つも、期待どおり。
+- **migration が当たった根拠**。公開は失敗の報告なしで終わった。Sites の一覧は、名前の順の先頭 50 件と見られる。main の 0095 までの形を手元で作ると、50 件目は `eve_learning_batches`。そこへ 0096 から後ろを当てると、この範囲に入る新しい表は `esim_cancellations`（0113）・`eve_build_events`（0097）・`eve_build_results`（0109）の 3 つだけ。手順 16 の、新しく出た 3 つと、押し出された末尾の 3 つは、この見込みと全部合う。36 本の全部を 1 本ずつ見たのではない。
+- **0 章の「分かっていない事」と合わない所**。手順 16 では、`eve_build_events` は公開の後に新しく出た。作業票 380 の A-2 は、公開の前から一覧にあったと書いている。手順 16 のとおりなら、「0095 が飛ばされた」と考えた理由は弱くなる。どちらの記録が正しいかと、0095 の 2 つの表があるかは、まだ確かめられていない。だから、`NOAH_HANDS` と `NOAH_DOVE` を開けない決まりは、そのまま。
