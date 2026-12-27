@@ -1,5 +1,6 @@
 // 本物の SQLite と暗号、偽の時刻・モデルだけ。送信・公開はしない。
 import test from 'node:test';
+import { original } from './fixtures/noah/eve-verified.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { standingFixture, OWNER, OTHER, AGENT, DAY, MIN } from './fixtures/noah/standing.mjs';
@@ -163,8 +164,10 @@ void test('415.9 返す形は 4 つだけ。本人情報や余分な列を受け
 });
 
 void test('415.11 最初の 58 通りを変換。金融は開始せず、他は本人待ちまたは準備中まで', async () => {
-  const plans = noahPlanBlueprints(EVE_VERIFIED).filter((p) => !p.gaps.length);
+  const plans = noahPlanBlueprints(original).filter((p) => !p.gaps.length);
   assert.equal(plans.length, 58);
+  const current = new Set(noahPlanBlueprints(EVE_VERIFIED).filter((p) => !p.gaps.length).map((p) => p.id));
+  assert.ok(plans.every((p) => current.has(p.id)));
   const parts = { versionOf, call: async (ref) => ({ output: output[ref.ref] }) };
   for (const p of plans) {
     const c = await eveEarnCombination(p, parts);
