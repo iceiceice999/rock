@@ -310,3 +310,48 @@ void test('415.3 切替の合図も専用の経路を通り、進めない時は
   assert.equal(attempts, 2);
   assert.equal(starts, 0);
 });
+
+void test('415.3,6 直前の印を入れた間に閉じた時は未送信の印だけを外し、再開で 1 回進む', async (t) => {
+  for (const mode of ['closed', 'paused', 'revoked', 'expired', 'unreadable']) {
+    const h = await setup(t);
+    assert.ok(await h.engine.start(identity, a8, args));
+    let marked = false;
+    const guarded = createEveEarnEngine({
+      ...h.deps,
+      open: async () => !marked || mode !== 'closed',
+      live: async (who) => {
+        if (marked && mode === 'unreadable') throw Error('unavailable');
+        return (!marked || mode !== 'revoked') && h.deps.live(who);
+      },
+      store: { ...h.store, mark: async (...params) => {
+        marked = await h.store.mark(...params);
+        if (mode === 'paused') h.f.sql.exec("UPDATE noah_standing_agents SET state = 'paused', revision = revision + 1");
+        if (mode === 'expired') h.f.advance(L.tickMs + 1);
+        return marked;
+      } },
+    });
+    assert.equal(await h.tick(guarded), false, mode);
+    assert.equal(marked, true, mode);
+    assert.deepEqual(h.calls, [], mode);
+    if (mode === 'paused') h.f.sql.exec("UPDATE noah_standing_agents SET state = 'on', revision = revision + 1");
+    const row = await h.row();
+    assert.equal(row.inFlight, null, mode);
+    assert.equal(row.leaseUntil, null, mode);
+    assert.equal(row.state, 'running', mode);
+    assert.ok(await h.tick(), mode);
+    assert.deepEqual(h.calls, ['eve-part:terms-reader'], mode);
+  }
+});
+
+void test('415.3 古い未送信の後片付けは同じ工程の新しい印を外せない', async (t) => {
+  const h = await setup(t);
+  await h.engine.start(identity, a8, args);
+  const first = await h.store.claim(await h.row(), NOW, NOW + MIN);
+  assert.ok(await h.store.mark(first, 'research', NOW));
+  assert.equal(await h.store.releaseUnsent(first, 'other', NOW), false);
+  assert.ok(await h.store.releaseUnsent(first, 'research', NOW));
+  const second = await h.store.claim(await h.row(), NOW, NOW + MIN);
+  assert.ok(await h.store.mark(second, 'research', NOW));
+  assert.equal(await h.store.releaseUnsent(first, 'research', NOW), false);
+  assert.equal((await h.row()).inFlight, 'research');
+});

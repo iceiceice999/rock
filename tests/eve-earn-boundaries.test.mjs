@@ -47,3 +47,12 @@ void test('推定語を含まない実測・確定の自由文は保持する', 
   const value = { summary: '承認済みの実績は1200円、件数は3件です。', approvedYen: 1200, actualAmount: 1200 };
   assert.deepEqual(withoutEstimates(value), value);
 });
+
+void test('415.9 本人の連絡先や見込み金額を URL の中にも残さない', () => {
+  for (const field of ['email=sample%40example.org', 'address=example', 'phone=09000000000',
+    'ref=sample%40example.org', 'ref=090-0000-0000', 'expectedYen=100', '見込み額=100', 'forecastRevenue=10']) {
+    for (const suffix of ['?' + field, '#' + field, '?next=' + encodeURIComponent(encodeURIComponent('https://example.org/?' + field))]) {
+      assert.throws(() => eveEarnAnswer(publish, { url: 'https://example.com/' + suffix }), /invalid-answer/u);
+    }
+  }
+});

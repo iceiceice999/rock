@@ -82,6 +82,16 @@ const hasSecret = (value: string) => {
   const decoded = decodeRepeated(value).normalize('NFKC');
   return decoded.includes('\u0000invalid-percent-escape') || SECRET_TEXT.test(decoded) || SECRET_VALUE.test(decoded);
 };
+// 埋め込み URL・フラグメントも同じ検査を通す。問い合わせ先や見込み額を回に残さない。
+function privateUrlPart(value: string) {
+  if (hasSecret(value)) return true;
+  const decoded = decodeRepeated(value).normalize('NFKC').replace(/\+/gu, ' ');
+  if (/[^\s/?#=&@]+@[^\s/?#=&@]+\.[^\s/?#=&@]+|(?:^|[^\d])(?:0|\+?81)[\d ()-]{8,15}\d(?!\d)/u.test(decoded) || estimateText(decoded)) return true;
+  return decoded.split(/[?&#;=]/u).some((piece) => {
+    const key = piece.replace(/[\s_.-]+/gu, '');
+    return estimateKey(key) || /^(?:(?:contact|user|owner|billing|shipping|home|mobile)?(?:email|mail|emailaddress|phone|phonenumber|telephone|tel|address|postcode|zipcode|fullname|firstname|lastname)|氏名|電話(?:番号)?|住所|郵便番号|メール(?:アドレス)?)$/iu.test(key);
+  });
+}
 const usable = (row: EveEarnRow) => row.state !== 'finished' && row.state !== 'stopped';
 const free = { perRunYen: noahBusinessAllowance({ seedYen: 0, approvedYen: 0, spentYen: 0 }), trialYen: 0 };
 
@@ -153,7 +163,7 @@ export function eveEarnAnswer(step: EveStep, given: unknown) {
     let url: URL;
     try { url = new URL(value); } catch { throw Error('invalid-answer'); }
     const parts = [url.href, url.search, url.hash, ...Array.from(url.searchParams).flatMap(([key, item]) => [key, item, `${key}=${item}`])];
-    if (url.protocol !== 'https:' || url.username || url.password || parts.some(hasSecret)) throw Error('invalid-answer');
+    if (url.protocol !== 'https:' || url.username || url.password || parts.some(privateUrlPart)) throw Error('invalid-answer');
   }
   return { [field]: value };
 }
@@ -242,6 +252,8 @@ export function createEveEarnEngine(deps: EarnDeps) {
     }
     if (now() >= until || !await allowed(who)) return false;
     const controller = new AbortController();
+    const cancelled = Error('not-dispatched');
+    const expired = () => controller.signal.aborted || now() >= until || now() >= held.leaseUntil!;
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const deadline = new Promise<never>((_, reject) => {
@@ -256,10 +268,18 @@ export function createEveEarnEngine(deps: EarnDeps) {
         },
         versionOf: async (ref) => await parts.versionOf(ref) ?? '',
         beforeCall: async (step) => {
-          if (controller.signal.aborted || now() >= until || !await allowed(who) || !await store.mark(held, step.id, now())
-            || controller.signal.aborted || now() >= until) throw Error('not-dispatched');
+          if (expired() || !await allowed(who) || !await store.mark(held, step.id, now())) throw cancelled;
+          // 印の保存中に、停止・同意の取り消し・期限切れが起きることがある。
+          // この時点でだけ未送信を保証できる。部品に渡した後の失敗では印を戻さない。
+          if (expired() || !await allowed(who).catch(() => false) || expired()) {
+            await store.releaseUnsent(held, step.id, now());
+            throw cancelled;
+          }
         },
       })]);
+    } catch (error) {
+      if (error === cancelled) return false;
+      throw error;
     } finally { clearTimeout(timer); }
     const outcome = payload.run.steps[next.id];
     if (outcome.state === 'failed' || outcome.state === 'refused') return save('stopped', 'stopped', next.id, outcome.state);

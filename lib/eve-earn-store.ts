@@ -109,6 +109,17 @@ export function createEveEarnStore(db: D1Database, standingRevision?: number) {
       return changes(result) > 0;
     },
 
+    /** 呼ぶ前に中止できた時だけ。停止後でも、自分が取った版・期限・工程の印だけを外す。 */
+    async releaseUnsent(row: EveEarnRow, stepId: string, now: number): Promise<boolean> {
+      if (!row.leaseUntil || row.inFlight || !stepId || terminal(row.state)) return false;
+      const result = await db.prepare(`UPDATE noah_standing_blueprint_runs
+        SET in_flight = NULL, lease_until = NULL, revision = revision + 1, updated_at = ?
+        WHERE id = ? AND owner_id = ? AND agent_id = ? AND revision = ? AND lease_until = ?
+          AND in_flight = ? AND state NOT IN ('finished', 'stopped')`)
+        .bind(now, row.id, row.ownerId, row.agentId, row.revision, row.leaseUntil, stepId).run();
+      return changes(result) > 0;
+    },
+
     /** lease+版CASで回と出来事を1つのbatchに保存し、lease/inFlightを解放する。 */
     async save(row: EveEarnRow, input: EveEarnSave): Promise<boolean> {
       if (!row.leaseUntil || row.leaseUntil <= input.now || terminal(row.state)) return false;
