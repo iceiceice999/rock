@@ -17,4 +17,5 @@ export const original = {
 export const additions = [
   { parts: { 'publish.sns': ['eve-part:sns-package'] }, complete: 183 },
   { parts: { 'product.digital': ['eve-part:digital-product'] }, complete: 273 },
+  { parts: { 'tool.spec': ['eve-part:small-tool-spec'], 'tool.build': ['eve-part:small-tool-builder'], 'tool.test': ['eve-part:small-tool-test'] }, complete: 273 },
 ];
