@@ -148,6 +148,20 @@
     {
       "date": "2026-12-28",
       "time": "01:29",
+      "area": "eve",
+      "title": "Mac の Eve は、Agentモードが入なら設計、切なら Codex へ相談",
+      "detail": "切の時は毎回の確認の窓を出さない。本人の情報・1日の上限・決まりのファイルの時だけ確かめる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-28 本人の答え（01:29「エージェントモードはイブのエージェ"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-mac.mjs",
+      "id": "2026-12-28-eve-360666"
+    },
+    {
+      "date": "2026-12-28",
+      "time": "01:29",
       "area": "other",
       "title": "本人の答え（01:29「エージェントモードはイブのエージェントを作るモード」「そ",
       "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
@@ -793,8 +807,8 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-25 Claude の発案（決定ではない）。Mac の Agen"
       },
-      "status": "docs",
-      "evidence": "codex/tasks/378-eve-mac-team.md",
+      "status": "code",
+      "evidence": "scripts/eve-mac-team.mjs",
       "id": "2026-12-25-eve-4c070a"
     },
     {

@@ -19,9 +19,12 @@ const design = { name:'記録係', summary:'寝る前に記録する', input:'�
 const installed = engineeringModels.map(m => ({ name:m.id, digest:m.digest, size:m.bytes }));
 const list = async () => ({ installed, maxModelBytes:Infinity, codex:true, claude:false });
 const defaults = () => ({ path:null, found:false, rules:EVE_RULES_DEFAULT });
+// 担当ごとに違う成果を返す。同じ文だと、前の担当の写しとして差し戻される。
+let turn = 0;
 const answer = messages => {
+  const no = ++turn;
   const text = messages.at(-1).content;
-  return ['値段', '応募しない', '［', '見本', 'AI', '14日'].filter(word => text.includes('「' + word + '」')).join(' ') + ' の成果';
+  return ['値段', '応募しない', '［', '見本', 'AI', '14日'].filter(word => text.includes('「' + word + '」')).join(' ') + ' の成果。' + Array.from({ length:24 }, (_, i) => '項目' + no + '-' + i + 'の中身').join('、');
 };
 
 function service(t, extra = {}) {
@@ -175,7 +178,9 @@ void test('口は、同じ画面からだけ。分担の間は設計を断り、
   for (const path of ['/talk', '/models', '/team', '/team/approve', '/team/status', '/team/stop'])
     assert.equal((await post(path, null, { origin:'https://example.com' })).status, 403, path);
   assert.equal((await post('/team/status', { job:'../../etc' })).status, 400);
-  assert.deepEqual((await (await post('/models', null)).json()).rules, false);
+  const models = await (await post('/models', null)).json();
+  assert.equal(models.rules, false);
+  assert.equal(models.codex, true);
   const made = await (await post('/design', { goal:EARN })).json();
   assert.equal(made.earn.targetYen, 3_000_000);
   const plan = await (await post('/team', { goal:EARN, design:made.design, model:'auto', work:'mac' })).json();
@@ -192,6 +197,8 @@ void test('頼んだ文の写しと、同じ文の繰り返しは、成果とし
   assert.match(emptyWork('会議のメモを表に直す仕事を1件3万円で受けます。\n'.repeat(4), asked), /繰り返し/);
   assert.equal(emptyWork('1. 会議メモの整理。買う人は小さな会社の総務で、値段は3万円。\n2. 業界の調べ物。買う人は企画の担当で、値段は10万円。', asked), null);
   assert.equal(emptyWork('できました', asked), null);
+  assert.match(emptyWork('応募の条件についての説明文を作成する。', asked, { long:true }), /短すぎ/);
+  assert.equal(emptyWork('はい', asked), null);
   const before = '1. 会議メモの整理。値段は3万円で、渡す物は表です。\n2. 業界の調べ物。値段は10万円で、渡す物は資料です。';
   assert.match(emptyWork(before, asked, { before }), /前の担当/);
   const row = '<li class="item">見本の行です</li>\n'.repeat(5);
