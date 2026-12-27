@@ -3,6 +3,8 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
+- ✅ [413 サインインした画面の直し（PR #479）を、本番へ公開する](413-publish-noah-screen-fixes.md)（2026-12-27。Sites v435 を公開し本番検査済み。migration 0 本）
+- 設計 [412 稼ぐボタンの残り（同意・始める・止める）と、設定を運営の人だけに開ける形](412-earn-button-start.md)（2026-12-27。束 1・2 は [PR #478](https://github.com/iceiceice999/rock/pull/478)。束 3〜6（紙・始める・止める・画面）は、設計の直しが入るまで止めている。369 の続き。設定は開けない）
 - ✅ [414 Eve の相談の進め方を絵の 2 択で選ぶ](414-eve-ask-first-picture-choice.md)（2026-12-27、[PR #480](https://github.com/iceiceice999/rock/pull/480)。Web 版を実装。本番公開は見た目の確認後）
 - [413 サインインした画面の直し（PR #479）を、本番へ公開する](413-publish-noah-screen-fixes.md)（2026-12-27。Codex。migration 0 本。[PR #479](https://github.com/iceiceice999/rock/pull/479) が main に入った後に始める）
 + 実装中 [415 稼ぎ方の設計図を、毎日ひとりでに回す](415-earn-engine-daily-run.md)（2026-12-27。束1をPR #481に実装中。設定は開けない。本番配備・外部送信・実収益なし。Rock star verification と未検証の部品版は準備中）

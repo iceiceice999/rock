@@ -115,4 +115,4 @@
 | 束 | PR | main に入ったか | 部品がそろった設計図 | 止まった所と理由 |
 | --- | --- | --- | --- | --- |
 | 前 | — | — | 58 / 569 | — |
-| 1 | [#481](https://github.com/iceiceice999/rock/pull/481) | 未マージ。実装中 | 58 / 569（既存の確かめ） | 回の台帳・1工程ずつ進める処理・部品呼出しの骨組み・migration `0146_noah_standing_blueprint_runs.sql` を追加中。Rock star verification と新部品の検証は未完で、未検証の部品版は準備中。本番配備・外部送信・実収益なし |
+| 1 | [#481](https://github.com/iceiceice999/rock/pull/481) | 未マージ。実装中 | 58 / 569（既存の確かめ） | 回の台帳・1工程ずつ進める処理・部品呼出しの骨組み・migration `0148_noah_standing_blueprint_runs.sql` を追加中。Rock star verification と新部品の検証は未完で、未検証の部品版は準備中。本番配備・外部送信・実収益なし |

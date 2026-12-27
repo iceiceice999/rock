@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { createEveEarnStore } from '../lib/eve-earn-store.ts';
 
-const MIGRATION = readFileSync(new URL('../drizzle/0146_noah_standing_blueprint_runs.sql', import.meta.url), 'utf8');
+const MIGRATION = readFileSync(new URL('../drizzle/0148_noah_standing_blueprint_runs.sql', import.meta.url), 'utf8');
 const NOW = 1_700_000_000_000;
 
 function d1(sqlite) {

@@ -1,6 +1,7 @@
 /**
  * 続けて任せる Agent の組み立て（作業票 290・仕様書 3 章・6.4）。環境変数・D1・クラウド・通知をつなぐ。
- * 開いているのは、NOAH_STANDING === 'on' で、NOAH_STANDING_KEY（16 進 64 文字）が正しく、無料クラウドが使える時だけ。
+ * 開いているのは、NOAH_STANDING が閉じておらず（値の読み方は lib/noah-setting-scope.ts）、NOAH_STANDING_KEY（16 進 64 文字）が正しく、無料クラウドが使える時だけ。
+ * NOAH_STANDING が人を限っている時（operator・owner-v1:…）は、開いていない人への入口の返事は閉じている時と同じで、その人の Agent は始まらず、手も動かない。
  * どれかが欠けたら、GET は { open: false }、POST は 404、合図は何もしないで { disabled: true }（D1 に触らない）。例外を外に出さない。
  * クラウドへは、lib/noah-cloud-server.ts の noahScheduleService の call と同じやり方で、createNoahCloudApi をサーバーの中から呼ぶ。
  * クラウドの入口の body の prompt は、決まった文（「続けて任せた回」）だけ。記憶や出来事の中身は、仕事の記録に残さない。
@@ -18,13 +19,14 @@ import { noahPushService } from './noah-push-server';
 import { noahHandsRunner, noahRegistrationAfterParts } from './noah-hands-server';
 import { createRegistrationAfter } from './noah-registration-after';
 import { noahDigestedSince } from './noah-daily-digest-server';
-import { noahReviewerAccess } from './noah-reviewer';
+import { noahReviewerAccess, noahScopedEntry, noahSettingAllows, readNoahSetting } from './noah-reviewer';
 import { noahSnsCipher } from './noah-sns-accounts';
 import { createNoahStandingApi } from './noah-standing-api';
 import { NOAH_STANDING_CIPHER_INFO, NOAH_STANDING_LABEL } from './noah-standing-contract';
 import { createNoahStandingEngine, type NoahStandingEngine, type StandingRuntime, type StandingStartOutcome } from './noah-standing-engine';
 import { createNoahStandingStore, type NoahStandingStore, type StandingAgentRow } from './noah-standing-store';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent';
+import type { StandingHands } from './noah-hands-runner';
 
 type CloudBase = Omit<Parameters<typeof createNoahCloudApi>[0], 'authenticate'> & { authenticate?: unknown };
 const CLOUD_URL = 'https://avoado.si/api/noah/cloud-agents';
@@ -152,7 +154,17 @@ export type NoahStandingParts = {
   staff(owner: string): Promise<boolean>;
   /** 端末を閉じていても続く人か。 */
   closedRuns(owner: string): Promise<boolean>;
+  /** 続けて任せるが、その人に開いているか。全員に開いている時は、無い。 */
+  allows?: (owner: string) => Promise<boolean>;
 };
+
+/** 人を限っている時: 開いていない人の手は動かさない（実行中に閉じた時も、返ってきた頼みを通さない）。 */
+export const standingHandsFor = (hands: StandingHands, allows: (owner: string) => Promise<boolean>): StandingHands => ({
+  prepare: async (input) => (await allows(input.ownerId) ? hands.prepare(input) : null),
+  ...(hands.stopped ? { stopped: async (input: Parameters<NonNullable<StandingHands['stopped']>>[0]) => (await allows(input.ownerId) ? hands.stopped!(input) : null) } : {}),
+  isV2: (ownerId, agentId, runId) => hands.isV2(ownerId, agentId, runId),
+  act: async (input) => (await allows(input.ownerId) ? hands.act(input) : { events: [], notices: [] }),
+});
 
 const closed = () => ({
   open: false as const,
@@ -165,11 +177,23 @@ const closed = () => ({
   gatherNotice: async (_owner: string, _agent: string, _code: string) => undefined,
 });
 
+/** 登録の後の部品。人を限っている時、開いていない人の登録は、結果を尋ねず、頼み直さない（登録エージェントが付いていない人と同じに、門で止まる）。 */
+function afterParts(db: D1Database, allows?: (owner: string) => Promise<boolean>) {
+  const parts = noahRegistrationAfterParts(db);
+  if (!parts || !allows) return parts;
+  const { runner, check } = parts;
+  return { check: async (owner: string, jobId: string) => { if (await allows(owner)) await check(owner, jobId); }, runner: { ...runner, registration: async (...input: Parameters<typeof runner.registration>) => (await allows(input[0]) ? runner.registration(...input) : { attached: false, missing: [] }) } };
+}
+
 export function noahStandingService() {
   const config = env as unknown as Record<string, string | undefined>;
   try {
-    const cipher = config.NOAH_STANDING === 'on' ? noahSnsCipher(config.NOAH_STANDING_KEY, NOAH_STANDING_CIPHER_INFO) : null;
-    if (!cipher) return closed();
+    const setting = readNoahSetting(config.NOAH_STANDING);
+    const cipher = setting ? noahSnsCipher(config.NOAH_STANDING_KEY, NOAH_STANDING_CIPHER_INFO) : null;
+    if (!setting || !cipher) return closed();
+    // 人を限っている時だけある。全員に開いている時（on）は、確かめを 1 つも足さない。
+    const allows = setting.everyone ? undefined
+      : (owner: string) => noahSettingAllows(setting, owner, async (who) => (await import('./noah-operator')).noahIsOperator(who, config));
     const base = noahCloudDependencies();
     if (!base.freeRuntime || !base.db) return closed();
     const db = base.db;
@@ -183,17 +207,18 @@ export function noahStandingService() {
       },
     };
     // 手（作業票 293）: NOAH_HANDS が閉じている時は undefined（本体の動きは今のまま）。
-    const hands = noahHandsRunner(db);
+    const runner = noahHandsRunner(db), hands = runner && allows ? standingHandsFor(runner, allows) : runner;
     // 「稼ぐ」の印の Agent は、設定が閉じた人・登録情報の利用を止めた人の分を始めない。確かめが読めない時も、今回は始めない（W-eve-earn-phrase-3）。
     // ほかの Agent では、印を 1 回読むだけで、何もしない。「稼ぎたい」の口の部品（lib/eve-earn-server.ts）は、要る時にだけ読み込む。
     const preflight = async (agent: StandingAgentRow) => {
+      if (allows && !await allows(agent.ownerId)) return 'closed' as const;
       const marked = await store.earnAgent(agent.ownerId).catch(() => undefined);
       if (marked !== undefined && marked?.agentId !== agent.agentId) return null;
       try { return await (await import('./eve-earn-server')).eveEarnPreflightFor(agent, marked === undefined); }
       catch { return marked ? 'later' as const : null; }
     };
     const engine = createNoahStandingEngine({
-      store, cipher, now: Date.now, agents, runtime, closedRuns, ...(hands ? { hands } : {}), digested: noahDigestedSince(db), preflight,
+      store, cipher, now: Date.now, agents, runtime, closedRuns, ...(hands ? { hands } : {}), digested: noahDigestedSince(db), preflight, ...(allows ? { allows } : {}),
       ...(config.EVE_EARN_ENGINE?.trim() ? { earnEngine: {
         open: async (owner) => (await import('./eve-earn-server')).eveEarnEngineOpen(owner),
         advance: async (agent, until, notify) => (await import('./eve-earn-server')).advanceEveEarn(
@@ -207,18 +232,19 @@ export function noahStandingService() {
       notify: async (owner, source) => { if (!await noahPushService().notifyOwner(owner, source)) throw new Error('push-closed'); },
     });
     // 登録の後（W-noah-registration-agent-8）: 手が開いている時だけ。済んだ売り場の出来事と、結果不明の知らせ。
-    const after = hands ? createRegistrationAfter({ db, now: Date.now, agents, engine, parts: noahRegistrationAfterParts(db) }) : null;
+    const after = hands ? createRegistrationAfter({ db, now: Date.now, agents, engine, parts: afterParts(db, allows) }) : null;
     const digestTarget = NOAH_EVE_HERMES_PROJECT;
     const authorize = (owner: string, digest: string) => base.authorize(owner, digestTarget, 'run', digest, false);
     const staff = standingStaff(config);
-    const parts: NoahStandingParts = { db, store, engine, cipher, runtime, authorize, staff, closedRuns };
-    const handle = createNoahStandingApi({
-      open: true, authenticate: requestUser, store, engine, cipher, agents, inspect: (owner, agentId) => runtime.inspect(owner, agentId), closedRuns, staff,
+    const parts: NoahStandingParts = { db, store, engine, cipher, runtime, authorize, staff, closedRuns, ...(allows ? { allows } : {}) };
+    const api = (authenticate: (request: Request) => Promise<string>) => createNoahStandingApi({
+      open: true, authenticate, store, engine, cipher, agents, inspect: (owner, agentId) => runtime.inspect(owner, agentId), closedRuns, staff,
       authorize,
       // 操作 earn（W-eve-earn-phrase-3）。設定 EVE_EARN_PHRASE がその人に閉じている時・印の列が無い時は null（知らない操作と同じ返事になる）。
       earn: async (owner, body) => (await import('./eve-earn-server')).eveEarnAct(parts, owner, body),
     });
-    return { open: true as const, handle, tick: async () => { await after?.sweep().catch(() => 0); return engine.tick(); }, enqueue: engine.enqueue, handNotice: engine.handNotice, gatherNotice: engine.gatherNotice, parts };
+    const handle = allows ? noahScopedEntry({ authenticate: requestUser, allows, closed: closed().handle, open: (owner) => api(async () => owner) }) : api(requestUser);
+    return { open: true as const, handle, tick: async () => { await after?.sweep().catch(() => 0); return engine.tick(); }, enqueue: engine.enqueue, handNotice: engine.handNotice, gatherNotice: engine.gatherNotice, parts, ...(allows ? { allows } : {}) };
   } catch {
     return closed();
   }

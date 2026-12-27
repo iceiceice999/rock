@@ -6,7 +6,11 @@ Noahのストア、ホーム、検索、Agentの詳細、登録、クラウド�
 
 ## 新しい記録（上が新しい）
 
-- 2026-12-27　作業票415の束1（回の台帳・1工程ずつ進める処理・部品呼出しの骨組み・migration `0146_noah_standing_blueprint_runs.sql`）を、PR #481 に実装中。設定は既定で閉じ、本番（avoado.si・D1・Sites・Worker）への配備、外部送信、実収益は無い。Rock star verification と新部品の検証は未完で、未検証の部品版は準備中。[作業票415](../../codex/tasks/415-earn-engine-daily-run.md)・[PR #481](https://github.com/iceiceice999/rock/pull/481)
+- 2026-12-27　作業票415の束1（回の台帳・1工程ずつ進める処理・部品呼出しの骨組み・migration `0148_noah_standing_blueprint_runs.sql`）を、PR #481 に実装中。設定は既定で閉じ、本番（avoado.si・D1・Sites・Worker）への配備、外部送信、実収益は無い。Rock star verification と新部品の検証は未完で、未検証の部品版は準備中。[作業票415](../../codex/tasks/415-earn-engine-daily-run.md)・[PR #481](https://github.com/iceiceice999/rock/pull/481)
+
+- 2026-12-27 19:15 JST、サインインした画面の配色・操作部・状態文言の修正を Sites v435 として公開。94 画面の文字コントラストは明暗とも指摘 0。画面検査で一度タイムアウトした `/capricorn` は同じ条件で再検査し HTTP 200。 [作業票 413](../../codex/tasks/413-publish-noah-screen-fixes.md)
+
+- 2026-12-27　続けて任せる・手・Dove を、運営の人だけ・決めた本人だけに開けられる形にした（設定 `NOAH_STANDING` の値。作業票 412・PR #478）。設定は閉じたままで、画面と動きは変わらない。Eye の「自動の動き」には、人を限っている時に「一部の人に開いている」と出る。
 
 - 2026-12-27　サインインした人の画面を直した。暗い表示で、成果の漫画の「できた！」と看板の字が消えていたのが読める。明るい表示の `/noah/network` の案内も読める。ボードの「名前を変える」「ボードを消す」と、見つからない画面の Noah の印は、押す所を 44px 以上にした。94 画面とデータの要る 9 の道を、試験の人で開いて測った（作業票 410 の続き、[PR #479](https://github.com/iceiceice999/rock/pull/479)）。
 

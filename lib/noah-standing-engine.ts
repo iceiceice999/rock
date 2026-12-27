@@ -49,6 +49,8 @@ export type NoahStandingEngineDeps = {
   log?: (line: Record<string, unknown>) => void;
   /** 予定の時刻を後ろへずらす幅の上限。省くと NOAH_STANDING_LIMITS.scheduleSpreadMs。 */
   spreadMs?: number;
+  /** 続けて任せるを人で限っている時だけ渡る（作業票 412 の D7）。偽の人の Agent は、始める前の確かめより先に止める（確かめが要る状態にも、枠切れの知らせにもしない。開けると続く）。 */
+  allows?: (ownerId: string) => Promise<boolean>;
   /** 開いているか（仕様書 3 章）。偽なら tick と pump は D1 に触らない。省くと真。 */
   open?: boolean;
   /** 手（作業票 293。lib/noah-hands-runner.ts）。設定 NOAH_HANDS が閉じている間は渡さない（渡さない時の動きは、今と 1 バイトも変わらない）。 */
@@ -330,6 +332,7 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
   }
   async function startOne(agent: StandingAgentRow, scope: Scope, slot: { used: boolean }): Promise<string> {
     const now = deps.now(), day = standingUtcDay(now);
+    if (deps.allows && !await deps.allows(agent.ownerId)) { await store.deferPending(agent.ownerId, agent.agentId, now + L.startRetryMs, { held: true }); return 'closed'; }
     // A watch-only tick can finish locally, even when the run provider or its connection is unavailable.
     let earn = false;
     if (deps.earnEngine && await deps.earnEngine.open(agent.ownerId) && await isEarn(agent)) {

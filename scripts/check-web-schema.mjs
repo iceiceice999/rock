@@ -113,10 +113,31 @@ const permittedConvergenceFiles = new Set([
   '0020_sites_schema_convergence.sql',
   ...(packagedMain ? ['0021_sites_schema_convergence.sql', '0023_jennifer_schema_guard.sql', '0024_remote_ai_send_claims_recovery.sql', '0025_remote_ai_send_claims_watermark.sql', '0031_owner_workspace_schema_recovery.sql'] : []),
 ]);
+// 前の migration と同じ文を、新しい番号でもう一度入れた file（作業票 412 の D8）。1 文字も違わず、全部が IF NOT EXISTS の時だけ許す。
+const verbatimRepeats = new Map([
+  ['0146_noah_hand_dispatches_ensure.sql', '0095_noah_hand_dispatches.sql'],
+]);
+const statementsOf = (file) =>
+  read(`drizzle/${file}`)
+    .replace(/^--(?!> statement-breakpoint).*$/gm, '')
+    .split('--> statement-breakpoint')
+    .map((statement) => statement.trim())
+    .filter(Boolean);
+const verbatim = (file) => {
+  const original = verbatimRepeats.get(file);
+  if (!original || !sqlFiles.includes(original)) return false;
+  const repeated = statementsOf(file);
+  return (
+    repeated.every((statement) =>
+      /^CREATE (?:TABLE|(?:UNIQUE )?INDEX) IF NOT EXISTS /.test(statement),
+    ) && JSON.stringify(repeated) === JSON.stringify(statementsOf(original))
+  );
+};
 for (const [table, entries] of declarations) {
   if (entries.length === 1) continue;
   const repeated = entries.slice(1);
   for (const entry of repeated) {
+    if (entry.idempotent && verbatim(entry.file)) continue;
     if (!permittedConvergenceFiles.has(entry.file) || !entry.idempotent)
       throw new Error(
         `web schema: ${table}が意図しないmigrationで再定義されています: ${entry.file}`,

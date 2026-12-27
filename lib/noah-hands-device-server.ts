@@ -23,7 +23,7 @@ function doveService() {
     },
     ...(noahDoveScoringOpen() ? { markSent: async (ref: HandDispatchRef) => { await noahProposalScoring()?.markSent(ref.callId); } } : {}),
   };
-  return { ...parts, after };
+  return { ...parts, after, allows: 'allows' in standing ? standing.allows : undefined };
 }
 
 /** 端末へ渡す直前に、門と同じ物を読み直す。応募の手は、登録先の項目を使わない。 */
@@ -36,7 +36,7 @@ export async function noahHandDeviceRoute(request: Request): Promise<Response> {
   const closed = () => Response.json({ error: 'not_found' }, { status: 404, headers: { 'Cache-Control': 'private, no-store' } });
   try {
     const service = doveService();
-    return service ? await createNoahHandDeviceApi({ open: true, store: service.store, cipher: service.cipher, registered, ...service.after })(request) : closed();
+    return service ? await createNoahHandDeviceApi({ open: true, store: service.store, cipher: service.cipher, registered, ...(service.allows ? { allows: service.allows } : {}), ...service.after })(request) : closed();
   } catch { return closed(); }
 }
 

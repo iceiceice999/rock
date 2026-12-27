@@ -63,6 +63,7 @@ function dependencies(parts: StandingParts | null): EveEarnDependencies {
     // 「仕事を作る」の運転の様子（NOAH_CREATE が閉じている時は null）。「稼ぐ」の Agent につなげる時は、口は、その Agent の様子だけを返す（lib/eve-earn-api.ts）。
     run: noahCreateRunForEarn,
     agent: parts ? earnAgent(parts) : null,
+    ...(parts?.allows ? { agentAllows: parts.allows } : {}),
     now: Date.now,
   };
 }

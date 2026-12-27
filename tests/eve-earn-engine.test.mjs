@@ -22,7 +22,7 @@ import { EVE_ARTICLE_LABEL, EVE_AFFILIATE_PLACEHOLDER } from '../lib/eve-part-sh
 const NOW = Date.parse('2026-12-27T03:00:00Z');
 const identity = { ownerId: OWNER, agentId: AGENT };
 const a8 = eveCombinationFile('affiliate:ai-agent-cloud:blog:a8');
-const migration = '0146_noah_standing_blueprint_runs.sql';
+const migration = '0148_noah_standing_blueprint_runs.sql';
 const csv = '日付,クリック,発生,承認,承認報酬\n2026-12-26,40,2,1,1200\n';
 const args = { テーマ: 'AIエージェントのクラウド', 需要の台帳: EVE_DEMAND_FILE };
 const output = {

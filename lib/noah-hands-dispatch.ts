@@ -350,7 +350,10 @@ export async function noahHandDispatchSettled(deps: HandDispatchAfter, ref: Hand
 const json = (value: unknown, status = 200) => Response.json(value, { status, headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', Vary: 'Authorization' } });
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u;
 /** 端末の口（POST /api/noah/hands/device）。鍵だけで見分ける。Cookie は読まない。 */
-export function createNoahHandDeviceApi(deps: { open: boolean; store: NoahHandDispatchStore; cipher: NoahSnsCipher; registered: HandDispatchRegistered } & HandDispatchAfter) {
+export function createNoahHandDeviceApi(deps: { open: boolean; store: NoahHandDispatchStore; cipher: NoahSnsCipher; registered: HandDispatchRegistered;
+  /** 続けて任せるを人で限っている時だけ渡る。鍵の持ち主に開いていない時は、渡す物が無い時と同じに答える（もう渡した応募の結果は、記録を失わないように受け取る）。 */
+  allows?: (owner: string) => Promise<boolean>;
+} & HandDispatchAfter) {
   return async (request: Request): Promise<Response> => {
     if (!deps.open) return json({ error: 'not_found' }, 404);
     try {
@@ -364,6 +367,7 @@ export function createNoahHandDeviceApi(deps: { open: boolean; store: NoahHandDi
       const now = deps.now();
       await deps.store.seen(device.id, now);
       if (body?.action === 'take' && keys === 'action') {
+        if (deps.allows && !await deps.allows(device.ownerId)) return json({ job: null });
         const { job, closed } = await deps.store.take(device, now, deps.registered);
         for (const ref of closed) await noahHandDispatchSettled(deps, ref, 'failed', { first: true, harm: false }).catch(() => undefined);
         if (!job) return json({ job: null });

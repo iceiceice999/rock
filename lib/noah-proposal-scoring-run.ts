@@ -108,6 +108,8 @@ type Payload = {
 };
 export type ScoringNoticeCode = 'hands:proposal' | 'hands:choose' | 'hands:nochoice';
 export type ProposalScoringRunDeps = {
+  /** 続けて任せるを人で限っている時だけ渡る（作業票 412 の D7）。開いていない人の採点は、モデルも箱も使わずに終える。 */
+  allows?: (ownerId: string) => Promise<boolean>;
   store: NoahProposalScoringStore;
   cipher: NoahSnsCipher;
   /** 今までの道（createProposalDispatchExecutor）。箱へ入れるのは、いつもこの役。 */
@@ -279,7 +281,8 @@ export function createNoahProposalScoringRun(deps: ProposalScoringRunDeps) {
   async function advance(now: number) {
     const next = await store.next(now);
     if (!next) return;
-    const { job, live } = next, lease = now + L.leaseMs;
+    const { job } = next, lease = now + L.leaseMs;
+    const live = next.live && (!deps.allows || await deps.allows(job.ownerId));
     // 本人が期限の近くで選んだ物も入れ終えられるように、少し長く待ってから閉じる。
     if (!live && await store.boxed(job.callId)) {
       // 箱へ入れた直後に落ち、その間に送り終えた物。もう送らないが、台帳には残す。
