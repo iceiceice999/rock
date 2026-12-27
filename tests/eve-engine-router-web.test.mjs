@@ -369,7 +369,7 @@ void test('設計の画面: 「標準候補」は、自動のビルドで先に�
   for (const outcome of ['1週間の計画', '比較の結果', '担当者の一覧']) {
     const s = eve({ design: { ...plan, outcome, steps: [{ agentId: null, role: '整える', output: outcome }] } });
     await s.page.flush();
-    await s.page.click('Agentモード');
+    await s.page.press(s.page.find('button').find(button => button.props['aria-label'] === '聞いてから作る'));
     await ask(s);
     assert.match(s.page.text(), /標準候補 GPT-OSS 20B/, outcome);
   }
