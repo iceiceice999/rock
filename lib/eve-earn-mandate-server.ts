@@ -196,11 +196,14 @@ export function eveButtonMandate(overrides: EveButtonMandateServerDeps = {}): Ev
     try { return await current; } finally { if (AGREE_LOCKS.get(key) === current) AGREE_LOCKS.delete(key); }
   };
 
-  const revoke = async (owner: string, agentId: string) => {
+  const revoke = async (owner: string, agentId: string, ensureStopped = false) => {
     if (!owner || !agentId) return false;
     try {
       const response = await handsCall(owner, 'POST', {}, { action: 'mandate.revoke', agentId });
-      return response.ok;
+      if (!ensureStopped || response.status !== 404) return response.ok;
+      // 開始の途中やすでに取り消した時も止められる。閉じた口の404を成功と見なさない。
+      const latest = await read(owner, agentId);
+      return !!latest && Array.isArray(latest.mandates) && !latest.mandates.some((m) => mandateIsActive(m, agentId, now()));
     } catch { return false; }
   };
 

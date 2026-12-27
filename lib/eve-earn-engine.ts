@@ -97,6 +97,25 @@ function privateUrlPart(value: string) {
     return estimateKey(key) || /^(?:(?:contact|user|owner|billing|shipping|home|mobile)?(?:email|mail|emailaddress|phone|phonenumber|telephone|tel|address|postcode|zipcode|fullname|firstname|lastname)|氏名|電話(?:番号)?|住所|郵便番号|メール(?:アドレス)?)$/iu.test(key);
   });
 }
+/** 本人に返せる公開用の本文だけを残す。入力・添付一式・連絡先・返事の URL や CSV は画面へ戻さない。 */
+export function eveEarnMaterial(value: unknown): string | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return;
+  const item = value as Record<string, unknown>;
+  if (item.status !== 'prepared') return;
+  const instructions = Array.isArray(item.instructions) && item.instructions.every((part) => typeof part === 'string')
+    ? item.instructions.join('\n') : undefined;
+  const source = typeof item.text === 'string' ? item.text : typeof item.html === 'string' ? item.html : instructions;
+  if (!source || source.length > 100_000) return;
+  // HTML は文章と改行だけを残す。属性・埋め込み・実行できる物は返さない。
+  const text = source.replace(/<a\s[^>]*href="[^"]*"[^>]*>([^<>]*)<\/a>/giu, '$1（公開前にリンクを入れてください）')
+    .replace(/<(?:br\s*\/?|\/p|\/h[1-6])>/giu, '\n')
+    .replace(/<(?:p(?: class="pr")?|h[1-6]|\/?small)>/giu, '').trim();
+  const decoded = decodeRepeated(text).normalize('NFKC');
+  if (!decoded || privateUrlPart(decoded) || /[<>@]|&#|&(?:commat|colon|lt|gt);|(?:https?|mailto|tel):|www\./iu.test(decoded) || /\p{Cc}/u.test(decoded.replace(/[\r\n\t]/gu, ''))) return;
+  if (/(?:[0-9][ .()-]*){7,}|(?:氏名|住所|電話|メール|名前|氏姓|name|address|phone|email)\s*[:=：]|(?:^|\n)[^\n]*[,\t][^\n]*[,\t]/iu.test(decoded)) return;
+  return text;
+}
+
 const free = { perRunYen: noahBusinessAllowance({ seedYen: 0, approvedYen: 0, spentYen: 0 }), trialYen: 0 };
 
 function partArgs(step: EveStep) {
@@ -336,6 +355,11 @@ export function createEveEarnEngine(deps: EarnDeps) {
       return saved;
     }
     const owner = outcome.state === 'owner';
+    if (owner) {
+      // prepared は表示用。返事の原本は前の工程で検査した物だけを使い、ここに複写しない。
+      const text = eveEarnMaterial(outcome.prepared);
+      outcome.prepared = text ? { status: 'prepared', text } : { status: 'prepared' };
+    }
     const remaining = eveReadySteps(c, payload.run);
     const waiting = Object.values(payload.run.steps).some((s) => s.state === 'owner');
     const state = remaining.length ? 'running' : waiting ? 'owner' : 'finished';

@@ -305,7 +305,7 @@ export function createEveEarnAgent(deps: EveEarnAgentDeps) {
     const scheduled = await store.ownerSchedule(owner, agentId);
     if (!scheduled?.requestCipher) return null;
     const data = await deps.cipher.open<{ button?: string; gig?: boolean; press?: string }>(owner, standingTimerAad(agentId, scheduled.id), scheduled.requestCipher);
-    return data.button ? { version: data.button, gig: data.gig === true, press: data.press, id: scheduled.id, until: scheduled.untilAt } : null;
+    return data.button ? { version: data.button, gig: data.gig === true, press: data.press, id: scheduled.id, until: scheduled.untilAt, createdAt: scheduled.createdAt } : null;
   }
   async function button(owner: string, input: {
     sendId: string; timeZone: unknown; revision?: number; resume: boolean; version: string;
@@ -323,6 +323,9 @@ export function createEveEarnAgent(deps: EveEarnAgentDeps) {
     if (deps.records.capacity && !await deps.records.capacity(owner, agentId)) return 'full';
     const previous = row ? await buttonStatus(owner, agentId) : null;
     const same = row?.state === 'on' && previous?.version === input.version;
+    // 委任前の予定には期限がない。最初の押しが予定を置いてから委任を結ぶ間は、
+    // 別の画面・別の Worker も先の処理に任せる。途切れた押しだけ、待ち時間後に同じ行の版で取り直せる。
+    if (row?.state === 'on' && previous?.gig && previous.until === null && previous.createdAt + L.tickMs > deps.now()) return 'same';
     const bound = same && input.gig ? await input.mandate.status(owner, agentId) : null;
     if (same && (!input.gig || (bound?.active && bound.until && bound.until === previous.until && bound.until > deps.now()))) {
       // 同じ紙で動いている。同時の先の操作が起こす直前で切れていれば、同じ番号で起こす。
@@ -364,8 +367,12 @@ export function createEveEarnAgent(deps: EveEarnAgentDeps) {
     if (enabled !== 'enabled') return enabled === 'on' || enabled === 'taken' ? 'same' : enabled;
     if (input.gig) {
       const current = await store.earnAgent(owner, agentId);
-      if (!current || current.own || current.state !== 'on') return 'paused';
-      if (!await input.mandate.agree(owner, agentId)) return 'hands';
+      if (!current?.button || current.own || current.state !== 'on' || current.revision !== (row?.revision ?? 0) + 1
+        || (await store.ownerSchedule(owner, agentId))?.id !== plan.id) return 'paused';
+      if (!await input.mandate.agree(owner, agentId)) {
+        await store.systemState(owner, agentId, 'attention', 'authorize', deps.now(), current.revision);
+        return 'hands';
+      }
       const bound = await input.mandate.status(owner, agentId);
       const after = await store.earnAgent(owner, agentId);
       if (!after || after.own || after.state !== 'on' || after.revision !== current.revision) {

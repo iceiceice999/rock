@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { screen } from './fixtures/noah/screen.mjs';
+import { noahTranslate } from '../lib/noah-i18n.ts';
 
 const NOW = Date.UTC(2026, 11, 27, 3);
 const SHEET = {
@@ -10,7 +11,7 @@ const SHEET = {
   plans: ['文章の仕事'],
   tasks: ['準備を進めます。'],
   ownerTasks: ['登録を確認します。'],
-  cost: '0円から。',
+  cost: '0円から。収益が確定するまでお金を使いません。',
   stop: '止めると新しい作業を止めます。',
   missing: [],
   mandate: null,
@@ -24,11 +25,11 @@ const buttonView = (state = 'setup', patch = {}) => ({
 });
 const normalView = () => ({ open: true, plan: PLAN, run: null, earn: { ownerScope: 'owner-scope' }, buttonAvailable: true });
 
-function world({ state = 'setup', turns = [], connect = false, width = 390 } = {}) {
+function world({ state = 'setup', turns = [], connect = false, width = 390, locale = 'ja' } = {}) {
   let current = buttonView(state, { turns: state === 'running' ? turns : [] });
   const posts = [];
   const startReplies = connect ? ['connecting', 'started'] : ['started'];
-  const ui = screen({ now: NOW, width, fetch: async ({ method, url, body, headers }) => {
+  const ui = screen({ now: NOW, width, locale, fetch: async ({ method, url, body, headers }) => {
     if (method === 'GET' && url === '/api/eve/earn?action=sheet') return { body: structuredClone(current) };
     if (method === 'GET' && url.startsWith('/api/eve/earn')) return { body: normalView() };
     assert.equal([method, url].join(' '), 'POST /api/noah/standing');
@@ -138,4 +139,13 @@ await test('the closed/preview path remains separate and button CSS is bounded a
   await page.flush();
   assert.equal(page.find('article').filter((node) => node.props['data-eve-earn'] === 'button').length, 0);
   assert.equal(page.find('button', '稼ぐ').length, 0);
+});
+
+await test('the fixed paper cost is translated with only the UI-provided zero value', async () => {
+  const source = '{cost}円から。収益が確定するまでお金を使いません。';
+  assert.equal(noahTranslate('en', source, { cost: 0 }), 'From 0 yen. No money is spent until earnings are confirmed.');
+  const state = world({ locale: 'en' });
+  await state.page.flush();
+  await state.page.click('Earn');
+  assert.match(state.page.text(), /From 0 yen\. No money is spent until earnings are confirmed\./u);
 });

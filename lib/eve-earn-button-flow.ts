@@ -3,7 +3,7 @@ import { NOAH_ACCOUNTS, noahBlueprints, type NoahBlueprintPlan } from './noah-bu
 import { EVE_EARN_SEND_ID, eveEarnAgentId, type EveEarnAgent } from './eve-earn-agent.ts';
 import { EVE_GIG_DESIGN, EVE_GIG_PROMISE, type EveButtonMandate } from './eve-earn-mandate.ts';
 import { eveEarnActive, eveEarnChoices, eveEarnOwned, type EarnHistory } from './eve-earn-selection.ts';
-import { eveEarnAnswer } from './eve-earn-engine.ts';
+import { eveEarnAnswer, eveEarnMaterial } from './eve-earn-engine.ts';
 import { eveStepIsOutward, type EveStep } from './eve-combination.ts';
 import type { NoahStandingStore } from './noah-standing-store.ts';
 import { standingTimeZone } from './noah-standing-contract.ts';
@@ -49,7 +49,7 @@ export async function eveButtonPaper(plans: readonly Plan[], missing: string[]) 
 }
 export async function buttonPromise(gig: boolean, plans: string[] = [], missing: string[] = []) {
   const promise = {
-    work: 'あなたの登録でできる稼ぎ方を選び、進め、稼げないものをやめて次を試します。',
+    work: 'あなたの登録でできる稼ぎ方を選び、進め、収益が出ないものをやめて次を試します。',
     tasks: ['同時に3つまで選び、毎日、進められる工程を進めます。', '承認された成果と実費を数え、14日と公開10件を目安に続けるかを判断します。'],
     ownerTasks: ['登録・本人確認・規約への同意', '提携や利用の申し込み', '内容を確かめて公開し、結果を返す'],
     cost: '0円から。収益が確定するまでお金を使いません。',
@@ -81,9 +81,7 @@ export function eveButtonProgress(history: EarnHistory[]) {
     for (const s of pending) {
       const current = run.steps[s.id];
       // 本人の返事・材料一式の内部記録・登録値は返さない。公開用に検査を通った本文だけを文字で渡す。
-      const prepared = current.prepared as { status?: string; html?: string; text?: string; instructions?: unknown } | undefined;
-      const material = prepared?.status === 'prepared' ? prepared.html ?? prepared.text ??
-        (Array.isArray(prepared.instructions) ? prepared.instructions.filter((v) => typeof v === 'string').join('\n') : undefined) : undefined;
+      const material = eveEarnMaterial(current.prepared);
       turns.push({ runId: row.id, stepId: s.id, label: s.label, why: s.reason || current.reason,
         where: NOAH_ACCOUNTS.find((a) => a.id === s.account)?.label ?? label, field: turnField(s),
         ...(typeof material === 'string' && material ? { material } : {}) });
@@ -163,7 +161,7 @@ export function createEveButtonFlow(deps: EarnButtonDeps) {
       const row = await store.earnAgent(owner, await eveEarnAgentId(owner));
       if (!row?.button || row.own) return 'other';
       if (row.revision !== body.revision) return row.reason === 'stopped' ? 'same' : 'changed';
-      if ((await agent.buttonStatus(owner, row.agentId))?.gig && !await mandate.revoke(owner, row.agentId)) return 'hands';
+      if ((await agent.buttonStatus(owner, row.agentId))?.gig && !await mandate.revoke(owner, row.agentId, true)) return 'hands';
       return await store.stopAgent(owner, row.agentId, row.revision, now()) ? 'stopped' : 'changed';
     }
     const { row, facts, history, plans, gig, status, text, sheet, agreed } = await snapshot(owner);

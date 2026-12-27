@@ -57,5 +57,5 @@ export type EveButtonMandate = {
   permitted(owner: string): Promise<boolean>;
   status(owner: string, agentId: string): Promise<{ active: boolean; until: number | null; sent: number; waiting: number }>;
   agree(owner: string, agentId: string): Promise<boolean>;
-  revoke(owner: string, agentId: string): Promise<boolean>;
+  revoke(owner: string, agentId: string, ensureStopped?: boolean): Promise<boolean>;
 };

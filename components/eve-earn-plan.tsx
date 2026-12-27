@@ -371,6 +371,11 @@ function buttonSheetList(label: string, values: readonly string[], t: ReturnType
   return <div key={label}><dt>{t(label)}</dt><dd><ul>{values.map((value) => <li key={value}>{t(value)}</li>)}</ul></dd></div>;
 }
 
+// 紙に明記した初期費用だけを数値として訳文に渡す。別の版の文は変更しない。
+const BUTTON_PAPER_COST = '0円から。収益が確定するまでお金を使いません。';
+const buttonPaperCost = (value: string, t: ReturnType<typeof useNoahLocale>['t']) =>
+  value === BUTTON_PAPER_COST ? t('{cost}円から。収益が確定するまでお金を使いません。', { cost: '0' }) : t(value);
+
 function EveEarnButtonPaper({
   sheet, state, agreed, busy, onToggle, onStart, onClose,
 }: {
@@ -387,7 +392,7 @@ function EveEarnButtonPaper({
       {buttonSheetList('始める稼ぎ方', sheet.plans, t)}
       {buttonSheetList('仕組みがする事', sheet.tasks, t)}
       {buttonSheetList('あなたがする事', sheet.ownerTasks, t)}
-      <div><dt>{t('費用')}</dt><dd>{t(sheet.cost)}</dd></div>
+      <div><dt>{t('費用')}</dt><dd>{buttonPaperCost(sheet.cost, t)}</dd></div>
       <div><dt>{t('止め方')}</dt><dd>{t(sheet.stop)}</dd></div>
       {sheet.missing.length > 0 && buttonSheetList('足りない登録', sheet.missing, t)}
       {sheet.mandate && <div><dt>{t('委任状')}</dt><dd>{t(sheet.mandate)}</dd></div>}
