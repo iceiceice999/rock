@@ -131,11 +131,15 @@ void test('iOS declaration and signed lifecycle callbacks authorize only the bou
   assert.equal((await declare(order, owner, {}, '{"iccid":"client-input"}')).status, 400);
   assert.equal(await readIosEveEntitlement(db, owner, order), 'not_declared');
 
-  const claims = await Promise.all([declare(order), declare(order)]);
+  // 本文は、応答を受け取ったらすぐ読む。後で読むと、待つ間のメモリの掃除で undici が本文を閉じ、「Body has already been read」で落ちる事がある。
+  const claims = await Promise.all([declare(order), declare(order)].map(async (sent) => {
+    const claim = await sent;
+    return { status: claim.status, cache: claim.headers.get('cache-control'), body: await claim.json() };
+  }));
   for (const claim of claims) {
     assert.equal(claim.status, 200);
-    assert.equal(claim.headers.get('cache-control'), 'no-store');
-    assert.deepEqual(await claim.json(), { iosEveEntitlementState: 'awaiting_provider' });
+    assert.equal(claim.cache, 'no-store');
+    assert.deepEqual(claim.body, { iosEveEntitlementState: 'awaiting_provider' });
   }
   assert.equal(await db.prepare('SELECT count(*) AS count FROM esim_ios_install_declarations').first('count'), 1);
 
