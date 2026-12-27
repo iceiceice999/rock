@@ -1,4 +1,5 @@
 ## 2026-12-27
+- [作業票 415](codex/tasks/415-earn-engine-daily-run.md) の束 2（[PR #483](https://github.com/iceiceice999/rock/pull/483)）。部品がそろった 58 / 569 通りから上位 3 件を選び、共通の登録を使い回す。14 日・10 件で続けるか止めるかを判定し、止めたら次へ入れ替える。帳簿は承認・確定した収益と実費だけ。配備・外部送信・実収益なし。
 - [作業票 415](codex/tasks/415-earn-engine-daily-run.md) の束 1（[PR #481](https://github.com/iceiceice999/rock/pull/481)）。既存の稼ぐ運転で暗号化した回を保存し、合図 1 回で 1 工程を進める。本人の番は同じ日の報告にまとめる。設定は既定で閉。見本を通していない無料クラウド版は準備中。
 - [作業票 413](codex/tasks/413-publish-noah-screen-fixes.md)。サインインした画面の配色・操作部・状態文言の修正を avoado.si に公開。main `f57388ca120ef6d877ccd66867abe3cd549395fb`、Sites v434 → v435、19:15:38 JST。migration 0 本。94 画面 × 4 条件で、はみ出し・小さい操作部・反応しない操作は 0。既知の給付画面の 404 と `/capricorn` の一時タイムアウト 1 件を記録し、再検査で HTTP 200・画面エラー 0。文字コントラストは明暗とも指摘 0。
 - 稼ぐボタンの残りの 1 つ目（作業票 412 の束 1・2、[PR #478](https://github.com/iceiceice999/rock/pull/478)）。設定 `NOAH_STANDING` に「運営の人だけ（`operator`）」「その印の本人だけ（`owner-v1:…`）」を足した（`lib/noah-setting-scope.ts`）。手と Dove の入口は、その範囲の中だけで開く。開いていない人への返事は、設定が無い時と同じ。足すだけの migration `0146_noah_hand_dispatches_ensure`・`0147_eve_earn_consents` を書いた（本番には当てていない）。設定は 1 つも開けていない。
