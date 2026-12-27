@@ -13,7 +13,8 @@ import { createHash } from 'node:crypto';
 import { EVE_VERIFY_TASKS, eveMergeVerified, eveVerifyCapability } from '../lib/eve-verify.ts';
 import { eveLocalLlm } from '../lib/eve-part-llm.ts';
 import { evePartRunners } from './eve-parts.mjs';
-import { EVE_PART_FILES } from '../lib/eve-part-registry.ts';
+import { evePrepareApplication, evePrepareDelivery } from '../lib/eve-part-gig.ts';
+import { EVE_PART_FILES, EVE_DRAFT_FILES } from '../lib/eve-part-registry.ts';
 
 const { values } = parseArgs({ options: { llm: { type: 'string', default: 'http://127.0.0.1:8787' }, out: { type: 'string', default: `data/eve-verifications/${new Date().toISOString().slice(0, 10)}-parts.json` }, write: { type: 'boolean', default: false }, only: { type: 'string' } } });
 const root = resolve(import.meta.dirname, '..');
@@ -23,12 +24,19 @@ const sha = (text) => createHash('sha256').update(text).digest('hex');
 const llm = eveLocalLlm(values.llm);
 
 // 部品の一覧（ファイルの一覧は lib/eve-part-registry.ts、呼び方は scripts/eve-parts.mjs。実行役と同じ物を使う）。
-const runners = evePartRunners(llm);
-const parts = Object.fromEntries(Object.entries(EVE_PART_FILES).map(([ref, spec]) => [spec.capability, { ref, files: spec.files, llm: spec.llm, run: runners[ref] }]));
+// 下書きは明示した見本だけを手元で調べる。実行許可や受注の証拠にはならない。
+const draftRunners = {
+  'eve-part:gig-delivery': async (input) => evePrepareDelivery(input),
+  'eve-part:gig-application': async (input) => evePrepareApplication(input),
+};
+const runners = { ...evePartRunners(llm), ...draftRunners };
+const parts = Object.fromEntries(Object.entries({ ...EVE_PART_FILES, ...EVE_DRAFT_FILES }).map(([ref, spec]) => [spec.capability, { ref, files: spec.files, llm: spec.llm, run: runners[ref] }]));
 
 // 純粋な部品だけならモデルの起動確認も要らない。指定を誤った時は記録を作る前に止める。
 const wanted = values.only?.split(',');
-const selected = EVE_VERIFY_TASKS.filter((task) => !wanted || wanted.includes(task.capability));
+const draftOnly = (task) => Object.hasOwn(EVE_DRAFT_FILES, parts[task.capability]?.ref);
+const selected = EVE_VERIFY_TASKS.filter((task) => wanted ? wanted.includes(task.capability) : !draftOnly(task));
+if (values.write && selected.some(draftOnly)) throw Error('下書きだけの見本は verified に登録しません。');
 if (!selected.length || wanted?.some((c) => !selected.some((task) => task.capability === c)) ||
     selected.some(({ capability }) => typeof parts[capability]?.run !== 'function')) {
   throw new Error('指定した能力の見本か部品が見つかりません。');
@@ -51,7 +59,7 @@ for (const task of selected) {
     return { output };
   });
   results.push(verification);
-  record.parts.push({ capability: task.capability, ref: part.ref, version, files: part.files, model: part.llm ? model : null, ms: Date.now() - started, verification, sample });
+  record.parts.push({ ...(draftOnly(task) ? { draftOnly: true } : {}), capability: task.capability, ref: part.ref, version, files: part.files, model: part.llm ? model : null, ms: Date.now() - started, verification, sample });
   console.log(`${task.capability}\t${part.ref}\t${verification.ok ? 'pass' : 'FAIL'}\t${verification.reason}`);
 }
 // 前の回の記録は消さない（落ちた版も残す）。同じファイルの runs に足す。

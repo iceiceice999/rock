@@ -80,6 +80,12 @@ export function createSourcesReadExecutor(deps: { readPage: ((url: string) => Pr
         const triage = triageGig({ posting, offers: SKY_GIG_OFFERS, capabilities: SKY_GIG_CAPABILITIES, policy: COCONALA_DESK_POLICY, today: ctx.today });
         // 判定を置く（本人・Agent・源・募集の ID・判定・型の最低額・読んだ時刻。名前と本文は置かない）。
         postings.push({ posting: posting.id, propose: triage.decision === 'propose', floorYen: SKY_GIG_OFFERS.find((o) => o.id === triage.offerId)?.floorYen ?? null });
+        if (ctx.capture) {
+          if (triage.decision === 'propose' && triage.offerId === 'manual-doc') ctx.capture(posting, ctx.today);
+          // 稼ぐ運転の記録には、依頼者が付けた題や本文、価格、判定理由の原文を残さない。
+          lines.push(JSON.stringify({ id: posting.id, propose: triage.decision === 'propose' }));
+          continue;
+        }
         const budget = posting.budgetMinYen === null && posting.budgetMaxYen === null ? '?' : `${posting.budgetMinYen ?? '?'}-${posting.budgetMaxYen ?? '?'}`;
         lines.push(JSON.stringify({
           id: posting.id, title: head(posting.title, 60), budgetYen: budget, closesOn: posting.closesOn, propose: triage.decision === 'propose',

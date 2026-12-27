@@ -8,6 +8,7 @@ import { eveEarnTrial } from './eve-earn-trial.ts';
 import { EVE_EARN_TERMS_URL } from './eve-earn-public-read.ts';
 import { eveBoundDigitalFiles, eveDigitalFiles, eveEarnDigitalSteps } from './eve-earn-digital.ts';
 import { eveToolReady } from './eve-part-tools.ts';
+import { eveGigSource } from './eve-earn-gig.ts';
 import { EveEarnPartPreparingError } from './eve-earn-parts.ts';
 import { eveParseCsv, eveReadResults } from './eve-part-results.ts';
 import { eveOfferFromDemand } from './eve-part-offers.ts';
@@ -31,6 +32,10 @@ type EarnDeps = {
   live(who: EarnIdentity): Promise<boolean>;
   /** 本人が再利用を許した接続先の番号だけ。明示した回 1 つだけを進める従来の使い方では省略。 */
   gigAllowed?(who: EarnIdentity): Promise<boolean>;
+  gigPosting?(blueprint: string): Promise<unknown>;
+  gigReady?(blueprint: string): Promise<boolean>;
+  /** 読める受注と、応募との対応が確かめられた時だけ使う。応募した URL は受注情報ではない。 */
+  gigOrder?(row: EveEarnRow): Promise<{ '応募・受注情報': unknown; 交付要件: unknown } | null>;
   accounts?(owner: string): Promise<readonly string[]>;
   uuid?: () => string;
 };
@@ -179,7 +184,7 @@ const free = { perRunYen: noahBusinessAllowance({ seedYen: 0, approvedYen: 0, sp
 function partArgs(step: EveStep, steps: readonly EveStep[], blueprint?: string) {
   const args: Record<string, string> = { ...step.agent?.args };
   if (step.capability === 'research.market') args.topic = '{テーマ}';
-  if (step.capability === 'tool.spec' && blueprint) args.blueprint = blueprint;
+  if (['tool.spec', 'gig.apply', 'gig.deliver'].includes(step.capability ?? '') && blueprint) args.blueprint = blueprint;
   if (step.capability === 'research.terms' && step.account) {
     args.account = step.account;
     if (Object.hasOwn(EVE_EARN_TERMS_URL, step.account)) args.url = EVE_EARN_TERMS_URL[step.account];
@@ -192,10 +197,11 @@ function partArgs(step: EveStep, steps: readonly EveStep[], blueprint?: string) 
     args.brief = step.id === 'store-text' && blueprint?.startsWith('tool:')
       ? '{テーマ}の説明を書く。端末内で処理する点、必要な権限、無料回数と料金は本人が確認する点を明記する。'
       : step.id === 'write' ? '{テーマ}の作業用シートの使い方を書く。手順を挙げ、初めての人にも分かる例を入れる。'
+      : step.id === 'listing' && blueprint?.startsWith('gig:') ? '{テーマ}で引き受ける仕事の内容と、納品前に人が確認する点を書く。価格や日程を約束しない。'
       : step.id === 'listing' ? '{テーマ}の作業用シートの使い方を紹介する。PDF・表・テンプレートが含まれる。'
       : '{テーマ}を比べる時に公式案内で確かめる事を短く書く。';
   }
-  if (step.capability === 'content.image' && (step.after?.includes('copy') || step.id === 'cover')) args.title = '{テーマ}';
+  if (step.capability === 'content.image' && (step.after?.includes('copy') || step.id === 'cover' || step.id === 'listing-image')) args.title = '{テーマ}';
   if (step.capability === 'publish.sns' && step.account) args.account = step.account;
   return args;
 }
@@ -446,7 +452,14 @@ export function createEveEarnEngine(deps: EarnDeps) {
     let registeredStep: string | undefined;
     let preparingStep: EveStep | undefined;
     let toolWaiting: EveStep | undefined;
+    let gigWaiting: EveStep | undefined;
     for (let step of ready) {
+      if ((step.capability === 'gig.apply' && (!deps.gigPosting || !eveGigSource(row.blueprintId) ||
+          !await deps.gigReady?.(row.blueprintId).catch(() => false))) ||
+          (step.capability === 'gig.deliver' && !deps.gigOrder)) {
+        gigWaiting ??= step;
+        continue;
+      }
       // 実物のない分類・配布先を別の道具に置き換えない。見出し画像で画面写真を代用しない。
       if (row.blueprintId.startsWith('tool:') && (!eveToolReady(row.blueprintId) || step.id === 'store-image')) {
         toolWaiting ??= step;
@@ -479,6 +492,8 @@ export function createEveEarnEngine(deps: EarnDeps) {
       if (await parts.versionOf(step.agent.ref).catch(() => null) === step.agent.version) { next = step; break; }
     }
     if (!next) {
+      if (gigWaiting) return save('preparing', 'preparing', gigWaiting.id,
+        gigWaiting.capability === 'gig.apply' ? 'gig-source' : 'gig-order');
       if (toolWaiting) return save('preparing', 'preparing', toolWaiting.id,
         toolWaiting.id === 'store-image' ? 'tool-screenshot' : 'tool-not-checked');
       if (preparingStep) return save('preparing', 'preparing', preparingStep.id, 'offer-ledger-unavailable');
@@ -508,7 +523,19 @@ export function createEveEarnEngine(deps: EarnDeps) {
         ...(trial ? { trial: { 判断: ({ stop: '止める', continue: '続ける', scale: '増やす', wait: '待つ' })[trial.decision], 理由: trial.reason } } : {}),
         preparing: (err) => err instanceof EveEarnPartPreparingError,
         call: async (agent, input) => {
-          const result = await parts.call(agent, input);
+          // ここは呼出し印と委任状の再確認の後。本人の返事を募集本文や受注の代わりにしない。
+          let verifiedInput = input;
+          if (next.capability === 'gig.apply') {
+            const posting = await deps.gigPosting?.(row.blueprintId);
+            if (!posting || expired() || !await allowed(who, row.blueprintId)) throw Error('gig-source-not-confirmed');
+            verifiedInput = { blueprint: row.blueprintId, '公開募集・応募条件': posting };
+          }
+          if (next.capability === 'gig.deliver') {
+            const order = await deps.gigOrder?.(row);
+            if (!order || expired() || !await allowed(who, row.blueprintId)) throw Error('gig-order-not-confirmed');
+            verifiedInput = { ...order, blueprint: row.blueprintId };
+          }
+          const result = await parts.call(agent, verifiedInput);
           return { ...result, output: withoutEstimates(result.output) };
         },
         versionOf: async (ref) => await parts.versionOf(ref) ?? '',
@@ -546,7 +573,8 @@ export function createEveEarnEngine(deps: EarnDeps) {
       // prepared は表示用。返事の原本は前の工程で検査した物だけを使い、ここに複写しない。
       const text = next.id === 'price' && c.blueprint?.startsWith('tool:')
         ? eveEarnMaterial({ status: 'prepared', text: (payload.run.steps.spec?.output as { job?: string })?.job })
-        : next.capability === 'publish.listing' && c.blueprint?.startsWith('digital:')
+        : next.id === 'deliver-check' && c.blueprint?.startsWith('gig:') ? eveEarnMaterial(payload.run.steps.deliver?.output)
+        : next.capability === 'publish.listing' && (c.blueprint?.startsWith('digital:') || c.blueprint?.startsWith('gig:'))
         ? eveEarnMaterial({ status: 'prepared', text: payload.run.steps.listing?.output })
         : eveEarnMaterial(outcome.prepared);
       outcome.prepared = text ? { status: 'prepared', text } : { status: 'prepared' };

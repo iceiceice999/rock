@@ -1,7 +1,10 @@
 // Eve の SNS 部品は準備と下書き形の検証だけを行う。外部 SNS へは送らない。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { evePrepareSnsDraft, evePrepareSnsPost, eveSaveSnsDraft } from '../lib/eve-part-sns.ts';
+import { EVE_SNS_POST_LIMITS, evePrepareSnsDraft, evePrepareSnsPost, eveSaveSnsDraft } from '../lib/eve-part-sns.ts';
+import { noahSnsReplyLength } from '../lib/noah-sns-core.ts';
+import { xAdapter } from '../lib/noah-sns-x.ts';
+import { threadsAdapter } from '../lib/noah-sns-threads.ts';
 import { requireNoahSnsPost } from '../lib/noah-sns-post-draft.ts';
 const EVE_SNS_SAMPLE_TEXT = 'PR｜広告を含みます。\n作業を始める前に道具の使い方を公式サイトで確かめてください。\n{{AFFILIATE_URL}}';
 
@@ -117,5 +120,57 @@ void test('許可された欄でも埋め込みの秘密・連絡先・置き換
     for (const bad of [{ mime: 'text/html' }, { width: 1 }, { sha256: '0'.repeat(64) }, { base64: 'AAAA' }]) {
       await assert.rejects(() => evePrepareSnsPost({ ...sample(), account, '図・画像素材': { ...png, ...bad } }));
     }
+  }
+});
+
+const LINK = 'https://px.a8.net/svt/ejp?a8mat=SAMPLE';
+const lengthOf = (account, result) => noahSnsReplyLength(result.bodyTemplate.replace('{{AFFILIATE_URL}}', LINK), EVE_SNS_POST_LIMITS[account].weight);
+
+void test('文字数の表は、送る側の値と数え方と同じ', () => {
+  for (const [account, adapter] of [['x', xAdapter], ['threads', threadsAdapter]]) {
+    assert.equal(EVE_SNS_POST_LIMITS[account].maxChars, adapter.post.maxChars);
+    assert.equal(EVE_SNS_POST_LIMITS[account].weight, adapter.post.weight);
+  }
+});
+
+void test('上限ちょうどの本文は変えず、1 文字超えたら文の区切りで短くする。広告の表示とリンクは残す', async () => {
+  for (const [account, limitOf] of [['x', 'x'], ['threads', 'threads'], ['instagram', 'instagram'], ['line-official', 'line']]) {
+    const { maxChars, weight } = EVE_SNS_POST_LIMITS[limitOf];
+    const make = (fill) => `PR｜広告を含みます。\n道具の使い方を確かめましょう。${fill}\n{{AFFILIATE_URL}}`;
+    const used = noahSnsReplyLength(make('').replace('{{AFFILIATE_URL}}', LINK), weight);
+    // 半角 1 字は、どの数え方でも 1。最後の 1 字は文の終わり。
+    const exact = make('a'.repeat(maxChars - used - 1) + '!');
+    const over = make('a'.repeat(maxChars - used) + '!');
+    const same = await evePrepareSnsPost({ ...sample(), account, 公開用コンテンツ: exact });
+    assert.equal(same.bodyTemplate, exact, account);
+    assert.equal(lengthOf(limitOf, same), maxChars, account);
+    assert.ok(!same.instructions.join('').includes('省きました'));
+    const short = await evePrepareSnsPost({ ...sample(), account, 公開用コンテンツ: over });
+    assert.equal(short.bodyTemplate, make(''), account);
+    assert.match(short.instructions.join('\n'), /後ろの文を省きました/u);
+  }
+});
+
+void test('原稿係がいつも書く長さ（4 つの部分・120〜600 字）を X に入る形にする。文の途中では切らず、言葉を足さない', async () => {
+  const lines = ['会計ソフトの選び方で迷っていませんか。機能の違いも気になりますよね。',
+    '比べる時は、使える端末と、書き出せる形式と、サポートの時間を見てください。無料で試せる期間も大切です。',
+    '申し込む前に、公式サイトで料金と解約の方法を確かめましょう。対応している銀行も見ておくと安心です。',
+    '実際に試して、自分に合う方を選んでください。'];
+  const text = 'PR\n' + lines.join('\n');
+  const result = await evePrepareSnsPost({ ...sample(), account: 'x', 公開用コンテンツ: text });
+  assert.ok(lengthOf('x', result) <= 280);
+  assert.match(result.bodyTemplate, /^PR\n会計ソフト/u);
+  const body = result.bodyTemplate.replace('\n{{AFFILIATE_URL}}', '');
+  assert.ok(text.startsWith(body));
+  assert.match(body, /。$/u);
+  assert.ok(body.length > 60, '入る所までは残す');
+  assert.equal(result.bodyTemplate.split('{{AFFILIATE_URL}}').length, 2);
+  // 長さに余裕がある投稿先では、変えない。
+  assert.equal((await evePrepareSnsPost({ ...sample(), 公開用コンテンツ: text })).bodyTemplate, text + '\n{{AFFILIATE_URL}}');
+});
+
+void test('広告の表示のほかに 1 文も入らない時は、できた事にしない', async () => {
+  for (const head of ['PR\n', 'PR｜広告を含みます。\n']) {
+    await assert.rejects(() => evePrepareSnsPost({ ...sample(), account: 'x', 公開用コンテンツ: head + '道具の使い方を順に確かめる'.repeat(20) + '。' }), /文字数に入りません/u);
   }
 });

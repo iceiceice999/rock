@@ -19,8 +19,11 @@ import { AFTER_SEND_HANDS, type NoahHandsStore } from './noah-hands-store.ts';
 import type { HandTrust } from './noah-hands-trust.ts';
 import { NOAH_STANDING_PROMPT_VERSION_V2, personalStandingPromptV2, type SavedPersonalPlan } from './noah-personal-agents.ts';
 import { SKY_GIG_OFFERS } from './sky-gig-offers.ts';
+import type { GigPosting } from './sky-gig-desk.ts';
 
 export type HandExecutorContext = { ownerId: string; agentId: string; callId: string; destination: string; level: HandLevel; now: number; today: string;
+  /** この実行で確認した公開募集だけ。手の引数や保存する出来事には渡さない。 */
+  capture?: (posting: GigPosting, today: string) => void;
   /** 本人が自分で送る道と決めて、任せ方を聞かずに通した応募・返信・納品。実行する役は、必ず本人の一覧に入れる（パソコンにも、クラウドにも渡さない）。 */
   ownerSends?: true;
 };
@@ -79,7 +82,7 @@ export type StandingHands = {
   /** prepare が null の時: 手を持つ設計なのに、委任状が期限切れ・前の版なので手が止まっていたら、その知らせ（同じ委任状につき 1 回の鍵）。本人が止めた時・委任状がまだ無い時は null。 */
   stopped?(input: { ownerId: string; agentId: string; plan: SavedPersonalPlan }): Promise<HandRunNotice | null>;
   isV2(ownerId: string, agentId: string, runId: string): Promise<boolean>;
-  act(input: { ownerId: string; agentId: string; runId: string; plan: SavedPersonalPlan | null; uses: { hand: string; args: unknown }[] }): Promise<{ events: HandRunEvent[]; notices: HandRunNotice[] }>;
+  act(input: { ownerId: string; agentId: string; runId: string; plan: SavedPersonalPlan | null; uses: { hand: string; args: unknown }[]; capture?: HandExecutorContext['capture'] }): Promise<{ events: HandRunEvent[]; notices: HandRunNotice[] }>;
 };
 
 const today = (ms: number) => new Date(ms).toISOString().slice(0, 10);
@@ -153,7 +156,7 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
     return (await store.run(ownerId, agentId, runId)) !== null;
   }
 
-  async function act(input: { ownerId: string; agentId: string; runId: string; plan: SavedPersonalPlan | null; uses: { hand: string; args: unknown }[] }) {
+  async function act(input: { ownerId: string; agentId: string; runId: string; plan: SavedPersonalPlan | null; uses: { hand: string; args: unknown }[]; capture?: HandExecutorContext['capture'] }) {
     const events: HandRunEvent[] = [], notices: HandRunNotice[] = [];
     const owner = input.ownerId, agentId = input.agentId, runId = input.runId;
     await store.staleToUnknown(owner, runId, deps.now());
@@ -245,7 +248,8 @@ export function createNoahHandsRunner(deps: NoahHandsRunnerDeps): StandingHands 
       runs += 1;
       let out: HandExecutorResult;
       try {
-        const result = await deps.executors[hand]!({ ownerId: owner, agentId, callId: call.id, destination, level, now, today: day, ...(ownerSends ? { ownerSends: true as const } : {}) }, args);
+        const result = await deps.executors[hand]!({ ownerId: owner, agentId, callId: call.id, destination, level, now, today: day,
+          ...(hand === 'earn.sources.read' && input.capture ? { capture: input.capture } : {}), ...(ownerSends ? { ownerSends: true as const } : {}) }, args);
         out = ['sent', 'failed', 'unknown', 'pending'].includes(result?.state) ? { state: result.state, summary: typeof result.summary === 'string' ? result.summary : '', ...(result.waitsOwner ? { waitsOwner: true } : {}), ...(result.unsure ? { unsure: true } : {}), ...(result.external === false ? { external: false } : {}), ...(Array.isArray(result.postings) ? { postings: result.postings } : {}) } : { state: 'unknown', summary: '' };
       } catch { out = { state: 'unknown', summary: '' }; }
       // 害の合図: 同じ本人・同じ相手で、失敗か結果不明が続いたら、その組を止めて知らせる。
