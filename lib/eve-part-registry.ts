@@ -20,6 +20,7 @@ export const EVE_PART_FILES: Readonly<Record<string, EvePartSpec>> = {
   'eve-part:lp-builder': { capability: 'site.build', files: ['lib/eve-part-lp.ts', 'lib/eve-part-shared.ts'], llm: false },
   'eve-part:static-bundle': { capability: 'site.host', files: ['lib/eve-part-host.ts', 'lib/eve-part-shared.ts'], llm: false },
   'eve-part:blog-package': { capability: 'publish.blog', files: ['lib/eve-part-blog.ts', 'lib/eve-part-host.ts', 'lib/eve-part-shared.ts'], llm: false },
+  'eve-part:digital-product': { capability: 'product.digital', files: ['lib/eve-part-digital.ts'], llm: false },
   'eve-part:sns-package': { capability: 'publish.sns', files: ['lib/eve-part-sns.ts', 'lib/eve-part-adcheck.ts', 'lib/eve-part-host.ts', 'lib/eve-part-shared.ts', 'lib/eve-part-writer.ts', 'lib/eve-part-llm.ts', 'lib/noah-sns-core.ts', 'lib/noah-sns-post-draft.ts', 'lib/noah-sns-posts.ts', 'lib/noah-sns-text-weight.ts',
     'lib/noah-connect-requirements.ts', 'lib/eve-part-public-image.ts', 'lib/noah-sns-x-policy.ts', 'lib/noah-agent-upload.ts',
     'lib/noah-cover.ts', 'lib/noah-author-guide.ts', 'lib/noah-runtime-contract.mjs', 'lib/noah-terminal-contract.mjs'], llm: false },

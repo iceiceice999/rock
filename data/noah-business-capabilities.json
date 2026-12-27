@@ -14,6 +14,9 @@
     "content.script": [
       "eve-part:script-writer"
     ],
+    "product.digital": [
+      "eve-part:digital-product"
+    ],
     "publish.blog": [
       "eve-part:blog-package"
     ],
