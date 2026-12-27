@@ -52,6 +52,20 @@ const row = (id, blueprintId = `bp-${id}`) => ({
   createdAt: NOW, updatedAt: NOW, inFlight: null,
 });
 
+function rawRun(sqlite, item) {
+  sqlite.prepare(`INSERT INTO noah_standing_blueprint_runs
+    (id, owner_id, agent_id, blueprint_id, combination_version, state, next_at, lease_until, revision, payload_cipher, created_at, updated_at, in_flight)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    item.id, item.ownerId, item.agentId, item.blueprintId, item.combinationVersion, item.state,
+    item.nextAt, item.leaseUntil, item.revision, item.payloadCipher, item.createdAt, item.updatedAt, item.inFlight,
+  );
+}
+
+function standing(sqlite, agentId, purpose, state, revision = 1) {
+  sqlite.prepare('INSERT INTO noah_standing_agents (owner_id, agent_id, purpose, state, revision) VALUES (?, ?, ?, ?, ?)')
+    .run('owner-1', agentId, purpose, state, revision);
+}
+
 void test('migration は冪等で、create は開始イベントを1つだけ足す', async (t) => {
   const f = fixture(t), first = row('run-001');
   assert.equal(await f.store.create(first), true);
@@ -115,9 +129,42 @@ void test('期限切れのclaimはinFlightを消さず、通知の古い印で�
 
 void test('回の台帳だけでは動けず、同じ本人の既存の運転に必ず属する', async (t) => {
   const f = fixture(t);
-  await assert.rejects(f.store.create({ ...row('run-501'), agentId: 'not-an-agent' }), /FOREIGN KEY/u);
-  await assert.rejects(f.store.create({ ...row('run-502'), ownerId: 'other' }), /FOREIGN KEY/u);
+  assert.throws(() => rawRun(f.sqlite, { ...row('run-501'), agentId: 'not-an-agent' }), /FOREIGN KEY/u);
+  assert.throws(() => rawRun(f.sqlite, { ...row('run-502'), ownerId: 'other' }), /FOREIGN KEY/u);
   assert.equal(await f.store.create(row('run-503')), true);
   assert.equal(f.sqlite.prepare('SELECT count(*) AS n FROM noah_standing_agents').get().n, 1);
   assert.equal(f.sqlite.prepare('PRAGMA foreign_key_check').all().length, 0);
+});
+
+void test('指定なしでも稼ぐ・onだけ、指定ありではstanding revisionも一致する操作に限る', async (t) => {
+  const f = fixture(t);
+  standing(f.sqlite, 'not-earn-agent', 'standing', 'on');
+  standing(f.sqlite, 'paused-agent', 'earn', 'paused');
+  standing(f.sqlite, 'old-agent', 'earn', 'on', 2);
+
+  const blocked = async (item, label) => {
+    assert.equal(await f.store.create({ ...item, id: `${item.id}-new` }), false, `${label}: create`);
+    rawRun(f.sqlite, item);
+    assert.equal((await f.store.list(item.ownerId, item.agentId)).length, 1, `${label}: list is read-only history`);
+    assert.equal(await f.store.claim(item, NOW, NOW + 100), null, `${label}: claim`);
+    f.sqlite.prepare('UPDATE noah_standing_blueprint_runs SET lease_until = ? WHERE id = ?').run(NOW + 100, item.id);
+    const held = { ...item, leaseUntil: NOW + 100 };
+    assert.equal(await f.store.mark(held, 'step-guard', NOW + 1), false, `${label}: mark`);
+    assert.equal(await f.store.save(held, { state: 'owner', nextAt: NOW + 200, payloadCipher: 'cipher-next', now: NOW + 1, event: 'owner', stepId: 'step-guard', reason: 'blocked' }), false, `${label}: save`);
+  };
+
+  await blocked({ ...row('run-601'), agentId: 'not-earn-agent' }, '非earn');
+  await blocked({ ...row('run-602'), agentId: 'paused-agent' }, 'paused');
+
+  const old = { ...row('run-603'), agentId: 'old-agent' };
+  rawRun(f.sqlite, old);
+  assert.equal((await f.store.list(old.ownerId, old.agentId)).length, 1, 'revision指定なしはonの現行行を読める');
+  const held = await f.store.claim(old, NOW, NOW + 100);
+  assert.equal(held.revision, 2);
+  const strict = createEveEarnStore(f.db, 1);
+  assert.equal(await strict.create({ ...row('run-604'), agentId: 'old-agent' }), false, '古いstanding revisionではcreateしない');
+  assert.equal((await strict.list(old.ownerId, old.agentId)).length, 1, 'listはstanding revisionによらず履歴を読む');
+  assert.equal(await strict.claim(held, NOW, NOW + 200), null, '古いstanding revisionではclaimしない');
+  assert.equal(await strict.mark(held, 'step-old', NOW + 1), false, '古いstanding revisionではmarkしない');
+  assert.equal(await strict.save(held, { state: 'owner', nextAt: NOW + 300, payloadCipher: 'cipher-old', now: NOW + 1, event: 'owner', stepId: 'step-old', reason: 'blocked' }), false, '古いstanding revisionではsaveしない');
 });
