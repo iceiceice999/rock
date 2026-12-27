@@ -6,6 +6,7 @@
 //   node scripts/noah-prod-check.mjs pages [origin] [--widths=390,1280] [--sessions=signed-out,browser] [--paths=/noah,/aries]
 //     画面: Noah の全部の画面（app/noah の page と、星座名の URL）を、幅ごと・本人の有無ごとに開いて測る。
 //     signed-out = Cookie の無いブラウザ。browser = 先にブラウザだけの本人を作ったブラウザ。読むだけ（本人を作る事だけは起きる）。
+//     account = サインインした試験の人。手元のサーバー（localhost）だけで使える（本番の本人の画面は作れない）。
 //   node scripts/noah-prod-check.mjs first-card [origin]
 //     最初のカードまでの時間: /noah を、登録なしの新しいブラウザで、スマホ幅で 3 回開き、格子の中の Agent へのリンクが見えるまでの秒数の中央値。
 //     2.5 秒を超えたら「遅い」（slow）として別に数え、検査全体は落とさない（docs/noah/spec-251-first-result.md の 2.7）。pages と all でも測る。
@@ -27,14 +28,14 @@
 // 結果は JSON を標準出力へ。--out=<dir> で、結果の JSON と画面の写真を dir に書く（Git に入れない）。
 // 合格: はみ出し 0・小さい押す所 0・押しても何も起きない所 0（押さずに DOM から数える）・画面の誤り 0（言葉の誤り＝使わない戻るリンク・旧名・/noah の最初の HTML に暗い背景が無い、を含む）、受入と一周の行が全部通る。落ちた時は終わりの値が 1。
 // 決まり: 書き込みは --write の時だけ。秘密の値・Cookie・本人の情報は出力しない。外の会社への登録や送信はしない。
-// 本当のサインイン（ChatGPT）の画面は、この道具では作れない。本人の端末のブラウザで、scripts/noah-page-measure.mjs の関数を実行して測る。
+// 本番の本当のサインイン（ChatGPT）の画面は、この道具では作れない。手元なら --sessions=account。本番は、本人の端末のブラウザで、scripts/noah-page-measure.mjs の関数を実行して測る。
 import { createRequire } from 'node:module';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { measureNoahPage, pressWatcher } from './noah-page-measure.mjs';
+import { measureNoahPage, noahTestAccount, pressWatcher } from './noah-page-measure.mjs';
 import { mainPageStatus, NOAH_PUBLIC_STATS_PATH } from '../services/sky-web/main-page-policy.mjs';
 import { NOAH_SHORT_PAGES } from '../services/sky-web/noah-page-routes.mjs';
 import { NOAH_DISCOVER_HREF, noahExternalToolHref } from '../lib/noah-page-routes.ts';
@@ -146,6 +147,7 @@ async function pages() {
         const phone = width < 600;
         const context = await browser.newContext({
           viewport: { width, height: phone ? 844 : 900 }, isMobile: phone, hasTouch: phone, locale: 'ja-JP', ...(phone ? { userAgent: UA_PHONE } : {}),
+          ...(who === 'account' ? { extraHTTPHeaders: noahTestAccount(origin) } : {}),
         });
         await context.addInitScript(pressWatcher);
         const run = { width, who, session: who === 'browser' ? await session(context) : null, pages: [] };

@@ -12891,7 +12891,7 @@
   align-items: flex-start;
 }
 .sky-activation-error {
-  color: #ff9f9f;
+  color: var(--noah-theme-danger, #ff9f9f);
 }
 .spin {
   animation: sky-activation-spin 1s linear infinite;
@@ -14796,7 +14796,7 @@
   align-items: flex-start;
 }
 .sky-activation-error {
-  color: #ff9f9f;
+  color: var(--noah-theme-danger, #ff9f9f);
 }
 .spin {
   animation: sky-activation-spin 1s linear infinite;

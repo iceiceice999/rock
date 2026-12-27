@@ -329,3 +329,10 @@ void test('保存の文は、6 つの言葉で別々にあり、お金の表示�
   assert.match(CSS, /\.save button \{[^}]*min-width: 44px;[^}]*min-height: 44px;/u);
   assert.match(CSS, /\.save label \{[^}]*min-height: 44px;/u);
 });
+
+void test('CSS: コマの中の字は、置いた画面の字の色に負けない。白い紙の上は、いつも墨の色', () => {
+  // 成果のタイムライン（.feed p { color: var(--muted) }）の中で、暗い表示の時に「できた！」が白い紙の上で消えていた（2026-12-27）。
+  // クラス 2 つ分の強さで書いて、外の「クラス＋要素」の決まりより先に効かせる。
+  assert.match(CSS, /\.book :is\(\.bubble, \.sign, \.sfx, \.progress\) \{ color: var\(--comic-ink\); \}/u);
+  assert.match(CSS, /\.book :is\([^)]*\.more[^)]*\) \{ color: var\(--noah-theme-text, var\(--comic-ink\)\); \}/u);
+});

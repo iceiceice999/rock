@@ -31,6 +31,8 @@ void test('work groups prioritize attention and never invent progress beyond rem
   assert.deepEqual(noahWorkGroups(asks).map(g=>[g.label,g.items.map(a=>a.id)]),[['確認待ち',['failed','wait','uncertain']],['作業中',['running']],['履歴',['done']]]);
   assert.deepEqual(noahWorkStages({state:'succeeded'}).map(s=>s.state),['done','done','active']);
   assert.equal(noahWorkState({state:'running',stopRequested:true}),'停止を確認中');
+  assert.equal(noahWorkState({state:'your_turn'}),'確認待ち');assert.equal(noahWorkState({state:'limit'}),'上限に到達');
+  assert.deepEqual(noahWorkGroups([{id:'turn',state:'your_turn'}]).map(g=>g.label),['確認待ち']);
 });
 const base={id:'job-1',state:'running',revision:2,host:'example.com',tool:'Research',createdAt:1,updatedAt:2};
 const modules={'@/lib/noah-ask-view':askView,'@/lib/owner-intent':ownerIntent};

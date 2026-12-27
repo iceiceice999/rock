@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { NOAH_FIRST_CARD_LIMIT, noahFirstCardVerdict, noahDeadPresses, noahFirstPaintDark, noahPagePaths, noahScreenWording } from '../scripts/noah-prod-check.mjs';
-import { measureNoahPage } from '../scripts/noah-page-measure.mjs';
+import { measureNoahPage, noahTestAccount } from '../scripts/noah-page-measure.mjs';
 import { NOAH_SHORT_PAGES } from '../services/sky-web/noah-page-routes.mjs';
 
 const script = fileURLToPath(new URL('../scripts/noah-prod-check.mjs', import.meta.url));
@@ -112,4 +112,13 @@ void test('押しても何も起きない所: 行き先も処理も無い物だ�
   assert.match(check, /&& !run\.dead\.length &&/);
   const pages = check.slice(check.indexOf('async function pages()'), check.indexOf('export const NOAH_FIRST_CARD_LIMIT'));
   assert.doesNotMatch(pages + measureNoahPage.toString(), /\.(?:click|tap|press|fill|submit|requestSubmit|dispatchEvent)\(/);
+});
+
+void test('サインインした試験の人は、手元のサーバーだけで使える（本番の本人にはなりすまさない）', () => {
+  for (const origin of ['http://localhost:3202', 'http://127.0.0.1:3000', 'http://[::1]:3000']) {
+    assert.deepEqual(noahTestAccount(origin), { 'oai-authenticated-user-id': 'noah-page-check' });
+  }
+  for (const origin of ['https://avoado.si', 'https://localhost.example.com', 'https://preview.chatgpt.site', 'http://127.0.0.1.example.com']) {
+    assert.throws(() => noahTestAccount(origin), /手元のサーバー/u, origin);
+  }
 });
