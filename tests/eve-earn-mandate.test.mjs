@@ -142,3 +142,14 @@ void test('同時のagreeは一つの既存mandate.agreeに直列化される', 
   assert.deepEqual(results, [true, true]);
   assert.equal(f.calls.filter((call) => call.action === 'mandate.agree').length, 1);
 });
+
+void test('照合できない委任状・紙を超える範囲・登録の未接続では同意を送らない', async () => {
+  const f = fakeHands({ scope: { workKinds: mandateWorkKinds(), priceCapYenDefault: 200_000 } });
+  const gate = { hands: f.hands, handsOpen: async () => true, doveOpen: async () => true, connected: () => true, registration: async () => f.registration, now: () => NOW };
+  assert.equal(await eveButtonMandate(gate).agree(OWNER, AGENT), false);
+  const broken = eveButtonMandate({ ...gate, hands: async (o, req) => req.method === 'GET' ? new Response(null, { status: 503 }) : f.hands(o, req) });
+  assert.equal(await broken.agree(OWNER, AGENT), false);
+  const detached = eveButtonMandate({ ...gate, registration: async () => ({ attached: false, missing: [] }) });
+  assert.equal(await detached.permitted(OWNER), false);
+  assert.equal(f.calls.length, 0);
+});

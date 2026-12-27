@@ -325,3 +325,42 @@ await test('gigの委任門: 委任不可なら Agent と SQLite を動かさず
   assert.ok(mandate.calls.some(call => call.op === 'permitted'));
   assert.equal(mandate.calls.filter(call => call.op === 'agree').length, 0);
 });
+
+await test('受注のある紙は同意後だけ委任し、予定の期限をそろえ、運転を止める前に委任を取り消す', async (t) => {
+  const mandate = mandateSpy({ status: { active: false, sent: 2, waiting: 1 } });
+  const w = await world(t, { mandate, history: pendingHistory('run-gig', 'gig:writing:coconala') });
+  await seedOldEarnSchedule(w);
+  const revoke = mandate.revoke.bind(mandate);
+  mandate.revoke = async (owner, id) => {
+    assert.equal((await w.f.store.earnAgent(owner, id)).state, 'on');
+    mandate.state.status.active = false;
+    return revoke(owner, id);
+  };
+  const agree = mandate.agree.bind(mandate);
+  mandate.agree = async (owner, id) => {
+    assert.equal((await w.f.store.earnAgent(owner, id)).state, 'on');
+    mandate.state.status.active = true;
+    return agree(owner, id);
+  };
+  const setup = await w.flow.view(OWNER);
+  assert.ok(setup.sheet.mandate);
+  const press = startBody(setup.sheet.version, 'button:gig1');
+  mandate.state.missing.push('氏名');
+  assert.equal(await w.flow.act(OWNER, press), 'register');
+  assert.equal(mandate.calls.filter((c) => c.op === 'agree').length, 0);
+  mandate.state.missing = [];
+  assert.equal(await w.flow.act(OWNER, press), 'started');
+  assert.equal(await w.flow.act(OWNER, press), 'same');
+  assert.equal(mandate.calls.filter((c) => c.op === 'agree').length, 1);
+  const running = await w.flow.view(OWNER);
+  assert.equal(running.state, 'running');
+  assert.deepEqual(running.gig, { sent: 2, waiting: 1 });
+  assert.equal((await w.f.store.ownerSchedule(OWNER, w.fixed)).untilAt, mandate.state.status.until);
+  assert.equal(await w.flow.act(OWNER, { op: 'button-stop', revision: running.revision, sendId: 'button:stop' }), 'stopped');
+  assert.equal(mandate.calls.filter((c) => c.op === 'revoke').length, 1);
+  const stopped = await w.flow.view(OWNER);
+  assert.equal(stopped.state, 'stopped');
+  assert.equal(await w.flow.act(OWNER, { op: 'button-resume', revision: stopped.revision, sendId: 'button:again' }), 'resumed');
+  assert.equal((await w.flow.view(OWNER)).state, 'running');
+  assert.equal(mandate.calls.filter((c) => c.op === 'agree').length, 2);
+});

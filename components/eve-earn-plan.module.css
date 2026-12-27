@@ -52,7 +52,7 @@
 .buttonFacts ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .buttonFacts code { overflow-wrap: anywhere; }
 .buttonConsent { display: flex; align-items: flex-start; gap: 8px; min-width: 0; min-height: 48px; padding: 12px 0; font-size: 15px; line-height: 1.6; cursor: pointer; }
-.buttonConsent input { flex: 0 0 auto; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--noah-action, #a14206); }
+.buttonConsent input { flex: 0 0 auto; width: 44px; height: 44px; min-width: 44px; min-height: 44px; margin: 0; accent-color: var(--noah-action, #a14206); }
 .buttonStatus { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.5; }
 .buttonActive { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; }
 .buttonActive > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; min-width: 0; padding: 12px 0; border-top: 1px solid var(--noah-theme-line, #e8e5ee); }

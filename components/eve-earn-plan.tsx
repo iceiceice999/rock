@@ -360,9 +360,10 @@ function buttonResultText(result: string | null | undefined): string {
   return result ? BUTTON_RESULT_TEXT[result] ?? result : BUTTON_RESULT_TEXT.invalid;
 }
 
+let buttonOperationFallbackSequence = 0;
 function newButtonOperationId(fallback: string): string {
   try { return globalThis.crypto.randomUUID(); }
-  catch { return fallback.slice(0, 80); }
+  catch { buttonOperationFallbackSequence += 1; return `${fallback}-${buttonOperationFallbackSequence}`.slice(0, 80); }
 }
 
 function buttonSheetList(label: string, values: readonly string[], t: ReturnType<typeof useNoahLocale>['t']) {
