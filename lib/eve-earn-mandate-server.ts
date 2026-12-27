@@ -93,8 +93,8 @@ export function eveButtonMandate(overrides: EveButtonMandateServerDeps = {}): Ev
   const defaultHandsOpen = async (owner: string) => (await import('./noah-hands-server.ts')).noahHandsOpenFor(owner);
   const defaultDoveOpen = async (owner: string) => (await import('./noah-hands-server.ts')).noahDoveOpenFor(owner);
   const defaultConnected = async (hand: HandName) => (await import('./noah-hands-server.ts')).noahHandConnected(hand);
-  const defaultRegistration = async (owner: string, hand: HandName, destination: string) =>
-    (await import('./noah-hands-server.ts')).registrationNeeds([])(owner, hand, destination);
+  const defaultRegistration = async (owner: string, _hand: HandName, destination: string) =>
+    (await import('./noah-hands-server.ts')).noahProposalRegistration(owner, destination);
   const defaultHands = async (owner: string, request: Request) => (await import('./noah-hands-server.ts')).noahHandsServiceFor(owner)(request);
 
   const handsCall = async (owner: string, method: 'GET' | 'POST', query: Record<string, string> = {}, body?: Record<string, unknown>) => {

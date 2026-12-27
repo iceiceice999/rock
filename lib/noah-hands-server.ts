@@ -29,7 +29,6 @@ import { createNoahRegistrationApi, parseRegistrationProviders, registrationFing
 import { registrationProfileResolver } from './noah-registration-profile';
 import { noahRegistrationRuntime } from './noah-registration-runtime-server';
 import { noahReviewerAccess, noahScopedEntry, noahSettingAllows, readNoahSetting } from './noah-reviewer';
-import { noahIsOperator } from './noah-operator';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent';
 import { NOAH_HAND_DISPATCH_CIPHER_INFO, createNoahHandDispatchStore, createProposalDispatchExecutor, handOwnerSends, type HandDispatchRef } from './noah-hands-dispatch';
 import { noahHandRule } from './noah-hands-rule';
@@ -48,7 +47,8 @@ const config = () => env as unknown as Config;
 /** 手の設定が開いているか（仕組みを立てるか）。その人に開いているかは、下の noahHandsOpenFor。 */
 export const noahHandsOpen = () => config().NOAH_HANDS === 'on';
 /** 続けて任せるが、その人に開いているか。値の読み方は lib/noah-setting-scope.ts。 */
-const standingAllows = (owner: string) => noahSettingAllows(readNoahSetting(config().NOAH_STANDING), owner, async (who) => (await import('./noah-operator')).noahIsOperator(who, config()));
+const operatorSeat = async (owner: string) => (await import('./noah-operator')).noahIsOperator(owner, config());
+const standingAllows = (owner: string) => noahSettingAllows(readNoahSetting(config().NOAH_STANDING), owner, operatorSeat);
 /** 手が、その人に開いているか（手を持つ設計の保存と、手の入口）。 */
 export const noahHandsOpenFor = async (owner: string) => noahHandsOpen() && await standingAllows(owner);
 const day = () => new Date().toISOString().slice(0, 10);
@@ -166,7 +166,7 @@ function proposalExecutor(dove: NonNullable<ReturnType<typeof noahDoveParts>>): 
  * 初回の売上（NOAH_FIRST_EARNING）が閉じている間は、試しの人はいない。
  */
 const registrationSeat = (owner: string) => handSeat(
-  async () => await noahIsOperator(owner, config()) || (await esimCloudAccessStore(database(), env).listActive(owner)).length > 0,
+  async () => await operatorSeat(owner) || (await esimCloudAccessStore(database(), env).listActive(owner)).length > 0,
   async () => (config().NOAH_FIRST_EARNING === 'true' ? noahFirstEarningStore(database()).status(await ownerScopeFor(owner), Date.now()) : null),
 );
 /** 登録エージェントが付いていて、その手に要る項目がそろっているか（門・手の記録の画面・端末へ渡す直前が、同じ物を見る）。 */
@@ -175,6 +175,12 @@ export const registrationNeeds = (providers: ConfiguredRegistration[]) => async 
   const [{ profile }, seat] = await Promise.all([noahProfileStore().load(owner), registrationSeat(owner)]);
   return withHandSeat(handRegistration(profile, hand, providers.find((p) => p.id === id)?.fields), seat);
 };
+
+/** 紙の応募欄にも、手と同じ登録先・席・再利用の確認だけを返す。 */
+export async function noahProposalRegistration(owner: string, destination: string): Promise<HandRegistration> {
+  if (!owner || !await noahHandsOpenFor(owner) || !await noahDoveOpenFor(owner)) return { attached: false, missing: [] };
+  return registrationNeeds(registrationProviders())(owner, 'earn.proposal.send', destination);
+}
 
 /** その応募・返信・納品が、本人が自分で送る道へ入るか。どれも、実行する役と同じ決め方で見る。 */
 const ownerSendsFor = (store: Parameters<typeof handOwnerSends>[0]): NonNullable<NoahHandsRunnerDeps['ownerSends']> => async (owner, destination, today, acked, hand) => {

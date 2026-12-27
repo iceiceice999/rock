@@ -54,6 +54,7 @@ async function world(t, { firstEarning = false, operatorOwner = '' } = {}) {
   const runtime = await load('lib/noah-registration-runtime-server.ts', { 'cloudflare:workers': workers, './fund-store': fund, './noah-oauth-server': { noahOAuthService: () => ({ ownerFetch: () => undefined }) }, './noah-identity-seal-server': sealServer });
   let esim = false;
   const server = await load('lib/noah-hands-server.ts', { 'cloudflare:workers': workers, './fund-store': fund, './noah-profile-server': { noahProfileStore: () => profiles }, './noah-registration-runtime-server': runtime, './noah-identity-seal-server': sealServer,
+    './noah-operator': await import('../lib/noah-operator.ts'),
     './noah-reward-lens-server': { noahRewardOrder: async () => null }, './noah-trust-server': { noahTrustService: () => ({ open: false }) }, './esim-cloud-access': { esimCloudAccessStore: () => ({ listActive: async () => (esim ? [{}] : []) }) } });
   return { sql, db, server, settled: () => Promise.all(waiting), seals, keys, setEsim: (value) => { esim = value; } };
 }
