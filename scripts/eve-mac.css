@@ -383,11 +383,11 @@ select {
   height: 112px;
   flex-shrink: 0;
 }
-.thread svg {
+.thread > svg {
   width: 100%;
   height: 100%;
 }
-.thread path {
+.thread > svg path {
   fill: none;
   stroke: #f7931e;
   stroke-width: 3;
@@ -396,18 +396,18 @@ select {
   stroke-dasharray: 100;
   animation: draw 1.4s ease-out both;
 }
-.thread[data-stage='design'] path,
-.thread[data-stage='build'] path {
+.thread[data-stage='design'] > svg path,
+.thread[data-stage='build'] > svg path {
   animation: draw 2.8s ease-in-out infinite alternate;
 }
-.thread[data-stage='failed'] path {
+.thread[data-stage='failed'] > svg path {
   stroke: #8b8b92;
 }
-.thread .crack {
+.thread > svg .crack {
   stroke-width: 2;
   animation: draw 0.4s 1.3s linear both;
 }
-.thread[data-stage='born'] svg {
+.thread[data-stage='born'] > svg {
   animation: open 0.5s 1.9s ease-in forwards;
 }
 .hatch {
@@ -565,15 +565,15 @@ input[type='radio'] {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .thread path,
-  .thread svg,
+  .thread > svg path,
+  .thread > svg,
   .hatch,
   .switch i,
   .switch i::after {
     animation: none !important;
     transition: none;
   }
-  .thread[data-stage='born'] svg {
+  .thread[data-stage='born'] > svg {
     opacity: 0;
   }
 }

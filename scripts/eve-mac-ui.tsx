@@ -529,6 +529,7 @@ function App() {
               stage={stage}
               name={plan.name}
               summary={plan.summary}
+              money={!!earn}
             />
             <h1>{allDone ? plan.name + 'ができました' : 'Agent設計書'}</h1>
           </div>

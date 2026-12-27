@@ -14,7 +14,7 @@ const shapes = {
 };
 const shapeOf = { wait: 'ring', design: 'diamond', build: 'weave', born: 'egg', failed: 'ring' } as const;
 
-export function EveThread({ stage, name = '', summary = '' }: { stage: Stage; name?: string; summary?: string }) {
+export function EveThread({ stage, name = '', summary = '', money = false }: { stage: Stage; name?: string; summary?: string; money?: boolean }) {
   const born = stage === 'born';
   return (
     <div className="thread" data-stage={stage} aria-hidden={!born}>
@@ -25,7 +25,7 @@ export function EveThread({ stage, name = '', summary = '' }: { stage: Stage; na
       {born && (
         <span className="hatch">
           <NoahCharacterTile
-            character={noahSpeciesCharacterOf(name, noahPinTopic(name, summary))}
+            character={noahSpeciesCharacterOf(name, money ? 'money' : noahPinTopic(name, summary))}
             motion="hop"
             size="page"
             label={name + 'のキャラクター'}
