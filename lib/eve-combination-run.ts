@@ -11,7 +11,7 @@
  * 記録は JSON 1 つ（eve-run/1）。何度読み直しても、同じ記録からは同じ所で止まる。
  */
 
-import { noahBlueprintLevels } from './noah-steps.ts';
+import { noahBlueprintLevels, noahBlueprintReady } from './noah-steps.ts';
 import { NOAH_BUILTIN_CAPABILITIES } from './noah-business.ts';
 import { eveCheckAccept, eveStepIsOutward, type EveCombination, type EveStep } from './eve-combination.ts';
 import type { EveAgentCaller } from './eve-combination-paper.ts';
@@ -116,18 +116,32 @@ export async function eveSubmitOwner(c: EveCombination, run: EveRun, stepId: str
   };
 }
 
+/** 本人待ち・失敗は再実行せず、その工程を待たない枝は残す。 */
+export function eveReadySteps(c: EveCombination, run: EveRun) {
+  const done = new Set(Object.values(run.steps).filter((s) => s.state === 'done').map((s) => s.id));
+  return noahBlueprintReady(c.steps, done).filter((s) => !run.steps[s.id] || run.steps[s.id].state === 'waiting');
+}
+
 /** 回を進める（止まっている所の先から、動かせる工程を全部動かす）。 */
 export async function eveAdvanceRun(
   c: EveCombination,
   run: EveRun,
-  deps: { call: EveAgentCaller; versionOf: (ref: string) => Promise<string>; now?: () => number },
+  deps: { call: EveAgentCaller; versionOf: (ref: string) => Promise<string>; now?: () => number;
+    /** 続けて任せる時だけ、今始められる 1 工程を指定する。省略時は従来どおり全部。 */
+    onlyStep?: string;
+    beforeCall?: (step: EveStep) => Promise<void>;
+    /** 版や接続口が未準備で、まだ呼んでいない時だけ。 */
+    preparing?: (error: unknown) => boolean;
+  },
 ): Promise<EveRun> {
   if (run.combinationId !== c.id || run.version !== c.version) throw new Error('回と組み合わせの版が違います。');
   const now = deps.now ?? (() => Date.now());
   const steps: Record<string, EveRunStep> = { ...run.steps };
   let costYen = run.costYen;
   const outputOf = (id: string) => steps[id]?.output;
-  for (const level of noahBlueprintLevels(c.steps)) {
+  const levels = deps.onlyStep === undefined ? noahBlueprintLevels(c.steps)
+    : [eveReadySteps(c, run).filter((s) => s.id === deps.onlyStep).slice(0, 1)];
+  for (const level of levels) {
     for (const step of level) {
       const prev = steps[step.id];
       if (prev && ['done', 'failed', 'refused'].includes(prev.state)) continue;
@@ -170,6 +184,7 @@ export async function eveAdvanceRun(
       if (!step.agent) { set('refused', `「${step.capability ?? step.label}」をこなす部品が決まっていません。`); continue; }
       const live = await deps.versionOf(step.agent.ref).catch(() => null);
       if (live !== step.agent.version) {
+        if (deps.onlyStep !== undefined) { set('waiting', '部品の版を確認しています。'); continue; }
         set('refused', `「${step.agent.ref}」の今の版（${live?.slice(0, 12) ?? '不明'}）が、組み合わせに書いた版（${step.agent.version.slice(0, 12)}）と違います。確かめ直すまで呼びません。`, { part: { ref: step.agent.ref, version: step.agent.version } });
         continue;
       }
@@ -178,6 +193,8 @@ export async function eveAdvanceRun(
       const callInput = { ...input, ...args };
       const inputSha256 = await sha256(eveStableJson(callInput));
       const part = { ref: step.agent.ref, version: step.agent.version };
+      // 期限を失った時や、呼び出す印が保存できなかった時は部品を呼ばない。
+      await deps.beforeCall?.(step);
       try {
         const res = await deps.call(step.agent, callInput);
         const spent = Number.isSafeInteger(res.costYen) && (res.costYen as number) >= 0 ? (res.costYen as number) : (step.costYen ?? 0);
@@ -188,7 +205,11 @@ export async function eveAdvanceRun(
         else if (eveStepIsOutward(step)) set('owner', '出す一式を作りました。出すのは本人です。出したら URL を返してください。', { part, inputSha256, outputSha256, prepared: res.output, costYen: spent, ask: ask(['出す一式']) });
         else set('done', verdict.reason, { part, inputSha256, outputSha256, output: res.output, costYen: spent });
       } catch (e) {
-        set('failed', `部品が失敗しました: ${e instanceof Error ? e.message : String(e)}。呼び直しません。`, { part, inputSha256 });
+        if (deps.onlyStep !== undefined && deps.preparing?.(e)) {
+          set('waiting', '部品を準備しています。');
+          continue;
+        }
+        set('failed', deps.onlyStep !== undefined ? '部品が失敗しました。呼び直しません。' : `部品が失敗しました: ${e instanceof Error ? e.message : String(e)}。呼び直しません。`, { part, inputSha256 });
       }
     }
   }

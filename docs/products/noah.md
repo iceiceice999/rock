@@ -6,6 +6,8 @@ Noahのストア、ホーム、検索、Agentの詳細、登録、クラウド�
 
 ## 新しい記録（上が新しい）
 
+- 2026-12-27　作業票415の束1（回の台帳・1工程ずつ進める処理・部品呼出しの骨組み・migration 0146）を、PR #481 に実装中。設定は既定で閉じ、本番（avoado.si・D1・Sites・Worker）への配備、外部送信、実収益は無い。Rock star verification と新部品の検証は未完で、未検証の部品版は準備中。[作業票415](../../codex/tasks/415-earn-engine-daily-run.md)・[PR #481](https://github.com/iceiceice999/rock/pull/481)
+
 - 2026-12-27　サインインした人の画面を直した。暗い表示で、成果の漫画の「できた！」と看板の字が消えていたのが読める。明るい表示の `/noah/network` の案内も読める。ボードの「名前を変える」「ボードを消す」と、見つからない画面の Noah の印は、押す所を 44px 以上にした。94 画面とデータの要る 9 の道を、試験の人で開いて測った（作業票 410 の続き、[PR #479](https://github.com/iceiceice999/rock/pull/479)）。
 
 - 2026-12-27 15:43 JST、Sites v434 を avoado.si に公開。指定の main と保存ソースの tree は一致し、トップ・Noah・ヘルスチェックは HTTP 200。

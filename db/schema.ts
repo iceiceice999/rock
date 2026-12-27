@@ -5753,3 +5753,48 @@ export const noahHandPayments = sqliteTable('noah_hand_payments', {
   check('noah_hand_payments_sum', sql`${t.grossYen} = ${t.feeYen} + ${t.bankYen}`),
   check('noah_hand_payments_days', sql`${t.postedOn} >= ${t.paidOn}`),
 ]);
+
+// Eve の日次 earn 実行台帳（作業票 415）。本文は暗号文だけを保持し、
+// 部品呼び出しの直前に inFlight を印して lease/版 CAS で進める。
+export const eveEarnRuns = sqliteTable('eve_earn_runs', {
+  id: text('id').primaryKey().notNull(),
+  ownerId: text('owner_id').notNull(),
+  agentId: text('agent_id').notNull(),
+  blueprintId: text('blueprint_id').notNull(),
+  combinationVersion: integer('combination_version').notNull(),
+  state: text('state').notNull(),
+  nextAt: integer('next_at').notNull(),
+  leaseUntil: integer('lease_until'),
+  revision: integer('revision').notNull(),
+  payloadCipher: text('payload_cipher').notNull(),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+  inFlight: text('in_flight'),
+  pendingNoticeAt: integer('pending_notice_at'),
+}, (t) => [
+  uniqueIndex('eve_earn_runs_live_blueprint').on(t.ownerId, t.blueprintId)
+    .where(sql`${t.state} NOT IN ('finished', 'stopped')`),
+  index('eve_earn_runs_due').on(t.ownerId, t.agentId, t.nextAt, t.leaseUntil, t.createdAt),
+  check('eve_earn_runs_id', sql`length(${t.id}) BETWEEN 3 AND 160`),
+  check('eve_earn_runs_combination_version', sql`${t.combinationVersion} >= 1`),
+  check('eve_earn_runs_state', sql`${t.state} IN ('running', 'owner', 'preparing', 'finished', 'stopped')`),
+  check('eve_earn_runs_revision', sql`${t.revision} >= 1`),
+  check('eve_earn_runs_payload_cipher', sql`length(${t.payloadCipher}) BETWEEN 1 AND 10000000`),
+]);
+
+export const eveEarnEvents = sqliteTable('eve_earn_events', {
+  id: text('id').primaryKey().notNull(),
+  runId: text('run_id').notNull().references(() => eveEarnRuns.id),
+  ownerId: text('owner_id').notNull(),
+  agentId: text('agent_id').notNull(),
+  revision: integer('revision').notNull(),
+  event: text('event').notNull(),
+  stepId: text('step_id'),
+  reason: text('reason').notNull(),
+  createdAt: integer('created_at').notNull(),
+}, (t) => [
+  uniqueIndex('eve_earn_events_once').on(t.runId, t.revision),
+  index('eve_earn_events_run').on(t.runId, t.createdAt, t.id),
+  check('eve_earn_events_revision', sql`${t.revision} >= 1`),
+  check('eve_earn_events_type', sql`${t.event} IN ('started', 'advanced', 'owner', 'preparing', 'submitted', 'stopped', 'finished')`),
+]);

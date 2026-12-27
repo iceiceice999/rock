@@ -53,6 +53,11 @@ export type NoahStandingEngineDeps = {
   open?: boolean;
   /** 手（作業票 293。lib/noah-hands-runner.ts）。設定 NOAH_HANDS が閉じている間は渡さない（渡さない時の動きは、今と 1 バイトも変わらない）。 */
   hands?: StandingHands;
+  /** 既定は未設定。既存の稼ぐ予定と開始の合図だけを、1 工程の実行役へ渡す。 */
+  earnEngine?: {
+    open(owner: string): Promise<boolean>;
+    advance(agent: StandingAgentRow, until: number, notify: (at: number) => Promise<void>): Promise<boolean>;
+  };
   /**
    * 始める前の、Agent ごとの確かめ（W-eve-earn-phrase-3。lib/eve-earn-agent.ts の eveEarnPreflight）。
    * - 'authorize': その理由で「確かめが要ります」にして、始めない。
@@ -314,11 +319,28 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
     await putBack(agent, taken.runId, now).catch((error: unknown) => undo(agent, taken.runId, now, error));
     return null;
   }
-  async function startOne(agent: StandingAgentRow): Promise<string> {
+  async function ownerTurn(agent: StandingAgentRow, at: number) {
+    // まとめの有無と、その日の上限は通常の report と同じ道で判定する。
+    const id = uuid(), day = standingLocalDayStart(at, agent.timeZone);
+    const report = noticeRow(agent, 'earn:reached', `earn:turn:${day}`, false, { id });
+    const contentCipher = await cipher.seal(agent.ownerId, standingMessageAad(agent.agentId, id), {
+      title: 'あなたの番です', body: '稼ぐ運転で、あなたの確認が必要な工程があります。手順と返す物を一覧で確認できます。',
+    });
+    await store.insertMessage({ ...report, kind: 'report', code: null, contentCipher });
+  }
+  async function startOne(agent: StandingAgentRow, scope: Scope, slot: { used: boolean }): Promise<string> {
     const now = deps.now(), day = standingUtcDay(now);
     // A watch-only tick can finish locally, even when the run provider or its connection is unavailable.
-    const watched = await watchOnly(agent, now);
-    if (watched !== null) return watched;
+    let earn = false;
+    if (deps.earnEngine && await deps.earnEngine.open(agent.ownerId) && await isEarn(agent)) {
+      const waiting = await store.pendingEvents(agent.ownerId, agent.agentId, now, L.eventsPerRun, now - L.pendingTtlMs);
+      earn = waiting.some((e) => e.source === 'schedule' || (e.source === 'owner_message' && /^earn(?:-resume)?:/u.test(e.eventKey)));
+      if (earn && (slot.used || late(scope) || !deps.preflight)) return 'later';
+    }
+    if (!earn) {
+      const watched = await watchOnly(agent, now);
+      if (watched !== null) return watched;
+    }
     const runsToday = agent.runDay === day ? agent.runCount : 0;
     if (runsToday >= agent.dailyRuns) {
       await store.capPending(agent.ownerId, agent.agentId, standingNextUtcMidnight(now), now);
@@ -335,6 +357,22 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
       const stop = await deps.preflight(agent).catch(() => 'later' as const);
       if (stop === 'later' || stop === 'closed') { await store.deferPending(agent.ownerId, agent.agentId, now + L.startRetryMs, { held: true }); return stop; }
       if (stop) { await attention(agent, stop); return 'attention'; }
+    }
+    if (earn && deps.earnEngine) {
+      const owner = agent.ownerId, id = agent.agentId, runId = uuid();
+      if (late(scope) || !await store.claimRunning(owner, id, runId, now, agent.revision)) return 'busy-owner';
+      slot.used = true;
+      try {
+        const events = await store.claimEvents(owner, id, runId, now, L.eventsPerRun, now - L.pendingTtlMs, true);
+        if (!events.length) return 'empty';
+        const advanced = await deps.earnEngine.advance(agent, scope.until ?? now + L.tickMs, (at) => ownerTurn(agent, at));
+        if (advanced) await store.markStarted(owner, id, runId, day, deps.now());
+        await store.finishEvents(runId, advanced ? 'done' : 'skipped', advanced ? null : 'no-new-work', deps.now());
+        return advanced ? 'earn-step' : 'no-new-work';
+      } finally {
+        // 未完了の合図だけ待ちに戻す。部品の再呼出しは回のリース・版・呼び出し印で防ぐ。
+        await store.returnPreparation(owner, id, runId, deps.now());
+      }
     }
     const taken = await takeWork(agent, now);
     if (typeof taken === 'string') return taken;
@@ -441,6 +479,7 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
   async function startRuns(scope: Scope): Promise<number> {
     const now = deps.now();
     let started = 0, tried = 0, allOut = false;
+    const earnSlot = { used: false };
     // 全員の合図では、待っている人の数に合わせて、始める数を変える。
     const max = scope.ownerId ? L.startsPerTick : standingStartsPerTick(await store.waitingOwners(now, now - L.pendingTtlMs));
     for (const agent of await store.candidates(now, scope.ownerId ? max : L.candidatesPerTick + max, scope.ownerId, L.startRetries, max, now - L.pendingTtlMs)) {
@@ -457,7 +496,7 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
           await dayNotice(agent, 'quota-all');
           continue;
         }
-        const result = await startOne(agent);
+        const result = await startOne(agent, scope, earnSlot);
         // 同時に動かせる数がいっぱいなら、この合図では、もう始めない（残りの人を呼んでも、断られるだけ）。
         if (result === 'full') { log({ stage: 'start', outcome: result }); break; }
         // 仕事が無かった Agent は、始めた数に入れない（待っている人の番を使わない）。
