@@ -155,7 +155,7 @@ export type NoahStandingParts = {
   /** 端末を閉じていても続く人か。 */
   closedRuns(owner: string): Promise<boolean>;
   /** 続けて任せるが、その人に開いているか。全員に開いている時は、無い。 */
-  allows?(owner: string): Promise<boolean>;
+  allows?: (owner: string) => Promise<boolean>;
 };
 
 /** 人を限っている時: 開いていない人の手は動かさない（実行中に閉じた時も、返ってきた頼みを通さない）。 */

@@ -139,7 +139,7 @@ await test('実行の途中で、その人に閉じた時: 返ってきた手の
     await w.service().tick();
     assert.equal(w.starts().length, 1);
     if (after) w.env.NOAH_STANDING = after;
-    w.answer('まとめ\n@@noah\nuse: earn.sources.read || {"source":"coconala-requests"}');
+    void w.answer('まとめ\n@@noah\nuse: earn.sources.read || {"source":"coconala-requests"}');
     w.f.sql.exec('UPDATE noah_standing_agents SET running_since = 1');
     await w.service().tick();
     assert.equal(w.f.sql.prepare('SELECT running_run_id AS id FROM noah_standing_agents').get().id, null, '実行は受け終えた');
