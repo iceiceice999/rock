@@ -206,6 +206,7 @@ export const NOAH_ENGINEERING_EVE_MESSAGES = {
   "文章の整理や計画の下書きを作ります。今回の入力と保存した設計をNoahの無料クラウドとCloudflareのモデルに送信します。外部サービスを使う工程には別途接続が必要です。": ["Organize text or draft a plan. Your input and saved design will be sent to Noah’s free cloud and the Cloudflare model. External services require separate connections.", "整理文字或拟订计划。本次输入和保存的设计会发送至 Noah 免费云端和 Cloudflare 模型。外部服务需要另行连接。", "글을 정리하거나 계획 초안을 작성합니다. 이번 입력과 저장된 설계를 Noah 무료 클라우드와 Cloudflare 모델에 보냅니다. 외부 서비스는 별도 연결이 필요합니다.", "Organiza texto o redacta un plan. Los datos de esta tarea y el diseño guardado se enviarán a la nube gratuita de Noah y al modelo de Cloudflare. Los servicios externos requieren conexiones independientes.", "نظّم نصًا أو أنشئ مسودة خطة. سيُرسل إدخالك والتصميم المحفوظ إلى سحابة Noah المجانية ونموذج Cloudflare. تتطلب الخدمات الخارجية اتصالات منفصلة."],
   "この仕事の入力": ["Input for this task", "本次任务的输入", "이번 작업의 입력", "Datos de esta tarea", "مدخلات هذه المهمة"],
   "届いた成果と依頼履歴": ["Results and task history", "成果与任务记录", "받은 결과와 요청 기록", "Resultados e historial de tareas", "النتائج وسجل المهام"],
+  "頼んだ内容": ["What you asked for", "委托内容", "요청한 내용", "Lo que pediste", "ما طلبته"],
   "成果を開く": ["Open result", "打开成果", "결과 열기", "Abrir resultado", "افتح النتيجة"],
   "同じAgentに別の仕事を頼む": ["Give this agent another task", "给同一 Agent 再委派一个任务", "같은 Agent에게 다른 일 맡기기", "Encargar otra tarea al mismo agente", "كلّف الوكيل نفسه بمهمة أخرى"],
   "自分用Agentを開けませんでした。": ["Could not open your personal agents.", "无法打开你的 Agent。", "내 Agent를 열 수 없습니다.", "No se pudieron abrir tus agentes personales.", "تعذّر فتح وكلائك."],

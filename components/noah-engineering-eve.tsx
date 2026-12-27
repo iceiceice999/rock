@@ -45,7 +45,7 @@ import EveInvent from './eve-invent';
 import EveThread from './eve-thread';
 import NoahEveFigure from './noah-eve-figure';
 import { eveThreadShape } from '@/lib/eve-thread';
-import { neuronsOutError, NoahNeuronSlap, NoahNeuronsOutText, useNoahNeuronGate } from './noah-neurons-out';
+import { neuronsOutError, NoahNeuronSlap, NoahNeuronsLeft, NoahNeuronsOutText, useNoahNeuronGate } from './noah-neurons-out';
 import { EveEarnInChat } from './eve-earn-plan';
 import { noahIsEarnPhrase } from '@/lib/noah-wish';
 import wish from './noah-wish.module.css';
@@ -1461,6 +1461,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       {!latest && conversationModel && <output className={styles.composerModelChoice}>{t('ビルド用LLM')} · {choiceLabel(conversationModel)}</output>}
       {voiceNotice && <output className={wish.notice}>{t(voiceNotice)}</output>}
       {!buildLanding && <NoahNeuronSlap refusal={neurons.refusal} place="send"><button className={styles.primary} type="submit" disabled={!ready || !draft.trim() || busy || trialBusy || voiceState !== 'idle' || !!storageError || (chat?.messages.length ?? 0) >= 100}><ArrowUp size={18} />{t('相談を送信')}</button></NoahNeuronSlap>}
+      <NoahNeuronsLeft gate={neurons} />
       <NoahNeuronsOutText refusal={neurons.refusal} place="send" />
       {buildLanding && !chat?.assist && <ul className={`${wish.chips} ${styles.buildExamples}`} aria-label={t('相談の例')}>
         {examples.map(example => <li key={example}><button type="button" disabled={busy || voiceState !== 'idle'} onClick={() => { editDraft(t(example)); question.current?.focus(); }}>{t(example)}</button></li>)}

@@ -410,6 +410,7 @@ export function screen(options = {}) {
       if (id === '@/lib/eve-invent') return load('lib/eve-invent.ts');
       if (id === '@/lib/eve-thread') return load('lib/eve-thread.ts');
       if (id === '@/lib/noah-agent-character') return agentCharacter;
+      if (id === '@/lib/noah-result-tables') return load('lib/noah-result-tables.ts');
       if (id === '@/lib/jev-trial' || id === './jev-trial.ts') return load('lib/jev-trial.ts');
       // 後からもう一度試す流れの式（W-eve-search-to-build-12）。通信は、台の fetch を通る。
       if (id === '@/lib/eve-trial-retry-run') return load('lib/eve-trial-retry-run.ts');
