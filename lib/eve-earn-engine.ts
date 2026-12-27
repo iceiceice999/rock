@@ -36,6 +36,11 @@ type EarnDeps = {
   gigReady?(blueprint: string): Promise<boolean>;
   /** 読める受注と、応募との対応が確かめられた時だけ使う。応募した URL は受注情報ではない。 */
   gigOrder?(row: EveEarnRow): Promise<{ '応募・受注情報': unknown; 交付要件: unknown } | null>;
+  /** 既存の受信台帳がこの回との対応を確かめた1件だけ。本人の返事や公開 URL を相手の連絡として読まない。 */
+  supportReceipt?(row: EveEarnRow): Promise<{
+    ownerId: string; agentId: string; runId: string; blueprintId: string;
+    channel: 'sns' | 'order'; receipt: unknown;
+  } | null>;
   accounts?(owner: string): Promise<readonly string[]>;
   uuid?: () => string;
 };
@@ -453,7 +458,20 @@ export function createEveEarnEngine(deps: EarnDeps) {
     let preparingStep: EveStep | undefined;
     let toolWaiting: EveStep | undefined;
     let gigWaiting: EveStep | undefined;
+    let supportWaiting: EveStep | undefined;
+    let support: Awaited<ReturnType<NonNullable<EarnDeps['supportReceipt']>>> | undefined;
     for (let step of ready) {
+      if (step.capability === 'support.reply') {
+        support = await deps.supportReceipt?.(row).catch(() => null);
+        if (!support || support.ownerId !== row.ownerId || support.agentId !== row.agentId ||
+            support.runId !== row.id || support.blueprintId !== row.blueprintId ||
+            (support.channel === 'sns'
+              ? !row.blueprintId.startsWith('tool:') || (support.receipt as { rule?: { ownerId?: string } })?.rule?.ownerId !== row.ownerId
+              : support.channel !== 'order' || !row.blueprintId.startsWith('gig:'))) {
+          supportWaiting ??= step;
+          continue;
+        }
+      }
       if ((step.capability === 'gig.apply' && (!deps.gigPosting || !eveGigSource(row.blueprintId) ||
           !await deps.gigReady?.(row.blueprintId).catch(() => false))) ||
           (step.capability === 'gig.deliver' && !deps.gigOrder)) {
@@ -492,6 +510,7 @@ export function createEveEarnEngine(deps: EarnDeps) {
       if (await parts.versionOf(step.agent.ref).catch(() => null) === step.agent.version) { next = step; break; }
     }
     if (!next) {
+      if (supportWaiting) return save('preparing', 'preparing', supportWaiting.id, 'support-receipt');
       if (gigWaiting) return save('preparing', 'preparing', gigWaiting.id,
         gigWaiting.capability === 'gig.apply' ? 'gig-source' : 'gig-order');
       if (toolWaiting) return save('preparing', 'preparing', toolWaiting.id,
@@ -525,6 +544,10 @@ export function createEveEarnEngine(deps: EarnDeps) {
         call: async (agent, input) => {
           // ここは呼出し印と委任状の再確認の後。本人の返事を募集本文や受注の代わりにしない。
           let verifiedInput = input;
+          if (next.capability === 'support.reply') {
+            if (!support || expired() || !await allowed(who, row.blueprintId)) throw Error('support-not-confirmed');
+            verifiedInput = { channel: support.channel, receipt: support.receipt, blueprint: row.blueprintId, now: now() };
+          }
           if (next.capability === 'gig.apply') {
             const posting = await deps.gigPosting?.(row.blueprintId);
             if (!posting || expired() || !await allowed(who, row.blueprintId)) throw Error('gig-source-not-confirmed');
