@@ -129,6 +129,9 @@ export async function eveAdvanceRun(
   deps: { call: EveAgentCaller; versionOf: (ref: string) => Promise<string>; now?: () => number;
     /** 続けて任せる時だけ、今始められる 1 工程を指定する。省略時は従来どおり全部。 */
     onlyStep?: string;
+    /** 同じ本人が完了した登録だけ。本人の返答をもう一度作らない。 */
+    registeredStep?: string;
+    trial?: { 判断: string; 理由: string };
     beforeCall?: (step: EveStep) => Promise<void>;
     /** 版や接続口が未準備で、まだ呼んでいない時だけ。 */
     preparing?: (error: unknown) => boolean;
@@ -159,6 +162,12 @@ export async function eveAdvanceRun(
       for (const name of step.flow?.inputs ?? []) if (Object.hasOwn(run.inputs, name)) input[name] = run.inputs[name];
       for (const { from, material } of step.flow?.dataFrom ?? []) input[material] = outputOf(from);
       const ask = (needs: readonly string[]) => ({ label: step.label, reason: step.reason ?? OWNER_TEXT[step.kind] ?? '', needs, give: ownerGive(step) });
+      if (step.account && deps.registeredStep === step.id && (
+        (step.kind === 'human' && step.id === 'signup:' + step.account) ||
+        (step.kind === 'tap' && step.id === 'media:' + step.account))) {
+        set('done', '完了済みの登録を使いました。');
+        continue;
+      }
       if (step.kind !== 'auto' || c.keepForSelf.includes(step.id)) {
         set('owner', step.kind === 'auto' ? '本人が自分でやりたい工程です。' : OWNER_TEXT[step.kind], { ask: ask(step.flow?.inputs ?? []), output: undefined, inputSha256: await sha256(eveStableJson(input)) });
         // 本人に渡す材料（前の工程の出力）は、本人の番の画面で見せる。
@@ -177,7 +186,7 @@ export async function eveAdvanceRun(
       if (step.capability && NOAH_BUILTIN_CAPABILITIES.includes(step.capability as never)) {
         const r = input['成果・売上の集計'] as { approved?: unknown; approvedYen?: unknown } | undefined;
         const approved = typeof r?.approved === 'number' ? r.approved : 0;
-        const out = { 判断: approved > 0 ? '続ける' : '待つ', 理由: approved > 0 ? `承認が ${approved} 件あります。` : '承認の記録がまだありません（14 日・10 件の決まりに届くまで待つ）。' };
+        const out = deps.trial ?? { 判断: approved > 0 ? '続ける' : '待つ', 理由: approved > 0 ? `承認が ${approved} 件あります。` : '承認の記録がまだありません（14 日・10 件の決まりに届くまで待つ）。' };
         set('done', 'Noah の中の決まった式で決めました。', { output: out, outputSha256: await sha256(eveStableJson(out)) });
         continue;
       }
