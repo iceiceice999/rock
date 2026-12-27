@@ -10,6 +10,7 @@ export type EvePartSpec = { capability: string; files: readonly string[]; llm: b
 
 // 下書きの見本だけを調べる候補。実行用の一覧と、verified へ書ける部品には含めない。
 export const EVE_DRAFT_FILES: Readonly<Record<string, EvePartSpec>> = {
+  'eve-part:support-reply': { capability: 'support.reply', files: ['lib/eve-part-reply.ts', 'lib/noah-sns-core.ts', 'lib/noah-sns-broker.ts', 'lib/noah-sns-instagram-limits.ts', 'lib/owner-intent.ts', 'lib/noah-hands.ts', 'lib/noah-hands-after.ts', 'lib/noah-business.ts', 'lib/noah-agent-upload.ts', 'lib/noah-connect-requirements.ts', 'lib/noah-sns-x-policy.ts', 'lib/noah-sns-text-weight.ts', 'lib/decision/policy.ts', 'lib/sky-gig-desk.ts'], llm: false },
   'eve-part:gig-delivery': { capability: 'gig.deliver', files: ['lib/eve-part-gig.ts', 'lib/noah-hands.ts', 'lib/noah-hand-gate.ts', 'lib/noah-hand-terms.ts', 'lib/noah-hand-caps.ts', 'lib/noah-hands-registration.ts', 'lib/sky-gig-desk.ts', 'lib/sky-gig-offers.ts', 'lib/sky-company-order.ts', 'lib/sky-recipe-planner.ts', 'lib/jev-trial.ts'], llm: false },
   'eve-part:gig-application': { capability: 'gig.apply', files: ['lib/eve-part-gig.ts', 'lib/noah-hands.ts', 'lib/noah-hand-gate.ts', 'lib/noah-hand-terms.ts', 'lib/noah-hand-caps.ts', 'lib/noah-hands-registration.ts', 'lib/sky-gig-desk.ts', 'lib/sky-gig-offers.ts', 'lib/sky-company-order.ts', 'lib/sky-recipe-planner.ts', 'lib/jev-trial.ts'], llm: false },
 };

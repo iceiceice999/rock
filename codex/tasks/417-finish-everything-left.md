@@ -136,3 +136,9 @@
 **3.12 毎日の検査。** GitHub Actions の予定で、`npm run noah:prod:check` を本人なしの形で動かす。秘密を使わない。書き込みの試し（`--write`）は使わない。前の日と違う時だけ、同じ 1 つの Issue を更新する。
 
 **3.13 抜けの検査。** `data/spec-timeline.json` の `docs`・`none` の点のうち、`codex/tasks/` の票が 1 つも無い物を並べる `node scripts/spec-timeline.mjs gaps` を作る。検査は止めずに、件数と一覧を出す。
+
+## #487 の見直しの記録
+
+**見直しの検査:** `npm run verify` は Sky A2A の外部 Cloudflare サービスへの接続可能性を安全審査が拒否したため完走できず。外部接続を伴わない `node --experimental-strip-types --test tests/eve-earn-*.test.mjs` は 201 / 201、`npm run typecheck`・`npm run lint:product`・`npm run map:check` は成功。独立見直し後の門の順序の再検査は engine 24 / 24。全体検査と PR 検査の完了前には merge しない。束 4 は見直しが main に入った後に着手。
+
+**無料クラウドの残り（配備なし）:** `tests/eve-earn-parts.test.mjs` の固定見本・無料 Worker の chat 変換・版照合・PNG レンダラーの偽物を使う検査は成功。台本・キーワード調査・規約読み取り・記事の 4 部品と見出し画像の Worker 実行は未検証。既存の Qwen/Node の合格を Worker の合格にしない。配備の許可が出たら、(1) 無料 Worker の実行版とモデル版を取得し、同じ版の caller に結び付ける、(2) 画像用の OffscreenCanvas/PNG 変換がその Worker で動くことを確認し、無ければ無料かつ同じ見本を通せる変換を用意する、(3) `eveVerifyEarnParts` の固定見本を 1 部品ずつ実行し、Jev の判定、版、証拠を保存する、(4) 合格の Worker 版だけを `EVE_EARN_VERIFIED_PARTS` に反映して版・費用・門を再検査する。見本を実行できない部品は準備中のまま。既存の gig 委任状の取消ができない場合は停止成功としない（将来の応募送信を許さないため）。

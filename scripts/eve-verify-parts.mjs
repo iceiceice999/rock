@@ -13,6 +13,7 @@ import { createHash } from 'node:crypto';
 import { EVE_VERIFY_TASKS, eveMergeVerified, eveVerifyCapability } from '../lib/eve-verify.ts';
 import { eveLocalLlm } from '../lib/eve-part-llm.ts';
 import { evePartRunners } from './eve-parts.mjs';
+import { evePrepareReply } from '../lib/eve-part-reply.ts';
 import { evePrepareApplication, evePrepareDelivery } from '../lib/eve-part-gig.ts';
 import { EVE_PART_FILES, EVE_DRAFT_FILES } from '../lib/eve-part-registry.ts';
 
@@ -26,6 +27,7 @@ const llm = eveLocalLlm(values.llm);
 // 部品の一覧（ファイルの一覧は lib/eve-part-registry.ts、呼び方は scripts/eve-parts.mjs。実行役と同じ物を使う）。
 // 下書きは明示した見本だけを手元で調べる。実行許可や受注の証拠にはならない。
 const draftRunners = {
+  'eve-part:support-reply': async (input) => evePrepareReply(input),
   'eve-part:gig-delivery': async (input) => evePrepareDelivery(input),
   'eve-part:gig-application': async (input) => evePrepareApplication(input),
 };

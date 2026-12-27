@@ -10,6 +10,7 @@
 
 import { eveCheckAccept, type EveAcceptRule, type EveAgentRef } from './eve-combination.ts';
 import type { EveAgentCaller } from './eve-combination-paper.ts';
+import { EVE_DRAFT_FILES } from './eve-part-registry.ts';
 import { eveStableJson } from './eve-glue.ts';
 import { eveCheckedProductFiles } from './eve-earn-product-check.ts';
 import cover from '../data/eve-verifications/415-cover.json' with { type: 'json' };
@@ -186,6 +187,29 @@ export const EVE_VERIFY_TASKS: readonly EveVerifyTask[] = [
     },
     accept: { type: 'json', required: ['status', 'text', 'ownerRequired', 'checked', 'hand', 'sent'], mustBeTrue: ['ownerRequired', 'checked'] },
   },
+  {
+    capability: 'support.reply', label: '承認済みの固定ルールで受け取り確認の返事を作り、送信前の検査を通す',
+    input: { blueprint: 'tool:text:own-site', channel: 'sns', now: 1798761660000, receipt: {
+      account: { ownerId: 'sample-owner', provider: 'instagram', accountId: 'sample-support', status: 'active', sending: 'on', selfTest: false },
+      rule: {
+        ownerId: 'sample-owner', provider: 'instagram', accountId: 'sample-support', state: 'approved',
+        spec: { name: '見本返信', trigger: { kinds: ['comment'], posts: 'all' },
+          condition: { keywords: ['確認'], match: 'any', from: 'anyone', hours: null }, action: 'reply',
+          writing: { mode: 'fixed', replyTexts: ['ありがとうございます。'], dmTexts: [], ai: null, links: [], disclose: true },
+          limits: { daily: 5, perActorHours: 24 }, expiresInDays: 30 },
+        snapshotSha256: '560378451f867e5db73ef7473753138cd6008fc42809b6aa5615ec4f56078ac1',
+        approval: {
+          ownerScope: 'owner-v1:06611059e274d8f5b3879e2a24ad5dd10d7bb26453ef9c8be879d8a63f51b35c',
+          snapshotSha256: '560378451f867e5db73ef7473753138cd6008fc42809b6aa5615ec4f56078ac1',
+          approvedAt: 1798761600000, expiresAt: 1801353600000, confirmation: 'noah-sns-rule/2',
+        },
+      },
+      event: { provider: 'instagram', accountId: 'sample-support', eventKey: 'instagram:comment:sample', kind: 'comment',
+        actorId: 'sample-actor', actorName: '', text: '内容を確認しました。', targetRef: 'sample-comment', postRef: 'sample-post',
+        parentRef: '', shares: [], occurredAt: 1798761630000, isSelf: false, isEcho: false },
+    } },
+    accept: { type: 'json', required: ['status', 'text', 'ownerRequired', 'route', 'sent'], mustBeTrue: ['ownerRequired'] },
+  },
 ];
 
 export type EveVerification = {
@@ -217,6 +241,9 @@ export async function eveVerifyCapability(
     const at = new Date(now()).toISOString();
     try {
       const res = await call(ref, task.input);
+      if (Object.hasOwn(EVE_DRAFT_FILES, ref.ref) && (res.output as { sent?: unknown } | null)?.sent !== false) {
+        throw Error('未送信の下書きであることを確認できません。');
+      }
       const verdict = task.capability === 'product.digital' && (await eveCheckedProductFiles(res.output, task.input['表紙・見本画像'])).length !== 4
         ? { ok: false, reason: '商品のファイルを確認できません。' } : eveCheckAccept(task.accept, res.output);
       out.push({ capability: task.capability, ref: ref.ref, version: ref.version, ok: verdict.ok, reason: verdict.reason, inputHash, outputHash: await sha256(eveStableJson(res.output)), at });
@@ -232,7 +259,7 @@ export type EveVerifiedFile = { schema: 'noah-business-capabilities/1'; note: st
 /** 通った物だけを足す（消さない。重ならない。並びは決まった順）。元の物は書き換えず、新しい物を返す。 */
 export function eveMergeVerified(file: EveVerifiedFile, results: readonly EveVerification[]): EveVerifiedFile {
   const verified: Record<string, string[]> = Object.fromEntries(Object.entries(file.verified).map(([k, v]) => [k, [...v]]));
-  for (const r of results) if (r.ok) verified[r.capability] = [...new Set([...(verified[r.capability] ?? []), r.ref])].sort();
+  for (const r of results) if (r.ok && !Object.hasOwn(EVE_DRAFT_FILES, r.ref)) verified[r.capability] = [...new Set([...(verified[r.capability] ?? []), r.ref])].sort();
   return { ...file, verified: Object.fromEntries(Object.keys(verified).sort().map((k) => [k, verified[k]])) };
 }
 

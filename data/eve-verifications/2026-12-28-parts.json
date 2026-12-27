@@ -547,6 +547,53 @@
       ]
     },
     {
+      "at": "2026-12-27T20:40:29.663Z",
+      "model": null,
+      "parts": [
+        {
+          "draftOnly": true,
+          "capability": "support.reply",
+          "ref": "eve-part:support-reply",
+          "version": "77977b50d3fa03c1b5a791fe60b70be4f2ba54d5c696ce7f914e8f6ba2adcb2e",
+          "files": [
+            "lib/eve-part-reply.ts",
+            "lib/noah-sns-core.ts",
+            "lib/noah-sns-broker.ts",
+            "lib/noah-sns-instagram.ts",
+            "lib/owner-intent.ts",
+            "lib/noah-hands.ts",
+            "lib/noah-hands-after.ts",
+            "lib/noah-business.ts",
+            "lib/noah-agent-upload.ts",
+            "lib/noah-connect-requirements.ts",
+            "lib/noah-sns-x-policy.ts",
+            "lib/noah-sns-text-weight.ts",
+            "lib/decision/policy.ts",
+            "lib/sky-gig-desk.ts"
+          ],
+          "model": null,
+          "ms": 45,
+          "verification": {
+            "capability": "support.reply",
+            "ref": "eve-part:support-reply",
+            "version": "77977b50d3fa03c1b5a791fe60b70be4f2ba54d5c696ce7f914e8f6ba2adcb2e",
+            "ok": true,
+            "reason": "形が合っています。",
+            "inputHash": "ff348e3fddbfe2dd1d2e4a023ab181c4f42cfae85f5c782e8f4eb7806fab7cc5",
+            "outputHash": "c9c3d01b8b1d5f858abe30bd8e04bac3ec632fc715f1fcf99814791c9e930277",
+            "at": "2026-12-27T20:40:29.682Z"
+          },
+          "sample": {
+            "status": "prepared",
+            "text": "ありがとうございます。",
+            "route": "sns.reply",
+            "ownerRequired": true,
+            "sent": false
+          }
+        }
+      ]
+    },
+    {
       "at": "2026-12-27T19:35:07.864Z",
       "model": null,
       "parts": [
@@ -690,6 +737,53 @@
               "投稿先で広告表示と本文を読み、承認された紹介リンクを入れてください。",
               "公式の投稿口を確認できない場合は、自分で投稿してください。投稿後に URL を返してください。"
             ]
+          }
+        }
+      ]
+    },
+    {
+      "at": "2026-12-27T21:03:45.611Z",
+      "model": null,
+      "parts": [
+        {
+          "draftOnly": true,
+          "capability": "support.reply",
+          "ref": "eve-part:support-reply",
+          "version": "8340544a6755dbb1abb1d67d897cac50d8334683be0e9b04f9175309dcdd0939",
+          "files": [
+            "lib/eve-part-reply.ts",
+            "lib/noah-sns-core.ts",
+            "lib/noah-sns-broker.ts",
+            "lib/noah-sns-instagram-limits.ts",
+            "lib/owner-intent.ts",
+            "lib/noah-hands.ts",
+            "lib/noah-hands-after.ts",
+            "lib/noah-business.ts",
+            "lib/noah-agent-upload.ts",
+            "lib/noah-connect-requirements.ts",
+            "lib/noah-sns-x-policy.ts",
+            "lib/noah-sns-text-weight.ts",
+            "lib/decision/policy.ts",
+            "lib/sky-gig-desk.ts"
+          ],
+          "model": null,
+          "ms": 43,
+          "verification": {
+            "capability": "support.reply",
+            "ref": "eve-part:support-reply",
+            "version": "8340544a6755dbb1abb1d67d897cac50d8334683be0e9b04f9175309dcdd0939",
+            "ok": true,
+            "reason": "形が合っています。",
+            "inputHash": "ff348e3fddbfe2dd1d2e4a023ab181c4f42cfae85f5c782e8f4eb7806fab7cc5",
+            "outputHash": "c9c3d01b8b1d5f858abe30bd8e04bac3ec632fc715f1fcf99814791c9e930277",
+            "at": "2026-12-27T21:03:45.620Z"
+          },
+          "sample": {
+            "status": "prepared",
+            "text": "ありがとうございます。",
+            "route": "sns.reply",
+            "ownerRequired": true,
+            "sent": false
           }
         }
       ]
