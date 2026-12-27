@@ -12,7 +12,7 @@
 <line x1="834.1" y1="32" x2="834.1" y2="544" stroke="#878787" stroke-width="0.5" stroke-opacity="0.35"/>
 <text x="837.1" y="26" fill="#878787">2026-12</text>
 <text x="250" y="58" text-anchor="end" fill="#878787">Eve の仕様</text>
-<line x1="438.8" y1="54" x2="961.2" y2="54" stroke="#878787" stroke-width="1"/>
+<line x1="438.8" y1="54" x2="956.5" y2="54" stroke="#878787" stroke-width="1"/>
 <circle cx="438.8" cy="54" r="4.5" fill="#B3B3B3"><title>Eve の仕様 2026-09-08: 1 点</title></circle>
 <circle cx="457.6" cy="54" r="4.5" fill="#B3B3B3"><title>Eve の仕様 2026-09-12: 1 点</title></circle>
 <circle cx="575.3" cy="54" r="4.5" fill="#B3B3B3"><title>Eve の仕様 2026-10-07: 1 点</title></circle>
@@ -45,7 +45,6 @@
 <circle cx="947.1" cy="54" r="10" fill="#1D9E75"><title>Eve の仕様 2026-12-25: 41 点</title></circle>
 <circle cx="951.8" cy="54" r="4.5" fill="#1D9E75"><title>Eve の仕様 2026-12-26: 1 点</title></circle>
 <circle cx="956.5" cy="54" r="6.4" fill="#EF9F27"><title>Eve の仕様 2026-12-27: 5 点</title></circle>
-<circle cx="961.2" cy="54" r="4.5" fill="#1D9E75"><title>Eve の仕様 2026-12-28: 1 点</title></circle>
 <text x="250" y="86" text-anchor="end" fill="#878787">Noah の棚・検索・集める仕組み</text>
 <line x1="471.8" y1="82" x2="947.1" y2="82" stroke="#878787" stroke-width="1"/>
 <circle cx="471.8" cy="82" r="5.1" fill="#B3B3B3"><title>Noah の棚・検索・集める仕組み 2026-09-15: 2 点</title></circle>
@@ -278,7 +277,7 @@
 <circle cx="942.4" cy="362" r="6" fill="#1D9E75"><title>稼ぐ仕組み 2026-12-24: 4 点</title></circle>
 <circle cx="947.1" cy="362" r="9.9" fill="#1D9E75"><title>稼ぐ仕組み 2026-12-25: 21 点</title></circle>
 <circle cx="956.5" cy="362" r="6" fill="#1D9E75"><title>稼ぐ仕組み 2026-12-27: 4 点</title></circle>
-<circle cx="961.2" cy="362" r="5.1" fill="#1D9E75"><title>稼ぐ仕組み 2026-12-28: 2 点</title></circle>
+<circle cx="961.2" cy="362" r="5.6" fill="#1D9E75"><title>稼ぐ仕組み 2026-12-28: 3 点</title></circle>
 <text x="250" y="394" text-anchor="end" fill="#878787">mii・RockstarOS</text>
 <line x1="401.2" y1="390" x2="956.5" y2="390" stroke="#878787" stroke-width="1"/>
 <circle cx="401.2" cy="390" r="4.5" fill="#B3B3B3"><title>mii・RockstarOS 2026-08-31: 1 点</title></circle>

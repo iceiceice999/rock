@@ -6,6 +6,7 @@ import { EVE_DEMAND_FILE, EVE_VERIFIED, eveCombinationFile } from './eve-combina
 import { eveEarnActive as usable, eveEarnChoices, eveEarnOwned, eveEarnRegistration, type EarnHistory } from './eve-earn-selection.ts';
 import { eveEarnTrial } from './eve-earn-trial.ts';
 import { eveBoundDigitalFiles, eveDigitalFiles, eveEarnDigitalSteps } from './eve-earn-digital.ts';
+import { eveToolReady } from './eve-part-tools.ts';
 import { EveEarnPartPreparingError } from './eve-earn-parts.ts';
 import { eveParseCsv, eveReadResults } from './eve-part-results.ts';
 import { eveOfferFromDemand } from './eve-part-offers.ts';
@@ -120,16 +121,19 @@ export function eveEarnMaterial(value: unknown): string | undefined {
 
 const free = { perRunYen: noahBusinessAllowance({ seedYen: 0, approvedYen: 0, spentYen: 0 }), trialYen: 0 };
 
-function partArgs(step: EveStep, steps: readonly EveStep[]) {
+function partArgs(step: EveStep, steps: readonly EveStep[], blueprint?: string) {
   const args: Record<string, string> = { ...step.agent?.args };
   if (step.capability === 'research.market') args.topic = '{テーマ}';
+  if (step.capability === 'tool.spec' && blueprint) args.blueprint = blueprint;
   if (step.capability === 'research.terms' && step.account) args.account = step.account;
   if (step.capability === 'research.offer') {
     const asp = NOAH_ACCOUNTS.find((a) => a.kind === 'asp' && steps.some((s) => s.account === a.id));
     if (asp) args.asp = asp.label;
   }
   if (step.capability === 'content.script') {
-    args.brief = step.id === 'write' ? '{テーマ}の作業用シートの使い方を書く。手順を挙げ、初めての人にも分かる例を入れる。'
+    args.brief = step.id === 'store-text' && blueprint?.startsWith('tool:')
+      ? '{テーマ}の説明を書く。端末内で処理する点、必要な権限、無料回数と料金は本人が確認する点を明記する。'
+      : step.id === 'write' ? '{テーマ}の作業用シートの使い方を書く。手順を挙げ、初めての人にも分かる例を入れる。'
       : step.id === 'listing' ? '{テーマ}の作業用シートの使い方を紹介する。PDF・表・テンプレートが含まれる。'
       : '{テーマ}を比べる時に公式案内で確かめる事を短く書く。';
   }
@@ -216,7 +220,7 @@ export async function eveEarnCombination(plan: NoahBlueprintPlan, parts: EarnPar
     const accept = step.accept ?? EVE_VERIFY_TASKS.find((t) => t.capability === step.capability)?.accept;
     if (step.kind !== 'auto' || !ref || !accept) { steps.push(step); continue; }
     const version = await parts.versionOf(ref).catch(() => null);
-    const args = partArgs(step, source);
+    const args = partArgs(step, source, plan.id);
     steps.push({ ...step, accept: step.capability === 'compliance.check' && accept.type === 'json'
       ? { ...accept, mustBeTrue: ['ok'] } : accept, agent: version ? { ref, version, tool: 'run', args } : undefined });
   }
@@ -350,7 +354,13 @@ export function createEveEarnEngine(deps: EarnDeps) {
     let next: EveStep | undefined;
     let registeredStep: string | undefined;
     let preparingStep: EveStep | undefined;
+    let toolWaiting: EveStep | undefined;
     for (let step of ready) {
+      // 実物のない分類・配布先を別の道具に置き換えない。見出し画像で画面写真を代用しない。
+      if (row.blueprintId.startsWith('tool:') && (!eveToolReady(row.blueprintId) || step.id === 'store-image')) {
+        toolWaiting ??= step;
+        continue;
+      }
       if (deps.accounts) {
         const registration = eveEarnRegistration(step, row, history, owned);
         if (registration === 'defer') continue;
@@ -367,7 +377,7 @@ export function createEveEarnEngine(deps: EarnDeps) {
         const ref = EVE_VERIFIED[step.capability]?.[0];
         const version = ref && await parts.versionOf(ref).catch(() => null);
         if (ref && version) {
-          const bound = { ...step, agent: { ref, version, tool: 'run', args: partArgs(step, c.steps) } };
+          const bound = { ...step, agent: { ref, version, tool: 'run', args: partArgs(step, c.steps, c.blueprint ?? undefined) } };
           c = { ...c, steps: c.steps.map((s) => s.id === bound.id ? bound : s) };
           payload.combination = c;
           step = bound;
@@ -378,6 +388,8 @@ export function createEveEarnEngine(deps: EarnDeps) {
       if (await parts.versionOf(step.agent.ref).catch(() => null) === step.agent.version) { next = step; break; }
     }
     if (!next) {
+      if (toolWaiting) return save('preparing', 'preparing', toolWaiting.id,
+        toolWaiting.id === 'store-image' ? 'tool-screenshot' : 'tool-not-checked');
       if (preparingStep) return save('preparing', 'preparing', preparingStep.id, 'offer-ledger-unavailable');
       if (ready.length) return save('preparing', 'preparing', ready[0].id, 'unverified-or-unavailable');
       if (Object.values(run.steps).some((s) => s.state === 'owner')) return save('owner', 'advanced', null, 'awaiting-owner');
@@ -441,7 +453,9 @@ export function createEveEarnEngine(deps: EarnDeps) {
     }
     if (owner) {
       // prepared は表示用。返事の原本は前の工程で検査した物だけを使い、ここに複写しない。
-      const text = next.capability === 'publish.listing' && c.blueprint?.startsWith('digital:')
+      const text = next.id === 'price' && c.blueprint?.startsWith('tool:')
+        ? eveEarnMaterial({ status: 'prepared', text: (payload.run.steps.spec?.output as { job?: string })?.job })
+        : next.capability === 'publish.listing' && c.blueprint?.startsWith('digital:')
         ? eveEarnMaterial({ status: 'prepared', text: payload.run.steps.listing?.output })
         : eveEarnMaterial(outcome.prepared);
       outcome.prepared = text ? { status: 'prepared', text } : { status: 'prepared' };

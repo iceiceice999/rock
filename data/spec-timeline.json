@@ -77,17 +77,18 @@
   "points": [
     {
       "date": "2026-12-28",
-      "time": "01:29",
-      "area": "eve",
-      "title": "Mac の Eve は、Agentモードが入なら設計、切なら Codex へ相談",
-      "detail": "切の時は毎回の確認の窓を出さない。本人の情報・1日の上限・決まりのファイルの時だけ確かめる。",
+      "time": null,
+      "area": "earn",
+      "title": "稼ぎ方の設計図を毎日回す束 4-3　小さな道具",
+      "detail": "一覧から本人の端末だけで動く道具を選び、価格判断を挟み組み立てる。Web 版 6 件の全ファイルを Chrome の動作検査と照合。拡張版はブラウザで読み込めず未確認。実画面の写真と問い合わせ返信は準備中。部品のそろった設計図は 273 / 569。PR #493。配備・外部送信・実収益なし。",
       "source": {
-        "file": "docs/structure/07-decisions-from-minutes.md",
-        "key": "2026-12-28 本人の答え（01:29「エージェントモードはイブのエージェ"
+        "file": "codex/tasks/415-earn-engine-daily-run.md",
+        "key": "| 4-3 | [#493](https://github.com/iceiceice999/rock/pull/493) |"
       },
       "status": "code",
-      "evidence": "scripts/eve-mac.mjs",
-      "id": "2026-12-28-eve-360666"
+      "use": "partial",
+      "evidence": "lib/eve-part-tools.ts",
+      "id": "2026-12-28-earn-627966"
     },
     {
       "date": "2026-12-28",
@@ -693,8 +694,8 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-25 Claude の発案（決定ではない）。Mac の Agen"
       },
-      "status": "code",
-      "evidence": "scripts/eve-mac-team.mjs",
+      "status": "docs",
+      "evidence": "codex/tasks/378-eve-mac-team.md",
       "id": "2026-12-25-eve-4c070a"
     },
     {

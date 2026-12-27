@@ -13,6 +13,7 @@ import type { EveAgentCaller } from './eve-combination-paper.ts';
 import { eveStableJson } from './eve-glue.ts';
 import { eveCheckedProductFiles } from './eve-earn-product-check.ts';
 import cover from '../data/eve-verifications/415-cover.json' with { type: 'json' };
+import example from '../data/eve-verifications/415-tool-example.json' with { type: 'json' };
 
 export type EveVerifyTask = { capability: string; label: string; input: Readonly<Record<string, unknown>>; accept: EveAcceptRule };
 
@@ -145,6 +146,24 @@ export const EVE_VERIFY_TASKS: readonly EveVerifyTask[] = [
       '表紙・見本画像': cover,
     },
     accept: { type: 'json', required: ['title', 'status', 'text', 'files', 'instructions', 'ownerRequired'], minItems: 4, mustBeTrue: ['ownerRequired'] },
+  },
+  {
+    capability: 'tool.spec', label: '文字数を数える仕事を一覧から選ぶ',
+    input: {
+      blueprint: 'tool:text:own-site', 調査結果: { keywords: ['文字数カウント', '段落', '文章', '行数', '原稿'] },
+      登録要件の確認結果: { account: 'hosting', requirements: [{ item: '目的を記す' }, { item: '権限を記す' }, { item: '公開前に確認する' }] },
+    },
+    accept: { type: 'json', required: ['id', 'blueprint', 'job', 'target', 'ownerRequired', 'localOnly'], mustBeTrue: ['ownerRequired', 'localOnly'] },
+  },
+  {
+    capability: 'tool.build', label: '同じ中身の Web の道具を組み立てる',
+    input: { 道具の仕様: example.spec, 値段と無料の回数: { note: '済んだ' } },
+    accept: { type: 'json', required: ['spec', 'files', 'digest', 'assembled'], mustBeTrue: ['assembled'] },
+  },
+  {
+    capability: 'tool.test', label: '全ファイルをブラウザで動かした版と突き合わせる',
+    input: { 道具の一式: example },
+    accept: { type: 'json', required: ['id', 'target', 'digest', 'browser', 'checkedAt', 'checks', 'ok'], mustBeTrue: ['ok'] },
   },
 ];
 

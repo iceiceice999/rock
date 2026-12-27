@@ -272,7 +272,7 @@ async function checkGate({ popup, results }) {
   expect(results, '開き直しても有料のまま', (await popup.getAttribute('#gate', 'data-state')) === 'paid');
 }
 
-async function checkSite({ context, results, base, id, sources }) {
+export async function checkSite({ context, results, base, id, sources }) {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));

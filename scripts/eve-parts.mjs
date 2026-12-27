@@ -11,6 +11,7 @@ import { eveNodeRasterizer } from '../lib/eve-part-image-node.ts';
 import { eveBuildLp } from '../lib/eve-part-lp.ts';
 import { evePrepareBundle } from '../lib/eve-part-host.ts';
 import { evePrepareBlogPost } from '../lib/eve-part-blog.ts';
+import { eveSpecifyTool, eveAssembleTool, eveTestTool } from '../lib/eve-part-tools.ts';
 import { eveMakeDigitalProduct } from '../lib/eve-part-digital.ts';
 import { evePrepareSnsPost } from '../lib/eve-part-sns.ts';
 
@@ -28,6 +29,9 @@ export function evePartRunners(llm) {
     'eve-part:lp-builder': async (input) => eveBuildLp(input),
     'eve-part:static-bundle': async (input) => evePrepareBundle(input),
     'eve-part:blog-package': async (input) => evePrepareBlogPost(input),
+    'eve-part:small-tool-test': async (input) => eveTestTool(input),
+    'eve-part:small-tool-builder': async (input) => eveAssembleTool(input),
+    'eve-part:small-tool-spec': async (input) => eveSpecifyTool(input),
     'eve-part:digital-product': async (input) => eveMakeDigitalProduct(input),
     'eve-part:sns-package': async (input) => evePrepareSnsPost(input),
   };
