@@ -1,5 +1,6 @@
 /** 作業票 415 束 2。優先順は設計図の既存の点数だけで決める。 */
 import { NOAH_ACCOUNTS, noahPlanBlueprints } from './noah-business.ts';
+import { eveCreates, eveCreateOfficial } from './eve-earn-create.ts';
 import { EVE_VERIFIED } from './eve-combination-catalog.ts';
 import { EVE_EARN_LIMIT } from './eve-earn-plan.ts';
 import type { EarnPayload } from './eve-earn-engine.ts';
@@ -50,13 +51,14 @@ export function eveEarnOwned(connected: readonly string[], history: readonly Ear
 }
 
 /** 空いた分だけ。試した結果止めたもの、途中で失敗・結果不明になったものは再開しない。 */
-export function eveEarnChoices(owned: ReadonlySet<string>, rows: readonly EveEarnRow[] = [], allowGig = true, revoked = new Set<string>()) {
+export function eveEarnChoices(owned: ReadonlySet<string>, rows: readonly EveEarnRow[] = [], allowGig = true, revoked = new Set<string>(), createOpen = false) {
   const active = rows.filter(eveEarnActive);
   const free = EVE_EARN_LIMIT - active.length;
   if (free <= 0) return [];
   const used = new Set(rows.filter((r) => r.state !== 'finished' && !revoked.has(r.id)).map((r) => r.blueprintId));
   return noahPlanBlueprints(EVE_VERIFIED, new Set(owned))
     .filter((plan) => !plan.finance && !plan.hold && (allowGig || plan.model !== 'gig') && plan.gaps.length === 0 && !used.has(plan.id))
+    .filter((plan) => !eveCreates(plan.id) || (createOpen === true && eveCreateOfficial() !== 'never'))
     .slice(0, free);
 }
 
