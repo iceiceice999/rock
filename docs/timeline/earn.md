@@ -2,10 +2,12 @@
 
 <!-- 手で直さない。`npm run timeline:sync` が data/spec-timeline.json から書き直します。 -->
 
-[年表の入口](README.md)　点 110
+[年表の入口](README.md)　点 111
 
 ## 2026-12
 
+● 2026-12-27　**稼ぎ方の設計図を毎日回す束 1**　— PR #481 で回の台帳・1工程ずつ進める処理・部品呼出しの骨組みと migration 0146\_noah\_standing\_blueprint\_runs.sql を実装中。Rock star verification と新部品の検証は未完で、未検証の部品版は準備中。本番配備・外部送信・実収益なし。　〔コードあり（途中）: `lib/eve-earn-engine.ts`〕　[出どころ](../../codex/tasks/415-earn-engine-daily-run.md#L116)<br>
+│<br>
 ◐ 2026-12-25 18:19　**紹介リンク（選んだ時だけ、共有の URL に番号を足す）**　— 来た本人が登録を押した時だけ結ぶ。数は人を特定せずに数える。お礼は作業票 373 のまま。設定は閉。作業票 402。　〔設計書だけ: `docs/noah/agent-card-and-referral-20261225.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L38)<br>
 │<br>
 ◐ 2026-12-25 18:19　**公式の X アカウントで Agent のカードを知らせる**　— アカウントは新しく作る。URL 入りの型を 1 つ足す案。口コミは作らない。作業票 403（先に 363）。　〔設計書だけ: `docs/noah/agent-card-and-referral-20261225.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L41)<br>

@@ -204,6 +204,21 @@
     {
       "date": "2026-12-27",
       "time": null,
+      "area": "earn",
+      "title": "稼ぎ方の設計図を毎日回す束 1",
+      "detail": "PR #481 で回の台帳・1工程ずつ進める処理・部品呼出しの骨組みと migration 0146_noah_standing_blueprint_runs.sql を実装中。Rock star verification と新部品の検証は未完で、未検証の部品版は準備中。本番配備・外部送信・実収益なし。",
+      "source": {
+        "file": "codex/tasks/415-earn-engine-daily-run.md",
+        "key": "| 1 | [#481](https://github.com/iceiceice999/rock/pull/481)"
+      },
+      "status": "code",
+      "use": "partial",
+      "evidence": "lib/eve-earn-engine.ts",
+      "id": "2026-12-27-earn-2bd907"
+    },
+    {
+      "date": "2026-12-27",
+      "time": null,
       "area": "eve",
       "title": "承認したインストーラーを Eve が自動で取得する設計",
       "detail": "専用の Tool が取得・照合・保存をまとめて進める。手元に同じ物があれば再取得せず、転送と導入は別に扱う。実行は未接続。",
