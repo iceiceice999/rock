@@ -38,7 +38,7 @@ const sheetOf = (packet, points) => {
   };
 };
 
-async function fixture(t, { scoring = true, models = eveCloudModels, posting = POSTING(), draft = (n) => draftText(n), judge = (packet) => sheetOf(packet, (text) => (text.startsWith('案その1') ? 5 : 3)), device = true, runtime, authorModel, used = 0 } = {}) {
+async function fixture(t, { scoring = true, models = eveCloudModels, posting = POSTING(), draft = (n) => draftText(n), judge = (packet) => sheetOf(packet, (text) => (text.startsWith('案その1') ? 5 : 3)), device = true, runtime, authorModel, used = 0, allows } = {}) {
   const box = {};
   const f = handsFixture(t, {
     rule: (hand, destination) => noahHandRule(hand, destination, TODAY),
@@ -52,7 +52,7 @@ async function fixture(t, { scoring = true, models = eveCloudModels, posting = P
   let drafts = 0;
   const answer = runtime ?? (async (body) => (body.action === 'proposal-draft' ? Response.json({ text: draft(drafts += 1, body) }) : Response.json(judge(body.packet, body.model, asked))));
   const run = createNoahProposalScoringRun({
-    store: scoringStore, cipher: noahSnsCipher(KEY, NOAH_PROPOSAL_SCORING_CIPHER_INFO), dispatch, now: f.time, uuid: f.uuid, maxCandidates: 3, seed: () => 'fixed-seed-for-test',
+    ...(allows ? { allows } : {}), store: scoringStore, cipher: noahSnsCipher(KEY, NOAH_PROPOSAL_SCORING_CIPHER_INFO), dispatch, now: f.time, uuid: f.uuid, maxCandidates: 3, seed: () => 'fixed-seed-for-test',
     runtime: async (body) => { if (body.action === 'eve-models') return Response.json({ models }); if (body.action === 'owner-usage') { assert.match(body.owner, /^[a-f0-9]{64}$/); return Response.json({ used, limit: 2400 }); } asked.push(structuredClone(body)); return answer(body); },
     readPosting: async (_source, id) => posting && { ...posting, id }, authorModel: async () => authorModel,
     notice: async (owner, agentId, code, key) => { notices.push({ code, key }); await f.engine.handNotice(owner, agentId, code, key); },
@@ -211,6 +211,19 @@ void test('9. 採点の途中で委任状を止める・ブレーキを掛ける
   assert.deepEqual((await c.get()).choices, []);
   assert.equal((await c.post({ action: 'proposal.choose', callId: c.calls()[0].id, label: 'A' })).status, 404);
   await c.run.step(); assert.equal(c.calls()[0].state, 'failed');
+});
+
+void test('9b. 採点の途中で、続けて任せるがその人に閉じた: モデルを呼ばず、箱に 0 行。手の記録は failed（作業票 412 の D7）', async (t) => {
+  for (const at of [0, 1, 4]) {
+    let open = true;
+    const f = await fixture(t, { allows: async (owner) => { assert.equal(owner, OWNER); return open; } });
+    await f.round(reply(SEND()));
+    await f.steps(at);
+    assert.equal(f.jobs().length, 1);
+    const before = f.asked.length; open = false;
+    await f.steps();
+    assert.deepEqual([f.asked.length - before, f.boxes().length, f.calls()[0].state], [0, 0, 'failed'], String(at));
+  }
 });
 
 void test('10. step を同時に 2 回: モデルを呼んだ数は 1。呼んでいる間に落ちても、同じ案は 2 回まで', async (t) => {
