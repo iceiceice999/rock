@@ -82,7 +82,9 @@ export function macTeam({ root = eveJobsRoot(), load = loadEveRules, ledger = se
       const names = live.installed.filter(m => !m.alias && m.size <= live.maxModelBytes && !/embed/iu.test(m.name))
         .map(m => m.name).filter(name => crewEngine(name) || crewEngine('ollama/' + name));
       if (live.installed.some(m => m.consent && m.alias)) names.push('huihui');
-      return { models:[...new Set(names)], rules:!!(found && rules.crew) };
+      // Only whether this Mac is signed in. Nothing is sent.
+      const codex = (await list({ codex:true }, signal).catch(() => null))?.codex === true;
+      return { models:[...new Set(names)], rules:!!(found && rules.crew), codex };
     },
     /** 分けるだけ。まだ何も動かさない。 */
     async plan(data, signal) {
