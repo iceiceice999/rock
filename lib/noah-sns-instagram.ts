@@ -16,6 +16,7 @@ import { noahMetaChallenge, verifyNoahMetaSignature } from './noah-sns-meta.ts';
 
 import { providerJson, providerToken } from './noah-sns-provider-http.ts';
 import { noahSnsOutbound } from './noah-sns-trust.ts';
+import { instagramReplyLimits } from './noah-sns-instagram-limits.ts';
 
 const IG_REFRESH_ADVANCE_MS = 7 * 86_400_000;
 const IG_REFRESH_MAX_SECONDS = 60 * 86_400;
@@ -23,8 +24,7 @@ const IG_REFRESH_MAX_SECONDS = 60 * 86_400;
 export const IG_GRAPH_VERSION = 'v26.0';
 export const IG_GRAPH = `https://graph.instagram.com/${IG_GRAPH_VERSION}`;
 export const IG_SCOPES = ['instagram_business_basic', 'instagram_business_manage_comments', 'instagram_business_manage_messages'] as const;
-export const IG_REPLY_MAX_CHARS = 300;
-export const IG_DM_MAX_BYTES = 1000;
+export { IG_REPLY_MAX_CHARS, IG_DM_MAX_BYTES } from './noah-sns-instagram-limits.ts';
 const DAY = 86_400_000;
 
 export type InstagramToken = { accessToken: string };
@@ -125,7 +125,7 @@ export function instagramReady(config: NoahSnsConfig) {
 export const instagramAdapter: NoahSnsAdapter = {
   provider: 'instagram',
   label: 'Instagram',
-  capabilities: { triggers: ['comment', 'dm'], actions: ['reply', 'dm'], replyMaxChars: IG_REPLY_MAX_CHARS, dmMaxBytes: IG_DM_MAX_BYTES, replyAllowsLinks: false, pricing: 'free', pollEveryMs: 5 * 60_000 },
+  capabilities: instagramReplyLimits.capabilities,
   ready: instagramReady,
   setupNote(config) {
     if (!instagramReady(config).ok) return 'Meta のアプリの鍵を、運営が入れるのを待っています。';
