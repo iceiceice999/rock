@@ -258,9 +258,6 @@ function App() {
       setBusy(false);
     }
   }
-  useEffect(() => {
-    if (allDone) window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [allDone]);
   async function step(action: () => Promise<void>) {
     if (task.current) return;
     report('');
@@ -311,6 +308,9 @@ function App() {
   const finishedTeam = team?.agents.filter((a) => a.text) ?? [];
   const allDone =
     !!team && team.phase === 'awaiting_owner_acceptance';
+  useEffect(() => {
+    if (allDone) window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [allDone]);
   const stage: Stage = allDone
     ? 'born'
     : team && ['handoff', 'paused', 'error'].includes(team.phase)
@@ -677,7 +677,11 @@ function App() {
                       <Square />
                       止める
                     </button>
-                  ) : null}
+                  ) : allDone ? null : (
+                    <button disabled={busy} onClick={() => setTeam(null)}>
+                      もう一度分ける
+                    </button>
+                  )}
                   {finishedTeam.length > 0 && (
                     <button
                       className={allDone ? 'primary' : ''}
