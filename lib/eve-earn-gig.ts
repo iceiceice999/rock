@@ -14,14 +14,14 @@ export type GigCapture = (posting: GigPosting, today: string) => void;
 
 /** 結果の短い表示文を命令として読まない。手が許可した同一実行の募集だけをその場で渡す。 */
 export async function eveReadGig(blueprint: string, ctx: Context, live: () => Promise<boolean>,
-  runner: (capture: GigCapture) => StandingHands | undefined) {
+  hands?: StandingHands) {
   const source = eveGigSource(blueprint);
   const args = handArgs('earn.sources.read', { source, max: 1 });
   if (!source || !args || !ctx.runId || !await live()) return null;
   let found: { posting: GigPosting; today: string } | null = null;
-  const hands = runner((posting, today) => { found ??= { posting, today }; });
+  const capture: GigCapture = (posting, today) => { found ??= { posting, today }; };
   if (!hands || !await hands.prepare(ctx) || !await live()) return null;
-  const { events } = await hands.act({ ...ctx, uses: [{ hand: 'earn.sources.read', args }] });
+  const { events } = await hands.act({ ...ctx, capture, uses: [{ hand: 'earn.sources.read', args }] });
   if (events.length !== 1 || !found || !await live()) return null;
   let receipt;
   try { receipt = JSON.parse(events[0].text); } catch { return null; }

@@ -198,6 +198,7 @@ function earnButton(parts: StandingParts, agent: EveEarnAgent): NonNullable<EveE
 export async function advanceEveEarn(
   resources: EarnResources, agent: { ownerId: string; agentId: string; revision: number }, until: number, notify: (at: number) => Promise<void>,
   runtimeOwner: string, runtime: (body: Record<string, unknown>) => Promise<Response>,
+  hands?: import('./noah-hands-runner').StandingHands,
 ) {
   if (!await eveEarnEngineOpen(agent.ownerId)) return false;
   const [{ createEveEarnStore }, { createEveEarnEngine }, { createEveEarnParts, eveWorkerLlm }] = await Promise.all([
@@ -213,13 +214,13 @@ export async function advanceEveEarn(
   const engine = createEveEarnEngine({
     store, cipher: resources.cipher, now: Date.now, open: eveEarnEngineOpen, live,
     gigReady: async () => {
-      if (!await canReadGig()) return false;
+      if (!hands || !await canReadGig()) return false;
       const { noahHandsOpenFor, noahHandConnected } = await import('./noah-hands-server');
       return await noahHandsOpenFor(agent.ownerId) && noahHandConnected('earn.sources.read');
     },
     gigPosting: async (blueprint) => {
-      if (!await canReadGig()) return null;
-      const [{ eveReadGig }, { noahHandsRunner, noahHandsOpenFor, noahHandConnected }] = await Promise.all([
+      if (!hands || !await canReadGig()) return null;
+      const [{ eveReadGig }, { noahHandsOpenFor, noahHandConnected }] = await Promise.all([
         import('./eve-earn-gig'), import('./noah-hands-server'),
       ]);
       if (!await noahHandsOpenFor(agent.ownerId) || !noahHandConnected('earn.sources.read')) return null;
@@ -227,7 +228,7 @@ export async function advanceEveEarn(
       const runId = (await resources.store.earnAgent(agent.ownerId))?.runningRunId;
       if (!saved || !runId) return null;
       return eveReadGig(blueprint, { ownerId: agent.ownerId, agentId: agent.agentId, runId, plan: saved.noahAutomation.value },
-        canReadGig, (capture) => noahHandsRunner(resources.db, capture));
+        canReadGig, hands);
     },
     gigAllowed: ({ ownerId, agentId }) => buttonLive(resources, ownerId, agentId, true),
     accounts: async (owner) => {

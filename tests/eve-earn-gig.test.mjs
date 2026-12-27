@@ -81,13 +81,14 @@ void test('公開募集は既存の手の同じ番で一度だけ読む。委任
   assert.equal(eveGigSource(c.blueprint), request.source);
   for (const name of ['ready', 'none', 'stopped', 'denied', 'revoked', 'unknown', 'other', 'broken', 'no-posting']) {
     let count = 0, live = true;
-    const result = await eveReadGig(c.blueprint, ctx, async () => live && name !== 'stopped', (capture) => name === 'none' ? undefined : ({
+    const result = await eveReadGig(c.blueprint, ctx, async () => live && name !== 'stopped', name === 'none' ? undefined : ({
       prepare: async (received) => {
         assert.deepEqual(received, ctx);
         if (name === 'revoked') live = false;
         return name === 'denied' ? null : { version: 'synthetic' };
       },
-      act: async (input) => {
+      act: async ({ capture, ...input }) => {
+        assert.equal(typeof capture, 'function');
         count++;
         assert.deepEqual(input, { ...ctx, uses: [{ hand: 'earn.sources.read', args: { source: request.source, max: 1 } }] });
         if (name !== 'no-posting') capture({ ...request.posting, url: 'https://example.invalid/private' }, request.today);
@@ -99,7 +100,7 @@ void test('公開募集は既存の手の同じ番で一度だけ読む。委任
     assert.equal(count, ['ready', 'unknown', 'other', 'broken', 'no-posting'].includes(name) ? 1 : 0);
     assert.deepEqual(result, name === 'ready' ? request : null);
   }
-  assert.equal(await eveReadGig('gig:writing:fiverr', ctx, async () => true, () => assert.fail('未確認の経路')), null);
+  assert.equal(await eveReadGig('gig:writing:fiverr', ctx, async () => true, { prepare: () => assert.fail('未確認の経路') }), null);
 });
 
 void test('運転の合図と暗号化した回。募集を読めない時は準備中。応募の報告を受注や納品の許可にしない', async (t) => {
@@ -210,8 +211,8 @@ void test('稼ぐ運転で読む手の記録は募集の公開番号と判定だ
   const executor = createSourcesReadExecutor({ readPage: async (url) => {
     if (!pages.has(url)) throw Error('合成の募集だけ');
     return pages.get(url);
-  }, capture: () => assert.fail('手順書の募集だけ') });
-  const out = await executor({ today: '2026-11-20' }, { source: 'coconala-requests', max: 2 });
+  } });
+  const out = await executor({ today: '2026-11-20', capture: () => assert.fail('手順書の募集だけ') }, { source: 'coconala-requests', max: 2 });
   assert.equal(out.state, 'sent');
   const hit = out.summary.split('\n').map((s) => JSON.parse(s)).find((p) => p.id === 'coconala_9000001');
   assert.deepEqual(Object.keys(hit), ['id', 'propose']);

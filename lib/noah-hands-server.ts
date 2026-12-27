@@ -188,8 +188,7 @@ const ownerSendsFor = (store: Parameters<typeof handOwnerSends>[0]): NonNullable
   return hand === 'earn.reply.send' || hand === 'earn.delivery.submit' ? noahAfterOwnerSends(hand, destination, today, acked) : false;
 };
 /** 手を動かす役に渡す部品。 */
-type GigCapture = Parameters<typeof createSourcesReadExecutor>[0]['capture'];
-function runnerDeps(db: D1Database, providers: ConfiguredRegistration[], capture?: GigCapture): NoahHandsRunnerDeps {
+function runnerDeps(db: D1Database, providers: ConfiguredRegistration[]): NoahHandsRunnerDeps {
   const known = destinations(providers);
   const profiles = noahProfileStore();
   const dove = noahDoveParts(db);
@@ -213,7 +212,7 @@ function runnerDeps(db: D1Database, providers: ConfiguredRegistration[], capture
         notice: async (owner, agentId, code, key, immediate) => { const { noahStandingService } = await import('./noah-standing-server'); await noahStandingService().handNotice(owner, agentId, code, key, immediate); },
         gather: async (owner, agentId, code) => { const { noahStandingService } = await import('./noah-standing-server'); await noahStandingService().gatherNotice(owner, agentId, code); },
       }) : {}),
-      'earn.sources.read': createSourcesReadExecutor({ readPage: read, capture }),
+      'earn.sources.read': createSourcesReadExecutor({ readPage: read }),
       // 入金を読み戻す手は 1 つ。first（受注を指さない頼み）は、照合の記録（今ある「最初の入金」）が開いている時だけ、order（受注を指す頼み）は、Dove と、口座の着金を読む役がある時だけつながる。
       'earn.payment.readback': createPaymentReadback({
         first: createPaymentReadbackExecutor({ status: firstEarningStatus(config().NOAH_FIRST_EARNING, () => noahFirstEarningStore(db)) }),
@@ -245,8 +244,8 @@ function runnerDeps(db: D1Database, providers: ConfiguredRegistration[], capture
   };
 }
 /** 続けて任せる本体に渡す手（閉じている時は undefined）。 */
-export function noahHandsRunner(db: D1Database, capture?: GigCapture): StandingHands | undefined {
-  return noahHandsOpen() ? createNoahHandsRunner(runnerDeps(db, registrationProviders(), capture)) : undefined;
+export function noahHandsRunner(db: D1Database): StandingHands | undefined {
+  return noahHandsOpen() ? createNoahHandsRunner(runnerDeps(db, registrationProviders())) : undefined;
 }
 /** 登録の後（lib/noah-registration-after.ts）が、結果を尋ねる・頼み直す時に使う部品。閉じている時は null。 */
 export function noahRegistrationAfterParts(db: D1Database): RegistrationAfterParts | null {
