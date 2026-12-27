@@ -3,8 +3,9 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
+- [413 サインインした画面の直し（PR #479）を、本番へ公開する](413-publish-noah-screen-fixes.md)（2026-12-27。Codex。migration 0 本。[PR #479](https://github.com/iceiceice999/rock/pull/479) が main に入った後に始める）
 - ✅ [411 最新の main を本番へ公開する](411-publish-main-to-production.md)（2026-12-27、[PR #472](https://github.com/iceiceice999/rock/pull/472)。main `0d917ea9d` を avoado.si の Sites v434 に公開。本番検査と試験用データの後片付けを実施）
-- ✅ [410 Noah と Eve の画面の大きさと色を、1 つの決まりにそろえる](410-noah-design-scale.md)（2026-12-27、[PR #471](https://github.com/iceiceice999/rock/pull/471)。同じ日の 15:43 に v434 で公開。夕方に、サインインした画面と本番も測って直した（PR #____））
+- ✅ [410 Noah と Eve の画面の大きさと色を、1 つの決まりにそろえる](410-noah-design-scale.md)（2026-12-27、[PR #471](https://github.com/iceiceice999/rock/pull/471)。同じ日の 15:43 に v434 で公開。夕方に、サインインした画面と本番も測って直した（[PR #479](https://github.com/iceiceice999/rock/pull/479)））
 - ✅ [409 Eve の候補の出典、Noah の未受付、年表の利用条件](409-noah-eve-coverage.md)（2026-12-27、[PR #468](https://github.com/iceiceice999/rock/pull/468)。実装と合成試験を提出。継続の定員は維持。本番は未確認）
 - ✅ [408 Eve の工程別の担当と承認後の自動取得](408-eve-device-download.md)（2026-12-27、[PR #467](https://github.com/iceiceice999/rock/pull/467)。設計と受入条件まで。実装・実機確認は未着手）。
 
