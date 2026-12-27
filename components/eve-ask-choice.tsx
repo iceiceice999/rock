@@ -84,6 +84,7 @@ type EveAskChoiceProps = {
 export function EveAskChoice({ ask, disabled, askAvailable, rtl, labels, onChange }: EveAskChoiceProps) {
   const [activation, setActivation] = useState<{ ask: boolean; count: number }>();
 
+  /* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- 作業票414の指定に合わせ、二つのボタンを role="group" でまとめる。 */
   return <div className={styles.choices} role="group" aria-label={labels.group} dir={rtl ? 'rtl' : 'ltr'}>
     {[false, true].map(choice => {
       const selected = ask === choice;
