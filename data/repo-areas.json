@@ -473,6 +473,7 @@
         "lib/eve-verify.ts",
         "data/eve-verifications/*-parts.json",
         "data/eve-verifications/415-cover.json",
+        "data/eve-verifications/415-local-media.json",
         "data/eve-verifications/415-browser-tools.json",
         "data/eve-verifications/415-tool-example.json",
         "scripts/eve-*.mjs",

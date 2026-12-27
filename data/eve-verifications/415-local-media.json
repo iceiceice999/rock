@@ -1,0 +1,40 @@
+{
+  "version": "ddb1fd9f0becf6ea28997bb7f90c09f8e9ab44b5354e7fb4d19a065bc5bab681",
+  "at": "2026-12-27T17:53:15.467Z",
+  "localOnly": true,
+  "scriptSha256": "41ac0f2dd3cd443b5c6d66fc6dcf9e1d001b65c65a7719c2ef0db60204848f29",
+  "imageSha256": "d7de7fdca8a7eb74ea2590fcac5f862d96a2905a5ab91638f57227bf9f009cda",
+  "voiceSha256": "fd9ba975120c4eb604cd62b9e170efe847e403ac70ed76c4015b4c228d8fd01d",
+  "videoSha256": "8ba43d17755b23c773205a5e1427a814157084b982d3f51b8db99df2f760395c",
+  "result": {
+    "width": 720,
+    "height": 1280,
+    "frames": 360,
+    "duration": 15,
+    "codec": "h264",
+    "sound": "aac",
+    "audioRate": 22050,
+    "audioSeconds": 15,
+    "cueCount": 4,
+    "pictured": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "visible": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "audible": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "bytes": 267130
+  },
+  "passed": true
+}
