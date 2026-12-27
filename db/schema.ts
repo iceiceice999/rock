@@ -5459,6 +5459,20 @@ export const noahTeikibinSendClaimEnds = sqliteTable('noah_teikibin_send_claim_e
   check('noah_teikibin_send_claim_ends_reason', sql`${t.reason} IN ('marked', 'released')`),
 ]);
 
+// 稼ぐボタンの「任せる事の紙」への同意（作業票 412 の D5）。DDL は drizzle/0147_eve_earn_consents.sql（足すだけ。行は変えられず、消せない）。
+export const eveEarnConsents = sqliteTable('eve_earn_consents', {
+  ownerId: text('owner_id').notNull(),
+  sheetVersion: text('sheet_version').notNull(),
+  sheet: text('sheet').notNull(),
+  agreedAt: integer('agreed_at').notNull(),
+}, t => [
+  primaryKey({ columns: [t.ownerId, t.sheetVersion] }),
+  check('eve_earn_consents_owner', sql`length(${t.ownerId}) BETWEEN 1 AND 200`),
+  check('eve_earn_consents_version', sql`length(${t.sheetVersion}) = 64`),
+  check('eve_earn_consents_sheet', sql`json_valid(${t.sheet}) AND json_type(${t.sheet}) = 'object' AND length(${t.sheet}) <= 20000`),
+  check('eve_earn_consents_at', sql`typeof(${t.agreedAt}) = 'integer' AND ${t.agreedAt} > 0`),
+]);
+
 export const noahRewardLensSets = sqliteTable('noah_reward_lens_sets', {
   id: text('id').primaryKey().notNull(),
   ownerId: text('owner_id').notNull(),

@@ -65,6 +65,10 @@ export const NOAH_DATA_INVENTORY = [
     id: 'sns-posts', source: 'SNS の予約投稿', item: '本人が書いた投稿の文・出す時刻・出るアカウント・結果', purpose: '本人が「予約する」を押した投稿を、決めた時刻に 1 回だけ出すため', consent: true,
     places: [{ store: 'D1', name: 'noah_sns_posts' }], expires: '消す日は、まだ決まっていません',
   },
+  {
+    id: 'earn-consents', source: '稼ぐボタン', item: '同意した「任せる事の紙」の中身と版・同意した時刻（登録情報の値は入らない）', purpose: '同意した中身の範囲でだけ動かし、中身が変わったら、もう一度聞くため', consent: true,
+    places: [{ store: 'D1', name: 'eve_earn_consents' }], expires: '消す日は、まだ決まっていません（足すだけの記録です）',
+  },
 ] as const satisfies readonly NoahDataRow[];
 export type NoahDataId = (typeof NOAH_DATA_INVENTORY)[number]['id'];
 
