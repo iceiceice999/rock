@@ -40,8 +40,10 @@ import { EveDesignUsageLine, EveStepEngines } from './eve-design-engines';
 import { eveBuildUsage, eveDesignTurnUsage, eveUsageAdd, type EveUsageRow } from '@/lib/eve-design-usage';
 import EveParticipantRun from './eve-participant-run';
 import EveWorkChoices from './eve-work-choices';
-import { EveAskChoice, EveAskMark } from './eve-ask-choice';
-import { NoahTiger } from './noah-character';
+import { EveAskChoice, EveBuildMark } from './eve-ask-choice';
+import EveThread from './eve-thread';
+import NoahEveFigure from './noah-eve-figure';
+import { eveThreadShape } from '@/lib/eve-thread';
 import { neuronsOutError, NoahNeuronSlap, NoahNeuronsOutText, useNoahNeuronGate } from './noah-neurons-out';
 import { EveEarnInChat } from './eve-earn-plan';
 import { noahIsEarnPhrase } from '@/lib/noah-wish';
@@ -417,7 +419,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const importedDesign = useRef<{ chatId: string; messageId: string } | null>(null);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const revisions = useRef(new Map<string, number>());
-  const pending = useRef<{ id: string; assist?: boolean; model?: EveCloudBuildModel; messages: ReturnType<typeof eveChatContext> } | null>(null);
+  const pending = useRef<{ id: string; assist?: boolean; consult?: boolean; model?: EveCloudBuildModel; messages: ReturnType<typeof eveChatContext> } | null>(null);
   const mounted = useRef(true);
   function applyChoice(chatId: string, design: string | undefined, choice: Choice) {
     if (current.current?.id !== chatId) return;
@@ -680,7 +682,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         const message: EveLocalMessage = { id: crypto.randomUUID(), role: 'user', content: draftText.trim() };
         const next = { ...starting, title: starting.messages.length ? starting.title : draftText.trim().slice(0, 40), draft: auto ? keptDraft(auto.text) : '', messages: [...starting.messages, message] };
         if (!await persist(next)) return;
-        pending.current = { id: crypto.randomUUID(), ...(starting.assist ? { assist: true } : {}), ...(starting.models?.design ? { model: starting.models.design } : {}), messages: eveChatContext(next.messages.map(item => ({ role: item.role, content: item.plan ? JSON.stringify({ reply: item.content, plan: item.plan }) : item.content }))) };
+        pending.current = { id: crypto.randomUUID(), ...(starting.assist ? { assist: true } : auto === undefined ? { consult: true } : {}), ...(starting.models?.design ? { model: starting.models.design } : {}), messages: eveChatContext(next.messages.map(item => ({ role: item.role, content: item.plan ? JSON.stringify({ reply: item.content, plan: item.plan }) : item.content }))) };
         // 設計案の書き方の頼みは、送る文にだけ付ける。会話の記録と画面には、本人の言葉だけを残す。
         if (auto !== undefined) pending.current.messages[pending.current.messages.length - 1].content = eveOneTapRequest(draftText.trim(), locale);
         // 自動の送信は、待つ間に本人が書いた文を消さない。消すのは、いま送った文と同じ時だけ。
@@ -696,7 +698,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       if (result.ownerScope !== starting.owner || typeof result.reply !== 'string') throw new Error('利用者が変わりました。画面を読み直してください。');
       const message: EveLocalMessage = { id: crypto.randomUUID(), role: 'assistant', content: result.reply, plan: result.plan, candidates: result.candidates, ...(Array.isArray(result.plannedHands) && result.plannedHands.length ? { plannedHands: result.plannedHands } : {}) };
       // この返事で使った計算（モデル・入れた字の数・出た字の数）。数えられない時は、何も付けない。
-      const turn = pending.current && eveDesignTurnUsage({ id: message.id, model: pending.current.model, assist: pending.current.assist, messages: pending.current.messages, candidates: result.candidates, reply: result.reply, plan: result.plan });
+      const turn = pending.current && eveDesignTurnUsage({ id: message.id, model: pending.current.model, assist: pending.current.assist, consult: pending.current.consult, messages: pending.current.messages, candidates: result.candidates, reply: result.reply, plan: result.plan });
       if (turn) message.usage = [turn];
       const kept = await persist({ ...current.current!, ...(auto ? { draft: draftNow.current } : {}), messages: [...current.current!.messages, message] });
       pending.current = null;
@@ -906,7 +908,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         const passed = await markPassed(work.agentId, work.plan, work.jobId);
         if (!tapHere() || stop.signal.aborted) return;
         if (!passed?.id) return haltTap(3, remakes, passed?.error, 'trial');
-        setTap({ done: 4, state: 'running', remakes });
+        setTap({ done: 4, state: 'running', remakes, made: work.agentId });
         window.location.assign('/noah/engineering?personal=' + encodeURIComponent(work.agentId));
         return;
       }
@@ -1265,9 +1267,12 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           event.currentTarget.value = '';
         }}/></label>
       </div>;
+  const roleTable = chat && <EveRoleTable key={chat.owner} owner={chat.owner} models={chat.models ?? {}} agentMode={chat.assist}
+    disabled={busy || trialBusy || confirmation || !!storageError} onChange={chooseRoles} shelf={shelf} />;
   const utilities=<details className={styles.utilities}>
     <summary>{t('履歴と設定')}</summary>
     {toolbar}{agentLinks}
+    {buildLanding && !chat?.assist ? roleTable : null}
     {geneOpen && <NoahGeneMerge />}
     <a href="/noah/contests">{t('コンテストを見る')}</a>
     <a href="https://github.com/iceiceice999/rock/blob/main/codex/tasks/322-avokado-adoption.md#使い方" target="_blank" rel="noreferrer" data-eve-workshop>{t('制作・読み上げ・学習・事前確認の開き方（端末の中だけで使えます）')}</a>
@@ -1275,12 +1280,12 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const candidates=(latest?.candidates??[]).filter(item=>latest?.plan?.steps.some(step=>step.agentId===item.id));
   const manualDesign = device.models.find(model => model.id === eveManualModel && usable(model));
   const coachingDisabled = busy || trialBusy || confirmation || !!storageError || voiceState !== 'idle';
-  const roleTable = chat && <EveRoleTable key={chat.owner} owner={chat.owner} models={chat.models ?? {}} agentMode={chat.assist}
-    disabled={busy || trialBusy || confirmation || !!storageError} onChange={chooseRoles} shelf={shelf} />;
+  const thread = eveThreadShape({ tap, busy, plan: !!latest?.plan });
+  const tapBorn = tap?.made && latest?.plan ? { id: tap.made, name: latest.plan.name } : undefined;
   const coaching = chat && !importOpen && !confirmation && <div className={styles.coach}>
-    <EveAskChoice key={chat.id} ask={!!chat.assist} disabled={coachingDisabled}
-      askAvailable={ready || !!manualDesign} rtl={locale === 'ar'}
-      labels={{ group: t('Eve の進め方'), makeNow: t('すぐ作る'), askFirst: t('聞いてから作る') }}
+    <EveAskChoice key={chat.id} build={!!chat.assist} disabled={coachingDisabled}
+      buildAvailable={ready || !!manualDesign} rtl={locale === 'ar'}
+      labels={{ group: t('Eve の使い方'), talk: t('ふつうに相談'), build: t('Agentを作る') }}
       onChange={assist => void persist({ ...chat, draft, assist })} />
     {chat.assist && <div className={styles.coachBody}>
       {starter === 'work-planner' && <a className={styles.personalLink} href="/eye/operations">{t('公開募集から仕事を作り続ける・運営用')}</a>}
@@ -1327,9 +1332,9 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     </form>}
     {!buildLanding && !latest && reactions}
     {buildLanding && <div className={`${wish.heroHead} ${styles.buildHead}`}>
-      <NoahTiger />
+      <span className={styles.eveStage}><NoahEveFigure label="Eve" /><EveThread shape={thread} moving={busy} /></span>
       <h1>what do u want？</h1>
-      <p>{t('話すか、書くだけ。EveがAgentの設計を手伝います。')}</p>
+      <p>{t(chat?.assist ? '作りたい物を書くと、Eveが設計して、一緒に仕上げます。' : '聞けば、その場で答えます。作りたい時は「Agentを作る」を選びます。')}</p>
     </div>}
     {!buildLanding && !chat?.messages.length && <div className={styles.intro}>
       <h2>{t('どんなAgentを作りますか？')}</h2>
@@ -1400,8 +1405,9 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         {message.id === earnPhrase && <EveEarnInChat sendId={message.id} />}
       </article>)}
     </div>
+    {tap && <span className={styles.eveStage}><EveThread shape={thread} moving={tap.state === 'running' && tap.done < 4} agent={tapBorn} /></span>}
     {tap && <EveOneTapProgress view={tap} since={tapStart} kept={tapKept} owner={ownerScope} advice={!!latest && !!painAdvice.routeFor(latest.id)} refusal={neurons.refusal} disabled={busy || !!storageError} onNext={tapNext} />}
-    {busy && !tap && <output className={styles.note}>{t(chat?.assist ? 'Eveが設計を検討しています…' : 'Eveが考えています…')}</output>}
+    {busy && !tap && <output className={`${styles.note} ${styles.thinking}`}><EveThread shape={thread} moving />{t(chat?.assist ? 'Eveが設計を検討しています…' : 'Eveが考えています…')}</output>}
     {storageError && <p role="alert" className={styles.error}>{t(storageError)}</p>}
     {!importOpen && error && <p role="alert" className={styles.error}>{t(error)}</p>}
     {toolOptions()}
@@ -1420,7 +1426,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     <form data-agent-mode={chat?.assist || undefined} className={buildLanding ? `${wish.form} ${styles.buildComposer}` : styles.composer} onSubmit={event => { event.preventDefault(); submitDraft(); }}>
       <label className={styles.srOnly} htmlFor="eve-question">{t('Eveに相談する')}</label>
       <div className={buildLanding ? wish.field : styles.conversationField}>
-        {chat?.assist && <EveAskMark rtl={locale === 'ar'} />}
+        {chat?.assist && <EveBuildMark rtl={locale === 'ar'} />}
         {chat && !latest && <BuildModelPicker extras={<>{attachments}<a href="/noah/engineering?personal=list">{t('自分用Agentを開く')}</a></>} openTimeline={() => void openTimeline()} id={`composer-${chat.id}`} selected={conversationModel}
           directory={directory} device={device} cloudReady={ready} disabled={busy || madeElsewhere || !!storageError} compact
           onChange={model => { setPendingTools(undefined); setConversationModels(previous => ({ ...previous, [chat.id]: model })); }} />}
@@ -1460,7 +1466,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     {buildLanding && !importOpen && <div className={styles.buildUtilities}>{utilities}{reactions}</div>}
     {!buildLanding && !chat?.assist && !chat?.messages.length && <div className={styles.examples}>{examples.map(example => <button key={example} type="button" disabled={busy} onClick={() => editDraft(t(example))}>{t(example)}</button>)}</div>}
     {(chat?.messages.length ?? 0) >= 100 && <output>{t('この会話は長くなりました。書き出して、新しい相談を始めてください。')}</output>}
-    {!coaching || !chat?.assist ? roleTable : null}
+    {!buildLanding && (!coaching || !chat?.assist) ? roleTable : null}
     <details className={styles.privacy}><summary>{t('履歴はこの端末に保存・返答はクラウドで生成')}</summary>
       <p>{t('直近の会話を必要な範囲で送信します（最大10発言）。古い条件を引き継ぎたいときは、もう一度伝えてください。')}</p>
       <p>{t('会話履歴はこのブラウザーのIndexedDBに保存します。ブラウザーのデータを消すと失われるため、書き出して保管できます。別の端末には同期しません。')}</p>

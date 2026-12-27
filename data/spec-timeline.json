@@ -76,6 +76,34 @@
   ],
   "points": [
     {
+      "date": "2026-12-28",
+      "time": "01:32",
+      "area": "eve",
+      "title": "Eve の糸が、たまごになってキャラが出る",
+      "detail": "待つ・考える・組む で形が変わり、試験に通った時だけ、たまごから Agent の姿が出る。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-28 本人指示（01:32）。Agent を作る画面を作り直す。"
+      },
+      "status": "code",
+      "evidence": "components/eve-thread.tsx",
+      "id": "2026-12-28-eve-01c0d7"
+    },
+    {
+      "date": "2026-12-28",
+      "time": "01:32",
+      "area": "eve",
+      "title": "Eve の 2 択は「ふつうに相談」と「Agentを作る」",
+      "detail": "質問や調べ物にはその場で答え、作る方を選んだ時だけ Agent を設計する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-28 本人指示（01:32）。Eve の画面の 2 択は「ふつう"
+      },
+      "status": "code",
+      "evidence": "components/eve-ask-choice.tsx",
+      "id": "2026-12-28-eve-7c627a"
+    },
+    {
       "date": "2026-12-27",
       "time": "05:30",
       "area": "brand",

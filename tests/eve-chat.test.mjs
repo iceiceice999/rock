@@ -63,6 +63,9 @@ void test('stateless API checks owner/origin/delegation before sending bounded c
   assert.equal(sent.action, 'chat'); assert.deepEqual(sent.messages, body.messages); assert.equal(sent.candidates[0].id, project);
   assert.equal(sent.receipt, undefined); assert.equal(sent.prompt, undefined);
   assert.equal((await api(request({ ...body, assist: 'true' }))).status, 400);
+  assert.equal((await api(request({ ...body, consult: 'true' }))).status, 400);
+  assert.equal((await api(request({ ...body, assist: true, consult: true }))).status, 400);
+  assert.equal((await api(request({ ...body, consult: true }))).status, 409);
   assert.equal((await api(request({ ...body, assist: true }))).status, 409);
   assert.equal(calls.filter(c => c[0] === 'runtime').length, 1);
   assert.equal((await api(request({ ...body, assist: true, confirm: true }))).status, 200);
