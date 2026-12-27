@@ -38,7 +38,7 @@ const site = { id: 'market', name: 'Market', agentIds: ['agent'], revision: 1, p
   identityBasis: { text: '番号が要ります。', source: `${HOST}/help`, checkedOn: TODAY },
   fields: [{ key: 'email', label: 'メール', type: 'email', profileField: 'email', required: true, maxLength: 200 }, { key: 'passport', label: '番号', type: 'text', seal: 'number', required: true, maxLength: 12 }] };
 
-async function world(t, { firstEarning = false } = {}) {
+async function world(t, { firstEarning = false, operatorOwner = '' } = {}) {
   const sql = new DatabaseSync(':memory:'); t.after(() => sql.close());
   for (const name of ['0096_noah_identity_seals', '0120_noah_registration_agent', '0060_noah_first_earning']) sql.exec(read(`drizzle/${name}.sql`).replaceAll('--> statement-breakpoint', ''));
   sql.exec('CREATE TABLE work_jobs(id TEXT PRIMARY KEY,user_id TEXT,payload TEXT,revision INTEGER,updated_at TEXT)');
@@ -47,7 +47,7 @@ async function world(t, { firstEarning = false } = {}) {
   const keys = parseSealPublicKeys({ keys: [{ kid: 'k1', jwk: await crypto.subtle.exportKey('jwk', pair.publicKey), addedOn: '2026-12-14' }] });
   const profiles = createNoahProfileStore(BUCKET, profileKeys), seals = createNoahIdentitySealStore({ bucket: BUCKET, db, keys });
   await profiles.change(OWNER, 0, () => ({ ...emptyNoahProfile(), reuseEnabled: true, fields: { name: 'Alice', email: 'alice@example.test' }, consents: [{ version: PROFILE_CONSENT_VERSION, at: 1, action: 'save', fields: ['email'], documents: [] }] }));
-  const env = { NOAH_HANDS: 'on', DB: db, BUCKET, NOAH_PROFILE_KEYS: JSON.stringify(profileKeys), NOAH_REGISTRATION_AGENT_TOKEN: 't'.repeat(40), NOAH_REGISTRATION_PROVIDERS: JSON.stringify([site]), NOAH_REGISTRATION_BROWSER_URL: site.executorUrl, NOAH_REGISTRATION_BROWSER_KEY: 'k'.repeat(64), ...(firstEarning ? { NOAH_FIRST_EARNING: 'true' } : {}) };
+  const env = { NOAH_HANDS: 'on', DB: db, BUCKET, NOAH_PROFILE_KEYS: JSON.stringify(profileKeys), NOAH_REGISTRATION_AGENT_TOKEN: 't'.repeat(40), NOAH_REGISTRATION_PROVIDERS: JSON.stringify([site]), NOAH_REGISTRATION_BROWSER_URL: site.executorUrl, NOAH_REGISTRATION_BROWSER_KEY: 'k'.repeat(64), ...(firstEarning ? { NOAH_FIRST_EARNING: 'true' } : {}), ...(operatorOwner ? { NOAH_REVIEWER_USER_IDS: operatorOwner } : {}) };
   const waiting = [], workers = { env, waitUntil: (work) => { waiting.push(work); } }, signedOut = async () => { throw new Error('UNAUTHORIZED'); };
   const fund = { database: () => db, requestUser: signedOut };
   const sealServer = { noahIdentitySealEnabled: () => true, noahIdentitySealStore: () => seals, noahIdentityStage: () => async () => 'tell' };
@@ -96,4 +96,11 @@ void test('登録エージェントの席: eSIM の人と、最初の入金の�
   w.sql.prepare("UPDATE noah_first_earnings SET stage='cancelled'").run();
   assert.equal(await attached(), false);
   assert.equal(await attached('earn.delivery.submit'), true);
+});
+
+void test('運営者は eSIM と試しが無くても登録エージェントの席があり、別の本人は今までどおり席がない', async (t) => {
+  const w = await world(t, { operatorOwner: OWNER }), { runner } = w.server.noahRegistrationAfterParts(w.db);
+  const attached = async (owner) => (await runner.registration(owner, 'earn.proposal.send', 'coconala-requests')).attached;
+  assert.equal(await attached(OWNER), true, '運営者は eSIM と試しなしでも席あり');
+  assert.equal(await attached('another-owner'), false, '運営者でない人は eSIM と試しなしでは席なし');
 });

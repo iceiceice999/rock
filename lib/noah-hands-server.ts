@@ -29,6 +29,7 @@ import { createNoahRegistrationApi, parseRegistrationProviders, registrationFing
 import { registrationProfileResolver } from './noah-registration-profile';
 import { noahRegistrationRuntime } from './noah-registration-runtime-server';
 import { noahReviewerAccess, noahScopedEntry, noahSettingAllows, readNoahSetting } from './noah-reviewer';
+import { noahIsOperator } from './noah-operator';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent';
 import { NOAH_HAND_DISPATCH_CIPHER_INFO, createNoahHandDispatchStore, createProposalDispatchExecutor, handOwnerSends, type HandDispatchRef } from './noah-hands-dispatch';
 import { noahHandRule } from './noah-hands-rule';
@@ -165,7 +166,7 @@ function proposalExecutor(dove: NonNullable<ReturnType<typeof noahDoveParts>>): 
  * 初回の売上（NOAH_FIRST_EARNING）が閉じている間は、試しの人はいない。
  */
 const registrationSeat = (owner: string) => handSeat(
-  async () => (await esimCloudAccessStore(database(), env).listActive(owner)).length > 0,
+  async () => await noahIsOperator(owner, config()) || (await esimCloudAccessStore(database(), env).listActive(owner)).length > 0,
   async () => (config().NOAH_FIRST_EARNING === 'true' ? noahFirstEarningStore(database()).status(await ownerScopeFor(owner), Date.now()) : null),
 );
 /** 登録エージェントが付いていて、その手に要る項目がそろっているか（門・手の記録の画面・端末へ渡す直前が、同じ物を見る）。 */
