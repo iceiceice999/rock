@@ -4,7 +4,7 @@ import { NoahAgentError } from './noah-agent-upload.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 import { NOAH_EVE_HERMES_PROJECT, NOAH_CLOUD_PROFILES, noahCloudDigest, noahCloudId, noahNeuronsOut } from './noah-cloud-contract.ts';
 import { noahSearchTerms, noahSearchMatcher } from './noah-search-terms.ts';
-import { eveAgentModeMessages, eveChatHands, validEveMessages, parseEveChatReply, type EveChatCandidate } from './eve-chat.ts';
+import { eveModeMessages, eveChatHands, validEveMessages, parseEveChatReply, type EveChatCandidate } from './eve-chat.ts';
 import { isEveCloudBuildModel } from './eve-personal-build.ts';
 import { isEveParticipantAgent } from './noah-eve-participant.ts';
 import { noahExternalToolId, noahProjectHref } from './noah-page-routes.ts';
@@ -54,9 +54,9 @@ export function createEveChatApi(deps: Dependencies) {
       if (request.headers.get(OWNER_SCOPE_HEADER) !== ownerScope) return json({ error: '利用者が変わりました。画面を読み直してください。' }, 409);
       if (!request.headers.get('content-type')?.startsWith('application/json')) return json({ error: 'JSONで送信してください。' }, 415);
       const body = JSON.parse(new TextDecoder().decode(await boundedNoahBody(request, 20000)));
-      if (!body || !noahCloudId(body.id) || !validEveMessages(body.messages) || (body.assist !== undefined && typeof body.assist !== 'boolean') || Object.keys(body).some(key => !['id', 'messages', 'confirm', 'assist', 'model'].includes(key)) || (body.model !== undefined && !isEveCloudBuildModel(body.model))) return json({ error: '相談は短く分けて送信してください。' }, 400);
+      if (!body || !noahCloudId(body.id) || !validEveMessages(body.messages) || (body.assist !== undefined && typeof body.assist !== 'boolean') || (body.consult !== undefined && typeof body.consult !== 'boolean') || (body.assist && body.consult) || Object.keys(body).some(key => !['id', 'messages', 'confirm', 'assist', 'consult', 'model'].includes(key)) || (body.model !== undefined && !isEveCloudBuildModel(body.model))) return json({ error: '相談は短く分けて送信してください。' }, 400);
       if (!deps.available) return json({ error: 'Eveのクラウドを準備中です。入力は端末に残ります。' }, 503);
-      const messages = body.assist ? eveAgentModeMessages(body.messages) : body.messages;
+      const messages = eveModeMessages(body.messages, body);
       if (!validEveMessages(messages)) return json({ error: '相談を短くして送信してください。' }, 400);
       try { await deps.authorize(owner, NOAH_EVE_HERMES_PROJECT, 'run', await noahCloudDigest(JSON.stringify(NOAH_CLOUD_PROFILES.hermes)), body.confirm === true); }
       catch (error) { if (error instanceof NoahAgentError && error.status === 409) return json({ error: error.message, confirmationRequired: true }, 409); throw error; }

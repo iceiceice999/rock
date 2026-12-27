@@ -1,13 +1,16 @@
 /** 作業票 415。続けて任せる「稼ぐ」の行から、時の来た回を 1 工程だけ進める。 */
 import { eveAdvanceRun, eveNewRun, eveReadySteps, eveSubmitOwner, eveNeedsPageUrl, type EveRun } from './eve-combination-run.ts';
-import { eveCombinationFromBlueprint, type EveCombination, type EveStep } from './eve-combination.ts';
+import { eveCombinationFromBlueprint, eveStepIsOutward, type EveCombination, type EveStep } from './eve-combination.ts';
 import type { EveAgentCaller } from './eve-combination-paper.ts';
 import { EVE_DEMAND_FILE, EVE_VERIFIED, eveCombinationFile } from './eve-combination-catalog.ts';
-import { eveEarnActive as usable, eveEarnChoices, eveEarnOwned, eveEarnRegistration, type EarnHistory } from './eve-earn-selection.ts';
+import { eveEarnActive as usable, eveEarnChoices, eveEarnOwned, eveEarnRegistration, registrationKey, eveEarnRevokedRows, eveEarnApprovalRows, type EarnHistory } from './eve-earn-selection.ts';
 import { eveEarnTrial } from './eve-earn-trial.ts';
+import { EVE_EARN_TERMS_URL } from './eve-earn-public-read.ts';
 import { eveBoundDigitalFiles, eveDigitalFiles, eveEarnDigitalSteps } from './eve-earn-digital.ts';
 import { eveToolReady } from './eve-part-tools.ts';
 import { eveGigSource } from './eve-earn-gig.ts';
+import { NOAH_CREATE_INFLUENCER } from './noah-create-influencer.ts';
+import { eveCreates, eveCreateOfficial, eveCreateBrief, eveCreateDayCount, eveCreatePlanForRun, eveCreateOwnerPost } from './eve-earn-create.ts';
 import { EveEarnPartPreparingError } from './eve-earn-parts.ts';
 import { eveParseCsv, eveReadResults } from './eve-part-results.ts';
 import { eveOfferFromDemand } from './eve-part-offers.ts';
@@ -17,11 +20,15 @@ import { NOAH_STANDING_LIMITS as L } from './noah-standing-contract.ts';
 import type { NoahSnsCipher } from './noah-sns-accounts.ts';
 import type { createEveEarnStore, EveEarnRow } from './eve-earn-store.ts';
 
+export { parseNoahCreateFlag as eveEarnCreateOpen } from './noah-create.ts';
+
 export type EarnParts = { call: EveAgentCaller; versionOf(ref: string): Promise<string | null> };
 export type EarnIdentity = { ownerId: string; agentId: string };
-export type EarnPayload = { combination: EveCombination; run: EveRun; ledger?: ReturnType<typeof eveEarnTrial> };
+export type EarnPayload = { combination: EveCombination; run: EveRun; ledger?: ReturnType<typeof eveEarnTrial>; approvalRevoked?: true; retryAfterRevoked?: true; createKind?: typeof NOAH_CREATE_INFLUENCER; createPlan?: ReturnType<typeof eveCreatePlanForRun> };
 type Store = ReturnType<typeof createEveEarnStore>;
 type EarnDeps = {
+  /** 専用の運転を動かさず、計画を作る時も既存の NOAH_CREATE の門を通す。 */
+  createOpen?: boolean;
   store: Store;
   cipher: NoahSnsCipher;
   parts: EarnParts;
@@ -129,13 +136,70 @@ export function eveEarnMaterial(value: unknown): string | undefined {
   return text;
 }
 
+/**
+ * 画面では本文のみ。本人のダウンロード時に、暗号内の済んだ工程から同じ一式を
+ * 組み直す。出力の hash を照合し、検収前のもの・別のリンク・入力原本は渡さない。
+ */
+export async function eveEarnPublication(item: EarnHistory, stepId: string): Promise<Uint8Array | null> {
+  const { row, run, combination } = item;
+  const step = combination.steps.find(s => s.id === stepId), current = run.steps[stepId];
+  if (item.approvalRevoked || !usable(row) || current?.state !== 'owner' || !current.outputSha256 ||
+    !step || !['site.host', 'publish.blog'].includes(step.capability ?? '') || !eveStepIsOutward(step)) return null;
+  const input: Record<string, unknown> = {};
+  for (const { from, material } of step.flow?.dataFrom ?? []) {
+    if (run.steps[from]?.state !== 'done') return null;
+    input[material] = run.steps[from].output;
+  }
+  try {
+    const approval = input['提携承認または申請結果'] as { status?: unknown; affiliateUrl?: unknown } | undefined;
+    const apply = combination.steps.find(s => s.flow?.outputs?.includes('提携承認または申請結果'));
+    if (!apply || approval?.status !== 'approved') return null;
+    const validated = eveEarnAnswer(apply, { affiliateUrl: approval.affiliateUrl });
+    const { eveAffiliateUrl, evePrepareBundle } = await import('./eve-part-host.ts');
+    const url = eveAffiliateUrl(validated).href;
+    const { evePrepareBlogPost } = await import('./eve-part-blog.ts');
+    const { eveStableJson } = await import('./eve-glue.ts');
+    const result = step.capability === 'site.host' ? await evePrepareBundle(input) : await evePrepareBlogPost(input);
+    const digest = async (bytes: Uint8Array) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(bytes))),
+      b => b.toString(16).padStart(2, '0')).join('');
+    const enc = new TextEncoder();
+    if (await digest(enc.encode(eveStableJson(withoutEstimates(result)))) !== current.outputSha256) return null;
+    const html = 'files' in result ? result.files.find(f => f.path === 'index.html')?.text : result.html;
+    if (!html || html.length > 100_000 || /<(?:script|iframe|object|embed|form|link|base|img)\b|\bon[a-z]+\s*=|@import|url\(/iu.test(html)) return null;
+    const escaped = url.replace(/&/gu, '&amp;').replace(/"/gu, '&quot;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;');
+    const links = [...html.matchAll(/\bhref="([^"]*)"/gu)];
+    if (!links.length || links.some(link => link[1] !== escaped)) return null;
+    const { eveHtmlText, eveCheckAd } = await import('./eve-part-adcheck.ts');
+    if (!eveCheckAd(html).ok || !eveEarnMaterial({ status: 'prepared', text: eveHtmlText(html) })) return null;
+    const files: { name: string; bytes: Uint8Array; attrs: number; os: number }[] = [];
+    const add = (name: string, bytes: Uint8Array) => files.push({ name, bytes, attrs: 0, os: 0 });
+    add('index.html', enc.encode(html));
+    if ('wxr' in result) {
+      if (!eveEarnMaterial({ status: 'prepared', text: result.title })) return null;
+      add('post.xml', enc.encode(result.wxr));
+    }
+    const image = input['図・画像素材'] as { mime?: unknown; base64?: unknown; sha256?: unknown; bytes?: unknown } | undefined;
+    if (!image || image.mime !== 'image/png' || typeof image.base64 !== 'string' || image.base64.length > 7_000_000) return null;
+    const png = Uint8Array.from(atob(image.base64), c => c.charCodeAt(0));
+    if (png.length > 5_000_000 || png.length !== image.bytes || await digest(png) !== image.sha256
+       || ![137,80,78,71,13,10,26,10].every((b, i) => png[i] === b)) return null;
+    add('eyecatch.png', png);
+    add('README.txt', enc.encode(result.instructions.join('\n')));
+    const { writeNoahArchive } = await import('./noah-source-archive.ts');
+    return writeNoahArchive(files);
+  } catch { return null; }
+}
+
 const free = { perRunYen: noahBusinessAllowance({ seedYen: 0, approvedYen: 0, spentYen: 0 }), trialYen: 0 };
 
 function partArgs(step: EveStep, steps: readonly EveStep[], blueprint?: string) {
   const args: Record<string, string> = { ...step.agent?.args };
   if (step.capability === 'research.market') args.topic = '{テーマ}';
   if (['tool.spec', 'gig.apply', 'gig.deliver'].includes(step.capability ?? '') && blueprint) args.blueprint = blueprint;
-  if (step.capability === 'research.terms' && step.account) args.account = step.account;
+  if (step.capability === 'research.terms' && step.account) {
+    args.account = step.account;
+    if (Object.hasOwn(EVE_EARN_TERMS_URL, step.account)) args.url = EVE_EARN_TERMS_URL[step.account];
+  }
   if (step.capability === 'research.offer') {
     const asp = NOAH_ACCOUNTS.find((a) => a.kind === 'asp' && steps.some((s) => s.account === a.id));
     if (asp) args.asp = asp.label;
@@ -270,6 +334,28 @@ export function eveEarnAnswer(step: EveStep, given: unknown) {
   return { [field]: value };
 }
 
+/** 同じ本人・同じ運転・同じ設計図の直前の回で、同じ案件に本人が返した承認だけ。 */
+export function eveEarnReusableApproval(step: EveStep, current: EarnHistory, history: readonly EarnHistory[]) {
+  if (step.id !== 'apply' || step.kind !== 'tap' || !step.flow?.outputs?.includes('提携承認または申請結果')) return;
+  const prior = history.filter(h => h.row.id !== current.row.id && h.row.ownerId === current.row.ownerId
+    && h.row.agentId === current.row.agentId && h.row.blueprintId === current.row.blueprintId).at(-1);
+  if (!prior || prior.approvalRevoked || prior.row.state !== 'finished') return;
+  const chosen = (item: EarnHistory) => {
+    const box = item.run.steps.offers?.output as { chosen?: unknown; offers?: { id: string }[] } | undefined;
+    return item.run.steps.offers?.state === 'done' && typeof box?.chosen === 'string' && box.offers?.some(o => o.id === box.chosen) ? box.chosen : null;
+  };
+  if (!chosen(current) || chosen(current) !== chosen(prior)) return;
+  const prevStep = prior.combination.steps.find(s => s.id === step.id);
+  const old = prior.run.steps[step.id];
+  const approval = old?.output as { status?: unknown; affiliateUrl?: unknown } | undefined;
+  if (!prevStep || prevStep.account !== step.account || old?.state !== 'done' || approval?.status !== 'approved'
+    || (!prior.run.owner.some(o => o.step === step.id) && !old.approvalFrom)) return;
+  try {
+    const value = eveEarnAnswer(step, { affiliateUrl: approval.affiliateUrl });
+    return { step: step.id, affiliateUrl: value.affiliateUrl, sourceRunId: old.approvalFrom ?? prior.row.id };
+  } catch { return; }
+}
+
 export function createEveEarnEngine(deps: EarnDeps) {
   const { store, now, cipher, parts } = deps;
   const allowed = async (who: EarnIdentity, blueprint?: string) => await deps.open(who.ownerId) && await deps.live(who)
@@ -280,20 +366,30 @@ export function createEveEarnEngine(deps: EarnDeps) {
       || data.combination.id !== data.run.combinationId || data.combination.version !== row.combinationVersion) throw Error('wrong-run');
     return data;
   }
-  async function start(who: EarnIdentity, combination: EveCombination, inputs: Record<string, unknown>) {
+  async function start(who: EarnIdentity, combination: EveCombination, source: Record<string, unknown> | 'selected') {
     if (!combination.blueprint || combination.finance || !await allowed(who, combination.blueprint)) return false;
     const id = deps.uuid?.() ?? crypto.randomUUID(), at = now();
     const row: EveEarnRow = { ...who, id, blueprintId: combination.blueprint, combinationVersion: combination.version,
       state: 'running', nextAt: at, leaseUntil: null, revision: 1, payloadCipher: '', createdAt: at, updatedAt: at, inFlight: null };
     const c = { ...combination, demand: null, budget: free };
-    row.payloadCipher = await cipher.seal(who.ownerId, aad(row), { combination: c, run: eveNewRun(c, id, withoutEstimates(inputs) as Record<string, unknown>, at) });
+    // 同じ設計図でも、既存の回やテーマを指定した紹介を途中から「仕事を作る」に替えない。
+    // 選択時にだけ種類を暗号内へ固定する。本人の入力・部品の出力から印を受け取らない。
+    const inputs = source === 'selected' ? { テーマ: c.title, 需要の台帳: EVE_DEMAND_FILE } : source;
+    const data: EarnPayload = { combination: c, run: eveNewRun(c, id, withoutEstimates(inputs) as Record<string, unknown>, at) };
+    if (source === 'selected' && eveCreates(c.blueprint)) {
+      if (deps.createOpen !== true || eveCreateOfficial() === 'never') return false;
+      data.createKind = NOAH_CREATE_INFLUENCER;
+    }
+    row.payloadCipher = await cipher.seal(who.ownerId, aad(row), data);
     return store.create(row);
   }
   async function submit(who: EarnIdentity, id: string, stepId: string, given: unknown) {
     if (!await allowed(who)) return false;
     const row = (await store.list(who.ownerId, who.agentId)).find((r) => r.id === id && usable(r) && !r.inFlight);
     if (!row || !await allowed(who, row.blueprintId)) return false;
-    const { combination, run } = await read(row);
+    const current = await read(row);
+    if (current.createKind && (deps.createOpen !== true || eveCreateOfficial() === 'never')) return false;
+    const { combination, run } = current;
     const step = combination.steps.find((s) => s.id === stepId);
     if (!step || run.steps[stepId]?.state !== 'owner') return false;
     if (stepId === 'publish' && row.blueprintId.startsWith('digital:') &&
@@ -301,22 +397,32 @@ export function createEveEarnEngine(deps: EarnDeps) {
     if (stepId === 'promote' && row.blueprintId.startsWith('digital:') &&
         (await eveBoundDigitalFiles({ row, combination, run })).length !== 4) return false;
     const updated = await eveSubmitOwner(combination, run, stepId, eveEarnAnswer(step, given), now());
-    const payloadCipher = await cipher.seal(who.ownerId, aad(row), { combination, run: updated });
+    const payloadCipher = await cipher.seal(who.ownerId, aad(row), { ...current, run: updated });
     const held = await store.claim(row, now(), now() + L.tickMs);
     if (!held || !await allowed(who, row.blueprintId)) return false;
     const finished = combination.steps.every((s) => updated.steps[s.id]?.state === 'done');
-    return store.save(held, { state: finished ? 'finished' : 'running', event: 'submitted', stepId, reason: 'owner-returned', payloadCipher, now: now(), nextAt: now() });
+    const saved = await store.save(held, { state: finished ? 'finished' : 'running', event: 'submitted', stepId, reason: 'owner-returned', payloadCipher, now: now(), nextAt: now() });
+    const key = registrationKey(step, row.blueprintId);
+    if (saved && key && await allowed(who)) {
+      const waiting = (await store.list(who.ownerId, who.agentId)).filter(r => r.id !== row.id && r.state === 'preparing' && r.nextAt > now() && !r.inFlight);
+      for (const other of await historyFor(waiting)) {
+        if (eveReadySteps(other.combination, other.run).some(s => registrationKey(s, other.row.blueprintId) === key)
+          && await allowed(who, other.row.blueprintId)) await store.wakeRegistration(other.row, now());
+      }
+    }
+    return saved;
   }
   async function historyFor(rows: EveEarnRow[]): Promise<EarnHistory[]> {
     return Promise.all(rows.map(async (row) => ({ row, ...await read(row) })));
   }
-  async function fill(who: EarnIdentity, rows: EveEarnRow[], owned: Set<string>, until: number, limit = 3) {
+  async function fill(who: EarnIdentity, rows: EveEarnRow[], owned: Set<string>, until: number, limit = 3, history: EarnHistory[] = []) {
     let started = 0;
-    for (const plan of eveEarnChoices(owned, rows).slice(0, limit)) {
+    const allowGig = !!await deps.gigAllowed?.(who);
+    for (const plan of eveEarnChoices(owned, rows, allowGig, eveEarnRevokedRows(history), deps.createOpen).slice(0, limit)) {
       if (now() >= until || !await allowed(who)) break;
       const c = await eveEarnCombination(plan, parts);
       if (now() >= until) break;
-      if (await start(who, c, { テーマ: plan.label, 需要の台帳: EVE_DEMAND_FILE })) started++;
+      if (await start(who, c, 'selected')) started++;
     }
     return started;
   }
@@ -338,11 +444,12 @@ export function createEveEarnEngine(deps: EarnDeps) {
       if (!connected || !await allowed(who)) return false;
       history = await historyFor(rows);
       owned = eveEarnOwned(connected, history);
-      if (await fill(who, rows, owned, until)) {
+      if (await fill(who, rows, owned, until, 3, history)) {
         rows = await store.list(who.ownerId, who.agentId);
         history = await historyFor(rows);
       }
     }
+    if (!deps.accounts && rows.length > 1) history = await historyFor(rows);
     if (now() >= until) return false;
     const gigs = rows.some((r) => usable(r) && r.blueprintId.startsWith('gig:')) && await deps.gigAllowed?.(who);
     const row = rows.filter((r) => usable(r) && (gigs || !r.blueprintId.startsWith('gig:')) && r.nextAt <= now() && (r.leaseUntil ?? 0) <= now())
@@ -361,6 +468,10 @@ export function createEveEarnEngine(deps: EarnDeps) {
     };
     // 呼んだ印と結果の保存の間で落ちた回。届いていないと証明できないので呼び直さない。
     if (held.inFlight) return save('stopped', 'stopped', held.inFlight, 'unknown-result');
+    const creating = payload.createKind === NOAH_CREATE_INFLUENCER;
+    if (payload.createKind !== undefined && (!creating || !eveCreates(row.blueprintId))) return save('stopped', 'stopped', null, 'create-blueprint');
+    if (creating && eveCreateOfficial() === 'never') return save('stopped', 'stopped', null, 'official-never');
+    if (creating && deps.createOpen !== true) return save('preparing', 'preparing', null, 'create-closed');
     const ready = eveReadySteps(c, run);
     let next: EveStep | undefined;
     let registeredStep: string | undefined;
@@ -430,6 +541,19 @@ export function createEveEarnEngine(deps: EarnDeps) {
       return save('finished', 'finished', null, 'complete');
     }
     if (now() >= until || !await allowed(who, row.blueprintId)) return false;
+    if (creating && (next.id === 'copy' || next.id === 'image')) {
+      const research = run.steps.research;
+      if (research?.state !== 'done' || !next.agent) return save('preparing', 'preparing', next.id, 'create-research');
+      try {
+        const plan = eveCreatePlanForRun(row.blueprintId, research.output, Date.parse(research.at));
+        payload.createPlan = plan;
+        const args: Record<string, string> = next.id === 'copy' ? { brief: eveCreateBrief(plan) } : { title: plan.items[0].brief };
+        // 版を変えず、実際に渡す指示をこの1工程の入力の指紋にも含める。
+        const bound = { ...next, agent: { ...next.agent, args: { ...next.agent.args, ...args } } };
+        c = { ...c, steps: c.steps.map((s) => s.id === bound.id ? bound : s) };
+        payload.combination = c;
+      } catch { return save('stopped', 'stopped', next.id, 'create-plan'); }
+    }
     if (next.id === 'promote' && row.blueprintId.startsWith('digital:') &&
         (await eveBoundDigitalFiles({ row, combination: c, run })).length !== 4) {
       return save('stopped', 'stopped', next.id, 'invalid-product');
@@ -447,7 +571,7 @@ export function createEveEarnEngine(deps: EarnDeps) {
         timer = setTimeout(() => { controller.abort(); reject(Error('deadline')); }, Math.max(1, until - now()));
       });
       payload.run = await Promise.race([deadline, eveAdvanceRun(c, run, {
-        onlyStep: next.id, now, registeredStep,
+        onlyStep: next.id, now, registeredStep, affiliateApproval: eveEarnReusableApproval(next, { row, ...payload }, history),
         ...(trial ? { trial: { 判断: ({ stop: '止める', continue: '続ける', scale: '増やす', wait: '待つ' })[trial.decision], 理由: trial.reason } } : {}),
         preparing: (err) => err instanceof EveEarnPartPreparingError,
         call: async (agent, input) => {
@@ -492,11 +616,24 @@ export function createEveEarnEngine(deps: EarnDeps) {
       const saved = await save('stopped', 'stopped', next.id, trial.reason);
       if (saved && now() < until) {
         // ここでは回の用意だけ。新しい部品を呼ぶのは次の合図。
-        await fill(who, await store.list(who.ownerId, who.agentId), owned, until, 1);
+        await fill(who, await store.list(who.ownerId, who.agentId), owned, until, 1, history);
       }
       return saved;
     }
     const owner = outcome.state === 'owner';
+    if (creating && owner && next.id === 'publish:instagram') {
+      try {
+        if (!payload.createPlan) throw Error('create-plan');
+        const count = eveCreateDayCount(deps.accounts ? history : await historyFor(rows), now());
+        const draft = await eveCreateOwnerPost(c, payload.run, payload.createPlan, count);
+        if (!eveEarnMaterial(draft)) throw Error('create-material');
+        outcome.prepared = draft;
+      } catch {
+        // 検査を通らなかった一式は本人の番にも履歴にも置かない。再実行もしない。
+        payload.run = run;
+        return save('stopped', 'stopped', next.id, 'create-inspection');
+      }
+    }
     if (owner && next.id === 'publish' && row.blueprintId.startsWith('digital:') &&
         (await eveDigitalFiles({ row, combination: c, run: payload.run })).length !== 4) {
       return save('stopped', 'stopped', next.id, 'invalid-product');
@@ -518,5 +655,14 @@ export function createEveEarnEngine(deps: EarnDeps) {
     if (saved && owner) await deliver();
     return saved;
   }
-  return { start, advance, submit, read };
+  async function revokeApproval(who: EarnIdentity, id: string, revision: number) {
+    if (!await allowed(who)) return false;
+    const history = await historyFor(await store.list(who.ownerId, who.agentId));
+    const item = eveEarnApprovalRows(history).find(h => h.row.id === id && h.row.revision === revision);
+    if (!item || !await allowed(who, item.row.blueprintId)) return false;
+    const { row, combination, run, ledger } = item;
+    const payloadCipher = await cipher.seal(who.ownerId, aad(row), { combination, run, ledger, approvalRevoked: true, ...(usable(row) ? { retryAfterRevoked: true } : {}) });
+    return await allowed(who, row.blueprintId) && await store.revokeApproval(row, payloadCipher, now());
+  }
+  return { start, advance, submit, read, revokeApproval };
 }

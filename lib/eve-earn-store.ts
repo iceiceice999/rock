@@ -143,6 +143,32 @@ export function createEveEarnStore(db: D1Database, standingRevision?: number) {
       return changes(result[0]) > 0 && changes(result[1]) > 0;
     },
 
+    /** 本人が提携を取り消した印を暗号内に保存。生きた回は止め、完了した履歴も消さない。 */
+    async revokeApproval(row: EveEarnRow, payloadCipher: string, now: number): Promise<boolean> {
+      const updated = db.prepare(`UPDATE noah_standing_blueprint_runs SET
+        state = CASE WHEN state = 'finished' THEN state ELSE 'stopped' END,
+        payload_cipher = ?, revision = revision + 1, updated_at = ?, lease_until = NULL, pending_notice_at = NULL
+        WHERE id = ? AND owner_id = ? AND agent_id = ? AND revision = ?
+        AND in_flight IS NULL AND (lease_until IS NULL OR lease_until <= ?)${guard}`)
+        .bind(payloadCipher, now, row.id, row.ownerId, row.agentId, row.revision, now, ...proof(row.ownerId, row.agentId));
+      const event = db.prepare(`INSERT INTO noah_standing_blueprint_events
+        (id,run_id,owner_id,agent_id,revision,event,step_id,reason,created_at)
+        SELECT ?,id,owner_id,agent_id,revision,'stopped','apply','approval-revoked',? FROM noah_standing_blueprint_runs
+        WHERE id = ? AND owner_id = ? AND agent_id = ? AND revision = ? AND payload_cipher = ?${guard} ON CONFLICT DO NOTHING`)
+        .bind(eventId(row.id,row.revision+1), now, row.id,row.ownerId,row.agentId,row.revision+1, payloadCipher, ...proof(row.ownerId,row.agentId));
+      const results = await db.batch([updated,event]);
+      return changes(results[0]) > 0 && changes(results[1]) > 0;
+    },
+
+    /** 同じ登録を待つ回の予定を現在へ。版と未取得のleaseを照合し、工程は呼ばない。 */
+    async wakeRegistration(row: EveEarnRow, now: number): Promise<boolean> {
+      const result = await db.prepare(`UPDATE noah_standing_blueprint_runs SET next_at = ?, revision = revision + 1, updated_at = ?
+        WHERE id = ? AND owner_id = ? AND agent_id = ? AND revision = ? AND state = 'preparing'
+          AND next_at > ? AND in_flight IS NULL AND (lease_until IS NULL OR lease_until <= ?)${guard}`)
+        .bind(now, now, row.id, row.ownerId, row.agentId, row.revision, now, now, ...proof(row.ownerId, row.agentId)).run();
+      return changes(result) > 0;
+    },
+
     /** owner通知を送れなかった時に再取得する。run id は本文を含まない。 */
     async pendingNotice(ownerId: string, agentId: string): Promise<{ id: string; at: number } | null> {
       const row = await db.prepare(`SELECT id, pending_notice_at FROM noah_standing_blueprint_runs

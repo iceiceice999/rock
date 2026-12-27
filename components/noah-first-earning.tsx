@@ -9,6 +9,7 @@ import type { noahFirstEarningStore } from '@/lib/noah-first-earning';
 import { NOAH_EARNING_VENUES } from '@/lib/noah-earning-venues';
 import { noahEsimAccessHref } from '@/lib/noah-navigation';
 import { OWNER_SCOPE_HEADER, readOwnerScope } from '@/lib/owner-intent';
+import NoahDepositMatch from './noah-deposit-match';
 import styles from './noah-unified.module.css';
 import formStyle from './noah-first-earning.module.css';
 
@@ -209,5 +210,7 @@ export default function NoahFirstEarning({ embedded = false }: { embedded?: bool
         </>}
       </section>}
     </div>}
+    {/* 端末の中だけで読むので、サインインや試行の登録が無くても使える。 */}
+    <div className={styles.groups}><NoahDepositMatch /></div>
   </Container>;
 }

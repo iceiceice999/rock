@@ -3,13 +3,51 @@ import { eveCheckAd } from './eve-part-adcheck.ts';
 import { evePublicImage } from './eve-part-public-image.ts';
 import { eveAffiliateUrl, eveRequireAdCheck } from './eve-part-host.ts';
 import { EVE_AFFILIATE_PLACEHOLDER as link } from './eve-part-shared.ts';
-import { NOAH_SNS_PROVIDERS, type NoahSnsProvider } from './noah-sns-core.ts';
+import { NOAH_SNS_PROVIDERS, noahSnsReplyLength, type NoahSnsProvider } from './noah-sns-core.ts';
 import { noahSnsPostProblem, noahSnsPostTargets, NOAH_SNS_POST_CONFIRMATION, NOAH_SNS_POST_UNCHECKED,
   requireNoahSnsPost, type NoahSnsPostDraft, type NoahSnsPostRules } from './noah-sns-post-draft.ts';
 import type { createNoahSnsPosts } from './noah-sns-posts.ts';
 
 export const EVE_PART_SNS_REF = 'eve-part:sns-package';
 type Input = Readonly<Record<string, unknown>>;
+type Place = NoahSnsProvider | 'pinterest';
+/**
+ * 投稿先ごとの本文の長さ。X と Threads の値と数え方は、送る側（lib/noah-sns-x.ts・lib/noah-sns-threads.ts）と同じ
+ * （試験で照合する）。ほかは、本人が手で貼る時にはみ出さないための目安。送る時の上限は、送る側がもう一度確かめる。
+ */
+export const EVE_SNS_POST_LIMITS: Readonly<Partial<Record<Place, NoahSnsPostRules>>> = {
+  x: { maxChars: 280, weight: 'x', maxImages: 0 },
+  threads: { maxChars: 500, weight: 'threads', maxImages: 0 },
+  instagram: { maxChars: 2_200, maxImages: 0 },
+  tiktok: { maxChars: 2_200, maxImages: 0 },
+  line: { maxChars: 5_000, maxImages: 0 },
+  youtube: { maxChars: 5_000, maxImages: 0 },
+  pinterest: { maxChars: 500, maxImages: 0 },
+};
+const ownerLink = '（公開前に販売ページのリンクを入れてください）';
+
+/**
+ * 長い原稿は、文の区切りで、前から入る所まで残す。文の途中では切らない。言葉も足さない。
+ * 長さは、広告の表示と、実際に入るリンクも入れて数える。1 文も入らない時は、できた事にしない。
+ */
+function fitPost(text: string, place: Place, real: (body: string) => string): { text: string; shortened: boolean } {
+  const rules = EVE_SNS_POST_LIMITS[place];
+  if (!rules) throw Error('この投稿先の文字数が分かりません。');
+  const problem = noahSnsPostProblem(text, { maxChars: 20_000, maxImages: 0 });
+  if (problem) throw Error(problem);
+  const fits = (body: string) => noahSnsReplyLength(real(body), rules.weight) <= rules.maxChars;
+  if (fits(text)) return { text, shortened: false };
+  const hasLink = text.includes(link);
+  const sentences = text.replace(link, '').match(/[^。！？!?\n]*[。！？!?]+[」』）)]*\n?|[^\n]*\n|[^\n]+$/gu) ?? [];
+  // 広告の表示（1 行目の PR）は、必ず残す。
+  const label = /^PR[｜|：:\s]*(?:(?:この投稿は)?広告(?:を含みます|です)[。！]?)?\s*$/u.test(sentences[0] ?? '') ? 1 : 0;
+  const build = (n: number) => sentences.slice(0, n).join('').trim() + (hasLink ? '\n' + link : '');
+  let keep = sentences.length;
+  while (keep > label && !fits(build(keep))) keep--;
+  if (keep <= label) throw Error('投稿先の文字数に入りません。本文を短くしてください。');
+  return { text: build(keep), shortened: true };
+}
+
 function object(v: unknown): Input {
   return v && typeof v === 'object' && !Array.isArray(v) ? v as Input : {};
 }
@@ -54,10 +92,6 @@ function prepare(input: Input, listing = false) {
     Object.hasOwn(input, '図・画像素材') || text.includes(link) ||
     provider !== 'x' || !Object.hasOwn(input, '販売ページ文') || Object.hasOwn(input, '公開用コンテンツ') ||
     Object.hasOwn(input, '提携承認または申請結果'))) throw Error('紹介する自分の商品の公開を確認できません。');
-  const bodyTemplate = listing ? text + '\n（公開前に販売ページのリンクを入れてください）'
-    : text.includes(link) ? text : text + '\n' + link;
-  const problem = noahSnsPostProblem(bodyTemplate, { maxChars: 20_000, maxImages: 0 });
-  if (problem) throw Error(problem);
   const approval = object(input['提携承認または申請結果']);
   const url = listing ? new URL(String(product.url)) : eveAffiliateUrl(approval);
   if (url.protocol !== 'https:' || url.href.length > 8192) throw Error('公開したページの URL を確かめてください。');
@@ -69,13 +103,18 @@ function prepare(input: Input, listing = false) {
   if (url.username || url.password || approval.status !== undefined && approval.status !== 'approved') {
     throw Error('承認を受けた紹介リンクが要ります。');
   }
-  if (listing) return { provider: 'x' as const, bodyTemplate, url: null };
-  return { provider: provider as NoahSnsProvider | 'pinterest', url, bodyTemplate };
+  const place = provider as Place;
+  const fitted = fitPost(listing || text.includes(link) ? text : text + '\n' + link, place,
+    (body) => listing ? body + '\n' + url.href : body.replace(link, () => url.href));
+  // 短くした後の文も、広告の表示と表現の点検を通す。
+  if (!eveCheckAd(fitted.text).ok) throw Error('広告の表示・表現の点検に通っていません。');
+  if (listing) return { provider: 'x' as const, bodyTemplate: fitted.text + '\n' + ownerLink, url: null, shortened: fitted.shortened };
+  return { provider: place, url, bodyTemplate: fitted.text, shortened: fitted.shortened };
 }
 
 /** 実際の URL・アカウント識別子・予約時刻を見本の記録や画面に返さない。 */
 export async function evePrepareSnsPost(input: Input) {
-  const { provider, bodyTemplate, url } = prepare(input, Object.hasOwn(input, '販売ページ文'));
+  const { provider, bodyTemplate, url, shortened } = prepare(input, Object.hasOwn(input, '販売ページ文'));
   const text = bodyTemplate.replace(link, '（公開前にリンクを入れてください）');
   const imageInput = input[url ? '図・画像素材' : '表紙・見本画像'];
   const image = imageInput === undefined ? null : await evePublicImage(imageInput);
@@ -84,6 +123,7 @@ export async function evePrepareSnsPost(input: Input) {
     ...(image ? { image: { path: image.path, sha256: image.sha256 } } : {}),
     ...(url ? { affiliateHost: url.host } : {}), officialRules: 'unconfirmed', connection: 'missing',
     instructions: [
+      ...(shortened ? ['投稿先の文字数に合わせて、後ろの文を省きました。足りない所が無いか読んでください。'] : []),
       url ? '投稿先で広告表示と本文を読み、承認された紹介リンクを入れてください。' : '紹介文を読み、公開した販売ページのリンクを入れてください。',
       '公式の投稿口を確認できない場合は、自分で投稿してください。投稿後に URL を返してください。',
     ],

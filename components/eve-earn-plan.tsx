@@ -340,7 +340,7 @@ function EveEarnSheetPreview() {
   </section>;
 }
 
-type ButtonOp = 'button-start' | 'button-stop' | 'button-resume' | 'button-answer';
+type ButtonOp = 'button-start' | 'button-stop' | 'button-resume' | 'button-answer' | 'button-revoke';
 type ButtonSheetState = 'closed' | 'loading' | 'open' | 'unavailable' | 'error';
 
 const BUTTON_RESULT_TEXT: Record<string, string> = {
@@ -349,7 +349,7 @@ const BUTTON_RESULT_TEXT: Record<string, string> = {
   changed: '紙が変わりました。紙を読み直し、同意してから始めてください。',
   agree: '紙を読み、同意してから始めてください。',
   register: '足りない登録情報を確認してください。', hands: '応募の送り方は準備中です。',
-  stopped: '止めました。', submitted: '返事を受け取りました。', invalid: 'その返事は受け付けられません。様子を読み直してください。',
+  stopped: '止めました。', revoked: '提携の取り消しを記録しました。', submitted: '返事を受け取りました。', invalid: 'その返事は受け付けられません。様子を読み直してください。',
   consent: '登録情報の再利用に同意してから始めてください。', other: 'この Agent は、あなたの別の依頼で動いています。',
   full: '任せている Agent の数が上限です。', crowded: '今は、続けて任せられる人の数がいっぱいです。',
   paused: '様子が変わっていたので、始めませんでした。確かめてから、もう一度押してください。',
@@ -396,7 +396,6 @@ function EveEarnButtonPaper({
       <div><dt>{t('止め方')}</dt><dd>{t(sheet.stop)}</dd></div>
       {sheet.missing.length > 0 && buttonSheetList('足りない登録', sheet.missing, t)}
       {sheet.mandate && <div><dt>{t('委任状')}</dt><dd>{t(sheet.mandate)}</dd></div>}
-      <div><dt>{t('紙の版')}</dt><dd><code>{sheet.version}</code></dd></div>
     </dl>
     <label className={styles.buttonConsent}>
       <input type="checkbox" checked={agreed} disabled={busy} onChange={(event) => onToggle(event.target.checked)} />
@@ -519,7 +518,7 @@ function EveEarnButtonFlow({ view, initialButton, sendId }: { view: OpenView; in
   };
   const answer = async (turn: EarnButtonTurn) => {
     if (!button || typeof button.revision !== 'number') { setNote(BUTTON_RESULT_TEXT.invalid); return; }
-    const key = `${turn.runId}:${turn.stepId}`, value = (answers[key] ?? '').trim();
+    const key = `${turn.runId}:${turn.stepId}`, value = turn.field === 'note' ? '済んだ' : (answers[key] ?? '').trim();
     if (!value) return;
     const result = await act('button-answer', { runId: turn.runId, stepId: turn.stepId, answer: { [turn.field]: value }, revision: button.revision }, operationId('button-answer'));
     if (result === 'submitted') setAnswers((old) => { const next = { ...old }; delete next[key]; return next; });
@@ -549,8 +548,17 @@ function EveEarnButtonFlow({ view, initialButton, sendId }: { view: OpenView; in
         <p className={styles.buttonStatus} data-eve-earn-button-running="">{t('動いています')}</p>
         {button.active.length > 0 && <dl className={styles.buttonActive}>{button.active.map((item) => <div key={`${item.label}:${item.step}`}><dt>{t(item.label)}</dt><dd>{t(item.step)}</dd></div>)}</dl>}
         {button.gig && <p className={styles.buttonCounts}>{t('直前の 24 時間に送った応募: {sent} 件。本人の送信を待つ応募: {waiting} 件。', { sent: String(button.gig.sent), waiting: String(button.gig.waiting) })}</p>}
-        <Link className={styles.buttonLink} href={NOAH_CLOUD_ACTIVITY_HREF}><span>{t('あなたが送る応募')}</span><ArrowRight size={18} aria-hidden="true" /></Link>
+        {button.gig && <Link className={styles.buttonLink} href={NOAH_CLOUD_ACTIVITY_HREF}><span>{t('あなたが送る応募')}</span><ArrowRight size={18} aria-hidden="true" /></Link>}
         <button type="button" className={styles.act} disabled={busy} onClick={stop}>{t('止める')}</button>
+        {!!button.approvals?.length && <section className={styles.buttonTurns} aria-label={t('提携承認')}>
+          <h3>{t('提携承認')}</h3>
+          {button.approvals.map(approval => <article key={approval.runId}>
+            <strong>{t(approval.label)}</strong>
+            <button type="button" className={styles.act} disabled={busy} onClick={() => void act('button-revoke', {
+              revision: button.revision, runId: approval.runId, runRevision: approval.revision,
+            })}>{t('承認が取り消された')}</button>
+          </article>)}
+        </section>}
         {button.turns.length > 0 && <section className={styles.buttonTurns} aria-label={t('あなたの番です')}>
           <h3>{t('あなたの番です')}</h3>
           {button.turns.map((turn) => {
@@ -568,13 +576,22 @@ function EveEarnButtonFlow({ view, initialButton, sendId }: { view: OpenView; in
                   a.click();
                   setTimeout(() => URL.revokeObjectURL(url), 30_000);
                 }}>{file.path}</button>)}
-              <label><span>{t('返答')}</span><input type="text" value={value} disabled={busy} onChange={(event) => setAnswers((old) => ({ ...old, [key]: event.target.value }))} /></label>
-              <button type="button" className={styles.act} disabled={busy || !value.trim()} onClick={() => void answer(turn)}>{t('返す')}</button>
+              {turn.publication && typeof button.revision === 'number' && <a className={styles.buttonLink} download="eve-publication.zip"
+                href={`/api/eve/earn?action=publication&${new URLSearchParams({ revision: String(button.revision), runId: turn.runId, stepId: turn.stepId })}`}>{t('公開用の一式を受け取る')}</a>}
+              {turn.field === 'note' ? <button type="button" className={styles.act} disabled={busy} onClick={() => void answer(turn)}>{t('済んだ')}</button> : <>
+                <label><span>{t({ affiliateUrl: '広告リンク', url: '公開したページの URL', csv: '成果の CSV' }[turn.field])}</span>
+                  {turn.field === 'csv'
+                    ? <textarea rows={5} value={value} disabled={busy} onChange={(event) => setAnswers((old) => ({ ...old, [key]: event.target.value }))} />
+                    : <input type="text" inputMode="url" value={value} disabled={busy} onChange={(event) => setAnswers((old) => ({ ...old, [key]: event.target.value }))} />}
+                </label>
+                <button type="button" className={styles.act} disabled={busy || !value.trim()} onClick={() => void answer(turn)}>{t('返す')}</button>
+              </>}
             </article>;
           })}
         </section>}
       </>}
       {button && state === 'stopped' && <>
+        {button.canStop && <button type="button" className={styles.act} disabled={busy} onClick={stop}>{t('止める')}</button>}
         <p className={styles.buttonStatus}>{t(button.reason ?? '止まっています。確かめてから、また始められます。')}</p>
         <button type="button" className={styles.buttonPrimary} disabled={busy} onClick={resume}>{t('また始める')}</button>
       </>}

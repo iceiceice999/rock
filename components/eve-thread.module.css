@@ -1,0 +1,18 @@
+/* Eve の糸（components/eve-thread.tsx）。色は Eve の朱色だけ。止まった絵だけでも、形で状態が分かる。 */
+.thread { flex: none; width: 48px; height: 48px; overflow: visible; }
+.line { fill: none; stroke: #e0452f; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; }
+.line[data-open] { opacity: 0; }
+.eyes { fill: #080808; stroke: #080808; stroke-width: 1.6; stroke-linecap: round; }
+.eyes path { fill: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .line { animation: draw 600ms ease-out both; }
+  .thread[data-moving] .line { animation: weave 1600ms ease-in-out infinite; }
+  .line[data-open] { transform-origin: 50% 60%; animation: open 900ms ease-in both; }
+  .born { transform-origin: 50% 90%; animation: born 500ms 600ms cubic-bezier(.2, 1.4, .4, 1) both; }
+
+  @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  @keyframes weave { 0% { stroke-dashoffset: .8; } 50%, 70% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -.8; } }
+  @keyframes open { 0%, 40% { opacity: 1; transform: none; } 50% { transform: rotate(-5deg); } 60% { transform: rotate(5deg); } 100% { opacity: 0; transform: scale(1.3); } }
+  @keyframes born { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
+}

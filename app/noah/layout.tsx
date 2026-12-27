@@ -10,8 +10,9 @@ import { NoahEraProvider } from '@/components/noah-era';
 import { noahEraFirstPaintScript } from '@/lib/noah-era';
 import { noahEraPaid, noahEraSplitOpen } from '@/lib/noah-era-server';
 import { EveOneTapProvider } from '@/components/eve-one-tap';
-import { eveOneTapConfig } from '@/lib/eve-one-tap-server';
+import { eveOneTapConfigFor } from '@/lib/eve-one-tap-server';
 import NoahStandingPump from '@/components/noah-standing-pump';
+import { headers } from 'next/headers';
 import EyeGate from '@/components/eye-gate';
 import { noahEyePublishOpen } from '@/lib/noah-eye-server';
 // Noah の最初の見た目は暗い色。ブラウザの上の帯も同じ色にする（明るい表示を選んだ人は noah-shell が切り替える）。
@@ -33,9 +34,14 @@ async function NoahEraRoot({ splitOpen, children }: { splitOpen: boolean; childr
   const eraPaid = splitOpen ? await noahEraPaid() : false;
   return <><script dangerouslySetInnerHTML={{ __html: noahEraFirstPaintScript(splitOpen && !eraPaid) }} /><NoahEraProvider splitOpen={splitOpen} paid={eraPaid}>{children}</NoahEraProvider></>;
 }
+// 1 回押しで作る流れ（EVE_MAKE_ONE_TAP）。人を限っている時だけ、要求の見出しから本人を読む。
+async function EveOneTapRoot({ children }: { children: React.ReactNode }) {
+  const value = await eveOneTapConfigFor(async () => new Request('https://avoado.si/noah', { headers: await headers() }));
+  return <EveOneTapProvider value={value}>{children}</EveOneTapProvider>;
+}
 // 棚が誰にでも開いている時だけ、ホームの最初の列（パッケージ）を出す（task 126 の 3.2。閉じている間は、ホームが棚を読みに行かない）。
 // 続けて任せる Agent を開いている間だけ進める部品（作業票 290）は、殻の外のすぐ隣に置く。殻は scripts/web-security-evidence.mjs の測定の入力なので、触らない。
 // Eye の門（作業票 304）も殻の外のすぐ隣。住所だけで決め、普通の住所（/noah・/noah/…・短い住所）では、何が保存されていても Eye を出さない。
 // Eye が動くのは /eye/<普通の住所>（書き換えでこの殻の中に来る）だけ。設定 NOAH_EYE_PUBLISH が開いている時だけ、印 <meta name="noah-eye-publish"> を置き、門が公開中の変更を 1 回読む（Eye の本体は読まない）。
 // 印は、非同期の部分（NoahEraRoot）より前の、いちばん先に置く（後から流れて来ると、門が読む時にまだ無い事がある）。
-export default function Layout({children}:{children:React.ReactNode}) {return <>{noahEyePublishOpen() ? <meta name="noah-eye-publish" content="on" /> : null}<style dangerouslySetInnerHTML={{ __html: NOAH_FIRST_PAINT_STYLE }} /><script dangerouslySetInnerHTML={{ __html: NOAH_FIRST_PAINT_SCRIPT }} /><NoahEraRoot splitOpen={noahEraSplitOpen()}><NoahLocaleProvider><NoahInteraction><NoahBrowserAccess><NoahShelfOpenProvider open={noahShelfOpenToPublic()}><EveOneTapProvider value={eveOneTapConfig()}><NoahShell mode="public">{children}</NoahShell><NoahStandingPump /><EyeGate /></EveOneTapProvider></NoahShelfOpenProvider></NoahBrowserAccess></NoahInteraction></NoahLocaleProvider></NoahEraRoot></>;}
+export default function Layout({children}:{children:React.ReactNode}) {return <>{noahEyePublishOpen() ? <meta name="noah-eye-publish" content="on" /> : null}<style dangerouslySetInnerHTML={{ __html: NOAH_FIRST_PAINT_STYLE }} /><script dangerouslySetInnerHTML={{ __html: NOAH_FIRST_PAINT_SCRIPT }} /><NoahEraRoot splitOpen={noahEraSplitOpen()}><NoahLocaleProvider><NoahInteraction><NoahBrowserAccess><NoahShelfOpenProvider open={noahShelfOpenToPublic()}><EveOneTapRoot><NoahShell mode="public">{children}</NoahShell><NoahStandingPump /><EyeGate /></EveOneTapRoot></NoahShelfOpenProvider></NoahBrowserAccess></NoahInteraction></NoahLocaleProvider></NoahEraRoot></>;}

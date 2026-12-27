@@ -13,6 +13,17 @@ function fields(value: unknown, keys: readonly string[]): Input {
 }
 const signal = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0 && value.length <= 1500 &&
   !/[\p{Cc}<>{}@%]|[:：]|(?:\d[\s().-]*){7,}|(?:https?|www[.]|暗証|パスワード|口座|秘密鍵|氏名|電話|メール|住所|見込|予測|推定|概算|連絡先|api[\s_-]*key|secret|pass(?:word|wd|code)|token|(?:bank|card|account|routing)[\s_-]*(?:account|number)|private[\s_-]*key|\bsk-|\bAKIA|\bgh[pousr]_|\bxox[abprs]-)/iu.test(value.normalize('NFKC'));
+/**
+ * 依頼者が書いた募集の題と本文。改行・コロン・記号・URL は、本物の募集に普通にある。
+ * 原文は応募文・画面・記録へ写さない（下の draftProposal には型の名前だけを渡す）ので、ここでは、
+ * 読める長さか、応募の外でのやり取りや秘密を含まないかだけを見る。受けるかどうかは triageGig が決める。
+ */
+const postingText = (value: unknown, max: number): value is string => typeof value === 'string' && value.trim().length > 0 &&
+  value.length <= max && !/[^\s@]+@[^\s@]+\.[^\s@]+|(?:api[\s_-]*key|private[\s_-]*key|\bsk-|\bAKIA|\bgh[pousr]_|\bxox[abprs]-)|秘密鍵/iu.test(value.normalize('NFKC'));
+const postingTitle = (value: unknown): value is string => postingText(value, 200) &&
+  !/\p{Cc}|https?:|www[.]|パスワード|暗証/iu.test(value.normalize('NFKC'));
+/** 予算と納品希望日は、書かれていない募集がある（null）。書かれている時だけ、値を確かめる。 */
+const yenOrNone = (value: unknown) => value === null || (Number.isSafeInteger(value) && Number(value) >= 1);
 
 function route(blueprint: unknown, source: unknown) {
   if (typeof source !== 'string' || typeof blueprint !== 'string' || !readableVenue(source) ||
@@ -33,9 +44,10 @@ export function eveGigProposal(input: Input): ProposalSendArgs {
   const checked = route(blueprint, source);
   const p = fields(posting, ['id', 'channel', 'title', 'body', 'closesOn', 'deliveryOn', 'budgetMinYen', 'budgetMaxYen', 'clientRequiresNda']);
   if (typeof p.id !== 'string' || p.channel !== checked.venue.account || !dateOk(today) || !dateOk(p.closesOn) ||
-      !dateOk(p.deliveryOn) || p.closesOn <= today || p.deliveryOn <= today || !signal(p.title) || !signal(p.body) ||
-      p.clientRequiresNda !== false || !Number.isSafeInteger(p.budgetMinYen) || !Number.isSafeInteger(p.budgetMaxYen) ||
-      Number(p.budgetMinYen) < 1 || Number(p.budgetMaxYen) < Number(p.budgetMinYen)) throw Error('未確認の条件では応募を作りません。');
+      p.closesOn <= today || (p.deliveryOn !== null && (!dateOk(p.deliveryOn) || p.deliveryOn <= today)) ||
+      !postingTitle(p.title) || !postingText(p.body, 10_000) || p.clientRequiresNda !== false ||
+      !yenOrNone(p.budgetMinYen) || !yenOrNone(p.budgetMaxYen) ||
+      (p.budgetMinYen !== null && p.budgetMaxYen !== null && Number(p.budgetMaxYen) < Number(p.budgetMinYen))) throw Error('未確認の条件では応募を作りません。');
   const job = { ...p, url: null, applicants: null, category: null } as GigPosting;
   const triage = triageGig({ posting: job, offers: SKY_GIG_OFFERS, capabilities: SKY_GIG_CAPABILITIES, policy: COCONALA_DESK_POLICY, today });
   const offer = SKY_GIG_OFFERS.find((o) => o.id === triage.offerId);

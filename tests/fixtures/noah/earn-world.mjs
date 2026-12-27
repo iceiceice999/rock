@@ -68,7 +68,7 @@ export async function earnWorld(t, { env = {}, migrations = MIGRATIONS, page = a
     ['noah-proposal-scoring-server', { noahProposalScoring: () => null }],
     // 入口の route だけが読む部品。
     ['noah-intake-server', { noahIntakeDependencies: () => ({}) }], ['eve-shelf-server', { eveShelfServer: () => ({ choose: async () => null, notice: () => undefined }) }],
-    ['eve-one-tap-server', { eveNeedTypeTrialOpen: () => false, eveOneTapConfig: () => ({ open: false }) }], ['eve-build-record-server', { eveBuildRecorder: () => undefined }],
+    ['eve-one-tap-server', { eveNeedTypeTrialOpen: () => false, eveOneTapConfig: () => ({ open: false }), eveOneTapConfigFor: async () => ({ open: false }) }], ['eve-build-record-server', { eveBuildRecorder: () => undefined }],
     ['noah-agent-directory-server', { noahAgentDirectory: async () => [] }], ['noah-gene-server', { noahGeneOpen: () => false }],
   ]);
   // 読む部品だけ、公開の頁の代わりに渡した物を使う（本物の読み取り・選び方・応募の手は、そのまま）。

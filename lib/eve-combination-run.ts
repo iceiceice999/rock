@@ -29,6 +29,8 @@ export type EveRunStep = {
   inputSha256?: string;
   outputSha256?: string;
   output?: unknown;
+  /** 本人の以前の承認を再利用した回の番号。本人の新しい返事とは数えない。 */
+  approvalFrom?: string;
   /** 外へ出す工程で、部品が作った「出す一式」（本人が出して URL を返すまで、ここに置く）。 */
   prepared?: unknown;
   /** 本人の番の時、本人に頼む事。 */
@@ -54,6 +56,24 @@ export type EveRun = {
 async function sha256(text: string) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+// 実行時も、保存した回から計画との対応を確かめ直す時も、同じ入力を組み立てる。
+function stepMaterials(step: EveStep, inputs: EveRun['inputs'], steps: EveRun['steps']) {
+  const input: Record<string, unknown> = {};
+  for (const name of step.flow?.inputs ?? []) if (Object.hasOwn(inputs, name)) input[name] = inputs[name];
+  for (const { from, material } of step.flow?.dataFrom ?? []) input[material] = steps[from]?.output;
+  return input;
+}
+
+function withAgentArgs(step: EveStep, inputs: EveRun['inputs'], input: Record<string, unknown>) {
+  const args = Object.fromEntries(Object.entries(step.agent?.args ?? {}).map(([k, v]) => [k, v.replace(/\{([^}]+)\}/gu, (_, key: string) => { const v = inputs[key]; return typeof v === 'string' || typeof v === 'number' ? String(v) : ''; })]));
+  return { ...input, ...args };
+}
+
+export function eveRunInputHash(step: EveStep, run: EveRun) {
+  const materials = stepMaterials(step, run.inputs, run.steps);
+  return sha256(eveStableJson(withAgentArgs(step, run.inputs, materials)));
 }
 
 export function eveNewRun(c: EveCombination, runId: string, inputs: Record<string, unknown>, now: number): EveRun {
@@ -137,6 +157,7 @@ export async function eveAdvanceRun(
     onlyStep?: string;
     /** 同じ本人が完了した登録だけ。本人の返答をもう一度作らない。 */
     registeredStep?: string;
+    affiliateApproval?: { step: string; affiliateUrl: string; sourceRunId: string };
     trial?: { 判断: string; 理由: string };
     beforeCall?: (step: EveStep) => Promise<void>;
     /** 版や接続口が未準備で、まだ呼んでいない時だけ。 */
@@ -147,7 +168,6 @@ export async function eveAdvanceRun(
   const now = deps.now ?? (() => Date.now());
   const steps: Record<string, EveRunStep> = { ...run.steps };
   let costYen = run.costYen;
-  const outputOf = (id: string) => steps[id]?.output;
   const levels = deps.onlyStep === undefined ? noahBlueprintLevels(c.steps)
     : [eveReadySteps(c, run).filter((s) => s.id === deps.onlyStep).slice(0, 1)];
   for (const level of levels) {
@@ -164,14 +184,17 @@ export async function eveAdvanceRun(
       if (broken) { set('waiting', `待っている工程（${broken}）が止まったので、動かしません。`); continue; }
       const notYet = after.filter((id) => steps[id]?.state !== 'done');
       if (notYet.length) { set('waiting', `待っている工程: ${notYet.join('・')}`); continue; }
-      const input: Record<string, unknown> = {};
-      for (const name of step.flow?.inputs ?? []) if (Object.hasOwn(run.inputs, name)) input[name] = run.inputs[name];
-      for (const { from, material } of step.flow?.dataFrom ?? []) input[material] = outputOf(from);
+      const input = stepMaterials(step, run.inputs, steps);
       const ask = (needs: readonly string[]) => ({ label: step.label, reason: step.reason ?? OWNER_TEXT[step.kind] ?? '', needs, give: ownerGive(step) });
       if (step.account && deps.registeredStep === step.id && (
         (step.kind === 'human' && step.id === 'signup:' + step.account) ||
         (step.kind === 'tap' && step.id === 'media:' + step.account))) {
         set('done', '完了済みの登録を使いました。');
+        continue;
+      }
+      if (deps.affiliateApproval?.step === step.id && step.kind === 'tap' && step.flow?.outputs?.includes('提携承認または申請結果')) {
+        const output = { status: 'approved', affiliateUrl: eveAffiliateUrl(deps.affiliateApproval).href };
+        set('done', '同じ案件の本人の提携承認を使いました。', { output, outputSha256: await sha256(eveStableJson(output)), approvalFrom: deps.affiliateApproval.sourceRunId });
         continue;
       }
       if (step.kind !== 'auto' || c.keepForSelf.includes(step.id)) {
@@ -204,8 +227,7 @@ export async function eveAdvanceRun(
         continue;
       }
       if (costYen + (step.costYen ?? 0) > c.budget.perRunYen) { set('refused', `1 回の上限 ${c.budget.perRunYen} 円を超えるので、呼びません。`); continue; }
-      const args = Object.fromEntries(Object.entries(step.agent.args ?? {}).map(([k, v]) => [k, v.replace(/\{([^}]+)\}/gu, (_, key: string) => { const v = run.inputs[key]; return typeof v === 'string' || typeof v === 'number' ? String(v) : ''; })]));
-      const callInput = { ...input, ...args };
+      const callInput = withAgentArgs(step, run.inputs, input);
       const inputSha256 = await sha256(eveStableJson(callInput));
       const part = { ref: step.agent.ref, version: step.agent.version };
       // 期限を失った時や、呼び出す印が保存できなかった時は部品を呼ばない。

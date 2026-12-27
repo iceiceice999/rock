@@ -1,4 +1,5 @@
 import { env } from 'cloudflare:workers';
+import { noahSettingOpenFor, noahSettingOpenForSome } from './noah-setting-server';
 import { requestUser } from './fund-store';
 import { NOAH_CLOUD_MODEL } from './noah-cloud-contract';
 import { noahPushService } from './noah-push-server';
@@ -21,10 +22,16 @@ function generator(ai: AiBinding | undefined): BunshinGenerate | null {
   }));
 }
 
+/** 入口。設定が人を限っている時は、開いている人だけを通す。ほかの人への返事は、閉じている時と同じ。 */
+export async function noahBunshinRequest(request: Request): Promise<Response> {
+  const open = await noahSettingOpenFor(request, (env as unknown as Config).NOAH_BUNSHIN);
+  return (open ? noahBunshinService() : closedNoahBunshin()).handle(request);
+}
+
 export function noahBunshinService() {
   const config = env as unknown as Config;
   try {
-    if (config.NOAH_BUNSHIN !== 'on' || !config.DB) return closedNoahBunshin();
+    if (!noahSettingOpenForSome(config.NOAH_BUNSHIN) || !config.DB) return closedNoahBunshin();
     const cipher = noahSnsCipher(config.NOAH_BUNSHIN_KEY, NOAH_BUNSHIN_CIPHER_INFO);
     if (!cipher) return closedNoahBunshin();
     return createNoahBunshinService({

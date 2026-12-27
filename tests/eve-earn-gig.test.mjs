@@ -37,6 +37,32 @@ void test('応募の見本は公開募集と同じ仕事に限る。応募の手
   }
 });
 
+void test('本物の募集によくある改行・コロン・記号・URL・書かれていない予算と納期でも応募を準備し、原文は写さない', () => {
+  const input = sample('gig.apply');
+  const request = input['公開募集・応募条件'];
+  const make = (posting) => evePrepareApplication({ ...input, '公開募集・応募条件': { ...request, posting: { ...request.posting, ...posting } } });
+  const real = [
+    { title: '【継続あり】社内マニュアルの作成をお願いします（10ページ程度）', body: 'はじめまして。\n\n■依頼内容\n受発注システムの操作手順書の作成\n\n■納品形式：Word\n■ページ数：10ページ程度\n\nよろしくお願いいたします。' },
+    { title: '手順書作成：飲食店の開店・閉店業務', body: '【背景】\r\n新しいスタッフが増えたため、マニュアルを整えたいです。\r\n【お願いしたい事】\r\n・開店前のチェックリスト\r\n・閉店後の手順書\r\n参考: https://example.invalid/manual' },
+    { title: '業務フローのマニュアル化', body: '問い合わせメールの返信業務をマニュアルにしてください。\n割合は、文章80%・表20%を見込んでいます。\n納期：2027/01/20', deliveryOn: null },
+    { title: 'ECサイトの出荷手順書', body: '1. 注文の確認\n2. 梱包\n3. 住所ラベルの印刷\nの手順書を、写真を後から入れられる形で作ってください。', budgetMinYen: null, budgetMaxYen: 20000 },
+    { title: '引継ぎ用の手順書', body: '前任者の作業の手順書です。\n予算は相談で決めたいです。\n' + '作業の説明です。\n'.repeat(250), budgetMinYen: null, budgetMaxYen: null, deliveryOn: null },
+  ];
+  for (const posting of real) {
+    const draft = make(posting);
+    assert.equal(draft.sent, false, posting.title);
+    assert.equal(draft.ownerRequired, true);
+    assert.ok(!draft.text.includes(posting.title));
+    for (const line of posting.body.split(/\r?\n/u).filter((v) => v.length > 8)) assert.ok(!draft.text.includes(line), line);
+  }
+  for (const bad of [{ body: '手順書です。\n連絡は user@example.test へ' }, { body: '手順書です。api_key を渡します' },
+    { body: '手順書です。\n一度、対面で面談が必要です。' }, { body: '手順書です。\n生成AIの使用は禁止です。' }, { title: '手順書\n作成' },
+    { body: ' \n ' }, { body: '手順書'.repeat(4000) }, { deliveryOn: '来週' }, { deliveryOn: '2020-01-01' }, { budgetMinYen: 0 },
+    { budgetMinYen: undefined }, { budgetMinYen: 9000, budgetMaxYen: 8000 }]) {
+    assert.throws(() => make(bad), JSON.stringify(bad));
+  }
+});
+
 void test('納品物の文をJevに渡す。応募URLだけ、別の受注、本人確認の代行、未確認の判定はすべて拒む', () => {
   const input = sample('gig.deliver');
   const draft = evePrepareDelivery(input);
