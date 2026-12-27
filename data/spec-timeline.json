@@ -204,6 +204,24 @@
     {
       "date": "2026-12-27",
       "time": null,
+      "area": "earn",
+      "title": "続けて任せる・手・Dove を、運営の人だけに開けられる形にする",
+      "detail": "人を限れる設定は NOAH_STANDING の 1 つ。手と Dove は、その範囲の中だけで開く（形は Claude の設計）。設定は閉じたまま。本番には未公開。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-27 設計（Claude。本人の指示を受けた実装の設計）。人を限れる設定は"
+      },
+      "status": "code",
+      "use": "gated",
+      "evidence": "lib/noah-setting-scope.ts",
+      "also": [
+        "noah-connect"
+      ],
+      "id": "2026-12-27-earn-ac3945"
+    },
+    {
+      "date": "2026-12-27",
+      "time": null,
       "area": "eve",
       "title": "承認したインストーラーを Eve が自動で取得する設計",
       "detail": "専用の Tool が取得・照合・保存をまとめて進める。手元に同じ物があれば再取得せず、転送と導入は別に扱う。実行は未接続。",
