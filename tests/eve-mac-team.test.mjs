@@ -19,9 +19,12 @@ const design = { name:'記録係', summary:'寝る前に記録する', input:'�
 const installed = engineeringModels.map(m => ({ name:m.id, digest:m.digest, size:m.bytes }));
 const list = async () => ({ installed, maxModelBytes:Infinity, codex:true, claude:false });
 const defaults = () => ({ path:null, found:false, rules:EVE_RULES_DEFAULT });
+// 担当ごとに違う成果を返す。同じ文だと、前の担当の写しとして差し戻される。
+let turn = 0;
 const answer = messages => {
+  const no = ++turn;
   const text = messages.at(-1).content;
-  return ['値段', '応募しない', '［', '見本', 'AI', '14日'].filter(word => text.includes('「' + word + '」')).join(' ') + ' の成果。' + Array.from({ length:12 }, (_, i) => '項目' + i + 'の中身').join('、');
+  return ['値段', '応募しない', '［', '見本', 'AI', '14日'].filter(word => text.includes('「' + word + '」')).join(' ') + ' の成果。' + Array.from({ length:24 }, (_, i) => '項目' + no + '-' + i + 'の中身').join('、');
 };
 
 function service(t, extra = {}) {
@@ -175,7 +178,9 @@ void test('口は、同じ画面からだけ。分担の間は設計を断り、
   for (const path of ['/talk', '/models', '/team', '/team/approve', '/team/status', '/team/stop'])
     assert.equal((await post(path, null, { origin:'https://example.com' })).status, 403, path);
   assert.equal((await post('/team/status', { job:'../../etc' })).status, 400);
-  assert.deepEqual((await (await post('/models', null)).json()).rules, false);
+  const models = await (await post('/models', null)).json();
+  assert.equal(models.rules, false);
+  assert.equal(models.codex, true);
   const made = await (await post('/design', { goal:EARN })).json();
   assert.equal(made.earn.targetYen, 3_000_000);
   const plan = await (await post('/team', { goal:EARN, design:made.design, model:'auto', work:'mac' })).json();

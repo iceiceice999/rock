@@ -104,6 +104,7 @@ function App() {
   const [agentMode, setMode] = useState(remembered),
     [models, setModels] = useState<string[]>([]),
     [ruled, setRuled] = useState(false),
+    [codex, setCodex] = useState(false),
     [designer, setDesigner] = useState('auto'),
     [work, setWork] = useState<'mac' | 'codex' | 'rules'>('mac');
   const [earn, setEarn] = useState<EarnBrief | null>(null),
@@ -126,7 +127,7 @@ function App() {
       .catch((err: Error) => {
         if (!c.signal.aborted) missing(err.message);
       });
-    void request<{ models: string[]; rules: boolean }>(
+    void request<{ models: string[]; rules: boolean; codex: boolean }>(
       '/models',
       null,
       c.signal,
@@ -135,6 +136,7 @@ function App() {
         if (c.signal.aborted) return;
         setModels(row.models);
         setRuled(row.rules);
+        setCodex(row.codex);
         if (row.rules) setWork('rules');
       })
       .catch(() => {});
@@ -243,7 +245,7 @@ function App() {
         if (reply.model) setModel(reply.model);
         setEarn(reply.earn ?? null);
         // The small model picks weak offers. Codex writes these, after the owner allows it on this Mac.
-        if (reply.earn && !ruled) setWork('codex');
+        if (reply.earn && !ruled && codex) setWork('codex');
         update(reply.design);
         window.scrollTo(0, 0);
       }
@@ -598,7 +600,7 @@ function App() {
                   {(
                     [
                       ['mac', 'このMac'],
-                      ['codex', 'Codex'],
+                      ['codex', codex ? 'Codex' : 'Codex（未ログイン）'],
                       ...(ruled ? [['rules', '決まりのファイル'] as const] : []),
                     ] as const
                   ).map(([id, name]) => (
@@ -607,6 +609,7 @@ function App() {
                         type="radio"
                         name="work"
                         checked={work === id}
+                        disabled={id === 'codex' && !codex}
                         onChange={() => setWork(id)}
                       />
                       {name}
