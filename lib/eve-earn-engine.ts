@@ -26,6 +26,7 @@ type EarnDeps = {
   open(owner: string): Promise<boolean>;
   live(who: EarnIdentity): Promise<boolean>;
   /** 本人が再利用を許した接続先の番号だけ。明示した回 1 つだけを進める従来の使い方では省略。 */
+  gigAllowed?(who: EarnIdentity): Promise<boolean>;
   accounts?(owner: string): Promise<readonly string[]>;
   uuid?: () => string;
 };
@@ -173,7 +174,8 @@ export function eveEarnAnswer(step: EveStep, given: unknown) {
 
 export function createEveEarnEngine(deps: EarnDeps) {
   const { store, now, cipher, parts } = deps;
-  const allowed = async (who: EarnIdentity) => await deps.open(who.ownerId) && await deps.live(who);
+  const allowed = async (who: EarnIdentity, blueprint?: string) => await deps.open(who.ownerId) && await deps.live(who)
+    && (!blueprint?.startsWith('gig:') || !!await deps.gigAllowed?.(who));
   async function read(row: EveEarnRow) {
     const data = await cipher.open<EarnPayload>(row.ownerId, aad(row), row.payloadCipher);
     if (data.run.runId !== row.id || data.combination.blueprint !== row.blueprintId || data.run.version !== row.combinationVersion
@@ -181,7 +183,7 @@ export function createEveEarnEngine(deps: EarnDeps) {
     return data;
   }
   async function start(who: EarnIdentity, combination: EveCombination, inputs: Record<string, unknown>) {
-    if (!combination.blueprint || combination.finance || !await allowed(who)) return false;
+    if (!combination.blueprint || combination.finance || !await allowed(who, combination.blueprint)) return false;
     const id = deps.uuid?.() ?? crypto.randomUUID(), at = now();
     const row: EveEarnRow = { ...who, id, blueprintId: combination.blueprint, combinationVersion: combination.version,
       state: 'running', nextAt: at, leaseUntil: null, revision: 1, payloadCipher: '', createdAt: at, updatedAt: at, inFlight: null };
@@ -192,14 +194,14 @@ export function createEveEarnEngine(deps: EarnDeps) {
   async function submit(who: EarnIdentity, id: string, stepId: string, given: unknown) {
     if (!await allowed(who)) return false;
     const row = (await store.list(who.ownerId, who.agentId)).find((r) => r.id === id && usable(r) && !r.inFlight);
-    if (!row) return false;
+    if (!row || !await allowed(who, row.blueprintId)) return false;
     const { combination, run } = await read(row);
     const step = combination.steps.find((s) => s.id === stepId);
     if (!step || run.steps[stepId]?.state !== 'owner') return false;
     const updated = await eveSubmitOwner(combination, run, stepId, eveEarnAnswer(step, given), now());
     const payloadCipher = await cipher.seal(who.ownerId, aad(row), { combination, run: updated });
     const held = await store.claim(row, now(), now() + L.tickMs);
-    if (!held || !await allowed(who)) return false;
+    if (!held || !await allowed(who, row.blueprintId)) return false;
     const finished = combination.steps.every((s) => updated.steps[s.id]?.state === 'done');
     return store.save(held, { state: finished ? 'finished' : 'running', event: 'submitted', stepId, reason: 'owner-returned', payloadCipher, now: now(), nextAt: now() });
   }
@@ -240,7 +242,8 @@ export function createEveEarnEngine(deps: EarnDeps) {
       }
     }
     if (now() >= until) return false;
-    const row = rows.filter((r) => usable(r) && r.nextAt <= now() && (r.leaseUntil ?? 0) <= now())
+    const gigs = rows.some((r) => usable(r) && r.blueprintId.startsWith('gig:')) && await deps.gigAllowed?.(who);
+    const row = rows.filter((r) => usable(r) && (gigs || !r.blueprintId.startsWith('gig:')) && r.nextAt <= now() && (r.leaseUntil ?? 0) <= now())
       .sort((a, b) => a.nextAt - b.nextAt || a.createdAt - b.createdAt)[0];
     if (!row) return false;
     const held = await store.claim(row, now(), now() + L.leaseStuckMs);
@@ -250,7 +253,7 @@ export function createEveEarnEngine(deps: EarnDeps) {
     const { run } = payload;
     const save = async (state: EveEarnRow['state'], event: Parameters<Store['save']>[1]['event'], stepId: string | null, reason: string) => {
       const payloadCipher = await cipher.seal(who.ownerId, aad(row), payload);
-      if (!await allowed(who)) return false;
+      if (!await allowed(who, row.blueprintId)) return false;
       const nextAt = now() + (state === 'preparing' || state === 'owner' ? 86_400_000 : 0);
       return store.save(held, { state, event, stepId, reason, nextAt, now: now(), payloadCipher });
     };
@@ -285,7 +288,7 @@ export function createEveEarnEngine(deps: EarnDeps) {
       if (Object.values(run.steps).some((s) => s.state === 'owner')) return save('owner', 'advanced', null, 'awaiting-owner');
       return save('finished', 'finished', null, 'complete');
     }
-    if (now() >= until || !await allowed(who)) return false;
+    if (now() >= until || !await allowed(who, row.blueprintId)) return false;
     const trial = deps.accounts && next.capability === 'optimize.rules'
       ? eveEarnTrial(history.filter((h) => h.row.blueprintId === row.blueprintId), now()) : null;
     // 見積もりは持たず、本人の暗号化した回に実測と判定だけを残す。
@@ -308,10 +311,10 @@ export function createEveEarnEngine(deps: EarnDeps) {
         },
         versionOf: async (ref) => await parts.versionOf(ref) ?? '',
         beforeCall: async (step) => {
-          if (expired() || !await allowed(who) || !await store.mark(held, step.id, now())) throw cancelled;
+          if (expired() || !await allowed(who, row.blueprintId) || !await store.mark(held, step.id, now())) throw cancelled;
           // 印の保存中に、停止・同意の取り消し・期限切れが起きることがある。
           // この時点でだけ未送信を保証できる。部品に渡した後の失敗では印を戻さない。
-          if (expired() || !await allowed(who).catch(() => false) || expired()) {
+          if (expired() || !await allowed(who, row.blueprintId).catch(() => false) || expired()) {
             await store.releaseUnsent(held, step.id, now());
             throw cancelled;
           }

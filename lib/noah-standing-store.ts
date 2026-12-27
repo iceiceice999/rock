@@ -333,9 +333,9 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
       });
     },
     /** 本体が止める・確かめを求める（revision は比べない。on の時だけ）。 */
-    async systemState(ownerId: string, agentId: string, state: 'paused' | 'attention', reason: string, now: number): Promise<boolean> {
-      return write(async () => changed(await db().prepare(`UPDATE noah_standing_agents SET state = ?, reason = ?, updated_at = ?, revision = revision + 1 WHERE owner_id = ? AND agent_id = ? AND state = 'on'`)
-        .bind(state, reason, now, ownerId, agentId).run()));
+    async systemState(ownerId: string, agentId: string, state: 'paused' | 'attention', reason: string, now: number, earnRevision?: number): Promise<boolean> {
+      return write(async () => changed(await db().prepare(`UPDATE noah_standing_agents SET state = ?, reason = ?, updated_at = ?, revision = revision + 1 WHERE owner_id = ? AND agent_id = ? AND state = 'on'${earnRevision === undefined ? '' : " AND purpose = 'earn' AND revision = ?"}`)
+        .bind(state, reason, now, ownerId, agentId, ...(earnRevision === undefined ? [] : [earnRevision])).run()));
     },
     /** 実行中の印を取る（仕様書 5.3 の 5）。本人 1 人につき、同時に 1 つ。 */
     async claimRunning(ownerId: string, agentId: string, runId: string, now: number, revision?: number): Promise<boolean> {
@@ -536,7 +536,7 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
         const d = db();
         await d.prepare(`UPDATE noah_standing_events SET status = 'claimed', run_id = ?, claimed_at = ?, reason = NULL,
             not_before = CASE WHEN reason LIKE '${HELD}%' OR reason LIKE '${CLOSED_RECHECK}%' THEN ${waitingSinceOf()} ELSE not_before END
-          WHERE id IN (SELECT id FROM noah_standing_events WHERE owner_id = ? AND agent_id = ? AND status = 'pending' AND not_before <= ? AND ${waitingSinceOf()} > ?${earnOnly ? " AND (source = 'schedule' OR (source = 'owner_message' AND (event_key GLOB 'earn:*' OR event_key GLOB 'earn-resume:*' OR event_key GLOB 'earn-switch:*')))" : ''} ORDER BY created_at, id LIMIT ?)
+          WHERE id IN (SELECT id FROM noah_standing_events WHERE owner_id = ? AND agent_id = ? AND status = 'pending' AND not_before <= ? AND ${waitingSinceOf()} > ?${earnOnly ? " AND (source = 'schedule' OR (source = 'owner_message' AND (event_key GLOB 'earn:*' OR event_key GLOB 'earn-resume:*' OR event_key GLOB 'earn-switch:*' OR event_key GLOB 'earn-button:*')))" : ''} ORDER BY created_at, id LIMIT ?)
             AND ${GUARD}`)
           .bind(runId, now, ownerId, agentId, now, waitingSince, limit, ownerId, agentId, runId).run();
         return (await all(d.prepare(`SELECT ${EVENT_COLUMNS} FROM noah_standing_events WHERE owner_id = ? AND agent_id = ?
@@ -743,13 +743,13 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
      * 2 つの画面が同時に押した時・その間に本人が変えた時・やめた時は、何も変えずに false。生きている予定は 1 つ（一意の索引）なので、
      * 新しい行を終わった形で入れてから、前の予定を終え、入れた行を動かす（1 つのまとまり）。
      */
-    async swapOwnerSchedule(input: { id: string; ownerId: string; agentId: string; dueAt: number; everyMs: number; untilAt: number | null; requestCipher: string; now: number }, expected: string | null): Promise<boolean> {
+    async swapOwnerSchedule(input: { button?: true; id: string; ownerId: string; agentId: string; dueAt: number; everyMs: number; untilAt: number | null; requestCipher: string; now: number }, expected: string | null): Promise<boolean> {
       return write(async () => {
         const d = db(), key = [input.ownerId, input.agentId], live = `owner_id = ? AND agent_id = ? AND kind = 'schedule' AND set_by = 'owner' AND state <> 'done'`;
         const placed = 'EXISTS (SELECT 1 FROM noah_standing_timers n WHERE n.id = ?)';
         const [inserted] = await d.batch([
           d.prepare(`INSERT INTO noah_standing_timers (id, owner_id, agent_id, kind, set_by, due_at, every_ms, until_at, note, request_cipher, state, created_at, updated_at)
-            SELECT ?, ?, ?, 'schedule', 'owner', ?, ?, ?, '', ?, 'done', ?, ? WHERE (SELECT o.id FROM noah_standing_timers o WHERE ${live}) IS ?`)
+            SELECT ?, ?, ?, 'schedule', 'owner', ?, ?, ?, ${input.button ? "'earn-button'" : "''"}, ?, 'done', ?, ? WHERE (SELECT o.id FROM noah_standing_timers o WHERE ${live}) IS ?`)
             .bind(input.id, ...key, input.dueAt, input.everyMs, input.untilAt, input.requestCipher, input.now, input.now, ...key, expected),
           d.prepare(`UPDATE noah_standing_timers SET state = 'done', updated_at = ?, revision = revision + 1 WHERE ${live} AND ${placed}`).bind(input.now, ...key, input.id),
           d.prepare(`UPDATE noah_standing_timers SET state = 'active' WHERE id = ?`).bind(input.id),
@@ -937,11 +937,14 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
      * agentId（「稼ぐ」の Agent の、決まった番号）を渡すと、印の Agent が無い時に、その番号の行も読む。その時は own が真
      * （本人が、「続けて任せる」の画面から、自分の依頼で任せた物。本人の依頼・回数・止めた事を、「稼ぎたい」の側が変えない）。
      */
-    async earnAgent(ownerId: string, agentId?: string): Promise<(StandingAgentRow & { own: boolean }) | null> {
+    async earnAgent(ownerId: string, agentId?: string): Promise<(StandingAgentRow & { own: boolean; button?: true }) | null> {
       const d = readDb(); if (!d) return null;
       try {
-        const row = await d.prepare(`SELECT ${AGENT_COLUMNS}, purpose FROM noah_standing_agents WHERE owner_id = ? AND (purpose = 'earn' OR agent_id = ?) ORDER BY purpose IS NULL LIMIT 1`).bind(ownerId, agentId ?? '').first<Row>();
-        return row ? { ...agentOf(row), own: row.purpose !== 'earn' } : null;
+        const row = await d.prepare(`SELECT ${AGENT_COLUMNS}, purpose,
+          EXISTS (SELECT 1 FROM noah_standing_timers t WHERE t.owner_id = a.owner_id AND t.agent_id = a.agent_id
+            AND t.kind = 'schedule' AND t.set_by = 'owner' AND t.note = 'earn-button') AS button
+          FROM noah_standing_agents a WHERE owner_id = ? AND (purpose = 'earn' OR agent_id = ?) ORDER BY purpose IS NULL LIMIT 1`).bind(ownerId, agentId ?? '').first<Row>();
+        return row ? { ...agentOf(row), own: row.purpose !== 'earn', ...(row.button && row.purpose === 'earn' ? { button: true as const } : {}) } : null;
       } catch (error) { if (missing(error) || missingPurpose(error)) return null; throw error; }
     },
     /**
@@ -956,7 +959,7 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
      * crowded: 続けて任せられる人の数（maxOwners）がいっぱい（enableAgent と同じ数え方。もう任せている人は、いつも入る。省いた時は数えない）。この 4 つの時は、行も予定も、何も変えない。
      * taken: その本人に、ほかの「稼ぐ」の Agent がもうある（一意の索引に当たった）。誤りにしない。呼ぶ側は earnAgent で、今ある物を使う。
      */
-    async enableEarnAgent(input: { ownerId: string; agentId: string; connectionId: string; profileDigest: string; agentRevision: number; timeZone: string; dailyRuns: number; now: number; maxOwners?: number; reopen?: { revision: number; eventKey: string; event?: { id: string; payloadCipher: string } } | null; goal?: { id: string; dueAt: number; everyMs: number; untilAt: number | null; requestCipher: string } | null }): Promise<'enabled' | 'on' | 'paused' | 'other' | 'crowded' | 'taken'> {
+    async enableEarnAgent(input: { ownerId: string; agentId: string; connectionId: string; profileDigest: string; agentRevision: number; timeZone: string; dailyRuns: number; now: number; maxOwners?: number; reopen?: { revision: number; eventKey: string; event?: { id: string; payloadCipher: string } } | null; goal?: { button?: true; id: string; dueAt: number; everyMs: number; untilAt: number | null; requestCipher: string } | null }): Promise<'enabled' | 'on' | 'paused' | 'other' | 'crowded' | 'taken'> {
       try {
         const d = db(), key = [input.ownerId, input.agentId], goal = input.goal, reopen = input.reopen ?? null, statements: D1PreparedStatement[] = [];
         const seat = [input.maxOwners ?? null, input.ownerId, input.ownerId, input.maxOwners ?? null]; // enableAgent と同じ守り。片付ける文にも掛ける（入れない時に、予定だけが消えないように）。
@@ -984,7 +987,7 @@ export function createNoahStandingStore(deps: { db: D1Database | null | undefine
         }
         if (goal) {
           statements.push(d.prepare(`INSERT INTO noah_standing_timers (id, owner_id, agent_id, kind, set_by, due_at, every_ms, until_at, note, request_cipher, state, created_at, updated_at)
-            SELECT ?, ?, ?, 'schedule', 'owner', ?, ?, ?, '', ?, 'active', ?, ?
+            SELECT ?, ?, ?, 'schedule', 'owner', ?, ?, ?, ${goal.button ? "'earn-button'" : "''"}, ?, 'active', ?, ?
             WHERE EXISTS (SELECT 1 FROM noah_standing_agents a WHERE a.owner_id = ? AND a.agent_id = ? AND a.state = 'on' AND a.purpose = 'earn')
               AND NOT EXISTS (SELECT 1 FROM noah_standing_timers o WHERE o.owner_id = ? AND o.agent_id = ? AND o.kind = 'schedule' AND o.set_by = 'owner' AND o.state <> 'done')`)
             .bind(goal.id, ...key, goal.dueAt, goal.everyMs, goal.untilAt, goal.requestCipher, input.now, input.now, ...key, ...key));

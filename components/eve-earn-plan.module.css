@@ -36,3 +36,41 @@
 .sheet dl { margin: 0; }
 .sheet dt { margin-top: 8px; font-weight: 600; }
 .sheet dd { margin: 0; }
+
+/* 稼ぐボタン（作業票 415・412 束 3〜5）。紙・同意・運転を、既存の答えの中に置く。 */
+.buttonFlow { display: grid; gap: 16px; min-width: 0; overflow-wrap: anywhere; }
+.buttonFlow > output { min-width: 0; overflow-wrap: anywhere; }
+.buttonPrimary { justify-self: start; min-width: 0; max-width: 100%; min-height: 48px; padding: 12px 16px; border: 1px solid var(--noah-action, #a14206); border-radius: 12px; background: var(--noah-action, #a14206); color: var(--noah-on-action, #fff); font: inherit; font-size: 15px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; cursor: pointer; }
+.buttonPrimary:disabled { opacity: 0.6; cursor: default; }
+.buttonPaper { display: grid; gap: 16px; min-width: 0; padding: 16px; border: 1px solid var(--noah-theme-line, #e8e5ee); border-radius: 20px; background: var(--noah-theme-panel, #fff); }
+.buttonPaper h3 { margin: 0; font-size: 22px; line-height: 1.35; }
+.buttonPaper p { margin: 0; font-size: 15px; line-height: 1.6; }
+.buttonFacts { display: grid; gap: 8px; min-width: 0; margin: 0; font-size: 15px; line-height: 1.6; }
+.buttonFacts > div { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 8px; min-width: 0; }
+.buttonFacts dt { color: var(--noah-theme-muted, #62626a); }
+.buttonFacts dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.buttonFacts ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.buttonFacts code { overflow-wrap: anywhere; }
+.buttonConsent { display: flex; align-items: flex-start; gap: 8px; min-width: 0; min-height: 48px; padding: 12px 0; font-size: 15px; line-height: 1.6; cursor: pointer; }
+.buttonConsent input { flex: 0 0 auto; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--noah-action, #a14206); }
+.buttonStatus { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.5; }
+.buttonActive { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; }
+.buttonActive > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; min-width: 0; padding: 12px 0; border-top: 1px solid var(--noah-theme-line, #e8e5ee); }
+.buttonActive dt { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.buttonActive dd { min-width: 0; margin: 0; color: var(--noah-theme-muted, #62626a); overflow-wrap: anywhere; }
+.buttonCounts { margin: 0; font-size: 15px; line-height: 1.6; }
+.buttonLink { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; min-height: 48px; padding: 8px 16px; border: 1px solid var(--noah-theme-line, #e8e5ee); border-radius: 12px; color: var(--noah-theme-link, #a14206); font-size: 15px; line-height: 1.5; text-decoration: none; }
+.buttonLink span { min-width: 0; overflow-wrap: anywhere; }
+.buttonLink svg { flex: 0 0 auto; }
+.buttonTurns { display: grid; gap: 12px; min-width: 0; }
+.buttonTurns h3 { margin: 0; font-size: 22px; line-height: 1.35; }
+.buttonTurns article { display: grid; gap: 8px; min-width: 0; padding-top: 12px; border-top: 1px solid var(--noah-theme-line, #e8e5ee); }
+.buttonTurns article strong, .buttonTurns article p, .buttonTurns article pre { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.buttonTurns article p { color: var(--noah-theme-muted, #62626a); font-size: 15px; line-height: 1.6; }
+.buttonTurns article pre { max-width: 100%; padding: 12px; border-radius: 8px; background: var(--noah-theme-raised, #f2f2f6); color: var(--noah-theme-text, #202024); font: inherit; font-size: 13px; line-height: 1.6; white-space: pre-wrap; }
+.buttonTurns label { display: grid; gap: 4px; min-width: 0; font-size: 13px; line-height: 1.6; }
+.buttonTurns input { width: 100%; min-width: 0; min-height: 48px; padding: 8px 12px; border: 1px solid var(--noah-theme-line, #e8e5ee); border-radius: 8px; background: var(--noah-theme-panel, #fff); color: var(--noah-theme-text, #202024); font: inherit; font-size: 15px; line-height: 1.4; }
+
+@media (max-width: 520px) {
+  .buttonFacts > div, .buttonActive > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}

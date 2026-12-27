@@ -567,3 +567,18 @@ void test('415.5 他の本人や登録中の口は数えない。SNS 以外も�
     assert.deepEqual(await eveEarnConnections(OWNER, disabled, () => assert.fail('sns'), () => assert.fail('registration')), []);
   }
 });
+
+void test('415.6,10 gig は委任状がなければ作らず、失効した回も工程を進めない', async (t) => {
+  const { engine, tick, row, calls, deps } = await setup(t);
+  const gig = { ...a8, blueprint: 'gig:writing:coconala' };
+  assert.equal(await engine.start(identity, gig, args), false);
+  assert.equal(await row(), undefined);
+  let active = true;
+  const granted = createEveEarnEngine({ ...deps, gigAllowed: async (who) => active && who.ownerId === OWNER && who.agentId === AGENT });
+  assert.equal(await granted.start(identity, gig, args), true);
+  active = false;
+  const before = await row();
+  assert.equal(await tick(granted), false);
+  assert.deepEqual(await row(), before);
+  assert.deepEqual(calls, []);
+});
