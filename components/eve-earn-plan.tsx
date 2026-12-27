@@ -10,9 +10,10 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import type { EveEarnAgentView, EveEarnResult } from '@/lib/eve-earn-agent';
 import type { EveEarnRun, EveEarnSheetView, EveEarnView } from '@/lib/eve-earn-api';
+import type { EarnButtonTurn, EarnButtonView } from '@/lib/eve-earn-button-flow';
 import type { EveEarnNeed, EveEarnOption, EveEarnSend, EveEarnStop, EveEarnStopWhy } from '@/lib/eve-earn-plan';
 import { noahCharacterOf } from '@/lib/noah-character';
-import { NOAH_PROFILE_DATA_HREF } from '@/lib/noah-management-routes';
+import { NOAH_CLOUD_ACTIVITY_HREF, NOAH_PROFILE_DATA_HREF } from '@/lib/noah-management-routes';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import NoahCharacterTile from './noah-character';
 import { useNoahLocale } from './noah-locale';
@@ -21,7 +22,28 @@ import wish from './noah-wish.module.css';
 import styles from './eve-earn-plan.module.css';
 
 /** pick は、読んだ時の 1 問の答え（読み直す時に、同じ選び出しになるように持つ）。 */
-type OpenView = Extract<EveEarnView, { open: true }> & { readAt: number; pick?: string | null };
+type ButtonViewEnvelope = {
+  /** The button flow is deliberately optional so the closed/preview path stays byte-compatible. */
+  buttonAvailable?: boolean;
+  button?: unknown;
+  buttonView?: unknown;
+  earnButton?: unknown;
+};
+type OpenView = Extract<EveEarnView, { open: true }> & ButtonViewEnvelope & { readAt: number; pick?: string | null };
+
+function isEarnButtonView(value: unknown): value is EarnButtonView {
+  if (!value || typeof value !== 'object') return false;
+  const candidate = value as Partial<EarnButtonView>;
+  return candidate.open === true && (candidate.state === 'setup' || candidate.state === 'running' || candidate.state === 'stopped')
+    && typeof candidate.sheet === 'object' && candidate.sheet !== null && Array.isArray(candidate.active) && Array.isArray(candidate.turns);
+}
+
+/** The server may expose the new view as `button`, while fixtures and older adapters may use a direct view. */
+function buttonOf(view: OpenView): EarnButtonView | null {
+  if (view.buttonAvailable !== true) return null;
+  const direct = [view.button, view.buttonView, view.earnButton].find(isEarnButtonView);
+  return direct ?? (isEarnButtonView(view) ? view : null);
+}
 /**
  * closed は、この人には動かせない時（続けて任せる仕組みが閉じた・その人に開いていない）。文は出さない。
  * signin は、続けて任せる口が本人を確かめられない時（401。eSIM の印だけの人は、まだこの口を使えない）。slow は、用意が、決めた回数の送り直しで終わらなかった時。
@@ -76,6 +98,18 @@ async function readEarn(pick: string | null, signal?: AbortSignal): Promise<Open
   return next.open === true ? { ...next, readAt: Date.now(), pick } : null;
 }
 
+/** buttonAvailable is only a gate on the normal GET. The working button view is
+ * deliberately read from the private sheet endpoint, so the normal response
+ * never has to carry state, revision, turns, or the consent paper. */
+async function readEarnButton(signal?: AbortSignal): Promise<EarnButtonView | null> {
+  const response = await fetch('/api/eve/earn?action=sheet', {
+    cache: 'no-store', signal: AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(10_000)]),
+  });
+  const body = await response.json().catch(() => null) as unknown;
+  if (!response.ok || !isEarnButtonView(body)) return null;
+  return body;
+}
+
 /** active の時だけ読む。閉じている時・読めない時は view が null（出す所は、今までのまま動く）。 */
 export function useEveEarn(active: boolean) {
   const [choice, setChoice] = useState<string | null>(null);
@@ -123,6 +157,9 @@ function useEarnRun(view: OpenView, sendId: string | undefined) {
   const shown = fresh && fresh.readAt >= view.readAt && (fresh.pick ?? null) === (view.pick ?? null) ? fresh : view;
   const earn = shown.earn, ownerScope = earn?.ownerScope, pick = view.pick ?? null;
   const number = sendNumber(sendId, view.readAt);
+  // The button flow owns its first press. Keep the legacy hook mounted for hook order,
+  // but make every legacy side effect inert while the new server-backed view is present.
+  const buttonMode = view.buttonAvailable === true;
 
   /** 送るだけ。結果と、送った後の様子を返す（ここでは、画面の状態を変えない）。 */
   const send = useCallback(async (op: 'start' | 'resume' | 'switch', optionId?: string): Promise<Sent> => {
@@ -181,10 +218,10 @@ function useEarnRun(view: OpenView, sendId: string | undefined) {
   // 送った時（この部品が出た時）: 無ければ作って起こす。もう動いていれば、出来事を 1 つ入れる。止まっている物は、開けない（下の「また始める」を待つ）。
   const state = earn?.own ? undefined : earn?.state, startable = shown.plan.options.length > 0 && (shown.plan.state === 'ready' || shown.plan.state === 'empty');
   useEffect(() => {
-    if (!ownerScope || !(state === 'on' || (state === 'none' && startable))) return;
+    if (buttonMode || !ownerScope || !(state === 'on' || (state === 'none' && startable))) return;
     if (sent.has(`${ownerScope}|${number}`)) return;
     void send('start').then((done) => settle(done));
-  }, [ownerScope, state, startable, number, send, settle]);
+  }, [buttonMode, ownerScope, state, startable, number, send, settle]);
   // 動かす場所の用意ができるまで、同じ番号で送り直す。
   useEffect(() => {
     if (waits < 1 || waits > CONNECT_RETRIES) return;
@@ -194,7 +231,7 @@ function useEarnRun(view: OpenView, sendId: string | undefined) {
   // 実行中の間だけ、様子を読み直す（終わった後に「下書きを作っています」を出し続けない）。読めなかった時も、次をまた読む。
   const running = shown.run?.state === 'running', reading = polls.count < RUN_POLLS + RUN_SLOW_POLLS;
   useEffect(() => {
-    if (!ownerScope || !running || !reading) return;
+    if (buttonMode || !ownerScope || !running || !reading) return;
     let left = false;
     const timer = setTimeout(() => {
       void readEarn(pick).catch(() => null).then((view) => {
@@ -208,11 +245,11 @@ function useEarnRun(view: OpenView, sendId: string | undefined) {
       });
     }, polls.count < RUN_POLLS ? RUN_POLL_MS : RUN_SLOW_POLL_MS);
     return () => { left = true; clearTimeout(timer); };
-  }, [ownerScope, running, reading, polls.count, pick]);
+  }, [buttonMode, ownerScope, running, reading, polls.count, pick]);
   // 「また始める」を受け付けた後の様子を読めなかった時は、少し後で読み直す。古い「止まっている」様子は、もう出さない（halted を消す）。
   const unread = taken !== null && shown.readAt <= taken.at, tries = taken?.count ?? 0;
   useEffect(() => {
-    if (!unread || tries >= TAKEN_POLLS) return;
+    if (buttonMode || !unread || tries >= TAKEN_POLLS) return;
     let left = false;
     const timer = setTimeout(() => {
       void readEarn(pick).catch(() => null).then((view) => {
@@ -222,7 +259,7 @@ function useEarnRun(view: OpenView, sendId: string | undefined) {
       });
     }, TAKEN_POLL_MS);
     return () => { left = true; clearTimeout(timer); };
-  }, [unread, tries, pick]);
+  }, [buttonMode, unread, tries, pick]);
   // 「下書きを作っています」は、読み直しが続いていて、最後に読めた様子が実行中の時だけ。古さは、今の時刻（最後に読んだ時刻）で比べる。
   const live = running && (!ownerScope || (reading && !polls.lost)) ? shown.run : null, at = Math.max(shown.readAt, polls.at);
 
@@ -303,10 +340,246 @@ function EveEarnSheetPreview() {
   </section>;
 }
 
+type ButtonOp = 'button-start' | 'button-stop' | 'button-resume' | 'button-answer';
+type ButtonSheetState = 'closed' | 'loading' | 'open' | 'unavailable' | 'error';
+
+const BUTTON_RESULT_TEXT: Record<string, string> = {
+  started: '始めました。', resumed: '再開しました。', same: 'この紙の運転は、もう始まっています。',
+  connecting: '始める用意をしています。少し待ってください。',
+  changed: '紙が変わりました。紙を読み直し、同意してから始めてください。',
+  agree: '紙を読み、同意してから始めてください。',
+  register: '足りない登録情報を確認してください。', hands: '応募の送り方は準備中です。',
+  stopped: '止めました。', submitted: '返事を受け取りました。', invalid: 'その返事は受け付けられません。様子を読み直してください。',
+  consent: '登録情報の再利用に同意してから始めてください。', other: 'この Agent は、あなたの別の依頼で動いています。',
+  full: '任せている Agent の数が上限です。', crowded: '今は、続けて任せられる人の数がいっぱいです。',
+  paused: '様子が変わっていたので、始めませんでした。確かめてから、もう一度押してください。',
+  error: '今は操作できませんでした。少し後で、もう一度試してください。',
+};
+
+function buttonResultText(result: string | null | undefined): string {
+  return result ? BUTTON_RESULT_TEXT[result] ?? result : BUTTON_RESULT_TEXT.invalid;
+}
+
+let buttonOperationFallbackSequence = 0;
+function newButtonOperationId(fallback: string): string {
+  try { return globalThis.crypto.randomUUID(); }
+  catch { buttonOperationFallbackSequence += 1; return `${fallback}-${buttonOperationFallbackSequence}`.slice(0, 80); }
+}
+
+function buttonSheetList(label: string, values: readonly string[], t: ReturnType<typeof useNoahLocale>['t']) {
+  if (!values.length) return null;
+  return <div key={label}><dt>{t(label)}</dt><dd><ul>{values.map((value) => <li key={value}>{t(value)}</li>)}</ul></dd></div>;
+}
+
+// 紙に明記した初期費用だけを数値として訳文に渡す。別の版の文は変更しない。
+const BUTTON_PAPER_COST = '0円から。収益が確定するまでお金を使いません。';
+const buttonPaperCost = (value: string, t: ReturnType<typeof useNoahLocale>['t']) =>
+  value === BUTTON_PAPER_COST ? t('{cost}円から。収益が確定するまでお金を使いません。', { cost: '0' }) : t(value);
+
+function EveEarnButtonPaper({
+  sheet, state, agreed, busy, onToggle, onStart, onClose,
+}: {
+  sheet: EarnButtonView['sheet']; state: ButtonSheetState; agreed: boolean; busy: boolean;
+  onToggle: (value: boolean) => void; onStart: () => void; onClose: () => void;
+}) {
+  const { t } = useNoahLocale();
+  return <section className={styles.buttonPaper} data-eve-earn-button-paper="">
+    <button type="button" className={styles.act} disabled={busy} aria-expanded={state === 'open'} onClick={onClose}>{t('紙を閉じる')}</button>
+    <h3>{t('任せる事の紙')}</h3>
+    <p>{t('この紙を読み、同意してから始めます。')}</p>
+    <dl className={styles.buttonFacts}>
+      <div><dt>{t('する事')}</dt><dd>{t(sheet.work)}</dd></div>
+      {buttonSheetList('始める稼ぎ方', sheet.plans, t)}
+      {buttonSheetList('仕組みがする事', sheet.tasks, t)}
+      {buttonSheetList('あなたがする事', sheet.ownerTasks, t)}
+      <div><dt>{t('費用')}</dt><dd>{buttonPaperCost(sheet.cost, t)}</dd></div>
+      <div><dt>{t('止め方')}</dt><dd>{t(sheet.stop)}</dd></div>
+      {sheet.missing.length > 0 && buttonSheetList('足りない登録', sheet.missing, t)}
+      {sheet.mandate && <div><dt>{t('委任状')}</dt><dd>{t(sheet.mandate)}</dd></div>}
+      <div><dt>{t('紙の版')}</dt><dd><code>{sheet.version}</code></dd></div>
+    </dl>
+    <label className={styles.buttonConsent}>
+      <input type="checkbox" checked={agreed} disabled={busy} onChange={(event) => onToggle(event.target.checked)} />
+      {t('この紙を読み、同意します')}
+    </label>
+    <button type="button" className={styles.buttonPrimary} disabled={busy || !agreed} onClick={onStart}>{t('始める')}</button>
+  </section>;
+}
+
+function EveEarnButtonFlow({ view, initialButton, sendId }: { view: OpenView; initialButton: EarnButtonView | null; sendId?: string }) {
+  const { t } = useNoahLocale();
+  const [current, setCurrent] = useState(view);
+  const [buttonSnapshot, setButtonSnapshot] = useState<EarnButtonView | null>(initialButton);
+  const [buttonLoading, setButtonLoading] = useState(initialButton === null);
+  const [paper, setPaper] = useState<EarnButtonView['sheet'] | null>(null);
+  const [paperState, setPaperState] = useState<ButtonSheetState>('closed');
+  const [agreed, setAgreed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const startId = useRef<string | null>(null);
+  const pick = current.pick ?? null;
+  const button = buttonSnapshot ?? buttonOf(current) ?? initialButton;
+  const ownerScope = current.earn?.ownerScope;
+
+  // The normal GET exposes only buttonAvailable. Read the actual state from the
+  // sheet endpoint as soon as this gated panel mounts.
+  useEffect(() => {
+    let alive = true;
+    void readEarnButton()
+      .then((next) => { if (alive) setButtonSnapshot(next); })
+      .catch(() => { if (alive) setButtonSnapshot(null); })
+      .finally(() => { if (alive) setButtonLoading(false); });
+    return () => { alive = false; };
+  }, []);
+
+  const operationId = (op: ButtonOp) => {
+    // A start retry is the same event. Stop, resume, and each answer are new
+    // events, even when they happen on the same page and base message.
+    if (op === 'button-start') {
+      startId.current ??= newButtonOperationId(`${sendId ?? 'earn'}-start`);
+      return startId.current;
+    }
+    return newButtonOperationId(`${sendId ?? 'earn'}-${op.slice('button-'.length)}`);
+  };
+
+  const reload = useCallback(async () => {
+    const [next, nextButton] = await Promise.all([
+      readEarn(pick).catch(() => null),
+      readEarnButton().catch(() => null),
+    ]);
+    if (next) setCurrent(next);
+    if (nextButton) setButtonSnapshot(nextButton);
+    return next;
+  }, [pick]);
+
+  const act = async (op: ButtonOp, extra: Record<string, unknown> = {}, sendNumberOverride = operationId(op)) => {
+    setBusy(true); setNote(null);
+    let result: string | null = null;
+    try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (ownerScope) headers[OWNER_SCOPE_HEADER] = ownerScope;
+      const response = await fetch('/api/noah/standing', {
+        method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(30_000), headers,
+        body: JSON.stringify({ action: 'earn', op, sendId: sendNumberOverride,
+          ...(op === 'button-start' ? { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone } : {}), ...extra }),
+      });
+      const payload = await response.json().catch(() => null) as { result?: { earn?: unknown } } | null;
+      result = typeof payload?.result?.earn === 'string' ? payload.result.earn : null;
+      if (!response.ok || !result) result = response.status === 401 ? 'signin' : 'invalid';
+      setNote(buttonResultText(result));
+      if (['changed', 'agree', 'register', 'hands', 'consent'].includes(result)) {
+        setPaper(null); setPaperState('closed'); setAgreed(false);
+      }
+      return result;
+    } catch {
+      result = 'error'; setNote(buttonResultText(result)); return result;
+    } finally {
+      // Every mutating button action is followed by a fresh normal GET, including errors.
+      await reload().catch(() => null);
+      setBusy(false);
+    }
+  };
+
+  const openPaper = async () => {
+    if (busy) return;
+    setBusy(true); setNote(null); setPaperState('loading');
+    try {
+      // Mount-time loading already fetched the working view. The fallback keeps
+      // the button usable if that first read raced with a transient failure.
+      const loaded = button ?? await readEarnButton();
+      if (!loaded) { setPaper(null); setPaperState('unavailable'); return; }
+      setButtonSnapshot(loaded); setPaper(loaded.sheet); setPaperState('open'); setAgreed(false);
+    } catch {
+      setPaper(null); setPaperState('error');
+    } finally { setBusy(false); }
+  };
+
+  const closePaper = () => { setPaper(null); setPaperState('closed'); setAgreed(false); };
+  const start = () => {
+    if (!paper) return;
+    if (!agreed) { setNote(BUTTON_RESULT_TEXT.agree); return; }
+    const id = operationId('button-start'), sheetVersion = paper.version;
+    const send = (attempt: number) => {
+      void act('button-start', { sheetVersion, agreed: true }, id).then((result) => {
+        if (result === 'connecting' && attempt < CONNECT_RETRIES) {
+          globalThis.setTimeout(() => send(attempt + 1), CONNECT_RETRY_MS);
+        }
+      });
+    };
+    send(0);
+  };
+  const stop = () => {
+    if (typeof button?.revision !== 'number') { setNote(BUTTON_RESULT_TEXT.invalid); return; }
+    void act('button-stop', { revision: button.revision }, operationId('button-stop'));
+  };
+  const resume = () => {
+    if (typeof button?.revision !== 'number') { setNote(BUTTON_RESULT_TEXT.invalid); return; }
+    void act('button-resume', { revision: button.revision }, operationId('button-resume'));
+  };
+  const answer = async (turn: EarnButtonTurn) => {
+    if (!button || typeof button.revision !== 'number') { setNote(BUTTON_RESULT_TEXT.invalid); return; }
+    const key = `${turn.runId}:${turn.stepId}`, value = (answers[key] ?? '').trim();
+    if (!value) return;
+    const result = await act('button-answer', { runId: turn.runId, stepId: turn.stepId, answer: { [turn.field]: value }, revision: button.revision }, operationId('button-answer'));
+    if (result === 'submitted') setAnswers((old) => { const next = { ...old }; delete next[key]; return next; });
+  };
+
+  const renderPaperButton = () => {
+    if (paper) return <EveEarnButtonPaper sheet={paper} state={paperState} agreed={agreed} busy={busy} onToggle={setAgreed} onStart={start} onClose={closePaper} />;
+    return <>
+      <button type="button" className={styles.buttonPrimary} disabled={busy} onClick={() => void openPaper()}>{t('稼ぐ')}</button>
+      {paperState === 'loading' && <output>{t('紙を読んでいます。')}</output>}
+      {paperState === 'unavailable' && <output>{t('まだ開いていません。')}</output>}
+      {paperState === 'error' && <output>{t('紙を読めませんでした。')}</output>}
+    </>;
+  };
+  const state = button?.state ?? 'setup';
+  return <article className={`${wish.answer} ${styles.earn}`} aria-label={t('あなたにできる事')} data-eve-earn="button">
+    <header>
+      <NoahCharacterTile character={noahCharacterOf('eve')} motion="sway" size="mini" />
+      <div><strong>Eve</strong><small>{t('稼ぐ')}</small></div>
+    </header>
+    <section className={styles.buttonFlow} aria-label={t('稼ぐ')} data-eve-earn-button="" data-eve-earn-button-state={state}>
+      {note && <output className={wish.say} data-eve-earn-button-note="">{t(note)}</output>}
+      {!button && buttonLoading && <output className={wish.say}>{t('紙を読んでいます。')}</output>}
+      {!button && !buttonLoading && <output className={wish.say}>{t('今の様子を読めませんでした。ページを開き直してください。')}</output>}
+      {button && state === 'setup' && renderPaperButton()}
+      {button && state === 'running' && <>
+        <p className={styles.buttonStatus} data-eve-earn-button-running="">{t('動いています')}</p>
+        {button.active.length > 0 && <dl className={styles.buttonActive}>{button.active.map((item) => <div key={`${item.label}:${item.step}`}><dt>{t(item.label)}</dt><dd>{t(item.step)}</dd></div>)}</dl>}
+        {button.gig && <p className={styles.buttonCounts}>{t('直前の 24 時間に送った応募: {sent} 件。本人の送信を待つ応募: {waiting} 件。', { sent: String(button.gig.sent), waiting: String(button.gig.waiting) })}</p>}
+        <Link className={styles.buttonLink} href={NOAH_CLOUD_ACTIVITY_HREF}><span>{t('あなたが送る応募')}</span><ArrowRight size={18} aria-hidden="true" /></Link>
+        <button type="button" className={styles.act} disabled={busy} onClick={stop}>{t('止める')}</button>
+        {button.turns.length > 0 && <section className={styles.buttonTurns} aria-label={t('あなたの番です')}>
+          <h3>{t('あなたの番です')}</h3>
+          {button.turns.map((turn) => {
+            const key = `${turn.runId}:${turn.stepId}`, value = answers[key] ?? '';
+            return <article key={key}>
+              <strong>{t(turn.label)}</strong><p>{t(turn.why)}（{t(turn.where)}）</p>
+              {turn.material && <pre>{turn.material}</pre>}
+              <label><span>{t('返答')}</span><input type="text" value={value} disabled={busy} onChange={(event) => setAnswers((old) => ({ ...old, [key]: event.target.value }))} /></label>
+              <button type="button" className={styles.act} disabled={busy || !value.trim()} onClick={() => void answer(turn)}>{t('返す')}</button>
+            </article>;
+          })}
+        </section>}
+      </>}
+      {button && state === 'stopped' && <>
+        <p className={styles.buttonStatus}>{t(button.reason ?? '止まっています。確かめてから、また始められます。')}</p>
+        <button type="button" className={styles.buttonPrimary} disabled={busy} onClick={resume}>{t('また始める')}</button>
+      </>}
+    </section>
+    <p className={styles.promise}>{t('応募・公開・登録・支払いは、あなたが許すまで、しません。')}</p>
+  </article>;
+}
+
 /** sendId は、送った一言の番号（出す所が持っている時だけ）。同じ番号は、1 回だけ数える。 */
 export default function EveEarnPlanCard({ view, onPick, sendId }: { view: OpenView; onPick: (id: string) => void; sendId?: string }) {
   const { t } = useNoahLocale();
   const { shown, earn, note, busy, running, live, at, press, unread, blind, again, retry } = useEarnRun(view, sendId);
+  // A true buttonAvailable flag is the explicit server gate for the new flow. In
+  // particular, it prevents the legacy effect above from starting an Agent on GET.
+  if (view.buttonAvailable === true) return <EveEarnButtonFlow key={`${view.readAt}:${view.pick ?? ''}`} view={view} initialButton={buttonOf(view)} sendId={sendId} />;
   const { plan } = shown;
   // 止まっている「稼ぐ」の Agent。本人が「また始める」を押すまで、開けない。受け付けた後で、まだ読み直せていない時は、止まっているとは言わない。
   const halted = earn && !unread && (earn.state === 'paused' || earn.state === 'attention') ? earn : null;

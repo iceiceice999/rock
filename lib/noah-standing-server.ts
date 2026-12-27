@@ -214,7 +214,7 @@ export function noahStandingService() {
       if (allows && !await allows(agent.ownerId)) return 'closed' as const;
       const marked = await store.earnAgent(agent.ownerId).catch(() => undefined);
       if (marked !== undefined && marked?.agentId !== agent.agentId) return null;
-      try { return await (await import('./eve-earn-server')).eveEarnPreflightFor(agent, marked === undefined); }
+      try { return await (await import('./eve-earn-server')).eveEarnPreflightFor(marked ?? agent, marked === undefined, { db, store, cipher }); }
       catch { return marked ? 'later' as const : null; }
     };
     const engine = createNoahStandingEngine({

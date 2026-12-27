@@ -337,7 +337,7 @@ export function createNoahStandingEngine(deps: NoahStandingEngineDeps) {
     let earn = false;
     if (deps.earnEngine && await deps.earnEngine.open(agent.ownerId) && await isEarn(agent)) {
       const waiting = await store.pendingEvents(agent.ownerId, agent.agentId, now, L.eventsPerRun, now - L.pendingTtlMs);
-      earn = waiting.some((e) => e.source === 'schedule' || (e.source === 'owner_message' && /^earn(?:-(?:resume|switch))?:/u.test(e.eventKey)));
+      earn = waiting.some((e) => e.source === 'schedule' || (e.source === 'owner_message' && /^earn(?:-(?:resume|switch|button))?:/u.test(e.eventKey)));
       if (earn && (slot.used || late(scope) || !deps.preflight)) return 'later';
     }
     if (!earn) {

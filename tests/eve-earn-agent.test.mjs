@@ -200,7 +200,7 @@ await test('本人ごとの番号: 同じ人は同じ 1 つ。違う人は違う
 
 // ---------------- 本物のつなぎを通す（lib/noah-standing-server.ts と lib/eve-earn-server.ts。クラウドの RPC・登録情報の置き場・cloudflare:workers だけ偽物） ----------------
 const lib = (name) => import(new URL(`../lib/${name}.ts`, import.meta.url).href);
-async function wired(t, { setting = 'on', purpose = true } = {}) {
+async function wired(t, { setting = 'on', purpose = true, button = false } = {}) {
   const f = fixture(t);
   for (const name of ['0083_noah_standing', '0115_noah_standing_turns', '0116_noah_standing_digest']) f.sql.exec(readFileSync(new URL(`../drizzle/${name}.sql`, import.meta.url), 'utf8'));
   if (purpose) for (const statement of readFileSync(new URL('../drizzle/0142_noah_standing_purpose.sql', import.meta.url), 'utf8').split('--> statement-breakpoint')) f.sql.exec(statement);
@@ -243,6 +243,19 @@ async function wired(t, { setting = 'on', purpose = true } = {}) {
     ['./noah-operator', { noahIsOperator: async () => false }], ['./noah-profile-server', { noahProfileStore: () => ({ load: async () => { if (world.broken) throw Error('R2'); return { profile: world.person }; } }) }],
     ['./noah-sns-store', { createNoahSnsStore: () => ({ listAccounts: async () => [] }) }], ['./noah-standing-server', standing],
   ]);
+  if (button) {
+    for (const name of ['0147_eve_earn_consents', '0148_noah_standing_blueprint_runs']) {
+      f.sql.exec(readFileSync(new URL(`../drizzle/${name}.sql`, import.meta.url), 'utf8'));
+    }
+    env.EVE_EARN_BUTTON = await ownerScopeFor(world.owner);
+    env.EVE_EARN_ENGINE = 'operator';
+    for (const name of ['eve-earn-engine', 'eve-earn-store', 'eve-earn-button-flow', 'eve-earn-button', 'eve-earn-parts', 'eve-earn-selection', 'noah-standing-contract']) {
+      earnDeps.set(`./${name}`, await lib(name));
+    }
+    earnDeps.set('./noah-operator', { noahIsOperator: async (who) => who === 'owner-a' });
+    earnDeps.set('./noah-registration-runtime-server', { noahRegistrationRuntime: () => ({ providers: [] }) });
+    earnDeps.set('./eve-earn-mandate-server', { eveButtonMandate: () => ({ open: async () => true, agree: () => assert.fail('非 gig の委任状') }) });
+  }
   const earn = loadRouteFixture(new URL('../lib/eve-earn-server.ts', import.meta.url), earnDeps);
   // 続けて任せるつなぎは、「稼ぎたい」のつなぎを、要る時にだけ読み込む。
   standingDeps.set('./eve-earn-server', earn);
@@ -433,4 +446,97 @@ await test('ブラウザーだけの本人は、全員で 1 日の上限を通�
   assert.equal(refused.status, 429);
   assert.match(refused.body.error, /上限/u);
   assert.deepEqual([(await personalAgents(w.f.db).list('noah-browser:two')).length, w.rpc.length], [0, connects]);
+});
+
+await test('ボタンの入口から本物の運転まで通る。別人・古い画面・旧操作・設定を閉じた後は進めない', async (t) => {
+  const w = await wired(t, { button: true });
+  const sheet = async () => (await w.earn.eveEarnRequest(new Request('https://avoado.si/api/eve/earn?action=sheet'))).json();
+  const setup = await sheet();
+  assert.equal(setup.state, 'setup');
+  assert.equal(setup.sheet.mandate, null);
+  assert.equal(setup.sheet.plans.length, 3);
+  assert.equal(JSON.parse((await w.get()).text).buttonAvailable, true);
+  const start = { ...START, op: 'button-start', sheetVersion: setup.sheet.version, agreed: true };
+  w.world.owner = 'owner-b';
+  assert.deepEqual(await sheet(), { open: false });
+  assert.equal((await w.post(start)).status, 400);
+  w.world.owner = 'owner-a';
+  assert.equal((await w.post({ ...start, agentId: 'other' })).status, 400);
+  assert.equal((await w.post({ ...start, agreed: false })).body.result.earn, 'agree');
+  assert.equal((await w.post(start)).body.result.earn, 'connecting');
+  assert.equal((await w.post(start)).body.result.earn, 'started');
+  const live = await sheet();
+  assert.equal(live.state, 'running');
+  assert.equal(live.active.length, 3);
+  for (const value of Object.values(SECRET)) assert.ok(!JSON.stringify(live).includes(value));
+  assert.equal(w.jobs.size, 0);
+  assert.equal((await w.post(START)).body.result.earn, 'paused');
+  const stop = { action: 'earn', op: 'button-stop', revision: live.revision, sendId: 'stop1' };
+  assert.equal((await w.post(stop)).body.result.earn, 'stopped');
+  const paused = await sheet();
+  assert.equal(paused.state, 'stopped');
+  assert.deepEqual(paused.turns, []);
+  assert.equal((await w.post({ ...stop, op: 'button-resume', sendId: 'again' })).body.result.earn, 'changed');
+  assert.equal((await w.post({ ...stop, op: 'button-resume', revision: paused.revision, sendId: 'again' })).body.result.earn, 'resumed');
+  const service = w.standing.noahStandingService().parts;
+  const row = await service.store.earnAgent(w.world.owner);
+  assert.equal(await w.earn.eveEarnPreflightFor(row, false, service), null);
+  w.env.EVE_EARN_ENGINE = '';
+  assert.equal(await w.earn.eveEarnPreflightFor(row, false, service), 'closed');
+  assert.equal((await w.post(start)).status, 400);
+  assert.equal(w.jobs.size, 0);
+});
+
+await test('委任の紙は売り場の全行・委任状の文と版・上限表を使い、登録の値や不足は版に入らない', async () => {
+  const { EVE_GIG_DESTINATIONS, EVE_GIG_PROMISE } = await lib('eve-earn-mandate');
+  const { buttonPromise } = await lib('eve-earn-button-flow');
+  const { NOAH_MANDATE_TEXT, NOAH_MANDATE_TEXT_VERSION, NOAH_VENUES } = await lib('noah-hands');
+  for (const venue of Object.values(NOAH_VENUES)) assert.ok(EVE_GIG_PROMISE.includes(venue.label));
+  assert.deepEqual(EVE_GIG_DESTINATIONS, ['coconala-requests']);
+  assert.ok(EVE_GIG_PROMISE.includes(NOAH_MANDATE_TEXT));
+  assert.ok(EVE_GIG_PROMISE.includes(NOAH_MANDATE_TEXT_VERSION));
+  const paper = await buttonPromise(true);
+  assert.equal(paper.sheet.version, (await buttonPromise(true, ['依頼'], ['氏名'])).sheet.version);
+  assert.notEqual(paper.sheet.version, (await buttonPromise(false)).sheet.version);
+  assert.equal((await buttonPromise(false)).sheet.mandate, null);
+});
+
+await test('実際の手の入口と範囲の表で委任・照合・停止。手の実行や応募はない', async (t) => {
+  const { handsFixture, AGENT } = await import('./fixtures/noah/hands.mjs');
+  const { createNoahHandsApi } = await lib('noah-hands-api');
+  const { createNoahHandTerms } = await lib('noah-hand-terms');
+  const { noahHandRule } = await lib('noah-hands-rule');
+  const { EVE_GIG_DESIGN } = await lib('eve-earn-mandate');
+  const { eveButtonMandate } = await lib('eve-earn-mandate-server');
+  const f = handsFixture(t);
+  for (const name of ['0095_noah_hand_dispatches', '0140_noah_hand_applications']) {
+    f.sql.exec(readFileSync(new URL(`../drizzle/${name}.sql`, import.meta.url), 'utf8'));
+  }
+  const handle = createNoahHandsApi({
+    open: true, authenticate: async () => OWNER, store: f.handsStore, now: f.time, uuid: f.uuid,
+    isOperator: async () => false, destinations: () => [],
+    agents: { get: async (o, id) => o === OWNER && id === AGENT ? { plan: EVE_GIG_DESIGN } : null },
+    rule: (hand, id) => noahHandRule(hand, id, '2026-12-14'), terms: createNoahHandTerms({ db: f.db }),
+  });
+  const params = {
+    hands: async (owner, request) => {
+      assert.equal(owner, OWNER);
+      const res = await handle(request);
+      assert.equal(res.status, 200);
+      return res;
+    },
+    handsOpen: async () => true, doveOpen: async () => true, connected: () => true,
+    registration: async () => ({ attached: true, missing: [] }), now: f.time,
+  };
+  const auth = eveButtonMandate(params);
+  assert.equal(await auth.agree(OWNER, AGENT), true);
+  const first = await auth.status(OWNER, AGENT);
+  assert.equal(first.active, true);
+  assert.ok(first.until > f.time());
+  assert.equal(await eveButtonMandate(params).agree(OWNER, AGENT), true);
+  assert.equal(f.count('noah_mandates'), 1);
+  assert.deepEqual((await f.handsStore.mandates(OWNER))[0].acks, []);
+  assert.equal(await auth.revoke(OWNER, AGENT), true);
+  assert.equal((await auth.status(OWNER, AGENT)).active, false);
+  assert.equal(f.count('noah_hand_calls'), 0);
 });

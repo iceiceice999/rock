@@ -47,7 +47,8 @@ const config = () => env as unknown as Config;
 /** 手の設定が開いているか（仕組みを立てるか）。その人に開いているかは、下の noahHandsOpenFor。 */
 export const noahHandsOpen = () => config().NOAH_HANDS === 'on';
 /** 続けて任せるが、その人に開いているか。値の読み方は lib/noah-setting-scope.ts。 */
-const standingAllows = (owner: string) => noahSettingAllows(readNoahSetting(config().NOAH_STANDING), owner, async (who) => (await import('./noah-operator')).noahIsOperator(who, config()));
+const operatorSeat = async (owner: string) => (await import('./noah-operator')).noahIsOperator(owner, config());
+const standingAllows = (owner: string) => noahSettingAllows(readNoahSetting(config().NOAH_STANDING), owner, operatorSeat);
 /** 手が、その人に開いているか（手を持つ設計の保存と、手の入口）。 */
 export const noahHandsOpenFor = async (owner: string) => noahHandsOpen() && await standingAllows(owner);
 const day = () => new Date().toISOString().slice(0, 10);
@@ -165,7 +166,7 @@ function proposalExecutor(dove: NonNullable<ReturnType<typeof noahDoveParts>>): 
  * 初回の売上（NOAH_FIRST_EARNING）が閉じている間は、試しの人はいない。
  */
 const registrationSeat = (owner: string) => handSeat(
-  async () => (await esimCloudAccessStore(database(), env).listActive(owner)).length > 0,
+  async () => await operatorSeat(owner) || (await esimCloudAccessStore(database(), env).listActive(owner)).length > 0,
   async () => (config().NOAH_FIRST_EARNING === 'true' ? noahFirstEarningStore(database()).status(await ownerScopeFor(owner), Date.now()) : null),
 );
 /** 登録エージェントが付いていて、その手に要る項目がそろっているか（門・手の記録の画面・端末へ渡す直前が、同じ物を見る）。 */
@@ -174,6 +175,12 @@ export const registrationNeeds = (providers: ConfiguredRegistration[]) => async 
   const [{ profile }, seat] = await Promise.all([noahProfileStore().load(owner), registrationSeat(owner)]);
   return withHandSeat(handRegistration(profile, hand, providers.find((p) => p.id === id)?.fields), seat);
 };
+
+/** 紙の応募欄にも、手と同じ登録先・席・再利用の確認だけを返す。 */
+export async function noahProposalRegistration(owner: string, destination: string): Promise<HandRegistration> {
+  if (!owner || !await noahHandsOpenFor(owner) || !await noahDoveOpenFor(owner)) return { attached: false, missing: [] };
+  return registrationNeeds(registrationProviders())(owner, 'earn.proposal.send', destination);
+}
 
 /** その応募・返信・納品が、本人が自分で送る道へ入るか。どれも、実行する役と同じ決め方で見る。 */
 const ownerSendsFor = (store: Parameters<typeof handOwnerSends>[0]): NonNullable<NoahHandsRunnerDeps['ownerSends']> => async (owner, destination, today, acked, hand) => {
@@ -247,52 +254,80 @@ export function noahRegistrationAfterParts(db: D1Database): RegistrationAfterPar
   return { runner: runnerDeps(db, providers), check: registrationCheck(providers) };
 }
 
+const closedNoahHandsApi = () => createNoahHandsApi({
+  open: false, authenticate: requestUser, store: createNoahHandsStore({ db: null }), agents: { get: async () => null }, destinations: () => [], isOperator: async () => false,
+});
+
+/** Build the existing hands API with a caller-supplied, already authenticated owner. */
+function createNoahHandsApiFor(c: Config, authenticate: (request: Request) => Promise<string>) {
+  const db = database();
+  const providers = registrationProviders();
+  const dove = noahDoveParts(db);
+  return createNoahHandsApi({
+    open: true, authenticate, store: createNoahHandsStore({ db }), connected: noahHandConnected, ...(dove ? {
+      rule: ruleFor(destinations(providers)), dispatch: dove.store, dispatchCipher: dove.cipher, acceptanceReadable: noahAfterAcceptanceReadable,
+      // 続けて任せるの組み立ては、この file を読む。輪にならないよう、使う時に読む。
+      settled: async (ref: HandDispatchRef, state: 'sent' | 'failed') => {
+        const { settleOwnerProposal } = await import('./noah-hands-device-server');
+        await settleOwnerProposal(ref, state);
+      },
+      ...(noahDoveScoringOpen() ? { scoring: async () => (await import('./noah-proposal-scoring-server')).noahProposalScoring() } : {}),
+    } : {}),
+    agents: {
+      async get(owner, id) {
+        const record = await personalAgents(db).get(owner, id);
+        return record ? { plan: record.noahAutomation.value as unknown as Record<string, unknown> } : null;
+      },
+    },
+    destinations: () => destinations(providers),
+    venues: (owner) => ownerVenueStates(db, owner, Date.now()),
+    registration: registrationNeeds(providers),
+    // 委任状の範囲と期限（W-noah-job-fetch-16）。表（drizzle/0140）がまだ無い時は、入口は前と同じ形のまま動く。
+    terms: createNoahHandTerms({ db }),
+    handoff: (id) => { const provider = providers.find((p) => p.id === id); return provider ? registrationHandoff(provider) : null; },
+    registrationKey: (() => {
+      const token = registrationToken();
+      return token ? (owner: string, jobId: string) => registrationJobKey(token, owner, jobId) : undefined;
+    })(),
+    isOperator: async (owner) => {
+      const access = noahReviewerAccess(async () => owner, c.NOAH_REVIEWER_USER_IDS, c.NOAH_REVIEWER_OWNER_SCOPES);
+      await access.authenticate(new Request(`${ORIGIN}/`));
+      return access.reviewers.includes(owner);
+    },
+  });
+}
+
 /** 入口（/api/noah/hands）。 */
 export function noahHandsService() {
   const c = config();
-  const closed = createNoahHandsApi({
-    open: false, authenticate: requestUser, store: createNoahHandsStore({ db: null }), agents: { get: async () => null }, destinations: () => [], isOperator: async () => false,
-  });
+  const closed = closedNoahHandsApi();
   const setting = readNoahSetting(c.NOAH_STANDING);
   if (!noahHandsOpen() || !setting) return closed;
   try {
-    const db = database();
-    const providers = registrationProviders();
-    const dove = noahDoveParts(db);
-    const api = (authenticate: (request: Request) => Promise<string>) => createNoahHandsApi({
-      open: true, authenticate, store: createNoahHandsStore({ db }), connected: noahHandConnected, ...(dove ? {
-        rule: ruleFor(destinations(providers)), dispatch: dove.store, dispatchCipher: dove.cipher, acceptanceReadable: noahAfterAcceptanceReadable,
-        // 続けて任せるの組み立ては、この file を読む。輪にならないよう、使う時に読む。
-        settled: async (ref: HandDispatchRef, state: 'sent' | 'failed') => {
-          const { settleOwnerProposal } = await import('./noah-hands-device-server');
-          await settleOwnerProposal(ref, state);
-        },
-        ...(noahDoveScoringOpen() ? { scoring: async () => (await import('./noah-proposal-scoring-server')).noahProposalScoring() } : {}),
-      } : {}),
-      agents: {
-        async get(owner, id) {
-          const record = await personalAgents(db).get(owner, id);
-          return record ? { plan: record.noahAutomation.value as unknown as Record<string, unknown> } : null;
-        },
-      },
-      destinations: () => destinations(providers),
-      venues: (owner) => ownerVenueStates(db, owner, Date.now()),
-      registration: registrationNeeds(providers),
-      // 委任状の範囲と期限（W-noah-job-fetch-16）。表（drizzle/0140）がまだ無い時は、入口は前と同じ形のまま動く。
-      terms: createNoahHandTerms({ db }),
-      handoff: (id) => { const provider = providers.find((p) => p.id === id); return provider ? registrationHandoff(provider) : null; },
-      registrationKey: (() => {
-        const token = registrationToken();
-        return token ? (owner: string, jobId: string) => registrationJobKey(token, owner, jobId) : undefined;
-      })(),
-      isOperator: async (owner) => {
-        const access = noahReviewerAccess(async () => owner, c.NOAH_REVIEWER_USER_IDS, c.NOAH_REVIEWER_OWNER_SCOPES);
-        await access.authenticate(new Request(`${ORIGIN}/`));
-        return access.reviewers.includes(owner);
-      },
-    });
+    const api = (authenticate: (request: Request) => Promise<string>) => createNoahHandsApiFor(c, authenticate);
     return setting.everyone ? api(requestUser) : noahScopedEntry({ authenticate: requestUser, allows: standingAllows, closed, open: (owner) => api(async () => owner) });
   } catch {
     return closed;
   }
+}
+
+/**
+ * Narrow server-internal entry.  The caller supplies the owner already
+ * authenticated by the outer route; this helper rechecks standing scope for
+ * every request and never trusts an identity header.
+ */
+export function noahHandsServiceFor(owner: string) {
+  const c = config();
+  const closed = closedNoahHandsApi();
+  let api: ReturnType<typeof createNoahHandsApiFor> | null = null;
+  return async (request: Request) => {
+    try {
+      const setting = readNoahSetting(c.NOAH_STANDING);
+      if (!owner || !noahHandsOpen() || !setting || !await standingAllows(owner)) return closed(request);
+      api ??= createNoahHandsApiFor(c, async () => owner);
+      return await api(request);
+    } catch {
+      return closed(request);
+    }
+  };
 }

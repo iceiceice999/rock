@@ -13,7 +13,8 @@
  *     operator,owner-v1:… … 運営の人と、書いた本人の印の人だけ
  *     on                  … 全員
  */
-import { EVE_EARN_SEND_ID, type EveEarnAgent, type EveEarnAgentView, type EveEarnResult } from './eve-earn-agent.ts';
+import { EVE_EARN_SEND_ID, type EveEarnAgent, type EveEarnAgentView } from './eve-earn-agent.ts';
+import type { EarnButtonView, EveButtonFlow } from './eve-earn-button-flow.ts';
 import { EVE_EARN_PICKS, EVE_EARN_UNKNOWN, eveEarnPlan, type EveEarnFacts, type EveEarnPlan } from './eve-earn-plan.ts';
 import { revenueSkills } from './eve-revenue-cloud.ts';
 import { hasCurrentProfileConsent, type NoahProfile, type ProfileField } from './noah-profile-contract.ts';
@@ -24,11 +25,12 @@ import { NOAH_VENUES } from './noah-hands.ts';
 /** 本人の運転の記録（「稼ぐ」の印の、続けて任せる Agent）。画面は、これが動いている時だけ「下書きを作っています」を出す。 */
 export type EveEarnRun = { state: 'running' | 'stopped'; updatedAt: number };
 /** earn は、運転につなげる時だけ付く。無い時は、選び出しだけ（今までと同じ返事）。 */
-export type EveEarnView = { open: false } | { open: true; plan: EveEarnPlan; run: EveEarnRun | null; earn?: EveEarnAgentView; sheetAvailable?: true };
+export type EveEarnView = { open: false } | { open: true; plan: EveEarnPlan; run: EveEarnRun | null; earn?: EveEarnAgentView; sheetAvailable?: true; buttonAvailable?: true };
 export type EveEarnSheetView = { open: true; sheet: EarnSheet; state: 'setup' };
 export type EveEarnDependencies = {
   setting: string | undefined;
   buttonSetting?: string;
+  button?: EveButtonFlow;
   /** 本人。サインインしていない時は、Error('UNAUTHORIZED')。 */
   authenticate(request: Request): Promise<string>;
   operator: (owner: string) => Promise<boolean>;
@@ -68,7 +70,7 @@ export function eveEarnFacts(profile: NoahProfile | null, accounts: readonly str
   return { reuse: stored || profile?.paused ? 'stopped' : 'ok', has: { email: false, phone: false, address: false, bank: false, identity: false }, roles: [], accounts: [] };
 }
 
-const json = (body: EveEarnView | EveEarnSheetView | { error: string }, status = 200) => Response.json(body, {
+const json = (body: EveEarnView | EveEarnSheetView | EarnButtonView | { error: string }, status = 200) => Response.json(body, {
   status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie, Authorization', 'X-Content-Type-Options': 'nosniff' },
 });
 
@@ -92,6 +94,10 @@ export function createEveEarnApi(deps: EveEarnDependencies) {
       if (sheetRequested) {
         const state = earnState(await earnButtonOpen(deps.buttonSetting, owner, deps.operator));
         if (state.kind !== 'setup' || !owner) return json({ open: false });
+        if (deps.button) {
+          if (!await eveEarnOpen(deps.setting, owner, deps.operator)) return json({ open: false });
+          return json(await deps.button.view(owner) ?? { open: false });
+        }
         const [profile, accounts] = await Promise.all([deps.profile(owner), deps.accounts(owner)]);
         const facts = eveEarnFacts(profile, accounts, deps.now());
         const plan = eveEarnPlan(facts, params.get('pick'));
@@ -107,7 +113,9 @@ export function createEveEarnApi(deps: EveEarnDependencies) {
       const agent = owner ? await agentOf(deps, owner) : null;
       const seen = owner && agent ? await agent.view(owner, await ownerScopeFor(owner), facts.accounts).catch(() => null) : null;
       // 「任せる事の紙」（lib/eve-earn-button.ts。見せるだけで、何も動かさない）を読める本人にだけ付ける印。運転の様子がある時も、無い時も同じ。
-      const sheet = await earnButtonOpen(deps.buttonSetting, owner, deps.operator) ? { sheetAvailable: true as const } : {};
+      const sheet = !owner || !await earnButtonOpen(deps.buttonSetting, owner, deps.operator) ? {}
+        : !deps.button ? { sheetAvailable: true as const }
+        : agent && await deps.button.available(owner) ? { buttonAvailable: true as const } : {};
       if (seen) return json({ open: true, plan, run: seen.run, earn: seen.earn, ...sheet });
       return json({ open: true, plan, run: run && { state: run.state, updatedAt: run.updatedAt }, ...sheet });
     } catch {
@@ -123,9 +131,13 @@ const OPS = ['start', 'resume', 'switch'] as const;
  * body: { op: start（「稼ぎたい」を送った）・resume（本人が「また始める」を押した）・switch（別の候補を押した）, sendId, timeZone?, pick?, optionId?, revision? }。revision は、resume の時だけ（画面が見ていた行の版）。
  * 返すのは結果の符号。その人に開いていない時・運転につなげない時・形の合わない求めには null（呼んだ口が「知らない操作」と同じ返事をする）。
  */
-export function createEveEarnAction(deps: Pick<EveEarnDependencies, 'setting' | 'operator' | 'profile' | 'accounts' | 'agent' | 'agentAllows' | 'now'>) {
-  return async (owner: string, body: Record<string, unknown>): Promise<EveEarnResult | null> => {
+export function createEveEarnAction(deps: Pick<EveEarnDependencies, 'setting' | 'operator' | 'profile' | 'accounts' | 'agent' | 'agentAllows' | 'now' | 'buttonSetting' | 'button'>) {
+  return async (owner: string, body: Record<string, unknown>): Promise<string | null> => {
     if (!owner || !deps.setting?.trim() || !await eveEarnOpen(deps.setting, owner, deps.operator)) return null;
+    if (typeof body.op === 'string' && body.op.startsWith('button-')) {
+      if (!deps.button || !await earnButtonOpen(deps.buttonSetting, owner, deps.operator)) return null;
+      return deps.button.act(owner, body);
+    }
     const agent = await agentOf(deps, owner);
     const op = OPS.find((item) => item === body.op);
     if (!agent || !op || typeof body.sendId !== 'string' || !EVE_EARN_SEND_ID.test(body.sendId)

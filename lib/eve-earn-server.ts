@@ -26,6 +26,19 @@ function earnAgent(parts: StandingParts): EveEarnAgent {
     store: parts.store, engine: parts.engine, cipher: parts.cipher, now: Date.now, uuid: () => crypto.randomUUID(),
     records: {
       get: (owner, id) => records.get(owner, id),
+      capacity: async (owner, id) => !!await records.get(owner, id) || (await records.list(owner)).length < PERSONAL_AGENT_CAP,
+      async install(owner, id, plan) {
+        const row = await records.get(owner, id);
+        if (!row) return this.create(owner, id, plan);
+        const target = JSON.stringify(plan);
+        if (JSON.stringify(row.noahAutomation.value) === target) return row;
+        try { return await records.save(owner, row, plan); }
+        catch (error) {
+          const current = await records.get(owner, id);
+          if (current && JSON.stringify(current.noahAutomation.value) === target) return current;
+          throw error;
+        }
+      },
       async create(owner, id, plan) {
         // ブラウザーだけの本人の、全員で 1 日の上限（今ある Agent の作り口と同じ数え方）。サインインした本人は、数えずに通る。
         if (!await createNoahBrowserQuota(parts.db).take(owner, 'agents')) throw new NoahAgentError(NOAH_BROWSER_QUOTA_MESSAGE, 429);
@@ -49,10 +62,11 @@ function earnAgent(parts: StandingParts): EveEarnAgent {
 
 /** 設定・本人の確かめ・登録情報・つながっている場所。 */
 function dependencies(parts: StandingParts | null): EveEarnDependencies {
-  const config = env as unknown as NoahOperatorConfig & { EVE_EARN_PHRASE?: string; EVE_EARN_BUTTON?: string };
+  const config = env as unknown as NoahOperatorConfig & { EVE_EARN_PHRASE?: string; EVE_EARN_BUTTON?: string; EVE_EARN_ENGINE?: string };
+  const agent = parts ? earnAgent(parts) : null;
   return {
     setting: config.EVE_EARN_PHRASE,
-    buttonSetting: config.EVE_EARN_BUTTON,
+    buttonSetting: config.EVE_EARN_ENGINE?.trim() && !parts ? undefined : config.EVE_EARN_BUTTON,
     authenticate: requestUser,
     operator: (owner) => noahIsOperator(owner, config),
     profile: async (owner) => (await noahProfileStore().load(owner)).profile,
@@ -62,7 +76,8 @@ function dependencies(parts: StandingParts | null): EveEarnDependencies {
     },
     // 「仕事を作る」の運転の様子（NOAH_CREATE が閉じている時は null）。「稼ぐ」の Agent につなげる時は、口は、その Agent の様子だけを返す（lib/eve-earn-api.ts）。
     run: noahCreateRunForEarn,
-    agent: parts ? earnAgent(parts) : null,
+    agent,
+    ...(agent && parts && config.EVE_EARN_ENGINE?.trim() && config.EVE_EARN_BUTTON?.trim() ? { button: earnButton(parts, agent) } : {}),
     ...(parts?.allows ? { agentAllows: parts.allows } : {}),
     now: Date.now,
   };
@@ -81,9 +96,10 @@ export const eveEarnAct = (parts: StandingParts, owner: string, body: Record<str
  * 続けて任せる本体の、始める前の確かめ（「稼ぐ」の印の Agent だけに呼ばれる）。設定が閉じた人・登録情報の利用を止めた人・確かめが読めない時は、始めない。
  * unsure は、印を読めなかった時。「稼ぐ」の決まった番号の Agent だけ、次の合図まで待つ（ほかの Agent は、今のまま始まる）。
  */
-export async function eveEarnPreflightFor(agent: { ownerId: string; agentId: string }, unsure = false) {
+export async function eveEarnPreflightFor(agent: { ownerId: string; agentId: string; button?: true }, unsure = false, resources?: EarnResources) {
   if (unsure) return agent.agentId === await eveEarnAgentId(agent.ownerId) ? 'later' as const : null;
   const config = env as unknown as NoahOperatorConfig & { EVE_EARN_PHRASE?: string };
+  if (agent.button && (!resources || !await buttonLive(resources, agent.ownerId, agent.agentId))) return 'closed' as const;
   return eveEarnPreflight({
     open: (owner) => eveEarnOpen(config.EVE_EARN_PHRASE, owner, (who) => noahIsOperator(who, config)),
     reuse: async (owner) => eveEarnFacts((await noahProfileStore().load(owner)).profile, [], Date.now()).reuse,
@@ -97,6 +113,88 @@ export async function eveEarnEngineOpen(owner: string) {
 }
 
 type EarnResources = Pick<StandingParts, 'db' | 'store' | 'cipher'>;
+/** 接続・登録は本人のものだけを照合する。値は「ある・無い」にしてから運転と画面に渡す。 */
+async function connectedFacts(resources: EarnResources, owner: string) {
+  const profile = (await noahProfileStore().load(owner)).profile;
+  const [{ eveEarnConnections }, { noahRegistrationRuntime }] = await Promise.all([
+    import('./eve-earn-selection'), import('./noah-registration-runtime-server'),
+  ]);
+  const active = await eveEarnConnections(owner, profile,
+    (who) => createNoahSnsStore({ db: resources.db }).listAccounts(who),
+    (who) => noahRegistrationRuntime(async () => who));
+  return eveEarnFacts(profile, active, Date.now());
+}
+
+async function buttonOpen(owner: string) {
+  const config = env as unknown as NoahOperatorConfig & { EVE_EARN_PHRASE?: string; EVE_EARN_BUTTON?: string };
+  const operator = (who: string) => noahIsOperator(who, config);
+  return await eveEarnEngineOpen(owner) && await eveEarnOpen(config.EVE_EARN_PHRASE, owner, operator)
+    && await (await import('./eve-earn-button')).earnButtonOpen(config.EVE_EARN_BUTTON, owner, operator);
+}
+
+/** 紙の版・同意・期限を、起こす前と各工程の前で照合する。元の運転への切り戻しはしない。 */
+async function buttonLive(resources: EarnResources, owner: string, id: string, requireGig = false) {
+  if (!await buttonOpen(owner)) return false;
+  const [{ buttonPromise, eveButtonConsents }, { eveButtonMandate }, { standingTimerAad }] = await Promise.all([
+    import('./eve-earn-button-flow'), import('./eve-earn-mandate-server'), import('./noah-standing-contract'),
+  ]);
+  const mandate = eveButtonMandate();
+  if (!await mandate.open(owner)) return false;
+  const goal = await resources.store.ownerSchedule(owner, id);
+  if (!goal?.requestCipher || goal.note !== 'earn-button') return false;
+  const data = await resources.cipher.open<{ button?: string; gig?: boolean }>(owner, standingTimerAad(id, goal.id), goal.requestCipher);
+  const { sheet } = await buttonPromise(data.gig === true);
+  if (data.button !== sheet.version || !await eveButtonConsents(resources.db).has(owner, sheet.version)) return false;
+  if (!data.gig) return !requireGig;
+  const status = await mandate.status(owner, id);
+  return status.active && !!status.until && status.until === goal.untilAt && status.until > Date.now()
+    && await mandate.permitted(owner) && !(await mandate.missing(owner)).length;
+}
+
+function earnButton(parts: StandingParts, agent: EveEarnAgent): NonNullable<EveEarnDependencies['button']> {
+  async function load() {
+    const [{ createEveButtonFlow }, { eveButtonMandate }, { createEveEarnStore }, { createEveEarnEngine }] = await Promise.all([
+      import('./eve-earn-button-flow'), import('./eve-earn-mandate-server'), import('./eve-earn-store'), import('./eve-earn-engine'),
+    ]);
+    // 画面からは既存の回を読むか、本人の返事だけを保存する。部品を実行する口を渡さない。
+    function reader(revision?: number) {
+      const store = createEveEarnStore(parts.db, revision);
+      const engine = createEveEarnEngine({
+        store, cipher: parts.cipher, now: Date.now, open: buttonOpen,
+        gigAllowed: ({ ownerId, agentId }) => buttonLive(parts, ownerId, agentId, true),
+        parts: { versionOf: async () => null, call: async () => { throw Error('no-execution'); } },
+        live: async ({ ownerId, agentId }) => {
+          const row = await parts.store.earnAgent(ownerId);
+          return !!row?.button && row.agentId === agentId && row.state === 'on' && !row.runningRunId
+            && row.revision === revision && await eveEarnPreflightFor(row, false, parts) === null;
+        },
+      });
+      return { store, engine };
+    }
+    return createEveButtonFlow({
+      db: parts.db, store: parts.store, agent, mandate: eveButtonMandate(), now: Date.now,
+      async open(owner) {
+        if (!await buttonOpen(owner) || (parts.allows && !await parts.allows(owner))) return false;
+        // 移行前なら、同意・設計・開始を一つも保存しない。
+        await parts.db.prepare('SELECT 1 FROM noah_standing_blueprint_runs, noah_standing_blueprint_events LIMIT 0').all();
+        return true;
+      },
+      facts: (owner) => connectedFacts(parts, owner),
+      async history(owner, id) {
+        const { store, engine } = reader();
+        return Promise.all((await store.list(owner, id)).map(async (row) => ({ row, ...await engine.read(row) })));
+      },
+      submit: (ownerId, agentId, revision, runId, stepId, answer) =>
+        reader(revision).engine.submit({ ownerId, agentId }, runId, stepId, answer),
+    });
+  }
+  return {
+    available: async (owner) => (await load()).available(owner),
+    view: async (owner) => (await load()).view(owner),
+    act: async (owner, body) => (await load()).act(owner, body),
+  };
+}
+
 export async function advanceEveEarn(
   resources: EarnResources, agent: { ownerId: string; agentId: string; revision: number }, until: number, notify: (at: number) => Promise<void>,
   runtimeOwner: string, runtime: (body: Record<string, unknown>) => Promise<Response>,
@@ -108,20 +206,14 @@ export async function advanceEveEarn(
   const live = async () => {
     const row = await resources.store.earnAgent(agent.ownerId);
     return !!row && row.state === 'on' && !row.own && row.agentId === agent.agentId && row.revision === agent.revision + 1
-      && !!row.runningRunId && await eveEarnPreflightFor(row) === null;
+      && !!row.runningRunId && await eveEarnPreflightFor(row, false, resources) === null;
   };
   const store = createEveEarnStore(resources.db, agent.revision + 1);
   const engine = createEveEarnEngine({
     store, cipher: resources.cipher, now: Date.now, open: eveEarnEngineOpen, live,
+    gigAllowed: ({ ownerId, agentId }) => buttonLive(resources, ownerId, agentId, true),
     accounts: async (owner) => {
-      const profile = (await noahProfileStore().load(owner)).profile;
-      const [{ eveEarnConnections }, { noahRegistrationRuntime }] = await Promise.all([
-        import('./eve-earn-selection'), import('./noah-registration-runtime-server'),
-      ]);
-      const active = await eveEarnConnections(owner, profile,
-        (who) => createNoahSnsStore({ db: resources.db }).listAccounts(who),
-        (who) => noahRegistrationRuntime(async () => who));
-      const facts = eveEarnFacts(profile, active, Date.now());
+      const facts = await connectedFacts(resources, owner);
       if (facts.reuse !== 'ok') throw Error('reuse-stopped');
       return facts.accounts;
     },

@@ -567,3 +567,40 @@ void test('415.5 他の本人や登録中の口は数えない。SNS 以外も�
     assert.deepEqual(await eveEarnConnections(OWNER, disabled, () => assert.fail('sns'), () => assert.fail('registration')), []);
   }
 });
+
+void test('415.6,10 gig は委任状がなければ作らず、失効した回も工程を進めない', async (t) => {
+  const { engine, tick, row, calls, deps } = await setup(t);
+  const gig = { ...a8, blueprint: 'gig:writing:coconala' };
+  assert.equal(await engine.start(identity, gig, args), false);
+  assert.equal(await row(), undefined);
+  let active = true;
+  const granted = createEveEarnEngine({ ...deps, gigAllowed: async (who) => active && who.ownerId === OWNER && who.agentId === AGENT });
+  assert.equal(await granted.start(identity, gig, args), true);
+  active = false;
+  const before = await row();
+  assert.equal(await tick(granted), false);
+  assert.deepEqual(await row(), before);
+  assert.deepEqual(calls, []);
+});
+
+void test('本人の番は公開できる本文だけを返す。古い回に混ざったメール・URL・CSV・見込みも除く', async () => {
+  const { eveEarnMaterial } = await import('../lib/eve-earn-engine.ts');
+  const { eveButtonProgress } = await import('../lib/eve-earn-button-flow.ts');
+  const sample = (prepared) => eveButtonProgress([{
+    row: { state: 'owner', blueprintId: 'affiliate:test:blog', id: 'test' },
+    run: { steps: { publish: { state: 'owner', prepared } } },
+    combination: { title: '試験', steps: [{ id: 'publish', kind: 'auto', label: '公開', reason: '本人の確認', capability: 'publish.blog' }] },
+  }]).turns[0];
+  for (const extra of [
+    { html: '<a href="https://private.example/?email=sample@example.test">公開</a>' },
+    { html: '<p>sample@example.test</p>' }, { text: '連絡 sample%2540example.test' },
+    { text: 'https://private.example/path' }, { text: '電話 090-1111-2222' }, { text: '口座番号 7654321' },
+    { instructions: [csv] }, { text: '見込み額は10000円' }, { text: '<img src=x>' },
+  ]) {
+    const value = { status: 'prepared', ...extra };
+    const visible = JSON.stringify(sample(value));
+    assert.doesNotMatch(visible, /private|sample|1111|7654321|10000|クリック|<img/u);
+    if (!extra.html?.includes('href')) assert.equal(eveEarnMaterial(value), undefined);
+  }
+  assert.equal(sample({ status: 'prepared', html: '<p>試験の本文</p>' }).material, '試験の本文');
+});

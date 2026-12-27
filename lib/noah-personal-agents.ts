@@ -11,7 +11,7 @@ import { NOAH_CLOUD_MODEL, noahCloudDigest, noahCloudId, noahNeuronsOut, type No
 import { noahCloudWorkView } from './noah-remote-work.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent.ts';
 import { eveBuildInstructions, evePersonalBuildModel, evePersonalPlan, isEveCloudBuildModel, isEveLocalBuildModel, readEveDeviceBuild, type EveCloudBuildModel, type EveDeviceBuild, type PersonalPlan } from './eve-personal-build.ts';
-import { NOAH_HAND_LEDGER, designHands, plannedHands, type HandConnected } from './noah-hands.ts';
+import { NOAH_HAND_LEDGER, designHands, plannedHands, type HandConnected, type HandName } from './noah-hands.ts';
 import type { WorkJob } from './workflow.ts';
 import type { EveShelfChoiceRecord } from './eve-shelf-select.ts';
 import type { EveAgentRecordsPort } from './eve-agent-records.ts';
@@ -27,6 +27,32 @@ export type SavedPersonalPlan = PersonalPlan & {
   /** 型の例題の合格。この本人用 Agent の試行結果は trial が持つ。 */
   typeExamplePassed?: true;
 };
+
+/**
+ * The hand part of a personal design is checked in more than one server path:
+ * the HTTP save endpoint and the fixed earn-button design both use this
+ * result.  Keep the check pure so it cannot grant a hand or touch a Worker.
+ * `planned` is reported separately because an unready hand is a different
+ * error from a ready hand whose executor is currently disconnected.
+ */
+export type PersonalPlanHandsCheck = {
+  plan: PersonalPlan | null;
+  planned: HandName[];
+  disconnected: HandName[];
+  valid: boolean;
+};
+
+export function checkPersonalPlanHands(value: unknown, connected?: HandConnected): PersonalPlanHandsCheck {
+  const rawHands = value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as { hands?: unknown }).hands
+    : undefined;
+  const planned = plannedHands(rawHands);
+  const plan = evePersonalPlan(value);
+  if (!plan) return { plan: null, planned, disconnected: [], valid: false };
+  const hands = designHands(plan.hands) ?? [];
+  const disconnected = connected ? hands.filter((hand) => !connected(hand)) : [];
+  return { plan, planned, disconnected, valid: planned.length === 0 && disconnected.length === 0 };
+}
 /** 1 人が保存できる自分用 Agent の数。 */
 export const PERSONAL_AGENT_CAP = 32;
 export const PERSONAL_AGENT_FULL = '自分用 Agent の数が上限に達しているので、作れません。';
@@ -189,11 +215,11 @@ export function createNoahPersonalAgentsApi(deps: {
       if (!request.headers.get('content-type')?.startsWith('application/json')) throw new NoahAgentError('JSONで操作してください。', 415);
       const body = JSON.parse(new TextDecoder().decode(await boundedNoahBody(request, 22000)));
       if (!body || !noahCloudId(body.id) || body.confirm !== true || Object.keys(body).some(k => !['id','plan','confirm','deviceBuild','buildModel','mcpAskId','runModel', ...(deps.oneTapOpen ? ['oneTap', 'trialJobId'] : [])].includes(k)) || (body.oneTap !== undefined && body.oneTap !== true) || (body.trialJobId !== undefined && (!body.oneTap || !noahCloudId(body.trialJobId)))) throw new NoahAgentError('自分用に保存する設計を確認してください。');
-      const planned = plannedHands(body.plan?.hands);
-      if (planned.length) throw new NoahAgentError(`まだ使えない手（予定）が入っているので、作れません: ${planned.map(h => NOAH_HAND_LEDGER[h].label).join('・')}`);
-      const plan = evePersonalPlan(body.plan);
+      const handsCheck = checkPersonalPlanHands(body.plan, deps.handConnected);
+      if (handsCheck.planned.length) throw new NoahAgentError(`まだ使えない手（予定）が入っているので、作れません: ${handsCheck.planned.map(h => NOAH_HAND_LEDGER[h].label).join('・')}`);
+      const plan = handsCheck.plan;
       if (!plan || (plan.hands && !(typeof deps.handsOpen === 'function' ? await deps.handsOpen(owner) : deps.handsOpen))) throw new NoahAgentError('設計案の入力・成果・手順・合格条件を確認してください。');
-      if (plan.hands && deps.handConnected && !designHands(plan.hands, deps.handConnected)) throw new NoahAgentError('この設計には、まだつながっていない手が入っています。Eve に、今使える手だけの設計を頼んでください。');
+      if (handsCheck.disconnected.length) throw new NoahAgentError('この設計には、まだつながっていない手が入っています。Eve に、今使える手だけの設計を頼んでください。');
       const runModel = body.runModel;
       if (runModel !== undefined && !isEveCloudBuildModel(runModel)) throw new NoahAgentError('実行モデルを選び直してください。');
       const cloudModel = isEveCloudBuildModel(body.buildModel) ? body.buildModel : undefined;
