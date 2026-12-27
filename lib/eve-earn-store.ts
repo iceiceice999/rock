@@ -56,27 +56,22 @@ export function createEveEarnStore(db: D1Database, standingRevision?: number) {
     AND a.purpose = 'earn' AND a.state = 'on' AND a.revision = ?)`;
   const proof = (row: EveEarnRow) => standingRevision === undefined ? [] : [row.ownerId, row.agentId, standingRevision];
   const all = async (statement: D1PreparedStatement) => (await statement.all<Row>()).results ?? [];
-  const read = async (id: string): Promise<EveEarnRow | null> => {
-    const row = await db.prepare(`SELECT ${RUN_COLUMNS} FROM eve_earn_runs WHERE id = ?`).bind(id).first<Row>();
-    return row ? rowOf(row) : null;
-  };
-
   return {
     /** 同じ人・設計図の生きた回と、本人の3回上限を、INSERTの条件で同時に守る。 */
     async create(row: EveEarnRow): Promise<boolean> {
       if (terminal(row.state)) return false;
-      const inserted = db.prepare(`INSERT INTO eve_earn_runs
+      const inserted = db.prepare(`INSERT INTO noah_standing_blueprint_runs
         (id, owner_id, agent_id, blueprint_id, combination_version, state, next_at, lease_until, revision, payload_cipher, created_at, updated_at, in_flight, pending_notice_at)
         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL
-        WHERE (SELECT COUNT(*) FROM eve_earn_runs WHERE owner_id = ? AND state NOT IN ('finished', 'stopped')) < 3${guard}
+        WHERE (SELECT COUNT(*) FROM noah_standing_blueprint_runs WHERE owner_id = ? AND state NOT IN ('finished', 'stopped')) < 3${guard}
         ON CONFLICT DO NOTHING`).bind(
         row.id, row.ownerId, row.agentId, row.blueprintId, row.combinationVersion, row.state, row.nextAt, row.leaseUntil,
         row.revision, row.payloadCipher, row.createdAt, row.updatedAt, row.inFlight, row.ownerId, ...proof(row),
       );
-      const event = db.prepare(`INSERT INTO eve_earn_events
+      const event = db.prepare(`INSERT INTO noah_standing_blueprint_events
         (id, run_id, owner_id, agent_id, revision, event, step_id, reason, created_at)
         SELECT ?, id, owner_id, agent_id, revision, 'started', NULL, 'created', created_at
-        FROM eve_earn_runs WHERE id = ? AND revision = ?
+        FROM noah_standing_blueprint_runs WHERE id = ? AND revision = ?
         ON CONFLICT DO NOTHING`).bind(eventId(row.id, row.revision), row.id, row.revision);
       const [result] = await db.batch([inserted, event]);
       return changes(result) > 0;
@@ -84,14 +79,14 @@ export function createEveEarnStore(db: D1Database, standingRevision?: number) {
 
     /** 終了済みの回も含め、本人と「稼ぐ」Agentの履歴を返す。 */
     async list(ownerId: string, agentId: string): Promise<EveEarnRow[]> {
-      return (await all(db.prepare(`SELECT ${RUN_COLUMNS} FROM eve_earn_runs
+      return (await all(db.prepare(`SELECT ${RUN_COLUMNS} FROM noah_standing_blueprint_runs
         WHERE owner_id = ? AND agent_id = ? ORDER BY created_at, id`).bind(ownerId, agentId))).map(rowOf);
     },
 
     /** lease期限切れまたは未取得の行だけを、版CASで取得する。owner回答時も next_at はここで見ない。 */
     async claim(row: EveEarnRow, now: number, leaseUntil: number): Promise<EveEarnRow | null> {
       if (terminal(row.state) || row.revision < 1 || !Number.isSafeInteger(leaseUntil) || leaseUntil <= now) return null;
-      const result = await db.prepare(`UPDATE eve_earn_runs SET lease_until = ?, revision = revision + 1, updated_at = ?
+      const result = await db.prepare(`UPDATE noah_standing_blueprint_runs SET lease_until = ?, revision = revision + 1, updated_at = ?
         WHERE id = ? AND owner_id = ? AND agent_id = ? AND revision = ?
           AND (lease_until IS NULL OR lease_until <= ?) AND state NOT IN ('finished', 'stopped')${guard}`)
         .bind(leaseUntil, now, row.id, row.ownerId, row.agentId, row.revision, now, ...proof(row)).run();
@@ -101,7 +96,7 @@ export function createEveEarnStore(db: D1Database, standingRevision?: number) {
     /** 部品を呼ぶ直前の印。lease下で in_flight だけを書き、revisionは変えない。 */
     async mark(row: EveEarnRow, stepId: string, now: number): Promise<boolean> {
       if (!stepId || !row.leaseUntil || row.leaseUntil <= now || terminal(row.state)) return false;
-      const result = await db.prepare(`UPDATE eve_earn_runs SET in_flight = ?, updated_at = ?
+      const result = await db.prepare(`UPDATE noah_standing_blueprint_runs SET in_flight = ?, updated_at = ?
         WHERE id = ? AND owner_id = ? AND agent_id = ? AND revision = ? AND lease_until = ?
           AND lease_until > ? AND in_flight IS NULL AND state NOT IN ('finished', 'stopped')${guard}`)
         .bind(stepId, now, row.id, row.ownerId, row.agentId, row.revision, row.leaseUntil, now, ...proof(row)).run();
@@ -112,17 +107,17 @@ export function createEveEarnStore(db: D1Database, standingRevision?: number) {
     async save(row: EveEarnRow, input: EveEarnSave): Promise<boolean> {
       if (!row.leaseUntil || row.leaseUntil <= input.now || terminal(row.state)) return false;
       const nextRevision = row.revision + 1;
-      const updated = db.prepare(`UPDATE eve_earn_runs SET state = ?, next_at = ?, lease_until = NULL,
+      const updated = db.prepare(`UPDATE noah_standing_blueprint_runs SET state = ?, next_at = ?, lease_until = NULL,
           revision = ?, payload_cipher = ?, updated_at = ?, in_flight = NULL,
           pending_notice_at = CASE WHEN ? = 'owner' THEN ? ELSE pending_notice_at END
         WHERE id = ? AND owner_id = ? AND agent_id = ? AND revision = ? AND lease_until = ?
           AND lease_until > ? AND state NOT IN ('finished', 'stopped')${guard}`)
         .bind(input.state, input.nextAt, nextRevision, input.payloadCipher, input.now, input.event, input.now,
           row.id, row.ownerId, row.agentId, row.revision, row.leaseUntil, input.now, ...proof(row));
-      const event = db.prepare(`INSERT INTO eve_earn_events
+      const event = db.prepare(`INSERT INTO noah_standing_blueprint_events
           (id, run_id, owner_id, agent_id, revision, event, step_id, reason, created_at)
         SELECT ?, id, owner_id, agent_id, revision, ?, ?, ?, ?
-        FROM eve_earn_runs
+        FROM noah_standing_blueprint_runs
         WHERE id = ? AND owner_id = ? AND agent_id = ? AND revision = ? AND lease_until IS NULL
         ON CONFLICT DO NOTHING`)
         .bind(eventId(row.id, nextRevision), input.event, input.stepId, input.reason, input.now,
@@ -133,7 +128,7 @@ export function createEveEarnStore(db: D1Database, standingRevision?: number) {
 
     /** owner通知を送れなかった時に再取得する。run id は本文を含まない。 */
     async pendingNotice(ownerId: string, agentId: string): Promise<{ id: string; at: number } | null> {
-      const row = await db.prepare(`SELECT id, pending_notice_at FROM eve_earn_runs
+      const row = await db.prepare(`SELECT id, pending_notice_at FROM noah_standing_blueprint_runs
         WHERE owner_id = ? AND agent_id = ? AND pending_notice_at IS NOT NULL
         ORDER BY pending_notice_at, id LIMIT 1`).bind(ownerId, agentId).first<Row>();
       return row && row.pending_notice_at !== null ? { id: str(row.id), at: Number(row.pending_notice_at) } : null;
@@ -141,7 +136,7 @@ export function createEveEarnStore(db: D1Database, standingRevision?: number) {
 
     /** 同一通知を送った後だけ、同じrunの pending 印を消す。 */
     async noticed(id: string, ownerId: string, at: number): Promise<void> {
-      await db.prepare(`UPDATE eve_earn_runs SET pending_notice_at = NULL
+      await db.prepare(`UPDATE noah_standing_blueprint_runs SET pending_notice_at = NULL
         WHERE id = ? AND owner_id = ? AND pending_notice_at = ?`).bind(id, ownerId, at).run();
     },
   };

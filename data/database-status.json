@@ -61,8 +61,6 @@
       "eve_device_commands",
       "eve_device_jobs",
       "eve_device_presence",
-      "eve_earn_events",
-      "eve_earn_runs",
       "eve_fund_forecasts",
       "eve_learning_batches",
       "eve_learning_consents",
@@ -244,6 +242,8 @@
       "noah_sns_rules",
       "noah_sns_x_opt_outs",
       "noah_standing_agents",
+      "noah_standing_blueprint_events",
+      "noah_standing_blueprint_runs",
       "noah_standing_events",
       "noah_standing_memory",
       "noah_standing_messages",
@@ -364,7 +364,7 @@
     ],
     "sourceOnlyStatus": "local synthetic schema; production tables unverified; no new production migration",
     "migrationCount": 110,
-    "latestMigration": "0146_eve_earn_runs.sql",
+    "latestMigration": "0146_noah_standing_blueprint_runs.sql",
     "accidentalDuplicateCount": 0,
     "publishedConvergenceDeclarations": 25,
     "marketplaceRelationGuardCount": 8,
@@ -392,8 +392,6 @@
           "eve_device_commands",
           "eve_device_jobs",
           "eve_device_presence",
-          "eve_earn_events",
-          "eve_earn_runs",
           "eve_fund_forecasts",
           "eve_learning_batches",
           "eve_learning_consents",
@@ -427,7 +425,7 @@
           "tool_runs",
           "work_jobs"
         ],
-        "tableCount": 45
+        "tableCount": 43
       },
       {
         "id": "sky",
@@ -596,6 +594,8 @@
           "noah_sns_rules",
           "noah_sns_x_opt_outs",
           "noah_standing_agents",
+          "noah_standing_blueprint_events",
+          "noah_standing_blueprint_runs",
           "noah_standing_events",
           "noah_standing_memory",
           "noah_standing_messages",
@@ -687,7 +687,7 @@
           "sky_x_feed_state",
           "sky_x_oauth_states"
         ],
-        "tableCount": 253
+        "tableCount": 255
       },
       {
         "id": "marketplace",
@@ -802,8 +802,6 @@
         "eve_device_commands",
         "eve_device_jobs",
         "eve_device_presence",
-        "eve_earn_events",
-        "eve_earn_runs",
         "eve_fund_forecasts",
         "eve_learning_batches",
         "eve_learning_consents",
@@ -985,6 +983,8 @@
         "noah_sns_rules",
         "noah_sns_x_opt_outs",
         "noah_standing_agents",
+        "noah_standing_blueprint_events",
+        "noah_standing_blueprint_runs",
         "noah_standing_events",
         "noah_standing_memory",
         "noah_standing_messages",
@@ -1098,7 +1098,7 @@
         "tool_runs",
         "work_jobs"
       ],
-      "expectedAppliedThrough": "0146_eve_earn_runs.sql",
+      "expectedAppliedThrough": "0146_noah_standing_blueprint_runs.sql",
       "tableCount": 336,
       "sourceStatus": "VERIFIED",
       "deployment": {

@@ -197,7 +197,7 @@ export function noahStandingService() {
       ...(config.EVE_EARN_ENGINE?.trim() ? { earnEngine: {
         open: async (owner) => (await import('./eve-earn-server')).eveEarnEngineOpen(owner),
         advance: async (agent, until, notify) => (await import('./eve-earn-server')).advanceEveEarn(
-          { db, store, cipher }, agent, until, notify, async (body) => {
+          { db, store, cipher }, agent, until, notify, await noahCloudDigest(agent.ownerId), async (body) => {
             await base.authorize(agent.ownerId, NOAH_EVE_HERMES_PROJECT, 'run', await noahCloudDigest(JSON.stringify(NOAH_CLOUD_PROFILES.hermes)), false);
             return base.runtime(body);
           },

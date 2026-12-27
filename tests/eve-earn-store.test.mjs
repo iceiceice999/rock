@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { createEveEarnStore } from '../lib/eve-earn-store.ts';
 
-const MIGRATION = readFileSync(new URL('../drizzle/0146_eve_earn_runs.sql', import.meta.url), 'utf8');
+const MIGRATION = readFileSync(new URL('../drizzle/0146_noah_standing_blueprint_runs.sql', import.meta.url), 'utf8');
 const NOW = 1_700_000_000_000;
 
 function d1(sqlite) {
@@ -39,6 +39,9 @@ function fixture(t) {
   for (const statement of MIGRATION.split('--> statement-breakpoint')) if (statement.trim()) sqlite.exec(statement);
   // migration は2回流しても定義が変わらない（足すだけ）。
   for (const statement of MIGRATION.split('--> statement-breakpoint')) if (statement.trim()) sqlite.exec(statement);
+  sqlite.exec(`PRAGMA foreign_keys = ON;
+    CREATE TABLE noah_standing_agents (owner_id TEXT, agent_id TEXT, purpose TEXT, state TEXT, revision INTEGER, PRIMARY KEY(owner_id,agent_id));
+    INSERT INTO noah_standing_agents VALUES ('owner-1', 'earn-agent', 'earn', 'on', 1);`);
   const db = d1(sqlite);
   return { sqlite, db, store: createEveEarnStore(db) };
 }
@@ -54,7 +57,7 @@ void test('migration は冪等で、create は開始イベントを1つだけ足
   assert.equal(await f.store.create(first), true);
   assert.equal(await f.store.create(first), false);
   assert.equal((await f.store.list(first.ownerId, first.agentId)).length, 1);
-  const events = f.sqlite.prepare('SELECT event, step_id, reason FROM eve_earn_events WHERE run_id = ?').all(first.id).map((event) => ({ ...event }));
+  const events = f.sqlite.prepare('SELECT event, step_id, reason FROM noah_standing_blueprint_events WHERE run_id = ?').all(first.id).map((event) => ({ ...event }));
   assert.deepEqual(events, [{ event: 'started', step_id: null, reason: 'created' }]);
   assert.equal(JSON.stringify(events).includes(first.payloadCipher), false);
 });
@@ -88,7 +91,7 @@ void test('claim/mark/save は版とleaseのCAS。inFlightを引き継ぎ、同�
   assert.equal(marked.inFlight, 'step-1');
   assert.equal(await f.store.save(held, { state: 'owner', nextAt: NOW + 2000, payloadCipher: 'cipher-owner', now: NOW + 2, event: 'owner', stepId: 'step-1', reason: 'awaiting-owner' }), true);
   assert.equal(await f.store.save(held, { state: 'owner', nextAt: NOW + 2000, payloadCipher: 'cipher-owner', now: NOW + 2, event: 'owner', stepId: 'step-1', reason: 'awaiting-owner' }), false, 'same revision save is idempotently rejected');
-  const events = f.sqlite.prepare('SELECT revision, event FROM eve_earn_events WHERE run_id = ? ORDER BY revision').all(first.id).map((event) => ({ ...event }));
+  const events = f.sqlite.prepare('SELECT revision, event FROM noah_standing_blueprint_events WHERE run_id = ? ORDER BY revision').all(first.id).map((event) => ({ ...event }));
   assert.deepEqual(events, [{ revision: 1, event: 'started' }, { revision: 3, event: 'owner' }]);
 });
 
@@ -102,10 +105,19 @@ void test('期限切れのclaimはinFlightを消さず、通知の古い印で�
   held = await f.store.claim(current, NOW + 11, NOW + 100);
   assert.equal(held.inFlight, 'step-2');
   assert.equal(await f.store.save(held, { state: 'owner', nextAt: NOW + 3000, payloadCipher: 'cipher-owner-2', now: NOW + 12, event: 'owner', stepId: 'step-2', reason: 'again' }), true);
-  let pending = await f.store.pendingNotice(first.ownerId, first.agentId);
+  const pending = await f.store.pendingNotice(first.ownerId, first.agentId);
   assert.deepEqual(pending, { id: first.id, at: NOW + 12 });
   await f.store.noticed(first.id, first.ownerId, NOW + 11);
   assert.deepEqual(await f.store.pendingNotice(first.ownerId, first.agentId), pending);
   await f.store.noticed(first.id, first.ownerId, pending.at);
   assert.equal(await f.store.pendingNotice(first.ownerId, first.agentId), null);
+});
+
+void test('回の台帳だけでは動けず、同じ本人の既存の運転に必ず属する', async (t) => {
+  const f = fixture(t);
+  await assert.rejects(f.store.create({ ...row('run-501'), agentId: 'not-an-agent' }), /FOREIGN KEY/u);
+  await assert.rejects(f.store.create({ ...row('run-502'), ownerId: 'other' }), /FOREIGN KEY/u);
+  assert.equal(await f.store.create(row('run-503')), true);
+  assert.equal(f.sqlite.prepare('SELECT count(*) AS n FROM noah_standing_agents').get().n, 1);
+  assert.equal(f.sqlite.prepare('PRAGMA foreign_key_check').all().length, 0);
 });

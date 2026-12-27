@@ -1,7 +1,7 @@
 // 本物の SQLite と暗号、偽の時刻・モデルだけ。送信・公開はしない。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { standingFixture, OWNER, OTHER, AGENT, DAY, MIN } from './fixtures/noah/standing.mjs';
 import { createNoahStandingEngine } from '../lib/noah-standing-engine.ts';
 import { NOAH_STANDING_LIMITS as L } from '../lib/noah-standing-contract.ts';
@@ -22,7 +22,7 @@ import { EVE_ARTICLE_LABEL, EVE_AFFILIATE_PLACEHOLDER } from '../lib/eve-part-sh
 const NOW = Date.parse('2026-12-27T03:00:00Z');
 const identity = { ownerId: OWNER, agentId: AGENT };
 const a8 = eveCombinationFile('affiliate:ai-agent-cloud:blog:a8');
-const migration = readdirSync(new URL('../drizzle/', import.meta.url)).find((n) => /^\d+_eve_earn_(runs|engine)\.sql$/u.test(n));
+const migration = '0146_noah_standing_blueprint_runs.sql';
 const csv = '日付,クリック,発生,承認,承認報酬\n2026-12-26,40,2,1,1200\n';
 const args = { テーマ: 'AIエージェントのクラウド', 需要の台帳: EVE_DEMAND_FILE };
 const output = {
@@ -117,7 +117,7 @@ void test('415.3,6,8 同時の合図、再開、再利用停止、運転停止�
   options.revoked = true;
   assert.equal(await h.tick(), false);
   options.revoked = false;
-  assert.equal(await h.engine.advance(identity, h.f.time(), assert.fail), false);
+  assert.equal(await h.engine.advance(identity, h.f.time(), () => { throw Error('unexpected invocation'); }), false);
   h.f.sql.exec("UPDATE noah_standing_agents SET state = 'paused'");
   assert.equal(await h.tick(), false);
   assert.deepEqual(await h.row(), before);
@@ -169,7 +169,7 @@ void test('415.11 最初の 58 通りを変換。金融は開始せず、他は�
     assert.equal(c.blueprint, p.id);
     const run = eveNewRun(c, 'test-run', args, NOW);
     if (p.finance || p.hold) {
-      assert.equal(await createEveEarnEngine({ open: assert.fail }).start(identity, c, args), false);
+      assert.equal(await createEveEarnEngine({ open: () => { throw Error('unexpected invocation'); } }).start(identity, c, args), false);
       continue;
     }
     const first = eveReadySteps(c, run)[0];
@@ -196,7 +196,7 @@ void test('415.1,6 既存の予定・開始からだけ進める。再利用の�
   const engine = createNoahStandingEngine({
     store: f.store, cipher: f.cipher, now: f.time, uuid: f.uuid, spreadMs: 0, log() {},
     agents: { get: async (o, id) => f.agents.get(o + ':' + id) },
-    runtime: { inspect: async () => f.rt.inspect, start: assert.fail, poll: assert.fail },
+    runtime: { inspect: async () => f.rt.inspect, start: () => { throw Error('unexpected invocation'); }, poll: () => { throw Error('unexpected invocation'); } },
     closedRuns: async () => true, preflight: async () => stop,
     notify: async (_o, source) => pushed.push(source),
     earnEngine: {

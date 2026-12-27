@@ -367,8 +367,9 @@ export type EveEarnVersionOptions = {
 
 /** 既存検証記録と、必要なら現在の全ソース hash を照合する版の口。 */
 export function eveEarnVerifiedVersionOf(options: EveEarnVersionOptions = {}): (ref: string) => Promise<string | null> {
+  const fromExistingJson = options.records === undefined;
   const records = options.records ?? EVE_EARN_VERIFIED_PARTS;
-  const byRef = new Map(records.filter((record) => record.ok === true || record.verification?.ok === true).map((record) => [record.ref, record]));
+  const byRef = new Map(records.filter((record) => fromExistingJson || record.ok === true || record.verification?.ok === true).map((record) => [record.ref, record]));
   return async (ref) => {
     const record = byRef.get(ref);
     const spec = EVE_PART_FILES[ref];

@@ -19,7 +19,7 @@ type EarnDeps = {
   store: Store;
   cipher: NoahSnsCipher;
   parts: EarnParts;
-  now(): number;
+  now: () => number;
   /** 設定を先に確認する。閉じた人の DB を読まない。 */
   open(owner: string): Promise<boolean>;
   live(who: EarnIdentity): Promise<boolean>;

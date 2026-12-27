@@ -2,7 +2,6 @@ import { env } from 'cloudflare:workers';
 import { createEveEarnAgent, eveEarnAgentId, EveEarnBlocked, eveEarnPreflight, type EveEarnAgent } from './eve-earn-agent';
 import { createEveEarnAction, createEveEarnApi, eveEarnFacts, eveEarnOpen, type EveEarnDependencies } from './eve-earn-api';
 import { database, requestUser } from './fund-store';
-import { noahCloudDigest } from './noah-cloud-contract';
 import { noahCreateRunForEarn } from './noah-create-server';
 import { NoahAgentError } from './noah-agent-upload';
 import { createNoahBrowserQuota, NOAH_BROWSER_QUOTA_MESSAGE } from './noah-browser-quota';
@@ -99,7 +98,7 @@ export async function eveEarnEngineOpen(owner: string) {
 type EarnResources = Pick<StandingParts, 'db' | 'store' | 'cipher'>;
 export async function advanceEveEarn(
   resources: EarnResources, agent: { ownerId: string; agentId: string; revision: number }, until: number, notify: (at: number) => Promise<void>,
-  runtime: (body: Record<string, unknown>) => Promise<Response>,
+  runtimeOwner: string, runtime: (body: Record<string, unknown>) => Promise<Response>,
 ) {
   if (!await eveEarnEngineOpen(agent.ownerId)) return false;
   const [{ createEveEarnStore }, { createEveEarnEngine }, { createEveEarnParts, eveWorkerLlm }] = await Promise.all([
@@ -114,7 +113,7 @@ export async function advanceEveEarn(
   const engine = createEveEarnEngine({
     store, cipher: resources.cipher, now: Date.now, open: eveEarnEngineOpen, live,
     parts: createEveEarnParts({ llm: eveWorkerLlm({
-      owner: await noahCloudDigest(agent.ownerId),
+      owner: runtimeOwner,
       runtime: async (body) => {
         if (Date.now() >= until || !await live()) throw Error('stopped');
         return runtime(body);
