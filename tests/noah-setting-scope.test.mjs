@@ -112,6 +112,13 @@ await test('4.1 の 6: 開いていない人の Agent は、合図が来ても�
   for (let i = 0; i < 5; i += 1) { w.f.sql.exec('UPDATE noah_standing_events SET not_before = 0'); assert.equal((await w.service().tick()).started, 0); }
   assert.equal(w.starts().length, 0);
   const row = () => ({ ...w.f.sql.prepare('SELECT state, reason, fail_streak FROM noah_standing_agents').get() });
+  // 版が替わっていても、1 日の回数を使い切っていても、閉じている間は、確かめが要る状態にも、知らせにもしない。
+  for (const change of ['agent_revision = 9', `agent_revision = 1, run_day = '${new Date().toISOString().slice(0, 10)}', run_count = 4`]) {
+    w.f.sql.exec(`UPDATE noah_standing_events SET not_before = 0`); w.f.sql.exec(`UPDATE noah_standing_agents SET ${change}`);
+    await w.service().tick();
+    assert.deepEqual([row(), w.count('noah_standing_messages')], [{ state: 'on', reason: null, fail_streak: 0 }, 0], change);
+  }
+  w.f.sql.exec('UPDATE noah_standing_agents SET run_count = 0');
   assert.deepEqual(row(), { state: 'on', reason: null, fail_streak: 0 });
   w.env.NOAH_STANDING = `operator,${await ownerScopeFor(GUEST)}`;
   w.f.sql.exec('UPDATE noah_standing_events SET not_before = 0');

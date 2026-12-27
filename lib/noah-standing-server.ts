@@ -177,12 +177,12 @@ const closed = () => ({
   gatherNotice: async (_owner: string, _agent: string, _code: string) => undefined,
 });
 
-/** 登録の後の部品。人を限っている時、開いていない人の登録は頼み直さない（登録エージェントが付いていない人と同じに、門で止まる）。 */
+/** 登録の後の部品。人を限っている時、開いていない人の登録は、結果を尋ねず、頼み直さない（登録エージェントが付いていない人と同じに、門で止まる）。 */
 function afterParts(db: D1Database, allows?: (owner: string) => Promise<boolean>) {
   const parts = noahRegistrationAfterParts(db);
   if (!parts || !allows) return parts;
-  const { runner } = parts;
-  return { ...parts, runner: { ...runner, registration: async (...input: Parameters<typeof runner.registration>) => (await allows(input[0]) ? runner.registration(...input) : { attached: false, missing: [] }) } };
+  const { runner, check } = parts;
+  return { check: async (owner: string, jobId: string) => { if (await allows(owner)) await check(owner, jobId); }, runner: { ...runner, registration: async (...input: Parameters<typeof runner.registration>) => (await allows(input[0]) ? runner.registration(...input) : { attached: false, missing: [] }) } };
 }
 
 export function noahStandingService() {
@@ -218,7 +218,7 @@ export function noahStandingService() {
       catch { return marked ? 'later' as const : null; }
     };
     const engine = createNoahStandingEngine({
-      store, cipher, now: Date.now, agents, runtime, closedRuns, ...(hands ? { hands } : {}), digested: noahDigestedSince(db), preflight,
+      store, cipher, now: Date.now, agents, runtime, closedRuns, ...(hands ? { hands } : {}), digested: noahDigestedSince(db), preflight, ...(allows ? { allows } : {}),
       ...(trial ? { trialEndedAt: async (owner: string) => { const now = await trial(owner); return now.state === 'ended' ? now.at : null; } } : {}),
       notify: async (owner, source) => { if (!await noahPushService().notifyOwner(owner, source)) throw new Error('push-closed'); },
     });
