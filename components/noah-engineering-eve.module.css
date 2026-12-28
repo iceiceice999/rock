@@ -30,6 +30,10 @@
 .plan a, .privacy a { color: var(--noah-theme-link, #a44208); text-decoration: underline; }
 .composer { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 12px; padding: 16px; border: 1px solid var(--noah-theme-line, #e1d8ce); border-radius: 20px; background: var(--noah-theme-panel, #fff); }
 .composer label { font-weight: 600; }
+.voiceOptions { padding: 12px; border-radius: 12px; background: var(--noah-theme-raised, #f2f2f6); font-size: 17px; line-height: 1.5; }
+.voiceOptions p { margin: 0 0 8px; }
+.voiceOptions div { display: flex; flex-wrap: wrap; gap: 8px; }
+.voiceOptions button { min-height: 44px; padding: 8px 12px; color: inherit; background: var(--noah-theme-panel, #fff); border: 0; border-radius: 12px; font: inherit; cursor: pointer; }
 .composer textarea { font: inherit; width: 100%; min-width: 0; box-sizing: border-box; resize: vertical; min-height: 96px; max-height: 360px; color: inherit; background: transparent; border: 0; padding: 8px 0; line-height: 1.7; }
 .consultation .primary { background: #a44208; color: white; border-color: #a44208; }
 .composer > :is(button, [data-noah-slap]) { justify-self: end; }

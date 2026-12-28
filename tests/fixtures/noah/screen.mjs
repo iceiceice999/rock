@@ -69,6 +69,8 @@ import * as wishCast from '../../../lib/noah-wish-cast.ts';
 import * as wishInstant from '../../../lib/noah-wish-instant.ts';
 import * as wishStore from '../../../lib/noah-wish-store.ts';
 import * as wishVoice from '../../../lib/noah-wish-voice.ts';
+import * as eveDictation from '../../../lib/eve-dictation.ts';
+import * as eveWhisper from '../../../lib/eve-whisper.ts';
 import * as characterFaces from '../../../lib/noah-character.ts';
 // ホームの数（docs/noah/spec-250-first-look.md の 5 章）。通信も保存もしない、決まった式だけの lib なので、本物をそのまま渡す。
 import * as homeSignals from '../../../lib/noah-home-signals.ts';
@@ -425,6 +427,8 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-link-paste') return linkPaste;
       if (id === '@/lib/noah-x-likes') return xLikes;
       if (id === '@/lib/noah-wish-voice') return wishVoice;
+      if (id === '@/lib/eve-dictation') return eveDictation;
+      if (id === '@/lib/eve-whisper') return eveWhisper;
       if (id === '@/lib/noah-character') return characterFaces;
       if (id === '@/lib/noah-home-signals') return homeSignals;
       if (id === '@/lib/noah-engineering-eve') return engineeringEve;

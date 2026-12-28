@@ -124,6 +124,20 @@
       "id": "2026-12-29-eve-927c52"
     },
     {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
+      "title": "Eve の相談で日本語の音声入力の精度を上げる",
+      "detail": "端末内の書き取りと、本人が選んで入れる Whisper に対応。GPT・Claude との同条件比較は未実施。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 本人指示。Eve のマイクから入れた日本語を"
+      },
+      "status": "code",
+      "evidence": "lib/eve-dictation.ts",
+      "id": "2026-12-29-eve-cdae38"
+    },
+    {
       "date": "2026-12-28",
       "time": "01:29",
       "area": "eve",

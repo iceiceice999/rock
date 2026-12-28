@@ -9,9 +9,10 @@ import { NOAH_HAND_LEDGER } from '../lib/noah-hands.ts';
 import { NOAH_LOCALES, noahTranslate } from '../lib/noah-i18n.ts';
 const scope = await intent.ownerScopeFor('eve-test');
 const plan = { name: '議事録', summary: '担当者のタスクを整理', input: 'メモ', outcome: 'タスク', acceptance: '担当者がある', steps: [{ agentId: null, role: '整理', output: '一覧' }] };
-function setup({ search, session, mcp, inventory, saved = [], failedSave = false, failedReply = false, confirm = false, replyPlan = plan, starter, locale, buildHome } = {}) {
+function setup({ search, session, mcp, inventory, saved = [], failedSave = false, failedReply = false, confirm = false, replyPlan = plan, starter, locale, buildHome, startEveDictation } = {}) {
   const storage = new Map(saved.map(c => [c.id, c]));
   const ui = screen({ now: Date.now(), search, storage: session, locale, hostname: inventory ? 'localhost' : undefined, modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
+    ...(startEveDictation && { '@/lib/eve-dictation': { startEveDictation } }),
     '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({ list: async owner => [...storage.values()].filter(c => c.owner === owner), get: async (owner, id) => storage.get(id)?.owner === owner ? storage.get(id) : null, save: async chat => { if (failedSave) throw Error('保存できません'); const next = { ...chat, revision: chat.revision + 1 }; storage.set(chat.id, structuredClone(next)); return next; } }) },
   }, fetch({ method, body, headers, url }) {
     if (mcp && /^\/api\/noah\/(connect|profile|ask)/.test(url)) return mcp(url, body);
@@ -188,6 +189,60 @@ void test('build home opens with the wish composer and examples, then returns to
   assert.notEqual(build.body.id, [...storage.values()].at(-1).messages.at(-1).id);
 
   assert.equal(page.find('button', 'この設計で自分用Agentを作る').length, 1);
+});
+
+async function speakingEve(draft) {
+  let voice, stops = 0;
+  const { page, ui } = setup({ buildHome: true, async startEveDictation(_browser, signal, handlers) {
+    voice = { signal, ...handlers };
+    return () => { stops++; };
+  } });
+  await page.flush();
+  const field = () => page.find('textarea').find(node => node.props.id === 'eve-question');
+  const button = label => page.find('button').find(node => node.props['aria-label'] === label);
+  await page.change(field(), draft);
+  await page.press(button('声で言う'));
+  assert.ok(voice);
+  return { page, ui, field, button, voice, stops: () => stops };
+}
+
+void test('Eve の音声入力は下書きを残し、停止後に届いた確定文で途中の文だけを直す', async () => {
+  const { page, ui, field, button, voice, stops } = await speakingEve('会議メモから');
+  const send = () => button('相談を送信').props;
+  voice.heard('担当車', false);
+  await page.flush();
+  assert.match(field().props.value, /^会議メモから\s*担当車$/u);
+  assert.equal(send().disabled, true);
+  voice.heard('担当者ごとに', false);
+  await page.flush();
+  assert.match(field().props.value, /^会議メモから\s*担当者ごとに$/u);
+  await page.press(button('聞くのを止める'));
+  assert.equal(stops(), 1);
+  assert.equal(voice.signal.aborted, false);
+  assert.equal(send().disabled, true);
+  voice.heard('担当者ごとにまとめて。', true);
+  await page.flush();
+  assert.equal(send().disabled, true);
+  voice.ended();
+  await page.flush();
+  assert.match(field().props.value, /^会議メモから\s*担当者ごとにまとめて。$/u);
+  assert.equal(field().props.disabled, false);
+  assert.equal(send().disabled, false);
+  assert.ok(ui.calls.every(call => call.method === 'GET'));
+});
+
+void test('Eve で別の相談を開いたら、前のマイクを止め、遅れて届いた文を混ぜない', async () => {
+  const { page, ui, field, voice } = await speakingEve('最初の相談');
+  await page.click('新しい相談');
+  assert.equal(voice.signal.aborted, true);
+  assert.equal(field().props.value, '');
+  await page.change(field(), '次の相談');
+  voice.heard('前の相談の続き', true);
+  voice.ended('前のマイクのエラー');
+  await page.flush();
+  assert.equal(field().props.value, '次の相談');
+  assert.doesNotMatch(page.text(), /前のマイクのエラー/u);
+  assert.ok(ui.calls.every(call => call.method === 'GET'));
 });
 
 void test('connect inside the composer preserves the draft and selects cloud without posting', async () => {

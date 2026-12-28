@@ -43,6 +43,8 @@ Eveの相談、Agent Engineering、工程と検収、開発資金の画面の説
 [全体の役割と処理の順序](../structure/04-eve-noa-amc-sky.md#1-一周の流れ公開入口は-eve-と-noah)には目標とする流れも含まれます。ブラウザでの相談、文章の試運転・モデル比較、自分用Agentの作成には実装があります。外部サービスの操作や検収まで進められる範囲は、Agentと接続先ごとに異なります。[仕様の年表](../timeline/eve.md)で設計と実装を見分けられます。[2026年11月24日の設計書](../services/eve-si-design.md)は収益型を中心にした当時の写しです。
 
 ## 新しい記録（上が新しい）
+
+- 2026-12-29 相談欄のマイクで、日本語の書き取りに対応する端末では長文向けの認識を優先する。途中で息を継いでも最長30秒まで続けられ、停止時に語尾の確定を待つ。既存の文章はカーソル位置に追記し、選択部分だけを置き換える。「＋」→「音声入力の設定」から Whisper large-v3-turbo を選べる。初回は Hugging Face から約1.1GB のモデルを取得する。音声は端末内のメモリで処理し、送信ボタンを押す前に文字を確認できる。標準に戻す操作も同じ場所にある。
 - 2026-12-29　[avoado.si](https://avoado.si/) を開くと、全員に Eve のチャットが表示される。相談を始める前は、下に届いた成果と Noah の棚が並ぶ。[作業票 418](../../codex/tasks/418-eve-chat-home.md)（[PR #506](https://github.com/iceiceice999/rock/pull/506)・[PR #507](https://github.com/iceiceice999/rock/pull/507)）。
 - 2026-12-29　Eve のチャットを最初の画面にできる。上部の「Noah」で Agent 一覧を開き、一覧の「Eve」で同じ相談に戻れる。会話の中身は移さない。[作業票 418](../../codex/tasks/418-eve-chat-home.md)（[PR #507](https://github.com/iceiceice999/rock/pull/507)）。
 
