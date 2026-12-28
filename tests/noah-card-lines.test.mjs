@@ -52,7 +52,7 @@ void test('道具: 落ちた行を入れない。人の確かめが要る分野�
   assert.deepEqual(cardLineCheck(draft, sources).map((p) => p.id), ['bad']);
   const once = cardLineMerge({}, draft, sources);
   assert.deepEqual(Object.keys(once.lines), [id]); assert.deepEqual(once.held, [held[0]]); assert.equal(once.lines[id].summary, source.summary);
-  assert.deepEqual(Object.keys(cardLineMerge({}, draft, sources, [held[0]]).lines), [id, held[0]].sort());
+  assert.deepEqual(Object.keys(cardLineMerge({}, draft, sources, [held[0]]).lines), id < held[0] ? [id, held[0]] : [held[0], id]);
   assert.deepEqual(Object.keys(cardLineMerge({ zzz: good }, draft, sources).lines), [id, 'zzz']);
   const picked = cardLineSample(lines, 30, 20261225);
   assert.equal(new Set(picked).size, 30); assert.deepEqual(picked, cardLineSample(lines, 30, 20261225)); assert.notDeepEqual(picked, cardLineSample(lines, 30, 7));
