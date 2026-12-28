@@ -125,6 +125,76 @@
     },
     {
       "date": "2026-12-28",
+      "time": "01:32",
+      "area": "earn",
+      "title": "Eve が新しい商売を自分で考える",
+      "detail": "困りごとから、払う人・成果・払う時が違う案を作り、根拠の無い物は仮説と書く。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-28 本人指示（01:32）。Eve が、困りごとから新しい商売"
+      },
+      "status": "code",
+      "evidence": "lib/eve-invent.ts",
+      "id": "2026-12-28-earn-884134"
+    },
+    {
+      "date": "2026-12-28",
+      "time": "01:32",
+      "area": "eve",
+      "title": "Eve の糸が、たまごになってキャラが出る",
+      "detail": "待つ・考える・組む で形が変わり、試験に通った時だけ、たまごから Agent の姿が出る。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-28 本人指示（01:32）。Agent を作る画面を作り直す。"
+      },
+      "status": "code",
+      "evidence": "components/eve-thread.tsx",
+      "id": "2026-12-28-eve-01c0d7"
+    },
+    {
+      "date": "2026-12-28",
+      "time": "01:32",
+      "area": "eve",
+      "title": "Eve の 2 択は「ふつうに相談」と「Agentを作る」",
+      "detail": "質問や調べ物にはその場で答え、作る方を選んだ時だけ Agent を設計する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-28 本人指示（01:32）。Eve の画面の 2 択は「ふつう"
+      },
+      "status": "code",
+      "evidence": "components/eve-ask-choice.tsx",
+      "id": "2026-12-28-eve-7c627a"
+    },
+    {
+      "date": "2026-12-28",
+      "time": "01:32",
+      "area": "ops",
+      "title": "本番で本人が使えた時を「終わり」とする",
+      "detail": "main に入っただけでは終わりにしない。残り全部の順番を 1 枚にまとめた。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-28 本人指示（01:32）。まだ終わっていない物を全部仕上げる"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/417-finish-everything-left.md",
+      "id": "2026-12-28-ops-17d463"
+    },
+    {
+      "date": "2026-12-28",
+      "time": "01:32",
+      "area": "ops",
+      "title": "できている機能を、運営の本人だけに開ける",
+      "detail": "閉じている設定を、本人の名義だけに開ける。お金・書類・給付・こどもの物は開けない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-28 本人指示（01:32）。作ってあるのに閉じている機能を、運"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/416-publish-and-open-for-owner.md",
+      "id": "2026-12-28-ops-9812ba"
+    },
+    {
+      "date": "2026-12-28",
       "time": "01:29",
       "area": "eve",
       "title": "Mac の Eve は、Agentモードが入なら設計、切なら Codex へ相談",
@@ -181,6 +251,21 @@
       "use": "partial",
       "evidence": "lib/eve-part-sns.ts",
       "id": "2026-12-28-earn-66f70a"
+    },
+    {
+      "date": "2026-12-28",
+      "time": null,
+      "area": "earn",
+      "title": "稼ぐボタンの見直し",
+      "detail": "CSV・完了・承認再利用と取消、共通登録の待ち解除、本人限定ZIP、公開ページ読み取りの制限、本人別設定。配備はしない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-28 本人指示（作業票415の続き）"
+      },
+      "status": "code",
+      "use": "gated",
+      "evidence": "codex/tasks/415-earn-engine-daily-run.md",
+      "id": "2026-12-28-earn-6fd3d3"
     },
     {
       "date": "2026-12-28",
