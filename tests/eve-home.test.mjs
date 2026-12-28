@@ -45,3 +45,39 @@ void test('相談が始まったら、棚を隠す', () => {
   assert.match(readFileSync('components/noah-engineering.module.css', 'utf8'), /\.page:not\(:has\(\[data-eve-build-home\]\)\) \.shelf \{ display: none; \}/u);
   assert.match(readFileSync('components/noah-engineering-eve.tsx', 'utf8'), /data-eve-build-home=\{buildLanding/u);
 });
+
+void test('Eve から Noah の一覧へ、一覧から新規相談を作らず Eve へ戻れる', async () => {
+  const { screen } = await import('./fixtures/noah/screen.mjs');
+  const surface = await import('../lib/noah-surface.ts');
+  for (const pathname of ['/noah/engineering', '/noah']) {
+    const ui = screen({ pathname, modules: { '@/lib/noah-surface': surface } });
+    const shell = ui.mount('components/noah-shell.tsx', { mode: 'public', children: '本文' });
+    const header = shell.find('header')[0];
+    const links = shell.find('a').filter(link => shell.nodes(header).includes(link));
+    const target = pathname === '/noah' ? '/noah/engineering' : '/noah';
+    const link = links.find(item => item.props.href === target);
+    assert.ok(link, target);
+    assert.equal(shell.text(link), pathname === '/noah' ? 'Eve' : 'Noah');
+    assert.equal(ui.visits.length, 0);
+  }
+});
+
+void test('Noah に移動したタブでは元の相談だけに戻る。編集や新規相談の指定を引き継がない', async () => {
+  const { screen } = await import('./fixtures/noah/screen.mjs');
+  const surface = await import('../lib/noah-surface.ts');
+  for (const id of ['existing-123', 'bad/route']) {
+    let path = '/noah/engineering';
+    const ui = screen({ search: '?eveChat=' + id + '&eveStart=new', modules: {
+      'next/navigation': { usePathname: () => path }, '@/lib/noah-surface': surface,
+    } });
+    const open = () => ui.mount('components/noah-shell.tsx', { mode: 'public', children: '本文' });
+    const eve = open();
+    await eve.tick(20);
+    await eve.press(eve.find('a').find(link => link.props.href === '/noah'));
+    path = '/noah';
+    const noah = open();
+    await noah.tick(20);
+    const target = noah.find('a').find(link => noah.text(link) === 'Eve');
+    assert.equal(target.props.href, id === 'existing-123' ? '/noah/engineering?eveChat=existing-123' : '/noah/engineering');
+  }
+});

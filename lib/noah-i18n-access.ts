@@ -4,6 +4,7 @@ export const NOAH_ACCESS_MESSAGES: Record<string, readonly [string, string, stri
   'アカウントメニュー': ['Account menu', '账户菜单', '계정 메뉴', 'Menú de cuenta', 'قائمة الحساب'],
   '相棒の画像に戻す': ['Use companion picture', '恢复伙伴图片', '동료 이미지 사용', 'Usar la imagen del compañero', 'استخدم صورة الرفيق'],
   '作品一覧': ['Portfolio', '作品集', '포트폴리오', 'Portafolio', 'معرض الأعمال'],
+  'Eveを開いています…': ['Opening Eve…', '正在打开 Eve…', 'Eve를 여는 중…', 'Abriendo Eve…', 'جارٍ فتح Eve…'],
   'Noahを開いています…': ['Opening Noah…', '正在打开 Noah…', 'Noah를 여는 중…', 'Abriendo Noah…', 'جارٍ فتح Noah…'],
   'プロフィールを編集': ['Edit profile', '编辑个人资料', '프로필 편집', 'Editar perfil', 'تعديل الملف الشخصي'],
   '作成したAgent': ['Created agents', '已创建的 Agent', '만든 Agent', 'Agentes creados', 'الوكلاء الذين أنشأتهم'],

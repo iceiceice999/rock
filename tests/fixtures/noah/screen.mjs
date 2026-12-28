@@ -373,6 +373,7 @@ export function screen(options = {}) {
       if (id === './noah-cloud-contract.ts' || id === '@/lib/noah-cloud-contract') return load('lib/noah-cloud-contract.ts');
       if (id === '@/lib/noah-tiger-game' || id === './noah-tiger-game.ts') return load('lib/noah-tiger-game.ts');
       // 戻る操作と画面の移り方の式（spec-128）。履歴の書き換えは、この台の window.history に対して行う。
+      if (id === '@/lib/eve-home-href') return load('lib/eve-home-href.ts');
       if (id === '@/lib/noah-back-navigation') return load('lib/noah-back-navigation.ts');
       // 保存先を待たずに描く頁の式と、保存先ができるのを待つ約束（docs/noah/spec-251-first-result.md の 2.1・2.2）。通信しないので、本物をそのまま渡す（この台ごとに、新しい状態）。
       if (id === '@/lib/noah-open-pages') return load('lib/noah-open-pages.ts');

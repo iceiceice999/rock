@@ -16,5 +16,5 @@ export default function OsHomeGate({ children, eveHome = false }: { children: Re
     });
     return () => cancelAnimationFrame(frame);
   }, [eveHome]);
-  return showHome ? children : <main aria-busy="true">{t('Noahを開いています…')}</main>;
+  return showHome ? children : <main aria-busy="true">{eveHome ? t('Eveを開いています…') : t('Noahを開いています…')}</main>;
 }

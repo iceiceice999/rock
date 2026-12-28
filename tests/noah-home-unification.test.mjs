@@ -184,11 +184,14 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     const headerSearch = shell.nodes(shell.find('header')[0]).filter(node => node.type === 'button' && node.props['aria-label'] === '検索');
     const hasHeaderSearch = grouped && resolvedPath !== '/noah/profile' && !ownerProfile && !pathname.startsWith('/noah/u/') && !eveDevelopment;
     assert.equal(headerSearch.length, Number(hasHeaderSearch), pathname);
-    assert.equal(primary.length, Number(!eveDevelopment), pathname);
-    if (!eveDevelopment) assert.deepEqual(shell.nodes(primary[0]).filter(node => node.type === 'a').map(node => [shell.text(node), node.props.href]), [
+    assert.equal(primary.length, 1, pathname);
+    const expected = eveDevelopment ? [['Noah', '/noah']] : [
+      ...(mobileHome ? [['Eve', '/noah/engineering']] : []),
       ['学ぶ', '/noah/learn'],
-    ]);
-    assert.equal(shell.find('nav').length, 1 + Number(!eveDevelopment) + Number(mobileHome), pathname);
+    ];
+    assert.deepEqual(shell.nodes(primary[0]).filter(node => node.type === 'a').map(node => [shell.text(node), node.props.href]), expected, pathname);
+    if (eveDevelopment) assert.equal(shell.nodes(primary[0]).filter(node => node.props['aria-current'] === 'page' && shell.text(node) === 'Eve').length, 1);
+    assert.equal(shell.find('nav').length, 2 + Number(mobileHome), pathname);
     if (mobileHome) {
       const quickNav = shell.find('nav').find(node => node.props['aria-label'] === 'ホーム');
       const actions = shell.nodes(quickNav).filter(node => node.type === 'a' || node.type === 'button');
@@ -202,7 +205,7 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     const profileHref = mode === 'public' && base === '/noah' ? '/noah/manage/cloud?view=profile' : `${base}/profile`;
     const brandName = 'Nöah';
     assert.equal(shell.find('a').filter(node=>node.props.href===profileHref).length,1,pathname);
-    assert.equal(shell.find('a').filter(node=>node.props.href===base && node.props['aria-label']===brandName).length,1,pathname);
+    assert.equal(shell.find('a').filter(node=>node.props.href===base && (eveDevelopment ? shell.text(node) === 'Noah' : node.props['aria-label']===brandName)).length,1,pathname);
     assert.equal(typeof onMenuClick, 'function', pathname);
     onMenuClick({ target: new MenuTarget(null) });
     assert.equal(closed, 0, pathname);
