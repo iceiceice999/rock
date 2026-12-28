@@ -58,9 +58,15 @@ void test('Eve から Noah の一覧へ、一覧から新規相談を作らず E
     const link = links.find(item => item.props.href === target);
     assert.ok(link, target);
     assert.equal(shell.text(link), pathname === '/noah' ? 'Ėṿė' : 'Noah');
-    const wordmark = pathname === '/noah' ? link : shell.nodes(header).find(node => node.props['aria-current'] === 'page' && node.type === 'span');
-    assert.equal(shell.text(wordmark), 'Ėṿė');
-    assert.equal(wordmark.props['aria-label'], 'エヴァ');
+    if (pathname === '/noah') {
+      assert.equal(link.props['aria-label'], 'エヴァ');
+    } else {
+      const current = shell.nodes(header).find(node => node.props['aria-current'] === 'page' && node.type === 'span');
+      const logo = shell.nodes(current).find(node => node.props['aria-hidden'] === 'true');
+      const reading = shell.nodes(current).find(node => node.props.className === 'sr-only');
+      assert.equal(shell.text(logo), 'Ėṿė');
+      assert.equal(shell.text(reading), 'エヴァ');
+    }
     assert.equal(ui.visits.length, 0);
   }
 });
