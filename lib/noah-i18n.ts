@@ -29,6 +29,7 @@ import { NOAH_FLOW_MESSAGES } from './noah-i18n-flow.ts';
 import { NOAH_RESULT_MESSAGES } from './noah-i18n-results.ts';
 import { NOAH_ACCESS_MESSAGES } from './noah-i18n-access.ts';
 import { NOAH_SOCIAL_MESSAGES } from './noah-i18n-social.ts';
+import { NOAH_GROWTH_MESSAGES } from './noah-i18n-growth.ts';
 import { NOAH_ACCOUNT_MESSAGES } from './noah-i18n-account.ts';
 import { NOAH_EXTRA_MESSAGES } from './noah-i18n-extra.ts';
 import { NOAH_TEIKIBIN_MESSAGES } from './noah-i18n-teikibin.ts';
@@ -134,6 +135,7 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_COMPANION_REGISTRATION_MESSAGES,
   ...NOAH_PROFILE_CONSENT_MESSAGES,
   ...NOAH_SOCIAL_MESSAGES,
+  ...NOAH_GROWTH_MESSAGES,
   ...NOAH_EXTRA_MESSAGES,
   ...NOAH_ACCOUNT_MESSAGES,
   ...NOAH_RESULT_MESSAGES,

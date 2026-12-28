@@ -412,7 +412,7 @@
 
 | 201 | [201-noah-genome-ledger.md](201-noah-genome-ledger.md) | 生まれの記録の台帳（生まれた日・分野・種（たね）を、直せない表に持つ。記録の控え・点検の口・今いる個体の表。本番の D1 は本人の許可の後） | 未着手 |
 
-| 202 | [202-noah-agent-growth.md](202-noah-agent-growth.md) | 成長を画面に出す（確かめた実績 → レベル・能力値・飾り。評価は今ある王冠で数える。入金の数え方は Eve のファンドと同じ関数） | 未着手 |
+| 202 | [202-noah-agent-growth.md](202-noah-agent-growth.md) | 成長を画面に出す（確かめた実績 → レベル・能力値・飾り。評価は今ある王冠で数える。入金の数え方は Eve のファンドと同じ関数） | 一部（2026-12-29。絵を使わない所。キャラクターの飾り・順位・組み合わせはまだ） |
 
 | 203 | [203-noah-agent-valuation.md](203-noah-agent-valuation.md) | 試算の評価額と、Agent の売買（段 1: 審査者だけの画面と、式の検算。段 2: 一般の画面と売買。**専門家の答えの後**） | 段 1 は一部（3.1〜3.4・3.6 は [PR #257](https://github.com/iceiceice999/rock/pull/257)。3.5 の migration は本人の許可待ち。「名義に入る額から」は帳簿の保存 task 211 の後）。式は第 2 版（2026-12-11。[Agent の市場の設計書](../../docs/noah/agent-market.md) の 3 章） |
 
