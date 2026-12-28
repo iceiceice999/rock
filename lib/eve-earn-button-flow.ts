@@ -2,9 +2,9 @@
 import { NOAH_ACCOUNTS, noahBlueprints, type NoahBlueprintPlan } from './noah-business.ts';
 import { EVE_EARN_SEND_ID, eveEarnAgentId, type EveEarnAgent } from './eve-earn-agent.ts';
 import { EVE_GIG_DESIGN, EVE_GIG_PROMISE, type EveButtonMandate } from './eve-earn-mandate.ts';
-import { eveEarnActive, eveEarnChoices, eveEarnOwned, type EarnHistory } from './eve-earn-selection.ts';
+import { eveEarnActive, eveEarnChoices, eveEarnOwned, eveEarnApprovalRows, eveEarnRevokedRows, type EarnHistory } from './eve-earn-selection.ts';
 import { eveCreateOfficial } from './eve-earn-create.ts';
-import { eveEarnAnswer, eveEarnMaterial } from './eve-earn-engine.ts';
+import { eveEarnAnswer, eveEarnMaterial, eveEarnPublication } from './eve-earn-engine.ts';
 import { eveNeedsPageUrl } from './eve-combination-run.ts';
 import type { EveStep } from './eve-combination.ts';
 import type { NoahStandingStore } from './noah-standing-store.ts';
@@ -13,7 +13,7 @@ import { eveEarnFiles, type EarnDownload } from './eve-earn-files.ts';
 
 export type EarnButtonTurn = {
   runId: string; stepId: string; label: string; why: string; where: string;
-  field: 'affiliateUrl' | 'url' | 'csv' | 'note'; material?: string; files?: EarnDownload[];
+  field: 'affiliateUrl' | 'url' | 'csv' | 'note'; material?: string; publication?: true; files?: EarnDownload[];
 };
 export type EarnButtonView = {
   open: true; state: 'setup' | 'running' | 'stopped'; revision: number | null; reason: string | null;
@@ -21,6 +21,8 @@ export type EarnButtonView = {
     cost: string; stop: string; missing: string[]; mandate: string | null };
   active: { label: string; step: string }[]; turns: EarnButtonTurn[];
   gig?: { sent: number; waiting: number };
+  canStop?: true;
+  approvals?: { runId: string; revision: number; label: string }[];
 };
 type ButtonStore = Pick<NoahStandingStore, 'earnAgent' | 'stopAgent' | 'purposeReady'>;
 export type EarnButtonDeps = {
@@ -33,17 +35,18 @@ export type EarnButtonDeps = {
   facts(owner: string): Promise<{ reuse: string; accounts: readonly string[] }>;
   history(owner: string, agentId: string): Promise<EarnHistory[]>;
   submit(owner: string, agentId: string, revision: number, runId: string, stepId: string, answer: unknown): Promise<boolean>;
+  revokeApproval?(owner: string, agentId: string, revision: number, runId: string, runRevision: number): Promise<boolean>;
   now(): number;
 };
 type Plan = Pick<NoahBlueprintPlan, 'id' | 'label' | 'model'>;
-export function eveButtonPlans(connected: readonly string[], history: EarnHistory[], createOpen = false) {
+export function eveButtonPlans(connected: readonly string[], history: EarnHistory[], allowGig = true, createOpen = false) {
   const rows = history.map((h) => h.row);
   const catalog = new Map(noahBlueprints().map((p) => [p.id, p]));
   const active = rows.filter(eveEarnActive).flatMap((row) => {
     const plan = catalog.get(row.blueprintId);
     return plan ? [plan] : [];
   });
-  return [...active, ...eveEarnChoices(eveEarnOwned(connected, history), rows, createOpen)];
+  return [...active.filter(p => allowGig || p.model !== 'gig'), ...eveEarnChoices(eveEarnOwned(connected, history), rows, allowGig, eveEarnRevokedRows(history), createOpen)];
 }
 
 /** 版に含めるのは約束だけ。登録欄の有無や、選択の結果が変わっても同じ約束。 */
@@ -92,7 +95,8 @@ export function eveButtonProgress(history: EarnHistory[], createOpen = false) {
       const material = eveEarnMaterial(current.prepared);
       turns.push({ runId: row.id, stepId: s.id, label: s.label, why: s.reason || current.reason,
         where: NOAH_ACCOUNTS.find((a) => a.id === s.account)?.label ?? label, field: turnField(s),
-        ...(typeof material === 'string' && material ? { material } : {}) });
+        ...(typeof material === 'string' && material ? { material } : {}),
+        ...(current.outputSha256 && ['site.host', 'publish.blog'].includes(s.capability ?? '') ? { publication: true as const } : {}) });
     }
   }
   turns.sort((a, b) => order(a.stepId) - order(b.stepId));
@@ -119,6 +123,7 @@ const fields = {
   'button-stop': ['revision'],
   'button-resume': ['revision'],
   'button-answer': ['revision', 'runId', 'stepId', 'answer'],
+  'button-revoke': ['revision', 'runId', 'runRevision'],
 };
 export function createEveButtonFlow(deps: EarnButtonDeps) {
   const { store, agent, mandate } = deps;
@@ -126,7 +131,7 @@ export function createEveButtonFlow(deps: EarnButtonDeps) {
   const consents = eveButtonConsents(deps.db);
   const available = async (owner: string) => {
     try {
-      return !!owner && await deps.open(owner) && await mandate.open(owner) && await store.purposeReady() && await consents.ready();
+      return !!owner && await deps.open(owner) && await store.purposeReady() && await consents.ready();
     } catch { return false; }
   };
   async function snapshot(owner: string) {
@@ -134,12 +139,14 @@ export function createEveButtonFlow(deps: EarnButtonDeps) {
     const row = await store.earnAgent(owner, id);
     const facts = await deps.facts(owner);
     const history = row && !row.own && facts.reuse === 'ok' ? await deps.history(owner, row.agentId) : [];
-    const plans = eveButtonPlans(facts.accounts, history, deps.createOpen);
-    const gig = plans.some((p) => p.model === 'gig');
-    const { text, sheet } = await eveButtonPaper(plans, gig ? await mandate.missing(owner) : []);
+    const handsOpen = await mandate.open(owner).catch(() => false);
+    const plans = eveButtonPlans(facts.accounts, history, handsOpen, deps.createOpen);
+    const heldGig = !handsOpen && history.some(h => h.row.blueprintId.startsWith('gig:') && eveEarnActive(h.row));
+    const gig = heldGig || plans.some((p) => p.model === 'gig');
+    const { text, sheet } = await buttonPromise(gig, plans.map(p => p.label), gig && handsOpen ? await mandate.missing(owner) : []);
     const agreed = await consents.has(owner, sheet.version);
-    const status = gig && row && !row.own ? await mandate.status(owner, row.agentId) : null;
-    return { row, plans, facts, history, gig, status, text, sheet, agreed };
+    const status = gig && handsOpen && row && !row.own ? await mandate.status(owner, row.agentId) : null;
+    return { row, plans, facts, history, gig, handsOpen, status, text, sheet, agreed };
   }
   async function view(owner: string): Promise<EarnButtonView | null> {
     if (!await available(owner)) return null;
@@ -159,6 +166,8 @@ export function createEveButtonFlow(deps: EarnButtonDeps) {
     }
     return { open: true, sheet, state, revision: row?.revision ?? null, reason: state === 'stopped' ? reason : null,
       ...progress,
+      ...(state === 'running' ? { approvals: eveEarnApprovalRows(history).map(h => ({ runId: h.row.id, revision: h.row.revision, label: h.combination.title })) } : {}),
+      ...(state === 'stopped' && row?.state === 'on' && row.button && !row.own ? { canStop: true as const } : {}),
       ...(status ? { gig: { sent: status.sent, waiting: status.waiting } } : {}) };
   }
   async function act(owner: string, body: Record<string, unknown>): Promise<string | null> {
@@ -177,8 +186,15 @@ export function createEveButtonFlow(deps: EarnButtonDeps) {
       if ((await agent.buttonStatus(owner, row.agentId))?.gig && !await mandate.revoke(owner, row.agentId, true)) return 'hands';
       return await store.stopAgent(owner, row.agentId, row.revision, now()) ? 'stopped' : 'changed';
     }
-    const { row, facts, history, plans, gig, status, text, sheet, agreed } = await snapshot(owner);
+    const { row, facts, history, plans, gig, handsOpen, status, text, sheet, agreed } = await snapshot(owner);
     if (facts.reuse !== 'ok') return 'consent';
+    if (op === 'button-revoke') {
+      if (!agreed || !row?.button || row.own || row.state !== 'on' || row.revision !== body.revision || (gig && !status?.active)) return 'changed';
+      if (typeof body.runId !== 'string' || !Number.isSafeInteger(body.runRevision) || !deps.revokeApproval) return 'invalid';
+      const latest = eveEarnApprovalRows(history).find(h => h.row.id === body.runId && h.row.revision === body.runRevision);
+      if (!latest) return 'changed';
+      return await deps.revokeApproval(owner, row.agentId, row.revision, latest.row.id, latest.row.revision) ? 'revoked' : 'changed';
+    }
     if (op === 'button-answer') {
       if (row?.own) return 'other';
       if (!agreed || !row?.button || row.state !== 'on' || row.revision !== body.revision || (gig && !status?.active)) return 'changed';
@@ -199,7 +215,7 @@ export function createEveButtonFlow(deps: EarnButtonDeps) {
     } else if (!agreed || !row?.button || row.revision !== body.revision) return 'changed';
     if (!plans.length) return 'none';
     if (gig && sheet.missing.length) return 'register';
-    if (gig && !await mandate.permitted(owner)) return 'hands';
+    if (gig && (!handsOpen || !await mandate.permitted(owner))) return 'hands';
     if (row?.own) return 'other';
     return agent.button(owner, { sendId: body.sendId, revision: row?.revision, timeZone: body.timeZone,
       version: sheet.version, gig, design: gig ? EVE_GIG_DESIGN : undefined, target: plans[0].id, resume: op === 'button-resume',
@@ -207,7 +223,23 @@ export function createEveButtonFlow(deps: EarnButtonDeps) {
       mandate,
     });
   }
-  return { available, view, act };
+  async function publication(owner: string, revision: number, runId: string, stepId: string) {
+    if (!await available(owner)) return null;
+    const { row, facts, history, gig, status, sheet, agreed } = await snapshot(owner);
+    if (!agreed || !row?.button || row.own || row.revision !== revision || row.state !== 'on'
+      || facts.reuse !== 'ok' || (gig && !status?.active)) return null;
+    const bound = await agent.buttonStatus(owner, row.agentId);
+    if (!bound || bound.version !== sheet.version || (gig && bound.until !== status?.until)) return null;
+    const item = history.find(h => h.row.ownerId === owner && h.row.agentId === row.agentId && h.row.id === runId);
+    if (!item) return null;
+    const result = await eveEarnPublication(item, stepId);
+    if (!result || !await available(owner)) return null;
+    const after = await snapshot(owner);
+    return after.row?.state === 'on' && after.row.revision === revision && after.facts.reuse === 'ok'
+      && after.agreed && after.sheet.version === sheet.version && (!gig || after.status?.active)
+      && after.history.some(h => h.row.id === runId && h.row.revision === item.row.revision && !h.approvalRevoked) ? result : null;
+  }
+  return { available, view, act, publication };
 }
 
 export type EveButtonFlow = ReturnType<typeof createEveButtonFlow>;

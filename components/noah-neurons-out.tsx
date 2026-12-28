@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { Hand } from 'lucide-react';
 import { NOAH_CLOUD_OWNER_OUT_TEXT, noahNeuronsOut } from '@/lib/noah-cloud-contract';
 import { noahNextUtcDay } from '@/lib/noah-allowance';
-import { noahAllowanceReset } from './noah-allowance-view';
+import { noahAllowanceReset, noahAllowanceSummary } from './noah-allowance-view';
 import { useNoahLocale } from './noah-locale';
 import { useNoahSurface } from './noah-surface-context';
 import styles from './noah-neurons-out.module.css';
@@ -36,6 +36,8 @@ export function useNoahNeuronGate() {
   const short = () => !!cloudDay && !cloudDay.canStart && (cloudDay.resetsAt === null || Date.now() < cloudDay.resetsAt);
   return {
     refusal, short,
+    /** 今日のクラウドの残り（読めていない時は null）と、それを読んだ時刻。 */
+    day: cloudDay, checkedAt: surface?.allowances?.status === 'ready' ? surface.allowances.checkedAt : null,
     clear: () => setRefusal(null),
     /** 送る前に呼ぶ。足りないと分かっていれば、跳ね返して true（呼ぶ側は送らない）。残りを読めていない時は false（受付がもう一度確かめる）。 */
     stop(place: string): boolean {
@@ -59,6 +61,16 @@ export function NoahNeuronSlap({ refusal, place, className, children }: { refusa
     {children}
     {hit && <span key={hit.turn} className={styles.hand} data-noah-neuron-hand="" aria-hidden="true"><Hand size={34} strokeWidth={1.75} /></span>}
   </span>;
+}
+
+/** 送る前に見える、今日のクラウドの残りと戻る時刻の 1 行（作業票 417 の 3.3）。読めていない時・断った文が出ている時は出さない。 */
+export function NoahNeuronsLeft({ gate }: { gate: Pick<ReturnType<typeof useNoahNeuronGate>, 'day' | 'checkedAt' | 'refusal'> }) {
+  const { t, locale } = useNoahLocale();
+  const { day, checkedAt, refusal } = gate;
+  if (!day || checkedAt === null || refusal || (day.resetsAt !== null && day.resetsAt <= checkedAt)) return null;
+  const when = { now: checkedAt };
+  return <p className={styles.left} data-noah-neurons-left="">{noahAllowanceSummary(day, t, locale, when)}
+    {day.canStart && day.resetsAt !== null && <>{' · '}{noahAllowanceReset(day, t, locale, when)}</>}</p>;
 }
 
 export function NoahNeuronsOutText({ refusal, place }: { refusal: NoahNeuronRefusal | null; place: string }) {

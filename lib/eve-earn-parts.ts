@@ -327,7 +327,7 @@ export function eveEarnPartRunners(deps: EveEarnPartRunnerDeps): Readonly<Record
     },
     'eve-part:script-writer': async (input) => (await eveWriteScript(input, needLlm())).text,
     'eve-part:terms-reader': async (input) => {
-      if (!hasTermsText(input) && typeof input.url === 'string' && !deps.fetch) {
+      if (!hasTermsText(input) && (typeof input.url !== 'string' || !input.url || !deps.fetch)) {
         throw new EveEarnPartPreparingError('eve-part:terms-reader', '規約 URL の読み取り口が未接続です。');
       }
       return eveReadTerms(input, { llm: needLlm(), fetch: deps.fetch ?? noExternalFetch, now: deps.now });
@@ -368,7 +368,7 @@ export const EVE_EARN_VERIFIED_PARTS: readonly EveEarnVerificationRecord[] = [
   { ref: 'eve-part:lp-builder', version: '457fe7efa9361b02de8f987efa88b08308ef4c6b319ecd9831ef5353411cc35f' },
   { ref: 'eve-part:static-bundle', version: 'c6b4ddf2119a5f54f02682720b44a8a5862b6aa468819c3896a44020cabe5a4d' },
   { ref: 'eve-part:blog-package', version: 'c4d2354e831afcd2853acac5b9af9d0b4264dc3c02875de0c1a6947e3024dbad' },
-  { ref: 'eve-part:sns-package', version: '8c85b75be6effd43312646e3ea41c91b0fc0e3840ee066edf68f53b2e2987ff7' },
+  { ref: 'eve-part:sns-package', version: 'b9fe2cf0d2797f4f222a91bf827db67b910e9b4559872f482b26c3087067c53e' },
   { ref: 'eve-part:digital-product', version: 'b71a241d60e00a587e9b550c5ab0d6db2e655f0995dd6ff48429f0944021627c' },
   { ref: 'eve-part:small-tool-spec', version: 'ff4cdc556b0ce1db2231429fa46cb42a2d4b99cac3076369cef97566961f1b80' },
   { ref: 'eve-part:small-tool-builder', version: 'ff4cdc556b0ce1db2231429fa46cb42a2d4b99cac3076369cef97566961f1b80' },

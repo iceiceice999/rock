@@ -1,5 +1,5 @@
 import { createNoahCharacterApi } from '@/lib/noah-character-api';
-import { noahCharacterDependencies } from '@/lib/noah-character-server';
+import { noahCharacterDependenciesFor } from '@/lib/noah-character-server';
 
-export const GET = (request: Request) => createNoahCharacterApi(noahCharacterDependencies())(request);
-export const POST = (request: Request) => createNoahCharacterApi(noahCharacterDependencies())(request);
+export const GET = async (request: Request) => createNoahCharacterApi(await noahCharacterDependenciesFor(request))(request);
+export const POST = async (request: Request) => createNoahCharacterApi(await noahCharacterDependenciesFor(request))(request);

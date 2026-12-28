@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { screen } from './fixtures/noah/screen.mjs';
+import { eveEarnAnswer } from '../lib/eve-earn-engine.ts';
+import { eveCombinationFile } from '../lib/eve-combination-catalog.ts';
 import { noahTranslate } from '../lib/noah-i18n.ts';
 
 const NOW = Date.UTC(2026, 11, 27, 3);
@@ -56,6 +58,7 @@ async function agreeAndStart(worldState) {
   assert.equal(worldState.ui.calls.filter((call) => call.url === '/api/eve/earn?action=sheet').length, 1, '実版はマウント時に1回だけ読む');
   assert.equal(worldState.page.find('input').filter((node) => node.props.type !== 'checkbox').length, 0, '始めるまでは文字入力0');
   await worldState.page.click('稼ぐ');
+  assert.doesNotMatch(worldState.page.text(), /sheet-test-v1|紙の版/u);
   assert.equal(worldState.page.find('input').filter((node) => node.props.type === 'checkbox').length, 1);
   assert.equal(worldState.page.find('button', '始める')[0].props.disabled, true, '同意前は始められない');
   const checkbox = worldState.page.find('input').find((node) => node.props.type === 'checkbox');
@@ -103,19 +106,19 @@ await test('only a connecting start is retried with the same id; stop, resume, a
 
   const answer = world({ state: 'running', turns: [turn] });
   await answer.page.flush();
-  assert.equal(answer.page.find('input').length, 1);
-  await answer.page.type('合成の返事');
-  await answer.page.click('返す');
+  assert.equal(answer.page.find('input').length, 0);
+  assert.equal(answer.page.find('textarea').length, 0);
+  await answer.page.click('済んだ');
   const submitted = answer.posts[0].body;
   assert.equal(submitted.op, 'button-answer');
-  assert.deepEqual(submitted.answer, { note: '合成の返事' });
+  assert.deepEqual(submitted.answer, { note: '済んだ' });
   assert.equal('timeZone' in submitted, false);
   assert.equal(answer.page.find('input').length, 0, '送信後は本人の番が消える');
 });
 
 await test('the closed/preview path remains separate and button CSS is bounded at 390px and 1280px', async () => {
   const css = readFileSync(new URL('../components/eve-earn-plan.module.css', import.meta.url), 'utf8');
-  for (const selector of ['buttonPrimary', 'buttonConsent', 'buttonConsent input', 'buttonLink', 'buttonTurns input']) {
+  for (const selector of ['buttonPrimary', 'buttonConsent', 'buttonConsent input', 'buttonLink', 'buttonTurns input', 'buttonTurns textarea']) {
     const rule = new RegExp(`\\.${selector} \\{[^}]*min-height: (\\d+)px`, 'mu').exec(css);
     assert.ok(Number(rule?.[1]) >= 44, selector);
   }
@@ -148,4 +151,25 @@ await test('the fixed paper cost is translated with only the UI-provided zero va
   await state.page.flush();
   await state.page.click('Earn');
   assert.match(state.page.text(), /From 0 yen\. No money is spent until earnings are confirmed\./u);
+});
+
+await test('CSV の実部品は改行を保持して既存の回答検査に通る。URL の欄も返す物を表示する', async () => {
+  const combination = eveCombinationFile('affiliate:ai-agent-cloud:blog:a8');
+  const cases = [
+    ['csv', 'export:asp-a8', '成果の CSV', '日付,クリック,発生,承認,承認報酬\n2026-12-26,40,2,1,1200'],
+    ['affiliateUrl', 'apply', '広告リンク', 'https://px.a8.net/test'],
+    ['url', 'publish:blog', '公開したページの URL', 'https://example.org/post'],
+  ];
+  for (const [field, stepId, label, value] of cases) {
+    const state = world({ state: 'running', turns: [{ ...turn, field, stepId }] });
+    await state.page.flush();
+    assert.ok(state.page.text().includes(label));
+    const tag = field === 'csv' ? 'textarea' : 'input';
+    assert.equal(state.page.find(tag).length, 1);
+    assert.equal(state.page.find(field === 'csv' ? 'input' : 'textarea').length, 0);
+    await state.page.change(state.page.find(tag)[0], value);
+    await state.page.click('返す');
+    assert.deepEqual(state.posts[0].body.answer, { [field]: value });
+    assert.deepEqual(eveEarnAnswer(combination.steps.find(s => s.id === stepId), state.posts[0].body.answer), { [field]: value });
+  }
 });

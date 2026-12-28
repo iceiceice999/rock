@@ -462,3 +462,15 @@ await test('gig委任のawait中に停止しても、保留中の開始はwake�
   assert.equal((await w.f.store.earnAgent(OWNER, w.fixed)).state, 'paused');
   assert.equal((await w.flow.view(OWNER)).state, 'stopped');
 });
+
+await test('応募の設定が閉じても非 gig の紙と開始は使える', async (t) => {
+  const mandate = mandateSpy({ open: false });
+  const w = await world(t, { mandate });
+  assert.equal(await w.flow.available(OWNER), true);
+  const setup = await w.flow.view(OWNER);
+  assert.equal(setup.sheet.mandate, null);
+  assert.ok(setup.sheet.plans.length > 0);
+  assert.equal(await w.flow.act(OWNER, startBody(setup.sheet.version, 'button:no-gig-closed')), 'started');
+  assert.equal((await w.flow.view(OWNER)).state, 'running');
+  assert.equal(mandate.calls.filter(call => ['permitted', 'agree', 'status', 'revoke'].includes(call.op)).length, 0);
+});

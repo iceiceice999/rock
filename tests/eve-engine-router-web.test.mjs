@@ -369,7 +369,7 @@ void test('設計の画面: 「標準候補」は、自動のビルドで先に�
   for (const outcome of ['1週間の計画', '比較の結果', '担当者の一覧']) {
     const s = eve({ design: { ...plan, outcome, steps: [{ agentId: null, role: '整える', output: outcome }] } });
     await s.page.flush();
-    await s.page.press(s.page.find('button').find(button => button.props['aria-label'] === '聞いてから作る'));
+    await s.page.press(s.page.find('button').find(button => button.props['aria-label'] === 'Agentを作る'));
     await ask(s);
     assert.match(s.page.text(), /標準候補 GPT-OSS 20B/, outcome);
   }
@@ -663,7 +663,7 @@ void test('設計の画面: 相談の後、手順ごとの種類・モデル・�
   const posts = s.ui.calls.filter(call => call.method === 'POST' && call.url === '/api/noah/eve-chat');
   assert.equal(posts.length, 2);
   for (const post of posts) {
-    assert.deepEqual(Object.keys(post.body).sort(), ['confirm', 'id', 'messages']);
+    assert.deepEqual(Object.keys(post.body).sort(), ['confirm', 'consult', 'id', 'messages']);
     for (const message of post.body.messages) assert.deepEqual(Object.keys(message).sort(), ['content', 'role']);
     assert.ok(!JSON.stringify(post.body).includes('inChars'));
   }

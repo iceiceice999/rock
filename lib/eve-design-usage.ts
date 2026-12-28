@@ -6,7 +6,7 @@
  * 比べる相手は「全部の工程を、一番大きいモデルでやった時の見込み」。実際に動かした数ではないので、画面の文に必ず「見込み」と書く。
  * 量は、字の数にモデルごとの単価（lib/noah-cloud-contract.ts）を掛けた目安。請求にも、割当の計算にも使わない。
  */
-import { eveAgentModeMessages, eveChatModelMessages, validEveMessages, type EveChatCandidate, type EveChatMessage } from './eve-chat.ts';
+import { eveModeMessages, eveChatModelMessages, validEveMessages, type EveChatCandidate, type EveChatMessage } from './eve-chat.ts';
 import { EVE_WEB_ROLES, type EveWebRole } from './eve-crew.ts';
 import { orderEveBuildCandidates } from './eve-build-model-select.ts';
 import { eveBuildMessages, evePersonalPlan } from './eve-personal-build.ts';
@@ -148,11 +148,11 @@ export function eveDesignProbed(messages: unknown, designId: string): boolean {
 const chars = (messages: readonly { content: string }[]) => messages.reduce((sum, message) => sum + message.content.length, 0);
 /** 設計（Eve との相談）の 1 回分。入れた字は、クラウドがモデルへ渡すのと同じ組み立て（lib/eve-chat.ts）で数える。 */
 export function eveDesignTurnUsage(input: {
-  id: string; model?: string; assist?: boolean; messages: EveChatMessage[]; candidates: EveChatCandidate[]; reply: string; plan: unknown;
+  id: string; model?: string; assist?: boolean; consult?: boolean; messages: EveChatMessage[]; candidates: EveChatCandidate[]; reply: string; plan: unknown;
 }): EveUsageRow | null {
   try {
     if (!validEveMessages(input.messages) || typeof input.reply !== 'string') return null;
-    const sent = input.assist ? eveAgentModeMessages(input.messages) : input.messages;
+    const sent = eveModeMessages(input.messages, input);
     const candidates = Array.isArray(input.candidates) ? input.candidates : [];
     return eveUsageRow('design:' + input.id, 'design', input.model ?? NOAH_CLOUD_MODEL, chars(eveChatModelMessages(sent, candidates)),
       JSON.stringify({ reply: input.reply, plan: input.plan ?? null }).length);

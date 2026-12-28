@@ -72,6 +72,7 @@
 | 1 | `publish.sns`（183） | 今ある予約投稿 `lib/noah-sns-posts.ts` と SNS の口。口の決まりを読めていない SNS は、出す一式を作って「あなたの番」にする |
 | 2 | `product.digital`（273） | 今ある文と画像の部品で、PDF・表・テンプレートを作る |
 | 3 | `tool.spec`・`tool.build`・`tool.test` | `lib/eve-part-extension.ts` と、今ある小さな道具の案の一覧（`docs/services/eve-small-tools.md`） |
+| 3 見直し | [PR #487](https://github.com/iceiceice999/rock/pull/487) | 検査・見直し中（merge 未完） | 58 / 569 → 58 / 569 | 稼ぐボタンの見直し: CSV の改行と入力名、完了ボタン、応募を使わない候補の運転、紙の版の非表示、案件別の提携承認の再利用・取消、共通登録の待ち解除、本人だけの公開 ZIP、制限付き公開頁読み取り、本人別の設定の試験を追加。 実際の承認取消は本人から返す。公開頁は固定の規約と Wikipedia の検索のみ。配備・設定変更・外部 API 呼出し・実収益なし |
 | 4 | `gig.apply`・`gig.deliver` | 今ある手（`earn.sources.read`・`earn.proposal.send`・納品の手）。2 つ目を作らない |
 | 5 | `content.voice`・`content.video` | 無料で動く形だけ（画像・声・字幕を重ねた縦の動画）。無料で合格の見本に届かない時は、どこが足りないかを書いて止める。有料の生成は呼ばない |
 | 6 | `support.reply` | 今ある SNS の返事と受注の返信 |

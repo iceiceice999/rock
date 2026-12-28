@@ -27,6 +27,8 @@ export type EveOneTapView = {
   /** running=進行中・ask=Eve の質問の答えを待つ・confirm=送る前の本人の確かめを待つ（毎回の確認を選んだ人）・full=枠が空くのを待つ・stopped=止まった・
    * other=同じ会話を、ほかの画面（タブ）が作っている・ended=ほかの画面で、この番が終わった。 */
   state: 'running' | 'ask' | 'confirm' | 'full' | 'stopped' | 'other' | 'ended';
+  /** 試験に通ってできた、自分用 Agent の ID（done が 4 の時だけ）。 */
+  made?: string;
   /** 自動の作り直しをした回数。 */
   remakes: number;
   /** 止まった理由（t へ渡す文）。 */

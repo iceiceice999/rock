@@ -212,7 +212,7 @@ void test('禁止なら対象を候補から外し、開始済みでも部品を
   assert.equal(eveCreateOfficial(), 'unconfirmed');
   assert.equal(await engine.start(who, c, 'selected'), true);
   const accounts = new Set(['instagram', 'asp-a8']);
-  assert.equal(eveEarnChoices(accounts, [], true)[0].id, id);
+  assert.equal(eveEarnChoices(accounts, [], true, undefined, true)[0].id, id);
   const rules = NOAH_CREATE_OFFICIAL_RULES.instagram;
   for (const topic of ['auto-post', 'account-create', 'account-count', 'ai-label']) {
     const rule = rules.find((item) => item.topic === topic);
@@ -220,7 +220,7 @@ void test('禁止なら対象を候補から外し、開始済みでも部品を
     try {
       rule.verdict = 'forbidden';
       assert.equal(eveCreateOfficial(), 'never');
-      const choices = eveEarnChoices(accounts, [], true);
+      const choices = eveEarnChoices(accounts, [], true, undefined, true);
       assert.equal(choices.length, 3);
       assert.equal(choices.some((item) => item.id === id), false);
       assert.throws(() => eveCreatePlanForRun(id, research, now), /official-never/u);
@@ -252,7 +252,7 @@ void test('仕事を作る設定が閉じた時は選ばず、計画や部品も
   assert.equal(plans.length, 3);
   assert.equal(plans.some((p) => p.id === id), false);
   assert.deepEqual(plans.map((p) => p.id), eveEarnChoices(new Set(accounts)).map((p) => p.id));
-  assert.equal(eveButtonPlans(accounts, [], true)[0].id, id);
+  assert.equal(eveButtonPlans(accounts, [], true, true)[0].id, id);
   let calls = 0;
   const parts = { versionOf, call: async () => { calls++; throw Error('closed'); } };
   const deps = { store, parts, now: f.time, cipher: f.cipher, uuid: f.uuid,

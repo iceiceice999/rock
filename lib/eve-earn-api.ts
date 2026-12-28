@@ -87,10 +87,23 @@ export function createEveEarnApi(deps: EveEarnDependencies) {
     try {
       const params = new URL(request.url).searchParams;
       const sheetRequested = params.get('action') === 'sheet';
+      const publicationRequested = params.get('action') === 'publication';
       if (sheetRequested ? !deps.buttonSetting?.trim() : !deps.setting?.trim()) return json({ open: false });
       let owner: string | null = null;
       try { owner = await deps.authenticate(request); }
       catch (error) { if (!(error instanceof Error && error.message === 'UNAUTHORIZED')) throw error; }
+      if (publicationRequested) {
+        const revision = Number(params.get('revision')), runId = params.get('runId'), stepId = params.get('stepId');
+        if (!owner || !deps.button || !Number.isSafeInteger(revision) || revision < 1 || !runId || !stepId
+          || !await eveEarnOpen(deps.setting, owner, deps.operator)
+          || !await earnButtonOpen(deps.buttonSetting, owner, deps.operator)
+          || !await deps.button.available(owner) || !await agentOf(deps, owner)) return json({ open: false }, 404);
+        const zip = await deps.button.publication(owner, revision, runId, stepId);
+        if (!zip) return json({ open: false }, 404);
+        return new Response(new Uint8Array(zip), { headers: { 'Content-Type': 'application/zip',
+          'Content-Disposition': 'attachment; filename="eve-publication.zip"', 'Cache-Control': 'private, no-store',
+          Vary: 'Cookie, Authorization', 'X-Content-Type-Options': 'nosniff' } });
+      }
       if (sheetRequested) {
         const state = earnState(await earnButtonOpen(deps.buttonSetting, owner, deps.operator));
         if (state.kind !== 'setup' || !owner) return json({ open: false });

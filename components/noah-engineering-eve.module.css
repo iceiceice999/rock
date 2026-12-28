@@ -100,7 +100,9 @@
 .buildComposer button[data-eve-voice] { background: var(--noah-theme-raised, #f2f2f6); }
 .buildComposer button[data-eve-voice][aria-pressed="true"] { background: var(--noah-theme-text, #202024); color: var(--noah-theme-panel, #fff); }
 .buildComposer button[type="submit"] { background: var(--os-accent, #a14206); color: var(--os-accent-ink, #fff); }
-.buildExamples button { border-radius: 999px; overflow-wrap: anywhere; }
+ul.buildExamples { flex-direction: column; align-items: center; gap: 0; }
+ul.buildExamples li button { border: 0; background: transparent; color: var(--noah-theme-muted, #6b625a); overflow-wrap: anywhere; }
+ul.buildExamples li button:hover { color: var(--noah-theme-text, #29251f); }
 .buildUtilities { text-align: center; }
 .buildUtilities .toolbar { justify-content: center; }
 .buildModel { display: grid; gap: 8px; justify-items: start; margin: 16px 0; }
@@ -285,3 +287,7 @@
 .oneTap ul { margin: 8px 0; padding-inline-start: 16px; }
 .oneTap p { margin: 0; }
 .oneTap [role='alert'] { display: grid; gap: 8px; justify-items: start; min-width: 0; }
+
+/* Eve と、朱色の糸。糸の形は、本当に進んだ所だけを見せる（lib/eve-thread.ts）。 */
+.eveStage { display: flex; justify-content: center; align-items: center; gap: 8px; }
+.thinking { display: flex; align-items: center; gap: 12px; }

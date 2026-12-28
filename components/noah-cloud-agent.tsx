@@ -11,8 +11,9 @@ import NoahWorkspacePanel from './noah-workspace-panel';
 import { NoahWorkPanels } from './noah-work-panels';
 import type { EveProposal } from '@/lib/eve-consultation-proposal';
 import NoahReadyDetail from './noah-ready-detail';
+import NoahResultText from './noah-result-text';
 import { useNoahLocale } from './noah-locale';
-import { NoahNeuronSlap, NoahNeuronsOutText, useNoahNeuronGate } from './noah-neurons-out';
+import { NoahNeuronSlap, NoahNeuronsLeft, NoahNeuronsOutText, useNoahNeuronGate } from './noah-neurons-out';
 import { NOAH_CLOUD_STAGE_COUNT, NOAH_CLOUD_UNWATCHED_MS, noahCloudAnswer, noahCloudOffline, noahCloudStage, type NoahCloudQueued } from './noah-cloud-offline';
 import styles from './noah-cloud-agent.module.css';
 
@@ -242,6 +243,7 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
   }
   const panelAgent = { id: personal ? personal.id : consultation ? 'eve' : projectId, name: personal ? personal.name : consultation ? 'Eve' : definition.name };
   const showStarted = starting && state && starting.ownerScope === state.ownerScope && starting.endpoint === endpoint && !state.jobs.some(job => job.id === starting.jobId);
+  const newestResult = state?.jobs.find(job => job.result)?.id;
   return <section className={styles.panel} aria-label={t('クラウドで使う')}>
     {providerFamilyId && <div className={styles.places} aria-label={t('実行先')}><button aria-pressed={place === 'cloud'} onClick={() => setPlace('cloud')}>{t('Noahのクラウド')}</button><button aria-pressed={place === 'provider'} onClick={() => setPlace('provider')}>{t('提供元に直接接続')}</button></div>}
     {place === 'provider' && providerFamilyId ? <NoahReadyDetail id={providerFamilyId} internalOnly /> : <>
@@ -298,6 +300,7 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
             <NoahNeuronSlap refusal={neurons.refusal} place="start" className={styles.send}>
               <button className={styles.primary} disabled={pending || materialsPending || !prompt.trim() || state.jobs.some(active) || queued.some(item => item.state !== 'rejected') || (state.firstEarning?.availableMs === 0 && !state.firstEarning.waits)}>{t(pending ? '受付中…' : consultation ? 'Eveに送る' : '依頼する')}</button>
             </NoahNeuronSlap>
+            {!directThinking && <NoahNeuronsLeft gate={neurons} />}
             <NoahNeuronsOutText refusal={neurons.refusal} place="start" />
             {showStarted && <NoahWorkPanels run={noahPanelRunStarted(panelAgent.name ? { id: panelAgent.id, name: panelAgent.name } : null)} />}
             {offline && <p className={styles.note}>{t('オフラインです。依頼は送信待ちとしてこの端末に残り、つながっている時にNoahを開くと送ります。')}</p>}
@@ -324,8 +327,12 @@ export default function NoahCloudAgent({ projectId, profile, providerFamilyId, e
           <div className={styles.jobHeading}><strong>{t(label[job.state] || job.state)}</strong>{active(job) && <button disabled={pending} onClick={() => void act('stop', job.id)}>{t('停止')}</button>}</div>
           {noahCloudStage(job.state) > 0 && <p className={styles.stage}>{t('全{total}段のうち{stage}段目', { total: NOAH_CLOUD_STAGE_COUNT, stage: noahCloudStage(job.state) })}</p>}
           {advances[job.id] && <output className={styles.advanced}>{t(advances[job.id].reason === 'offline' ? 'オフラインの間に{count}段進みました（全{total}段のうち{stage}段目まで）' : '前に確かめた時から{count}段進みました（全{total}段のうち{stage}段目まで）', { count: advances[job.id].count, total: NOAH_CLOUD_STAGE_COUNT, stage: advances[job.id].stage })}</output>}
-          <p className={styles.prompt}>{job.prompt}</p>
-          {job.result && <>{consultation && <strong>{t(job.runtimePurpose === 'eve-combination-advice' ? 'Eveの返答（設計相談用モデル）' : 'Eveの返答（Hermesで実行）')}</strong>}{consultation && job.proposal ? <CombinationReply proposal={job.proposal} /> : personal ? <details className={styles.result}><summary>{t('成果を開く')}</summary><pre>{job.result.text}</pre></details> : <pre>{job.result.text}</pre>}<p className={styles.note}>{t('Agentから受け取った内容です。利用前に確認してください。')}</p></>}
+          {!(personal && job.result) && <p className={styles.prompt}>{job.prompt}</p>}
+          {job.result && <>{consultation && <strong>{t(job.runtimePurpose === 'eve-combination-advice' ? 'Eveの返答（設計相談用モデル）' : 'Eveの返答（Hermesで実行）')}</strong>}{consultation && job.proposal ? <CombinationReply proposal={job.proposal} /> : personal ? <>
+            {/* 一番新しい成果は、開いた状態で一番上に出す。入力の写しは、成果と見間違えないように折りたたむ。 */}
+            <details className={styles.result} open={job.id === newestResult}><summary>{t('成果を開く')}</summary><NoahResultText text={job.result.text} /></details>
+            <details className={styles.result}><summary>{t('頼んだ内容')}</summary><p className={styles.prompt}>{job.prompt}</p></details>
+          </> : <pre>{job.result.text}</pre>}<p className={styles.note}>{t('Agentから受け取った内容です。利用前に確認してください。')}</p></>}
           {personal && job.state === 'returned' && state.connection?.state === 'connected' && <button
             type="button" disabled={pending} onClick={() => promptRef.current?.focus()}>{t('同じAgentに別の仕事を頼む')}</button>}
           {job.state === 'returned' && !personal && !consultation && <NoahWorkspacePanel ownerScope={state.ownerScope} source={{id:job.id,revision:job.revision,files:job.files}} />}

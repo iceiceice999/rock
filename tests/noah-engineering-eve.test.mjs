@@ -40,7 +40,7 @@ void test('every author stage embeds the editable Eve consultation, keeping the 
 
 // 本人が、見本の中でトラか Eve かを選ぶまで、作る画面はトラと今の見出しのまま（R-eve-character-02、R-eve-create-screen-06）。
 // 本人が選んだ後は、この期待を、選んだ方の絵が 1 つだけ出る形に書き直す（codex/tasks/371-eve-create-screen.md）。
-void test('本人が選ぶ前は、作る画面にトラと今の見出しがあり、Eve の絵へ替わっていない', () => {
+void test('作る画面には Eve の絵が 1 つだけあり、見出しは変わらず、待っている間の糸は輪', () => {
   for (const locale of NOAH_LOCALES) {
     const ui = screen({ locale, modules: {
       '@/lib/eve-chat': chat, '@/lib/eve-chat-local': local, '@/lib/noah-engineering-eve': guidance, '@/lib/eve-engineering-navigation': navigation,
@@ -48,10 +48,11 @@ void test('本人が選ぶ前は、作る画面にトラと今の見出しがあ
       './noah-character': { NoahTiger: () => ({ type: 'i', props: { 'data-tiger': '' } }) },
     } });
     const page = ui.mount('components/noah-engineering-eve.tsx', { emptyDraft: true, buildHome: true });
-    assert.equal(page.nodes().filter(node => node.props?.['data-tiger'] !== undefined).length, 1);
+    assert.equal(page.nodes().filter(node => node.props?.['data-tiger'] !== undefined).length, 0);
+    assert.equal(page.nodes().filter(node => node.props?.['data-eve-figure'] !== undefined).length, 1);
+    assert.deepEqual(page.nodes().filter(node => node.props?.['data-eve-thread']).map(node => node.props['data-eve-thread']), ['ring']);
     assert.deepEqual(page.find('h1').map(node => node.props.children), ['what do u want？']);
   }
-  assert.doesNotMatch(readFileSync(new URL('../components/noah-engineering-eve.tsx', import.meta.url), 'utf8'), /noah-eve-figure/u);
 });
 
 // W-eve-use-more-5。制作室は端末で開く 1 枚の HTML で、Web には無い。行き先は、開き方を書いた作業票。
