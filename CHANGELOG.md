@@ -3,6 +3,7 @@
 - avoado.si を Eve のチャットから始める設定 `EVE_HOME` と、その下の「届いた物」「Agentの棚」を足した（[作業票 418](codex/tasks/418-eve-chat-home.md)）。既定は閉じている。Eve の読みを「エヴァ」と決めた。公開はまだ。
 
 ## 2026-12-28
+- 本番の画面を毎日 1 回、サインインなしで検査する予定（`.github/workflows/noah-prod-daily.yml`・`scripts/noah-prod-daily.mjs`）を足した。2 回続けて出た物だけを、前の日と違う時だけ、同じ 1 つの Issue に書く。作業票 417 の F1。main に入ってから動く。
 - `node scripts/spec-timeline.mjs gaps [分野]` を足した。決めたのに、作業票もコードも無い年表の点を、件数つきで並べる（今は 160 個）。検査は止めない。作業票 417 の F2。
 - 「初回の売上」の画面に「入金の照合」を足した。売り場と銀行から書き出した CSV を、端末の中だけで照らす。同じ入金を 2 回数えず、読めない行を 0 円にしない（[作業票 417](codex/tasks/417-finish-everything-left.md) の B7）。公開はまだ。
 - Noah の本人用 Agent で、一番新しい成果を開いた状態で最初に出す。表は表として描き、頼んだ内容は折りたたむ。依頼と Eve の相談の送る所に、今日のクラウドの残りと戻る時刻を 1 行で出す（[作業票 417](codex/tasks/417-finish-everything-left.md) の A5・A6）。公開はまだ。
