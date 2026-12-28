@@ -6,6 +6,7 @@
  */
 import Link from 'next/link';
 import { Bookmark, Bot, Activity } from 'lucide-react';
+import { NOAH_DISCOVER_HREF } from '@/lib/noah-page-routes';
 import { noahOwnerManagementHref, legacyWorkManagementHref } from '@/lib/noah-management-routes';
 import { useEffect, useState } from 'react';
 import { NOAH_TEMPER_VIEW, type NoahCharacter, type NoahMotion } from '@/lib/noah-character';
@@ -56,7 +57,7 @@ export default function EveHomeShelf({ agents = [] }: { agents?: readonly EveShe
       </li>)}</ul> : <p className={styles.empty}>{t('頼んだ成果は、ここに届きます。')}</p>}
     </section>
     <section aria-labelledby="eve-shelf">
-      <header className={styles.head}><h2 id="eve-shelf">{t('Agentの棚')}</h2><Link href="/noah" prefetch={false}>{t('NoahでAgentを探す')}</Link></header>
+      <header className={styles.head}><h2 id="eve-shelf">{t('Agentの棚')}</h2><Link href={NOAH_DISCOVER_HREF} prefetch={false}>{t('NoahでAgentを探す')}</Link></header>
       <nav className={styles.noahLinks} aria-label="Noah">
         <Link href={noahOwnerManagementHref('agents')} prefetch={false}><Bot size={18} aria-hidden="true" />{t('自分のAgent')}</Link>
         <Link href={noahOwnerManagementHref('saved', { tab: 'boards' })} prefetch={false}><Bookmark size={18} aria-hidden="true" />{t('保存したもの')}</Link>

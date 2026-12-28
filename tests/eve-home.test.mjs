@@ -5,12 +5,18 @@ import { readFileSync } from 'node:fs';
 import { osEntryRedirect } from '../lib/os-entry.ts';
 import { eveArrived, eveHomeShelfWanted, eveShelfAgents } from '../lib/eve-home.ts';
 
-void test('設定が開いている時だけ、avoado.si は Eve から始まる。/os と、行き先のある住所は変えない', () => {
+void test('行き先のない入口はすべて Eve から始まる。Noah の一覧・検索・招待・相談のリンクは保つ', () => {
   assert.equal(osEntryRedirect('/', '', ''), '/noah');
-  assert.equal(osEntryRedirect('/', '', '', true), '/noah/engineering');
-  assert.equal(osEntryRedirect('/os', '', '', true), '/noah');
-  assert.equal(osEntryRedirect('/', '?q=x', '', true), null);
-  assert.equal(osEntryRedirect('/', '', '#work', true), null);
+  assert.equal(osEntryRedirect('/noah', '', '', false), null);
+  for (const path of ['/', '/os', '/os/', '/noah', '/noah/']) {
+    assert.equal(osEntryRedirect(path, '', '', true), '/noah/engineering');
+    for (const query of ['?view=discover', '?q=x', '?via=invite', '?package=x', '?tab=tools'])
+      assert.equal(osEntryRedirect(path, query, '', true), null);
+    for (const hash of ['#work', '#noah-results', '#timeline', '#community=a&invite=b'])
+      assert.equal(osEntryRedirect(path, '', hash, true), null);
+  }
+  for (const path of ['/noah/engineering', '/noah/agents/x', '/os/eve', '/noah/public'])
+    assert.equal(osEntryRedirect(path, '', '', true), null);
 });
 
 void test('棚は、最初の画面だけに出す。閉じている間は ?home=shelf の時だけ', () => {
@@ -54,7 +60,7 @@ void test('Eve から Noah の一覧へ、一覧から新規相談を作らず E
     const shell = ui.mount('components/noah-shell.tsx', { mode: 'public', children: '本文' });
     const header = shell.find('header')[0];
     const links = shell.find('a').filter(link => shell.nodes(header).includes(link));
-    const target = pathname === '/noah' ? '/noah/engineering' : '/noah';
+    const target = pathname === '/noah' ? '/noah/engineering' : '/noah?view=discover';
     const link = links.find(item => item.props.href === target);
     assert.ok(link, target);
     assert.equal(shell.text(link), pathname === '/noah' ? 'Eve' : 'Noah');
@@ -73,11 +79,27 @@ void test('Noah に移動したタブでは元の相談だけに戻る。編集�
     const open = () => ui.mount('components/noah-shell.tsx', { mode: 'public', children: '本文' });
     const eve = open();
     await eve.tick(20);
-    await eve.press(eve.find('a').find(link => link.props.href === '/noah'));
+    await eve.press(eve.find('a').find(link => link.props.href === '/noah?view=discover'));
     path = '/noah';
     const noah = open();
     await noah.tick(20);
     const target = noah.find('a').find(link => noah.text(link) === 'Eve');
     assert.equal(target.props.href, id === 'existing-123' ? '/noah/engineering?eveChat=existing-123' : '/noah/engineering');
+  }
+});
+
+void test('以前の /noah は一覧を先に描かない。行き先があるときは相談へ転送しない', async () => {
+  const { screen } = await import('./fixtures/noah/screen.mjs');
+  for (const [pathname, search, hash, opensEve] of [
+    ['/noah', '', '', true], ['/noah', '', '#noah-results', false],
+    ['/noah', '?view=discover', '', false], ['/noah/engineering', '?eveChat=existing-123', '', false],
+  ]) {
+    const ui = screen({ pathname, search, modules: { '@/lib/os-entry': { osEntryRedirect } } });
+    Object.assign(ui.location(), { pathname, hash });
+    const gate = ui.mount('components/os-home-gate.tsx#NoahEntryGate', { children: '本文' });
+    if (opensEve) assert.doesNotMatch(gate.text(), /本文/);
+    await gate.tick(30);
+    assert.deepEqual(ui.visits, opensEve ? ['/noah/engineering'] : []);
+    if (!opensEve) assert.match(gate.text(), /本文/);
   }
 });

@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Bot, CircleHelp, Home, RefreshCw, Settings, Bookmark, Search, SlidersHorizontal, SquareTerminal, Users, Newspaper } from 'lucide-react';
 import { EVE_HOME_HREF } from '@/lib/eve-home-href';
-import { noahHomeView } from '@/lib/noah-page-routes';
+import { noahHomeView, NOAH_DISCOVER_HREF } from '@/lib/noah-page-routes';
 import { noahLegacyHref, type NoahSurfaceMode } from '@/lib/noah-surface';
 import { noahShortPageDestination } from '../services/sky-web/noah-page-routes.mjs';
 import { useNoahLocale } from './noah-locale';
@@ -175,8 +175,8 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
       <header className={styles.gridTopbar} data-store-header={(publicStore && gridHome) || undefined} data-noah-view={view} data-detail-header={!gridHome || undefined} data-profile-header={profilePage || undefined} data-public-navigation>
         {eveChatPage ? <nav className={styles.eveNav} aria-label={t('ストアナビゲーション')}>
           <span aria-current="page">Eve</span>
-          <Link href={base} prefetch={false} onClick={rememberEveChat}>Noah</Link>
-        </nav> : <Link href={base} className={styles.gridBrand} aria-label="Nöah" onClick={goHome}><Image className={styles.mark} src="/brand/noah-icon-v2.png" width={40} height={40} alt="" unoptimized/><strong>Nöah</strong></Link>}
+          <Link href={NOAH_DISCOVER_HREF} prefetch={false} onClick={rememberEveChat}>Noah</Link>
+        </nav> : <Link href={groupedMenu ? NOAH_DISCOVER_HREF : base} className={styles.gridBrand} aria-label="Nöah" onClick={goHome}><Image className={styles.mark} src="/brand/noah-icon-v2.png" width={40} height={40} alt="" unoptimized/><strong>Nöah</strong></Link>}
         {showEveDevelopment ? <NoahEveDevelopment /> : <nav className={styles.publicPrimaryNav} aria-label={t('ストアナビゲーション')}>
           {groupedMenu && gridHome && <Link href={returnChat ? eveChatHref(EVE_HOME_HREF, returnChat) : EVE_HOME_HREF} prefetch={false}>Eve</Link>}
           <Link href="/noah/learn" aria-current={pathname === '/noah/learn' ? 'page' : undefined}>{t('学ぶ')}</Link>

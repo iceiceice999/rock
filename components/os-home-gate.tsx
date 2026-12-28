@@ -2,7 +2,16 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { osEntryRedirect } from '@/lib/os-entry';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useNoahLocale } from './noah-locale';
+
+// レイアウトを開いた時だけ判定する。Noah の中で一覧に戻るたびに相談へ飛ばさない。
+export function NoahEntryGate({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const [checkEntry] = useState(() => Boolean(osEntryRedirect(pathname, params.toString(), '', true)));
+  return checkEntry ? <OsHomeGate eveHome>{children}</OsHomeGate> : children;
+}
 
 /** Fragment navigation is resolved in the browser; never drop an existing handoff. */
 export default function OsHomeGate({ children, eveHome = false }: { children: ReactNode; eveHome?: boolean }) {
