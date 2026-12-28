@@ -1,0 +1,24 @@
+/* Eve のチャットの下の飾り棚（作業票 418）。物を棚板に 1 つずつ置いた形。枠・影・面は足さず、棚板の線と、物の色だけで見せる。 */
+.cabinet { display: grid; gap: 32px; margin-block: 32px 24px; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.head h2 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.5; }
+.head a { display: inline-flex; min-height: 44px; align-items: center; padding-inline: 8px; margin-inline-end: -8px; color: var(--noah-theme-link, #a14206); font-size: 15px; text-decoration: none; }
+.head a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.empty { margin: 0; color: var(--noah-theme-muted, #62626a); font-size: 15px; line-height: 1.6; }
+
+.arrived { margin: 0; padding: 0; list-style: none; border-block-start: 1px solid var(--noah-theme-line, #e8e5ee); }
+.arrived li { border-block-end: 1px solid var(--noah-theme-line, #e8e5ee); }
+.arrived a { display: grid; gap: 4px; min-height: 44px; align-content: center; padding-block: 12px; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.arrived strong { font-size: 15px; font-weight: 600; line-height: 1.6; }
+.arrived span { color: var(--noah-theme-muted, #62626a); font-size: 13px; line-height: 1.6; }
+
+.board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 0; margin: 12px 0 0; padding: 0; list-style: none; }
+.board + .board { margin-block-start: 24px; }
+.piece { display: grid; grid-template-rows: auto auto 1fr; justify-items: center; height: 100%; color: inherit; text-align: center; text-decoration: none; }
+/* 棚板。隣とつながって 1 枚の板に見えるように、物の幅いっぱいに引く。物は板の上に乗る。 */
+.piece > :first-child { margin-block-end: 0; }
+.piece strong { box-sizing: border-box; width: 100%; padding: 8px 4px 0; border-block-start: 3px solid var(--noah-theme-line, #e8e5ee); font-size: 13px; font-weight: 600; line-height: 1.6; overflow-wrap: anywhere; }
+.piece > span:last-child:not(:first-child) { align-self: start; padding-inline: 8px; color: var(--noah-theme-muted, #62626a); font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
+.piece:hover strong { color: var(--noah-theme-link, #a14206); }
+.cabinet a:focus-visible { outline: 3px solid var(--noah-theme-link, #a14206); outline-offset: 2px; border-radius: 8px; }
+@media (min-width: 672px) { .board { grid-template-columns: repeat(6, minmax(0, 1fr)); } }

@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import ColumbiaFeed from '@/app/sky/campus/[campusId]/columbia-feed';
 import OsHomeEntry from '@/components/os-home-entry';
 import { campusForHost } from '@/lib/campus-host';
+import { eveHomeOpenFor } from '@/lib/eve-home-server';
 import { noahShareMetadata } from '@/lib/noah-share-metadata';
 
 const homeMetadata: Metadata = noahShareMetadata('/');
@@ -25,5 +26,6 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function Home() {
   if ((await requestedCampus()) === 'columbia') return <ColumbiaFeed />;
-  return <OsHomeEntry />;
+  const eveHome = await eveHomeOpenFor(new Request('https://avoado.si/', { headers: await headers() }));
+  return <OsHomeEntry eveHome={eveHome} />;
 }
