@@ -63,16 +63,21 @@ export function createEveEarnStore(db: D1Database, standingRevision?: number) {
   const proof = (ownerId: string, agentId: string) => [ownerId, agentId, ...(standingRevision === undefined ? [] : [standingRevision])];
   const all = async (statement: D1PreparedStatement) => (await statement.all<Row>()).results ?? [];
   return {
-    /** 同じ人・設計図の生きた回と、本人の3回上限を、INSERTの条件で同時に守る。 */
+    /**
+     * 同じ人・設計図の生きた回と、本人の3回上限を、INSERTの条件で同時に守る。
+     * 考えた商売（invent:）だけは、順番を待つ 4 つ目として 1 つ置ける。動くのは 3 つまで（lib/eve-earn-invent.ts の eveInventWaiting）。
+     */
     async create(row: EveEarnRow): Promise<boolean> {
       if (terminal(row.state)) return false;
+      const invented = row.blueprintId.startsWith('invent:');
       const inserted = db.prepare(`INSERT INTO noah_standing_blueprint_runs
         (id, owner_id, agent_id, blueprint_id, combination_version, state, next_at, lease_until, revision, payload_cipher, created_at, updated_at, in_flight, pending_notice_at)
         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL
-        WHERE (SELECT COUNT(*) FROM noah_standing_blueprint_runs WHERE owner_id = ? AND state NOT IN ('finished', 'stopped')) < 3${guard}
+        WHERE (SELECT COUNT(*) FROM noah_standing_blueprint_runs WHERE owner_id = ? AND state NOT IN ('finished', 'stopped')) < ${invented ? `4
+          AND NOT EXISTS (SELECT 1 FROM noah_standing_blueprint_runs WHERE owner_id = ? AND blueprint_id LIKE 'invent:%' AND state NOT IN ('finished', 'stopped'))` : '3'}${guard}
         ON CONFLICT DO NOTHING`).bind(
         row.id, row.ownerId, row.agentId, row.blueprintId, row.combinationVersion, row.state, row.nextAt, row.leaseUntil,
-        row.revision, row.payloadCipher, row.createdAt, row.updatedAt, row.inFlight, row.ownerId, ...proof(row.ownerId, row.agentId),
+        row.revision, row.payloadCipher, row.createdAt, row.updatedAt, row.inFlight, row.ownerId, ...(invented ? [row.ownerId] : []), ...proof(row.ownerId, row.agentId),
       );
       const event = db.prepare(`INSERT INTO noah_standing_blueprint_events
         (id, run_id, owner_id, agent_id, revision, event, step_id, reason, created_at)

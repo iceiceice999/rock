@@ -12,9 +12,11 @@ import type { EveEarnAgentView, EveEarnResult } from '@/lib/eve-earn-agent';
 import type { EveEarnRun, EveEarnSheetView, EveEarnView } from '@/lib/eve-earn-api';
 import type { EarnButtonTurn, EarnButtonView } from '@/lib/eve-earn-button-flow';
 import type { EveEarnNeed, EveEarnOption, EveEarnSend, EveEarnStop, EveEarnStopWhy } from '@/lib/eve-earn-plan';
+import { EVE_INVENT_RESULTS } from '@/lib/eve-invent-result';
 import { noahCharacterOf } from '@/lib/noah-character';
 import { NOAH_CLOUD_ACTIVITY_HREF, NOAH_PROFILE_DATA_HREF } from '@/lib/noah-management-routes';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
+import EveInvent from './eve-invent';
 import NoahCharacterTile from './noah-character';
 import { useNoahLocale } from './noah-locale';
 import { noteStandingFlag } from './noah-standing-pump';
@@ -340,7 +342,7 @@ function EveEarnSheetPreview() {
   </section>;
 }
 
-type ButtonOp = 'button-start' | 'button-stop' | 'button-resume' | 'button-answer' | 'button-revoke';
+type ButtonOp = 'button-start' | 'button-stop' | 'button-resume' | 'button-answer' | 'button-revoke' | 'button-invent' | 'button-invent-next';
 type ButtonSheetState = 'closed' | 'loading' | 'open' | 'unavailable' | 'error';
 
 const BUTTON_RESULT_TEXT: Record<string, string> = {
@@ -350,6 +352,7 @@ const BUTTON_RESULT_TEXT: Record<string, string> = {
   agree: '紙を読み、同意してから始めてください。',
   register: '足りない登録情報を確認してください。', hands: '応募の送り方は準備中です。',
   stopped: '止めました。', revoked: '提携の取り消しを記録しました。', submitted: '返事を受け取りました。', invalid: 'その返事は受け付けられません。様子を読み直してください。',
+  invented: '考えた商売を始めました。', 'invent-busy': '考えた商売は、1 つずつ試します。今の商売の結果を選んでから、次を始めてください。',
   consent: '登録情報の再利用に同意してから始めてください。', other: 'この Agent は、あなたの別の依頼で動いています。',
   full: '任せている Agent の数が上限です。', crowded: '今は、続けて任せられる人の数がいっぱいです。',
   paused: '様子が変わっていたので、始めませんでした。確かめてから、もう一度押してください。',
@@ -406,7 +409,7 @@ function EveEarnButtonPaper({
 }
 
 function EveEarnButtonFlow({ view, initialButton, sendId }: { view: OpenView; initialButton: EarnButtonView | null; sendId?: string }) {
-  const { t } = useNoahLocale();
+  const { t, locale } = useNoahLocale();
   const [current, setCurrent] = useState(view);
   const [buttonSnapshot, setButtonSnapshot] = useState<EarnButtonView | null>(initialButton);
   const [buttonLoading, setButtonLoading] = useState(initialButton === null);
@@ -579,8 +582,13 @@ function EveEarnButtonFlow({ view, initialButton, sendId }: { view: OpenView; in
               {turn.publication && typeof button.revision === 'number' && <a className={styles.buttonLink} download="eve-publication.zip"
                 href={`/api/eve/earn?action=publication&${new URLSearchParams({ revision: String(button.revision), runId: turn.runId, stepId: turn.stepId })}`}>{t('公開用の一式を受け取る')}</a>}
               {turn.field === 'note' ? <button type="button" className={styles.act} disabled={busy} onClick={() => void answer(turn)}>{t('済んだ')}</button> : <>
-                <label><span>{t({ affiliateUrl: '広告リンク', url: '公開したページの URL', csv: '成果の CSV' }[turn.field])}</span>
-                  {turn.field === 'csv'
+                <label><span>{t({ affiliateUrl: '広告リンク', url: '公開したページの URL', csv: '成果の CSV', result: '試した結果' }[turn.field])}</span>
+                  {turn.field === 'result'
+                    ? <select value={value} disabled={busy} onChange={(event) => setAnswers((old) => ({ ...old, [key]: event.target.value }))}>
+                      <option value="">{t('選んでください')}</option>
+                      {Object.entries(EVE_INVENT_RESULTS).map(([id, label]) => <option key={id} value={id}>{t(label)}</option>)}
+                    </select>
+                    : turn.field === 'csv'
                     ? <textarea rows={5} value={value} disabled={busy} onChange={(event) => setAnswers((old) => ({ ...old, [key]: event.target.value }))} />
                     : <input type="text" inputMode="url" value={value} disabled={busy} onChange={(event) => setAnswers((old) => ({ ...old, [key]: event.target.value }))} />}
                 </label>
@@ -588,6 +596,13 @@ function EveEarnButtonFlow({ view, initialButton, sendId }: { view: OpenView; in
               </>}
             </article>;
           })}
+        </section>}
+        {/* 文がまだ日本語だけなので、日本語の画面にだけ出す。 */}
+        {locale === 'ja' && button.invent && <section className={styles.buttonTurns} aria-label="考えた商売">
+          {button.invent.next && <article><strong>考えた商売の、次の一手</strong><p>{button.invent.next.text}</p>
+            {button.invent.next.idea && <button type="button" className={styles.act} disabled={busy} onClick={() => void act('button-invent-next', { revision: button.revision, runId: button.invent!.next!.runId })}>{button.invent.next.idea}を始める</button>}
+          </article>}
+          {!button.invent.busy && <EveInvent disabled={busy} onRun={(pick) => void act('button-invent', { revision: button.revision, ...pick })} />}
         </section>}
       </>}
       {button && state === 'stopped' && <>

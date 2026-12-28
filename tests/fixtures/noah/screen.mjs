@@ -413,6 +413,7 @@ export function screen(options = {}) {
       if (id === './sky-gig-desk.ts') return load('lib/sky-gig-desk.ts');
       if (id === './sky-company-order.ts') return load('lib/sky-company-order.ts');
       if (id === './sky-recipe-planner.ts') return load('lib/sky-recipe-planner.ts');
+      if (id === '@/lib/eve-invent-result') return load('lib/eve-invent-result.ts');
       if (id === '@/lib/eve-thread') return load('lib/eve-thread.ts');
       if (id === '@/lib/noah-agent-character') return agentCharacter;
       if (id === '@/lib/noah-result-tables') return load('lib/noah-result-tables.ts');

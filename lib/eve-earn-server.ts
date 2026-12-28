@@ -187,6 +187,11 @@ function earnButton(parts: StandingParts, agent: EveEarnAgent): NonNullable<EveE
       },
       submit: (ownerId, agentId, revision, runId, stepId, answer) =>
         reader(revision).engine.submit({ ownerId, agentId }, runId, stepId, answer),
+      async invent(ownerId, agentId, revision, plan, inputs) {
+        const { eveEarnCombination } = await import('./eve-earn-engine');
+        // 部品の版は、合図の番で初めて固定する。ここでは、回を 1 つ作るだけ。
+        return reader(revision).engine.start({ ownerId, agentId }, await eveEarnCombination(plan, { versionOf: async () => null }), inputs);
+      },
       revokeApproval: (ownerId, agentId, revision, runId, runRevision) =>
         reader(revision).engine.revokeApproval({ ownerId, agentId }, runId, runRevision),
     });

@@ -1,6 +1,7 @@
 ## 2026-12-29
 - [作業票 418](codex/tasks/418-eve-chat-home.md) の続き。Eve を主画面、Noah を副画面として、相談と Agent 一覧を上部で行き来できるようにした（[PR #507](https://github.com/iceiceice999/rock/pull/507)）。
 - Eve の「Agentを作る」に「案件の担当を決める」を足した。募集の文を 12 項目に分け、受けない理由・相手に聞く事・担当・検査する人を出す。依頼者の文は担当へ渡さない（[作業票 417](codex/tasks/417-finish-everything-left.md) の B5）。公開はまだ。
+- 考えた商売を、稼ぐ運転で 1 周できるようにした。見本作り → 本人の番 → 結果 → 次の一手。始められるのは部品がそろう形だけ。枠は 3 つのままで、4 つ目は順番を待つ（[作業票 417](codex/tasks/417-finish-everything-left.md) の B4）。設定は閉じたまま。公開はまだ。
 - avoado.si を Eve のチャットから始める設定 `EVE_HOME` と、その下の「届いた物」「Agentの棚」を足した（[作業票 418](codex/tasks/418-eve-chat-home.md)）。既定は閉じている。Eve の読みを「エヴァ」と決めた。公開はまだ。
 
 ## 2026-12-28
