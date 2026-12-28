@@ -1,4 +1,5 @@
 // Model setup and inference live off the UI thread. Only an explicit setup may fetch weights.
+import './eve-whisper-scope.ts';
 import { env, pipeline, type AutomaticSpeechRecognitionPipeline } from '@huggingface/transformers';
 
 const model = 'onnx-community/whisper-large-v3-turbo';
