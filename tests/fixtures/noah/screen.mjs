@@ -412,6 +412,7 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-agent-character') return agentCharacter;
       if (id === '@/lib/noah-result-tables') return load('lib/noah-result-tables.ts');
       if (id === '@/lib/noah-deposit-match') return load('lib/noah-deposit-match.ts');
+      if (id === '@/lib/noah-order-todo') return load('lib/noah-order-todo.ts');
       if (id === './eve-part-results.ts') return load('lib/eve-part-results.ts');
       if (id === '@/lib/jev-trial' || id === './jev-trial.ts') return load('lib/jev-trial.ts');
       // 後からもう一度試す流れの式（W-eve-search-to-build-12）。通信は、台の fetch を通る。
