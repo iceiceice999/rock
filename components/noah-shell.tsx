@@ -31,6 +31,8 @@ import NoahEveDevelopment from './noah-eve-development';
 import NoahGlobalSearch, { requestNoahGlobalSearch } from './noah-global-search';
 import { useNoahIdle } from './use-noah-idle';
 
+const EVE_WORDMARK = 'Ėṿė';
+
 // Noah へ移ったタブだけで、直前の相談へ戻れるようにする。本文やほかの引き継ぎ条件は保存しない。
 const returnChatKey = 'noah-return-to-eve';
 function rememberEveChat() {
@@ -174,11 +176,11 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
       {era === 'showa' && <NoahEraBanner />}
       <header className={styles.gridTopbar} data-store-header={(publicStore && gridHome) || undefined} data-noah-view={view} data-detail-header={!gridHome || undefined} data-profile-header={profilePage || undefined} data-public-navigation>
         {eveChatPage ? <nav className={styles.eveNav} aria-label={t('ストアナビゲーション')}>
-          <span aria-current="page">Eve</span>
+          <span aria-current="page" role="img" aria-label="エヴァ">{EVE_WORDMARK}</span>
           <Link href={base} prefetch={false} onClick={rememberEveChat}>Noah</Link>
         </nav> : <Link href={base} className={styles.gridBrand} aria-label="Nöah" onClick={goHome}><Image className={styles.mark} src="/brand/noah-icon-v2.png" width={40} height={40} alt="" unoptimized/><strong>Nöah</strong></Link>}
         {showEveDevelopment ? <NoahEveDevelopment /> : <nav className={styles.publicPrimaryNav} aria-label={t('ストアナビゲーション')}>
-          {groupedMenu && gridHome && <Link href={returnChat ? eveChatHref(EVE_HOME_HREF, returnChat) : EVE_HOME_HREF} prefetch={false}>Eve</Link>}
+          {groupedMenu && gridHome && <Link href={returnChat ? eveChatHref(EVE_HOME_HREF, returnChat) : EVE_HOME_HREF} prefetch={false} aria-label="エヴァ">{EVE_WORDMARK}</Link>}
           <Link href="/noah/learn" aria-current={pathname === '/noah/learn' ? 'page' : undefined}>{t('学ぶ')}</Link>
         </nav>}
         {showGlobalSearch && <NoahGlobalSearch />}
