@@ -6,9 +6,9 @@
 
 ## 2026-12
 
-● 2026-12-29 03:45　**Eve をメインにし、Noah をサブとして残す**　— 相談中も Noah の一覧を開け、一覧の Eve から相談へ戻れる。全員に Eve を最初に表示する（EVE\_HOME=on）。　〔コードあり（設定で閉じている）: `components/noah-shell.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L2)<br>
+● 2026-12-29 03:45　**Eve をメインにし、Noah をサブとして残す**　— 相談中も Noah の一覧を開け、一覧の Eve から相談へ戻れる。全員に Eve を最初に表示する（EVE\_HOME=on）。　〔コードあり（使える）: `components/noah-shell.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L2)<br>
 │<br>
-● 2026-12-29 03:19　**最初の画面は Eve のチャット。Agent のタイムラインは下の小さな棚**　— 設定 EVE\_HOME が開いた人だけ。棚の上に「届いた物」を置く。　〔コードあり（設定で閉じている）: `components/eve-home-shelf.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L3)<br>
+● 2026-12-29 03:19　**最初の画面は Eve のチャット。Agent のタイムラインは下の小さな棚**　— 全員に Eve を表示する。棚の上に「届いた物」を置く。　〔コードあり（使える）: `components/eve-home-shelf.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L3)<br>
 │<br>
 ● 2026-12-27 05:30　**Noah と Eve の余白・字・角を、1 つの段にそろえる**　— 余白 8 段・字 7 段・角 4 段・太さ 4 つ。主軸は Apple の規格 1 つ。ぽよんとポップな図解は残す。段に無い値は検査が止める。　〔コードあり: `scripts/noah-design-scale.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L13)<br>
 │<br>
