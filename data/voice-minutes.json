@@ -340,5 +340,61 @@
         "why": ""
       }
     ]
+  },
+  {
+    "id": "2026-12-29-0319",
+    "date": "2026-12-29",
+    "time": "03:19",
+    "sha256": "ea50fe3d11ae72a8341d9c068f60c9df0635e790e533eeac7129ff59aa5987b7",
+    "topics": [
+      {
+        "n": 1,
+        "title": "最初の画面はチャット、Agentのタイムラインは下の棚",
+        "area": "brand",
+        "to": "timeline",
+        "ref": "2026-12-29-brand-1e1ab0",
+        "why": ""
+      },
+      {
+        "n": 2,
+        "title": "Eve の読みはエヴァ",
+        "area": "eve",
+        "to": "timeline",
+        "ref": "2026-12-29-eve-927c52",
+        "why": ""
+      },
+      {
+        "n": 3,
+        "title": "成果を受け取る場所が分からない",
+        "area": "noah-find",
+        "to": "ticket",
+        "ref": "codex/tasks/418-eve-chat-home.md",
+        "why": ""
+      },
+      {
+        "n": 4,
+        "title": "今ある Agent・LLM・システムを調べる",
+        "area": "noah-connect",
+        "to": "ticket",
+        "ref": "codex/tasks/418-eve-chat-home.md",
+        "why": ""
+      },
+      {
+        "n": 5,
+        "title": "Agent はずっと動く物、という定義",
+        "area": "eve",
+        "to": "ticket",
+        "ref": "codex/tasks/418-eve-chat-home.md",
+        "why": ""
+      },
+      {
+        "n": 6,
+        "title": "AI 会社のパッケージと、作者への分配",
+        "area": "earn",
+        "to": "ticket",
+        "ref": "codex/tasks/418-eve-chat-home.md",
+        "why": ""
+      }
+    ]
   }
 ]

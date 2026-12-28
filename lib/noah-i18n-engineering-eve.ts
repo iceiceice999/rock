@@ -1,4 +1,7 @@
 export const NOAH_ENGINEERING_EVE_MESSAGES = {
+  '届いた物': ['Arrived', '收到的成果', '도착한 결과', 'Recibido', 'ما وصل'],
+  '頼んだ成果は、ここに届きます。': ['Results you ask for arrive here.', '你委托的成果会送到这里。', '부탁한 결과는 여기에 도착합니다.', 'Aquí llegan los resultados que pidas.', 'تصل النتائج التي تطلبها إلى هنا.'],
+  'Agentの棚': ['Agent shelf', 'Agent 陈列架', 'Agent 선반', 'Estante de Agents', 'رف الـ Agent'],
   '制作・読み上げ・学習・事前確認の開き方（端末の中だけで使えます）': ['How to open production, read-aloud, learning and pre-checks (on your device only)', '制作、朗读、学习和事前确认的打开方法（仅限在设备上使用）', '제작·읽어주기·학습·사전 확인을 여는 방법(기기에서만 사용 가능)', 'Cómo abrir creación, lectura en voz alta, aprendizaje y comprobaciones previas (solo en tu dispositivo)', 'طريقة فتح الإنتاج والقراءة الصوتية والتعلّم والتحقق المسبق (على جهازك فقط)'],
   '設計だけQwenにする': ['Use Qwen for design only', '仅使用 Qwen 设计', '설계에만 Qwen 사용', 'Usar Qwen solo para diseñar', 'استخدم Qwen للتصميم فقط'],
   'CodexやClaudeから返答がないときは、目的を入力欄に貼り付けてください。設計だけをQwenに切り替えられます。': ['If Codex or Claude does not respond, paste the goal in the message box. You can switch just the design to Qwen.', '如果 Codex 或 Claude 没有响应，请粘贴目标。可以仅将设计切换到 Qwen。', 'Codex나 Claude가 응답하지 않으면 목적을 붙여 넣으세요. 설계만 Qwen으로 바꿀 수 있습니다.', 'Si Codex o Claude no responde, pega el objetivo. Puedes usar Qwen solo para el diseño.', 'إذا لم يستجب Codex أو Claude، الصق الهدف. يمكنك استخدام Qwen للتصميم فقط.'],
