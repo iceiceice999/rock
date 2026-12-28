@@ -74,3 +74,6 @@
 .postBuild .actions a { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; color: inherit; }
 .postBuild .actions a + a { border-inline-start: 0; border-block-start: 1px solid var(--noah-theme-line, #e5ded7); }
 .postBuild .actions .icon { grid-column: auto; }
+
+/* 棚は、相談が始まる前だけ（作業票 418）。始まったら、チャットだけにする。 */
+.page:not(:has([data-eve-build-home])) .shelf { display: none; }
