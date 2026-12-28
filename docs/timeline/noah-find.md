@@ -6,7 +6,7 @@
 
 ## 2026-12
 
-● 2026-12-29 03:45　**Eve をメインにし、Noah をサブとして残す**　— 相談中も Noah の一覧を開け、一覧の Eve から相談へ戻れる。全員に Eve を最初に表示する（EVE\_HOME=on）。　〔コードあり（設定で閉じている）: `components/noah-shell.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L2)　（主な分野: 見た目・ブランド・入口）<br>
+● 2026-12-29 03:45　**Eve をメインにし、Noah をサブとして残す**　— 相談中も Noah の一覧を開け、一覧の Eve から相談へ戻れる。全員に Eve を最初に表示する（EVE\_HOME=on）。　〔コードあり（使える）: `components/noah-shell.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L2)　（主な分野: 見た目・ブランド・入口）<br>
 │<br>
 ● 2026-12-25　**合う Agent が無い負は、Eve が作って届ける**　— コードはある。設定 EVE\_NEED\_BUILDER は閉。本番の表は未適用。確かめた型は 2 人目から使う。本物のクラウドでは未確認。　〔コードあり: `lib/eve-need-builder.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L78)　（主な分野: Eve の仕様）<br>
 │<br>
@@ -14,7 +14,7 @@
 │<br>
 ● 2026-12-25　**リンクのページから使われた数を数える**　— 仮の決め。最初の依頼が受け付けられた時に 1 と数える。設定は閉じている。本番の表は未適用。　〔コードあり: `lib/noah-link-use.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L93)<br>
 │<br>
-● 2026-12-25　**リンクをまとめて貼って移す**　— 同じ順の下書きができる。公開を押すまでページに出ない。本番では未確認。　〔コードあり: `lib/noah-link-paste.ts`〕　[出どころ](../../CHANGELOG.md#L109)<br>
+● 2026-12-25　**リンクをまとめて貼って移す**　— 同じ順の下書きができる。公開を押すまでページに出ない。本番では未確認。　〔コードあり: `lib/noah-link-paste.ts`〕　[出どころ](../../CHANGELOG.md#L110)<br>
 │<br>
 ● 2026-12-25　**リンクのページの市場の 3 つの数**　— 作られた・外から開かれた・使われたページの数を、運営の画面に週ごとに出す。数え方は仮の決め。　〔コードあり: `lib/noah-link-market.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L83)<br>
 │<br>
