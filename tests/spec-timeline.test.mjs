@@ -6,7 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 import {
   addPoint, autoPointFor, autoTitleOf, buildOutputs, coverageReport, escapeMd, healData, isAutoPoint, findUncoveredLines, normalizeData, renderAreaPage, renderIndex,
-  renderReadmeSection, renderSvg, replaceSection, sourceKeyOf, uncoveredMessage, validateData, MARK_START, MARK_END, AREAS,
+  renderReadmeSection, renderSvg, replaceSection, sourceKeyOf, ticketGaps, uncoveredMessage, validateData, MARK_START, MARK_END, AREAS,
 } from "../scripts/spec-timeline.mjs";
 
 const src = { file: "docs/structure/07-decisions-from-minutes.md", key: "2026-12-13 本人指示" };
@@ -262,4 +262,24 @@ void test("sync の仮の点: 2 回流しても増えず、点がある行には
   assert.deepEqual(twice.data, once.data);
   assert.equal(healData(sample(), "- 2026-12-13 本人指示（18:54）。点がある行").added, 0);
   assert.deepEqual(validateData(once.data), []);
+});
+
+void test("決めたのに作業票もコードも無い点だけを出す", () => {
+  const p = (title, status, evidence = "") => mk("2026-12-13", null, "eve", title, status, evidence);
+  const points = [
+    p("票の無い設計", "docs", "docs/noah/a.md"), p("設計も無い話", "none"),
+    p("根拠が票", "docs", "codex/tasks/417-x.md"), p("行が票を指す", "none"), p("票が設計書を引く", "docs", "docs/noah/b.md"),
+    p("大きい文書だけ", "docs", "docs/structure/04-eve-noa-amc-sky.md"),
+    p("コードあり", "code", "lib/x.ts"), p("未確認", "unchecked"), p("置き換え済み", "replaced"),
+  ];
+  const tasks = [{ path: "codex/tasks/9-y.md", text: "[設計](../../docs/noah/b.md) と [正本](../../docs/structure/04-eve-noa-amc-sky.md)" }];
+  const got = ticketGaps(points, (x) => x.title === "行が票を指す" ? "- 2026-12-13 決めた。[票](../../codex/tasks/12-z.md)" : "- 2026-12-13 決めた。", tasks);
+  assert.deepEqual(new Set(got.map((x) => x.title)), new Set(["票の無い設計", "設計も無い話", "大きい文書だけ"]));
+});
+
+void test("gaps は、件数を出して、止めずに終わる", () => {
+  const run = spawnSync(process.execPath, ["scripts/spec-timeline.mjs", "gaps"], { encoding: "utf8" });
+  assert.equal(run.status, 0, run.stderr);
+  const count = Number(/^決めたのに、作業票もコードも無い点: (\d+)$/m.exec(run.stdout)?.[1]);
+  assert.equal(run.stdout.trim().split("\n").length, count + 2);
 });

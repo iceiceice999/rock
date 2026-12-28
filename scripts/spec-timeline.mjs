@@ -444,6 +444,25 @@ export function replaceSection(readme, section) {
   return readme.slice(0, s) + section + readme.slice(e + MARK_END.length);
 }
 
+const TASK_LINK = /codex\/tasks\/\d[\w.-]*\.md/;
+const DOC_PATH = /docs\/[\w./-]+\.md/g;
+// どの票からも引かれる大きい文書は、「その点の票がある」根拠にならない。
+const BROAD_DOC = /^docs\/(?:structure|timeline|products|README)/;
+
+/**
+ * 決めたのに、作業票もコードも無い点（作業票 417 の 3.13）。docs・none の点だけを見る。
+ * 作業票があると言えるのは、次のどれかの時だけ: 点の根拠か、出どころの行が、作業票を指す。点の設計書を、作業票が引いている。
+ * lineText(p) は、出どころの行の文（見つからなければ空）。tasks は { パス, 文 } の並び。
+ */
+export function ticketGaps(points, lineText, tasks) {
+  const cited = new Set(tasks.flatMap((t) => [...t.text.matchAll(DOC_PATH)].map((m) => m[0])));
+  return sortPoints(points).filter((p) => {
+    if (p.status !== "docs" && p.status !== "none") return false;
+    if (TASK_LINK.test(p.evidence ?? "") || TASK_LINK.test(lineText(p))) return false;
+    return ![...(p.evidence ?? "").matchAll(DOC_PATH)].some((m) => !BROAD_DOC.test(m[0]) && cited.has(m[0]));
+  });
+}
+
 // ---------- ファイルを読み書きする所 ----------
 
 const abs = (p) => path.join(ROOT, p);
@@ -536,6 +555,21 @@ function open(areaId) {
   for (const p of list) console.log(`${STATUS_MARK[p.status]} ${when(p)} [${p.area}] ${p.title}${p.evidence ? `（${p.evidence}）` : ""}`);
 }
 
+/** 票の無い決定を、分野ごとの数と一緒に並べる。知らせるだけで、検査は止めない。 */
+function gaps(areaId) {
+  const data = loadData(), lineOf = makeLineOf();
+  const lineText = (p) => { const n = lineOf(p); return n === null ? "" : readText(p.source.file).split("\n")[n - 1]; };
+  const dir = "codex/tasks";
+  const tasks = readdirSync(abs(dir)).filter((f) => /^\d.*\.md$/.test(f) && f !== "00-index.md").map((f) => ({ path: `${dir}/${f}`, text: readText(`${dir}/${f}`) }));
+  const list = ticketGaps(data.points, lineText, tasks).filter((p) => !areaId || p.area === areaId || (p.also ?? []).includes(areaId));
+  console.log(`決めたのに、作業票もコードも無い点: ${list.length}${areaId ? `（${areaId}）` : ""}`);
+  if (!areaId) {
+    const n = Map.groupBy(list, (p) => p.area);
+    console.log(AREAS.filter((a) => n.has(a.id)).map((a) => `${a.id} ${n.get(a.id).length}`).join("・"));
+  }
+  for (const p of list) console.log(`${STATUS_MARK[p.status]} ${when(p)} [${p.area}] ${p.title}${p.evidence ? `（${p.evidence}）` : ""}`);
+}
+
 function add(argv) {
   const { values: v } = parseArgs({
     args: argv,
@@ -559,6 +593,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (cmd === "sync") sync();
   else if (cmd === "check") check(rest.includes("--strict"));
   else if (cmd === "open") open(rest[0]);
+  else if (cmd === "gaps") gaps(rest[0]);
   else if (cmd === "add") add(rest);
-  else { console.error("使い方: node scripts/spec-timeline.mjs sync | check [--strict] | open [分野] | add --date …"); process.exit(1); }
+  else { console.error("使い方: node scripts/spec-timeline.mjs sync | check [--strict] | open [分野] | gaps [分野] | add --date …"); process.exit(1); }
 }
