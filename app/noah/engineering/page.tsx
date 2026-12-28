@@ -5,6 +5,10 @@ import { NOAH_LOCALES } from '@/lib/noah-i18n';
 import NoahPersonalAgents from '@/components/noah-personal-agents';
 import NoahEngineering from '@/components/noah-engineering';
 import { noahEngineeringSelection } from '@/lib/noah-engineering';
+import { eveHomeShelfWanted, eveShelfAgents } from '@/lib/eve-home';
+import { eveHomeOpenFor } from '@/lib/eve-home-server';
+import { noahHomeFirstPage } from '@/lib/noah-home-first-page';
+import { headers } from 'next/headers';
 import type { NoahPageParams } from '@/lib/noah-page-routes';
 
 export const metadata = { title: 'Eve — Noah' };
@@ -21,5 +25,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Noa
   }
   const selection = noahEngineeringSelection(params);
   const starter = !selection.step && (params.starter === 'club-agenda' || params.starter === 'work-planner') ? params.starter : undefined;
-  return <NoahEngineering manageListings={params.manage === 'listings'} manageSales={params.manage === 'sales'} {...selection} starter={starter} draftLocale={NOAH_LOCALES.find(value => value === params.lang)} />;
+  // Eve のチャットを最初の画面にしている人には、下に小さな棚を出す（作業票 418）。一覧が読めない時は、小さな Agent の段だけを出す。
+  const requestHeaders = await headers();
+  const shelf = eveHomeShelfWanted(params, await eveHomeOpenFor(new Request('https://avoado.si/noah/engineering', { headers: requestHeaders })))
+    ? eveShelfAgents((await noahHomeFirstPage({ cookie: requestHeaders.get('cookie'), url: 'https://avoado.si/noah' }))?.page.items ?? []) : undefined;
+  return <NoahEngineering shelf={shelf} manageListings={params.manage === 'listings'} manageSales={params.manage === 'sales'} {...selection} starter={starter} draftLocale={NOAH_LOCALES.find(value => value === params.lang)} />;
 }

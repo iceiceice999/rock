@@ -1,0 +1,47 @@
+// 作業票 418: avoado.si を Eve のチャットから始める設定と、その下の棚。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { osEntryRedirect } from '../lib/os-entry.ts';
+import { eveArrived, eveHomeShelfWanted, eveShelfAgents } from '../lib/eve-home.ts';
+
+void test('設定が開いている時だけ、avoado.si は Eve から始まる。/os と、行き先のある住所は変えない', () => {
+  assert.equal(osEntryRedirect('/', '', ''), '/noah');
+  assert.equal(osEntryRedirect('/', '', '', true), '/noah/engineering');
+  assert.equal(osEntryRedirect('/os', '', '', true), '/noah');
+  assert.equal(osEntryRedirect('/', '?q=x', '', true), null);
+  assert.equal(osEntryRedirect('/', '', '#work', true), null);
+});
+
+void test('棚は、最初の画面だけに出す。閉じている間は ?home=shelf の時だけ', () => {
+  assert.equal(eveHomeShelfWanted({}, false), false);
+  assert.equal(eveHomeShelfWanted({}, true), true);
+  assert.equal(eveHomeShelfWanted({ home: 'shelf' }, false), true);
+  for (const params of [{ step: 'create' }, { mode: 'device' }, { personal: 'list' }, { manage: 'sales' }, { starter: 'work-planner' }])
+    assert.equal(eveHomeShelfWanted({ ...params, home: 'shelf' }, true), false);
+});
+
+const card = (id, more = {}) => ({ id, name: id, provider: 'p', summary: '', host: null, users: 0, oneTap: true, topic: 'other', shape: 0, savedIn: [], href: `/noah/agents/${id}`, ...more });
+void test('棚の 2 段目は、1 回でつながり、Noah の中で頼める物だけ。6 個まで', () => {
+  const cards = [card('no', { oneTap: false }), card('small', { instant: 'menu' }), card('intro', { introduced: true }), card('ad', { notice: 'noah-ad' }),
+    card('adult', { name: 'NSFW chat' }), card('nowhere', { href: undefined }), ...Array.from({ length: 8 }, (_, i) => card(`ok${i}`, { summaryJa: '説明' }))];
+  const shown = eveShelfAgents(cards);
+  assert.deepEqual(shown.map(item => item.id), ['ok0', 'ok1', 'ok2', 'ok3', 'ok4', 'ok5']);
+  assert.deepEqual(shown[0], { id: 'ok0', name: 'ok0', summaryJa: '説明', topic: 'other', href: '/noah/agents/ok0' });
+});
+
+const ask = (id, more = {}) => ({ id, connectionId: 'c', workId: id, state: 'succeeded', mode: 'agent', revision: 1, tool: 'do_it', host: 'h', stopRequested: false, createdAt: 1, updatedAt: 1, result: { text: '# 見出し\n本文', truncated: false, attachments: 0 }, ...more });
+void test('届いた物は、受け取った成果だけを新しい順に 3 件。データの原文は見せない', () => {
+  const rows = eveArrived([ask('old'), ask('run', { state: 'running', updatedAt: 9 }), ask('bad', { state: 'failed', updatedAt: 9 }), ask('image', { delivery: 'missing_image', updatedAt: 9 }),
+    ask('money', { mode: 'revenue', updatedAt: 9 }), ask('empty', { result: undefined, updatedAt: 9 }), ask('json', { updatedAt: 5, result: { text: '{"a":1}' } }),
+    ask('long', { updatedAt: 4, result: { text: 'あ'.repeat(80) } }), ask('new', { updatedAt: 3 })]);
+  assert.deepEqual(rows.map(row => row.id), ['json', 'long', 'new']);
+  assert.equal(rows[0].text, '');
+  assert.equal(rows[1].text, `${'あ'.repeat(60)}…`);
+  assert.equal(rows[2].text, '見出し');
+});
+
+void test('相談が始まったら、棚を隠す', () => {
+  assert.match(readFileSync('components/noah-engineering.module.css', 'utf8'), /\.page:not\(:has\(\[data-eve-build-home\]\)\) \.shelf \{ display: none; \}/u);
+  assert.match(readFileSync('components/noah-engineering-eve.tsx', 'utf8'), /data-eve-build-home=\{buildLanding/u);
+});
