@@ -3,6 +3,7 @@
  * GET ?view=automation … 自動で動く 2 つの仕組みの様子。
  * GET ?view=shelf      … 自分たち用の Agent の棚と、一般へ出す Agent の今の段。
  * 査定額の試算の値は、ここには置かない。画面が、審査者だけの今ある口 /api/noah/fund を読む。
+ * GET ?view=xdraft     … 公式の X に出す、今日の下書き 1 本（作業票 403）。投稿はしない。
  * POST ?view=shelf     … { action: 'raise', agentId, from, to, confirm: true }。1 段だけ上げる。棚の一覧で一般へ出すとした Agent だけ（自分たち用の物・利用者が掲載した物は断る）。
  * 運営者でない人には、どの view も、無い view も、同じ 404 を返す（棚があるかどうかも教えない）。
  */
@@ -13,6 +14,7 @@ import {
   type NoahAgentStage, type NoahAgentStageStore, type NoahOperatorAgent, type NoahStageRow,
 } from './noah-agent-stages.ts';
 import type { NoahAutomationSwitch } from './noah-automation-status.ts';
+import type { NoahXDraftView } from './noah-x-agent-post.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 
 export type NoahShelfAgentView = {
@@ -29,6 +31,8 @@ export type NoahOperatorDeskDeps = {
   /** 運営者ならその本人。そうでなければ null。 */
   operator: (request: Request) => Promise<string | null>;
   automation: () => Promise<NoahAutomationSwitch[]>;
+  /** 公式の X の、今日の下書き。無い時（試験など）は、この view も 404。 */
+  xDraft?: () => Promise<NoahXDraftView>;
   store: () => NoahAgentStageStore;
   /** 今の掲載の検査を通っているか。 */
   listed: (packageKey: string) => Promise<boolean>;
@@ -103,6 +107,7 @@ export function createNoahOperatorDesk(deps: NoahOperatorDeskDeps) {
       if (request.method !== 'GET') return notFound();
       if (view === 'automation') return json({ switches: await deps.automation() });
       if (view === 'shelf') return json(await shelf(owner));
+      if (view === 'xdraft' && deps.xDraft) return json(await deps.xDraft());
       return notFound();
     } catch (error) {
       if (error instanceof NoahAgentError) return json({ error: 'code' in error && typeof error.code === 'string' ? error.code : 'request' }, error.status);

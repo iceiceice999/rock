@@ -1,4 +1,5 @@
 ## 2026-12-29
+- 運営の画面 `/eye/operations` に「公式の X の、今日の下書き」を足した。毎日 1 本、Agent の困りごと・名前・リンクの文と、貼った時の絵が出る。自動では投稿しない（[作業票 403](codex/tasks/403-noah-x-agent-card-posts.md) のうち、X の鍵が要らない所。[作業票 417](codex/tasks/417-finish-everything-left.md) の C3）。公開はまだ。
 - Agent のリンクを X などに貼ると出るカードを、4 つの型で作った（[作業票 400](codex/tasks/400-noah-agent-card.md)。既定は型 b「図」）。困りごと・動き方の図・数・「接続」を 1 枚に出す。設定 `NOAH_AGENT_CARD` は閉じたままで、URL に `card=a|b|c|d` を付けた時だけ出る。設定を開けると、共有の子画面に「ひとこと」の欄、押した先の一番上に同じ困りごとの 1 行も出る。公開はまだ。
 - 稼ぐ運転の出品の番で、題・説明・添えるファイル・確かめる事・広告の案を、1 つの一式で渡す。仕事の出品では、出品の画像も受け取れる。値段・出品・広告の予算と配信は本人（[作業票 417](codex/tasks/417-finish-everything-left.md) の B2）。設定は閉じたまま。公開はまだ。
 - 2026-12-29 04:31:18 JST に avoado.si を Sites v435 から v436 に更新。公開した main は `911a458c9fb0606c2a2b90a0ae83c324089e1e43`。本人指定で `EVE_HOME=on` のみ変更し、全員が Eve から始められる。D1 には `0146_noah_hand_dispatches_ensure.sql`、`0147_eve_earn_consents.sql`、`0148_noah_standing_blueprint_runs.sql` を同梱。手元の空 DB と既存 DB の再現で 2 回適用し、既存定義の変更・再適用差分とも 0。公開前後に Sites で取得できた 50 表の名前は一致。対象表と既存定義の本番照合、各 SQL の適用時刻は未確認。[作業票 418](codex/tasks/418-eve-chat-home.md)（[PR #507](https://github.com/iceiceice999/rock/pull/507)）。

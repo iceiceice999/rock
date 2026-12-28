@@ -34,7 +34,7 @@
 │<br>
 ◐ 2026-12-25 18:19　**紹介リンク（選んだ時だけ、共有の URL に番号を足す）**　— 来た本人が登録を押した時だけ結ぶ。数は人を特定せずに数える。お礼は作業票 373 のまま。設定は閉。作業票 402。　〔設計書だけ: `docs/noah/agent-card-and-referral-20261225.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L49)<br>
 │<br>
-◐ 2026-12-25 18:19　**公式の X アカウントで Agent のカードを知らせる**　— アカウントは新しく作る。URL 入りの型を 1 つ足す案。口コミは作らない。作業票 403（先に 363）。　〔設計書だけ: `docs/noah/agent-card-and-referral-20261225.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L52)<br>
+● 2026-12-25 18:19　**公式の X アカウントで Agent のカードを知らせる**　— アカウントは新しく作る。URL 入りの型を 1 つ足す案。口コミは作らない。作業票 403（先に 363）。毎日の下書きは 2026-12-29 にコードを作った（運営の画面。自動の投稿はまだ）。　〔コードあり（途中）: `lib/noah-x-agent-post.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L52)<br>
 │<br>
 ◐ 2026-12-25 17:25　**登録の決めは変えない**　— 同じ日の 14:53 の決め（登録の役が進める。本人確認の撮影・CAPTCHA・本人だけの売り場は本人）のまま。　〔設計書だけ: `docs/noah/earn-button-20261225.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L34)<br>
 │<br>

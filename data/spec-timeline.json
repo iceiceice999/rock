@@ -695,13 +695,14 @@
       "time": "18:19",
       "area": "earn",
       "title": "公式の X アカウントで Agent のカードを知らせる",
-      "detail": "アカウントは新しく作る。URL 入りの型を 1 つ足す案。口コミは作らない。作業票 403（先に 363）。",
+      "detail": "アカウントは新しく作る。URL 入りの型を 1 つ足す案。口コミは作らない。作業票 403（先に 363）。毎日の下書きは 2026-12-29 にコードを作った（運営の画面。自動の投稿はまだ）。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-25 本人指示（18:19・公式の X アカウント"
       },
-      "status": "docs",
-      "evidence": "docs/noah/agent-card-and-referral-20261225.md",
+      "status": "code",
+      "evidence": "lib/noah-x-agent-post.ts",
+      "use": "partial",
       "id": "2026-12-25-earn-ea7e5a"
     },
     {
