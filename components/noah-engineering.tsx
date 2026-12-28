@@ -15,11 +15,13 @@ import NoahPublisher from './noah-publisher';
 import NoahEngineeringEve from './noah-engineering-eve';
 import NoahEngineeringActions, { engineeringActions as actions } from './noah-engineering-actions';
 import type { EngineeringStarter } from '@/lib/noah-engineering-eve';
+import type { EveShelfAgent } from '@/lib/eve-home';
 import type { NoahLocale } from '@/lib/noah-i18n';
 import { useNoahLocale } from './noah-locale';
 import columns from './noah-engineering-columns.module.css';
 import styles from './noah-engineering.module.css';
 
+const EveHomeShelf = dynamic(() => import('./eve-home-shelf'));
 const NoahSales = dynamic(() => import('./sky-commerce').then(module => module.SkySeller));
 
 type OwnerAgents =
@@ -87,7 +89,7 @@ function RegisteredAgent({ step, agent, management }: { management: boolean; ste
   </>;
 }
 
-export default function NoahEngineering({ step, agent, draftLocale, starter, manageListings = false, manageSales = false, management = false }: { management?: boolean; step: NoahEngineeringStep | null; agent: string | null; draftLocale?: NoahLocale; starter?: EngineeringStarter; manageListings?: boolean; manageSales?: boolean }) {
+export default function NoahEngineering({ step, agent, draftLocale, starter, manageListings = false, manageSales = false, management = false, shelf }: { shelf?: readonly EveShelfAgent[]; management?: boolean; step: NoahEngineeringStep | null; agent: string | null; draftLocale?: NoahLocale; starter?: EngineeringStarter; manageListings?: boolean; manageSales?: boolean }) {
   const { t, locale } = useNoahLocale();
   const links = eveEngineeringNavigation(step, draftLocale ?? locale);
   const [existingAgent, setExistingAgent] = useState<EveExistingAgent | null>(null);
@@ -106,6 +108,7 @@ export default function NoahEngineering({ step, agent, draftLocale, starter, man
     <div className={columns.columns} data-engineering-columns data-single={!management ? '' : undefined}>
       <div className={columns.primary} data-engineering-primary>
         {!management && <NoahEngineeringEve key={starter ?? 'default'} stage={step ?? 'create'} emptyDraft={!step} buildHome={!step && !existingAgent} draftLocale={draftLocale} starter={starter} onExistingAgent={existingAgent ? undefined : receiveExisting} />}
+        {!management && !step && !existingAgent && shelf && <div className={styles.shelf}><EveHomeShelf agents={shelf} /></div>}
         {existingAgent && <section id="eve-existing-agent" aria-labelledby="eve-existing-title" className={styles.work}>
           <h2 id="eve-existing-title" tabIndex={-1}>{t('既存Agentを整えて掲載する')}</h2>
           <p>{t('原本を保存 → 検査・リファクタ → 差分を確認 → 掲載申請')}</p>
