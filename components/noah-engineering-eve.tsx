@@ -1190,9 +1190,6 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     finally { sending.current = false; setBusy(false); }
   }
   useEffect(() => {
-    queueMicrotask(() => {
-      try { setUseWhisper(window.localStorage?.getItem(EVE_WHISPER_KEY) === 'on'); } catch { /* This tab only. */ }
-    });
     const leave = () => { if (voiceSession.current) cancelVoice(); };
     const hidden = () => { if (document.hidden && stopVoice.current) leave(); };
     window.addEventListener('pagehide', leave);
@@ -1210,6 +1207,13 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     question.current?.focus();
     question.current?.setSelectionRange?.(cursor, cursor);
   }, [voiceState]);
+  // Don't read local preferences until the user opens the mic or voice settings.
+  function prefersWhisper() {
+    try {
+      const value = window.localStorage?.getItem(EVE_WHISPER_KEY);
+      return value == null ? useWhisper : value === 'on';
+    } catch { return useWhisper; }
+  }
   function selectWhisper(enabled: boolean) {
     setUseWhisper(enabled);
     try { window.localStorage?.setItem(EVE_WHISPER_KEY, enabled ? 'on' : 'off'); } catch { /* This tab only. */ }
@@ -1272,14 +1276,16 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       ended: finish,
     };
     try {
-      const stop = useWhisper
+      const chosen = prefersWhisper();
+      setUseWhisper(chosen);
+      const stop = chosen
         ? await (whisper.current ??= new EveWhisper()).listen(session.signal, handlers)
         : await startEveDictation(window, session.signal, handlers);
       if (!active()) return;
       stopVoice.current = stop;
       if (typeof document !== 'undefined' && document.hidden) { cancelVoice(); return; }
       setVoiceState('listening');
-      setVoiceNotice(useWhisper ? 'Whisperで聞いています。停止後に文字にします（最長30秒）。' : '聞いています。話し終えたら停止してください（最長30秒）。');
+      setVoiceNotice(chosen ? 'Whisperで聞いています。停止後に文字にします（最長30秒）。' : '聞いています。話し終えたら停止してください（最長30秒）。');
     } catch (error) {
       finish(error instanceof Error && /[ぁ-んァ-ヶ一-龠]/u.test(error.message) ? error.message : 'マイクを準備できませんでした。');
     }
@@ -1342,8 +1348,9 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   </>;
   const voiceSettings = <button type="button" className={styles.modelOption} disabled={voiceState !== 'idle'} onClick={event => {
     event.currentTarget?.closest?.<HTMLElement>('[popover]')?.hidePopover?.();
+    setUseWhisper(prefersWhisper());
     setVoiceOptions(true);
-  }}><span>{t('音声入力の設定')}<small>{useWhisper ? 'Whisper' : t('標準')}</small></span></button>;
+  }}><span>{t('音声入力の設定')}<small>{t('標準')} / Whisper</small></span></button>;
   const attachments = onExistingAgent && <div className={buildLanding ? styles.buildIntake : undefined}>
         <button type="button" disabled={busy || !draft.trim()} onClick={() => openExisting()}>{t('既存Agentを整えて掲載する')}</button>
         <label className={styles.attachment}>{t('ファイルを選ぶ')}<input type="file" aria-label={t('ファイルを選ぶ')} disabled={busy} onChange={event => {

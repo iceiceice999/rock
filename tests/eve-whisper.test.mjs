@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EveWhisper, hasVoice, voiceEdit } from '../lib/eve-whisper.ts';
 
-test('Japanese dictation only replaces the selected text, including on corrections or silence', () => {
+void test('Japanese dictation only replaces the selected text, including on corrections or silence', () => {
   assert.deepEqual(voiceEdit('前仮後', 1, 2, '確定'), { value: '前確定後', cursor: 3, clipped: false });
   assert.equal(voiceEdit('前仮後', 1, 2, '').value, '前仮後');
   const long = 'あ'.repeat(2997) + '末尾';
@@ -11,7 +11,7 @@ test('Japanese dictation only replaces the selected text, including on correctio
   assert.equal(voiceEdit(long, 0, 0, '🐯').clipped, true);
 });
 
-test('silence and isolated impulses never reach Whisper', () => {
+void test('silence and isolated impulses never reach Whisper', () => {
   const audio = new Float32Array(16000);
   assert.equal(hasVoice(audio), false);
   audio[20] = 1;
@@ -20,7 +20,7 @@ test('silence and isolated impulses never reach Whisper', () => {
   assert.equal(hasVoice(audio), true);
 });
 
-test('cached-only startup, explicit installation, worker reuse and cancellation', async t => {
+void test('cached-only startup, explicit installation, worker reuse and cancellation', async t => {
   const calls = [];
   const original = globalThis.Worker;
   t.after(() => { if (original) globalThis.Worker = original; else delete globalThis.Worker; });
