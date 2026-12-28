@@ -433,3 +433,16 @@ void test('R-noah-detail-04: a person already connected to an Agent that can no 
     assert.deepEqual([asks, none], [connected, !connected], top);
   }
 });
+
+void test('共有のカード（作業票 400）: 設定が開いて届いた時だけ、カードと同じ困りごとの 1 行を、どの箱でも名前のすぐ下に 1 回出す。日本語以外では出さない', async () => {
+  const shareCard = { title: 'Market Agent：毎回、同じ書類を探す', description: 'd', alt: 'a', image: { id: 'x', v: '3', h: '00000000' }, pain: '毎回、同じ書類を探す。', io: { give: '探す言葉', get: '書類の場所' } };
+  const lines = async (extra, options = {}) => {
+    const { page } = mount(marketDetail(true, extra), options);
+    await page.flush();
+    return { pains: page.nodes().filter((node) => node.props['data-noah-card-pain'] !== undefined).map((node) => page.text(node)), text: page.text() };
+  };
+  assert.deepEqual((await lines({})).pains, []);
+  for (const top of ['a', 'b', 'c', 'd']) assert.deepEqual((await lines({ shareCard }, { props: { top } })).pains, ['毎回、同じ書類を探す。'], top);
+  assert.deepEqual((await lines({ shareCard: { ...shareCard, pain: null, io: null } })).pains, []);
+  assert.deepEqual((await lines({ shareCard }, { locale: 'en' })).pains, []);
+});

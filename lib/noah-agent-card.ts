@@ -167,6 +167,11 @@ export const noahAgentCardTags = (card: NoahAgentCard, type: NoahAgentCardType |
   title: noahCardTitle(card), description: noahCardDescription(card), alt: noahCardAlt(card),
   image: { id: card.id, v: '3', h: noahCardHash(card), ...(type ? { card: type } : {}) },
 });
+/** 詳細の画面へ渡す物（設定が開いている時だけ）。押した先に、カードと同じ困りごとの 1 行を出すため。pain は、書いた言葉か部品のカードの物だけ（説明から取った文は、画面に同じ文がある）。 */
+export type NoahAgentShareCard = NoahAgentCardTags & { pain: string | null; io: { give: string; get: string } | null };
+export const noahAgentShareCardOf = (card: NoahAgentCard): NoahAgentShareCard => ({
+  ...noahAgentCardTags(card), pain: card.words.tier === 3 ? null : card.words.pain, io: card.words.tier === 1 ? { give: card.words.give, get: card.words.get } : null,
+});
 /** 絵に出る言葉と数の印（英数 8 字）。中身が変わると絵の URL が変わり、SNS が古い絵を持ち続けない。 */
 export function noahCardHash(card: NoahAgentCard): string {
   let hash = 0x811c9dc5;

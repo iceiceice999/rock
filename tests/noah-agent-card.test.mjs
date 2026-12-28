@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 import {
-  NOAH_AGENT_CARD_DEFAULT, NOAH_AGENT_CARD_TYPES, noahAgentCard, noahAgentCardParam, noahAgentCardTags, noahCardFacts, noahCardFit,
+  NOAH_AGENT_CARD_DEFAULT, NOAH_AGENT_CARD_TYPES, noahAgentCard, noahAgentCardParam, noahAgentCardTags, noahAgentShareCardOf, noahCardFacts, noahCardFit,
   noahCardHash, noahCardOneLine, noahCardPath, noahCardTitle, noahCardWidth, noahCardWords, noahCardWrap,
 } from '../lib/noah-agent-card.ts';
 import { noahAgentCardView } from '../lib/noah-agent-card-view.ts';
@@ -91,7 +91,14 @@ void test('設定: 読む所は 1 つ。型は a〜d だけ。書いた言葉は
   const route = file('app/api/noah/share-image/route.tsx').toString();
   assert.match(route, /if \(!type && !noahAgentCardOpen\(\)\) return null;/u); assert.doesNotMatch(route, /NOAH_AGENT_CARD\b/u);
   assert.match(file('lib/noah-agent-card-server.ts').toString(), /NOAH_AGENT_CARD === 'on'/u);
+  // 詳細のページは、設定を直接読まない（入口の返事だけを見る）。読める鍵は 'on' だけ。
+  assert.doesNotMatch(file('app/noah/ready/agent/page.tsx').toString(), /^import .*noah-agent-card/mu);
+  assert.match(file('lib/noah-intake-server.ts').toString(), /noahAgentCardOpen\(\) \? \{ shareCard:/u);
   assert.deepEqual(json('data/noah-card-lines.json').lines, {});
+  const share = (words) => { const { pain, io } = noahAgentShareCardOf(noahAgentCard(fit, words)); return { pain, io }; };
+  assert.deepEqual(share({ line }), { pain: line.pain, io: { give: line.give, get: line.get } });
+  assert.deepEqual(share({ partCard: part }), { pain: part.pain, io: null });
+  assert.deepEqual(share({}), { pain: null, io: null });
 });
 
 void test('絵: 型 a〜d × 言葉の 3 段と、長い名前・工程 0・道具 0 で、1200×630 の絵ができる。字が枠の外へ出ない', async () => {

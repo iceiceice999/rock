@@ -1,7 +1,8 @@
 import { publicPreview } from '@/lib/noah-social-preview-server';
 import { ImageResponse } from 'next/og';
 import { NOAH_AGENT_CARD_DEFAULT, noahAgentCardParam, noahCardHash } from '@/lib/noah-agent-card';
-import { noahAgentCardOpen, publicNoahAgentCard } from '@/lib/noah-agent-card-server';
+import { publicNoahAgentCard } from '@/lib/noah-agent-card-public';
+import { noahAgentCardOpen } from '@/lib/noah-agent-card-server';
 import { noahAgentCardView } from '@/lib/noah-agent-card-view';
 import { publicNoahShareAgent } from '@/lib/noah-agent-share-server';
 import { NoahAgentShareCard } from '@/lib/noah-agent-share-card';
