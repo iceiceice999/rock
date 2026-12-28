@@ -5,6 +5,8 @@ import NoahShelfOpened from '@/components/noah-shelf-opened';
 import NoahTrialEntry from '@/components/noah-trial-entry';
 import { NoahPackageExplanation } from '@/components/noah-agent-explanation';
 import { noahAgentShareMetadata, noahAgentShareUrl } from '@/lib/noah-agent-share';
+import { noahAgentCardParam, noahAgentCardTags } from '@/lib/noah-agent-card';
+import { noahAgentCardOf, noahAgentCardOpen } from '@/lib/noah-agent-card-server';
 import { GET as getIntake } from '@/app/api/noah/intake/route';
 import { noahPinTopic } from '@/lib/noah-pins';
 import { noahJsonLdScript, noahSoftwareJsonLd } from '@/lib/noah-structured-data';
@@ -28,12 +30,13 @@ const publicDetail = cache(async (id: string): Promise<NoahReadyDetailData | nul
   }
 });
 
-export async function generateMetadata({ searchParams }: { searchParams: Promise<{ id?: string | string[] }> }) {
-  const raw = (await searchParams).id;
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ id?: string | string[]; card?: string | string[] }> }) {
+  const { id: raw, card } = await searchParams;
   const id = typeof raw === 'string' ? raw : Array.isArray(raw) ? raw[0] ?? '' : '';
   if (PACKAGE_ID.test(id)) return noahAgentShareMetadata(null);
   const detail = await publicDetail(id);
-  return noahAgentShareMetadata(detail ? { id: detail.id, name: detail.name, summary: detail.summaryJa || detail.summary, provider: detail.provider } : null);
+  const type = noahAgentCardParam(card);
+  return noahAgentShareMetadata(detail ? { id: detail.id, name: detail.name, summary: detail.summaryJa || detail.summary, provider: detail.provider } : null, detail && (type || noahAgentCardOpen()) ? noahAgentCardTags(noahAgentCardOf(detail), type) : null);
 }
 // 系列の ID は `/` を含むので、パスに入れずに、query の id で受ける。tool は、棚のカードから来た時に、最初に選んでおく道具（無い・使えない道具なら、選ばない）。
 // from・pos は、棚のカードの ID と位置（開いた事を数え、試行の本人の報告を、その下に出す）。via は、試行の経路の札。
