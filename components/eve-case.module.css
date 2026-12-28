@@ -7,7 +7,7 @@
 .case dt { font-size: 13px; color: var(--noah-theme-muted, #6b625a); }
 .case dd { margin: 0; overflow-wrap: anywhere; }
 .case dd[data-unknown] { color: var(--noah-theme-muted, #6b625a); }
-.case ul { margin-bottom: 0; padding-left: 20px; }
+.case ul { margin-bottom: 0; padding-left: 16px; }
 .case p { margin-bottom: 0; }
 .note { padding: 16px; border: 1px solid var(--noah-theme-line, #e1d8ce); border-radius: 20px; }
 .case small { display: block; font-size: 13px; color: var(--noah-theme-muted, #6b625a); }
