@@ -85,7 +85,7 @@ void test('タグ: 題にサイトの名前を入れない。住所に型と版�
   assert.equal(noahAgentShareMetadata(agent).title, 'FitCard — Noah', '設定が閉じている時は、今までのタグ');
 });
 
-void test('設定: 読む所は 1 つ。型は a〜d だけ。書いた言葉は、まだ 0', () => {
+void test('設定: 読む所は 1 つ。型は a〜d だけ', () => {
   assert.equal(NOAH_AGENT_CARD_DEFAULT, 'b');
   for (const value of ['e', '', null, ['a'], 'toString']) assert.equal(noahAgentCardParam(value), null);
   const route = file('app/api/noah/share-image/route.tsx').toString();
@@ -94,7 +94,6 @@ void test('設定: 読む所は 1 つ。型は a〜d だけ。書いた言葉は
   // 詳細のページは、設定を直接読まない（入口の返事だけを見る）。読める鍵は 'on' だけ。
   assert.doesNotMatch(file('app/noah/ready/agent/page.tsx').toString(), /^import .*noah-agent-card/mu);
   assert.match(file('lib/noah-intake-server.ts').toString(), /noahAgentCardOpen\(\) \? \{ shareCard:/u);
-  assert.deepEqual(json('data/noah-card-lines.json').lines, {});
   const share = (words) => { const { pain, io } = noahAgentShareCardOf(noahAgentCard(fit, words)); return { pain, io }; };
   assert.deepEqual(share({ line }), { pain: line.pain, io: { give: line.give, get: line.get } });
   assert.deepEqual(share({ partCard: part }), { pain: part.pain, io: null });
