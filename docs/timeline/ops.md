@@ -2,10 +2,14 @@
 
 <!-- 手で直さない。`npm run timeline:sync` が data/spec-timeline.json から書き直します。 -->
 
-[年表の入口](README.md)　点 140
+[年表の入口](README.md)　点 142
 
 ## 2026-12
 
+◐ 2026-12-28 01:32　**本番で本人が使えた時を「終わり」とする**　— main に入っただけでは終わりにしない。残り全部の順番を 1 枚にまとめた。　〔設計書だけ: `codex/tasks/417-finish-everything-left.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L10)<br>
+│<br>
+◐ 2026-12-28 01:32　**できている機能を、運営の本人だけに開ける**　— 閉じている設定を、本人の名義だけに開ける。お金・書類・給付・こどもの物は開けない。　〔設計書だけ: `codex/tasks/416-publish-and-open-for-owner.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L9)<br>
+│<br>
 ● 2026-12-27　**年表はコードの有無と利用条件を分ける**　— 設定、途中の作業、既定画面を区別する。利用欄が無い点は使えるか未確認。開発環境の年表生成で検査。　〔コードあり（使える）: `scripts/spec-timeline.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L22)<br>
 │<br>
 ● 2026-12-26 15:35　**Noah と Eve の新案を発言の先例に照らして審議する**　— 前後の発言・訂正・反対根拠から設計と検証へたどる。1,000 人の同時利用と実際の成果受領は別に測る。　〔コードあり: `scripts/statement-precedents.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L28)<br>
