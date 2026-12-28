@@ -1,5 +1,5 @@
 ## 2026-12-29
-- [作業票 418](codex/tasks/418-eve-chat-home.md) の続き。Eve を主画面、Noah を副画面として、相談と Agent 一覧を上部で行き来できるようにした（[PR #506](https://github.com/iceiceice999/rock/pull/506) の追加対応）。
+- [作業票 418](codex/tasks/418-eve-chat-home.md) の続き。Eve を主画面、Noah を副画面として、相談と Agent 一覧を上部で行き来できるようにした（[PR #507](https://github.com/iceiceice999/rock/pull/507)）。
 - avoado.si を Eve のチャットから始める設定 `EVE_HOME` と、その下の「届いた物」「Agentの棚」を足した（[作業票 418](codex/tasks/418-eve-chat-home.md)）。既定は閉じている。Eve の読みを「エヴァ」と決めた。公開はまだ。
 
 ## 2026-12-28

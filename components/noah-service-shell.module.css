@@ -686,6 +686,12 @@
   .shell:has([data-noah-mobile-home]) > .gridTopbar[data-noah-view="discover"] .gridBrand strong { font-size: 22px; }
 }
 
+@media (max-width: 374px) {
+  .gridTopbar[data-store-header] .gridBrand img { display: none; }
+  .shell:has([data-noah-mobile-home]) > .gridTopbar[data-store-header] { padding-inline: 4px; gap: 2px; }
+  .gridTopbar[data-store-header] .publicPrimaryNav a { padding-inline: 0; }
+}
+
 /*
  * 昭和のパソコン（作業票 280。見本は design/references/components/noah-era-showa.html）。
  * この節の決まりは、全部 .shell[data-era="showa"]（と html[data-noah-era="showa"] の下の .shell）の下にある。2027（今の画面）には、1 つも効かない。
@@ -803,10 +809,4 @@
 @keyframes noahEraBlink { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   :is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) h1::after { animation: none !important; }
-}
-
-@media (max-width: 374px) {
-  .gridTopbar[data-store-header] .gridBrand img { display: none; }
-  .shell:has([data-noah-mobile-home]) > .gridTopbar[data-store-header] { padding-inline: 4px; gap: 2px; }
-  .gridTopbar[data-store-header] .publicPrimaryNav a { padding-inline: 0; }
 }
