@@ -408,6 +408,7 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-in-place-make') return load('lib/noah-in-place-make.ts');
       if (id === '@/lib/eve-one-tap') return load('lib/eve-one-tap.ts');
       if (id === '@/lib/eve-invent') return load('lib/eve-invent.ts');
+      if (id === '@/lib/eve-invent-result') return load('lib/eve-invent-result.ts');
       if (id === '@/lib/eve-thread') return load('lib/eve-thread.ts');
       if (id === '@/lib/noah-agent-character') return agentCharacter;
       if (id === '@/lib/noah-result-tables') return load('lib/noah-result-tables.ts');
