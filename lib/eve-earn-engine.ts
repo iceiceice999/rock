@@ -10,6 +10,7 @@ import { eveBoundDigitalFiles, eveDigitalFiles, eveEarnDigitalSteps } from './ev
 import { eveInventWaiting, eveInvents } from './eve-earn-invent.ts';
 import { eveInventAsksResult, eveInventResult } from './eve-invent-result.ts';
 import { EVE_EARN_LIMIT } from './eve-earn-plan.ts';
+import { eveListingPack } from './eve-earn-listing.ts';
 import { eveToolReady } from './eve-part-tools.ts';
 import { eveGigSource } from './eve-earn-gig.ts';
 import { NOAH_CREATE_INFLUENCER } from './noah-create-influencer.ts';
@@ -655,7 +656,8 @@ export function createEveEarnEngine(deps: EarnDeps) {
         : next.id === 'check' && eveInvents(c.blueprint) ? eveEarnMaterial({ status: 'prepared', text: payload.run.steps.write?.output })
         : next.id === 'deliver-check' && c.blueprint?.startsWith('gig:') ? eveEarnMaterial(payload.run.steps.deliver?.output)
         : next.capability === 'publish.listing' && (c.blueprint?.startsWith('digital:') || c.blueprint?.startsWith('gig:'))
-        ? eveEarnMaterial({ status: 'prepared', text: payload.run.steps.listing?.output })
+        // 一式が画面の検査に通らない時は、今までどおり説明だけを渡す。
+        ? eveEarnMaterial({ status: 'prepared', text: eveListingPack(c, payload.run) }) ?? eveEarnMaterial({ status: 'prepared', text: payload.run.steps.listing?.output })
         : eveEarnMaterial(outcome.prepared);
       outcome.prepared = text ? { status: 'prepared', text } : { status: 'prepared' };
     }
