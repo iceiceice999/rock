@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Bot, CircleHelp, Home, RefreshCw, Settings, Bookmark, Search, SlidersHorizontal, SquareTerminal, Users, Newspaper } from 'lucide-react';
+import { EVE_HOME_HREF } from '@/lib/eve-home-href';
 import { noahHomeView } from '@/lib/noah-page-routes';
 import { noahLegacyHref, type NoahSurfaceMode } from '@/lib/noah-surface';
 import { noahShortPageDestination } from '../services/sky-web/noah-page-routes.mjs';
@@ -24,16 +25,37 @@ import NoahDetailPending from './noah-detail-pending';
 import { NOAH_OWNER_PROFILE_HREF, noahManagementHref } from '@/lib/noah-management-routes';
 import NoahNavigationFeel from './noah-navigation-feel';
 import type { NoahDetailPreview } from '@/lib/noah-detail-preview';
-import { noahBrandScrollsToTop } from '@/lib/noah-back-navigation';
+import { eveChatFromSearch, eveChatHref, noahBrandScrollsToTop } from '@/lib/noah-back-navigation';
 import { announceNoahSearch } from './noah-live-search';
 import NoahEveDevelopment from './noah-eve-development';
 import NoahGlobalSearch, { requestNoahGlobalSearch } from './noah-global-search';
 import { useNoahIdle } from './use-noah-idle';
 
+// Noah へ移ったタブだけで、直前の相談へ戻れるようにする。本文やほかの引き継ぎ条件は保存しない。
+const returnChatKey = 'noah-return-to-eve';
+function rememberEveChat() {
+  try {
+    const id = eveChatFromSearch(window.location.search);
+    if (id) window.sessionStorage.setItem(returnChatKey, id);
+    else window.sessionStorage.removeItem(returnChatKey);
+  } catch { /* 保存できない時は Eve の通常の入口を使う。 */ }
+}
+
 export default function NoahShell({ children, mode = 'local' }: { children: ReactNode; mode?: NoahSurfaceMode }) {
   const browserPath = usePathname();
   const pathname = noahShortPageDestination(browserPath)?.split('?')[0] ?? browserPath;
   const searchParams = useSearchParams();
+  const [returnChat, setReturnChat] = useState<string | null>(null);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      try {
+        if (pathname !== '/noah') window.sessionStorage.removeItem(returnChatKey);
+        const id = window.sessionStorage.getItem(returnChatKey);
+        setReturnChat(id ? eveChatFromSearch(new URLSearchParams({ eveChat: id }).toString()) : null);
+      } catch { setReturnChat(null); }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pathname]);
   const selectedView = searchParams.get('view');
   const [opening, setOpening] = useState<{ href: string; card: NoahDetailPreview } | null>(null);
   const destination = opening ? new URL(opening.href, 'https://avoado.si') : null;
@@ -101,6 +123,8 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   const profileHref = publicStore && !preview ? NOAH_OWNER_PROFILE_HREF : `${base}/profile`;
   const groupedMenu = publicStore && !preview;
   const showEveDevelopment = groupedMenu && (pathname === '/noah/engineering' || pathname.startsWith('/noah/engineering/'));
+  const eveChatPage = groupedMenu && pathname === EVE_HOME_HREF &&
+    !['step', 'mode', 'personal', 'manage', 'mii'].some(key => searchParams.has(key));
   const showGlobalSearch = groupedMenu && !profilePage && !showEveDevelopment;
   const accountEditorialNavigation = [
     { href: '/noah/community', label: 'コミュニティ', Icon: Users, current: pathname.startsWith('/noah/community') },
@@ -149,8 +173,12 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
       <a href="#noah-content" className={styles.skip}>{t('メインコンテンツへ')}</a>
       {era === 'showa' && <NoahEraBanner />}
       <header className={styles.gridTopbar} data-store-header={(publicStore && gridHome) || undefined} data-noah-view={view} data-detail-header={!gridHome || undefined} data-profile-header={profilePage || undefined} data-public-navigation>
-        <Link href={base} className={styles.gridBrand} aria-label="Nöah" onClick={goHome}><Image className={styles.mark} src="/brand/noah-icon-v2.png" width={40} height={40} alt="" unoptimized/><strong>Nöah</strong></Link>
+        {eveChatPage ? <nav className={styles.eveNav} aria-label={t('ストアナビゲーション')}>
+          <span aria-current="page">Eve</span>
+          <Link href={base} prefetch={false} onClick={rememberEveChat}>Noah</Link>
+        </nav> : <Link href={base} className={styles.gridBrand} aria-label="Nöah" onClick={goHome}><Image className={styles.mark} src="/brand/noah-icon-v2.png" width={40} height={40} alt="" unoptimized/><strong>Nöah</strong></Link>}
         {showEveDevelopment ? <NoahEveDevelopment /> : <nav className={styles.publicPrimaryNav} aria-label={t('ストアナビゲーション')}>
+          {groupedMenu && gridHome && <Link href={returnChat ? eveChatHref(EVE_HOME_HREF, returnChat) : EVE_HOME_HREF} prefetch={false}>Eve</Link>}
           <Link href="/noah/learn" aria-current={pathname === '/noah/learn' ? 'page' : undefined}>{t('学ぶ')}</Link>
         </nav>}
         {showGlobalSearch && <NoahGlobalSearch />}

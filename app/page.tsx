@@ -19,9 +19,9 @@ async function requestedCampus() {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  return (await requestedCampus()) === 'columbia'
-    ? columbiaMetadata
-    : homeMetadata;
+  if ((await requestedCampus()) === 'columbia') return columbiaMetadata;
+  if (!await eveHomeOpenFor(new Request('https://avoado.si/', { headers: await headers() }))) return homeMetadata;
+  return noahShareMetadata('/', { title: 'Eve — 相談とAgent作成', description: 'Eve に相談して、やりたいことを形に。Noah で Agent を探して仕事を頼めます。' });
 }
 
 export default async function Home() {

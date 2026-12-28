@@ -193,6 +193,30 @@
 @media (prefers-reduced-motion: reduce) {
   .usageDialFill { transition: none; }
 }
+.eveNav {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+.eveNav :is(a, span) {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: 8px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--noah-theme-muted);
+}
+.eveNav span[aria-current] { color: var(--noah-theme-text); font-size: 22px; letter-spacing: -1px; }
+.eveNav a:hover { background: var(--noah-theme-raised); color: var(--noah-theme-text); }
+@media (max-width: 420px) {
+  .gridTopbar[data-store-header] .publicPrimaryNav a { padding-inline: 4px; min-width: 44px; justify-content: center; }
+  .eveNav :is(a, span) { padding-inline: 4px; }
+}
 .publicPrimaryNav {
   display: flex;
   align-items: center;
@@ -626,6 +650,7 @@
   }
   .mobileHomeNav > :focus-visible { outline: 2px solid var(--noah-theme-link); outline-offset: -2px; }
   .shell:has([data-noah-feed-controls]) .feedControlsButton {
+    flex: none;
     display: grid;
     place-items: center;
     width: 44px;
@@ -778,4 +803,10 @@
 @keyframes noahEraBlink { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   :is(.shell[data-era="showa"], html[data-noah-era="showa"] .shell) h1::after { animation: none !important; }
+}
+
+@media (max-width: 374px) {
+  .gridTopbar[data-store-header] .gridBrand img { display: none; }
+  .shell:has([data-noah-mobile-home]) > .gridTopbar[data-store-header] { padding-inline: 4px; gap: 2px; }
+  .gridTopbar[data-store-header] .publicPrimaryNav a { padding-inline: 0; }
 }

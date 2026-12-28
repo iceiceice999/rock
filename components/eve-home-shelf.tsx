@@ -5,6 +5,8 @@
  * 読むだけの部品。押すまで、依頼も接続もしない。
  */
 import Link from 'next/link';
+import { Bookmark, Bot, Activity } from 'lucide-react';
+import { noahOwnerManagementHref, legacyWorkManagementHref } from '@/lib/noah-management-routes';
 import { useEffect, useState } from 'react';
 import { NOAH_TEMPER_VIEW, type NoahCharacter, type NoahMotion } from '@/lib/noah-character';
 import type { NoahAskItem } from '@/lib/noah-ask-view';
@@ -54,7 +56,12 @@ export default function EveHomeShelf({ agents = [] }: { agents?: readonly EveShe
       </li>)}</ul> : <p className={styles.empty}>{t('頼んだ成果は、ここに届きます。')}</p>}
     </section>
     <section aria-labelledby="eve-shelf">
-      <header className={styles.head}><h2 id="eve-shelf">{t('Agentの棚')}</h2><Link href="/noah" prefetch={false}>{t('すべて見る')}</Link></header>
+      <header className={styles.head}><h2 id="eve-shelf">{t('Agentの棚')}</h2><Link href="/noah" prefetch={false}>{t('NoahでAgentを探す')}</Link></header>
+      <nav className={styles.noahLinks} aria-label="Noah">
+        <Link href={noahOwnerManagementHref('agents')} prefetch={false}><Bot size={18} aria-hidden="true" />{t('自分のAgent')}</Link>
+        <Link href={noahOwnerManagementHref('saved', { tab: 'boards' })} prefetch={false}><Bookmark size={18} aria-hidden="true" />{t('保存したもの')}</Link>
+        <Link href={legacyWorkManagementHref({ view: 'activity' })} prefetch={false}><Activity size={18} aria-hidden="true" />{t('実行中')}</Link>
+      </nav>
       {locale === 'ja' && <ul className={styles.board}>{INSTANT.map((id, index) => <Piece key={id} href={`/noah?helper=${id}`} name={NOAH_WISH_CAST[id].name} does={NOAH_WISH_CAST[id].does}
         character={noahCastCharacter(id)} motion={NOAH_TEMPER_VIEW[NOAH_WISH_CAST[id].temper].motion} delay={index * 400} />)}</ul>}
       {agents.length > 0 && <ul className={styles.board}>{agents.map((agent, index) => <Piece key={agent.id} href={agent.href} name={agent.name}
