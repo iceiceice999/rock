@@ -5,6 +5,7 @@
 Noahのストア、ホーム、検索、Agentの詳細、登録、クラウド、Agentの収集、収益系のAgentの説明と、確認の記録を置く場所です。READMEには、入口の説明と画像だけを置きます。
 
 ## 新しい記録（上が新しい）
+- 2026-12-29　Eve を全員に公開した後も、[Noah](https://avoado.si/noah) で Agent を探せる。Eve の棚から自分の Agent、保存したもの、実行中の仕事に進める。上部の「Eve」から同じタブの相談に戻れる。[作業票 418](../../codex/tasks/418-eve-chat-home.md)（[PR #506](https://github.com/iceiceice999/rock/pull/506)・[PR #507](https://github.com/iceiceice999/rock/pull/507)）。
 - 2026-12-29　Noah の一覧、検索、保存と新規相談の操作を残し、一覧の上部に「Eve」を追加した。Eve の棚から一覧、自分の Agent、保存したもの、実行中の仕事を直接開ける。[作業票 418](../../codex/tasks/418-eve-chat-home.md)（[PR #507](https://github.com/iceiceice999/rock/pull/507)）。
 
 - 2026-12-29　「初回の売上」に「届ける注文」を足した。注文の CSV を選ぶと、届ける物を古い順に並べる。名前や住所の列は読まず、送りも保存もしない。本番公開はまだ。
