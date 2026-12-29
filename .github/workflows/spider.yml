@@ -34,7 +34,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: iceiceice999/rock
-          ref: 024a102b7b92fe4eca2a4a516f2e188156988a6f
+          ref: 8cae15e96bcfe7ca7eb59166c301348e79c6d959
           path: control
           persist-credentials: false
           sparse-checkout-cone-mode: false
