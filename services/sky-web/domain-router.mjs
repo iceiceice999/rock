@@ -1,5 +1,5 @@
 import { NOAH_LOCAL_LABS, noahPageRedirect, noahRedirectURL, noahShortPageDestination } from './noah-page-routes.mjs';
-import { MAIN_DISCOVERY_PATHS, mainPageStatus, mainPageUnavailable } from './main-page-policy.mjs';
+import { MAIN_DISCOVERY_PATHS, mainPageStatus, mainPageUnavailable, isEveVoiceDocument, eveVoicePermissions } from './main-page-policy.mjs';
 
 // Keep outer-router responses under the same policy as application responses.
 // The exact values are checked against data/web-security-policy.json.
@@ -27,7 +27,7 @@ async function fetchBuildAsset(request, assets) {
   });
 }
 
-export function secureResponse(response) {
+export function secureResponse(response, request) {
   const headers = new Headers(response.headers);
   for (const [name, value] of Object.entries(UNIVERSAL_RESPONSE_HEADERS)) {
     // Multiple CSP policies are enforced together. Keep stricter per-response
@@ -37,6 +37,8 @@ export function secureResponse(response) {
       headers.append(name, value);
     else headers.set(name, value);
   }
+  if (request && ['GET', 'HEAD'].includes(request.method) && isEveVoiceDocument(new URL(request.url), response))
+    headers.set('Permissions-Policy', eveVoicePermissions(UNIVERSAL_RESPONSE_HEADERS['Permissions-Policy']));
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
@@ -403,7 +405,7 @@ export function withMiniSite(skyWorker, upstreamFetch = fetch) {
   };
   return {
     async fetch(request, env, context) {
-      return secureResponse(await routedWorker.fetch(request, env, context));
+      return secureResponse(await routedWorker.fetch(request, env, context), request);
     },
     scheduled(event, env, context) {
       return routedWorker.scheduled(event, env, context);
