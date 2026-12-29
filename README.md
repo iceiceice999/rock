@@ -257,8 +257,7 @@ npm run dev
 ![仕様の年表の全体図](docs/assets/spec-timeline.svg)
 
 <details>
-<summary><b>Eve の仕様</b>　点 165・最新 2026-12-29</summary>
-<summary><b>Eve の仕様</b>　点 153・最新 2026-12-29</summary>
+<summary><b>Eve の仕様</b>　点 166・最新 2026-12-29</summary>
 
 ◐ 2026-12-29 16:26　**既存の Eve 画面で端末内モデルを準備**　— 端末内の Eve は既存画面のスイッチから裏でモデルを受け取り、同じ入力欄で使う。<br>
 │<br>
@@ -280,8 +279,7 @@ npm run dev
 │<br>
 ● 2026-12-29　**相談欄から共有とSNSの操作を開く**　— 会話を含まないリンクを共有。SNS用の小窓から自分のAgentと投稿の下書きへ進む。　〔コードあり（使える）〕<br>
 
-[この分野の全部の点（165）](docs/timeline/eve.md)
-[この分野の全部の点（153）](docs/timeline/eve.md)
+[この分野の全部の点（166）](docs/timeline/eve.md)
 
 </details>
 

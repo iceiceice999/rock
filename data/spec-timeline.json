@@ -409,6 +409,20 @@
     {
       "date": "2026-12-29",
       "time": null,
+      "area": "eve",
+      "title": "行ごとの成果検査と受領済み条件の再利用",
+      "detail": "複合条件を同じ出力行で照合し、古い依頼IDの回答と変更済みの再利用元を止める。受領済み条件を次回へ戻し、本人が編集して使う。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 本人指示。パッケージ実行で完了条件を行ごとに照合し、古い依頼結果を無効化する。"
+      },
+      "status": "code",
+      "evidence": "lib/noah-package-run.ts",
+      "id": "2026-12-29-eve-fc0d39"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
       "area": "noah-detail",
       "title": "avoado.si 4 ページの公開を終了する",
       "detail": "旧URLは410にし、計算共有規約本文は /noah/terms#compute-sharing に残す。設定導線は /noah/preferences に集約し、Proのアカウント取り込み先を閉じる。",
@@ -16550,20 +16564,6 @@
         "key": "2026-08-23 | 開発運用 | 「自前のサイバーセキュリティモデル」構想"
       },
       "id": "2026-08-23-safety-14dde3"
-    },
-    {
-      "date": "2026-12-29",
-      "time": null,
-      "area": "eve",
-      "title": "行ごとの成果検査と受領済み条件の再利用",
-      "detail": "複合条件を同じ出力行で照合し、古い依頼IDの回答と変更済みの再利用元を止める。受領済み条件を次回へ戻し、本人が編集して使う。",
-      "source": {
-        "file": "docs/structure/07-decisions-from-minutes.md",
-        "key": "2026-12-29 本人指示。パッケージ実行で完了条件を行ごとに照合し、古い依頼結果を無効化する。"
-      },
-      "status": "code",
-      "evidence": "lib/noah-package-run.ts",
-      "id": "2026-12-29-eve-fc0d39"
     }
   ]
 }
