@@ -39,7 +39,7 @@
 | `overview` | 全体像・決定・事業・README |
 | `eve` | Eve（相談して Agent を組み立てる si）
 | `noah` | Noah（Agent のストア・接続・仕事・お金）
-| `noah` | Noah（2026-12-30：public material の 4 補助関数：`normalizeDate`, `itemsAreDuplicates`, `selectPrimaryItem`, `itemsAreASeries`）
+| `noah` | Noah（2026-12-30：Eve 連携の 3 分割補償：`6_000` Creator, `4_000` Operator, `1_000` Fee bps）
 <!-- map:areas:end -->
 
 読み方の決まり:
