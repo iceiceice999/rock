@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { screen } from './fixtures/noah/screen.mjs';
 import * as chatProtocol from '../lib/eve-chat.ts';
+import * as voiceContext from '../lib/eve-voice-context.ts';
 import * as local from '../lib/eve-chat-local.ts';
 import * as guidance from '../lib/noah-engineering-eve.ts';
 import * as intent from '../lib/owner-intent.ts';
@@ -9,10 +10,13 @@ import { NOAH_HAND_LEDGER } from '../lib/noah-hands.ts';
 import { NOAH_LOCALES, noahTranslate } from '../lib/noah-i18n.ts';
 const scope = await intent.ownerScopeFor('eve-test');
 const plan = { name: '議事録', summary: '担当者のタスクを整理', input: 'メモ', outcome: 'タスク', acceptance: '担当者がある', steps: [{ agentId: null, role: '整理', output: '一覧' }] };
-function setup({ search, session, mcp, inventory, saved = [], failedSave = false, failedReply = false, confirm = false, replyPlan = plan, starter, locale, buildHome, startEveDictation } = {}) {
+function setup({ search, session, mcp, inventory, saved = [], failedSave = false, failedReply = false, confirm = false, replyPlan = plan, starter, locale, buildHome, startEveDictation, eveVoiceContext } = {}) {
   const storage = new Map(saved.map(c => [c.id, c]));
-  const ui = screen({ now: Date.now(), search, storage: session, locale, hostname: inventory ? 'localhost' : undefined, modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
+  const ui = screen({ now: Date.now(), search, storage: session, locale, hostname: inventory ? 'localhost' : undefined,
+    localStorage: eveVoiceContext && { getItem: key => session?.[key] ?? null },
+    modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
     ...(startEveDictation && { '@/lib/eve-dictation': { startEveDictation } }),
+    ...(eveVoiceContext && { '@/lib/eve-voice-context': { ...voiceContext, eveVoiceContext } }),
     '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({ list: async owner => [...storage.values()].filter(c => c.owner === owner), get: async (owner, id) => storage.get(id)?.owner === owner ? storage.get(id) : null, save: async chat => { if (failedSave) throw Error('保存できません'); const next = { ...chat, revision: chat.revision + 1 }; storage.set(chat.id, structuredClone(next)); return next; } }) },
   }, fetch({ method, body, headers, url }) {
     if (mcp && /^\/api\/noah\/(connect|profile|ask)/.test(url)) return mcp(url, body);
@@ -191,9 +195,9 @@ void test('build home opens with the wish composer and examples, then returns to
   assert.equal(page.find('button', 'この設計で自分用Agentを作る').length, 1);
 });
 
-async function speakingEve(draft) {
+async function speakingEve(draft, options = {}) {
   let voice, stops = 0;
-  const { page, ui } = setup({ buildHome: true, async startEveDictation(_browser, signal, handlers) {
+  const { page, ui } = setup({ buildHome: true, ...options, async startEveDictation(_browser, signal, handlers) {
     voice = { signal, ...handlers };
     return () => { stops++; };
   } });
@@ -229,6 +233,45 @@ void test('Eve の音声入力は下書きを残し、停止後に届いた確�
   assert.equal(field().props.disabled, false);
   assert.equal(send().disabled, false);
   assert.ok(ui.calls.every(call => call.method === 'GET'));
+});
+
+void test('Eve の文脈補正は認識した部分だけを本人が選んだ時に置き換える', async () => {
+  const session = { [voiceContext.EVE_CONTEXT_KEY]: 'on' };
+  const original = '先生に合う予定です。';
+  const candidate = '先生に会う予定です。';
+  let passage;
+  const { page, ui, field, voice } = await speakingEve('病院で', { session,
+    async eveVoiceContext(_, input) { passage = input; return candidate; },
+  });
+  voice.heard(original, true);
+  voice.ended();
+  await page.flush();
+  assert.equal(passage.text, original);
+  assert.ok(passage.before.includes('病院で'));
+  assert.ok(passage.alternatives.includes(candidate));
+  assert.ok(page.text().includes(candidate));
+  assert.ok(field().props.value.endsWith(original));
+  await page.click('候補を使う');
+  await page.flush();
+  assert.equal(field().props.value, passage.before + candidate);
+  assert.ok(ui.calls.every(call => call.method === 'GET'));
+});
+
+void test('Eve は本人が書き直したら文脈補正を中止し、遅れた候補を捨てる', async () => {
+  let finish, work;
+  const { page, field, voice } = await speakingEve('メモ', {
+    session: { [voiceContext.EVE_CONTEXT_KEY]: 'on' },
+    eveVoiceContext(signal) { work = signal; return new Promise(resolve => { finish = resolve; }); },
+  });
+  voice.heard('内容を各人してください。', true);
+  voice.ended();
+  await page.flush();
+  await page.change(field(), '手で直した文章');
+  assert.equal(work.aborted, true);
+  finish('内容を確認してください。');
+  await page.flush();
+  assert.equal(field().props.value, '手で直した文章');
+  assert.equal(page.find('button', '候補を使う').length, 0);
 });
 
 void test('Eve で別の相談を開いたら、前のマイクを止め、遅れて届いた文を混ぜない', async () => {

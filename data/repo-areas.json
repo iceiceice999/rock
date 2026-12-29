@@ -396,7 +396,7 @@
           "id": "chat",
           "name": "相談（チャット・履歴・計画・必要と痛みの聞き取り）",
           "words": [
-            "chat", "history", "planner", "plan", "need", "pain", "demand", "consultation", "purpose", "voice", "dictation", "whisper", "support", "discover", "zema",
+            "chat", "history", "planner", "plan", "need", "pain", "demand", "consultation", "purpose", "voice", "dictation", "whisper", "proofread", "support", "discover", "zema",
             "studio", "who-spoke"
           ]
         },

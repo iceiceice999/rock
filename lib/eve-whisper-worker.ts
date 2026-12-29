@@ -1,13 +1,15 @@
 // Model setup and inference live off the UI thread. Only an explicit setup may fetch weights.
 import './eve-whisper-scope.ts';
 import { env, pipeline, type AutomaticSpeechRecognitionPipeline } from '@huggingface/transformers';
+import type { EveWhisperRequest } from './eve-whisper.ts';
+import { whisperAlternatives } from './eve-whisper-alternatives.ts';
 
 const model = 'onnx-community/whisper-large-v3-turbo';
 const revision = '20ccdf3fb3c2a33b7f66a4da0ce50b4b1c2db0c0';
 const bytes = 644822195 + 439936716;
 const worker = self as unknown as {
   postMessage(data: object): void;
-  onmessage: (event: MessageEvent<{ install: boolean } | Float32Array>) => void;
+  onmessage: (event: MessageEvent<EveWhisperRequest | Float32Array>) => void;
 };
 let transcribe: AutomaticSpeechRecognitionPipeline | undefined;
 
@@ -46,12 +48,22 @@ async function prepare(install: boolean) {
 
 worker.onmessage = async ({ data }) => {
   try {
-    if (!(data instanceof Float32Array)) { await prepare(data.install); return; }
+    if ('install' in data) { await prepare(data.install); return; }
     if (!transcribe) throw Error('unprepared');
-    const output = await transcribe(data, {
-      language: 'ja', task: 'transcribe', chunk_length_s: 30, stride_length_s: 5,
+    // 以前の音声だけのメッセージも日本語として処理する。言語は発話ごとに指定する。
+    const { samples, language } = data instanceof Float32Array ? { samples: data, language: 'ja' } : data;
+    // Overlapping windows are merged by the pipeline, so observe only single-window audio.
+    let observed: ReturnType<typeof whisperAlternatives> | undefined;
+    if ('context' in data && data.context && samples.length <= 30 * 16_000) {
+      try { observed = whisperAlternatives(transcribe.tokenizer); }
+      catch { /* Missing optional observation support must not prevent transcription. */ }
+    }
+    const output = await transcribe(samples, {
+      language, task: 'transcribe', chunk_length_s: 30, stride_length_s: 5,
       do_sample: false, return_timestamps: false,
+      ...(observed && { logits_processor: observed.list }),
     });
-    worker.postMessage({ text: (Array.isArray(output) ? output[0] : output).text.trim() });
+    const text = (Array.isArray(output) ? output[0] : output).text.trim();
+    worker.postMessage({ text, ...(observed && { alternatives: observed.texts(text) }) });
   } catch { worker.postMessage({ failed: true }); }
 };

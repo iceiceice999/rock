@@ -1,8 +1,10 @@
 /** The worker holds model weights. Recorded audio stays in memory for one turn only. */
 import { NOAH_VOICE_TEXT } from './noah-wish-voice.ts';
 import type { startEveDictation } from './eve-dictation.ts';
+import { eveVoiceLanguage } from './eve-voice-language.ts';
 
 export const EVE_WHISPER_KEY = 'eve:whisper-large-v3-turbo:q8';
+export type EveWhisperRequest = { install: boolean } | { samples: Float32Array; language: string; context?: boolean };
 const unavailable = 'Whisperを準備できませんでした。空き容量と通信を確認するか、標準の音声入力を使ってください。';
 
 export function voiceEdit(draft: string, start: number, end: number, words: string) {
@@ -36,13 +38,13 @@ export class EveWhisper {
     this.worker = undefined;
   }
 
-  private async request(signal: AbortSignal, input: { install: boolean } | Float32Array, progress?: (percent: number) => void) {
+  private async request(signal: AbortSignal, input: EveWhisperRequest, progress?: (percent: number) => void) {
     signal.throwIfAborted();
     clearTimeout(this.idle);
     const worker = this.worker ??= new Worker(new URL('./eve-whisper-worker.ts', import.meta.url), { type: 'module' });
-    const inference = input instanceof Float32Array;
+    const inference = 'samples' in input;
     try {
-      return await new Promise<string>((resolve, reject) => {
+      return await new Promise<{ text: string; alternatives?: string[] }>((resolve, reject) => {
         function fail() { cleanup(); reject(Error(inference ? NOAH_VOICE_TEXT.failed : unavailable)); }
         const timer = setTimeout(fail, inference ? 120_000 : 600_000);
         const cleanup = () => {
@@ -57,9 +59,9 @@ export class EveWhisper {
           if (typeof data.percent === 'number') { progress?.(data.percent); return; }
           if (!data.ready && typeof data.text !== 'string') { fail(); return; }
           cleanup();
-          resolve(data.text ?? '');
+          resolve({ text: data.text ?? '', alternatives: data.alternatives });
         };
-        try { worker.postMessage(input, inference ? [input.buffer] : []); } catch { fail(); }
+        try { worker.postMessage(input, inference ? [input.samples.buffer] : []); } catch { fail(); }
       });
     } catch (error) {
       if (worker === this.worker) this.release();
@@ -74,7 +76,7 @@ export class EveWhisper {
     await this.request(signal, { install }, progress);
   }
 
-  async listen(signal: AbortSignal, handlers: Parameters<typeof startEveDictation>[2], limitMs = 30_000) {
+  async listen(signal: AbortSignal, handlers: Parameters<typeof startEveDictation>[2], limitMs = 30_000, language = 'ja', context = false) {
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined' || typeof OfflineAudioContext === 'undefined')
       throw Error(NOAH_VOICE_TEXT.unsupported);
     await this.prepare(signal, false);
@@ -126,9 +128,10 @@ export class EveWhisper {
           const decoded = await decoder.decodeAudioData(await audio.arrayBuffer());
           const samples = decoded.getChannelData(0).slice();
           if (!hasVoice(samples)) throw Error();
-          const text = await this.request(signal, samples);
+          const { text, alternatives } = await this.request(signal, { samples, language: eveVoiceLanguage(language), context });
           if (signal.aborted) return;
-          if (text) handlers.heard(text, true);
+          if (text && context) handlers.heard(text, true, alternatives ?? []);
+          else if (text) handlers.heard(text, true);
           handlers.ended(text ? undefined : NOAH_VOICE_TEXT.failed);
         } catch { if (!signal.aborted) handlers.ended(NOAH_VOICE_TEXT.failed); }
       };

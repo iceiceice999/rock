@@ -10,7 +10,7 @@
 │<br>
 ◐ 2026-12-29 03:19　**Eve の読みは「エヴァ」。つづりは Eve のまま**　— 声の合図への追加は作業票 418 の段 2。　〔設計書だけ: `docs/structure/06-naming.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L5)<br>
 │<br>
-● 2026-12-29　**Eve の相談で日本語の音声入力の精度を上げる**　— 端末内の書き取りと、本人が選んで入れる Whisper に対応。GPT・Claude との同条件比較は未実施。　〔コードあり: `lib/eve-dictation.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L2)<br>
+● 2026-12-29　**Eve の音声入力で文脈に合う言葉を選ぶ**　— 6言語の書き取りに対応。端末内の Whisper と、前後の文から修正候補を選ぶ Qwen3 を個別に使える。　〔コードあり: `lib/eve-dictation.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L2)<br>
 │<br>
 ● 2026-12-28 01:29　**Mac の Eve は、Agentモードが入なら設計、切なら Codex へ相談**　— 切の時は毎回の確認の窓を出さない。本人の情報・1日の上限・決まりのファイルの時だけ確かめる。　〔コードあり: `scripts/eve-mac.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L12)<br>
 │<br>

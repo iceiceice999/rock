@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { installEveDictation, startEveDictation } from '../lib/eve-dictation.ts';
+import { eveVoiceLanguages, eveVoiceLanguage } from '../lib/eve-voice-language.ts';
+import { NOAH_LOCALES, NOAH_LANGUAGE_NAMES } from '../lib/noah-i18n-core.ts';
 
 const standard = { langs: ['ja-JP'], processLocally: true };
 const dictation = { ...standard, quality: 'dictation' };
@@ -15,6 +17,7 @@ function fixture(check = () => 'available') {
     static async install(options) { installs.push(options); return true; }
     processLocally = false;
     quality = 'command';
+    maxAlternatives = 1;
     unspokenPunctuation = false;
     phrases = [];
     started = 0;
@@ -29,14 +32,78 @@ function fixture(check = () => 'available') {
     constructor(phrase, boost) { this.phrase = phrase; this.boost = boost; }
   } };
   const handlers = {
-    heard: (text, final) => heard.push([text, final]),
+    heard: (...args) => heard.push(args),
     ended: message => ended.push(message),
     offerInstall: quality => offered.push(quality),
     finishing: () => { finishing++; },
   };
   return { browser, checks, installs, engines, offered, heard, ended, controller, finishing: () => finishing,
-    start: ms => startEveDictation(browser, controller.signal, handlers, ms) };
+    start: (...args) => startEveDictation(browser, controller.signal, handlers, ...args) };
 }
+
+void test('画面の言語から音声の言語を選び、確認・導入・再試行の間も同じ端末内言語を使う', async () => {
+  const tags = ['ja-JP', 'en-US', 'zh-CN', 'ko-KR', 'es-ES', 'ar-SA'];
+  assert.deepEqual(eveVoiceLanguages.map(item => item.label), NOAH_LOCALES.map(locale => NOAH_LANGUAGE_NAMES[locale]));
+  assert.deepEqual(eveVoiceLanguages.map(item => item.code), ['ja', 'en', 'zh', 'ko', 'es', 'ar']);
+  assert.equal(eveVoiceLanguage('ZH_cn'), 'zh');
+  assert.equal(eveVoiceLanguage('unknown'), 'ja');
+  for (const [i, locale] of NOAH_LOCALES.entries()) {
+    const code = eveVoiceLanguage(locale);
+    assert.equal(code, eveVoiceLanguages[i].code);
+    const f = fixture(options => options.quality ? 'downloadable' : 'available');
+    await f.start(undefined, code);
+    const pack = { langs: [tags[i]], processLocally: true };
+    assert.deepEqual(f.checks, [{ ...pack, quality: 'dictation' }, pack]);
+    assert.deepEqual(f.installs, []);
+    f.engines[0].onerror({ error: 'phrases-not-supported' });
+    assert.deepEqual(f.engines.map(mic => mic.lang), [tags[i], tags[i]]);
+    f.controller.abort();
+    await installEveDictation(f.browser, f.offered[0], code);
+    assert.deepEqual(f.installs, [{ ...pack, quality: 'dictation' }]);
+  }
+});
+
+void test('選択した言語の準備がないとき、日本語や外部サービスに切り替えない', async () => {
+  const f = fixture(() => 'unavailable');
+  await assert.rejects(f.start(undefined, 'es'), /この言語/u);
+  assert.ok(f.checks.every(option => option.langs[0] === 'es-ES' && option.processLocally));
+  assert.equal(f.engines[0].started, 0);
+  assert.deepEqual(f.installs, []);
+});
+
+void test('文脈の固有名詞を重複なく少数だけヒントにし、聞こえた文は置き換えない', async () => {
+  const f = fixture();
+  await f.start(undefined, 'en', 'First Alpha Beta Delta アプリのOpenAIとGitHub、API、iPhone、OpenAI。 lower name@Company.org https://Example.org/Private');
+  const [mic] = f.engines;
+  assert.deepEqual(mic.phrases.slice(7).map(p => p.phrase), ['OpenAI', 'iPhone', 'API', 'Delta', 'Beta', 'Alpha']);
+  mic.onresult({ results: [part('open the app', true)] });
+  mic.onend();
+  assert.deepEqual(f.heard, [['open the app', true]]);
+});
+
+void test('確定した発話だけに、端末が聞き取った別候補を一か所ずつ反映して最大4件渡す', async () => {
+  const f = fixture();
+  await f.start();
+  const [mic] = f.engines;
+  assert.equal(mic.maxAlternatives, 3);
+  const segment = (...words) => Object.assign(words.map(transcript => ({ transcript })), { isFinal: true });
+  const first = segment(' 担当車', ' 担当者', ' 担当者');
+  const second = segment('ごとに', '毎に', 'ごとに');
+  const last = segment('送る。 ', '贈る。 ', 'おくる。 ');
+  last.isFinal = false;
+  mic.onresult({ results: [first, second, last] });
+  last.isFinal = true;
+  mic.onresult({ results: [first, second, last, segment('明日。', 'あした。')] });
+  mic.onresult({ results: [segment('同じ文', '同じ文', ' ')] });
+  mic.onend();
+  assert.deepEqual(f.heard, [
+    ['担当車ごとに送る。', false],
+    ['担当車ごとに送る。 明日。', true, [
+      '担当者ごとに送る。 明日。', '担当車毎に送る。 明日。', '担当車ごとに贈る。 明日。', '担当車ごとにおくる。 明日。',
+    ]],
+    ['同じ文', true],
+  ]);
+});
 
 void test('Eve は端末内の日本語の書き取りを優先し、句読点と固有名詞のヒントを使う', async () => {
   const f = fixture();
