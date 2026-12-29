@@ -79,8 +79,9 @@ export class EveWhisper {
       throw Error(NOAH_VOICE_TEXT.unsupported);
     await this.prepare(signal, false);
     signal.throwIfAborted();
+    // 通話用の補正で短い音が変わらないよう、書き取りでは元の音に近い入力を求める。
     const stream = await navigator.mediaDevices.getUserMedia({ audio: {
-      channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true,
+      channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false,
     } }).catch(() => { throw Error('マイクの使用許可と接続を確認してください。'); });
     const release = () => stream.getTracks().forEach(track => track.stop());
     const chunks: Blob[] = [];
@@ -105,7 +106,14 @@ export class EveWhisper {
     try {
       signal.throwIfAborted();
       if (document.hidden) throw Error();
-      recorder = new MediaRecorder(stream);
+      const pcm = 'audio/webm;codecs=pcm';
+      try {
+        recorder = MediaRecorder.isTypeSupported?.(pcm)
+          ? new MediaRecorder(stream, { mimeType: pcm }) : new MediaRecorder(stream);
+      } catch {
+        // A browser may advertise WebM PCM but reject it for the selected input device.
+        recorder = new MediaRecorder(stream);
+      }
       signal.addEventListener('abort', cancel, { once: true });
       recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
       recorder.onerror = () => { cancel(); handlers.ended(NOAH_VOICE_TEXT.failed); };

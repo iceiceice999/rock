@@ -43,3 +43,42 @@ void test('cached-only startup, explicit installation, worker reuse and cancella
   whisper.release();
   assert.deepEqual(calls.slice(2), [{ install: true }, 'closed']);
 });
+
+void test('Whisper requests unprocessed mono audio, prefers PCM, and releases the mic on abort', async t => {
+  const created = [];
+  let stopped = 0;
+  const original = new Map();
+  function replace(key, value) {
+    original.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+    Object.defineProperty(globalThis, key, { configurable: true, value });
+  }
+  t.after(() => {
+    for (const [key, descriptor] of original) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+  });
+  const stream = { getTracks: () => [{ stop() { stopped++; } }] };
+  replace('navigator', { mediaDevices: { async getUserMedia({ audio }) {
+    assert.deepEqual(audio, { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false });
+    return stream;
+  } } });
+  replace('document', { hidden: false });
+  replace('OfflineAudioContext', class {});
+  let supportsPCM = true;
+  replace('MediaRecorder', class {
+    static isTypeSupported(mime) { return supportsPCM && mime === 'audio/webm;codecs=pcm'; }
+    constructor(input, options) { assert.equal(input, stream); created.push(options?.mimeType); }
+    start() { this.state = 'recording'; }
+  });
+  const whisper = new EveWhisper();
+  whisper.prepare = async () => {};
+  for (const supported of [true, false]) {
+    supportsPCM = supported;
+    const controller = new AbortController();
+    await whisper.listen(controller.signal, { heard: assert.fail, ended: assert.fail });
+    controller.abort();
+  }
+  assert.deepEqual(created, ['audio/webm;codecs=pcm', undefined]);
+  assert.equal(stopped, 2);
+});
