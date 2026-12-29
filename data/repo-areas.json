@@ -1461,7 +1461,8 @@
         "docs/*.md",
         "docs/*.txt",
         "docs/*.pdf",
-        "data/**"
+        "data/**",
+        "docs/strategy/**"
       ],
       "verify": ["npm run baseline:check", "npm run design:check"],
       "notes": [
