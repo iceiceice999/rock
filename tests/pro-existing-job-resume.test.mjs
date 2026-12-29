@@ -32,7 +32,7 @@ function controller() {
       get href() { return attrs.href ?? ''; }, set href(value) { attrs.href = value; } };
   }
   const source = readFileSync(new URL('../sites/avocado-mini/src/pro-os.js', import.meta.url), 'utf8');
-  runInNewContext(source.replace(/^import .*;\n/, ''), {
+  runInNewContext(source.replace(/^import .*;\r?\n/, ''), {
     document: { querySelector(selector) { return elements[selector.match(/^\[data-pro-resume-(.+)\]$/)?.[1]] ?? null; },
       createElement() { assert.fail('resume does not submit or download anything'); } }, URL,
     localStorage: new Proxy({}, { get() { assert.fail('resume must not read local card IDs or notes'); } }),
