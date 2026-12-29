@@ -52,8 +52,8 @@ export function EveExtract({ eve, disabled, onBusy }: { eve: () => EveInBrowser;
     {found?.full && <p>{t('一度に読み取るのは{count}件までです。残りがないか確かめてください。', { count: EXTRACT_MAX })}</p>}
     {!!found?.rows.length && <>
       <div className={styles.table}><table>
-        <thead><tr>{found.fields.map((field, at) => <th key={at} scope="col" dir="auto">{field}</th>)}<th scope="col">{t('元の行')}</th></tr></thead>
-        <tbody>{found.rows.map((row, at) => <tr key={at}>{row.values.map((value, column) => <td key={column} dir="auto">{value || '—'}</td>)}<td dir="auto">{row.line || '—'}</td></tr>)}</tbody>
+        <thead><tr>{found.fields.map((field, at) => <th key={at} scope="col" dir="auto"><span>{field}</span></th>)}<th scope="col"><span>{t('元の行')}</span></th></tr></thead>
+        <tbody>{found.rows.map((row, at) => <tr key={at}>{row.values.map((value, column) => <td key={column} dir="auto"><span>{value || '—'}</span></td>)}<td dir="auto"><span>{row.line || '—'}</span></td></tr>)}</tbody>
       </table></div>
       <div className={styles.actions}>
         <button type="button" onClick={() => void copy()}>{t('コピー')}</button>

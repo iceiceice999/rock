@@ -19,7 +19,9 @@
 .extract button:disabled { opacity: .5; cursor: default; }
 .table { max-width: 100%; margin-block: 8px; overflow-x: auto; }
 .table table { min-width: 100%; border-collapse: collapse; }
-.table :is(th, td) { padding: 8px 12px; border: 1px solid var(--noah-theme-line, #e1d8ce); text-align: start; vertical-align: top; white-space: nowrap; }
-.table :is(th, td):last-child { min-width: 12em; white-space: normal; }
+.table :is(th, td) { padding: 8px; border: 1px solid var(--noah-theme-line, #e1d8ce); text-align: start; vertical-align: top; }
+/* 長い値は升目の中で折り返し、短い値は1字ずつに潰さない。升目の min-width はブラウザで効き方が違うので、中の要素に付ける。 */
+.table :is(th, td) > span { display: inline-block; min-width: 4em; max-width: 14em; overflow-wrap: break-word; }
+.table :is(th, td):last-child > span { min-width: 7em; max-width: 20em; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 @media (prefers-reduced-motion: reduce) { .inside i, .inside i::after { transition: none; } }
