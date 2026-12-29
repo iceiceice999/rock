@@ -189,6 +189,8 @@ export function skyCommerce(
     return stripe().capturePaymentIntent(intent.id, order.id, order.amountMinor);
   }
   async function sync(order: CommerceOrder, eventId = `check:${crypto.randomUUID()}`, providedSession?: StripeCheckoutSession) {
+    // 残高とカードで払う道（task 219）。設定 instantRail が stripe_card の時だけ。
+    if (local && ledger?.instant) return ledger.instant.sync(order, { akira, connectOrder });
     if (local) {
       const settled = await akira.settle(order, connectOrder);
       if (ledger) await ledger.paid(settled); // 確定した注文だけを書く。失敗しても、注文の結果は変えない。
@@ -337,7 +339,7 @@ export function skyCommerce(
       if (!seller?.accountId || !await sellerReady(seller))
         throw new SkyPaymentError('提供者の決済準備がまだ完了していません。', 409);
       let order = await store.activeOrder(userId, packageKey, mode);
-      if (order?.sessionId || (local && order?.paymentIntentId)) order = await sync(order);
+      if (order?.sessionId || (local && (order?.paymentIntentId || (order && ledger?.instant)))) order = await sync(order);
       if (order && ['expired','failed','refunded'].includes(order.status)) order = null;
       if (!order) {
         // 新しい注文だけを確かめる。この変更の前に作った未払いの注文は、注文に写した額のまま払える（W-noah-fees-2 の条件 3）。
@@ -365,6 +367,11 @@ export function skyCommerce(
       if (order.offerRevision !== offer.revision || order.accountId !== seller.accountId)
         throw new SkyPaymentError('以前の支払いが残っています。購入履歴から状況を確認してください。', 409);
       if (local) {
+        if (ledger?.instant) {
+          const started = await ledger.instant.start(order);
+          // カードの画面へ。戻った後は、購入履歴の読み直しが続きを進める。
+          if (started.url) return { url: started.url, orderId: order.id };
+        }
         const authorized = await akira.authorize(order);
         if (authorized.status === 'paid') return { owned: true, orderId: authorized.id };
         if (authorized.status !== 'pending') throw new SkyPaymentError('テスト注文の状態を確認してください。', 409);
@@ -508,7 +515,7 @@ export async function handleSkyCommerce(request: Request, action: string, db: Da
         ? runtime.ROCKSTAR_SERVICE_OFFER_PROFILES
         : undefined,
       connection,
-      await noahAkiraPurchaseHook(runtime, db),
+      await noahAkiraPurchaseHook(runtime, db, Date.now, { demo: Boolean(hosted), fetcher }),
       parseAkiraRules(runtime.NOAH_AKIRA_RULES),
       noahTitleLockFrom(db, runtime as Record<string, string | undefined>),
     );
