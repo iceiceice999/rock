@@ -1,4 +1,9 @@
 # 07 議事録から抽出した決定事項（日付順）
+- 2026-12-29 16:26 本人指示。端末内の Eve は既存画面のスイッチから裏でモデルを受け取り、同じ入力欄で使う。[作業票422](../../codex/tasks/422-eve-in-page-local.md)
+- 2026-12-29 本人指示。端末内 Eve のスイッチは全員に表示する。[作業票422](../../codex/tasks/422-eve-in-page-local.md)
+- 2026-12-29 本人指示。Eve の設計用 LoRA をサイトに掲載してよい。[作業票422](../../codex/tasks/422-eve-in-page-local.md)
+- 2026-12-29 本人指示。端末内 Eve の Safari での対応目標は iPhone 8 以降の全機種。[作業票422](../../codex/tasks/422-eve-in-page-local.md)
+- 2026-12-29 本人指示。avoado.si の `/princeton`、`/noah/terms/compute-sharing`、`/account/import/pro`、`/settings` を公開ページから廃止する。計算共有の規約本文は `/noah/terms#compute-sharing` に置き、設定の導線は `/noah/preferences` にそろえる。Eve の通常相談の見出しは「What do you want?」に戻し、日本語設定でも同じ表記にする。[作業票 421](../../codex/tasks/421-avoado-si-page-retirement.md)
 - 2026-12-29 本人指示。以前の入口からも最初に Eve を使い、Eve の中から Noah を開く。相談・検索・招待などの行き先は保つ。[作業票 418](../../codex/tasks/418-eve-chat-home.md)
 - 2026-12-29 本人指示。機能ごとにページを増やさない。指定の8ページは廃止し、必要な操作だけを既存画面の使う場所に収める。[作業票 419](../../codex/tasks/419-eve-inline.md)
 - 2026-12-29 09:06 本人指示。avoado.si の総称は Eve（エヴァ）に統一する。Noah は Agent 一覧の副画面。Eve を開く時は相談画面を表示する。[作業票 418](../../codex/tasks/418-eve-chat-home.md)

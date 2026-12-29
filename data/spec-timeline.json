@@ -77,6 +77,20 @@
   "points": [
     {
       "date": "2026-12-29",
+      "time": "16:26",
+      "area": "eve",
+      "title": "既存の Eve 画面で端末内モデルを準備",
+      "detail": "端末内の Eve は既存画面のスイッチから裏でモデルを受け取り、同じ入力欄で使う。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 16:26 本人指示。端末内の Eve は既存画面のスイッ"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/422-eve-in-page-local.md",
+      "id": "2026-12-29-eve-d22be4"
+    },
+    {
+      "date": "2026-12-29",
       "time": "09:06",
       "area": "brand",
       "title": "avoado.si の総称は Eve",
@@ -145,6 +159,20 @@
       "date": "2026-12-29",
       "time": null,
       "area": "eve",
+      "title": "iPhone 8 以降の Safari を対応目標に",
+      "detail": "端末内 Eve の Safari での対応目標は iPhone 8 以降の全機種。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 本人指示。端末内 Eve の Safari での対応目標は"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/422-eve-in-page-local.md",
+      "id": "2026-12-29-eve-0077de"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
       "title": "以前の入口からも Eve を先に開く",
       "detail": "行き先を指定せずに /、/os、/noah を開くと Eve の相談から始まる。上部と棚の「Agent一覧」で Noah を開く。",
       "source": {
@@ -205,6 +233,34 @@
       "date": "2026-12-29",
       "time": null,
       "area": "eve",
+      "title": "端末内 Eve のスイッチを全員に表示",
+      "detail": "端末内 Eve のスイッチは全員に表示する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 本人指示。端末内 Eve のスイッチは全員に表示する。[作"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/422-eve-in-page-local.md",
+      "id": "2026-12-29-eve-9e5f73"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
+      "title": "Eve の設計用 LoRA をサイトに掲載",
+      "detail": "Eve の設計用 LoRA をサイトに掲載してよい。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 本人指示。Eve の設計用 LoRA をサイトに掲載してよ"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/422-eve-in-page-local.md",
+      "id": "2026-12-29-eve-abb4ca"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
       "title": "Eve の音声入力で文脈に合う言葉を選ぶ",
       "detail": "6言語の書き取りに対応。端末内の Whisper と、前後の文から修正候補を選ぶ Qwen3 を個別に使える。",
       "source": {
@@ -214,6 +270,20 @@
       "status": "code",
       "evidence": "lib/eve-dictation.ts",
       "id": "2026-12-29-eve-cdae38"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
+      "title": "Eve 通常相談の見出しを What do you want? に戻す",
+      "detail": "日本語設定でも通常相談の見出しを同じ英語表記にし、Agent 作成モードの見出しは維持する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 本人指示。avoado.si の `/princeton`"
+      },
+      "status": "code",
+      "evidence": "",
+      "id": "2026-12-29-eve-e26991"
     },
     {
       "date": "2026-12-29",
@@ -245,6 +315,20 @@
         "noah-find"
       ],
       "id": "2026-12-29-eve-f6bc4c"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "noah-detail",
+      "title": "avoado.si 4 ページの公開を終了する",
+      "detail": "旧URLは410にし、計算共有規約本文は /noah/terms#compute-sharing に残す。設定導線は /noah/preferences に集約し、Proのアカウント取り込み先を閉じる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 本人指示。avoado.si の `/princeton`"
+      },
+      "status": "code",
+      "evidence": "",
+      "id": "2026-12-29-noah-detail-71c19f"
     },
     {
       "date": "2026-12-28",

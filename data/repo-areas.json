@@ -1,6 +1,6 @@
 {
   "schema": "rock-repo-areas/1",
-  "updatedAt": "2026-12-27",
+  "updatedAt": "2026-12-29",
   "note": "リポジトリの地図の定義。scripts/map.mjs が読む。上から順に当てて、最初に当たった所がそのファイルの持ち場。直したら npm run map:sync と npm run map:check。説明は docs/structure/09-repo-layout.md。",
   "maxUnmappedPercent": 3,
   "skip": [
@@ -60,7 +60,6 @@
       "name": "本人の許可なしに触らない物（AGENTS.md §6: Pro・Princeton）",
       "search": true,
       "paths": [
-        "app/princeton/**",
         "codex/tasks/145-princeton-noah-eve.md",
         "lib/pro-account-import*",
         "components/pro-account-import.tsx",

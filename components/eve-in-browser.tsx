@@ -1,39 +1,43 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { EVE_BROWSER_MB, EveInBrowser, eveBrowserReady, prepareEveBrowser } from '@/lib/eve-in-browser';
+import { EVE_BROWSER_MB, EveInBrowser, eveBrowserReady, eveBrowserSelected, prepareEveBrowser, rememberEveBrowser } from '@/lib/eve-in-browser';
 import { useNoahLocale } from './noah-locale';
 import styles from './eve-in-browser.module.css';
 
-const CHOICE = 'eve-in-browser';
 const full = (reason: unknown) => reason instanceof Error && reason.name === 'QuotaExceededError';
-type State = 'off' | 'getting' | 'on';
+type State = 'checking' | 'off' | 'getting' | 'on' | 'missing';
 /** この端末の中のエヴァ。選ぶと裏で届き、届くまでは今までどおりクラウドが答える。 */
 export function useEveInBrowser() {
-  const [state, setState] = useState<State>('off'), [progress, setProgress] = useState(0), [error, setError] = useState('');
+  const [state, setState] = useState<State>('checking'), [progress, setProgress] = useState(0), [error, setError] = useState('');
+  const mode = useRef<State>('checking');
+  function update(next: State) { mode.current = next; setState(next); }
   const engine = useRef<EveInBrowser | null>(null), work = useRef<AbortController | null>(null);
   const start = async () => {
     if (work.current) return;
     const mine = work.current = new AbortController();
-    setError(''); setProgress(0); setState('getting');
+    setError(''); setProgress(0); update('getting');
     try {
       if (!await eveBrowserReady()) await prepareEveBrowser({ signal: mine.signal, progress: setProgress });
-      if (!mine.signal.aborted) setState('on');
+      if (!mine.signal.aborted) update('on');
     } catch (reason) {
-      if (!mine.signal.aborted) { setState('off'); setError(full(reason) ? '端末の空きが足りません。1GB以上あけてから、もう一度押してください。' : reason instanceof Error && reason.message ? reason.message : 'エヴァの頭脳を受け取れませんでした。つながる所で、もう一度押してください。'); }
+      if (!mine.signal.aborted) { update('missing'); setError(full(reason) ? '端末の空きが足りません。1GB以上あけてから、もう一度押してください。' : reason instanceof Error && reason.message ? reason.message : 'エヴァの頭脳を受け取れませんでした。つながる所で、もう一度押してください。'); }
     } finally { if (work.current === mine) work.current = null; }
   };
-  const remember = (on: boolean) => { try { if (on) localStorage.setItem(CHOICE, '1'); else localStorage.removeItem(CHOICE); } catch { /* 覚えられなくても、今は使える。 */ } };
   useEffect(() => {
     // 前に選んだ端末では、もう届いている時だけ自動で入れる。勝手に受け取りを始めない。
     let open = true;
-    try { if (localStorage.getItem(CHOICE)) void eveBrowserReady().then(ready => { if (open && ready) setState('on'); }); } catch { /* 覚えが読めない時は、クラウドのまま。 */ }
+    if (eveBrowserSelected()) void eveBrowserReady().then(ready => { if (open) update(ready ? 'on' : 'missing'); });
+    else update('off');
     return () => { open = false; work.current?.abort(); void engine.current?.close(); engine.current = null; };
   }, []);
   return {
     state, progress, error,
+    allowsCloud: () => mode.current === 'off' || mode.current === 'getting',
+    retry: () => { if (mode.current === 'missing') void start(); },
     toggle() {
-      if (state === 'off') { remember(true); void start(); return; }
-      remember(false); work.current?.abort(); work.current = null; setError(''); setState('off');
+      if (mode.current === 'checking') return;
+      if (mode.current === 'off') { rememberEveBrowser(true); void start(); return; }
+      rememberEveBrowser(false); work.current?.abort(); work.current = null; setError(''); update('off');
       void engine.current?.close(); engine.current = null;
     },
     eve: () => engine.current ??= new EveInBrowser(),
@@ -42,7 +46,7 @@ export function useEveInBrowser() {
 export function EveInBrowserSwitch({ inside, disabled }: { inside: ReturnType<typeof useEveInBrowser>; disabled: boolean }) {
   const { t } = useNoahLocale(), { state, progress, error } = inside;
   return <div className={styles.inside}>
-    <button type="button" role="switch" aria-checked={state !== 'off'} disabled={disabled} onClick={inside.toggle} data-eve-in-browser={state}>
+    <button type="button" role="switch" aria-checked={state !== 'off' && state !== 'checking'} disabled={disabled || state === 'checking'} onClick={inside.toggle} data-eve-in-browser={state}>
       <span>{t('この端末の中だけで使う')}
         <small>{state === 'on' ? t('ネットなしでも答えます。相談の文は、端末の外へ出ません。')
           : state === 'getting' ? t('裏で準備しています。終わるまでは、クラウドが答えます。') + ` ${Math.floor(progress * 100)}%`
@@ -50,6 +54,9 @@ export function EveInBrowserSwitch({ inside, disabled }: { inside: ReturnType<ty
       <i aria-hidden="true" />
     </button>
     {state === 'getting' && <progress max={1} value={progress} aria-label={t('エヴァの準備')} />}
-    {error && <p role="alert">{t(error)}</p>}
+    {state === 'missing' && <>
+      <p role="alert">{t(error || 'エヴァの頭脳が、まだこの端末に届いていません。')}</p>
+      <button type="button" disabled={disabled} onClick={inside.retry}>{t('もう一度受け取る')}</button>
+    </>}
   </div>;
 }

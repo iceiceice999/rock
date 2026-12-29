@@ -22,6 +22,16 @@ export const EVE_BROWSER_SKILL: Readonly<EveBrowserPart> = Object.freeze({
 const PARTS = [EVE_BROWSER_SKILL, EVE_BROWSER_BASE], TOTAL = PARTS.reduce((sum, part) => sum + part.bytes, 0);
 export const EVE_BROWSER_MB = Math.round(TOTAL / 1e6);
 const CHUNK = 4 * 1024 * 1024, CONTEXT = 2048;
+const EVE_BROWSER_CHOICE = 'eve-in-browser';
+export function eveBrowserSelected(): boolean {
+  try { return localStorage.getItem(EVE_BROWSER_CHOICE) === '1'; } catch { return false; }
+}
+export function rememberEveBrowser(on: boolean) {
+  try {
+    if (on) localStorage.setItem(EVE_BROWSER_CHOICE, '1');
+    else localStorage.removeItem(EVE_BROWSER_CHOICE);
+  } catch { /* 今の画面だけで使う。 */ }
+}
 /** 動かす部品。通信が切れた後も開けるように、頭脳と一緒に端末へ置く。版を替えたら、名前も替える。 */
 const RUNTIME = '/eve-local/', RUNTIME_CACHE = 'eve-in-browser-wllama-4.0.0', RUNTIME_FILES = ['engine.js', 'wllama.wasm', 'wllama-compat.wasm'] as const;
 async function runtimeFile(name: typeof RUNTIME_FILES[number], signal?: AbortSignal): Promise<Response> {
@@ -54,19 +64,19 @@ export async function eveBrowserReady(): Promise<boolean> {
   } catch { return false; }
 }
 
-async function bring(part: EveBrowserPart, signal: AbortSignal | undefined, moved: (bytes: number) => void) {
-  const store = await browserModelStore(part.digest);
-  if (await ready(part)) return moved(part.bytes);
+export async function downloadEveBrowserPart(part: EveBrowserPart, store: Awaited<ReturnType<typeof browserModelStore>>, signal: AbortSignal | undefined, moved: (bytes: number) => void) {
   let at = await store.size();
+  if (at === part.bytes && await store.verified()) return moved(part.bytes);
   if (at > part.bytes || at % CHUNK && at !== part.bytes) { await store.reset(); at = 0; }
   if (at < part.bytes) {
     const response = await fetch(part.url, { signal, credentials: 'omit', headers: at ? { Range: `bytes=${at}-` } : {} });
     if (!response.ok || !response.body) throw Error('エヴァの頭脳を受け取れませんでした。つながる所で、もう一度押してください。');
     // 途中から送れない置き場所では、最初から受け取る。
-    if (at && (response.status !== 206 || !response.headers.get('content-range')?.startsWith(`bytes ${at}-`))) {
-      if (response.status === 206) throw Error('受け取りの位置が合いません。もう一度押してください。');
-      await store.reset(); at = 0;
+    if (response.status === 206 && response.headers.get('content-range') !== `bytes ${at}-${part.bytes - 1}/${part.bytes}`) {
+      await response.body.cancel().catch(() => {});
+      throw Error('受け取りの位置が合いません。もう一度押してください。');
     }
+    if (at && response.status !== 206) { await store.reset(); at = 0; }
     const reader = response.body.getReader();
     let block = new Uint8Array(CHUNK), filled = 0;
     try {
@@ -86,7 +96,11 @@ async function bring(part: EveBrowserPart, signal: AbortSignal | undefined, move
   }
   const stamp = await store.stamp(), hash = createSha256();
   for await (const chunk of store.chunks()) { signal?.throwIfAborted(); hash.update(chunk); }
-  if (hash.hex() !== part.digest || !await store.markVerified(stamp, part.bytes)) { await store.reset(); throw Error('届いた物が、決めた版と違うので捨てました。もう一度押してください。'); }
+  if (hash.hex() !== part.digest) {
+    if (await store.stamp() === stamp) await store.reset();
+    throw Error('届いた物が、決めた版と違うので捨てました。もう一度押してください。');
+  }
+  if (!await store.markVerified(stamp, part.bytes)) throw Error('別の画面で受け取りが変わりました。もう一度押してください。');
 }
 /** 頭脳を、この端末に届ける。途中で切れても、次は続きから。progress は 0〜1。 */
 export async function prepareEveBrowser(options: { signal?: AbortSignal; progress?: (part: number) => void } = {}) {
@@ -94,7 +108,8 @@ export async function prepareEveBrowser(options: { signal?: AbortSignal; progres
     for (const name of RUNTIME_FILES) await runtimeFile(name, options.signal);
     let before = 0;
     for (const part of PARTS) {
-      await bring(part, options.signal, bytes => options.progress?.((before + bytes) / TOTAL));
+      const store = await browserModelStore(part.digest);
+      await downloadEveBrowserPart(part, store, options.signal, bytes => options.progress?.((before + bytes) / TOTAL));
       before += part.bytes;
     }
     // 端末の空きが減った時に、ブラウザが勝手に消しにくくする。断られても使える。
@@ -115,12 +130,12 @@ const HEAD = {
 /** 札から、今の画面がそのまま出せる設計案を作る。担当が 5 人の時は、最後の 2 人を 1 つにまとめる。 */
 export function eveBrowserDesign(raw: string, answer: string): EveChatReply {
   const labels = readPhoneLabels(raw, answer), { agents } = buildPhonePlan(raw, labels), head = HEAD[phoneLang(raw)];
-  const steps = agents.map(agent => ({ agentId: null as string | null, role: cut(agent.role, 180), output: agent.goal }));
+  const steps = agents.map(agent => ({ agentId: null as string | null, role: agent.role, output: agent.goal }));
   while (steps.length > 4) { const last = steps.pop()!, prior = steps.at(-1)!; prior.role += ' + ' + last.role; prior.output += ' ' + last.output; }
   const plan: EveChatPlan = {
     name: cut(phoneRequest(raw), 40), summary: head.summary, input: head.input, outcome: head.outcome,
     acceptance: cut([...new Set(agents.map(agent => agent.expect))].join(' '), 300),
-    steps: steps.map(step => ({ ...step, output: cut(step.output, 180) })),
+    steps: steps.map(step => ({ ...step, role: cut(step.role, 180), output: cut(step.output, 180) })),
   };
   const reply = parseEveChatReply({ reply: head.reply, plan }, []);
   if (!reply) throw Error('設計案の形にできませんでした。');
@@ -138,8 +153,8 @@ export class EveInBrowser {
       if (!await eveBrowserReady()) throw Error('エヴァの頭脳が、まだこの端末に届いていません。');
       const [base, skill] = await Promise.all([EVE_BROWSER_BASE, EVE_BROWSER_SKILL].map(async part => (await browserModelStore(part.digest)).blob()));
       const [script, wasm, compat] = await Promise.all(RUNTIME_FILES.map(async name => URL.createObjectURL(await (await runtimeFile(name)).blob())));
-      const module = await import(/* @vite-ignore */ script);
-      const engine: Engine = new module.Wllama({ default: wasm }, { logger: module.LoggerWithoutDebug, suppressNativeLog: true, cacheManager: {} });
+      const runtime = await import(/* @vite-ignore */ script);
+      const engine: Engine = new runtime.Wllama({ default: wasm }, { logger: runtime.LoggerWithoutDebug, suppressNativeLog: true, cacheManager: {} });
       engine.setCompat({ wasm: compat });
       try { await engine.loadModel([base], { n_ctx: CONTEXT, n_batch: 64, n_threads: 1, lora_adapters: [{ blob: skill, scale: 1 }], lora_init_without_apply: true }); }
       catch (error) { await engine.exit().catch(() => {}); throw error; }
@@ -164,6 +179,7 @@ export class EveInBrowser {
   }
   /** ふつうの相談。古い発言から落として、入る分だけ渡す。 */
   talk(messages: EveChatMessage[], options: { signal?: AbortSignal; onText?: (text: string) => void } = {}): Promise<EveChatReply> {
+    if (!messages.length || !messages.at(-1)?.content.trim()) return Promise.reject(Error('相談の文を入力してください。'));
     return this.alone(async engine => {
       const kept = [...messages];
       while (kept.length > 1 && (await engine.tokenize(kept.map(item => item.content).join('\n'))).length > CONTEXT - 700) kept.shift();
@@ -177,5 +193,10 @@ export class EveInBrowser {
       return { reply: cut(text.trim(), 1600), plan: null };
     });
   }
-  async close() { const engine = this.engine; this.engine = null; await engine?.exit().catch(() => {}); }
+  async close() {
+    if (this.opening) await this.opening.catch(() => {});
+    const engine = this.engine;
+    this.engine = null;
+    await engine?.exit().catch(() => {});
+  }
 }
