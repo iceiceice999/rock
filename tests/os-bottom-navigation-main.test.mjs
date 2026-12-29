@@ -303,7 +303,8 @@ void test('Eve retains its app header while Noah has standalone navigation', () 
   assert.match(source('components/noah-shell.tsx'), /<NoahAccountMenu\b/);
   assert.match(source('components/noah-account-menu.tsx'), /aria-label=\{t\('メインメニュー'\)\}/);
   const noahShell = source('components/noah-shell.tsx');
-  assert.match(noahShell, /<Link href=\{base\} className=\{styles\.gridBrand\} aria-label="Nöah" onClick=\{goHome\}>/);
+  assert.match(noahShell, /<Link href=\{base\} className=\{styles\.gridBrand\} aria-label=\{projectOpen \? t\('Agent一覧'\) : 'Nöah'\} onClick=\{goHome\}>/);
+  assert.match(noahShell, /projectOpen \? <ArrowLeft[^>]*aria-hidden="true" \/> : <Image className=\{styles\.mark\}/);
   assert.doesNotMatch(noahShell, /label: 'タイムライン'|t\('タイムライン'\)/);
 });
 
