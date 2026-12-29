@@ -208,19 +208,15 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
             <Image src={webBrandIcon} width={40} height={40} alt="" unoptimized />
           </button>
           <div id="eve-navigation" popover="auto" className={eveNavigationStyles.menu}
-            aria-label={t('メインメニュー')}
-            onClick={event => {
-              if (!(event.target instanceof Element)) return;
-              if (event.target.closest('a')) {
-                rememberEveChat();
-                event.currentTarget.hidePopover();
-              }
-            }}>
+            aria-label={t('メインメニュー')}>
             <button type="button" className={eveNavigationStyles.close} popoverTarget="eve-navigation"
               popoverTargetAction="hide" aria-label={t('閉じる')}><X size={22} aria-hidden="true" /></button>
             <nav className={eveNavigationStyles.links} aria-label={t('メインメニュー')}>
               {eveNavigationItems.map(item => <Link key={item.label} href={item.href} prefetch={false}
-                aria-current={item.current ? 'page' : undefined}>
+                aria-current={item.current ? 'page' : undefined} onClick={() => {
+                  rememberEveChat();
+                  document.getElementById('eve-navigation')?.hidePopover();
+                }}>
                 <span>{t(item.label)}</span><small>{item.detail}</small>
               </Link>)}
             </nav>
