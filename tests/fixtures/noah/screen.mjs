@@ -15,6 +15,8 @@ import * as earningVenues from '../../../lib/noah-earning-venues.ts';
 import * as noahAllowance from '../../../lib/noah-allowance.ts';
 import * as modelCatalog from '../../../lib/noah-model-catalog.mjs';
 import * as eveModelSource from '../../../lib/eve-model-source.ts';
+import * as eveBrowserSession from '../../../lib/eve-browser-session.ts';
+import { hasPersonalMarks } from '../../../lib/eve-rules.ts';
 import * as evePersonalBuild from '../../../lib/eve-personal-build.ts';
 import * as eveCrew from '../../../lib/eve-crew.ts';
 import * as eveEngineReason from '../../../lib/eve-engine-reason.ts';
@@ -336,6 +338,8 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-bot-notice') return noahbotnotice;
       if (id === '@/lib/noah-model-catalog.mjs') return modelCatalog;
       if (id === '@/lib/eve-model-source') return { ...eveModelSource, modelDirectory: () => eveModelSource.modelDirectory(context.fetch) };
+      if (id === '@/lib/eve-browser-session') return { ...eveBrowserSession, browserModels: owner => eveBrowserSession.browserModels(owner, context.fetch) };
+      if (id === '@/lib/eve-rules') return { hasPersonalMarks };
       // 作る時の ID は crypto.subtle（別の thread）で計算する。通信と同じく、終わるまで flush が待つ仕事として数える。
       if (id === '@/lib/eve-crew') return eveCrew;
       // 工程ごとのモデルと理由・使った計算の式（W-eve-engine-router-4・6・7）。通信も保存もしないので、本物をそのまま渡す。

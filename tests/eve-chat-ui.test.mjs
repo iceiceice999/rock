@@ -10,11 +10,12 @@ import { NOAH_HAND_LEDGER } from '../lib/noah-hands.ts';
 import { NOAH_LOCALES, noahTranslate } from '../lib/noah-i18n.ts';
 const scope = await intent.ownerScopeFor('eve-test');
 const plan = { name: '議事録', summary: '担当者のタスクを整理', input: 'メモ', outcome: 'タスク', acceptance: '担当者がある', steps: [{ agentId: null, role: '整理', output: '一覧' }] };
-function setup({ search, session, mcp, inventory, saved = [], failedSave = false, failedReply = false, confirm = false, replyPlan = plan, starter, locale, buildHome, startEveDictation, eveVoiceContext } = {}) {
+function setup({ web, search, session, mcp, inventory, saved = [], failedSave = false, failedReply = false, confirm = false, replyPlan = plan, starter, locale, buildHome, startEveDictation, eveVoiceContext } = {}) {
   const storage = new Map(saved.map(c => [c.id, c]));
   const ui = screen({ now: Date.now(), search, storage: session, locale, hostname: inventory ? 'localhost' : undefined,
     localStorage: eveVoiceContext && { getItem: key => session?.[key] ?? null },
     modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
+    ...(web && { '@/components/noah-eve-web-models': { useEveWebModels: () => web } }),
     ...(startEveDictation && { '@/lib/eve-dictation': { startEveDictation } }),
     ...(eveVoiceContext && { '@/lib/eve-voice-context': { ...voiceContext, eveVoiceContext } }),
     '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({ list: async owner => [...storage.values()].filter(c => c.owner === owner), get: async (owner, id) => storage.get(id)?.owner === owner ? storage.get(id) : null, save: async chat => { if (failedSave) throw Error('保存できません'); const next = { ...chat, revision: chat.revision + 1 }; storage.set(chat.id, structuredClone(next)); return next; } }) },
@@ -660,4 +661,36 @@ void test('相談の返答（設計案の無い物）は、渡した資料の出
   assert.match(page.text(), /甲の話の短い文。[\s\S]*出どころ: 甲の話／example\.org https:\/\/example\.org\/a/u);
   assert.match(page.text(), /渡した資料に無い URL を 1 件/u);
   assert.ok(ui.calls.every((call) => call.method === 'GET'));
+});
+
+void test('authorized browser consult chooses once, saves the reply and keeps those turns out of cloud design', async () => {
+  const sent = [];
+  const web = { providers:['codex'], select(text) {
+    if (text.includes('Agent')) return null;
+    return { name:'Codex', ask:async valid => {
+      assert.equal(valid(),true); sent.push(text); return {reply:'done',model:'Codex'};
+    }};
+  }};
+  const { ui, page, storage } = setup({web}); await page.flush();
+  await page.change(page.find('textarea')[0],'write a function');
+  await page.submit(page.find('form')[0]); await page.flush();
+  assert.deepEqual(sent,['write a function']);
+  assert.equal(ui.calls.some(call=>call.method==='POST'),false);
+  assert.equal([...storage.values()][0].messages[1].webModel,'Codex');
+  await page.change(page.find('textarea')[0],'Agent を作る');
+  await page.submit(page.find('form')[0]); await page.flush();
+  const posts=ui.calls.filter(call=>call.method==='POST');
+  assert.equal(posts.length,1);
+  assert.equal(posts[0].body.messages.length,1);
+  assert.equal(posts[0].body.messages[0].content,'Agent を作る');
+});
+void test('no replay to cloud on a failed browser consult',async()=>{
+  const web={providers:['codex'],select:()=>({name:'Codex',ask:async()=>{throw Error('private error');}})};
+  const {ui,page}=setup({web}); await page.flush();
+  await page.change(page.find('textarea')[0],'write a function');
+  await page.submit(page.find('form')[0]);await page.flush();
+  assert.equal(ui.calls.some(call=>call.method==='POST'),false);
+  assert.match(page.text(),/再送していません/);
+  assert.doesNotMatch(page.text(),/private error/);
+  assert.equal(page.find('textarea')[0].props.value,'write a function');
 });
