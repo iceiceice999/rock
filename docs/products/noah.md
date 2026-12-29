@@ -7,6 +7,7 @@ Noahのストア、ホーム、検索、Agentの詳細、登録、クラウド�
 ## 新しい記録（上が新しい）
 - 2026-12-29　Agent の共有に「紹介リンクにする」を足した。選んだ時だけ番号と「PR」が付き、来た人が押した時だけ登録される。設定は閉じたまま。公開はまだ。[作業票 402](../../codex/tasks/402-noah-referral-link.md)。
 - 2026-12-29　Agent の詳細の口コミ・評価の欄に「成長」を足した。Noah で使われた記録だけで、レベルと 3 つの力が増える。使った人が 5 人から出る。公開はまだ。[作業票 202](../../codex/tasks/202-noah-agent-growth.md)。
+- 2026-12-29 本人指示。[指定された4ページ](../../codex/tasks/421-avoado-si-page-retirement.md)を公開一覧から外し、旧URLは公開終了（410）にする。計算共有規約本文は `/noah/terms#compute-sharing` に残す。設定の入口は `/noah/preferences` にそろえる。Pro のブラウザー書き出しは端末内のファイル保存を続け、アカウントへの取り込み先は閉じる。
 - 2026-12-29　Eve を全員に公開した後も、[Noah](https://avoado.si/noah) で Agent を探せる。Eve の棚から自分の Agent、保存したもの、実行中の仕事に進める。上部の「Eve」から同じタブの相談に戻れる。[作業票 418](../../codex/tasks/418-eve-chat-home.md)（[PR #506](https://github.com/iceiceice999/rock/pull/506)・[PR #507](https://github.com/iceiceice999/rock/pull/507)）。
 - 2026-12-29　Noah の一覧、検索、保存と新規相談の操作を残し、一覧の上部に「Eve」を追加した。Eve の棚から一覧、自分の Agent、保存したもの、実行中の仕事を直接開ける。[作業票 418](../../codex/tasks/418-eve-chat-home.md)（[PR #507](https://github.com/iceiceice999/rock/pull/507)）。
 
@@ -215,7 +216,6 @@ Harvest Gateで確認した[MCP Sequential Thinking](https://avoado.si/noah?tab=
 
 2026-12-05の公開ストア改修では、Home／Community／Blog／Contestsと4つのガイドを共通ヘッダーと正規URLで結ぶ実装・ルート検査を追加しました。mainへの統合と本番公開は、この作業時点では未確認です。[設計](../noah/store-public-shell-20261205.md)・[task 175](../../codex/tasks/175-noah-store-public-shell.md)
 
-Princeton 向けの英語ガイドから、Noah の出典整理と研究用 Agent の検索、Eve のクラブ運営の相談例を開けます。[Princeton 向けガイド](https://avoado.si/princeton)
 
 開発中の[仕事の資料・条件・検品](../../codex/tasks/143-noah-work-materials.md)では、本人用に資料と条件を保存し、受け取った原文を残して修正し、次の依頼へ渡せます。保存した成果と既存クラウドAgentの画面へ接続しています。[継続利用の4機能](../../codex/tasks/144-noah-continuous-work.md)として、無料クラウドの回数・期限付き予定、画面外通知、OAuth接続の更新、環境別の候補選定を追加しています。予定はAgentの画面と「実行中」、通知・外部接続・環境は「操作の設定」から使います。本番での予定実行・通知にはwake/VAPID設定、OAuthには登録済み接続先の設定が必要です。PDF/画像の本文抽出、任意の外部Toolの予定実行、本番公開は未受入です。
 

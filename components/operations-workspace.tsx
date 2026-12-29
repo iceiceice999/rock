@@ -125,7 +125,7 @@ export default function OperationsWorkspace({ view }: { view: View }) {
       ? '/activity'
       : view === 'wallet'
         ? '/wallet'
-        : '/settings';
+        : '/noah/preferences';
   return (
     <WorkspaceShell
       running={running}

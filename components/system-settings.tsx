@@ -174,7 +174,7 @@ export default function SystemSettings() {
           <SettingsGroup title="アカウントとデータ">
             {account === 'signed-out' ? (
               <SettingAnchor
-                href="/signin-with-chatgpt?return_to=%2Fsettings"
+                href="/signin-with-chatgpt?return_to=%2Fnoah%2Fpreferences"
                 icon={<UserRound />}
                 tone="orange"
                 title="サインイン"
@@ -182,7 +182,7 @@ export default function SystemSettings() {
               />
             ) : (
               <SettingLink
-                href="/account?returnTo=%2Fsettings"
+                href="/account?returnTo=%2Fnoah%2Fpreferences"
                 icon={<UserRound />}
                 tone="orange"
                 title="アカウントを確認"
@@ -206,7 +206,7 @@ export default function SystemSettings() {
 
           <SettingsGroup title="更新と復旧">
             <SettingLink
-              href="/settings/system"
+              href="/noah/preferences"
               icon={<Activity />}
               tone="green"
               title="システム診断と保全"

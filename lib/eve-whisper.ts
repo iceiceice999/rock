@@ -5,7 +5,7 @@ import { eveVoiceLanguage } from './eve-voice-language.ts';
 
 export const EVE_WHISPER_KEY = 'eve:whisper-large-v3-turbo:q8';
 export type EveWhisperRequest = { install: boolean } | { samples: Float32Array; language: string; context?: boolean };
-const unavailable = 'Whisperを準備できませんでした。空き容量と通信を確認するか、標準の音声入力を使ってください。';
+const unavailable = '音声モデルを準備できませんでした。通信と端末の空き容量を確認して、もう一度マイクを押してください。';
 
 export function voiceEdit(draft: string, start: number, end: number, words: string) {
   const capacity = 3000 - draft.length + (end - start);
@@ -46,7 +46,8 @@ export class EveWhisper {
     try {
       return await new Promise<{ text: string; alternatives?: string[] }>((resolve, reject) => {
         function fail() { cleanup(); reject(Error(inference ? NOAH_VOICE_TEXT.failed : unavailable)); }
-        const timer = setTimeout(fail, inference ? 120_000 : 600_000);
+        const setup = 'install' in input && input.install;
+        const timer = setTimeout(fail, inference ? 120_000 : setup ? 1_800_000 : 600_000);
         const cleanup = () => {
           clearTimeout(timer);
           signal.removeEventListener('abort', abort);
@@ -72,14 +73,15 @@ export class EveWhisper {
   }
 
   async prepare(signal: AbortSignal, install: boolean, progress?: (percent: number) => void) {
-    if (this.worker) return;
+    if (this.worker) { progress?.(100); return; }
     await this.request(signal, { install }, progress);
+    progress?.(100);
   }
 
-  async listen(signal: AbortSignal, handlers: Parameters<typeof startEveDictation>[2], limitMs = 30_000, language = 'ja', context = false) {
+  async listen(signal: AbortSignal, handlers: Parameters<typeof startEveDictation>[2], limitMs = 30_000, language = 'auto', context = false, progress?: (percent: number) => void) {
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined' || typeof OfflineAudioContext === 'undefined')
       throw Error(NOAH_VOICE_TEXT.unsupported);
-    await this.prepare(signal, false);
+    await this.prepare(signal, true, progress);
     signal.throwIfAborted();
     // 通話用の補正で短い音が変わらないよう、書き取りでは元の音に近い入力を求める。
     const stream = await navigator.mediaDevices.getUserMedia({ audio: {

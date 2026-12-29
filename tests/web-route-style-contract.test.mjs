@@ -121,7 +121,7 @@ void test('OS home keeps Work and CSV inside Sky without fake device telemetry',
     'utf8',
   );
   const navigation = readFileSync(resolve(root, 'lib/os-navigation.ts'), 'utf8');
-  for (const route of ['/#timeline', '/#sky', '/chat', '/#communities', '/campus', '/wallet', '/market', '/settings']) {
+  for (const route of ['/#timeline', '/#sky', '/chat', '/#communities', '/campus', '/wallet', '/market', '/noah/preferences']) {
     assert.ok((home + navigation).includes("'" + route + "'"), `${route} is missing from the shared frame`);
   }
   assert.doesNotMatch(home, /href: '\/work'/);

@@ -32,7 +32,7 @@ function controller() {
       get href() { return attrs.href ?? ''; }, set href(value) { attrs.href = value; } };
   }
   const source = readFileSync(new URL('../sites/avocado-mini/src/pro-os.js', import.meta.url), 'utf8');
-  runInNewContext(source.replace(/^import .*;\n/, ''), {
+  runInNewContext(source.replace(/^import .*;\r?\n/, ''), {
     document: { querySelector(selector) { return elements[selector.match(/^\[data-pro-resume-(.+)\]$/)?.[1]] ?? null; },
       createElement() { assert.fail('resume does not submit or download anything'); } }, URL,
     localStorage: new Proxy({}, { get() { assert.fail('resume must not read local card IDs or notes'); } }),
@@ -64,7 +64,8 @@ void test('saved-job input builds only a fixed lookup URL; new-job and archive e
   assert.match(h.elements.status.textContent, /not checked/);
   assert.match(h.section, /local board/); assert.match(h.section, /does not create a replacement/);
   assert.match(page(), /href="https:\/\/avoado.si\/zema\/compose\?tool=mr-citations"/);
-  assert.match(page(), /href="https:\/\/avoado.si\/account\/import\/pro"/);
+  assert.match(page(), /data-migration-download/);
+  assert.doesNotMatch(page(), /href="https:\/\/avoado.si\/account\/import\/pro"/);
 });
 
 void test('empty, local-card, URL, extra-query and body-like inputs cannot become lookup or authority', () => {

@@ -39,7 +39,7 @@ const sample = compileDefinition({
       id: 'out-of-scope',
       name: '触らない',
       search: true,
-      paths: ['app/princeton/**'],
+      paths: ['app/private/**'],
     },
   ],
   areas: [

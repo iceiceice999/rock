@@ -177,7 +177,7 @@ export default function HomeScreen() {
                     <Link href={route('/#optional-features')}>機能を追加</Link>
                     <Link href={route('/campus')}>Campus</Link>
                     <Link href={route('/connect')}>利用環境をつなぐ</Link>
-                    <Link href={route('/settings')}>設定</Link>
+                    <Link href={route('/noah/preferences')}>設定</Link>
                     {enabled('wallet') && (
                       <Link href={route('/wallet')}>Wallet</Link>
                     )}
@@ -324,7 +324,7 @@ export default function HomeScreen() {
                   <Link href="/connect/service">
                     端末・サービス接続 <ArrowUpRight size={17} />
                   </Link>
-                  <Link href={route('/settings')}>
+                  <Link href={route('/noah/preferences')}>
                     設定 <ArrowUpRight size={17} />
                   </Link>
                 </section>

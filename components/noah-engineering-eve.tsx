@@ -1,5 +1,7 @@
 'use client';
 /* oxlint-disable next/no-html-link-for-pages -- Draft navigation keeps the editor's native lifecycle. */
+import { PcDialog } from './eve-pc';
+import { askPc, pcContext, pcName, PcDisconnected, type PcLink } from '@/lib/eve-pc';
 import EveSocialActions from './eve-social-actions';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -15,10 +17,11 @@ import { eveManualModel, eveCloudBuildModels, eveLocalBuildModels, evePersonalBu
 import { NOAH_HAND_LEDGER, isHandName } from '@/lib/noah-hands';
 import { eveChatContext, eveChatWorkload, parseEveChatReply, type EveChatReply, validEveMessages, evePlanDraft, eveCandidateHref, type EveChatCandidate, type EveChatPlan } from '@/lib/eve-chat';
 import { eveDesignModel, eveDesignModelSavable, eveDesignModelsWith, eveLocalStore, newEveChat, type EveRoleModels, type EveLocalChat, type EveLocalSummary, type EveLocalMessage } from '@/lib/eve-chat-local';
-import { startEveDictation, installEveDictation } from '@/lib/eve-dictation';
-import { EveWhisper, EVE_WHISPER_KEY, voiceEdit } from '@/lib/eve-whisper';
-import { eveVoiceLanguage, eveVoiceLanguages } from '@/lib/eve-voice-language';
-import { EVE_CONTEXT_KEY, EVE_LANGUAGE_KEY, eveVoiceContext, voicePassage } from '@/lib/eve-voice-context';
+import type { startEveDictation } from '@/lib/eve-dictation';
+import { eveWhisperSttProvider } from '@/lib/eve-stt-provider';
+import { EveWhisper, voiceEdit } from '@/lib/eve-whisper';
+import { EVE_AUTO_LANGUAGE, eveSpokenLanguage } from '@/lib/eve-voice-language';
+import { EVE_CONTEXT_KEY, eveVoiceContext, voicePassage } from '@/lib/eve-voice-context';
 import { NOAH_WISH_EVE_KEY } from '@/lib/noah-wish-store';
 import { noahNeedRemember } from '@/lib/noah-need-store';
 import { useNoahLocale } from './noah-locale';
@@ -296,6 +299,12 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   // 会話ごとに履歴の1段を持たせる（spec-128）。戻ると前の会話、さらに戻るとEveの前の画面へ戻る。
   const urlChat = eveChatFromSearch(useSearchParams().toString());
   const [chat, setChat] = useState<EveLocalChat | null>(null);
+  const [connection, setConnection] = useState<PcLink>();
+  const pc = connection?.owner === chat?.owner ? connection : undefined;
+  const [pcWindow, setPcWindow] = useState<{ id: string; intent?: 'resume' | 'send'; review?: ReturnType<typeof pcContext> }>();
+  const [pcWaiting, setPcWaiting] = useState(false);
+  const pcStop = useRef<AbortController | null>(null);
+  useEffect(() => () => pcStop.current?.abort(), []);
   const [chats, setChats] = useState<EveLocalSummary[]>([]);
   const [editedDraft, setDraft] = useState<string | null>(null);
   const draft = editedDraft ?? (starter ? engineeringStarters[starter] : emptyDraft ? '' : engineeringEveDraft(stage, draftLocale ?? locale));
@@ -304,9 +313,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const [importOpen, setImportOpen] = useState(false), [designText, setDesignText] = useState('');
   const [voiceState, setVoiceState] = useState<'idle' | 'starting' | 'listening' | 'finishing' | 'installing'>('idle');
   const [voiceNotice, setVoiceNotice] = useState('');
-  const [voicePack, setVoicePack] = useState<'dictation' | 'command'>();
-  const [useWhisper, setUseWhisper] = useState(false);
-  const [voiceLanguage, setVoiceLanguage] = useState('');
+  const [voiceProgress, setVoiceProgress] = useState<number | null>(null);
   const [useContext, setUseContext] = useState(false);
   const [review, setReview] = useState<{ original: string; candidate?: string; edited?: ReturnType<typeof voiceEdit>; notice: string }>();
   const reviewing = useRef<AbortController | null>(null);
@@ -991,11 +998,48 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     voiceSession.current?.abort();
     voiceSession.current = stopVoice.current = null;
     voiceCursor.current = null;
-    setVoiceState('idle'); setVoiceNotice(''); setVoiceOptions(false); setVoiceReload(false);
+    setVoiceState('idle'); setVoiceNotice(''); setVoiceProgress(null); setVoiceOptions(false); setVoiceReload(false);
+  }
+  async function sendToPc(review: ReturnType<typeof pcContext>) {
+    setPcWindow(undefined);
+    const start = current.current;
+    if (!start?.pcModel || !pc || sending.current || busy || !draft.trim() || start.id !== pcWindow?.id ||
+        JSON.stringify(pcContext(start, draft)) !== JSON.stringify(review)) return;
+    sending.current = true;
+    const controller = new AbortController();
+    pcStop.current = controller;
+    setPcWaiting(true);
+    setBusy(true);
+    setError('');
+    try {
+      if (!await persist({ ...start, draft })) return;
+      const result = await askPc(pc, start, review, controller.signal);
+      if (controller.signal.aborted || !mounted.current || current.current?.id !== start.id || current.current.owner !== start.owner) return;
+      const saved = await persist({ ...current.current, draft: '', title: start.messages.length ? start.title : draft.trim().slice(0, 40),
+        messages: [...start.messages,
+          { id: crypto.randomUUID(), role: 'user', content: draft.trim() },
+          { id: crypto.randomUUID(), role: 'assistant', pcModel: start.pcModel, content: result.reply, plan: result.plan, candidates: [] },
+        ] });
+      if (saved) putDraft('');
+    } catch (err) {
+      if (err instanceof PcDisconnected) setConnection(undefined);
+      if (mounted.current) setError(err instanceof Error ? err.message : 'PCの応答を確認できません。');
+    } finally {
+      pcStop.current = null;
+      setPcWaiting(false);
+      sending.current = false;
+      if (mounted.current) setBusy(false);
+    }
   }
   function submitDraft() {
     if (voiceSession.current) return;
     if (reviewing.current || review) clearReview();
+    if (chat?.pcModel && (!tap || tap.state === 'stopped' || tap.state === 'ended')) {
+      if (sending.current || busy || trialBusy || storageError || !draft.trim() || draft.length > 3000 || chat.messages.length >= 100) return;
+      if (tap) endTap();
+      setPcWindow({ id: chat.id, intent: 'send', review: pc?.models.includes(chat.pcModel) ? pcContext(chat, draft) : undefined });
+      return;
+    }
     if (tap?.state === 'full' && (draft === tapFirst.current || draft === tapSent.current)) return tapNext();
     // 止まった後に、本人がふつうの相談を送った時は、今までの相談に戻る（自動では作らない）。
     if (tap?.state !== 'ask' && tap?.state !== 'full') { if ((tap?.state === 'stopped' || tap?.state === 'ended') && draft.trim()) endTap(); void send(); return; }
@@ -1027,7 +1071,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     if (!await persist({ ...current.current, draft })) return;
     const owner = current.current.owner;
     let next: EveLocalChat | null;
-    try { next = id ? await store.current!.get(owner, id) : { ...newEveChat(owner), models: current.current?.models }; }
+    try { next = id ? await store.current!.get(owner, id) : { ...newEveChat(owner), models: current.current?.models, pcModel: current.current?.pcModel }; }
     catch { setStorageError('会話を読み込めませんでした。画面を読み直してください。'); return; }
     // 戻った先が保存前の新しい相談だった時は、同じIDの空の相談を開く。
     if (!next && id && history === 'none') next = { ...newEveChat(owner), id };
@@ -1231,7 +1275,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     question.current?.focus();
     question.current?.setSelectionRange?.(cursor, cursor);
   }, [voiceState]);
-  // Don't read local preferences until the user opens the mic or voice settings.
+  // Don't read local preferences until the user starts voice input or opens its options.
   function voicePreference(key: string, fallback: string) {
     try { return window.localStorage?.getItem(key) ?? fallback; } catch { return fallback; }
   }
@@ -1239,50 +1283,26 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     try { window.localStorage?.setItem(key, value); } catch { /* This tab only. */ }
   }
   function currentVoiceSettings() {
-    const language = eveVoiceLanguage(voicePreference(EVE_LANGUAGE_KEY, voiceLanguage || locale));
     const context = voicePreference(EVE_CONTEXT_KEY, useContext ? 'on' : 'off') === 'on';
-    setVoiceLanguage(language); setUseContext(context);
-    return { language, context };
+    setUseContext(context);
+    return { language: EVE_AUTO_LANGUAGE, context };
   }
-  function prefersWhisper() {
-    try {
-      const value = window.localStorage?.getItem(EVE_WHISPER_KEY);
-      return value == null ? useWhisper : value === 'on';
-    } catch { return useWhisper; }
-  }
-  function selectWhisper(enabled: boolean) {
-    setUseWhisper(enabled);
-    try { window.localStorage?.setItem(EVE_WHISPER_KEY, enabled ? 'on' : 'off'); } catch { /* This tab only. */ }
-    if (!enabled) whisper.current?.release();
-  }
-  async function prepareVoice(pack: 'whisper' | 'context' | 'dictation' | 'command') {
+  async function prepareVoiceContext() {
     if (voiceSession.current) return;
     clearReview();
     const session = voiceSession.current = new AbortController();
     setVoiceState('installing'); setVoiceOptions(false); setVoiceNotice('音声データを準備中…');
     try {
-      if (pack === 'context') {
-        whisper.current?.release();
-        await eveVoiceContext(session.signal, { install: true }, percent => {
-          if (!session.signal.aborted) setVoiceNotice(`Qwen3 · ${percent}%`);
-        });
-      } else if (pack === 'whisper') {
-        await (whisper.current ??= new EveWhisper()).prepare(session.signal, true, percent => {
-          if (!session.signal.aborted) setVoiceNotice(`Whisper · ${percent}%`);
-        });
-      } else if (!await installEveDictation(window, pack, voiceLanguage || eveVoiceLanguage(locale))) throw Error();
+      whisper.current?.release();
+      await eveVoiceContext(session.signal, { install: true }, percent => {
+        if (!session.signal.aborted) setVoiceNotice(`Qwen3 · ${percent}%`);
+      });
       if (session.signal.aborted) return;
-      if (pack === 'context') {
-        storeVoicePreference(EVE_CONTEXT_KEY, 'on'); setUseContext(true);
-      } else {
-        selectWhisper(pack === 'whisper');
-        setVoicePack(undefined);
-      }
+      storeVoicePreference(EVE_CONTEXT_KEY, 'on'); setUseContext(true);
       setVoiceNotice('準備できました。マイクを押して話してください。');
     } catch {
       if (!session.signal.aborted) {
         setVoiceNotice('音声データを準備できませんでした。空き容量と通信を確認してください。');
-        setVoiceOptions(true);
       }
     } finally {
       if (!session.signal.aborted) { voiceSession.current = null; setVoiceState('idle'); }
@@ -1311,7 +1331,6 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     if (voiceSession.current) { cancelVoice(); return; }
     clearReview();
     const { language, context } = currentVoiceSettings();
-    setVoicePack(undefined);
     const policy = typeof document === 'undefined' ? undefined : (document as Document & { featurePolicy?: { allowsFeature(key: string): boolean } }).featurePolicy;
     if (policy?.allowsFeature('microphone') === false) {
       setVoiceReload(true); setVoiceNotice('マイクを使うには、相談画面を開き直してください。'); return;
@@ -1320,7 +1339,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     const end = question.current?.selectionEnd ?? start;
     if (draft.length >= 3000 && start === end) { setVoiceNotice('文字数の上限です。入力欄を短くしてください。'); return; }
     const session = voiceSession.current = new AbortController();
-    setVoiceOptions(false); setVoiceNotice('マイクを準備中…');
+    setVoiceOptions(false); setVoiceProgress(null); setVoiceNotice('Whisperを準備しています…');
     setVoiceState('starting');
     let result = voiceEdit(draft, start, end, '');
     let spoken = '';
@@ -1330,9 +1349,9 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       if (!active()) return;
       voiceSession.current = stopVoice.current = null;
       voiceCursor.current = result.cursor;
-      setVoiceState('idle'); setVoiceOptions(!!message);
+      setVoiceState('idle'); setVoiceOptions(false); setVoiceProgress(null);
       setVoiceNotice(result.clipped ? '文字数の上限に達したため、末尾を省きました。' : message ?? '');
-      if (context && !message && spoken && !result.clipped) void reviewVoice(spoken, start, end, result.value, language, alternatives);
+      if (context && !message && spoken && !result.clipped) void reviewVoice(spoken, start, end, result.value, eveSpokenLanguage(spoken, locale), alternatives);
     };
     const handlers: Parameters<typeof startEveDictation>[2] = {
       heard(text, _final, other: string[] = []) {
@@ -1342,23 +1361,35 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         result = voiceEdit(draft, start, end, text);
         editDraft(result.value);
       },
-      offerInstall(pack) { if (active()) setVoicePack(pack); },
       finishing() { if (active()) { setVoiceState('finishing'); setVoiceNotice('文字にしています…'); } },
       ended: finish,
     };
     try {
-      const chosen = prefersWhisper();
-      setUseWhisper(chosen);
-      const stop = chosen
-        ? await (whisper.current ??= new EveWhisper()).listen(session.signal, handlers, 30_000, language, context)
-        : await startEveDictation(window, session.signal, handlers, 30_000, language, draft.slice(Math.max(0, start - 96), start) + ' ' + draft.slice(end, end + 64));
+      const stt = eveWhisperSttProvider(whisper.current ??= new EveWhisper());
+      const stop = await stt.listen({
+        signal: session.signal,
+        handlers,
+        language,
+        limitMs: 30_000,
+        contextEnabled: context,
+        contextText: draft.slice(Math.max(0, start - 96), start) + ' ' + draft.slice(end, end + 64),
+        setupProgress: percent => {
+          if (!session.signal.aborted) {
+            setVoiceNotice('音声モデルをダウンロードしています…');
+            setVoiceProgress(percent);
+          }
+        },
+      });
       if (!active()) return;
       stopVoice.current = stop;
       if (typeof document !== 'undefined' && document.hidden) { cancelVoice(); return; }
+      setVoiceProgress(null);
       setVoiceState('listening');
-      setVoiceNotice(chosen ? 'Whisperで聞いています。停止後に文字にします（最長30秒）。' : '聞いています。話し終えたら停止してください（最長30秒）。');
+      setVoiceNotice('端末内Whisperで聞いています。停止後に文字にします（最長30秒）。');
     } catch (error) {
-      finish(error instanceof Error && /[ぁ-んァ-ヶ一-龠]/u.test(error.message) ? error.message : 'マイクを準備できませんでした。');
+      const message = error instanceof Error ? error.message : '';
+      setVoiceProgress(null);
+      finish(/[ぁ-んァ-ヶ一-龠]/u.test(message) ? message : '音声モデルを準備できませんでした。通信と端末の空き容量を確認して、もう一度マイクを押してください。');
     }
   }
   function toolOptions(design?: string) {
@@ -1417,12 +1448,15 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       {chats.map(item => <option key={item.id} value={item.id}>{item.title === '新しい相談' ? t(item.title) : item.title}</option>)}
     </select></label>}
   </>;
+  const pcChoice = chat && !tap && <button type="button" className={styles.modelOption} disabled={busy || trialBusy || !!storageError} onClick={event => {
+    event.currentTarget?.closest?.<HTMLElement>('[popover]')?.hidePopover?.();
+    setPcWindow({ id: chat.id });
+  }}><span>このPCで相談<small>{chat.pcModel ? pcName(chat.pcModel) : 'Codex・Claude Code・Ollama・LM Studio'}</small></span></button>;
   const voiceSettings = <button type="button" className={styles.modelOption} disabled={voiceState !== 'idle'} onClick={event => {
     event.currentTarget?.closest?.<HTMLElement>('[popover]')?.hidePopover?.();
-    setUseWhisper(prefersWhisper());
     currentVoiceSettings();
     setVoiceOptions(true);
-  }}><span>{t('音声入力の設定')}<small>{t('標準')} / Whisper</small></span></button>;
+  }}><span>{t('音声入力の設定')}<small>{t('自動判定 · 端末内Whisper')}</small></span></button>;
   const attachments = onExistingAgent && <div className={buildLanding ? styles.buildIntake : undefined}>
         <button type="button" disabled={busy || !draft.trim()} onClick={() => openExisting()}>{t('既存Agentを整えて掲載する')}</button>
         <label className={styles.attachment}>{t('ファイルを選ぶ')}<input type="file" aria-label={t('ファイルを選ぶ')} disabled={busy} onChange={event => {
@@ -1456,11 +1490,11 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           onClick={() => suggest(t(request))}>{t(label)}</button>)}
       </div>
       {roleTable}
-      <small>{t('設計（Eveとの相談）')} · {t('Noahの無料クラウド')} · {chat.models?.design ? buildModelNames[chat.models.design] : t('標準（GPT-OSS 20B）')}</small>
+      <small>{t('設計（Eveとの相談）')} · {chat.pcModel ? pcName(chat.pcModel) : t('Noahの無料クラウド') + ' · ' + (chat.models?.design ? buildModelNames[chat.models.design] : t('標準（GPT-OSS 20B）'))}</small>
     </div>;
   const coaching = chat && !importOpen && !confirmation && <div className={styles.coach}>
     <EveAskChoice key={chat.id} build={!!chat.assist} disabled={coachingDisabled}
-      buildAvailable={ready || !!manualDesign} rtl={locale === 'ar'}
+      buildAvailable={ready || !!manualDesign || !!chat.pcModel} rtl={locale === 'ar'}
       compact={buildLanding} labels={{ group: t('Eve の使い方'), talk: t('ふつうに相談'), build: t('Agentを作る') }}
       onChange={assist => void persist({ ...chat, draft, assist })} />
     {!buildLanding && agentTools}
@@ -1501,7 +1535,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     {!buildLanding && !latest && reactions}
     {buildLanding && <div className={`${wish.heroHead} ${styles.buildHead}`}>
       <span className={styles.eveStage}><NoahEveFigure label="Eve" /><EveThread shape={thread} moving={busy} /></span>
-      <h1>{locale === 'ja' ? (chat?.assist ? 'どんなAgentを作る？' : '今日は何をしよう？') : 'what do u want？'}</h1>
+      <h1>{chat?.assist ? 'どんなAgentを作る？' : 'What do you want?'}</h1>
       <p>{locale === 'ja' ? (chat?.assist ? '任せたい仕事を、いつもの言葉で教えてください。' : '書いても、話しても。Eveに相談してみよう。') : t(chat?.assist ? '作りたい物を書くと、Eveが設計して、一緒に仕上げます。' : '聞けば、その場で答えます。作りたい時は「Agentを作る」を選びます。')}</p>
     </div>}
     {!buildLanding && !chat?.messages.length && <div className={styles.intro}>
@@ -1510,7 +1544,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     </div>}
     <div className={styles.messages} aria-label={t('Eveとの会話')}>
       {chat?.messages.map((message, at) => <article key={message.id} className={message.role === 'user' ? styles.user : styles.answer}>
-        <strong>{message.role === 'user' ? t('あなた') : 'Eve'}</strong><p>{message.content}</p>
+        <strong>{message.role === 'user' ? t('あなた') : message.pcModel ? 'Eve · ' + pcName(message.pcModel) : 'Eve'}</strong><p>{message.content}</p>
         {message.role === 'assistant' && !message.plan && !!message.content && <details className={styles.fold}><summary>{t('この文を外へ出す')}</summary>
           <EveSourcedDraftView answer={message.content} handed={chat.messages.slice(0, at).filter(item => item.role === 'user').map(item => item.content).join('\n')} />
         </details>}
@@ -1578,6 +1612,26 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     {busy && !tap && <output className={`${styles.note} ${styles.thinking}`}><EveThread shape={thread} moving />{t(chat?.assist ? 'Eveが設計を検討しています…' : 'Eveが考えています…')}</output>}
     {storageError && <p role="alert" className={styles.error}>{t(storageError)}</p>}
     {!importOpen && error && <p role="alert" className={styles.error}>{t(error)}</p>}
+    {pcWaiting && <button type="button" onClick={() => pcStop.current?.abort()}>応答待ちを中止</button>}
+    {chat && pcWindow?.id === chat.id && <PcDialog key={chat.owner + chat.id} owner={chat.owner} link={pc} selected={chat.pcModel}
+      resume={!!pcWindow.intent && !pc && !pcWindow.review}
+      ready={(link, model) => {
+        if (current.current?.id !== chat.id || current.current.owner !== link.owner) return;
+        setConnection(link);
+        setError('');
+        if (pcWindow.intent === 'send' && model === chat.pcModel) setPcWindow({ id: chat.id, review: pcContext(chat, draft) });
+        else {
+          setPcWindow(undefined);
+          if (model !== chat.pcModel) void persist({ ...chat, draft, pcModel: model });
+        }
+      }}
+      connect={setConnection} close={() => setPcWindow(undefined)} review={pcWindow.review}
+      submit={() => { if (pcWindow.review) void sendToPc(pcWindow.review); }}
+      choose={model => {
+        setPcWindow(undefined);
+        setError('');
+        void persist({ ...chat, draft, pcModel: model });
+      }} />}
     {toolOptions()}
     {chat && !importOpen && !confirmation && !tap && <EveWorkChoices key={chat.id + chat.owner}
       draft={draft} previous={chat.messages.findLast(message => message.role === 'user')?.content ?? ''}
@@ -1604,12 +1658,13 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       <label className={styles.srOnly} htmlFor="eve-question">{t('Eveに相談する')}</label>
       <div className={buildLanding ? wish.field + " " + styles.well : styles.conversationField}>
         {chat?.assist && <EveBuildMark rtl={locale === 'ar'} />}
-        {chat && !latest && <BuildModelPicker extras={<>{attachments}{voiceSettings}<a href="/noah/engineering?personal=list">{t('自分用Agentを開く')}</a></>} openTimeline={() => void openTimeline()} id={`composer-${chat.id}`} selected={conversationModel}
+        {chat && !latest && <BuildModelPicker extras={<>{pcChoice}{attachments}{voiceSettings}<a href="/noah/engineering?personal=list">{t('自分用Agentを開く')}</a></>} openTimeline={() => void openTimeline()} id={`composer-${chat.id}`} selected={conversationModel}
           directory={directory} device={device} cloudReady={ready} disabled={busy || madeElsewhere || !!storageError} compact
           onChange={model => { setPendingTools(undefined); setConversationModels(previous => ({ ...previous, [chat.id]: model })); }} />}
         {!buildLanding && latest && <div className={styles.quick}>
           <button type="button" aria-label={t('ファイル・モデル・Agentを追加')} popoverTarget="eve-add"><Plus size={20}/></button>
           <div className={styles.modelPanel} popover="auto" id="eve-add">
+            {pcChoice}
             {attachments}
             {voiceSettings}
             <button type="button" className={styles.modelOption} disabled={madeElsewhere} onClick={()=>void openTimeline(latest.id)}>{t('モデルを繋ぐ')}</button>
@@ -1629,18 +1684,20 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         <>
           {voiceState === 'listening' && <VoiceCountdown />}
           <button type="button" className={styles.audioSetup} hidden={voiceState === 'listening'} disabled={voiceState !== 'idle'} aria-label={t('音声入力の設定')} title={t('音声入力の設定')} aria-expanded={voiceOptions}
-            onClick={() => { if (!voiceOptions) { setUseWhisper(prefersWhisper()); currentVoiceSettings(); } setVoiceOptions(!voiceOptions); }}>
+            onClick={() => { if (!voiceOptions) currentVoiceSettings(); setVoiceOptions(!voiceOptions); }}>
             <SlidersHorizontal size={18} aria-hidden="true" />
           </button>
           <button type="button" className={wish.mic} data-eve-voice disabled={voiceState === 'idle' && (busy || trialBusy)} onClick={() => void toggleVoice()} aria-pressed={voiceState === 'listening'} aria-label={t(voiceState === 'listening' ? '聞くのを止める' : voiceState === 'idle' ? '声で言う' : '中止')}>
             {voiceState !== 'idle' ? <Square size={18} aria-hidden="true" /> : <Mic size={20} aria-hidden="true" />}
             {buildLanding && locale === "ja" && <span>{voiceState === "idle" ? "声で言う" : voiceState === "listening" ? "停止" : "中止"}</span>}
           </button>
-          {buildLanding && <NoahNeuronSlap refusal={neurons.refusal} place="send"><button className={wish.go} type="submit" aria-label={t('相談を送信')} disabled={!ready || !draft.trim() || busy || trialBusy || voiceState !== 'idle' || !!storageError}><ArrowUp size={20} aria-hidden="true" /></button></NoahNeuronSlap>}
+          {buildLanding && <NoahNeuronSlap refusal={neurons.refusal} place="send"><button className={wish.go} type="submit" aria-label={t('相談を送信')} disabled={(!ready && !chat?.pcModel) || !draft.trim() || busy || trialBusy || voiceState !== 'idle' || !!storageError}><ArrowUp size={20} aria-hidden="true" /></button></NoahNeuronSlap>}
         </>
       </div>
+      {chat?.pcModel && !tap && <button type="button" className={styles.pcBadge} disabled={busy || trialBusy}
+        onClick={() => setPcWindow({ id: chat.id, intent: 'resume' })}>相談 · {pcName(chat.pcModel)}{!pc?.models.includes(chat.pcModel) && '（再接続）'}<ChevronDown size={16} /></button>}
       {!latest && conversationModel && <output className={styles.composerModelChoice}>{t('ビルド用LLM')} · {choiceLabel(conversationModel)}</output>}
-      {voiceNotice && <output className={wish.notice}>{t(voiceNotice)}</output>}
+      {voiceNotice && <output className={wish.notice}>{t(voiceNotice)}{voiceProgress !== null ? ` ${voiceProgress}%` : ''}</output>}
       {review && draft === review.original && <section className={styles.voiceOptions} aria-live="polite">
         <p>{t(review.notice)}</p>
         {review.candidate && <p dir="auto"><strong>{review.candidate}</strong></p>}
@@ -1657,30 +1714,18 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       {voiceReload && <button type="button" disabled={!chat || !!storageError} onClick={async () => {
         if (current.current && await persist({ ...current.current, draft })) window.location.assign(eveChatHref(window.location.href, current.current.id));
       }}>{t('下書きを保存して開き直す')}</button>}
-      {voiceState === 'idle' && voicePack && <button type="button" onClick={() => void prepareVoice(voicePack)}>
-        {t(voicePack === 'dictation' ? '書き取りデータを入れる' : '音声データを入れる')}
-      </button>}
       {voiceState === 'idle' && voiceOptions && <section className={styles.voiceOptions} aria-label={t('音声入力の設定')}>
-        <label>{t('話す言語')} <select value={voiceLanguage || eveVoiceLanguage(locale)} onChange={event => {
-          const language = eveVoiceLanguage(event.target.value);
-          setVoiceLanguage(language); storeVoicePreference(EVE_LANGUAGE_KEY, language);
-          setVoicePack(undefined); setVoiceNotice('');
-        }}>{eveVoiceLanguages.map(item => <option key={item.code} value={item.code}>{item.label}</option>)}</select></label>
+        <p>{t('音声入力はWhisperが言語を自動判定して端末内で行います。APIキーは不要です。初回だけ約1.1GBをダウンロードします。')}</p>
         <p>{t('文脈補正は、前後の文章を手がかりに端末内で修正候補を出します。採用するまで原文は変わりません。')}</p>
         <div>{useContext
           ? <button type="button" onClick={() => {
             clearReview(); storeVoicePreference(EVE_CONTEXT_KEY, 'off'); setUseContext(false);
           }}>{t('文脈補正をオフにする')}</button>
-          : <button type="button" onClick={() => void prepareVoice('context')}>{t('文脈補正を準備する')} · Qwen3 (630 MB)</button>}
+          : <button type="button" onClick={() => void prepareVoiceContext()}>{t('文脈補正を準備する')} · Qwen3 (630 MB)</button>}
         </div>
-        <p>{t('Whisperは端末内で音声を文字にします。初回は約1.1GBを取得し、停止後の処理に数十秒かかることがあります。')}</p>
-        <div>
-          {useWhisper && <button type="button" onClick={() => { selectWhisper(false); cancelVoice(); }}>{t('標準に戻す')}</button>}
-          {(!useWhisper || !!voiceNotice) && <button type="button" onClick={() => void prepareVoice('whisper')}>{t('Whisperを準備する')}</button>}
-          <button type="button" onClick={() => setVoiceOptions(false)}>{t('閉じる')}</button>
-        </div>
+        <button type="button" onClick={() => setVoiceOptions(false)}>{t('閉じる')}</button>
       </section>}
-      {!buildLanding && <NoahNeuronSlap refusal={neurons.refusal} place="send"><button className={styles.primary} type="submit" disabled={!ready || !draft.trim() || busy || trialBusy || voiceState !== 'idle' || !!storageError || (chat?.messages.length ?? 0) >= 100}><ArrowUp size={18} />{t('相談を送信')}</button></NoahNeuronSlap>}
+      {!buildLanding && <NoahNeuronSlap refusal={neurons.refusal} place="send"><button className={styles.primary} type="submit" disabled={(!ready && !chat?.pcModel) || !draft.trim() || busy || trialBusy || voiceState !== 'idle' || !!storageError || (chat?.messages.length ?? 0) >= 100}><ArrowUp size={18} />{t('相談を送信')}</button></NoahNeuronSlap>}
       <NoahNeuronsLeft gate={neurons} />
       <NoahNeuronsOutText refusal={neurons.refusal} place="send" />
       {buildLanding && !draft.trim() && !voiceOptions && !chat?.assist && <ul className={`${wish.chips} ${styles.buildExamples}`} aria-label={t('相談の例')}>
@@ -1694,7 +1739,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     {!buildLanding && !chat?.assist && !chat?.messages.length && <div className={styles.examples}>{examples.map(example => <button key={example} type="button" disabled={busy} onClick={() => editDraft(t(example))}>{t(example)}</button>)}</div>}
     {(chat?.messages.length ?? 0) >= 100 && <output>{t('この会話は長くなりました。書き出して、新しい相談を始めてください。')}</output>}
     {!buildLanding && (!coaching || !chat?.assist) ? roleTable : null}
-    <details className={styles.privacy}><summary>{t('履歴はこの端末に保存・返答はクラウドで生成')}</summary>
+    <details className={styles.privacy}><summary>{chat?.pcModel ? '履歴はこの端末に保存・相談は選択したPCのモデルへ' : t('履歴はこの端末に保存・返答はクラウドで生成')}</summary>
       <p>{t('直近の会話を必要な範囲で送信します（最大10発言）。古い条件を引き継ぎたいときは、もう一度伝えてください。')}</p>
       <p>{t('会話履歴はこのブラウザーのIndexedDBに保存します。ブラウザーのデータを消すと失われるため、書き出して保管できます。別の端末には同期しません。')}</p>
       <p>{t('送信内容は返答生成のためCloudflareへ渡します。Noahには新しい相談の本文・返答を保存しません。利用量と受付記録は上限管理のため保存します。以前の相談履歴は変更しません。')}</p>
