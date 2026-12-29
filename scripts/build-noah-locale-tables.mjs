@@ -1,8 +1,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const root = resolve(dirname(new URL(import.meta.url).pathname), '..');
+const root = resolve(import.meta.dirname, '..');
 const localeModule = await import(pathToFileURL(resolve(root, 'lib/noah-i18n.ts')).href);
 const output = resolve(root, 'lib/generated');
 mkdirSync(output, { recursive: true });
