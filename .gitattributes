@@ -20,3 +20,6 @@ docs/rocketstar-design/outputs/** -whitespace
 CHANGELOG.md merge=union
 docs/structure/07-decisions-from-minutes.md merge=union
 codex/tasks/00-index.md merge=union
+
+# Match the published research index digest on Windows and Linux.
+data/noah-research-index.json text eol=lf
