@@ -122,7 +122,7 @@ async function candidate(turn, deadline) {
       { type: 'object', required: ['text', 'rows'], additionalProperties: false, properties: { text: { type: 'string' }, rows: table(fields, n ? { minItems: 1, maxItems: 8 } : { maxItems: 0 }).properties.rows } }, 0.9, deadline);
 
     const text = extractText(made.text);
-    if (text.length < 25 || text.length > 1200 || !(lang === 'ja' ? /[ぁ-んァ-ン]/u.test(text) : lang === 'zh' ? /\p{Script=Han}/u.test(text) && !/[ぁ-んァ-ン]/u.test(text) : /^[\p{ASCII}\p{P}\p{Sc}é\s]+$/u.test(text))) {
+    if (text.length < 25 || text.length > 1200 || !(lang === 'ja' ? /[ぁ-んァ-ン]/u.test(text) : lang === 'zh' ? /\p{Script=Han}/u.test(text) && !/[ぁ-んァ-ン]/u.test(text) : /^[\p{ASCII}\p{P}\p{Sc}é\s]+$/u.test(fold(text)))) {
       return { reason: '言語または長さ', request, made };
     }
     const answerHeader = /(?:^|\n)\s*(?:```|\[\s*\[|(?:rows|answers?|answer table|正解|回答|答案|答え|抽出結果)\s*[:：])/iu;
