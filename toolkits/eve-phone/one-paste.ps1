@@ -604,6 +604,10 @@ function ExtractPart($c, [string]$give, [string]$safe, [string]$memos) {
       Say '学習する前の点数を測ります（出力の例を 2 つ見せた、何も足していない土台）。'
       Score $c '' @(@('extract-eval.mjs', $hand, (P $give 'extract-hand-before.json'), '--examples=1'), @('extract-eval.mjs', (P $data 'test.jsonl'), (P $give 'extract-test-before.json'), '--examples=1'))
     }
+    # 900 歩まで続ける。続ける前に、これまでで一番良い部品を、別の名前で SSD に残す。
+    $here = P $root 'extract3-0.8b'; $kept = $here; if (-not (Test-Path -LiteralPath (P $here 'best')) -and $safe) { $kept = P $safe 'extract3-0.8b' }
+    if ($safe -and (Test-Path -LiteralPath (P $kept 'best'))) { try { $to = P (Split-Path $safe -Parent) ('Eve-keep-' + (Get-Date -Format 'yyyyMMdd-HHmmss')); New-Item -ItemType Directory -Force -Path $to | Out-Null; Copy-Item -LiteralPath (P $kept 'best') -Destination (P $to 'extract3-best') -Recurse; Say "これまでの一番良い部品を残しました: $to" } catch { Say "一番良い部品を写せませんでした: $_" 'Yellow' } }
+    if ((Test-Path -LiteralPath (P $here 'steps.txt')) -and -not (Test-Path -LiteralPath (P $here 'trained.ok'))) { [IO.File]::WriteAllText((P $here 'steps.txt'), '900') }
     $done = @(Learn $c 'extract3-0.8b' $data 900 20 $safe)[-1]
     ToLora $c $done.Run $lora
     [IO.File]::WriteAllText((P $root 'extract3.ok'), 'ok')
@@ -620,6 +624,25 @@ function Finish($c, [string]$give) {
   Copy-Item -LiteralPath $S.log -Destination (P $give 'log.txt') -Force -ErrorAction SilentlyContinue
   KeepParts $give; $S.liveAt = [datetime]::MinValue; LiveSave
 }
+# PC の中身が消えていたら、SSD に写しておいた物を戻す。今ある物は上書きしない。SSD の方は読むだけ。
+function RestoreLive([string]$root, [string]$give) {
+  if (Test-Path -LiteralPath (P $root 'extract3-data' 'train.jsonl')) { return }
+  $roots = @(Get-PSDrive -PSProvider FileSystem | ForEach-Object { $_.Root }); if ($env:EVE_LIVE_FROM) { $roots = @($env:EVE_LIVE_FROM) }
+  $live = @(foreach ($d in $roots) { Get-ChildItem -LiteralPath $d -Directory -Filter 'Eve-live-*' -ErrorAction SilentlyContinue | Where-Object { (Test-Path -LiteralPath (P $_.FullName 'extract3-data' 'train.jsonl')) -and (Test-Path -LiteralPath (P $_.FullName 'extract3-data' 'valid.jsonl')) -and (Test-Path -LiteralPath (P $_.FullName 'extract3-data' 'test.jsonl')) } }) | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+  if (-not $live) { return }
+  foreach ($f in @(Get-ChildItem -LiteralPath $live.FullName -Recurse -File | Where-Object { $_.Name -match '\.(jsonl|ok)$|^ban2\.txt$' })) {
+    $to = P $root $f.FullName.Substring($live.FullName.Length + 1); if (Test-Path -LiteralPath $to) { continue }
+    New-Item -ItemType Directory -Force -Path (Split-Path $to -Parent) | Out-Null; Copy-Item -LiteralPath $f.FullName -Destination $to
+  }
+  # 束がそろっていれば、印が写る前に止まっていても、作り直さない。
+  foreach ($n in 'import3.ok', 'extract3-bank.ok', 'extract3-data.ok') { if (-not (Test-Path -LiteralPath (P $root $n))) { [IO.File]::WriteAllText((P $root $n), 'ok') } }
+  $parts = @(foreach ($d in $roots) { Get-ChildItem -LiteralPath $d -Directory -Filter 'Eve-parts-*' -ErrorAction SilentlyContinue | Where-Object { Test-Path -LiteralPath (P $_.FullName 'eve-design-lora-v2.gguf') } }) | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+  if ($parts) {
+    foreach ($f in @(Get-ChildItem -LiteralPath $parts.FullName -File)) { $to = P $give $f.Name; if (-not (Test-Path -LiteralPath $to)) { Copy-Item -LiteralPath $f.FullName -Destination $to } }
+    foreach ($n in 'design3.ok', 'design3-score.ok') { [IO.File]::WriteAllText((P $root $n), 'ok') }
+  }
+  Say "SSD から戻しました: $($live.FullName)" 'Green'
+}
 # 同じ土台（0.8B 無検閲）に足す部品を 2 つ作る。片方が失敗しても、もう片方は最後まで進める。前の物は消さない。
 function MainMore {
   $c = @(Setup)[-1]; $root = $c.Root
@@ -627,6 +650,7 @@ function MainMore {
   $give = P $desk 'Eve-parts-2'; New-Item -ItemType Directory -Force -Path $give | Out-Null
   Fetch 'https://huggingface.co/mradermacher/Huihui-Qwen3.5-0.8B-abliterated-GGUF/resolve/a8afb4737641a05ee0d02b0cef43ac3b6404db28/Huihui-Qwen3.5-0.8B-abliterated.Q4_K_M.gguf' (P $root 'base-Q4_K_M.gguf') 527503840 '411e0f945a5d57c63f33bcb5bfa4d5c2711d1ce28cb7635201ac0c311a7dfdf0'
   $safe = SafePlace; $memos = P $root 'extract3-bank.jsonl'; $bank = P $root 'bank3.jsonl'
+  RestoreLive $root $give
   if (-not (Test-Path -LiteralPath (P $root 'import3.ok'))) {
     if (-not (Test-Path -LiteralPath (P $root 'bank.jsonl'))) { Restore $root }
     [void](Exec $c.Node @('--experimental-strip-types', (P $c.Tool 'import-bank.mjs'), ('--from=' + (Split-Path $root -Parent)), "--bank=$bank", "--extract=$memos"))
