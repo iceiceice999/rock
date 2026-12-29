@@ -195,7 +195,7 @@
 .eveHeaderLinks { display: contents; }
 .eveShortcuts { display: none; }
 
-@media (min-width: 768px) and (hover: hover) {
+@media (hover: hover) {
   .eveHeaderLinks {
     flex: 1;
     min-width: 0;
@@ -234,8 +234,18 @@
     .eveShortcuts > a, .eveHeaderLinks > details > summary { padding-inline: 4px; }
   }
   .eveShortcuts > a > svg { display: none; }
+  @media (max-width: 767px) {
+    .gridTopbar:has(.eveHeaderLinks) { gap: 4px; }
+    .eveHeaderLinks { margin-inline-end: -4px; padding-inline-end: 4px; }
+    .eveHeaderLinks > details > summary { font-size: .8125rem; }
+    .eveShortcuts > a { font-size: .8125rem; }
+    .eveNav :is(a, span) { padding-inline: 4px; }
+  }
   .eveShortcuts > a:hover, .eveHeaderLinks > details > summary:hover {
     color: var(--noah-brand);
+  }
+  @media (max-width: 680px) {
+    .eveShortcuts > a[href*=eveStart] { display: none; }
   }
   .eveHeaderLinks > details > div { inset-block-start: calc(100% - 1px); inset-inline-start: clamp(12px, calc(50% - 12rem), 34%); }
   .accountTrigger[data-eve-menu]:hover { background: transparent; }

@@ -180,7 +180,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
       {era === 'showa' && <NoahEraBanner />}
       <header className={styles.gridTopbar}
         onPointerLeave={eveChatPage ? event => {
-          if (event.pointerType !== 'mouse' || !window.matchMedia('(min-width: 768px) and (hover: hover)').matches) return;
+          if (event.pointerType !== 'mouse' || !window.matchMedia('(hover: hover)').matches) return;
           const development = event.currentTarget.querySelector<HTMLDetailsElement>('#eve-development[open]');
           if (development) development.open = false;
         } : undefined}
