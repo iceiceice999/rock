@@ -303,3 +303,72 @@ ul.buildExamples li button:hover { color: var(--noah-theme-text, #29251f); }
 /* Eve と、朱色の糸。糸の形は、本当に進んだ所だけを見せる（lib/eve-thread.ts）。 */
 .eveStage { display: flex; justify-content: center; align-items: center; gap: 8px; }
 .thinking { display: flex; align-items: center; gap: 12px; }
+
+/* Eve の相談と作成で入力位置をそろえる。 */
+.consultation[data-eve-build-home] {
+  max-width: 760px;
+  margin-inline: auto;
+}
+.consultation .buildHead { padding-top: clamp(24px, 8vh, 80px); margin-bottom: 24px; }
+.buildHead .eveStage {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+}
+.buildHead .eveStage::before {
+  content: "";
+  position: absolute;
+  inset: -24px 0;
+  pointer-events: none;
+  z-index: -1;
+  background: radial-gradient(circle, var(--os-accent, #f47b20) 1px, transparent 1px) center / 16px 16px;
+  mask-image: radial-gradient(ellipse 200px 80px at center, transparent 25%, #000 54%, transparent);
+  opacity: .4;
+}
+.consultation .buildHead h1 { font-size: clamp(28px, 4vw, 40px); letter-spacing: -.04em; margin: 16px 0 8px; text-wrap: balance; }
+.consultation .buildHead p { font-size: 15px; color: var(--noah-theme-muted); margin: 0; }
+.coach [role="group"] { gap: 4px; width: min(100%, 320px); padding: 4px; background: var(--noah-theme-panel); border: 1px solid var(--noah-theme-line); border-radius: 999px; }
+.coach [role="group"] > button[type="button"] { border: 0; border-radius: 999px; flex-direction: row; min-height: 44px; font-size: 13px; gap: 8px; padding: 4px 8px; }
+.coach [role="group"] > button[aria-pressed="true"] { background: var(--noah-theme-raised); color: var(--noah-theme-text); }
+.coach [role="group"] > button > svg { width: 24px; height: 24px; }
+.consultation .buildComposer > div.well:has(> textarea) {
+  display: grid; grid-template-columns: minmax(0,1fr) auto auto auto;
+  gap: 8px; padding: 12px; border-radius: 20px;
+  border: 1px solid var(--noah-theme-line);
+  box-shadow: 0 8px 32px rgb(0 0 0 / 10%);
+}
+.consultation .buildComposer .well:focus-within { outline: 2px solid var(--os-accent); outline-offset: 0; }
+.buildComposer .well > textarea { grid-area: 1/1/2/-1; min-height: 72px; padding: 8px 12px; font-size: 17px; line-height: 1.6; }
+.buildComposer .well .composerModel { justify-self: start; grid-area: 2/1; }
+.well > .audioSetup { grid-area: 2/2; }
+.consultation button.audioSetup { background: transparent; border: 0; width: 44px; color: var(--noah-theme-muted); }
+.consultation button.audioSetup:is(:hover,[aria-expanded="true"]) { background: var(--noah-theme-raised); color: var(--noah-theme-text); }
+.buildComposer .well button[data-eve-voice] { grid-area: 2/3; width: auto; border-radius: 999px; padding-inline: 16px; font-size: 15px; font-weight: 600; }
+.well > [data-noah-slap] { grid-area: 2/4; }
+.buildComposer .well button[type="submit"]:disabled { opacity: 1; color: var(--noah-theme-muted); background: var(--noah-theme-raised); }
+.composer .conversationField > .audioSetup { grid-area: 2/1; justify-self: end; margin-inline-end: 48px; }
+.composer .conversationField > :is(.composerModel,.quick) { padding-inline-end: 104px; }
+.buildComposer ul.buildExamples { flex-direction: row; gap: 8px; }
+.buildComposer ul.buildExamples li button { padding: 8px 16px; border: 1px solid var(--noah-theme-line); border-radius: 999px; font-size: 15px; color: var(--noah-theme-text); }
+.buildExamples button svg { color: var(--noah-theme-link); flex: none; }
+.buildComposer ul.buildExamples button:hover { background: var(--noah-theme-raised); }
+.buildUtilities .utilities summary { display: inline-flex; align-items: center; gap: 8px; }
+.consultation[data-eve-build-home] .privacy:not([open]) { text-align: center; margin-top: 0; }
+@media (max-width: 600px) {
+  .consultation .buildHead { padding-top: 24px; margin-bottom: 16px; }
+  .consultation .buildHead p { font-size: 13px; }
+  .buildComposer ul.buildExamples li button { font-size: 13px; padding-inline: 8px; gap: 4px; }
+  .buildComposer ul.buildExamples { gap: 4px; }
+  .buildComposer .well button[data-eve-voice] { padding-inline: 12px; }
+}
+.consultation[data-eve-build-home] .coach > [role="group"] > button > svg { width: 18px; height: 18px; }
+.consultation .buildComposer .well button[data-eve-voice]:not(:disabled) { background: var(--os-accent, #a14206); color: var(--os-accent-ink, #fff); }
+.consultation .audioSetup[hidden] { display: none; }
+.countdown { font-variant-numeric: tabular-nums; align-self: center; color: var(--noah-theme-link); }
+.well .countdown { grid-area: 2/2; }
+.conversationField .countdown { grid-area: 2/1; justify-self: end; margin-inline-end: 48px; }
+.buildComposer .well:has([data-eve-voice][aria-pressed="true"]) { border-color: var(--os-accent); }
+.consultation[data-eve-build-home] > .error { font-size: 13px; text-align: center; border: 0; padding: 4px; color: var(--noah-theme-link); }
+@media (min-width: 601px) {
+  .consultation .buildHead { padding-top: clamp(24px, 4vh, 48px); }
+}
