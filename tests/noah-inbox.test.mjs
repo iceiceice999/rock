@@ -432,10 +432,10 @@ void test('selectPrimaryItem picks newest by date length, then body, then URL', 
   const dated = [{ note: 'A', url: 'https://x' }, { note: 'B', url: 'https://y' }, { note: 'C', url: 'https://z' }];
   const selected = selectPrimaryItem(dated);
   assert.ok(selected);
-  // Body presence wins
-  assert.equal(selectPrimaryItem([{ note: 'Long note' }, { url: 'https://x' }]), { note: 'Long note' });
+  // Body presence wins (use deepEqual for structure comparison)
+  assert.deepEqual(selectPrimaryItem([{ note: 'Long note' }, { url: 'https://x' }]), { note: 'Long note' });
   // URL presence after body
-  assert.equal(selectPrimaryItem([{ note: '', url: 'https://x' }, { note: '', imageText: 'img' }]), { note: '', imageText: 'img' });
+  assert.deepEqual(selectPrimaryItem([{ note: '', url: 'https://x' }, { note: '', imageText: 'img' }]), { note: '', imageText: 'img' });
   // Empty array returns null
   assert.equal(selectPrimaryItem([]), null);
 });
