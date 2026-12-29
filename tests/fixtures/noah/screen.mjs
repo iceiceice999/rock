@@ -435,6 +435,7 @@ export function screen(options = {}) {
       if (id === '@/lib/eve-whisper') return eveWhisper;
       if (id === '@/lib/eve-voice-language') return eveVoiceLanguage;
       if (id === '@/lib/eve-voice-context') return eveVoiceContext;
+      if (id === '@/lib/eve-stt-provider') return load('lib/eve-stt-provider.ts');
       if (id === '@/lib/noah-character') return characterFaces;
       if (id === '@/lib/noah-home-signals') return homeSignals;
       if (id === '@/lib/noah-engineering-eve') return engineeringEve;
