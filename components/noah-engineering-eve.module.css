@@ -1,5 +1,6 @@
 .consultation { min-width: 0; scroll-margin-block: 20px; color: var(--noah-theme-text, #29251f); }
 .pcDialog {
+  margin: auto;
   width: min(28rem, calc(100vw - 24px));
   max-height: calc(100dvh - 32px);
   padding: 16px;
@@ -15,9 +16,9 @@
 .pcDialog[open] { display: grid; gap: 12px; }
 .pcDialog::backdrop { background: #08080880; }
 .pcDialog > * { margin: 0; min-width: 0; }
-.pcDialog header, .pcDialog footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.pcDialog header, .pcDialog .pcControls { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .pcDialog header strong { font-size: 1.0625rem; }
-.pcDialog ol { padding-inline-start: 16px; }
+.pcDialog ol { padding-inline-start: 24px; list-style: decimal; }
 .pcDialog li + li { margin-top: 8px; }
 .pcDialog :is(summary, a) { color: var(--noah-theme-link, #a14206); cursor: pointer; }
 .pcDialog summary { min-height: 44px; display: flex; align-items: center; text-decoration: underline; }

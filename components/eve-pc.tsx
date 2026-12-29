@@ -59,8 +59,8 @@ export function PcDialog({ owner, link, selected, choose, connect, close, review
         {link.models.length === 0 && <p>使えるモデルが見つかりません。下の準備を確認してください。</p>}
         {link.models.map(model => <button type="button" key={model} disabled={busy} aria-pressed={model === selected}
           onClick={() => choose(model)}>{pcName(model)}{model === selected && '（選択中）'}</button>)}
-        <footer><button type="button" disabled={busy} onClick={() => void update()}>一覧を更新</button>
-          <button type="button" disabled={busy} onClick={() => void update(true)}>接続を解除</button></footer>
+        <div className={styles.pcControls}><button type="button" disabled={busy} onClick={() => void update()}>一覧を更新</button>
+          <button type="button" disabled={busy} onClick={() => void update(true)}>接続を解除</button></div>
       </>}
       {busy && <p role="status">このPCを確認中…</p>}
       {error && <p role="alert">{error}</p>}
