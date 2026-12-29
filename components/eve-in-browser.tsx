@@ -63,7 +63,7 @@ export function EveInBrowserSwitch({ inside, disabled }: { inside: ReturnType<ty
   }
   return <div className={styles.inside}>
     <button type="button" role="switch" aria-checked={state !== 'off' && state !== 'checking'} disabled={disabled || trying || state === 'checking'} onClick={() => inside.toggle()} data-eve-in-browser={state}>
-      <span>{t('この端末の中だけで使う')}
+      <span>{t('この端末の中だけで使う（お試し）')}
         <small>{state === 'on' ? t('ネットなしでも答えます。相談の文は、端末の外へ出ません。')
           : state === 'getting' ? t('裏で準備しています。終わるまでは、クラウドが答えます。') + ` ${Math.floor(progress * 100)}%`
           : t('最初の1回だけ受け取ります。Wi-Fiがおすすめです。') + ` ${EVE_BROWSER_MB}MB · ` + t('無検閲')}</small></span>

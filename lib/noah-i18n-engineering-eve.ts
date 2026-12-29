@@ -1,5 +1,5 @@
 export const NOAH_ENGINEERING_EVE_MESSAGES = {
-  'この端末の中だけで使う': ['Use only inside this device', '只在本机内使用', '이 기기 안에서만 사용', 'Usar solo en este dispositivo', 'الاستخدام داخل هذا الجهاز فقط'],
+  'この端末の中だけで使う（お試し）': ['Use only inside this device (trial)', '只在本机内使用（试用）', '이 기기 안에서만 사용 (체험판)', 'Usar solo en este dispositivo (prueba)', 'الاستخدام داخل هذا الجهاز فقط (نسخة تجريبية)'],
   'ネットなしでも答えます。相談の文は、端末の外へ出ません。': ['Answers even offline. Your messages never leave this device.', '没有网络也能回答。你的内容不会离开本机。', '인터넷 없이도 답합니다. 상담 내용은 기기 밖으로 나가지 않습니다.', 'Responde incluso sin conexión. Tus mensajes no salen del dispositivo.', 'يجيب حتى دون اتصال. رسائلك لا تغادر هذا الجهاز.'],
   '裏で準備しています。終わるまでは、クラウドが答えます。': ['Getting ready in the background. The cloud answers until then.', '正在后台准备。完成前由云端回答。', '뒤에서 준비하고 있습니다. 끝날 때까지는 클라우드가 답합니다.', 'Preparándose en segundo plano. Mientras tanto responde la nube.', 'يجري التحضير في الخلفية. تجيب السحابة حتى ينتهي.'],
   '最初の1回だけ受け取ります。Wi-Fiがおすすめです。': ['Received once, the first time. Wi-Fi is recommended.', '仅首次接收一次。建议使用 Wi-Fi。', '처음 한 번만 받습니다. Wi-Fi를 권장합니다.', 'Se recibe una sola vez. Se recomienda Wi-Fi.', 'يُستلم مرة واحدة فقط. يُفضَّل Wi-Fi.'],
