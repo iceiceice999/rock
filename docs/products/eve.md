@@ -44,6 +44,7 @@ Eveの相談、Agent Engineering、工程と検収、開発資金の画面の説
 
 ## 新しい記録（上が新しい）
 
+- 2026-12-30　端末内の設計案の分け方を直した。「調べる→書く→調べ直す」は3工程のままになり、「送信しないで」だけの依頼は担当を作らずに聞き返す（[作業票422](../../codex/tasks/422-eve-in-page-local.md)。ブランチ `claude/eve-extract-screen-20261230` で、未公開）。
 - 2026-12-29　PR #563で最新mainとの統合と、共通土台に2本のLoRAを読み込んで片方だけ使うCPUブラウザ試験を進めた。2本目は設計用と同じ重みの仮枠で、抽出の完成品ではない。[iPhone Safariの操作手順](../services/eve-in-browser-safari-check-20261229.md)を用意。iPhone実機・公開・mainへのマージは未完了。
 - 2026-12-29 Eve相談画面のアボカドロゴにポインターを重ねると、Kへ切り替わり、主要画面への横ナビが滑り出る。スマホはタップで開く（[作業票421](../../codex/tasks/421-eve-avocado-navigation.md)・[PR #548](https://github.com/iceiceice999/rock/pull/548)）。
 - 2026-12-29　[既存画面の端末内 Eve](../../codex/tasks/422-eve-in-page-local.md)。準備済みの端末では、クラウドが利用できない間も相談と設計を同じ入力欄で行う。iPhone の実機確認と本番公開は未完了。
