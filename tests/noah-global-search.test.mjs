@@ -106,7 +106,7 @@ const card = (index, users = 0) => ({
 const componentModules = {
   './noah-art-motion': { NoahPinMotion: () => null },
   '@/lib/noah-project-view': {
-    noahCardHref: (item) => `/noah/discover/agent?id=${item.id}`,
+    noahCardHref: (item) => `/noah?project=${item.id}`,
   },
   '@/lib/noah-ready-view': {
     noahReadyDetailHref: (id) => `/noah/ready/agent?id=${id}`,

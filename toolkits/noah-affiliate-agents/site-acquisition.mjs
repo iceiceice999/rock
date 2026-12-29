@@ -1,9 +1,9 @@
 // Aggregate browser navigation requests only. These are not people, leads or revenue.
 export const SITE_DESTINATIONS = Object.freeze({
   'wordpress-maintenance':
-    'https://avoado.si/noah/discover/agent?id=project-5726816eeed9c2c6b2abca889276d006d9889ca08e6a70497498285232d6cdfa',
+    'https://avoado.si/noah?project=project-5726816eeed9c2c6b2abca889276d006d9889ca08e6a70497498285232d6cdfa',
   'ec-production':
-    'https://avoado.si/noah/discover/agent?id=project-6e75d814263ee194a1626dc0346e891c5b74d31849db1ea81091cebad032df70',
+    'https://avoado.si/noah?project=project-6e75d814263ee194a1626dc0346e891c5b74d31849db1ea81091cebad032df70',
 });
 export function acquisitionSource(value) {
   return ['blog', 'x'].includes(value) ? value : 'other';

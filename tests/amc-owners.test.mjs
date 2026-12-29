@@ -75,7 +75,7 @@ await test('ページと HTML を API、レイアウト、テスト資料から�
 
 await test('具体的な URL、ルートグループ、固定リンク、可変長ルートを解決し同じパスの重複を除く', () => {
   const result = tasks(
-    '/noah/agents/new',
+    '/noah/agents/verified',
     '/noah/agents/alice/?from=home',
     '/noah/agents/[id]',
     'app/noah/agents/[id]/page.tsx',
@@ -87,7 +87,7 @@ await test('具体的な URL、ルートグループ、固定リンク、可変�
   assert.deepEqual(
     result.flatMap((row) => row.paths),
     [
-      'app/noah/agents/new/page.tsx',
+      'app/noah/agents/verified/page.tsx',
       'app/noah/agents/[id]/page.tsx',
       'app/noah/(public)/review/stats/page.tsx',
       'app/api/noah/cloud-work/[[...action]]/route.ts',

@@ -375,12 +375,12 @@ Object.assign(NOAH_SOCIAL_MESSAGES, {
   本人確認へ: ['Sign in', '登录', '로그인', 'Iniciar sesión', 'تسجيل الدخول'],
   削除: ['Delete', '删除', '삭제', 'Eliminar', 'حذف'],
   '送信中…': ['Sending…', '发送中…', '전송 중…', 'Enviando…', 'جارٍ الإرسال…'],
-  '自分のNoahとEveへ。': [
-    'Your Noah and Eve.',
-    '你的Noah与Eve。',
-    '나의 Noah와 Eve.',
-    'Tu Noah y Eve.',
-    'Noah وEve الخاصان بك.',
+  '自分のEveへ。': [
+    'Your Eve.',
+    '你的Eve。',
+    '나의 Eve.',
+    'Tu Eve.',
+    'Eve الخاص بك.',
   ],
   '今までの会話・仕事・成果を引き継ぎます。': [
     'Continue with your conversations, tasks and results.',
@@ -389,12 +389,12 @@ Object.assign(NOAH_SOCIAL_MESSAGES, {
     'Continúa con tus conversaciones, tareas y resultados.',
     'تابع محادثاتك ومهامك ونتائجك.',
   ],
-  '自分のNoahとEveを、PixelでもWebでも。ChatGPTアカウントは必要ありません。': [
-    'Your Noah and Eve on Pixel and the web. No ChatGPT account needed.',
-    '在Pixel和网页上使用Noah与Eve，无需ChatGPT账户。',
-    'Pixel과 웹에서 Noah와 Eve를 사용하세요. ChatGPT 계정은 필요 없습니다.',
-    'Tu Noah y Eve en Pixel y la web. No necesitas una cuenta de ChatGPT.',
-    'استخدم Noah وEve على Pixel والويب. لا تحتاج إلى حساب ChatGPT.',
+  '自分のEveを、PixelでもWebでも。ChatGPTアカウントは必要ありません。': [
+    'Your Eve on Pixel and the web. No ChatGPT account needed.',
+    '在Pixel和网页上使用Eve，无需ChatGPT账户。',
+    'Pixel과 웹에서 Eve를 사용하세요. ChatGPT 계정은 필요 없습니다.',
+    'Tu Eve en Pixel y la web. No necesitas una cuenta de ChatGPT.',
+    'استخدم Eve على Pixel والويب. لا تحتاج إلى حساب ChatGPT.',
   ],
   '会話・仕事・成果は保持します。Pixelなどの端末は、復旧後に接続し直せます。': [
     'Your conversations, tasks and results stay saved. Reconnect devices after recovery.',

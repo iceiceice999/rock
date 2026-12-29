@@ -263,12 +263,12 @@ export const NOAH_NATIVE_ROUTE_MESSAGES = {
     'تعذّر التحقق من وجهة تخزين Noah. أعد فتح Noah في المتصفح الأصلي ثم تحقّق مرة أخرى.',
   ],
   'Noahへ戻る': ['Back to Noah', '返回 Noah', 'Noah로 돌아가기', 'Volver a Noah', 'العودة إلى Noah'],
-  'この接続方法では、NoahとEveで使っているアカウントの本人確認が必要です。': [
-    'This connection method requires verifying the account used with Noah and Eve.',
-    '此连接方式需要验证 Noah 和 Eve 使用的账户。',
-    '이 연결 방식은 Noah와 Eve에서 사용하는 계정의 본인 확인이 필요합니다.',
-    'Este método de conexión requiere verificar la cuenta utilizada con Noah y Eve.',
-    'تتطلب طريقة الاتصال هذه التحقق من الحساب المستخدم مع Noah وEve.',
+  'この接続方法では、Eveで使っているアカウントの本人確認が必要です。': [
+    'This connection method requires verifying the account used with Eve.',
+    '此连接方式需要验证 Eve 使用的账户。',
+    '이 연결 방식은 Eve에서 사용하는 계정의 본인 확인이 필요합니다.',
+    'Este método de conexión requiere verificar la cuenta utilizada con Eve.',
+    'تتطلب طريقة الاتصال هذه التحقق من الحساب المستخدم مع Eve.',
   ],
   'サインインして続ける': ['Sign in to continue', '登录后继续', '로그인하여 계속', 'Iniciar sesión para continuar', 'سجّل الدخول للمتابعة'],
   '別タブでサインイン後、この画面で端末の状態を再確認してください。': [

@@ -67,7 +67,7 @@ const report = (ids) => hits.filter(({ id }) => ids.includes(id)).map(({ file, l
 void test('the check reads pages, components and the wording dictionaries', () => {
   for (const [name, list] of Object.entries(groups)) assert.ok(list.length > 0, `${name} のファイルが 0 件です。見る場所を確かめてください。`);
   assert.ok(groups.components.includes('components/noah-ready-detail.tsx'));
-  assert.ok(groups.pages.includes('app/noah/engineering/combinations/page.tsx'));
+  assert.ok(groups.pages.includes('app/noah/engineering/resources.tsx'));
 });
 
 void test('forbidden words are found, and denials are not', () => {

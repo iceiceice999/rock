@@ -170,8 +170,8 @@ void test('奥の入口: 「調べれば済む」型の時だけ、調べる出�
   assert.equal(noahNeedDeepExit(frame('find', 'notice')), true);
   assert.equal(noahNeedDeepExit(frame('money', 'research')), true);
   for (const [kind, stage] of [['forget', 'keep'], ['people', 'act'], ['worry', null], ['body', 'notice'], [null, null]]) assert.equal(noahNeedDeepExit(frame(kind, stage)), false, `${kind} ${stage}`);
-  assert.equal(NOAH_NEED_DEEP_HREF, '/noah/deep', '行き先の URL に、言葉を載せない');
-  assert.ok(cards.every((card) => !JSON.stringify(card).includes('/noah/deep')), '部品のカードに入れない');
+  assert.equal(NOAH_NEED_DEEP_HREF, '/noah/pain#deep', '行き先の URL に、言葉を載せない');
+  assert.ok(cards.every((card) => !JSON.stringify(card).includes('/noah/pain#deep')), '部品のカードに入れない');
 });
 
 void test('奥の入口: 店・場所・なくした物を探す時と、物の使い方の時は出さない。公の資料を調べる時は出す', async () => {

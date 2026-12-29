@@ -4,7 +4,7 @@ import ColumbiaFeed from '@/app/sky/campus/[campusId]/columbia-feed';
 import OsHomeEntry from '@/components/os-home-entry';
 import { campusForHost } from '@/lib/campus-host';
 import { eveHomeOpenFor } from '@/lib/eve-home-server';
-import { noahShareMetadata } from '@/lib/noah-share-metadata';
+import { eveShareMetadata, noahShareMetadata } from '@/lib/noah-share-metadata';
 
 const homeMetadata: Metadata = noahShareMetadata('/');
 
@@ -21,7 +21,7 @@ async function requestedCampus() {
 export async function generateMetadata(): Promise<Metadata> {
   if ((await requestedCampus()) === 'columbia') return columbiaMetadata;
   if (!await eveHomeOpenFor(new Request('https://avoado.si/', { headers: await headers() }))) return homeMetadata;
-  return noahShareMetadata('/', { title: 'Eve — 相談とAgent作成', description: 'Eve に相談して、やりたいことを形に。Noah で Agent を探して仕事を頼めます。' });
+  return eveShareMetadata('/');
 }
 
 export default async function Home() {

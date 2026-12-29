@@ -23,7 +23,7 @@ export function noahProjectDetail(entry: DirectoryEntry, cloudEnabled = false, c
     try {
       const repo = noahSourceRepository(value);
       if (repo.provider === 'huggingface' && repo.kind === 'spaces') return { card, connection: { kind: 'space', repository: `${repo.owner}/${repo.repo}` } };
-      importHref ??= `/noah/agents/new?${new URLSearchParams({ sourceUrl: repo.url, name: card.name })}`;
+      importHref ??= `/noah/engineering?${new URLSearchParams({ step: 'create', sourceUrl: repo.url, name: card.name })}#engineering-work`;
     } catch { /* Not a supported source repository. */ }
   }
   return { card, connection: { kind: 'setup', importHref } };

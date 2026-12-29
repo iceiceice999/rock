@@ -269,7 +269,7 @@ await test('自社MCPから匿名準備票を作り、共通Workへ保存・再�
     const card = search.find('a', entries[0].card.name)[0];
     assert.equal(card.props.href, noahCardHref(entries[0].card));
     assert.ok(ui.calls.some(call => new URL(call.url, 'https://noah.test').searchParams.get('q') === '研修'));
-    const publicDetail = ui.mount('components/noah-project-detail.tsx', { id: new URL(card.props.href, 'https://noah.test').searchParams.get('id') });
+    const publicDetail = ui.mount('components/noah-project-detail.tsx', { id: new URL(card.props.href, 'https://noah.test').searchParams.get('project') });
     await publicDetail.flush();
     assert.equal(publicDetail.find('button', '使う').length, 0);
     await publicDetail.click('プラグインを追加');

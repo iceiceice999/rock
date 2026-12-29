@@ -16,7 +16,7 @@ import styles from './noah-agent-catalog.module.css';
 import myStyles from './noah-my.module.css';
 type Library = { ownerScope: string; uploads: NoahUpload[]; roles: SkyLibraryAgent[]; shared: NoahSharedAgent[]; releases?: {cover?:NoahCover;packageKey:string;manifestSha256:string;name:string;version:string}[] };
 
-export default function NoahLibrary({ embedded = false, createHref = '/noah/agents/new' }: { embedded?: boolean; createHref?: string } = {}) {
+export default function NoahLibrary({ embedded = false, createHref = '/noah/engineering?step=create#engineering-work' }: { embedded?: boolean; createHref?: string } = {}) {
   const Container=embedded?'section':'main';
   const { t, locale } = useNoahLocale();
   const [data, setData] = useState<Library | null>(null);

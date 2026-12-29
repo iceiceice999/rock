@@ -62,7 +62,9 @@ for (const [key, value] of Object.entries(policy.routeHeaders['/manifest.webmani
 const manifestBody = await manifest.json();
 for (const [key, expected] of Object.entries({
   id: '/',
-  start_url: '/noah',
+  name: 'Eve',
+  short_name: 'Eve',
+  start_url: '/noah/engineering',
   scope: '/',
   display: 'standalone',
   lang: 'ja',
@@ -83,7 +85,7 @@ const requiredIcons = [
   { src: '/rock-icon-maskable.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'maskable' },
 ];
 for (const required of requiredIcons) {
-  // Legacy OS assets stay measured, but the public manifest now belongs to Noah.
+  // The public Eve app keeps the installed icon and the legacy OS assets.
   const icon = required === noahIcon ? manifestBody.icons?.find((candidate) => candidate.src === required.src) : required;
   for (const [key, expected] of Object.entries(required)) {
     if (icon?.[key] !== expected) {
@@ -115,9 +117,9 @@ if (localOrigin) {
   if (!eveResponse.headers.get('content-type')?.startsWith('application/manifest+json'))
     throw new Error('web-security-response: Eve manifest content type');
   const eve = await eveResponse.json();
-  if (manifestBody.name !== 'Noah' || eve.name !== 'Eve' || eve.short_name !== 'Eve' ||
+  if (manifestBody.id === eve.id || eve.name !== 'Eve' || eve.short_name !== 'Eve' ||
       eve.id !== '/os/eve' || eve.start_url !== '/os/eve' || eve.display !== 'standalone')
-    throw new Error('web-security-response: Eve or Noah manifest identity');
+    throw new Error('web-security-response: public Eve or device manifest identity');
   const pages = ['/connect/done', '/os/eve'];
   for (const path of pages) {
     const page = await request(path);

@@ -6,7 +6,6 @@ import { ArrowLeft, Check, Clipboard, Download, ExternalLink, RefreshCw } from '
 import type { NoahUpload } from '@/lib/noah-agent-store';
 import { noahCanGoBack } from '@/lib/noah-back-navigation';
 import { noahEngineeringHref } from '@/lib/noah-engineering';
-import { engineeringEveHref } from '@/lib/noah-engineering-eve';
 import { NOAH_CLAUDE_MCP_URL, noahGuide, type NoahStoreGuideId } from '@/lib/noah-storefront';
 import { NoahText, useNoahLocale } from './noah-locale';
 import { useNoahBrowserReady } from './noah-browser-ready';
@@ -43,21 +42,6 @@ function GuideVideo({ id, title }: { id: Exclude<NoahStoreGuideId, 'claude-mcp'>
     </video>
     <figcaption>{t('字幕をオンにできます。動画を再生しなくても、下の手順だけで進められます。')}</figcaption>
   </figure>;
-}
-
-function EveWorkshop() {
-  const { locale, t } = useNoahLocale();
-  return <>
-    <GuideVideo id="eve-workshop" title={t('Eve Workshop')}/>
-    <section><p className={styles.kicker}>{t('入力する願い')}</p><h2>{t('会議メモから次の仕事を取り出したい')}</h2>
-      <p>{t('誰が使うか、入力する会議メモ、終わりと判断する成果をEveに伝えます。このページを開いただけでは発注されません。')}</p></section>
-    <div className={styles.threeSteps}>
-      <section><span>1</span><h3>{t('願いを伝える')}</h3><p>{t('担当者と期限を抽出し、不明な項目は「確認が必要」と残す、と指定します。')}</p></section>
-      <section><span>2</span><h3>{t('Eveが下書きする')}</h3><p>{t('入力、返す成果、利用条件を持つAgentの設計案を返します。')}</p></section>
-      <section><span>3</span><h3>{t('人が選ぶ')}</h3><p>{t('内容を編集・取消できます。「この設計で自分用Agentを作る」を押すまでは保存しません。')}</p></section>
-    </div>
-    <Link className={styles.primary} href={engineeringEveHref('create', locale)}>{t('Eveで下書きを始める')}</Link>
-  </>;
 }
 
 function ClaudeMcp() {
@@ -201,12 +185,12 @@ function HowToUse() {
   </>;
 }
 
-export default function NoahStoreGuide({ id }: { id: NoahStoreGuideId }) {
+export default function NoahStoreGuide({ id }: { id: Exclude<NoahStoreGuideId, 'eve-workshop'> }) {
   const guide = noahGuide(id);
   const { locale, t } = useNoahLocale();
   return <main className={styles.guide} lang={locale}>
     <BackToNoah/>
     <header className={styles.header}><p>{t('Noahガイド')}</p><h1>{t(guide.title)}</h1><p>{t(guide.summary)}</p></header>
-    <div className={styles.guideBody} lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'}>{id === 'eve-workshop' ? <EveWorkshop/> : id === 'claude-mcp' ? <ClaudeMcp/> : id === 'agent-gif' ? <AgentGif/> : <HowToUse/>}</div>
+    <div className={styles.guideBody} lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'}>{id === 'claude-mcp' ? <ClaudeMcp/> : id === 'agent-gif' ? <AgentGif/> : <HowToUse/>}</div>
   </main>;
 }

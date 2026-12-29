@@ -10,8 +10,11 @@ import { eveHomeOpenFor } from '@/lib/eve-home-server';
 import { noahHomeFirstPage } from '@/lib/noah-home-first-page';
 import { headers } from 'next/headers';
 import type { NoahPageParams } from '@/lib/noah-page-routes';
+import EveResources from './resources';
 
-export const metadata = { title: 'Eve — Noah' };
+import { eveShareMetadata } from '@/lib/noah-share-metadata';
+
+export const metadata = eveShareMetadata('/noah/engineering');
 
 export default async function Page({ searchParams }: { searchParams: Promise<NoahPageParams> }) {
   const params = await searchParams;
@@ -29,5 +32,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<Noa
   const requestHeaders = await headers();
   const shelf = eveHomeShelfWanted(params, await eveHomeOpenFor(new Request('https://avoado.si/noah/engineering', { headers: requestHeaders })))
     ? eveShelfAgents((await noahHomeFirstPage({ cookie: requestHeaders.get('cookie'), url: 'https://avoado.si/noah' }))?.page.items ?? []) : undefined;
-  return <NoahEngineering shelf={shelf} manageListings={params.manage === 'listings'} manageSales={params.manage === 'sales'} {...selection} starter={starter} draftLocale={NOAH_LOCALES.find(value => value === params.lang)} />;
+  return <NoahEngineering shelf={shelf} manageListings={params.manage === 'listings'} manageSales={params.manage === 'sales'} {...selection} starter={starter} draftLocale={NOAH_LOCALES.find(value => value === params.lang)}
+    examples={<EveResources step={selection.step} language={params.lang} />} />;
 }

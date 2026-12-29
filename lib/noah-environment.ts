@@ -1,3 +1,4 @@
+import { noahProjectHref } from './noah-page-routes.ts';
 import {
   createNoahBrowserQuota,
   NOAH_BROWSER_QUOTA_MESSAGE,
@@ -73,7 +74,7 @@ export function environmentCandidates(
     candidates.push({
       id,
       name: entry.card.name,
-      href: '/noah/discover/agent?' + new URLSearchParams({ id }),
+      href: noahProjectHref(id),
       state: 'compatible',
       reason:
         'ブラウザから使える無料クラウドに対応。入力はクラウドへ送信。接続・利用枠・本人の許可は実行前に確認。',

@@ -1,11 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { noahDetailPreviewRecord, readNoahDetailPreview, NOAH_DETAIL_PREVIEW_KEY } from '../lib/noah-detail-preview.ts';
+import { noahProjectHref, noahSelectedProject } from '../lib/noah-page-routes.ts';
 import { agentCharacterId, noahCharacter } from '../lib/noah-companion.ts';
 import { noahRegistrationReport } from '../lib/noah-registration-report.ts';
 import { screen } from './fixtures/noah/screen.mjs';
-const id = 'project-' + 'a'.repeat(64), href = `/noah/discover/agent?id=${id}`;
+const id = 'project-' + 'a'.repeat(64), href = `/noah?project=${id}`;
 const card = { id, name: 'Immediate Agent', summary: 'Already read from the catalog', provider: 'Example', ownerScope: 'must-not-copy', connection: { id: 'private' } };
+void test('the catalog opens only one selected project, including encoded external tools', () => {
+  for (const value of [id, 'market:tool:mr-citations', 'a + &/b']) {
+    const url = new URL(noahProjectHref(value), 'https://avoado.si');
+    assert.equal(url.pathname, '/noah');
+    assert.equal(noahSelectedProject(url.searchParams.getAll('project')), value);
+    assert.equal(noahSelectedProject(value), value);
+  }
+  for (const invalid of [undefined, '', '  ', [], [id, id], 'x'.repeat(401)]) assert.equal(noahSelectedProject(invalid), null);
+  assert.equal(noahDetailPreviewRecord('/noah?id=' + id, card), null);
+  assert.equal(noahDetailPreviewRecord(href + '&project=' + id, card), null);
+});
 void test('card handoff is display-only, target-bound and expires', () => {
   const raw = noahDetailPreviewRecord(href, card, 1000);
   assert.equal(readNoahDetailPreview(raw, href, 1001).name, card.name);

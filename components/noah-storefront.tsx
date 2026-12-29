@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import {
   ArrowLeft, ArrowRight, Bot, Braces, CircleDollarSign, CircleHelp, Database, GraduationCap,
   Image as ImageIcon, Languages, LayoutGrid, ListTodo, Pause, Play, PlugZap, Search, Sparkles,
@@ -17,6 +17,9 @@ import { useEsimCancellationAvailable } from './use-esim-cancellation';
 import { NoahPinMotion } from './noah-art-motion';
 import NoahHomeCommunity from './noah-store-community-home';
 import { NoahHomeBlog, NoahHomeContests } from './noah-store-editorial-home';
+import { engineeringEveHref } from '@/lib/noah-engineering-eve';
+import { NoahCardExamples } from './noah-featured-cards';
+import guideStyle from './noah-store-guide.module.css';
 import styles from './noah-storefront.module.css';
 
 const problemIcons = [LayoutGrid, PlugZap, Sparkles, CircleDollarSign, Braces, Search, ListTodo,
@@ -46,6 +49,17 @@ function GuideRail({ firstCard, params }: { firstCard?: NoahAgentCard; params: R
     if (target.paused) { void target.play().then(() => setPlaying(id)).catch(() => setPlaying(null)); }
     else { target.pause(); setPlaying(null); }
   }
+  const workshop = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const openWorkshop = () => {
+      if (window.location.hash !== '#eve-workshop' || !workshop.current) return;
+      workshop.current.open = true;
+      workshop.current.scrollIntoView?.({ block: 'nearest' });
+    };
+    openWorkshop();
+    window.addEventListener('hashchange', openWorkshop);
+    return () => window.removeEventListener('hashchange', openWorkshop);
+  }, []);
   const guides = [
     ...NOAH_STORE_GUIDES,
     { id: 'ready-agent', title: '接続できるAgentを試す', summary: '今の環境で試せるAgentを選ぶ。',
@@ -74,10 +88,30 @@ function GuideRail({ firstCard, params }: { firstCard?: NoahAgentCard; params: R
           </div>
           <h2>{title}</h2>
           <p className={styles.guideSummary} id={`guide-summary-${guide.id}`}>{t(guide.summary)}</p>
-          <Link className={styles.guideCoverLink} href={guide.href} aria-label={t('{title}を開く', { title })} aria-describedby={`guide-summary-${guide.id}`}/>
+          <Link className={styles.guideCoverLink} href={guide.href}
+            onClick={event => {
+              if (guide.id !== 'eve-workshop' || !workshop.current || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              event.preventDefault();
+              workshop.current.open = true;
+              workshop.current.querySelector('summary')?.focus();
+              workshop.current.scrollIntoView?.({ block: 'nearest' });
+            }} aria-label={t('{title}を開く', { title })} aria-describedby={`guide-summary-${guide.id}`}/>
         </article>;
       })}
     </div>
+    <details ref={workshop} id="eve-workshop" className={styles.workshop}>
+      <summary>{t('EveでAgentを作る')}</summary>
+      <div className={guideStyle.guideBody}>
+        <section><p className={guideStyle.kicker}>{t('入力する願い')}</p><h2>{t('会議メモから次の仕事を取り出したい')}</h2>
+          <p>{t('誰が使うか、入力する会議メモ、終わりと判断する成果をEveに伝えます。このページを開いただけでは発注されません。')}</p></section>
+        <div className={guideStyle.threeSteps}>
+          <section><span>1</span><h3>{t('願いを伝える')}</h3><p>{t('担当者と期限を抽出し、不明な項目は「確認が必要」と残す、と指定します。')}</p></section>
+          <section><span>2</span><h3>{t('Eveが下書きする')}</h3><p>{t('入力、返す成果、利用条件を持つAgentの設計案を返します。')}</p></section>
+          <section><span>3</span><h3>{t('人が選ぶ')}</h3><p>{t('内容を編集・取消できます。「この設計で自分用Agentを作る」を押すまでは保存しません。')}</p></section>
+        </div>
+        <Link className={guideStyle.primary} href={engineeringEveHref('create', locale)}>{t('Eveで下書きを始める')}</Link>
+      </div>
+    </details>
   </section>;
 }
 
@@ -105,7 +139,7 @@ function ProblemGrid({ params, onChoose }: { params: Record<string, string>; onC
     onChoose(filter);
   }
   return <section className={styles.problems} aria-labelledby="noah-problem-title">
-    <header className={styles.sectionHead}><h2 id="noah-problem-title"><Link href="/noah/pain">{t('困りごとから選ぶ')}</Link></h2><Link href="/noah/cards">{t('Agentの見本帳')}</Link></header>
+    <header className={styles.sectionHead}><h2 id="noah-problem-title"><Link href="/noah/pain">{t('困りごとから選ぶ')}</Link></h2></header>
     <div className={styles.problemGrid}>{NOAH_PROBLEM_FILTERS.map((filter, index) => {
       const Icon = problemIcons[index];
       return <Link key={filter.id} href={noahStoreFilterHref(filter, new URLSearchParams(params))}
@@ -113,6 +147,7 @@ function ProblemGrid({ params, onChoose }: { params: Record<string, string>; onC
         <Icon size={22} strokeWidth={1.8} aria-hidden="true"/><strong>{t(filter.title)}</strong><span>{t(filter.summary)}</span>
       </Link>;
     })}</div>
+    <NoahCardExamples />
   </section>;
 }
 

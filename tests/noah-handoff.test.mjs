@@ -22,7 +22,7 @@ void test('定数と行き先', () => {
   assert.equal(NOAH_HANDOFF_TTL_MS, 120000);
   assert.deepEqual(Array.from(NOAH_HANDOFF_KINDS), ['deep', 'pain']);
   assert.deepEqual(NOAH_HANDOFF_MAX, { deep: 2000, pain: 1000 });
-  assert.equal(noahHandoffPath('deep'), '/noah/deep');
+  assert.equal(noahHandoffPath('deep'), '/noah/pain#deep');
   assert.equal(noahHandoffPath('pain'), '/noah/pain');
   assert.equal(NOAH_BRIDGE_TAG, 'bridge/1');
 });
@@ -140,9 +140,11 @@ void test('拡張の裏側の言葉: noahBridgeTerms は、知らせの ask と�
   }
 });
 
-void test('頁の path から渡しの種類: /noah/deep と /noah/pain と、その下だけ。似た path は断る', () => {
-  assert.equal(noahHandoffKindOfPath('/noah/deep'), 'deep');
-  assert.equal(noahHandoffKindOfPath('/noah/deep/'), 'deep');
+void test('同じ頁で資料検索の印を区別し、似た path は断る', () => {
+  assert.equal(noahHandoffKindOfPath('/noah/pain', '#deep'), 'deep');
+  assert.equal(noahHandoffKindOfPath('/noah/pain', '#deeply'), 'pain');
+  assert.equal(noahHandoffKindOfPath('/noah/deep'), null);
+  assert.equal(noahHandoffKindOfPath('/noah/pain/', '#deep'), 'deep');
   assert.equal(noahHandoffKindOfPath('/noah/pain'), 'pain');
   assert.equal(noahHandoffKindOfPath('/noah/pain/x'), 'pain');
   for (const value of ['/noah/deeper', '/noah/painful', '/noah', '/', '/noah/preferences', 'noah/deep', '', null, 1]) {

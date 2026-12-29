@@ -34,7 +34,7 @@ struct MoreView: View {
             }
             Section("見つける") {
                 WebRow("困りごとから選ぶ","lightbulb","/noah/pain")
-                WebRow("Agentの見本帳","rectangle.stack","/noah/cards")
+                WebRow("Agentの見本帳","rectangle.stack",url:URL(string:NoahURL.origin + "/noah/learn#agent-examples")!)
                 WebRow("学ぶ","book","/noah/learn")
                 WebRow("コミュニティ","person.2","/noah/community")
             }

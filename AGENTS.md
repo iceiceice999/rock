@@ -52,7 +52,7 @@
 ## 2. 名前
 
 - 正本は `docs/structure/06-naming.md`。外: avokado / mii / Eve / Sky / RockstarOS / Pro。内: Eve（2026-11-24 に Noa＝旧Smith を統合）, AMC（旧Jennifer を吸収）, Jev, Spider, Sky, Work/Job/Receipt（旧Zema）, Broker, Wallet, Game。
-- avoado.si の公開サービス名は最新の本人指示により Eve と Noah。他は内部名。AI の表記は si。
+- avoado.si の総称は Eve（エヴァ）。メインは /noah/engineering。Noah は Agent 一覧の副画面。他は内部名。AI の表記は si。
 - 旧名が本文にあったら task 03/04 の手順で直す。API path・D1 table・enum・環境変数は変えない。
 
 ## 3. 設計の変え方
@@ -112,7 +112,7 @@
 
 ## 9. 画面を作る時（デザイン参照ライブラリ）
 
-- Noah／Eve に機能を足すときは、[画面構成の正本](docs/structure/04-eve-noa-amc-sky.md#frontend-page-composition)に沿い、既存ページの中での配置を先に決める。新しいページが必要な場合は、作業票に理由を書く。
+- Noah／Eve は機能ごとにページを増やさない。[画面構成の正本](docs/structure/04-eve-noa-amc-sky.md#frontend-page-composition)に沿い、既存画面の使う場所に組み込む。独立した目的があり分ける必要がある時だけ、既存画面に収まらない理由と用途を作業票に書く。
 - ブラウザで確認できる作業更新を反映するたびに、Codex の外部ブラウザ（Chrome など）で対象ページの既存タブを再読み込みする。対象タブがなければ該当 URL を外部ブラウザで開く。プレビューの更新ならプレビュー URL、本番公開の更新なら本番 URL を使い、変更が見えることを確かめる。
 - 画面を作る・変える前に `design/references/README.md` と、対象の画面に関係する参照画像を見る。`moodboard/` は色・書体・写真・余白、`components/` は部品の置き方と動き。
 - 余白・字・角・色の名前は、ルートの [DESIGN.md](DESIGN.md) の段だけを使う。`npm run noah:design:check` が、段に無い値を止める（`noah:design:fix` で直る）。共通の部品（`components/noah-*`）で参照の意図を入れ、参照を写して新しい部品を増やさない。

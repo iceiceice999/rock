@@ -7,8 +7,6 @@ import { noahEsimAccessHref } from '@/lib/noah-navigation';
 import { noahTerminalTemplate } from '@/lib/noah-terminal-template';
 import { noahUploadPath } from '@/lib/noah-surface';
 import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from 'react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { NOAH_MANIFEST_LIMIT, NOAH_SOURCE_LIMIT, NOAH_PERMISSIONS, noahAgentTemplate, noahSha256, parseNoahAgentManifest, type NoahAgentManifest } from '@/lib/noah-agent-upload';
 import NoahCoverPicker, { coverReady, type CoverChoice } from './noah-cover-picker';
 import EveEngineeringBuilder from './eve-engineering-builder';
@@ -26,18 +24,17 @@ export { permissionLabels };
 const NOAH_SOURCE_RUNS_ON = 'コードを保存したAgentは、自分のMacのNoahで動きます（Noahの専用環境で動かせるのは、運営が確認したパッケージだけです）。スマホやブラウザだけでは、まだ動かせません。スマホから使うAgentは「MCPサーバーに接続する」か「専用のWeb画面を開く」を選んでください。';
 
 type UploadFormProps = {
-  engineeringMode?: 'create' | 'connect';
-  onRegistered?: (id: string) => void;
+  engineeringMode: 'create' | 'connect';
+  onRegistered: (id: string) => void;
   existingAgent?: EveExistingAgent;
 };
 function blankManifest(connect: boolean): NoahAgentManifest {
   return { ...noahAgentTemplate, name: '', summary: '', author: '', adapter: connect ? 'mcp_http' : 'source', endpointUrl: null, priceNote: '' };
 }
-export default function NoahAgentUploadForm({ engineeringMode, onRegistered, existingAgent }: UploadFormProps = {}) {
+export default function NoahAgentUploadForm({ engineeringMode, onRegistered, existingAgent }: UploadFormProps) {
   const connect = engineeringMode === 'connect';
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
-  const router = useRouter();
   const { t } = useNoahLocale();
   const [manifest, setManifest] = useState<NoahAgentManifest>({ ...blankManifest(connect), ...existingAgent?.manifest });
   const [source, setSource] = useState<File | null>(existingAgent?.file ?? null), [scope, setScope] = useState('');
@@ -48,7 +45,7 @@ export default function NoahAgentUploadForm({ engineeringMode, onRegistered, exi
   const preparedCover = useRef<{ id: string; source: File; result: File } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [accountChecking, setAccountChecking] = useState(true), [signedOut, setSignedOut] = useState(false);
-  const [returnPath, setReturnPath] = useState('/noah/agents/new?launch=1');
+  const [returnPath, setReturnPath] = useState(() => noahUploadPath('', undefined, engineeringMode));
   const [storageTick,setStorageTick] = useState(0);
   const [draftMessage, setDraftMessage] = useState(''), [draftError, setDraftError] = useState('');
   const [draftRevision, setDraftRevision] = useState(0), [draftLoading, setDraftLoading] = useState(true);
@@ -274,15 +271,12 @@ export default function NoahAgentUploadForm({ engineeringMode, onRegistered, exi
       draft.current.saved = draftSignature;
       if (!mounted.current) return;
       if (data.agent.id !== uploadId) throw new Error(t('登録した版を確認できません。保存結果を確認してください。'));
-      if (onRegistered) onRegistered(data.agent.id);
-      else router.push(`/noah/agents/${data.agent.id}`);
+      onRegistered(data.agent.id);
     } catch (e) { setError(controller.signal.aborted ? t('整理を停止しました。入力は残っています。') : e instanceof Error ? e.message : t('保存先に接続できません。再試行してください。')); if (controller.signal.aborted) setId(''); }
     finally { setPending(false); processingController.current = null; }
   }
   const externalForm = connect && ['mcp_http', 'web', 'a2a'].includes(manifest.adapter) && !source && !code;
-  return <div className={engineeringMode ? styles.formPage : `${styles.page} ${styles.formPage}`}>
-    {!engineeringMode && <><nav className={styles.nav}><Link href="/noah/explore">{t('← Agent一覧')}</Link></nav>
-    <header className={styles.hero}><div><span className={styles.eyebrow}>{t('あなたのAgent')}</span><h1>{t('自分のAgentを追加')}</h1><p>{t('コードを選ぶ、または貼り付ける。対応するコードは整理して保存します。')}<br />{t('元コードも残し、追加したAgentは自分だけの一覧に入ります。')}</p></div></header></>}
+  return <div className={styles.formPage}>
       {engineeringMode === 'create' && <EveEngineeringBuilder key={`rules-${scope}`} scope={scope} canApply={Boolean(scope) && !pending && !draftLoading && !restoreFailed} compareAvailable={Boolean(scope) && processorAvailable === true} onUse={build => {
         if (hasInput && !window.confirm(t('入力中のAgent定義とコードを生成した版に置き換えますか？'))) return;
         setManifest(build.manifest); setSource(new File([new Uint8Array(build.bytes)], build.name, { type: 'application/zip' }));
@@ -381,7 +375,7 @@ export default function NoahAgentUploadForm({ engineeringMode, onRegistered, exi
         <small>{t('取得する場合は上の「GitHub・Hugging Faceからコードを取得」を使います。参照URLの入力だけでは取得しません。')}</small>
         <div className={styles.columns}><label>{t('識別名')}<input required value={manifest.id} onChange={e => change({ id: e.target.value })} /></label><label>{t('ライセンス')}<input required value={manifest.license} onChange={e => change({ license: e.target.value })} /></label></div>
       </div></details>
-      <button className={styles.primary} disabled={!scope || !rights || pending || !coverValid || (!externalForm && processorAvailable === null)} type="submit">{pending ? t('原本の確認・コードの整理・保存中…') : existingAgent ? t('整理して掲載内容を確認する') : connect ? t('接続情報を保存して試す') : engineeringMode ? t('保存して動きを試す') : t('自分のNoahに保存')}</button>
+      <button className={styles.primary} disabled={!scope || !rights || pending || !coverValid || (!externalForm && processorAvailable === null)} type="submit">{pending ? t('原本の確認・コードの整理・保存中…') : existingAgent ? t('整理して掲載内容を確認する') : connect ? t('接続情報を保存して試す') : t('保存して動きを試す')}</button>
     </fieldset></form>
     {processingMessage && <output aria-live="polite">{processingMessage}</output>}
     {pending && processingMessage && <button type="button" onClick={() => processingController.current?.abort()}>{t('整理・保存を中止')}</button>}

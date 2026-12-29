@@ -26,7 +26,7 @@ for(const width of [320,390,1280]) {
  else if(url.pathname==='/api/noah/ask')body={asks:[]};
  await route.fulfill({json:body});
  });
- await page.goto(`${base}/noah/discover/agent?id=qa-beevr`);
+ await page.goto(`${base}/noah?project=qa-beevr`);
  const connect=page.getByRole('button',{name:'接続',exact:true});await connect.waitFor();
  const before=await connect.boundingBox();assert.ok(before.y>=0&&before.y+before.height<844,JSON.stringify(before));
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
