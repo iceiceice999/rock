@@ -44,13 +44,13 @@ void test('current workflows, retained detail records, API writes and shared ass
   assert.equal(assetPath, '/_next/static/fixture.js');
 });
 
-void test('the Princeton guide dispatches to Noah on the public host and is discoverable', async () => {
-  const app = withMiniSite({ fetch: () => new Response('Noah') }, () => assert.fail('guide reached Mini'));
-  for (const path of ['/princeton', '/princeton/']) {
-    assert.equal(await (await app.fetch(new Request('https://avoado.si' + path))).text(), 'Noah');
+void test('retired public pages are not forwarded or included in discovery', async () => {
+  const app = withMiniSite({ fetch: () => new Response('Noah') }, () => assert.fail('retired page reached Mini'));
+  for (const path of ['/princeton', '/princeton/', '/noah/terms/compute-sharing', '/account/import/pro', '/settings']) {
+    assert.equal((await app.fetch(new Request('https://avoado.si' + path))).status, 410, path);
   }
-  assert.ok(MAIN_DISCOVERY_PATHS.includes('/princeton'));
   assert.equal(mainPageStatus('/princeton/unknown'), 404);
+  assert.ok(!MAIN_DISCOVERY_PATHS.includes('/princeton'));
 });
 
 void test('unknown documents are not silently proxied; other product and campus hosts keep their routing', async () => {

@@ -89,7 +89,7 @@ void test('actual main Home replaces its mobile block once and preserves discove
   assert.equal(mounted.length, 1); assert.equal(tree.props['data-os-frame'], true);
   assert.equal(all.filter(n => n.type === 'nav' && n.props['aria-label'] === 'モバイルメニュー').length, 0);
   assert.ok(all.some(n => n.type === 'timeline' && n.props.fullHome));
-  for (const href of ['/#sky', '/#sky-manage', '/#bookmarks', '/settings', '/connect/service'])
+  for (const href of ['/#sky', '/#sky-manage', '/#bookmarks', '/noah/preferences', '/connect/service'])
     assert.ok(all.some(n => n.type === 'a' && n.props.href === href), href);
   assert.ok(!all.some(n => n.type === 'a' && ['/wallet', '/market'].includes(n.props.href)));
 });
