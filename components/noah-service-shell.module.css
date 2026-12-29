@@ -3,7 +3,7 @@
   src: url('/fonts/eve-wordmark-v1.woff2') format('woff2');
   font-weight: 600;
   font-display: swap;
-  unicode-range: U+0117, U+1E7F;
+  unicode-range: U+0020, U+0117, U+1E7F;
 }
 
 .shell {

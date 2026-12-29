@@ -9,7 +9,8 @@ noah-dotgothic16-subset.woff2 keeps only the glyphs the Noah loading game uses (
 - `noah-mobile-labels.ttf` is the Japanese mobile navigation character subset of the same Noto Sans JP font. `OFL-NotoSansJP.txt` applies.
 
 `eve-wordmark-v1.woff2` (Eve Pen, 600) is an original drawing of ė (U+0117) and ṿ (U+1E7F)
-for the text logo ėṿė. On a 1000-unit em, the three dots have diameter 144, a vertical
+for the text logo ėṿė. The blank space (U+0020) keeps the browser's line metrics on this
+font. On a 1000-unit em, the three dots have diameter 144, a vertical
 gap of 88 from the letter bounds and a horizontal center spacing of 556. Leave tracking
 at normal. To regenerate the bundled file, run `python scripts/build-eve-wordmark.py`
 with fontTools 4.69.1 and Brotli 1.2.0 or later. The site build uses the bundled file.

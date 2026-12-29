@@ -53,11 +53,13 @@ def build():
         '.notdef': outline('M 40 0 V 540 H 460 V 0 Z M 108 70 H 392 V 470 H 108 Z'),
         'edotaccent': outline(e, (286,712)),
         'uni1E7F': outline(v, (271,-172)),
+        # Browsers also look up U+0020 when choosing a line's primary font metrics.
+        'space': TTGlyphPen(None).glyph(),
     }
     fb.setupGlyphOrder(list(glyphs))
-    fb.setupCharacterMap({0x117:'edotaccent', 0x1E7F:'uni1E7F'})
+    fb.setupCharacterMap({0x20:'space', 0x117:'edotaccent', 0x1E7F:'uni1E7F'})
     fb.setupGlyf(glyphs)
-    fb.setupHorizontalMetrics({n:(w,g.xMin) for (n,g),w in zip(glyphs.items(),(500,571,541))})
+    fb.setupHorizontalMetrics({'.notdef':(500,40), 'edotaccent':(571,31), 'uni1E7F':(541,8), 'space':(250,0)})
     fb.setupHorizontalHeader(ascent=800, descent=-260, lineGap=0)
     fb.setupNameTable({'familyName':family,'styleName':'SemiBold','fullName':family+' SemiBold',
         'uniqueFontIdentifier':'EvePen-SemiBold-1.000','psName':'EvePen-SemiBold','version':'Version 1.000'})
