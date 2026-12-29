@@ -57,7 +57,7 @@
 - 途中 [378 Mac の Agent モードから、設計書を担当に分けて AMC へ渡す（発案）](378-eve-mac-team.md)（2026-12-28 に実装。残りは、書き直しのボタンと本人の Mac での受入）
 - ✅（2026-12-25、PR #436）[377 Eve の決まりのファイル（EVE.md）と、送る前の確かめ](377-eve-rules-and-ready-check.md)。本物の Mac・Codex・確認の窓での確かめは 379。
 - ✅（2026-12-25、PR #431）[365 新着モデルの見張り（公式の口だけで候補の表）](365-eve-model-watch.md)。試験 28 件。本物の口で確かめ済み。
-- ✅（2026-12-25、PR #433）[370 エンジンの振り分けの実装](370-eve-engine-router.md)。純粋関数と試験 12 件。既存の eve-engine-router.test.mjs も通ったまま。 Web の手順ごとのモデルと理由を一部実装（[PR #451](https://github.com/iceiceice999/rock/pull/451)。棚から選ぶ設定は閉じたまま）。
+- ✅（2026-12-25、PR #433）[370 エンジンの振り分けの実装](370-eve-engine-router.md)。純粋関数と試験 12 件。既存の eve-engine-router.test.mjs も通ったまま。 Web の手順ごとのモデルと理由を一部実装（[PR #451](https://github.com/iceiceice999/rock/pull/451)。棚から選ぶ設定は閉じたまま）。2026-12-29 端末の単発工程でログイン済みの候補を選び、Web の手順づくりで既存の接続を選ぶ（[PR #524](https://github.com/iceiceice999/rock/pull/524)）。
 - 一部実装 [369 稼ぐボタン（会話なし・最初の 1 回の同意だけ。発案）](369-eve-earn-button.md)（先に要る物: 293・350・351。紙の確認まで。Dove の保存で停止） 稼ぐ Agent を一部実装（[PR #453](https://github.com/iceiceice999/rock/pull/453)。設定は閉じたまま）。
 - 一部実施 [380 本番公開と稼ぐボタン](380-publish-all-and-earn-button-live.md)（文書 PR #440・部分実装 PR #446。開始は保留。束 A の公開は、作業票 411（PR #472）で進めている）。
 - 未着手 [368 携帯で動かす（先に通常版でブラウザを測る。発案）](368-eve-phone-local-model.md)（本人の携帯での実測待ち）
