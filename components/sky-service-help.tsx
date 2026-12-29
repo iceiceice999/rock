@@ -32,7 +32,6 @@ export default function SkyServiceHelp({ children }: { children?: ReactNode }) {
           {NOAH_FIRST_STEPS.map(([title, text]) => <li key={title}><strong>{t(title)}</strong>{t(text)}</li>)}
         </ol>
         <p><Link href="/noah">{t('ホームでAgentを探す')}</Link> · <Link href="/noah/activity">{t('実行の履歴と成果を見る')}</Link></p>
-        <Link href="/princeton" lang="en">Noah and Eve for Princeton</Link>
       </section>
       <section id="account" aria-labelledby="noah-help-account"><h2 id="noah-help-account">{t('eSIMでの利用開始')}</h2>
         <ul>

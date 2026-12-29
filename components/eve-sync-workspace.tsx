@@ -677,7 +677,7 @@ export default function EveSyncWorkspace({
             <Link href="#eve-work-results" onClick={()=>setHistoryOpen(false)}>仕事と成果</Link>
             <details><summary>設定・管理</summary>
               <Link href="/connect/device">端末を接続・解除</Link>
-              <Link href="/settings">設定</Link>
+              <Link href="/noah/preferences">設定</Link>
               <Link href="/#sky-manage">担当とLLMを管理</Link>
               <Link href="/#sky">能力を追加</Link>
             </details>

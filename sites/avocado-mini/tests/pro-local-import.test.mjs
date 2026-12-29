@@ -70,29 +70,17 @@ function browserExportHarness() {
     fire(name, event = 'click') { return elements[name].listeners[event](); } };
 }
 
-test('private archive entry has a fixed empty-payload URL, tab isolation and manual account consent instructions', () => {
+test('private local export remains available without linking to the retired account archive', () => {
   const page = readFileSync(new URL('../src/pages/pro/index.astro', import.meta.url), 'utf8');
   const section = page.match(/<section[^>]*aria-label="Private browser notes"[\s\S]*?<\/section>/)?.[0];
   assert.ok(section, 'private notes section remains accessible');
-  const anchor = section.match(/<a\s[^>]*data-migration-archive[^>]*>/)?.[0];
-  assert.ok(anchor, 'a real link is available without script-driven navigation');
-  const attribute = name => anchor.match(new RegExp(`(?:^|\\s)${name}="([^"]*)"`))?.[1];
-  const destination = new URL(attribute('href'));
-  assert.equal(destination.href, 'https://avoado.si/account/import/pro');
-  assert.equal(destination.search, ''); assert.equal(destination.hash, '');
-  assert.equal(attribute('target'), '_blank');
-  assert.deepEqual(attribute('rel').split(/\s+/).sort(), ['noopener', 'noreferrer']);
-  assert.equal(attribute('referrerpolicy'), 'no-referrer');
-  assert.equal(attribute('data-astro-prefetch'), 'false');
-  assert.doesNotMatch(anchor, /on\w+=|download=/i);
-  assert.match(section, /sign in, and manually select the downloaded file again/);
-  assert.match(section, /Confirm the destination account and give separate archive save consent there/);
-  assert.match(section, /Export consent here does not authorize account storage/);
-  assert.match(section, /original browser notes and downloaded file are retained/);
-  assert.doesNotMatch(section, /Account migration is not connected/);
+  assert.match(section, /Preview original notes/);
+  assert.match(section, /Export reviewed private file/);
+  assert.match(section, /private archive import on avoado\.si is no longer available/);
+  assert.doesNotMatch(section, /avoado\.si\/account\/import\/pro/u);
 });
 
-test('preview and consented export retain originals and guide manual archive without sending or opening anything', async () => {
+test('preview and consented export retain originals without sending or opening anything', async () => {
   const h = browserExportHarness(), before = JSON.stringify(h.source.raw);
   assert.equal(h.downloads.length, 0);
   await h.fire('prepare');
@@ -108,8 +96,7 @@ test('preview and consented export retain originals and guide manual archive wit
   const exported = await previewProLocalExport(await h.blobs[0].text());
   assert.deepEqual(exported.envelope.originals, h.source.raw);
   assert.match(h.elements.status.textContent, /no account data has been saved/);
-  assert.match(h.elements.status.textContent, /sign in, manually select this file again/);
-  assert.match(h.elements.status.textContent, /separate archive save consent/);
+  assert.match(h.elements.status.textContent, /Account import is unavailable/);
   h.timers.forEach(callback => callback());
   await h.fire('cancel');
   assert.equal(h.elements.preview.textContent, '');

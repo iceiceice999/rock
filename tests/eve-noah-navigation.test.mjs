@@ -50,9 +50,10 @@ void test('legacy Tool handoffs keep selected Tool, conversation, package and se
 });
 void test('account return labels agree with the actual destination and reject external or recursive returns', () => {
   assert.deepEqual(accountReturnNavigation(''),{href:'/#timeline',label:'Noahへ進む'});
-  for(const [href,label] of [['/settings','設定へ戻る'],['/connect/service','接続に戻る'],['/os/eve?thread=one#eve-work-results','Eveの仕事と成果へ戻る'],['/os/eve?mode=tools&tool=rockstar-spider','Eveへ戻る']]) {
+  for(const [href,label] of [['/noah/preferences','設定へ戻る'],['/connect/service','接続に戻る'],['/os/eve?thread=one#eve-work-results','Eveの仕事と成果へ戻る'],['/os/eve?mode=tools&tool=rockstar-spider','Eveへ戻る']]) {
     assert.deepEqual(accountReturnNavigation(new URLSearchParams({returnTo:href}).toString()),{href,label});
   }
+  assert.deepEqual(accountReturnNavigation(new URLSearchParams({returnTo:'/settings'}).toString()),{href:'/noah/preferences',label:'設定へ戻る'});
   for(const href of ['https://evil.example','//evil.example','/\\evil.example','/account?returnTo=/account','/ok\r\n//evil.example','x'.repeat(3000)]) {
     assert.equal(accountReturnNavigation(new URLSearchParams({returnTo:href}).toString()).href,'/#timeline');
   }

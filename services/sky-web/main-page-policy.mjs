@@ -53,8 +53,8 @@ export const NOAH_PUBLIC_ARTICLE_PATHS = [
 export const NOAH_PUBLIC_STATS_PATH = '/noah/review/stats';
 
 export const MAIN_PAGE_PATHS = [
-  '/', '/princeton', '/noah', '/noah/activity', '/noah/saved',
-  '/noah/profile', '/noah/preferences', '/noah/help', '/noah/terms', '/noah/terms/compute-sharing', '/noah/usage',
+  '/', '/noah', '/noah/activity', '/noah/saved',
+  '/noah/profile', '/noah/preferences', '/noah/help', '/noah/terms', '/noah/usage',
   '/noah/manage/work', '/noah/manage/store', '/noah/manage/cloud', '/noah/manage/connections', '/noah/manage/share',
   '/noah/engineering', '/noah/combinations',
   '/noah/agents/verified', '/noah/ready/agent',
@@ -69,8 +69,7 @@ export const MAIN_PAGE_PATHS = [
   '/noah/review', '/noah/review/intake', '/noah/review/business',
   NOAH_PUBLIC_STATS_PATH, '/noah/review/stats/internal',
   '/noah/review/teikibin', '/noah/review/pins', '/noah/review/fund', '/noah/review/support',
-  '/os/eve/combinations', '/account/import/pro',
-  '/settings',
+  '/os/eve/combinations',
   '/signin-with-chatgpt',
 ];
 
@@ -83,13 +82,13 @@ export const RETIRED_MAIN_PAGE_ROOTS = [
 ];
 
 export const MAIN_DISCOVERY_PATHS = [
-  '/', '/princeton', '/noah', '/noah/help', '/noah/engineering',
+  '/', '/noah', '/noah/help', '/noah/engineering',
   '/noah/learn', '/noah/community', '/noah/blog', '/noah/contests', ...NOAH_PUBLIC_GUIDE_PATHS,
   ...NOAH_PUBLIC_ARTICLE_PATHS,
 ];
 
 export const RETIRED_MAIN_EXACT_PATHS = [
-  '/privacy', '/rockstaros/guide', '/settings/system',
+  '/privacy', '/princeton', '/noah/terms/compute-sharing', '/account/import/pro', '/settings', '/rockstaros/guide', '/settings/system',
   '/legal', '/connect/service', '/connect/done',
   '/connect', '/account', '/noah/account', '/noah/account/login',
   '/noah/guides/cowagent-mac', '/noah/goals/health', '/noah/coconala/agent',
