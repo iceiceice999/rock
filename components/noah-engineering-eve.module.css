@@ -372,3 +372,71 @@ ul.buildExamples li button:hover { color: var(--noah-theme-text, #29251f); }
 @media (min-width: 601px) {
   .consultation .buildHead { padding-top: clamp(24px, 4vh, 48px); }
 }
+
+/* Conversation workspace */
+.consultation[data-workspace] { width: 100%; max-width: none; display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 48px; }
+.rail { display: flex; flex-direction: column; min-width: 0; padding: 32px 16px 24px 0; border-inline-end: 1px solid var(--noah-theme-line); gap: 16px; }
+.rail .newChat { background: var(--noah-theme-text); color: var(--noah-theme-panel); border: none; font-weight: 600; }
+.rail .newChat:hover { opacity: .85; }
+.railLinks, .recent { display: grid; grid-template-columns: minmax(0,1fr); align-content: start; gap: 4px; }
+.railLinks a, .recent button, .rail .utilities summary { display: flex; align-items: center; justify-content: start; gap: 12px; padding: 8px 12px; border: 0; border-radius: 12px; color: var(--noah-theme-text); min-height: 44px; text-decoration: none; background: transparent; font-size: 15px; font-weight: 500; }
+.recent button { color: var(--noah-theme-muted); text-align: start; }
+.recent button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail svg { flex: none; }
+.railLinks a:hover, .recent button:is(:hover,[aria-current]), .rail summary:hover { background: var(--noah-theme-raised); color: var(--noah-theme-text); }
+.recent { border-top: 1px solid var(--noah-theme-line); padding-top: 16px; flex: 1; }
+.recent h2, .recent small { margin: 0; padding: 4px 12px; color: var(--noah-theme-muted); font-size: 13px; line-height: 1.6; }
+.rail .utilities[open] { overflow-wrap: anywhere; padding: 8px; }
+.rail .utilities[open] > summary { padding: 4px; }
+.desk { min-width: 0; width: min(100%,880px); margin-inline: auto; padding: 32px 0; }
+.desk .buildHead {
+  isolation: isolate; position: relative; overflow: hidden; text-align: start;
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+  min-height: 208px; border-radius: 20px; padding: 32px; margin: 0 0 24px;
+  color: #fff;
+}
+.horizon { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; }
+.desk .buildHead h1 { font-size: clamp(28px,3vw,40px); margin: 0 0 12px; line-height: 1.35; color: inherit; }
+.desk .buildHead p { color: #fff; opacity: .85; margin: 0; font-size: 15px; }
+.desk .buildHead .eveStage { position: absolute; right: 120px; bottom: 16px; width: auto; gap: 0; }
+.desk .buildHead .eveStage::before { display: none; }
+.desk .buildHead .eveStage > :last-child { position: absolute; bottom: 0; right: -24px; transform: scale(.65); }
+.desk .coach { margin: 0 0 12px; }
+.desk .coach > [role="group"] { margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; width: fit-content; max-width: 100%; gap: 12px; }
+.desk .coach > [role="group"] > button[type="button"] { font-size: 15px; border-radius: 0; padding: 8px 12px; border-bottom: 2px solid transparent; background: transparent; }
+.desk .coach > [role="group"] > button[aria-pressed="true"] { border-color: var(--os-accent); }
+.desk .buildComposer .well > textarea { min-height: 112px; padding: 12px; }
+.desk .buildComposer > div.well:has(> textarea) { padding: 16px; }
+.desk .buildComposer ul.buildExamples { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin-top: 8px; }
+.desk ul.buildExamples li { min-width: 0; width: 100%; }
+.desk ul.buildExamples li button { width: 100%; background: var(--noah-theme-panel); padding: 16px; min-height: 64px; border-radius: 20px; justify-content: start; text-align: start; gap: 12px; }
+.desk .buildExamples svg:last-child { margin-inline-start: auto; color: var(--noah-theme-muted); }
+.desk .buildExamples button:hover { border-color: var(--noah-theme-link); }
+.desk .privacy { text-align: start; }
+.desk .error { padding: 8px 12px; margin-bottom: 12px; color: var(--noah-theme-link); font-size: 15px; }
+.desk .messages .user { margin-inline-start: auto; max-width: 88%; background: var(--noah-theme-raised); }
+.desk .answer > strong { color: var(--noah-theme-link); }
+.monitor { grid-column: 1/-1; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+.monitor > span { display: flex; gap: 4px; align-items: center; height: 40px; }
+.monitor i { background: var(--os-accent); width: 4px; height: 40px; border-radius: 8px; }
+@media (max-width: 919px) {
+  .consultation[data-workspace] { display: block; }
+  .rail { flex-direction: row; flex-wrap: wrap; padding: 12px 0; border: 0; justify-content: space-between; gap: 4px; }
+  .railLinks, .recent { display: none; }
+  .rail .utilities[open] { width: 100%; }
+  .desk { padding: 0 0 16px; }
+}
+@media (max-width: 720px) {
+  .desk .buildHead { min-height: 160px; padding: 16px; margin-bottom: 12px; }
+  .desk .buildHead h1 { max-width: 60%; font-size: 22px; }
+  .desk .buildHead p { font-size: 13px; max-width: 60%; }
+  .desk .buildHead .eveStage { right: 24px; bottom: 0; transform: scale(.8); }
+  .desk .horizon { width: 100%; transform: translateX(12%); }
+  .desk .buildHead { background: #16151e; }
+  .desk .buildHead::after { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg,#16151e 12%,transparent 80%); }
+  .desk .buildComposer .well > textarea { min-height: 80px; }
+  .desk .buildComposer > div.well:has(> textarea) { padding: 8px; }
+  .desk .buildComposer ul.buildExamples { gap: 8px; }
+  .desk ul.buildExamples li button { padding: 12px 4px; gap: 8px; font-size: 13px; flex-direction: column; text-align: center; justify-content: center; }
+  .desk .buildExamples svg:last-child { display: none; }
+}

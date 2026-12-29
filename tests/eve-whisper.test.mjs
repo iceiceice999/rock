@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
-import { EveWhisper, hasVoice, voiceEdit } from '../lib/eve-whisper.ts';
+import { EveWhisper, hasVoice, prepareDictationAudio, voiceEdit } from '../lib/eve-whisper.ts';
 
 void test('Japanese dictation only replaces the selected text, including on corrections or silence', () => {
   assert.deepEqual(voiceEdit('前仮後', 1, 2, '確定'), { value: '前確定後', cursor: 3, clipped: false });
@@ -152,4 +152,42 @@ void test('Whisper sends each chosen language to the cached model and keeps tran
   assert.deepEqual(requests, [false, ...expected]);
   assert.deepEqual(decoded, expected.map(code => [code, 'transcribe']));
   assert.deepEqual(heard, expected.map(code => [code, true]));
+});
+
+void test('Quiet dictation gains headroom without losing either boundary or converting silence', () => {
+  assert.equal(prepareDictationAudio(new Float32Array(16000)), null);
+  const quiet = new Float32Array(3200).fill(.01);
+  const prepared = prepareDictationAudio(quiet);
+  assert.equal(prepared.length, 19200);
+  assert.equal(prepared[7199], 0);
+  assert.ok(prepared[7200] > .07);
+  assert.equal(prepared[10399], prepared[7200]);
+  assert.equal(prepared[10400], 0);
+  const full = new Float32Array(30 * 16000).fill(.1);
+  full[full.length - 1] = -.9;
+  const long = prepareDictationAudio(full);
+  assert.equal(long.length, full.length);
+  assert.ok(long[long.length - 1] < -.8);
+});
+
+void test('Selected microphone starts before model load and is released exactly once on abort', async t => {
+  const replace = mockGlobals(t);
+  const controller = new AbortController();
+  let started = false, stopped = 0, id;
+  replace('navigator', { mediaDevices: { async getUserMedia({audio}) {
+    id = audio.deviceId.exact;
+    return { getTracks: () => [{ stop() { stopped++; } }] };
+  } } });
+  replace('document', { hidden: false });
+  replace('OfflineAudioContext', class {});
+  replace('MediaRecorder', class { start() { started = true; } });
+  const engine = new EveWhisper();
+  const pending = Promise.withResolvers();
+  engine.prepare = () => pending.promise;
+  await engine.listen(controller.signal, { heard: () => assert.fail('unexpected text'), ended: () => assert.fail('unexpected completion') }, 30000, 'ja', false, 'usb');
+  assert.equal(id, 'usb');
+  assert.ok(started);
+  controller.abort();
+  pending.resolve();
+  assert.equal(stopped, 1);
 });

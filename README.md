@@ -90,9 +90,13 @@ Macで[公開募集を繰り返し調べる](codex/tasks/275-eve-agent-builder.m
 
 作りたい仕事を、話すか書くだけです。Eveが「どのAgentが何を受け取り、次に何を渡すか」を設計し、自分用のAgentにします。会話を書き出すと、[設計案をMacで試す](codex/tasks/275-eve-agent-builder.md#conversation-trial)こともできます。できたAgentは、同じ画面からNoahへの掲載を申請できます。
 
-<a href="https://avoado.si/noah/engineering"><img src="docs/assets/readme/2026-12/eve-ask.webp" alt="Eveの相談画面。ドット絵のトラの下に「what do u want？」と入力欄、相談の例が並ぶ" width="100%"></a>
+<a href="https://avoado.si/noah/engineering"><img src="docs/assets/readme/2026-12/eve-desk.png" alt="Eveの相談画面。左側に履歴、右側に夕景と相談欄、マイクボタンが並ぶ" width="100%"></a>
 
-*Eveの相談画面。入力欄の下に、相談の例が並びます。* [Eveに相談する](https://avoado.si/noah/engineering) · [EveでAgentを作るガイド](https://avoado.si/noah/guides/eve-workshop) · [Eve言語を試す](docs/services/eve-language.md) · [くわしい記録](docs/products/eve.md)
+PCでは左の履歴から相談を再開できます。スマホでは上の「履歴と設定」を開きます。音声で入力するには「声で言う」を押し、話し終えたら「停止」を押します。送信前に文章を確認できます。
+
+標準の認識で聞き取れない場合は、マイクの横の設定から「Whisperを準備する」を選びます。初回は約1.1GBのダウンロードが必要です。Whisperではマイクを選べます。録音中に音量表示が動かない場合は、マイクの選択とミュートを確認してください。文字起こしは端末内で行い、停止後に数十秒かかる場合があります。
+
+[Eveに相談する](https://avoado.si/noah/engineering) · [EveでAgentを作るガイド](https://avoado.si/noah/guides/eve-workshop) · [Eve言語を試す](docs/services/eve-language.md) · [くわしい記録](docs/products/eve.md)
 
 端末で[Eve言語とAMCを試す](docs/services/eve-language.md#目標だけ伝える)と、目標だけでAgentの役割と分担を設計し、工程ごとにモデルを選んで、確認済みの成果を次の担当に渡せます。コマンドライン用の試作です。
 

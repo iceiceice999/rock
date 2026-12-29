@@ -127,7 +127,7 @@ export default function NoahEngineering({ step, agent, draftLocale, starter, man
     <div className={columns.columns} data-engineering-columns data-single={!management ? '' : undefined}>
       <div className={columns.primary} data-engineering-primary>
         {!management && <NoahEngineeringEve key={starter ?? 'default'} stage={step ?? 'create'} emptyDraft={!step} buildHome={!step && !existingAgent} draftLocale={draftLocale} starter={starter} onExistingAgent={existingAgent ? undefined : receiveExisting} />}
-        {!management && !step && !existingAgent && shelf && <div className={styles.shelf}><EveHomeShelf agents={shelf} /></div>}
+        {!management && !step && !existingAgent && shelf && <details className={styles.shelf}><summary>{t('Agentの棚')}</summary><EveHomeShelf agents={shelf} /></details>}
         {existingAgent && <section id="eve-existing-agent" aria-labelledby="eve-existing-title" className={styles.work}>
           <h2 id="eve-existing-title" tabIndex={-1}>{t('既存Agentを整えて掲載する')}</h2>
           <p>{t('原本を保存 → 検査・リファクタ → 差分を確認 → 掲載申請')}</p>
