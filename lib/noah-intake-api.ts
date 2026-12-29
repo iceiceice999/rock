@@ -31,6 +31,8 @@ export type IntakeApiDependencies = IntakeDependencies & {
   shareCard?: (detail: NoahAgentCardSource) => NoahAgentShareCard;
   /** 紹介リンク（作業票 402。NOAH_REFERRAL_LINK=on の時だけ渡す）を出してよい Agent か。新しいカードが作れた時だけ聞く（「PR」の印は、カードの絵に付くため）。 */
   referralLink?: (detail: NoahAgentCardSource) => boolean;
+  /** 貸し借りの箱（作業票 417 の E5）を出すか。NOAH_AGENT_RENTAL=on の時だけ true。偽の時は、返事に何も足さない。 */
+  rentalOpen?: boolean;
   /** Cabin（作業票 285）の箱を出すか。NOAH_CABINS=on の時だけ true。偽の時は、詳細の返事に何も足さない（画面は箱を描かず、入口も読まない）。 */
   cabinsOpen?: boolean;
   /** 売り買いの段階（作業票 297。lib/noah-market-phase.ts）。掲載中の詳細の返事に marketPhase を足す。渡さない時は足さない（画面は 1 として扱う）。 */
@@ -91,7 +93,7 @@ export function createIntakeApi(deps: IntakeApiDependencies) {
         if (lineage) try { lineageCast = deps.lineageCast?.(lineage, { id: detail.id, name: detail.name, summary: detail.summary }) ?? null; } catch { lineageCast = null; }
         // Pass（lib/noah-pass.ts）: 載せている Agent だけ。本人の番号と、その Agent の枚数だけを返す（ほかの人の名前は返さない）。本人が分からない時は、枚数だけ。
         const pass = detail.listed ? await readNoahPass(deps.db, detail.id, owner) : null;
-        const reply = { ...detail, ...extra, ...(summaryJa ? { summaryJa } : {}), ...(lineage ? { lineage } : {}), ...(lineageCast ? { lineageCast } : {}), ...(pass ? { pass } : {}), ...(deps.cabinsOpen ? { cabins: true } : {}), ...(detail.listed && deps.geneMergeOpen ? { geneMerge: true } : {}), ...(detail.listed && deps.marketPhase ? { marketPhase: deps.marketPhase } : {}), ...(detail.listed && deps.detailExportOpen ? { dataExport: true } : {}), ...(detail.listed && deps.openDataOpen ? { openData: true } : {}), ownerScope, accountSignedIn };
+        const reply = { ...detail, ...extra, ...(summaryJa ? { summaryJa } : {}), ...(lineage ? { lineage } : {}), ...(lineageCast ? { lineageCast } : {}), ...(pass ? { pass } : {}), ...(deps.cabinsOpen ? { cabins: true } : {}), ...(detail.listed && deps.rentalOpen ? { rental: true } : {}), ...(detail.listed && deps.geneMergeOpen ? { geneMerge: true } : {}), ...(detail.listed && deps.marketPhase ? { marketPhase: deps.marketPhase } : {}), ...(detail.listed && deps.detailExportOpen ? { dataExport: true } : {}), ...(detail.listed && deps.openDataOpen ? { openData: true } : {}), ownerScope, accountSignedIn };
         let shareCard: NoahAgentShareCard | null = null;
         if (detail.listed && deps.shareCard) try { shareCard = deps.shareCard(reply as NoahAgentCardSource); } catch { shareCard = null; }
         return json(shareCard ? { ...reply, shareCard, ...(deps.referralLink?.(reply as NoahAgentCardSource) ? { referralLink: true } : {}) } : reply);

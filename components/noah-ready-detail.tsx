@@ -14,6 +14,7 @@ import { noahDetailGuide } from '@/lib/noah-detail-guide';
 import { noahDetailStarter } from '@/lib/noah-detail-starter';
 import pageStyles from './noah-detail-overview.module.css';
 import NoahAgentShare from './noah-agent-share';
+import NoahRentalBox from './noah-rental-box';
 import NoahReferralArrival from './noah-referral-arrival';
 import NoahDetailPending from './noah-detail-pending';
 import { useNoahBrowserReady } from './noah-browser-ready';
@@ -74,6 +75,8 @@ export type NoahReadyDetailData = NoahReadyItem & { listed: boolean; website: st
   openData?: boolean;
   /** 新しい共有のカード（作業票 400。NOAH_AGENT_CARD=on の時だけある）。 */
   shareCard?: NoahAgentShareCard;
+  /** 貸し借りの箱を出すか（作業票 417 の E5。NOAH_AGENT_RENTAL=on の時だけある）。 */
+  rental?: boolean;
   /** 紹介リンク（作業票 402）を出してよい Agent（NOAH_REFERRAL_LINK=on の時だけある）。 */
   referralLink?: boolean;
   /** 売り買いの段階（作業票 297。NOAH_MARKET_PHASE）。載せている Agent だけ。無い時は 1（買う所・名義・Cabin・予測リーグを描かない）。 */
@@ -345,6 +348,7 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
       {detail.listed && <NoahSupportLine key={`support:${detail.id}`} agentRef={detail.id} />}
       {/* 名義・Cabin・予測リーグは売り買いの仲間なので、第 2 段階だけ（設計書 4.1）。応援は売り買いではないので、今のまま。 */}
       {detail.listed && phase === 2 && <NoahTitleBox key={`title:${detail.id}`} agentRef={detail.id} inlineTrade />}
+      {detail.rental && phase === 2 && <NoahRentalBox key={`rental:${detail.id}`} agentRef={detail.id} />}
       {detail.cabins && phase === 2 && <NoahCabinBox key={`cabin:${detail.id}`} familyKey={detail.id} />}
       {detail.listed && signedIn && phase === 2 && <AgentForecast key={detail.id} agentRef={detail.id} />}
     </>}

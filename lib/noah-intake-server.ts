@@ -23,6 +23,7 @@ import { eveCatalogLineageCast, eveCatalogLineageView } from './eve-agent-lineag
 import { noahPinTopic } from './noah-pins';
 import { noahReferralLinkAllowed } from './noah-referral-link';
 import { noahReferralLinkOpen } from './noah-referral-server';
+import { noahRentalOpen } from './noah-rental';
 import { readPoolConfig } from './noah-compute-pool-config';
 import { noahMarketPhase } from './noah-market-phase';
 import { noahDetailExportOpen } from './noah-detail-export';
@@ -41,6 +42,8 @@ export function noahIntakeDependencies() {
     flags: parseNoahFlags(config), wakeKey: config.NOAH_PATROL_WAKE_KEY,
     // Cabin の箱（task 285）。開いている時だけ、詳細の返事に cabins: true を足す。
     cabinsOpen: config.NOAH_CABINS === 'on' && readPoolConfig(config) !== null,
+    // 貸し借りの箱（作業票 417 の E5）。既定は閉。
+    rentalOpen: noahRentalOpen(config.NOAH_AGENT_RENTAL),
     // 売り買いの段階（作業票 297。lib/noah-market-phase.ts）。'2' の時だけ 2。詳細の返事に marketPhase を足す。
     marketPhase: noahMarketPhase(config.NOAH_MARKET_PHASE),
     // 詳細の「この Agent のデータを取りますか」（W-noah-detail-4）。'on' の時だけ開く。既定は閉。

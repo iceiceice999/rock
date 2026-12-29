@@ -81,6 +81,10 @@ export const NOAH_DATA_INVENTORY = [
     id: 'ark-handovers', source: 'こどもの Ark', item: '18 歳になって受け取った人・年輪の数・受け取った時刻（呼び名・生まれた年月・親の印は入らない）', purpose: '渡した年輪を、受け取った人に見せるため', consent: true,
     places: [{ store: 'D1', name: 'noah_ark_handovers' }], expires: '消す日は、まだ決まっていません',
   },
+  {
+    id: 'agent-rentals', source: 'Agent を貸す', item: '貸した人と借りた人の組・条件（月額か割合・期間）・始まりと終わりの時刻', purpose: '期限まで、借りた人だけが使えるようにするため', consent: true,
+    places: [{ store: 'D1', name: 'noah_agent_rentals' }], expires: '消す日は、まだ決まっていません',
+  },
 ] as const satisfies readonly NoahDataRow[];
 export type NoahDataId = (typeof NOAH_DATA_INVENTORY)[number]['id'];
 

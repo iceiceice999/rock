@@ -4300,6 +4300,26 @@ export const noahArkHandovers = sqliteTable('noah_ark_handovers', {
 }, (t) => [uniqueIndex('noah_ark_handovers_code').on(t.codeSha256).where(sql`${t.codeSha256} IS NOT NULL`),
   index('noah_ark_handovers_receiver').on(t.receiverOwnerId, t.receivedAt).where(sql`${t.receiverOwnerId} IS NOT NULL`)]);
 
+// 期間を決めて Agent を貸した記録（作業票 417 の E5。drizzle/0152_noah_agent_rentals.sql）。お金の動きは無い。
+export const noahAgentRentals = sqliteTable('noah_agent_rentals', {
+  id: text('id').primaryKey().notNull(),
+  toolId: text('tool_id').notNull(),
+  lenderId: text('lender_id').notNull(),
+  borrowerId: text('borrower_id'),
+  pay: text('pay').notNull(),
+  amount: integer('amount').notNull(),
+  days: integer('days').notNull(),
+  codeSha256: text('code_sha256'),
+  codeUntil: integer('code_until'),
+  createdAt: integer('created_at').notNull(),
+  startedAt: integer('started_at'),
+  endsAt: integer('ends_at'),
+  noticeAt: integer('notice_at'),
+  closedAt: integer('closed_at'),
+}, (t) => [uniqueIndex('noah_agent_rentals_code').on(t.codeSha256).where(sql`${t.codeSha256} IS NOT NULL`),
+  index('noah_agent_rentals_tool').on(t.toolId, t.createdAt),
+  index('noah_agent_rentals_borrower').on(t.borrowerId, t.toolId, t.endsAt).where(sql`${t.borrowerId} IS NOT NULL`)]);
+
 // Agent の通し番号の台帳（作業票 417 の E4。drizzle/0150_noah_agent_serials.sql）。足すだけ。消せない・書き換えられない trigger 付き。
 export const noahAgentSerials = sqliteTable('noah_agent_serials', {
   serial: integer('serial').primaryKey().notNull(),
