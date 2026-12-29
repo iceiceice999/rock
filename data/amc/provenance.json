@@ -12,8 +12,7 @@
     {
       "source": "data/project-status.json",
       "snapshot": "data/amc/project-status.json",
-      "sha256": "7b4e9fa8641c7baf7ba581e8e10831f9f4fef0d6b6af413866e9f594c222cee3",
-      "snapshotSha256": "88b2796b196df3a69fe1686a7698a36a638ee0f78f7b4ccc9ee739fca0eeea67"
+      "sha256": "7b4e9fa8641c7baf7ba581e8e10831f9f4fef0d6b6af413866e9f594c222cee3"
     }
   ]
 }
