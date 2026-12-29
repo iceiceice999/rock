@@ -1,5 +1,6 @@
 ## 2026-12-29
 - [作業票 419](codex/tasks/419-eve-inline.md)。Eve と Noah の単独ページ8件を廃止。作成・用例・資料の検索・外部 Agent の詳細は既存画面内で扱い、前のリンクも該当箇所に案内する。
+- [作業票 418](codex/tasks/418-eve-chat-home.md)。エヴァのロゴを、先頭も小文字の「ėṿė」にそろえた（[PR #527](https://github.com/iceiceice999/rock/pull/527)）。
 - [PR #524](https://github.com/iceiceice999/rock/pull/524)　Eve の対話式の単発工程でログイン済みの Codex と Claude を候補に加えた。Web では手順づくりのモデル一覧から本人の接続を直接選べる。外部送信の確認を維持。
 - Eve の相談で6言語の音声入力に対応。端末内で動く Whisper と、前後の文から聞き取り候補を比べる Qwen3 を個別に選べる。候補は本人が選んだ時だけ反映する（[使い方](docs/products/eve.md)、[PR #520](https://github.com/iceiceice999/rock/pull/520)）。
 - [作業票 418](codex/tasks/418-eve-chat-home.md)。avoado.si の入口では画面の初期化を待たずにエヴァへの移動を始め、招待・認証などの引き継ぎ先は維持する。相談画面と Noah の一覧でロゴを「Ėṿė」にそろえた（[PR #519](https://github.com/iceiceice999/rock/pull/519)）。
