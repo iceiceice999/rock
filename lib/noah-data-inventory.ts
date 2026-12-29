@@ -54,10 +54,6 @@ export const NOAH_DATA_INVENTORY = [
     places: [{ store: 'D1', name: 'eve_need_builds' }, { store: 'R2', name: 'eve/need-types/v1/' }], expires: '消す日は、まだ決まっていません',
   },
   {
-    id: 'ark-handovers', source: 'こどもの Ark', item: '18 歳になって受け取った人・年輪の数・受け取った時刻（呼び名・生まれた年月・親の印は入らない）', purpose: '渡した年輪を、受け取った人に見せるため', consent: true,
-    places: [{ store: 'D1', name: 'noah_ark_handovers' }], expires: '消す日は、まだ決まっていません',
-  },
-  {
     id: 'referrals', source: '友だちの紹介', item: '紹介した人とされた人の組・お礼の数', purpose: '紹介のお礼を 1 回だけ渡すため', consent: false,
     places: [{ store: 'D1', name: 'noah_referral_codes' }, { store: 'D1', name: 'noah_referral_links' }, { store: 'D1', name: 'noah_referral_rewards' }], expires: '消す日は、まだ決まっていません',
   },
@@ -76,6 +72,10 @@ export const NOAH_DATA_INVENTORY = [
   {
     id: 'earn-consents', source: '稼ぐボタン', item: '同意した「任せる事の紙」の中身と版・同意した時刻（登録情報の値は入らない）', purpose: '同意した中身の範囲でだけ動かし、中身が変わったら、もう一度聞くため', consent: true,
     places: [{ store: 'D1', name: 'eve_earn_consents' }], expires: '消す日は、まだ決まっていません（足すだけの記録です）',
+  },
+  {
+    id: 'ark-handovers', source: 'こどもの Ark', item: '18 歳になって受け取った人・年輪の数・受け取った時刻（呼び名・生まれた年月・親の印は入らない）', purpose: '渡した年輪を、受け取った人に見せるため', consent: true,
+    places: [{ store: 'D1', name: 'noah_ark_handovers' }], expires: '消す日は、まだ決まっていません',
   },
 ] as const satisfies readonly NoahDataRow[];
 export type NoahDataId = (typeof NOAH_DATA_INVENTORY)[number]['id'];
