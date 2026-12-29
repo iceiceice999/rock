@@ -1,5 +1,5 @@
 'use client';
-import { useState, useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Share2, PanelsTopLeft, MessageCircle, Copy } from 'lucide-react';
 import { EVE_HOME_HREF } from '@/lib/eve-home-href';
 import { NOAH_PUBLIC_ORIGIN } from '@/lib/noah-public-origin';
@@ -16,7 +16,8 @@ const tools = [
 const subscribe = () => () => {};
 const inSmallWindow = () => window.location.hash === '#eve-sns' || window.name === 'eve-social-tools';
 
-export default function EveSocialActions({ disabled, onDraft }: {
+export default function EveSocialActions({ disabled, onDraft, children }: {
+  children?: ReactNode;
   disabled: boolean; onDraft: (instruction: string, choices: string[]) => void;
 }) {
   const { t } = useNoahLocale();
@@ -39,6 +40,7 @@ export default function EveSocialActions({ disabled, onDraft }: {
   }
   return <div className={styles.wrap}>
     <div className={styles.row}>
+      {children}
       <button type="button" aria-expanded={open} aria-controls="eve-social-panel" onClick={() => setOpen(!open)}>
         <MessageCircle size={16} aria-hidden />{t('SNSで使う')}
       </button>

@@ -32,6 +32,7 @@ import { useNoahLocale } from './noah-locale';
 import { McpPicker, type Directory } from './noah-mcp-picker';
 import { McpBuildReview } from './noah-mcp-build';
 import { generationChoices, timelineVisit, timelineVisitKey, modelDirectory, type McpChoice } from '@/lib/eve-model-source';
+import { useEveCloudWork } from './eve-cloud-work-entry';
 import { EveTrial, EveReactions, trialText } from './eve-studio';
 import EveSourcedDraftView from './eve-sourced-draft';
 import { useEveOneTap } from './eve-one-tap';
@@ -336,6 +337,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const [chats, setChats] = useState<EveLocalSummary[]>([]);
   const [editedDraft, setDraft] = useState<string | null>(null);
   const draft = editedDraft ?? (starter ? engineeringStarters[starter] : emptyDraft ? '' : engineeringEveDraft(stage, draftLocale ?? locale));
+  const cloudWork = useEveCloudWork(buildHome ? chat : null, draft);
   const neurons = useNoahNeuronGate();
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [storageError, setStorageError] = useState('');
   const [importOpen, setImportOpen] = useState(false), [designText, setDesignText] = useState('');
@@ -1112,6 +1114,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   function submitDraft() {
     if (voiceSession.current) return;
     if (reviewing.current || review) clearReview();
+    if (!tap && !chat?.assist && !chat?.pcModel && !importOpen && !busy && cloudWork.openForRequest()) return;
     if (chat?.pcModel && (!tap || tap.state === 'stopped' || tap.state === 'ended')) {
       if (sending.current || busy || trialBusy || storageError || !draft.trim() || draft.length > 3000 || chat.messages.length >= 100) return;
       if (tap) endTap();
@@ -1782,7 +1785,8 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       editDraft(combined);
       if (chat.assist) void persist({ ...chat, draft: combined, assist: false });
       question.current?.focus();
-    }} />}
+    }}>{cloudWork.trigger}</EveSocialActions>}
+    {buildHome && !importOpen && !confirmation && cloudWork.panel}
     {webModels.offer && chat && <div className={styles.confirm}>
       <p>{t('この PC でログイン中の Codex・Claude Code を相談の自動選択に加えます。今回入力した文だけを選んだサービスに送り、契約の利用枠を使います。')}</p>
       <button type="button" disabled={busy || webModels.waiting} onClick={() => void webModels.pair()}>{t('このタブで連携する')}</button>

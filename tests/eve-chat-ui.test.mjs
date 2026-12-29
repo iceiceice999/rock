@@ -203,6 +203,15 @@ void test('build home opens with the wish composer and examples, then returns to
   assert.equal(page.find('button', 'この設計で自分用Agentを作る').length, 1);
 });
 
+void test('設定のない相談では端末のWhisperが選ばれ、マイクはまだ開始しない', async () => {
+  const { page, ui } = setup({ buildHome: true });
+  await page.flush();
+  await page.press(page.find('button').find(node => node.props['aria-label'] === '音声入力の設定'));
+  await page.flush();
+  assert.match(page.text(), /Whisperが言語を自動判定して端末内で行います/u);
+  assert.ok(ui.calls.every(call => call.method === 'GET'));
+});
+
 async function speakingEve(draft, options = {}) {
   let voice, stops = 0;
   const { page, ui } = setup({ buildHome: true, ...options, async startEveDictation(_engine, signal, handlers) {
