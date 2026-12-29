@@ -186,11 +186,11 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     assert.equal(headerSearch.length, Number(hasHeaderSearch), pathname);
     assert.equal(primary.length, 1, pathname);
     const expected = eveDevelopment ? [['Agent一覧', '/noah']] : [
-      ...(mobileHome ? [['Eve', '/noah/engineering']] : []),
+      ...(mobileHome ? [['エヴァ', '/noah/engineering']] : []),
       ['学ぶ', '/noah/learn'],
     ];
     assert.deepEqual(shell.nodes(primary[0]).filter(node => node.type === 'a').map(node => [node.props['aria-label'] ?? shell.text(node), node.props.href]), expected, pathname);
-    if (eveDevelopment) assert.equal(shell.nodes(primary[0]).filter(node => node.props['aria-current'] === 'page' && shell.text(node) === 'Eve').length, 1);
+    if (eveDevelopment) assert.equal(shell.nodes(primary[0]).filter(node => node.props['aria-current'] === 'page' && shell.text(node).includes('Ėṿė')).length, 1);
     assert.equal(shell.find('nav').length, 2 + Number(mobileHome), pathname);
     if (mobileHome) {
       const quickNav = shell.find('nav').find(node => node.props['aria-label'] === 'ホーム');
