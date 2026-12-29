@@ -1,3 +1,6 @@
+## 2026-12-30
+- OpenCode の3会話と PowerShell の途中成果、設定の保存先、再開手順を[引き継ぎ記録](codex/tasks/records/20261230-eve-resume/README.md)に保存（PR #577）。
+
 ## 2026-12-29
 - PR #563続行：最新mainを統合し、共通土台の2つのLoRAを依頼ごとに片方だけ使うCPUブラウザ試験と、iPhone Safariの操作手順を追加。仮の抜き出し枠は設計用と同じ重み。学習・GPU・D:の変更・公開・mainへのマージは行わない。
 - [作業票422](codex/tasks/422-eve-in-page-local.md)。端末内の Eve で、クラウドが利用できなくても既存画面から相談と設計を送り、会話を端末に保存できるようにした。
