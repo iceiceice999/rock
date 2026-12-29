@@ -2,6 +2,7 @@
 - Eve の音声入力を自動判定にした後、文脈補正が一度も動かなくなっていたのを直した。聞いた文の文字から言葉を決めて、候補を選ぶ。main の検査が落ちていた物（音声の試験の古い入口、調査の索引の控え）と、Windows 式の改行に変わっていた 8 ファイルも直した。
 - [作業票 421](codex/tasks/421-avoado-si-page-retirement.md)。avoado.si の `/princeton`、`/noah/terms/compute-sharing`、`/account/import/pro`、`/settings` を廃止。計算共有規約は `/noah/terms#compute-sharing` に残し、設定の導線は `/noah/preferences` にそろえる。Eve の通常相談の見出しは全言語で「What do you want?」に統一（[PR #552](https://github.com/iceiceice999/rock/pull/552)）。
 - Eve相談画面でロゴにポインターを重ねるとKへ切り替わり、主要画面の横ナビが滑り出る（[PR #548](https://github.com/iceiceice999/rock/pull/548)）。
+- Eve のチャット開始時の見出しを「What do you want」にする。新規の事業戦略資料をoverviewの地図へ登録する（[PR #551](https://github.com/iceiceice999/rock/pull/551)）。
 - 本人の開発作業のモデル運用を [MD](codex/personal-model-routing.md) に保存。初回設計はAstra、通常作業・設計済みの再開はLuna Max、相談はSol Medium。速度はLunaだけFast、SolとAstraは必ずStandard。AGENTS.mdと開始スキルから参照する。製品のモデル設定は変更しない（[PR #540](https://github.com/iceiceice999/rock/pull/540)）。
 - Eveの相談欄に共有とSNS用の小窓、返信案・推敲・要約の下書き操作を追加（[PR #535](https://github.com/iceiceice999/rock/pull/535)）。
 - Eve の相談・Agent 作成の入力欄を統一。音声設定と録音の残り時間を入力欄に表示。
