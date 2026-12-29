@@ -66,76 +66,76 @@
 
 ## 2026-11
 
-◐ 2026-11-28　**#124・#125をmainへ。eSIM月800円は両案を残す**　— 還元からの控除とカード別払い。依頼者の採否・見本帳・切替検収を採用。開発・模擬検証と本番請求を区別。　〔設計書だけ: `docs/noah/shared-compute-business.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L600)<br>
+◐ 2026-11-28　**#124・#125をmainへ。eSIM月800円は両案を残す**　— 還元からの控除とカード別払い。依頼者の採否・見本帳・切替検収を採用。開発・模擬検証と本番請求を区別。　〔設計書だけ: `docs/noah/shared-compute-business.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L602)<br>
 │<br>
-◐ 2026-11-28　**定期便とeSIM月800円の支払方法を300人の同じ原資で比較**　— 月1箱に必要な利益と受注件数を逆算。支払方法と平均額は試算。　〔設計書だけ: `docs/noah/shared-compute-business.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1410)<br>
+◐ 2026-11-28　**定期便とeSIM月800円の支払方法を300人の同じ原資で比較**　— 月1箱に必要な利益と受注件数を逆算。支払方法と平均額は試算。　〔設計書だけ: `docs/noah/shared-compute-business.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1412)<br>
 │<br>
-● 2026-11-28　**個人Agent案件を月締めし、黒字の90%を本人、10%を共同還元する案**　— 会社運営Agentの分配に個人拠出を加える。給付額・期間は検討値（受取対象300人の試算）。　〔コードあり: `components/noah-reward-preview.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1406)<br>
+● 2026-11-28　**個人Agent案件を月締めし、黒字の90%を本人、10%を共同還元する案**　— 会社運営Agentの分配に個人拠出を加える。給付額・期間は検討値（受取対象300人の試算）。　〔コードあり: `components/noah-reward-preview.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1408)<br>
 │<br>
-◐ 2026-11-27　**作者の分は「入金−費用」の20%**　— 売る時の手数料は10%のまま。予備の率は5%。　〔設計書だけ: `docs/noah/spec-110-shelf.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L620)<br>
+◐ 2026-11-27　**作者の分は「入金−費用」の20%**　— 売る時の手数料は10%のまま。予備の率は5%。　〔設計書だけ: `docs/noah/spec-110-shelf.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L622)<br>
 │<br>
-◐ 2026-11-27　**予算は参加型計算の記録から。定期便は中身おまかせ**　— 6の差し引きはeSIMに置換。初回体験を超える人はeSIM登録が要り月800円。　〔設計書だけ: `docs/noah/spec-124-teikibin-ledger.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L618)<br>
+◐ 2026-11-27　**予算は参加型計算の記録から。定期便は中身おまかせ**　— 6の差し引きはeSIMに置換。初回体験を超える人はeSIM登録が要り月800円。　〔設計書だけ: `docs/noah/spec-124-teikibin-ledger.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L620)<br>
 │<br>
-● 2026-11-27　**定期便は中身おまかせ・今は生活必需品・基本は物**　— 渡すのは基本は物。残る事は予算の配り方（等分に計算の寄与を足すか）と「月30万」の意味。　〔コードあり: `db/schema.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1192)<br>
+● 2026-11-27　**定期便は中身おまかせ・今は生活必需品・基本は物**　— 渡すのは基本は物。残る事は予算の配り方（等分に計算の寄与を足すか）と「月30万」の意味。　〔コードあり: `db/schema.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1194)<br>
 │<br>
-● 2026-11-27　**定期便の物は受取人が払わない。従量は予算から引く**　— 初回の体験を超えて使う人は eSIM 月 800 円。800 円を予算から引くかカードかは未決。　〔コードあり: `components/noah-storefront.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1193)<br>
+● 2026-11-27　**定期便の物は受取人が払わない。従量は予算から引く**　— 初回の体験を超えて使う人は eSIM 月 800 円。800 円を予算から引くかカードかは未決。　〔コードあり: `components/noah-storefront.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1195)<br>
 │<br>
-● 2026-11-25　**余剰の 75% を配り、会社に残るのは 25%**　— 会社の利益を月 8 億にするには余剰が月 32 億要る。11-27 も未回答。　〔コードあり: `components/noah-teikibin-operator.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1195)<br>
+● 2026-11-25　**余剰の 75% を配り、会社に残るのは 25%**　— 会社の利益を月 8 億にするには余剰が月 32 億要る。11-27 も未回答。　〔コードあり: `components/noah-teikibin-operator.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1197)<br>
 │<br>
-◐ 2026-11-25　**定期便は予算内で買い物。受け取る人は払わない**　— 中身は食材・生活必需品。厚い紙や万年筆は伝統工芸品の案。回答待ち。　〔設計書だけ: `docs/noah/spec-124-teikibin-ledger.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L670)<br>
+◐ 2026-11-25　**定期便は予算内で買い物。受け取る人は払わない**　— 中身は食材・生活必需品。厚い紙や万年筆は伝統工芸品の案。回答待ち。　〔設計書だけ: `docs/noah/spec-124-teikibin-ledger.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L672)<br>
 │<br>
-◐ 2026-11-24 13:54　**組み合わせの作者の分は「入金 − 費用」の 20%**　— 使った人の「入金 − 費用」の 20%。Noah の Agent の作者と同じ割合。　〔設計書だけ: `docs/services/eve-si.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L690)<br>
+◐ 2026-11-24 13:54　**組み合わせの作者の分は「入金 − 費用」の 20%**　— 使った人の「入金 − 費用」の 20%。Noah の Agent の作者と同じ割合。　〔設計書だけ: `docs/services/eve-si.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L692)<br>
 │<br>
-◐ 2026-11-24 02:20　**試行の間は無料。300人後に定期便と差し引き開始**　— 本人の分は余剰の75%、作者の分は売上の20%、有料は600円（本人の分から差し引く）。　〔設計書だけ: `docs/noah/trial-300.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L724)<br>
+◐ 2026-11-24 02:20　**試行の間は無料。300人後に定期便と差し引き開始**　— 本人の分は余剰の75%、作者の分は売上の20%、有料は600円（本人の分から差し引く）。　〔設計書だけ: `docs/noah/trial-300.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L726)<br>
 │<br>
-● 2026-11-24　**収益Agentの成果承認・入金・費用と作者20%を確認できる**　— 案件の承認と入金を分け、案件と利用者を照合した記録から表示。　〔コードあり: `components/noah-work-revenue-receipt.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L687)<br>
+● 2026-11-24　**収益Agentの成果承認・入金・費用と作者20%を確認できる**　— 案件の承認と入金を分け、案件と利用者を照合した記録から表示。　〔コードあり: `components/noah-work-revenue-receipt.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L689)<br>
 │<br>
-◐ 2026-11-24　**お金の元は外部の入金と作者の収入の両方**　— 組み合わせを回した外部の入金と、Noahで使ってもらった作者の収入の両方。　〔設計書だけ: `docs/services/eve-si.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L709)<br>
+◐ 2026-11-24　**お金の元は外部の入金と作者の収入の両方**　— 組み合わせを回した外部の入金と、Noahで使ってもらった作者の収入の両方。　〔設計書だけ: `docs/services/eve-si.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L711)<br>
 │<br>
-◐ 2026-11-22　**配給の台帳（入金・費用・寄与・月の締め）は task 124**　— 切り替えは閉のまま。開ける前の事は仕様の12章。受け取る人の確認は税理士・弁護士に。　〔設計書だけ: `docs/noah/spec-124-teikibin-ledger.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L764)<br>
+◐ 2026-11-22　**配給の台帳（入金・費用・寄与・月の締め）は task 124**　— 切り替えは閉のまま。開ける前の事は仕様の12章。受け取る人の確認は税理士・弁護士に。　〔設計書だけ: `docs/noah/spec-124-teikibin-ledger.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L766)<br>
 │<br>
-✕ 2026-11-22　**配給用農産物の仕入れは運営予算で行う**　— Noahは生産者の公開窓口を探し買取の相談文を用意するまで。連絡・発注は運営本人。　〔置き換え済み: `line 920`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1248)<br>
+✕ 2026-11-22　**配給用農産物の仕入れは運営予算で行う**　— Noahは生産者の公開窓口を探し買取の相談文を用意するまで。連絡・発注は運営本人。　〔置き換え済み: `line 920`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1250)<br>
 │<br>
-○ 2026-11-22　**農家検索を廃止し、仕入れは運営のDockで扱う**　— 利用者は指定された物資の内容を確認して受け取る。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1249)<br>
+○ 2026-11-22　**農家検索を廃止し、仕入れは運営のDockで扱う**　— 利用者は指定された物資の内容を確認して受け取る。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1251)<br>
 │<br>
-● 2026-11-22　**配給制にする。画面の呼び名は「定期便」**　— Agentの利益の本人の分を、ゆくゆく物で渡す。最初は現金。割合は未定。1人1回線はゆくゆくeSIM。　〔コードあり: `db/schema.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L764)<br>
+● 2026-11-22　**配給制にする。画面の呼び名は「定期便」**　— Agentの利益の本人の分を、ゆくゆく物で渡す。最初は現金。割合は未定。1人1回線はゆくゆくeSIM。　〔コードあり: `db/schema.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L766)<br>
 │<br>
-○ 2026-11-22　**配給の受取人が専用回線で配送先を登録する**　— 運営Dockは入荷済み在庫を割り当て、発送先・負担額・通知・受取時刻を照合。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1251)<br>
+○ 2026-11-22　**配給の受取人が専用回線で配送先を登録する**　— 運営Dockは入荷済み在庫を割り当て、発送先・負担額・通知・受取時刻を照合。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1253)<br>
 │<br>
-◐ 2026-11-20　**提案：有料Agentは仮売上→接続の確認→確定**　— 手数料10%と従量30%は変えない。Stripe sandbox が先。　〔設計書だけ: `docs/services/noah-agent-purchase.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L898)<br>
+◐ 2026-11-20　**提案：有料Agentは仮売上→接続の確認→確定**　— 手数料10%と従量30%は変えない。Stripe sandbox が先。　〔設計書だけ: `docs/services/noah-agent-purchase.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L900)<br>
 │<br>
-◌ 2026-11-18　**参加者はまず100人。配当の比例は後で決める**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L914)<br>
+◌ 2026-11-18　**参加者はまず100人。配当の比例は後で決める**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L916)<br>
 │<br>
-◌ 2026-11-15　**会社として仕事を取り、お金を会社で管理して分配**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L920)<br>
+◌ 2026-11-15　**会社として仕事を取り、お金を会社で管理して分配**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L922)<br>
 │<br>
-◌ 2026-11-15　**提案：参加者への支払いは作業料と配当の2層**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L921)<br>
+◌ 2026-11-15　**提案：参加者への支払いは作業料と配当の2層**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L923)<br>
 
 ## 2026-10
 
-◌ 2026-10-16　**Sky 600円（押して決済し無制限期間に）**　— Sky以外の機能紹介、40のやつ（CM）の後の製品紹介。10-10「スカイも公開（無料）」と矛盾。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1097)<br>
+◌ 2026-10-16　**Sky 600円（押して決済し無制限期間に）**　— Sky以外の機能紹介、40のやつ（CM）の後の製品紹介。10-10「スカイも公開（無料）」と矛盾。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1099)<br>
 │<br>
-◌ 2026-10-10　**配るのは無料、OSもSkyも公開、ハードは有料**　— 国籍問わず誰でもベーシックインカムが受け取れる制度。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1078)<br>
+◌ 2026-10-10　**配るのは無料、OSもSkyも公開、ハードは有料**　— 国籍問わず誰でもベーシックインカムが受け取れる制度。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1080)<br>
 │<br>
-◌ 2026-10-10　**配給：現金8万＋物品21万、ハードは配らない**　— エージェントの利益（月20万強）を配給制にし、物品は自社製品。インフルエンサー・スポーツ選手には配るかも。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1090)<br>
+◌ 2026-10-10　**配給：現金8万＋物品21万、ハードは配らない**　— エージェントの利益（月20万強）を配給制にし、物品は自社製品。インフルエンサー・スポーツ選手には配るかも。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1092)<br>
 │<br>
-◌ 2026-10-10　**エージェントのコード公開は求めない・決済自社で0%**　— Stripe手数料を避ける。作る人：使う人＝9：1。設計を組める人を募集。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1084)<br>
+◌ 2026-10-10　**エージェントのコード公開は求めない・決済自社で0%**　— Stripe手数料を避ける。作る人：使う人＝9：1。設計を組める人を募集。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1086)<br>
 │<br>
-◌ 2026-10-10　**システム内通貨はいつでも円に換金（ATM）**　— 経済圏を作りすぎない。ATMの出金手数料だけ高く。ゲーム通貨も換金できるように。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1086)<br>
+◌ 2026-10-10　**システム内通貨はいつでも円に換金（ATM）**　— 経済圏を作りすぎない。ATMの出金手数料だけ高く。ゲーム通貨も換金できるように。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1088)<br>
 │<br>
-◌ 2026-10-10　**ビットコインATMはまずアメリカに置く**　— 実績を作って日本でも置く。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1087)<br>
+◌ 2026-10-10　**ビットコインATMはまずアメリカに置く**　— 実績を作って日本でも置く。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1089)<br>
 
 ## 2026-09
 
-◌ 2026-09-22　**3万人限定配布、ココナラ仕事を取って分配**　— ココナラの仕事を取り「みんなのAI（スマホのローカルGPU）」に振り、成果物を提供し、お金はうちのアカウントに入り分配する。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1047)<br>
+◌ 2026-09-22　**3万人限定配布、ココナラ仕事を取って分配**　— ココナラの仕事を取り「みんなのAI（スマホのローカルGPU）」に振り、成果物を提供し、お金はうちのアカウントに入り分配する。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1049)<br>
 │<br>
-◌ 2026-09-08　**Stripe・Binance・BTC・メタマスクを1つの管理画面に**　— 「全部まとめた管理画面つくる」。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L971)<br>
+◌ 2026-09-08　**Stripe・Binance・BTC・メタマスクを1つの管理画面に**　— 「全部まとめた管理画面つくる」。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L973)<br>
 │<br>
-◌ 2026-09-08　**店舗ごとにATMを置き、引き出し手数料を得る**　— 自動化で得たお金をATMで引き出せる。クリプト限定でない。手数料は30円など安く。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L976)<br>
+◌ 2026-09-08　**店舗ごとにATMを置き、引き出し手数料を得る**　— 自動化で得たお金をATMで引き出せる。クリプト限定でない。手数料は30円など安く。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L978)<br>
 │<br>
-◌ 2026-09-03　**決済：Stripeのグラフで見る管理画面**　— 経費・給料も管理。「財布一緒で、かいやさんがお金出してるから半々」。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L959)<br>
+◌ 2026-09-03　**決済：Stripeのグラフで見る管理画面**　— 経費・給料も管理。「財布一緒で、かいやさんがお金出してるから半々」。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L961)<br>
 
 ## 2026-08
 
-◌ 2026-08-31　**資金集め：トレンドサイトを無料で作る**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L949)<br>
+◌ 2026-08-31　**資金集め：トレンドサイトを無料で作る**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L951)<br>
 │<br>
-◌ 2026-08-27　**資金集め：ボタンを押したら600円**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L939)<br>
+◌ 2026-08-27　**資金集め：ボタンを押したら600円**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L941)<br>

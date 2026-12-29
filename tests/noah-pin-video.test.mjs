@@ -33,8 +33,9 @@ void test('Noah ホームの先頭に受領した13本を出し、対応先の�
     assert.equal(parseNoahPinVideo(clip).error, null);
     for (const path of [clip.url, clip.poster]) assert.ok(existsSync(new URL(`../public${path}`, import.meta.url)), path);
   }
-  await home.click('接続できる');
-  assert.equal(home.find('h2', '動画ピン').length, 0);
+  const filtered = screen({ fetch }).mount('components/noah-pin-home.tsx', { showFirstJobs: true, initialSource: 'local' });
+  await filtered.flush();
+  assert.equal(filtered.find('h2', '動画ピン').length, 0);
 });
 
 void test('each supplied cover is assigned to exactly one public Noah Agent identity', () => {

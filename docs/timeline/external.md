@@ -22,7 +22,7 @@
 │<br>
 ◐ 2026-12-11 03:41　**Claude 用の Higgsfield アカウントを決める**　— deconstructivistshrimp1828（Ultra）。　〔設計書だけ: `docs/noah/model-shelf-design-20261211.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L366)　（主な分野: 進め方・リポジトリの決まり）<br>
 │<br>
-● 2026-12-11 02:31　**12の問いをClaudeに任せた。SNS拡張7章・作業の1コマ4章・冷える道9章**　— Metaへの申請・インスタのアカウント作成・冷える道を設計に入れる事は決めていない。 2026-12-25: コマは一部（MCP で作る画面と提供元の実行の画面は、まだ）。5 秒の動きはコードあり。100 円は置き換え済みで、値段は付けない。　〔コードあり: `components/noah-work-panels.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1452)　（主な分野: 進め方・リポジトリの決まり）<br>
+● 2026-12-11 02:31　**12の問いをClaudeに任せた。SNS拡張7章・作業の1コマ4章・冷える道9章**　— Metaへの申請・インスタのアカウント作成・冷える道を設計に入れる事は決めていない。 2026-12-25: コマは一部（MCP で作る画面と提供元の実行の画面は、まだ）。5 秒の動きはコードあり。100 円は置き換え済みで、値段は付けない。　〔コードあり: `components/noah-work-panels.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1454)　（主な分野: 進め方・リポジトリの決まり）<br>
 │<br>
 ◐ 2026-12-08　**入口のページを Apple の製品ページのような形で作る**　— 要素は 1 個ずつ本人が変える。内容だけ avokado にして、デザインは手本と同じ。会話だけに残っていた決定。下書きと、部品を 1 個ずつ替える道具がある（作業票 390）。手本との照合と、出す事は、まだ。　〔設計書だけ: `design/avokado-entrance/README.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L328)　（主な分野: 見た目・ブランド・入口）<br>
 │<br>
@@ -54,72 +54,72 @@
 
 ## 2026-11
 
-◐ 2026-11-30　**ココナラ詳細は用途・依頼例・使い方の順**　— 利用を選んでから共通の操作欄を開く。　〔設計書だけ: `docs/noah/spec-115-pin-grid.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L578)　（主な分野: Agent の詳細（ディテール））<br>
+◐ 2026-11-30　**ココナラ詳細は用途・依頼例・使い方の順**　— 利用を選んでから共通の操作欄を開く。　〔設計書だけ: `docs/noah/spec-115-pin-grid.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L580)　（主な分野: Agent の詳細（ディテール））<br>
 │<br>
-● 2026-11-29　**ココナラ・出典整理・記事の無料版メーカーをタイムラインに載せる**　— カードから既存Toolの詳細を開く。　〔コードあり: `components/noah-coconala.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1423)　（主な分野: 稼ぐ仕組み）<br>
+● 2026-11-29　**ココナラ・出典整理・記事の無料版メーカーをタイムラインに載せる**　— カードから既存Toolの詳細を開く。　〔コードあり: `components/noah-coconala.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1425)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
-◐ 2026-11-29　**ココナラ詳細はAgent詳細の枠に案件管理を置く**　— 既存の案件管理と応募前チェックを同じ枠に置く。　〔設計書だけ: `docs/noah/spec-115-pin-grid.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L584)　（主な分野: Agent の詳細（ディテール））<br>
+◐ 2026-11-29　**ココナラ詳細はAgent詳細の枠に案件管理を置く**　— 既存の案件管理と応募前チェックを同じ枠に置く。　〔設計書だけ: `docs/noah/spec-115-pin-grid.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L586)　（主な分野: Agent の詳細（ディテール））<br>
 │<br>
-○ 2026-11-29　**Noah公開時は毎分の無料クラウド起動Workerで予定・通知も起動**　— Cloudflare無料枠のcron上限のため。新規有料契約・既存cron削除はしない（task144, PR #123）。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1416)　（主な分野: 進め方・リポジトリの決まり）<br>
+○ 2026-11-29　**Noah公開時は毎分の無料クラウド起動Workerで予定・通知も起動**　— Cloudflare無料枠のcron上限のため。新規有料契約・既存cron削除はしない（task144, PR #123）。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1418)　（主な分野: 進め方・リポジトリの決まり）<br>
 │<br>
-◐ 2026-11-26　**ココナラ等の受注型を無料枠で提供**　— 実eSIMは原資確保後。収益の帰属は案件ごと。最初は本人名義と運営名義を別案件で試す。　〔設計書だけ: `docs/noah/esim-recurring-work-implementation.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L649)　（主な分野: 稼ぐ仕組み）<br>
+◐ 2026-11-26　**ココナラ等の受注型を無料枠で提供**　— 実eSIMは原資確保後。収益の帰属は案件ごと。最初は本人名義と運営名義を別案件で試す。　〔設計書だけ: `docs/noah/esim-recurring-work-implementation.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L651)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
-◐ 2026-11-25　**個人情報はシームレス登録。招待で広げる案**　— 連絡先から取り込む。銀行アプリの自動収集は採らない。Muse・Clubhouse型の招待。　〔設計書だけ: `docs/noah/trial-300.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L671)　（主な分野: eSIM・料金・本人確認）<br>
+◐ 2026-11-25　**個人情報はシームレス登録。招待で広げる案**　— 連絡先から取り込む。銀行アプリの自動収集は採らない。Muse・Clubhouse型の招待。　〔設計書だけ: `docs/noah/trial-300.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L673)　（主な分野: eSIM・料金・本人確認）<br>
 │<br>
-● 2026-11-24　**無料クラウドは Workers AI の無料割当（1日10,000 neuron**　— 全体8,000・本人2,400・1件1,200。Workers Paid はまだ申し込まない。　〔コードあり: `components/noah-cloud-agent.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L742)　（主な分野: トークン（ニューロン・計算枠））<br>
+● 2026-11-24　**無料クラウドは Workers AI の無料割当（1日10,000 neuron**　— 全体8,000・本人2,400・1件1,200。Workers Paid はまだ申し込まない。　〔コードあり: `components/noah-cloud-agent.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L744)　（主な分野: トークン（ニューロン・計算枠））<br>
 │<br>
-◐ 2026-11-22 19:36　**X等の便利機能をNoahに集め、パッケージを上に出す**　— Codexが1日1回ブラウザで読み日本語で理解を書く。最初の20人はClaudeが選ぶ。task 125・126。　〔設計書だけ: `docs/services/noah-agent-collection.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L752)　（主な分野: Noah の棚・検索・集める仕組み）<br>
+◐ 2026-11-22 19:36　**X等の便利機能をNoahに集め、パッケージを上に出す**　— Codexが1日1回ブラウザで読み日本語で理解を書く。最初の20人はClaudeが選ぶ。task 125・126。　〔設計書だけ: `docs/services/noah-agent-collection.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L754)　（主な分野: Noah の棚・検索・集める仕組み）<br>
 │<br>
-◐ 2026-11-22　**ココナラの返信・応募・納品を専用の画面なしChromeで実行**　— 本人のMacで別の作業を続けられる。　〔設計書だけ: `docs/services/noah-screenless.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L769)　（主な分野: 稼ぐ仕組み）<br>
+◐ 2026-11-22　**ココナラの返信・応募・納品を専用の画面なしChromeで実行**　— 本人のMacで別の作業を続けられる。　〔設計書だけ: `docs/services/noah-screenless.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L771)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
-● 2026-11-22　**DaisukeのココナラAgentで案件探索と提案の下書き**　— 下書き専用経路には外部送信を設けず、Noahから停止しても成果を保持。　〔コードあり: `app/coconala-team/page.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L754)　（主な分野: 稼ぐ仕組み）<br>
+● 2026-11-22　**DaisukeのココナラAgentで案件探索と提案の下書き**　— 下書き専用経路には外部送信を設けず、Noahから停止しても成果を保持。　〔コードあり: `app/coconala-team/page.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L756)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
-● 2026-11-22　**Browser Use は参考だけ。登録の実行は Noah が自分で持つ**　— Cloudflare 上の独立ブラウザ・登録先固定の手順・本人確認時だけのスマホ操作・期限/取消/結果不明の停止。公式API登録も同じ入口。　〔コードあり: `lib/noah-registration-runtime-server.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L811)　（主な分野: つなげる・動かす・クラウド）<br>
+● 2026-11-22　**Browser Use は参考だけ。登録の実行は Noah が自分で持つ**　— Cloudflare 上の独立ブラウザ・登録先固定の手順・本人確認時だけのスマホ操作・期限/取消/結果不明の停止。公式API登録も同じ入口。　〔コードあり: `lib/noah-registration-runtime-server.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L813)　（主な分野: つなげる・動かす・クラウド）<br>
 │<br>
-● 2026-11-22　**Macが停止してもクラウドで収集・掲載・評価更新を続ける**　— GitHub ActionsとNoah R2の非公開再開状態を使い、確認後にMac常駐を停止。　〔コードあり: `scripts/noah-collector-daily.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L791)　（主な分野: つなげる・動かす・クラウド）<br>
+● 2026-11-22　**Macが停止してもクラウドで収集・掲載・評価更新を続ける**　— GitHub ActionsとNoah R2の非公開再開状態を使い、確認後にMac常駐を停止。　〔コードあり: `scripts/noah-collector-daily.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L793)　（主な分野: つなげる・動かす・クラウド）<br>
 │<br>
-● 2026-11-22　**並びは X・Reddit・Pinterest の形を借り、学習なし・乱数なし**　— 票=保存+2×成果−5×表示しない。「これも使われています」は5人以上の保存から。　〔コードあり: `lib/noah-boards-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1246)　（主な分野: Noah の棚・検索・集める仕組み）<br>
+● 2026-11-22　**並びは X・Reddit・Pinterest の形を借り、学習なし・乱数なし**　— 票=保存+2×成果−5×表示しない。「これも使われています」は5人以上の保存から。　〔コードあり: `lib/noah-boards-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1248)　（主な分野: Noah の棚・検索・集める仕組み）<br>
 │<br>
-◐ 2026-11-22　**評価元（GitHubスター等）の数を常時表示**　— 未取得は0で補わない。Noah王冠と外部評価は混ぜない。　〔設計書だけ: `docs/services/noah-agent-collection.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L775)　（主な分野: Noah の棚・検索・集める仕組み）<br>
+◐ 2026-11-22　**評価元（GitHubスター等）の数を常時表示**　— 未取得は0で補わない。Noah王冠と外部評価は混ぜない。　〔設計書だけ: `docs/services/noah-agent-collection.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L777)　（主な分野: Noah の棚・検索・集める仕組み）<br>
 │<br>
-● 2026-11-22　**Agentを常に集める仕組みを作る（task121）**　— Hacker News・GitHub・HF・npm・Docker・awesome一覧を足す。X・Reddit・Blueskyは運営のCodexが読む。　〔コードあり: `scripts/noah-collector-feeds.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L786)　（主な分野: Noah の棚・検索・集める仕組み）<br>
+● 2026-11-22　**Agentを常に集める仕組みを作る（task121）**　— Hacker News・GitHub・HF・npm・Docker・awesome一覧を足す。X・Reddit・Blueskyは運営のCodexが読む。　〔コードあり: `scripts/noah-collector-feeds.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L788)　（主な分野: Noah の棚・検索・集める仕組み）<br>
 │<br>
-● 2026-11-22　**Agentを集めて出典付き紹介としてNoahへ署名付きで掲載**　— 公式MCP台帳・GitHub/HF検索・X公式検索。候補・接続確認・公開掲載を区別。task120。　〔コードあり: `scripts/noah-agent-collector.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L795)　（主な分野: Noah の棚・検索・集める仕組み）<br>
+● 2026-11-22　**Agentを集めて出典付き紹介としてNoahへ署名付きで掲載**　— 公式MCP台帳・GitHub/HF検索・X公式検索。候補・接続確認・公開掲載を区別。task120。　〔コードあり: `scripts/noah-agent-collector.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L797)　（主な分野: Noah の棚・検索・集める仕組み）<br>
 │<br>
-◐ 2026-11-20　**提案：有料Agentは仮売上→接続の確認→確定**　— 手数料10%と従量30%は変えない。Stripe sandbox が先。　〔設計書だけ: `docs/services/noah-agent-purchase.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L898)　（主な分野: お金（決済・払い出し・定期便））<br>
+◐ 2026-11-20　**提案：有料Agentは仮売上→接続の確認→確定**　— 手数料10%と従量30%は変えない。Stripe sandbox が先。　〔設計書だけ: `docs/services/noah-agent-purchase.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L900)　（主な分野: お金（決済・払い出し・定期便））<br>
 │<br>
-◌ 2026-11-18　**完全自動化する。ココナラの送信は自動を初期値に**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L912)　（主な分野: 稼ぐ仕組み）<br>
+◌ 2026-11-18　**完全自動化する。ココナラの送信は自動を初期値に**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L914)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
-◌ 2026-11-18　**提案（不採用）：ココナラは自動巡回しない**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L916)　（主な分野: 稼ぐ仕組み）<br>
+◌ 2026-11-18　**提案（不採用）：ココナラは自動巡回しない**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L918)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
-◌ 2026-11-18　**anicca-products と同じ事をココナラで**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L915)　（主な分野: 稼ぐ仕組み）<br>
+◌ 2026-11-18　**anicca-products と同じ事をココナラで**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L917)　（主な分野: 稼ぐ仕組み）<br>
 
 ## 2026-10
 
-◌ 2026-10-26　**動画生成はHiggsfieldのKling 4.0、会話をObsidianへ**　— 1秒1トークン。今までの会話・知識を全部Obsidianに移し体系化・図解。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1108)　（主な分野: 進め方・リポジトリの決まり）<br>
+◌ 2026-10-26　**動画生成はHiggsfieldのKling 4.0、会話をObsidianへ**　— 1秒1トークン。今までの会話・知識を全部Obsidianに移し体系化・図解。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1110)　（主な分野: 進め方・リポジトリの決まり）<br>
 │<br>
-◌ 2026-10-10　**エージェントのコード公開は求めない・決済自社で0%**　— Stripe手数料を避ける。作る人：使う人＝9：1。設計を組める人を募集。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1084)　（主な分野: お金（決済・払い出し・定期便））<br>
+◌ 2026-10-10　**エージェントのコード公開は求めない・決済自社で0%**　— Stripe手数料を避ける。作る人：使う人＝9：1。設計を組める人を募集。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1086)　（主な分野: お金（決済・払い出し・定期便））<br>
 │<br>
-◌ 2026-10-10　**エージェントタイムライン：外部から取得しDM審査**　— X／Product Hunt／HuggingFace／GitHubからAPI取得。有料・非オープンはDM審査。シェア・コメント、bot排除。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1085)　（主な分野: Noah の棚・検索・集める仕組み）<br>
+◌ 2026-10-10　**エージェントタイムライン：外部から取得しDM審査**　— X／Product Hunt／HuggingFace／GitHubからAPI取得。有料・非オープンはDM審査。シェア・コメント、bot排除。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1087)　（主な分野: Noah の棚・検索・集める仕組み）<br>
 
 ## 2026-09
 
-◌ 2026-09-22　**3万人限定配布、ココナラ仕事を取って分配**　— ココナラの仕事を取り「みんなのAI（スマホのローカルGPU）」に振り、成果物を提供し、お金はうちのアカウントに入り分配する。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1047)　（主な分野: お金（決済・払い出し・定期便））<br>
+◌ 2026-09-22　**3万人限定配布、ココナラ仕事を取って分配**　— ココナラの仕事を取り「みんなのAI（スマホのローカルGPU）」に振り、成果物を提供し、お金はうちのアカウントに入り分配する。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1049)　（主な分野: お金（決済・払い出し・定期便））<br>
 │<br>
-◌ 2026-09-22　**Sky：開発者が入れるツール・B2Bハブ、OSから分断**　— Stripeのコードのように入れたらハブが使える。OSもSkyも無料公開しデータ回収。パッケージを60万〜150万で売る案。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1051)　（主な分野: つなげる・動かす・クラウド）<br>
+◌ 2026-09-22　**Sky：開発者が入れるツール・B2Bハブ、OSから分断**　— Stripeのコードのように入れたらハブが使える。OSもSkyも無料公開しデータ回収。パッケージを60万〜150万で売る案。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1053)　（主な分野: つなげる・動かす・クラウド）<br>
 │<br>
-◌ 2026-09-09　**全自動Notion：設計書の変更を通知・連携**　— 設計書をいじったら通知、GitHubの一部ファイルを変えたらNotionへ。他の人も入れられるようセキュリティを徹底。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L978)　（主な分野: 進め方・リポジトリの決まり）<br>
+◌ 2026-09-09　**全自動Notion：設計書の変更を通知・連携**　— 設計書をいじったら通知、GitHubの一部ファイルを変えたらNotionへ。他の人も入れられるようセキュリティを徹底。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L980)　（主な分野: 進め方・リポジトリの決まり）<br>
 │<br>
-◌ 2026-09-08　**Stripe・Binance・BTC・メタマスクを1つの管理画面に**　— 「全部まとめた管理画面つくる」。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L971)　（主な分野: お金（決済・払い出し・定期便））<br>
+◌ 2026-09-08　**Stripe・Binance・BTC・メタマスクを1つの管理画面に**　— 「全部まとめた管理画面つくる」。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L973)　（主な分野: お金（決済・払い出し・定期便））<br>
 │<br>
-◌ 2026-09-04　**GTAに入れる動画自動化ツール（YouTube）**　— 台本から自動投稿・運営までボタンひとつ（Higgsfield経由）。自動化の画面をジャックされないようにしたい。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L970)　（主な分野: 稼ぐ仕組み）<br>
+◌ 2026-09-04　**GTAに入れる動画自動化ツール（YouTube）**　— 台本から自動投稿・運営までボタンひとつ（Higgsfield経由）。自動化の画面をジャックされないようにしたい。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L972)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
-◌ 2026-09-04　**GitHubとTelegramのbot統合（アイアンマン）**　— TelegramからCodexへ指示と結果を受けられるが「いまいちやった」。フロントをアイアンマンにする？　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L969)<br>
+◌ 2026-09-04　**GitHubとTelegramのbot統合（アイアンマン）**　— TelegramからCodexへ指示と結果を受けられるが「いまいちやった」。フロントをアイアンマンにする？　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L971)<br>
 │<br>
-◌ 2026-09-04　**BotのAPIは同時に作る・アカウントはTelegramだけ**　— 秘密鍵・APIはsupabase / railway。「テレグラムしか使わないようにしたい」。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L964)　（主な分野: 進め方・リポジトリの決まり）<br>
+◌ 2026-09-04　**BotのAPIは同時に作る・アカウントはTelegramだけ**　— 秘密鍵・APIはsupabase / railway。「テレグラムしか使わないようにしたい」。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L966)　（主な分野: 進め方・リポジトリの決まり）<br>
 │<br>
-◌ 2026-09-03　**決済：Stripeのグラフで見る管理画面**　— 経費・給料も管理。「財布一緒で、かいやさんがお金出してるから半々」。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L959)　（主な分野: お金（決済・払い出し・定期便））<br>
+◌ 2026-09-03　**決済：Stripeのグラフで見る管理画面**　— 経費・給料も管理。「財布一緒で、かいやさんがお金出してるから半々」。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L961)　（主な分野: お金（決済・払い出し・定期便））<br>
 │<br>
-◌ 2026-09-02　**今入れる機能：ココナラ・米国版・申請自動化**　— ココナラとアメリカ版ココナラ、アプリを作って運営・更新できる機能、申請自動化ツール。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L955)　（主な分野: 稼ぐ仕組み）<br>
+◌ 2026-09-02　**今入れる機能：ココナラ・米国版・申請自動化**　— ココナラとアメリカ版ココナラ、アプリを作って運営・更新できる機能、申請自動化ツール。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L957)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
-◌ 2026-09-02　**DORA OS：10個の販売ツールをTelegramで1つに**　— DORA OS（ドラえもん）＝「10個の販売ツールを、Telegramからひとつに」。github k999ln/Mr.。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L957)　（主な分野: つなげる・動かす・クラウド）<br>
+◌ 2026-09-02　**DORA OS：10個の販売ツールをTelegramで1つに**　— DORA OS（ドラえもん）＝「10個の販売ツールを、Telegramからひとつに」。github k999ln/Mr.。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L959)　（主な分野: つなげる・動かす・クラウド）<br>

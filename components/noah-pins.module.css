@@ -2,7 +2,7 @@
 .home { padding-top:8px; }
 .firstJobs { padding: 16px 0 8px; scroll-margin-top: 80px; }
 .homeVideoPins { margin-block: 0 16px; }
-.homeVideoPins h2 { margin: 0 0 6px; color: var(--noah-theme-text, #252329); font-size: 16px; }
+.homeVideoPins h2 { margin: 0 0 8px; color: var(--noah-theme-text, #252329); font-size: 17px; }
 .homeVideoScroll {
   overflow-x: auto;
   overscroll-behavior-inline: contain;
@@ -20,7 +20,7 @@
 }
 .homeVideoRail > li { min-width: 0; scroll-snap-align: start; }
 .homeVideoScroll:focus-visible { outline: 2px solid var(--noah-action, #a14206); outline-offset: 1px; border-radius: 8px; }
-@media (max-width:600px) { .homeVideoRail { grid-auto-columns: min(43%, 165px); gap: 9px; } }
+@media (max-width:600px) { .homeVideoRail { grid-auto-columns: min(43%, 165px); gap: 8px; } }
 .firstJobs h1 { margin: 0 0 12px; color: var(--noah-theme-text, #252329); font-size: 22px; line-height: 1.35; }
 .purposeSection { margin: 0 0 12px; }
 .purposeSection h2 { margin: 0 0 4px; font-size: 15px; line-height: 1.5; color: var(--noah-theme-text, #403b47); }

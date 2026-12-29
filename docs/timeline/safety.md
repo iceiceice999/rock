@@ -90,7 +90,7 @@
 │<br>
 ● 2026-12-11 03:30　**SNS の自動送信は「ルール」を承認し、機械の守りを通す**　— 1通ごとの確認は無い。入れてよいリンクだけ・@禁止・1日の上限・全停止ボタン。　〔コードあり: `lib/noah-sns-core.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L362)<br>
 │<br>
-● 2026-12-11 02:59　**「ディープウェブとの橋」: 検索に出ない正規の場所への入口を作る**　— 判定せず並べるだけ。言葉はNoahのサーバーを通さず残さない。.onionは巡回しない。spec-260。　〔コードあり: `components/noah-deep-bridge.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1454)<br>
+● 2026-12-11 02:59　**「ディープウェブとの橋」: 検索に出ない正規の場所への入口を作る**　— 判定せず並べるだけ。言葉はNoahのサーバーを通さず残さない。.onionは巡回しない。spec-260。　〔コードあり: `components/noah-deep-bridge.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1456)<br>
 │<br>
 ● 2026-12-11　**関係者の判定は認証済みaccountか用途限定の印が一致した時だけ**　— credential\_sha256 は端末の印に使わない。欠けた印は未知。titleOpen等は真、marketOpen・careOpen は偽。　〔コードあり: `lib/noah-market-config.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L343)<br>
 │<br>
@@ -104,46 +104,46 @@
 │<br>
 ● 2026-12-02　**個人用Spiderが公開Tor情報源と地下活動を調べ知らせる**　— 新しい AI Agent や裏付けの更新を本人へ。取得経路を記録。12月4日に対象を広げた。　〔コードあり: `toolkits/spider-guard/agent-watch.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L546)<br>
 │<br>
-● 2026-12-01　**成人向け一律除外をやめ、定期収集を正本へ切り替え**　— 11月22日の一律除外を更新。成人向けの公開Agentを収集・掲載し検索にも出す。　〔コードあり: `lib/noah-adult.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L561)<br>
+● 2026-12-01　**成人向け一律除外をやめ、定期収集を正本へ切り替え**　— 11月22日の一律除外を更新。成人向けの公開Agentを収集・掲載し検索にも出す。　〔コードあり: `lib/noah-adult.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L563)<br>
 
 ## 2026-11
 
-○ 2026-11-29　**モデル同梱のマルウェアもSpiderの検知対象にする**　— 危険な直列化形式・遠隔コード読込を読み込み前に止める。GGUFは固定hash・容量・構造を検査。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1414)<br>
+○ 2026-11-29　**モデル同梱のマルウェアもSpiderの検知対象にする**　— 危険な直列化形式・遠隔コード読込を読み込み前に止める。GGUFは固定hash・容量・構造を検査。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1416)<br>
 │<br>
-◐ 2026-11-28 17:03　**公式を名乗る別作者のインストーラーを紹介から外す**　— 外すのは名前と説明の決まりだけ。審査者が外す物は本人が決める。　〔設計書だけ: `docs/services/noah-agent-collection.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L606)<br>
+◐ 2026-11-28 17:03　**公式を名乗る別作者のインストーラーを紹介から外す**　— 外すのは名前と説明の決まりだけ。審査者が外す物は本人が決める。　〔設計書だけ: `docs/services/noah-agent-collection.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L608)<br>
 │<br>
-● 2026-11-28　**Agent登録時にSpiderの読み取り検査を接続しリファクタへ渡す**　— 変更前後の検知を保存。秘密/個人情報候補はモデルへ渡さない。　〔コードあり: `scripts/build-spider-inspector.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1412)<br>
+● 2026-11-28　**Agent登録時にSpiderの読み取り検査を接続しリファクタへ渡す**　— 変更前後の検知を保存。秘密/個人情報候補はモデルへ渡さない。　〔コードあり: `scripts/build-spider-inspector.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1414)<br>
 │<br>
-◐ 2026-11-25　**eSIMと本人確認から本人専用の非公開クラウドを使える設計**　— 隔離・暗号化。具体的な犯罪の兆候は人の確認と法的手続きを経て最小限を公的機関へ。自動通報はしない。task132。　〔設計書だけ: `docs/structure/03-esim.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L661)<br>
+◐ 2026-11-25　**eSIMと本人確認から本人専用の非公開クラウドを使える設計**　— 隔離・暗号化。具体的な犯罪の兆候は人の確認と法的手続きを経て最小限を公的機関へ。自動通報はしない。task132。　〔設計書だけ: `docs/structure/03-esim.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L663)<br>
 │<br>
-◐ 2026-11-25　**データ販売はしない（今は）と、検知を国・警察へ売る案**　— データはキープしたまま売る案もあり、05 の方針と合わせて決める。　〔設計書だけ: `docs/structure/05-business.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1196)<br>
+◐ 2026-11-25　**データ販売はしない（今は）と、検知を国・警察へ売る案**　— データはキープしたまま売る案もあり、05 の方針と合わせて決める。　〔設計書だけ: `docs/structure/05-business.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1198)<br>
 │<br>
-◐ 2026-11-25　**SIMの秘密鍵で守りを固め、犯罪を防ぐ案**　— 国・警察へ形で示す。通信の秘密と個人情報保護法の中で作り、利用者に隠さない。　〔設計書だけ: `docs/services/noah-safety-early-warning.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L673)<br>
+◐ 2026-11-25　**SIMの秘密鍵で守りを固め、犯罪を防ぐ案**　— 国・警察へ形で示す。通信の秘密と個人情報保護法の中で作り、利用者に隠さない。　〔設計書だけ: `docs/services/noah-safety-early-warning.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L675)<br>
 │<br>
-● 2026-11-22　**Noah アカウントを取込・掲載・取り下げ担当にし、権限は所有者scopeに固定**　— ログイン名の文字列ではなく安定した所有者scope。接続確認を依頼完了や利用人数に昇格しない。　〔コードあり: `db/schema.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L820)<br>
+● 2026-11-22　**Noah アカウントを取込・掲載・取り下げ担当にし、権限は所有者scopeに固定**　— ログイン名の文字列ではなく安定した所有者scope。接続確認を依頼完了や利用人数に昇格しない。　〔コードあり: `db/schema.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L822)<br>
 │<br>
-● 2026-11-21　**取り下げ・報告の窓口は smash@avoado.si**　— NOAH\_REPORT\_CONTACT。/noah/help#bot の節と一覧・詳細からの道。　〔コードあり: `lib/noah-bot-notice.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L881)<br>
+● 2026-11-21　**取り下げ・報告の窓口は smash@avoado.si**　— NOAH\_REPORT\_CONTACT。/noah/help#bot の節と一覧・詳細からの道。　〔コードあり: `lib/noah-bot-notice.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L883)<br>
 │<br>
-● 2026-11-21　**共通アカウントのパスワードは 8 文字以上**　— 15文字から変更。上限128文字、ハッシュ・試行回数制限・所有者照合は維持。　〔コードあり: `components/rockstar-account.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L824)<br>
+● 2026-11-21　**共通アカウントのパスワードは 8 文字以上**　— 15文字から変更。上限128文字、ハッシュ・試行回数制限・所有者照合は維持。　〔コードあり: `components/rockstar-account.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L826)<br>
 │<br>
-◐ 2026-11-20　**提案：侵入試験Agentは共有の雲で受けない**　— 規約と商標は専門家の確認が要る。　〔設計書だけ: `docs/noah-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L900)<br>
+◐ 2026-11-20　**提案：侵入試験Agentは共有の雲で受けない**　— 規約と商標は専門家の確認が要る。　〔設計書だけ: `docs/noah-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L902)<br>
 │<br>
-◐ 2026-11-20　**Agent が動く時に画面をジャックしない**　— 他人の Agent は画面と入力装置の無い専用端末でだけ動かす。本人の端末を操作する Agent は受けない。　〔設計書だけ: `docs/services/noah-screenless.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L893)<br>
+◐ 2026-11-20　**Agent が動く時に画面をジャックしない**　— 他人の Agent は画面と入力装置の無い専用端末でだけ動かす。本人の端末を操作する Agent は受けない。　〔設計書だけ: `docs/services/noah-screenless.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L895)<br>
 
 ## 2026-10
 
-◌ 2026-10-10　**情報は専用鍵クラウドかローカル、サーバーに置かない**　— パスポートは狙われるので危ない。目の生体認証はミニでできる。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1088)<br>
+◌ 2026-10-10　**情報は専用鍵クラウドかローカル、サーバーに置かない**　— パスポートは狙われるので危ない。目の生体認証はミニでできる。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1090)<br>
 │<br>
-◌ 2026-10-07　**セキュリティを強みにする：エージェントの情報を抜かれない**　— Private Pixelの延長。設定が面倒なエージェントをヘルスケア用などパッケージ化。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1075)<br>
+◌ 2026-10-07　**セキュリティを強みにする：エージェントの情報を抜かれない**　— Private Pixelの延長。設定が面倒なエージェントをヘルスケア用などパッケージ化。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1077)<br>
 │<br>
-◌ 2026-10-07　**アボカドLLCを2026-09-27にNY州で設立済み**　— 新聞2紙6週間掲載の手続きは必要。米国の電話番号・メールボックスはまだ。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1071)<br>
+◌ 2026-10-07　**アボカドLLCを2026-09-27にNY州で設立済み**　— 新聞2紙6週間掲載の手続きは必要。米国の電話番号・メールボックスはまだ。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1073)<br>
 
 ## 2026-09
 
-◌ 2026-09-22　**ブロックチェーン界隈には入らない・売り抜けしない**　— 詐欺しやすい環境のため。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1058)<br>
+◌ 2026-09-22　**ブロックチェーン界隈には入らない・売り抜けしない**　— 詐欺しやすい環境のため。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1060)<br>
 │<br>
-◌ 2026-09-14　**ユーザーデータ収集：キーワードだけ抽出**　— 音声・生活音は技術的には可能だが「いらないのでは」。目的と同意の取り方は未整理。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1010)<br>
+◌ 2026-09-14　**ユーザーデータ収集：キーワードだけ抽出**　— 音声・生活音は技術的には可能だが「いらないのでは」。目的と同意の取り方は未整理。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1012)<br>
 
 ## 2026-08
 
-◌ 2026-08-23　**自前のサイバーセキュリティモデルは保留**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L938)<br>
+◌ 2026-08-23　**自前のサイバーセキュリティモデルは保留**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L940)<br>

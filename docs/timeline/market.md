@@ -60,12 +60,12 @@
 
 ## 2026-11
 
-○ 2026-11-27　**「Agentを買う」とタイムラインを同じ一覧に統合**　— 審査済み販売Package・Tool・モデルを共通検索と推薦へ。旧marketplace URLはホームへ転送。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1376)<br>
+○ 2026-11-27　**「Agentを買う」とタイムラインを同じ一覧に統合**　— 審査済み販売Package・Tool・モデルを共通検索と推薦へ。旧marketplace URLはホームへ転送。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1378)<br>
 │<br>
-● 2026-11-26 19:50　**新規Agentの創造をEveに集約し、収益見込みで開発資金を募る構想**　— 作者に報い、農家に法定通貨で払い、食を配る。ファンドの運営主体・権利・二次売買は検討中。　〔コードあり: `components/noah-fund-review.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1362)<br>
+● 2026-11-26 19:50　**新規Agentの創造をEveに集約し、収益見込みで開発資金を募る構想**　— 作者に報い、農家に法定通貨で払い、食を配る。ファンドの運営主体・権利・二次売買は検討中。　〔コードあり: `components/noah-fund-review.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1364)<br>
 │<br>
-◐ 2026-11-26　**複数人が各自の資金でAgentを選び利益から配当**　— Agentエンジニアリングの入口はeve.siに集約し作者の開発に資金を充てる。　〔設計書だけ: `docs/noah/agent-fund-trial.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L631)<br>
+◐ 2026-11-26　**複数人が各自の資金でAgentを選び利益から配当**　— Agentエンジニアリングの入口はeve.siに集約し作者の開発に資金を充てる。　〔設計書だけ: `docs/noah/agent-fund-trial.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L633)<br>
 │<br>
-◐ 2026-11-26　**Agentにお金を入れて配当を得るファンドを設計**　— まず自分たちの資金で検証。3案を検討。初回金額・対外募集は未決。　〔設計書だけ: `docs/noah/agent-fund-trial.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L633)<br>
+◐ 2026-11-26　**Agentにお金を入れて配当を得るファンドを設計**　— まず自分たちの資金で検証。3案を検討。初回金額・対外募集は未決。　〔設計書だけ: `docs/noah/agent-fund-trial.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L635)<br>
 │<br>
-◐ 2026-11-25　**会社の売値はストック収入と硬さで決まる（決定ではない）**　— 年約100億の利益見込みなど。データはキープしたまま売る。　〔設計書だけ: `docs/structure/05-business.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L674)<br>
+◐ 2026-11-25　**会社の売値はストック収入と硬さで決まる（決定ではない）**　— 年約100億の利益見込みなど。データはキープしたまま売る。　〔設計書だけ: `docs/structure/05-business.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L676)<br>

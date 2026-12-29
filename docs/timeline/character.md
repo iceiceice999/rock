@@ -38,46 +38,46 @@
 │<br>
 ● 2026-12-04　**プロフィールカードの色の式を決めた**　— 公開した Agent の棚の割合で、稼ぐ＝黄・教育＝青・暮らし＝赤の色相を重みつきで平均。無ければ色なし。版 noah-card-color/1。　〔コードあり: `lib/noah-profile-card.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L510)<br>
 │<br>
-● 2026-12-04　**運営がAgentごとにキャラクター属性を自動で決める**　— 色は分野で決まり、お金・税は黄色。かたちは人・ロボット・動物・擬人化。task 170。　〔コードあり: `lib/noah-character-video.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1430)<br>
+● 2026-12-04　**運営がAgentごとにキャラクター属性を自動で決める**　— 色は分野で決まり、お金・税は黄色。かたちは人・ロボット・動物・擬人化。task 170。　〔コードあり: `lib/noah-character-video.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1432)<br>
 │<br>
 ● 2026-12-01　**カバーを16:9にしAgent名を映像の下に出す**　— 17本のカバー。上下の余白なし。タイムラインはGIF、詳細ページは動画。　〔コードあり: `components/noah-art-motion.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L556)<br>
 │<br>
 ● 2026-12-01　**Seedance 2.0の17本をAgentの動画カバーに割り当てる**　— 動画付きの17件をNoahホームの初期表示の先頭に置く。　〔コードあり: `lib/noah-cover-storage.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L557)<br>
 │<br>
-● 2026-12-01　**初回チュートリアルのガチャで相棒Agentに出会う**　— 各Agentにキャラクターを持たせ、最初のやり取りから必要な情報だけを預けられるようにする。　〔コードあり: `components/noah-companion-tutorial.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L563)<br>
+● 2026-12-01　**初回チュートリアルのガチャで相棒Agentに出会う**　— 各Agentにキャラクターを持たせ、最初のやり取りから必要な情報だけを預けられるようにする。　〔コードあり: `components/noah-companion-tutorial.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L565)<br>
 │<br>
-● 2026-12-01　**お気に入りのキャラが自分のために動く様子を見せる**　— 口調は再訪時と登録時で一貫。仕草と報告は確認できた仕事の段階に合わせる。　〔コードあり: `lib/noah-companion-registration.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L564)<br>
+● 2026-12-01　**お気に入りのキャラが自分のために動く様子を見せる**　— 口調は再訪時と登録時で一貫。仕草と報告は確認できた仕事の段階に合わせる。　〔コードあり: `lib/noah-companion-registration.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L566)<br>
 
 ## 2026-11
 
-○ 2026-11-26　**約1.5万件の動画/GIFをAgentカードに使い、名前を動画上に重ねる**　— 文字は白基準のdifference合成。再生・読込は可視カードだけ。未受領分を割当済みにしない。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1374)<br>
+○ 2026-11-26　**約1.5万件の動画/GIFをAgentカードに使い、名前を動画上に重ねる**　— 文字は白基準のdifference合成。再生・読込は可視カードだけ。未受領分を割当済みにしない。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1376)<br>
 │<br>
-● 2026-11-25　**カードの絵は「作者の表紙→図解→場面」の順**　— mainのNoahAgentPinに図解を足し、App Store型カードはやめた。ピン図解のtaskは131。　〔コードあり: `components/noah-published-feed.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1302)<br>
+● 2026-11-25　**カードの絵は「作者の表紙→図解→場面」の順**　— mainのNoahAgentPinに図解を足し、App Store型カードはやめた。ピン図解のtaskは131。　〔コードあり: `components/noah-published-feed.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1304)<br>
 │<br>
-● 2026-11-25　**ピン画像は収集した動画（音なしmp4・縦3:4）、無いAgentは図解**　— AI中心で足りない所は実写。Agentごとに中身で探す。集めて割り当てるのはtask132（Codex）。　〔コードあり: `scripts/noah-pin-video.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1305)<br>
+● 2026-11-25　**ピン画像は収集した動画（音なしmp4・縦3:4）、無いAgentは図解**　— AI中心で足りない所は実写。Agentごとに中身で探す。集めて割り当てるのはtask132（Codex）。　〔コードあり: `scripts/noah-pin-video.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1307)<br>
 │<br>
-● 2026-11-25　**ピンのカードは題名だけ、図解は見えている間約7秒で繰り返す**　— 保存と「その他」はPCはホバー、スマホは「…」から。Noahの案内（広告を含む）は必ず書く。　〔コードあり: `components/noah-pin-scene.module.css`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1304)<br>
+● 2026-11-25　**ピンのカードは題名だけ、図解は見えている間約7秒で繰り返す**　— 保存と「その他」はPCはホバー、スマホは「…」から。Noahの案内（広告を含む）は必ず書く。　〔コードあり: `components/noah-pin-scene.module.css`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1306)<br>
 │<br>
-○ 2026-11-25　**図解の色を赤・黄・青・白中心のポップな8組に（紫は使わない）**　— 黄金比の並びで1枚ずつ選ぶ。特定の店の色・ロゴは写さない。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1303)<br>
+○ 2026-11-25　**図解の色を赤・黄・青・白中心のポップな8組に（紫は使わない）**　— 黄金比の並びで1枚ずつ選ぶ。特定の店の色・ロゴは写さない。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1305)<br>
 │<br>
-● 2026-11-24 04:08　**Noahのマスコットはオレンジ1色の「点のトラ」。読み込みでスケボーゲーム**　— 24×10点、目・鼻・縞は穴。難しい版を使い、ふつう版は戻せるよう残す。　〔コードあり: `scripts/noah-offline-entry.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1306)<br>
+● 2026-11-24 04:08　**Noahのマスコットはオレンジ1色の「点のトラ」。読み込みでスケボーゲーム**　— 24×10点、目・鼻・縞は穴。難しい版を使い、ふつう版は戻せるよう残す。　〔コードあり: `scripts/noah-offline-entry.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1308)<br>
 │<br>
-● 2026-11-24　**ピンの絵をバージョンTAKE（24種類の資料の図解）に作り直し**　— 場面の絵はバージョン1として枝に残す。灰色の面に青1色、数は描かない。　〔コードあり: `lib/noah-pin-diagram.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1296)<br>
+● 2026-11-24　**ピンの絵をバージョンTAKE（24種類の資料の図解）に作り直し**　— 場面の絵はバージョン1として枝に残す。灰色の面に青1色、数は描かない。　〔コードあり: `lib/noah-pin-diagram.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1298)<br>
 │<br>
-● 2026-11-24　**図解の動きは「ぽよん」を採用（ぴょこっ・ふわっは削除）**　— 形・色・順番は元のまま、部品の出方だけ可愛い動きにした。　〔コードあり: `components/noah-pin-scene.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1298)<br>
+● 2026-11-24　**図解の動きは「ぽよん」を採用（ぴょこっ・ふわっは削除）**　— 形・色・順番は元のまま、部品の出方だけ可愛い動きにした。　〔コードあり: `components/noah-pin-scene.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1300)<br>
 │<br>
-● 2026-11-24　**図解は motion-prompt（MIT）のコードを写してcanvasで描く**　— 許諾は vendor/motion-prompt/LICENSE。仮の字はAgentの札に、作り話の数は描かない。　〔コードあり: `lib/noah-pin-diagram.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1297)<br>
+● 2026-11-24　**図解は motion-prompt（MIT）のコードを写してcanvasで描く**　— 許諾は vendor/motion-prompt/LICENSE。仮の字はAgentの札に、作り話の数は描かない。　〔コードあり: `lib/noah-pin-diagram.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1299)<br>
 │<br>
-✕ 2026-11-24　**図解の色は1枚ずつ違う深い色の組（App Store風）**　— 字はWCAG 4.5以上で試験が確かめる。並んだカードは同じ色にしない。　〔置き換え済み: `line 971`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1299)<br>
+✕ 2026-11-24　**図解の色は1枚ずつ違う深い色の組（App Store風）**　— 字はWCAG 4.5以上で試験が確かめる。並んだカードは同じ色にしない。　〔置き換え済み: `line 971`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1301)<br>
 │<br>
-○ 2026-11-24　**1枚の絵の配色を黄金比 70:25:5（ベース・メイン・アクセント）**　— 24種の図の形を塗り画素が約72:24:4になるまで直す。試験が確かめる。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1301)<br>
+○ 2026-11-24　**1枚の絵の配色を黄金比 70:25:5（ベース・メイン・アクセント）**　— 24種の図の形を塗り画素が約72:24:4になるまで直す。試験が確かめる。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1303)<br>
 │<br>
-✕ 2026-11-24　**カードの色相を黄金角（約137.5度）ずつ回して作る**　— 字の大きさ・行の高さ・間も黄金比。表示しないカードがあると後ろの色がずれる。　〔置き換え済み: `line 974`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1300)<br>
+✕ 2026-11-24　**カードの色相を黄金角（約137.5度）ずつ回して作る**　— 字の大きさ・行の高さ・間も黄金比。表示しないカードがあると後ろの色がずれる。　〔置き換え済み: `line 974`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1302)<br>
 │<br>
-✕ 2026-11-24　**ピンの絵の動きは「画面に入った時に1回」**　— CSSだけで形・透明度・線の描き足し。動きを減らす設定では止まった絵。　〔置き換え済み: `line 967`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1295)<br>
+✕ 2026-11-24　**ピンの絵の動きは「画面に入った時に1回」**　— CSSだけで形・透明度・線の描き足し。動きを減らす設定では止まった絵。　〔置き換え済み: `line 967`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1297)<br>
 │<br>
-✕ 2026-11-22　**ピンの絵は構図100選のような場面の絵（16の型）**　— 札は元の文にある言葉だけ。棚の17枚はClaude、約1.7万件はlunamaxへ（task131）。　〔置き換え済み: `line 967`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1294)<br>
+✕ 2026-11-22　**ピンの絵は構図100選のような場面の絵（16の型）**　— 札は元の文にある言葉だけ。棚の17枚はClaude、約1.7万件はlunamaxへ（task131）。　〔置き換え済み: `line 967`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1296)<br>
 
 ## 2026-09
 
-◌ 2026-09-08　**グラセフに合うIP・AIインフルエンサー**　— 「このキャラが入れる」オンライン／オフライン。AIインフルエンサー、AIのIP。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L973)<br>
+◌ 2026-09-08　**グラセフに合うIP・AIインフルエンサー**　— 「このキャラが入れる」オンライン／オフライン。AIインフルエンサー、AIのIP。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L975)<br>

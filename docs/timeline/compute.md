@@ -6,13 +6,13 @@
 
 ## 2026-12
 
-● 2026-12-25　**ほかの人の端末に計算を頼む芯**　— 閉じた芯と偽の相手の試験だけ。設定 EVE\_PEER\_COMPUTE は閉。先に端末の LLM の測定が要る。　〔コードあり: `lib/eve-peer-compute.ts`〕　[出どころ](../../CHANGELOG.md#L111)<br>
+● 2026-12-25　**ほかの人の端末に計算を頼む芯**　— 閉じた芯と偽の相手の試験だけ。設定 EVE\_PEER\_COMPUTE は閉。先に端末の LLM の測定が要る。　〔コードあり: `lib/eve-peer-compute.ts`〕　[出どころ](../../CHANGELOG.md#L113)<br>
 │<br>
 ● 2026-12-25　**鍵や本人の書類を使う工程は、ほかの人の端末へ出さない**　— 審議の読み。鍵らしい文字を含む依頼を断る。検査だけでは 0 件を約束できない。　〔コードあり（途中）: `lib/noah-compute-pool-secrets.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L99)<br>
 │<br>
 ● 2026-12-25　**クラウドへ回した計算は、本人のニューロンから 1 回だけ引く**　— 審議の読み。会社の仕事の分は会社が持つ。設定 EVE\_REVENUE\_NEURONS は閉。先に Worker の配備が要る。　〔コードあり: `lib/noah-compute-neurons.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L100)<br>
 │<br>
-● 2026-12-25　**端末のモデルの取り込みを、続きから再開・照合する**　— 一部。本物のモデルと実機では未測定。本番にはつないでいない。　〔コードあり: `lib/noah-model-fetch.mjs`〕　[出どころ](../../CHANGELOG.md#L111)　（主な分野: Eve の仕様）<br>
+● 2026-12-25　**端末のモデルの取り込みを、続きから再開・照合する**　— 一部。本物のモデルと実機では未測定。本番にはつないでいない。　〔コードあり: `lib/noah-model-fetch.mjs`〕　[出どころ](../../CHANGELOG.md#L113)　（主な分野: Eve の仕様）<br>
 │<br>
 ● 2026-12-22　**Eveで制作と学習を分担し、モデルの条件を比較する**　— 端末内で設計、読み上げ、事前確認を行う。miiの距離計とeSIMは保存済みの記録で試験する。　〔コードあり: `lib/eve-workshop.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L197)　（主な分野: Eve の仕様）<br>
 │<br>
@@ -48,32 +48,32 @@
 
 ## 2026-11
 
-◐ 2026-11-28　**Eveは仕事の仕組みをAgentの版にまとめ、Noahが受付〜引渡しを管理**　— 合意した別端末には適合する工程だけ委ねる。提供者の作業料と還元は証憑で判定。　〔設計書だけ: `docs/noah/shared-compute-business.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1394)<br>
+◐ 2026-11-28　**Eveは仕事の仕組みをAgentの版にまとめ、Noahが受付〜引渡しを管理**　— 合意した別端末には適合する工程だけ委ねる。提供者の作業料と還元は証憑で判定。　〔設計書だけ: `docs/noah/shared-compute-business.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1396)<br>
 │<br>
-◐ 2026-11-28　**参加型計算の主計算は各利用者の端末。専用eSIMは本人専用クラウドへの入口**　— クラウドは本人・権限・配分・停止・検収・記録を担う。端末不足時は待つ。　〔設計書だけ: `docs/structure/03-esim.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1398)<br>
+◐ 2026-11-28　**参加型計算の主計算は各利用者の端末。専用eSIMは本人専用クラウドへの入口**　— クラウドは本人・権限・配分・停止・検収・記録を担う。端末不足時は待つ。　〔設計書だけ: `docs/structure/03-esim.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1400)<br>
 │<br>
-● 2026-11-27　**参加型計算を実装へ。依頼者の仕事を別利用者の端末で実行し検収して返す**　— 月額契約を持つ依頼者が明示的に選んだ仕事が対象。　〔コードあり: `components/noah-shared-compute.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1389)<br>
+● 2026-11-27　**参加型計算を実装へ。依頼者の仕事を別利用者の端末で実行し検収して返す**　— 月額契約を持つ依頼者が明示的に選んだ仕事が対象。　〔コードあり: `components/noah-shared-compute.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1391)<br>
 │<br>
-● 2026-11-27　**余剰計算をNoahクラウドと組み合わせ他の人の仕事に使い還元**　— 端末提供者へ還元する。単価・支払時期・開始日は未決。　〔コードあり: `components/noah-shared-compute.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L612)<br>
+● 2026-11-27　**余剰計算をNoahクラウドと組み合わせ他の人の仕事に使い還元**　— 端末提供者へ還元する。単価・支払時期・開始日は未決。　〔コードあり: `components/noah-shared-compute.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L614)<br>
 │<br>
-● 2026-11-27　**同意した端末の計算を他の利用者にも使う参加型計算を月額で提供**　— 金額・還元・開始日は未確定。参加同意と課金契約を分離。noah-shared-compute.md。　〔コードあり: `components/noah-shared-compute.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1385)<br>
+● 2026-11-27　**同意した端末の計算を他の利用者にも使う参加型計算を月額で提供**　— 金額・還元・開始日は未確定。参加同意と課金契約を分離。noah-shared-compute.md。　〔コードあり: `components/noah-shared-compute.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1387)<br>
 │<br>
-○ 2026-11-27　**Eve組み合わせのAgentも同意した別端末へ渡す。初回は本人限定・無料**　— 対象のD1移行0062〜0064を承認。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1391)<br>
+○ 2026-11-27　**Eve組み合わせのAgentも同意した別端末へ渡す。初回は本人限定・無料**　— 対象のD1移行0062〜0064を承認。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1393)<br>
 │<br>
-◌ 2026-11-15　**提案：スマホの計算の対価は1台月数百円規模**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L922)<br>
+◌ 2026-11-15　**提案：スマホの計算の対価は1台月数百円規模**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L924)<br>
 │<br>
-◌ 2026-11-02　**Scaleway は採らず、OS の無料Cloud経路を使う**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L870)<br>
+◌ 2026-11-02　**Scaleway は採らず、OS の無料Cloud経路を使う**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L872)<br>
 │<br>
-◌ 2026-11-02　**Eve用Macクラウドの設計と、Noahから実モデルへ接続**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L872)<br>
+◌ 2026-11-02　**Eve用Macクラウドの設計と、Noahから実モデルへ接続**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L874)<br>
 
 ## 2026-09
 
-◌ 2026-09-22　**専用端末：高GPUミニ型、寝ている間のスマホも使う**　— GPU次第で稼ぎの上限が上がる。ノエル案：使っていない時間のスマホを使う。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1048)<br>
+◌ 2026-09-22　**専用端末：高GPUミニ型、寝ている間のスマホも使う**　— GPU次第で稼ぎの上限が上がる。ノエル案：使っていない時間のスマホを使う。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1050)<br>
 │<br>
-◌ 2026-09-15　**一般ユーザー向けにはアプリ／OSとして包装する**　— iPhoneにローカルLLMを入れさせるのではなく、抵抗なく使える形にする。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1027)<br>
+◌ 2026-09-15　**一般ユーザー向けにはアプリ／OSとして包装する**　— iPhoneにローカルLLMを入れさせるのではなく、抵抗なく使える形にする。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1029)<br>
 │<br>
-◌ 2026-09-15　**ローカルLLMをOSに入れ、選んだ6〜7ツールを操作**　— 通信がなくても一部機能が動く。「OSの中に最初からLLMが入り、選択したツールだけが確実に動く」。候補Qwen。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1026)<br>
+◌ 2026-09-15　**ローカルLLMをOSに入れ、選んだ6〜7ツールを操作**　— 通信がなくても一部機能が動く。「OSの中に最初からLLMが入り、選択したツールだけが確実に動く」。候補Qwen。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1028)<br>
 │<br>
-◌ 2026-09-14　**ローカルAIを搭載し4GB程度の軽量OSSを探す**　— 企業価値1億5,000万円以上を狙う。画面操作までAIにさせられるか調べる。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1009)<br>
+◌ 2026-09-14　**ローカルAIを搭載し4GB程度の軽量OSSを探す**　— 企業価値1億5,000万円以上を狙う。画面操作までAIにさせられるか調べる。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1011)<br>
 │<br>
-◌ 2026-09-08　**自社LLMを必ず入れ、コアを高速で回す**　— 「自社LLM最強だから絶対いれろ」「コアを高速で回す」。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L974)<br>
+◌ 2026-09-08　**自社LLMを必ず入れ、コアを高速で回す**　— 「自社LLM最強だから絶対いれろ」「コアを高速で回す」。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L976)<br>

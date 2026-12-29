@@ -110,112 +110,112 @@
 
 ## 2026-11
 
-○ 2026-11-29　**外部OAuth: Notion・Linearを固定接続先に登録**　— resource指定・issuer照合を加える。登録だけを接続済みと呼ばない。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1418)<br>
+○ 2026-11-29　**外部OAuth: Notion・Linearを固定接続先に登録**　— resource指定・issuer照合を加える。登録だけを接続済みと呼ばない。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1420)<br>
 │<br>
-◐ 2026-11-28　**Agent追加後の各経路の操作・送信先・処理・返却・解除後を一枚にまとめる**　— 本人端末・参加端末・Noah管理クラウド・提供元APIの4経路。事業設計と仕様に反映。　〔設計書だけ: `docs/noah/shared-compute-business.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1402)<br>
+◐ 2026-11-28　**Agent追加後の各経路の操作・送信先・処理・返却・解除後を一枚にまとめる**　— 本人端末・参加端末・Noah管理クラウド・提供元APIの4経路。事業設計と仕様に反映。　〔設計書だけ: `docs/noah/shared-compute-business.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1404)<br>
 │<br>
-○ 2026-11-28　**予定実行・画面外通知・OAuth更新・環境に合う候補選定をこの順で実装**　— 既存の実行・本人権限・利用枠と暗号化保存を通す（task144）。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1393)<br>
+○ 2026-11-28　**予定実行・画面外通知・OAuth更新・環境に合う候補選定をこの順で実装**　— 既存の実行・本人権限・利用枠と暗号化保存を通す（task144）。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1395)<br>
 │<br>
-○ 2026-11-27　**不足機能を優先度順に実装。既存Workで資料・原文を残した検品と修正版の引継ぎ**　— 資料保存・本人確認を実行許可・納品完了に昇格させない（task143）。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1387)<br>
+○ 2026-11-27　**不足機能を優先度順に実装。既存Workで資料・原文を残した検品と修正版の引継ぎ**　— 資料保存・本人確認を実行許可・納品完了に昇格させない（task143）。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1389)<br>
 │<br>
-● 2026-11-26　**不足情報だけ求め保存済みは使い回す**　— Safari/Chromeの標準自動入力に対応。読込失敗を空のプロフィールと扱わない。　〔コードあり: `scripts/test-noah-autofill-inline.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L643)<br>
+● 2026-11-26　**不足情報だけ求め保存済みは使い回す**　— Safari/Chromeの標準自動入力に対応。読込失敗を空のプロフィールと扱わない。　〔コードあり: `scripts/test-noah-autofill-inline.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L645)<br>
 │<br>
-◐ 2026-11-26　**掲載Agent再調査の反映（再掲）**　— 350行と同じ内容。　〔設計書だけ: `docs/services/noah-cloud-agents.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L679)<br>
+◐ 2026-11-26　**掲載Agent再調査の反映（再掲）**　— 350行と同じ内容。　〔設計書だけ: `docs/services/noah-cloud-agents.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L681)<br>
 │<br>
-◐ 2026-11-26　**掲載Agent再調査を設計書へ反映**　— Agentごとに不足条件と実行経路を残す。　〔設計書だけ: `docs/services/noah-cloud-agents.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L679)<br>
+◐ 2026-11-26　**掲載Agent再調査を設計書へ反映**　— Agentごとに不足条件と実行経路を残す。　〔設計書だけ: `docs/services/noah-cloud-agents.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L681)<br>
 │<br>
-◐ 2026-11-24　**情報登録はAgent利用中に必要な項目だけ追加**　— 保存情報を再利用し元のAgentへ戻る。保存・送信先・外部料金の条件は常時表示。　〔設計書だけ: `docs/services/noah-registration-agent.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L689)<br>
+◐ 2026-11-24　**情報登録はAgent利用中に必要な項目だけ追加**　— 保存情報を再利用し元のAgentへ戻る。保存・送信先・外部料金の条件は常時表示。　〔設計書だけ: `docs/services/noah-registration-agent.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L691)<br>
 │<br>
-◐ 2026-11-24　**Mac接続は Noah のブラウザ保存権限から本人が承認**　— 専用Runnerの資格情報は依頼受領・固定コード取得・成果返却に限る。新しい本番migrationは行わない。　〔設計書だけ: `docs/services/noah-standalone-launch.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L695)<br>
+◐ 2026-11-24　**Mac接続は Noah のブラウザ保存権限から本人が承認**　— 専用Runnerの資格情報は依頼受領・固定コード取得・成果返却に限る。新しい本番migrationは行わない。　〔設計書だけ: `docs/services/noah-standalone-launch.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L697)<br>
 │<br>
-◐ 2026-11-23 21:43　**使い勝手の9章をClaudeが決定（Q1〜Q5）**　— コード保存の自分のAgentはMacで動く物のまま。定期便は閉じたまま。ブラウザだけの本人に口座・書類を置かせない。　〔設計書だけ: `docs/noah/ux-audit-2026-11-22.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1293)<br>
+◐ 2026-11-23 21:43　**使い勝手の9章をClaudeが決定（Q1〜Q5）**　— コード保存の自分のAgentはMacで動く物のまま。定期便は閉じたまま。ブラウザだけの本人に口座・書類を置かせない。　〔設計書だけ: `docs/noah/ux-audit-2026-11-22.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1295)<br>
 │<br>
-○ 2026-11-23　**CLI型をNoah内で無料枠の中で動かす**　— 固定した公式JS MCP配布物のfactoryをDurable Objectsのalarmで起動。無料枠超過は停止。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L750)<br>
+○ 2026-11-23　**CLI型をNoah内で無料枠の中で動かす**　— 固定した公式JS MCP配布物のfactoryをDurable Objectsのalarmで起動。無料枠超過は停止。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L752)<br>
 │<br>
-● 2026-11-23　**Hermes/boss/TimeもNoah内で実行と保存を進める**　— 公式固定Python配布物をDurable Objectへ。Linuxシェル・求人応募は有効化しない。　〔コードあり: `scripts/noah-agent-runtime/hermes_sdk.py`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1292)<br>
+● 2026-11-23　**Hermes/boss/TimeもNoah内で実行と保存を進める**　— 公式固定Python配布物をDurable Objectへ。Linuxシェル・求人応募は有効化しない。　〔コードあり: `scripts/noah-agent-runtime/hermes_sdk.py`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1294)<br>
 │<br>
-◐ 2026-11-23　**調査済み786系列を接続経路に結び付ける**　— 利用可能表示は本番の接続確認と成果受領の記録を参照。公開資料だけで昇格しない。　〔設計書だけ: `docs/noah/spec-127-live-agent-families.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L746)<br>
+◐ 2026-11-23　**調査済み786系列を接続経路に結び付ける**　— 利用可能表示は本番の接続確認と成果受領の記録を参照。公開資料だけで昇格しない。　〔設計書だけ: `docs/noah/spec-127-live-agent-families.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L748)<br>
 │<br>
-● 2026-11-23　**公式PythonのTime/boss/Hermesを別Workerへ分離**　— 128MBのisolate上限を共有しない。固定profile以外は拒否。　〔コードあり: `scripts/test-noah-python-cloud.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L745)<br>
+● 2026-11-23　**公式PythonのTime/boss/Hermesを別Workerへ分離**　— 128MBのisolate上限を共有しない。固定profile以外は拒否。　〔コードあり: `scripts/test-noah-python-cloud.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L747)<br>
 │<br>
-◐ 2026-11-23　**Noah は専用eSIMから自社管理クラウドにつなぐ売り場**　— 仕事ごとの利用量と従量料金を確認。画面を操作するAgentは agent-desktop を専用仮想画面で使う。　〔設計書だけ: `docs/services/noah-managed-desktop.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L740)<br>
+◐ 2026-11-23　**Noah は専用eSIMから自社管理クラウドにつなぐ売り場**　— 仕事ごとの利用量と従量料金を確認。画面を操作するAgentは agent-desktop を専用仮想画面で使う。　〔設計書だけ: `docs/services/noah-managed-desktop.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L742)<br>
 │<br>
-○ 2026-11-22　**一周検査4件の修正（外部登録・未受取・6言語・履歴）**　— 保存済み接続を優先し、不明な処理は再登録しない。操作名・入力欄を6言語の用途表示に。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L799)<br>
+○ 2026-11-22　**一周検査4件の修正（外部登録・未受取・6言語・履歴）**　— 保存済み接続を優先し、不明な処理は再登録しない。操作名・入力欄を6言語の用途表示に。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L801)<br>
 │<br>
-● 2026-11-22　**提供元APIの実行受け皿を追加**　— 入力・受付・進捗・成果保存までWorkへ統一。同じ依頼を自動再送しない。　〔コードあり: `app/api/noah/provider/route.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1276)<br>
+● 2026-11-22　**提供元APIの実行受け皿を追加**　— 入力・受付・進捗・成果保存までWorkへ統一。同じ依頼を自動再送しない。　〔コードあり: `app/api/noah/provider/route.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1278)<br>
 │<br>
-◐ 2026-11-22　**公式配布元の公開接続定義を自動確認して実行へつなぐ**　— 定義取得を実行成功と数えない。本人認証・CLI環境・非実行型資料の未対応を明示。　〔設計書だけ: `docs/noah/spec-127-live-agent-families.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L762)<br>
+◐ 2026-11-22　**公式配布元の公開接続定義を自動確認して実行へつなぐ**　— 定義取得を実行成功と数えない。本人認証・CLI環境・非実行型資料の未対応を明示。　〔設計書だけ: `docs/noah/spec-127-live-agent-families.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L764)<br>
 │<br>
-● 2026-11-22　**Browser Use は参考だけ。登録の実行は Noah が自分で持つ**　— Cloudflare 上の独立ブラウザ・登録先固定の手順・本人確認時だけのスマホ操作・期限/取消/結果不明の停止。公式API登録も同じ入口。　〔コードあり: `lib/noah-registration-runtime-server.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L811)<br>
+● 2026-11-22　**Browser Use は参考だけ。登録の実行は Noah が自分で持つ**　— Cloudflare 上の独立ブラウザ・登録先固定の手順・本人確認時だけのスマホ操作・期限/取消/結果不明の停止。公式API登録も同じ入口。　〔コードあり: `lib/noah-registration-runtime-server.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L813)<br>
 │<br>
-● 2026-11-22　**登録と資格情報付きMCPはmanualで3xxを拒否**　— redirect:errorの不具合を実測。未送信の予約だけ入力へ戻し、応答不明は再送しない。　〔コードあり: `scripts/noah-collector-feeds.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L803)<br>
+● 2026-11-22　**登録と資格情報付きMCPはmanualで3xxを拒否**　— redirect:errorの不具合を実測。未送信の予約だけ入力へ戻し、応答不明は再送しない。　〔コードあり: `scripts/noah-collector-feeds.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L805)<br>
 │<br>
-◐ 2026-11-22　**会員登録制を廃止。初回アクセスでブラウザ専用の権限を発行**　— ログイン・eSIM契約を要求しない。同じブラウザの情報・接続・成果へ引き継ぐ。　〔設計書だけ: `docs/noah/first-use-architecture.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L796)<br>
+◐ 2026-11-22　**会員登録制を廃止。初回アクセスでブラウザ専用の権限を発行**　— ログイン・eSIM契約を要求しない。同じブラウザの情報・接続・成果へ引き継ぐ。　〔設計書だけ: `docs/noah/first-use-architecture.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L798)<br>
 │<br>
-● 2026-11-22　**Macが停止してもクラウドで収集・掲載・評価更新を続ける**　— GitHub ActionsとNoah R2の非公開再開状態を使い、確認後にMac常駐を停止。　〔コードあり: `scripts/noah-collector-daily.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L791)<br>
+● 2026-11-22　**Macが停止してもクラウドで収集・掲載・評価更新を続ける**　— GitHub ActionsとNoah R2の非公開再開状態を使い、確認後にMac常駐を停止。　〔コードあり: `scripts/noah-collector-daily.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L793)<br>
 │<br>
-◐ 2026-11-22　**DockのアイコンはNoah公開ページを開くだけ**　— 旧Mac実行器は別用途として保持。端末セッションの自動発行・認証の迂回はしない。　〔設計書だけ: `docs/services/noah-standalone-launch.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L809)<br>
+◐ 2026-11-22　**DockのアイコンはNoah公開ページを開くだけ**　— 旧Mac実行器は別用途として保持。端末セッションの自動発行・認証の迂回はしない。　〔設計書だけ: `docs/services/noah-standalone-launch.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L811)<br>
 │<br>
-● 2026-11-22　**最初の実接続先は Agentboard。登録は暗号化キー保管つき**　— Worker で登録・本人別暗号化キー保管・接続時注入。本人照会が通るまで完了にしない。　〔コードあり: `lib/noah-registration-native.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L813)<br>
+● 2026-11-22　**最初の実接続先は Agentboard。登録は暗号化キー保管つき**　— Worker で登録・本人別暗号化キー保管・接続時注入。本人照会が通るまで完了にしない。　〔コードあり: `lib/noah-registration-native.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L815)<br>
 │<br>
-● 2026-11-22　**登録ボタンで保存・再利用の同意を記録し、停止をサーバーで強制**　— 説明版/時刻/項目を記録。今使える/不足項目は明示スキーマから出し、未接続の候補を利用可能にしない。　〔コードあり: `lib/noah-registered-mcp.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L815)<br>
+● 2026-11-22　**登録ボタンで保存・再利用の同意を記録し、停止をサーバーで強制**　— 説明版/時刻/項目を記録。今使える/不足項目は明示スキーマから出し、未接続の候補を利用可能にしない。　〔コードあり: `lib/noah-registered-mcp.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L817)<br>
 │<br>
-○ 2026-11-22　**CLI型Agentの実行環境とモデル設定をNoah運営のクラウドに置く**　— 利用者の端末設定を不要に。本人・版・実行上限・停止・Work保存を維持。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1272)<br>
+○ 2026-11-22　**CLI型Agentの実行環境とモデル設定をNoah運営のクラウドに置く**　— 利用者の端末設定を不要に。本人・版・実行上限・停止・Work保存を維持。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1274)<br>
 │<br>
-○ 2026-11-22　**eSIMでNoahクラウドに入り、外部Agentは専用クラウドを選べる**　— 仕事は結果が届くまで永続化して再照合。本人の停止・失効・費用上限を尊重。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1250)<br>
+○ 2026-11-22　**eSIMでNoahクラウドに入り、外部Agentは専用クラウドを選べる**　— 仕事は結果が届くまで永続化して再照合。本人の停止・失効・費用上限を尊重。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1252)<br>
 │<br>
-● 2026-11-22　**登録が必要なAgentもスマホだけで一周テスト**　— 受付制限は再開目安を表示し、期限前の再送をサーバーでも止める。100人の段階試用と疑似試験を区別。　〔コードあり: `lib/noah-user-handshake.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L767)<br>
+● 2026-11-22　**登録が必要なAgentもスマホだけで一周テスト**　— 受付制限は再開目安を表示し、期限前の再送をサーバーでも止める。100人の段階試用と疑似試験を区別。　〔コードあり: `lib/noah-user-handshake.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L769)<br>
 │<br>
-◐ 2026-11-22　**掲載してるAgentを全部Noah内で使えるようにする**　— 提供元の実行定義を照合してMCP/Spaceへ直接接続。認証必須・停止中などは個別に記録。　〔設計書だけ: `docs/noah/spec-127-live-agent-families.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L760)<br>
+◐ 2026-11-22　**掲載してるAgentを全部Noah内で使えるようにする**　— 提供元の実行定義を照合してMCP/Spaceへ直接接続。認証必須・停止中などは個別に記録。　〔設計書だけ: `docs/noah/spec-127-live-agent-families.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L762)<br>
 │<br>
-● 2026-11-22　**収集Agentの取込・下書き保存を本人に開く**　— 既存のOrigin・owner scope・容量・所有者分離を必須とし、審査・公開・課金には広げない。　〔コードあり: `lib/noah-source-import.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1264)<br>
+● 2026-11-22　**収集Agentの取込・下書き保存を本人に開く**　— 既存のOrigin・owner scope・容量・所有者分離を必須とし、審査・公開・課金には広げない。　〔コードあり: `lib/noah-source-import.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1266)<br>
 │<br>
-● 2026-11-22　**公式Memory/Filesystem MCPの固定配布物を追加**　— 記憶とファイルを依頼単位の作業領域へ限定。次の依頼への記憶継承はしない。　〔コードあり: `lib/noah-cloud-contract.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1287)<br>
+● 2026-11-22　**公式Memory/Filesystem MCPの固定配布物を追加**　— 記憶とファイルを依頼単位の作業領域へ限定。次の依頼への記憶継承はしない。　〔コードあり: `lib/noah-cloud-contract.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1289)<br>
 │<br>
-● 2026-11-21　**「実行中」タブと /noah/activity を追加**　— 受付・実行・停止状態と受領した成果を同じページに表示。架空の進捗率は出さない。　〔コードあり: `scripts/check-noah-domain.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1238)<br>
+● 2026-11-21　**「実行中」タブと /noah/activity を追加**　— 受付・実行・停止状態と受領した成果を同じページに表示。架空の進捗率は出さない。　〔コードあり: `scripts/check-noah-domain.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1240)<br>
 │<br>
-● 2026-11-21　**/noah/launch を廃止し /noah/activity に統合**　— 「仕事を頼む」から選択・接続・依頼まで。旧URLはAgent指定を保って転送。　〔コードあり: `scripts/check-noah-domain.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1240)<br>
+● 2026-11-21　**/noah/launch を廃止し /noah/activity に統合**　— 「仕事を頼む」から選択・接続・依頼まで。旧URLはAgent指定を保って転送。　〔コードあり: `scripts/check-noah-domain.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1242)<br>
 │<br>
-✕ 2026-11-21　**接続画面は Agent選択→Mac接続→仕事依頼の順**　— 未接続時の次の操作と選択Agentの復帰を明示。検証は再実行可能な形に集約。　〔置き換え済み: `line 911`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1236)<br>
+✕ 2026-11-21　**接続画面は Agent選択→Mac接続→仕事依頼の順**　— 未接続時の次の操作と選択Agentの復帰を明示。検証は再実行可能な形に集約。　〔置き換え済み: `line 911`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1238)<br>
 │<br>
-◐ 2026-11-21　**Claude の L4〜L9 を残す。Codex の #349 は使わない**　— #350 を土台にする。#349 にしかない成果表示は後で小さく足す。　〔設計書だけ: `docs/noah/mvp-launch.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L878)<br>
+◐ 2026-11-21　**Claude の L4〜L9 を残す。Codex の #349 は使わない**　— #350 を土台にする。#349 にしかない成果表示は後で小さく足す。　〔設計書だけ: `docs/noah/mvp-launch.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L880)<br>
 │<br>
-● 2026-11-21　**認証の往復で選択を保ち、登録確認から戻れば状態だけ読む**　— 「導線に知性すら感じるもの」。自動の再登録・再依頼や強制移動はしない。受付後は対象の仕事へ直接進む。　〔コードあり: `lib/noah-registered-mcp.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L822)<br>
+● 2026-11-21　**認証の往復で選択を保ち、登録確認から戻れば状態だけ読む**　— 「導線に知性すら感じるもの」。自動の再登録・再依頼や強制移動はしない。受付後は対象の仕事へ直接進む。　〔コードあり: `lib/noah-registered-mcp.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L824)<br>
 │<br>
-◐ 2026-11-20 21:57　**最優先：ワンクリック接続、登録で離れさせない、画面をジャックしない**　— 「agent 全部に繋がるようにシステムを開発して」。　〔設計書だけ: `docs/structure/00-overview.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L909)<br>
+◐ 2026-11-20 21:57　**最優先：ワンクリック接続、登録で離れさせない、画面をジャックしない**　— 「agent 全部に繋がるようにシステムを開発して」。　〔設計書だけ: `docs/structure/00-overview.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L911)<br>
 │<br>
-◐ 2026-11-20　**提案：Agent の本線を専用端末（家）にし、雲に本人専用端末を足す**　— まず本人のMac、次にmiiのHub。契約と上限額は本人の許可の後。　〔設計書だけ: `docs/noah-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L897)<br>
+◐ 2026-11-20　**提案：Agent の本線を専用端末（家）にし、雲に本人専用端末を足す**　— まず本人のMac、次にmiiのHub。契約と上限額は本人の許可の後。　〔設計書だけ: `docs/noah-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L899)<br>
 │<br>
-◐ 2026-11-20　**提案：Eve が足りない能力の Agent を自分でつなぐ（0クリック）**　— 無料・読取と保存だけ・接続試験済み・専用端末。　〔設計書だけ: `docs/noah-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L899)<br>
+◐ 2026-11-20　**提案：Eve が足りない能力の Agent を自分でつなぐ（0クリック）**　— 無料・読取と保存だけ・接続試験済み・専用端末。　〔設計書だけ: `docs/noah-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L901)<br>
 │<br>
-◐ 2026-11-20　**実データ後の直し その2：道具選択画面、毎時の台帳更新、握手の枠と転送禁止**　— 入力欄で使える道具95.5%。接続先ごとに60秒60回、1人50接続。429で止める。　〔設計書だけ: `docs/noah/spec-85-intake.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L906)<br>
+◐ 2026-11-20　**実データ後の直し その2：道具選択画面、毎時の台帳更新、握手の枠と転送禁止**　— 入力欄で使える道具95.5%。接続先ごとに60秒60回、1人50接続。429で止める。　〔設計書だけ: `docs/noah/spec-85-intake.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L908)<br>
 │<br>
-◐ 2026-11-20　**実データに通して直した設計：取り込みは別の表、面は2段など**　— 自動の見本確認は読み取りだけの物。相手の許可の印を「あと1タップ」と書く。　〔設計書だけ: `docs/noah/spec-85-intake.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L902)<br>
+◐ 2026-11-20　**実データに通して直した設計：取り込みは別の表、面は2段など**　— 自動の見本確認は読み取りだけの物。相手の許可の印を「あと1タップ」と書く。　〔設計書だけ: `docs/noah/spec-85-intake.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L904)<br>
 │<br>
-● 2026-11-20　**Agentの成果は本人保存と明示同意での運営提供の両方**　— Workを本人の正本、選択した成果だけ別台帳へ。提供目的は品質確認・不具合調査のみ。　〔コードあり: `db/schema.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1204)<br>
+● 2026-11-20　**Agentの成果は本人保存と明示同意での運営提供の両方**　— Workを本人の正本、選択した成果だけ別台帳へ。提供目的は品質確認・不具合調査のみ。　〔コードあり: `db/schema.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1206)<br>
 │<br>
-◐ 2026-11-20　**範囲の決め：鍵を入れてつなぐ機能は1回でつなぐ task に入れない**　— 1文で頼む仕事は専用 Worker。NOAH\_BROKER\_KEY を置くまで許可の段は「準備が必要」。　〔設計書だけ: `docs/noah/spec-87-tool-agent.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L903)<br>
+◐ 2026-11-20　**範囲の決め：鍵を入れてつなぐ機能は1回でつなぐ task に入れない**　— 1文で頼む仕事は専用 Worker。NOAH\_BROKER\_KEY を置くまで許可の段は「準備が必要」。　〔設計書だけ: `docs/noah/spec-87-tool-agent.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L905)<br>
 │<br>
-◐ 2026-11-20　**みんなが Agent を自分の専用端末につなげて使えるようにする**　— PC の前に座ることを前提にしない。　〔設計書だけ: `docs/noah-agent-market-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L892)<br>
+◐ 2026-11-20　**みんなが Agent を自分の専用端末につなげて使えるようにする**　— PC の前に座ることを前提にしない。　〔設計書だけ: `docs/noah-agent-market-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L894)<br>
 │<br>
-◐ 2026-11-20　**ローンチの線：スマホだけで選ぶ・接続・頼む・受け取る・切る**　— 相手のサーバーで動く。公式台帳の握手が通る物（約18,000系列）。OAuth・モデル・売り買い・mii は入れない。　〔設計書だけ: `docs/noah/mvp-launch.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L905)<br>
+◐ 2026-11-20　**ローンチの線：スマホだけで選ぶ・接続・頼む・受け取る・切る**　— 相手のサーバーで動く。公式台帳の握手が通る物（約18,000系列）。OAuth・モデル・売り買い・mii は入れない。　〔設計書だけ: `docs/noah/mvp-launch.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L907)<br>
 │<br>
-● 2026-11-20　**閲覧・検索と登録支援は会員登録なしで使える**　— 外部Agentが登録情報を要する時は必要項目を入力→確認→登録Agentへ渡す。　〔コードあり: `lib/noah-registration-runtime-server.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1210)<br>
+● 2026-11-20　**閲覧・検索と登録支援は会員登録なしで使える**　— 外部Agentが登録情報を要する時は必要項目を入力→確認→登録Agentへ渡す。　〔コードあり: `lib/noah-registration-runtime-server.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1212)<br>
 │<br>
-◌ 2026-11-19　**Noah単体ローンチを対応済みAgentに絞り一周させる**　— 作者登録・審査・公開・別account追加・本人Macでの接続/実行/停止。Eve画面は必須にしない。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1200)<br>
+◌ 2026-11-19　**Noah単体ローンチを対応済みAgentに絞り一周させる**　— 作者登録・審査・公開・別account追加・本人Macでの接続/実行/停止。Eve画面は必須にしない。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1202)<br>
 
 ## 2026-10
 
-◌ 2026-10-07　**SkyをOSと大きく見せ、OSごとベーシックインカム**　— OSごとパッケージとして配る。実際に動いているのはSky。かいやがSkyを作りたかった理由＝ベーシックインカム。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1065)<br>
+◌ 2026-10-07　**SkyをOSと大きく見せ、OSごとベーシックインカム**　— OSごとパッケージとして配る。実際に動いているのはSky。かいやがSkyを作りたかった理由＝ベーシックインカム。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1067)<br>
 
 ## 2026-09
 
-◌ 2026-09-22　**Sky：開発者が入れるツール・B2Bハブ、OSから分断**　— Stripeのコードのように入れたらハブが使える。OSもSkyも無料公開しデータ回収。パッケージを60万〜150万で売る案。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1051)<br>
+◌ 2026-09-22　**Sky：開発者が入れるツール・B2Bハブ、OSから分断**　— Stripeのコードのように入れたらハブが使える。OSもSkyも無料公開しデータ回収。パッケージを60万〜150万で売る案。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1053)<br>
 │<br>
-◌ 2026-09-15　**器：最終形態はTelegramにしたくない（未確定）**　— Telegram以外のアプリ／アプリではない形／OS。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1025)<br>
+◌ 2026-09-15　**器：最終形態はTelegramにしたくない（未確定）**　— Telegram以外のアプリ／アプリではない形／OS。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1027)<br>
 │<br>
-◌ 2026-09-15　**目的はオフラインで動くツールのハブ**　— 自動化ツールが回る経済圏を形成。まずオフラインでハブが回るものを作って見せる。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1028)<br>
+◌ 2026-09-15　**目的はオフラインで動くツールのハブ**　— 自動化ツールが回る経済圏を形成。まずオフラインでハブが回るものを作って見せる。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1030)<br>
 │<br>
-◌ 2026-09-03　**コンセプト：ものを買うAIとものを売るAI**　— コンセプト：「ものを買うAIとものを売るAI」。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L962)<br>
+◌ 2026-09-03　**コンセプト：ものを買うAIとものを売るAI**　— コンセプト：「ものを買うAIとものを売るAI」。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L964)<br>
 │<br>
-◌ 2026-09-02　**DORA OS：10個の販売ツールをTelegramで1つに**　— DORA OS（ドラえもん）＝「10個の販売ツールを、Telegramからひとつに」。github k999ln/Mr.。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L957)<br>
+◌ 2026-09-02　**DORA OS：10個の販売ツールをTelegramで1つに**　— DORA OS（ドラえもん）＝「10個の販売ツールを、Telegramからひとつに」。github k999ln/Mr.。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L959)<br>

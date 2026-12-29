@@ -64,9 +64,9 @@
 │<br>
 ● 2026-12-14 03:56　**端末だけで Agent を作り、端末で許可を出す**　— Cardputer ADV の声から自分用 Agent を作る。任せ方の待ちに、端末の Enter・Del で答える（設計書 8 章、作業票 301）。　〔コードあり（途中）: `systems/rock-star-os/targets/avocado-mini/noah-lite/eve.py`〕　[出どころ](../structure/07-decisions-from-minutes.md#L254)<br>
 │<br>
-● 2026-12-14　**mii 試作機の登録確認の結果を Mac で記録する**　— 許可・却下・時間切れを区別して記録し、次の確認で過去の判断を再利用しない。　〔コードあり: `systems/rock-star-os/targets/avocado-mini/noah-lite/history.py`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1456)<br>
+● 2026-12-14　**mii 試作機の登録確認の結果を Mac で記録する**　— 許可・却下・時間切れを区別して記録し、次の確認で過去の判断を再利用しない。　〔コードあり: `systems/rock-star-os/targets/avocado-mini/noah-lite/history.py`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1458)<br>
 │<br>
-● 2026-12-14　**mii 試作機の Noah 登録の確かめを、許可・却下・時間切れに分けて Mac に残す**　— 登録の確かめの結果を、許可・却下・時間切れに分けて Mac に追記で残す。過去の判断を、次の許可に使い回さない。Eve の音声操作と合わせて mii の設計 30 章に書く。　〔コードあり: `systems/rock-star-os/targets/avocado-mini/noah-lite/history.py`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1456)<br>
+● 2026-12-14　**mii 試作機の Noah 登録の確かめを、許可・却下・時間切れに分けて Mac に残す**　— 登録の確かめの結果を、許可・却下・時間切れに分けて Mac に追記で残す。過去の判断を、次の許可に使い回さない。Eve の音声操作と合わせて mii の設計 30 章に書く。　〔コードあり: `systems/rock-star-os/targets/avocado-mini/noah-lite/history.py`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1458)<br>
 │<br>
 ◐ 2026-12-12　**miiの内部設計と受入順を再設計する**　— MacとESP32-S3のUSB双方向実測を入口に整理。部品の最終採用と製品受入は実測後に扱う。　〔設計書だけ: `docs/mii/design/29-internal-architecture.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L336)<br>
 │<br>
@@ -90,122 +90,122 @@
 
 ## 2026-11
 
-● 2026-11-30　**登録Agentは許可済みの登録先の欄だけ自動入力**　— 本人が再利用を選んだ情報だけ。送信前の同意。未対応の必須欄があれば止めて本人へ。　〔コードあり: `scripts/test-noah-autofill-extension.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L568)<br>
+● 2026-11-30　**登録Agentは許可済みの登録先の欄だけ自動入力**　— 本人が再利用を選んだ情報だけ。送信前の同意。未対応の必須欄があれば止めて本人へ。　〔コードあり: `scripts/test-noah-autofill-extension.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L570)<br>
 │<br>
-◐ 2026-11-25　**miiの先は生成動画の世界に入り込む構想（決定ではない）**　— 動画を集めるゲームも案。　〔設計書だけ: `docs/structure/01-mii.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L675)<br>
+◐ 2026-11-25　**miiの先は生成動画の世界に入り込む構想（決定ではない）**　— 動画を集めるゲームも案。　〔設計書だけ: `docs/structure/01-mii.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L677)<br>
 │<br>
-◐ 2026-11-23　**mii の成人職業研修で、スマホ・壁面投影・頭部追従を比較**　— 匿名票・ローカル集計。まず匿名fixtureで検証。発注・外部連絡・本番変更は含まない。　〔設計書だけ: `docs/mii/training-study.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L925)<br>
+◐ 2026-11-23　**mii の成人職業研修で、スマホ・壁面投影・頭部追従を比較**　— 匿名票・ローカル集計。まず匿名fixtureで検証。発注・外部連絡・本番変更は含まない。　〔設計書だけ: `docs/mii/training-study.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L927)<br>
 │<br>
-◐ 2026-11-20　**miiが主でミニマムから始めるのがNoah**　— 最初は本人MacでAgentの選択〜停止。miiは声でEveへ依頼。SIM/eSIMはOS導入用。実機・料金・金融の受入を増やさない。　〔設計書だけ: `docs/noah-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L838)<br>
+◐ 2026-11-20　**miiが主でミニマムから始めるのがNoah**　— 最初は本人MacでAgentの選択〜停止。miiは声でEveへ依頼。SIM/eSIMはOS導入用。実機・料金・金融の受入を増やさない。　〔設計書だけ: `docs/noah-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L840)<br>
 │<br>
-◌ 2026-11-08　**mii：部屋全体へ表示する全室空間SIの設計・費用**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L926)<br>
+◌ 2026-11-08　**mii：部屋全体へ表示する全室空間SIの設計・費用**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L928)<br>
 │<br>
-◌ 2026-11-08　**mii：ジャービス映像を基に空間SIの実現性を調査**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L927)<br>
+◌ 2026-11-08　**mii：ジャービス映像を基に空間SIの実現性を調査**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L929)<br>
 │<br>
-◌ 2026-11-03　**消防側は4社を比較しメーカー別のOEM対応品を設計**　— 能美防災・ホーチキ・ニッタン・パナソニック。既製品の互換証拠を新規miiの適合証拠にしない。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1338)<br>
+◌ 2026-11-03　**消防側は4社を比較しメーカー別のOEM対応品を設計**　— 能美防災・ホーチキ・ニッタン・パナソニック。既製品の互換証拠を新規miiの適合証拠にしない。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1340)<br>
 │<br>
-◌ 2026-11-03　**26章F3: 検定条件・ビル互換・全搭載給電を具体化**　— Pi USB直結の電源不足を独立C1/C2＋外部給電hubで評価。YECN028AAを除外。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1336)<br>
+◌ 2026-11-03　**26章F3: 検定条件・ビル互換・全搭載給電を具体化**　— Pi USB直結の電源不足を独立C1/C2＋外部給電hubで評価。YECN028AAを除外。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1338)<br>
 │<br>
-◌ 2026-11-02　**mii・PC・スマホは共通OS、差はhardware profileに閉じる**　— 仕事/保存/権限/予算/再開は共通OSを維持。筐体構成や4表示条件の撤回は推定しない。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1311)<br>
+◌ 2026-11-02　**mii・PC・スマホは共通OS、差はhardware profileに閉じる**　— 仕事/保存/権限/予算/再開は共通OSを維持。筐体構成や4表示条件の撤回は推定しない。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1313)<br>
 │<br>
-◌ 2026-11-02　**mii本体は4 Tower＋専用Hub＋表示部をHW1として具体化**　— OAK-D Pro W PoE・Teensy 4.1・AGX Orin 64GBなどを19章へ選定。製造・購入は未実施。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1317)<br>
+◌ 2026-11-02　**mii本体は4 Tower＋専用Hub＋表示部をHW1として具体化**　— OAK-D Pro W PoE・Teensy 4.1・AGX Orin 64GBなどを19章へ選定。製造・購入は未実施。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1319)<br>
 │<br>
-◌ 2026-11-02　**可搬mii P2: 共通runtimeと電池・通信を可搬Coreに集める**　— dockから外しても固定Hub/PC/スマホを必須にしない。Pi 4B・PiSugar 3 Plus・SIM7080G HAT等を選定。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1323)<br>
+◌ 2026-11-02　**可搬mii P2: 共通runtimeと電池・通信を可搬Coreに集める**　— dockから外しても固定Hub/PC/スマホを必須にしない。Pi 4B・PiSugar 3 Plus・SIM7080G HAT等を選定。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1325)<br>
 │<br>
-◌ 2026-11-02　**P3: LTE/NTN共用Murata評価キットと独立GNSSへ改版**　— Waveshare UPS Module 3S/P28A×3を指定。同時3送信・日本NTN適合は未確認のまま合格にしない。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1327)<br>
+◌ 2026-11-02　**P3: LTE/NTN共用Murata評価キットと独立GNSSへ改版**　— Waveshare UPS Module 3S/P28A×3を指定。同時3送信・日本NTN適合は未確認のまま合格にしない。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1329)<br>
 │<br>
-◌ 2026-11-02　**M4 MacをP0 host、Pi 5＋SC0715をP1aに選定**　— 型番・端子・配線を具体化。製品筐体/光学条件は置換せず、購入は未実施。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1313)<br>
+◌ 2026-11-02　**M4 MacをP0 host、Pi 5＋SC0715をP1aに選定**　— 型番・端子・配線を具体化。製品筐体/光学条件は置換せず、購入は未実施。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1315)<br>
 │<br>
-◌ 2026-11-02　**Soracom/Quectelへの2件の技術照会を本人が承認**　— Quectelへ1件送信後、会社メール環境へ切り替え。連絡先・本文原稿はGit外。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1332)<br>
+◌ 2026-11-02　**Soracom/Quectelへの2件の技術照会を本人が承認**　— Quectelへ1件送信後、会社メール環境へ切り替え。連絡先・本文原稿はGit外。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1334)<br>
 │<br>
-◌ 2026-11-02　**mii：後付けで取り付ける消防機器の仕様**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L928)<br>
+◌ 2026-11-02　**mii：後付けで取り付ける消防機器の仕様**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L930)<br>
 │<br>
-◌ 2026-11-02　**P3の「Wi-Fi時modem OFFで排他送信」を撤回し常時給電に訂正**　— Skylo conformanceを優先照合し、RF同居評価へ。日本planNT1は問い合わせ、購入・契約は未実施。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1330)<br>
+◌ 2026-11-02　**P3の「Wi-Fi時modem OFFで排他送信」を撤回し常時給電に訂正**　— Skylo conformanceを優先照合し、RF同居評価へ。日本planNT1は問い合わせ、購入・契約は未実施。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1332)<br>
 │<br>
-◌ 2026-11-02　**mii：火災報知器の代替もする一品に**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L929)<br>
+◌ 2026-11-02　**mii：火災報知器の代替もする一品に**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L931)<br>
 │<br>
-◌ 2026-11-02　**HW1-COM1にLTE・IoT SIM・Wi-Fi・衛星通信を対応付け**　— J33＋USB31000Sの有線WANを追加。1m Towerと別HubではC-01を満たさないと明記。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1319)<br>
+◌ 2026-11-02　**HW1-COM1にLTE・IoT SIM・Wi-Fi・衛星通信を対応付け**　— J33＋USB31000Sの有線WANを追加。1m Towerと別HubではC-01を満たさないと明記。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1321)<br>
 │<br>
-◌ 2026-11-01　**mii：声と指差しで対象選択・修正・保存・再開**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L930)<br>
+◌ 2026-11-01　**mii：声と指差しで対象選択・修正・保存・再開**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L932)<br>
 
 ## 2026-10
 
-◌ 2026-10-30　**顔カメラの生体認証で各自のクラウドへ**　— 生体認証は弱いので家族紐付け等のルール。体温・心拍でログインも案。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1121)<br>
+◌ 2026-10-30　**顔カメラの生体認証で各自のクラウドへ**　— 生体認証は弱いので家族紐付け等のルール。体温・心拍でログインも案。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1123)<br>
 │<br>
-◌ 2026-10-30　**最小限動く形の試作品の部品をブルックリンで**　— 1個の部品では足りない。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1122)<br>
+◌ 2026-10-30　**最小限動く形の試作品の部品をブルックリンで**　— 1個の部品では足りない。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1124)<br>
 │<br>
-◌ 2026-10-28　**バイブコーディングの究極形に向け全デバイスを連動**　— すぐ創造したらすぐ作れる。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1120)<br>
+◌ 2026-10-28　**バイブコーディングの究極形に向け全デバイスを連動**　— すぐ創造したらすぐ作れる。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1122)<br>
 │<br>
-◌ 2026-10-28　**ミーの設計書をがっつり作る**　— メタバース・没入型デバイスの現状を調べて反映。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1119)<br>
+◌ 2026-10-28　**ミーの設計書をがっつり作る**　— メタバース・没入型デバイスの現状を調べて反映。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1121)<br>
 │<br>
-◌ 2026-10-27　**miiはWiiの延長、核はバイブコーディング**　— 拡張デバイスに入出力を送受信。まず投影・手でスクロール、没入は後。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1112)<br>
+◌ 2026-10-27　**miiはWiiの延長、核はバイブコーディング**　— 拡張デバイスに入出力を送受信。まず投影・手でスクロール、没入は後。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1114)<br>
 │<br>
-◌ 2026-10-27　**まず1台作る：ブルックリンで部品、建築を学ぶ**　— 識別センサーの装置。カメラでもよい。「家の中住んだらもうそこにあった」にしたい。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1113)<br>
+◌ 2026-10-27　**まず1台作る：ブルックリンで部品、建築を学ぶ**　— 識別センサーの装置。カメラでもよい。「家の中住んだらもうそこにあった」にしたい。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1115)<br>
 │<br>
-◌ 2026-10-16　**OSは専用端末一本、iOSはeSIMでプラグイン**　— プロ＝専用PC。エージェント専用端末で開発が完結。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1103)<br>
+◌ 2026-10-16　**OSは専用端末一本、iOSはeSIMでプラグイン**　— プロ＝専用PC。エージェント専用端末で開発が完結。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1105)<br>
 │<br>
-◌ 2026-10-16　**建築に統合：壁のセンサーで帰宅を判断して鍵が開く**　— 衛星通信を受け取り、取り外して外にWi-Fiを持っていける。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1102)<br>
+◌ 2026-10-16　**建築に統合：壁のセンサーで帰宅を判断して鍵が開く**　— 衛星通信を受け取り、取り外して外にWi-Fiを持っていける。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1104)<br>
 │<br>
-◌ 2026-10-10　**OSとeSIMを衛星につなぐ構想**　— 「通信は通信であった方がいい」。飛ばしすぎ制限が出る前に飛ばす。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1096)<br>
+◌ 2026-10-10　**OSとeSIMを衛星につなぐ構想**　— 「通信は通信であった方がいい」。飛ばしすぎ制限が出る前に飛ばす。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1098)<br>
 │<br>
-◌ 2026-10-10　**最初は大学に合わせたものだけ作る・Web版OSを整える**　— RockstarOSのWeb版（Twitter風）はある。整えたらeSIMに入れられる。今のはPixel用。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1092)<br>
+◌ 2026-10-10　**最初は大学に合わせたものだけ作る・Web版OSを整える**　— RockstarOSのWeb版（Twitter風）はある。整えたらeSIMに入れられる。今のはPixel用。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1094)<br>
 │<br>
-◌ 2026-10-10　**ミニはミニ、プロは開発用（一緒なら最強）**　— 「ミニはミニ。プロは普通にAI開発として触ってほしい」。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1089)<br>
+◌ 2026-10-10　**ミニはミニ、プロは開発用（一緒なら最強）**　— 「ミニはミニ。プロは普通にAI開発として触ってほしい」。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1091)<br>
 │<br>
-◌ 2026-10-10　**携帯はリモコン感覚、アプリは作らない**　— メインの動きは違うハードで。携帯は家に置く。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1079)<br>
+◌ 2026-10-10　**携帯はリモコン感覚、アプリは作らない**　— メインの動きは違うハードで。携帯は家に置く。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1081)<br>
 
 ## 2026-09
 
-◌ 2026-09-22　**アボカドのマークを押すと電源が入る（共通）**　— 機械なら共通にしよう。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1043)<br>
+◌ 2026-09-22　**アボカドのマークを押すと電源が入る（共通）**　— 機械なら共通にしよう。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1045)<br>
 │<br>
-◌ 2026-09-22　**インテリアとして売る・年1回のコレクション発表**　— グラスなし没入（「ミニマムチームラボ」）。床・スクリーンが最大のネック。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1041)<br>
+◌ 2026-09-22　**インテリアとして売る・年1回のコレクション発表**　— グラスなし没入（「ミニマムチームラボ」）。床・スクリーンが最大のネック。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1043)<br>
 │<br>
-◌ 2026-09-22　**avocadoMini：四隅カメラ＋投影の没入型ゲーム機（16万円）**　— 360度の動きを認識。5〜6台で合わせてパワーアップ。1台で180度・上下2m。「テスラみたいにアップデート」。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1040)<br>
+◌ 2026-09-22　**avocadoMini：四隅カメラ＋投影の没入型ゲーム機（16万円）**　— 360度の動きを認識。5〜6台で合わせてパワーアップ。1台で180度・上下2m。「テスラみたいにアップデート」。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1042)<br>
 │<br>
-◌ 2026-09-22　**入口はゲーム、医療向けソフトとIP提携**　— 医者・医学生向け人体3D。スクエニ・サンリオと提携、IPキャラを現実に投影。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1042)<br>
+◌ 2026-09-22　**入口はゲーム、医療向けソフトとIP提携**　— 医者・医学生向け人体3D。スクエニ・サンリオと提携、IPキャラを現実に投影。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1044)<br>
 │<br>
-◌ 2026-09-22　**ゲーム機自体がサーバー、ココナラもツールの一つ**　— Mac miniのように無線で全部つながる。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1054)<br>
+◌ 2026-09-22　**ゲーム機自体がサーバー、ココナラもツールの一つ**　— Mac miniのように無線で全部つながる。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1056)<br>
 │<br>
-◌ 2026-09-22　**携帯に代わる端末：指を広げるとスクリーン**　— avocadoMini1台でPCになる。翻訳機は入口候補。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1053)<br>
+◌ 2026-09-22　**携帯に代わる端末：指を広げるとスクリーン**　— avocadoMini1台でPCになる。翻訳機は入口候補。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1055)<br>
 │<br>
-◌ 2026-09-22　**OS根幹を入れるとデータが集まる（1台1万円のバイト）**　— みんな便利に使うが、こちらにはずっとデータが集まる。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1050)<br>
+◌ 2026-09-22　**OS根幹を入れるとデータが集まる（1台1万円のバイト）**　— みんな便利に使うが、こちらにはずっとデータが集まる。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1052)<br>
 │<br>
-◌ 2026-09-21　**miiのメモ：OS＋LLM・四隅カメラ・没入型・一人称360度**　— 商品画像、インテリア、ハブのサーバー、グラス。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1037)<br>
+◌ 2026-09-21　**miiのメモ：OS＋LLM・四隅カメラ・没入型・一人称360度**　— 商品画像、インテリア、ハブのサーバー、グラス。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1039)<br>
 │<br>
-◌ 2026-09-21　**OSは同じでいい（調べる）**　— 「Os おなじでいい しらべる」。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1038)<br>
+◌ 2026-09-21　**OSは同じでいい（調べる）**　— 「Os おなじでいい しらべる」。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1040)<br>
 │<br>
-◌ 2026-09-15　**段階：ハブ→OS→ローカルLLM→収益化→ハード→物理製品**　— だるまのような物にAIを入れる。Alexaより実用的な「スマートAI」。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1031)<br>
+◌ 2026-09-15　**段階：ハブ→OS→ローカルLLM→収益化→ハード→物理製品**　— だるまのような物にAIを入れる。Alexaより実用的な「スマートAI」。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1033)<br>
 │<br>
-◌ 2026-09-15　**まずPixelで試す（今後2週間はPixel中心）**　— Telegram版アボカドは保留か未決。かいやは「OSで始めたい」。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1036)<br>
+◌ 2026-09-15　**まずPixelで試す（今後2週間はPixel中心）**　— Telegram版アボカドは保留か未決。かいやは「OSで始めたい」。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1038)<br>
 │<br>
-◌ 2026-09-14　**GrapheneOSをベースに自ブランド名のOSとして売る**　— 起動画面・表示名を変え、複数の名前・用途のOSとして販売。そのまま売るのではなく自分たちのOSとして見せる。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1001)<br>
+◌ 2026-09-14　**GrapheneOSをベースに自ブランド名のOSとして売る**　— 起動画面・表示名を変え、複数の名前・用途のOSとして販売。そのまま売るのではなく自分たちのOSとして見せる。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1003)<br>
 │<br>
-◌ 2026-09-14　**VPN付きとして売る（危険・未確定）**　— 実装されていなくても「VPN付き」として売り、後から追加。ExpressVPN等の組み込みを検討、5台程度なら価格上乗せ。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1008)<br>
+◌ 2026-09-14　**VPN付きとして売る（危険・未確定）**　— 実装されていなくても「VPN付き」として売り、後から追加。ExpressVPN等の組み込みを検討、5台程度なら価格上乗せ。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1010)<br>
 │<br>
-◌ 2026-09-14　**完全受注生産：注文後に最安の中古端末へOSを入れ発送**　— 1万7千〜2万2千円の中古端末を探す。在庫を抱えない。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1003)<br>
+◌ 2026-09-14　**完全受注生産：注文後に最安の中古端末へOSを入れ発送**　— 1万7千〜2万2千円の中古端末を探す。在庫を抱えない。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1005)<br>
 │<br>
-◌ 2026-09-14　**OSごとに名前・特徴を変え、5種類を試作**　— セキュリティ重視、開発者向け、脱獄しやすい、子ども向け、プライバシー重視、ローカルAI搭載。どれが売れるか検証。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1007)<br>
+◌ 2026-09-14　**OSごとに名前・特徴を変え、5種類を試作**　— セキュリティ重視、開発者向け、脱獄しやすい、子ども向け、プライバシー重視、ローカルAI搭載。どれが売れるか検証。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1009)<br>
 │<br>
-◌ 2026-09-14　**子ども向けOS（親が管理、安全なYouTube）**　— 爆発的に売れる可能性。Google公式の子どもモードとの差別化が必要。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1011)<br>
+◌ 2026-09-14　**子ども向けOS（親が管理、安全なYouTube）**　— 爆発的に売れる可能性。Google公式の子どもモードとの差別化が必要。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1013)<br>
 │<br>
-◌ 2026-09-12　**中心OSは広い層向け、開発者名も出す**　— iOSのように誰が作ったかわかる。用途別OSは名前を出さなくてよい。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L980)<br>
+◌ 2026-09-12　**中心OSは広い層向け、開発者名も出す**　— iOSのように誰が作ったかわかる。用途別OSは名前を出さなくてよい。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L982)<br>
 │<br>
-◌ 2026-09-12　**RockstarOSを誰でも入れられるように（USB起動調査）**　— USB等からブート可能にできるかは調査。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L993)<br>
+◌ 2026-09-12　**RockstarOSを誰でも入れられるように（USB起動調査）**　— USB等からブート可能にできるかは調査。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L995)<br>
 │<br>
-◌ 2026-09-12　**GrapheneOS等をベースに用途別OSを端末に入れて売る**　— GrapheneOSそのものでなく別のベースでもよい。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L979)<br>
+◌ 2026-09-12　**GrapheneOS等をベースに用途別OSを端末に入れて売る**　— GrapheneOSそのものでなく別のベースでもよい。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L981)<br>
 │<br>
-◌ 2026-09-12　**Rockstar OS 1.0ができた**　— 「OSもできたかも。1.0だけ」。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L989)<br>
+◌ 2026-09-12　**Rockstar OS 1.0ができた**　— 「OSもできたかも。1.0だけ」。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L991)<br>
 │<br>
-◌ 2026-09-12　**Apple端末は独自OSの自由度が低い**　— Appleは最もハックしにくい。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L996)<br>
+◌ 2026-09-12　**Apple端末は独自OSの自由度が低い**　— Appleは最もハックしにくい。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L998)<br>
 │<br>
-◌ 2026-09-08　**BlackBerry独自OSを作りたい**　— 今のGitHubリポの機能・ツールを全部入れる。AIに一晩10時間の自律調査・要件定義・PDCAを依頼。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L975)<br>
+◌ 2026-09-08　**BlackBerry独自OSを作りたい**　— 今のGitHubリポの機能・ツールを全部入れる。AIに一晩10時間の自律調査・要件定義・PDCAを依頼。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L977)<br>
 │<br>
-◌ 2026-09-04　**層ごとに機能を変え、無料パッケージにする**　— 層によって機能を変える。無料のパッケージにする。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L968)<br>
+◌ 2026-09-04　**層ごとに機能を変え、無料パッケージにする**　— 層によって機能を変える。無料のパッケージにする。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L970)<br>
 │<br>
-◌ 2026-09-04　**OSは2ヶ月でお金にする**　— 「OSは2ヶ月でお金にする」。機能はベータ。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L963)<br>
+◌ 2026-09-04　**OSは2ヶ月でお金にする**　— 「OSは2ヶ月でお金にする」。機能はベータ。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L965)<br>
 │<br>
-◌ 2026-09-04　**OSのゴール：宇宙に役立つもの・まずマーケットイン**　— 長期は「宇宙行くのに役立つもの」。「蘭丸が使うもの（若者の間でバズる）」。フロントを見せる。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L967)<br>
+◌ 2026-09-04　**OSのゴール：宇宙に役立つもの・まずマーケットイン**　— 長期は「宇宙行くのに役立つもの」。「蘭丸が使うもの（若者の間でバズる）」。フロントを見せる。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L969)<br>
 
 ## 2026-08
 
-◌ 2026-08-31　**何かに特化したOS・層で機能を変える**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L947)<br>
+◌ 2026-08-31　**何かに特化したOS・層で機能を変える**　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L949)<br>

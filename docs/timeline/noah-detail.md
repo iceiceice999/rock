@@ -76,70 +76,70 @@
 
 ## 2026-11
 
-◐ 2026-11-30　**ココナラ詳細は用途・依頼例・使い方の順**　— 利用を選んでから共通の操作欄を開く。　〔設計書だけ: `docs/noah/spec-115-pin-grid.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L578)<br>
+◐ 2026-11-30　**ココナラ詳細は用途・依頼例・使い方の順**　— 利用を選んでから共通の操作欄を開く。　〔設計書だけ: `docs/noah/spec-115-pin-grid.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L580)<br>
 │<br>
-● 2026-11-30　**Agent詳細を共通デザインに揃える**　— タイムラインTool、購入済み配布版、受け取り済みの限定共有も対象。　〔コードあり: `components/noah-ready-detail.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L582)<br>
+● 2026-11-30　**Agent詳細を共通デザインに揃える**　— タイムラインTool、購入済み配布版、受け取り済みの限定共有も対象。　〔コードあり: `components/noah-ready-detail.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L584)<br>
 │<br>
-● 2026-11-30　**収益Agent等のモーダルを廃止し共通詳細へ**　— Toolの入力欄とサインイン案内もNoahの表示に揃える。　〔コードあり: `components/noah-ready-detail.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L580)<br>
+● 2026-11-30　**収益Agent等のモーダルを廃止し共通詳細へ**　— Toolの入力欄とサインイン案内もNoahの表示に揃える。　〔コードあり: `components/noah-ready-detail.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L582)<br>
 │<br>
-● 2026-11-30　**タイムラインの各種はEnzo’sと同じ詳細構成**　— Tool・Agent・収益業務・モデル・配布Packageをカードからページで開く。　〔コードあり: `lib/noah-detail-starter.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L576)<br>
+● 2026-11-30　**タイムラインの各種はEnzo’sと同じ詳細構成**　— Tool・Agent・収益業務・モデル・配布Packageをカードからページで開く。　〔コードあり: `lib/noah-detail-starter.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L578)<br>
 │<br>
-◐ 2026-11-30　**Eve公開版は共通カードで載せ、Enzo’s形式で開く**　— これを今後のAgent掲載テンプレートとする。　〔設計書だけ: `docs/noah/spec-115-pin-grid.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L574)<br>
+◐ 2026-11-30　**Eve公開版は共通カードで載せ、Enzo’s形式で開く**　— これを今後のAgent掲載テンプレートとする。　〔設計書だけ: `docs/noah/spec-115-pin-grid.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L576)<br>
 │<br>
-◐ 2026-11-29　**ココナラ詳細はAgent詳細の枠に案件管理を置く**　— 既存の案件管理と応募前チェックを同じ枠に置く。　〔設計書だけ: `docs/noah/spec-115-pin-grid.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L584)<br>
+◐ 2026-11-29　**ココナラ詳細はAgent詳細の枠に案件管理を置く**　— 既存の案件管理と応募前チェックを同じ枠に置く。　〔設計書だけ: `docs/noah/spec-115-pin-grid.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L586)<br>
 │<br>
-● 2026-11-28 04:34　**Agent詳細は説明なしで分かる並びにする**　— 名前と接続→押すと何が起きるか→札→頼める事→使い方→安全→技術情報。Flathub等を参考。　〔コードあり: `components/noah-ready-detail.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L608)<br>
+● 2026-11-28 04:34　**Agent詳細は説明なしで分かる並びにする**　— 名前と接続→押すと何が起きるか→札→頼める事→使い方→安全→技術情報。Flathub等を参考。　〔コードあり: `components/noah-ready-detail.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L610)<br>
 │<br>
-● 2026-11-28 03:04　**「操作の流れと道具」は最初から開いておく**　— 開かないと使い方の流れが出ないのは嫌だ。　〔コードあり: `components/noah-ready-detail.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L610)<br>
+● 2026-11-28 03:04　**「操作の流れと道具」は最初から開いておく**　— 開かないと使い方の流れが出ないのは嫌だ。　〔コードあり: `components/noah-ready-detail.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L612)<br>
 │<br>
-● 2026-11-26　**Agent詳細はアイコンの右に接続を置く**　— 初見で用途が伝わり初回の依頼まで進める。詳しい工程・道具は展開して読む。　〔コードあり: `components/noah-ready-detail.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L626)<br>
+● 2026-11-26　**Agent詳細はアイコンの右に接続を置く**　— 初見で用途が伝わり初回の依頼まで進める。詳しい工程・道具は展開して読む。　〔コードあり: `components/noah-ready-detail.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L628)<br>
 │<br>
-○ 2026-11-26　**研修Agent詳細の映像を発光する大型スクリーンの質感にする**　— 下端のぼかしとテーマ色のグラデーションで本文背景につなぐ。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1349)<br>
+○ 2026-11-26　**研修Agent詳細の映像を発光する大型スクリーンの質感にする**　— 下端のぼかしとテーマ色のグラデーションで本文背景につなぐ。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1351)<br>
 │<br>
-○ 2026-11-26　**映像の高さを30svh固定にせず、余った表示領域を全てスクリーンへ**　— 使い方を展開すると映像が縮み、最低200pxを超える内容は通常スクロール。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1351)<br>
+○ 2026-11-26　**映像の高さを30svh固定にせず、余った表示領域を全てスクリーンへ**　— 使い方を展開すると映像が縮み、最低200pxを超える内容は通常スクロール。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1353)<br>
 │<br>
-✕ 2026-11-26　**詳細の初期一画面に名前・インストール・詳細・口コミ概要を収める**　— トップを約30svhに。使い方と利用設定は操作時に展開。　〔置き換え済み: `line 1022`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1345)<br>
+✕ 2026-11-26　**詳細の初期一画面に名前・インストール・詳細・口コミ概要を収める**　— トップを約30svhに。使い方と利用設定は操作時に展開。　〔置き換え済み: `line 1022`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1347)<br>
 │<br>
-○ 2026-11-26　**研修Agentは「追加して使う」形式。動画は無音で自動ループ、黒が初期値**　— 追加操作で本人用Agent保存APIへ固定MCP定義を保存。追加だけでは実行しない。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1347)<br>
+○ 2026-11-26　**研修Agentは「追加して使う」形式。動画は無音で自動ループ、黒が初期値**　— 追加操作で本人用Agent保存APIへ固定MCP定義を保存。追加だけでは実行しない。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1349)<br>
 │<br>
-○ 2026-11-26　**研修Agent詳細: 全面スクリーン→名前と右にインストール→詳細→口コミ**　— インストールは既存の利用設定を開き、実行は本人操作のまま。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1343)<br>
+○ 2026-11-26　**研修Agent詳細: 全面スクリーン→名前と右にインストール→詳細→口コミ**　— インストールは既存の利用設定を開き、実行は本人操作のまま。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1345)<br>
 │<br>
-● 2026-11-26　**Agent詳細の共通雛形: 全面スクリーン→名前と主操作→詳細→口コミ**　— 接続対応・収集・紹介・本人用の詳細に共通化。研修動画を別Agentへ流用しない。　〔コードあり: `components/noah-agent-detail.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1357)<br>
+● 2026-11-26　**Agent詳細の共通雛形: 全面スクリーン→名前と主操作→詳細→口コミ**　— 接続対応・収集・紹介・本人用の詳細に共通化。研修動画を別Agentへ流用しない。　〔コードあり: `components/noah-agent-detail.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1359)<br>
 │<br>
-● 2026-11-26　**詳細はカードの表示情報を先に出し、接続条件は背景で確認**　— トップの帯と境界線を撤去。登録できない候補は不足定義を報告し通信失敗と区別。　〔コードあり: `components/noah-agent-detail.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1366)<br>
+● 2026-11-26　**詳細はカードの表示情報を先に出し、接続条件は背景で確認**　— トップの帯と境界線を撤去。登録できない候補は不足定義を報告し通信失敗と区別。　〔コードあり: `components/noah-agent-detail.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1368)<br>
 │<br>
-◐ 2026-11-24 04:33　**札なしの詳細でも握手済みの道具を同じ段に並べる**　— 入力は項目名と型、出力定義なしは「未確認」。線で結ぶのは札で確認できる時だけ。　〔設計書だけ: `docs/noah/spec-127-label-pipeline.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L722)<br>
+◐ 2026-11-24 04:33　**札なしの詳細でも握手済みの道具を同じ段に並べる**　— 入力は項目名と型、出力定義なしは「未確認」。線で結ぶのは札で確認できる時だけ。　〔設計書だけ: `docs/noah/spec-127-label-pipeline.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L724)<br>
 │<br>
-◐ 2026-11-24 04:08　**接続条件と依頼手順の説明の段を先に公開**　— 0060と札は後。390pxの実データを自動200件と目視20件で確認。不具合はSites v227へ戻す。　〔設計書だけ: `docs/noah/spec-127-agent-explain.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L723)<br>
+◐ 2026-11-24 04:08　**接続条件と依頼手順の説明の段を先に公開**　— 0060と札は後。390pxの実データを自動200件と目視20件で確認。不具合はSites v227へ戻す。　〔設計書だけ: `docs/noah/spec-127-agent-explain.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L725)<br>
 │<br>
-◐ 2026-11-24 03:25　**握手成功106件から20件を点検して札の原因を直す**　— 札が付かない原因を数えて直す。結果は task 128 に記録。　〔設計書だけ: `docs/noah/spec-127-agent-explain.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L725)<br>
+◐ 2026-11-24 03:25　**握手成功106件から20件を点検して札の原因を直す**　— 札が付かない原因を数えて直す。結果は task 128 に記録。　〔設計書だけ: `docs/noah/spec-127-agent-explain.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L727)<br>
 │<br>
-◐ 2026-11-24 01:00　**Graph Engineering を説明画面と札付けに使う**　— 工程の札と、根拠のある資料の受け渡しを見せる。元の巡回台帳が無ければ公式MCP台帳から作り直す。　〔設計書だけ: `docs/noah/spec-127-agent-explain.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L726)<br>
+◐ 2026-11-24 01:00　**Graph Engineering を説明画面と札付けに使う**　— 工程の札と、根拠のある資料の受け渡しを見せる。元の巡回台帳が無ければ公式MCP台帳から作り直す。　〔設計書だけ: `docs/noah/spec-127-agent-explain.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L728)<br>
 │<br>
-◐ 2026-11-24　**Noah は Claude v2 を適用する**　— 段の見出し、提供者の説明の冒頭1文、受け取る項目を表示。ハッシュ・道具数の一致が表示条件。全181系列と20系列の目視後に公開。　〔設計書だけ: `docs/noah/spec-127-label-pipeline.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L692)<br>
+◐ 2026-11-24　**Noah は Claude v2 を適用する**　— 段の見出し、提供者の説明の冒頭1文、受け取る項目を表示。ハッシュ・道具数の一致が表示条件。全181系列と20系列の目視後に公開。　〔設計書だけ: `docs/noah/spec-127-label-pipeline.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L694)<br>
 │<br>
-✕ 2026-11-24　**ストア隣に「シアター」を置く案（取り下げ）**　— Agentごとに困り事・働き方・成果を短い予告編のように見せる案。のちにタブは外された。　〔置き換え済み〕　[出どころ](../structure/07-decisions-from-minutes.md#L720)<br>
+✕ 2026-11-24　**ストア隣に「シアター」を置く案（取り下げ）**　— Agentごとに困り事・働き方・成果を短い予告編のように見せる案。のちにタブは外された。　〔置き換え済み〕　[出どころ](../structure/07-decisions-from-minutes.md#L722)<br>
 │<br>
-● 2026-11-24　**CallMCP詳細で用途・見本・利用条件を接続前に示す**　— 掲載データと提供元の資料はそれぞれ出典を表示する。　〔コードあり: `lib/noah-detail-guide.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L728)<br>
+● 2026-11-24　**CallMCP詳細で用途・見本・利用条件を接続前に示す**　— 掲載データと提供元の資料はそれぞれ出典を表示する。　〔コードあり: `lib/noah-detail-guide.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L730)<br>
 │<br>
-◐ 2026-11-24　**「法人のsi導入準備」は詳細で予告編を再生**　— Agent詳細の中で予告編を再生できるようにする。　〔設計書だけ: `docs/noah/spec-115-pin-grid.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L718)<br>
+◐ 2026-11-24　**「法人のsi導入準備」は詳細で予告編を再生**　— Agent詳細の中で予告編を再生できるようにする。　〔設計書だけ: `docs/noah/spec-115-pin-grid.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L720)<br>
 │<br>
-◐ 2026-11-22 23:15　**接続ボタン直下に「渡す物→返る物」と待ち順を説明**　— 札は握手した道具の版ごとに確認。無作為200系列で95%以上の一致が公開条件。task 128。　〔設計書だけ: `docs/noah/spec-127-agent-explain.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L748)<br>
+◐ 2026-11-22 23:15　**接続ボタン直下に「渡す物→返る物」と待ち順を説明**　— 札は握手した道具の版ごとに確認。無作為200系列で95%以上の一致が公開条件。task 128。　〔設計書だけ: `docs/noah/spec-127-agent-explain.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L750)<br>
 │<br>
-● 2026-11-22　**収集Agentは配布元へ移動せずNoah内で詳細・接続・利用**　— 確認済み接続は既存の接続/Workへ、公開Spaceは隔離された利用画面へ。　〔コードあり: `components/noah-agent-detail.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1262)<br>
+● 2026-11-22　**収集Agentは配布元へ移動せずNoah内で詳細・接続・利用**　— 確認済み接続は既存の接続/Workへ、公開Spaceは隔離された利用画面へ。　〔コードあり: `components/noah-agent-detail.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1264)<br>
 │<br>
-● 2026-11-22　**Noah ③案：大小カード、能力と成果の詳細、必要項目だけの登録**　— 登録情報・受取口座・本人確認書類は本人専用の暗号化保存から必要な接続先へ再利用。任せる範囲をサーバーで強制。　〔コードあり: `components/noah-ready-detail.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L817)<br>
+● 2026-11-22　**Noah ③案：大小カード、能力と成果の詳細、必要項目だけの登録**　— 登録情報・受取口座・本人確認書類は本人専用の暗号化保存から必要な接続先へ再利用。任せる範囲をサーバーで強制。　〔コードあり: `components/noah-ready-detail.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L819)<br>
 │<br>
-○ 2026-11-22　**成果はJSON原文でなく要点・カード・画像プレビューで届ける**　— 画像実体を本人のWorkに保持。OSの保存完了を確認できないWebでは「ギャラリー保存済み」と出さない。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L807)<br>
+○ 2026-11-22　**成果はJSON原文でなく要点・カード・画像プレビューで届ける**　— 画像実体を本人のWorkに保持。OSの保存完了を確認できないWebでは「ギャラリー保存済み」と出さない。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L809)<br>
 │<br>
-● 2026-11-22　**Agent詳細を個別URLで共有でき、個別OG画像を生成**　— 共有URLは公開Agent IDのみ。本人の接続・成果・紹介経路は含めない。　〔コードあり: `lib/noah-agent-share.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1268)<br>
+● 2026-11-22　**Agent詳細を個別URLで共有でき、個別OG画像を生成**　— 共有URLは公開Agent IDのみ。本人の接続・成果・紹介経路は含めない。　〔コードあり: `lib/noah-agent-share.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1270)<br>
 │<br>
-● 2026-11-22　**詳細の接続を名前・説明・料金・送信先の直後へ移す**　— 接続後は操作選択へ直結。操作番号を用途名へ変更。　〔コードあり: `components/noah-agent-detail.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1267)<br>
+● 2026-11-22　**詳細の接続を名前・説明・料金・送信先の直後へ移す**　— 接続後は操作選択へ直結。操作番号を用途名へ変更。　〔コードあり: `components/noah-agent-detail.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1269)<br>
 │<br>
-● 2026-11-22　**設計図の工程は待つ相手が終われば同時に進める**　— \`after\` を持たせ、待ち順の表 NOAH\_STEP\_WAITS を置く。図は審査者用の説明画面。公開のピンにしない。　〔コードあり: `lib/noah-business.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L785)<br>
+● 2026-11-22　**設計図の工程は待つ相手が終われば同時に進める**　— \`after\` を持たせ、待ち順の表 NOAH\_STEP\_WAITS を置く。図は審査者用の説明画面。公開のピンにしない。　〔コードあり: `lib/noah-business.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L787)<br>
 │<br>
-◐ 2026-11-21　**スマホで頼んだ成果は JSON保存・運営への提供にまだ載せない**　— /noah/data の「接続したAgentの成果」は読むだけ。　〔設計書だけ: `docs/noah/spec-87-tool-agent.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L889)<br>
+◐ 2026-11-21　**スマホで頼んだ成果は JSON保存・運営への提供にまだ載せない**　— /noah/data の「接続したAgentの成果」は読むだけ。　〔設計書だけ: `docs/noah/spec-87-tool-agent.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L891)<br>
 │<br>
-● 2026-11-21　**スマホでつなぐ Agent のカードと詳細に利用人数を出す**　— 接続して頼み成果が出た人（1人1回）。王冠とコメントはまだ。Mac の Agent とは混ぜない。　〔コードあり: `lib/noah-intake-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L890)<br>
+● 2026-11-21　**スマホでつなぐ Agent のカードと詳細に利用人数を出す**　— 接続して頼み成果が出た人（1人1回）。王冠とコメントはまだ。Mac の Agent とは混ぜない。　〔コードあり: `lib/noah-intake-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L892)<br>
 │<br>
-● 2026-11-21　**登録数は利用した人数、王冠は1人1票**　— 実行完了を確認した利用者数を重複なしで集計。公開コメント・返信・削除を追加。　〔コードあり: `db/schema.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1230)<br>
+● 2026-11-21　**登録数は利用した人数、王冠は1人1票**　— 実行完了を確認した利用者数を重複なしで集計。公開コメント・返信・削除を追加。　〔コードあり: `db/schema.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1232)<br>

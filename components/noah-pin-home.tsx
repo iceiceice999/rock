@@ -523,7 +523,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   {mascotEra !== undefined && <NoahDailyPiece />}
   {showFirstJobs && <NoahHomeSignals />}
   <section id="noah-collection" tabIndex={-1} className={styles.home} data-noah-view={view} data-noah-mobile-home={mobileFeed ? '' : undefined} aria-label={t('Agent一覧')}>
-    {featured && <NoahHomeVideoPins />}
+    {prioritizeVideos && <NoahHomeVideoPins />}
     {purpose}
     <h1 className={styles.feedTitle}>{t(searchQuery ? '検索結果' : 'Agentを見つける')}</h1>
     {!llmTab && searchQuery && current?.page?.near && <NoahSearchNear query={searchQuery} ownerScope={pageScope ?? null} />}

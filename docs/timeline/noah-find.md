@@ -20,7 +20,7 @@
 │<br>
 ● 2026-12-25　**リンクのページから使われた数を数える**　— 仮の決め。最初の依頼が受け付けられた時に 1 と数える。設定は閉じている。本番の表は未適用。　〔コードあり: `lib/noah-link-use.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L111)<br>
 │<br>
-● 2026-12-25　**リンクをまとめて貼って移す**　— 同じ順の下書きができる。公開を押すまでページに出ない。本番では未確認。　〔コードあり: `lib/noah-link-paste.ts`〕　[出どころ](../../CHANGELOG.md#L132)<br>
+● 2026-12-25　**リンクをまとめて貼って移す**　— 同じ順の下書きができる。公開を押すまでページに出ない。本番では未確認。　〔コードあり: `lib/noah-link-paste.ts`〕　[出どころ](../../CHANGELOG.md#L134)<br>
 │<br>
 ● 2026-12-25　**リンクのページの市場の 3 つの数**　— 作られた・外から開かれた・使われたページの数を、運営の画面に週ごとに出す。数え方は仮の決め。　〔コードあり: `lib/noah-link-market.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L101)<br>
 │<br>
@@ -52,9 +52,9 @@
 │<br>
 ● 2026-12-11　**奥の入口は空入力案内を折りたたみ、0件なら一語ずつ減らす**　— 複合語を保つ。ひらがなだけの名詞は「言葉を足す」の近くに案内を置く。仕様書 260。　〔コードあり: `components/noah-deep-bridge.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L345)<br>
 │<br>
-● 2026-12-09　**負の読み取りを高解像度化（入口15・埋め込みモデルruri）**　— 結果からの学習はしない。選び方は3段の線（0.875・0.845）。モデルはWi-Fiの時だけ取る。　〔コードあり: `lib/noah-need-embed.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1440)<br>
+● 2026-12-09　**負の読み取りを高解像度化（入口15・埋め込みモデルruri）**　— 結果からの学習はしない。選び方は3段の線（0.875・0.845）。モデルはWi-Fiの時だけ取る。　〔コードあり: `lib/noah-need-embed.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1442)<br>
 │<br>
-● 2026-12-08　**本人が許した4入口から「人の負」を読み、理由付き3つまでおすすめ**　— マイクは呼びかけ時以外読まない。計算は端末の中。合う物が無い負は本人が押した時だけEveへ。 作り出す側は、2026-12-25 の別の点に分けた。　〔コードあり: `lib/noah-need-sources.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1438)<br>
+● 2026-12-08　**本人が許した4入口から「人の負」を読み、理由付き3つまでおすすめ**　— マイクは呼びかけ時以外読まない。計算は端末の中。合う物が無い負は本人が押した時だけEveへ。 作り出す側は、2026-12-25 の別の点に分けた。　〔コードあり: `lib/noah-need-sources.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1440)<br>
 │<br>
 ✕ 2026-12-05　**ホームに「このモーター使う？」街角アンケートを置く**　— ダウンロード数の推移は配布物の詳細に出す。74・79行目で外された。　〔置き換え済み〕　[出どころ](../structure/07-decisions-from-minutes.md#L444)<br>
 │<br>
@@ -110,110 +110,110 @@
 
 ## 2026-11
 
-● 2026-11-30　**タイムラインはカードを1枚ずつ、右スワイプで接続**　— 右で接続、左で見送って次へ。別の確認が要る時はカード内から案内する。　〔コードあり: `components/noah-swipe-card.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L570)<br>
+● 2026-11-30　**タイムラインはカードを1枚ずつ、右スワイプで接続**　— 右で接続、左で見送って次へ。別の確認が要る時はカード内から案内する。　〔コードあり: `components/noah-swipe-card.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L572)<br>
 │<br>
-● 2026-11-30　**プロフィール上部はロゴのみ。右スワイプで詳細**　— 右スワイプで接続・利用の詳細を開き、左で見送る。　〔コードあり: `components/noah-swipe-card.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L572)<br>
+● 2026-11-30　**プロフィール上部はロゴのみ。右スワイプで詳細**　— 右スワイプで接続・利用の詳細を開き、左で見送る。　〔コードあり: `components/noah-swipe-card.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L574)<br>
 │<br>
-○ 2026-11-29　**収益Agentの組み合わせはタイムラインから使う**　— 端末・実行先にはNoahの共通レイアウトを使う。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1420)<br>
+○ 2026-11-29　**収益Agentの組み合わせはタイムラインから使う**　— 端末・実行先にはNoahの共通レイアウトを使う。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1422)<br>
 │<br>
-◐ 2026-11-29　**ストア・クラウドの入口と利用状況をプロフィールへ**　— 待ち時間は花形ロゴが徐々にオレンジになる表示。　〔設計書だけ: `docs/services/noah-standalone-launch.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L588)<br>
+◐ 2026-11-29　**ストア・クラウドの入口と利用状況をプロフィールへ**　— 待ち時間は花形ロゴが徐々にオレンジになる表示。　〔設計書だけ: `docs/services/noah-standalone-launch.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L590)<br>
 │<br>
-◐ 2026-11-29　**プロフィールに管理先を集め目的別に探しやすく**　〔設計書だけ: `docs/noah/spec-129-usage-ring.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L590)<br>
+◐ 2026-11-29　**プロフィールに管理先を集め目的別に探しやすく**　〔設計書だけ: `docs/noah/spec-129-usage-ring.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L592)<br>
 │<br>
-◐ 2026-11-28 17:03　**掲載Agentの説明を日本語で出す（212系列）**　— 英語の説明に日本語の1行を同梱。英語が変わった系列は英語のまま。　〔設計書だけ: `docs/services/noah-agent-collection.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L606)<br>
+◐ 2026-11-28 17:03　**掲載Agentの説明を日本語で出す（212系列）**　— 英語の説明に日本語の1行を同梱。英語が変わった系列は英語のまま。　〔設計書だけ: `docs/services/noah-agent-collection.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L608)<br>
 │<br>
-◐ 2026-11-28 17:03　**ホームの一覧の上に別の紹介は置かない**　— 一覧は1つの並び。保存と「…」は乗せた時だけ出す。サインイン要件と無料公開は変えない。　〔設計書だけ: `docs/noah/spec-252-find-and-be-found.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L606)<br>
+◐ 2026-11-28 17:03　**ホームの一覧の上に別の紹介は置かない**　— 一覧は1つの並び。保存と「…」は乗せた時だけ出す。サインイン要件と無料公開は変えない。　〔設計書だけ: `docs/noah/spec-252-find-and-be-found.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L608)<br>
 │<br>
-● 2026-11-28　**右スワイプで1つ前の画面へ戻る**　— Noahより前のページまで戻らないようにする。下タブ・左ナビは置かない。　〔コードあり: `components/noah-navigation-feel.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L614)<br>
+● 2026-11-28　**右スワイプで1つ前の画面へ戻る**　— Noahより前のページまで戻らないようにする。下タブ・左ナビは置かない。　〔コードあり: `components/noah-navigation-feel.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L616)<br>
 │<br>
-● 2026-11-27 15:58　**目的型の「体調ノート」を作った**　— \`/noah/goals/health\`。毎朝の体調を記録し週ごとに振り返る。　〔コードあり: `app/noah/goals/health/page.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L616)<br>
+● 2026-11-27 15:58　**目的型の「体調ノート」を作った**　— \`/noah/goals/health\`。毎朝の体調を記録し週ごとに振り返る。　〔コードあり: `app/noah/goals/health/page.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L618)<br>
 │<br>
-○ 2026-11-26 23:19　**一覧上部をX風の下線付き薄い横タブにする**　— 全件が標準、カテゴリは同じ行、並び順・提供元は＋から。接続詳細のDB往復をまとめる。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1372)<br>
+○ 2026-11-26 23:19　**一覧上部をX風の下線付き薄い横タブにする**　— 全件が標準、カテゴリは同じ行、並び順・提供元は＋から。接続詳細のDB往復をまとめる。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1374)<br>
 │<br>
-● 2026-11-26　**ホーム・探す・タイムラインの入口をホームへ統合**　— 旧exploreは条件を保って転送。タイムラインはホーム内の節。　〔コードあり: `scripts/check-noah-page-routes.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L647)<br>
+● 2026-11-26　**ホーム・探す・タイムラインの入口をホームへ統合**　— 旧exploreは条件を保って転送。タイムラインはホーム内の節。　〔コードあり: `scripts/check-noah-page-routes.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L649)<br>
 │<br>
-● 2026-11-26　**ホームの重複する棚を一つのAgent一覧に統合**　— 検索・カテゴリ・保存・ページ送りは維持。仕事へのリンクは該当カード内。　〔コードあり: `components/noah-agent-catalog.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1358)<br>
+● 2026-11-26　**ホームの重複する棚を一つのAgent一覧に統合**　— 検索・カテゴリ・保存・ページ送りは維持。仕事へのリンクは該当カード内。　〔コードあり: `components/noah-agent-catalog.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1360)<br>
 │<br>
-● 2026-11-26　**ホームは「もっと見る」なしでスクロールして続きを出す単一一覧**　— spec-115 §5の保存・実行・フォロー・Pixie・新着混合と多様性に従う。　〔コードあり: `components/noah-published-feed.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1360)<br>
+● 2026-11-26　**ホームは「もっと見る」なしでスクロールして続きを出す単一一覧**　— spec-115 §5の保存・実行・フォロー・Pixie・新着混合と多様性に従う。　〔コードあり: `components/noah-published-feed.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1362)<br>
 │<br>
-◐ 2026-11-26　**メニューと横タブの重複を解消し共通メニューへ統一**　— 自分のAgent・実行中・保存したものを共通メニューへ。PCは左メニュー、スマホはメニューボタン。　〔設計書だけ: `docs/noah/store-public-shell-20261205.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1340)<br>
+◐ 2026-11-26　**メニューと横タブの重複を解消し共通メニューへ統一**　— 自分のAgent・実行中・保存したものを共通メニューへ。PCは左メニュー、スマホはメニューボタン。　〔設計書だけ: `docs/noah/store-public-shell-20261205.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1342)<br>
 │<br>
-◐ 2026-11-24　**共通ナビゲーションから「シアター」タブを外す**　— 予告編はAgentの詳細で再生できる。　〔設計書だけ: `docs/noah/spec-115-pin-grid.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L716)<br>
+◐ 2026-11-24　**共通ナビゲーションから「シアター」タブを外す**　— 予告編はAgentの詳細で再生できる。　〔設計書だけ: `docs/noah/spec-115-pin-grid.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L718)<br>
 │<br>
-○ 2026-11-24　**登録カードは作者が画像や動画を選ぶ**　— 決めかねる作者はAgent名と仕事内容から動画を生成してプレビューで選べる。表紙は任意。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L730)<br>
+○ 2026-11-24　**登録カードは作者が画像や動画を選ぶ**　— 決めかねる作者はAgent名と仕事内容から動画を生成してプレビューで選べる。表紙は任意。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L732)<br>
 │<br>
-● 2026-11-23　**「注目のAgent」は以前のピン表示に戻す**　— 最大4件を分野ごとの色と頭文字で表し、高さの異なるカードを2列に詰める。　〔コードあり: `components/noah-pin-home.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L734)<br>
+● 2026-11-23　**「注目のAgent」は以前のピン表示に戻す**　— 最大4件を分野ごとの色と頭文字で表し、高さの異なるカードを2列に詰める。　〔コードあり: `components/noah-pin-home.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L736)<br>
 │<br>
-● 2026-11-23　**ストアは日付・特集・一覧の順に並ぶ**　— 購入・作者の掲載・eSIMの入口は特集の下に置く。　〔コードあり: `components/noah-store-editorial-home.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L736)<br>
+● 2026-11-23　**ストアは日付・特集・一覧の順に並ぶ**　— 購入・作者の掲載・eSIMの入口は特集の下に置く。　〔コードあり: `components/noah-store-editorial-home.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L738)<br>
 │<br>
-◐ 2026-11-23　**Agent一覧は分野ごとの色・頭文字・高さ違いのピン**　— 特集画像とピンの絵は短く一度動き、動きを減らす設定では静止する。　〔設計書だけ: `docs/noah/spec-115-pin-grid.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L732)<br>
+◐ 2026-11-23　**Agent一覧は分野ごとの色・頭文字・高さ違いのピン**　— 特集画像とピンの絵は短く一度動き、動きを減らす設定では静止する。　〔設計書だけ: `docs/noah/spec-115-pin-grid.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L734)<br>
 │<br>
-◐ 2026-11-22 19:36　**X等の便利機能をNoahに集め、パッケージを上に出す**　— Codexが1日1回ブラウザで読み日本語で理解を書く。最初の20人はClaudeが選ぶ。task 125・126。　〔設計書だけ: `docs/services/noah-agent-collection.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L752)<br>
+◐ 2026-11-22 19:36　**X等の便利機能をNoahに集め、パッケージを上に出す**　— Codexが1日1回ブラウザで読み日本語で理解を書く。最初の20人はClaudeが選ぶ。task 125・126。　〔設計書だけ: `docs/services/noah-agent-collection.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L754)<br>
 │<br>
-● 2026-11-22　**並びは X・Reddit・Pinterest の形を借り、学習なし・乱数なし**　— 票=保存+2×成果−5×表示しない。「これも使われています」は5人以上の保存から。　〔コードあり: `lib/noah-boards-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1246)<br>
+● 2026-11-22　**並びは X・Reddit・Pinterest の形を借り、学習なし・乱数なし**　— 票=保存+2×成果−5×表示しない。「これも使われています」は5人以上の保存から。　〔コードあり: `lib/noah-boards-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1248)<br>
 │<br>
-◐ 2026-11-22　**評価元（GitHubスター等）の数を常時表示**　— 未取得は0で補わない。Noah王冠と外部評価は混ぜない。　〔設計書だけ: `docs/services/noah-agent-collection.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L775)<br>
+◐ 2026-11-22　**評価元（GitHubスター等）の数を常時表示**　— 未取得は0で補わない。Noah王冠と外部評価は混ぜない。　〔設計書だけ: `docs/services/noah-agent-collection.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L777)<br>
 │<br>
-◐ 2026-11-22　**外部サービスの反応数を出典・確認日時付きで表示**　— Noah自身の評価とは別集計。task120。　〔設計書だけ: `docs/services/noah-agent-collection.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L793)<br>
+◐ 2026-11-22　**外部サービスの反応数を出典・確認日時付きで表示**　— Noah自身の評価とは別集計。task120。　〔設計書だけ: `docs/services/noah-agent-collection.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L795)<br>
 │<br>
-◐ 2026-11-22　**Noah実機監査の5点を修正**　— ホームは接続できるAgentを既定、検索は単一結果欄、操作は用途名中心。　〔設計書だけ: `docs/noah/ux-audit-2026-11-22.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1270)<br>
+◐ 2026-11-22　**Noah実機監査の5点を修正**　— ホームは接続できるAgentを既定、検索は単一結果欄、操作は用途名中心。　〔設計書だけ: `docs/noah/ux-audit-2026-11-22.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1272)<br>
 │<br>
-● 2026-11-22　**Agentを常に集める仕組みを作る（task121）**　— Hacker News・GitHub・HF・npm・Docker・awesome一覧を足す。X・Reddit・Blueskyは運営のCodexが読む。　〔コードあり: `scripts/noah-collector-feeds.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L786)<br>
+● 2026-11-22　**Agentを常に集める仕組みを作る（task121）**　— Hacker News・GitHub・HF・npm・Docker・awesome一覧を足す。X・Reddit・Blueskyは運営のCodexが読む。　〔コードあり: `scripts/noah-collector-feeds.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L788)<br>
 │<br>
-● 2026-11-22　**ホームの収集紹介と画像カードを一つのAgent一覧・共通カードに統一**　— 同じ公開URLの評価IDを共有。外部スター等は出典付き補助情報。　〔コードあり: `components/noah-published-feed.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L777)<br>
+● 2026-11-22　**ホームの収集紹介と画像カードを一つのAgent一覧・共通カードに統一**　— 同じ公開URLの評価IDを共有。外部スター等は出典付き補助情報。　〔コードあり: `components/noah-published-feed.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L779)<br>
 │<br>
-◐ 2026-11-22　**スマホで動かせない物は動かし方付きで別枠に出す**　— 握手済みは収集機が1日400系列まで自動で一覧へ。成人向けの語に当たる物は入れない。　〔設計書だけ: `docs/services/noah-agent-collection.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L788)<br>
+◐ 2026-11-22　**スマホで動かせない物は動かし方付きで別枠に出す**　— 握手済みは収集機が1日400系列まで自動で一覧へ。成人向けの語に当たる物は入れない。　〔設計書だけ: `docs/services/noah-agent-collection.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L790)<br>
 │<br>
-◐ 2026-11-22　**Agentの説明は日本語に訳す。task123**　— 日本語の利用規約・プライバシーポリシーは運営者AVOKADO LLC・窓口smash@avoado.si。公開は今のまま。　〔設計書だけ: `docs/services/noah-agent-collection.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L780)<br>
+◐ 2026-11-22　**Agentの説明は日本語に訳す。task123**　— 日本語の利用規約・プライバシーポリシーは運営者AVOKADO LLC・窓口smash@avoado.si。公開は今のまま。　〔設計書だけ: `docs/services/noah-agent-collection.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L782)<br>
 │<br>
-○ 2026-11-22　**共通Agentカードから利用人数・王冠・コメントの列を外す**　— 評価元の実数とリンクだけを表示。既存評価記録は削除しない。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L773)<br>
+○ 2026-11-22　**共通Agentカードから利用人数・王冠・コメントの列を外す**　— 評価元の実数とリンクだけを表示。既存評価記録は削除しない。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L775)<br>
 │<br>
-◐ 2026-11-22　**並びは log10(票)+出た時/12.5時間**　— 票は話題・動かし方・日本語の説明・別の出所の話題。外部の数はNoahの王冠へ足さない。　〔設計書だけ: `docs/services/noah-agent-collection.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L787)<br>
+◐ 2026-11-22　**並びは log10(票)+出た時/12.5時間**　— 票は話題・動かし方・日本語の説明・別の出所の話題。外部の数はNoahの王冠へ足さない。　〔設計書だけ: `docs/services/noah-agent-collection.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L789)<br>
 │<br>
-◐ 2026-11-22　**Noahホームを一つのAgent一覧・共通カード・王冠評価に統一**　— 外部スター等は出典付き補助情報。実行可否は既存の判定を維持。　〔設計書だけ: `docs/services/noah-agent-collection.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L777)<br>
+◐ 2026-11-22　**Noahホームを一つのAgent一覧・共通カード・王冠評価に統一**　— 外部スター等は出典付き補助情報。実行可否は既存の判定を維持。　〔設計書だけ: `docs/services/noah-agent-collection.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L779)<br>
 │<br>
-● 2026-11-22　**Noahホームをピンタレスト風のグリッドにする**　— 今動かせるAgentだけ並べ、保存でボード化。公開ボードはフォロー可。3カラムを置き換え。　〔コードあり: `app/api/noah/boards/route.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1245)<br>
+● 2026-11-22　**Noahホームをピンタレスト風のグリッドにする**　— 今動かせるAgentだけ並べ、保存でボード化。公開ボードはフォロー可。3カラムを置き換え。　〔コードあり: `app/api/noah/boards/route.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1247)<br>
 │<br>
-● 2026-11-22　**Agentを集めて出典付き紹介としてNoahへ署名付きで掲載**　— 公式MCP台帳・GitHub/HF検索・X公式検索。候補・接続確認・公開掲載を区別。task120。　〔コードあり: `scripts/noah-agent-collector.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L795)<br>
+● 2026-11-22　**Agentを集めて出典付き紹介としてNoahへ署名付きで掲載**　— 公式MCP台帳・GitHub/HF検索・X公式検索。候補・接続確認・公開掲載を区別。task120。　〔コードあり: `scripts/noah-agent-collector.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L797)<br>
 │<br>
-◐ 2026-11-22　**収集結果と外部評価は公開トップ /noah に直接置く**　— 出所別のカードをトップで見られ、評価も定期的に読み直す。　〔設計書だけ: `docs/services/noah-agent-collection.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L789)<br>
+◐ 2026-11-22　**収集結果と外部評価は公開トップ /noah に直接置く**　— 出所別のカードをトップで見られ、評価も定期的に読み直す。　〔設計書だけ: `docs/services/noah-agent-collection.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L791)<br>
 │<br>
-● 2026-11-22　**検索入口を /noah/explore、保存を /noah/saved に統合**　— 旧URLは条件を保持して転送。Mac専用・投稿・コミュニティー・大学別ページを撤去。　〔コードあり: `scripts/check-noah-page-routes.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L797)<br>
+● 2026-11-22　**検索入口を /noah/explore、保存を /noah/saved に統合**　— 旧URLは条件を保持して転送。Mac専用・投稿・コミュニティー・大学別ページを撤去。　〔コードあり: `scripts/check-noah-page-routes.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L799)<br>
 │<br>
-● 2026-11-21 00:43　**入口の棚は教育・暮らしも稼ぐ・仕事を省くも両方、残りは任せる**　— 棚は3段。カード単位、札の候補は雲のモデルに1回、5人未満の実績は使わない、18歳以上・日本。　〔コードあり: `docs/contracts/noah-shelf-v1.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L887)<br>
+● 2026-11-21 00:43　**入口の棚は教育・暮らしも稼ぐ・仕事を省くも両方、残りは任せる**　— 棚は3段。カード単位、札の候補は雲のモデルに1回、5人未満の実績は使わない、18歳以上・日本。　〔コードあり: `docs/contracts/noah-shelf-v1.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L889)<br>
 │<br>
-● 2026-11-21　**タイムラインは人の感想・発見・評価の本文と作者が主役**　— フォロー投稿と通常投稿をAgent紹介より先に。口コミ・評価数は創作しない。　〔コードあり: `components/noah-agent-feedback.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1228)<br>
+● 2026-11-21　**タイムラインは人の感想・発見・評価の本文と作者が主役**　— フォロー投稿と通常投稿をAgent紹介より先に。口コミ・評価数は創作しない。　〔コードあり: `components/noah-agent-feedback.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1230)<br>
 │<br>
-◐ 2026-11-21　**並びに機械学習は要らない。実績と運営の順で作る**　— つながる率・成果が返る率・検収に通る率・また使う率。学習を足す条件は110の11章。　〔設計書だけ: `docs/noah/spec-110-shelf.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L886)<br>
+◐ 2026-11-21　**並びに機械学習は要らない。実績と運営の順で作る**　— つながる率・成果が返る率・検収に通る率・また使う率。学習を足す条件は110の11章。　〔設計書だけ: `docs/noah/spec-110-shelf.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L888)<br>
 │<br>
-◐ 2026-11-20 23:35　**最初の領域は開発・調査・顧客対応。1パッケージは1つの仕事を最後まで**　— 今動かせる物だけ組み合わせる。最初の画面はXのようなタイムライン。健康は助言まで。　〔設計書だけ: `docs/noah/spec-110-shelf.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L883)<br>
+◐ 2026-11-20 23:35　**最初の領域は開発・調査・顧客対応。1パッケージは1つの仕事を最後まで**　— 今動かせる物だけ組み合わせる。最初の画面はXのようなタイムライン。健康は助言まで。　〔設計書だけ: `docs/noah/spec-110-shelf.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L885)<br>
 │<br>
-◐ 2026-11-20 21:54　**外部agentが目的を満たすか、おすすめの算法を確かめる**　— 動かせるのは13件、暮らし向けは1件。並びは足し算で、動いたかは見ていない。　〔設計書だけ: `docs/noah-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L908)<br>
+◐ 2026-11-20 21:54　**外部agentが目的を満たすか、おすすめの算法を確かめる**　— 動かせるのは13件、暮らし向けは1件。並びは足し算で、動いたかは見ていない。　〔設計書だけ: `docs/noah-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L910)<br>
 │<br>
-◐ 2026-11-20　**Noah を Agent の売り買いマーケットプレイスにする**　— 載せる時はファイルをアップしリファクタとモバイル用圧縮。ワンクリック接続。Eve はビルド役。設計まで。　〔設計書だけ: `docs/noah-agent-market-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L891)<br>
+◐ 2026-11-20　**Noah を Agent の売り買いマーケットプレイスにする**　— 載せる時はファイルをアップしリファクタとモバイル用圧縮。ワンクリック接続。Eve はビルド役。設計まで。　〔設計書だけ: `docs/noah-agent-market-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L893)<br>
 │<br>
-● 2026-11-20　**Noahのメインは既存の統合タイムラインのまま**　— カード型ホームやタイムライン別URLへの移動はせず、専用ナビと紫の配色を適用。　〔コードあり: `components/noah-timeline.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1208)<br>
+● 2026-11-20　**Noahのメインは既存の統合タイムラインのまま**　— カード型ホームやタイムライン別URLへの移動はせず、専用ナビと紫の配色を適用。　〔コードあり: `components/noah-timeline.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1210)<br>
 │<br>
-● 2026-11-20　**自社 Agent より先に大量の Agent を取り込む**　— つなぎ方ごとに外の Agent を取り込み、1件ずつ実行器を書く計画は行わない。　〔コードあり: `lib/noah-intake-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L894)<br>
+● 2026-11-20　**自社 Agent より先に大量の Agent を取り込む**　— つなぎ方ごとに外の Agent を取り込み、1件ずつ実行器を書く計画は行わない。　〔コードあり: `lib/noah-intake-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L896)<br>
 │<br>
-◐ 2026-11-20　**「すべて / Agent」タブを廃止し、Agentボタンで絞る**　— 既定は全件表示。絞り込んだ時だけ「すべてに戻る」を出す。　〔設計書だけ: `docs/services/noah-standalone-launch.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1218)<br>
+◐ 2026-11-20　**「すべて / Agent」タブを廃止し、Agentボタンで絞る**　— 既定は全件表示。絞り込んだ時だけ「すべてに戻る」を出す。　〔設計書だけ: `docs/services/noah-standalone-launch.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1220)<br>
 │<br>
-○ 2026-11-20　**ニュース・コミュニティーをNoahから外す**　— 上部は「すべて / Agent」の2分類。既存保存記録・共通APIは削除しない。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1216)<br>
+○ 2026-11-20　**ニュース・コミュニティーをNoahから外す**　— 上部は「すべて / Agent」の2分類。既存保存記録・共通APIは削除しない。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1218)<br>
 │<br>
-◌ 2026-11-19　**先にマーケットプレイス。約7万個は算法で選び、領域パッケージから始める**　— 健康はこのエージェント、経理はこのエージェント。領域をまたぐ整理は札がそろってから。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L882)<br>
+◌ 2026-11-19　**先にマーケットプレイス。約7万個は算法で選び、領域パッケージから始める**　— 健康はこのエージェント、経理はこのエージェント。領域をまたぐ整理は札がそろってから。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L884)<br>
 │<br>
 ◌ 2026-11-19　**先にマーケットプレイスを作る。約 7 万個の agent を集めた**　— 会話だけに残っていた決定。2026-12-13 に記録へ足した。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L328)<br>
 │<br>
-◌ 2026-11-04　**利用者が作者にもなり、作ったAgentを別の利用者が使える方針**　— 運営だけでなくみんなに開発してもらう。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L864)<br>
+◌ 2026-11-04　**利用者が作者にもなり、作ったAgentを別の利用者が使える方針**　— 運営だけでなくみんなに開発してもらう。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L866)<br>
 
 ## 2026-10
 
-◌ 2026-10-10　**エージェントタイムライン：外部から取得しDM審査**　— X／Product Hunt／HuggingFace／GitHubからAPI取得。有料・非オープンはDM審査。シェア・コメント、bot排除。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1085)<br>
+◌ 2026-10-10　**エージェントタイムライン：外部から取得しDM審査**　— X／Product Hunt／HuggingFace／GitHubからAPI取得。有料・非オープンはDM審査。シェア・コメント、bot排除。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1087)<br>
 │<br>
-◌ 2026-10-07　**エージェントはXのタイムライン風に流れ、タップで接続**　— まずデフォルトのエージェントで箱を作り、その後開発者向けビルド。今30種類くらいある。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1069)<br>
+◌ 2026-10-07　**エージェントはXのタイムライン風に流れ、タップで接続**　— まずデフォルトのエージェントで箱を作り、その後開発者向けビルド。今30種類くらいある。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1071)<br>
 
 ## 2026-09
 
-◌ 2026-09-15　**ツール開発者に利益を戻す媒体を作る**　— 便利なツールを集める→使ってもらう→収益の一部を開発者へ→残りをハブ改善に。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1022)<br>
+◌ 2026-09-15　**ツール開発者に利益を戻す媒体を作る**　— 便利なツールを集める→使ってもらう→収益の一部を開発者へ→残りをハブ改善に。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1024)<br>
 │<br>
-◌ 2026-09-15　**既存ツールを集めるか新規開発者に作らせるかは未決**　— 両方あり得るが主軸は未決。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1030)<br>
+◌ 2026-09-15　**既存ツールを集めるか新規開発者に作らせるかは未決**　— 両方あり得るが主軸は未決。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L1032)<br>
