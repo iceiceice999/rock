@@ -4,6 +4,7 @@
 - 本人の開発作業のモデル運用を [MD](codex/personal-model-routing.md) に保存。初回設計はAstra、通常作業・設計済みの再開はLuna Max、相談はSol Medium。速度はLunaだけFast、SolとAstraは必ずStandard。AGENTS.mdと開始スキルから参照する。製品のモデル設定は変更しない（[PR #540](https://github.com/iceiceice999/rock/pull/540)）。
 - Eveの相談欄に共有とSNS用の小窓、返信案・推敲・要約の下書き操作を追加（[PR #535](https://github.com/iceiceice999/rock/pull/535)）。
 - Eve の相談・Agent 作成の入力欄を統一。音声設定と録音の残り時間を入力欄に表示。
+- [作業票 418](codex/tasks/418-eve-chat-home.md)。相談画面と Agent 一覧の「ėṿė」に専用書体を使い、小さく表示しても点と文字を見分けやすくした（[PR #533](https://github.com/iceiceice999/rock/pull/533)）。
 - [作業票 419](codex/tasks/419-eve-inline.md)。Eve と Noah の単独ページ8件を廃止。作成・用例・資料の検索・外部 Agent の詳細は既存画面内で扱い、前のリンクも該当箇所に案内する。
 - [作業票 418](codex/tasks/418-eve-chat-home.md) の続き。行き先のない `/os` と `/noah` も Eve から始め、上部と棚の「Agent一覧」から Noah を開けるようにした。[PR #516](https://github.com/iceiceice999/rock/pull/516)
 - [作業票 418](codex/tasks/418-eve-chat-home.md) で総称を Eve に統一。メイン画面、共有時の見出し、本人確認、ホーム画面への追加に反映。一般版の起動先は相談画面（[PR #522](https://github.com/iceiceice999/rock/pull/522)）。
