@@ -8,11 +8,11 @@
 
 ● 2026-12-29 03:45　**Eve をメインにし、Noah をサブとして残す**　— 相談中も Noah の一覧を開け、一覧の Eve から相談へ戻れる。全員に Eve を最初に表示する（EVE\_HOME=on）。　〔コードあり（使える）: `components/noah-shell.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L2)　（主な分野: 見た目・ブランド・入口）<br>
 │<br>
-● 2026-12-25　**合う Agent が無い負は、Eve が作って届ける**　— コードはある。設定 EVE\_NEED\_BUILDER は閉。本番の表は未適用。確かめた型は 2 人目から使う。本物のクラウドでは未確認。　〔コードあり: `lib/eve-need-builder.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L78)　（主な分野: Eve の仕様）<br>
+● 2026-12-25　**合う Agent が無い負は、Eve が作って届ける**　— コードはある。設定 EVE\_NEED\_BUILDER は閉。本番の表は未適用。確かめた型は 2 人目から使う。本物のクラウドでは未確認。　〔コードあり（設定で閉じている）: `lib/eve-need-builder.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L78)　（主な分野: Eve の仕様）<br>
 │<br>
 ● 2026-12-25　**ホームで成果を受け取る**　— Agentをつなぐ前に返る物と受取先を確認し、ホームから受け取った仕事を開く。　〔コードあり: `components/noah-result-timeline.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L161)<br>
 │<br>
-● 2026-12-25　**リンクのページから使われた数を数える**　— 仮の決め。最初の依頼が受け付けられた時に 1 と数える。設定は閉じている。本番の表は未適用。　〔コードあり: `lib/noah-link-use.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L93)<br>
+● 2026-12-25　**リンクのページから使われた数を数える**　— 仮の決め。最初の依頼が受け付けられた時に 1 と数える。設定は閉じている。本番の表は未適用。　〔コードあり（設定で閉じている）: `lib/noah-link-use.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L93)<br>
 │<br>
 ● 2026-12-25　**リンクをまとめて貼って移す**　— 同じ順の下書きができる。公開を押すまでページに出ない。本番では未確認。　〔コードあり: `lib/noah-link-paste.ts`〕　[出どころ](../../CHANGELOG.md#L118)<br>
 │<br>
@@ -24,11 +24,11 @@
 │<br>
 ● 2026-12-13 21:49　**動く表紙（動画・GIF）のカードを、ホームの一番上に全部集める**　— 日本語も英語も、登録の有無を問わない。2 組の中は今の並び。oneTap と home: false では絞らない。仕様書 251 の 1.3・1.4 を置き換え。　〔コードあり: `lib/noah-agent-directory-api.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L275)<br>
 │<br>
-● 2026-12-13　**不要なファイルの候補を端末内で分ける**　— 対象は利用者が選び、判定後は候補フォルダへ移す。自動削除はしない。 探す場所は、Mac の中・Google ドライブ・iCloud Drive・外付けの 4 つ。AI が中身を読む。最初はパソコンの中の物。コードはある（設定は閉。Google ドライブは一覧だけ。Mac では未確認）。　〔コードあり: `toolkits/noah-letting-go/README.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L144)<br>
+● 2026-12-13　**不要なファイルの候補を端末内で分ける**　— 対象は利用者が選び、判定後は候補フォルダへ移す。自動削除はしない。 探す場所は、Mac の中・Google ドライブ・iCloud Drive・外付けの 4 つ。AI が中身を読む。最初はパソコンの中の物。コードはある（設定は閉。Google ドライブは一覧だけ。Mac では未確認）。　〔コードあり（設定で閉じている）: `toolkits/noah-letting-go/README.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L144)<br>
 │<br>
-● 2026-12-11 17:59　**集めたデータを使うのは Eve の中で、開発のため**　— 作る前に困りごとの表を引き、消えた道があれば先に出す。日常利用は無料。設定 NOAH\_OPEN\_DATA は閉。　〔コードあり: `lib/noah-open-data.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L71)　（主な分野: Eve の仕様）<br>
+● 2026-12-11 17:59　**集めたデータを使うのは Eve の中で、開発のため**　— 作る前に困りごとの表を引き、消えた道があれば先に出す。日常利用は無料。設定 NOAH\_OPEN\_DATA は閉。　〔コードあり（設定で閉じている）: `lib/noah-open-data.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L71)　（主な分野: Eve の仕様）<br>
 │<br>
-● 2026-12-11 13:35　**集めたデータは、無料で出す**　— 同意した困りごとの記録を、3 人以上（候補）の行にまとめて、無料で見せる。本番の表は未適用。設定 NOAH\_OPEN\_DATA は閉。　〔コードあり: `lib/noah-open-data.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L70)<br>
+● 2026-12-11 13:35　**集めたデータは、無料で出す**　— 同意した困りごとの記録を、3 人以上（候補）の行にまとめて、無料で見せる。本番の表は未適用。設定 NOAH\_OPEN\_DATA は閉。　〔コードあり（設定で閉じている）: `lib/noah-open-data.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L70)<br>
 │<br>
 ● 2026-12-11 04:43　**探して無い時にその場で作る設計を書き直す（案。答えは4つ）**　— すぐ使える・1回つなげば使える・作るのに少し待つ・できない。決定ではない。　〔コードあり: `lib/noah-make-entry.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L332)<br>
 │<br>
@@ -42,7 +42,7 @@
 │<br>
 ● 2026-12-11 03:30　**リンク集ページ（linktree の市場）を作る**　— インスタのリンクから Noah の Agent が出る。設計書のあと Opus が実装。　〔コードあり: `app/u/[handle]/page.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L344)<br>
 │<br>
-● 2026-12-11　**データは使い方まで計算して、やさしく教える**　— 生の表より先に「こう使えます」の文を出し、詳細から Eve の開発へ進めるようにする。設定 NOAH\_OPEN\_DATA は閉。　〔コードあり: `lib/noah-open-data.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L72)　（主な分野: Agent の詳細（ディテール））<br>
+● 2026-12-11　**データは使い方まで計算して、やさしく教える**　— 生の表より先に「こう使えます」の文を出し、詳細から Eve の開発へ進めるようにする。設定 NOAH\_OPEN\_DATA は閉。　〔コードあり（設定で閉じている）: `lib/noah-open-data.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L72)　（主な分野: Agent の詳細（ディテール））<br>
 │<br>
 ● 2026-12-11　**奥の入口は空入力案内を折りたたみ、0件なら一語ずつ減らす**　— 複合語を保つ。ひらがなだけの名詞は「言葉を足す」の近くに案内を置く。仕様書 260。　〔コードあり: `components/noah-deep-bridge.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L327)<br>
 │<br>

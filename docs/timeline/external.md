@@ -12,7 +12,7 @@
 │<br>
 ● 2026-12-25　**受け取り箱の文から「奥を見る」**　— 共有の受け口は受け取り箱のまま。渡すのは端末の中だけ。本人の Chrome と本番では未確認。　〔コードあり: `lib/noah-inbox.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L96)　（主な分野: 安全・法律・規約）<br>
 │<br>
-● 2026-12-13 20:03　**記事「Building always-on agents」を、Noah の「続けて任せる」として入れる**　— 「もっと全力で考えた上でどう導入できるか設計書作ってそれをopusに実装させて」「でgithubにpush merge」。出来事の箱・予定・記憶・聞いて待つ・知らせを足す（仕様書 290・作業票 290）。 設定は閉・本番の表は未適用（0083 と、順番の列を足す migration が要る）。実装はあるが、使っている人はいない。　〔コードあり: `lib/noah-standing-engine.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L258)<br>
+● 2026-12-13 20:03　**記事「Building always-on agents」を、Noah の「続けて任せる」として入れる**　— 「もっと全力で考えた上でどう導入できるか設計書作ってそれをopusに実装させて」「でgithubにpush merge」。出来事の箱・予定・記憶・聞いて待つ・知らせを足す（仕様書 290・作業票 290）。 設定は閉・本番の表は未適用（0083 と、順番の列を足す migration が要る）。実装はあるが、使っている人はいない。　〔コードあり（設定で閉じている）: `lib/noah-standing-engine.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L258)<br>
 │<br>
 ◌ 2026-12-12　**rock の Cloudflare のアカウントは kaiya の物でつないだ**　— 会話だけに残っていた決定。2026-12-13 に記録へ足した。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L310)　（主な分野: 進め方・リポジトリの決まり）<br>
 │<br>

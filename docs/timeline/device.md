@@ -36,7 +36,7 @@
 │<br>
 ◐ 2026-12-25　**すれ違いで作品を受け取る（保留）**　— コードは無い。作る時の形だけを設計書に残した。本人が作ると決めるまで始めない。　〔設計書だけ: `docs/mii/design/30-cardputer.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L80)<br>
 │<br>
-● 2026-12-25　**端末の種類で、同時に動かせる Agent の数を分ける（数は測ってから決める）**　— 仕組みのコードはある。数は未定で、決まるまで待ちにしない。設定は閉。実機は未測定。マイコンを登録する入口はまだ無い。　〔コードあり: `lib/noah-plan.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L105)<br>
+● 2026-12-25　**端末の種類で、同時に動かせる Agent の数を分ける（数は測ってから決める）**　— 仕組みのコードはある。数は未定で、決まるまで待ちにしない。設定は閉。実機は未測定。マイコンを登録する入口はまだ無い。　〔コードあり（設定で閉じている）: `lib/noah-plan.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L105)<br>
 │<br>
 ◐ 2026-12-25　**奥の入口の mii の声**　— 設計だけ。　〔設計書だけ: `docs/services/noah-deep-voice.md`〕　[出どころ](../services/noah-deep-voice.md#L1)　（主な分野: 安全・法律・規約）<br>
 │<br>

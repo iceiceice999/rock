@@ -78,7 +78,7 @@
 │<br>
 ● 2026-12-25 06:23　**応募の採点（案を複数作り、作者を隠して選ぶ）**　— Dove のサーバーの流れにつないだ（作業票 361）。採点者の点は仮説で、証拠は返事と採用の数。割れた時は本人が選ぶ。設定は閉じたまま、本物のモデルではまだ動かしていない。　〔コードあり（設定で閉じている）: `lib/noah-proposal-scoring-run.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L151)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
-● 2026-12-25　**ほかの人の端末に計算を頼む芯**　— 閉じた芯と偽の相手の試験だけ。設定 EVE\_PEER\_COMPUTE は閉。先に端末の LLM の測定が要る。　〔コードあり: `lib/eve-peer-compute.ts`〕　[出どころ](../../CHANGELOG.md#L97)　（主な分野: みんなの計算・端末の LLM）<br>
+● 2026-12-25　**ほかの人の端末に計算を頼む芯**　— 閉じた芯と偽の相手の試験だけ。設定 EVE\_PEER\_COMPUTE は閉。先に端末の LLM の測定が要る。　〔コードあり（設定で閉じている）: `lib/eve-peer-compute.ts`〕　[出どころ](../../CHANGELOG.md#L97)　（主な分野: みんなの計算・端末の LLM）<br>
 │<br>
 ● 2026-12-25　**携帯やMacを操作しない間も案件の処理を進める**　— 権限と確認がそろった工程だけ自動で進め、ほかの案件を止めない。無人の実取引は接続と検収を待つ。　〔コードあり: `scripts/eve-revenue-unattended.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L155)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
@@ -100,17 +100,17 @@
 │<br>
 ● 2026-12-25　**設計をQwenへ引き継ぐ**　— Macの設計で許可済みのCodex・Claudeが無応答なら端末内に一度引き継ぐ。Webでは本人が設計だけ切り替える。　〔コードあり: `scripts/eve-operation.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L158)<br>
 │<br>
-● 2026-12-25　**Eve が作った Agent の成績を、Jev が判定できた 1 回だけ残す**　— 仮の決め。成績と名義に 1 行ずつ。設定 EVE\_BUILD\_RESULTS は閉。本番の表は未適用。　〔コードあり: `lib/eve-build-results.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L84)<br>
+● 2026-12-25　**Eve が作った Agent の成績を、Jev が判定できた 1 回だけ残す**　— 仮の決め。成績と名義に 1 行ずつ。設定 EVE\_BUILD\_RESULTS は閉。本番の表は未適用。　〔コードあり（設定で閉じている）: `lib/eve-build-results.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L84)<br>
 │<br>
 ◐ 2026-12-25　**「まず Eve で作る」は、急ぎの修理と Eve 自身の直しを除く**　— 仮の決め。　〔設計書だけ: `docs/services/agent-engineering-rules.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L101)<br>
 │<br>
-● 2026-12-25　**合う Agent が無い負は、Eve が作って届ける**　— コードはある。設定 EVE\_NEED\_BUILDER は閉。本番の表は未適用。確かめた型は 2 人目から使う。本物のクラウドでは未確認。　〔コードあり: `lib/eve-need-builder.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L78)<br>
+● 2026-12-25　**合う Agent が無い負は、Eve が作って届ける**　— コードはある。設定 EVE\_NEED\_BUILDER は閉。本番の表は未適用。確かめた型は 2 人目から使う。本物のクラウドでは未確認。　〔コードあり（設定で閉じている）: `lib/eve-need-builder.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L78)<br>
 │<br>
 ● 2026-12-25　**Sky300でサービスの利用条件を比べる**　— 300件の調査台帳から最大3件をEveに渡す。PC用のSky MCP接続で24件のデータや仕様を使う。 確かめられていない行を呼べない守りと試験がある。未確認の 154 件は残る。クラウド側の検索は、まだ無い。 12月27日にクラウド用の照会を追加（2026-12-27-external-9cf352）。本番での照会は未確認。　〔コードあり（途中）: `toolkits/sky-mcp-connector/sky300/tools.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L156)　（主な分野: 取り入れた外の仕組み）<br>
 │<br>
 ● 2026-12-25　**端末の Eve で、続けて仕事を作る Agent を設計して引き継ぐ**　— 設計と成果の不足から次の一件を選ぶ。テスト例が必要な時だけ端末の LLM を使う。　〔コードあり（途中）: `scripts/eve-progress.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1463)<br>
 │<br>
-● 2026-12-24 15:09　**Dove を先に作る（応募は本人の Mac から 1 件ずつ）**　— 募集を読む → 門 → 暗号の箱 → 本人の Mac が 1 回だけ送る → 結果を Agent へ。設定は閉じたまま。　〔コードあり: `docs/services/noah-dove.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L166)　（主な分野: 稼ぐ仕組み）<br>
+● 2026-12-24 15:09　**Dove を先に作る（応募は本人の Mac から 1 件ずつ）**　— 募集を読む → 門 → 暗号の箱 → 本人の Mac が 1 回だけ送る → 結果を Agent へ。設定は閉じたまま。　〔コードあり（設定で閉じている）: `docs/services/noah-dove.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L166)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
 ● 2026-12-24 13:17　**Web版のEveで仕事ごとにモデルを選ぶ**　— 役割表で、設計・手順づくり・実行のモデルを別々に選ぶ。Qwen 3.8 27Bは本人が選んだ時だけ使う。　〔コードあり: `components/eve-role-table.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L163)<br>
 │<br>
@@ -156,9 +156,9 @@
 │<br>
 ● 2026-12-14 03:52　**仕事を取ってくる Agent を完全自動にする（Dove）**　— 外へ出す操作は手だけ。門 8 条件。自動が初期値。指示書 160 の問い 5 は閉じる。作業票 293・294・296。　〔コードあり: `docs/noah/dove-and-registration-20261214.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L241)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
-● 2026-12-14 03:52　**Eve が、手を持つ Agent を作れるようにする**　— 返事の最後の use: を、AMC が門に通して実行。結果は出来事で戻る。作業票 293・296。 コード・表・画面・試験がある。設定は閉じている。本番の表 0094・0095 は、作業票 328 の照合待ち。　〔コードあり: `lib/noah-hands.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L243)<br>
+● 2026-12-14 03:52　**Eve が、手を持つ Agent を作れるようにする**　— 返事の最後の use: を、AMC が門に通して実行。結果は出来事で戻る。作業票 293・296。 コード・表・画面・試験がある。設定は閉じている。本番の表 0094・0095 は、作業票 328 の照合待ち。　〔コードあり（設定で閉じている）: `lib/noah-hands.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L243)<br>
 │<br>
-● 2026-12-14 03:52　**会社は、まず Eve で作る。Eve の精度を 4 つの数で出す**　— 作れなかった時は「Eve の穴」を記録。作業票 295。 精度の表と決まりは main にある（PR #368）。設定 EVE\_BUILD\_RECORD は閉。　〔コードあり: `lib/eve-build-record.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L243)<br>
+● 2026-12-14 03:52　**会社は、まず Eve で作る。Eve の精度を 4 つの数で出す**　— 作れなかった時は「Eve の穴」を記録。作業票 295。 精度の表と決まりは main にある（PR #368）。設定 EVE\_BUILD\_RECORD は閉。　〔コードあり（設定で閉じている）: `lib/eve-build-record.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L243)<br>
 │<br>
 ● 2026-12-14　**登録情報 Agent で、仕事の発見・Agent の生成・実行・改善を繰り返す**　— 本人が止めるまで繰り返す。作業票 275 の続き。　〔コードあり: `scripts/eve-revenue-loop.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L227)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
@@ -178,23 +178,23 @@
 │<br>
 ● 2026-12-13　**自分用Agentのビルドにビルド用LLMの例題選定をつなぐ**　— 「開発して」。自分用Agentの通常ビルドに、12月8日に決めたビルド用LLMの例題による選定をつなぐ。　〔コードあり: `lib/eve-build-example.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L314)<br>
 │<br>
-● 2026-12-11 17:59　**集めたデータを使うのは Eve の中で、開発のため**　— 作る前に困りごとの表を引き、消えた道があれば先に出す。日常利用は無料。設定 NOAH\_OPEN\_DATA は閉。　〔コードあり: `lib/noah-open-data.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L71)<br>
+● 2026-12-11 17:59　**集めたデータを使うのは Eve の中で、開発のため**　— 作る前に困りごとの表を引き、消えた道があれば先に出す。日常利用は無料。設定 NOAH\_OPEN\_DATA は閉。　〔コードあり（設定で閉じている）: `lib/noah-open-data.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L71)<br>
 │<br>
-● 2026-12-11 13:35　**集めたデータは、無料で出す**　— 同意した困りごとの記録を、3 人以上（候補）の行にまとめて、無料で見せる。本番の表は未適用。設定 NOAH\_OPEN\_DATA は閉。　〔コードあり: `lib/noah-open-data.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L70)　（主な分野: Noah の棚・検索・集める仕組み）<br>
+● 2026-12-11 13:35　**集めたデータは、無料で出す**　— 同意した困りごとの記録を、3 人以上（候補）の行にまとめて、無料で見せる。本番の表は未適用。設定 NOAH\_OPEN\_DATA は閉。　〔コードあり（設定で閉じている）: `lib/noah-open-data.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L70)　（主な分野: Noah の棚・検索・集める仕組み）<br>
 │<br>
 ◐ 2026-12-11 04:02　**棚の台帳は月ごと1ファイル。自分用Agentの値段等は検収の仕組みまで動かない**　— 棚の30日の数は検収の結果がある件だけ。task 249（Opus）。　〔設計書だけ: `docs/noah/model-shelf-wiring-20261211.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L331)<br>
 │<br>
-● 2026-12-11 04:02　**モデルの棚を、Agentが依頼のたびに使う「つなげるLLM」へつなぐ**　— 設定 EVE\_SHELF\_SELECT は既定で閉。「例題に通った」は10問全部。掲載の契約は入金の記録の番号が要る。ビルド用LLMは変えない。　〔コードあり: `lib/eve-shelf-select.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L331)<br>
+● 2026-12-11 04:02　**モデルの棚を、Agentが依頼のたびに使う「つなげるLLM」へつなぐ**　— 設定 EVE\_SHELF\_SELECT は既定で閉。「例題に通った」は10問全部。掲載の契約は入金の記録の番号が要る。ビルド用LLMは変えない。　〔コードあり（設定で閉じている）: `lib/eve-shelf-select.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L331)<br>
 │<br>
 ● 2026-12-11 03:41　**広告枠の優先は設定で外せない。出し方の文は変えない**　— 利用者に「優先を使わない」切替は出さない。選んだ理由の「広告枠」1行は残す。　〔コードあり: `lib/eve-shelf-select.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L348)<br>
 │<br>
 ✕ 2026-12-11 03:06　**掲載料を払った提供元をEveの自動選択でも優先（初版）**　— 通り・品質と実費が同じ幅の中だけで効かせ、理由に「広告枠」と出す。　〔置き換え済み: `lib/eve-shelf-select.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L346)<br>
 │<br>
-● 2026-12-11 03:06　**専門家を最初に出す工程は抽出・分類・整形の全部**　— 学習の入口は検収に通った記録だけ。設定は全部既定で閉。 設定は閉。中身（測った数字・契約・記録）は 0。　〔コードあり: `lib/eve-step-price.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L346)<br>
+● 2026-12-11 03:06　**専門家を最初に出す工程は抽出・分類・整形の全部**　— 学習の入口は検収に通った記録だけ。設定は全部既定で閉。 設定は閉。中身（測った数字・契約・記録）は 0。　〔コードあり（設定で閉じている）: `lib/eve-step-price.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L346)<br>
 │<br>
-● 2026-12-11 03:06　**他社LLMの掲載料は月30万・50万・100万円の3段**　— モデルの棚の設計書 0.1 の答え。 設定は閉。中身（測った数字・契約・記録）は 0。　〔コードあり: `lib/eve-model-shelf.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L346)<br>
+● 2026-12-11 03:06　**他社LLMの掲載料は月30万・50万・100万円の3段**　— モデルの棚の設計書 0.1 の答え。 設定は閉。中身（測った数字・契約・記録）は 0。　〔コードあり（設定で閉じている）: `lib/eve-model-shelf.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L346)<br>
 │<br>
-● 2026-12-11　**データは使い方まで計算して、やさしく教える**　— 生の表より先に「こう使えます」の文を出し、詳細から Eve の開発へ進めるようにする。設定 NOAH\_OPEN\_DATA は閉。　〔コードあり: `lib/noah-open-data.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L72)　（主な分野: Agent の詳細（ディテール））<br>
+● 2026-12-11　**データは使い方まで計算して、やさしく教える**　— 生の表より先に「こう使えます」の文を出し、詳細から Eve の開発へ進めるようにする。設定 NOAH\_OPEN\_DATA は閉。　〔コードあり（設定で閉じている）: `lib/noah-open-data.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L72)　（主な分野: Agent の詳細（ディテール））<br>
 │<br>
 ● 2026-12-10　**足りない「役割×分野」のマス(95)だけをEveが作る**　— 作る順は埋まると道が完成する人の多さ。設計図は端末で過去の負に当てて動く時を決める。spec-177。　〔コードあり: `lib/eve-need-replay.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1428)<br>
 │<br>

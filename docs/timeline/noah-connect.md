@@ -20,23 +20,23 @@
 │<br>
 ◐ 2026-12-25 14:53　**登録は、情報を 1 回入れて、いろいろな所へ**　— 本人に戻るのは、本人確認の撮影・CAPTCHA・売り場が本人だけと決めている所。自動で登録できる先は、今は 1 つ。　〔設計書だけ: `docs/noah/earn-button-20261225.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L124)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
-● 2026-12-25　**端末の種類で、同時に動かせる Agent の数を分ける（数は測ってから決める）**　— 仕組みのコードはある。数は未定で、決まるまで待ちにしない。設定は閉。実機は未測定。マイコンを登録する入口はまだ無い。　〔コードあり: `lib/noah-plan.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L105)　（主な分野: mii・RockstarOS）<br>
+● 2026-12-25　**端末の種類で、同時に動かせる Agent の数を分ける（数は測ってから決める）**　— 仕組みのコードはある。数は未定で、決まるまで待ちにしない。設定は閉。実機は未測定。マイコンを登録する入口はまだ無い。　〔コードあり（設定で閉じている）: `lib/noah-plan.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L105)　（主な分野: mii・RockstarOS）<br>
 │<br>
 ● 2026-12-25　**登録用のChrome拡張をココナラで使う**　— 保存済み情報で個人出品者の初回登録を進める。本人確認は本人に戻す。　〔コードあり: `codex/tasks/157-noah-autofill-everywhere.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L113)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
-● 2026-12-25　**分身の仮の OK を、初めから開ける道**　— 作業と順番の 2 つだけ。本人が押した時だけ。設定は閉。本番の表は未適用。　〔コードあり: `lib/noah-bunshin-early.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L63)<br>
+● 2026-12-25　**分身の仮の OK を、初めから開ける道**　— 作業と順番の 2 つだけ。本人が押した時だけ。設定は閉。本番の表は未適用。　〔コードあり（設定で閉じている）: `lib/noah-bunshin-early.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L63)<br>
 │<br>
-● 2026-12-25　**分身のモデルの 1 日の枠**　— 全員で 1 日 50 回（候補）。切れたら本人に聞く。モデルの名前を役割分担から読む所は、まだ。設定は閉。本番の表は未適用。　〔コードあり: `lib/noah-bunshin-budget.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L65)<br>
+● 2026-12-25　**分身のモデルの 1 日の枠**　— 全員で 1 日 50 回（候補）。切れたら本人に聞く。モデルの名前を役割分担から読む所は、まだ。設定は閉。本番の表は未適用。　〔コードあり（設定で閉じている）: `lib/noah-bunshin-budget.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L65)<br>
 │<br>
-● 2026-12-25　**分身: 新しい言葉が古い言葉に勝つ**　— 古い言葉だけの時と、取り込みの途中は、本人に聞く。設定は閉。本番の表は未適用。　〔コードあり: `lib/noah-bunshin-shadow.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L62)<br>
+● 2026-12-25　**分身: 新しい言葉が古い言葉に勝つ**　— 古い言葉だけの時と、取り込みの途中は、本人に聞く。設定は閉。本番の表は未適用。　〔コードあり（設定で閉じている）: `lib/noah-bunshin-shadow.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L62)<br>
 │<br>
 ◐ 2026-12-25　**分身へ、外の場所を続けてつなぐ形は保留**　— 公式の口の有無を確かめてから作る。それまで、画面に「自動ではつながらない」と出す。　〔設計書だけ: `docs/services/noah-bunshin.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L66)<br>
 │<br>
-● 2026-12-25　**分身が答える元は、発言の辞書**　— 辞書が正本で、分身は暗号の写しを持つ。本物の辞書では流していない。設定は閉。本番の表は未適用。　〔コードあり: `lib/noah-bunshin-points.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L61)<br>
+● 2026-12-25　**分身が答える元は、発言の辞書**　— 辞書が正本で、分身は暗号の写しを持つ。本物の辞書では流していない。設定は閉。本番の表は未適用。　〔コードあり（設定で閉じている）: `lib/noah-bunshin-points.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L61)<br>
 │<br>
-● 2026-12-25　**分身の取り込みを、本人ごとに 1 件ずつ回す**　— 1 回 5〜50 件（候補）。5 分以内の目標（候補）には届かない。設定は閉。本番の表は未適用。　〔コードあり: `lib/noah-bunshin-intake.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L64)<br>
+● 2026-12-25　**分身の取り込みを、本人ごとに 1 件ずつ回す**　— 1 回 5〜50 件（候補）。5 分以内の目標（候補）には届かない。設定は閉。本番の表は未適用。　〔コードあり（設定で閉じている）: `lib/noah-bunshin-intake.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L64)<br>
 │<br>
-● 2026-12-23 23:53　**一人に 1 つの分身が、代わりに答える**　— 本人が前に決めた事、取り消せる仮の OK、本人に聞くの3つを、質問と証拠に応じて使う。取り消し後は聞いた人が戻せたかを記録する。練習の線に届いた種類を本人が開ける。設定は既定で閉。 作業票 328〜332 は main にある。設定は閉。本番の表は未適用。　〔コードあり: `lib/noah-bunshin-shadow.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L153)<br>
+● 2026-12-23 23:53　**一人に 1 つの分身が、代わりに答える**　— 本人が前に決めた事、取り消せる仮の OK、本人に聞くの3つを、質問と証拠に応じて使う。取り消し後は聞いた人が戻せたかを記録する。練習の線に届いた種類を本人が開ける。設定は既定で閉。 作業票 328〜332 は main にある。設定は閉。本番の表は未適用。　〔コードあり（設定で閉じている）: `lib/noah-bunshin-shadow.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L153)<br>
 │<br>
 ● 2026-12-21　**Noahの依頼を画面を閉じても続け、保存した成果を検査する**　— 仕事の版と送信権限を照合し、巡回で次の工程を引き継ぐ。　〔コードあり: `lib/noah-package-worker.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L185)<br>
 │<br>
@@ -46,19 +46,19 @@
 │<br>
 ● 2026-12-14　**収益案件の探索・試作・改善を、Noah のクラウドで止めるまで繰り返す**　— Mac を閉じても止まらない。作業票 275 の続き。　〔コードあり: `lib/eve-revenue-cloud.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L224)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
-● 2026-12-13 20:03　**続けて任せる: 設定は閉じたまま。今の無料クラウドで動かす**　— Claude の決め。NOAH\_STANDING と NOAH\_STANDING\_KEY。Workers Paid は申し込まない（11-24 のまま）。開くのは本人。　〔コードあり: `lib/noah-standing-server.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L274)<br>
+● 2026-12-13 20:03　**続けて任せる: 設定は閉じたまま。今の無料クラウドで動かす**　— Claude の決め。NOAH\_STANDING と NOAH\_STANDING\_KEY。Workers Paid は申し込まない（11-24 のまま）。開くのは本人。　〔コードあり（設定で閉じている）: `lib/noah-standing-server.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L274)<br>
 │<br>
-● 2026-12-13 20:03　**続けて任せる: 閉じても続くのは eSIM の人。無料の人は開いている間だけ**　— Claude の決め。18:54 の表「続き｜画面を閉じると止まる｜閉じても続く」のとおり。同じ 1 本の仕組みで、起こす物だけを替える。　〔コードあり: `lib/noah-standing-server.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L262)<br>
+● 2026-12-13 20:03　**続けて任せる: 閉じても続くのは eSIM の人。無料の人は開いている間だけ**　— Claude の決め。18:54 の表「続き｜画面を閉じると止まる｜閉じても続く」のとおり。同じ 1 本の仕組みで、起こす物だけを替える。 設定 NOAH\_STANDING は閉。　〔コードあり（設定で閉じている）: `lib/noah-standing-server.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L262)<br>
 │<br>
-● 2026-12-13 20:03　**続けて任せる: 結果が分からない時は送り直さない。3 回続けて失敗したら止める**　— Claude の決め。「始めていない」と分かった時だけ 2 回までやり直す。1 回の失敗では止めない。　〔コードあり: `lib/noah-standing-engine.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L270)<br>
+● 2026-12-13 20:03　**続けて任せる: 結果が分からない時は送り直さない。3 回続けて失敗したら止める**　— Claude の決め。「始めていない」と分かった時だけ 2 回までやり直す。1 回の失敗では止めない。 設定 NOAH\_STANDING は閉。　〔コードあり（設定で閉じている）: `lib/noah-standing-engine.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L270)<br>
 │<br>
-● 2026-12-13 20:03　**続けて任せる: Agent が自分で予定を置ける。本人に聞いて、答えで続ける**　— Claude の決め。予定は同時に 3 件、1 時間以上先・30 日以内。聞けるのは同時に 1 件、72 時間で取り消す。　〔コードあり: `lib/noah-standing-engine.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L272)<br>
+● 2026-12-13 20:03　**続けて任せる: Agent が自分で予定を置ける。本人に聞いて、答えで続ける**　— Claude の決め。予定は同時に 3 件、1 時間以上先・30 日以内。聞けるのは同時に 1 件、72 時間で取り消す。 設定 NOAH\_STANDING は閉。　〔コードあり（設定で閉じている）: `lib/noah-standing-engine.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L272)<br>
 │<br>
-● 2026-12-13 20:03　**続けて任せる: 本人が止めるまで続く。1 日の回数と、開かれない時の一時停止**　— Claude の決め。1 日の回数は初め 4 回（12 回まで）。知らせが 30 日開かれなければ一時停止。11-20 の初期値（24 時間・100 回）は、この機能では使わない。　〔コードあり: `lib/noah-standing-engine.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L264)<br>
+● 2026-12-13 20:03　**続けて任せる: 本人が止めるまで続く。1 日の回数と、開かれない時の一時停止**　— Claude の決め。1 日の回数は初め 4 回（12 回まで）。知らせが 30 日開かれなければ一時停止。11-20 の初期値（24 時間・100 回）は、この機能では使わない。 設定 NOAH\_STANDING は閉。　〔コードあり（設定で閉じている）: `lib/noah-standing-engine.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L264)<br>
 │<br>
-● 2026-12-13 20:03　**続けて任せる: 鳴らすのは 1 つの Agent で 1 日 1 回まで。夜は朝へ回す**　— Claude の決め。Agent は「今回は言わない」を選べる。止まった時と、本人に聞く時は、すぐ。「通知はまとめて届く。毎回は鳴らさない」を数にした。　〔コードあり: `lib/noah-standing-engine.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L268)<br>
+● 2026-12-13 20:03　**続けて任せる: 鳴らすのは 1 つの Agent で 1 日 1 回まで。夜は朝へ回す**　— Claude の決め。Agent は「今回は言わない」を選べる。止まった時と、本人に聞く時は、すぐ。「通知はまとめて届く。毎回は鳴らさない」を数にした。 設定 NOAH\_STANDING は閉。　〔コードあり（設定で閉じている）: `lib/noah-standing-engine.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L268)<br>
 │<br>
-● 2026-12-13 20:03　**続けて任せる: 記憶は Noah が暗号で持ち、毎回の入力に入れる**　— Claude の決め。実行器は依頼ごとに空のまま（11-22）。進み具合は Agent が書く。本人についての覚え書きは、本人が押すまで使わない。　〔コードあり: `lib/noah-standing-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L266)<br>
+● 2026-12-13 20:03　**続けて任せる: 記憶は Noah が暗号で持ち、毎回の入力に入れる**　— Claude の決め。実行器は依頼ごとに空のまま（11-22）。進み具合は Agent が書く。本人についての覚え書きは、本人が押すまで使わない。 設定 NOAH\_STANDING は閉。　〔コードあり（設定で閉じている）: `lib/noah-standing-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L266)<br>
 │<br>
 ● 2026-12-13 18:54　**接続枠は無料 6・eSIM 無限。つなげると番号つきの Pass**　— 「無限」。Pass No. は、その Agent に何番目につなげたか。外しても番号は残る。　〔コードあり: `lib/noah-pass.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L288)<br>
 │<br>

@@ -6,9 +6,9 @@
 
 ## 2026-12
 
-● 2026-12-25　**生まれの記録の台帳を、書き換えられない鎖で残す**　— コードはある。設定 NOAH\_AGENT\_BIRTHS は閉。本番の表は無い。姿の画面は、絵のそろいが決まるまで出さない。　〔コードあり: `lib/noah-agent-birth-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L44)<br>
+● 2026-12-25　**生まれの記録の台帳を、書き換えられない鎖で残す**　— コードはある。設定 NOAH\_AGENT\_BIRTHS は閉。本番の表は無い。姿の画面は、絵のそろいが決まるまで出さない。　〔コードあり（設定で閉じている）: `lib/noah-agent-birth-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L44)<br>
 │<br>
-● 2026-12-25　**2 つの Agent を合わせて、新しい Agent の設計を生む**　— コードはある。設定 NOAH\_GENE\_MERGE は閉。本番の表は無い。ほかの作者の Agent は、作者が印を入れた物だけを親に選べる。　〔コードあり: `lib/noah-gene.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L45)<br>
+● 2026-12-25　**2 つの Agent を合わせて、新しい Agent の設計を生む**　— コードはある。設定 NOAH\_GENE\_MERGE は閉。本番の表は無い。ほかの作者の Agent は、作者が印を入れた物だけを親に選べる。　〔コードあり（設定で閉じている）: `lib/noah-gene.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L45)<br>
 │<br>
 ◐ 2026-12-22　**Agent会社の扱いと市場・M&amp;Aの範囲**　— Agent会社はNoahの記録のまま。実法人の大量登記、値上がりする券、市場・M&amp;Aの追加は見送る。　〔設計書だけ: `docs/noah/memo-20261222-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L175)<br>
 │<br>
@@ -22,9 +22,9 @@
 │<br>
 ● 2026-12-13 18:54　**名義の 16% は残す。その中から遺伝子の作者へ分ける**　— 「うん、あと遺伝子分の遺伝子の作者の分配も」。会社 8%・遺伝子の作者 8%（候補）。最低 5,000 円は外す。ある物: 分配の式、帳簿、公開の時に親子を記録するコード（2026-12-25）。まだの物: もうある Agent の親子の行、本番の表の確かめ、名義の売り場（閉じたまま）。親子の行が無い Agent が売れた時は、作者の分は会社の側の口に残る。　〔コードあり（途中）: `lib/noah-lineage-creators.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L296)<br>
 │<br>
-● 2026-12-13 18:54　**Cabin: 証券に当たらない形（ニューロンで売り買いする席）**　— 「証券に当たらないスキームを考えてよ、過去の企業の例とか見てさ」。現金に替えない。分け前なし。手本は Roblox の Limited。　〔コードあり: `lib/noah-cabin-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L298)<br>
+● 2026-12-13 18:54　**Cabin: 証券に当たらない形（ニューロンで売り買いする席）**　— 「証券に当たらないスキームを考えてよ、過去の企業の例とか見てさ」。現金に替えない。分け前なし。手本は Roblox の Limited。 設定 NOAH\_CABINS は閉。　〔コードあり（設定で閉じている）: `lib/noah-cabin-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L298)<br>
 │<br>
-● 2026-12-13　**Cabin の売り買いの細かい決まり（残りだけで買う・見た値段・10%/5% の切り捨て）**　— 掲載をやめても席は残す。値段の線に % や色を付けない。2 つの口座の件は専門家に聞く。作業票 285。PR #351。　〔コードあり: `lib/noah-cabin.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L253)<br>
+● 2026-12-13　**Cabin の売り買いの細かい決まり（残りだけで買う・見た値段・10%/5% の切り捨て）**　— 掲載をやめても席は残す。値段の線に % や色を付けない。2 つの口座の件は専門家に聞く。作業票 285。PR #351。 設定 NOAH\_CABINS は閉。　〔コードあり（設定で閉じている）: `lib/noah-cabin.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L253)<br>
 │<br>
 ◐ 2026-12-13　**失敗と見えた仕事には、円を請求しない**　— 使ったと返したは先に決まった方が勝つ。実費は会社が持つ。作業票 283。PR #343（main 未入り）。　〔設計書だけ: `docs/structure/07-decisions-from-minutes.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L252)　（主な分野: トークン（ニューロン・計算枠））<br>
 │<br>
@@ -40,7 +40,7 @@
 │<br>
 ✕ 2026-12-11 17:08　**Noahの中心をAgentの売り買いに移し、詳細の並びを決める**　— 詳細は「チャート→売買ボタン→詳細とニュース→つなげる」。新しい画面は増やさず詳細の中に置く。 12月14日の決定で、掲載中の詳細では見本を上に置き（2026-12-14-noah-detail-280504）、売買を第2段階に移した（2026-12-14-market-faa6c3）。旧レイアウトは ?view=market に残る。　〔置き換え済み: `components/noah-market-detail.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L324)<br>
 │<br>
-● 2026-12-11 03:06　**独占できる部分は任せる。名義の台帳を中心にする**　— 成績の台帳は入口。Eve と Noah の台帳を別会社に分ける考えは無い。 2026-12-25 に、Eve が作った Agent の成績と名義を残すコードを足した。設定は閉。　〔コードあり: `lib/eve-build-results.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L346)<br>
+● 2026-12-11 03:06　**独占できる部分は任せる。名義の台帳を中心にする**　— 成績の台帳は入口。Eve と Noah の台帳を別会社に分ける考えは無い。 2026-12-25 に、Eve が作った Agent の成績と名義を残すコードを足した。設定は閉。　〔コードあり（設定で閉じている）: `lib/eve-build-results.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L346)<br>
 │<br>
 ● 2026-12-11 03:06　**お金を賭けない予想の市場を設計した**　— お金を賭ける市場は設計していない。 予測リーグは NOAH\_FORECAST\_LEAGUE と審査・対象者の条件で開く。無料ポイントの市場とは設定が別。　〔コードあり（設定で閉じている）: `app/noah/league/page.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L346)<br>
 │<br>

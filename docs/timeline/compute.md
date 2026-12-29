@@ -6,11 +6,11 @@
 
 ## 2026-12
 
-● 2026-12-25　**ほかの人の端末に計算を頼む芯**　— 閉じた芯と偽の相手の試験だけ。設定 EVE\_PEER\_COMPUTE は閉。先に端末の LLM の測定が要る。　〔コードあり: `lib/eve-peer-compute.ts`〕　[出どころ](../../CHANGELOG.md#L97)<br>
+● 2026-12-25　**ほかの人の端末に計算を頼む芯**　— 閉じた芯と偽の相手の試験だけ。設定 EVE\_PEER\_COMPUTE は閉。先に端末の LLM の測定が要る。　〔コードあり（設定で閉じている）: `lib/eve-peer-compute.ts`〕　[出どころ](../../CHANGELOG.md#L97)<br>
 │<br>
 ● 2026-12-25　**鍵や本人の書類を使う工程は、ほかの人の端末へ出さない**　— 審議の読み。鍵らしい文字を含む依頼を断る。検査だけでは 0 件を約束できない。　〔コードあり（途中）: `lib/noah-compute-pool-secrets.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L81)<br>
 │<br>
-● 2026-12-25　**クラウドへ回した計算は、本人のニューロンから 1 回だけ引く**　— 審議の読み。会社の仕事の分は会社が持つ。設定 EVE\_REVENUE\_NEURONS は閉。先に Worker の配備が要る。　〔コードあり: `lib/noah-compute-neurons.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L82)<br>
+● 2026-12-25　**クラウドへ回した計算は、本人のニューロンから 1 回だけ引く**　— 審議の読み。会社の仕事の分は会社が持つ。設定 EVE\_REVENUE\_NEURONS は閉。先に Worker の配備が要る。　〔コードあり（設定で閉じている）: `lib/noah-compute-neurons.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L82)<br>
 │<br>
 ● 2026-12-25　**端末のモデルの取り込みを、続きから再開・照合する**　— 一部。本物のモデルと実機では未測定。本番にはつないでいない。　〔コードあり: `lib/noah-model-fetch.mjs`〕　[出どころ](../../CHANGELOG.md#L97)　（主な分野: Eve の仕様）<br>
 │<br>
@@ -26,7 +26,7 @@
 │<br>
 ● 2026-12-14 03:56　**鍵を使う工程は、人の端末へ出さない**　— 預かった鍵で眠っているスマホが働く形は作らない。鍵を使う工程は本人の端末と会社の実行環境だけ（設計した人の判断。本人の確かめ待ち）。自分の端末の輪は作業票 303。 みんなの計算は、鍵らしい文字を含む依頼を断る。検査だけでは 0 件を約束できない。　〔コードあり（途中）: `lib/noah-compute-pool-secrets.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L235)<br>
 │<br>
-● 2026-12-14 03:56　**速い便: 払う人は並列で速くなる**　— つなげる数は無限のまま。追加の払いは速さに付ける。幅 5・30、上乗せ 50%・100% は候補。切り替え NOAH\_COMPUTE\_EXPRESS（設計書 9 章、作業票 300）。 PR #366 で main にある。設定は既定で閉。　〔コードあり: `lib/noah-compute-pool-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L234)<br>
+● 2026-12-14 03:56　**速い便: 払う人は並列で速くなる**　— つなげる数は無限のまま。追加の払いは速さに付ける。幅 5・30、上乗せ 50%・100% は候補。切り替え NOAH\_COMPUTE\_EXPRESS（設計書 9 章、作業票 300）。 PR #366 で main にある。設定は既定で閉。　〔コードあり（設定で閉じている）: `lib/noah-compute-pool-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L234)<br>
 │<br>
 ● 2026-12-14　**収益Agentの計算を共通管理画面から運用する**　— 収益Agentにみんなの計算を使い、運営者はEyeからクラウドの動作を確認して操作する。　〔コードあり: `lib/eve-revenue-pool.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L223)<br>
 │<br>

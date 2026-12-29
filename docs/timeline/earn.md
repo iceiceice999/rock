@@ -48,7 +48,7 @@
 │<br>
 ● 2026-12-25 06:23　**応募の採点（案を複数作り、作者を隠して選ぶ）**　— Dove のサーバーの流れにつないだ（作業票 361）。採点者の点は仮説で、証拠は返事と採用の数。割れた時は本人が選ぶ。設定は閉じたまま、本物のモデルではまだ動かしていない。　〔コードあり（設定で閉じている）: `lib/noah-proposal-scoring-run.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L151)<br>
 │<br>
-● 2026-12-25　**「仕事を作る」の最初の 1 種類は AI のインフルエンサー**　— 仮の決め。芯とボタンのコードはある。設定 NOAH\_CREATE は閉。公式の決まりは 2026-12-26 に 3 行ぶん頁を読んだが、5 行とも未確認のまま。本物の送り手は無い。　〔コードあり: `lib/noah-create.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L55)<br>
+● 2026-12-25　**「仕事を作る」の最初の 1 種類は AI のインフルエンサー**　— 仮の決め。芯とボタンのコードはある。設定 NOAH\_CREATE は閉。公式の決まりは 2026-12-26 に 3 行ぶん頁を読んだが、5 行とも未確認のまま。本物の送り手は無い。　〔コードあり（設定で閉じている）: `lib/noah-create.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L55)<br>
 │<br>
 ● 2026-12-25　**携帯やMacを操作しない間も案件の処理を進める**　— 権限と確認がそろった工程だけ自動で進め、ほかの案件を止めない。無人の実取引は接続と検収を待つ。　〔コードあり: `scripts/eve-revenue-unattended.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L155)<br>
 │<br>
@@ -56,7 +56,7 @@
 │<br>
 ● 2026-12-25　**給付の頁の答えは、既定では端末にも残さない**　— 残すのは本人が選んだ時だけ。施設の共用の端末のため。Claude の決め。切り替えは閉じたまま。　〔コードあり（設定で閉じている）: `lib/noah-benefit-finder.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L111)<br>
 │<br>
-● 2026-12-25　**決めた時刻に、自分の投稿を 1 回だけ出せる（予約投稿）**　— 設定 NOAH\_SNS\_POSTS は閉。投稿の口を確かめた SNS は 0 個なので、今は出せない。本番の表は未適用。　〔コードあり: `lib/noah-sns-posts.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L41)<br>
+● 2026-12-25　**決めた時刻に、自分の投稿を 1 回だけ出せる（予約投稿）**　— 設定 NOAH\_SNS\_POSTS は閉。投稿の口を確かめた SNS は 0 個なので、今は出せない。本番の表は未適用。　〔コードあり（設定で閉じている）: `lib/noah-sns-posts.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L41)<br>
 │<br>
 ● 2026-12-25　**SNS の上限に当たった返事は、消さずに待たせて順に返す**　— 仮の決め。7 日（候補）まで。モデルがこれから読む文は 24 時間で消す。　〔コードあり: `lib/noah-sns-engine.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L40)<br>
 │<br>
@@ -72,13 +72,13 @@
 │<br>
 ● 2026-12-25　**SNS を止めた・直した・つなぎ直した時、待っていた返事は捨てる**　— 仮の決め。もう一度動かしても、許可が出ても送らない。その後に来た物だけに返す。使えると確かめた SNS は 0 個。　〔コードあり（途中）: `lib/noah-sns-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L39)<br>
 │<br>
-● 2026-12-25　**登録がそろわない手は門で止まる**　— 本人の名義で外へ出す手は、登録エージェントが付いている時だけ。eSIM の人と試しの人だけ。預かるのは番号などの文字だけで、画像は預からない。NOAH\_HANDS は閉じたまま。　〔コードあり: `lib/noah-hand-gate.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L99)　（主な分野: 安全・法律・規約）<br>
+● 2026-12-25　**登録がそろわない手は門で止まる**　— 本人の名義で外へ出す手は、登録エージェントが付いている時だけ。eSIM の人と試しの人だけ。預かるのは番号などの文字だけで、画像は預からない。NOAH\_HANDS は閉じたまま。　〔コードあり（設定で閉じている）: `lib/noah-hand-gate.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L99)　（主な分野: 安全・法律・規約）<br>
 │<br>
 ● 2026-12-24 17:16　**受けるのは、遠隔で、AI だけで終わる仕事だけ**　— 電話・面談・顔・声・現地・居住地・資格・体験談が要る募集を外す。全部の売り場に当てはめる。　〔コードあり: `lib/sky-gig-desk.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L164)<br>
 │<br>
 ● 2026-12-24 16:57　**仕事を取るのは、登録した売り場の全部**　— クラウドワークスを足した。自動で送れない売り場は、文まで作って本人が送る。Upwork は公式の接続口で次に作る。　〔コードあり: `docs/services/noah-earn-venues.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L165)<br>
 │<br>
-● 2026-12-24 15:09　**Dove を先に作る（応募は本人の Mac から 1 件ずつ）**　— 募集を読む → 門 → 暗号の箱 → 本人の Mac が 1 回だけ送る → 結果を Agent へ。設定は閉じたまま。　〔コードあり: `docs/services/noah-dove.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L166)<br>
+● 2026-12-24 15:09　**Dove を先に作る（応募は本人の Mac から 1 件ずつ）**　— 募集を読む → 門 → 暗号の箱 → 本人の Mac が 1 回だけ送る → 結果を Agent へ。設定は閉じたまま。　〔コードあり（設定で閉じている）: `docs/services/noah-dove.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L166)<br>
 │<br>
 ◐ 2026-12-24　**老人ホーム向けの説明は、老人本人のため**　— 入居している本人に届く物を先に書く。職員が楽になる事を売り文句にしない。説明の紙は下書き。　〔設計書だけ: `docs/noah/pilot-seniors/for-residents.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L112)<br>
 │<br>
@@ -110,7 +110,7 @@
 │<br>
 ● 2026-12-18　**登録が足りない時は、足すと何が増えるかを言う**　— 応募できる売り場と稼ぎ方が、いくつ増えるかを出す。額は約束しない。設定 EVE\_EARN\_PHRASE は閉じたまま。　〔コードあり（設定で閉じている）: `lib/eve-earn-plan.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L133)<br>
 │<br>
-● 2026-12-14 03:56　**Dove の選び方: 見方の組み合わせ**　— Dove（03:52 のメモの設計書。PR #363）がどの稼ぎ方から取りに行くかを、本人が「見方」の組み合わせで決める。公式の種 3 つと本人の組。取りに行く・登録する・出すは Dove と手が受け持ち、2 つ目を作らない。切り替え NOAH\_REWARD\_LENS（設計書 7 章、作業票 299）。　〔コードあり: `lib/noah-reward-lens.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L233)<br>
+● 2026-12-14 03:56　**Dove の選び方: 見方の組み合わせ**　— Dove（03:52 のメモの設計書。PR #363）がどの稼ぎ方から取りに行くかを、本人が「見方」の組み合わせで決める。公式の種 3 つと本人の組。取りに行く・登録する・出すは Dove と手が受け持ち、2 つ目を作らない。切り替え NOAH\_REWARD\_LENS（設計書 7 章、作業票 299）。　〔コードあり（設定で閉じている）: `lib/noah-reward-lens.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L233)<br>
 │<br>
 ● 2026-12-14 03:52　**仕事を取ってくる Agent を完全自動にする（Dove）**　— 外へ出す操作は手だけ。門 8 条件。自動が初期値。指示書 160 の問い 5 は閉じる。作業票 293・294・296。　〔コードあり: `docs/noah/dove-and-registration-20261214.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L241)<br>
 │<br>
