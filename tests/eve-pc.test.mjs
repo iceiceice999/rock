@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { once } from 'node:events';
-import { pcModels, pcServer } from '../public/eve-pc.mjs';
-import { askPc, pcContext, pairPc, pcRequest } from '../lib/eve-pc.ts';
+import { pcModels, pcServer, pcRegistration } from '../public/eve-pc.mjs';
+import { askPc, pcContext, pairPc, pcRequest, rememberPc, resumePc } from '../lib/eve-pc.ts';
 
 const messages = [{ role: 'system', content: 'Reply.' }, { role: 'user', content: 'sample' }];
 const signal = () => AbortSignal.timeout(5000);
@@ -91,4 +93,81 @@ void test('PC pairs one tab, checks owner, rejects replay / wrong origins and di
   await assert.rejects(ask());
   assert.equal(count, 3);
   assert.deepEqual((await pairPc(owner, code)).models, ['codex']);
+});
+
+void test('remembered PC survives disconnect and restart with a new tab key, not replay or a different owner', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'eve-resume-test-'));
+  const original = globalThis.fetch;
+  let server, code, saved, owner = 'alice', attempts = 0, lastResume, lastAsk;
+  let models = ['codex', 'claude', 'ollama/local', 'studio/example'];
+  async function start() {
+    server = pcServer(value => { code = value; }, async job => {
+      if (job.action === 'list') return { models };
+      attempts++;
+      return { reply: 'ok' };
+    }, pcRegistration(dir)).listen(0, '127.0.0.1');
+    await once(server, 'listening');
+  }
+  t.after(() => {
+    globalThis.fetch = original;
+    server.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  await start();
+  const send = (path, options, from = origin) => original('http://127.0.0.1:' + server.address().port + path,
+    { ...options, headers: { ...options.headers, origin: from } });
+  globalThis.fetch = async (url, options) => {
+    if (url === '/api/noah/eve-chat') {
+      assert.ok(!options.body);
+      return Response.json({ ownerScope: owner });
+    }
+    const path = new URL(url).pathname;
+    if (options.body) {
+      if (path.endsWith('/resume')) lastResume = options;
+      else lastAsk = options;
+      assert.equal(Buffer.from(options.body).includes('sample'), false);
+    }
+    return send(path, options);
+  };
+  const store = async (who, change) => { assert.equal(who, owner); saved = structuredClone(change(saved)); return saved; };
+  const onceCode = code;
+  const link = await rememberPc(await pairPc(owner, code), 'codex', store);
+  assert.equal(saved.key.extractable, false);
+  assert.equal(saved.model, 'codex');
+  assert.notDeepEqual(readFileSync(join(dir, 'pairing-v2')), Buffer.from(onceCode, 'base64url'));
+  assert.equal((await send('/eve/v1/resume', {}, 'https://elsewhere.invalid')).status, 403);
+  await pcRequest(link, 'disconnect');
+  await assert.rejects(pairPc(owner, onceCode));
+  await assert.rejects(pairPc(owner, link));
+  await assert.rejects(resumePc('bob', saved), /利用者/);
+  owner = 'bob';
+  await assert.rejects(resumePc('alice', saved), /利用者/);
+  owner = 'alice';
+  const first = await resumePc(owner, saved);
+  assert.deepEqual(first.models, models);
+  assert.equal(attempts, 0);
+  const chat = { owner, pcModel: 'codex', messages: [] };
+  const ask = session => askPc(session, chat, pcContext(chat, 'sample'), signal());
+  assert.equal((await ask(first)).reply, 'ok');
+  const replay = lastResume, sent = lastAsk;
+  assert.equal((await send('/eve/v1/resume', replay)).status, 403);
+  const second = await resumePc(owner, saved);
+  await assert.rejects(ask(first));
+  assert.equal((await send('/eve/v1', sent)).status, 403);
+  assert.equal(attempts, 1);
+  await new Promise(resolve => server.close(resolve));
+  await start();
+  models = ['studio/example'];
+  assert.equal((await send('/eve/v1/resume', replay)).status, 403);
+  await assert.rejects(ask(second));
+  const next = await resumePc(owner, saved);
+  assert.deepEqual(next.models, models);
+  await assert.rejects(ask(next));
+  await pcRequest(next, 'forget');
+  assert.equal(pcRegistration(dir).read(), undefined);
+  await assert.rejects(resumePc(owner, saved));
+  assert.equal(attempts, 1);
+  const replacement = await pairPc(owner, code);
+  await assert.rejects(rememberPc(replacement, 'codex', async () => { throw Error(); }), /登録を保存/);
+  assert.equal(pcRegistration(dir).read(), undefined);
 });

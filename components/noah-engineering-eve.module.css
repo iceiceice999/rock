@@ -14,6 +14,9 @@
   box-sizing: border-box;
 }
 .pcDialog[open] { display: grid; gap: 12px; }
+.pcDialog .pcRemember { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
+.pcDialog .pcRemember input { width: 20px; min-height: 20px; height: 20px; flex: none; margin: 0; accent-color: var(--noah-theme-link, #a14206); }
+.pcDialog button { overflow-wrap: anywhere; }
 .pcDialog::backdrop { background: #08080880; }
 .pcDialog > * { margin: 0; min-width: 0; }
 .pcDialog header, .pcDialog .pcControls { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
