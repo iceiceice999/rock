@@ -145,6 +145,21 @@
       "date": "2026-12-29",
       "time": null,
       "area": "eve",
+      "title": "Eve の相談からクラウドで仕事を頼む",
+      "detail": "公開料金の根拠と前回との差を確認し、結果を本人の Work に保存する。専用ブラウザと Linux は別配備。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "Eveの相談からクラウドでブラウザや計算環境を使い"
+      },
+      "status": "code",
+      "use": "gated",
+      "evidence": "lib/eve-work-api.ts",
+      "id": "2026-12-29-eve-2a50b1"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
       "title": "以前の入口からも Eve を先に開く",
       "detail": "行き先を指定せずに /、/os、/noah を開くと Eve の相談から始まる。上部と棚の「Agent一覧」で Noah を開く。",
       "source": {

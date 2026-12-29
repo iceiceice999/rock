@@ -1,5 +1,9 @@
 # 04 Eve → AMC → Jev（2026-11-24 に Noa を Eve へ統合）、Sky、そしてサービス挙動の書き方（2026-11-02）
 
+## Eveのクラウド作業環境（2026-12-29）
+
+[設計書](../services/Eve-Cloud-Workspace.md)・[全体図](../services/Eve-Cloud-Workspace.pdf)・[作業票421](../../codex/tasks/421-eve-cloud-work.md)。仕事の版、本人、調査対象と上限を固定してから実行し、出典と検収を同じ Work に残す。初版は公開ページの月額比較。専用ブラウザ、隔離 Linux はそれぞれ別配備とし、標準経路では公開 HTML と固定版の集計処理を使う。
+
 <a id="eve-device-download"></a>
 ## Eve で工程ごとに担当を選び、承認した配布物を取得する（2026-12-27、設計）
 

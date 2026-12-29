@@ -1,4 +1,5 @@
 import { NoahOAuthRequired } from './noah-oauth-error.ts';
+import { recentWork, asAsk, comparisonDetail, type Stored } from './eve-work-store.ts';
 import { bindRevenueExecution, revenueDispatchMeta, revenueDispatchHash, isNoahRevenueOperation, noahRevenueOperationWorkView } from './noah-revenue-operation.ts';
 import { noahWorkRevenueDetail } from './noah-work-revenue-receipt.ts';
 import { noahRemoteUsageReceipt } from './noah-work-usage-receipt.ts';
@@ -607,13 +608,15 @@ export function createNoahAskApi(deps: NoahAskApiDependencies) {
         if (connection !== null && !UUID.test(connection)) return json({ asks: [] });
         // 系列の ID は、一覧・計画の入口と同じ長さの範囲だけを受ける（それ以外は、何も無い物として答える）。
         if (connection === null && agent !== null && (agent.length < 3 || agent.length > 400)) return json({ asks: [] });
-        const [listed, providerWorks, managedWorks] = await Promise.all([
+        const [listed, providerWorks, managedWorks, comparisons] = await Promise.all([
           service.list(owner, connection, connection === null ? agent : null),
           connection === null && deps.providerDirectory ? provider.list(owner, agent) : [],
           deps.cloudApi ? listNoahManagedWork(deps.db, owner, connection, agent) : [],
+          deps.cloudApi && connection === null && agent === null ? recentWork(deps.db, owner) : [],
         ]);
         await wake(owner, listed.body.asks as { state?: unknown }[]);
-        const asks = [...listed.body.asks as { id: string; updatedAt: number }[], ...providerWorks, ...managedWorks];
+        const asks = [...listed.body.asks as { id: string; updatedAt: number }[], ...providerWorks, ...managedWorks,
+          ...comparisons.filter(job => job.eveCloudWork.receipt && job.eveCloudWork.csv).map(asAsk)];
         return reply(200, { asks: asks.sort((a, b) => b.updatedAt - a.updatedAt || b.id.localeCompare(a.id)).slice(0, NOAH_ASK_RUN_LIMITS.listed) });
       }
       const value = await body(request);
@@ -637,6 +640,10 @@ export function createNoahAskApi(deps: NoahAskApiDependencies) {
     item: (request: Request, id: string) => respond(request, ['GET', 'POST'], async ({ owner }) => {
       if (!UUID.test(id)) return missing();
       const job = await workStore(deps.db).get(owner, id);
+      if (job?.templateId === 'eve-cloud-work') {
+        if (request.method !== 'GET' || !job.eveCloudWork?.receipt) return missing();
+        return reply(200, { ...await comparisonDetail(job as Stored) });
+      }
       if (isNoahRevenueOperation(job)) {
         if (request.method !== 'GET') return failed(409, NOAH_ASK_MESSAGES.finished);
         return reply(200, { ...noahRevenueOperationWorkView(job, true), ...noahWorkRevenueDetail(job, owner, deps.revenueConfig) });

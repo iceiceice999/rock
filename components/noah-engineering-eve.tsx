@@ -3,6 +3,7 @@
 import { PcDialog } from './eve-pc';
 import { askPc, pcContext, pcName, type PcLink } from '@/lib/eve-pc';
 import EveSocialActions from './eve-social-actions';
+import { useEveCloudWork } from './eve-cloud-work-entry';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ListChecks, Newspaper, FilePenLine, SlidersHorizontal, History, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, Plus, Download, Mic, Square } from 'lucide-react';
@@ -306,6 +307,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const [chats, setChats] = useState<EveLocalSummary[]>([]);
   const [editedDraft, setDraft] = useState<string | null>(null);
   const draft = editedDraft ?? (starter ? engineeringStarters[starter] : emptyDraft ? '' : engineeringEveDraft(stage, draftLocale ?? locale));
+  const cloudWork = useEveCloudWork(buildHome ? chat : null, draft);
   const neurons = useNoahNeuronGate();
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [storageError, setStorageError] = useState('');
   const [importOpen, setImportOpen] = useState(false), [designText, setDesignText] = useState('');
@@ -1033,6 +1035,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   function submitDraft() {
     if (voiceSession.current) return;
     if (reviewing.current || review) clearReview();
+    if (!tap && !chat?.assist && !chat?.pcModel && !importOpen && !busy && cloudWork.openForRequest()) return;
     if (chat?.pcModel && (!tap || tap.state === 'stopped' || tap.state === 'ended')) {
       if (sending.current || busy || trialBusy || storageError || !draft.trim() || draft.length > 3000 || chat.messages.length >= 100) return;
       if (tap) endTap();
@@ -1654,7 +1657,8 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       editDraft(combined);
       if (chat.assist) void persist({ ...chat, draft: combined, assist: false });
       question.current?.focus();
-    }} />}
+    }}>{cloudWork.trigger}</EveSocialActions>}
+    {buildHome && !importOpen && !confirmation && cloudWork.panel}
     {confirmation ? <div className={styles.confirm}><p>{t('この相談をクラウドへ送信してよいですか？')}</p><button type="button" disabled={busy} onClick={confirmSend}>{t('確認して送信')}</button><button type="button" disabled={busy} onClick={editAgain}>{t('編集に戻る')}</button></div> :
     <form data-agent-mode={chat?.assist || undefined} className={buildLanding ? `${wish.form} ${styles.buildComposer}` : styles.composer} onSubmit={event => { event.preventDefault(); submitDraft(); }}>
       <label className={styles.srOnly} htmlFor="eve-question">{t('Eveに相談する')}</label>

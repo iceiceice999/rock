@@ -206,7 +206,7 @@ export default function NoahResultTimeline({ ownerScope, waiting = false, onResu
         const panelRun = picture ? noahPanelRunFromAsk(job, null) : null;
         return <li key={job.id}>
           {panelRun && <NoahWorkPanels compact run={panelRun} sign={{ title: excerpt.title, ...(job.result?.truncated ? {} : { count: excerpt.count }), ...(excerpt.title === '届いた画像' ? { images: true as const } : {}) }} />}
-          <Link href={noahWorkHref(job.id) + '?from=results'}>
+          <Link href={job.mode === 'eve-comparison' ? '/noah/engineering#eve-work=' + encodeURIComponent(job.id) : noahWorkHref(job.id) + '?from=results'}>
             <span className={styles.mark}><FileText size={17} aria-hidden="true" /></span>
             <div className={styles.content}>
               <div className={styles.meta}>
