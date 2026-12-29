@@ -4,13 +4,13 @@
     {
       "runId": "sample-run-20261231",
       "date": "2026-12-30",
-      "venue": "online",
-      "postingRef": "posting-001",
-      "category": "strategy",
+      "venue": "Monthly Review",
+      "postingRef": "noah-2026-12",
+      "category": "eve-backup",
       "rubricVersion": 1,
-      "candidateId": "structure-first",
-      "approach": "structure-first",
-      "author": "Elena Vance",
+      "candidateId": "evidence-first",
+      "approach": "evidence-first",
+      "author": "Samira Ali",
       "meanWeighted": 82,
       "criteria": {
         "understanding": 4,
@@ -20,8 +20,8 @@
         "trust": 4,
         "next": 4
       },
-      "baselineMeanWeighted": 82,
-      "uplift": 1,
+      "baselineMeanWeighted": 76,
+      "uplift": 1.0789473684210527,
       "agreement": 1,
       "judges": [
         "A",

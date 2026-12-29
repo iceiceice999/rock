@@ -1,11 +1,11 @@
 {
   "runId": "sample-run-20261231",
-  "seed": "f4d6bd7f6ca90f69293ee71f1d3d1083",
+  "seed": "b572323619634a7150e1c9b6346cb470",
   "rubricVersion": 1,
   "map": {
-    "A": "evidence-first",
+    "A": "structure-first",
     "B": "process-first",
-    "C": "structure-first"
+    "C": "evidence-first"
   },
   "candidates": [
     {

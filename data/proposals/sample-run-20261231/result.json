@@ -8,11 +8,11 @@
   ],
   "table": [
     {
-      "candidateId": "structure-first",
+      "candidateId": "evidence-first",
       "label": "C",
-      "approach": "structure-first",
-      "author": "Elena Vance",
-      "baseline": true,
+      "approach": "evidence-first",
+      "author": "Samira Ali",
+      "baseline": false,
       "perJudge": [
         {
           "judge": "A",
@@ -44,11 +44,11 @@
       "gateFailures": []
     },
     {
-      "candidateId": "evidence-first",
+      "candidateId": "structure-first",
       "label": "A",
-      "approach": "evidence-first",
-      "author": "Samira Ali",
-      "baseline": false,
+      "approach": "structure-first",
+      "author": "Elena Vance",
+      "baseline": true,
       "perJudge": [
         {
           "judge": "A",
@@ -116,8 +116,8 @@
       "gateFailures": []
     }
   ],
-  "winner": "structure-first",
-  "bordaWinner": "structure-first",
+  "winner": "evidence-first",
+  "bordaWinner": "evidence-first",
   "agreement": 1,
   "inconsistentJudges": [
     "A",
@@ -126,8 +126,8 @@
   "split": false,
   "baseline": {
     "candidateId": "structure-first",
-    "meanWeighted": 82,
-    "rank": 1
+    "meanWeighted": 76,
+    "rank": 2
   },
-  "uplift": 1
+  "uplift": 1.0789473684210527
 }
