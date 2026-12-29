@@ -94,7 +94,7 @@ class PolicyStructureTests(unittest.TestCase):
         expected_allowlist_counts = {
             "private-key": 1,
             "stripe-access-token": 4,
-            "generic-api-key": 202,
+            "generic-api-key": 204,
         }
         for rule in policy["rules"]:
             self.assertEqual(set(rule), {"id", "allowlists"})
