@@ -1,6 +1,5 @@
 ## 2026-12-29
 - Noah Hands に、Agent ごとの委任範囲を一度の同意で解除まで有効にする選択肢を追加（未検証・未配備）。Eve の個人 Agent から専用仮想画面を使う経路は、現行の継続実行に未接続で、作業票 91 の範囲として記録した。[作業票 421](codex/tasks/421-eve-background-approval.md)・[作業票 91](codex/tasks/91-noah-device-browser.md)
-- Web 版の Eve の相談と Agent 設計で、PC にログイン済みの Codex・Claude Code と手元のモデルを選べるようにした（[作業票420](codex/tasks/420-eve-pc.md)）。
 - 本人の開発作業のモデル運用を [MD](codex/personal-model-routing.md) に保存。初回設計はAstra、通常作業・設計済みの再開はLuna Max、相談はSol Medium。速度はLunaだけFast、SolとAstraは必ずStandard。AGENTS.mdと開始スキルから参照する。製品のモデル設定は変更しない（[PR #540](https://github.com/iceiceice999/rock/pull/540)）。
 - Eveの相談欄に共有とSNS用の小窓、返信案・推敲・要約の下書き操作を追加（[PR #535](https://github.com/iceiceice999/rock/pull/535)）。
 - Eve の相談・Agent 作成の入力欄を統一。音声設定と録音の残り時間を入力欄に表示。

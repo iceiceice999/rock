@@ -219,20 +219,6 @@
       "date": "2026-12-29",
       "time": null,
       "area": "eve",
-      "title": "Web 版でこの PC のモデルに相談する",
-      "detail": "PC の接続コードでタブを結び、ログイン済みの Codex・Claude Code や端末のモデルを相談と Agent 設計に選ぶ。送信ごとに相手と内容を確認する。",
-      "source": {
-        "file": "docs/structure/07-decisions-from-minutes.md",
-        "key": "2026-12-29 本人指示。Web 版の Eve から各自の PC"
-      },
-      "status": "code",
-      "evidence": "public/eve-pc.mjs",
-      "id": "2026-12-29-eve-f543b0"
-    },
-    {
-      "date": "2026-12-29",
-      "time": null,
-      "area": "eve",
       "title": "エヴァのロゴを「Ėṿė」に決定",
       "detail": "相談画面と Noah から戻るリンクでは 3 文字に 1 点ずつ付いた「Ėṿė」を使う。読みは「エヴァ」、名称は Eve。",
       "source": {

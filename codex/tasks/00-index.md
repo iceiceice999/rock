@@ -4,7 +4,6 @@
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
 - 実装中 [421 Eve の Agent を隔離VMで継続実行し、委任を解除まで有効にする](421-eve-background-approval.md)（2026-12-29。永久委任UI/APIは追加済み。個人Agentから専用VMへの実行配線は未実装・未検証・未配備。先に作業票91）
-- [420 Web版のEveから、このPCのモデルに相談する](420-eve-pc.md)（2026-12-29）
 
 - [419 Eve と Noah の8ページを既存画面にまとめる](419-eve-inline.md)（2026-12-29。[PR #523](https://github.com/iceiceice999/rock/pull/523)）
 
