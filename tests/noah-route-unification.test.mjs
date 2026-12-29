@@ -6,10 +6,10 @@ import { mainPageStatus } from '../services/sky-web/main-page-policy.mjs';
 import { withMiniSite } from '../services/sky-web/domain-router.mjs';
 const app = withMiniSite({fetch:request=>new Response(new URL(request.url).pathname)},()=>new Response('mini'));
 
-void test('eight former documents exist only as links into existing screens', async () => {
-  assert.equal(NOAH_INLINE_DESTINATIONS.length, 8);
+void test('former documents exist only as links into existing screens', async () => {
+  assert.equal(new Set(NOAH_INLINE_DESTINATIONS.map(([path]) => path)).size, 25);
   for (const [path, destination] of NOAH_INLINE_DESTINATIONS) {
-    const file = path.endsWith('.html') ? 'public' + path : 'app' + path + '/page.tsx';
+    const file = path === '/noah/review/stats' ? 'app/noah/(public)/review/stats/page.tsx' : path.endsWith('.html') ? 'public' + path : 'app' + path + '/page.tsx';
     assert.equal(existsSync(new URL('../' + file, import.meta.url)), false, file);
     assert.equal(mainPageStatus(path), 404, path);
     assert.equal(mainPageStatus(destination.split(/[?#]/)[0]), 200, destination);

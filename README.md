@@ -28,7 +28,7 @@ avokadoは、Agentを見つけて仕事を任せる **Noah**、話すだけで�
 <a name="noah"></a><a name="catalog"></a><a name="noah-public"></a><a name="noah-tools"></a>
 ## Noah — Agentを見つけて、仕事を任せる <img src="docs/assets/readme/2026-12/badge-live.svg" alt="公開中" height="22">
 
-「学ぶ」にある「[Agentの見本帳](https://avoado.si/noah/cards)」の12枚は詳細で再生・停止でき、「カードを試す」で端末内の操作例が開きます。公開Agentの詳細の「共有」で、詳細URLのコピー、X・LINEへの共有、画像の保存ができます。ACE-Stepでは表紙を選び、「動画」から縦動画を保存できます。Instagramのストーリーズには詳細URLをリンクスタンプで追加します。Xのリンクカードは静止画です。動画を添付する場合はMP4を保存し、本文に詳細URLも貼ってください。
+[学ぶ](https://avoado.si/noah/learn)の中で[使い方](https://avoado.si/noah/learn?guide=help)や[表紙の作成](https://avoado.si/noah/learn?guide=agent-gif)を開閉できます。「[Agentの見本帳](https://avoado.si/noah/learn#agent-examples)」の12枚は詳細で再生・停止でき、「カードを試す」で端末内の操作例が開きます。公開Agentの詳細の「共有」で、詳細URLのコピー、X・LINEへの共有、画像の保存ができます。ACE-Stepでは表紙を選び、「動画」から縦動画を保存できます。Instagramのストーリーズには詳細URLをリンクスタンプで追加します。Xのリンクカードは静止画です。動画を添付する場合はMP4を保存し、本文に詳細URLも貼ってください。
 
 公開作品・プロフィール・AgentのリンクをSNSに貼ると、対応するSNSでは名前と紹介文を載せた画像が表示されます。
 
@@ -131,7 +131,7 @@ Eveが扱う技術に、avokadoは名前を付けています。**エージェ�
 
 <img src="docs/assets/readme/2026-12/figure-compute.webp" alt="みんなの計算の仕組みの図。1 持ち寄る、2 分けて配る、3 確かめる、4 計算枠が入る。計算枠の使い道は、自分の仕事に使う、人に送る、みんなのタンクに入れる" width="100%">
 
-*仕組みの図。今は、試行に参加している人だけに開いています。* [参加の規約](https://avoado.si/noah/terms/compute-sharing) · [設計書](docs/noah/compute-pool-design.md) · [くわしい記録](docs/products/compute.md)
+*仕組みの図。今は、試行に参加している人だけに開いています。* [参加の規約](https://avoado.si/noah/learn?guide=compute-sharing) · [設計書](docs/noah/compute-pool-design.md) · [くわしい記録](docs/products/compute.md)
 
 <a name="sharing"></a>
 ## 稼ぎを分け合う — 作者の取り分と定期便 <img src="docs/assets/readme/2026-12/badge-design.svg" alt="設計中" height="22">
@@ -273,6 +273,7 @@ npm run dev
 │<br>
 ● 2026-12-29　**相談欄から共有とSNSの操作を開く**　— 会話を含まないリンクを共有。SNS用の小窓から自分のAgentと投稿の下書きへ進む。　〔コードあり（使える）〕<br>
 ● 2026-12-29　**ブラウザーで許可した候補を通常の相談で自動選択**　— 仕事の種類に合わせて連携済みの相手に今回の文だけを送る。別の相手に自動再送しない。　〔コードあり（設定で閉じている）〕<br>
+● 2026-12-29　**独立ページ17件を既存画面で使えるようにする**　— ガイド・規約・コミュニティ・設定・集計・管理プレビューを既存画面にまとめ、通信が切れたときの案内はブラウザーで表示する。<br>
 │<br>
 ● 2026-12-29　**ログイン済みの LLM を鍵の再登録なしで選ぶ**　— 端末の対話式の単発工程は Codex と Claude のログインを確認する。Web の手順づくりでは接続済みの相手を直接選べる。外部送信の許可は別に確認する。<br>
 │<br>
@@ -304,6 +305,7 @@ npm run dev
 ● 2026-12-29 03:45　**Eve をメインにし、Noah をサブとして残す**　— 相談中も Noah の一覧を開け、一覧の Eve から相談へ戻れる。全員に Eve を最初に表示する（EVE\_HOME=on）。　〔コードあり（使える）〕　（主な分野: 見た目・ブランド・入口）<br>
 │<br>
 ● 2026-12-29　**以前の入口からも Eve を先に開く**　— 行き先を指定せずに /、/os、/noah を開くと Eve の相談から始まる。上部と棚の「Agent一覧」で Noah を開く。　（主な分野: Eve の仕様）<br>
+● 2026-12-29　**独立ページ17件を既存画面で使えるようにする**　— ガイド・規約・コミュニティ・設定・集計・管理プレビューを既存画面にまとめ、通信が切れたときの案内はブラウザーで表示する。　（主な分野: Eve の仕様）<br>
 │<br>
 ● 2026-12-29　**機能ごとにページを増やさず既存画面で使う**　— 指定の8ページを廃止。作成、用例、資料検索、外部Agentの詳細を関連する操作のそばに収める。　（主な分野: Eve の仕様）<br>
 │<br>

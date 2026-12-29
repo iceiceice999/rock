@@ -6,7 +6,7 @@ export const NOAH_PAGES = [
   ['devices', 'devices', '端末・実行先'], ['network', 'network', '接続の管理'],
   ['free-cloud', 'free-cloud', 'クラウドの設定'],
   ['linux', 'linux', 'Linuxの設定'], ['compute-grid', 'compute-grid', '計算資源'],
-  ['esim', 'esim', '回線'], ['help', 'help', '使い方・制限'],
+  ['esim', 'esim', '回線'],
   ['billing', 'billing', '月次請求のテスト'], ['billing/provider-test', 'billing/provider-test', '課金接続テスト'],
   ['agents/citations', 'citations', '出典整理'], ['visual-scribe', 'visual-scribe', 'ビジュアル記録'],
   ['add/zoom', 'add/zoom', 'Zoom連携'],
@@ -26,10 +26,10 @@ export const NOAH_SHORT_PAGES = [
   ['/sagittarius', '/noah/devices'],
   ['/capricorn', '/noah/engineering'],
   ['/aquarius', '/noah/network'],
-  ['/pisces', '/noah/help'],
+  ['/pisces', '/noah/learn?guide=help'],
 ];
 
-// Eye（共通の管理者画面）は Noah と別の住所（app/eye）。/eye は扉とメニュー、/eye/preview はホームの編集、/eye/operations は運転。
+// Eye（共通の管理者画面）は Noah と別の住所（app/eye）。/eye は扉とメニュー、/eye?preview=1 はホームの編集、/eye/operations は運転。
 // 2026-12-14 15:05（作業票 304）: /eye/<普通の住所> が、その頁の管理者画面（例 /eye/noah/ready/agent?id=…）。中身は普通の頁で、住所だけ /eye のまま。
 // 書き換えは Noah の頁（/noah/…）と星座の短い住所だけ。ほかの /eye/… は作らない。普通の住所には、何が保存されていても Eye は出ない。
 export const NOAH_EYE_INNER_PAGES = [
@@ -58,6 +58,23 @@ export const NOAH_INLINE_DESTINATIONS = [
   ['/noah/cards', '/noah/learn#agent-examples'],
   ['/noah/cards/play.html', '/noah/learn'],
   ['/noah/discover/agent', '/noah'],
+  ['/eye/preview', '/eye?preview=1'],
+  ['/noah/review/stats', '/noah?stats=1'],
+  ['/offline.html', '/noah/engineering'],
+  ['/account/import/pro', '/noah/preferences?view=account&import=pro'],
+  ['/settings', '/noah/preferences?view=account'],
+  ['/noah/terms/compute-sharing', '/noah/learn?guide=compute-sharing'],
+  ['/noah/help', '/noah/learn?guide=help'],
+  ['/noah/terms', '/noah/learn?guide=compute-sharing'],
+  ['/princeton', '/noah/learn?guide=princeton'],
+  ['/noah/guides/agent-gif', '/noah/learn?guide=agent-gif'],
+  ['/noah/guides/claude-mcp', '/noah/learn?guide=claude-mcp'],
+  ['/noah/blog/creatorstories', '/noah/blog'],
+  ['/noah/community/originals', '/noah/community?view=shots'],
+  ['/noah/community/creators', '/noah/community?view=creators'],
+  ['/noah/community/shots', '/noah/community?view=shots'],
+  ['/noah/community/projects', '/noah/community?view=projects'],
+  ['/noah/community/feed', '/noah/community?view=feed'],
 ];
 
 export const NOAH_REDIRECTS = [
@@ -69,6 +86,7 @@ export const NOAH_REDIRECTS = [
   ['/noah/public/explore', NOAH_DISCOVER_HREF],
   ...['/sky', '/os/sky'].flatMap(prefix => [
     [prefix, '/noah'], [prefix + '/agents', '/noah/saved?tab=roles'],
+    [prefix + '/help', '/noah/learn?guide=help'],
     [prefix + '/outputs', '/noah/saved?tab=files'],
     ...NOAH_PAGES.map(([from, to]) => [prefix + '/' + from, '/noah/' + to]),
   ]),

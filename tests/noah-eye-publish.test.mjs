@@ -331,14 +331,15 @@ void test('住所だけで決める（2026-12-14 15:05）: 普通の住所では
   assert.equal(isEyeHome('/eye/noah'), false);
   assert.equal(isEyeHome('/eye/preview'), true);
   assert.equal(isEyePath('/eye/operations'), false);
-  // ホームの編集は /eye/preview（main の画面分離）。見る人を渡すと ?for= を足す（無いと guest になるため）。
-  assert.equal(eyeHref('/noah'), '/eye/preview');
-  assert.equal(eyeHref('/noah?tab=x#t', 'salon'), '/eye/preview?tab=x&for=salon#t');
+  // ホームの編集は /eye?preview=1（main の画面分離）。見る人を渡すと ?for= を足す（無いと guest になるため）。
+  assert.equal(eyeHref('/noah'), '/eye?preview=1');
+  assert.equal(eyeHref('/noah?tab=x#t', 'salon'), '/eye?tab=x&for=salon&preview=1#t');
   assert.equal(eyeHref('/noah/help', 'salon'), '/eye/noah/help');
   assert.equal(eyeHref('/noah/ready/agent?id=a%3Ab'), '/eye/noah/ready/agent?id=a%3Ab');
   assert.equal(eyeHref('/aries'), '/eye/aries');
   assert.equal(eyeHref('/eye/noah/help'), '/eye/noah/help');
   assert.equal(eyeNormalHref('/eye', 'for=guest&tab=x'), '/noah?tab=x');
+  assert.equal(eyeNormalHref('/eye', 'preview=1&for=avokado&key=x'), '/noah');
   assert.equal(eyeNormalHref('/eye/preview', 'for=avokado'), '/noah');
   assert.equal(eyeNormalHref('/eye/noah/ready/agent', '?id=1&key=k'), '/noah/ready/agent?id=1');
   assert.equal(eyeNormalHref('/noah/help', ''), '/noah/help');

@@ -89,7 +89,7 @@ void test('public account menu omits home and separate discovery or timeline des
     ['ブログ','/noah/blog'],
     ['Eve','/noah/engineering?eveStart=new'],
     // 「使い方」は、操作の設定のすぐ上（spec-250 の 4.3）。
-    ['使い方','/noah/help'],
+    ['使い方','/noah/learn?guide=help'],
     ['操作の設定','/noah/preferences'],
   ]);
   assert.equal(new Set(links.map(link=>link.props.href)).size, links.length);
@@ -173,10 +173,10 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     const ownerProfile = resolvedPath === '/noah/manage/cloud' && search === '?view=profile';
     const editorial = ['/noah/community', '/noah/blog'];
     const destinations = base === '/noah/public'
-      ? ['/noah/engineering', '/leo', `${base}/activity`, `${base}/saved?tab=results`, '/noah/help', `${base}/preferences`]
+      ? ['/noah/engineering', '/leo', `${base}/activity`, `${base}/saved?tab=results`, '/noah/learn?guide=help', `${base}/preferences`]
       : mode === 'public'
-        ? [...editorial, '/noah/engineering?eveStart=new', '/noah/help', `${base}/preferences`]
-        : [`${base}/activity`, `${base}/saved`, `${base}/engineering`, '/noah/help', `${base}/preferences`];
+        ? [...editorial, '/noah/engineering?eveStart=new', '/noah/learn?guide=help', `${base}/preferences`]
+        : [`${base}/activity`, `${base}/saved`, `${base}/engineering`, '/noah/learn?guide=help', `${base}/preferences`];
     const menuLinks = shell.nodes(panel).filter(node => node.type === 'a');
     const usageLinks = menuLinks.filter(link => link.props.href === '/noah/manage/cloud?view=usage#noah-allowances');
     assert.equal(usageLinks.length, 1, pathname + search);

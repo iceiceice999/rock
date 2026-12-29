@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { mainPageStatus } from '../services/sky-web/main-page-policy.mjs';
+import { noahPageRedirect } from '../services/sky-web/noah-page-routes.mjs';
 import { COMPUTE_SHARING_TERMS_MARKDOWN } from '../app/noah/terms/compute-sharing-content.mjs';
 
 const canonical = readFileSync(new URL('../docs/noah/terms-compute-sharing.md', import.meta.url), 'utf8');
@@ -16,13 +17,13 @@ void test('the displayed compute-sharing terms source is exactly the canonical M
   assert.match(COMPUTE_SHARING_TERMS_MARKDOWN, /^## 計算共有の規約\n\n版: 2026-12-05\n/u);
 });
 
-void test('the terms page embeds the shared canonical document and keeps legal prose Japanese', () => {
+void test('the Learn panel renders the canonical document and keeps legal prose Japanese', () => {
   const page = readFileSync(new URL('../app/noah/terms/compute-sharing/terms-document.tsx', import.meta.url), 'utf8');
-  const route = readFileSync(new URL('../app/noah/terms/terms-page.tsx', import.meta.url), 'utf8');
+  const route = readFileSync(new URL('../components/noah-learn-guide.tsx', import.meta.url), 'utf8');
   assert.match(page, /COMPUTE_SHARING_TERMS_MARKDOWN/u);
   assert.match(page, /parseComputeSharingTerms/u);
-  assert.match(route, /id="compute-sharing"/u);
-  assert.match(route, /ComputeSharingTermsDocument/u);
+  assert.match(route, /guide === 'compute-sharing' \? <ComputeSharingTermsDocument \/>/u);
+  assert.match(page, /data-terms-revision="2026-12-05" lang="ja" dir="ltr"/u);
   assert.doesNotMatch(page, /readFileSync|node:fs|process\.cwd/u);
 });
 

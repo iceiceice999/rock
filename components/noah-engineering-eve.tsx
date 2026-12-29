@@ -352,7 +352,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const [chats, setChats] = useState<EveLocalSummary[]>([]);
   const [editedDraft, setDraft] = useState<string | null>(null);
   const draft = editedDraft ?? (starter ? engineeringStarters[starter] : emptyDraft ? '' : engineeringEveDraft(stage, draftLocale ?? locale));
-  const cloudWork = useEveCloudWork(buildHome ? chat : null, draft);
+  const cloudWork = useEveCloudWork(buildHome && !browserBlocksCloud ? chat : null, browserBlocksCloud ? "" : draft);
   const neurons = useNoahNeuronGate();
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [storageError, setStorageError] = useState('');
   const [importOpen, setImportOpen] = useState(false), [designText, setDesignText] = useState('');
@@ -447,7 +447,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const [preparing, setPreparing] = useState(false);
   const ownerScope = chat?.owner;
   const webModels = useEveWebModels(ownerScope);
-  const webChoice = !chat?.assist && !chat?.models?.design && !latest && webModels.select(draft.trim());
+  const webChoice = !chat?.pcModel && !chat?.assist && !chat?.models?.design && !latest && webModels.select(draft.trim());
   const [loadDirectory] = useState(() => modelDirectory());
   const [recent, remember] = useState<McpChoice>();
   const directory = { owner: ownerScope ?? '', load: loadDirectory, remember,
@@ -514,7 +514,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   /** 「2 つの Agent を合わせる」（NOAH_GENE_MERGE）。閉じている間は、何も描かない。 */
   const [geneOpen, setGeneOpen] = useState(false);
   const [ready, setReady] = useState(false), [confirmation, setConfirmation] = useState(false);
-  const composerReady = !!chat && (browserLocal || (!browserBlocksCloud && (ready || !!chat.pcModel)));
+  const composerReady = !!chat && (browserLocal || (!browserBlocksCloud && (ready || !!webChoice || !!chat.pcModel)));
   const composerRefusal = browserBlocksCloud ? null : neurons.refusal;
   const [pendingTools, setPendingTools] = useState<{ chat: string; design?: string; tools: McpChoice[] }>();
   const editedWhileOpening = useRef(false);
@@ -1843,8 +1843,8 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       if (chat.assist) void persist({ ...chat, draft: combined, assist: false });
       question.current?.focus();
     }}>{cloudWork.trigger}</EveSocialActions>}
-    {buildHome && !importOpen && !confirmation && cloudWork.panel}
-    {webModels.offer && chat && <div className={styles.confirm}>
+    {buildHome && !importOpen && !confirmation && !browserBlocksCloud && cloudWork.panel}
+    {!browserBlocksCloud && webModels.offer && chat && <div className={styles.confirm}>
       <p>{t('この PC でログイン中の Codex・Claude Code を相談の自動選択に加えます。今回入力した文だけを選んだサービスに送り、契約の利用枠を使います。')}</p>
       <button type="button" disabled={busy || webModels.waiting} onClick={() => void webModels.pair()}>{t('このタブで連携する')}</button>
       <button type="button" disabled={busy} onClick={webModels.stop}>{t('キャンセル')}</button>

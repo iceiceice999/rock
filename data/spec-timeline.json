@@ -16393,6 +16393,23 @@
       "status": "docs",
       "evidence": "codex/tasks/422-eve-in-page-local.md",
       "id": "2026-12-29-eve-abb4ca"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
+      "title": "独立ページ17件を既存画面で使えるようにする",
+      "detail": "ガイド・規約・コミュニティ・設定・集計・管理プレビューを既存画面にまとめ、通信が切れたときの案内はブラウザーで表示する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "エヴァの独立ページ17件を既存画面にまとめる"
+      },
+      "status": "code",
+      "evidence": "services/sky-web/noah-page-routes.mjs",
+      "also": [
+        "noah-find"
+      ],
+      "id": "2026-12-29-eve-1b0d5f"
     }
   ]
 }

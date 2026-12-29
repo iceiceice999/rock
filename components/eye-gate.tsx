@@ -19,7 +19,7 @@ import { EYE_PUBLISH_META, clearEyeDoorSeen, clearEyeState, clearLegacyEyeFlag, 
 type EyeController = { audience: EyeAudience; navigated(path: string): void; stop(): void };
 /** 公開した変更を当てる仕組み（lib/eye/published.ts と同じ形。型だけ）。 */
 type PublishedController = { update(path: string, body: unknown): void; stop(): void };
-/** 動いている門は 1 つだけ（/eye/preview は Noah の殻の門と、頁の門の 2 つを置くので、先に付いた方だけが動く）。 */
+/** 動いている門は 1 つだけ。 */
 let activeGate: object | null = null;
 
 /** 開いている Agent の詳細の番号（lib/eye/noah-parts.ts の EYE_AGENT_ATTRIBUTE と同じ印。値として import しない）。詳細でない時と、1 つに決まらない時は空。 */
