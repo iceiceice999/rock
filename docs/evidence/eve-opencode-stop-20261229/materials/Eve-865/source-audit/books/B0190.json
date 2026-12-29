@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "id": "B0190",
+  "title": "ランサムウェア対策実践ガイド (Compass Security)",
+  "isbn": "978-4-8399-8176-1",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I033047918",
+  "checkedAt": "2026-12-29T14:13:15.661Z",
+  "status": "書誌・紹介確認・本文入手未確認",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I033047918",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I033047918",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "ランサムウェア対策実践ガイド (Compass Security) | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "Database Linker 書店で探す 出版書誌データベース から購入できる書店を探す 『Books』は各出版社から提供された情報による出版業界のデータベースです。 現在",
+        "のログ監視\",{\"v\":759},\"4.5 セキュリティイベントログ（ログインイベント）の監視\",{\"v\":761},\"4.6 その他のセキュリティ対策製品等の監視\",{\"v\":"
+      ],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://www.books.or.jp/book-details/9784839981761",
+      "url": "https://www.books.or.jp/book-details/9784839981761",
+      "http": 200,
+      "contentType": "text/html; charset=UTF-8",
+      "title": "ランサムウェア対策 実践ガイド | 本の総合カタログBooks 出版書誌データベース",
+      "accessNotes": [
+        "ク型セキュリティ対策製品のログ監視 4.5 セキュリティイベントログ（ログインイベント）の監視 4.6 その他のセキュリティ対策製品等の監視 4.7 監視で異常を発見した場合の対",
+        "クへシェアする はてなブックマークへシェアする ラインへシェアする ご購入はこちら HMV&Booksの購入サイトを開く 紀伊国屋書店の購入サイトを開く 本屋クラブの購入サイ",
+        "トを開く 丸善 ジュンク堂の購入サイトを開く セブンネットの購入サイトを開く イーホンの購入サイトを開く 楽天ブックスの購入サイトを開く アマゾンの購入サイトを開く"
+      ],
+      "candidates": []
+    }
+  ],
+  "probes": [],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

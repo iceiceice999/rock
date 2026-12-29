@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "id": "B0654",
+  "title": "コンピュータセキュリティシンポジウム論文集 2007 (情報処理学会シンポジウムシリーズ = IPSJ symposium series ; v.2007 no.10)",
+  "isbn": "",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I000009355395",
+  "checkedAt": "2026-12-29T14:11:12.840Z",
+  "status": "デジタル資料あり・登録または館内利用条件あり",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I000009355395",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I000009355395",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "コンピュータセキュリティシンポジウム論文集 2007 (情報処理学会シンポジウムシリーズ = IPSJ symposium series ; v.2007 no.10) | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        ",{\"v\":931},\"デジタル\",[933],{\"v\":934},\"図書館・個人送信対象\",[936],{\"v\":937},\"国立国会図書館内限定公開\",[939],{\"d\":85,\""
+      ],
+      "candidates": []
+    }
+  ],
+  "probes": [],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

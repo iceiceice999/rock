@@ -1,0 +1,10 @@
+{
+  "checkedAt": "2026-12-29T14:17:43.606Z",
+  "catalogBooks": 865,
+  "introductionSummaries": 15,
+  "booksWithVerifiedExcerpts": 2,
+  "verifiedExcerptUnits": 3,
+  "fullBookReadingConfirmed": 0,
+  "modelTrainingConfirmed": 0,
+  "note": "書誌、紹介要約、本文の一部、全巻、追加学習を別々に数える。工程の件数は足さない。全巻と追加学習は確認できた証拠がない。"
+}

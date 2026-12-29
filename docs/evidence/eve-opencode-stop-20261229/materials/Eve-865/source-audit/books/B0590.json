@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "id": "B0590",
+  "title": "情報セキュリティマネジメント試験対策テキスト&過去問題集 平成29年度版 (よくわかるマスター)",
+  "isbn": "978-4-86510-308-3",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I027772340",
+  "checkedAt": "2026-12-29T14:11:02.032Z",
+  "status": "書誌・紹介確認・本文入手未確認",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I027772340",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I027772340",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "情報セキュリティマネジメント試験対策テキスト&過去問題集 平成29年度版 (よくわかるマスター) | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "Database Linker 書店で探す 出版書誌データベース から購入できる書店を探す 『Books』は各出版社から提供された情報による出版業界のデータベースです。 現在",
+        "4 章末問題\",{\"v\":594},\"索引\",{\"v\":596},\"ご購入者特典 ～電子版\\u002F動画のご利用について～\",{\"v\":598},\"別冊 解答と解説\",{\""
+      ],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://www.books.or.jp/book-details/9784865103083",
+      "url": "https://www.books.or.jp/book-details/9784865103083",
+      "http": 200,
+      "contentType": "text/html; charset=UTF-8",
+      "title": "情報セキュリティマネジメント試験 対策テキスト＆過去問題集 平成29年度版 | 本の総合カタログBooks 出版書誌データベース",
+      "accessNotes": [
+        "。問題の傾向および解法のポイントを把握することができます。 ◆充実のご購入者特典付き！ 本書をご購入いただいた方には、持ち歩きできる「電子版書籍（PDF）」と「おさえておきた",
+        "略 8-2 システム企画 8-3 企業活動 8-4 章末問題 索引 ご購入者特典 ～電子版/動画のご利用について～ 別冊 解答と解説 章末問題 解答と解説 平成28年度 春期",
+        "クへシェアする はてなブックマークへシェアする ラインへシェアする ご購入はこちら HMV&Booksの購入サイトを開く 紀伊国屋書店の購入サイトを開く 本屋クラブの購入サイ",
+        "トを開く 丸善 ジュンク堂の購入サイトを開く セブンネットの購入サイトを開く イーホンの購入サイトを開く 楽天ブックスの購入サイトを開く アマゾンの購入サイトを開く"
+      ],
+      "candidates": []
+    }
+  ],
+  "probes": [],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

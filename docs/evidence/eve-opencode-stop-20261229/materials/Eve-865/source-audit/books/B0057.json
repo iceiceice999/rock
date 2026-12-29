@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "id": "B0057",
+  "title": "不正アクセス対策のしおり : 大丈夫ですか、あなたのパソコン?(パソコン利用者向け) 第2版 (IPA対策のしおりシリーズ ; 4)",
+  "isbn": "",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I000008499384",
+  "checkedAt": "2026-12-29T14:09:34.200Z",
+  "status": "書誌・紹介確認・本文入手未確認",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I000008499384",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I000008499384",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "不正アクセス対策のしおり : 大丈夫ですか、あなたのパソコン?(パソコン利用者向け) 第2版 (IPA対策のしおりシリーズ ; 4) | NDLサーチ | 国立国会図書館",
+      "accessNotes": [],
+      "candidates": []
+    }
+  ],
+  "probes": [],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

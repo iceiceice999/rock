@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "id": "B0853",
+  "title": "デジタル・フォレンジック概論 = Guidance for Digital Forensics : フォレンジックの基礎と活用ガイド",
+  "isbn": "978-4-8090-1331-7",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I026282191",
+  "checkedAt": "2026-12-29T14:11:43.356Z",
+  "status": "書誌・紹介確認・本文入手未確認",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I026282191",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I026282191",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "デジタル・フォレンジック概論 : フォレンジックの基礎と活用ガイド | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "Database Linker 書店で探す 出版書誌データベース から購入できる書店を探す 『Books』は各出版社から提供された情報による出版業界のデータベースです。 現在"
+      ],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://www.tokyo-horei.co.jp/shop/goods_list.php?assen=1&category=1e&mode=simple&sort=yomi&usesearchbox=1",
+      "url": "https://www.tokyo-horei.co.jp/shop/goods_list.php?assen=1&category=1e&mode=simple&sort=yomi&usesearchbox=1",
+      "http": 404,
+      "contentType": "text/html; charset=utf-8",
+      "title": "404 Not Found &ndash; 東京法令出版",
+      "accessNotes": [
+        "agraph\",\"text\":{\"ja\":\"\\u003cp\\u003eログイン中のメールアドレスが自動入力されます\\u003c\\/p\\u003e\"},\"columnWidth\":",
+        "\\\"paragraph-4\\\" \\u003e\\u003cp\\u003eログイン中のメールアドレスが自動入力されます\\u003c\\/p\\u003e\\u003c\\/div\\u003e",
+        "x; } } 書籍カテゴリ 書籍カテゴリ 警察・司法 Catalog ログイン --> 書籍カテゴリ 警察・司法 Catalog /* ===== 検索窓スタイル ===== *",
+        "assive: false }); }); })(); 検索 --> ログイン カート { \"@context\": \"http://schema.org\", \"@type\": \"",
+        "lse） // 【2026-10-17 修正】一時的に null （＝ログインの有無のみ）に // 書き換えられていたが、これだとログイン済みであればlibrary未承認でも /",
+        "'; // 【2026-10-17 修正】上のスクリプトと同じ理由で、ログインの有無だけでなく // library_code と input_code の一致判定に戻す（出力タ"
+      ],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://www.books.or.jp/book-details/9784809013317",
+      "url": "https://www.books.or.jp/book-details/9784809013317",
+      "http": 429,
+      "contentType": "text/html; charset=iso-8859-1",
+      "title": "429 Too Many Requests",
+      "accessNotes": [],
+      "candidates": []
+    }
+  ],
+  "probes": [],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}
