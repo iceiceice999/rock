@@ -63,7 +63,7 @@ async function fixture(t, mocks = {}) {
   return { post, checked, sent, secret };
 }
 
-test('only the Eve origin gets a preflight for the two exact JSON routes', async t => {
+void test('only the Eve origin gets a preflight for the two exact JSON routes', async t => {
   const {post, checked, sent} = await fixture(t);
   const preflight = {
     'Access-Control-Request-Headers':'X-Eve-Web, content-type',
@@ -95,7 +95,7 @@ test('only the Eve origin gets a preflight for the two exact JSON routes', async
   assert.deepEqual(sent, []);
 });
 
-test('the secret is per launch and cannot be replaced by an owner or a login', async t => {
+void test('the secret is per launch and cannot be replaced by an owner or a login', async t => {
   const a = await fixture(t), b = await fixture(t);
   assert.ok(a.secret !== b.secret);
   for (const key of [a.secret, '', 'A'.repeat(43), 'a'.repeat(44)]) {
@@ -107,7 +107,7 @@ test('the secret is per launch and cannot be replaced by an owner or a login', a
   assert.deepEqual(b.sent, []);
 });
 
-test('malformed, extra, oversized and untrusted input never reaches a model', async t => {
+void test('malformed, extra, oversized and untrusted input never reaches a model', async t => {
   const {post, sent} = await fixture(t);
   assert.equal((await post('/status', {owner}, {'Content-Type':'text/plain'})).status, 415);
   assert.equal((await post('/status', {owner}, {'Content-Encoding':'gzip'})).status, 415);
@@ -130,7 +130,7 @@ test('malformed, extra, oversized and untrusted input never reaches a model', as
   assert.equal((await post('/ask', {...sample,text:'日'.repeat(3000)})).status, 200);
 });
 
-test('first authenticated status wins owner atomically; only that owner may reload or ask', async t => {
+void test('first authenticated status wins owner atomically; only that owner may reload or ask', async t => {
   const start = stage(), resume = stage();
   const {post, sent} = await fixture(t, {
     signedIn: async () => { start.resolve(); await resume.promise; return true; },
@@ -151,7 +151,7 @@ test('first authenticated status wins owner atomically; only that owner may relo
   assert.deepEqual(sent, [['claude',sample.text]]);
 });
 
-test('login is rechecked before sending, and failure does not fall back', async t => {
+void test('login is rechecked before sending, and failure does not fall back', async t => {
   let available = true;
   const {post, sent, checked} = await fixture(t, {
     signedIn: p => p === 'codex' ? available : true,
@@ -169,7 +169,7 @@ test('login is rechecked before sending, and failure does not fall back', async 
   assert.deepEqual(checked, ['codex','claude','codex','codex']);
 });
 
-test('only one ask runs at a time even on reload; client disconnect aborts it', async t => {
+void test('only one ask runs at a time even on reload; client disconnect aborts it', async t => {
   const started = stage(), cancelled = stage();
   const {post, sent} = await fixture(t, {
     send: (_p, _s, signal) => {
@@ -190,7 +190,7 @@ test('only one ask runs at a time even on reload; client disconnect aborts it', 
   assert.equal(sent.length, 1);
 });
 
-test('non-text, empty and oversized model replies return a generic error', async t => {
+void test('non-text, empty and oversized model replies return a generic error', async t => {
   const values = [{reply:'nested'}, '', '\u001b[34m', '長'.repeat(3001)];
   const {post, sent} = await fixture(t, { send: () => values.shift() });
   await post('/status');

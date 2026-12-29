@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { browserModels, routerAuthorization, takeWebInvite, webModelName } from '@/lib/eve-browser-session';
-import type { EveWebProvider } from '@/lib/eve-web-routing';
+import { eveWebRoute, type EveWebProvider } from '@/lib/eve-web-routing';
 
 type Session = ReturnType<typeof browserModels>;
 
@@ -13,11 +13,14 @@ export function useEveWebModels(owner: string | undefined) {
   const pending = useRef<(() => void) | undefined>(undefined);
   const [offer, setOffer] = useState(false);
   const [waiting, setWaiting] = useState(false);
-  const [connected, setConnected] = useState<EveWebProvider[]>([]);
+  const [link, setLink] = useState<{session: Session; providers: EveWebProvider[]} | null>(null);
   const [notice, setNotice] = useState('');
   useEffect(() => {
     const secret = takeWebInvite();
-    if (secret) { invite.current = secret; setOffer(true); }
+    if (secret) {
+      invite.current = secret;
+      void Promise.resolve().then(() => { if (invite.current === secret) setOffer(true); });
+    }
   }, []);
   useEffect(() => {
     if (!owner) return;
@@ -29,13 +32,13 @@ export function useEveWebModels(owner: string | undefined) {
       current.current = null;
     };
   }, [owner]);
-  const active = current.current?.owner === owner && current.current ? current.current : undefined;
+  const active = link && link.session.owner === owner ? link : null;
   const stop = () => {
     pending.current?.();
     current.current?.close();
     current.current = owner ? browserModels(owner) : null;
     invite.current = undefined;
-    setOffer(false); setConnected([]); setWaiting(false); setNotice('');
+    setOffer(false); setLink(null); setWaiting(false); setNotice('');
   };
   async function pair() {
     const target = current.current;
@@ -45,7 +48,7 @@ export function useEveWebModels(owner: string | undefined) {
     try {
       const found = await target.pair(secret);
       if (current.current !== target) return;
-      setConnected(found);
+      setLink({session:target, providers:found});
       invite.current = undefined; setOffer(false);
     } catch {
       if (current.current === target) setNotice('PC に接続できません。連携用の画面とブラウザーのローカルネットワーク許可を確認してください。');
@@ -77,7 +80,7 @@ export function useEveWebModels(owner: string | undefined) {
         done();
         try {
           const found = await target.authorize(auth, event);
-          if (current.current === target) setConnected(found);
+          if (current.current === target) setLink({session:target, providers:found});
         } catch {
           if (current.current === target) setNotice('OpenRouter に接続できませんでした。');
         } finally { if (current.current === target) setWaiting(false); }
@@ -88,16 +91,15 @@ export function useEveWebModels(owner: string | undefined) {
       popup.close(); setWaiting(false); setNotice('このブラウザーでは連携を開始できません。');
     }
   }
-  const providers = active?.providers() ?? [];
   return {
     offer, pair, waiting, notice, openRouter, stop,
-    providers: connected.filter(p => providers.includes(p)),
+    providers: active?.providers ?? [],
     select(text: string) {
-      if (!active || !connected.length) return null;
-      const selected = active.select(text);
+      if (!active) return null;
+      const selected = eveWebRoute(text, active.providers);
       if (!selected) return null;
       return { name:webModelName[selected.provider],
-        ask: (valid: () => boolean) => active.ask(text, selected, () => current.current === active && valid()) };
+        ask: (valid: () => boolean) => active.session.ask(text, selected, () => current.current === active.session && valid()) };
     },
   };
 }

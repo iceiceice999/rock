@@ -14,7 +14,7 @@ const IP = '127.0.0.1', PORT = 49732, HOST = IP + ':' + PORT;
 const ORIGIN = 'https://avoado.si', providers = ['codex', 'claude'];
 const REQUEST_LIMIT = 24 * 1024, TEXT_LIMIT = 3000;
 const schema = { type: 'object', properties: { reply: { type: 'string' } }, required: ['reply'], additionalProperties: false };
-const ownerOK = s => typeof s === 'string' && s.length <= 256 && s.trim() !== '' && !/[\x00-\x1f\x7f]/.test(s);
+const ownerOK = s => typeof s === 'string' && s.length <= 256 && s.trim() !== '' && !/\p{Cc}/u.test(s);
 const exact = (o, keys) => !!o && typeof o === 'object' && !Array.isArray(o) &&
   Object.keys(o).length === keys.length && keys.every(k => Object.hasOwn(o, k));
 
@@ -112,12 +112,12 @@ async function requestBody(req) {
 
 function plainReply(value) {
   if (typeof value !== 'string' || value.length > TEXT_LIMIT) throw Error('invalid reply');
-  const text = stripVTControlCharacters(value).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/g, '').trim();
+  const text = stripVTControlCharacters(value).replace(/\p{Cc}/gu, c => /[\t\r\n]/.test(c) ? c : '').trim();
   if (!text) throw Error('empty reply');
   return text;
 }
 
-export function createCompanion({ signedIn, send } = localProviders()) {
+export function createCompanion(ops = localProviders()) {
   const secret = randomBytes(32).toString('base64url');
   const expected = Buffer.from(secret);
   let owner, checking, active, allowed = [];
@@ -163,7 +163,7 @@ export function createCompanion({ signedIn, send } = localProviders()) {
         // Claim the owner before any await. A reload by that owner may refresh availability.
         owner ??= body.owner;
         if (!checking) {
-          checking = available(signedIn, AbortSignal.any([stop.signal, AbortSignal.timeout(8000)]))
+          checking = available((p, signal) => ops.signedIn(p, signal), AbortSignal.any([stop.signal, AbortSignal.timeout(8000)]))
             .then(list => allowed = list).finally(() => { checking = undefined; });
         }
         return finish(200, {providers: await checking});
@@ -179,9 +179,9 @@ export function createCompanion({ signedIn, send } = localProviders()) {
       const signal = AbortSignal.any([stop.signal, task.signal, AbortSignal.timeout(130000)]);
       res.once('close', () => task.abort());
       try {
-        if (await signedIn(provider, signal) !== true) return fail(409, 'unavailable');
+        if (await ops.signedIn(provider, signal) !== true) return fail(409, 'unavailable');
         signal.throwIfAborted();
-        const reply = plainReply(await send(provider, text, signal));
+        const reply = plainReply(await ops.send(provider, text, signal));
         signal.throwIfAborted();
         return finish(200, {reply});
       } finally { active = undefined; }
@@ -215,7 +215,7 @@ function offerSignIn(exe) {
 export async function startCompanion() {
   if (process.platform !== 'win32') throw Error('unsupported');
   const ops = localProviders();
-  const list = () => available(ops.signedIn, AbortSignal.timeout(8000));
+  const list = () => available((p, signal) => ops.signedIn(p, signal), AbortSignal.timeout(8000));
   let ready = await list();
   if (!ready.length && await offerSignIn(ops.codex)) ready = await list();
   if (!ready.length) {
@@ -230,8 +230,8 @@ export async function startCompanion() {
       pair.server.listen(PORT, IP, () => { pair.server.removeListener('error', fail); ok(); });
     });
     pair.server.on('error', () => pair.close());
-    process.once('SIGINT', pair.close);
-    process.once('SIGTERM', pair.close);
+    process.once('SIGINT', () => pair.close());
+    process.once('SIGTERM', () => pair.close());
     await new Promise((ok, fail) => {
       const browser = spawn(join(process.env.SystemRoot || 'C:\\Windows', 'explorer.exe'), [pair.invite],
         {shell:false, windowsHide:true, stdio:'ignore'});
