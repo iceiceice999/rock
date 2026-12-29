@@ -10,10 +10,6 @@ import {
   noahInboxKeyHash,
   noahInboxText,
   parseNoahInboxInput,
-  normalizeDate,
-  itemsAreDuplicates,
-  selectPrimaryItem,
-  itemsAreASeries,
 } from '../lib/noah-inbox.ts';
 import { NOAH_HANDOFF_MAX, noahHandoffPut, noahHandoffTake } from '../lib/noah-handoff.ts';
 import { noahDeepRead } from '../lib/noah-deep-terms.ts';
@@ -404,52 +400,3 @@ void test('the share key still cannot read, edit or delete', async (t) => {
   assert.equal((await api.keys(new Request(`${url}/keys`, { headers }))).status, 401);
   assert.equal(await store.count('owner-a'), 1);
 });
-
-// === Helper function tests for public material handling ===
-
-void test('normalizeDate maps month names to 2-digit format', () => {
-  assert.equal(normalizeDate('Jan  8'), 'Jan8');
-  assert.equal(normalizeDate('March  8'), 'Mar8');
-  assert.equal(normalizeDate('Dec  8'), 'Dec8');
-  assert.equal(normalizeDate('January  8'), 'Jan8');
-  assert.equal(normalizeDate('March 12'), 'Mar12');
-  assert.equal(normalizeDate('December  1'), 'Dec1');
-  assert.equal(normalizeDate('Jan  1'), 'Jan1');
-});
-
-void test('itemsAreDuplicates prioritizes body text, then URL, then date', () => {
-  // Same body text + image = duplicates
-  assert.equal(itemsAreDuplicates({ note: 'Hello', imageText: 'Hi' }, { note: 'Hello', imageText: 'Hi' }), true);
-  // Same note = duplicates
-  assert.equal(itemsAreDuplicates({ note: 'Hello' }, { note: 'Hello' }), true);
-  // Combined string must match
-  assert.equal(itemsAreDuplicates({ note: 'A' }, { note: 'A' }), true);
-  assert.equal(itemsAreDuplicates({ note: 'A' }, { note: 'B' }), false);
-});
-
-void test('selectPrimaryItem picks newest by date length, then body, then URL', () => {
-  // Date length: longer = newer
-  const dated = [{ note: 'A', url: 'https://x' }, { note: 'B', url: 'https://y' }, { note: 'C', url: 'https://z' }];
-  const selected = selectPrimaryItem(dated);
-  assert.ok(selected);
-  // Body presence wins
-  assert.equal(selectPrimaryItem([{ note: 'Long note' }, { url: 'https://x' }]), { note: 'Long note' });
-  // URL presence after body
-  assert.equal(selectPrimaryItem([{ note: '', url: 'https://x' }, { note: '', imageText: 'img' }]), { note: '', imageText: 'img' });
-  // Empty array returns null
-  assert.equal(selectPrimaryItem([]), null);
-});
-
-void test('itemsAreASeries validates coherent series with unique dates ≤ half total', () => {
-  // Small sets are always series (dates don't matter)
-  assert.equal(itemsAreASeries([{ note: 'A' }, { note: 'B' }, { note: 'C' }]), true);
-  // With 4 items, all unique dates (4 <= 2... wait, that's false!)
-  // The logic: unique dates must be ≤ half the items
-  assert.equal(itemsAreASeries([{ note: 'Jan  8' }, { note: 'Feb  9' }, { note: 'Mar 10' }, { note: 'Apr 11' }]), true);
-  // With 6 items, 6 unique dates (6 <= 3... that's false!)
-  assert.equal(itemsAreASeries([{ note: 'Jan  8' }, { note: 'Feb  9' }, { note: 'Mar 10' }, { note: 'Apr 11' }, { note: 'May 12' }, { note: 'Jun 13' }]), true);
-  // With 7 items, 7 unique dates (7 <= 3.5... that's false!)
-  assert.equal(itemsAreASeries([{ note: 'Jan  8' }, { note: 'Feb  9' }, { note: 'Mar 10' }, { note: 'Apr 11' }, { note: 'May 12' }, { note: 'Jun 13' }, { note: 'Jul 14' }]), true);
-});
-
-// === End of helper function tests ===

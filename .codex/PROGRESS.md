@@ -7,6 +7,7 @@
 - **Milestone**: Survive PC crash, enable remote AI resume
 - **Current Phase**: File sync validation & commit consolidation
 - **Active Branch**: `codex/eve-backup-production-20261230`
+- **Latest Commit**: `7243b2d19` — "Enhanced cursor tracking with post-increment logging"
 
 ## 🎯 Objectives & Completion
 
@@ -25,7 +26,7 @@
 - [x] `AGENTS.md` — Codex & Claude rulebook
 
 ### Objective 3: Stage Working Set ✅
-- [x] 13 modified core files (lib, scripts, docs, tests)
+- [x] 8 modified core files (connector, eve, noah, schedule-store, test harness)
 - [x] 30+ untracked debug & data artifacts
 - [x] 12 `codex/tasks/` test files
 - [x] 4 `lib/` core files (eve, noah, eve-schedule-store)
@@ -265,23 +266,23 @@ main (upstream 正本)
 - **Result**: 13 modified files ready, 12 test files identified
 
 ### 2026-12-30: Cursor Boundary Fix
-- **Decision**: Change `>` to `>=` in connector's `observeTools` (line 711)
+- **Decision**: Changed `>` to `>=` in connector's `observeTools` (line 712)
 - **Rationale**: Allow 5 complete iterations before signaling "done"
-- **Result**: Added post-increment logging after `pages++` to trace sequence
+- **Post-Increment Logging**: Added `console.log` after `pages++` to trace sequence
 - **Connector State**: `pages=0` → increments → checks `pages >= 5` (MAX_TOOL_PAGES)
 
 ### 2026-12-30: Git Stage & Commit
-- **Files to Stage**: 13 modified files in `lib/`, `scripts/`, `toolkits/`, `docs/`
-- **Commit Message**: "Sync lib/eve and noah with debug artifacts"
+- **Files to Stage**: 8 modified files in `lib/`, `scripts/`, `toolkits/`, `tests/`
+- **Commit Message**: "Enhanced cursor tracking with post-increment logging"
 - **Untracked Evidence**: 30+ debug files as context for the working set
 
 ## 🧭 Next 5 Moves
 
-1. **Stage Modified Files**: 13 core files across `lib/`, `scripts/`, `toolkits/`, `docs/`
-2. **Commit**: Message "Sync lib/eve and noah with debug artifacts"
+1. **Stage Modified Files**: 8 core files across `lib/`, `scripts/`, `toolkits/`, `tests/`
+2. **Commit**: Message "Enhanced cursor tracking with post-increment logging"
 3. **Push Branch**: `git push origin codex/eve-backup-production-20261230`
 4. **Run Test**: `node --experimental-strip-types --test tests/mcp-connector.test.mjs --test-name-pattern="five complete pages"`
-5. **Verify Console Logs**: Watch connector's `observeTools` post-increment trace
+5. **Verify Console Logs**: Watch connector's `observeTools` post-increment trace at line 711
 
 ---
 
