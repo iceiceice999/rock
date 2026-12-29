@@ -99,9 +99,10 @@ void test('Whisper sends each chosen language to the cached model and keeps tran
   const worker = {
     async pipeline(task, model, options) {
       assert.equal(task, 'automatic-speech-recognition');
-      assert.equal(options.local_files_only, true);
+      // 最初の 1 回は、マイクを押した時に準備する（docs/eve-voice-system-design.md）。
+      assert.equal(options.local_files_only, false);
       revision = options.revision;
-      return async (samples, { language, task }) => {
+      return async (samples, { language = 'auto', task }) => {
         assert.ok(samples instanceof Float32Array);
         decoded.push([language, task]);
         return { text: '  ' + language + '  ' };
@@ -148,8 +149,8 @@ void test('Whisper sends each chosen language to the cached model and keeps tran
     stop();
     assert.equal(await promise, undefined);
   }
-  const expected = ['ja', 'zh', 'ko', 'en', 'ar', 'es'];
-  assert.deepEqual(requests, [false, ...expected]);
+  const expected = ['auto', 'zh', 'ko', 'en', 'ar', 'es'];
+  assert.deepEqual(requests, [true, ...expected]);
   assert.deepEqual(decoded, expected.map(code => [code, 'transcribe']));
   assert.deepEqual(heard, expected.map(code => [code, true]));
 });

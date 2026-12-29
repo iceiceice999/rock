@@ -16,9 +16,9 @@ function setup({ search, session, mcp, inventory, saved = [], failedSave = false
     localStorage: eveVoiceContext && { getItem: key => session?.[key] ?? null },
     modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
     ...(startEveDictation && { '@/lib/eve-stt-provider': {
-      eveBrowserSttProvider: browser => ({ id: 'browser', sendsAudioOnline: false,
+      eveWhisperSttProvider: engine => ({ id: 'whisper', sendsAudioOnline: false,
         listen: ({ signal, handlers, limitMs, language, contextText }) =>
-          startEveDictation(browser, signal, handlers, limitMs, language, contextText) }),
+          startEveDictation(engine, signal, handlers, limitMs, language, contextText) }),
     } }),
     ...(eveVoiceContext && { '@/lib/eve-voice-context': { ...voiceContext, eveVoiceContext } }),
     '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({ list: async owner => [...storage.values()].filter(c => c.owner === owner), get: async (owner, id) => storage.get(id)?.owner === owner ? storage.get(id) : null, save: async chat => { if (failedSave) throw Error('保存できません'); const next = { ...chat, revision: chat.revision + 1 }; storage.set(chat.id, structuredClone(next)); return next; } }) },
@@ -201,7 +201,7 @@ void test('build home opens with the wish composer and examples, then returns to
 
 async function speakingEve(draft, options = {}) {
   let voice, stops = 0;
-  const { page, ui } = setup({ buildHome: true, ...options, async startEveDictation(_browser, signal, handlers) {
+  const { page, ui } = setup({ buildHome: true, ...options, async startEveDictation(_engine, signal, handlers) {
     voice = { signal, ...handlers };
     return () => { stops++; };
   } });
