@@ -6,10 +6,10 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "predev": "node scripts/generate-private-modules.mjs && node --experimental-strip-types scripts/build-noah-locale-tables.mjs && node scripts/build-noah-offline.mjs",
+    "predev": "node scripts/generate-private-modules.mjs && node --experimental-strip-types scripts/build-noah-locale-tables.mjs && node scripts/build-noah-offline.mjs && node scripts/stage-eve-local-runtime.mjs && node scripts/build-eve-on-device.mjs",
     "dev": "vinext dev",
     "sky:monthly:sandbox": "node --experimental-strip-types scripts/start-sky-monthly-sandbox.mjs",
-    "prebuild": "node scripts/local-web-state.mjs && node scripts/generate-private-modules.mjs && node --experimental-strip-types scripts/build-noah-locale-tables.mjs && node scripts/build-noah-offline.mjs",
+    "prebuild": "node scripts/local-web-state.mjs && node scripts/generate-private-modules.mjs && node --experimental-strip-types scripts/build-noah-locale-tables.mjs && node scripts/build-noah-offline.mjs && node scripts/stage-eve-local-runtime.mjs && node scripts/build-eve-on-device.mjs",
     "build": "vinext build && node scripts/stage-noah-research-index.mjs && node scripts/stage-sky-domain-router.mjs && node scripts/stage-sites-migration-lineage.mjs && node scripts/stage-public-asset-retirements.mjs && node scripts/stage-secure-assets.mjs",
     "site:prepare-package": "node scripts/prepare-sites-package-lineage.mjs",
     "start": "node scripts/start-local-web.mjs",

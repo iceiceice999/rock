@@ -1,6 +1,7 @@
 ## 2026-12-29
 - [作業票 419](codex/tasks/419-eve-inline.md)。Eve と Noah の単独ページ8件を廃止。作成・用例・資料の検索・外部 Agent の詳細は既存画面内で扱い、前のリンクも該当箇所に案内する。
 - [作業票 418](codex/tasks/418-eve-chat-home.md) で総称を Eve に統一。メイン画面、共有時の見出し、本人確認、ホーム画面への追加に反映。一般版の起動先は相談画面（[PR #522](https://github.com/iceiceice999/rock/pull/522)）。
+- Eve 本体の英語・中国語の端末内モードを、[非公開の既存 EVE 試用版 v2](https://eve-08b-local-nr.noellesugar1.chatgpt.site/eve-local/index.html)へ配備。公開モデルの取得・照合から AMC の文章工程、Jev の検査・保存までを接続した（[使い方・確認範囲](toolkits/eve-on-device/README.md)、PR 準備中）。実ブラウザ UI 7/7 件、オフライン再起動・WASM 再実行を確認。一般的な並べ替えは両言語でなお誤り、モデルの肯定だけで自動合格にせず要確認にする。追加学習は停止中。一般公開の本番は変更せず、iPhone 13 mini・iPhone 8 の実機合格は未確認。
 - [作業票 418](codex/tasks/418-eve-chat-home.md)。エヴァのロゴを、先頭も小文字の「ėṿė」にそろえた（[PR #527](https://github.com/iceiceice999/rock/pull/527)）。
 - [PR #524](https://github.com/iceiceice999/rock/pull/524)　Eve の対話式の単発工程でログイン済みの Codex と Claude を候補に加えた。Web では手順づくりのモデル一覧から本人の接続を直接選べる。外部送信の確認を維持。
 - Eve の相談で6言語の音声入力に対応。端末内で動く Whisper と、前後の文から聞き取り候補を比べる Qwen3 を個別に選べる。候補は本人が選んだ時だけ反映する（[使い方](docs/products/eve.md)、[PR #520](https://github.com/iceiceice999/rock/pull/520)）。

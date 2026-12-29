@@ -40,6 +40,23 @@ void test('every author stage embeds the editable Eve consultation, keeping the 
   }
 });
 
+void test('local=1 routes to the shared on-device workbench before connected hooks or account calls', async () => {
+  const ui = screen({ search: '?local=1&lang=zh',
+    modules: {
+      '@/lib/eve-chat': chat, '@/lib/eve-chat-local': local, '@/lib/noah-engineering-eve': guidance, '@/lib/eve-engineering-navigation': navigation,
+      '@/lib/noah-cloud-contract': cloud, '@/lib/owner-intent': intent, './noah-ready-detail': { default: () => null },
+      './noah-locale': { useNoahLocale: () => assert.fail('connected startup hook must not run in local mode') },
+    },
+    fetch: () => assert.fail('local mode must not start connected account requests'),
+  });
+  const page = ui.mount('components/noah-engineering-eve.tsx', { emptyDraft: true, buildHome: true });
+  await page.tick(0);
+  assert.equal(page.nodes().filter(node => node.props?.['data-eve-local-fixture'] === true).length, 1);
+  assert.equal(page.find('textarea').length, 0, 'the connected composer must not mount');
+  assert.deepEqual(ui.calls, []);
+  assert.equal(ui.storage.size, 0);
+});
+
 // 本人が、見本の中でトラか Eve かを選ぶまで、作る画面はトラと今の見出しのまま（R-eve-character-02、R-eve-create-screen-06）。
 // 本人が選んだ後は、この期待を、選んだ方の絵が 1 つだけ出る形に書き直す（codex/tasks/371-eve-create-screen.md）。
 void test('作る画面には Eve の絵が 1 つだけあり、見出しは変わらず、待っている間の糸は輪', () => {

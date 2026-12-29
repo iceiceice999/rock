@@ -52,6 +52,7 @@ import { EveEarnInChat } from './eve-earn-plan';
 import { noahIsEarnPhrase } from '@/lib/noah-wish';
 import wish from './noah-wish.module.css';
 import styles from './noah-engineering-eve.module.css';
+import EveLocalWorkbench from './eve-local-workbench';
 
 const eventTime = () => Date.now();
 const TAP_TOO_LONG = '前の合格条件と新しい合格条件を合わせると長すぎて、保存できません。';
@@ -274,10 +275,15 @@ function BuildModelPicker({ openTimeline, id, selected, directory, device, cloud
 }
 
 const examples = ['会議メモから担当者別のタスクを作りたい', '毎朝ニュースを集めて短くまとめたい', '原稿の出典を整理して、記事の無料版を作りたい'];
-export default function NoahEngineeringEve({ stage = 'create', draftLocale, emptyDraft = false, buildHome = false, starter, onExistingAgent }: {
+type EveWorkbenchProps = {
   stage?: NoahEngineeringStep; draftLocale?: NoahLocale; emptyDraft?: boolean; buildHome?: boolean; starter?: EngineeringStarter;
   onExistingAgent?: (input: string, file?: File) => void;
-}) {
+};
+export default function NoahEngineeringEve(props: EveWorkbenchProps) {
+  const local = useSearchParams().get('local') === '1';
+  return local ? <EveLocalWorkbench /> : <EveConnectedWorkbench {...props} />;
+}
+function EveConnectedWorkbench({ stage = 'create', draftLocale, emptyDraft = false, buildHome = false, starter, onExistingAgent }: EveWorkbenchProps) {
   const { locale, t } = useNoahLocale();
   // 会話ごとに履歴の1段を持たせる（spec-128）。戻ると前の会話、さらに戻るとEveの前の画面へ戻る。
   const urlChat = eveChatFromSearch(useSearchParams().toString());
@@ -1461,6 +1467,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const reactions=chat && <EveReactions key={chat.id+(latest?.id??'')} owner={chat.owner} candidates={candidates}
     disabled={busy||confirmation||!!storageError} onDraft={suggest}/>;
   return <section id="eve-compose" className={styles.consultation} data-eve-build-home={buildLanding ? '' : undefined} aria-label="Eve">
+    <a className={styles.personalLink} href="/eve-local/index.html">{locale === 'zh-CN' ? '在此设备上使用 Eve' : 'Use Eve on this device'}</a>
     {!buildLanding && <div className={styles.studioBar}>
       <strong>Eve</strong>
       {latest && <button type="button" onClick={()=>document.getElementById('eve-imported-'+latest.id)?.focus()}>{t('最新の設計へ')}</button>}

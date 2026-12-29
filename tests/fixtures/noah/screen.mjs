@@ -265,6 +265,9 @@ export function screen(options = {}) {
       // The storefront has its own geometry/data tests. Legacy collection tests stub it so they keep
       // exercising paging, URL state and filters without loading the editorial/media-only children.
       if(id==='./noah-storefront')return {default:()=>null};
+      // The actual local workbench and browser runtime have bundle/SSR/lifecycle tests in
+      // eve-on-device-integration. Connected-screen tests only need this routing boundary.
+      if(id==='./eve-local-workbench'||id==='@/components/eve-local-workbench')return {default:()=>jsx('section',{'data-eve-local-fixture':true})};
       if(id==='@/lib/noah-operation-labels')return operationLabels;
       if(id==='@/lib/currency-format')return currencyFormat;
       if(id==='@/lib/noah-agent-explanation')return explanation;
