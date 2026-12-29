@@ -300,6 +300,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const [connection, setConnection] = useState<PcLink>();
   const pc = connection?.owner === chat?.owner ? connection : undefined;
   const [pcWindow, setPcWindow] = useState<{ id: string; review?: ReturnType<typeof pcContext> }>();
+  const [pcWaiting, setPcWaiting] = useState(false);
   const pcStop = useRef<AbortController | null>(null);
   useEffect(() => () => pcStop.current?.abort(), []);
   const [chats, setChats] = useState<EveLocalSummary[]>([]);
@@ -1007,6 +1008,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     sending.current = true;
     const controller = new AbortController();
     pcStop.current = controller;
+    setPcWaiting(true);
     setBusy(true);
     setError('');
     try {
@@ -1023,6 +1025,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       if (mounted.current) setError(err instanceof Error ? err.message : 'PCの応答を確認できません。');
     } finally {
       pcStop.current = null;
+      setPcWaiting(false);
       sending.current = false;
       if (mounted.current) setBusy(false);
     }
@@ -1622,7 +1625,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     {busy && !tap && <output className={`${styles.note} ${styles.thinking}`}><EveThread shape={thread} moving />{t(chat?.assist ? 'Eveが設計を検討しています…' : 'Eveが考えています…')}</output>}
     {storageError && <p role="alert" className={styles.error}>{t(storageError)}</p>}
     {!importOpen && error && <p role="alert" className={styles.error}>{t(error)}</p>}
-    {pcStop.current && busy && <button type="button" onClick={() => pcStop.current?.abort()}>応答待ちを中止</button>}
+    {pcWaiting && <button type="button" onClick={() => pcStop.current?.abort()}>応答待ちを中止</button>}
     {chat && pcWindow?.id === chat.id && <PcDialog owner={chat.owner} link={pc} selected={chat.pcModel}
       connect={setConnection} close={() => setPcWindow(undefined)} review={pcWindow.review}
       submit={() => { if (pcWindow.review) void sendToPc(pcWindow.review); }}

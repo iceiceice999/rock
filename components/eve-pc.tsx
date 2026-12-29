@@ -62,7 +62,7 @@ export function PcDialog({ owner, link, selected, choose, connect, close, review
         <div className={styles.pcControls}><button type="button" disabled={busy} onClick={() => void update()}>一覧を更新</button>
           <button type="button" disabled={busy} onClick={() => void update(true)}>接続を解除</button></div>
       </>}
-      {busy && <p role="status">このPCを確認中…</p>}
+      {busy && <output>このPCを確認中…</output>}
       {error && <p role="alert">{error}</p>}
       {selected && <button type="button" disabled={busy} onClick={() => choose()}>Eveのクラウドに戻す</button>}
       <details open={link?.models.length === 0}><summary>対応モデルと準備</summary>
