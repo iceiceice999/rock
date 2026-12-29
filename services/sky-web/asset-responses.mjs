@@ -52,7 +52,9 @@ export function withAssetResponses(worker, entries, upstreamFetch = fetch) {
       let response;
       if (entry.body !== undefined) {
         const notModified = url.pathname !== '/sw.js' && request.headers.get('if-none-match') === entry.etag;
-        response = new Response(notModified || request.method === 'HEAD' ? null : Uint8Array.from(atob(entry.body), c => c.charCodeAt(0)), {
+        const bytes = notModified || request.method === 'HEAD' ? null : Uint8Array.from(atob(entry.body), c => c.charCodeAt(0));
+        const inline = bytes && entry.gzipBody ? new Response(bytes).body.pipeThrough(new DecompressionStream('gzip')) : bytes;
+        response = new Response(inline, {
           status: notModified ? 304 : 200,
           headers: { 'content-type': entry.type, etag: entry.etag },
         });
