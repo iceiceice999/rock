@@ -1,0 +1,436 @@
+# エヴァの小さいモデル（作業票 420）を、1回貼るだけで最後まで作る。
+# 準備 → お手本作り → 学習 → 変換 → 採点 → 渡すフォルダ、まで質問なしで進む。
+# 途中で切れても、同じ1行をもう一度貼れば、できた所の続きから始まる。
+# Windows PowerShell 5.1 でも動く書き方だけを使う。保存は BOM なしの UTF-8（irm | iex で読むため）。
+& {
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+$PSNativeCommandUseErrorActionPreference = $false
+try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
+try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch {}
+$env:PYTHONUTF8 = '1'; $env:PYTHONIOENCODING = 'utf-8'; $env:PYTHONUNBUFFERED = '1'
+$env:HF_HUB_DISABLE_TELEMETRY = '1'; $env:TOKENIZERS_PARALLELISM = 'false'; $env:UV_HTTP_TIMEOUT = '900'
+$env:NODE_NO_WARNINGS = '1'; $env:HF_HUB_OFFLINE = '1'
+
+$rev = '@@REV@@'
+$bankMinutes = 25     # お手本作りに使う時間の上限
+$trainMinutes = 40    # 学習に使う時間の上限
+$S = @{ server = $null; root = $null; log = $null; mutex = $null; began = Get-Date; teacher = $null; drives = @() }
+
+function P { $path = [string]$args[0]; for ($i = 1; $i -lt $args.Count; $i++) { $path = [IO.Path]::Combine($path, [string]$args[$i]) }; $path }
+function Note([string]$text) { if ($S.log) { try { [IO.File]::AppendAllText($S.log, $text + "`n") } catch {} } }
+function Say([string]$text, [string]$color = 'White') {
+  $line = '[{0:N0}分] {1}' -f ((Get-Date) - $S.began).TotalMinutes, $text
+  Write-Host $line -ForegroundColor $color; Note $line
+}
+function Stage([string]$text) { Write-Host ''; Say ('■ ' + $text) 'Cyan' }
+function Tool([string]$name) {
+  if ($env:SystemRoot) { $own = P $env:SystemRoot 'System32' $name; if (Test-Path -LiteralPath $own) { return $own } }
+  $found = Get-Command $name -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($found) { return $found.Source }
+  return $null
+}
+# 命令を動かし、画面と記録の両方へ流す。答えは、終わりの番号と文字。
+function Exec([string]$exe, [string[]]$list, [switch]$Quiet) {
+  $ErrorActionPreference = 'Continue'
+  $text = New-Object System.Collections.ArrayList
+  Note ('$ ' + $exe + ' ' + ($list -join ' '))
+  $global:LASTEXITCODE = 1
+  & $exe @list 2>&1 | ForEach-Object { $line = "$_"; [void]$text.Add($line); Note $line; if (-not $Quiet) { Write-Host ('   ' + $line) } }
+  return New-Object psobject -Property @{ Code = $LASTEXITCODE; Text = ($text -join "`n") }
+}
+function Fetch([string]$url, [string]$dest, [long]$bytes = 0, [string]$sha = '') {
+  if (Test-Path -LiteralPath $dest) {
+    if ($bytes -eq 0 -or (Get-Item -LiteralPath $dest).Length -eq $bytes) { return }
+    Remove-Item -LiteralPath $dest -Force
+  }
+  $dir = Split-Path $dest -Parent; $part = (Split-Path $dest -Leaf) + '.part'; $partPath = P $dir $part
+  New-Item -ItemType Directory -Force -Path $dir | Out-Null
+  $curl = Tool 'curl.exe'
+  if ($bytes -gt 100MB) { Say ('ダウンロード: {0}（{1:N1}GB）' -f (Split-Path $dest -Leaf), ($bytes / 1GB)) }
+  $most = 8; if ($bytes -gt 100MB) { $most = 40 }
+  for ($try = 1; $try -le $most; $try++) {
+    if ($bytes -gt 0 -and (Test-Path -LiteralPath $partPath)) {
+      $now = (Get-Item -LiteralPath $partPath).Length
+      if ($now -gt $bytes) { Remove-Item -LiteralPath $partPath -Force } elseif ($now -eq $bytes) { break }
+    }
+    $code = 1
+    if ($curl) {
+      $ErrorActionPreference = 'Continue'
+      Push-Location -LiteralPath $dir
+      try {
+        $global:LASTEXITCODE = 1
+        if ($bytes -gt 100MB) { & $curl '-fL' '-#' '--connect-timeout' '30' '--speed-limit' '1000' '--speed-time' '60' '-C' '-' '-o' $part $url }
+        else { & $curl '-fsSL' '--connect-timeout' '30' '--speed-limit' '100' '--speed-time' '60' '-o' $part $url }
+        $code = $LASTEXITCODE
+      } finally { Pop-Location; $ErrorActionPreference = 'Stop' }
+    } else { try { Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $partPath; $code = 0 } catch { Note "$_" } }
+    if ($code -eq 0 -and (Test-Path -LiteralPath $partPath) -and ($bytes -eq 0 -or (Get-Item -LiteralPath $partPath).Length -eq $bytes)) { break }
+    Say ("つながりが切れました（{0} 回目、番号 {1}）。続きから取り直します。" -f $try, $code) 'Yellow'
+    Start-Sleep -Seconds ([Math]::Min(30, 3 * $try))
+  }
+  if (-not (Test-Path -LiteralPath $partPath)) { throw "ダウンロードできませんでした: $url" }
+  if ($bytes -gt 0 -and (Get-Item -LiteralPath $partPath).Length -ne $bytes) { throw "大きさが違います: $url" }
+  if ($sha -and (Get-FileHash -LiteralPath $partPath -Algorithm SHA256).Hash.ToLowerInvariant() -ne $sha) {
+    Remove-Item -LiteralPath $partPath -Force; throw "中身が違います（取り直します）: $url"
+  }
+  Move-Item -LiteralPath $partPath -Destination $dest -Force
+}
+function Unpack([string]$zip, [string]$dir, [string[]]$only = @()) {
+  New-Item -ItemType Directory -Force -Path $dir | Out-Null
+  $tar = Tool 'tar.exe'; $code = 1
+  if ($tar) {
+    $near = P $dir 'unpack.zip'; Copy-Item -LiteralPath $zip -Destination $near -Force
+    Push-Location -LiteralPath $dir
+    try { $r = Exec $tar (@('-xf', 'unpack.zip') + $only) -Quiet; $code = $r.Code } finally { Pop-Location; Remove-Item -LiteralPath $near -Force -ErrorAction SilentlyContinue }
+  }
+  if ($code -ne 0) { Expand-Archive -LiteralPath $zip -DestinationPath $dir -Force }
+}
+function Gpu {
+  $smi = Tool 'nvidia-smi.exe'
+  if (-not $smi) { throw 'STOP: NVIDIA の GPU が見つかりません。RTX 5080 の PC で貼ってください。' }
+  $r = Exec $smi @('--query-gpu=name,driver_version,memory.total,memory.free', '--format=csv,noheader,nounits') -Quiet
+  $cell = @(($r.Text -split "`n")[0] -split ',' | ForEach-Object { $_.Trim() })
+  if ($r.Code -ne 0 -or $cell.Count -lt 4) { throw ('STOP: GPU の状態を読めません: ' + $r.Text) }
+  return New-Object psobject -Property @{ Name = $cell[0]; Driver = $cell[1]; Total = [int]$cell[2]; Free = [int]$cell[3] }
+}
+function StopServer {
+  if ($S.server) { try { if (-not $S.server.HasExited) { $S.server.Kill(); [void]$S.server.WaitForExit(20000) } } catch {}; $S.server = $null; Start-Sleep -Seconds 2 }
+}
+# 前から動いているエヴァの作業は、止めずに終わりを待つ。
+function WaitOthers {
+  for ($i = 0; ; $i++) {
+    $busy = @()
+    try { $busy = @(Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object { $_.CommandLine -and $_.Name -match '^(python|node)' -and $_.CommandLine -match 'eve-phone' -and $_.CommandLine -match '(bank\.mjs|train\.py|run_5080\.py|gen\.mjs|eval\.mjs)' }) } catch { return }
+    if (-not $busy.Count) { return }
+    if ($i % 6 -eq 0) { Say 'Codex か、前の画面の作業が、まだ動いています。終わるのを待って、続きから始めます。待ちたくない時は、その黒い画面を閉じてください。' 'Yellow' }
+    Start-Sleep -Seconds 10
+  }
+}
+# 学習と先生は、GPU のメモリを取り合う。先に使っているチャット用の LLM を降ろす。
+function FreeGpu {
+  StopServer
+  try { foreach ($m in @((Invoke-RestMethod 'http://127.0.0.1:11434/api/ps' -TimeoutSec 3).models)) { if ($m) { [void](Invoke-RestMethod 'http://127.0.0.1:11434/api/generate' -Method Post -ContentType 'application/json' -Body (ConvertTo-Json @{ model = $m.name; keep_alive = 0 }) -TimeoutSec 20) } } } catch {}
+  try {
+    foreach ($p in @(Get-CimInstance Win32_Process -Filter "Name='llama-server.exe'" -ErrorAction Stop | Where-Object { $_.CommandLine -match 'Inkling|Huihui|Eve420|eve-phone' })) {
+      Say 'チャット用の LLM（llama-server）を閉じます。学習が GPU のメモリを使うためです。' 'Yellow'
+      Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 3
+    }
+  } catch {}
+}
+function FreePort { $l = New-Object System.Net.Sockets.TcpListener([Net.IPAddress]::Loopback, 0); $l.Start(); $n = $l.LocalEndpoint.Port; $l.Stop(); return $n }
+# llama-server を、この台本の中だけで動かす。答えはポートの番号。動かなければ 0。
+function StartServer([string]$exe, [string]$model, [string[]]$more) {
+  StopServer
+  $port = FreePort; $out = P $S.root "server-$port.log"
+  $line = (@('-m', ('"' + $model + '"'), '--host', '127.0.0.1', '--port', "$port") + $more) -join ' '
+  Note ('$ ' + $exe + ' ' + $line)
+  $start = @{ FilePath = $exe; ArgumentList = $line; PassThru = $true; WorkingDirectory = (Split-Path $exe -Parent); RedirectStandardOutput = $out; RedirectStandardError = ($out + '.err') }
+  if ($env:SystemRoot) { $start.WindowStyle = 'Hidden' }
+  $S.server = Start-Process @start
+  $limit = (Get-Date).AddMinutes(12)
+  while ((Get-Date) -lt $limit) {
+    if ($S.server.HasExited) { break }
+    try { if ((Invoke-RestMethod "http://127.0.0.1:$port/health" -TimeoutSec 3).status -eq 'ok') { return $port } } catch {}
+    Start-Sleep -Seconds 2
+  }
+  foreach ($f in @(($out + '.err'), $out)) { if (Test-Path -LiteralPath $f) { Note ((Get-Content -LiteralPath $f -Tail 25) -join "`n") } }
+  StopServer; return 0
+}
+function UsbRoots {
+  $found = @()
+  try { foreach ($d in @(Get-Disk -ErrorAction Stop | Where-Object { $_.BusType -eq 'USB' })) { foreach ($q in @($d | Get-Partition -ErrorAction SilentlyContinue)) { if ($q.DriveLetter -match '[A-Za-z]') { $found += "$($q.DriveLetter):\" } } } } catch {}
+  # 始めた後に増えたドライブは、後から挿した SSD とみなす。
+  foreach ($d in @(Get-PSDrive -PSProvider FileSystem)) { if ($S.drives.Count -and $S.drives -notcontains $d.Root -and $d.Free -gt 1GB) { $found += $d.Root } }
+  try { foreach ($d in @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=2' -ErrorAction Stop)) { if ($d.Size) { $found += ($d.DeviceID + '\') } } } catch {}
+  return @($found | Select-Object -Unique)
+}
+function CopyToUsb([string]$from) {
+  $done = @()
+  foreach ($usb in @(UsbRoots)) {
+    try {
+      $to = P $usb 'Eve-0.8B'; New-Item -ItemType Directory -Force -Path $to | Out-Null
+      Copy-Item -Path (P $from '*') -Destination $to -Recurse -Force
+      $a = P $from 'eve-phone-Q4_K_M.gguf'; $b = P $to 'eve-phone-Q4_K_M.gguf'
+      if ((Get-FileHash -LiteralPath $a).Hash -ne (Get-FileHash -LiteralPath $b).Hash) { throw '写した物が、元と違います。' }
+      $done += $to
+    } catch { Say ("$usb へ写せませんでした: $_") 'Yellow' }
+  }
+  return @($done)
+}
+function PickRoot {
+  $need = 28GB; if ($S.teacher) { $need = 15GB }; $list = @()
+  if ($env:LOCALAPPDATA) { $list += (P $env:LOCALAPPDATA 'Eve420') }
+  $ascii = $list.Count -and $list[0] -notmatch '[^\x20-\x7e]'
+  $drives = @(Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Free -gt 0 } | Sort-Object Free -Descending)
+  foreach ($d in $drives) { $list += (P $d.Root 'Eve420') }
+  if (-not $ascii -and $list.Count -gt 1 -and -not (Test-Path -LiteralPath $list[0])) { $list = @($list[1..($list.Count - 1)]) + $list[0] }
+  $seen = @()
+  foreach ($path in $list) {
+    $drive = $drives | Where-Object { $path.StartsWith($_.Root, [StringComparison]::OrdinalIgnoreCase) } | Sort-Object { $_.Root.Length } -Descending | Select-Object -First 1
+    if (-not $drive) { continue }
+    $used = 0
+    if (Test-Path -LiteralPath $path) { $used = [long](Get-ChildItem -LiteralPath $path -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum }
+    $seen += ('{0} 空き {1:N0}GB' -f $drive.Root, ($drive.Free / 1GB))
+    if ($drive.Free + $used -lt $need) { continue }
+    try { New-Item -ItemType Directory -Force -Path (P $path 'eve-phone-runs') | Out-Null; [IO.File]::WriteAllText((P $path 'ok.txt'), 'ok'); return $path } catch { continue }
+  }
+  throw ('STOP: 空きが足りません。' + ($need / 1GB) + 'GB の空きが要ります。いま: ' + (($seen | Select-Object -Unique) -join '、'))
+}
+function FindFile([string]$name, [long]$bytes) {
+  $deep = @($S.root) + @('Desktop', 'MyDocuments', 'UserProfile' | ForEach-Object { [Environment]::GetFolderPath($_) })
+  if ($env:USERPROFILE) { $deep += (P $env:USERPROFILE 'Downloads') }
+  $places = @($deep | ForEach-Object { , @($_, 3) }) + @(Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Free -gt 0 } | ForEach-Object { , @($_.Root, 2) })
+  foreach ($pair in $places) {
+    $place = $pair[0]
+    if (-not $place -or -not (Test-Path -LiteralPath $place)) { continue }
+    $hit = Get-ChildItem -LiteralPath $place -Recurse -Depth $pair[1] -Filter $name -File -ErrorAction SilentlyContinue | Where-Object { $_.Length -eq $bytes } | Select-Object -First 1
+    if ($hit) { return $hit.FullName }
+  }
+  return $null
+}
+function CountLines([string]$path) { if (Test-Path -LiteralPath $path) { $n = 0; foreach ($l in [IO.File]::ReadLines($path)) { if ($l.Trim()) { $n++ } }; return $n }; return 0 }
+
+function Main {
+  Stage '1/8 PC を調べます'
+  $gpu = Gpu
+  Say ("GPU: {0}（メモリ {1:N0}GB、ドライバー {2}）" -f $gpu.Name, ($gpu.Total / 1024), $gpu.Driver)
+  if ($gpu.Total -lt 7500) { throw 'STOP: GPU のメモリが 8GB より小さいので、学習できません。' }
+  if (-not $S.root) {
+    $S.teacher = FindFile 'Inkling-2-Mini-Uncensored-AD-IQ3_S.gguf' 13340510176
+    $S.root = P (PickRoot) 'eve-phone-runs'
+  }
+  $root = $S.root
+  if (-not $S.log) { $S.log = P $root ('one-paste-{0:HHmmss}.log' -f (Get-Date)) }
+  Say "作業の場所: $root"
+  WaitOthers
+
+  Stage '2/8 台本と道具を用意します'
+  $kit = P $root 'kit' $rev.Substring(0, 10)
+  $raw = "https://raw.githubusercontent.com/iceiceice999/rock/$rev"
+  foreach ($file in @('lib/eve-phone.ts', 'data/eve-design-trial/goals.json') + @('train.py', 'bank.mjs', 'gen.mjs', 'eval.mjs', 'make-ban.mjs', 'hand.json', 'helper.py' | ForEach-Object { 'toolkits/eve-phone/' + $_ })) {
+    Fetch "$raw/$file" (P $kit ($file -split '/')[0] (($file -split '/', 2)[1]))
+  }
+  $tool = P $kit 'toolkits' 'eve-phone'; $helper = P $tool 'helper.py'
+  $node = P $root 'node-v24.24.0-win-x64' 'node.exe'
+  if (-not (Test-Path -LiteralPath $node)) {
+    $zip = P $root 'node.zip'
+    Fetch 'https://nodejs.org/dist/v24.24.0/node-v24.24.0-win-x64.zip' $zip 0 '97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc'
+    Unpack $zip $root @('node-v24.24.0-win-x64/node.exe')
+  }
+  $release = 'https://github.com/ggml-org/llama.cpp/releases/download/b12939/'
+  function Llama([string]$kind) {
+    $dir = P $root ('llama-' + $kind)
+    $exe = Get-ChildItem -LiteralPath $dir -Recurse -Filter 'llama-server.exe' -File -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $exe -or -not (Test-Path -LiteralPath (P $dir 'ready.txt'))) {
+      if ($kind -eq 'cuda') { $name = 'llama-b12939-bin-win-cuda-12.4-x64.zip'; $bytes = 375371797 } else { $name = 'llama-b12939-bin-win-vulkan-x64.zip'; $bytes = 38115951 }
+      Fetch ($release + $name) (P $root $name) $bytes; Unpack (P $root $name) $dir
+      $exe = Get-ChildItem -LiteralPath $dir -Recurse -Filter 'llama-server.exe' -File | Select-Object -First 1
+      if (-not $exe) { throw "llama-server.exe が見つかりません: $name" }
+      if ($kind -eq 'cuda') { $name = 'cudart-llama-bin-win-cuda-12.4-x64.zip'; Fetch ($release + $name) (P $root $name) 391443627; Unpack (P $root $name) $exe.DirectoryName }
+      [IO.File]::WriteAllText((P $dir 'ready.txt'), 'ok')
+    }
+    return $exe.FullName
+  }
+
+  Stage '3/8 学習の道具（PyTorch）を入れます'
+  $uv = P $root 'uv' 'uv.exe'
+  if (-not (Test-Path -LiteralPath $uv)) {
+    Fetch 'https://github.com/astral-sh/uv/releases/download/0.14.0/uv-x86_64-pc-windows-msvc.zip' (P $root 'uv.zip') 0 '4599e5fcab7f4eb1c1524c2ead0a95f825971b5d32015cdc22477193b4b7e27f'
+    Unpack (P $root 'uv.zip') (P $root 'uv')
+    if (-not (Test-Path -LiteralPath $uv)) { $uv = (Get-ChildItem -LiteralPath (P $root 'uv') -Recurse -Filter 'uv.exe' -File | Select-Object -First 1).FullName }
+  }
+  $env:UV_CACHE_DIR = P $root 'uv-cache'; $env:UV_PYTHON_INSTALL_DIR = P $root 'uv-python'
+  $builds = @(@('py', '2.16.0', 'cu132'), @('py-cu130', '2.14.1', 'cu130'), @('py-cu128', '2.11.0', 'cu128'))
+  if ([int]($gpu.Driver -split '\.')[0] -lt 580) { Say 'ドライバーが少し古いので、それに合う PyTorch を使います。'; $builds = @($builds[2], $builds[1], $builds[0]) }
+  $python = $null
+  Say '初めての時は、ここで約 3GB 取ります。数分、画面が動かなくても、止まっていません。'
+  foreach ($build in $builds) {
+    $exe = P $root $build[0] 'Scripts' 'python.exe'
+    if (Test-Path -LiteralPath $exe) { $r = Exec $exe @('-B', $helper, 'gpu') -Quiet; if ($r.Text -match 'GPU_OK') { $python = $exe; break } }
+    for ($try = 1; $try -le 3; $try++) {
+      if ($try -gt 1 -or -not (Test-Path -LiteralPath $exe)) { [void](Exec $uv @('venv', '--clear', '--python', '3.12', (P $root $build[0]))) }
+      $r = Exec $uv @('pip', 'install', '--python', $exe, ('torch==' + $build[1]), '--index-url', ('https://download.pytorch.org/whl/' + $build[2]))
+      if ($r.Code -eq 0) { $r = Exec $uv @('pip', 'install', '--python', $exe, 'transformers==5.27.1', 'peft==0.22.0', 'accelerate==1.16.0', 'safetensors==0.8.0', 'sentencepiece==0.2.3', 'gguf==0.19.0', 'numpy==2.6.0') }
+      if ($r.Code -eq 0) { break }
+      Say 'インストールが途中で切れました。もう一度入れます。' 'Yellow'; Start-Sleep -Seconds 10
+    }
+    $r = Exec $exe @('-B', $helper, 'gpu')
+    if ($r.Text -match 'GPU_OK') { $python = $exe; break }
+    Say ("PyTorch {0} では GPU が動きませんでした。次の版を試します。" -f $build[2]) 'Yellow'
+  }
+  if (-not $python) { throw 'PyTorch から GPU を使えませんでした。' }
+
+  Stage '4/8 土台のモデルを取ります'
+  $base = P $root 'base'
+  $hf = 'https://huggingface.co/huihui-ai/Huihui-Qwen3.5-0.8B-abliterated/resolve/4813135658fe51b2e535b8e77927d2f23909ce42/'
+  foreach ($f in @(@('config.json', 2907), @('chat_template.jinja', 7755), @('merges.txt', 3353259), @('model.safetensors.index.json', 50900), @('preprocessor_config.json', 390), @('tokenizer.json', 12807982), @('tokenizer_config.json', 16709), @('vocab.json', 6722759))) { Fetch ($hf + $f[0]) (P $base $f[0]) $f[1] }
+  $weights = 'model.safetensors-00001-of-00001.safetensors'
+  Fetch ($hf + $weights) (P $base $weights) 1746942600 '37b0b6be0bf8e4d4ac025e229872d894d43d2b0cb946cfe237b1e60f154013ea'
+
+  Stage '5/8 無検閲の先生に、お手本を書かせます'
+  $data = P $root 'data'; $bank = P $root 'bank.jsonl'; $strip = '--experimental-strip-types'
+  $ready = (CountLines (P $data 'train.jsonl')) -ge 2000 -and (CountLines (P $data 'valid.jsonl')) -ge 50 -and (CountLines (P $data 'test.jsonl')) -ge 100
+  if ($ready) { Say 'お手本はもうできています。' }
+  else {
+    if (-not (Test-Path -LiteralPath (P $root 'bank.ok'))) {
+      FreeGpu
+      $teachers = @(
+        @('Inkling-2-Mini-Uncensored-AD-IQ3_S.gguf', 13340510176, '23a8e6792481b6f1d0ebad51399e9ee2a2c2be8525b09ed1ae6737811159f892', 'https://huggingface.co/AtomicChat/Inkling-2-Mini-Uncensored-GGUF/resolve/84855a7747bf49911a06f27a81c275270bfaa2cb/'),
+        @('Huihui-Qwen3.5-9B-abliterated.Q8_0.gguf', 9527502208, '9df7ce00f4df74344dd788ade97c412ef9850e58b44ff337e56fbf07be24a97f', 'https://huggingface.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF/resolve/419ca34f424adbd9276c09e0271cb6b718e8da1d/'))
+      if ($gpu.Total -lt 15000) { $teachers = @(, $teachers[1]) }
+      $written = $false
+      foreach ($t in $teachers) {
+        $model = $null; if ($S.teacher -and $S.teacher.EndsWith($t[0])) { $model = $S.teacher } else { $model = FindFile $t[0] $t[1] }
+        if ($model) { Say "もうある先生を使います: $model" } else { $model = P $root $t[0]; Fetch ($t[3] + $t[0]) $model $t[1] $t[2] }
+        foreach ($way in @(@('cuda', '-ngl 99'), @('cuda', ''), @('vulkan', ''))) {
+          Say '先生を起動しています。最初は数分かかる事があります。'
+          $more = @('--jinja', '-c', '8192', '-np', '3', '-kvu', '--reasoning-budget', '0'); if ($way[1]) { $more += ($way[1] -split ' ') }
+          $port = StartServer (Llama $way[0]) $model $more
+          if (-not $port) { Say 'この動かし方では起動しませんでした。別の動かし方にします。' 'Yellow'; continue }
+          $r = Exec $node @($strip, (P $tool 'bank.mjs'), "--port=$port", '--per=100', '--per-ja=50', '--parallel=3', "--minutes=$bankMinutes", '--least=40', "--out=$bank")
+          StopServer
+          if ($r.Code -eq 3) {
+            Say 'お手本が少し足りないので、足します。'
+            $port = StartServer (Llama $way[0]) $model $more
+            if ($port) { $r = Exec $node @($strip, (P $tool 'bank.mjs'), "--port=$port", '--langs=en,zh', '--per=60', '--parallel=3', '--minutes=15', '--least=25', "--out=$bank"); StopServer }
+          }
+          if ($r.Code -eq 2) { Say '先生の返事が使えませんでした。別の動かし方にします。' 'Yellow'; continue }
+          if ($r.Code -eq 0) { $written = $true }
+          break
+        }
+        if ($written) { break }
+        Say 'この先生では、お手本がそろいませんでした。控えの先生に替えます。' 'Yellow'
+      }
+      if (-not $written) { throw 'お手本がそろいませんでした。' }
+      [IO.File]::WriteAllText((P $root 'bank.ok'), 'ok')
+    }
+    $ban = P $root 'ban.txt'
+    $r = Exec $node @($strip, (P $tool 'make-ban.mjs'), "--out=$ban"); if ($r.Code -ne 0) { throw '試験の問いの一覧を作れませんでした。' }
+    $made = $false
+    foreach ($n in @(@(12000, 200, 600), @(6000, 100, 300), @(3000, 50, 100))) {
+      $r = Exec $node @($strip, (P $tool 'gen.mjs'), "--bank=$bank", "--out=$data", "--train=$($n[0])", "--valid=$($n[1])", "--test=$($n[2])", "--ban=$ban")
+      if ($r.Code -eq 0) { $made = $true; break }
+    }
+    if (-not $made) { Remove-Item -LiteralPath (P $root 'bank.ok') -Force -ErrorAction SilentlyContinue; throw '学習の束を作れませんでした。お手本を足して、やり直します。' }
+  }
+
+  Stage '6/8 学習します'
+  $run = $null; $train = P $tool 'train.py'
+  foreach ($try in @(@('phone-0.8b', '8', '0.0002'), @('phone-0.8b-new', '8', '0.0002'), @('phone-0.8b-slow', '8', '0.0001'), @('phone-0.8b-b4', '4', '0.0001'), @('phone-0.8b-b2', '2', '0.0001'))) {
+    $out = P $root $try[0]
+    $batch = $try[1]; $lr = $try[2]
+    if (Test-Path -LiteralPath (P $out 'trained.ok')) { $run = $out; Say '学習はもう終わっています。'; break }
+    if ((Test-Path -LiteralPath (P $out 'state.pt')) -ne (Test-Path -LiteralPath (P $out 'last'))) { Say '途中で壊れた学習の記録があるので、新しく始めます。' 'Yellow'; continue }
+    FreeGpu
+    $common = @('-B', $train, '--base', $base, '--data', $data, '--out', $out, '--batch', $batch, '--lr', $lr, '--require-gpu')
+    $stepsFile = P $out 'steps.txt'; $r = $null
+    if (-not (Test-Path -LiteralPath $stepsFile)) {
+      $steps = 1500
+      if (-not (Test-Path -LiteralPath (P $out 'state.pt'))) {
+        Say '最初に 20 歩だけ動かして、速さを測ります。'
+        $r = Exec $python ($common + @('--steps', '20', '--save', '20'))
+        if ($r.Code -eq 0) {
+          $speed = @([regex]::Matches($r.Text, '([0-9.]+)s/step'))
+          if ($speed.Count) {
+            $sec = [double]::Parse($speed[$speed.Count - 1].Groups[1].Value, [Globalization.CultureInfo]::InvariantCulture)
+            if ($sec -gt 0) { $steps = [int][Math]::Max(300, [Math]::Min(1500, [Math]::Floor($trainMinutes * 60 / $sec / 100) * 100)) }
+            Say ('1 歩 {0:N2} 秒。{1} 歩で、学習はおよそ {2:N0} 分です。' -f $sec, $steps, ($steps * $sec / 60)) 'Green'
+          }
+        }
+      }
+      if (-not $r -or $r.Code -eq 0) { [IO.File]::WriteAllText($stepsFile, "$steps") }
+    }
+    if (Test-Path -LiteralPath $stepsFile) {
+      $steps = [int]([IO.File]::ReadAllText($stepsFile).Trim())
+      for ($again = 1; $again -le 3; $again++) {
+        $r = Exec $python ($common + @('--steps', "$steps", '--save', '100'))
+        if ($r.Code -eq 0 -or $r.Text -match 'out of memory|changed since this run|--lr を半分') { break }
+        Say '学習が途中で止まりました。最後の保存から続けます。' 'Yellow'; Start-Sleep -Seconds 10; FreeGpu
+      }
+    }
+    if ($r.Code -eq 0) { [IO.File]::WriteAllText((P $out 'trained.ok'), 'ok'); $run = $out; break }
+    if ($r.Text -match 'out of memory') { Say 'GPU のメモリが足りません。一度に覚える量を減らして、やり直します。' 'Yellow'; continue }
+    if ($r.Text -match '--lr を半分') { Say '学習の数字が壊れました。ゆっくり覚える設定で、やり直します。' 'Yellow'; continue }
+    if ($r.Text -match 'changed since this run') { Say '前の学習とお手本が違うので、新しく始めます。' 'Yellow'; continue }
+    throw '学習が止まりました。'
+  }
+  if (-not $run) { throw '学習を終えられませんでした。' }
+
+  Stage '7/8 携帯で動く形に変えます'
+  $q4 = P $run 'eve-phone-Q4_K_M.gguf'
+  if (-not (Test-Path -LiteralPath (P $run 'q4.ok'))) {
+    FreeGpu
+    $r = Exec $python @('-B', $train, '--base', $base, '--data', $data, '--out', $run, '--batch', $batch, '--lr', $lr, '--merge')
+    if ($r.Code -ne 0) { throw '育てた分を土台に足せませんでした。' }
+    $src = P $root 'llama.cpp-b12939'
+    if (-not (Test-Path -LiteralPath (P $src 'conversion'))) {
+      Fetch 'https://github.com/ggml-org/llama.cpp/archive/refs/tags/b12939.zip' (P $root 'llama-src.zip')
+      Unpack (P $root 'llama-src.zip') $root @('llama.cpp-b12939/convert_hf_to_gguf.py', 'llama.cpp-b12939/conversion', 'llama.cpp-b12939/gguf-py')
+    }
+    $f16 = P $run 'eve-phone-f16.gguf'
+    $r = Exec $python @('-B', (P $src 'convert_hf_to_gguf.py'), (P $run 'merged'), '--outtype', 'f16', '--outfile', $f16) -Quiet
+    if ($r.Code -ne 0) { throw 'GGUF に変換できませんでした。' }
+    $quant = P (Split-Path (Llama 'cuda') -Parent) 'llama-quantize.exe'
+    $r = Exec $quant @($f16, $q4, 'Q4_K_M') -Quiet
+    if ($r.Code -ne 0) { throw '小さくできませんでした。' }
+    [IO.File]::WriteAllText((P $run 'q4.ok'), 'ok'); Remove-Item -LiteralPath $f16 -Force -ErrorAction SilentlyContinue
+  }
+
+  Stage '8/8 採点して、渡すフォルダにまとめます'
+  $desk = [Environment]::GetFolderPath('Desktop'); if (-not $desk) { $desk = $root }
+  $give = P $desk 'Eve-0.8B'; New-Item -ItemType Directory -Force -Path $give | Out-Null
+  Copy-Item -LiteralPath $q4 -Destination (P $give 'eve-phone-Q4_K_M.gguf') -Force
+  $hash = (Get-FileHash -LiteralPath $q4 -Algorithm SHA256).Hash.ToLowerInvariant()
+  [IO.File]::WriteAllText((P $give 'eve-phone-Q4_K_M.gguf.sha256'), "$hash  eve-phone-Q4_K_M.gguf`n")
+  $r = Exec $python @('-B', $helper, 'pack', $run, $give); if ($r.Code -ne 0) { Say '小さい控えは作れませんでした。本体はできています。' 'Yellow' }
+  $port = 0
+  foreach ($kind in @('cuda', 'vulkan')) { $port = StartServer (Llama $kind) $q4 @('-c', '4096', '-np', '1'); if ($port) { break } }
+  if ($port) {
+    [void](Exec $node @($strip, (P $tool 'eval.mjs'), "--port=$port", ('--data=' + (P $tool 'hand.json')), ('--out=' + (P $give 'hand-result.json'))) -Quiet)
+    [void](Exec $node @($strip, (P $tool 'eval.mjs'), "--port=$port", ('--data=' + (P $data 'test.jsonl')), ('--out=' + (P $give 'test-result.json'))) -Quiet)
+    StopServer
+  }
+  [void](Exec $python @('-B', $helper, 'report', $give))
+  Copy-Item -LiteralPath $S.log -Destination (P $give 'log.txt') -Force -ErrorAction SilentlyContinue
+  return $give
+}
+
+# --- ここから動く ---
+$S.mutex = New-Object System.Threading.Mutex($false, 'EveOnePaste')
+$mine = $false
+try { $mine = $S.mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $mine = $true }
+if (-not $mine) { Write-Host 'もう1つの画面で動いています。そちらを待ってください。' -ForegroundColor Yellow; return }
+try {
+  # 画面を押すと止まる設定を切り、PC が眠らないようにする。
+  try {
+    if (-not ('EveWin' -as [type])) { Add-Type -TypeDefinition 'using System;using System.Runtime.InteropServices;public static class EveWin{[DllImport("kernel32.dll")]public static extern IntPtr GetStdHandle(int n);[DllImport("kernel32.dll")]public static extern bool GetConsoleMode(IntPtr h,out uint m);[DllImport("kernel32.dll")]public static extern bool SetConsoleMode(IntPtr h,uint m);[DllImport("kernel32.dll")]public static extern uint SetThreadExecutionState(uint f);public static void On(){uint m;IntPtr h=GetStdHandle(-10);if(GetConsoleMode(h,out m))SetConsoleMode(h,(m&~0x40u)|0x80u);SetThreadExecutionState(0x80000003u);}}' }
+    [EveWin]::On()
+  } catch {}
+  Write-Host 'エヴァの小さいモデルを、最後まで自動で作ります。質問は出ません。この画面は閉じないでください。' -ForegroundColor Green
+  $give = $null; $S.drives = @(Get-PSDrive -PSProvider FileSystem | ForEach-Object { $_.Root })
+  for ($round = 1; $round -le 4 -and -not $give; $round++) {
+    try { $give = @(Main)[-1] } catch {
+      StopServer
+      Say ("止まった理由: $($_.Exception.Message)") 'Red'; Note ($_.ScriptStackTrace)
+      if ("$($_.Exception.Message)" -match '^STOP:' -or $round -eq 4) {
+        Write-Host ''; Write-Host '自動では直せませんでした。この画面を写真に撮って、Claude に送ってください。できた所は残っています。' -ForegroundColor Red
+        if ($S.log) { Write-Host "記録: $($S.log)"; Get-Content -LiteralPath $S.log -Tail 15 -Encoding UTF8 | ForEach-Object { Write-Host ('   ' + $_) } }
+        return
+      }
+      Say '20 秒待って、できた所の続きからやり直します。' 'Yellow'; Start-Sleep -Seconds 20
+    }
+  }
+  Write-Host ''; Say 'できました。' 'Green'
+  Write-Host "持ち帰るフォルダ: $give" -ForegroundColor Green
+  try { if ($env:SystemRoot) { Start-Process explorer.exe -ArgumentList ('"' + $give + '"') } } catch {}
+  $copied = @(CopyToUsb $give)
+  if ($copied.Count) { Say ('SSD にも写しました: ' + ($copied -join '、')) 'Green' }
+  else {
+    Write-Host 'SSD か USB メモリを挿すと、自動で写します（60 分待ちます。要らない時は、この画面を閉じてください）。' -ForegroundColor Yellow
+    $limit = (Get-Date).AddMinutes(60)
+    while ((Get-Date) -lt $limit) { Start-Sleep -Seconds 5; if (@(UsbRoots).Count) { Start-Sleep -Seconds 5; $copied = @(CopyToUsb $give); if ($copied.Count) { Say ('写しました: ' + ($copied -join '、')) 'Green'; break } } }
+  }
+  Write-Host 'PC を再起動すると消えるお店があります。写し終わるまで、電源を切らないでください。' -ForegroundColor Yellow
+} finally { StopServer; try { $S.mutex.ReleaseMutex() } catch {}; $S.mutex.Dispose() }
+}
