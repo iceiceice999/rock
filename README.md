@@ -247,7 +247,7 @@ npm run dev
 ![仕様の年表の全体図](docs/assets/spec-timeline.svg)
 
 <details>
-<summary><b>Eve の仕様</b>　点 152・最新 2026-12-29</summary>
+<summary><b>Eve の仕様</b>　点 153・最新 2026-12-29</summary>
 
 ● 2026-12-29 09:06　**avoado.si の総称は Eve**　— エヴァを開くと相談画面を表示する。Noah は Agent 一覧の副画面として残す。　〔コードあり（使える）〕　（主な分野: 見た目・ブランド・入口）<br>
 │<br>
@@ -269,7 +269,7 @@ npm run dev
 │<br>
 ● 2026-12-29　**機能ごとにページを増やさず既存画面で使う**　— 指定の8ページを廃止。作成、用例、資料検索、外部Agentの詳細を関連する操作のそばに収める。<br>
 
-[この分野の全部の点（152）](docs/timeline/eve.md)
+[この分野の全部の点（153）](docs/timeline/eve.md)
 
 </details>
 

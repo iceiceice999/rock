@@ -1,5 +1,5 @@
 import { sha256Hex } from './noah-connect-requirements.ts';
-import { isNoahPackageRun, NOAH_PACKAGE_RUN_TEMPLATE } from './noah-package-run.ts';
+import { isNoahPackageRun, noahRunCriteriaValid, NOAH_PACKAGE_RUN_TEMPLATE } from './noah-package-run.ts';
 import { workStore } from './work-store.ts';
 import type { WorkJob } from './workflow.ts';
 
@@ -30,7 +30,8 @@ export function packageMemory(db: Pick<D1Database, 'prepare'>) {
     const saved = (await jobs.get(owner, row.work_id))?.noahRemote;
     const text = saved?.result?.text;
     if (!text || saved.state !== 'returned' || saved.result?.truncated || await sha256Hex(text) !== output.textSha256) return null;
-    return { id: job.id, revision: job.revision, digest: output.textSha256, text, acceptedAt: job.updatedAt };
+    const criteria = noahRunCriteriaValid(job.noahPackageRun.criteria) ? job.noahPackageRun.criteria : undefined;
+    return { id: job.id, revision: job.revision, digest: output.textSha256, text, acceptedAt: job.updatedAt, criteria };
   }
   return {
     async list(owner: string, packageId: string) {

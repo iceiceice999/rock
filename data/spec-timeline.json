@@ -247,6 +247,20 @@
       "id": "2026-12-29-eve-f6bc4c"
     },
     {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
+      "title": "行ごとの成果検査と受領済み条件の再利用",
+      "detail": "複合条件を同じ出力行で照合し、古い依頼IDの回答と変更済みの再利用元を止める。受領済み条件を次回へ戻し、本人が編集して使う。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 本人指示。パッケージ実行で完了条件を行ごとに照合し、古い依頼結果を無効化する。"
+      },
+      "status": "code",
+      "evidence": "lib/noah-package-run.ts",
+      "id": "2026-12-29-eve-fc0d39"
+    },
+    {
       "date": "2026-12-28",
       "time": "01:32",
       "area": "other",
