@@ -4,8 +4,17 @@ export const NOAH_EVE_VOICE_MESSAGES = {
   '認識方法': ['Recognition method', '识别方式', '인식 방식', 'Método de reconocimiento', 'طريقة التعرّف'],
   '端末内・標準': ['On-device · Standard', '设备端 · 标准', '기기 내 · 기본', 'En el dispositivo · Estándar', 'على الجهاز · قياسي'],
   '端末内・Whisper': ['On-device · Whisper', '设备端 · Whisper', '기기 내 · Whisper', 'En el dispositivo · Whisper', 'على الجهاز · Whisper'],
+  '端末内・Whisper（APIキー不要）': ['On-device · Whisper (no API key)', '设备端 · Whisper（无需 API 密钥）', '기기 내 · Whisper (API 키 불필요)', 'En el dispositivo · Whisper (sin clave API)', 'على الجهاز · Whisper (من دون مفتاح API)'],
   'オンライン・Soniox（多言語）': ['Online · Soniox (multilingual)', '在线 · Soniox（多语言）', '온라인 · Soniox (다국어)', 'En línea · Soniox (multilingüe)', 'عبر الإنترنت · Soniox (متعدد اللغات)'],
   '自動判定（多言語・オンライン）': ['Automatic (multilingual · online)', '自动检测（多语言 · 在线）', '자동 감지 (다국어 · 온라인)', 'Detección automática (multilingüe · en línea)', 'تلقائي (متعدد اللغات · عبر الإنترنت)'],
+  '自動判定（多言語・端末内Whisper）': ['Automatic (multilingual · on-device Whisper)', '自动检测（多语言 · 设备端 Whisper）', '자동 감지 (다국어 · 기기 내 Whisper)', 'Detección automática (multilingüe · Whisper en el dispositivo)', 'تلقائي (متعدد اللغات · Whisper على الجهاز)'],
+  'Sonioxは音声をオンラインへ送信し、サーバー側のAPIキーが必要です。WhisperはAPIキー不要で端末内処理します。': [
+    'Soniox sends audio online and requires a server-side API key. Whisper needs no API key and runs on your device.',
+    'Soniox 会将音频发送到在线服务，并需要服务器端 API 密钥。Whisper 无需 API 密钥，可在设备上运行。',
+    'Soniox는 음성을 온라인으로 전송하며 서버 측 API 키가 필요합니다. Whisper는 API 키 없이 기기에서 실행됩니다.',
+    'Soniox envía el audio en línea y requiere una clave API en el servidor. Whisper no necesita clave API y funciona en el dispositivo.',
+    'يرسل Soniox الصوت عبر الإنترنت ويتطلب مفتاح API على الخادم. لا يحتاج Whisper إلى مفتاح ويعمل على الجهاز.',
+  ],
   '選ぶと音声をオンライン音声認識サービスへ送信します。サーバー側に接続設定が必要です。': [
     'This sends audio to an online speech recognition service. Server-side setup is required.',
     '这会将音频发送到在线语音识别服务。需要在服务器端完成连接设置。',
@@ -122,6 +131,20 @@ export const NOAH_EVE_VOICE_MESSAGES = {
     'حُذف آخر النص المنسوخ لبلوغ الحد الأقصى للأحرف.',
   ],
   'Whisperを準備する': ['Set up Whisper', '设置 Whisper', 'Whisper 설정', 'Configurar Whisper', 'إعداد Whisper'],
+  'WhisperはAPIキー不要です。初回だけ約1.1GBをダウンロードし、その後は音声を端末内で文字にします。停止後の処理に数十秒かかることがあります。': [
+    'Whisper needs no API key. It downloads about 1.1 GB once, then transcribes on your device. Processing can take several dozen seconds after you stop.',
+    'Whisper 无需 API 密钥。首次下载约 1.1 GB，之后会在设备上转写。停止后处理可能需要几十秒。',
+    'Whisper는 API 키가 필요 없습니다. 처음에 약 1.1GB를 한 번 다운로드한 뒤 기기에서 음성을 변환합니다. 중지 후 처리에 수십 초가 걸릴 수 있습니다.',
+    'Whisper no necesita una clave API. Descarga unos 1,1 GB la primera vez y después transcribe en el dispositivo. El procesamiento puede tardar varias decenas de segundos al detenerlo.',
+    'لا يحتاج Whisper إلى مفتاح API. ينزّل نحو 1.1 غيغابايت مرة واحدة، ثم يحوّل الكلام إلى نص على الجهاز. قد تستغرق المعالجة عشرات الثواني بعد الإيقاف.',
+  ],
+  'Whisperはまだ準備されていません。下の準備ボタンを押してください。': [
+    'Whisper is not set up yet. Select the setup button below.',
+    'Whisper 尚未设置。请点击下方的设置按钮。',
+    'Whisper가 아직 설정되지 않았습니다. 아래 설정 버튼을 누르세요.',
+    'Whisper aún no está configurado. Pulsa el botón de configuración de abajo.',
+    'لم يتم إعداد Whisper بعد. اضغط زر الإعداد أدناه.',
+  ],
   'Whisperは端末内で音声を文字にします。初回は約1.1GBを取得し、停止後の処理に数十秒かかることがあります。': [
     'Whisper transcribes speech on your device. The first download is about 1.1 GB. Transcription can take several dozen seconds after you stop.',
     'Whisper 在设备上将语音转为文字。首次使用需下载约 1.1 GB 的数据。停止后，转写可能需要几十秒。',
