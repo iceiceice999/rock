@@ -58,7 +58,7 @@ void test('Eve から Noah の一覧へ、一覧から新規相談を作らず E
     const link = links.find(item => item.props.href === target);
     assert.ok(link, target);
     if (pathname === '/noah') {
-      assert.equal(shell.text(link), 'Ėṿė');
+      assert.equal(shell.text(link), 'ėṿė');
       assert.equal(link.props['aria-label'], 'エヴァ');
     } else {
       assert.equal(link.props['aria-label'], 'Agent一覧');
@@ -66,7 +66,7 @@ void test('Eve から Noah の一覧へ、一覧から新規相談を作らず E
       const current = shell.nodes(header).find(node => node.props['aria-current'] === 'page' && node.type === 'span');
       const logo = shell.nodes(current).find(node => node.props['aria-hidden'] === 'true');
       const reading = shell.nodes(current).find(node => node.props.className === 'sr-only');
-      assert.equal(shell.text(logo), 'Ėṿė');
+      assert.equal(shell.text(logo), 'ėṿė');
       assert.equal(shell.text(reading), 'エヴァ');
     }
     assert.equal(ui.visits.length, 0);
@@ -88,7 +88,7 @@ void test('Noah に移動したタブでは元の相談だけに戻る。編集�
     path = '/noah';
     const noah = open();
     await noah.tick(20);
-    const target = noah.find('a').find(link => noah.text(link) === 'Ėṿė');
+    const target = noah.find('a').find(link => noah.text(link) === 'ėṿė');
     assert.equal(target.props.href, id === 'existing-123' ? '/noah/engineering?eveChat=existing-123' : '/noah/engineering');
   }
 });
