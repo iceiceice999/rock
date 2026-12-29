@@ -56,6 +56,22 @@ def report(dest):
     print(text)
 
 
+def again(dest):  # ⑤ を、お手本を増やして学習し直した時
+    def read(name):
+        try:
+            with open(os.path.join(dest, name), encoding="utf-8") as f: return json.load(f)["sum"]
+        except (OSError, ValueError, KeyError): return {}
+    def show(name, key, n, only=None):
+        got = [s for k, s in read(name).items() if only is None or k in only]
+        return f"{sum(s[key] for s in got)}/{sum(s[n] for s in got)}" if got else "測れず"
+    both = lambda name, key, n, only=None: f"前の⑤ {show(name + '-before.json', key, n, only)} → 新しい⑤ {show(name + '-after.json', key, n, only)}"
+    text = "\n".join(["⑤ 抜き出し。お手本を増やした結果", "", "手で書いた 24 問（全部合った数）: " + both("extract-hand", "all", "n"), "手で書いた 24 問の、1 行ずつ: " + both("extract-hand", "itemsOk", "items"),
+        "学習に一度も出していない種類: " + both("extract-test", "all", "n", ("new",)), "学習に出した種類の、初めて見る文章: " + both("extract-test", "all", "n", ("en", "zh", "ja")),
+        "", "このファイルの写真か中身を、Claude に送ってください。前の⑤は消していません。"]) + "\n"
+    with open(os.path.join(dest, "結果.txt"), "w", encoding="utf-8-sig", newline="\r\n") as f: f.write(text)
+    print(text)
+
+
 def parts(dest):
     def read(name):
         try:
@@ -82,4 +98,4 @@ def parts(dest):
     print(text)
 
 
-{"gpu": gpu, "pack": pack, "report": report, "parts": parts}[sys.argv[1]](*sys.argv[2:])
+{"gpu": gpu, "pack": pack, "report": report, "parts": parts, "again": again}[sys.argv[1]](*sys.argv[2:])

@@ -37,7 +37,7 @@ async function one(turn) {
   tried++;
   try {
     // 少ない種類から順に作る。
-    const kind = [...KINDS].sort((a, b) => (got[a.id] ?? 0) - (got[b.id] ?? 0) || rand() - 0.5)[Math.floor(rand() * 4)], lang = ['en', 'zh', 'ja'][turn % 3];
+    const kind = KINDS.filter(k => !k.hold || (got[k.id] ?? 0) < 40).sort((a, b) => (got[a.id] ?? 0) - (got[b.id] ?? 0) || rand() - 0.5)[Math.floor(rand() * 4)], lang = ['en', 'zh', 'ja'][turn % 3];
     const [find, ...fields] = kind[lang], place = pick(PLACES), n = kind.one ? pick([1, 1, 1, 1, 0]) : pick([0, 1, 2, 2, 3, 3, 4, 5, 6]);
     const extra = some(EXTRA, 1);
     if (n && rand() < 0.35) extra.push('a correction: first a wrong value for one detail, then clearly the right one (put only the right one in the rows)');

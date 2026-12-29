@@ -34,13 +34,13 @@ function Tool([string]$name) {
 # 5 分ごとに、お手本・学習の束・記録・進み具合を SSD の新しいフォルダへ写す。同じ画面の中で動き、別の画面は要らない。
 # 学習の重みは、train.py が 50 歩ごとに Eve-backup へ写す。書き込みを邪魔しない開き方で読み、失敗しても学習は止めない。
 function LiveSave {
-  if ($env:EVE_TASK -ne 'more' -or -not $S.log -or ((Get-Date) - $S.liveAt).TotalSeconds -lt 300) { return }
+  if ($env:EVE_TASK -notmatch 'more$' -or -not $S.log -or ((Get-Date) - $S.liveAt).TotalSeconds -lt 300) { return }
   $S.liveAt = Get-Date
   try {
     $from = Split-Path $S.log -Parent
     if (-not $S.live) { $ssd = SafePlace; if (-not $ssd) { return }; $S.live = P (Split-Path $ssd -Parent) ('Eve-live-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) }
-    $list = @(Get-ChildItem -LiteralPath $from -File | Where-Object { $_.Name -match '^(bank3|extract3-bank|bank)\.jsonl$|^ban2\.txt$|3.*\.ok$' }) + @(Get-Item -LiteralPath $S.log)
-    foreach ($d in 'data3', 'extract3-data') { $dir = P $from $d; if (Test-Path -LiteralPath $dir) { $list += @(Get-ChildItem -LiteralPath $dir -Filter '*.jsonl' -File) } }
+    $list = @(Get-ChildItem -LiteralPath $from -File | Where-Object { $_.Name -match '^(bank3|extract[34]-bank|bank)\.jsonl$|^ban2\.txt$|[34].*\.ok$' }) + @(Get-Item -LiteralPath $S.log)
+    foreach ($d in 'data3', 'extract3-data', 'extract4-data') { $dir = P $from $d; if (Test-Path -LiteralPath $dir) { $list += @(Get-ChildItem -LiteralPath $dir -Filter '*.jsonl' -File) } }
     $n = 0
     foreach ($f in $list) {
       $mark = "$($f.Length)-$($f.LastWriteTimeUtc.Ticks)"; if ($S.seen[$f.FullName] -eq $mark) { continue }
@@ -533,13 +533,13 @@ function KeepParts([string]$from) {
   }
 }
 # 無検閲の先生を起動して、仕事をさせる。動かし方を 3 通り試す。
-function WithTeacher($c, [scriptblock]$work) {
+function WithTeacher($c, [scriptblock]$work, [int]$slots = 4) {
   $root = $c.Root; $name = 'Huihui-Qwen3.5-9B-abliterated.Q8_0.gguf'; $model = $S.teacher
   FreeGpu
   if (-not $model) { $model = P $root $name; Fetch ('https://huggingface.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF/resolve/419ca34f424adbd9276c09e0271cb6b718e8da1d/' + $name) $model 9527502208 '9df7ce00f4df74344dd788ade97c412ef9850e58b44ff337e56fbf07be24a97f' }
   foreach ($way in @(@('cuda', '-ngl 99'), @('cuda', ''), @('vulkan', ''))) {
     Say '先生を起動しています。'
-    $more = @('--jinja', '-c', '12288', '-np', '4', '-kvu', '--reasoning-budget', '0'); if ($way[1]) { $more += ($way[1] -split ' ') }
+    $more = @('--jinja', '-c', "$(3072 * $slots)", '-np', "$slots", '-kvu', '--reasoning-budget', '0'); if ($way[1]) { $more += ($way[1] -split ' ') }
     $port = StartServer (Llama $way[0]) $model $more
     if (-not $port) { continue }
     try { $good = @(& $work $port)[-1] } finally { StopServer }
@@ -618,9 +618,9 @@ function ExtractPart($c, [string]$give, [string]$safe, [string]$memos) {
   }
 }
 # 結果をまとめて、SSD へ写す。
-function Finish($c, [string]$give) {
+function Finish($c, [string]$give, [string]$how = 'parts') {
   foreach ($f in @(Get-ChildItem -LiteralPath $give -Filter '*.gguf')) { [IO.File]::WriteAllText(($f.FullName + '.sha256'), ((Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant() + '  ' + $f.Name + "`n")) }
-  [void](Exec $c.Python @('-B', $c.Helper, 'parts', $give))
+  [void](Exec $c.Python @('-B', $c.Helper, $how, $give))
   Copy-Item -LiteralPath $S.log -Destination (P $give 'log.txt') -Force -ErrorAction SilentlyContinue
   KeepParts $give; $S.liveAt = [datetime]::MinValue; LiveSave
 }
@@ -664,6 +664,42 @@ function MainMore {
   return $give
 }
 
+# ⑤ だけを、お手本と種類を増やして学習し直す。前の⑤・お手本・束は変えない。同じ試験で前と比べる。
+function MainExtractMore {
+  $c = @(Setup)[-1]; $root = $c.Root; $tool = $c.Tool; $node = $c.Node; $strip = '--experimental-strip-types'
+  $desk = [Environment]::GetFolderPath('Desktop'); if (-not $desk) { $desk = $root }
+  $give = P $desk 'Eve-parts-3'; $before = P $desk 'Eve-parts-2'; foreach ($d in $give, $before) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
+  Fetch 'https://huggingface.co/mradermacher/Huihui-Qwen3.5-0.8B-abliterated-GGUF/resolve/a8afb4737641a05ee0d02b0cef43ac3b6404db28/Huihui-Qwen3.5-0.8B-abliterated.Q4_K_M.gguf' (P $root 'base-Q4_K_M.gguf') 527503840 '411e0f945a5d57c63f33bcb5bfa4d5c2711d1ce28cb7635201ac0c311a7dfdf0'
+  RestoreLive $root $before
+  $safe = SafePlace; $old3 = P $root 'extract3-data'; $memos = P $root 'extract4-bank.jsonl'; $data = P $root 'extract4-data'; $hand = P $tool 'extract-hand.json'
+  if (-not (Test-Path -LiteralPath (P $old3 'test.jsonl'))) { throw 'STOP: 前の⑤のお手本が見つかりません。SSD を挿してから、もう一度貼ってください。' }
+  if (-not (Test-Path -LiteralPath $memos)) { Copy-Item -LiteralPath (P $root 'extract3-bank.jsonl') -Destination $memos }
+  $min = 60; if ($env:EVE_MINUTES -match '^\d+$') { $min = [Math]::Max(1, [int]$env:EVE_MINUTES) }
+  if (-not (Test-Path -LiteralPath (P $root 'extract4-data.ok'))) {
+    Stage "1/3 ⑤ のお手本を増やします（最長 $min 分）"
+    $had = CountLines $memos
+    if (-not (Test-Path -LiteralPath (P $root 'extract4-bank.ok'))) {
+      [void](WithTeacher $c { param($port) $a = Exec $node @($strip, (P $tool 'extract-bank.mjs'), "--port=$port", "--out=$memos", '--texts=2200', "--minutes=$min", '--least=700', '--parallel=8'); ($a.Code -eq 0) -or ((CountLines $memos) -ge 700) } 8)
+      if ((CountLines $memos) -lt 700) { throw "お手本が $had 本から $(CountLines $memos) 本にしか増えませんでした。" }
+      [IO.File]::WriteAllText((P $root 'extract4-bank.ok'), 'ok')
+    }
+    if ($safe) { try { Copy-Item -LiteralPath $memos -Destination $safe -Force } catch {} }
+    $r = Exec $node @($strip, (P $tool 'extract-gen.mjs'), "--bank=$memos", "--out=$data", "--keep=$old3", '--train=16000'); if ($r.Code -ne 0) { throw '抜き出しの学習の束を作れませんでした。' }
+    [IO.File]::WriteAllText((P $root 'extract4-data.ok'), 'ok')
+  }
+  $test = P $data 'test.jsonl'; $first = P $before 'eve-extract-lora.gguf'; $lora = P $give 'eve-extract-lora-v2.gguf'
+  if (-not (Test-Path -LiteralPath $first)) { $first = P $root 'eve-extract-lora-v1.gguf'; $run = P $root 'extract3-0.8b'; if (-not (Test-Path -LiteralPath (P $run 'best')) -and $safe) { $run = P $safe 'extract3-0.8b' }; if (-not (Test-Path -LiteralPath $first)) { ToLora $c $run $first } }
+  Stage '2/3 ⑤ を学習します'
+  FreeGpu
+  if (-not (Test-Path -LiteralPath (P $give 'extract-test-before.json'))) { Say '前の⑤を、同じ試験で測ります。'; Score $c $first @(@('extract-eval.mjs', $hand, (P $give 'extract-hand-before.json')), @('extract-eval.mjs', $test, (P $give 'extract-test-before.json'))) }
+  $done = @(Learn $c 'extract4-0.8b' $data 2000 40 $safe)[-1]
+  ToLora $c $done.Run $lora
+  Stage '3/3 新しい⑤を採点します'
+  Score $c $lora @(@('extract-eval.mjs', $hand, (P $give 'extract-hand-after.json')), @('extract-eval.mjs', $test, (P $give 'extract-test-after.json')))
+  Finish $c $give 'again'
+  return $give
+}
+
 # --- ここから動く ---
 $S.mutex = New-Object System.Threading.Mutex($false, 'EveOnePaste')
 $mine = $false
@@ -678,7 +714,7 @@ try {
   Write-Host 'エヴァの小さいモデルを、最後まで自動で作ります。質問は出ません。この画面は閉じないでください。' -ForegroundColor Green
   $give = $null; $S.drives = @(Get-PSDrive -PSProvider FileSystem | ForEach-Object { $_.Root })
   for ($round = 1; $round -le 4 -and -not $give; $round++) {
-    try { if ($env:EVE_TASK -eq 'more') { $give = @(MainMore)[-1] } else { $give = @(Main)[-1] } } catch {
+    try { if ($env:EVE_TASK -eq 'more') { $give = @(MainMore)[-1] } elseif ($env:EVE_TASK -eq 'extract-more') { $give = @(MainExtractMore)[-1] } else { $give = @(Main)[-1] } } catch {
       StopServer
       Say ("止まった理由: $($_.Exception.Message)") 'Red'; Note ($_.ScriptStackTrace)
       if ("$($_.Exception.Message)" -match '^STOP:' -or $round -eq 4) {
@@ -692,7 +728,7 @@ try {
   Write-Host ''; Say 'できました。' 'Green'
   Write-Host "持ち帰るフォルダ: $give" -ForegroundColor Green
   try { if ($env:SystemRoot) { Start-Process explorer.exe -ArgumentList ('"' + $give + '"') } } catch {}
-  if ($env:EVE_TASK -eq 'more') { Write-Host 'Eve-parts-2 フォルダの 結果.txt を、Claude に見せてください。' -ForegroundColor Green; $env:EVE_TASK = ''; return }
+  if ($env:EVE_TASK -match 'more$') { Write-Host "$(Split-Path $give -Leaf) フォルダの 結果.txt を、Claude に見せてください。" -ForegroundColor Green; $env:EVE_TASK = ''; return }
   $copied = @(CopyToUsb $give)
   if ($copied.Count) { Say ('SSD にも写しました: ' + ($copied -join '、')) 'Green' }
   else {

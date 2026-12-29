@@ -1,5 +1,5 @@
 // 抜き出しの学習・検証・試験の束を作る。文章ごとに束を分ける。hold の種類（知らない項目）は、試験だけに使う。
-// 使い方: node --experimental-strip-types extract-gen.mjs --bank=extract-bank.jsonl --out=<Gitの外> --train=6000
+// 使い方: node --experimental-strip-types extract-gen.mjs --bank=extract-bank.jsonl --out=<Gitの外> --train=6000 [--keep=<前の束>]
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { extractAnswer, extractPrompt, extractText } from '../../lib/eve-extract.ts';
@@ -10,8 +10,16 @@ let state = 7;
 const rand = () => { state = (state + 0x6D2B79F5) | 0; let t = Math.imul(state ^ (state >>> 15), 1 | state); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const pick = list => list[Math.floor(rand() * list.length)], some = (list, n) => { const rest = [...list]; return [...Array(Math.min(n, rest.length))].map(() => rest.splice(Math.floor(rand() * rest.length), 1)[0]); };
 const known = all.filter(row => !row.hold), cut = { test: Math.round(known.length * 0.15), valid: Math.round(known.length * 0.12) };
-const parts = { test: [...known.slice(0, cut.test), ...all.filter(row => row.hold)], valid: known.slice(cut.test, cut.test + cut.valid), train: known.slice(cut.test + cut.valid) };
+const parts = arg.keep ? again() : { test: [...known.slice(0, cut.test), ...all.filter(row => row.hold)], valid: known.slice(cut.test, cut.test + cut.valid), train: known.slice(cut.test + cut.valid) };
 if (parts.train.length < 40 || parts.valid.length < 5) throw Error('文章が足りません。');
+/** 前の回の検証・試験の文章は、同じ束に残す。前の試験の文章を、今度の学習に混ぜないため。--keep=<前の束のフォルダ> */
+function again() {
+  const old = Object.fromEntries(['train', 'valid', 'test'].map(split => [split, new Set(fs.readFileSync(`${arg.keep}/${split}.jsonl`, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l).request))]));
+  const out = { test: [], valid: [], train: [] };
+  let n = 0;
+  for (const row of all) { const text = extractText(row.text); out[row.hold || old.test.has(text) ? 'test' : old.valid.has(text) ? 'valid' : old.train.has(text) ? 'train' : n++ % 12 === 0 ? 'test' : n % 14 === 0 ? 'valid' : 'train'].push(row); }
+  return out;
+}
 const cells = {};
 for (const row of parts.train) row.rows.forEach(values => values.forEach((part, i) => { if (part) (cells[row.lang + row.kind + i] ??= new Set()).add(part); }));
 /** 同じ文章の言葉だけを、同じ種類のほかの文章の言葉に替える。印に置き換えてから入れ、入れた言葉が次の置き換えに当たらないようにする。 */
