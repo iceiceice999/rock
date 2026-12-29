@@ -315,7 +315,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const [voiceNotice, setVoiceNotice] = useState('');
   const [voicePack, setVoicePack] = useState<'dictation' | 'command'>();
   const [useWhisper, setUseWhisper] = useState(false);
-  const [voiceProvider, setVoiceProvider] = useState<EveSttProviderId>('browser');
+  const [voiceProvider, setVoiceProvider] = useState<EveSttProviderId>('whisper');
   const [voiceLanguage, setVoiceLanguage] = useState('');
   const [useContext, setUseContext] = useState(false);
   const [review, setReview] = useState<{ original: string; candidate?: string; edited?: ReturnType<typeof voiceEdit>; notice: string }>();
@@ -1287,13 +1287,19 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   }
   function storedVoiceProvider(): EveSttProviderId {
     const saved = voicePreference(EVE_STT_PROVIDER_KEY, '');
-    if (saved === 'browser' || saved === 'whisper' || saved === 'soniox') return saved;
-    return voicePreference(EVE_WHISPER_KEY, 'off') === 'on' ? 'whisper' : 'browser';
+    if (saved === 'browser' || saved === 'whisper') return saved;
+    // Earlier releases silently mapped automatic language detection to Soniox.
+    // Move that automatic choice to local Whisper so it works without server credentials.
+    if (saved === 'soniox') return voicePreference(EVE_LANGUAGE_KEY, '') === EVE_AUTO_LANGUAGE ? 'whisper' : 'soniox';
+    const legacy = voicePreference(EVE_WHISPER_KEY, '');
+    if (legacy === 'on') return 'whisper';
+    if (legacy === 'off') return 'browser';
+    return 'whisper';
   }
   function currentVoiceSettings() {
     const provider = storedVoiceProvider();
     const savedLanguage = voicePreference(EVE_LANGUAGE_KEY, '');
-    const language = eveVoiceLanguage(savedLanguage || (provider === 'soniox' ? EVE_AUTO_LANGUAGE : voiceLanguage || locale));
+    const language = eveVoiceLanguage(savedLanguage || (provider === 'soniox' || provider === 'whisper' ? EVE_AUTO_LANGUAGE : voiceLanguage || locale));
     const context = voicePreference(EVE_CONTEXT_KEY, useContext ? 'on' : 'off') === 'on';
     setVoiceProvider(provider); setUseWhisper(provider === 'whisper'); setVoiceLanguage(language); setUseContext(context);
     return { language, context, provider };
@@ -1307,7 +1313,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     if (provider === 'soniox' && !voiceLanguage) {
       setVoiceLanguage(EVE_AUTO_LANGUAGE);
       storeVoicePreference(EVE_LANGUAGE_KEY, EVE_AUTO_LANGUAGE);
-    } else if (provider !== 'soniox' && voiceLanguage === EVE_AUTO_LANGUAGE) {
+    } else if (provider === 'browser' && voiceLanguage === EVE_AUTO_LANGUAGE) {
       const language = eveVoiceLanguage(locale);
       setVoiceLanguage(language);
       storeVoicePreference(EVE_LANGUAGE_KEY, language);
@@ -1428,7 +1434,10 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           ? '端末内Whisperで聞いています。停止後に文字にします（最長30秒）。'
           : '端末内で聞いています。話し終えたら停止してください（最長30秒）。');
     } catch (error) {
-      finish(error instanceof Error && /[ぁ-んァ-ヶ一-龠]/u.test(error.message) ? error.message : 'マイクを準備できませんでした。');
+      const message = error instanceof Error ? error.message : '';
+      finish(provider === 'whisper' && message.startsWith('Whisperを準備できませんでした')
+        ? 'Whisperはまだ準備されていません。下の準備ボタンを押してください。'
+        : /[ぁ-んァ-ヶ一-龠]/u.test(message) ? message : 'マイクを準備できませんでした。');
     }
   }
   function toolOptions(design?: string) {
@@ -1759,16 +1768,16 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       {voiceState === 'idle' && voiceOptions && <section className={styles.voiceOptions} aria-label={t('音声入力の設定')}>
         <label>{t('認識方法')} <select value={voiceProvider} onChange={event => selectVoiceProvider(event.target.value as EveSttProviderId)}>
           <option value="browser">{t('端末内・標準')}</option>
-          <option value="whisper">{t('端末内・Whisper')}</option>
+          <option value="whisper">{t('端末内・Whisper（APIキー不要）')}</option>
           <option value="soniox">{t('オンライン・Soniox（多言語）')}</option>
         </select></label>
         <label>{t('話す言語')} <select value={voiceLanguage || eveVoiceLanguage(locale)} onChange={event => {
           const language = eveVoiceLanguage(event.target.value);
           setVoiceLanguage(language); storeVoicePreference(EVE_LANGUAGE_KEY, language);
-          if (language === EVE_AUTO_LANGUAGE) selectVoiceProvider('soniox');
+          if (language === EVE_AUTO_LANGUAGE) selectVoiceProvider('whisper');
           setVoicePack(undefined); setVoiceNotice('');
-        }}><option value={EVE_AUTO_LANGUAGE}>{t('自動判定（多言語・オンライン）')}</option>{eveVoiceLanguages.map(item => <option key={item.code} value={item.code}>{item.label}</option>)}</select></label>
-        {voiceProvider === 'soniox' && <p>{t('選ぶと音声をオンライン音声認識サービスへ送信します。サーバー側に接続設定が必要です。')}</p>}
+        }}><option value={EVE_AUTO_LANGUAGE}>{t('自動判定（多言語・端末内Whisper）')}</option>{eveVoiceLanguages.map(item => <option key={item.code} value={item.code}>{item.label}</option>)}</select></label>
+        {voiceProvider === 'soniox' && <p>{t('Sonioxは音声をオンラインへ送信し、サーバー側のAPIキーが必要です。WhisperはAPIキー不要で端末内処理します。')}</p>}
         <p>{t('文脈補正は、前後の文章を手がかりに端末内で修正候補を出します。採用するまで原文は変わりません。')}</p>
         <div>{useContext
           ? <button type="button" onClick={() => {
@@ -1776,7 +1785,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           }}>{t('文脈補正をオフにする')}</button>
           : <button type="button" onClick={() => void prepareVoice('context')}>{t('文脈補正を準備する')} · Qwen3 (630 MB)</button>}
         </div>
-        <p>{t('Whisperは端末内で音声を文字にします。初回は約1.1GBを取得し、停止後の処理に数十秒かかることがあります。')}</p>
+        <p>{t('WhisperはAPIキー不要です。初回だけ約1.1GBをダウンロードし、その後は音声を端末内で文字にします。停止後の処理に数十秒かかることがあります。')}</p>
         <div>
           {useWhisper && <button type="button" onClick={() => { selectVoiceProvider('browser'); cancelVoice(); }}>{t('標準に戻す')}</button>}
           {voiceProvider === 'whisper' && <button type="button" onClick={() => void prepareVoice('whisper')}>{t('Whisperを準備する')}</button>}
