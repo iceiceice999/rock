@@ -12,7 +12,7 @@ export type { EveOperation };
 export type OperationProvider = 'local' | 'huihui' | 'claude' | 'codex';
 // 何も指定しない時は、役割表の席のモデル（端末内の通常版）だけ。
 export const SEAT_PROVIDERS = ['local'] as const satisfies readonly OperationProvider[];
-// 本人が起動時に選んだ時だけ加わる物と、席のモデルの前か後か。選ばなければ、どれも候補にならない。
+// 呼び出し側が候補に含めた時の並び順。対話用コマンドは、送信の許可を別に確かめる。
 const ownerChosen: Record<EveOperation, { before: OperationProvider[]; after: OperationProvider[] }> = {
   classify: { before: [], after: ['claude', 'codex'] },
   extract: { before: [], after: ['claude', 'codex'] },
@@ -112,6 +112,7 @@ export function chooseOperationModel(
     reason: choice.chosen
       ? engineReason('measured', '品質、検収済み単価、応答時間で比較')
       : engineReason('preference', picked.provider === 'local' ? '役割表の席のモデルで、今使える物'
-        : '本人が起動時に選んだモデルで、今使える物'),
+        : picked.provider === 'huihui' ? '本人が起動時に選んだモデルで、今使える物'
+          : 'この端末でログインを確認できたモデル'),
   };
 }
