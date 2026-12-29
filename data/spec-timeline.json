@@ -77,6 +77,34 @@
   "points": [
     {
       "date": "2026-12-29",
+      "time": "12:37",
+      "area": "eve",
+      "title": "エヴァの携帯のモデルは、土台も先生も全部無検閲にする",
+      "detail": "無検閲で作った成果を学習に入れない決まり（C7）を廃止。役割表で、無検閲のモデルを名前で選べる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 12:37 本人指示。エヴァの携帯のモデルは、土台も先生も"
+      },
+      "status": "code",
+      "evidence": "lib/eve-learning-gate.ts",
+      "id": "2026-12-29-eve-c2feb8"
+    },
+    {
+      "date": "2026-12-29",
+      "time": "10:34",
+      "area": "eve",
+      "title": "エヴァを iPhone 8 の中だけで動かす",
+      "detail": "0.8B のモデルが文ごとに札を付け、設計書はコードが組み立てる。実機は未測定。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 10:34 本人指示。エヴァの完成品は、RTX 5080 "
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/420-eve-phone-model.md",
+      "id": "2026-12-29-eve-d95ca5"
+    },
+    {
+      "date": "2026-12-29",
       "time": "09:06",
       "area": "brand",
       "title": "avoado.si の総称は Eve",

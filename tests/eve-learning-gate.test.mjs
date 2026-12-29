@@ -143,8 +143,8 @@ void test('T14: Spider の検知が 1 件だと spider-findings', () => {
   assert.deepEqual(reasonsOf(decideLearning(record({ spiderFindings: 1 }), [consent()], NO_EXAMS, NOW)), ['spider-findings']);
 });
 
-void test('T15: 無検閲のモデルだと unfiltered-model', () => {
-  assert.deepEqual(reasonsOf(decideLearning(record({ modelUnfiltered: true }), [consent()], NO_EXAMS, NOW)), ['unfiltered-model']);
+void test('T15: 無検閲のモデルで作った成果も、ほかの条件を満たせば通る（2026-12-29 本人の決め）', () => {
+  assert.equal(decideLearning(record({ modelUnfiltered: true }), [consent()], NO_EXAMS, NOW).eligible, true);
 });
 
 void test('T16: 本文の hash が試験の問いと同じだと exam-overlap', () => {
@@ -161,14 +161,14 @@ void test('T17: 2 つ以上の条件に落ちると、理由が全部、関数�
   // 同意の理由は 1 つだけ（else if）。対象の同意があって thirdPartyFree が false の時は third-party-unconfirmed。
   assert.deepEqual(reasonsOf(decideLearning(all, [consent({ thirdPartyFree: false })], exams, NOW)), [
     'third-party-unconfirmed', 'not-accepted', 'too-many-fixes', 're-requested', 'excluded-kind',
-    'spider-findings', 'unfiltered-model', 'exam-overlap',
+    'spider-findings', 'exam-overlap',
   ]);
   assert.deepEqual(reasonsOf(decideLearning({ ...all, spiderComplete: false }, [], exams, NOW)), [
     'no-consent', 'not-accepted', 'too-many-fixes', 're-requested', 'excluded-kind',
-    'spider-incomplete', 'unfiltered-model', 'exam-overlap',
+    'spider-incomplete', 'exam-overlap',
   ]);
   assert.deepEqual(reasonsOf(decideLearning(record({ stepRef: 'format', modelUnfiltered: true }), [consent()], NO_EXAMS, NOW)), [
-    'step-not-covered', 'unfiltered-model',
+    'step-not-covered',
   ]);
 });
 
@@ -229,15 +229,15 @@ void test('T19: 研究機関の値が無い（undefined・null）と、T1〜T18 
     ['T13', record({ spiderComplete: false }), [consent()], NO_EXAMS, ['spider-incomplete']],
     ['T13 検知あり', record({ spiderComplete: false, spiderFindings: 3 }), [consent()], NO_EXAMS, ['spider-incomplete']],
     ['T14', record({ spiderFindings: 1 }), [consent()], NO_EXAMS, ['spider-findings']],
-    ['T15', record({ modelUnfiltered: true }), [consent()], NO_EXAMS, ['unfiltered-model']],
+    ['T15', record({ modelUnfiltered: true }), [consent()], NO_EXAMS, null],
     ['T16', record(), [consent()], exams, ['exam-overlap']],
     ['T17', record(failing), [consent({ thirdPartyFree: false })], exams, [
-      'third-party-unconfirmed', 'not-accepted', 'too-many-fixes', 're-requested', 'excluded-kind', 'spider-findings', 'unfiltered-model', 'exam-overlap',
+      'third-party-unconfirmed', 'not-accepted', 'too-many-fixes', 're-requested', 'excluded-kind', 'spider-findings', 'exam-overlap',
     ]],
     ['T17 同意なし', record({ ...failing, spiderComplete: false }), [], exams, [
-      'no-consent', 'not-accepted', 'too-many-fixes', 're-requested', 'excluded-kind', 'spider-incomplete', 'unfiltered-model', 'exam-overlap',
+      'no-consent', 'not-accepted', 'too-many-fixes', 're-requested', 'excluded-kind', 'spider-incomplete', 'exam-overlap',
     ]],
-    ['T17 工程の外', record({ stepRef: 'format', modelUnfiltered: true }), [consent()], NO_EXAMS, ['step-not-covered', 'unfiltered-model']],
+    ['T17 工程の外', record({ stepRef: 'format', modelUnfiltered: true }), [consent()], NO_EXAMS, ['step-not-covered']],
     ['T18', record({ fixCount: 3, spiderComplete: false }), [consent({ revokedAt: NOW - DAY })], NO_EXAMS, ['consent-revoked', 'too-many-fixes', 'spider-incomplete']],
   ];
   for (const [name, r, c, examHashes, reasons] of cases) {
@@ -268,7 +268,6 @@ void test('T21: 機関の許可は、本人の同意の代わりにも、ほか�
     [{ kind: 'health-note' }, [consent()], 'excluded-kind'],
     [{ spiderComplete: false }, [consent()], 'spider-incomplete'],
     [{ spiderFindings: 1 }, [consent()], 'spider-findings'],
-    [{ modelUnfiltered: true }, [consent()], 'unfiltered-model'],
   ];
   for (const [extra, consents, reason] of cases) {
     assert.deepEqual(reasonsOf(decideLearning(record(extra), consents, NO_EXAMS, NOW, institution())), [reason], reason);
@@ -282,7 +281,7 @@ void test('T22: 機関の許可が無く、ほかの条件にも落ちると、�
   });
   assert.deepEqual(reasonsOf(decideLearning(all, [], new Set([sha('redacted text')]), NOW, institution({ granted: false }))), [
     'no-consent', 'not-accepted', 'too-many-fixes', 're-requested', 'excluded-kind',
-    'spider-findings', 'unfiltered-model', 'exam-overlap', 'no-institution-grant',
+    'spider-findings', 'exam-overlap', 'no-institution-grant',
   ]);
 });
 

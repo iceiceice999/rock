@@ -1,6 +1,5 @@
 // 本人が選ぶ役割表。仕事の種類ごとに頭脳を1つ割り当てる。
 // 依頼文・Agentの設計案・モデルの返答は、仕事の種類だけを書ける。モデル名や接続先は書けない。
-import { isNoahUnfilteredModelName } from './noah-model-catalog.mjs';
 import type { StepKind } from './eve-engine-router.ts';
 
 export const CREW_WORK = ['design', 'code', 'write', 'search', 'chores'] as const;
@@ -68,12 +67,12 @@ export const CREW_ENGINES: Readonly<Record<string, CrewEngine>> = Object.freeze(
   codex: { provider: 'codex', model: 'codex', external: true },
 });
 // ollama/gemma3:4b のように、本人が端末に入れたほかのモデルも名前で選べる。
-// 制限を外したモデルは同意が要るため huihui だけ。-cloud は端末の外で動くため使わない。
+// 無検閲のモデルも、本人が名前を書けば選べる（2026-12-29 本人の決め）。-cloud は端末の外で動くため使わない。
 export function crewEngine(seat: unknown): CrewEngine | null {
   if (typeof seat !== 'string') return null;
   if (Object.hasOwn(CREW_ENGINES, seat)) return CREW_ENGINES[seat];
   const model = /^ollama\/([a-z0-9][a-z0-9._/-]{0,80}:[a-z0-9][a-z0-9._-]{0,60})$/iu.exec(seat)?.[1];
-  return model && !/cloud/iu.test(model) && !isNoahUnfilteredModelName(model) ? local(model) : null;
+  return model && !/cloud/iu.test(model) ? local(model) : null;
 }
 
 export type Crew = { name: string; seats: Record<CrewWork, string> };

@@ -79,8 +79,9 @@ void test('(c) 役割表の自動の選択は、無検閲のモデルを選ば�
   await assert.rejects(seatEngine(crew, 'write', only), /モデルがありません/);
   // codex の続きを受け持つ物にもならない。
   assert.equal((await seatEngine(readCrew('qwen+code=codex'), 'code', only)).fallback, null);
-  for (const name of ['ollama/' + unfiltered.id, 'ollama/any-uncensored:7b', 'ollama/' + alias.replace('huihui','x-abliterated')])
-    assert.equal(crewEngine(name), null, name);
+  // 本人が名前を書いた時は選べる（2026-12-29 本人の決め）。自動では、上のとおり選ばない。
+  for (const name of ['any-uncensored:7b', 'x-abliterated:4b'])
+    assert.deepEqual(crewEngine('ollama/' + name), { provider:'local', model:name, external:false });
 });
 
 async function runCrew(answer) {
