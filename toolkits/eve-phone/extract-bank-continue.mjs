@@ -11,7 +11,7 @@ const args = Object.fromEntries(process.argv.slice(2).map(arg => arg.slice(2).sp
 const port = Number(args.port);
 const parallel = Number(args.parallel ?? 4);
 if (!args.run || !Number.isInteger(port) || port < 1 || port > 65535 || !Number.isInteger(parallel) || parallel < 1 || parallel > 16) {
-  throw Error('使い方: node extract-bank-continue.mjs --run=<既存の作業フォルダ> --port=<ローカル先生のポート> [--parallel=4]');
+  throw Error('使い方: node extract-bank-continue.mjs --run=<既存の作業フォルダ> --port=<ローカル先生のポート> [--parallel=4] [--resume-pilot=extract-continue-...]');
 }
 const url = 'http://127.0.0.1:' + port + '/v1/chat/completions';
 const root = path.resolve(args.run);
@@ -196,25 +196,37 @@ async function run() {
     return { ...stat, rate: stat.tried ? stat.accepted / stat.tried : null };
   }
   console.log('⑤の元の教材:', startCount, '本。記録先:', output);
-  {
-    const pilot = await collect(began + 180_000, Infinity);
-    write('pilot', { ...pilot, trainSources: trainCount(), threshold: 0.30 });
+  let pilot;
+  if (args['resume-pilot']) {
+    const name = args['resume-pilot'];
+    if (!/^extract-continue-[a-z0-9]+$/iu.test(name)) throw Error('前回の記録フォルダ名を指定してください。');
+    pilot = JSON.parse(fs.readFileSync(path.join(root, name, 'pilot.json'), 'utf8'));
+    if (pilot.threshold !== 0.30 || !Number.isInteger(pilot.accepted) || !Number.isInteger(pilot.tried)
+      || pilot.accepted < 0 || pilot.accepted > pilot.tried || pilot.rate !== pilot.accepted / pilot.tried
+      || pilot.rate < 0.30 || (pilot.originalHash && pilot.originalHash !== sha(originalBytes))) {
+      throw Error('前回は採用率30%を通過していないか、元の教材が違います。');
+    }
+    console.log('前回の3分の合格を引き継ぎます。', name, JSON.stringify(pilot));
+  } else {
+    pilot = await collect(began + 180_000, Infinity);
+    write('pilot', { ...pilot, trainSources: trainCount(), threshold: 0.30, originalHash: sha(originalBytes) });
     console.log('最初の3分:', JSON.stringify(pilot));
     if (pilot.rate === null || pilot.rate < 0.30) {
       console.log('採用率30%未満のため停止。見送り理由:', rejectedFile);
       process.exitCode = 4;
       return;
     }
-    if (trainCount() < 200) {
-      const continuation = await collect(Date.now() + 20 * 60_000, 200);
-      write('continuation', { ...continuation, trainSources: trainCount() });
-      console.log('続き:', JSON.stringify(continuation));
-    }
   }
-  if (trainCount() < 200) {
-    console.log('学習用の原文:', trainCount(), '/ 200 本。次回も続きから足せます。');
-    process.exitCode = 3;
-    return;
+  for (let block = 1; trainCount() < 200; block++) {
+    const before = trainCount();
+    const continuation = await collect(Date.now() + 10 * 60_000, 200);
+    write('continuation-' + block, { ...continuation, trainSources: trainCount() });
+    console.log('続き:', JSON.stringify({ ...continuation, trainSources: trainCount() }));
+    if (trainCount() === before) {
+      console.log('10分間、学習用の原文が増えなかったため停止。見送り理由:', rejectedFile);
+      process.exitCode = 3;
+      return;
+    }
   }
   const data = path.join(output, 'extract-data');
   const generator = fileURLToPath(new URL('./extract-gen-continue.mjs', import.meta.url));
