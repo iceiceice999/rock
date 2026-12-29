@@ -47,7 +47,7 @@ const server=createServer(async(req,res)=>{try{
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const origin='http://127.0.0.1:'+server.address().port;
 const profile=join(out,'chrome-profile');
-const context=await chromium.launchPersistentContext(profile,{executablePath:process.env.NOAH_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:process.env.EVE_BROWSER_TEST_HEADFUL!=='1',viewport:{width:390,height:844},args:['--disable-gpu','--disable-extensions','--disable-background-networking']});
+const context=await chromium.launchPersistentContext(profile,{executablePath:process.env.NOAH_CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:process.env.EVE_BROWSER_TEST_HEADFUL!=='1',viewport:{width:390,height:844},locale:'ja-JP',args:['--disable-gpu','--disable-extensions','--disable-background-networking']});
 const report={scope:'CPU-only Chromium with the real design and extraction parts; not iPhone acceptance',origin,samples:[],requests:[],errors:[]};
 const run=promisify(execFile);
 async function memory(label,page){
