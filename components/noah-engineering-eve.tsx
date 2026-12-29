@@ -20,7 +20,7 @@ import { eveDesignModel, eveDesignModelSavable, eveDesignModelsWith, eveLocalSto
 import type { startEveDictation } from '@/lib/eve-dictation';
 import { eveWhisperSttProvider } from '@/lib/eve-stt-provider';
 import { EveWhisper, voiceEdit } from '@/lib/eve-whisper';
-import { EVE_AUTO_LANGUAGE } from '@/lib/eve-voice-language';
+import { EVE_AUTO_LANGUAGE, eveSpokenLanguage } from '@/lib/eve-voice-language';
 import { EVE_CONTEXT_KEY, eveVoiceContext, voicePassage } from '@/lib/eve-voice-context';
 import { NOAH_WISH_EVE_KEY } from '@/lib/noah-wish-store';
 import { noahNeedRemember } from '@/lib/noah-need-store';
@@ -1350,7 +1350,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       voiceCursor.current = result.cursor;
       setVoiceState('idle'); setVoiceOptions(false); setVoiceProgress(null);
       setVoiceNotice(result.clipped ? '文字数の上限に達したため、末尾を省きました。' : message ?? '');
-      if (context && language !== EVE_AUTO_LANGUAGE && !message && spoken && !result.clipped) void reviewVoice(spoken, start, end, result.value, language, alternatives);
+      if (context && !message && spoken && !result.clipped) void reviewVoice(spoken, start, end, result.value, eveSpokenLanguage(spoken, locale), alternatives);
     };
     const handlers: Parameters<typeof startEveDictation>[2] = {
       heard(text, _final, other: string[] = []) {
