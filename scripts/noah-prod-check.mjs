@@ -8,10 +8,10 @@
 //     signed-out = Cookie の無いブラウザ。browser = 先にブラウザだけの本人を作ったブラウザ。読むだけ（本人を作る事だけは起きる）。
 //     account = サインインした試験の人。手元のサーバー（localhost）だけで使える（本番の本人の画面は作れない）。
 //   node scripts/noah-prod-check.mjs first-card [origin]
-//     最初のカードまでの時間: /noah を、登録なしの新しいブラウザで、スマホ幅で 3 回開き、格子の中の Agent へのリンクが見えるまでの秒数の中央値。
+//     最初のカードまでの時間: Noah の一覧を、登録なしの新しいブラウザで、スマホ幅で 3 回開き、格子の中の Agent へのリンクが見えるまでの秒数の中央値。
 //     2.5 秒を超えたら「遅い」（slow）として別に数え、検査全体は落とさない（docs/noah/spec-251-first-result.md の 2.7）。pages と all でも測る。
 //   node scripts/noah-prod-check.mjs devices [origin]
-//     端末の違い: Mac と Linux の PC（1280px）で、/noah のメニューの行き先を比べる。
+//     端末の違い: Mac と Linux の PC（1280px）で、Noah の一覧のメニューの行き先を比べる。
 //   node scripts/noah-prod-check.mjs accept [origin] --write
 //     受入（書き込みあり）: ブラウザだけの本人で、つなぐ → 読むだけの道具を 1 回頼む → 切る、ボードを作って消す、
 //     登録情報に試験の名前を入れて消す。作った物は、途中で落ちても最後に消す。
@@ -230,7 +230,7 @@ async function firstCard() {
       const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'ja-JP', userAgent: UA_PHONE });
       const page = await context.newPage();
       try {
-        await page.goto(`${origin}/noah`, { waitUntil: 'commit', timeout: 45_000 });
+        await page.goto(origin + NOAH_DISCOVER_HREF, { waitUntil: 'commit', timeout: 45_000 });
         await page.locator(FIRST_CARD).first().waitFor({ state: 'visible', timeout: 30_000 });
         // 頁を開き始めた時（navigation start）からの時間を、ブラウザの時計で測る。
         seconds.push(Math.round(await page.evaluate(() => performance.now()) / 10) / 100);
@@ -247,7 +247,7 @@ async function firstCard() {
   return { ...noahFirstCardVerdict(seconds), errors };
 }
 
-/** Mac と Linux の PC で、/noah のメニューの行き先を比べる（端末で変わる所が残っていないか）。 */
+/** Mac と Linux の PC で、Noah の一覧のメニューの行き先を比べる（端末で変わる所が残っていないか）。 */
 async function devices() {
   const { chromium } = playwright();
   const browser = await chromium.launch();
@@ -261,7 +261,7 @@ async function devices() {
         Object.defineProperty(Navigator.prototype, 'userAgentData', { get: () => ({ platform: u, mobile: false, brands: [] }) });
       }, [platform, uaPlatform]);
       const page = await context.newPage();
-      await page.goto(`${origin}/noah`, { waitUntil: 'domcontentloaded', timeout: 45_000 });
+      await page.goto(origin + NOAH_DISCOVER_HREF, { waitUntil: 'domcontentloaded', timeout: 45_000 });
       await settle(page);
       links[name] = await page.locator('nav a[href]').evaluateAll((elements) => [...new Set(elements.map((a) => a.getAttribute('href') ?? ''))].sort((a, b) => a.localeCompare(b)));
       await context.close();
