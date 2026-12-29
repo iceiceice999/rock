@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { gzipSync } from 'node:zlib';
 import { withAssetResponses } from '../services/sky-web/asset-responses.mjs';
 
 void test('public storage fallback has a fixed origin and forwards only cache/range headers', async () => {
@@ -18,6 +19,59 @@ void test('public storage fallback has a fixed origin and forwards only cache/ra
   assert.equal(await (await worker.fetch(new Request('https://avoado.si/photo.png', {method:'POST'}))).text(), 'app');
   assert.equal(await (await worker.fetch(new Request('https://avoado.si/toString'))).text(), 'app');
   assert.equal(requests.length, 1);
+});
+
+const wasmPath = '/_next/static/ort-wasm-simd-threaded.jsep-test.wasm';
+const wasmUrl = 'https://avoado.si' + wasmPath;
+const storage = '/_site-assets/' + 'a'.repeat(64) + wasmPath + '.bin';
+const wasmAssets = { [wasmPath]: { storage, gzipWasm: true } };
+const wasm = Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0);
+const compressed = gzipSync(wasm);
+const compressedHeaders = {
+  'content-type': 'application/octet-stream', 'content-length': String(compressed.length), 'content-encoding': 'gzip',
+  'accept-ranges': 'bytes', 'content-range': 'bytes 0-7/8', etag: '"wasm-v1"',
+};
+
+void test('a compressed runtime returns the full WASM module even for a range request', async () => {
+  const worker = withAssetResponses({}, wasmAssets);
+  const response = await worker.fetch(new Request(wasmUrl, { headers: { range: 'bytes=0-2', 'if-range': '"wasm-v1"' } }), {
+    ASSETS: { fetch(request) {
+      assert.equal(new URL(request.url).pathname, storage);
+      assert.equal(request.headers.has('range'), false);
+      assert.equal(request.headers.has('if-range'), false);
+      return new Response(compressed, { headers: compressedHeaders });
+    } },
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'application/wasm');
+  for (const header of ['content-length', 'content-encoding', 'accept-ranges', 'content-range']) {
+    assert.equal(response.headers.has(header), false, header);
+  }
+  assert.deepEqual(new Uint8Array(await response.arrayBuffer()), wasm);
+});
+
+void test('HEAD and conditional WASM requests keep their status without decoding an absent body', async () => {
+  const worker = withAssetResponses({}, wasmAssets, request => {
+    const status = request.headers.get('if-none-match') === '"wasm-v1"' ? 304 : 200;
+    return new Response(null, { status, headers: compressedHeaders });
+  });
+  const head = await worker.fetch(new Request(wasmUrl, { method: 'HEAD' }));
+  assert.equal(head.status, 200);
+  assert.equal(head.headers.get('content-type'), 'application/wasm');
+  assert.equal(head.headers.has('content-length'), false);
+  assert.equal(head.body, null);
+  const cached = await worker.fetch(new Request(wasmUrl, { headers: { 'if-none-match': '"wasm-v1"' } }));
+  assert.equal(cached.status, 304);
+  assert.equal(cached.body, null);
+});
+
+void test('a missing WASM asset preserves the storage error without trying to decompress it', async () => {
+  const worker = withAssetResponses({}, wasmAssets, () => new Response('missing', { status: 404 }));
+  const response = await worker.fetch(new Request(wasmUrl));
+  assert.equal(response.status, 404);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.notEqual(response.headers.get('content-type'), 'application/wasm');
+  assert.equal(await response.text(), 'missing');
 });
 
 const filmUrl = 'https://avoado.si/noah/theater/training.mp4';
