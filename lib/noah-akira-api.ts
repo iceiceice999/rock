@@ -121,6 +121,8 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
     db: deps.db, now: () => deps.now(), uuid: deps.uuid, facts: deps.agentFacts ?? null, partyReader,
   });
   marketSheet = async (agentRef) => ((await market.ready()) ? market.sheet(agentRef) : null);
+  // 一般の人に見せる試算の評価額（task 274 の 1.3）。売り場が閉じていても、この設定だけで開く。
+  const worthOpen = async () => rules.titleOpen && marketRules.worthPublic && !marketRules.invalid && (await isOpen()) && (await market.ready());
   const marketOpen = async () => marketConfigured() && (await market.ready());
   const payout = createNoahAkiraPayout(store, { db: deps.db, now: () => deps.now(), uuid: deps.uuid, stripe: deps.stripe ?? null });
   const lines = createNoahAkiraLines(store, { db: deps.db, now: () => deps.now(), teikibin: deps.teikibin ?? null });
@@ -192,6 +194,11 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
       if (!open || !(await marketOpen())) return json({ error: NOT_FOUND }, 404);
       if (query.has('market')) return json(await market.market(query.get('market')));
       return json({ ...(await market.box(query.get('marketBox'), owner)), ownerScope: owner ? await ownerScopeFor(owner) : null });
+    }
+    if (query.has('worth')) {
+      const worth = (await worthOpen()) ? await market.worth(query.get('worth')) : null;
+      // 試しの決済の数は、本物の実績に見えないように印を付ける。
+      return worth ? json({ worth, trial: deps.flags.realm !== 'live' }) : json({ error: NOT_FOUND }, 404);
     }
     if (query.has('support')) {
       if (!(await supportOpen())) return json({ error: NOT_FOUND }, 404);

@@ -231,6 +231,8 @@ void test('一般の画面と API の返事には、評価額の数も「評価�
   const importers = files.filter((path) => /from ['"][^'"]*noah-agent-(worth|valuation)(\.ts)?['"]/u.test(readFileSync(new URL(path, root), 'utf8')));
   assert.deepEqual(importers.filter((path) => !allowed.has(path)), []);
   const words = files.filter((path) => !path.startsWith('lib/') && !path.startsWith('app/noah/review/') && path !== 'components/noah-fund-review.tsx'
+    // 作業票 274 の 1.3（本人の決定）: 設定 worthPublic が真の時だけ出る箱。閉の時に何も出ない事は tests/noah-public-worth.test.mjs が確かめる。
+    && path !== 'components/noah-public-worth.tsx'
     && readFileSync(new URL(path, root), 'utf8').includes('評価額'));
   assert.deepEqual(words, []);
   // 審査者だけの入口を動かす（型ではなく値を読む）のは、運営の route だけ。

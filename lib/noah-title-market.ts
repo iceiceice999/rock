@@ -20,7 +20,7 @@ import type { NoahAkiraStore } from './noah-akira-store.ts';
 import { AKIRA_TITLE_TERMS, akiraTitlePrice, type NoahAkiraTitle } from './noah-akira-title.ts';
 import type { NoahGenome } from './noah-genome.ts';
 import { noahTitleEligible, noahUnitOverlap, NOAH_TITLE_RULES, type NoahTitleCheck } from './noah-title-eligible.ts';
-import { noahTitleIncome, noahTitleValue, type NoahTitleIncome, type NoahTitleLine } from './noah-title-income.ts';
+import { noahPublicWorth, noahTitleIncome, noahTitleValue, type NoahPublicWorth, type NoahTitleIncome, type NoahTitleLine } from './noah-title-income.ts';
 import { isNoahPartyMarksTableMissing, noahMarketPartyMarks, noahMarketRelatedParties, type NoahMarketPartyReader } from './noah-market-related-parties.ts';
 
 /** 売り場が使う表（下書き docs/contracts/noah-akira-v1.sql の 10・11）。無い時は、売り場は閉じる。 */
@@ -254,6 +254,13 @@ export function createNoahTitleMarket(store: NoahAkiraStore, title: NoahAkiraTit
         rawValues: false,
       },
     };
+  }
+
+  /** 一般の画面に出す、試算の評価額と月ごとの記録（作業票 274 の 1.3）。棚に載っていて、入金が全部 Noah の帳簿を通っている Agent だけ。ほかは null。 */
+  async function worth(value: unknown): Promise<NoahPublicWorth | null> {
+    const agentRef = ref(value);
+    const { facts, income: made } = await income(agentRef);
+    return facts.onShelf && facts.inside ? noahPublicWorth(made) : null;
   }
 
   const listing = (agentRef: string) => one<ListingRow>("SELECT * FROM noah_akira_listings WHERE realm=? AND agent_ref=? AND state='active'", realm, agentRef);
@@ -500,7 +507,7 @@ export function createNoahTitleMarket(store: NoahAkiraStore, title: NoahAkiraTit
   return {
     ready, income: (agentRef: string, until?: number) => income(ref(agentRef), until).then((value) => value.income as NoahTitleIncome),
     eligible: (agentRef: unknown) => eligible(ref(agentRef)), sheet, close: (agentRef: string, reason: string) => close(akiraAgentRef(agentRef), reason),
-    list, unlist, buy, want, wantCancel, wantAccept: (owner: string, input: { want: unknown; depositMinor?: unknown }) => wantDecide(owner, input, true),
+    worth, list, unlist, buy, want, wantCancel, wantAccept: (owner: string, input: { want: unknown; depositMinor?: unknown }) => wantDecide(owner, input, true),
     wantDecline: (owner: string, input: { want: unknown }) => wantDecide(owner, input, false), box, market, watch,
   };
 }

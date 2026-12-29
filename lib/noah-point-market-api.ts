@@ -37,6 +37,8 @@ export function createNoahPointMarketApi(deps: {
    * 1 の時は、新しい買う注文を 409（market-phase）で断る。手放す注文と、前に記録した同じ注文の確かめは通す。渡さない時は 2（この関数だけを試す時の、今までの動き）。
    */
   phase?: NoahMarketPhase;
+  /** 試算の評価額を一般の人に見せる設定（作業票 274 の 1.3）が開いているか。偽の時は、返事に何も足さない。 */
+  worth?: boolean;
 }) {
   const { db, authenticate, now = Date.now, phase = 2 } = deps;
   const sql = (statement: string, ...args: (string | number | null)[]) => db.prepare(statement).bind(...args);
@@ -188,6 +190,7 @@ export function createNoahPointMarketApi(deps: {
           })),
           related: await relatedMarkets(agent, at),
           // 予測の賞の 1 行（作業票 287）。設定が閉じている時は、この項目を返さない。読めない時も返さない。
+          ...(deps.worth ? { worth: true } : {}),
           ...(prizes && prizesOpen ? await prizes.line(scope, at).then((line) => ({ prizes: line }), () => ({})) : {}),
         });
       }

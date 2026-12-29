@@ -11,6 +11,7 @@ import { useNoahLocale } from './noah-locale';
 import NoahAgentShare from './noah-agent-share';
 import NoahMarketChart, { type NoahMarketSeries } from './noah-market-chart';
 import NoahMarketTicket from './noah-market-ticket';
+import NoahPublicWorthBox from './noah-public-worth';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import { noahProjectHref } from '@/lib/noah-page-routes';
 import { NOAH_PUBLIC_ORIGIN } from '@/lib/noah-public-origin';
@@ -333,6 +334,8 @@ export default function NoahMarketDetail({ agentRef, shareProjectId, name, icon,
             {resolvedOpen && chips.past.map((item) => <div key={item.month} className={styles.resolvedRow}><span>{rowName(item)}</span><b>{t(marketOutcomeLabel(item.outcome) ?? '')}</b></div>)}
           </>}
         </div>}
+
+        {view?.worth && <NoahPublicWorthBox key={agentRef} agentRef={agentRef} />}
 
         {gated && phaseLine}
 
