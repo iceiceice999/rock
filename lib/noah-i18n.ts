@@ -38,6 +38,7 @@ import { NOAH_AKIRA_MESSAGES } from './noah-i18n-akira.ts';
 import { NOAH_EXPLANATION_MESSAGES } from './noah-i18n-explanation.ts';
 import { NOAH_THEATER_MESSAGES } from './noah-i18n-theater.ts';
 import { NOAH_ENGINEERING_EVE_MESSAGES } from './noah-i18n-engineering-eve.ts';
+import { NOAH_EVE_VOICE_MESSAGES } from './noah-i18n-eve-voice.ts';
 import { NOAH_WISH_MESSAGES } from './noah-i18n-wish.ts';
 import { NOAH_EARN_MESSAGES } from './noah-i18n-earn.ts';
 import { NOAH_NAVIGATION_MESSAGES } from './noah-i18n-navigation.ts';
@@ -147,6 +148,7 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_EXPLANATION_MESSAGES,
   ...NOAH_THEATER_MESSAGES,
   ...NOAH_ENGINEERING_EVE_MESSAGES,
+  ...NOAH_EVE_VOICE_MESSAGES,
   ...NOAH_WISH_MESSAGES,
   ...NOAH_HOME_FIRST_MESSAGES,
   ...NOAH_SEARCH_EMPTY_MESSAGES,

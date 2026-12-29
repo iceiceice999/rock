@@ -1,0 +1,146 @@
+/** The worker holds model weights. Recorded audio stays in memory for one turn only. */
+import { NOAH_VOICE_TEXT } from './noah-wish-voice.ts';
+import type { startEveDictation } from './eve-dictation.ts';
+import { eveVoiceLanguage } from './eve-voice-language.ts';
+
+export const EVE_WHISPER_KEY = 'eve:whisper-large-v3-turbo:q8';
+export type EveWhisperRequest = { install: boolean } | { samples: Float32Array; language: string; context?: boolean };
+const unavailable = 'Whisperを準備できませんでした。空き容量と通信を確認するか、標準の音声入力を使ってください。';
+
+export function voiceEdit(draft: string, start: number, end: number, words: string) {
+  const capacity = 3000 - draft.length + (end - start);
+  const insert = words.slice(0, capacity).replace(/[\uD800-\uDBFF]$/u, '');
+  return {
+    value: insert ? draft.slice(0, start) + insert + draft.slice(end) : draft,
+    cursor: start + insert.length,
+    clipped: insert.length < words.length,
+  };
+}
+
+// Reject silence and very short clicks before passing audio to an autoregressive model.
+export function hasVoice(samples: Float32Array) {
+  let voiced = 0;
+  for (let i = 0; i + 320 <= samples.length; i += 320) {
+    let energy = 0;
+    for (let j = i; j < i + 320; j++) energy += samples[j] ** 2;
+    if (energy > 320 * 0.003 ** 2 && ++voiced >= 6) return true;
+  }
+  return false;
+}
+
+export class EveWhisper {
+  private worker?: Worker;
+  private idle?: ReturnType<typeof setTimeout>;
+
+  release() {
+    clearTimeout(this.idle);
+    this.worker?.terminate();
+    this.worker = undefined;
+  }
+
+  private async request(signal: AbortSignal, input: EveWhisperRequest, progress?: (percent: number) => void) {
+    signal.throwIfAborted();
+    clearTimeout(this.idle);
+    const worker = this.worker ??= new Worker(new URL('./eve-whisper-worker.ts', import.meta.url), { type: 'module' });
+    const inference = 'samples' in input;
+    try {
+      return await new Promise<{ text: string; alternatives?: string[] }>((resolve, reject) => {
+        function fail() { cleanup(); reject(Error(inference ? NOAH_VOICE_TEXT.failed : unavailable)); }
+        const timer = setTimeout(fail, inference ? 120_000 : 600_000);
+        const cleanup = () => {
+          clearTimeout(timer);
+          signal.removeEventListener('abort', abort);
+          worker.onmessage = worker.onerror = worker.onmessageerror = null;
+        };
+        function abort() { cleanup(); reject(signal.reason); }
+        signal.addEventListener('abort', abort, { once: true });
+        worker.onerror = worker.onmessageerror = fail;
+        worker.onmessage = ({ data }) => {
+          if (typeof data.percent === 'number') { progress?.(data.percent); return; }
+          if (!data.ready && typeof data.text !== 'string') { fail(); return; }
+          cleanup();
+          resolve({ text: data.text ?? '', alternatives: data.alternatives });
+        };
+        try { worker.postMessage(input, inference ? [input.samples.buffer] : []); } catch { fail(); }
+      });
+    } catch (error) {
+      if (worker === this.worker) this.release();
+      throw error;
+    } finally {
+      if (worker === this.worker) this.idle = setTimeout(() => this.release(), 180_000);
+    }
+  }
+
+  async prepare(signal: AbortSignal, install: boolean, progress?: (percent: number) => void) {
+    if (this.worker) return;
+    await this.request(signal, { install }, progress);
+  }
+
+  async listen(signal: AbortSignal, handlers: Parameters<typeof startEveDictation>[2], limitMs = 30_000, language = 'ja', context = false) {
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined' || typeof OfflineAudioContext === 'undefined')
+      throw Error(NOAH_VOICE_TEXT.unsupported);
+    await this.prepare(signal, false);
+    signal.throwIfAborted();
+    // 通話用の補正で短い音が変わらないよう、書き取りでは元の音に近い入力を求める。
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: {
+      channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false,
+    } }).catch(() => { throw Error('マイクの使用許可と接続を確認してください。'); });
+    const release = () => stream.getTracks().forEach(track => track.stop());
+    const chunks: Blob[] = [];
+    let timer: ReturnType<typeof setTimeout>;
+    let recorder: MediaRecorder;
+    let stopped = false;
+    const cancel = () => {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', cancel);
+      recorder.onstop = recorder.onerror = recorder.ondataavailable = null;
+      release();
+      chunks.length = 0;
+    };
+    const stop = () => {
+      if (stopped || signal.aborted) return;
+      stopped = true;
+      clearTimeout(timer);
+      handlers.finishing?.();
+      if (recorder.state !== 'inactive') recorder.stop();
+      release();
+    };
+    try {
+      signal.throwIfAborted();
+      if (document.hidden) throw Error();
+      const pcm = 'audio/webm;codecs=pcm';
+      try {
+        recorder = MediaRecorder.isTypeSupported?.(pcm)
+          ? new MediaRecorder(stream, { mimeType: pcm }) : new MediaRecorder(stream);
+      } catch {
+        // A browser may advertise WebM PCM but reject it for the selected input device.
+        recorder = new MediaRecorder(stream);
+      }
+      signal.addEventListener('abort', cancel, { once: true });
+      recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+      recorder.onerror = () => { cancel(); handlers.ended(NOAH_VOICE_TEXT.failed); };
+      recorder.onstop = async () => {
+        const audio = new Blob(chunks, { type: recorder.mimeType });
+        cancel();
+        handlers.finishing?.();
+        try {
+          const decoder = new OfflineAudioContext(1, 1, 16_000);
+          const decoded = await decoder.decodeAudioData(await audio.arrayBuffer());
+          const samples = decoded.getChannelData(0).slice();
+          if (!hasVoice(samples)) throw Error();
+          const { text, alternatives } = await this.request(signal, { samples, language: eveVoiceLanguage(language), context });
+          if (signal.aborted) return;
+          if (text && context) handlers.heard(text, true, alternatives ?? []);
+          else if (text) handlers.heard(text, true);
+          handlers.ended(text ? undefined : NOAH_VOICE_TEXT.failed);
+        } catch { if (!signal.aborted) handlers.ended(NOAH_VOICE_TEXT.failed); }
+      };
+      recorder.start();
+      timer = setTimeout(stop, limitMs);
+      return stop;
+    } catch {
+      release();
+      throw Error(NOAH_VOICE_TEXT.failed);
+    }
+  }
+}
