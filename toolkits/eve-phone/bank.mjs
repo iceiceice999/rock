@@ -24,12 +24,19 @@ const LABEL = {
 const PEOPLE = ['a shop owner', 'a student', 'a parent', 'an engineer', 'a nurse', 'a musician', 'a farmer', 'an office worker', 'a retired person', 'a tour guide', 'a photographer', 'a small charity'];
 // 話題を回して、似た文に偏らないようにする。
 const TOPICS = ['cooking', 'travel', 'school', 'health and exercise', 'music', 'money and receipts', 'gardening', 'pets', 'old buildings', 'clothes', 'moving house', 'games', 'science', 'a family event', 'repairs at home', 'books', 'weather', 'a local festival', 'photos', 'a small shop', 'cars and trains', 'languages', 'art', 'a club or team'];
+// 答えの前後に、役の印（<|message_model|><|content_text|>…<|end_message|>）や考えた文を自分で書く先生がいる。答えの { } だけを取り出す。
+export function answerJson(content) {
+  const body = String(content ?? '').split('<|content_text|>').at(-1).replace(/^[\s\S]*<\/think>/, '').split('<|end_message|>')[0];
+  const from = body.indexOf('{'), to = body.lastIndexOf('}');
+  if (from < 0 || to < from) throw Error('返事に答えの形がありません: ' + JSON.stringify(String(content ?? '').slice(0, 60)));
+  return JSON.parse(body.slice(from, to + 1));
+}
 async function ask(prompt, schema, temperature, seed) {
   const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(180_000), body: JSON.stringify({
-    messages: [{ role: 'user', content: prompt }], temperature, seed, max_tokens: 1500, chat_template_kwargs: { enable_thinking: false },
+    messages: [{ role: 'user', content: prompt }], temperature, seed, max_tokens: 1500, chat_template_kwargs: { enable_thinking: false, reasoning_effort: 'none' },
     response_format: { type: 'json_schema', json_schema: { name: 'a', schema } } }) });
   if (!res.ok) throw Error('モデルの応答 ' + res.status);
-  return JSON.parse((await res.json()).choices[0].message.content);
+  return answerJson((await res.json()).choices[0].message.content);
 }
 const have = fs.existsSync(out) ? fs.readFileSync(out, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) : [];
 const seen = new Set(have.map(r => r.text)), count = {};
@@ -45,7 +52,7 @@ const size = ({ lang, label }) => count[lang + label] ?? 0, full = group => size
 const target = groups.reduce((sum, group) => sum + goal(group.lang), 0), total = () => groups.reduce((sum, group) => sum + Math.min(size(group), goal(group.lang)), 0);
 // 全部の組を1回ずつ順に回す。途中で時間が来ても、どの組も同じくらい集まっている。
 const jobs = (function* () { for (let turn = 0; turn < Math.max(...langs.map(goal)); turn++) for (const [i, group] of groups.entries()) if (!full(group)) yield { ...group, turn, seat: turn * groups.length + i }; })();
-let failures = 0, broken = false, shown = 0;
+let failures = 0, broken = false, shown = 0, wrote = false;
 async function one({ lang, label, turn, seat }) {
   try {
     const list = (await ask(`Write 10 different single sentences in ${LANG[lang]} that ${PEOPLE[seat % PEOPLE.length]} could type to an assistant. The topic is ${TOPICS[(turn * 5 + seat) % TOPICS.length]}. Each sentence ${LABEL[label]}. Vary the wording, length and politeness. Do not start two sentences the same way. One sentence each. No names of real people or companies.`,
@@ -54,13 +61,13 @@ async function one({ lang, label, turn, seat }) {
     if (!list.length) { failures++; return; }
     const again = (await ask('Label each sentence with one word.\n' + Object.entries(LABEL).map(([k, v]) => `${k}: the sentence ${v}`).join('\n') + '\n\n' + list.map((t, i) => `${i + 1}. ${t}`).join('\n'),
       { type: 'object', required: ['l'], additionalProperties: false, properties: { l: { type: 'array', minItems: list.length, maxItems: list.length, items: { enum: Object.keys(LABEL) } } } }, 0, 1)).l;
-    failures = 0;
+    failures = 0; wrote = true;
     for (const [i, text] of list.entries()) if (again[i] === label && !seen.has(text) && !full({ lang, label })) {
       seen.add(text); count[lang + label] = size({ lang, label }) + 1;
       fs.appendFileSync(out, JSON.stringify({ lang, label, text }) + '\n');
     }
   } catch (error) { failures++; if (failures < 4) console.log(lang, label, String(error).slice(0, 120)); }
-  if (failures >= 24) broken = true; // 24回続けて使えない返事なら、この先生では書けない。
+  if (failures >= (wrote ? 24 : 9)) broken = true; // 一度も書けないまま9回、書けた後でも24回続けて使えない返事なら、この先生では書けない。
   if (Date.now() - shown > 20_000) { shown = Date.now(); console.log(`お手本 ${total()} / ${target} 文  ${((Date.now() - began) / 60_000).toFixed(1)} 分`); }
 }
 await Promise.all([...Array(parallel)].map(async () => { for (const job of jobs) { if (late() || broken) return; await one(job); } }));
