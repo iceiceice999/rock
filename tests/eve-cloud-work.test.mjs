@@ -8,7 +8,7 @@ import { OWNER_SCOPE_HEADER, ownerScopeFor } from '../lib/owner-intent.ts';
 const row = { company: '見本社', plan: 'ライト', previous: 1000, tax: 'included', url: 'https://example.com/' };
 const page = { text: 'ライト 月額 1,200円（税込）', observedAt: '2026-12-29T00:00:00.000Z' };
 
-test('Only normal monthly prices count, including when the condition is on its own line', () => {
+await test('Only normal monthly prices count, including when the condition is on its own line', () => {
   for (const text of ['年払い\n' + page.text, page.text + '\n※年払いの場合のみ',
     page.text + '\n初月キャンペーン', page.text + '\n1年契約が必要', 'ライト 月額 1,200円（税抜）']) {
     const price = compareRows([row], [{ ...page, text }]);
@@ -18,7 +18,7 @@ test('Only normal monthly prices count, including when the condition is on its o
   }
 });
 
-test('Eve and Noah deliver the same checked CSV, including an unconfirmed row', async () => {
+await test('Eve and Noah deliver the same checked CSV, including an unconfirmed row', async () => {
   const input = [row, { ...row, plan: 'ベーシック' }, { ...row, plan: 'プロ' }];
   const pages = [page, { ...page, text: 'ベーシック\n月額 900円\n税込' }, { ...page, text: 'プロ 年額 12,000円（税込）' }];
   const result = compareRows(input, pages);
@@ -39,7 +39,7 @@ test('Eve and Noah deliver the same checked CSV, including an unconfirmed row', 
   await assert.rejects(comparisonDetail(job));
 });
 
-test('An incomplete dedicated environment is detected before any quota or network use', async () => {
+await test('An incomplete dedicated environment is detected before any quota or network use', async () => {
   const origin = 'https://example.com';
   const owner = 'test-owner';
   const scope = await ownerScopeFor(owner);
