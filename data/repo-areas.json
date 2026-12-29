@@ -1067,6 +1067,7 @@
         "docs/material-invention-*.md",
         "docs/markets-*.md",
         "docs/market-*.md",
+        "docs/strategy/**",
         "docs/mr-integration.md",
         "docs/pc-citations-adapter.md",
         "docs/research/**",
