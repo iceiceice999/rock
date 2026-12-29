@@ -59,7 +59,7 @@ worker.onmessage = async ({ data }) => {
       catch { /* Missing optional observation support must not prevent transcription. */ }
     }
     const output = await transcribe(samples, {
-      language, task: 'transcribe', chunk_length_s: 30, stride_length_s: 5,
+      ...(language !== 'auto' && { language }), task: 'transcribe', chunk_length_s: 30, stride_length_s: 5,
       do_sample: false, return_timestamps: false,
       ...(observed && { logits_processor: observed.list }),
     });
