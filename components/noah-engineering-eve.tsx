@@ -1803,7 +1803,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       </article>)}
     </div>
     {tap && <span className={styles.eveStage}><EveThread shape={thread} moving={tap.state === 'running' && tap.done < 4} agent={tapBorn} /></span>}
-    {tap && !browserBlocksCloud && <EveOneTapProgress view={tap} since={tapStart} kept={tapKept} owner={ownerScope} advice={!!latest && !!painAdvice.routeFor(latest.id)} refusal={neurons.refusal} disabled={busy || !!storageError} onNext={tapNext} />}
+    {tap && (!browserBlocksCloud || inside.state === 'checking') && <EveOneTapProgress view={tap} since={tapStart} kept={tapKept} owner={ownerScope} advice={!!latest && !!painAdvice.routeFor(latest.id)} refusal={composerRefusal} disabled={browserBlocksCloud || busy || !!storageError} onNext={tapNext} />}
     {busy && !tap && <output className={`${styles.note} ${styles.thinking}`}><EveThread shape={thread} moving />{t(chat?.assist ? 'Eveが設計を検討しています…' : 'Eveが考えています…')}</output>}
     {storageError && <p role="alert" className={styles.error}>{t(storageError)}</p>}
     {(!importOpen || browserBlocksCloud) && error && (!browserLocal || error !== 'Eveのクラウドは準備中です。') && <p role="alert" className={styles.error}>{t(error)}</p>}

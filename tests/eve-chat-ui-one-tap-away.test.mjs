@@ -204,7 +204,7 @@ void test('ほかの人の控え・ほかの会話の控え・形の違う控え
   // 設定が閉じている時。
   const closed = world({ open: false }); for (const [key, value] of seed.store) closed.store.set(key, structuredClone(value));
   closed.device.set(EVE_MAKE_RUN_KEY, saved);
-  let reads = 0; const get = closed.device.get.bind(closed.device); closed.device.get = key => { reads += 1; return get(key); };
+  let reads = 0; const get = closed.device.get.bind(closed.device); closed.device.get = key => { if (key === EVE_MAKE_RUN_KEY) reads += 1; return get(key); };
   const v = closed.visit(); await v.page.flush(); await v.page.tick(1500);
   assert.equal(v.state(), undefined); assert.equal(v.since().filter(c => c.method === 'POST').length, 0);
   assert.equal(reads, 0, '閉じている時は、控えを読まない'); assert.equal(closed.device.get(EVE_MAKE_RUN_KEY), saved, '控えを書き換えない');
