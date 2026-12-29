@@ -52,6 +52,7 @@ import { eveBuildUsage, eveDesignTurnUsage, eveUsageAdd, type EveUsageRow } from
 import EveParticipantRun from './eve-participant-run';
 import EveWorkChoices from './eve-work-choices';
 import { EveAskChoice, EveBuildMark } from './eve-ask-choice';
+import EveCasePanel from './eve-case';
 import EveInvent from './eve-invent';
 import EveThread from './eve-thread';
 import NoahEveFigure from './noah-eve-figure';
@@ -1650,7 +1651,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       {manualDesign ? <LocalAgentDesign key={chat.id + manualDesign.digest} owner={chat.owner} model={manualDesign} disabled={coachingDisabled} /> :
         <details><summary>{t('このMacだけで設計する')}</summary><small>{t('Mac版では「このMac・MCPの設定」で同意して準備したHuihui（無検閲）を選び、端末内で設計できます。')}</small></details>}
       {/* 文がまだ日本語だけなので、日本語の画面にだけ出す。 */}
-      {locale === 'ja' && <EveInvent disabled={coachingDisabled} onUse={suggest} />}
+      {locale === 'ja' && <><EveInvent disabled={coachingDisabled} onUse={suggest} /><EveCasePanel disabled={coachingDisabled} onUse={suggest} /></>}
       <div className={styles.actions}>
         {(latest?.plan ? [
           ['弱点を探す', '設計で一番失敗しやすいところを、具体例と直し方を添えて教えてください。'],
