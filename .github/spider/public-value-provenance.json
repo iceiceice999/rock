@@ -1717,7 +1717,7 @@
       "exactPathCount": 15
     },
     {
-      "candidateSha256": "94edb25c0fc5d2cd0002bb438744a7bb85bf7380f7aad04686af22a7b3b4dd89",
+      "candidateSha256": "556b8d097869c0dff25900ea74da2c785fb50ce3a1c399bc8c05884f15910e31",
       "classification": "ordinary-text",
       "evidence": "Public transformers Python class name imported by the recovered Eve source.",
       "source": {
@@ -1725,7 +1725,7 @@
         "path": "toolkits/eve-model/recovered-20261229/approved-originals/deliverables/Eve-Start-5080.cmd",
         "line": 453,
         "field": [
-          "AutoModelForCausalLM"
+          "Qwen3_5ForConditionalGeneration"
         ]
       },
       "exactPathCount": 6
