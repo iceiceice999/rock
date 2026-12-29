@@ -485,15 +485,15 @@ function KeepParts([string]$from) {
 function MainMore {
   $c = @(Setup)[-1]; $root = $c.Root; $tool = $c.Tool; $node = $c.Node; $strip = '--experimental-strip-types'
   $desk = [Environment]::GetFolderPath('Desktop'); if (-not $desk) { $desk = $root }
-  $give = P $desk 'Eve-parts'; New-Item -ItemType Directory -Force -Path $give | Out-Null
+  $give = P $desk 'Eve-parts-2'; New-Item -ItemType Directory -Force -Path $give | Out-Null
   Fetch 'https://huggingface.co/mradermacher/Huihui-Qwen3.5-0.8B-abliterated-GGUF/resolve/a8afb4737641a05ee0d02b0cef43ac3b6404db28/Huihui-Qwen3.5-0.8B-abliterated.Q4_K_M.gguf' (P $root 'base-Q4_K_M.gguf') 527503840 '411e0f945a5d57c63f33bcb5bfa4d5c2711d1ce28cb7635201ac0c311a7dfdf0'
   $safe = SafePlace
 
   Stage '本番 1/5 無検閲の先生に、2 つの仕事のお手本を書かせます'
   if (-not (Test-Path -LiteralPath (P $root 'bank.jsonl'))) { Restore $root }
-  $memos = P $root 'extract-bank.jsonl'; $bank = P $root 'bank2.jsonl'
+  $memos = P $root 'extract3-bank.jsonl'; $bank = P $root 'bank3.jsonl'
   if (-not (Test-Path -LiteralPath $bank)) { if (Test-Path -LiteralPath (P $root 'bank.jsonl')) { Copy-Item -LiteralPath (P $root 'bank.jsonl') -Destination $bank } else { throw 'STOP: 前に作ったお手本（bank.jsonl）が見つかりません。D ドライブの SSD を挿してから、もう一度貼ってください。' } }
-  if (-not (Test-Path -LiteralPath (P $root 'bank2.ok'))) {
+  if (-not (Test-Path -LiteralPath (P $root 'bank3.ok'))) {
     FreeGpu
     $name = 'Huihui-Qwen3.5-9B-abliterated.Q8_0.gguf'; $model = $S.teacher
     if (-not $model) { $model = P $root $name; Fetch ('https://huggingface.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF/resolve/419ca34f424adbd9276c09e0271cb6b718e8da1d/' + $name) $model 9527502208 '9df7ce00f4df74344dd788ade97c412ef9850e58b44ff337e56fbf07be24a97f' }
@@ -512,34 +512,34 @@ function MainMore {
       if ($a.Code -eq 3) { break }
     }
     if (-not $ok) { throw 'お手本がそろいませんでした。' }
-    [IO.File]::WriteAllText((P $root 'bank2.ok'), 'ok')
+    [IO.File]::WriteAllText((P $root 'bank3.ok'), 'ok')
   }
   if ($safe) { try { foreach ($f in @($memos, $bank)) { Copy-Item -LiteralPath $f -Destination $safe -Force } } catch { Say "SSD へ写せませんでした: $_" 'Yellow' } }
 
   Stage '本番 2/5 ⑤ 抜き出しを学習します'
-  $data = P $root 'extract-data'; $lora = P $give 'eve-extract-lora.gguf'; $hand = P $tool 'extract-hand.json'
-  if (-not (Test-Path -LiteralPath (P $root 'extract.ok'))) {
+  $data = P $root 'extract3-data'; $lora = P $give 'eve-extract-lora.gguf'; $hand = P $tool 'extract-hand.json'
+  if (-not (Test-Path -LiteralPath (P $root 'extract3.ok'))) {
     $r = Exec $node @($strip, (P $tool 'extract-gen.mjs'), "--bank=$memos", "--out=$data"); if ($r.Code -ne 0) { throw '抜き出しの学習の束を作れませんでした。' }
     FreeGpu
     Say '学習する前の点数を測ります（出力の例を 2 つ見せた、何も足していない土台）。'
     Score $c '' @(@('extract-eval.mjs', $hand, (P $give 'extract-hand-before.json'), '--examples=1'), @('extract-eval.mjs', (P $data 'test.jsonl'), (P $give 'extract-test-before.json'), '--examples=1'))
-    $done = @(Learn $c 'extract-0.8b' $data 900 20 $safe)[-1]
+    $done = @(Learn $c 'extract3-0.8b' $data 900 20 $safe)[-1]
     ToLora $c $done.Run $lora
-    [IO.File]::WriteAllText((P $root 'extract.ok'), 'ok')
+    [IO.File]::WriteAllText((P $root 'extract3.ok'), 'ok')
   }
   Stage '本番 3/5 ⑤ を採点します'
   Score $c $lora @(@('extract-eval.mjs', $hand, (P $give 'extract-hand-after.json')), @('extract-eval.mjs', (P $data 'test.jsonl'), (P $give 'extract-test-after.json')))
   [void](Exec $c.Python @('-B', $c.Helper, 'parts', $give)); KeepParts $give
 
   Stage '本番 4/5 ② 設計の弱い所を直します'
-  $data2 = P $root 'data2'; $lora2 = P $give 'eve-design-lora-v2.gguf'; $old = P $root 'eve-design-lora-v1.gguf'
-  if (-not (Test-Path -LiteralPath (P $root 'design2.ok'))) {
+  $data2 = P $root 'data3'; $lora2 = P $give 'eve-design-lora-v2.gguf'; $old = P $root 'eve-design-lora-v1.gguf'
+  if (-not (Test-Path -LiteralPath (P $root 'design3.ok'))) {
     $ban = P $root 'ban2.txt'
     $r = Exec $node @($strip, (P $tool 'make-ban.mjs'), "--out=$ban"); if ($r.Code -ne 0) { throw '試験の問いの一覧を作れませんでした。' }
     $r = Exec $node @($strip, (P $tool 'gen.mjs'), "--bank=$bank", "--out=$data2", '--train=10000', '--valid=200', '--test=400', '--langs=en,zh,ja', "--ban=$ban"); if ($r.Code -ne 0) { throw '設計の学習の束を作れませんでした。' }
-    $done = @(Learn $c 'design-v2' $data2 1200 25 $safe)[-1]
+    $done = @(Learn $c 'design-v3' $data2 1200 25 $safe)[-1]
     ToLora $c $done.Run $lora2
-    [IO.File]::WriteAllText((P $root 'design2.ok'), 'ok')
+    [IO.File]::WriteAllText((P $root 'design3.ok'), 'ok')
   }
   Stage '本番 5/5 ② を、前の物と比べます'
   $h1 = P $tool 'hand.json'; $h2 = P $tool 'hand2.json'
@@ -581,7 +581,7 @@ try {
   Write-Host ''; Say 'できました。' 'Green'
   Write-Host "持ち帰るフォルダ: $give" -ForegroundColor Green
   try { if ($env:SystemRoot) { Start-Process explorer.exe -ArgumentList ('"' + $give + '"') } } catch {}
-  if ($env:EVE_TASK -eq 'more') { Write-Host 'Eve-parts フォルダの 結果.txt を、Claude に見せてください。' -ForegroundColor Green; $env:EVE_TASK = ''; return }
+  if ($env:EVE_TASK -eq 'more') { Write-Host 'Eve-parts-2 フォルダの 結果.txt を、Claude に見せてください。' -ForegroundColor Green; $env:EVE_TASK = ''; return }
   $copied = @(CopyToUsb $give)
   if ($copied.Count) { Say ('SSD にも写しました: ' + ($copied -join '、')) 'Green' }
   else {
