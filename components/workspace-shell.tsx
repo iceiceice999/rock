@@ -130,7 +130,7 @@ export default function WorkspaceShell({
           <span>{noah || tone === 'sky' ? 'Noah' : PRODUCT_RELEASE_NAME}</span>
           <Link
             href={
-              noah ? '/noah/help#limits' : tone === 'sky' ? '/sky/help#limits' : '/rockstaros/guide#limits'
+              noah ? '/noah/learn?guide=help#limits' : tone === 'sky' ? '/sky/help#limits' : '/rockstaros/guide#limits'
             }
             aria-disabled={running || undefined}
           >

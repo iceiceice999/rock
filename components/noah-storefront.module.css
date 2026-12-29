@@ -84,3 +84,9 @@
 .workshop { min-width: 0; margin-block-start: .75rem; scroll-margin-block: 5rem; }
 .workshop > summary { cursor: pointer; min-height: 44px; padding: .75rem 0; font-size: 1.0625rem; font-weight: 600; }
 .workshop > div { padding: .5rem 0 1rem; }
+.helpLink, .guideBar a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--accent); font-weight: 600; }
+.guideBar { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--noah-theme-muted); }
+.guidePanel { width: min(100%, 920px); margin: 16px auto; padding: 12px 16px; border: 1px solid var(--noah-theme-line); border-radius: 12px; overflow-wrap: anywhere; }
+.guidePanel, .guidePanel section[id] { scroll-margin-block-start: 5rem; }
+.guidePanel > article { width: 100%; padding-block: 16px; }
+.guidePanel:focus { outline: none; }

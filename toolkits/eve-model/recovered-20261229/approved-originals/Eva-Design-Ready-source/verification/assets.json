@@ -1,0 +1,48 @@
+{
+  "original": {
+    "name": "Eva-Design-USB.zip",
+    "bytes": 7376,
+    "sha256": "c12e1588abb59582c0c8621296ada427e02a77464cec471d1c065c08174681e3",
+    "contents": [
+      "Eva-Design/Eva.txt",
+      "Eva-Design/LITE.cmd",
+      "Eva-Design/Mac.command",
+      "Eva-Design/README.txt",
+      "Eva-Design/START.cmd"
+    ],
+    "crc_ok": true,
+    "matches_source": true
+  },
+  "verified_downloads": {
+    "main": {
+      "name": "Qwen2.5-Coder-7B-Instruct-abliterated-Q4_K_M.gguf",
+      "bytes": 4683074400,
+      "sha256": "fdf02c16fb654ff60b2c30f1e91573ebc603a7084df3449df89120dca2b18170"
+    },
+    "lite": {
+      "name": "nexus-coder-q4_k_m.gguf",
+      "bytes": 986045472,
+      "sha256": "dd36d5306a2719cef722abf781cd8418b9cda1d6eef828786f37858e1a99b0cb"
+    },
+    "mac": {
+      "name": "llama-b13759-bin-macos-arm64.tar.gz",
+      "bytes": 17935166,
+      "sha256": "9cb644957c6151059fa6879d76b39dc96ba8cb5695d1bf3eaa411ce5a2f95f30"
+    },
+    "cpu": {
+      "name": "llama-b13759-bin-win-cpu-x64.zip",
+      "bytes": 27809255,
+      "sha256": "d19bc55b02fa0d1ed29f3b7b5330b3b710a50a1c8bc63321d8b9d47fa9530027"
+    },
+    "gpu": {
+      "name": "llama-b13759-bin-win-vulkan-x64.zip",
+      "bytes": 31213082,
+      "sha256": "fd87831806e9cfb0287c46d0d923fd31fc040abbc57b0e3c72177a800963d8b8"
+    },
+    "linux": {
+      "name": "llama-b13759-bin-ubuntu-x64.tar.gz",
+      "bytes": 24869709,
+      "sha256": "4971de8851e40a2cc83d5ef77eac2f8757a36dfe4aea43cddb50bfc48c9b08f9"
+    }
+  }
+}

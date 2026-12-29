@@ -79,7 +79,7 @@ await test('具体的な URL、ルートグループ、固定リンク、可変�
     '/noah/agents/alice/?from=home',
     '/noah/agents/[id]',
     'app/noah/agents/[id]/page.tsx',
-    '/noah/review/stats',
+    '/noah/shared-compute/embed',
     '/api/noah/cloud-work',
     '/api/noah/cloud-work/start/job',
     '/tools/a/b',
@@ -89,11 +89,12 @@ await test('具体的な URL、ルートグループ、固定リンク、可変�
     [
       'app/noah/agents/verified/page.tsx',
       'app/noah/agents/[id]/page.tsx',
-      'app/noah/(public)/review/stats/page.tsx',
+      'app/(noah-embed)/noah/shared-compute/embed/page.tsx',
       'app/api/noah/cloud-work/[[...action]]/route.ts',
       'app/tools/[...path]/route.ts',
     ],
   );
+  assert.deepEqual(tasks('/noah?stats=1')[0].paths, ['app/noah/page.tsx']);
   assert.deepEqual(tasks('/tools')[0].paths, ['app/tools/route.ts']);
   assert.throws(() => tasks('/noah/agents/..'));
   assert.throws(() => tasks('/not-an-existing-page'));

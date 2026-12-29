@@ -11,6 +11,7 @@ export type EveSttRequest = {
   limitMs: number;
   contextEnabled: boolean;
   contextText: string;
+  deviceId?: string;
   setupProgress?: (percent: number) => void;
 };
 
@@ -34,8 +35,8 @@ export function eveWhisperSttProvider(engine: EveWhisper): EveSttProvider {
   return {
     id: 'whisper',
     sendsAudioOnline: false,
-    listen: ({ signal, handlers, language, limitMs, contextEnabled, setupProgress }) =>
-      engine.listen(signal, handlers, limitMs, language, contextEnabled, setupProgress),
+    listen: ({ signal, handlers, language, limitMs, contextEnabled, setupProgress, deviceId }) =>
+      engine.listen(signal, handlers, limitMs, language, contextEnabled, setupProgress, deviceId),
   };
 }
 

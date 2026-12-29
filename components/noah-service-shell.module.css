@@ -1,3 +1,11 @@
+@font-face {
+  font-family: 'Eve Pen';
+  src: url('/fonts/eve-wordmark-v1.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+  unicode-range: U+0020, U+0117, U+1E7F;
+}
+
 .shell {
   --noah-color-scheme: light;
   --noah-brand: #f47b20;
@@ -211,7 +219,7 @@
   font-weight: 600;
   color: var(--noah-theme-muted);
 }
-.eveNav span[aria-current] { color: var(--noah-theme-text); font-size: 22px; letter-spacing: -1px; }
+.eveNav span[aria-current] { color: var(--noah-theme-text); }
 .eveNav a:hover { background: var(--noah-theme-raised); color: var(--noah-theme-text); }
 @media (max-width: 420px) {
   .gridTopbar[data-store-header] .publicPrimaryNav a { padding-inline: 4px; min-width: 44px; justify-content: center; }
@@ -238,6 +246,16 @@
 }
 .publicPrimaryNav a:hover { background: var(--noah-theme-raised); color: var(--noah-theme-text); }
 .publicPrimaryNav a[aria-current="page"] { color: var(--noah-theme-text); }
+/* ėṿė の字間は書体側で調整。読み上げ名と周囲のナビには適用しない。 */
+.eveNav span[aria-current] bdi,
+.publicPrimaryNav a[aria-label="エヴァ"] {
+  font-family: 'Eve Pen', Cambria, 'Segoe UI', serif;
+  font-size: 22px;
+  line-height: 1.25;
+  letter-spacing: normal;
+  color: var(--noah-theme-text);
+}
+.eveNav span[aria-current] bdi { font-size: 28px; }
 .gridMenuPanel {
   inset: auto;
   inset-block-start: 66px;

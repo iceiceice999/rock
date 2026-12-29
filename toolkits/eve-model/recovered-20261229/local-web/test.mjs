@@ -1,0 +1,21 @@
+import {rangeDownload} from './ranges.mjs';
+import {checkDraft} from './planner.mjs';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+const expected=new Uint8Array([1,2,3,4,5,6,7,8,9,10]);
+let attempt=0;
+global.fetch=async (url,{headers})=>{
+ const [a,b]=headers.Range.slice(6).split('-').map(Number);
+ if(++attempt===1)throw Error('network');
+ return new Response(expected.slice(a,b+1),{status:206});
+};
+const h=createHash('sha256'),buf=[];
+await rangeDownload('local',10,{write(b){buf.push(...b)}},h,new AbortController().signal,()=>{},3);
+assert.equal(h.digest('hex'),createHash('sha256').update(expected).digest('hex'));
+assert.deepEqual([...expected],buf);assert.equal(attempt,5);
+const a={work:'search',goal:'test',role:'調査係',needs:'request',expect:'abc',keyword:'',quote:false};
+assert.throws(()=>checkDraft({agents:[]},''));assert.throws(()=>checkDraft({agents:Array(7).fill(a)},''));
+assert.throws(()=>checkDraft({agents:[{...a,work:'system'}]},''));
+assert.deepEqual(checkDraft({agents:[{...a,provider:'test',permission:'mail',needs:'all'}]},'').plan.agents[0],a);
+assert.equal(checkDraft({agents:[a,a]},'').plan.agents[1].role,'調査担当');
+console.log('ok');

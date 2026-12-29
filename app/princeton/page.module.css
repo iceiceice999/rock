@@ -1,7 +1,7 @@
 .guide {
   max-width: 64rem;
   margin-inline: auto;
-  padding: clamp(36px, 8vw, 96px) clamp(20px, 5vw, 56px) 48px;
+  padding: 16px 0;
   font-size: 1rem;
 }
 
@@ -10,9 +10,9 @@
   margin-bottom: clamp(28px, 6vw, 56px);
 }
 
-.intro h1 {
+.intro h2 {
   margin: 0 0 1rem;
-  font-size: clamp(2.2rem, 6vw, 4rem);
+  font-size: clamp(22px, 4vw, 34px);
   font-weight: 740;
   line-height: 1.04;
   letter-spacing: -.05em;
@@ -20,7 +20,7 @@
 }
 
 .guide p {
-  color: #52525b;
+  color: var(--noah-theme-muted);
   line-height: 1.65;
 }
 
@@ -71,7 +71,7 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  color: var(--noah-ink);
+  color: var(--noah-theme-link);
   text-decoration: underline;
   text-underline-offset: .2em;
 }

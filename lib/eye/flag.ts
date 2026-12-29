@@ -5,10 +5,10 @@
  */
 
 /** Eye の住所（Noah と別。app/eye）。/eye は招いた人の扉（英語の guest。?for=avokado|salon の時はメニュー）、
- * /eye/preview はホームの編集、/eye/operations は運転（Eye の帯は出さない）。
+ * /eye?preview=1 はホームの編集、/eye/operations は運転（Eye の帯は出さない）。
  * 2026-12-14 15:05（作業票 304）: /eye/<普通の住所> がその頁の編集（next.config.ts と services/sky-web/noah-page-routes.mjs の書き換え）。 */
 export const EYE_PATH = '/eye';
-/** ホームの編集。 */
+/** 転送前の旧プレビュー。発行するリンクは /eye に統一。 */
 export const EYE_PREVIEW_PATH = '/eye/preview';
 /** 運転の頁（帯は出さない）。 */
 export const EYE_OPERATIONS_PATH = '/eye/operations';
@@ -52,7 +52,7 @@ export function eyeNormalHref(pathname: string, search: string | URLSearchParams
   const path = pathname.replace(/\/+$/, '');
   const inner = path === EYE_PATH || path === EYE_PREVIEW_PATH ? '/noah' : path.startsWith(EYE_PATH + '/') ? path.slice(EYE_PATH.length) : path || '/';
   const params = new URLSearchParams(search);
-  for (const name of ['for', 'key', 'off']) params.delete(name);
+  for (const name of ['for', 'key', 'off', 'preview']) params.delete(name);
   const query = params.toString();
   return inner + (query ? '?' + query : '');
 }
@@ -64,8 +64,8 @@ export function eyeHref(href: string, audience?: EyeAudience): string {
   if (path !== '/noah' && path !== '/noah/') return EYE_PATH + path + rest;
   const hash = rest.includes('#') ? rest.slice(rest.indexOf('#')) : '', query = new URLSearchParams(rest.split('#')[0]);
   if (audience && !query.has('for')) query.set('for', audience);
-  const text = query.toString();
-  return EYE_PREVIEW_PATH + (text ? '?' + text : '') + hash;
+  query.set('preview', '1');
+  return EYE_PATH + '?' + query.toString() + hash;
 }
 
 /** 保存した見る人を読む。壊れた値・読めない端末は、無い物として扱う。 */
@@ -84,9 +84,10 @@ export function parseEyeState(raw: string | null | undefined): EyeState | null {
 export function eyeDecision(pathname: string | null | undefined, search: URLSearchParams, stored: EyeState | null): EyeDecision {
   if (!isEyePath(pathname)) return { kind: 'none' };
   const path = trimmed(pathname), asked = search.get('for');
-  if (path === EYE_PATH && (asked === 'avokado' || asked === 'salon')) return { kind: 'none' };
+  const preview = path === EYE_PATH && search.get('preview') === '1';
+  if (path === EYE_PATH && !preview && (asked === 'avokado' || asked === 'salon')) return { kind: 'none' };
   if (search.get('off') === '1') return { kind: 'off' };
-  if (path === EYE_PATH) return { kind: 'enter', audience: 'guest' };
+  if (path === EYE_PATH) return { kind: 'enter', audience: preview ? eyeAudience(asked) : 'guest' };
   if (path === EYE_PREVIEW_PATH) return { kind: 'enter', audience: eyeAudience(asked) };
   return { kind: 'enter', audience: asked !== null ? eyeAudience(asked) : stored?.audience ?? 'guest' };
 }

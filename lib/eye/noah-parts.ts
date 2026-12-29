@@ -164,10 +164,17 @@ function textKey(el: Element): string {
   return originalText(el).slice(0, KEY_TEXT);
 }
 
+// 「学ぶ」の規約は、本文の中も、それを隠せてしまう外側のまとまりも旧規約の保護対象。
+const INLINE_TERMS = '[data-learn-guide="compute-sharing"]';
+function touchesTerms(el: Element) {
+  return !!(el.closest?.(INLINE_TERMS) || el.querySelector?.(INLINE_TERMS));
+}
+
 export function eyeKeyOf(el: Element, type: string, page: string, shared: boolean): string {
   if (type === 'card') return 'card:' + (el.getAttribute('data-agent-pin-id') ?? '');
   const { tag, text, n } = locator(el);
-  return [shared ? '*' : page, type, tag, n, text].join('|');
+  const scope = page === '/noah/learn' && touchesTerms(el) ? '/noah/terms/compute-sharing' : shared ? '*' : page;
+  return [scope, type, tag, n, text].join('|');
 }
 
 function makePart(el: Element, def: EyePartDef | null, type: string, d: number, page: string, t: EyeT, src: string): EyePart {
@@ -254,7 +261,8 @@ export function eyeFind(key: string, page: string, doc: Document): EyeTarget[] {
     for (const el of Array.from(doc.getElementsByTagName(tag))) { if (textKey(el) !== text) continue; if (seen++ === n) { found = fits(el) ? el : null; break; } }
     if (found) found.setAttribute(EYE_KEY_ATTRIBUTE, key);
   }
-  if (!found) return [];
+  // 以前の「学ぶ」の鍵でも、公開済みの編集や端末内の試し書きを規約に当てない。
+  if (!found || (page === '/noah/learn' && touchesTerms(found))) return [];
   const matched = def?.find(candidate => found!.matches(candidate.sel));
   const textual = generic && ['heading', 'link', 'button', 'text'].includes(type.slice(2));
   return [{ root: found, title: matched ? matched.title?.(found) ?? [] : textual ? [found] : [], desc: matched?.desc?.(found) ?? [] }];
@@ -362,6 +370,7 @@ const LOCKED = `[${EYE_LOCK_ATTRIBUTE}]`;
  */
 export function eyeTargetLock(target: EyeTarget, type: EyeOpType, key = ''): EyeLock | null {
   if (type === 'request' || type === 'appearance' || (target.wordsOnly && type !== 'rename' && type !== 'describe')) return null;
+  if (touchesTerms(target.root)) return 'consent';
   const outer = target.root.closest(LOCKED);
   if (outer) return lockAt(outer);
   // 中に印の付いた部品がある時、隠すと一緒に消え、文字を変えると一緒に書き換わる。カードを隠すのは、Agent を一覧から外す操作なので、別。
@@ -387,7 +396,7 @@ export const EYE_PAGES: ReadonlyArray<{ href: string; ja: string; en: string }> 
   { href: '/noah/learn', ja: '学ぶ', en: 'Learn' },
   { href: '/noah/saved', ja: '保存したもの', en: 'Saved' },
   { href: '/noah/activity', ja: '活動', en: 'Activity' },
-  { href: '/noah/help', ja: '使い方', en: 'Help' },
+  { href: '/noah/learn?guide=help', ja: '使い方', en: 'Help' },
   { href: '/noah/devices', ja: '端末', en: 'Devices' },
   { href: '/noah/network', ja: '接続', en: 'Connections' },
   { href: '/noah/preferences', ja: '設定', en: 'Settings' },

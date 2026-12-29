@@ -1,0 +1,10 @@
+{
+  "name": "eve-work-browser",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "browser": { "binding": "BROWSER" },
+  "observability": { "enabled": false }
+}

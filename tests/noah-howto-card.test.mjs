@@ -1,5 +1,5 @@
 // 使い方のカード（docs/noah/spec-250-first-look.md の 4.4）と、メニューの「使い方」（4.3）。
-// 初めての人に 1 回だけ出す決め方・閉じた時に書く物・カードの中身（/noah/help の「はじめての流れ」と同じ 4 行）を確かめる。
+// 初めての人に 1 回だけ出す決め方・閉じた時に書く物・カードの中身（/noah/learn?guide=help の「はじめての流れ」と同じ 4 行）を確かめる。
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -102,7 +102,7 @@ void test('最初に描く時は出さない（サーバーと、ブラウザの
   assert.match(page.cookie, /^noah_howto=closed; /);
 });
 
-void test('カードの中身: 見出し・/noah/help と同じ 4 行（同じ鍵）・使い方を見る・閉じるボタン', async () => {
+void test('カードの中身: 見出し・/noah/learn?guide=help と同じ 4 行（同じ鍵）・使い方を見る・閉じるボタン', async () => {
   let closed = 0;
   const view = screen().mount('components/noah-howto-card.tsx', { onClose: () => { closed++; } });
   const text = view.text();
@@ -113,13 +113,13 @@ void test('カードの中身: 見出し・/noah/help と同じ 4 行（同じ�
   }
   assert.deepEqual(view.find('li').map((item) => view.text(item).slice(0, 1)), ['1', '2', '3', '4']);
   const [more] = view.find('a');
-  assert.equal(more.props.href, '/noah/help');
+  assert.equal(more.props.href, '/noah/learn?guide=help');
   assert.equal(view.text(more), '使い方を見る');
   const [close] = view.find('button');
   assert.equal(close.props['aria-label'], '使い方を閉じる');
   await view.press(close);
   assert.equal(closed, 1);
-  // 使い方の頁（/noah/help）の「はじめての流れ」も、同じ表から出す。新しい文を書かない。
+  // 使い方の頁（/noah/learn?guide=help）の「はじめての流れ」も、同じ表から出す。新しい文を書かない。
   const help = source('components/sky-service-help.tsx');
   assert.match(help, /NOAH_FIRST_STEPS\.map/);
   assert.doesNotMatch(help, /ホームのカードから選びます/);
@@ -138,13 +138,13 @@ void test('新しい言葉は、5 つの言葉に訳がある', () => {
   }
 });
 
-void test('メニューの「使い方」: 操作の設定のすぐ上。/noah/help。CircleHelp 19。今いる時は aria-current。まとめたメニューでも、そうでなくても出す', () => {
+void test('メニューの「使い方」: 操作の設定のすぐ上。/noah/learn?guide=help。CircleHelp 19。今いる時は aria-current。まとめたメニューでも、そうでなくても出す', () => {
   const shell = source('components/noah-shell.tsx');
-  const help = shell.indexOf("href=\"/noah/help\"");
+  const help = shell.indexOf("href=\"/noah/learn?guide=help\"");
   const settings = shell.indexOf("t('操作の設定')");
   assert.ok(help > 0 && help < settings, '使い方は、操作の設定より前');
   const between = shell.slice(help, settings);
-  assert.match(between, /aria-current=\{pathname === '\/noah\/help' \? 'page' : undefined\}/);
+  assert.match(between, /aria-current=\{pathname === '\/noah\/learn' && searchParams\.get\('guide'\) === 'help' \? 'page' : undefined\}/);
   assert.match(between, /<CircleHelp size=\{19\} aria-hidden="true" \/>\{t\('使い方'\)\}/);
   assert.doesNotMatch(between, /groupedMenu/, '条件を付けない');
   assert.equal(between.split('<Link').length, 2, '間に、ほかのリンクを挟まない');

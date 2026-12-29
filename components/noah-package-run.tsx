@@ -149,7 +149,7 @@ function StartPanel({ detail, connections, ownerScope, onStarted, onNeeds }: {
 }) {
   const { t } = useNoahLocale();
   const started = useRef<NoahPackageRunView | null>(null);
-  const [criterion, setCriterion] = useState('');
+  const [criteriaText, setCriteriaText] = useState('');
   const [limit, setLimit] = useState('');
   // 「頼む」を押してから、実行の記録が届くまでの間だけ true（R-eve-work-panels-10）。
   const [starting, setStarting] = useState(false);
@@ -160,9 +160,10 @@ function StartPanel({ detail, connections, ownerScope, onStarted, onNeeds }: {
   const connection = first?.agent ? connectedOf(first.agent.id) : null;
   const submit: PackageSubmit = async (operation, request, memory) => {
     if (limit && (!Number.isSafeInteger(Number(limit)) || Number(limit) < 1)) return { status: 400, error: t('回数には1以上の整数を入力してください。') };
+    const criteria = criteriaText.split(';').map((item) => item.trim()).filter(Boolean);
     setStarting(true);
     const reply = await post('/api/noah/package-runs', ownerScope, { id: operation, memory,
-      ...(criterion.trim() ? { criteria: [criterion.trim()] } : {}), ...(limit ? { maxCalls: Number(limit) } : {}), packageId: detail.id, connectionId: request.connectionId, form: request.form, screen: noahScreenKind(window.innerWidth) }).catch((error: unknown) => { setStarting(false); throw error; });
+      ...(criteria.length ? { criteria } : {}), ...(limit ? { maxCalls: Number(limit) } : {}), packageId: detail.id, connectionId: request.connectionId, form: request.form, screen: noahScreenKind(window.innerWidth) }).catch((error: unknown) => { setStarting(false); throw error; });
     const view = (reply.status === 202 || reply.status === 200 ? reply.body : reply.body.run) as NoahPackageRunView | undefined;
     started.current = view?.id ? view : null;
     // 受け付けた時は、この欄ごと記録のコマに替わる。始められなかった時は消す。
@@ -184,18 +185,18 @@ function StartPanel({ detail, connections, ownerScope, onStarted, onNeeds }: {
     <p className={styles.runNote}>{t(T.lead)}</p>
     <details className={styles.runOptions}>
       <summary>{t('完了条件と回数の上限')}</summary>
-      <label>{t('最後の成果に必要な文言')}<input maxLength={160} value={criterion} onChange={e => setCriterion(e.target.value)} /></label>
+      <label>{t('完了条件。1行ごとに「;」、同じ成果行に必要な語は「|」で区切る')}<input maxLength={1931} value={criteriaText} onChange={e => setCriteriaText(e.target.value)} /></label>
       <label>{t('やり直しを含む依頼回数の上限')}<input inputMode="numeric" value={limit} maxLength={6} onChange={e => setLimit(e.target.value)} /></label>
     </details>
-    <ToolForm packageId={detail.id} connectionId={connection.id} tool={first.tool} ownerScope={ownerScope} submit={submit} onDone={() => { if (started.current) onStarted(started.current); }} />
+    <ToolForm packageId={detail.id} connectionId={connection.id} tool={first.tool} ownerScope={ownerScope} submit={submit} onMemorySelected={(item) => setCriteriaText(item.criteria?.join('; ') ?? '')} onDone={() => { if (started.current) onStarted(started.current); }} />
     {starting && <NoahWorkPanels run={noahPanelRunStarted(first.agent)} sign={null} />}
   </div>;
 }
 
 /** 道具 1 つの入力欄（相手から、その道具の今の定義を読む）。送る先は submit。 */
-type SavedResult = { id: string; revision: number; digest: string; text: string; acceptedAt: string };
+type SavedResult = { id: string; revision: number; digest: string; text: string; acceptedAt: string; criteria?: string[] };
 type PackageSubmit = (...args: [...Parameters<NoahAskSubmit>, memory?: Omit<SavedResult, 'text' | 'acceptedAt'> & { field: string }]) => ReturnType<NoahAskSubmit>;
-function ToolForm({ packageId, connectionId, tool, ownerScope, submit, onDone }: { packageId?: string; connectionId: string; tool: string; ownerScope: string | null; submit: PackageSubmit; onDone: () => void }) {
+function ToolForm({ packageId, connectionId, tool, ownerScope, submit, onMemorySelected, onDone }: { packageId?: string; connectionId: string; tool: string; ownerScope: string | null; submit: PackageSubmit; onMemorySelected: (item: SavedResult) => void; onDone: () => void }) {
   const { t } = useNoahLocale();
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<{ attempt: number; host: string; tool: NoahAskTool | null; error: string } | null>(null);
@@ -237,7 +238,7 @@ function ToolForm({ packageId, connectionId, tool, ownerScope, submit, onDone }:
       {history && history.length > 0 && <>
         <p>{t('選ぶと入力欄を置き換えます。送信前に内容を編集できます。')}</p>
         {history.map(item => <button type="button" key={item.id} className={styles.secondary} aria-pressed={selected?.id === item.id}
-          onClick={() => setSelected(item)}>{new Date(item.acceptedAt).toLocaleDateString()} · {Array.from(item.text).slice(0, 64).join('')}</button>)}
+          onClick={() => { setSelected(item); onMemorySelected(item); }}>{new Date(item.acceptedAt).toLocaleDateString()} · {Array.from(item.text).slice(0, 64).join('')}</button>)}
       </>}
     </div>}
     <NoahAskForm key={selected?.id ?? tool} connectionId={connectionId} ownerScope={ownerScope} host={ready.host} tool={ready.tool} titled={false} starter={starter} confirmedHere={confirmedHere}
@@ -338,6 +339,6 @@ function WaitPanel({ step, wait, connections, ownerScope, act }: {
   const submit: NoahAskSubmit = async (_operation, request) => act('input', { input: request.form.input, toolSha256: request.form.toolSha256, ...(request.form.confirm ? { confirm: true } : {}) });
   return <div className={styles.waitPanel} aria-live="polite">
     <p>{t(wait.message)}</p>
-    {connectionId && wait.tool && <ToolForm connectionId={connectionId} tool={wait.tool} ownerScope={ownerScope} submit={submit} onDone={() => undefined} />}
+    {connectionId && wait.tool && <ToolForm connectionId={connectionId} tool={wait.tool} ownerScope={ownerScope} submit={submit} onMemorySelected={() => undefined} onDone={() => undefined} />}
   </div>;
 }

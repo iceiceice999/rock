@@ -15,6 +15,7 @@ export const noahConnectionItems = [
   ['mac', 'Mac Runnerの接続承認'],
   ['registration', '外部サービスの登録確認'],
   ['profile-data', '登録情報と任せる範囲'],
+  ['account', 'アカウントと復旧'],
 ] as const;
 
 export const noahManagementGroups = [

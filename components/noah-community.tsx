@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import type { NoahAgentCard } from '@/lib/noah-agent-cards';
 import {
   noahContestDateLabel,
@@ -22,13 +22,13 @@ import {
   noahCommunityAuthorHref,
   noahCommunityCard,
   noahCommunityCardHref,
+  noahCommunityTab,
+  noahCommunityTabHref,
 } from '@/lib/noah-community';
 import { NoahText, useNoahLocale } from './noah-locale';
 import styles from './noah-community.module.css';
 
-export type NoahCommunityView =
-  | Exclude<NoahCommunityNavId, 'contests' | 'blogs'>
-  | 'room';
+export type NoahCommunityView = 'community' | 'rooms' | 'room';
 type CatalogState = {
   status: 'loading' | 'ready' | 'empty' | 'error';
   cards: NoahAgentCard[];
@@ -55,12 +55,23 @@ function distinct(cards: readonly NoahAgentCard[]) {
 
 function CommunityNav({ current }: { current: NoahCommunityNavId }) {
   const { t } = useNoahLocale();
+  const params = useSearchParams();
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const bar = nav.current;
+    const active = bar?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!bar || !active) return;
+    const left = active.offsetLeft - bar.scrollLeft;
+    if (left < 0 || left + active.offsetWidth > bar.clientWidth) {
+      bar.scrollLeft = active.offsetLeft - (bar.clientWidth - active.offsetWidth) / 2;
+    }
+  }, [current]);
   return (
-    <nav className={styles.nav} aria-label={t('コミュニティ')}>
+    <nav ref={nav} className={styles.nav} aria-label={t('コミュニティ')}>
       {NOAH_COMMUNITY_NAV.map((item) => (
         <Link
           key={item.id}
-          href={item.href}
+          href={'href' in item ? item.href : noahCommunityTabHref(item.id, params)}
           aria-current={item.id === current ? 'page' : undefined}
         >
           {t(item.label)}
@@ -309,7 +320,7 @@ function EmptyState({ children }: { children: ReactNode }) {
   return (
     <div className={styles.empty}>
       <p>{typeof children === 'string' ? t(children.trim()) : children}</p>
-      <Link href="/noah/community/projects">{t('公開Agentを見る')}</Link>
+      <Link href={noahCommunityTabHref('projects')}>{t('公開Agentを見る')}</Link>
     </div>
   );
 }
@@ -487,16 +498,40 @@ function RoomDetail({
 }
 
 export default function NoahCommunity({
-  view,
+  view: route,
   roomId,
 }: {
   view: NoahCommunityView;
   roomId?: string;
 }) {
-  const { t } = useNoahLocale();
   const params = useSearchParams();
-  const q = (params.get('q') ?? '').slice(0, 200),
-    order = params.get('order') === 'latest' ? 'latest' : 'recommended';
+  const view = route === 'community' ? noahCommunityTab(params.get('view')) : route;
+  const q = view === 'projects' ? (params.get('q') ?? '').slice(0, 200) : '';
+  const order = view === 'projects' && params.get('order') === 'latest' ? 'latest' : 'recommended';
+  return (
+    <main className={styles.page}>
+      <CommunityNav current={view === 'room' ? 'rooms' : view} />
+      {/* Keep the bar in place, but never show a previous room's posts or stale search results. */}
+      <CommunityPanel
+        key={JSON.stringify([view, roomId, q, order])}
+        view={view}
+        roomId={roomId}
+        q={q}
+        order={order}
+      />
+    </main>
+  );
+}
+
+function CommunityPanel({ view, roomId, q, order }: {
+  view: NoahCommunityView | ReturnType<typeof noahCommunityTab>;
+  roomId?: string;
+  q: string;
+  order: 'latest' | 'recommended';
+}) {
+  const { t } = useNoahLocale();
+  const router = useRouter();
+  const params = useSearchParams();
   const [catalog, setCatalog] = useState<CatalogState>({
     status: 'loading',
     cards: [COWAGENT_COMMUNITY_CARD],
@@ -525,10 +560,8 @@ export default function NoahCommunity({
         };
         if (!response.ok)
           throw new Error(body.error || '公開Agentを読み込めません。');
-        const cards = distinct([
-          COWAGENT_COMMUNITY_CARD,
-          ...body.entries.map(noahCommunityCard),
-        ]);
+        const entries = body.entries.map(noahCommunityCard);
+        const cards = distinct(q ? entries : [COWAGENT_COMMUNITY_CARD, ...entries]);
         setCatalog({ status: cards.length ? 'ready' : 'empty', cards });
       } catch (error) {
         if (!controller.signal.aborted)
@@ -586,7 +619,6 @@ export default function NoahCommunity({
   }, [roomId, wantsSocial]);
 
   const cards = catalog.cards;
-  const current: NoahCommunityNavId = view === 'room' ? 'rooms' : view;
   const creators = useMemo(() => {
     const grouped = new Map<string, NoahAgentCard[]>();
     for (const card of cards) {
@@ -603,8 +635,7 @@ export default function NoahCommunity({
   );
   const socialPosts = social.value?.posts ?? [];
   return (
-    <main className={styles.page}>
-      <CommunityNav current={current} />
+    <>
       {view === 'room' && roomId ? (
         <RoomDetail roomId={roomId} social={social} cards={cards} />
       ) : (
@@ -615,7 +646,7 @@ export default function NoahCommunity({
               <section className={styles.block}>
                 <header>
                   <h2>{t('注目の作り手')}</h2>
-                  <Link href="/noah/community/creators">{t('すべて見る')}</Link>
+                  <Link href={noahCommunityTabHref('creators', params)}>{t('すべて見る')}</Link>
                 </header>
                 <div className={styles.creatorRail}>
                   {creators.map(([name, works]) => {
@@ -646,7 +677,7 @@ export default function NoahCommunity({
               <section className={styles.block}>
                 <header>
                   <h2>{t('公開プロジェクト')}</h2>
-                  <Link href="/noah/community/projects">
+                  <Link href={noahCommunityTabHref('projects', params)}>
                     {t('すべて見る')}
                   </Link>
                 </header>
@@ -670,7 +701,16 @@ export default function NoahCommunity({
                   <h1>{t('プロジェクト')}</h1>
                 </div>
               </header>
-              <form className={styles.filters}>
+              <form
+                className={styles.filters}
+                action="/noah/community"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const filters = new FormData(event.currentTarget);
+                  router.push(noahCommunityTabHref('projects', filters), { scroll: false });
+                }}
+              >
+                <input type="hidden" name="view" value="projects" />
                 <label>
                   {t('Agentを探す')}
                   <input
@@ -784,18 +824,8 @@ export default function NoahCommunity({
               <Rooms social={social} />
             </section>
           )}
-          {view === 'originals' && (
-            <section className={styles.block}>
-              <header>
-                <div>
-                  <h1>{t('Noah制作')}</h1>
-                </div>
-              </header>
-              <EmptyState>{t('Noah編集部制作として登録済みの実演はまだありません。権利確認済みの短いデモはShotsで見られます。')}</EmptyState>
-            </section>
-          )}
         </>
       )}
-    </main>
+    </>
   );
 }
