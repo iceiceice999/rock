@@ -1,0 +1,3 @@
+/container/compute.mjs
+/.dev.vars*
+/.wrangler/

@@ -1,0 +1,207 @@
+.control {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+
+.trigger {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.mark,
+.letter {
+  position: absolute;
+  inset: 2px;
+  display: grid;
+  place-items: center;
+  transition: opacity 160ms ease, transform 220ms ease;
+}
+
+.mark img {
+  display: block;
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+}
+
+.letter {
+  opacity: 0;
+  transform: scale(.72) rotate(-12deg);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.trigger:hover .mark,
+.trigger:focus-visible .mark,
+.trigger[aria-expanded='true'] .mark {
+  opacity: 0;
+  transform: scale(.72) rotate(-12deg);
+}
+
+.trigger:hover .letter,
+.trigger:focus-visible .letter,
+.trigger[aria-expanded='true'] .letter {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+
+.trigger:focus-visible {
+  outline: 2px solid var(--noah-theme-link, #ffb779);
+  outline-offset: 3px;
+}
+
+.menu {
+  position: fixed;
+  inset: auto;
+  top: 12px;
+  right: 64px;
+  width: max-content;
+  max-width: calc(100vw - 80px);
+  max-height: calc(100dvh - 24px);
+  margin: 0;
+  border: 0;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+  color: var(--noah-theme-text, #232129);
+}
+
+.menu::backdrop {
+  background: transparent;
+}
+
+.menu:popover-open {
+  animation: slideIn 220ms ease-out both;
+}
+
+.links {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding-inline: 8px;
+  background: var(--noah-theme-panel, #fff);
+}
+
+.links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 8px;
+  border-bottom: 2px solid transparent;
+  color: var(--noah-theme-text, #232129);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  animation: linkIn 240ms ease-out both;
+  transition: color 160ms ease, border-color 160ms ease;
+}
+
+.links a:hover,
+.links a:focus-visible,
+.links a[aria-current='page'] {
+  border-bottom-color: var(--noah-theme-link, #ffb779);
+  color: var(--noah-theme-link, #ffb779);
+}
+
+.links a:focus-visible {
+  outline: 2px solid var(--noah-theme-link, #ffb779);
+  outline-offset: 2px;
+}
+
+.links small {
+  display: none;
+}
+
+.links a:nth-child(2) { animation-delay: 24ms; }
+.links a:nth-child(3) { animation-delay: 48ms; }
+.links a:nth-child(4) { animation-delay: 72ms; }
+.links a:nth-child(5) { animation-delay: 96ms; }
+.links a:nth-child(6) { animation-delay: 120ms; }
+.links a:nth-child(7) { animation-delay: 144ms; }
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateX(12px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes linkIn {
+  from { opacity: 0; transform: translateX(8px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@media (max-width: 900px) {
+  .menu {
+    top: 64px;
+    right: 16px;
+    width: min(360px, calc(100vw - 32px));
+    max-width: none;
+    max-height: calc(100dvh - 80px);
+    overflow: auto;
+  }
+
+  .links {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 0;
+    width: 100%;
+    min-height: 0;
+    padding: 8px;
+    border: 1px solid var(--noah-theme-line, #e8e5ee);
+    border-radius: 20px;
+    background: var(--noah-theme-panel, #fff);
+    box-shadow: 0 10px 32px #20202424;
+  }
+
+  .links a {
+    justify-content: space-between;
+    width: 100%;
+    min-height: 48px;
+    padding-inline: 12px;
+    border-bottom: 1px solid var(--noah-theme-line, #e8e5ee);
+    animation-name: linkInMobile;
+  }
+
+  .links a:last-child {
+    border-bottom: 0;
+  }
+
+  .links small {
+    display: block;
+    color: var(--noah-theme-muted, #71717a);
+    font-size: 13px;
+    font-weight: 400;
+  }
+}
+
+@keyframes linkInMobile {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mark,
+  .letter,
+  .menu:popover-open,
+  .links a {
+    animation: none;
+    transition: none;
+  }
+}

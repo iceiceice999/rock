@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
 import { Check, Copy, Download, Share2, X } from "lucide-react";
-import { detailShare, type ShareTarget } from "@/lib/noah-detail-share";
+import { detailShare, xCommentMax, xShareUrl, type ShareTarget } from "@/lib/noah-detail-share";
 import { musicEditions } from "@/lib/noah-featured-cards";
 import styles from "./noah-agent-share.module.css";
 
@@ -18,6 +18,7 @@ function Composer({ target, close }: { target: ShareTarget; close: () => void })
   const [status, setStatus] = useState("");
   const [manual, setManual] = useState(false);
   const [failedImage, setFailedImage] = useState(false);
+  const [comment, setComment] = useState("");
   const [file, setFile] = useState<File>();
   const item = detailShare(target, cover)!;
   const { title, url, poster } = item;
@@ -174,6 +175,17 @@ function Composer({ target, close }: { target: ShareTarget; close: () => void })
             ? "Instagramのストーリーズはリンクスタンプに、Xの動画は本文に詳細リンクを貼れます。"
             : "リンクカードの画像をタップすると、このAgentの詳細が開きます。"}
         </p>
+        {!video && target.card && (
+          <label className={styles.comment}>
+            <span>ひとこと（Xの文に付く。無くてもよい）</span>
+            <textarea
+              rows={2}
+              maxLength={xCommentMax(target.card.title)}
+              value={comment}
+              onChange={(event) => setComment(event.target.value)}
+            />
+          </label>
+        )}
         <div className={styles.actions}>
           {video ? (
             <a className={styles.primary} href={movie} download={filename + ".mp4"}>
@@ -183,7 +195,7 @@ function Composer({ target, close }: { target: ShareTarget; close: () => void })
           ) : (
             <a
               className={styles.primary}
-              href={"https://x.com/intent/post?" + new URLSearchParams({ text: target.name, url })}
+              href={xShareUrl(target, url, comment)}
               target="_blank"
               rel="noopener noreferrer"
             >

@@ -102,6 +102,14 @@ function load(data, options = {}) {
 function render(data) {
   return renderToStaticMarkup(React.createElement(load(data)));
 }
+void test('inline settings keep diagnostics and recovery without another shell or release dashboard', () => {
+  const data = JSON.parse(readFileSync(new URL('../data/release-readiness.json', import.meta.url), 'utf8'));
+  const html = renderToStaticMarkup(React.createElement(load(data), { embedded: true }));
+  assert.match(html, /aria-label="システム診断"/);
+  assert.match(html, /暗号化バックアップ/);
+  assert.match(html, /バックアップから復元/);
+  assert.doesNotMatch(html, /<h1|設定へ戻る|公開準備/);
+});
 void test('release screen follows observed public version and distinguishes readiness from publication and Pixel acceptance', () => {
   const data = JSON.parse(
     readFileSync(
