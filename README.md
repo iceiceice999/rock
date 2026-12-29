@@ -66,6 +66,8 @@ Agent会社とLLMは同じ一覧に並びます。「すべて」の横には「
 <a name="eve"></a>
 ## Eve — 話すだけで、自分のAgentを作る <img src="docs/assets/readme/2026-12/badge-live.svg" alt="公開中" height="22">
 
+[エヴァの相談画面](https://avoado.si/noah/engineering) の「＋」→「相談の自動選択」から OpenRouter を許可できます。Windows では、ログイン済みの Codex または Claude Code がある状態で `node --experimental-strip-types scripts/eve-browser-companion.mjs` を起動し、開いた画面で「このタブで連携する」を押します。普通の相談では連携済みの候補から作業に合う一つを選び、今回の文だけを渡します。[対応範囲と連携の終了方法](docs/products/eve.md)
+
 [Sky300](toolkits/sky-mcp-connector/sky300/README.md) では、PC用のSky MCP接続でサービスを探せます。検索結果の `eveInput` と依頼を[Eveの自分用Agent](toolkits/sky-mcp-connector/sky300/eve-prompt.md)に渡すと、API・商用利用・自動操作の条件を最大3件比較できます。
 
 [avoado.si/eye](https://avoado.si/eye) を開くと、以前の表示設定にかかわらず英語のゲスト用の扉が開きます。扉を押すと「This is Noah.」から案内が始まります。
