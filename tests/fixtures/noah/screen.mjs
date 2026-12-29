@@ -436,7 +436,17 @@ export function screen(options = {}) {
       if (id === '@/lib/eve-whisper') return eveWhisper;
       if (id === '@/lib/eve-voice-language') return eveVoiceLanguage;
       if (id === '@/lib/eve-voice-context') return eveVoiceContext;
-      if (id === '@/lib/eve-stt-provider') return eveSttProvider;
+      if (id === '@/lib/eve-stt-provider') {
+        const injectedStart = options.modules?.['@/lib/eve-dictation']?.startEveDictation;
+        if (typeof injectedStart !== 'function') return eveSttProvider;
+        return {
+          ...eveSttProvider,
+          eveBrowserSttProvider(browser) {
+            const provider = eveSttProvider.eveBrowserSttProvider(browser);
+            return { ...provider, listen: request => injectedStart(browser, request.signal, request.handlers, request.limitMs, request.language, request.contextText) };
+          },
+        };
+      }
       if (id === '@/lib/noah-character') return characterFaces;
       if (id === '@/lib/noah-home-signals') return homeSignals;
       if (id === '@/lib/noah-engineering-eve') return engineeringEve;
