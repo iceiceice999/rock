@@ -127,6 +127,20 @@
       "date": "2026-12-29",
       "time": null,
       "area": "eve",
+      "title": "エヴァのロゴを全て小文字の「ėṿė」に変更",
+      "detail": "相談画面の左上と一覧から戻るリンクで、左右の e に上の点、中央の v に下の点を付ける。読みは「エヴァ」。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 本人指定。エヴァのロゴは先頭も小文字にした「ėṿė」を使う"
+      },
+      "status": "code",
+      "evidence": "components/noah-shell.tsx, tests/eve-home.test.mjs",
+      "id": "2026-12-29-eve-8fc5ed"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
       "title": "Eve の音声入力で文脈に合う言葉を選ぶ",
       "detail": "6言語の書き取りに対応。端末内の Whisper と、前後の文から修正候補を選ぶ Qwen3 を個別に使える。",
       "source": {
@@ -147,7 +161,7 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-29 本人指定。Eve（エヴァ）のロゴは「Ėṿė」。左右の E "
       },
-      "status": "code",
+      "status": "replaced",
       "evidence": "components/noah-shell.tsx, tests/eve-home.test.mjs",
       "id": "2026-12-29-eve-f68503"
     },
