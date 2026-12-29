@@ -1491,3 +1491,10 @@ condition = "AND"
 regexTarget = "secret"
 paths = ['''\A(?:toolkits/eve-model/recovered-20261229/approved-originals/deliverables/Eve-Start-5080\.cmd|toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/train\.py|toolkits/eve-model/recovered-20261229/sources/Eve-5080-Ready/train\.py|toolkits/eve-model/recovered-20261229/sources/Eve-Jev-5080/train\.py|toolkits/eve-model/recovered-20261229/sources/Eve-NDL-PC/train\.py|toolkits/eve-model/recovered-20261229/sources/Eve-4B-JA-136/eve\.py)\z''']
 regexes = ['''\AQwen3_5ForConditionalGeneration\z''']
+
+[[rules.allowlists]]
+description = "ordinary-text b0043a08aacc"
+condition = "AND"
+regexTarget = "secret"
+paths = ['''\Atoolkits/eve-model/recovered-20261229/sources/Eve-4B-JA-136/eve\.py\z''']
+regexes = ['''\AQwen3ForCausalLM\z''']
