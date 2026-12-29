@@ -301,7 +301,7 @@ export default function NoahLaunch({
           <details>
             <summary>Agentを作る・公開する</summary>
             <nav className={styles.nav}>
-              <Link href="/noah/agents/new?launch=1">自分のAgentを登録</Link>
+              <Link href="/noah/engineering?step=create&launch=1#engineering-work">自分のAgentを登録</Link>
               <Link href="/noah/publisher"><NoahText text={"掲載・公開を管理"} /></Link>
               {state?.canReview && <Link href="/noah/review">審査</Link>}
             </nav>

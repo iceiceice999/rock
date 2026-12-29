@@ -1,5 +1,5 @@
 /**
- * 奥の入口の画面（/noah/deep）が使う、小さい式（task 260。画面の文の正本は docs/noah/spec-260-deep-bridge.md の 9 章）。
+ * 奥の入口の画面（/noah/pain#deep）が使う、小さい式（task 260。画面の文の正本は docs/noah/spec-260-deep-bridge.md の 9 章）。
  *
  * 通信も画面も保存も時計もしない。画面の文は spec 9 章の表のまま返し、画面が t() を通して出す
  * （{count} などの差し込みは values で渡す）。試験は tests/noah-deep-view.test.mjs。

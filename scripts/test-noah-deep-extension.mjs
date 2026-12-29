@@ -117,7 +117,7 @@ try {
       await new Promise(resolve => setTimeout(resolve, 250));
     }
     assert.equal(info.error, null, 'the item must exist');
-    assert.equal(info.version, '0.9.0');
+    assert.equal(info.version, '0.10.1');
     assert.deepEqual(info.permissions, ['storage', 'contextMenus']);
     return info;
   });
@@ -137,13 +137,13 @@ try {
     getSelection().addRange(range);
   });
 
-  // 2. 「奥を見る」: 選んだ文が /noah/deep へ渡る。URL に文が無い。受け取った後、置き場が空。読み込み直すと 2 回目は渡らない。
+  // 2. 「奥を見る」: 選んだ文が /noah/pain#deep へ渡る。URL に文が無い。受け取った後、置き場が空。読み込み直すと 2 回目は渡らない。
   let deepPage;
-  await check('2. ポップアップ「奥を見る」で、選んだ文が /noah/deep に 1 回だけ渡る', async () => {
+  await check('2. ポップアップ「奥を見る」で、選んだ文が /noah/pain#deep に 1 回だけ渡る', async () => {
     await selectQuote();
     deepPage = await nextPage(() => popup.locator('#noah-deep').click());
-    assert.equal(deepPage.url(), 'https://avoado.si/noah/deep', 'no ? or # in the URL');
-    assert.ok(openedUrls.length > 0 && openedUrls.every(u => u === 'https://avoado.si/noah/deep'), JSON.stringify(openedUrls));
+    assert.equal(deepPage.url(), 'https://avoado.si/noah/pain#deep', 'no input in the URL');
+    assert.ok(openedUrls.length > 0 && openedUrls.every(u => u === 'https://avoado.si/noah/pain#deep'), JSON.stringify(openedUrls));
     await waitGot(deepPage, () => window.__got.some(m => m.type === 'handoff'));
     const handoffs = (await got(deepPage)).filter(m => m.type === 'handoff');
     assert.deepEqual(handoffs, [{ noah: 'bridge/1', type: 'handoff', kind: 'deep', text: QUOTE }]);
@@ -161,7 +161,7 @@ try {
   await check('3. 文を選んでいない時は、頁の題が渡る', async () => {
     await article.evaluate(() => getSelection().removeAllRanges());
     const page = await nextPage(() => popup.locator('#noah-deep').click());
-    assert.equal(page.url(), 'https://avoado.si/noah/deep');
+    assert.equal(page.url(), 'https://avoado.si/noah/pain#deep');
     await waitGot(page, () => window.__got.some(m => m.type === 'handoff'));
     assert.deepEqual((await got(page)).filter(m => m.type === 'handoff').map(m => m.text), [ARTICLE_TITLE]);
     await page.close();
@@ -185,11 +185,11 @@ try {
     await page.close();
   });
 
-  // 5. ready を送ると、extension（版 0.9.0）が返る。
-  await check('5. 頁の ready に、extension（版 0.9.0）が返る', async () => {
+  // 5. ready を送ると、extension（版 0.10.1）が返る。
+  await check('5. 頁の ready に、extension（版 0.10.1）が返る', async () => {
     const messages = (await got(deepPage)).filter(m => m.type === 'extension');
     assert.ok(messages.length >= 1);
-    assert.ok(messages.every(m => m.version === '0.9.0'), JSON.stringify(messages));
+    assert.ok(messages.every(m => m.version === '0.10.1'), JSON.stringify(messages));
   });
 
   // 6. たずねる: 裏側の fetch を偽物に替える。arXiv への ask に、found（2 件）が返る。偽の fetch が受けた host は export.arxiv.org。
@@ -250,7 +250,7 @@ try {
 
     const evil = await context.newPage();
     watch(evil);
-    await evil.goto('https://evil.example.test/noah/deep');
+    await evil.goto('https://evil.example.test/noah/pain#deep');
     await post(evil, { noah: 'bridge/1', type: 'ready', kind: 'deep' });
     await post(evil, { noah: 'bridge/1', type: 'ask', id: 'q-5', place: 'arxiv', terms: { ja: [], latin: ['birth'] } });
     await evil.waitForTimeout(1500);
@@ -264,7 +264,7 @@ try {
     const can = await (await worker()).evaluate(() => typeof chrome.contextMenus.onClicked.dispatch === 'function');
     if (!can) return { status: '未確認（chrome.contextMenus.onClicked.dispatch が無い）' };
     const page = await nextPage(() => worker().then(w => w.evaluate(() => chrome.contextMenus.onClicked.dispatch({ menuItemId: 'noah-deep', selectionText: '右クリックで選んだ文' }, {}))));
-    assert.equal(page.url(), 'https://avoado.si/noah/deep');
+    assert.equal(page.url(), 'https://avoado.si/noah/pain#deep');
     await waitGot(page, () => window.__got.some(m => m.type === 'handoff'));
     assert.deepEqual((await got(page)).filter(m => m.type === 'handoff').map(m => m.text), ['右クリックで選んだ文']);
     await page.close();
@@ -274,8 +274,8 @@ try {
   await check('頁・ポップアップの誤りが 0', async () => {
     assert.deepEqual(errors, []);
   });
-  await check('拡張が開いた URL は /noah/deep と /noah/pain だけ（? も # も無い）。外への通信は 0（route で返さない物は届かない proxy で止まる）', async () => {
-    assert.ok(openedUrls.every(u => u === 'https://avoado.si/noah/deep' || u === 'https://avoado.si/noah/pain' || u.startsWith('chrome-error:')), JSON.stringify(openedUrls));
+  await check('拡張が開いた URL は /noah/pain#deep と /noah/pain だけ（固定の印だけ）。外への通信は 0（route で返さない物は届かない proxy で止まる）', async () => {
+    assert.ok(openedUrls.every(u => u === 'https://avoado.si/noah/pain#deep' || u === 'https://avoado.si/noah/pain' || u.startsWith('chrome-error:')), JSON.stringify(openedUrls));
     assert.ok(blocked.every(u => !/arxiv/.test(u)), JSON.stringify(blocked));
     return { openedUrls: [...new Set(openedUrls)], blocked };
   });

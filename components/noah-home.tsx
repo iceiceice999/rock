@@ -19,7 +19,7 @@ const NoahReady = dynamic(() => import('./noah-ready'));
 // パッケージの列（task 126 の 3.2）。棚が開いている時に読む。
 const NoahPackageRow = dynamic(() => import('./noah-package-row'));
 // Search and legacy timeline anchors use the same home, without replacing it.
-export default function NoahHome({ mode = 'local', tools, section = 'home', initialPage, initialHowto, shelfResults }: { shelfResults?: EveShelfResult[]; mode?: NoahSurfaceMode; base?: string; tools?: ReactNode; section?: 'home' | 'learn'; initialPage?: { key: string; page: NoahPinHomePage }; initialHowto?: boolean }) {
+export default function NoahHome({ mode = 'local', project, tools, section = 'home', initialPage, initialHowto, shelfResults }: { shelfResults?: EveShelfResult[]; mode?: NoahSurfaceMode; base?: string; project?: ReactNode; tools?: ReactNode; section?: 'home' | 'learn'; initialPage?: { key: string; page: NoahPinHomePage }; initialHowto?: boolean }) {
   const params = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
@@ -35,6 +35,7 @@ export default function NoahHome({ mode = 'local', tools, section = 'home', init
   }
   // 頭の検索欄で打っている途中の語（あれば）を、URL の語より先に使う。
   const query = useNoahLiveSearch((params.get('q') ?? params.get('collectionQuery') ?? '').slice(0, 200));
+  if (project) return project;
   const packageKey = params.get('package')?.slice(0, 256), model = packageKey ? null : params.get('model')?.slice(0, 200);
   if (packageKey || model) {
     const back = new URLSearchParams(params.toString());

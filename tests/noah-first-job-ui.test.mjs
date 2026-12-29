@@ -9,6 +9,7 @@ import { noahFirstJobs } from '../lib/noah-first-jobs.ts';
 import * as theaterFilms from '../lib/noah-theater-films.ts';
 import * as trainingPlugin from '../lib/noah-training-plugin.ts';
 import * as ownerIntent from '../lib/owner-intent.ts';
+import { NOAH_WISH_EVE_KEY } from '../lib/noah-wish-store.ts';
 import { screen } from './fixtures/noah/screen.mjs';
 import { siteTool } from '../toolkits/noah-affiliate-agents/site-diagnostics.mjs';
 import { NOAH_LOCALES, noahTranslate } from '../lib/noah-i18n.ts';
@@ -44,7 +45,7 @@ async function switchLayout(home, label) {
 
 const project = 'project-' + 'a'.repeat(64);
 const choices = (await noahFirstJobs([], false)).map(job => ({
-  ...job, href: `/noah/discover/agent?id=${project}&firstJob=${job.id}`,
+  ...job, href: `/noah?project=${project}&firstJob=${job.id}`,
 }));
 const quiet = { default: () => null };
 const sharedModules = {
@@ -109,7 +110,7 @@ void test('catalog cards appear once with or without an available featured job',
       [...items.map(item => item.id), 'noah-revenue-pack']);
     for (const id of agentIds) {
       const card = cards.find(node => node.props['data-agent-pin-id'] === id);
-      assert.ok(home.nodes(card).some(node => node.type === 'a' && node.props.href === `/noah/discover/agent?id=${encodeURIComponent(id)}`));
+      assert.ok(home.nodes(card).some(node => node.type === 'a' && node.props.href === `/noah?project=${encodeURIComponent(id)}`));
     }
     assert.equal(home.find('ul').filter(node=>node.props['data-agent-pin-grid']).length,1);
     assert.ok(ui.calls.every(call=>(call.url.startsWith('/api/noah/discover?') || ['/api/noah/combinations', '/api/noah/profile/companion', '/api/noah/home-signal', '/api/noah/characters?view=worn', '/api/noah/create'].includes(call.url))));
@@ -142,7 +143,7 @@ void test('every page of catalog results uses pins and keeps the catalog actions
   assert.equal(nodes.some(node => node.props?.['aria-label'] === 'Agent 0を保存'), true);
   assert.equal(nodes.some(node => node.props?.['aria-label'] === 'その他の操作'), true);
   const last = home.nodes(pins().at(-1));
-  assert.equal(last.find(node => node.type === 'a').props.href, '/noah/discover/agent?id=catalog-6');
+  assert.equal(last.find(node => node.type === 'a').props.href, '/noah?project=catalog-6');
   assert.equal(last.some(node => node.type === 'button'), false);
 });
 
@@ -499,8 +500,9 @@ void test('a same-named project, a first-job entry, and a failed detail load hav
 
 void test('appearance selected in preferences reaches home, account and Agent detail shells across navigation', async () => {
   let path = '/noah';
+  const location = () => new URL(path, 'https://avoado.si');
   const ui = feedScreen({ modules: { ...modules,
-    'next/navigation': { usePathname: () => path },
+    'next/navigation': { usePathname: () => location().pathname, useSearchParams: () => location().searchParams },
     '@/lib/noah-surface': noahSurface,
     './noah-revenue-pack': { NoahRevenuePackMenuItem: () => null },
   }, fetch: async () => ({ body: {} }) });
@@ -509,7 +511,7 @@ void test('appearance selected in preferences reaches home, account and Agent de
   const appearance = () => shell.find('div').find(node => node.props['data-noah-surface'])?.props['data-theme'];
   for (const value of ['light', 'dark']) {
     await preferences.change(preferences.find('select')[0], value);
-    for (path of ['/noah', '/noah/account', '/noah/discover/agent', '/noah/agents/owned', '/noah/preferences']) {
+    for (path of ['/noah', '/noah/account', '/noah?project=example', '/noah/agents/owned', '/noah/preferences']) {
       shell.render();
       assert.equal(appearance(), value, path);
       assert.ok(shell.text().includes('Agent content'));
@@ -572,7 +574,7 @@ void test('mobile home switches between the grid and deck, advances, and restore
   assert.deepEqual(visible(), ['first', 'second']);
   assert.equal(home.find('ul').length, 0);
   await home.click('接続を確認');
-  assert.equal(home.find('a', '詳細を開く')[0].props.href, '/noah/discover/agent?id=first');
+  assert.equal(home.find('a', '詳細を開く')[0].props.href, '/noah?project=first');
   assert.equal(ui.visits.length, 0);
   await home.click('見送る');
   assert.deepEqual(visible(), ['second']);
@@ -659,6 +661,12 @@ void test('LTX Motion Studio keeps its HD cover above the guide, with listing in
   const page = ui.mount(projectDetail, { id, initialDetail: { card, connection: { kind: 'space', repository: 'alfiesummo/ltx-motion-studio' } } });
   await page.flush();
   const [video] = page.find('video');
+  const [handoff] = page.find('a', 'Eveで使い方を組み立てる');
+  assert.equal(handoff.props.href, '/noah/engineering?step=create&lang=ja#eve-compose');
+  assert.equal(ui.storage.has(NOAH_WISH_EVE_KEY), false);
+  await page.press(handoff);
+  const draft = ui.storage.get(NOAH_WISH_EVE_KEY);
+  assert.ok(draft.includes(card.name) && draft.includes(card.sources[0].sourceUrl));
   assert.match(video.props.src, /409cf89fdc3caba593cc7aa499156b860\.mp4$/);
   assert.equal(video.props.controls, undefined);
   assert.equal(video.props.loop, true);
@@ -683,7 +691,7 @@ void test('LTX Motion Studio keeps its HD cover above the guide, with listing in
   const reopened = ui.mount(projectDetail, { id, initialDetail: { card, connection: { kind: 'space', repository: 'alfiesummo/ltx-motion-studio' } } });
   assert.match(reopened.text(), /このブラウザに追加済み/);
   const library = ui.mount('components/noah-project-shortcuts.tsx#NoahProjectShortcuts');
-  assert.equal(library.find('a', card.name)[0].props.href, `/noah/discover/agent?id=${id}`);
+  assert.equal(library.find('a', card.name)[0].props.href, `/noah?project=${id}`);
   await library.click('外す');
   assert.equal(library.find('a', card.name).length, 0);
   assert.ok(ui.calls.every(call => call.method === 'GET'));

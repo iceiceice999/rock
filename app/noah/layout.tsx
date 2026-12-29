@@ -19,7 +19,7 @@ import EyeGate from '@/components/eye-gate';
 import { noahEyePublishOpen } from '@/lib/noah-eye-server';
 // Noah の最初の見た目は暗い色。ブラウザの上の帯も同じ色にする（明るい表示を選んだ人は noah-shell が切り替える）。
 export const viewport: Viewport = { themeColor: '#080808' };
-export const metadata: Metadata = { metadataBase: new URL(NOAH_PUBLIC_ORIGIN), title: 'Noah — Agentストア', description: 'Agentを見つけ、仕事を任せ、成果を受け取る。あなたとAgentの仕事をNoahひとつで。', applicationName: 'Noah', appleWebApp: { capable: true, title: 'Noah' }, icons: { icon: { url: '/brand/noah-icon-v2.png', type: 'image/png' }, apple: '/brand/noah-icon-v2.png' } };
+export const metadata: Metadata = { metadataBase: new URL(NOAH_PUBLIC_ORIGIN), title: 'Noah — Agentストア', description: 'Agentを見つけ、仕事を任せ、成果を受け取る。あなたとAgentの仕事をNoahひとつで。', applicationName: 'Eve', appleWebApp: { capable: true, title: 'Eve' }, icons: { icon: { url: '/brand/noah-icon-v2.png', type: 'image/png' }, apple: '/brand/noah-icon-v2.png' } };
 // 最初から暗い背景にする（docs/noah/spec-250-first-look.md の 4.1）。JavaScript が動く前の、最初の HTML の時点で効くように、
 // 子より先に <style> を置く（href と precedence を付けない。そのままの場所に出て、Noah の頁を離れると一緒に外れる）。
 // 明るい表示を選んだ人は、すぐ後の <script> が html に data-noah-appearance="light" を付けて、白い地にする。殻（components/noah-shell.tsx）が描かれた後は、殻が同じ印を今の値に合わせる。

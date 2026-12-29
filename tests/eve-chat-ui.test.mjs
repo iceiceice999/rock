@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { screen } from './fixtures/noah/screen.mjs';
 import * as chatProtocol from '../lib/eve-chat.ts';
+import * as voiceContext from '../lib/eve-voice-context.ts';
 import * as local from '../lib/eve-chat-local.ts';
 import * as guidance from '../lib/noah-engineering-eve.ts';
 import * as intent from '../lib/owner-intent.ts';
@@ -9,9 +10,13 @@ import { NOAH_HAND_LEDGER } from '../lib/noah-hands.ts';
 import { NOAH_LOCALES, noahTranslate } from '../lib/noah-i18n.ts';
 const scope = await intent.ownerScopeFor('eve-test');
 const plan = { name: '議事録', summary: '担当者のタスクを整理', input: 'メモ', outcome: 'タスク', acceptance: '担当者がある', steps: [{ agentId: null, role: '整理', output: '一覧' }] };
-function setup({ search, session, mcp, inventory, saved = [], failedSave = false, failedReply = false, confirm = false, replyPlan = plan, starter, locale, buildHome } = {}) {
+function setup({ search, session, mcp, inventory, saved = [], failedSave = false, failedReply = false, confirm = false, replyPlan = plan, starter, locale, buildHome, startEveDictation, eveVoiceContext } = {}) {
   const storage = new Map(saved.map(c => [c.id, c]));
-  const ui = screen({ now: Date.now(), search, storage: session, locale, hostname: inventory ? 'localhost' : undefined, modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
+  const ui = screen({ now: Date.now(), search, storage: session, locale, hostname: inventory ? 'localhost' : undefined,
+    localStorage: eveVoiceContext && { getItem: key => session?.[key] ?? null },
+    modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
+    ...(startEveDictation && { '@/lib/eve-dictation': { startEveDictation } }),
+    ...(eveVoiceContext && { '@/lib/eve-voice-context': { ...voiceContext, eveVoiceContext } }),
     '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({ list: async owner => [...storage.values()].filter(c => c.owner === owner), get: async (owner, id) => storage.get(id)?.owner === owner ? storage.get(id) : null, save: async chat => { if (failedSave) throw Error('保存できません'); const next = { ...chat, revision: chat.revision + 1 }; storage.set(chat.id, structuredClone(next)); return next; } }) },
   }, fetch({ method, body, headers, url }) {
     if (mcp && /^\/api\/noah\/(connect|profile|ask)/.test(url)) return mcp(url, body);
@@ -162,10 +167,10 @@ void test('the English Eve composer localizes controls, placeholder and examples
 void test('build home opens with the wish composer and examples, then returns to the conversation layout', async () => {
   const { ui, page, storage } = setup({ buildHome: true });
   await page.flush();
-  assert.equal(page.find('h1', 'what do u want？').length, 1);
+  assert.equal(page.find('h1', '今日は何をしよう？').length, 1);
   assert.equal(page.find('button').filter(node => node.props['aria-label'] === '声で言う').length, 1);
   const example = '会議メモから担当者別のタスクを作りたい';
-  await page.click(example);
+  await page.click('会議を整理');
   assert.equal(page.find('textarea')[0].props.value, example);
   assert.ok(ui.calls.every(call => call.method === 'GET'));
   assert.ok(page.find('button').some(node => node.props.popoverTarget?.startsWith('eve-build-model-composer-')));
@@ -173,7 +178,7 @@ void test('build home opens with the wish composer and examples, then returns to
   assert.ok(page.text().includes('ビルド用LLM · GPT-OSS 120B'));
   await page.submit(page.find('form')[0]);
   await page.flush();
-  assert.equal(page.find('h1', 'what do u want？').length, 0);
+  assert.equal(page.find('h1', '今日は何をしよう？').length, 0);
   const picker = page.find('button').find(node => node.props.popoverTarget?.startsWith('eve-build-model-'));
   assert.ok(picker);
   assert.equal(page.find('button', '例題に通った最小のモデルを使う')[0].props['aria-pressed'], false);
@@ -188,6 +193,99 @@ void test('build home opens with the wish composer and examples, then returns to
   assert.notEqual(build.body.id, [...storage.values()].at(-1).messages.at(-1).id);
 
   assert.equal(page.find('button', 'この設計で自分用Agentを作る').length, 1);
+});
+
+async function speakingEve(draft, options = {}) {
+  let voice, stops = 0;
+  const { page, ui } = setup({ buildHome: true, ...options, async startEveDictation(_browser, signal, handlers) {
+    voice = { signal, ...handlers };
+    return () => { stops++; };
+  } });
+  await page.flush();
+  const field = () => page.find('textarea').find(node => node.props.id === 'eve-question');
+  const button = label => page.find('button').find(node => node.props['aria-label'] === label);
+  await page.change(field(), draft);
+  await page.press(button('声で言う'));
+  assert.ok(voice);
+  return { page, ui, field, button, voice, stops: () => stops };
+}
+
+void test('Eve の音声入力は下書きを残し、停止後に届いた確定文で途中の文だけを直す', async () => {
+  const { page, ui, field, button, voice, stops } = await speakingEve('会議メモから');
+  const send = () => button('相談を送信').props;
+  voice.heard('担当車', false);
+  await page.flush();
+  assert.match(field().props.value, /^会議メモから\s*担当車$/u);
+  assert.equal(send().disabled, true);
+  voice.heard('担当者ごとに', false);
+  await page.flush();
+  assert.match(field().props.value, /^会議メモから\s*担当者ごとに$/u);
+  await page.press(button('聞くのを止める'));
+  assert.equal(stops(), 1);
+  assert.equal(voice.signal.aborted, false);
+  assert.equal(send().disabled, true);
+  voice.heard('担当者ごとにまとめて。', true);
+  await page.flush();
+  assert.equal(send().disabled, true);
+  voice.ended();
+  await page.flush();
+  assert.match(field().props.value, /^会議メモから\s*担当者ごとにまとめて。$/u);
+  assert.equal(field().props.disabled, false);
+  assert.equal(send().disabled, false);
+  assert.ok(ui.calls.every(call => call.method === 'GET'));
+});
+
+void test('Eve の文脈補正は認識した部分だけを本人が選んだ時に置き換える', async () => {
+  const session = { [voiceContext.EVE_CONTEXT_KEY]: 'on' };
+  const original = '先生に合う予定です。';
+  const candidate = '先生に会う予定です。';
+  let passage;
+  const { page, ui, field, voice } = await speakingEve('病院で', { session,
+    async eveVoiceContext(_, input) { passage = input; return candidate; },
+  });
+  voice.heard(original, true);
+  voice.ended();
+  await page.flush();
+  assert.equal(passage.text, original);
+  assert.ok(passage.before.includes('病院で'));
+  assert.ok(passage.alternatives.includes(candidate));
+  assert.ok(page.text().includes(candidate));
+  assert.ok(field().props.value.endsWith(original));
+  await page.click('候補を使う');
+  await page.flush();
+  assert.equal(field().props.value, passage.before + candidate);
+  assert.ok(ui.calls.every(call => call.method === 'GET'));
+});
+
+void test('Eve は本人が書き直したら文脈補正を中止し、遅れた候補を捨てる', async () => {
+  let finish, work;
+  const { page, field, voice } = await speakingEve('メモ', {
+    session: { [voiceContext.EVE_CONTEXT_KEY]: 'on' },
+    eveVoiceContext(signal) { work = signal; return new Promise(resolve => { finish = resolve; }); },
+  });
+  voice.heard('内容を各人してください。', true);
+  voice.ended();
+  await page.flush();
+  await page.change(field(), '手で直した文章');
+  assert.equal(work.aborted, true);
+  finish('内容を確認してください。');
+  await page.flush();
+  assert.equal(field().props.value, '手で直した文章');
+  assert.equal(page.find('button', '候補を使う').length, 0);
+});
+
+void test('Eve で別の相談を開いたら、前のマイクを止め、遅れて届いた文を混ぜない', async () => {
+  const { page, ui, field, voice } = await speakingEve('最初の相談');
+  await page.click('新しい相談');
+  assert.equal(voice.signal.aborted, true);
+  assert.equal(field().props.value, '');
+  await page.change(field(), '次の相談');
+  voice.heard('前の相談の続き', true);
+  voice.ended('前のマイクのエラー');
+  await page.flush();
+  assert.equal(field().props.value, '次の相談');
+  assert.doesNotMatch(page.text(), /前のマイクのエラー/u);
+  assert.ok(ui.calls.every(call => call.method === 'GET'));
 });
 
 void test('connect inside the composer preserves the draft and selects cloud without posting', async () => {
@@ -229,6 +327,59 @@ void test('device preparation needs confirmation and a matching ready inventory 
   assert.match(page.text(), /ビルド用LLM · Qwen 3 4B/);
   assert.equal(ui.calls.filter(call => call.method === 'POST').length, 1);
 });
+void test('the first model menu reuses a connected account and picks its only keyless text tool without sending', async () => {
+  const connection = { id:'one', name:'Claude bridge', state:'connected', revision:1, agentId:'demo' };
+  const field = { name:'prompt', kind:'text', required:true };
+  const tool = { name:'generate_text', sha256:'b'.repeat(64), usable:true, form:{ usable:true, fixed:{}, fields:[field] } };
+  let revision = 1;
+  const { ui, page } = setup({ buildHome:true, mcp:url => ({ body:{ ownerScope:scope, ...(url.endsWith('/tools')
+    ? { host:'example.test', tools:[tool, { ...tool, name:'chat', form:{...tool.form, fields:[field,{name:'api-key',kind:'text'}]} }] }
+    : { connections:[{...connection, revision}, {...connection, id:'two', name:'Gemini'}, {...connection,id:'off',name:'Disconnected',state:'blocked'}] }) } }) });
+  await page.flush();
+  const open = async () => {
+    page.nodes().find(n => n.props.popover === 'auto' && n.props.id.startsWith('eve-build-model-')).props.onBeforeToggle({newState:'open'});
+    await page.flush();
+  };
+  await page.change(page.find('textarea')[0], 'この原稿はまだ送らない');
+  assert.ok(!ui.calls.some(c => c.url.startsWith('/api/noah/connect')));
+  await open();
+  assert.equal(page.find('button','Disconnected').length, 0);
+  assert.equal(page.find('button','Gemini').length, 1);
+  assert.ok(!ui.calls.some(c => c.url.endsWith('/tools')));
+  await page.click('Claude bridge');
+  assert.match(page.text(), /ビルド用LLM · example.test · generate_text/);
+  assert.equal(page.find('textarea')[0].props.value,'この原稿はまだ送らない');
+  assert.deepEqual(ui.calls.filter(c => c.url.endsWith('/tools')).map(c => c.url), ['/api/noah/connect/one/tools']);
+  revision++;
+  await open();
+  assert.equal(page.find('button', '最近使ったMCP').length, 0);
+  assert.ok(ui.calls.every(c => c.method === 'GET'));
+  assert.deepEqual(ui.visits, []);
+});
+
+void test('the quick picker asks which text tool to use and rejects stale account data', async () => {
+  const connection = { id:'one', name:'Writer', state:'connected', revision:1, agentId:'demo' };
+  const tool = { name:'chat', sha256:'a'.repeat(64), usable:true, form:{ usable:true, fields:[{name:'message', kind:'text'}] } };
+  for (const owner of [scope, 'changed-owner']) {
+    const {ui, page} = setup({buildHome:true, mcp:url => ({body: url.endsWith('/tools')
+      ? {ownerScope:owner, host:'example.test', tools:[tool, {...tool, name:'generate_content', sha256:'b'.repeat(64)}]}
+      : {ownerScope:scope, connections:[connection]} })});
+    await page.flush();
+    page.nodes().find(n => n.props.popover === 'auto' && n.props.id.startsWith('eve-build-model-')).props.onBeforeToggle({newState:'open'});
+    await page.flush();
+    await page.click('Writer');
+    assert.doesNotMatch(page.text(), /ビルド用LLM · example.test/);
+    if (owner === scope) {
+      await page.click('generate_content');
+      assert.match(page.text(), /ビルド用LLM · example.test · generate_content/);
+    } else {
+      assert.doesNotMatch(page.text(), /example.test|generate_content/);
+      assert.match(page.text(), /ログイン状態を確認/);
+    }
+    assert.ok(ui.calls.every(c => c.method === 'GET'));
+  }
+});
+
 void test('selecting an MCP generation tool only reads the chosen connection and preserves the draft', async () => {
   const connection = { id:'one', name:'Claude bridge', state:'connected', revision:1, agentId:'demo' };
   const tool = { name:'generate_text', sha256:'b'.repeat(64), usable:true, form:{ usable:true, fixed:{}, omitted:0, fields:[{name:'prompt',label:'prompt',help:'',kind:'text',required:true}] } };

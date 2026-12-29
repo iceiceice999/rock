@@ -126,7 +126,7 @@ export function RockstarDeviceAuthorization({ initialCode = '', noah = false }: 
       </div>
       {signedIn === false ? <div className={styles.notice}>
         {noah ? <><p>{t('Noahの保存先を確認できません。元のブラウザでNoahを開き直してから再確認してください。')}</p><Link href="/noah">{t('Noahへ戻る')}</Link></> : <>
-          <p>{t('この接続方法では、NoahとEveで使っているアカウントの本人確認が必要です。')}</p>
+          <p>{t('この接続方法では、Eveで使っているアカウントの本人確認が必要です。')}</p>
           <Link href={`/account?mode=login&returnTo=${encodeURIComponent(`/connect/device${/^[A-HJ-NP-Z2-9]{8}$/.test(code) ? `?user_code=${code}` : ''}`)}`} target="_blank" rel="noopener noreferrer">{t('サインインして続ける')}</Link>
           <p>{t('別タブでサインイン後、この画面で端末の状態を再確認してください。')}</p>
         </>}

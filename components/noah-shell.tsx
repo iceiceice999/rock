@@ -4,9 +4,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Bot, CircleHelp, Home, RefreshCw, Settings, Bookmark, Search, SlidersHorizontal, SquareTerminal, Users, Newspaper } from 'lucide-react';
+import { ArrowLeft, Bot, CircleHelp, Home, RefreshCw, Settings, Bookmark, Search, SlidersHorizontal, SquareTerminal, Users, Newspaper } from 'lucide-react';
 import { EVE_HOME_HREF } from '@/lib/eve-home-href';
-import { noahHomeView, NOAH_DISCOVER_HREF } from '@/lib/noah-page-routes';
+import { NOAH_DISCOVER_HREF, noahHomeView, noahSelectedProject } from '@/lib/noah-page-routes';
 import { noahLegacyHref, type NoahSurfaceMode } from '@/lib/noah-surface';
 import { noahShortPageDestination } from '../services/sky-web/noah-page-routes.mjs';
 import { useNoahLocale } from './noah-locale';
@@ -30,6 +30,8 @@ import { announceNoahSearch } from './noah-live-search';
 import NoahEveDevelopment from './noah-eve-development';
 import NoahGlobalSearch, { requestNoahGlobalSearch } from './noah-global-search';
 import { useNoahIdle } from './use-noah-idle';
+
+const EVE_WORDMARK = 'ėṿė';
 
 // Noah へ移ったタブだけで、直前の相談へ戻れるようにする。本文やほかの引き継ぎ条件は保存しない。
 const returnChatKey = 'noah-return-to-eve';
@@ -59,7 +61,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   const selectedView = searchParams.get('view');
   const [opening, setOpening] = useState<{ href: string; card: NoahDetailPreview } | null>(null);
   const destination = opening ? new URL(opening.href, 'https://avoado.si') : null;
-  const navigating = destination && (pathname !== destination.pathname || searchParams.get('id') !== destination.searchParams.get('id'));
+  const navigating = destination && (pathname !== destination.pathname || searchParams.get('id') !== destination.searchParams.get('id') || searchParams.get('project') !== destination.searchParams.get('project'));
   useEffect(() => {
     if (!opening) return;
     // A failed route must not leave a display-only preview covering the usable page.
@@ -112,7 +114,8 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   }, [pathname, effectiveMode, base]);
   if (pathname === '/noah/account') return <NoahSurfaceContext.Provider value={{ mode: effectiveMode, base, hash }}><div className={styles.shell} data-theme={appearance} data-era={era} data-noah-surface={effectiveMode} data-noah-standalone>{children}</div></NoahSurfaceContext.Provider>;
   const isTimeline = pathname === base || pathname === '/' || pathname === '/os';
-  const gridHome = isTimeline;
+  const projectOpen = isTimeline && !!noahSelectedProject(searchParams.getAll('project'));
+  const gridHome = isTimeline && !projectOpen;
   const profilePage = pathname === '/aries' || pathname === `${base}/profile`
     || pathname.startsWith('/noah/u/')
     || (pathname === '/noah/manage/cloud' && searchParams.get('view') === 'profile');
@@ -174,11 +177,14 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
       {era === 'showa' && <NoahEraBanner />}
       <header className={styles.gridTopbar} data-store-header={(publicStore && gridHome) || undefined} data-noah-view={view} data-detail-header={!gridHome || undefined} data-profile-header={profilePage || undefined} data-public-navigation>
         {eveChatPage ? <nav className={styles.eveNav} aria-label={t('ストアナビゲーション')}>
-          <span aria-current="page">Eve</span>
-          <Link href={NOAH_DISCOVER_HREF} prefetch={false} onClick={rememberEveChat}>Noah</Link>
-        </nav> : <Link href={groupedMenu ? NOAH_DISCOVER_HREF : base} className={styles.gridBrand} aria-label="Nöah" onClick={goHome}><Image className={styles.mark} src="/brand/noah-icon-v2.png" width={40} height={40} alt="" unoptimized/><strong>Nöah</strong></Link>}
+          <span aria-current="page"><bdi aria-hidden="true">{EVE_WORDMARK}</bdi><b className="sr-only" lang="ja">エヴァ</b></span>
+          <Link href={NOAH_DISCOVER_HREF} prefetch={false} onClick={rememberEveChat} aria-label={t('Agent一覧')} title={t('Agent一覧')}><Bot size={20} aria-hidden="true" /></Link>
+        </nav> : <Link href={base} className={styles.gridBrand} aria-label={projectOpen ? t('Agent一覧') : 'Nöah'} onClick={goHome}>
+          {projectOpen ? <ArrowLeft size={22} aria-hidden="true" /> : <Image className={styles.mark} src="/brand/noah-icon-v2.png" width={40} height={40} alt="" unoptimized/>}
+          <strong>Nöah</strong>
+        </Link>}
         {showEveDevelopment ? <NoahEveDevelopment /> : <nav className={styles.publicPrimaryNav} aria-label={t('ストアナビゲーション')}>
-          {groupedMenu && gridHome && <Link href={returnChat ? eveChatHref(EVE_HOME_HREF, returnChat) : EVE_HOME_HREF} prefetch={false}>Eve</Link>}
+          {groupedMenu && gridHome && <Link href={returnChat ? eveChatHref(EVE_HOME_HREF, returnChat) : EVE_HOME_HREF} prefetch={false} aria-label="エヴァ">{EVE_WORDMARK}</Link>}
           <Link href="/noah/learn" aria-current={pathname === '/noah/learn' ? 'page' : undefined}>{t('学ぶ')}</Link>
         </nav>}
         {showGlobalSearch && <NoahGlobalSearch />}

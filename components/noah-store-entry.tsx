@@ -46,7 +46,7 @@ export default function NoahStoreEntry({ jobs, items }: { jobs?: (NoahFirstJob &
   const { locale, t } = useNoahLocale();
   // firstJobs contains only requests whose execution path can currently be offered.
   const job = jobs?.find(option => option.id === 'memory') ?? jobs?.[0];
-  const project = job ? new URL(job.href, 'https://avoado.si').searchParams.get('id') : null;
+  const project = job ? new URL(job.href, 'https://avoado.si').searchParams.get('project') : null;
   const card = job ? items.find(item => (item.feedbackId ?? item.id) === project) : items.find(item => item.name);
   const memory = job?.id === 'memory';
   const feature = job ? {

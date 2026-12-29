@@ -1,7 +1,7 @@
 /**
  * Eye が Noah の頁で選べる部品（docs/services/noah-eye.md の 3 章）。
  * - ホーム（/noah・/eye）: カード・案内カード・絞り込みのタブ・一覧の設定・並び（見本 2026-12-13 の sites/noah.js と同じ選び方）。
- * - Agent の詳細（/noah/agents/…・/noah/ready/agent・/noah/discover/agent）: 題名・説明・表紙・主な操作・節。
+ * - Agent の詳細（/noah/agents/…・/noah/ready/agent・/noah?project=…）: 題名・説明・表紙・主な操作・節。
  * - どの頁でも: 頭の帯（ロゴ・学ぶ・検索・アカウント）と、下の帯。
  * - それ以外: 見出し・リンク・ボタン・画像・カードのようなまとまり・節を、汎用の部品として選べる（行き止まりの頁を作らない）。
  * 部品の鍵（key）は、頁の住所・種類・場所の手がかり（要素の名前・元の文字・同じ物の中の順番）から作る。
@@ -80,7 +80,7 @@ export function eyePageSource(name: string): string {
   if (page === '/noah' || page === '/') return 'app/noah/page.tsx';
   if (/^\/noah\/agents\/[^/]+$/.test(page)) return 'app/noah/agents/[id]/page.tsx';
   if (page === '/noah/ready/agent') return 'app/noah/ready/agent/page.tsx';
-  if (page === '/noah/discover/agent') return 'app/noah/discover/agent/page.tsx';
+  if (page === '/noah/discover/agent') return 'app/noah/page.tsx'; // 旧住所の編集記録も現在の実装を指す。
   const segments = page.split('/').filter(Boolean).map(segment => /^[0-9a-f-]{16,}$/i.test(segment) || /^\d+$/.test(segment) || segment.length > 40 ? '[id]' : segment);
   return '≈ app/' + segments.join('/') + '/page.tsx';
 }
@@ -142,7 +142,7 @@ const GENERIC: Array<{ type: string; sel: string; d: number; test?: (el: Element
 export function eyePartDefs(page: string): EyePartDef[] {
   const defs = [...SHARED];
   if (page === '/noah') defs.unshift(...HOME);
-  // Agent の詳細は、/noah/agents/…・/noah/ready/agent・/noah/discover/agent のどれでも同じ型（components/noah-detail-template.tsx）。
+  // Agent の詳細は、/noah/agents/…・/noah/ready/agent・/noah?project=… のどれでも同じ型（components/noah-detail-template.tsx）。
   // 選び方は詳細の印（data-noah-fullscreen-detail）の中だけに当たるので、どの頁でも表に入れておく。
   defs.unshift(...DETAIL);
   // カードは、ホームでなくても（検索の結果・保存・詳細の下など）同じ物として選べる。

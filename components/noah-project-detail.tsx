@@ -1,9 +1,11 @@
 'use client';
+import { noahProjectHref } from '@/lib/noah-page-routes';
 import NoahAgentShare from './noah-agent-share';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import type { NoahAgentSource } from '@/lib/noah-agent-cards';
-import { eveNoahProjectHref, type NoahProjectDetail as Detail } from '@/lib/noah-project-view';
+import { NOAH_WISH_EVE_KEY } from '@/lib/noah-wish-store';
+import { noahProjectHandoffDraft, type NoahProjectDetail as Detail } from '@/lib/noah-project-view';
 import { NOAH_COLLECTION_LABELS } from '@/lib/noah-collection';
 import NoahAgentSourceRatings from './noah-agent-source-ratings';
 import NoahGuidedDetail from './noah-guided-detail';
@@ -107,7 +109,7 @@ export default function NoahProjectDetail({ id, firstJob, initialDetail }: { id:
   if (detail?.connection.kind === 'ready') {
     return <NoahReadyDetail id={detail.connection.familyId} preview={detail.card} feedbackId={detail.card.feedbackId ?? id} internalOnly sourceNotes={sourceNotes} trailer={trailer} mediaId={id} assignedVideo={detail.card.pinVideo?.gif ? detail.card.pinVideo : undefined} />;
   }
-  if (!detail) return !error ? <NoahDetailPending href={`/noah/discover/agent?${new URLSearchParams({ id })}`} /> : <main className={styles.page}><div role="alert" className={styles.error}><p>{t(error)}</p><button onClick={() => { setError(''); setAttempt(n => n + 1); }}><NoahText text={"読み直す"} /></button></div></main>;
+  if (!detail) return !error ? <NoahDetailPending href={noahProjectHref(id)} /> : <main className={styles.page}><div role="alert" className={styles.error}><p>{t(error)}</p><button onClick={() => { setError(''); setAttempt(n => n + 1); }}><NoahText text={"読み直す"} /></button></div></main>;
   const training = id === noahTrainingFilm.projectId;
   // 見つかった物（GitHub など）の説明の日本語の 1 行（`data/noah-project-summary-ja.json`。ホームのカードと同じ物）。spec-74: 提供者が書いた元の説明は「自動翻訳 · 原文」で読める。
   // 絵の場面は、カードと同じく元の説明で選び、絵の中の字だけを日本語にする（一覧と詳細で同じ絵）。
@@ -185,10 +187,12 @@ export default function NoahProjectDetail({ id, firstJob, initialDetail }: { id:
             </details> : <NoahProviderRunner key={id} projectId={id}/>}
         </div>
       </>}
-      {!!detail.card.sources?.length && <p><Link className={styles.back} href={eveNoahProjectHref(id)}>{t('Eveで使い方を組み立てる')}</Link></p>}
-      {training || detail.connection.kind !== 'setup' ? null : <details className={styles.connection}><summary>{t('自分で実行設定を追加する')}</summary>
+      {!!detail.card.sources?.length && <p><Link className={styles.back} href={engineeringEveHref('create', locale)} onClick={() => {
+        try { window.sessionStorage.setItem(NOAH_WISH_EVE_KEY, noahProjectHandoffDraft(detail)); } catch { /* 保存できない場合も相談欄は開く。 */ }
+      }}>{t('Eveで使い方を組み立てる')}</Link></p>}
+      {training || detail.connection.kind !== 'setup' || !detail.connection.importHref ? null : <details className={styles.connection}><summary>{t('自分で実行設定を追加する')}</summary>
         <p>{t('通常は「使う」から提供元の接続先を確認できます。自分で接続を追加する場合だけ、取込・設定を開いてください。')}</p>
-        <Link className={styles.back} href={detail.connection.importHref ?? '/noah/agents/new'}>{t('取込・設定')}</Link>
+        <Link className={styles.back} href={detail.connection.importHref}>{t('取込・設定')}</Link>
       </details>}
   </NoahGuidedDetail>;
 }

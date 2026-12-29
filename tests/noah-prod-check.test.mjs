@@ -28,7 +28,7 @@ void test('画面の一覧: app/noah の全部の画面と、星座名の URL。
     assert.ok(existsSync(`${root}app${group}${page}/page.tsx`), `${path} の page がある`);
   }
   for (const id of ['coconala', 'mr-citations', 'mr-free-article']) {
-    assert.ok(paths.includes(`/noah/discover/agent?id=market%3Atool%3A${id}`));
+    assert.ok(paths.includes(`/noah?project=market%3Atool%3A${id}`));
   }
 });
 

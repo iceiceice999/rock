@@ -3,6 +3,8 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
+- [419 Eve と Noah の8ページを既存画面にまとめる](419-eve-inline.md)（2026-12-29。[PR #523](https://github.com/iceiceice999/rock/pull/523)）
+
 - ✅ [413 サインインした画面の直し（PR #479）を、本番へ公開する](413-publish-noah-screen-fixes.md)（2026-12-27。Sites v435 を公開し本番検査済み。migration 0 本）
 - 設計 [412 稼ぐボタンの残り（同意・始める・止める）と、設定を運営の人だけに開ける形](412-earn-button-start.md)（2026-12-27。束 1・2 は [PR #478](https://github.com/iceiceice999/rock/pull/478)。束 3〜6（紙・始める・止める・画面）は、設計の直しが入るまで止めている。369 の続き。設定は開けない）
 - ✅ [414 Eve の相談の進め方を絵の 2 択で選ぶ](414-eve-ask-first-picture-choice.md)（2026-12-27、[PR #480](https://github.com/iceiceice999/rock/pull/480)。Web 版を実装。本番公開は見た目の確認後）
@@ -11,7 +13,7 @@
 - 実装中 [415 稼ぎ方の設計図を、毎日ひとりでに回す](415-earn-engine-daily-run.md)（束 1 の回の保存・実行は [PR #481](https://github.com/iceiceice999/rock/pull/481)。束 2 の選択・入れ替えは[PR #483](https://github.com/iceiceice999/rock/pull/483)。稼ぐボタンは[PR #484](https://github.com/iceiceice999/rock/pull/484)。SNSの投稿準備は[PR #486](https://github.com/iceiceice999/rock/pull/486)。デジタル商品は[PR #491](https://github.com/iceiceice999/rock/pull/491)。小さな道具は[PR #493](https://github.com/iceiceice999/rock/pull/493)。設定は既定で閉）
 - Codex 待ち [416 最新の main を本番へ出し、できている機能を、運営の本人だけに開ける](416-publish-and-open-for-owner.md)（2026-12-28）
 - 実装中 [415 稼ぎ方の設計図を、毎日ひとりでに回す](415-earn-engine-daily-run.md)（束 1 の回の保存・実行は [PR #481](https://github.com/iceiceice999/rock/pull/481)。束 2 の選択・入れ替えは[PR #483](https://github.com/iceiceice999/rock/pull/483)。稼ぐボタンは[PR #484](https://github.com/iceiceice999/rock/pull/484)。設定は既定で閉）
-- ✅ 実装・全員公開（Sites v436） [418 avoado.si を Eve のチャットから始め、Agent の棚をその下に置く](418-eve-chat-home.md)（2026-12-29。✅ 段 1 の実装 [PR #506](https://github.com/iceiceice999/rock/pull/506)。Eve を主画面、Noah を副画面として往復 [PR #507](https://github.com/iceiceice999/rock/pull/507)。本人のスマホ確認と段 3 は別） ✅ 以前の入口からも Eve を先に開く [PR #516](https://github.com/iceiceice999/rock/pull/516)。
+- ✅ 実装・全員公開（Sites v436） [418 avoado.si を Eve のチャットから始め、Agent の棚をその下に置く](418-eve-chat-home.md)（2026-12-29。✅ 段 1 の実装 [PR #506](https://github.com/iceiceice999/rock/pull/506)。Eve を主画面、Noah を副画面として往復 [PR #507](https://github.com/iceiceice999/rock/pull/507)。初回の移動とロゴ「Ėṿė」[PR #519](https://github.com/iceiceice999/rock/pull/519)。小文字のロゴ「ėṿė」[PR #527](https://github.com/iceiceice999/rock/pull/527)。総称と起動先を Eve に統一 [PR #522](https://github.com/iceiceice999/rock/pull/522)。本人のスマホ確認と段 3 は別） ✅ 以前の入口からも Eve を先に開く実装 [PR #516](https://github.com/iceiceice999/rock/pull/516)。
 - Codex 待ち [417 まだ終わっていない物を、全部終わらせる](417-finish-everything-left.md)（2026-12-28。残り全部の順番と、終わりの印）
 - 実装中 [415 稼ぎ方の設計図を、毎日ひとりでに回す](415-earn-engine-daily-run.md)（束 1 の回の保存・実行は [PR #481](https://github.com/iceiceice999/rock/pull/481)。束 2 の選択・入れ替えは[PR #483](https://github.com/iceiceice999/rock/pull/483)。稼ぐボタンは[PR #484](https://github.com/iceiceice999/rock/pull/484)。SNSの投稿準備は[PR #486](https://github.com/iceiceice999/rock/pull/486)。設定は既定で閉）
 - 実装中 [415 稼ぎ方の設計図を、毎日ひとりでに回す](415-earn-engine-daily-run.md)（束 1 の回の保存・実行は [PR #481](https://github.com/iceiceice999/rock/pull/481)。束 2 の選択・入れ替えは[PR #483](https://github.com/iceiceice999/rock/pull/483)。稼ぐボタンは[PR #484](https://github.com/iceiceice999/rock/pull/484)。SNSの投稿準備は[PR #486](https://github.com/iceiceice999/rock/pull/486)。デジタル商品は[PR #491](https://github.com/iceiceice999/rock/pull/491)。設定は既定で閉）
@@ -55,7 +57,7 @@
 - 途中 [378 Mac の Agent モードから、設計書を担当に分けて AMC へ渡す（発案）](378-eve-mac-team.md)（2026-12-28 に実装。残りは、書き直しのボタンと本人の Mac での受入）
 - ✅（2026-12-25、PR #436）[377 Eve の決まりのファイル（EVE.md）と、送る前の確かめ](377-eve-rules-and-ready-check.md)。本物の Mac・Codex・確認の窓での確かめは 379。
 - ✅（2026-12-25、PR #431）[365 新着モデルの見張り（公式の口だけで候補の表）](365-eve-model-watch.md)。試験 28 件。本物の口で確かめ済み。
-- ✅（2026-12-25、PR #433）[370 エンジンの振り分けの実装](370-eve-engine-router.md)。純粋関数と試験 12 件。既存の eve-engine-router.test.mjs も通ったまま。 Web の手順ごとのモデルと理由を一部実装（[PR #451](https://github.com/iceiceice999/rock/pull/451)。棚から選ぶ設定は閉じたまま）。
+- ✅（2026-12-25、PR #433）[370 エンジンの振り分けの実装](370-eve-engine-router.md)。純粋関数と試験 12 件。既存の eve-engine-router.test.mjs も通ったまま。 Web の手順ごとのモデルと理由を一部実装（[PR #451](https://github.com/iceiceice999/rock/pull/451)。棚から選ぶ設定は閉じたまま）。2026-12-29 端末の単発工程でログイン済みの候補を選び、Web の手順づくりで既存の接続を選ぶ（[PR #524](https://github.com/iceiceice999/rock/pull/524)）。
 - 一部実装 [369 稼ぐボタン（会話なし・最初の 1 回の同意だけ。発案）](369-eve-earn-button.md)（先に要る物: 293・350・351。紙の確認まで。Dove の保存で停止） 稼ぐ Agent を一部実装（[PR #453](https://github.com/iceiceice999/rock/pull/453)。設定は閉じたまま）。
 - 一部実施 [380 本番公開と稼ぐボタン](380-publish-all-and-earn-button-live.md)（文書 PR #440・部分実装 PR #446。開始は保留。束 A の公開は、作業票 411（PR #472）で進めている）。
 - 未着手 [368 携帯で動かす（先に通常版でブラウザを測る。発案）](368-eve-phone-local-model.md)（本人の携帯での実測待ち）

@@ -1,5 +1,6 @@
 import type { NextConfig } from 'next';
 import { NOAH_EYE_INNER_PAGES, NOAH_REDIRECTS, NOAH_SHORT_PAGES } from './services/sky-web/noah-page-routes.mjs';
+import { EVE_VOICE_PATHS, EVE_VOICE_HOST, EVE_VOICE_EXCLUSIONS, eveVoicePermissions } from './services/sky-web/main-page-policy.mjs';
 import webSecurityPolicy from './data/web-security-policy.json' with { type: 'json' };
 
 export const WEB_SECURITY_RESPONSE_HEADERS = Object.entries(
@@ -28,6 +29,12 @@ const nextConfig: NextConfig = {
         source: '/:path*',
         headers: [...WEB_SECURITY_RESPONSE_HEADERS],
       },
+      ...EVE_VOICE_PATHS.map(source => ({
+        source,
+        has: [{ type: 'host' as const, value: EVE_VOICE_HOST }],
+        missing: EVE_VOICE_EXCLUSIONS.map(query => ({ type: 'query' as const, ...query })),
+        headers: [{ key: 'Permissions-Policy', value: eveVoicePermissions(webSecurityPolicy.universalHeaders['Permissions-Policy']) }],
+      })),
       ...Object.entries(webSecurityPolicy.routeHeaders).map(([source, headers]) => ({
         source: source.endsWith('/*') ? source.replace(/\/\*$/, '/:path*') : source,
         headers: Object.entries(headers).map(([key, value]) => ({ key, value })),

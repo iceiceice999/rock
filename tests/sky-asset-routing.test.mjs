@@ -1,10 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { gzipSync } from 'node:zlib';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
+import { stageSecureAssets } from '../scripts/stage-secure-assets.mjs';
 
 const policy = JSON.parse(readFileSync(new URL('../data/web-security-policy.json', import.meta.url), 'utf8'));
 const source = readFileSync(new URL('../services/sky-web/domain-router.mjs', import.meta.url), 'utf8');
@@ -62,6 +65,45 @@ async function assetFixture(staged) {
     return { worker, config, async close() { await worker.dispose(); rmSync(directory, {recursive:true,force:true}); } };
   } catch (error) { await worker?.dispose(); rmSync(directory, {recursive:true,force:true}); throw error; }
 }
+
+void test('staging compresses only ONNX Runtime WASM and removes only matching SSR copies', async t => {
+  const directory = mkdtempSync(join(tmpdir(), 'rock-assets-wasm-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const client = join(directory, 'dist/client');
+  const server = join(directory, 'dist/server');
+  const ssr = join(server, 'ssr/_next/static');
+  const service = join(directory, 'services/sky-web');
+  for (const path of [join(client, '_next/static'), ssr, service]) mkdirSync(path, { recursive: true });
+  writeFileSync(join(server, 'index.js'), js);
+  writeFileSync(join(service, 'asset-responses.mjs'), js);
+
+  const jsep = 'ort-wasm-simd-threaded.jsep-test.wasm';
+  const threaded = 'ort-wasm-simd-threaded-qh98TCA_.wasm';
+  const unrelated = 'resvg-test.wasm';
+  const wasm = name => Buffer.from([0, 97, 115, 109, 1, 0, 0, 0, 0, 2, 1, name]);
+  const files = [[jsep, wasm(65)], [threaded, wasm(66)], [unrelated, wasm(67)]];
+  const different = wasm(68); // Same length as the client copy.
+  for (const [name, bytes] of files) {
+    writeFileSync(join(client, '_next/static', name), bytes);
+    writeFileSync(join(ssr, name), name === threaded ? different : bytes);
+  }
+
+  await stageSecureAssets(directory);
+  const entries = JSON.parse(readFileSync(join(server, 'asset-map.json'), 'utf8'));
+  for (const [name, bytes] of files) {
+    const path = '/_next/static/' + name;
+    const compressed = name !== unrelated;
+    const stored = compressed ? gzipSync(bytes, { level: 9 }) : bytes;
+    const hash = createHash('sha256').update(stored).digest('hex');
+    const storage = '/_site-assets/' + hash + path + (compressed ? '.bin' : '');
+    assert.deepEqual(entries[path], compressed ? { storage, gzipWasm: true } : { storage });
+    assert.deepEqual(readFileSync(join(client, storage)), stored);
+    assert.equal(existsSync(join(client, path)), false);
+  }
+  assert.equal(existsSync(join(ssr, jsep)), false);
+  assert.deepEqual(readFileSync(join(ssr, threaded)), different);
+  assert.deepEqual(readFileSync(join(ssr, unrelated)), wasm(67));
+});
 
 void test('asset-first delivery really bypasses the security wrapper without _headers', async t => {
   const f = await assetFixture(false); t.after(() => f.close());

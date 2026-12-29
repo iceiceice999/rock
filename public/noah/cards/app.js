@@ -1,5 +1,10 @@
 const $ = (s) => document.querySelector(s),
   $$ = (s) => Array.from(document.querySelectorAll(s));
+// The hosted example is part of an existing screen. Keep its local navigation
+// out of the surrounding URL. Only the downloadable copy uses URL fragments.
+const entry = window.frameElement?.dataset.example;
+const start = ids.includes(entry) ? entry : "trip";
+let example = start;
 const paths = {
   scan: "M3 8V4h4m10 0h4v4M3 16v4h4m10 0h4v-4M6 8v8m4-8v8m3-8v8m4-8v8",
   arrow: "M4 12h16m-6-6 6 6-6 6",
@@ -356,12 +361,12 @@ function render() {
   clearTimeout(toastId);
   $("#toast").classList.remove("up");
   cancelAnimationFrame(tapeFrame);
-  const [r, key] = location.hash.slice(1).split("/");
+  const [r, key] = (entry ? example : location.hash.slice(1)).split("/");
   route = [...ids, "profile", "inbox"].includes(r) ? r : "home";
   if (route === "inbox" && !loadPass(key || "")) route = "home";
   $("#main").innerHTML =
     (headings[route] ? editor(route) : { home, trip, profile, agent, inbox: receipt }[route]()) +
-    (ids.includes(route) ? arrows(route) : "");
+    (!entry && ids.includes(route) ? arrows(route) : "");
   hydrate();
   repaint();
   updateDetail();
@@ -386,25 +391,20 @@ function render() {
     };
     renderAnswer();
   }
-  if (location.protocol !== "file:") {
-    const card = meta[route];
-    const home = "/noah/cards";
-    const back = $(".toolbar a");
-    if (back && card) {
-      back.href = home;
-      back.textContent = "見本帳";
-    }
-    $(".brand").href = home;
-    if (card) {
+  if (entry) {
+    const back = $('main a[href="#home"]');
+    if (back && route === start) back.remove();
+    else if (back) back.textContent = "最初の操作例に戻る";
+    if (meta[route]) {
       const info = document.createElement("p");
       info.className = "notice";
-      info.textContent = "Nöahが用意した操作例です。掲載先のAgentには送信されません。";
+      info.textContent = "Noahの操作例です。掲載先のAgentには送信されません。";
       $("#main").insertBefore(info, $(".detail"));
     }
   }
   document.title = "Nöah · " + (titles[route] || "Agentの見本帳");
   window.scrollTo(0, route === "home" && previous ? storedY : 0);
-  $("h1")?.focus({ preventScroll: true });
+  if (!entry || previous) $("h1")?.focus({ preventScroll: true });
 }
 const popup = $("#popup");
 function modal(title, body) {
@@ -476,10 +476,10 @@ async function portablePage() {
     if (!r.ok) throw Error("file");
     return r;
   };
-  const original = await (await bytes("./play.html")).text();
+  const original = window.frameElement.srcdoc;
   const clone = new DOMParser().parseFromString(original, "text/html").documentElement;
   const style = document.createElement("style");
-  style.textContent = await (await bytes("./studio.css")).text();
+  style.textContent = await (await bytes("/noah/cards/studio.css")).text();
   clone.querySelector("link").replaceWith(style);
   const images = await Promise.all(
     assets.map(async (src) => {
@@ -495,7 +495,7 @@ async function portablePage() {
   for (const script of clone.querySelectorAll("script[src]")) {
     const url = script.getAttribute("src");
     let js = await (await bytes(url)).text();
-    if (url === "./catalog.js")
+    if (url === "/noah/cards/catalog.js")
       js = js.replace(/const assets\s*=[^;]*;/, () => "const assets=" + JSON.stringify(images) + ";");
     script.removeAttribute("src");
     script.textContent = js;
@@ -560,6 +560,11 @@ function spin() {
   tapeFrame = requestAnimationFrame(loop);
 }
 function go(id) {
+  if (entry) {
+    example = id === "home" ? start : id;
+    render();
+    return;
+  }
   if (location.hash === "#" + id) render();
   else location.hash = id;
 }
@@ -586,6 +591,13 @@ popup.onclick = (e) => {
   }
 };
 document.addEventListener("click", (e) => {
+  const link = entry && e.target.closest('a[href^="#"]');
+  if (link) {
+    e.preventDefault();
+    if (popup.open) popup.close();
+    go(link.getAttribute("href").slice(1));
+    return;
+  }
   const b = e.target.closest("[data-act]");
   if (!b) return;
   const key = b.dataset.act;
@@ -714,7 +726,8 @@ document.addEventListener("click", (e) => {
     toast(clockStr(state.start) + " 集合に変更しました");
   }
 });
-Promise.all(photos.map((im) => im.decode()))
+// Drawing needs the last script (code.js), even when all pictures are cached.
+document.addEventListener("DOMContentLoaded", () => Promise.all(photos.map((im) => im.decode()))
   .then(() => {
     const { invite, card } = document.documentElement.dataset;
     if (!location.hash && card) {
@@ -731,10 +744,10 @@ Promise.all(photos.map((im) => im.decode()))
     if (!location.hash && invite && loadPass(invite))
       history.replaceState(null, "", "#inbox/" + pass());
     render();
-    window.addEventListener("hashchange", render);
-    if (location.hash === "#read") readDialog();
+    if (!entry) window.addEventListener("hashchange", render);
+    if (entry === "read" || location.hash === "#read") readDialog();
   })
   .catch((err) => {
-    $("#main").textContent = "画像を読み込めませんでした。ブラウザでこのHTMLを開き直してください。";
+    $("#main").textContent = "画像を読み込めませんでした。操作例を開き直してください。";
     console.error(err);
-  });
+  }), { once: true });

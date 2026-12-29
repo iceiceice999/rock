@@ -49,3 +49,14 @@
 .consentLabel { display: flex; align-items: center; gap: 12px; min-height: 44px; color: var(--noah-theme-text, #493756); font-size: 15px; line-height: 1.6; overflow-wrap: anywhere; cursor: pointer; }
 .consentLabel input { flex: none; width: 20px; height: 20px; margin: 0; }
 .consentLink { min-height: 44px; font-size: 13px; line-height: 44px; }
+
+.research { min-width: 0; scroll-margin-top: 5rem; }
+.research > summary {
+  padding: 1rem 1rem;
+  cursor: pointer;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  min-height: 44px;
+  border-block: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+}
+.research[open] > summary { margin-bottom: 1rem; }

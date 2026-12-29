@@ -11,7 +11,7 @@ export const NOAH_STORE_GUIDES = [
   {
     id: 'eve-workshop', title: 'EveでAgentを作る',
     summary: '作りたい仕事を伝えて、Agentの設計を始める。',
-    href: '/noah/guides/eve-workshop', video: `${NOAH_STORE_GUIDE_ROOT}/eve-workshop.mp4`,
+    href: '/noah/learn#eve-workshop', video: `${NOAH_STORE_GUIDE_ROOT}/eve-workshop.mp4`,
     captions: `${NOAH_STORE_GUIDE_ROOT}/eve-workshop.vtt`,
   },
   {

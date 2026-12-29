@@ -32,13 +32,13 @@ void test('初回の仕事は正式な診断2件と有効なMemoryに同一サ�
   assert.deepEqual(enabled(choices), ['wordpress-maintenance', 'ec-production', 'memory']);
   for (const choice of choices) {
     const url = new URL(choice.href, 'https://avoado.si');
-    assert.equal(url.pathname, '/noah/discover/agent');
+    assert.equal(url.pathname, '/noah');
     assert.equal(url.searchParams.get('firstJob'), choice.id);
     if (choice.id === 'memory') {
-      assert.equal(url.searchParams.get('id'), memory.card.id);
+      assert.equal(url.searchParams.get('project'), memory.card.id);
       assert.equal(choice.operation, undefined);
     } else {
-      assert.equal(url.searchParams.get('id'), new URL(SITE_DESTINATIONS[choice.id]).searchParams.get('id'));
+      assert.equal(url.searchParams.get('project'), new URL(SITE_DESTINATIONS[choice.id]).searchParams.get('project'));
       assert.equal(choice.operation, SITE_ADAPTERS[choice.id].tool);
     }
   }
@@ -78,7 +78,7 @@ void test('詳細の仕事を再照合し、他用途のID・掲載終了・接�
   const api = createNoahProjectApi({ directory: async () => live, publicAsk: true, cloudEnabled: true, cloudProfiles: ['memory'] });
   const choices = await noahFirstJobs(rows, true, now);
   for (const choice of choices) {
-    const path = choice.href.replace('/noah/discover/agent?', '/api/noah/discover/project?');
+    const path = choice.href.replace('/noah?project=', '/api/noah/discover/project?id=');
     const detail = await (await get(api, path)).json();
     assert.deepEqual(detail.firstJob, choice);
     assert.equal(detail.connection.kind, choice.id === 'memory' ? 'cloud' : 'setup');

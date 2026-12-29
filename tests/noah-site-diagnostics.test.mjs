@@ -508,7 +508,7 @@ await test(
       assert.equal(preview.status, 302);
       assert.match(
         preview.headers.get('location'),
-        /^https:\/\/avoado\.si\/noah\/discover\/agent\?id=project-/,
+        /^https:\/\/avoado\.si\/noah\?project=project-/,
       );
       assert.equal(
         (await (await owner({ action: 'status' })).json()).acquisition.rows

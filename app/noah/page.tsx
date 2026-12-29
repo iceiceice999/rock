@@ -4,7 +4,11 @@ import NoahHome from '@/components/noah-home';
 import SkyWorkspace from '@/components/sky-workspace';
 import NoahTrialEntry from '@/components/noah-trial-entry';
 import { noahShareMetadata } from '@/lib/noah-share-metadata';
-import type { NoahPageParams } from '@/lib/noah-page-routes';
+import { noahProjectHref, noahSelectedProject, noahExternalToolId, type NoahPageParams } from '@/lib/noah-page-routes';
+import type { NoahProjectDetail as Detail } from '@/lib/noah-project-view';
+import { noahJsonLdScript, noahSoftwareJsonLd } from '@/lib/noah-structured-data';
+import NoahProjectDetail from '@/components/noah-project-detail';
+import NoahExternalToolDetail from '@/components/noah-external-tool-detail';
 import { headers } from 'next/headers';
 import { noahHomeFirstPage } from '@/lib/noah-home-first-page';
 import { NOAH_PUBLIC_ORIGIN } from '@/lib/noah-public-origin';
@@ -35,6 +39,12 @@ function metadataFor(title: string, description: string, canonical: string, robo
 export async function generateMetadata({ searchParams }: { searchParams: Promise<NoahPageParams> }) {
   const params = await searchParams;
   const first = (value: string | string[] | undefined) => Array.isArray(value) ? value[0] ?? '' : value ?? '';
+  const project = noahSelectedProject(params.project);
+  if (project) {
+    const card = await publicPreview('project', project).catch(() => null);
+    return card ? previewMetadata('project', project, noahProjectHref(project), card.name, card.summary)
+      : { title: 'Agent の詳細 — Noah', description: 'Noahで公開されているAgentを探せます。', robots: { index: false, follow: false } };
+  }
   const pack = first(params.pack);
   if (pack === 'revenue') {
     return metadataFor(`${NOAH_REVENUE_PACK_TITLE} — Noah`, NOAH_REVENUE_PACK_SUMMARY, `${NOAH_PUBLIC_ORIGIN}/noah?pack=revenue`);
@@ -55,8 +65,28 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   return noahShareMetadata('/noah');
 }
 
+async function ProjectSelection({ id, firstJob, lang }: { id: string; firstJob?: NoahPageParams['firstJob']; lang?: NoahPageParams['lang'] }) {
+  const toolId = noahExternalToolId(id);
+  if (toolId) return <NoahExternalToolDetail key={toolId} toolId={toolId} language={[lang].flat().includes('en') ? 'en' : 'ja'} />;
+  const intent = firstJob === undefined ? undefined : typeof firstJob === 'string' && firstJob.length > 0 && firstJob.length <= 40 ? firstJob : 'invalid';
+  const { GET } = await import('@/app/api/noah/discover/project/route');
+  const query = new URLSearchParams(intent ? { id, firstJob: intent } : { id });
+  const response = await GET(new Request(`${NOAH_PUBLIC_ORIGIN}/api/noah/discover/project?${query}`));
+  const initialDetail = response.ok ? await response.json() as Detail : undefined;
+  const structured = initialDetail && noahSoftwareJsonLd({
+    name: initialDetail.card.name,
+    description: initialDetail.card.summary,
+    url: `${NOAH_PUBLIC_ORIGIN}${noahProjectHref(id)}`,
+    provider: initialDetail.card.provider,
+    topic: initialDetail.card.topic,
+  });
+  return <><NoahProjectDetail key={JSON.stringify([id, intent])} id={id} firstJob={intent} initialDetail={initialDetail} />{structured && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: noahJsonLdScript(structured) }}/>}</>;
+}
+
 export default async function Page({searchParams}:{searchParams:Promise<NoahPageParams>}) {
   const p = await searchParams;
+  const project = noahSelectedProject(p.project);
+  if (project) return <NoahHome mode="public" project={<ProjectSelection id={project} firstJob={p.firstJob} lang={p.lang} />} />;
   const excluded = ['package', 'model', 'pack', 'revenueAgent', 'wish', 'helper', 'q', 'collectionSource', 'collectionTopic'];
   const listHome = p.tab !== 'tools' && !excluded.some(key => Object.hasOwn(p, key));
   const requestHeaders = await headers();

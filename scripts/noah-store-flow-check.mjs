@@ -157,7 +157,7 @@ await step('contest-list-and-detail', async () => {
 });
 
 for (const path of [
-  '/noah/guides/eve-workshop',
+  '/noah/learn#eve-workshop',
   '/noah/guides/claude-mcp',
   '/noah/guides/agent-gif',
   '/noah/guides/how-to-use-noah',

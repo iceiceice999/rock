@@ -537,7 +537,7 @@ await test('みんなの困りごと: 設定が閉の時は枠が出ない。開
   assert.equal((await load(open, createNoahOpenPainCache())).table, null);
   assert.equal((await load({ NOAH_OPEN_DATA: 'on' }, createNoahOpenPainCache())).table, null);
   // 頁は、この読み方だけを通して枠を出す。
-  const page = readFileSync(new URL('../app/noah/engineering/combinations/page.tsx', import.meta.url), 'utf8');
+  const page = readFileSync(new URL('../app/noah/engineering/resources.tsx', import.meta.url), 'utf8');
   assert.match(page, /const view = await loadNoahOpenPain\(/);
   assert.match(page, /return view && <OpenPain view=\{view\} \/>;/);
   assert.equal(page.match(/<OpenPain /g).length, 1);

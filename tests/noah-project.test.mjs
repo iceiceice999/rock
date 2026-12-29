@@ -49,8 +49,13 @@ void test('disabled, unsupported and lookalike CLI entries stay out of connectab
   assert.equal(selectNoahDirectory(available,'','').length,4,'all entries remain discoverable');
 });
 void test('collected cards and ready families resolve internally without treating provenance as execution',async()=>{
-  const row=entry(); assert.match(noahCardHref(row.card),/^\/noah\/discover\/agent\?id=project-/);
-  const setup=noahProjectDetail(row).connection;assert.equal(setup.kind,'setup');assert.equal(new URL(setup.importHref,'https://noah.test').searchParams.get('sourceUrl'),row.card.href);
+  const row=entry(); assert.match(noahCardHref(row.card),/^\/noah\?project=project-/);
+  const setup=noahProjectDetail(row).connection;assert.equal(setup.kind,'setup');
+  const upload=new URL(setup.importHref,'https://noah.test');
+  assert.equal(upload.pathname,'/noah/engineering');
+  assert.equal(upload.searchParams.get('step'),'create');
+  assert.equal(upload.searchParams.get('sourceUrl'),row.card.href);
+  assert.equal(upload.hash,'#engineering-work');
   const ready={...row,card:{...row.card,id:'verified-family',external:false,href:undefined},families:['verified-family']};
   assert.deepEqual(noahProjectDetail(ready).connection,{kind:'ready',familyId:'verified-family'});
   const wrong={...row,families:['different-family']};assert.equal(noahProjectDetail(wrong).connection.kind,'setup');

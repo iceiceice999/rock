@@ -35,8 +35,8 @@ const cut = (value: string, max: number) => (value.length <= max ? value : Array
 const isObject = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
 /** 種類ごとの行き先の頁。 */
-export function noahHandoffPath(kind: NoahHandoffKind): '/noah/deep' | '/noah/pain' {
-  return kind === 'pain' ? '/noah/pain' : '/noah/deep';
+export function noahHandoffPath(kind: NoahHandoffKind): '/noah/pain#deep' | '/noah/pain' {
+  return kind === 'pain' ? '/noah/pain' : '/noah/pain#deep';
 }
 
 /** 渡しの中身を作る。文は整えて（noahDeepClean）、種類の上限で切る。種類が違う・文が空・時刻が数でない時は null。 */
@@ -124,17 +124,11 @@ export function noahBridgeTerms(value: unknown): { ja: string[]; latin: string[]
   return ja && latin ? { ja, latin } : null;
 }
 
-/**
- * 頁の path から、渡しの種類を決める。`/noah/deep` か、その下（`/noah/deep/…`）なら deep、`/noah/pain` も同じ。
- * ほか（`/noah/deeper` のような似た path を含む）は null。拡張の橋と裏側が、送り主の頁を確かめるのに使う。
- */
-export function noahHandoffKindOfPath(pathname: unknown): NoahHandoffKind | null {
+/** 入力文を含まない固定の印だけで、同じ頁の渡し先を区別する。 */
+export function noahHandoffKindOfPath(pathname: unknown, hash = ''): NoahHandoffKind | null {
   if (typeof pathname !== 'string') return null;
-  for (const kind of NOAH_HANDOFF_KINDS) {
-    const path = noahHandoffPath(kind);
-    if (pathname === path || pathname.startsWith(`${path}/`)) return kind;
-  }
-  return null;
+  if (pathname === '/noah/pain' || pathname === '/noah/pain/') return hash === '#deep' ? 'deep' : 'pain';
+  return pathname.startsWith('/noah/pain/') ? 'pain' : null;
 }
 
 /** 知らせの形を確かめ、5 つの形のどれかなら、決まった欄だけを持つ新しい物を返す。それ以外は null。 */

@@ -124,7 +124,7 @@ void test('environment UI sends only explicit settings and waits for saved candi
                 {
                   id: 'm',
                   name: 'Memory',
-                  href: '/noah/discover/agent?id=m',
+                  href: '/noah?project=m',
                   state: 'compatible',
                   reason: '無料クラウドの経路あり',
                 },

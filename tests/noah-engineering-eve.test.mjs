@@ -24,7 +24,7 @@ void test('every author stage embeds the editable Eve consultation, keeping the 
       assert.equal(page.find('textarea')[0].props.value, noahTranslate(locale, guidance.engineeringAdvice[stage].question));
       assert.equal(page.find('a').filter(a => a.props.href.startsWith('/os/eve')).length, 0, 'Eve is embedded in this page');
       assert.equal(links.consultation, `/noah/engineering?step=${stage}&lang=${locale}#eve-compose`);
-      assert.equal(links.catalog, `/noah/engineering/combinations?engineering=${stage}&lang=${locale}`);
+      assert.equal(links.catalog, `/noah/engineering?step=${stage}&lang=${locale}#eve-combinations`);
       assert.equal(links.device, `/noah/devices?engineering=${stage}&lang=${locale}`);
     }
     const initial = ui.mount('components/noah-engineering-eve.tsx', { emptyDraft: true });
@@ -35,12 +35,14 @@ void test('every author stage embeds the editable Eve consultation, keeping the 
   for (const stage of [undefined, null, '', 'constructor', '__proto__', 'custom request', ['test']]) {
     assert.equal(guidance.engineeringEveDraft(stage, 'ja'), '');
     assert.equal(navigation.eveEngineeringNavigation(stage, ['ar']).consultation, '/noah/engineering?step=create&lang=ja#eve-compose');
+    assert.equal(navigation.eveEngineeringNavigation(stage, ['ar']).search, '?lang=ja');
+    assert.equal(navigation.eveEngineeringNavigation(stage, ['ar']).catalog, '/noah/engineering?lang=ja#eve-combinations');
   }
 });
 
 // 本人が、見本の中でトラか Eve かを選ぶまで、作る画面はトラと今の見出しのまま（R-eve-character-02、R-eve-create-screen-06）。
 // 本人が選んだ後は、この期待を、選んだ方の絵が 1 つだけ出る形に書き直す（codex/tasks/371-eve-create-screen.md）。
-void test('作る画面には Eve の絵が 1 つだけあり、見出しは変わらず、待っている間の糸は輪', () => {
+void test('作る画面には Eve の絵が 1 つだけあり、見出しは表示言語に従い、待っている間の糸は輪', () => {
   for (const locale of NOAH_LOCALES) {
     const ui = screen({ locale, modules: {
       '@/lib/eve-chat': chat, '@/lib/eve-chat-local': local, '@/lib/noah-engineering-eve': guidance, '@/lib/eve-engineering-navigation': navigation,
@@ -51,7 +53,7 @@ void test('作る画面には Eve の絵が 1 つだけあり、見出しは変�
     assert.equal(page.nodes().filter(node => node.props?.['data-tiger'] !== undefined).length, 0);
     assert.equal(page.nodes().filter(node => node.props?.['data-eve-figure'] !== undefined).length, 1);
     assert.deepEqual(page.nodes().filter(node => node.props?.['data-eve-thread']).map(node => node.props['data-eve-thread']), ['ring']);
-    assert.deepEqual(page.find('h1').map(node => node.props.children), ['what do u want？']);
+    assert.deepEqual(page.find('h1').map(node => node.props.children), [locale === 'ja' ? '今日は何をしよう？' : 'what do u want？']);
   }
 });
 

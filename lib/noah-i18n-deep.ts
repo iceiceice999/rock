@@ -1,5 +1,5 @@
 /**
- * 奥の入口（/noah/deep）の画面の文（R-noah-deep-07、作業票 261 の 3）。en / zh-CN / ko / es / ar の順。
+ * 奥の入口（/noah/pain#deep）の画面の文（R-noah-deep-07、作業票 261 の 3）。en / zh-CN / ko / es / ar の順。
  * 場所の名前と、相手から来た文（題・抜粋・名前）は訳さない。
  */
 export const NOAH_DEEP_MESSAGES: Record<string, readonly [string, string, string, string, string]> = {

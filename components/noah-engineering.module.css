@@ -20,7 +20,7 @@
 .actions .arrow { align-self: center; color: var(--noah-theme-muted, #78675a); }
 .actions a[aria-current], .actions a:hover { background: var(--noah-theme-raised, #fff4e9); }
 .actions a[aria-current] { box-shadow: inset 0 -3px #d9681f; }
-.work { scroll-margin-block-start: 22px; min-width: 0; }
+.work { scroll-margin-block-start: 5rem; min-width: 0; }
 .work > h2 { font-size: clamp(1.375rem, 3vw, 1.75rem); margin: 24px 0 16px; line-height: 1.25; }
 .select { display: grid; gap: 8px; font-weight: 600; margin: 12px 0 24px; max-width: 33rem; }
 .select select { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--noah-theme-line, #b9afa7); border-radius: 8px; color: var(--ink); background: var(--noah-theme-panel, white); font: inherit; }
@@ -31,8 +31,21 @@
 .status button { min-height: 44px; }
 .page :is(a,select,button):focus-visible { outline: 3px solid #ba540f; outline-offset: 2px; }
 .resources { display: flex; flex-wrap: wrap; gap: 0 1rem; margin: 4px 4px 16px; }
-.resources a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--noah-theme-link, #83401a); font-size: .9375rem; text-decoration: underline; text-underline-offset: 4px; }
+.resources > a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--accent); font-size: 1.0625rem; text-decoration: underline; text-underline-offset: 4px; }
 .resources svg { flex: none; }
+.resources > details { min-width: 0; max-width: 100%; overflow-wrap: anywhere; scroll-margin-top: 64px; }
+.resources > details[open] { flex-basis: 100%; }
+.resources > details > summary, .tools > summary { cursor: pointer; padding-block: 12px; color: var(--accent); font-size: 1.0625rem; line-height: 1.5; }
+.tools { border-block-start: 1px solid var(--line); scroll-margin-top: 64px; }
+.tools dl { max-width: 33rem; }
+.tools dl > div { display: flex; justify-content: space-between; gap: 16px; padding-block: 8px; border-block-start: 1px solid var(--line); }
+.tools dd { margin: 0; font-variant-numeric: tabular-nums; }
+.tools dd span { color: var(--accent); }
+.resources summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.examples { list-style: none; padding: 0; margin: 0; }
+.examples a { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; min-height: 44px; padding-block: 12px; border-block-start: 1px solid var(--line); text-decoration: none; color: var(--ink); }
+.examples a:hover span, .examples a:focus-visible span { text-decoration: underline; text-underline-offset: 4px; }
+.examples small { color: var(--noah-theme-muted, var(--ink)); font-size: .9375rem; }
 .contestInvitation {
   display: flex;
   flex-wrap: wrap;

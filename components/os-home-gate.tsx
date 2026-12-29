@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { osEntryRedirect } from '@/lib/os-entry';
+import { eveFirstPaint, osEntryRedirect } from '@/lib/os-entry';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useNoahLocale } from './noah-locale';
 
@@ -10,7 +10,11 @@ export function NoahEntryGate({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const params = useSearchParams();
   const [checkEntry] = useState(() => Boolean(osEntryRedirect(pathname, params.toString(), '', true)));
-  return checkEntry ? <OsHomeGate eveHome>{children}</OsHomeGate> : children;
+  if (!checkEntry) return children;
+  return <>
+    <script dangerouslySetInnerHTML={{ __html: eveFirstPaint }} />
+    <OsHomeGate eveHome>{children}</OsHomeGate>
+  </>;
 }
 
 /** Fragment navigation is resolved in the browser; never drop an existing handoff. */

@@ -1,3 +1,5 @@
+import { noahSelectedProject } from './noah-page-routes.ts';
+
 /** Display-only handoff from a public catalog card. Never carries permissions or connection state. */
 export type NoahDetailPreview = { id: string; name: string; summary: string; provider?: string };
 export const NOAH_DETAIL_PREVIEW_KEY = 'noah-detail-preview-v1';
@@ -5,9 +7,10 @@ const MAX_AGE = 5 * 60 * 1000;
 export function noahDetailTarget(href: string): string | null {
   try {
     const url = new URL(href, 'https://avoado.si');
-    if (url.origin !== 'https://avoado.si' || !['/noah/discover/agent', '/noah/ready/agent'].includes(url.pathname) || url.searchParams.has('firstJob')) return null;
-    const id = url.searchParams.get('id');
-    return id && id.length <= 400 ? `${url.pathname}?${new URLSearchParams({ id })}` : null;
+    if (url.origin !== 'https://avoado.si' || !['/noah', '/noah/ready/agent'].includes(url.pathname) || url.searchParams.has('firstJob')) return null;
+    const key = url.pathname === '/noah' ? 'project' : 'id';
+    const id = noahSelectedProject(url.searchParams.getAll(key));
+    return id ? `${url.pathname}?${new URLSearchParams({ [key]: id })}` : null;
   } catch { return null; }
 }
 export function noahDetailPreviewRecord(href: string, card: NoahDetailPreview, now = Date.now()): string | null {

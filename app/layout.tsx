@@ -7,16 +7,16 @@ import './workspace.css';
 import './work/work.css';
 import './os-shell.css';
 export const metadata: Metadata = {
-  title: 'Noah・Eve',
+  title: 'Eve',
   description:
-    'NoahでAgentを見つけ、Eveと相談し、仕事の成果を受け取る。',
-  applicationName: 'Noah・Eve',
+    'Eveに相談し、Agentを作ったり、仕事を頼んで成果を受け取ったりできます。',
+  applicationName: 'Eve',
   manifest: '/manifest.webmanifest',
   authors: [{ name: 'kaiya' }],
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'Noah・Eve',
+    title: 'Eve',
   },
   icons: { icon: '/brand/noah-icon-v2.png', apple: '/brand/noah-icon-v2.png' },
 };

@@ -3,13 +3,13 @@ import { NoahText, useNoahLocale } from '@/components/noah-locale';
 
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { EVE_PAIN_MAX_CHARS, EVE_PAIN_NONE, NOAH_PAIN_DRAFT_KEY, NOAH_PAIN_DRAFT_MAX_CHARS, evePainCardKey, evePainPlan } from '@/lib/eve-pain-intake';
 import { engineeringEveHref } from '@/lib/noah-engineering-eve';
 import { noahBrowserStarted } from '@/lib/noah-browser-start';
 import { useNoahBrowserReady } from './noah-browser-ready';
-import { NOAH_BRIDGE_TAG, noahBridgeMessage, noahHandoffPut, noahHandoffTake } from '@/lib/noah-handoff';
+import { NOAH_BRIDGE_TAG, noahBridgeMessage, noahHandoffTake } from '@/lib/noah-handoff';
 import { noahMakeEntryAnswer } from '@/lib/noah-make-entry';
 import { eveMakeHref, eveMakePress } from '@/lib/eve-make-handoff';
 import { useEveOneTap } from './eve-one-tap';
@@ -20,6 +20,8 @@ import { noahNeedRemember } from '@/lib/noah-need-store';
 import { installMiniLocalSpeech, startMiniLocalSpeech, type LocalSpeechConstructor } from '@/lib/mini-local-speech';
 import styles from './noah-unified.module.css';
 import own from './noah-pain-entrance.module.css';
+
+const NoahDeepBridge = dynamic(() => import('./noah-deep-bridge'), { loading: () => <output>…</output> });
 
 /** 部品の名前を、人が読む形にする（相手の id の前置きを落とす）。 */
 const serverLabel = (card: NoahPartCard) => card.name.replace(/^mcp-registry:/u, '');
@@ -65,7 +67,22 @@ export default function NoahPainEntrance({ cards, openData = false }: { cards: N
   const makeAnswer = plan && (!plan.matches.length || plan.declined) ? noahMakeEntryAnswer(asked) : null;
   const others = plan?.chosen ? plan.matches.filter((match) => match.card !== plan.chosen) : [];
   const sorted = useMemo(() => [...cards].sort((a, b) => String(a.pain).localeCompare(String(b.pain), 'ja')), [cards]);
-  const router = useRouter();
+  const details = useRef<HTMLDetailsElement>(null);
+  const [research, setResearch] = useState(false);
+  useEffect(() => {
+    const sync = () => {
+      const box = details.current;
+      if (!box) return;
+      box.open = window.location.hash === '#deep';
+      if (box.open) {
+        setResearch(true);
+        box.scrollIntoView?.({ block: 'start' });
+      }
+    };
+    sync();
+    window.addEventListener('hashchange', sync);
+    return () => window.removeEventListener('hashchange', sync);
+  }, []);
   const readyAgain = useRef(false);
 
   // 渡し（task 260）: 拡張の「これ不便」などから渡された文は、欄に入れるだけ（自動では道を出さない）。
@@ -75,6 +92,8 @@ export default function NoahPainEntrance({ cards, openData = false }: { cards: N
     const timer = window.setTimeout(() => {
       let storage: Storage | null = null;
       try { storage = window.sessionStorage; } catch { storage = null; }
+      // The two sections share one single-use handoff. Only its destination may read it.
+      if (window.location.hash === '#deep') return;
       const got = noahHandoffTake(storage, 'pain', Date.now());
       if (got) setText(got.slice(0, EVE_PAIN_MAX_CHARS));
     }, 0);
@@ -107,14 +126,6 @@ export default function NoahPainEntrance({ cards, openData = false }: { cards: N
       } catch { return null; }
     })();
   }, [canRecord, browserReady]);
-
-  /** 困りごとの文を、渡し（sessionStorage）に置いて、奥の入口へ移る（URL には文を載せない）。 */
-  function toDeep() {
-    let storage: Storage | null = null;
-    try { storage = window.sessionStorage; } catch { storage = null; }
-    noahHandoffPut(storage, 'deep', asked, Date.now());
-    router.push('/noah/deep');
-  }
 
   // 検索が 0 件の画面（components/noah-search-empty.tsx）から渡された言葉を、開いた時に 1 回だけ入力欄に入れ、読んだら消す。URL には載せない。
   // 読んで消すのは、開いた時のすぐ。入力欄に入れるのは、その後（描き始めの 1 回目はサーバーと同じ空の欄にするため）。
@@ -311,10 +322,19 @@ export default function NoahPainEntrance({ cards, openData = false }: { cards: N
           <h3>ほかの候補</h3>
           <ul>{others.map(({ card }) => <li key={evePainCardKey(card)}><button type="button" className={own.otherButton} onClick={() => choose(evePainCardKey(card))}>{card.pain}</button></li>)}</ul>
         </div>}
-        <div className={styles.actions}>
-          <button type="button" className={styles.secondary} onClick={toDeep}><NoahText text={"検索に出ない所から探す"} /></button>
-        </div>
       </section>}
+
+      <details id="deep" ref={details} className={own.research} onToggle={event => {
+        const expanded = event.currentTarget.open;
+        if (expanded) setResearch(true);
+        // Fragment only. Keep any draft in memory, even when the section is collapsed.
+        if (expanded !== (window.location.hash === '#deep')) {
+          window.history.replaceState(window.history.state, '', expanded ? '#deep' : window.location.pathname + window.location.search);
+        }
+      }}>
+        <summary><NoahText text="検索に出ない所から探す" /></summary>
+        {research && <NoahDeepBridge initialText={asked || text} />}
+      </details>
 
       <section className={styles.task} aria-labelledby="pain-list">
         <details className={own.list}>

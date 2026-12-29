@@ -69,10 +69,10 @@ function showPlace(id: string) {
  * この端末が直接たずねて並べる。言葉は URL・保存先・記録に残さず、Noah の API も呼ばない。
  * 相手から来た文（題・抜粋・名前・番号）は、文字としてだけ出す。リンクは、たずね役が確かめた url だけ。
  */
-export default function NoahDeepBridge() {
+export default function NoahDeepBridge({ initialText = '' }: { initialText?: string } = {}) {
   const { t } = useNoahLocale();
   const router = useRouter();
-  const [text, setText] = useState('');
+  const [text, setText] = useState(() => initialText.slice(0, NOAH_DEEP_TEXT_MAX));
   const [reading, setReading] = useState<NoahDeepReading>(EMPTY_READING);
   const [removed, setRemoved] = useState<string[]>([]);
   const [added, setAdded] = useState<string[]>([]);
@@ -101,6 +101,11 @@ export default function NoahDeepBridge() {
   const readText = useRef('');
   const readyAgain = useRef(false);
   const resultHeading = useRef<HTMLHeadingElement | null>(null);
+
+  // The initial anchor jump can stop short while this section is still loading.
+  useEffect(() => {
+    if (window.location.hash === '#deep') document.getElementById('deep')?.scrollIntoView?.({ block: 'start' });
+  }, []);
 
   const terms = noahDeepPick(reading.candidates, removed, added);
   const others = noahDeepOthers(reading.candidates, terms);
@@ -284,9 +289,7 @@ export default function NoahDeepBridge() {
   const pickedKeys = new Set(picked.map(noahDeepRecordKey));
   const draftText = noahDeepDraft(ownText, picked, run?.day ?? '');
 
-  return <main className={styles.page}>
-    <Link className={styles.back} href="/noah"><NoahText text="ホームへ戻る" /></Link>
-    <header className={styles.heading}><h1><NoahText text="検索に出ない所から探す" /></h1></header>
+  return <div>
     <p className={own.lead}><NoahText text="気になった投稿や文を貼ると、その話の元になる資料を、検索に出てこない正規の場所から探します。Noah は、正しいか誤りかを決めません。出どころを並べるだけです。" /></p>
     <div className={styles.groups}>
       <section className={styles.task} aria-label={t('気になった文')}>
@@ -502,7 +505,7 @@ export default function NoahDeepBridge() {
         {!extension && <p className={own.small}><NoahText text="PC では、拡張機能（Nöah）を入れると、文を選んで右クリックするだけで、ここへ送れます。" /></p>}
       </section>
     </div>
-  </main>;
+  </div>;
 }
 
 /** 場所の頭: 種類の札（小さい字）・場所の名前・持ち主・何がある所か。 */
