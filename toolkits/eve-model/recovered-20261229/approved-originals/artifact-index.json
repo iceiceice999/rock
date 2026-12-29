@@ -1,0 +1,344 @@
+{
+  "scope": "Publication expressly approved by owner for materials the owner may publish. No credentials. Original packages retain included licenses and attribution. Third-party runtimes withheld. Chat full transcripts not recovered.",
+  "originals": [
+    {
+      "file": "Eva-Design-Results.md",
+      "bytes": 19645,
+      "sha256": "3aecb7f7775015b555b7bbeef82739421371dd504a226107f4fdcf71f747b34e",
+      "path": "toolkits/eve-model/recovered-20261229/records/Eva-Design-Results.md"
+    },
+    {
+      "file": "Eve-4B-Autonomous-Training.md",
+      "bytes": 6022,
+      "sha256": "0c90c4a24c803b7f79a7d63417edac87c58d7d76d1377a70c767ada212c497ca",
+      "path": "toolkits/eve-model/recovered-20261229/approved-originals/deliverables/Eve-4B-Autonomous-Training.md"
+    },
+    {
+      "file": "Eva-Design-Ready.zip",
+      "bytes": 101851424,
+      "sha256": "09ebd58460e90e75751858b97ebd94f5b49e4d6216126020c794c69f3d5b786c",
+      "path": null,
+      "reason": "Large original contains third-party runtimes; original retained separately",
+      "members": [
+        {
+          "member": "Eva-Design-Ready/CHECK.cmd",
+          "bytes": 279,
+          "sha256": "fa11482148fa261c79576b3d3d9c25bd42797c46980eeb3ab9b425e8111afc83",
+          "path": "toolkits/eve-model/recovered-20261229/sources/Eva-Design-Ready/CHECK.cmd",
+          "reason": null
+        },
+        {
+          "member": "Eva-Design-Ready/CPU.cmd",
+          "bytes": 277,
+          "sha256": "6951fde5ba437c76de28fcffc1a5c09ca6e3716a0a93c3384656c3f8513604a8",
+          "path": "toolkits/eve-model/recovered-20261229/sources/Eva-Design-Ready/CPU.cmd",
+          "reason": null
+        },
+        {
+          "member": "Eva-Design-Ready/Check.txt",
+          "bytes": 418,
+          "sha256": "231ad3bb4cf012b86966c182d17a8466ecd87fef7df941ce137b3bb4864fcc80",
+          "path": "toolkits/eve-model/recovered-20261229/approved-originals/Eva-Design-Ready-source/Check.txt",
+          "reason": null
+        },
+        {
+          "member": "Eva-Design-Ready/Eva.txt",
+          "bytes": 849,
+          "sha256": "bb45bca20bcc7eaeac26819d01624db01a988653f4fb0196b68ed6680d6f9b3e",
+          "path": "toolkits/eve-model/recovered-20261229/approved-originals/Eva-Design-Ready-source/Eva.txt",
+          "reason": null
+        },
+        {
+          "member": "Eva-Design-Ready/LITE.cmd",
+          "bytes": 278,
+          "sha256": "217f0e714df22c8929ce0f90bd53dbbf17302ddbfb61f1e49d0c083e1cd8e818",
+          "path": "toolkits/eve-model/recovered-20261229/sources/Eva-Design-Ready/LITE.cmd",
+          "reason": null
+        },
+        {
+          "member": "Eva-Design-Ready/Linux.sh",
+          "bytes": 5139,
+          "sha256": "6c218200524f70c6be6dd4085d8981dd817700ef6982b29fab8b7d808d1953f8",
+          "path": "toolkits/eve-model/recovered-20261229/sources/Eva-Design-Ready/Linux.sh",
+          "reason": null
+        },
+        {
+          "member": "Eva-Design-Ready/Mac.command",
+          "bytes": 5089,
+          "sha256": "fdb03d563c83f4484e4b3f19ba320c67f5b8e1ee000a4c69143c51e2af0c03c0",
+          "path": "toolkits/eve-model/recovered-20261229/sources/Eva-Design-Ready/Mac.command",
+          "reason": null
+        },
+        {
+          "member": "Eva-Design-Ready/README.md",
+          "bytes": 5188,
+          "sha256": "57113eb50900981bc249ef2aeb608ce7b3738b29bf95ae7826bb1afb17d6d2bd",
+          "path": "toolkits/eve-model/recovered-20261229/approved-originals/Eva-Design-Ready-source/README.md",
+          "reason": null
+        },
+        {
+          "member": "Eva-Design-Ready/SHA256SUMS.txt",
+          "bytes": 1974,
+          "sha256": "f6c4ea24b2b314a72bc7a91d4f199b7b3b714b81138528269465edbe6dd41dc6",
+          "path": "toolkits/eve-model/recovered-20261229/approved-originals/Eva-Design-Ready-source/SHA256SUMS.txt",
+          "reason": null
+        },
+        {
+          "member": "Eva-Design-Ready/START.cmd",
+          "bytes": 278,
+          "sha256": "1d18bdecfe383db4d943744fc980814f0cc9f00c2e0012175a85b68cb40c0448",
+          "path": "toolkits/eve-model/recovered-20261229/sources/Eva-Design-Ready/START.cmd",
+          "reason": null
+        },
+        {
+          "member": "Eva-Design-Ready/TEAM.cmd",
+          "bytes": 278,
+          "sha256": "f5b00c31939b39663cba36aaf62c71d3db4875067798b35d103f105a85305b35",
+          "path": "toolkits/eve-model/recovered-20261229/sources/Eva-Design-Ready/TEAM.cmd",
+          "reason": null
+        },
+        {
+          "member": "Eva-Design-Ready/Team.schema.json",
+          "bytes": 1215,
+          "sha256": "066d6f93f135d1dc36823024abe3dd826c2da659c695ef5af62c37675ced0947",
+          "path": "toolkits/eve-model/recovered-20261229/approved-originals/Eva-Design-Ready-source/Team.schema.json",
+          "reason": null
+        },
+        {
+          "member": "Eva-Design-Ready/Team.txt",
+          "bytes": 1106,
+          "sha256": "3275cc2d947bbc2938852afe992e6c22316b11e9dbed879b5adf83f2b1563d83",
+          "path": "toolkits/eve-model/recovered-20261229/approved-originals/Eva-Design-Ready-source/Team.txt",
+          "reason": null
+        },
+        {
+          "member": "Eva-Design-Ready/runtime/LICENSE-llama.cpp.txt",
+          "bytes": 1078,
+          "sha256": "94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d",
+          "path": "toolkits/eve-model/recovered-20261229/approved-originals/Eva-Design-Ready-source/runtime/LICENSE-llama.cpp.txt",
+          "reason": null
+        },
+        {
+          "member": "Eva-Design-Ready/runtime/launch.cmd",
+          "bytes": 7312,
+          "sha256": "84ddd79504b32821d96d308d35795d78aa7575fa3673eba428bea0d0ea74f9fa",
+          "path": "toolkits/eve-model/recovered-20261229/sources/Eva-Design-Ready/runtime/launch.cmd",
+          "reason": null
+        },
+        {
+          "member": "Eva-Design-Ready/runtime/llama-b13759-bin-macos-arm64.tar.gz",
+          "bytes": 17935166,
+          "sha256": "9cb644957c6151059fa6879d76b39dc96ba8cb5695d1bf3eaa411ce5a2f95f30",
+          "path": null,
+          "reason": "Third-party runtime redistribution not independently verified"
+        },
+        {
+          "member": "Eva-Design-Ready/runtime/llama-b13759-bin-ubuntu-x64.tar.gz",
+          "bytes": 24869709,
+          "sha256": "4971de8851e40a2cc83d5ef77eac2f8757a36dfe4aea43cddb50bfc48c9b08f9",
+          "path": null,
+          "reason": "Third-party runtime redistribution not independently verified"
+        },
+        {
+          "member": "Eva-Design-Ready/runtime/llama-b13759-bin-win-cpu-x64.zip",
+          "bytes": 27809255,
+          "sha256": "d19bc55b02fa0d1ed29f3b7b5330b3b710a50a1c8bc63321d8b9d47fa9530027",
+          "path": null,
+          "reason": "Third-party runtime redistribution not independently verified"
+        },
+        {
+          "member": "Eva-Design-Ready/runtime/llama-b13759-bin-win-vulkan-x64.zip",
+          "bytes": 31213082,
+          "sha256": "fd87831806e9cfb0287c46d0d923fd31fc040abbc57b0e3c72177a800963d8b8",
+          "path": null,
+          "reason": "Third-party runtime redistribution not independently verified"
+        },
+        {
+          "member": "Eva-Design-Ready/validate_team.py",
+          "bytes": 2513,
+          "sha256": "c916bbe70068b1c6d6b82474ac0a64d85b1494c94f298c9a43258c5d46496597",
+          "path": "toolkits/eve-model/recovered-20261229/sources/Eva-Design-Ready/validate_team.py",
+          "reason": null
+        },
+        {
+          "member": "Eva-Design-Ready/verification/assets.json",
+          "bytes": 1501,
+          "sha256": "a220b0c0e9248939f7bc9b78635116e391411f8482696ccd6ad3785e9d621343",
+          "path": "toolkits/eve-model/recovered-20261229/approved-originals/Eva-Design-Ready-source/verification/assets.json",
+          "reason": null
+        },
+        {
+          "member": "Eva-Design-Ready/verification/criteria.md",
+          "bytes": 2513,
+          "sha256": "c5777502fea77964afd1be790c91be515a46a6e7360425a451d4fa0706fee21c",
+          "path": "toolkits/eve-model/recovered-20261229/approved-originals/Eva-Design-Ready-source/verification/criteria.md",
+          "reason": null
+        },
+        {
+          "member": "Eva-Design-Ready/verification/reference-team.json",
+          "bytes": 1536,
+          "sha256": "fcfc138435511e60dc5f498f8db90c1cf37a821339bfe531df626997a9f1cf8e",
+          "path": "toolkits/eve-model/recovered-20261229/approved-originals/Eva-Design-Ready-source/verification/reference-team.json",
+          "reason": null
+        },
+        {
+          "member": "Eva-Design-Ready/versions.json",
+          "bytes": 1615,
+          "sha256": "a71cbedd82a8f8a7f7f8e0b36e16d8fc49c32c4ac470f153302f2af41baf3afe",
+          "path": "toolkits/eve-model/recovered-20261229/approved-originals/Eva-Design-Ready-source/versions.json",
+          "reason": null
+        }
+      ]
+    },
+    {
+      "file": "Eve-4B-RTX5080.zip",
+      "bytes": 1881447,
+      "sha256": "bd546c8f8ccecf5341be23d6124b992ac19c1a1326fb3eed6f1ab39a741ecfc4",
+      "path": "toolkits/eve-model/recovered-20261229/approved-originals/deliverables/Eve-4B-RTX5080.zip"
+    },
+    {
+      "file": "Eve-4B-JA-136.zip",
+      "bytes": 1868383,
+      "sha256": "3a60a1d50e23a0df44458de61e8d3d4c4f5faa2edd10fb582a50af4023d963cb",
+      "path": "toolkits/eve-model/recovered-20261229/approved-originals/deliverables/Eve-4B-JA-136.zip"
+    },
+    {
+      "file": "Eva-Model-Check.md",
+      "bytes": 20808,
+      "sha256": "62b71feb096ca75398ffc799000701f2ba866b7cc410a8c9fd6f8cbe449bf3f0",
+      "path": "toolkits/eve-model/recovered-20261229/records/Eva-Model-Check.md"
+    },
+    {
+      "file": "Eva-PocketPal.json",
+      "bytes": 7609,
+      "sha256": "4e8f3614e360a369b391f357be22b960e5008c306271355ab0b7eda84f2fdac0",
+      "path": "toolkits/eve-model/recovered-20261229/records/Eva-PocketPal.json"
+    },
+    {
+      "file": "Eve-Start-5080.cmd",
+      "bytes": 137796,
+      "sha256": "9b9f620d845a8ca86d6b47dfd01154c410576c2f790f5a882afb46ae1d2f0f7e",
+      "path": "toolkits/eve-model/recovered-20261229/approved-originals/deliverables/Eve-Start-5080.cmd"
+    },
+    {
+      "file": "Eve-5080-Go-Paste.txt",
+      "bytes": 1823,
+      "sha256": "234475cd13bfd0e88ebf8c9b1c749956abc442986131aeac02c704d0a1f92cf7",
+      "path": "toolkits/eve-model/recovered-20261229/approved-originals/deliverables/Eve-5080-Go-Paste.txt"
+    },
+    {
+      "file": "Eve-5080-Go.zip",
+      "bytes": 234989,
+      "sha256": "d7cb4687d3d6f388d8d1680354199d0a37be1fe9c55f1c932cedaf453f0d34ca",
+      "path": "toolkits/eve-model/recovered-20261229/approved-originals/deliverables/Eve-5080-Go.zip"
+    },
+    {
+      "file": "Eve-5080-Paste.txt",
+      "bytes": 1921,
+      "sha256": "e2ad0e9af554a05e9989d9d0c1e06068e620a0cd84017a7d86a5fe4d2426c4d2",
+      "path": "toolkits/eve-model/recovered-20261229/approved-originals/deliverables/Eve-5080-Paste.txt"
+    },
+    {
+      "file": "Eve-Handoff.txt",
+      "bytes": 5209,
+      "sha256": "8a9ac70a137785d1b7e2b15bd381c990e29bc5d60e888d74fa8583af0c903ab7",
+      "path": "toolkits/eve-model/recovered-20261229/approved-originals/deliverables/Eve-Handoff.txt"
+    },
+    {
+      "file": "Eve-Design.md",
+      "bytes": 13051,
+      "sha256": "55fa8a07a776d93de177bf0c372e62ae20f94ca4f95e9a04f2178e0c17748c6d",
+      "path": "toolkits/eve-model/recovered-20261229/approved-originals/deliverables/Eve-Design.md"
+    },
+    {
+      "file": "Eve-5080-Ready.zip",
+      "bytes": 233795,
+      "sha256": "91c19742206a66dad76f818058cf12d0e33cf3b7918aa5997c947df800896b7d",
+      "path": "toolkits/eve-model/recovered-20261229/approved-originals/deliverables/Eve-5080-Ready.zip"
+    },
+    {
+      "file": "Eve-Jev-5080.zip",
+      "bytes": 208251,
+      "sha256": "d31410885b32ada5d0e9c8ba58ad6af25ea7ae46fc904a00a675f29030550501",
+      "path": "toolkits/eve-model/recovered-20261229/approved-originals/deliverables/Eve-Jev-5080.zip"
+    },
+    {
+      "file": "Eve-NDL-PC.zip",
+      "bytes": 192713,
+      "sha256": "51ab74f5e26d613ab2831cc2bb34c433d65079b5845ae01f0e18d51da014f03c",
+      "path": "toolkits/eve-model/recovered-20261229/approved-originals/deliverables/Eve-NDL-PC.zip"
+    },
+    {
+      "file": "Eve-Train-PC.zip",
+      "bytes": 40813,
+      "sha256": "a3915fd12b68705fbe68fe0319ee4548f41649b1b597efe5e430ef7371ef8c2c",
+      "path": "toolkits/eve-model/recovered-20261229/approved-originals/deliverables/Eve-Train-PC.zip"
+    },
+    {
+      "file": "Eve-iPhone-Source.zip",
+      "bytes": 12429,
+      "sha256": "7ad01c61fa88d0795a4370412ea0500518b55cdc8e5f10054145961bd7ff6004",
+      "path": "toolkits/eve-model/recovered-20261229/approved-originals/deliverables/Eve-iPhone-Source.zip"
+    },
+    {
+      "file": "Eve-Train-5080.zip",
+      "bytes": 41928,
+      "sha256": "d9ba064c18aeb6163e35e04dff30738708d39cb8d475c351ef617a5831c12347",
+      "path": "toolkits/eve-model/recovered-20261229/approved-originals/deliverables/Eve-Train-5080.zip"
+    },
+    {
+      "file": "Eve-SSD.zip",
+      "bytes": 36168,
+      "sha256": "17c952de0a7a219446d49cd00411b5a11ba3ca5879f8879eb883310a44ddd86e",
+      "path": "toolkits/eve-model/recovered-20261229/approved-originals/deliverables/Eve-SSD.zip"
+    },
+    {
+      "file": "Eve-RTX5080.zip",
+      "bytes": 33009,
+      "sha256": "f911a12630bf5efe1f44128a9c6f7d39434721642fe90ed690145032e976385c",
+      "path": "toolkits/eve-model/recovered-20261229/approved-originals/deliverables/Eve-RTX5080.zip"
+    },
+    {
+      "file": "Eve-LLM-Design.md",
+      "bytes": 18831,
+      "sha256": "ea74957b1653a56470371cf7c3fd4f730fc0ad48d8058b8658a7e4231151b446",
+      "path": "toolkits/eve-model/recovered-20261229/approved-originals/deliverables/Eve-LLM-Design.md"
+    },
+    {
+      "file": "Eve-Design-Trial-JA.json",
+      "bytes": 5636,
+      "sha256": "cf4ea2630eac997f9a8a236e74347889fcc8c3f84887f79eb6e2f20acb5dd268",
+      "path": "toolkits/eve-model/recovered-20261229/records/Eve-Design-Trial-JA.json"
+    },
+    {
+      "file": "avokado-design-review.pdf",
+      "bytes": 838357,
+      "sha256": "4684a6670b97833e97ba15445381b532600c07bf0809f41cbc144ab00b0b5813",
+      "path": "toolkits/eve-model/recovered-20261229/approved-originals/deliverables/avokado-design-review.pdf"
+    },
+    {
+      "file": "Eva-Design-USB.zip",
+      "bytes": 7376,
+      "sha256": "c12e1588abb59582c0c8621296ada427e02a77464cec471d1c065c08174681e3",
+      "path": "toolkits/eve-model/recovered-20261229/approved-originals/deliverables/Eva-Design-USB.zip"
+    },
+    {
+      "file": "avokado-spec-index.html",
+      "bytes": 502776,
+      "sha256": "97d643fb4028d94a6fbff61f8f540f1040e14633111c8c4c5a429d9bc6cd9d0b",
+      "path": "toolkits/eve-model/recovered-20261229/approved-originals/deliverables/avokado-spec-index.html"
+    },
+    {
+      "file": "Eva-4B-Pilot.zip",
+      "bytes": 1838690,
+      "sha256": "444a0b5572861ed8254062dbe3372df5f6b109e5e29cedded922ae148e03adbf",
+      "path": "toolkits/eve-model/recovered-20261229/approved-originals/deliverables/Eva-4B-Pilot.zip"
+    },
+    {
+      "file": "Eva-RTX.zip",
+      "bytes": 47565,
+      "sha256": "533be92479ab57b5f22c6126841cc5d180094a531f7e3ee7c002f6174541d4a0",
+      "path": "toolkits/eve-model/recovered-20261229/approved-originals/deliverables/Eva-RTX.zip"
+    }
+  ]
+}
