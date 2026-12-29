@@ -11,6 +11,8 @@ const scripts = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).scr
 // Generated release copies (public-release/) and pinned originals (vendor/) are excluded.
 const packageRoots = ['sites', 'toolkits'];
 const skippedDirectories = new Set(['node_modules', 'dist', 'work', '.astro']);
+// Recovered Eve files are preserved as source evidence, not a runnable toolkit package.
+const preservedSourceRoot = join(root, 'toolkits/eve-model/recovered-20261229');
 
 function verifyReachableCommands() {
   const seen = new Set();
@@ -27,7 +29,7 @@ function verifyReachableCommands() {
 }
 
 function testFiles(directory) {
-  if (!existsSync(directory)) return [];
+  if (directory === preservedSourceRoot || !existsSync(directory)) return [];
   return readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) return skippedDirectories.has(entry.name) ? [] : testFiles(path);
