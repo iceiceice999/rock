@@ -39,6 +39,8 @@ export const AREAS = [
 export const STATUSES = ["code", "docs", "none", "unchecked", "replaced"];
 export const STATUS_MARK = { code: "●", docs: "◐", none: "○", unchecked: "◌", replaced: "✕" };
 export const STATUS_WORD = { code: "コードあり", docs: "設計書だけ", none: "まだ無い", unchecked: "未確認", replaced: "置き換え済み" };
+/** 説明が「設定 ○○ は閉」と言っている点。印（use）を付け忘れると、「使える」と読まれる。 */
+const SAYS_CLOSED = /設定[^。]{0,40}閉|(?:NOAH|EVE)_[A-Z_]+ は閉/u;
 const USE_WORD = { open: "使える", gated: "設定で閉じている", partial: "途中", "not-default": "既定の画面ではない" };
 const STATUS_COLOR = { code: "#1D9E75", docs: "#EF9F27", none: "#E24B4A", unchecked: "#B3B3B3", replaced: "#878787" };
 const SORT_NOTE = "手で直さない。`npm run timeline:sync` が data/spec-timeline.json から書き直します。";
@@ -110,6 +112,11 @@ const labelOf = (id) => AREAS.find((a) => a.id === id)?.label ?? id;
 /** 2 つ目の分野として出る行の最後に付ける文。主な分野のページでは付けない。 */
 const mainNote = (p, areaId) => (p.area === areaId ? "" : `　（主な分野: ${escapeMd(labelOf(p.area))}）`);
 const statusWord = (p) => `${STATUS_WORD[p.status]}${p.use === undefined ? "" : `（${USE_WORD[p.use]}）`}`;
+/** 「コードあり」の点を、使える範囲ごとに数えた文。 */
+const countByUse = (points) => {
+  const code = points.filter((p) => p.status === "code");
+  return [...Object.entries(USE_WORD).map(([use, word]) => `${word} ${code.filter((p) => p.use === use).length}`), `使えるかは未確認 ${code.filter((p) => p.use === undefined).length}`].join("・");
+};
 const when = (p) => `${p.date}${p.time ? ` ${p.time}` : ""}`;
 
 function groupByArea(points) {
@@ -203,6 +210,7 @@ export function renderIndex(points) {
     "## 使える範囲の読み方",
     "",
     "「コードあり」の点で `use` が無いものは、使えるかは未確認です。",
+    `今の「コードあり」${t.code} 点の内訳: ${countByUse(points)}。`,
     "使える範囲を確かめた点には、`open`（使える）、`gated`（設定で閉じている）、`partial`（途中）、`not-default`（既定の画面ではない）のいずれかを記録します。",
     "`open` を付ける場合は、使えた環境と条件を説明に残します。本番への配備や本番での動作は、それぞれの検証記録で確認します。",
     "",
@@ -311,6 +319,8 @@ export function validateData(data) {
       } else if (p.status !== "code") {
         errs.push(`${w}: use は status が code の点だけに付けられます。`);
       }
+    } else if (p.status === "code" && typeof p.detail === "string" && SAYS_CLOSED.test(p.detail)) {
+      errs.push(`${w}: 説明に「設定は閉」とあるのに、use がありません。閉じていれば gated、開けた後なら open を付け、説明も直します。`);
     }
     if (typeof p.detail !== "string") errs.push(`${w}: detail が文字列ではありません。`);
     if (p.also !== undefined) {

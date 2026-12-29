@@ -5,6 +5,7 @@ import {
   rejectChangedOwner,
 } from './owner-intent.ts';
 import { boundedNoahBody } from './noah-agent-api.ts';
+import type { NoahAgentGrowth } from './noah-agent-growth.ts';
 export type AgentFeedbackSummary = {
   agentId: string;
   ownerScope: string | null;
@@ -32,6 +33,8 @@ export type AgentFeedbackPage = {
   cursor: string | null;
   authenticated: boolean;
   canComment: boolean;
+  /** 成長（作業票 202）。最初の頁だけ。使った人が少ない間・数えられない時は null。 */
+  growth?: NoahAgentGrowth | null;
 };
 export type FeedbackFeedEntry = {
   id: string;
@@ -54,6 +57,7 @@ type Deps = {
   agentName?: (id: string) => Promise<string> | string;
   now?: () => number;
   users?: (id: string) => Promise<number | undefined>;
+  growth?: (id: string) => Promise<NoahAgentGrowth | null>;
 };
 const json = (value: unknown, status = 200) =>
   Response.json(value, {
@@ -197,6 +201,8 @@ export function createNoahFeedbackApi(deps: Deps) {
     return {
       agentName: (await deps.agentName?.(id)) ?? id,
       summary: await summary(id, owner),
+      // 成長が読めなくても、口コミは止めない。
+      ...(deps.growth && !cursor ? { growth: await deps.growth(id).catch(() => null) } : {}),
       authenticated: !!owner,
       canComment: !!p,
       comments: shown.map((r) => ({

@@ -35,7 +35,7 @@
 | 8 | `NOAH_STANDING` | `operator` | `NOAH_STANDING_KEY` | 続けて任せる |
 | 9 | `NOAH_HANDS`・`NOAH_DOVE` | `on` | `NOAH_HANDS_KEY` | 仕事を探す・応募の文を作る。8 の範囲の中だけで開く |
 | 10 | `EVE_EARN_PHRASE` | `operator` | — | 「稼ぎたい」で、稼ぎ方が出る |
-| 11 | `EVE_EARN_ENGINE`・`EVE_EARN_BUTTON` | `operator`・本人の印 1 つ | — | 稼ぐボタン。**PR #487 が main に入り、公開した後だけ** |
+| 11 | `EVE_EARN_ENGINE`・`EVE_EARN_BUTTON` | `operator`・本人の印 1 つ | — | 稼ぐボタン。PR #487 の中身は、2026-12-28 に PR #495 で main に入った。**その版を公開した後だけ** |
 
 `NOAH_CREATE`（仕事を作る Agent）は、計画と画像の口がまだ無い。開けても「準備中」になる。作業票 415 の束 4 の 7 番が入ってから開ける。
 

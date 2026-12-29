@@ -28,12 +28,18 @@ const publicDetail = cache(async (id: string): Promise<NoahReadyDetailData | nul
   }
 });
 
-export async function generateMetadata({ searchParams }: { searchParams: Promise<{ id?: string | string[] }> }) {
-  const raw = (await searchParams).id;
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ id?: string | string[]; card?: string | string[] }> }) {
+  const { id: raw, card } = await searchParams;
   const id = typeof raw === 'string' ? raw : Array.isArray(raw) ? raw[0] ?? '' : '';
   if (PACKAGE_ID.test(id)) return noahAgentShareMetadata(null);
   const detail = await publicDetail(id);
-  return noahAgentShareMetadata(detail ? { id: detail.id, name: detail.name, summary: detail.summaryJa || detail.summary, provider: detail.provider } : null);
+  return noahAgentShareMetadata(detail ? { id: detail.id, name: detail.name, summary: detail.summaryJa || detail.summary, provider: detail.provider } : null, detail && card ? await cardSample(detail, card) : detail?.shareCard ?? null);
+}
+/** URL の card=a|b|c|d で、開ける前の見本のタグを出す。知らない型の時は、設定のとおり。 */
+async function cardSample(detail: NoahReadyDetailData, value: string | string[]) {
+  const [{ noahAgentCardParam, noahAgentCardTags }, { noahAgentCardOf }] = await Promise.all([import('@/lib/noah-agent-card'), import('@/lib/noah-agent-card-server')]);
+  const type = noahAgentCardParam(value);
+  return type ? noahAgentCardTags(noahAgentCardOf(detail), type) : detail.shareCard ?? null;
 }
 // 系列の ID は `/` を含むので、パスに入れずに、query の id で受ける。tool は、棚のカードから来た時に、最初に選んでおく道具（無い・使えない道具なら、選ばない）。
 // from・pos は、棚のカードの ID と位置（開いた事を数え、試行の本人の報告を、その下に出す）。via は、試行の経路の札。

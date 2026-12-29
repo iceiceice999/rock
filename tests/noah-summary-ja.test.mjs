@@ -150,7 +150,7 @@ void test('共有のカード（og・twitter・絵）の説明も、日本語の
   const server = readFileSync(new URL('../lib/noah-agent-share-server.ts', import.meta.url), 'utf8');
   assert.match(server, /summaryJa: noahBundledSummaryJa/);
   const detail = readFileSync(new URL('../components/noah-ready-detail.tsx', import.meta.url), 'utf8');
-  assert.match(detail, /<NoahAgentShare id=\{detail\.id\} name=\{detail\.name\} summary=\{lead\} \/>/, '共有の文は、頁に見せている説明');
+  assert.match(detail, /<NoahAgentShare id=\{detail\.id\} name=\{detail\.name\} summary=\{lead\} card=\{detail\.shareCard\} \/>/, '共有の文は、頁に見せている説明');
   // 同梱の写しは、ブラウザに送る部品から読まない（サーバーだけ）。
   for (const file of ['../lib/noah-agent-share.ts', '../components/noah-agent-pin.tsx', '../components/noah-pin-grid.tsx', '../components/noah-ready-detail.tsx']) {
     assert.doesNotMatch(readFileSync(new URL(file, import.meta.url), 'utf8'), /noah-summary-ja/, file);

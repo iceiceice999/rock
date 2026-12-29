@@ -7,6 +7,10 @@ import { eveEarnActive as usable, eveEarnChoices, eveEarnOwned, eveEarnRegistrat
 import { eveEarnTrial } from './eve-earn-trial.ts';
 import { EVE_EARN_TERMS_URL } from './eve-earn-public-read.ts';
 import { eveBoundDigitalFiles, eveDigitalFiles, eveEarnDigitalSteps } from './eve-earn-digital.ts';
+import { eveInventWaiting, eveInvents } from './eve-earn-invent.ts';
+import { eveInventAsksResult, eveInventResult } from './eve-invent-result.ts';
+import { EVE_EARN_LIMIT } from './eve-earn-plan.ts';
+import { eveListingPack } from './eve-earn-listing.ts';
 import { eveToolReady } from './eve-part-tools.ts';
 import { eveGigSource } from './eve-earn-gig.ts';
 import { NOAH_CREATE_INFLUENCER } from './noah-create-influencer.ts';
@@ -15,7 +19,7 @@ import { EveEarnPartPreparingError } from './eve-earn-parts.ts';
 import { eveParseCsv, eveReadResults } from './eve-part-results.ts';
 import { eveOfferFromDemand } from './eve-part-offers.ts';
 import { EVE_VERIFY_TASKS } from './eve-verify.ts';
-import { NOAH_ACCOUNTS, NOAH_BUILTIN_CAPABILITIES, noahBusinessAllowance, type NoahBlueprintPlan } from './noah-business.ts';
+import { NOAH_ACCOUNTS, NOAH_BUILTIN_CAPABILITIES, noahBusinessAllowance, type NoahBlueprint } from './noah-business.ts';
 import { NOAH_STANDING_LIMITS as L } from './noah-standing-contract.ts';
 import type { NoahSnsCipher } from './noah-sns-accounts.ts';
 import type { createEveEarnStore, EveEarnRow } from './eve-earn-store.ts';
@@ -227,7 +231,7 @@ function offerLedgerReady(step: EveStep, steps: readonly EveStep[]) {
 }
 
 /** 登録や外へ出す工程を自動に替えない。確認済みの部品と、同じ見本の検査を一緒に当てる。 */
-export async function eveEarnCombination(plan: NoahBlueprintPlan, parts: EarnParts): Promise<EveCombination> {
+export async function eveEarnCombination(plan: NoahBlueprint, parts: Pick<EarnParts, 'versionOf'>): Promise<EveCombination> {
   const { combination } = eveCombinationFromBlueprint(plan, { budget: free });
   const steps: EveStep[] = [];
   // A8 ブログの接続済みの工程を使う。登録・媒体の先後は設計図のまま、
@@ -299,18 +303,20 @@ export async function eveEarnCombination(plan: NoahBlueprintPlan, parts: EarnPar
     steps.push({ ...step, accept: step.capability === 'compliance.check' && accept.type === 'json'
       ? { ...accept, mustBeTrue: ['ok'] } : accept, agent: version ? { ref, version, tool: 'run', args } : undefined });
   }
-  return { ...combination, steps };
+  // 売り場を通さず相手に渡すので、終わりの証拠は相手の支払いと銀行の入金。
+  return { ...combination, steps, ...(eveInvents(plan.id) ? { exit: { ...combination.exit, source: '相手からの支払いの記録と、銀行の入金' } } : {}) };
 }
 
 /** 値は暗号の中だけ。画面からは 1 項目、決めた形だけを受け取り、最後に既存の検査を通す。 */
 export function eveEarnAnswer(step: EveStep, given: unknown) {
   if (!given || typeof given !== 'object' || Array.isArray(given) || Object.keys(given).length !== 1) throw Error('invalid-answer');
   const outputs = step.flow?.outputs ?? [];
-  const field = outputs.includes('提携承認または申請結果') ? 'affiliateUrl' : outputs.includes('成果の CSV') ? 'csv'
+  const field = eveInventAsksResult(step) ? 'result' : outputs.includes('提携承認または申請結果') ? 'affiliateUrl' : outputs.includes('成果の CSV') ? 'csv'
     : eveNeedsPageUrl(step) ? 'url' : 'note';
   const value = (given as Record<string, unknown>)[field];
   if (typeof value !== 'string' || !value.trim() || !Object.hasOwn(given, field)) throw Error('invalid-answer');
   if (field === 'note' && value !== '済んだ') throw Error('invalid-answer');
+  if (field === 'result' && !eveInventResult(value)) throw Error('invalid-answer');
   if (hasSecret(value)) throw Error('invalid-answer');
   if (field === 'csv') {
     if (new TextEncoder().encode(value).length > 500_000) throw Error('invalid-answer');
@@ -396,6 +402,7 @@ export function createEveEarnEngine(deps: EarnDeps) {
         (await eveDigitalFiles({ row, combination, run })).length !== 4) return false;
     if (stepId === 'promote' && row.blueprintId.startsWith('digital:') &&
         (await eveBoundDigitalFiles({ row, combination, run })).length !== 4) return false;
+    if (eveInvents(row.blueprintId) && ['check', 'hand'].includes(stepId) && (await eveBoundDigitalFiles({ row, combination, run })).length !== 4) return false;
     const updated = await eveSubmitOwner(combination, run, stepId, eveEarnAnswer(step, given), now());
     const payloadCipher = await cipher.seal(who.ownerId, aad(row), { ...current, run: updated });
     const held = await store.claim(row, now(), now() + L.tickMs);
@@ -452,7 +459,8 @@ export function createEveEarnEngine(deps: EarnDeps) {
     if (!deps.accounts && rows.length > 1) history = await historyFor(rows);
     if (now() >= until) return false;
     const gigs = rows.some((r) => usable(r) && r.blueprintId.startsWith('gig:')) && await deps.gigAllowed?.(who);
-    const row = rows.filter((r) => usable(r) && (gigs || !r.blueprintId.startsWith('gig:')) && r.nextAt <= now() && (r.leaseUntil ?? 0) <= now())
+    const active = rows.filter(usable);
+    const row = rows.filter((r) => usable(r) && !eveInventWaiting(r, active, EVE_EARN_LIMIT) && (gigs || !r.blueprintId.startsWith('gig:')) && r.nextAt <= now() && (r.leaseUntil ?? 0) <= now())
       .sort((a, b) => a.nextAt - b.nextAt || a.createdAt - b.createdAt)[0];
     if (!row) return false;
     const held = await store.claim(row, now(), now() + L.leaseStuckMs);
@@ -638,13 +646,18 @@ export function createEveEarnEngine(deps: EarnDeps) {
         (await eveDigitalFiles({ row, combination: c, run: payload.run })).length !== 4) {
       return save('stopped', 'stopped', next.id, 'invalid-product');
     }
+    if (owner && next.id === 'check' && eveInvents(row.blueprintId) && (await eveBoundDigitalFiles({ row, combination: c, run: payload.run })).length !== 4) {
+      return save('stopped', 'stopped', next.id, 'invalid-product');
+    }
     if (owner) {
       // prepared は表示用。返事の原本は前の工程で検査した物だけを使い、ここに複写しない。
       const text = next.id === 'price' && c.blueprint?.startsWith('tool:')
         ? eveEarnMaterial({ status: 'prepared', text: (payload.run.steps.spec?.output as { job?: string })?.job })
+        : next.id === 'check' && eveInvents(c.blueprint) ? eveEarnMaterial({ status: 'prepared', text: payload.run.steps.write?.output })
         : next.id === 'deliver-check' && c.blueprint?.startsWith('gig:') ? eveEarnMaterial(payload.run.steps.deliver?.output)
         : next.capability === 'publish.listing' && (c.blueprint?.startsWith('digital:') || c.blueprint?.startsWith('gig:'))
-        ? eveEarnMaterial({ status: 'prepared', text: payload.run.steps.listing?.output })
+        // 一式が画面の検査に通らない時は、今までどおり説明だけを渡す。
+        ? eveEarnMaterial({ status: 'prepared', text: eveListingPack(c, payload.run) }) ?? eveEarnMaterial({ status: 'prepared', text: payload.run.steps.listing?.output })
         : eveEarnMaterial(outcome.prepared);
       outcome.prepared = text ? { status: 'prepared', text } : { status: 'prepared' };
     }

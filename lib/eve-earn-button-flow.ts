@@ -1,10 +1,14 @@
 /** 作業票415。本人の紙とボタン。操作は standing の本人確認済みの入口からだけ受け取る。 */
-import { NOAH_ACCOUNTS, noahBlueprints, type NoahBlueprintPlan } from './noah-business.ts';
+import { NOAH_ACCOUNTS, noahBlueprints, type NoahBlueprint, type NoahBlueprintPlan } from './noah-business.ts';
 import { EVE_EARN_SEND_ID, eveEarnAgentId, type EveEarnAgent } from './eve-earn-agent.ts';
 import { EVE_GIG_DESIGN, EVE_GIG_PROMISE, type EveButtonMandate } from './eve-earn-mandate.ts';
 import { eveEarnActive, eveEarnChoices, eveEarnOwned, eveEarnApprovalRows, eveEarnRevokedRows, type EarnHistory } from './eve-earn-selection.ts';
 import { eveCreateOfficial } from './eve-earn-create.ts';
 import { eveEarnAnswer, eveEarnMaterial, eveEarnPublication } from './eve-earn-engine.ts';
+import { eveInventAsk, eveInventFollow, eveInventIdeas, eveInventInputs, eveInventPlan, eveInventWaiting, eveInvents, type EveInventAsk } from './eve-earn-invent.ts';
+import { eveInventAsksResult } from './eve-invent-result.ts';
+import { EVE_EARN_LIMIT } from './eve-earn-plan.ts';
+import type { InventIdea } from './eve-invent.ts';
 import { eveNeedsPageUrl } from './eve-combination-run.ts';
 import type { EveStep } from './eve-combination.ts';
 import type { NoahStandingStore } from './noah-standing-store.ts';
@@ -13,7 +17,7 @@ import { eveEarnFiles, type EarnDownload } from './eve-earn-files.ts';
 
 export type EarnButtonTurn = {
   runId: string; stepId: string; label: string; why: string; where: string;
-  field: 'affiliateUrl' | 'url' | 'csv' | 'note'; material?: string; publication?: true; files?: EarnDownload[];
+  field: 'affiliateUrl' | 'url' | 'csv' | 'note' | 'result'; material?: string; publication?: true; files?: EarnDownload[];
 };
 export type EarnButtonView = {
   open: true; state: 'setup' | 'running' | 'stopped'; revision: number | null; reason: string | null;
@@ -22,6 +26,8 @@ export type EarnButtonView = {
   active: { label: string; step: string }[]; turns: EarnButtonTurn[];
   gig?: { sent: number; waiting: number };
   canStop?: true;
+  /** 考えた商売。busy: 1 つ動いている（か、順番を待つ）。next: 結果から決めた次の一手。idea がある時だけ、押して始められる。 */
+  invent?: { busy: boolean; tried: string[]; next?: { runId: string; text: string; idea?: string } };
   approvals?: { runId: string; revision: number; label: string }[];
 };
 type ButtonStore = Pick<NoahStandingStore, 'earnAgent' | 'stopAgent' | 'purposeReady'>;
@@ -36,6 +42,8 @@ export type EarnButtonDeps = {
   history(owner: string, agentId: string): Promise<EarnHistory[]>;
   submit(owner: string, agentId: string, revision: number, runId: string, stepId: string, answer: unknown): Promise<boolean>;
   revokeApproval?(owner: string, agentId: string, revision: number, runId: string, runRevision: number): Promise<boolean>;
+  /** 考えた商売の回を 1 つ作る。部品は呼ばない。 */
+  invent?(owner: string, agentId: string, revision: number, plan: NoahBlueprint, inputs: Record<string, string>): Promise<boolean>;
   now(): number;
 };
 type Plan = Pick<NoahBlueprintPlan, 'id' | 'label' | 'model'>;
@@ -70,6 +78,7 @@ export async function buttonPromise(gig: boolean, plans: string[] = [], missing:
 }
 
 function turnField(step: EveStep): EarnButtonTurn['field'] {
+  if (eveInventAsksResult(step)) return 'result';
   if (step.flow?.outputs?.includes('提携承認または申請結果')) return 'affiliateUrl';
   if (step.flow?.outputs?.includes('成果の CSV')) return 'csv';
   return eveNeedsPageUrl(step) ? 'url' : 'note';
@@ -79,6 +88,7 @@ export function eveButtonProgress(history: EarnHistory[], createOpen = false) {
   const turns: EarnButtonTurn[] = [];
   const active: EarnButtonView['active'] = [];
   const labels = new Map(noahBlueprints().map((p) => [p.id, p.label]));
+  const live = history.map((h) => h.row).filter(eveEarnActive);
   for (const { row, run, combination, createKind } of history) {
     if (!eveEarnActive(row)) continue;
     const label = labels.get(row.blueprintId) ?? combination.title;
@@ -86,6 +96,7 @@ export function eveButtonProgress(history: EarnHistory[], createOpen = false) {
       active.push({ label, step: '準備中' });
       continue;
     }
+    if (eveInventWaiting(row, live, EVE_EARN_LIMIT)) { active.push({ label, step: '順番を待っています' }); continue; }
     const pending = combination.steps.filter((s) => run.steps[s.id]?.state === 'owner');
     const step = pending[0]?.label ?? (row.state === 'preparing' ? '準備中' : combination.steps.find((s) => run.steps[s.id]?.state !== 'done')?.label);
     active.push({ label, step: step ?? '成果を確認中' });
@@ -101,6 +112,22 @@ export function eveButtonProgress(history: EarnHistory[], createOpen = false) {
   }
   turns.sort((a, b) => order(a.stepId) - order(b.stepId));
   return { active, turns };
+}
+type Picked = { ask: EveInventAsk; idea: InventIdea };
+/** 案の中身は、画面から受け取らない。困りごとと鍵から、サーバーがもう一度作る。 */
+function inventPicked(body: Record<string, unknown>, now: number): Picked | null {
+  const ask = eveInventAsk(body.problem, body.quiet);
+  const idea = ask && eveInventIdeas(ask, now).find((i) => i.key === body.key);
+  return ask && idea ? { ask, idea } : null;
+}
+function inventNextPicked(history: readonly EarnHistory[], runId: unknown, now: number): Picked | null {
+  const next = eveInventFollow(history, now);
+  return next?.idea && next.runId === runId ? { ask: next.ask, idea: next.idea } : null;
+}
+function inventView(history: readonly EarnHistory[], now: number): NonNullable<EarnButtonView['invent']> {
+  const mine = history.filter((h) => eveInvents(h.row.blueprintId)), next = eveInventFollow(history, now);
+  return { busy: mine.some((h) => eveEarnActive(h.row)), tried: [...new Set(mine.map((h) => h.row.blueprintId))],
+    ...(next ? { next: { runId: next.runId, text: next.text, ...(next.idea ? { idea: next.idea.title } : {}) } } : {}) };
 }
 export function eveButtonConsents(db: D1Database) {
   return {
@@ -124,6 +151,8 @@ const fields = {
   'button-resume': ['revision'],
   'button-answer': ['revision', 'runId', 'stepId', 'answer'],
   'button-revoke': ['revision', 'runId', 'runRevision'],
+  'button-invent': ['revision', 'problem', 'quiet', 'key'],
+  'button-invent-next': ['revision', 'runId'],
 };
 export function createEveButtonFlow(deps: EarnButtonDeps) {
   const { store, agent, mandate } = deps;
@@ -167,6 +196,7 @@ export function createEveButtonFlow(deps: EarnButtonDeps) {
     return { open: true, sheet, state, revision: row?.revision ?? null, reason: state === 'stopped' ? reason : null,
       ...progress,
       ...(state === 'running' ? { approvals: eveEarnApprovalRows(history).map(h => ({ runId: h.row.id, revision: h.row.revision, label: h.combination.title })) } : {}),
+      ...(state === 'running' && deps.invent ? { invent: inventView(history, now()) } : {}),
       ...(state === 'stopped' && row?.state === 'on' && row.button && !row.own ? { canStop: true as const } : {}),
       ...(status ? { gig: { sent: status.sent, waiting: status.waiting } } : {}) };
   }
@@ -207,6 +237,16 @@ export function createEveButtonFlow(deps: EarnButtonDeps) {
         const answer = eveEarnAnswer(step, body.answer);
         return await deps.submit(owner, row.agentId, row.revision, runId, stepId, answer) ? 'submitted' : 'changed';
       } catch { return 'invalid'; }
+    }
+    if (op === 'button-invent' || op === 'button-invent-next') {
+      if (row?.own) return 'other';
+      if (!agreed || !row?.button || row.state !== 'on' || row.revision !== body.revision || (gig && !status?.active)) return 'changed';
+      if (!deps.invent) return 'invalid';
+      const picked = op === 'button-invent' ? inventPicked(body, now()) : inventNextPicked(history, body.runId, now());
+      const plan = picked && eveInventPlan(picked.idea);
+      if (!picked || !plan) return 'invalid';
+      if (history.some((h) => eveInvents(h.row.blueprintId) && eveEarnActive(h.row))) return 'invent-busy';
+      return await deps.invent(owner, row.agentId, row.revision, plan, eveInventInputs(picked.ask, picked.idea)) ? 'invented' : 'changed';
     }
     if (op === 'button-start') {
       if (sheet.version !== body.sheetVersion) return 'changed';

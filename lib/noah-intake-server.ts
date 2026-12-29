@@ -8,6 +8,8 @@ import { createNoahAvailabilityStore } from './noah-agent-availability';
 import { noahProfileStore } from './noah-profile-server';
 import { noahRegistrationRuntime } from './noah-registration-runtime-server';
 import { env, waitUntil } from 'cloudflare:workers';
+import { noahAgentShareCardOf, type NoahAgentCardSource } from './noah-agent-card';
+import { noahAgentCardOf, noahAgentCardOpen } from './noah-agent-card-server';
 import { database, requestUser } from './fund-store';
 import { parseNoahFlags } from './noah-flags';
 import { noahPublicOrigin } from './noah-public-origin';
@@ -42,6 +44,7 @@ export function noahIntakeDependencies() {
     // 詳細の「この Agent のデータを取りますか」（W-noah-detail-4）。'on' の時だけ開く。既定は閉。
     detailExportOpen: noahDetailExportOpen(config.NOAH_DETAIL_EXPORT),
     // 詳細の「この Agent のデータ」（W-noah-data-commons-11）。集計の入口と同じ設定・同じ判定。既定は閉。
+    ...(noahAgentCardOpen() ? { shareCard: (detail: NoahAgentCardSource) => noahAgentShareCardOf(noahAgentCardOf(detail)) } : {}),
     openDataOpen: noahOpenDataEnabled({ NOAH_OPEN_DATA: config.NOAH_OPEN_DATA }),
     // 生まれの記録の台帳（作業票 201）。'on' の時だけ開く。既定は閉。開ける前に、migration 0123・0124 と、前からいる個体の写しを済ませる。
     births: noahAgentBirthsOpen(config.NOAH_AGENT_BIRTHS),

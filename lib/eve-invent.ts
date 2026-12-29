@@ -37,13 +37,13 @@ export const INVENT_TERMS = {
 export type InventTerm = keyof typeof INVENT_TERMS;
 
 /** 届け方。public は、自分の名前のアカウントや公開の頁が要るか。 */
-const ROUTES = {
+export const INVENT_ROUTES = {
   request: { label: '募集に応え、相手だけに渡す', public: false },
   client: { label: '相手の頁や道具の中に納める', public: false },
   listing: { label: '売り場に商品として置く', public: true },
   own: { label: '自分の頁で配る', public: true },
 } as const;
-export type InventRoute = keyof typeof ROUTES;
+export type InventRoute = keyof typeof INVENT_ROUTES;
 
 type Form = {
   /** 困りごとの文に、この形が効く時の言葉。順番だけに使い、当たらない形も消さない。 */
@@ -87,6 +87,8 @@ export type InventAsk = {
   observations?: readonly InventObservation[];
   /** 前に試してやめた案の鍵（inventKey）。同じ物を、言い方を替えて出さない。 */
   dropped?: readonly string[];
+  /** 前に試して、届かなかった届け方。 */
+  skipRoutes?: readonly InventRoute[];
   now: number;
 };
 export type InventEvidence = 'paid' | 'request' | 'hypothesis';
@@ -128,7 +130,7 @@ export function inventIdeas(ask: InventAsk, verified: Partial<Record<NoahCapabil
   const seen = (ask.observations ?? []).filter((o) => usable(o, ask.now));
   const ideas: InventIdea[] = [];
   for (const [form, f] of FORMS) {
-    const route = f.routes.find((r) => !(ROUTES[r].public && (avoid.has('public-account') || avoid.has('sns') && r === 'own')));
+    const route = f.routes.find((r) => !ask.skipRoutes?.includes(r) && !(INVENT_ROUTES[r].public && (avoid.has('public-account') || avoid.has('sns') && r === 'own')));
     if (!route) continue;
     const gaps = f.needs.filter((c) => !verified[c]?.length);
     for (const payer of f.payers) for (const term of f.terms) {
@@ -138,9 +140,9 @@ export function inventIdeas(ask: InventAsk, verified: Partial<Record<NoahCapabil
       ideas.push({
         key, form, payer, term, route, evidence, fit: Number(f.cue.test(problem)) * 2 + Number(PAYER_CUES[payer].test(problem)), needs: f.needs, gaps,
         title: `${INVENT_PAYERS[payer]}へ、${f.label}`,
-        offer: `「${problem}」に、${f.outcome}を渡す。${ROUTES[route].label}。`,
+        offer: `「${problem}」に、${f.outcome}を渡す。${INVENT_ROUTES[route].label}。`,
         trial: `${f.trial}。お金を使わず、公開もしない。`, stop: `${f.stop}時は、やめる。`,
-        ownerSteps: ['相手や売り場の決まりへの同意', ...(ROUTES[route].public ? ['公開する前の確かめ'] : ['相手へ送る前の確かめ']), 'お金の受け取り先の登録'],
+        ownerSteps: ['相手や売り場の決まりへの同意', ...(INVENT_ROUTES[route].public ? ['公開する前の確かめ'] : ['相手へ送る前の確かめ']), 'お金の受け取り先の登録'],
         unknowns: [
           ...(evidence === 'hypothesis' ? [`${INVENT_PAYERS[payer]}が、これに払った記録`] : []),
           'AI で作った物を渡してよいかの、相手の決まり',
@@ -152,12 +154,18 @@ export function inventIdeas(ask: InventAsk, verified: Partial<Record<NoahCapabil
   return ideas.sort(byFirstTry);
 }
 
+/** 稼ぐ運転で、今すぐ始められる案か。部品がそろい、商品のファイルまで作れる形だけ。ほかの形は、部品ができた時に足す。 */
+const RUN_FORMS: ReadonlySet<InventForm> = new Set<InventForm>(['template']);
+export const inventRunnable = (idea: InventIdea) => !idea.gaps.length && RUN_FORMS.has(idea.form);
+/** 稼ぐ運転に入れる困りごとの長さ。商品の題と表紙に入る字数。 */
+export const INVENT_RUN_PROBLEM_MAX = 60;
+
 const LEVEL: Record<InventEvidence, number> = { paid: 0, request: 1, hypothesis: 2 };
 const TERM_ORDER: Record<InventTerm, number> = { accepted: 0, bought: 1, monthly: 2, license: 3, referral: 4 };
 /** 先に試す順。証拠 → 困りごととの合い方 → 足りない工程の少なさ → 公開の要らない道 → 入金までの近さ → くり返し。金額は使わない。 */
 function byFirstTry(a: InventIdea, b: InventIdea) {
   return LEVEL[a.evidence] - LEVEL[b.evidence] || b.fit - a.fit || a.gaps.length - b.gaps.length
-    || Number(ROUTES[a.route].public) - Number(ROUTES[b.route].public) || TERM_ORDER[a.term] - TERM_ORDER[b.term]
+    || Number(INVENT_ROUTES[a.route].public) - Number(INVENT_ROUTES[b.route].public) || TERM_ORDER[a.term] - TERM_ORDER[b.term]
     || Number(INVENT_FORMS[b.form].repeats) - Number(INVENT_FORMS[a.form].repeats) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
 }
 
