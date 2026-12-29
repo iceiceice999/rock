@@ -1,0 +1,20 @@
+/** Agent の成長（components/noah-agent-growth.tsx）の言葉。英・中・韓・西・アラビア語の順。 */
+export const NOAH_GROWTH_MESSAGES: Record<string, readonly [string, string, string, string, string]> = {
+  '成長': ['Growth', '成长', '성장', 'Crecimiento', 'النمو'],
+  'レベル {level}': ['Level {level}', '等级 {level}', '레벨 {level}', 'Nivel {level}', 'المستوى {level}'],
+  'あと {left} 回で、レベル {next}': ['{left} more runs to level {next}', '再完成 {left} 次升至等级 {next}', '{left}회 더 완료하면 레벨 {next}', 'Faltan {left} usos para el nivel {next}', 'يتبقى {left} مرة للوصول إلى المستوى {next}'],
+  '一番上のレベルです': ['This is the highest level', '已达最高等级', '최고 레벨입니다', 'Es el nivel más alto', 'هذا أعلى مستوى'],
+  'たしかさ': ['Reliability', '可靠度', '확실함', 'Fiabilidad', 'الموثوقية'],
+  'つづく力': ['Staying power', '持续使用', '꾸준함', 'Permanencia', 'الاستمرارية'],
+  'よかったと言う人': ['Endorsed by users', '用户认可', '추천한 사람', 'Reconocido por usuarios', 'تقدير المستخدمين'],
+  '{of} 回のうち {value} 回、最後まで動きました': ['{value} of {of} runs finished', '{of} 次中有 {value} 次运行完成', '{of}회 중 {value}회 끝까지 실행됨', '{value} de {of} usos terminaron', 'اكتمل {value} من أصل {of} مرة'],
+  '使った {of} 人のうち {value} 人が、30 日のうちにまた使いました': ['{value} of {of} users came back within 30 days', '{of} 位用户中有 {value} 位在 30 天内再次使用', '사용자 {of}명 중 {value}명이 30일 안에 다시 사용함', '{value} de {of} usuarios volvieron en 30 días', 'عاد {value} من أصل {of} مستخدمًا خلال 30 يومًا'],
+  '使った {of} 人のうち {value} 人が、王冠を付けました': ['{value} of {of} users endorsed it', '{of} 位用户中有 {value} 位给予认可', '사용자 {of}명 중 {value}명이 추천함', '{value} de {of} usuarios lo reconocieron', 'منح {value} من أصل {of} مستخدمًا تقديرًا'],
+  '飾り': ['Decorations', '装饰', '장식', 'Adornos', 'الأوسمة'],
+  '銅のメダル': ['Bronze medal', '铜牌', '동메달', 'Medalla de bronce', 'ميدالية برونزية'],
+  '銀のメダル': ['Silver medal', '银牌', '은메달', 'Medalla de plata', 'ميدالية فضية'],
+  '金のメダル': ['Gold medal', '金牌', '금메달', 'Medalla de oro', 'ميدالية ذهبية'],
+  'えりまき {scarf} 段': ['Scarf, tier {scarf}', '围巾 {scarf} 级', '목도리 {scarf}단계', 'Bufanda, nivel {scarf}', 'وشاح، الدرجة {scarf}'],
+  'まだありません。メダルは王冠を付けた人の数で、えりまきはまた使った人の割合で付きます。': ['None yet. Medals come from endorsements by users; scarves come from the share of users who return.', '暂无。奖牌取决于给予认可的用户数，围巾取决于再次使用的比例。', '아직 없습니다. 메달은 추천한 사용자 수로, 목도리는 다시 사용한 비율로 얻습니다.', 'Aún ninguno. Las medallas dependen de los reconocimientos y las bufandas, de los usuarios que vuelven.', 'لا يوجد بعد. تُمنح الميداليات حسب عدد التقديرات، والأوشحة حسب نسبة العائدين.'],
+  '数えるのは、Noah で最後まで動いたと確かめた回だけです。仕事の中身の合格ではありません。回数や人数が少ない間は、棒を短めに出します。はやさ・費用・手間は、まだ記録がありません。': ['Only runs that Noah confirmed as finished are counted. This does not certify the quality of the work. Bars are kept shorter while numbers are small. Speed, cost, and effort are not recorded yet.', '仅统计 Noah 确认已完成的运行，不代表工作内容合格。次数或人数较少时，进度条会偏短。速度、费用和工作量尚无记录。', 'Noah에서 끝까지 실행된 것으로 확인된 횟수만 셉니다. 작업 내용의 합격을 뜻하지 않습니다. 횟수나 인원이 적으면 막대가 짧게 표시됩니다. 속도, 비용, 수고는 아직 기록이 없습니다.', 'Solo se cuentan los usos que Noah confirmó como terminados. No certifica la calidad del trabajo. Las barras son más cortas mientras hay pocos datos. Aún no hay registro de velocidad, coste ni esfuerzo.', 'تُحسب فقط المرات التي أكد Noah اكتمالها، ولا يعني ذلك اعتماد جودة العمل. تظهر الأشرطة أقصر عندما تكون الأعداد قليلة. لا توجد سجلات بعد للسرعة أو التكلفة أو الجهد.'],
+};

@@ -1,4 +1,6 @@
-/* Agent の種類と利用の集計（審査者だけ。/noah/review/stats）。色はテーマの変数だけを使う（明るい・暗いの両方）。 */
+/* Agent の種類と利用の集計（一覧では公開集計のみ）。色はテーマの変数だけを使う（明るい・暗いの両方）。 */
+.panel { max-width:1160px; margin:auto; padding:16px; color:var(--noah-theme-text, #202024); }
+.panel > summary { min-height:44px; cursor:pointer; font-size:17px; font-weight:600; line-height:1.5; padding:12px 0; }
 .meta { margin:4px 0 0; color:var(--noah-theme-muted, #6b6b75); font-size:13px; }
 .lead { margin:16px 0 0; max-width:62ch; line-height:1.7; }
 .kpis { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:12px; margin:24px 0 8px; padding:0; list-style:none; }

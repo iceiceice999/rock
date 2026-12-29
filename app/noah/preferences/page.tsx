@@ -6,6 +6,7 @@ import NoahBunshinSettings from '@/components/noah-bunshin-settings';
 import NoahOAuthSettings from '@/components/noah-oauth-settings';
 import NoahEnvironmentSettings from '@/components/noah-environment';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import NoahManagementPage from '@/components/noah-management-page';
 import { noahConnectionItems } from '@/components/noah-management-groups';
@@ -20,9 +21,11 @@ import { NoahHapticsSetting } from '@/components/noah-interaction';
 import { NoahAdultSetting } from '@/components/noah-adult';
 import { NoahLanguageSetting, useNoahLocale } from '@/components/noah-locale';
 import styles from '@/components/noah-unified.module.css';
+const SystemSettings = dynamic(() => import('@/components/system-settings'));
+
 const settingsLinks = [
   ['/noah/shared-compute', '参加型計算'],
-  ['/noah/help', '使い方・制限'],
+  ['/noah/learn?guide=help', '使い方・制限'],
 ] as const;
 
 export default function NoahPreferences() {
@@ -36,6 +39,7 @@ export default function NoahPreferences() {
     mac: <RockstarDeviceAuthorization key="mac" initialCode={query.get('user_code') ?? undefined} noah />,
     registration: <NoahRegistrationBrowser job={query.get('job') ?? ''} provider={query.get('provider') ?? ''} />,
     'profile-data': <NoahProfileRegistrationSettings />,
+    account: <SystemSettings importPro={query.get('import') === 'pro'} />,
   };
   return <main className={styles.page}>
     <header className={styles.heading}><h1>{t('操作の設定')}</h1></header>

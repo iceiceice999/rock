@@ -1,0 +1,13 @@
+/* 案件の担当を決める（components/eve-case.tsx）。「Agentを作る」を選んだ時の欄の中に置く。 */
+.case { min-width: 0; margin-top: 12px; }
+.case > * + * { margin-top: 12px; }
+.case > label { display: block; font-size: 13px; color: var(--noah-theme-muted, #6b625a); }
+.case textarea { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid var(--noah-theme-line, #e1d8ce); border-radius: 12px; background: var(--noah-theme-panel, #fff); color: inherit; font: inherit; resize: vertical; }
+.case dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 12px; margin-bottom: 0; }
+.case dt { font-size: 13px; color: var(--noah-theme-muted, #6b625a); }
+.case dd { margin: 0; overflow-wrap: anywhere; }
+.case dd[data-unknown] { color: var(--noah-theme-muted, #6b625a); }
+.case ul { margin-bottom: 0; padding-left: 16px; }
+.case p { margin-bottom: 0; }
+.note { padding: 16px; border: 1px solid var(--noah-theme-line, #e1d8ce); border-radius: 20px; }
+.case small { display: block; font-size: 13px; color: var(--noah-theme-muted, #6b625a); }

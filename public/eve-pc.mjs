@@ -156,14 +156,16 @@ async function resumeKey(secret, salt) {
     key, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
 
-// A fresh one-time pairing key authenticates the first tab. No cookies, credentials or prompts in URLs.
+// The fresh pairing key is available only before the first tab binds and during the short pairing window.
+// No cookies, credentials or prompts are included in URLs.
 // Separate request/reply nonces. Bind each reply to the exact request, including its random nonce.
 export function pcServer(show, handle = pcModels(), registration) {
-  let key, expires, client, busy = false, generation = 0;
+  let key, pairingKey, expires, client, busy = false, generation = 0;
   let salt, remembered = false;
   const used = new Set();
   function reset() {
     const bytes = randomBytes(32);
+    pairingKey = bytes;
     key = keyFor(bytes);
     salt = randomBytes(32);
     remembered = false;
@@ -175,17 +177,23 @@ export function pcServer(show, handle = pcModels(), registration) {
   }
   const server = createServer({ requestTimeout: 10000, headersTimeout: 5000, maxHeaderSize: 4096 }, async (req, res) => {
     const deny = (status = 403) => { res.writeHead(status); res.end(); };
+    const pair = req.url === '/eve/pair';
     const resume = req.url === '/eve/v1/resume' && !!registration;
     if (req.headers.host !== '127.0.0.1:' + server.address()?.port || req.headers.origin !== origin ||
-        (!resume && req.url !== '/eve/v1') || req.headers.cookie || req.headers.authorization) return deny();
+        (!pair && !resume && req.url !== '/eve/v1') || req.headers.cookie || req.headers.authorization) return deny();
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Vary', 'Origin');
     if (req.method === 'OPTIONS') {
-      res.setHeader('Access-Control-Allow-Methods', resume ? 'GET, POST' : 'POST');
+      res.setHeader('Access-Control-Allow-Methods', pair || resume ? 'GET, POST' : 'POST');
       res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
       res.setHeader('Access-Control-Allow-Private-Network', 'true');
       return deny(204);
+    }
+    if (pair) {
+      if (req.method !== 'GET' || client || busy || Date.now() >= expires || used.size >= 512) return deny(410);
+      res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'X-Content-Type-Options': 'nosniff' });
+      return res.end(pairingKey);
     }
     if (resume && req.method === 'GET') {
       res.writeHead(200, { 'Content-Type': 'application/octet-stream' });
@@ -276,8 +284,9 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   const registration = pcRegistration(join(state, 'Eve-PC'));
   const server = pcServer(code => {
     console.log('\nEve · このPCで相談\nhttps://avoado.si/noah/engineering の「＋」から「このPCで相談」を選択してください。');
-    console.log('接続コード（10分以内に一度だけ使用。人に渡さないでください）\n\n' + code + '\n');
-    console.log('登録済みなら同じブラウザで「再接続」を押してください。コードは不要です。終了は Ctrl+C。');
+    console.log('Eveで「このPCで相談」を開くと自動接続します。ブラウザのローカルネットワーク許可が表示されたら許可してください。');
+    console.log('手動接続コード（10分以内に一度だけ使用）\n\n' + code + '\n');
+    console.log('終了は Ctrl+C。');
   }, pcModels(), registration);
   server.on('error', () => { console.error('起動できません。前の Eve PC を閉じてください。'); process.exitCode = 1; });
   server.listen(port, '127.0.0.1');

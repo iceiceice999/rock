@@ -72,9 +72,9 @@ export function noahPagePaths() {
   walk('app/(noah-embed)/noah');
   const fixed = found
     .filter((path) => mainPageStatus(path) !== 410 && !path.includes('['))
-    .filter((path) => path === NOAH_PUBLIC_STATS_PATH || !/^\/noah\/review(?:\/|$)/.test(path))
+    .filter((path) => !/^\/noah\/review(?:\/|$)/.test(path))
     .sort((a, b) => a.localeCompare(b));
-  return [...fixed, NOAH_DISCOVER_HREF, ...NOAH_SHORT_PAGES.map(([source]) => source), ...['coconala', 'mr-citations', 'mr-free-article'].map(noahExternalToolHref)];
+  return [...fixed, '/noah/learn?guide=help', '/noah/learn?guide=compute-sharing', '/noah/preferences?view=account', NOAH_PUBLIC_STATS_PATH, NOAH_DISCOVER_HREF, ...NOAH_SHORT_PAGES.map(([source]) => source), ...['coconala', 'mr-citations', 'mr-free-article'].map(noahExternalToolHref)];
 }
 
 /** 使わない戻るリンクの言葉（spec-250 の決めた事 6。Noah の中は「ホームへ戻る」、外から Noah へは「Noahへ戻る」）。 */

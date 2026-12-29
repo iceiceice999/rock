@@ -138,7 +138,8 @@ export function startEyeKit(options: EyeKitOptions): EyeKit {
     if (detail && !eyeIsDetail(page)) list.push([detail, t(lastDetail ? 'pageDetailLast' : 'pageDetailFirst')]);
     // 「運営」の組は、サーバーが運営者にだけ返す一覧から描く。頁の名前を、この束に持たない（W-noah-eye-3・R-noah-eye-19）。
     const operator = operatorPages.map(entry => [entry.href, entry[lang] + (entry.open ? '' : lang === 'ja' ? `（${t('notLive')}）` : ` (${t('notLive')})`)] as [string, string]);
-    const current = [...list, ...operator].find(([href]) => eyePageOf(href.split('?')[0]) === page && (href.includes('?') ? href === here : true));
+    const links = [...list, ...operator];
+    const current = links.find(([href]) => href === here) ?? links.find(([href]) => !href.includes('?') && eyePageOf(href) === page);
     if (!current) list.unshift([here, eyePageName(page, lang)]);
     sel.textContent = '';
     const add = (parent: Node, [href, name]: [string, string]) => { const o = doc.createElement('option'); o.value = href; o.textContent = name; o.selected = current ? href === current[0] : href === here; parent.appendChild(o); };

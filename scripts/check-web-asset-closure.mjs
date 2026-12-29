@@ -26,7 +26,7 @@ function isTextCandidate(path) {
 }
 
 function isDeliveryReferenceIndex(path, dist) {
-  const source = relative(dist, path);
+  const source = relative(dist, path).replaceAll('\\', '/');
   if (source.startsWith('server/')) {
     return serverAssetIndexes.has(source.slice(source.lastIndexOf('/') + 1));
   }

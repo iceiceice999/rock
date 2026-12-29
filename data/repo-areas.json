@@ -351,6 +351,9 @@
       "paths": [
         "docs/products/eve.md",
         "docs/services/eve-*.md",
+        "docs/services/Eve-Cloud-Workspace.*",
+        "services/eve-work-browser/**",
+        "services/eve-work-compute/**",
         "docs/services/agent-engineering-rules.md",
         "docs/services/local-uncensored-model.md",
         "docs/eve-*.md",
@@ -1434,7 +1437,7 @@
       "name": "全体像・決定・事業・README",
       "summary": "製品全体の構造、本人の決定の記録、事業、名前の決まり、README と製品ごとの記録。",
       "design": [
-        "docs/structure/00-overview.md", "docs/structure/05-business.md", "docs/structure/06-naming.md",
+        "docs/structure/00-overview.md", "docs/structure/05-business.md", "docs/strategy/ec-product-agent-market.md", "docs/structure/06-naming.md",
         "docs/structure/07-decisions-from-minutes.md", "docs/product-baseline.md", "docs/README.md"
       ],
       "paths": [

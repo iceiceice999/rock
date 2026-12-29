@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import {
@@ -21,6 +22,8 @@ import { engineeringEveHref } from '@/lib/noah-engineering-eve';
 import { NoahCardExamples } from './noah-featured-cards';
 import guideStyle from './noah-store-guide.module.css';
 import styles from './noah-storefront.module.css';
+
+const LearnGuide = dynamic(() => import('./noah-learn-guide'));
 
 const problemIcons = [LayoutGrid, PlugZap, Sparkles, CircleDollarSign, Braces, Search, ListTodo,
   GraduationCap, CircleHelp, Database, ImageIcon, Languages, Bot, CircleHelp] as const;
@@ -89,6 +92,7 @@ function GuideRail({ firstCard, params }: { firstCard?: NoahAgentCard; params: R
           <h2>{title}</h2>
           <p className={styles.guideSummary} id={`guide-summary-${guide.id}`}>{t(guide.summary)}</p>
           <Link className={styles.guideCoverLink} href={guide.href}
+            scroll={guide.id === 'agent-gif' || guide.id === 'claude-mcp' ? false : undefined}
             onClick={event => {
               if (guide.id !== 'eve-workshop' || !workshop.current || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
               event.preventDefault();
@@ -99,6 +103,7 @@ function GuideRail({ firstCard, params }: { firstCard?: NoahAgentCard; params: R
         </article>;
       })}
     </div>
+    {params.guide && <LearnGuide guide={params.guide} />}
     <details ref={workshop} id="eve-workshop" className={styles.workshop}>
       <summary>{t('EveでAgentを作る')}</summary>
       <div className={guideStyle.guideBody}>
@@ -112,6 +117,7 @@ function GuideRail({ firstCard, params }: { firstCard?: NoahAgentCard; params: R
         <Link className={guideStyle.primary} href={engineeringEveHref('create', locale)}>{t('Eveで下書きを始める')}</Link>
       </div>
     </details>
+    <Link className={styles.helpLink} href="/noah/learn?guide=help" scroll={false}><CircleHelp size={18} aria-hidden="true"/>{t('使い方・制限')}</Link>
   </section>;
 }
 

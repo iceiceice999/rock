@@ -1,4 +1,6 @@
-import Preview from './preview/page';
+import NoahLayout from '../noah/layout';
+import NoahHome from '../noah/page';
+import type { NoahPageParams } from '@/lib/noah-page-routes';
 import Link from 'next/link';
 import { headers } from 'next/headers';
 import { eyeEntryMenu } from '@/lib/eye/operator-pages';
@@ -13,11 +15,14 @@ export const metadata = {
 export default async function Eye({
   searchParams,
 }: {
-  searchParams: Promise<{ for?: string }>;
+  searchParams: Promise<NoahPageParams>;
 }) {
-  const audience = (await searchParams).for;
+  const params = await searchParams;
+  const audience = params.for;
   const admin = audience === 'avokado';
-  if (!admin && audience !== 'salon') return <Preview searchParams={searchParams} />;
+  if (params.preview === '1' || (!admin && audience !== 'salon')) {
+    return <NoahLayout><NoahHome searchParams={searchParams} /></NoahLayout>;
+  }
   // ?for= は画面の選び方で、権限ではない。運営者かどうかは、描く前にサーバーで確かめる（W-noah-eye-14）。
   // 運営者でない人には、運営の画面の名前も、残っている物（設定・表）があるかどうかも出さない。
   const request = new Request('https://avoado.si/eye', { headers: await headers() });
@@ -50,7 +55,7 @@ export default async function Eye({
         <Link
           prefetch={false}
           className={styles.row}
-          href={'/eye/preview?for=' + (admin ? 'avokado' : 'salon')}
+          href={'/eye?preview=1&for=' + (admin ? 'avokado' : 'salon')}
         >
           <strong>画面のプレビュー</strong>
           <span>{menu.edit}</span>

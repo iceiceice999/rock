@@ -27,6 +27,8 @@ export type NoahDetailTopProps = {
   thumb?: ReactNode;
   /** a の 1 文。 */
   line: { give: string; get: string } | { text: string } | null;
+  /** 共有のカードの見出しと同じ、困りごとの 1 行（作業票 400）。カードを押して来た人が、同じ言葉を最初に見る。 */
+  pain?: string | null;
   /** b の材料。無い時は、呼ぶ側が a にする。 */
   demo: NoahDetailDemo | null;
   /** c の「箱の中身」（できる事の名前。3 つまで）。 */
@@ -85,11 +87,12 @@ export function NoahDetailEnd({ connected, action }: { connected: boolean; actio
   </section>;
 }
 
-function Who({ name, provider, meta, level = 1 }: { name: string; provider?: string; meta?: ReactNode; level?: 1 | 2 }) {
+function Who({ name, provider, meta, pain, level = 1 }: { name: string; provider?: string; meta?: ReactNode; pain?: string | null; level?: 1 | 2 }) {
   const { t } = useNoahLocale();
   const Heading = level === 1 ? 'h1' : 'h2';
   return <div className={styles.who}>
     <Heading className={styles.name}>{name}</Heading>
+    {pain && <p className={styles.line} data-noah-card-pain>{pain}</p>}
     {provider && <p className={styles.provider}>{t('提供:')} <a href={`/noah?${new URLSearchParams({ q: provider })}#noah-collection`} title={t('{provider}のAgentを探す', { provider })}>{provider}</a></p>}
     {meta && <div className={styles.meta}>{meta}</div>}
   </div>;
@@ -146,7 +149,7 @@ export default function NoahDetailTop(props: NoahDetailTopProps) {
   if (sample === 'd') return <section className={`${styles.top} ${styles.outcomes}`} data-noah-detail-top="d" aria-label={name}>
     <div className={styles.showHead}>
       <span className={styles.icon} aria-hidden="true">{icon}</span>
-      <Who name={name} provider={provider} meta={meta} />
+      <Who name={name} provider={provider} meta={meta} pain={props.pain} />
     </div>
     <Outcome outcome={props.outcome ?? { kind: 'unknown' }} line={line} scoped={props.outcomeScoped} />
     {props.delivery}
@@ -159,7 +162,7 @@ export default function NoahDetailTop(props: NoahDetailTopProps) {
   if (sample === 'b' && demo) return <section className={`${styles.top} ${styles.show}`} data-noah-detail-top="b" aria-label={name}>
     <div className={styles.showHead}>
       <span className={styles.icon} aria-hidden="true">{icon}</span>
-      <Who name={name} provider={provider} meta={meta} />
+      <Who name={name} provider={provider} meta={meta} pain={props.pain} />
     </div>
     <ol className={styles.frames} key={run} aria-label={t('{name} の実演', { name })} data-run={run}>
       <li className={styles.frame} data-frame="1"><span className={styles.frameLabel}>{t('渡す物')}</span><p className={styles.frameText}>{demo.give}</p></li>
@@ -179,7 +182,7 @@ export default function NoahDetailTop(props: NoahDetailTopProps) {
       <div className={styles.boxBody}>
         <div className={styles.window} aria-hidden="true">{visual}</div>
         <div className={styles.label}>
-          <Who name={name} provider={provider} meta={meta} />
+          <Who name={name} provider={provider} meta={meta} pain={props.pain} />
           {uses.length > 0 && <div className={styles.contents}>
             <h2>{t('箱の中身')}</h2>
             <ul>{uses.map((use) => <li key={use}>{use}</li>)}</ul>
@@ -198,7 +201,7 @@ export default function NoahDetailTop(props: NoahDetailTopProps) {
   return <section className={`${styles.top} ${styles.tag}`} data-noah-detail-top="a" aria-label={name}>
     <div className={styles.tagHead}>
       <div className={styles.thumb} aria-hidden="true">{thumb ?? icon}</div>
-      <Who name={name} provider={provider} meta={meta} />
+      <Who name={name} provider={provider} meta={meta} pain={props.pain} />
     </div>
     {line && ('text' in line ? <p className={styles.line}>{line.text}</p>
       : <p className={styles.line}><span>{line.give}</span><span className={styles.arrow} aria-hidden="true">→</span><span>{line.get}</span></p>)}

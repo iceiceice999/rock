@@ -135,12 +135,13 @@ void test('the stats API answers only reviewers and never caches', async () => {
   fail = false; unavailable = true; assert.equal((await get()).status, 503);
 });
 
-void test('the public page is routed separately from the protected reviewer details', () => {
-  const page = readFileSync(new URL('../app/noah/(public)/review/stats/page.tsx', import.meta.url), 'utf8');
+void test('the public summary opens in the list separately from the protected reviewer details', () => {
+  const page = readFileSync(new URL('../app/noah/public-stats.tsx', import.meta.url), 'utf8');
+  assert.match(readFileSync(new URL('../app/noah/page.tsx', import.meta.url), 'utf8'), /p\.stats === '1' && <PublicStats/);
   assert.match(page, /noahPublicStatsServer\(\)/);
   assert.doesNotMatch(page, /noahStatsServer\(\)/);
   assert.ok(existsSync(new URL('../app/noah/review/stats/internal/page.tsx', import.meta.url)));
-  assert.equal(mainPageStatus('/noah/review/stats'), 200);
+  assert.equal(mainPageStatus('/noah/review/stats'), 404);
   assert.equal(mainPageStatus('/noah/review/stats/internal'), 200);
   assert.equal(mainPageStatus('/noah/review/stats/unlisted'), 404);
   assert.ok(!MAIN_DISCOVERY_PATHS.includes('/noah/review/stats/internal'));

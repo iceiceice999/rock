@@ -1,5 +1,39 @@
-const CACHE = 'rockstaros-shell-v5';
-const OFFLINE_PAGE = '/offline.html';
+const CACHE = 'rockstaros-shell-v6';
+// The installed worker supplies recovery even on the first uncached navigation.
+function offlineResponse() {
+  return new Response(`<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#111827" />
+    <title>接続を確認してください | Eve</title>
+    <style>
+      :root { color-scheme: dark; font-family: system-ui, -apple-system, sans-serif; }
+      body { min-height: 100dvh; margin: 0; background: #111827; color: #f9fafb; display: grid; place-items: center; }
+      main { width: min(100% - 3rem, 32rem); padding: 3rem 0; }
+      small { color: #cbd5e1; letter-spacing: .12em; font-weight: 700; }
+      h1 { font-size: clamp(1.75rem, 6vw, 2.5rem); line-height: 1.2; }
+      p { line-height: 1.7; color: #e2e8f0; }
+      a { display:inline-flex; align-items:center; text-decoration:none; min-height: 48px; padding: .75rem 1.5rem; border: 2px solid transparent; border-radius: .75rem; background: #f9fafb; color: #111827; font: inherit; font-weight: 700; cursor: pointer; }
+      a:focus-visible { outline: 3px solid #93c5fd; outline-offset: 4px; }
+      a:hover { background: #dbeafe; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <small>EVE · OFFLINE</small>
+      <h1>接続を確認してください</h1>
+      <p>この画面はオフライン用です。仕事の状態や成果は取得できていません。接続が戻ったら再読み込みしてください。</p>
+      <a href="">再読み込み</a>
+    </main>
+  </body>
+</html>`, { headers: {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+  } });
+}
 const NOAH_SHARE_CACHE = 'noah-share-in-v1';
 const NOAH_SHARE_REQUEST = '/__noah-share-target-pending';
 const NOAH_SHARE_MAX_AGE = 60 * 60 * 1000;
@@ -27,7 +61,7 @@ async function boundedShareBody(request) {
   return bytes;
 }
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.add(OFFLINE_PAGE)));
+  event.waitUntil(caches.open(CACHE));
 });
 self.addEventListener('message', (event) => {
   if (
@@ -140,10 +174,10 @@ self.addEventListener('fetch', (event) => {
         return response;
       })
       .catch(async () => {
-        const cached = await caches.match(request);
+        const cached = await caches.match(request).catch(() => undefined);
         if (cached) return cached;
         if (request.mode === 'navigate') {
-          return (await caches.match(OFFLINE_PAGE)) || Response.error();
+          return offlineResponse();
         }
         return Response.error();
       }),
