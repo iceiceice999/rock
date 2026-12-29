@@ -245,3 +245,10 @@
 .sheet fieldset.formats {
   border-bottom: 1px solid #0002;
 }
+.mark {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+}

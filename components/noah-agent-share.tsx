@@ -6,12 +6,18 @@ import Image from "next/image";
 import { Check, Copy, Download, Share2, X } from "lucide-react";
 import { detailShare, xCommentMax, xShareUrl, type ShareTarget } from "@/lib/noah-detail-share";
 import { musicEditions } from "@/lib/noah-featured-cards";
+import { noahReferralCommentMax, noahReferralLinkUrl, noahReferralMark, noahReferralShareText, noahReferralXUrl } from "@/lib/noah-referral-share";
+import { useNoahLocale } from "./noah-locale";
+import NoahReferralShare from "./noah-referral-share";
 import styles from "./noah-agent-share.module.css";
 
-function Composer({ target, close }: { target: ShareTarget; close: () => void }) {
+function Composer({ target, close, referral }: { target: ShareTarget; close: () => void; referral?: boolean }) {
+  const { locale } = useNoahLocale();
+  // 紹介リンク（作業票 402）にした時の番号。子画面を開くたびに、無い所から始まる。
+  const [code, setCode] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [cover, changeCover] = useState(() => {
-    const requested = new URLSearchParams(location.search).get("cover");
+    const requested = new URLSearchParams(window.location.search).get("cover");
     return musicEditions.some((item) => item.key === requested) ? requested : "red";
   });
   const [video, setVideo] = useState(false);
@@ -21,7 +27,9 @@ function Composer({ target, close }: { target: ShareTarget; close: () => void })
   const [comment, setComment] = useState("");
   const [file, setFile] = useState<File>();
   const item = detailShare(target, cover)!;
-  const { title, url, poster } = item;
+  const { title } = item;
+  const url = code ? noahReferralLinkUrl(target.id, code) : item.url;
+  const poster = code ? item.poster + "&pr=1" : item.poster;
   const card = "card" in item ? item.card : undefined;
   const movie = "movie" in item ? item.movie : undefined;
   const vertical = card?.key === "music" && cover !== "record";
@@ -73,7 +81,7 @@ function Composer({ target, close }: { target: ShareTarget; close: () => void })
       await navigator.share(
         video && file
           ? { files: [file] }
-          : { title, text: (target.summary || target.name).slice(0, 180), url },
+          : { title, text: code ? noahReferralShareText({ comment: "", title: (target.summary || target.name).slice(0, 180), locale }) : (target.summary || target.name).slice(0, 180), url },
       );
     } catch (error) {
       if (error instanceof Error && error.name === "AbortError") return;
@@ -175,12 +183,21 @@ function Composer({ target, close }: { target: ShareTarget; close: () => void })
             ? "Instagramのストーリーズはリンクスタンプに、Xの動画は本文に詳細リンクを貼れます。"
             : "リンクカードの画像をタップすると、このAgentの詳細が開きます。"}
         </p>
+        {!video && target.card && referral && (
+          <NoahReferralShare code={code} onChange={(next) => { reset(); setCode(next); }} />
+        )}
+        {!video && target.card && code && (
+          <p className={styles.mark}>
+            <strong>{noahReferralMark(locale)}</strong>
+            <span>Xの文の先頭に、必ず付きます。</span>
+          </p>
+        )}
         {!video && target.card && (
           <label className={styles.comment}>
             <span>ひとこと（Xの文に付く。無くてもよい）</span>
             <textarea
               rows={2}
-              maxLength={xCommentMax(target.card.title)}
+              maxLength={code ? noahReferralCommentMax(target.card, locale) : xCommentMax(target.card.title)}
               value={comment}
               onChange={(event) => setComment(event.target.value)}
             />
@@ -195,7 +212,7 @@ function Composer({ target, close }: { target: ShareTarget; close: () => void })
           ) : (
             <a
               className={styles.primary}
-              href={xShareUrl(target, url, comment)}
+              href={code && target.card ? noahReferralXUrl({ name: target.name, card: target.card }, url, comment, locale) : xShareUrl(target, url, comment)}
               target="_blank"
               rel="noopener noreferrer"
             >
@@ -245,8 +262,9 @@ function Composer({ target, close }: { target: ShareTarget; close: () => void })
 export default function NoahAgentShare({
   compact,
   shortcuts,
+  referral,
   ...target
-}: ShareTarget & { compact?: boolean; shortcuts?: boolean }) {
+}: ShareTarget & { compact?: boolean; shortcuts?: boolean; /** 紹介リンクを出してよい Agent（作業票 402。サーバーが決める）。 */ referral?: boolean }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState("");
   const item = detailShare(target);
@@ -284,7 +302,7 @@ export default function NoahAgentShare({
       )}
       {open &&
         createPortal(
-          <Composer key={target.id} target={target} close={() => setOpen(false)} />,
+          <Composer key={target.id} target={target} referral={referral} close={() => setOpen(false)} />,
           document.body,
         )}
     </>

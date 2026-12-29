@@ -29,6 +29,8 @@ export type IntakeApiDependencies = IntakeDependencies & {
   lineageCast?: (view: EveLineageView, agent: { id: string; name: string; summary: string }) => NoahLineageCast | null;
   /** 新しい共有のカード（作業票 400。NOAH_AGENT_CARD=on の時だけ渡す）。渡さない時は、返事に何も足さない。 */
   shareCard?: (detail: NoahAgentCardSource) => NoahAgentShareCard;
+  /** 紹介リンク（作業票 402。NOAH_REFERRAL_LINK=on の時だけ渡す）を出してよい Agent か。新しいカードが作れた時だけ聞く（「PR」の印は、カードの絵に付くため）。 */
+  referralLink?: (detail: NoahAgentCardSource) => boolean;
   /** Cabin（作業票 285）の箱を出すか。NOAH_CABINS=on の時だけ true。偽の時は、詳細の返事に何も足さない（画面は箱を描かず、入口も読まない）。 */
   cabinsOpen?: boolean;
   /** 売り買いの段階（作業票 297。lib/noah-market-phase.ts）。掲載中の詳細の返事に marketPhase を足す。渡さない時は足さない（画面は 1 として扱う）。 */
@@ -92,7 +94,7 @@ export function createIntakeApi(deps: IntakeApiDependencies) {
         const reply = { ...detail, ...extra, ...(summaryJa ? { summaryJa } : {}), ...(lineage ? { lineage } : {}), ...(lineageCast ? { lineageCast } : {}), ...(pass ? { pass } : {}), ...(deps.cabinsOpen ? { cabins: true } : {}), ...(detail.listed && deps.geneMergeOpen ? { geneMerge: true } : {}), ...(detail.listed && deps.marketPhase ? { marketPhase: deps.marketPhase } : {}), ...(detail.listed && deps.detailExportOpen ? { dataExport: true } : {}), ...(detail.listed && deps.openDataOpen ? { openData: true } : {}), ownerScope, accountSignedIn };
         let shareCard: NoahAgentShareCard | null = null;
         if (detail.listed && deps.shareCard) try { shareCard = deps.shareCard(reply as NoahAgentCardSource); } catch { shareCard = null; }
-        return json(shareCard ? { ...reply, shareCard } : reply);
+        return json(shareCard ? { ...reply, shareCard, ...(deps.referralLink?.(reply as NoahAgentCardSource) ? { referralLink: true } : {}) } : reply);
       }
       if (!reviewer || request.headers.get('origin') !== url.origin) return json({ error: '同じNoahから操作してください。' }, 403);
       if (request.headers.get(OWNER_SCOPE_HEADER) !== ownerScope) return json({ error: 'アカウントが変わりました。再読込してください。' }, 409);

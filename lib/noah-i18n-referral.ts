@@ -57,4 +57,12 @@ export const NOAH_REFERRAL_MESSAGES: Record<string, readonly [string, string, st
   '自分の番号は登録できません。': ['You cannot use your own code.', '不能使用自己的推荐码。', '자신의 번호는 등록할 수 없습니다.', 'No puedes usar tu propio código.', 'لا يمكنك استخدام رمزك الخاص.'],
   '紹介の番号は、最初の仕事を終える前の人だけが登録できます。': ['Only people who have not finished their first task can add a referral code.', '只有尚未完成第一项任务的人才能登记推荐码。', '첫 작업을 마치기 전인 사람만 추천 번호를 등록할 수 있습니다.', 'Solo pueden añadir un código quienes aún no han terminado su primera tarea.', 'لا يمكن إضافة رمز ترشيح إلا لمن لم يُنهِ مهمته الأولى بعد.'],
   '紹介を確かめられません。もう一度お試しください。': ['Could not check referrals. Please try again.', '无法确认推荐信息，请重试。', '추천을 확인할 수 없습니다. 다시 시도해 주세요.', 'No se pudieron comprobar las recomendaciones. Inténtalo de nuevo.', 'تعذّر التحقق من الترشيحات. حاول مرة أخرى.'],
+  // 紹介リンク（作業票 402）の数
+  紹介リンクから来た数: ['Visits from your referral link', '来自推荐链接的数量', '추천 링크로 온 수', 'Visitas desde tu enlace', 'الزيارات من رابط الترشيح'],
+  今日: ['Today', '今天', '오늘', 'Hoy', 'اليوم'],
+  '7 日': ['7 days', '7 天', '7일', '7 días', '7 أيام'],
+  '30 日': ['30 days', '30 天', '30일', '30 días', '30 يومًا'],
+  '開いた {opened} ・ つないだ {connected} ・ 使われた {used}': ['Opened {opened} · Connected {connected} · Used {used}', '打开 {opened} · 连接 {connected} · 使用 {used}', '열림 {opened} · 연결 {connected} · 사용 {used}', 'Abierto {opened} · Conectado {connected} · Usado {used}', 'فُتح {opened} · تم الاتصال {connected} · استُخدم {used}'],
+  '自分で開いた分は数えません。だれが来たかは残しません。': ['Your own visits are not counted. We do not keep who came.', '不计算你自己打开的次数，也不会记录是谁来过。', '본인이 연 것은 세지 않습니다. 누가 왔는지는 남기지 않습니다.', 'No contamos tus propias visitas ni guardamos quién vino.', 'لا نحسب زياراتك أنت، ولا نحتفظ بهوية الزائرين.'],
+  'この紹介の番号は、今は使えません。': ['This referral code cannot be used now.', '此推荐码目前不可用。', '이 추천 번호는 지금 사용할 수 없습니다.', 'Este código de recomendación no se puede usar ahora.', 'لا يمكن استخدام رمز الترشيح هذا الآن.'],
 };

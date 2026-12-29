@@ -21,6 +21,8 @@ import { readNoahAgentExplanation } from './noah-explanation-source';
 import { noahGeneratedPinsPublic } from './noah-pin-review';
 import { eveCatalogLineageCast, eveCatalogLineageView } from './eve-agent-lineage-catalog';
 import { noahPinTopic } from './noah-pins';
+import { noahReferralLinkAllowed } from './noah-referral-link';
+import { noahReferralLinkOpen } from './noah-referral-server';
 import { readPoolConfig } from './noah-compute-pool-config';
 import { noahMarketPhase } from './noah-market-phase';
 import { noahDetailExportOpen } from './noah-detail-export';
@@ -45,6 +47,7 @@ export function noahIntakeDependencies() {
     detailExportOpen: noahDetailExportOpen(config.NOAH_DETAIL_EXPORT),
     // 詳細の「この Agent のデータ」（W-noah-data-commons-11）。集計の入口と同じ設定・同じ判定。既定は閉。
     ...(noahAgentCardOpen() ? { shareCard: (detail: NoahAgentCardSource) => noahAgentShareCardOf(noahAgentCardOf(detail)) } : {}),
+    ...(noahReferralLinkOpen(config) ? { referralLink: (detail: NoahAgentCardSource) => noahReferralLinkAllowed({ ...detail, topic: noahPinTopic(detail.name, detail.summary) }) } : {}),
     openDataOpen: noahOpenDataEnabled({ NOAH_OPEN_DATA: config.NOAH_OPEN_DATA }),
     // 生まれの記録の台帳（作業票 201）。'on' の時だけ開く。既定は閉。開ける前に、migration 0123・0124 と、前からいる個体の写しを済ませる。
     births: noahAgentBirthsOpen(config.NOAH_AGENT_BIRTHS),

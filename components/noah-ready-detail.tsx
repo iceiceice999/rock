@@ -14,6 +14,7 @@ import { noahDetailGuide } from '@/lib/noah-detail-guide';
 import { noahDetailStarter } from '@/lib/noah-detail-starter';
 import pageStyles from './noah-detail-overview.module.css';
 import NoahAgentShare from './noah-agent-share';
+import NoahReferralArrival from './noah-referral-arrival';
 import NoahDetailPending from './noah-detail-pending';
 import { useNoahBrowserReady } from './noah-browser-ready';
 import type { NoahPinVideo } from '@/lib/noah-pin-video';
@@ -73,6 +74,8 @@ export type NoahReadyDetailData = NoahReadyItem & { listed: boolean; website: st
   openData?: boolean;
   /** 新しい共有のカード（作業票 400。NOAH_AGENT_CARD=on の時だけある）。 */
   shareCard?: NoahAgentShareCard;
+  /** 紹介リンク（作業票 402）を出してよい Agent（NOAH_REFERRAL_LINK=on の時だけある）。 */
+  referralLink?: boolean;
   /** 売り買いの段階（作業票 297。NOAH_MARKET_PHASE）。載せている Agent だけ。無い時は 1（買う所・名義・Cabin・予測リーグを描かない）。 */
   marketPhase?: NoahMarketPhase };
 type Detail = NoahReadyDetailData;
@@ -87,7 +90,7 @@ const askIntentKey = (id: string) => `noah-agent-first-request:${id}`;
  * tool: 最初に選んでおく道具（棚のカードから来た時。/noah/ready/agent?tool=…）。from: そのカードの ID（試行の本人の報告を、下に出す）。
  * view: 'market' の時だけ、掲載中の Agent を作業票 276 の並び（市場のページ）で出す。top: 一番上の箱の見本（?top=a|b|c|d。無い時は lib/noah-detail-top.ts の既定）。作業票 297。
  */
-export default function NoahReadyDetail({ id, tool = null, from = null, internalOnly = false, sourceNotes, trailer, mediaId, feedbackId, assignedVideo, preview: cardPreview, initialDetail, view = null, top = null }: { id: string; tool?: string | null; from?: string | null; internalOnly?: boolean; sourceNotes?: ReactNode; trailer?: ReactNode; mediaId?: string; feedbackId?: string; assignedVideo?: NoahPinVideo; preview?: NoahDetailPreview; initialDetail?: Detail; view?: string | null; top?: string | null }) {
+export default function NoahReadyDetail({ id, tool = null, from = null, internalOnly = false, sourceNotes, trailer, mediaId, feedbackId, assignedVideo, preview: cardPreview, initialDetail, view = null, top = null, referral = null }: { id: string; tool?: string | null; from?: string | null; internalOnly?: boolean; sourceNotes?: ReactNode; trailer?: ReactNode; mediaId?: string; feedbackId?: string; assignedVideo?: NoahPinVideo; preview?: NoahDetailPreview; initialDetail?: Detail; view?: string | null; top?: string | null; /** 紹介リンクで来た印（住所の r か src=x。形はページが確かめた物）。 */ referral?: { code: string | null; official: boolean } | null }) {
   const {t, locale}=useNoahLocale();
   const browserReady = useNoahBrowserReady();
   // 読んだ詳細は、何回目の読み取りの物かと一緒に持つ（「読み直す」を押したら、届くまでは「読み込み中」）。
@@ -290,7 +293,7 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
   // つながっているかの状態（connection）と、進んでいる操作（connectShare）は 1 つ。2 つを同時に押しても、つなぐ操作は 1 回分。
   const askLabel = topConfig?.sample === 'c' ? t('頼む') : t('依頼する');
   const connectProps = { agentId: detail.id, listed: detail.listed, signedIn, ownerScope: detail.ownerScope, connection: live, onChange: setConnection, askAs: 'none' as const,
-    packageId: from, initialTool: tool, connectLabel: topConfig?.sample === 'c' ? '開ける' : undefined, share: connectShare };
+    packageId: from, initialTool: tool, referral: detail.referralLink ? referral?.code ?? null : null, connectLabel: topConfig?.sample === 'c' ? '開ける' : undefined, share: connectShare };
   const beforeConnect = (example: boolean) => rememberAsk(detail.id, example);
   const passLine = detail.listed && <NoahPassLine pass={detail.pass} connected={live?.pass ?? null} />;
 
@@ -316,11 +319,12 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
     exchange={ioMoved && detail.explanation ? <div className={pageStyles.exchange}><NoahExplanationIo explanation={detail.explanation} connected={connected} /></div> : undefined}
     detailsLabel={detail.explanation ? t('操作の流れと道具') : undefined}
     icon={guide ? <span className={pageStyles.phoneMark} aria-hidden="true"><PhoneCall size={26} strokeWidth={1.8} /></span> : undefined}
-    meta={<>{!marketPage && topSample !== 'd' && (cardPreview && mediaId === cardPreview.id ? <NoahAgentShare kind="project" id={cardPreview.id} name={cardPreview.name} summary={cardPreview.summary} /> : detail.listed && <NoahAgentShare id={detail.id} name={detail.name} summary={lead} card={detail.shareCard} />)}{guide ? <a href="#noah-guide-terms">{guide.priceLabel}</a> : <span>{t(noahPriceText(detail.connect.price))}</span>}{detail.host && <span>{t('送信先: {host}',{host:detail.host})}</span>}</>}
+    meta={<>{!marketPage && topSample !== 'd' && (cardPreview && mediaId === cardPreview.id ? <NoahAgentShare kind="project" id={cardPreview.id} name={cardPreview.name} summary={cardPreview.summary} /> : detail.listed && <NoahAgentShare id={detail.id} name={detail.name} summary={lead} card={detail.shareCard} referral={detail.referralLink} />)}{guide ? <a href="#noah-guide-terms">{guide.priceLabel}</a> : <span>{t(noahPriceText(detail.connect.price))}</span>}{detail.host && <span>{t('送信先: {host}',{host:detail.host})}</span>}</>}
     action={<>
       {connected && <a className={styles.primary} href={`#${requestTarget}`} onClick={(event) => { event.preventDefault(); focusRequest(); }}>{askLabel}</a>}
       <NoahConnectButton {...connectProps} resume onboarding={{ formId: starter ? connectForm : undefined, host: detail.host, beforeConnect }} />
       {passLine}
+      {detail.listed && detail.referralLink && <NoahReferralArrival key={`referral:${detail.id}`} agentId={detail.id} code={referral?.code ?? null} official={referral?.official ?? false} ownerScope={detail.accountSignedIn === false ? null : detail.ownerScope} />}
     </>}
     // 一番下のボタン（2 つ目）。サインインから戻った時の続きと、待ちの読み直しは、1 つ目だけが行う。
     // つなぐ前の字は「つなぐ」（見出し「この Agent をつなぎますか」への答え）。押した時の動きは、一番上の「接続」と同じ。
@@ -393,7 +397,7 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
       {detail.website && <p className={styles.quiet}>{internalOnly ? <span>{t('提供元')}: {detail.website}</span> : <a href={detail.website} target="_blank" rel="noopener noreferrer nofollow">{t("提供者のページ（")}{new URL(detail.website).hostname}）</a>}</p>}
       {marketPage && (cardPreview && mediaId === cardPreview.id
         ? <NoahAgentShare shortcuts kind="project" id={cardPreview.id} name={cardPreview.name} summary={cardPreview.summary} />
-        : <NoahAgentShare shortcuts id={detail.id} name={detail.name} summary={lead} card={detail.shareCard} />)}
+        : <NoahAgentShare shortcuts id={detail.id} name={detail.name} summary={lead} card={detail.shareCard} referral={detail.referralLink} />)}
     </details>
     {/* 棚のカードから来た時: 試行の本人の報告と、5 人以上の報告の合計（切り替えが閉の間は、何も出ない）。頼んだ後に、入れられるかを読み直す。 */}
     {from && <NoahTrialReport key={`trial:${from}:${asked}`} packageId={from} />}

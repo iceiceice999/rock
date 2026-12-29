@@ -1,4 +1,5 @@
 ## 2026-12-29
+- 紹介リンクを作った（[作業票 402](codex/tasks/402-noah-referral-link.md)）。共有の子画面で「紹介リンクにする」を選んだ時だけ、リンクに番号が付き、文の先頭とカードの絵に「PR」が付く。来た人が「登録する」を押した時だけ結ぶ。開いた・つないだ・使われた数は、人を特定せずに数える。運営は番号を止められる。設定 `NOAH_REFERRAL_LINK` は閉じたまま。表 `0151_noah_referral_link.sql` は足すだけ。本番の表と公開はまだ。
 - Agent に通し番号を付け、名義が売り買いで替わった後は、期限まで値段と公開の状態を変えられないようにした（[作業票 417](codex/tasks/417-finish-everything-left.md) の E4）。番号は最初の公開の時に 1 つ取り、消えても使い回さない。直しの新しい版と、販売を止める事は、いつでもできる。設定 `lockOpen` は既定で閉。長さ `lockDays` の 90 日は候補。表 `0150_noah_agent_serials.sql` は足すだけ。本番の表と公開はまだ。
 - ニューロンの有料の枠（eSIM の人に月 100,000。超えた分は後払い）を、今の main に合わせて入れ直した（[作業票 283](codex/tasks/283-neuron-paid.md) の 7 章。元は PR #343。[作業票 417](codex/tasks/417-finish-everything-left.md) の E7）。有料の分が残っている人は、1 日の無料の分が無くても押せる。設定 `NOAH_NEURON_PAID` は閉じたまま。公開はまだ。
 - Agent の詳細に「試算の評価額」と月ごとの記録の箱を足した。3 つの数・根拠・目安の文を一緒に出し、記録が 3 か月より短い時は数を出さない。設定 `worthPublic` は既定で閉（[作業票 274](codex/tasks/274-noah-detail-as-market.md) の 1.3。[作業票 417](codex/tasks/417-finish-everything-left.md) の E1）。公開はまだ。

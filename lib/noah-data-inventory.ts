@@ -58,6 +58,10 @@ export const NOAH_DATA_INVENTORY = [
     places: [{ store: 'D1', name: 'noah_referral_codes' }, { store: 'D1', name: 'noah_referral_links' }, { store: 'D1', name: 'noah_referral_rewards' }], expires: '消す日は、まだ決まっていません',
   },
   {
+    id: 'referral-consents', source: '友だちの紹介', item: '紹介リンクの決まりに同意した人・決まりの版・同意した時刻', purpose: '決まりを読んだ人だけが、紹介リンクを作れるようにするため', consent: true,
+    places: [{ store: 'D1', name: 'noah_referral_link_consents' }], expires: '消す日は、まだ決まっていません',
+  },
+  {
     id: 'supporters', source: 'Agent の応援', item: '作った人への要望の文・応援した人が出すと選んだ名前・作った人が開く物', purpose: '応援した人の声を、作った人へ届けるため', consent: true,
     places: [{ store: 'D1', name: 'noah_supporter_requests' }, { store: 'D1', name: 'noah_supporter_names' }, { store: 'D1', name: 'noah_supporter_perks' }], expires: '名前は、本人がやめたら消えます。ほかの消す日は、まだ決まっていません',
   },

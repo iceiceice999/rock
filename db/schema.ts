@@ -5508,6 +5508,23 @@ export const noahRewardLensSets = sqliteTable('noah_reward_lens_sets', {
   check('noah_reward_lens_active_check', sql`${t.active} BETWEEN 0 AND 1`),
 ]);
 
+// 紹介リンク（作業票 402）。DDL は drizzle/0151_noah_referral_link.sql。数える表に、人の ID は無い。
+export const noahReferralLinkStats = sqliteTable('noah_referral_link_stats', {
+  code: text('code').notNull(),
+  day: text('day').notNull(),
+  agentId: text('agent_id').notNull(),
+  kind: text('kind').notNull(),
+  count: integer('count').notNull().default(0),
+}, (t) => [primaryKey({ columns: [t.code, t.day, t.agentId, t.kind] })]);
+export const noahReferralLinkConsents = sqliteTable('noah_referral_link_consents', {
+  ownerId: text('owner_id').primaryKey().notNull(),
+  version: text('version').notNull(),
+  agreedAt: integer('agreed_at').notNull(),
+});
+export const noahReferralCodeStops = sqliteTable('noah_referral_code_stops', {
+  code: text('code').primaryKey().notNull(),
+  stoppedAt: integer('stopped_at').notNull(),
+});
 // 友だちの紹介（W-noah-launch-6）。DDL は drizzle/0104_noah_referrals.sql。
 export const noahReferralCodes = sqliteTable('noah_referral_codes', {
   ownerId: text('owner_id').primaryKey().notNull(),

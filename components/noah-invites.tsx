@@ -48,7 +48,11 @@ export function NoahReferralBox({ scope }: { scope: string }) {
     <div className={styles.fields}>
       {view.code?<><label>{t('あなたの紹介の番号')}<input readOnly value={view.code} /></label>
         <button type="button" onClick={()=>{void navigator.clipboard.writeText(view.code!).then(()=>setCopied(true)).catch(()=>setCopied(false));}}>{t(copied?'番号をコピーしました':'番号をコピー')}</button>
-        <p>{t('条件を待っている人 {waiting} 人・お礼を受け取った紹介 {rewarded} 人',{waiting:view.waiting,rewarded:view.rewarded})}</p></>
+        <p>{t('条件を待っている人 {waiting} 人・お礼を受け取った紹介 {rewarded} 人',{waiting:view.waiting,rewarded:view.rewarded})}</p>
+        {view.link?.consented && <><h3>{t('紹介リンクから来た数')}</h3>
+          <ul>{([['今日',view.link.counts.today],['7 日',view.link.counts.week],['30 日',view.link.counts.month]] as const).map(([label,n])=><li key={label}>{t(label)}: {t('開いた {opened} ・ つないだ {connected} ・ 使われた {used}',{opened:n.opened,connected:n.connected,used:n.used})}</li>)}</ul>
+          <p>{t('自分で開いた分は数えません。だれが来たかは残しません。')}</p></>}
+        {view.link?.stopped && <p>{t('この紹介の番号は、今は使えません。')}</p>}</>
         :<button type="button" disabled={busy} onClick={()=>{void act({action:'issue'});}}>{t('紹介の番号を出す')}</button>}
     </div>
     {view.linked?<p>{t('紹介の番号を登録してあります。')}</p>:<form className={styles.fields} onSubmit={e=>{e.preventDefault();void act({action:'claim',code});}}>

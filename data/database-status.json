@@ -4,7 +4,7 @@
   "scope": "repository source, local schema convergence, and recorded deployment evidence",
   "summary": {
     "boundaryCount": 6,
-    "tableCount": 416,
+    "tableCount": 419,
     "sourceVerifiedCount": 6,
     "currentProductionReadbackCount": 0
   },
@@ -18,7 +18,7 @@
     "nextAction": "掲載Agent別の認証・実行器を整えてWorkで成果を確認する。収益パックと仕事別明細の接続、実入金後の作者分、専用eSIMの実回線、定期便の実配送を個別に検収する。従来の端末・収集・運用の残件はproject.mdを参照。"
   },
   "webSchema": {
-    "tableCount": 339,
+    "tableCount": 342,
     "tables": [
       "a2a_live_usage_snapshots",
       "a2a_price_quote_consent_events",
@@ -227,7 +227,10 @@
       "noah_rank_counts",
       "noah_rank_rollups",
       "noah_recommendation_settings",
+      "noah_referral_code_stops",
       "noah_referral_codes",
+      "noah_referral_link_consents",
+      "noah_referral_link_stats",
       "noah_referral_links",
       "noah_referral_rewards",
       "noah_result_contributions",
@@ -366,8 +369,8 @@
       "sky_linux_service_receipts"
     ],
     "sourceOnlyStatus": "local synthetic schema; production tables unverified; no new production migration",
-    "migrationCount": 114,
-    "latestMigration": "0150_noah_agent_serials.sql",
+    "migrationCount": 115,
+    "latestMigration": "0151_noah_referral_link.sql",
     "accidentalDuplicateCount": 0,
     "publishedConvergenceDeclarations": 25,
     "marketplaceRelationGuardCount": 8,
@@ -582,7 +585,10 @@
           "noah_rank_counts",
           "noah_rank_rollups",
           "noah_recommendation_settings",
+          "noah_referral_code_stops",
           "noah_referral_codes",
+          "noah_referral_link_consents",
+          "noah_referral_link_stats",
           "noah_referral_links",
           "noah_referral_rewards",
           "noah_result_contributions",
@@ -693,7 +699,7 @@
           "sky_x_feed_state",
           "sky_x_oauth_states"
         ],
-        "tableCount": 257
+        "tableCount": 260
       },
       {
         "id": "marketplace",
@@ -974,7 +980,10 @@
         "noah_rank_counts",
         "noah_rank_rollups",
         "noah_recommendation_settings",
+        "noah_referral_code_stops",
         "noah_referral_codes",
+        "noah_referral_link_consents",
+        "noah_referral_link_stats",
         "noah_referral_links",
         "noah_referral_rewards",
         "noah_result_contributions",
@@ -1107,8 +1116,8 @@
         "tool_runs",
         "work_jobs"
       ],
-      "expectedAppliedThrough": "0150_noah_agent_serials.sql",
-      "tableCount": 339,
+      "expectedAppliedThrough": "0151_noah_referral_link.sql",
+      "tableCount": 342,
       "sourceStatus": "VERIFIED",
       "deployment": {
         "runtime": "Cloudflare D1 / currently owner-only Sites, public access requested",
