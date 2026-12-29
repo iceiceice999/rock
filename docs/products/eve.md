@@ -43,6 +43,8 @@ Eveの相談、Agent Engineering、工程と検収、開発資金の画面の説
 [全体の役割と処理の順序](../structure/04-eve-noa-amc-sky.md#1-一周の流れ公開入口は-eve-と-noah)には目標とする流れも含まれます。ブラウザでの相談、文章の試運転・モデル比較、自分用Agentの作成には実装があります。外部サービスの操作や検収まで進められる範囲は、Agentと接続先ごとに異なります。[仕様の年表](../timeline/eve.md)で設計と実装を見分けられます。[2026年11月24日の設計書](../services/eve-si-design.md)は収益型を中心にした当時の写しです。
 
 ## 新しい記録（上が新しい）
+
+- 2026-12-29　PR #563で最新mainとの統合と、共通土台に2本のLoRAを読み込んで片方だけ使うCPUブラウザ試験を進めた。2本目は設計用と同じ重みの仮枠で、抽出の完成品ではない。[iPhone Safariの操作手順](../services/eve-in-browser-safari-check-20261229.md)を用意。iPhone実機・公開・mainへのマージは未完了。
 - 2026-12-29 Eve相談画面のアボカドロゴにポインターを重ねると、Kへ切り替わり、主要画面への横ナビが滑り出る。スマホはタップで開く（[作業票421](../../codex/tasks/421-eve-avocado-navigation.md)・[PR #548](https://github.com/iceiceice999/rock/pull/548)）。
 - 2026-12-29　[既存画面の端末内 Eve](../../codex/tasks/422-eve-in-page-local.md)。準備済みの端末では、クラウドが利用できない間も相談と設計を同じ入力欄で行う。iPhone の実機確認と本番公開は未完了。
 - 2026-12-29　[Web版のPC接続と再接続](../../codex/tasks/420-eve-pc.md)。相談とAgent設計で、同じPCのCodex・Claude Code・Ollama・LM Studioを選べる。接続を記憶すると、切断や再起動の後も同じブラウザから前のモデルに戻れる。登録の削除と一時的な切断を分けた。
