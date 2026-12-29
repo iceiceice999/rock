@@ -74,7 +74,7 @@
   min-height: 100vh;
   min-height: 100dvh;
   margin-inline: auto;
-  padding: max(76px, env(safe-area-inset-top)) 0 max(32px, env(safe-area-inset-bottom));
+  padding: max(80px, env(safe-area-inset-top)) 0 max(32px, env(safe-area-inset-bottom));
 }
 
 .links a {
@@ -117,7 +117,6 @@
   color: #b6b6c0;
   font-size: 13px;
   font-weight: 400;
-  letter-spacing: 0.07em;
 }
 
 .links a:nth-child(2) { animation-delay: 45ms; }
