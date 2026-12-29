@@ -20,6 +20,7 @@ import * as workStore from '../lib/work-store.ts';
 import * as operations from '../lib/operations.ts';
 import * as guard from '../lib/remote-ai-guard.ts';
 import {enrollFreeCloudSandbox} from '../lib/sky-free-cloud-sandbox.ts';
+import {noahEveUrlParamTest} from '../scripts/noah-eve-url-param-test.mjs';
 const root=fileURLToPath(new URL('..',import.meta.url));
 const chrome=process.env.ROCK_TEST_CHROME||['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome','/usr/bin/google-chrome','/usr/bin/chromium'].find(existsSync);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));

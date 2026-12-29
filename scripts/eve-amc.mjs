@@ -271,6 +271,7 @@ const standingOptions = ({ places, picture } = {}) => ({ ...(places ? { places }
 export const designsPictures = (crew, picture) => !!crew && !!picture && crewEngine(crew.seats.write)?.provider !== 'huihui';
 
 const help = [
+  'node scripts/eve-amc.mjs suggest-role "TASK" [CREW] (local preview only)',
   'node scripts/eve-amc.mjs rules',
   'node scripts/eve-amc.mjs crew [qwen | huihui][+code=ollama/MODEL:TAG ...]',
   'node scripts/eve-amc.mjs goal DIR "GOAL" [--model MODEL | --crew CREW] [--company NAME]',
@@ -285,6 +286,29 @@ const help = [
 
 async function main([command, directory, ...args]) {
   if (command === '--help') return console.log(help);
+  if (command === 'suggest-role') {
+    if (!directory?.trim() || directory.length > 1200 || args.length > 1) throw Error(help);
+    const { readFileSync } = await import('node:fs');
+    const { CREW_WORK, CREW_WORK_LABEL } = await import('../lib/eve-crew.ts');
+    const file = new URL('../work/eve-role/student.json', import.meta.url);
+    const model = JSON.parse(readFileSync(file, 'utf8'));
+    if (model.schema !== 'eve-role-preview/1' || !isDeepStrictEqual(model.roles, CREW_WORK))
+      throw Error('役割表と学習版が一致しません');
+    const crew = readCrew(args[0] ?? 'qwen');
+    const text = directory.trim();
+    const features = new Set([...text.matchAll(/./gu)].flatMap(({index}) =>
+      [1,2,3].map(n => text.slice(index, index+n))));
+    const scores = CREW_WORK.map(() => 0);
+    for (const word of features) {
+      if (!Object.hasOwn(model.weights, word)) continue;
+      model.weights[word].forEach((v,i) => { scores[i] += v; });
+    }
+    const [first,second] = CREW_WORK.map((role,i) => ({role,score:scores[i]})).sort((a,b) => b.score-a.score);
+    // Uncalibrated margin for suggestions only. Never dispatch a job.
+    const role = first.score - second.score >= 1 ? first.role : null;
+    return console.log(JSON.stringify({preview:true, role, label:role ? CREW_WORK_LABEL[role] : '判断保留',
+      seat:role ? crew.seats[role] : null, corpus:model.corpus},null,2));
+  }
   if (command === 'crew' && !args.length) {
     const rows = await crewStatus(readCrew(directory ?? 'qwen'));
     if (rows.some(row => !row.ready)) process.exitCode = 3;
