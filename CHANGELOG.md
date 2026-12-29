@@ -1,5 +1,6 @@
 ## 2026-12-29
 - [作業票 418](codex/tasks/418-eve-chat-home.md) で総称を Eve に統一。メイン画面、共有時の見出し、本人確認、ホーム画面への追加に反映。一般版の起動先は相談画面（[PR #522](https://github.com/iceiceice999/rock/pull/522)）。
+- Eve の相談で6言語の音声入力に対応。端末内で動く Whisper と、前後の文から聞き取り候補を比べる Qwen3 を個別に選べる。候補は本人が選んだ時だけ反映する（[使い方](docs/products/eve.md)、[PR #520](https://github.com/iceiceice999/rock/pull/520)）。
 - [作業票 418](codex/tasks/418-eve-chat-home.md)。avoado.si の入口では画面の初期化を待たずにエヴァへの移動を始め、招待・認証などの引き継ぎ先は維持する。相談画面と Noah の一覧でロゴを「Ėṿė」にそろえた（[PR #519](https://github.com/iceiceice999/rock/pull/519)）。
 - 2026-12-29 04:31:18 JST に avoado.si を Sites v435 から v436 に更新。公開した main は `911a458c9fb0606c2a2b90a0ae83c324089e1e43`。本人指定で `EVE_HOME=on` のみ変更し、全員が Eve から始められる。D1 には `0146_noah_hand_dispatches_ensure.sql`、`0147_eve_earn_consents.sql`、`0148_noah_standing_blueprint_runs.sql` を同梱。手元の空 DB と既存 DB の再現で 2 回適用し、既存定義の変更・再適用差分とも 0。公開前後に Sites で取得できた 50 表の名前は一致。対象表と既存定義の本番照合、各 SQL の適用時刻は未確認。[作業票 418](codex/tasks/418-eve-chat-home.md)（[PR #507](https://github.com/iceiceice999/rock/pull/507)）。
 - [作業票 418](codex/tasks/418-eve-chat-home.md) の続き。Eve を主画面、Noah を副画面として、相談と Agent 一覧を上部で行き来できるようにした（[PR #507](https://github.com/iceiceice999/rock/pull/507)）。
