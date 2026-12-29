@@ -1,4 +1,5 @@
 ## 2026-12-29
+- Eve相談画面のアボカドロゴから、主要画面の全画面メニューを開けるようにした（[PR #548](https://github.com/iceiceice999/rock/pull/548)）。
 - 本人の開発作業のモデル運用を [MD](codex/personal-model-routing.md) に保存。初回設計はAstra、通常作業・設計済みの再開はLuna Max、相談はSol Medium。速度はLunaだけFast、SolとAstraは必ずStandard。AGENTS.mdと開始スキルから参照する。製品のモデル設定は変更しない（[PR #540](https://github.com/iceiceice999/rock/pull/540)）。
 - Eveの相談欄に共有とSNS用の小窓、返信案・推敲・要約の下書き操作を追加（[PR #535](https://github.com/iceiceice999/rock/pull/535)）。
 - Eve の相談・Agent 作成の入力欄を統一。音声設定と録音の残り時間を入力欄に表示。
