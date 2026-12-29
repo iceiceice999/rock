@@ -74,6 +74,7 @@ import * as eveDictation from '../../../lib/eve-dictation.ts';
 import * as eveWhisper from '../../../lib/eve-whisper.ts';
 import * as eveVoiceLanguage from '../../../lib/eve-voice-language.ts';
 import * as eveVoiceContext from '../../../lib/eve-voice-context.ts';
+import * as eveSttProvider from '../../../lib/eve-stt-provider.ts';
 import * as characterFaces from '../../../lib/noah-character.ts';
 // ホームの数（docs/noah/spec-250-first-look.md の 5 章）。通信も保存もしない、決まった式だけの lib なので、本物をそのまま渡す。
 import * as homeSignals from '../../../lib/noah-home-signals.ts';
@@ -435,6 +436,7 @@ export function screen(options = {}) {
       if (id === '@/lib/eve-whisper') return eveWhisper;
       if (id === '@/lib/eve-voice-language') return eveVoiceLanguage;
       if (id === '@/lib/eve-voice-context') return eveVoiceContext;
+      if (id === '@/lib/eve-stt-provider') return eveSttProvider;
       if (id === '@/lib/noah-character') return characterFaces;
       if (id === '@/lib/noah-home-signals') return homeSignals;
       if (id === '@/lib/noah-engineering-eve') return engineeringEve;
