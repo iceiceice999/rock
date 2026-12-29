@@ -13,7 +13,7 @@ $env:PYTHONUTF8 = '1'; $env:PYTHONIOENCODING = 'utf-8'; $env:PYTHONUNBUFFERED = 
 $env:HF_HUB_DISABLE_TELEMETRY = '1'; $env:TOKENIZERS_PARALLELISM = 'false'; $env:UV_HTTP_TIMEOUT = '900'
 $env:NODE_NO_WARNINGS = '1'; $env:TQDM_DISABLE = '1'; $env:USE_HUB_KERNELS = 'NO'; $env:HF_HUB_OFFLINE = '1'
 
-$rev = '40acb2aa16396fe487c9e4b92808bb6b2d933f45'
+$rev = '75ddd8ce74a33450d999f1899ed1fb865cabb330'
 $bankMinutes = 25     # お手本作りに使う時間の上限
 $trainMinutes = 40    # 学習に使う時間の上限
 $S = @{ server = $null; root = $null; log = $null; mutex = $null; began = Get-Date; teacher = $null; drives = @(); keep = ''; live = ''; liveAt = [datetime]::MinValue; seen = @{} }
