@@ -1,0 +1,10 @@
+.wrap { margin-block: 8px; font-size: .875rem; min-width: 0; }
+.row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.wrap > .row { justify-content: center; }
+.wrap .row button { border-radius: 24px; }
+.wrap .row button[aria-expanded=true], .wrap .row button:hover { color: var(--noah-theme-link); border-color: currentColor; }
+.panel { margin-block-start: 8px; padding: 12px; border: 1px solid var(--noah-theme-line); border-radius: 16px; background: var(--noah-theme-panel); }
+.panel p { line-height: 1.6; margin: 0 0 8px; }
+.row a { display: inline-flex; align-items: center; min-height: 44px; color: var(--noah-theme-link); text-decoration: underline; text-underline-offset: .2em; }
+.wrap input { width: 100%; min-height: 44px; }
+.wrap [role=status]:not(:empty) { text-align: center; margin-block: 8px; }

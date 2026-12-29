@@ -1,4 +1,5 @@
 ## 2026-12-29
+- Eveの相談欄に共有とSNS用の小窓、返信案・推敲・要約の下書き操作を追加。
 - [作業票 419](codex/tasks/419-eve-inline.md)。Eve と Noah の単独ページ8件を廃止。作成・用例・資料の検索・外部 Agent の詳細は既存画面内で扱い、前のリンクも該当箇所に案内する。
 - [作業票 418](codex/tasks/418-eve-chat-home.md) で総称を Eve に統一。メイン画面、共有時の見出し、本人確認、ホーム画面への追加に反映。一般版の起動先は相談画面（[PR #522](https://github.com/iceiceice999/rock/pull/522)）。
 - [作業票 418](codex/tasks/418-eve-chat-home.md)。エヴァのロゴを、先頭も小文字の「ėṿė」にそろえた（[PR #527](https://github.com/iceiceice999/rock/pull/527)）。

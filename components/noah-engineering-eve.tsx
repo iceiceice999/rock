@@ -1,5 +1,6 @@
 'use client';
 /* oxlint-disable next/no-html-link-for-pages -- Draft navigation keeps the editor's native lifecycle. */
+import EveSocialActions from './eve-social-actions';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, Plus, Download, Mic, Square } from 'lucide-react';
@@ -1574,6 +1575,15 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         question.current?.focus();
       }} />}
     {coaching}
+    {buildHome && !importOpen && !confirmation && <EveSocialActions disabled={!chat || coachingDisabled} onDraft={(instruction, choices) => {
+      if (!chat || coachingDisabled) return;
+      const prior = choices.find(choice => draft.startsWith(choice + '\n'));
+      const combined = instruction + '\n' + (prior ? draft.slice(prior.length + 1) : draft);
+      if (combined.length > 3000) { setError(t('下書きが長いため追記できません。入力欄を短くしてください。')); return; }
+      editDraft(combined);
+      if (chat.assist) void persist({ ...chat, draft: combined, assist: false });
+      question.current?.focus();
+    }} />}
     {confirmation ? <div className={styles.confirm}><p>{t('この相談をクラウドへ送信してよいですか？')}</p><button type="button" disabled={busy} onClick={confirmSend}>{t('確認して送信')}</button><button type="button" disabled={busy} onClick={editAgain}>{t('編集に戻る')}</button></div> :
     <form data-agent-mode={chat?.assist || undefined} className={buildLanding ? `${wish.form} ${styles.buildComposer}` : styles.composer} onSubmit={event => { event.preventDefault(); submitDraft(); }}>
       <label className={styles.srOnly} htmlFor="eve-question">{t('Eveに相談する')}</label>
