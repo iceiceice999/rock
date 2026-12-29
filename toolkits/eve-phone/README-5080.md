@@ -15,6 +15,8 @@ irm https://raw.githubusercontent.com/iceiceice999/rock/<SHA>/toolkits/eve-phone
 - `one-paste.ps1` の `$rev` は、道具（`train.py` など）を取るコミット。道具を直したら、先にそれをコミットし、`$rev` を新しい SHA に替えてから、もう一度コミットする。
 - 確かめた事: 2026-12-29 に、クラウドの Linux の PowerShell 7.5 で、最初から最後まで流した。GPU・先生・学習は代わりの物を使い、文の組み合わせ・土台への足し込み・変換・縮め・採点は本物を使った。途中の失敗を 2 回わざと入れ、続きから進む事も見た。**Windows と RTX 5080 では、まだ動かしていない。**
 
+- 2026-12-29 15:18 の本人の写真: Windows と RTX 5080 で、準備からお手本作りの始めまで進んだ。先生の Inkling は、お手本が 0 文だったので、`Huihui-Qwen3.5-9B-abliterated` に替えた。学習から先は、まだ見ていない。
+
 `start-420-5080-ssd.ps1` と、下の手順は、前の作り（質問と承認が入る物）。
 
 This workflow implements task 420's 0.8B LoRA run. The Windows workstation is the only training target. Cloud Linux and CPU are rejected by the runner. The 4B/136-example pilot is a separate project and is not used here.

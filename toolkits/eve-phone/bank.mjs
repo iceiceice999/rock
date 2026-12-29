@@ -29,7 +29,10 @@ async function ask(prompt, schema, temperature, seed) {
     messages: [{ role: 'user', content: prompt }], temperature, seed, max_tokens: 1500, chat_template_kwargs: { enable_thinking: false },
     response_format: { type: 'json_schema', json_schema: { name: 'a', schema } } }) });
   if (!res.ok) throw Error('モデルの応答 ' + res.status);
-  return JSON.parse((await res.json()).choices[0].message.content);
+  // 答えの前後に記号を付けるモデルがあるので、中の JSON だけを読む。
+  const text = String((await res.json()).choices[0].message.content ?? ''), from = text.indexOf('{'), to = text.lastIndexOf('}');
+  if (from < 0 || to < from) throw Error('JSON ではない返事: ' + text.slice(0, 80));
+  return JSON.parse(text.slice(from, to + 1));
 }
 const have = fs.existsSync(out) ? fs.readFileSync(out, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) : [];
 const seen = new Set(have.map(r => r.text)), count = {};
@@ -45,7 +48,7 @@ const size = ({ lang, label }) => count[lang + label] ?? 0, full = group => size
 const target = groups.reduce((sum, group) => sum + goal(group.lang), 0), total = () => groups.reduce((sum, group) => sum + Math.min(size(group), goal(group.lang)), 0);
 // 全部の組を1回ずつ順に回す。途中で時間が来ても、どの組も同じくらい集まっている。
 const jobs = (function* () { for (let turn = 0; turn < Math.max(...langs.map(goal)); turn++) for (const [i, group] of groups.entries()) if (!full(group)) yield { ...group, turn, seat: turn * groups.length + i }; })();
-let failures = 0, broken = false, shown = 0;
+let failures = 0, broken = false, shown = 0, worked = false;
 async function one({ lang, label, turn, seat }) {
   try {
     const list = (await ask(`Write 10 different single sentences in ${LANG[lang]} that ${PEOPLE[seat % PEOPLE.length]} could type to an assistant. The topic is ${TOPICS[(turn * 5 + seat) % TOPICS.length]}. Each sentence ${LABEL[label]}. Vary the wording, length and politeness. Do not start two sentences the same way. One sentence each. No names of real people or companies.`,
@@ -54,13 +57,13 @@ async function one({ lang, label, turn, seat }) {
     if (!list.length) { failures++; return; }
     const again = (await ask('Label each sentence with one word.\n' + Object.entries(LABEL).map(([k, v]) => `${k}: the sentence ${v}`).join('\n') + '\n\n' + list.map((t, i) => `${i + 1}. ${t}`).join('\n'),
       { type: 'object', required: ['l'], additionalProperties: false, properties: { l: { type: 'array', minItems: list.length, maxItems: list.length, items: { enum: Object.keys(LABEL) } } } }, 0, 1)).l;
-    failures = 0;
+    failures = 0; worked = true;
     for (const [i, text] of list.entries()) if (again[i] === label && !seen.has(text) && !full({ lang, label })) {
       seen.add(text); count[lang + label] = size({ lang, label }) + 1;
       fs.appendFileSync(out, JSON.stringify({ lang, label, text }) + '\n');
     }
   } catch (error) { failures++; if (failures < 4) console.log(lang, label, String(error).slice(0, 120)); }
-  if (failures >= 24) broken = true; // 24回続けて使えない返事なら、この先生では書けない。
+  if (failures >= (worked ? 24 : 6)) broken = true; // 最初から6回、途中なら24回続けて使えない返事なら、この先生では書けない。
   if (Date.now() - shown > 20_000) { shown = Date.now(); console.log(`お手本 ${total()} / ${target} 文  ${((Date.now() - began) / 60_000).toFixed(1)} 分`); }
 }
 await Promise.all([...Array(parallel)].map(async () => { for (const job of jobs) { if (late() || broken) return; await one(job); } }));

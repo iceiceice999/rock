@@ -103,6 +103,10 @@ function WaitOthers {
   for ($i = 0; ; $i++) {
     $busy = @()
     try { $busy = @(Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object { $_.CommandLine -and $_.Name -match '^(python|node)' -and $_.CommandLine -match 'eve-phone' -and $_.CommandLine -match '(bank\.mjs|train\.py|run_5080\.py|gen\.mjs|eval\.mjs)' }) } catch { return }
+    # 閉じた画面が残した作業は、もう誰も使わないので片付ける。
+    $left = @($busy | Where-Object { $_.CommandLine -match 'eve-phone-runs' -and -not (Get-Process -Id $_.ParentProcessId -ErrorAction SilentlyContinue) })
+    foreach ($p in $left) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }
+    if ($left.Count) { Start-Sleep -Seconds 3; continue }
     if (-not $busy.Count) { return }
     if ($i % 6 -eq 0) { Say 'Codex か、前の画面の作業が、まだ動いています。終わるのを待って、続きから始めます。待ちたくない時は、その黒い画面を閉じてください。' 'Yellow' }
     Start-Sleep -Seconds 10
@@ -160,7 +164,7 @@ function CopyToUsb([string]$from) {
   return @($done)
 }
 function PickRoot {
-  $need = 28GB; if ($S.teacher) { $need = 15GB }; $list = @()
+  $need = 24GB; if ($S.teacher) { $need = 15GB }; $list = @()
   if ($env:LOCALAPPDATA) { $list += (P $env:LOCALAPPDATA 'Eve420') }
   $ascii = $list.Count -and $list[0] -notmatch '[^\x20-\x7e]'
   $drives = @(Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Free -gt 0 } | Sort-Object Free -Descending)
@@ -171,7 +175,7 @@ function PickRoot {
     $drive = $drives | Where-Object { $path.StartsWith($_.Root, [StringComparison]::OrdinalIgnoreCase) } | Sort-Object { $_.Root.Length } -Descending | Select-Object -First 1
     if (-not $drive) { continue }
     $used = 0
-    if (Test-Path -LiteralPath $path) { $used = [long](Get-ChildItem -LiteralPath $path -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum }
+    if (Test-Path -LiteralPath $path) { $used = [long](Get-ChildItem -LiteralPath $path -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch '^Inkling' } | Measure-Object Length -Sum).Sum }
     $seen += ('{0} 空き {1:N0}GB' -f $drive.Root, ($drive.Free / 1GB))
     if ($drive.Free + $used -lt $need) { continue }
     try { New-Item -ItemType Directory -Force -Path (P $path 'eve-phone-runs') | Out-Null; [IO.File]::WriteAllText((P $path 'ok.txt'), 'ok'); return $path } catch { continue }
@@ -198,7 +202,7 @@ function Main {
   Say ("GPU: {0}（メモリ {1:N0}GB、ドライバー {2}）" -f $gpu.Name, ($gpu.Total / 1024), $gpu.Driver)
   if ($gpu.Total -lt 7500) { throw 'STOP: GPU のメモリが 8GB より小さいので、学習できません。' }
   if (-not $S.root) {
-    $S.teacher = FindFile 'Inkling-2-Mini-Uncensored-AD-IQ3_S.gguf' 13340510176
+    $S.teacher = FindFile 'Huihui-Qwen3.5-9B-abliterated.Q8_0.gguf' 9527502208
     $S.root = P (PickRoot) 'eve-phone-runs'
   }
   $root = $S.root
@@ -277,9 +281,9 @@ function Main {
     if (-not (Test-Path -LiteralPath (P $root 'bank.ok'))) {
       FreeGpu
       $teachers = @(
-        @('Inkling-2-Mini-Uncensored-AD-IQ3_S.gguf', 13340510176, '23a8e6792481b6f1d0ebad51399e9ee2a2c2be8525b09ed1ae6737811159f892', 'https://huggingface.co/AtomicChat/Inkling-2-Mini-Uncensored-GGUF/resolve/84855a7747bf49911a06f27a81c275270bfaa2cb/'),
-        @('Huihui-Qwen3.5-9B-abliterated.Q8_0.gguf', 9527502208, '9df7ce00f4df74344dd788ade97c412ef9850e58b44ff337e56fbf07be24a97f', 'https://huggingface.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF/resolve/419ca34f424adbd9276c09e0271cb6b718e8da1d/'))
-      if ($gpu.Total -lt 15000) { $teachers = @(, $teachers[1]) }
+        @('Huihui-Qwen3.5-9B-abliterated.Q8_0.gguf', 9527502208, '9df7ce00f4df74344dd788ade97c412ef9850e58b44ff337e56fbf07be24a97f', 'https://huggingface.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF/resolve/419ca34f424adbd9276c09e0271cb6b718e8da1d/'),
+        @('Inkling-2-Mini-Uncensored-AD-IQ3_S.gguf', 13340510176, '23a8e6792481b6f1d0ebad51399e9ee2a2c2be8525b09ed1ae6737811159f892', 'https://huggingface.co/AtomicChat/Inkling-2-Mini-Uncensored-GGUF/resolve/84855a7747bf49911a06f27a81c275270bfaa2cb/'))
+      if ($gpu.Total -lt 15000) { $teachers = @(, $teachers[0]) }
       $written = $false
       foreach ($t in $teachers) {
         $model = $null; if ($S.teacher -and $S.teacher.EndsWith($t[0])) { $model = $S.teacher } else { $model = FindFile $t[0] $t[1] }

@@ -1,4 +1,5 @@
 ## 2026-12-29
+- `one-paste.ps1` の先生を、Inkling から Huihui-Qwen3.5-9B に替えた（PR #541）。本人の RTX 5080 の PC で動かしたら、道具の準備は通り、Inkling は答えの前に `<|message_` を付けて、お手本が 0 文だった。返事の中の JSON だけを読むようにし、書けない先生は 6 回で見切る。
 - 作業票 420 の学習を、PowerShell に 1 行貼るだけで最後まで進める台本 [`one-paste.ps1`](toolkits/eve-phone/one-paste.ps1) を足した（PR #541）。質問と途中の承認は無い。切れても同じ 1 行で続きから進む。Windows と RTX 5080 ではまだ動かしていない。
 - [作業票 421](codex/tasks/421-eve-offline-unfiltered.md)。役割表 `unfiltered` を足した。端末にある無検閲のモデルを、仕事の種類で自動で選び、調べ物は資料のフォルダだけを読む。会話の画面と Windows の起動は設計まで。最後まで動かす確かめはまだ。
 - 作業票 420 の文ごとの札付け・学習・採点・iOS呼び出し部品を追加。重みは含めず、CI・iPhone実機・GPUは未確認（[PR #541](https://github.com/iceiceice999/rock/pull/541)）。
