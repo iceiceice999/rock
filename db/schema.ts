@@ -4289,6 +4289,17 @@ export const noahArkRings = sqliteTable('noah_ark_rings', {
   month: text('month').notNull(),
 }, (t) => [primaryKey({ columns: [t.childId, t.month] })]);
 
+// 18 歳になった本人へ渡した記録（作業票 417 の E9。drizzle/0149_noah_ark_handovers.sql）。
+export const noahArkHandovers = sqliteTable('noah_ark_handovers', {
+  childId: text('child_id').primaryKey().notNull(),
+  codeSha256: text('code_sha256'),
+  codeUntil: integer('code_until'),
+  receiverOwnerId: text('receiver_owner_id'),
+  rings: integer('rings'),
+  receivedAt: integer('received_at'),
+}, (t) => [uniqueIndex('noah_ark_handovers_code').on(t.codeSha256).where(sql`${t.codeSha256} IS NOT NULL`),
+  index('noah_ark_handovers_receiver').on(t.receiverOwnerId, t.receivedAt).where(sql`${t.receiverOwnerId} IS NOT NULL`)]);
+
 // 続けて任せる Agent（作業票 290。drizzle/0083_noah_standing.sql）。本人の文は *_cipher（暗号）の中にだけ置く。
 export const noahStandingAgents = sqliteTable('noah_standing_agents', {
   ownerId: text('owner_id').notNull(),

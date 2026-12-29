@@ -1,4 +1,5 @@
 ## 2026-12-29
+- こどもの Ark に、18 歳になった本人へ年輪を渡す所を足した。親が合言葉を作り、本人が自分のアカウントで受け取る。渡した記録が残り、親の一覧からは消える（[作業票 286](codex/tasks/286-noah-ark-children.md) の 7 章。[作業票 417](codex/tasks/417-finish-everything-left.md) の E9）。表 `0149_noah_ark_handovers.sql` は足すだけ。設定 `NOAH_ARK_CHILDREN` は閉じたまま。本番の表と公開はまだ。
 - 仕様の年表の 54 点に、「設定で閉じている」「使える」の印を付けた。説明に「設定は閉」とあるのに印が無い点は、`npm run timeline:check` で落ちる。年表の README に、使える・閉じている・途中・未確認の数が出る（[作業票 417](codex/tasks/417-finish-everything-left.md) の F3）。
 - Agent の詳細の口コミ・評価の欄に「成長」を足した。レベル・次までの回数・たしかさ・つづく力・王冠を付けた人・飾りの名前が、Noah で使われた記録だけで増える。使った人が 5 人から出る（[作業票 202](codex/tasks/202-noah-agent-growth.md) のうち、絵を使わない所。[作業票 417](codex/tasks/417-finish-everything-left.md) の E2）。公開はまだ。
 - 運営の画面 `/eye/operations` に「公式の X の、今日の下書き」を足した。毎日 1 本、Agent の困りごと・名前・リンクの文と、貼った時の絵が出る。自動では投稿しない（[作業票 403](codex/tasks/403-noah-x-agent-card-posts.md) のうち、X の鍵が要らない所。[作業票 417](codex/tasks/417-finish-everything-left.md) の C3）。公開はまだ。

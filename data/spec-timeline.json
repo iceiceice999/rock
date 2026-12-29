@@ -4618,7 +4618,7 @@
       "time": "18:54",
       "area": "money",
       "title": "こどもも最初から Ark に入れる（18 歳までは年輪を記録）",
-      "detail": "「子供」。親の eSIM に登録。こどもの分の定期便は今、家に届く。お金は預からない。 設定 NOAH_ARK_CHILDREN は閉。",
+      "detail": "「子供」。親の eSIM に登録。こどもの分の定期便は今、家に届く。お金は預からない。 18 歳になった本人へ年輪を渡す記録は 2026-12-29 にコードを作った。 設定 NOAH_ARK_CHILDREN は閉。",
       "status": "code",
       "use": "gated",
       "evidence": "lib/noah-ark.ts",

@@ -19,6 +19,8 @@ export const NOAH_ARK_LIMITS = {
   graduationYears: 18,
   /** 登録から、締めの月の終わりまでに要る日数。 */
   settleDays: 30,
+  /** 渡す時の合言葉が使える日数（候補）。 */
+  handoverDays: 7,
 } as const;
 
 export type NoahArkState = 'active' | 'graduated' | 'removed';
@@ -45,6 +47,14 @@ export function noahArkAge(birthMonth: string, now: number | string): number {
 /** 卒業する月（18 歳の誕生月）。 */
 export function noahArkGraduationMonth(birthMonth: string): string {
   return monthOfIndex(monthIndex(birthMonth) + NOAH_ARK_LIMITS.graduationYears * 12);
+}
+
+/**
+ * 本人へ渡せるか。18 歳の誕生月の、次の月から。
+ * 誕生月の前の月の締めは、誕生月に入ってからする。その前に渡して登録を消すと、親に届く最後の 1 月分が数えられなくなるため。
+ */
+export function noahArkCanHandOver(birthMonth: string, now: number | string): boolean {
+  return asMonth(now) > noahArkGraduationMonth(birthMonth);
 }
 
 /** 18 歳の誕生月より前か。 */
