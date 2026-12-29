@@ -8,6 +8,13 @@
 
 data/product-baseline.jsonのdesignReview/executionApprovalと最新の明示指示を読む。設計v1.1は実装承認済みであり、旧文書の承認待ちを再開条件にしない。一方、プロンプト作成だけの依頼は実装開始の依頼ではない。プロンプト本文を作成・保存する作業と、利用者が明示した実行指示を区別する。
 
+### Hacking AI のプロンプト（Eve Area）
+
+- `docs/prompt-hacking-ai.md`：Eve の Agent 設計を支援する、許可済みセキュリティ調査・コードレビュー用の日本語プロンプト案。製品仕様や実装済み機能ではない。
+- 設計の正本：[`docs/services/eve-language.md`](services/eve-language.md) と [`docs/services/eve-agent-build.md`](services/eve-agent-build.md)。現行のEve言語試作は設計案を作り、自由な外部操作の権限は付けない。
+- 対象ファイルの地図：`node scripts/map.mjs eve`、話題別は `node scripts/map.mjs eve build`。件数は地図の表示時点の値で、出力行数ではない。
+- セキュリティ境界：人物名・住所・サービス名だけでは検査許可にならない。能動試験は所有または書面で許可された範囲に限定し、ダークウェブ調査案は指定ソースの読み取り専用とする。
+
 1. `AGENTS.md`、`docs/product-baseline.md`、`data/product-baseline.json`。
 2. GitHubのdefault/main SHA、全branch、open PR、関連するclosed/merged PR。`npm run prompt:context` で読み取り専用の最新メタデータを出せる。GitHubに接続できなければ「最新確認未了」とし、過去snapshotを最新と表示しない。
 3. 対象SHAのREADME、project.md、data/project-status.json、docs/mission-control.md。PRに記載された別branchの関連開発も調べる。

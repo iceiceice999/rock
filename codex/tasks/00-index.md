@@ -4,6 +4,7 @@
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
 - [419 Eve と Noah の8ページを既存画面にまとめる](419-eve-inline.md)（2026-12-29。[PR #523](https://github.com/iceiceice999/rock/pull/523)）
+- 設計案 [422 Eve のセキュリティ調査Agent設計を整理する](422-eve-security-research-design.md)（2026-12-29。文書のみ。機能未実装）
 - 実装中 [421 avoado.si の4ページを廃止し、Eveの相談見出しを戻す](421-avoado-si-page-retirement.md)（2026-12-29。[PR #552](https://github.com/iceiceice999/rock/pull/552)。公開一覧・旧URL・規約本文・設定導線・Pro書き出し案内を整理）
 
 - ✅ [413 サインインした画面の直し（PR #479）を、本番へ公開する](413-publish-noah-screen-fixes.md)（2026-12-27。Sites v435 を公開し本番検査済み。migration 0 本）
