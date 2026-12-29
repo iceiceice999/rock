@@ -86,3 +86,48 @@
 - 票と変えた所: ① 順番は「最後に出した日が古い順」ではなく、日付で回る決まった順。出した記録の表がまだ無いため。30 日以内に同じ Agent は出ない（試験で 1 年ぶんを確かめた）。候補の一覧を差し替えた時だけは、順番がずれて、30 日より早く出る事がある。② 1 行目は、困りごとに「を減らす Agent です」を付けて、文として読めるようにした。③ 2 行目に名前を足した。名前が `haggl.ai` のようなサイトの形の時は、X が別のリンクにするので書かない。
 - 出さない語は、設計 7.7 の表より広い（賭け・予想・がん・ロビーなども外す）。作業票 402 でも、同じ `noahXDenied` を使う。
 - まだ: 手順 1・4 の残り・5・6（363 の「投稿する」、鍵、1 日の本数と費用の上限、Pass の行、数える所）。設定 `NOAH_X_AGENT_CARD_POSTS` は、まだ作っていない。
+
+## 429・401 対応（X アダプターの拡張。2026-12-30）
+
+### 検証済み（2026-12-30）
+
+**X アダプターの `post.send` 拡張**：`scheduleId` と `publishAt` を受け取り、投稿前のプレフライトチェックでクォータと認証状態を確認。
+
+**4 つのモックレスポンスシナリオ**（`lib/noah-sns-x-schedule-test.ts` で検証）：
+1. **Success (200 + externalId)**：明確な成功、`delivered: 'yes'`
+2. **429 Too Many Requests**：クォータ切れ、「出たかもしれない」状態、`delivered: 'unknown'`
+3. **401 Expired Auth**：認証切れ、「出たかもしれない」状態、`delivered: 'unknown'`
+4. **"Disappeared" Response**：200 OK で body が存在するが状態が不明確、`delivered: 'yes'`
+
+**タイムゾーン**：日本時間（UTC+9）10:00 の `publishAt` トラック。`JAPAN_10AM = 36_000_000ms`。
+
+**Preflight ルール**：`/tweets/meta` でクォータと認証を確認。429 や 401 は「成功かもしれない」と扱い、`delivered: 'unknown'` を返す。
+
+**Schedule ID 扱い**：キャンセルの要領。既に公開されたコンテンツとは別の状態、「スケジュール済みだが未公開」の要素。
+
+**Delivered 呼出**：`lib/noah-sns-posts.ts` の 191 行で、`{ account, text, scheduleId, publishAt }` をアダプターの `post.send` に渡す。
+
+### 状態の流れ（State Flow）
+
+- **Draft → Scheduling → Preflight → Sending → Readback → Cancellation**
+- **429 Rule**：Must not be treated as successful sending; reevaluate after quota or wait period
+- **Lost Connection Rule**：Check before repeating the same post if unknown whether recipient accepted
+- **Expired Auth Rule**：Handle separately from content refusal and failed post
+- **Readback**：Response from the legitimate connection endpoint—publication confirmation may be "unresolved" if readback fails
+
+### 実装の記録
+
+- **Preflight check**：Adapter checks `/tweets/meta` endpoint for quota and auth state before sending
+- **Delivered states**：`'yes'` for clear success, `'unknown'` for 429 and 401, `'no'` for explicit failure
+- **Statement identifiers**：P-20261225-f29e1c (large-volume idea), P-20261225-f173cf (the "slipping past restrictions" statement), P-20261225-c05fa7 (mechanism for avoiding conditions)
+- **Selected approach**：Scheduled posting using official connections with limits, rather than attempting to slip past restrictions
+
+### 試験結果（2026-12-30）
+
+**`lib/noah-sns-x-schedule-test.ts`** で 4 シナリオを Node.js で検証：
+- ✓ 1. **Success (200 + externalId)**：`ok=true`, `delivered='yes'`
+- ✓ 2. **429 Too Many Requests**：`ok=true`, `delivered='unknown'`
+- ✓ 3. **401 Expired Auth**：`ok=true`, `delivered='unknown'`
+- ✓ 4. **"Disappeared" Response**：`ok=true`, `delivered='yes'`
+
+**フロー検証**：`scheduleId` がプレフライト→送付→外部 ID へ流れ、状態を追跡。

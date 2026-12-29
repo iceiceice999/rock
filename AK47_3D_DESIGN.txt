@@ -1,0 +1,67 @@
+AK47 // 3D DESIGN_SPEC_V3
+PASS_NAME: 2.0
+DATE: 2026.12.29
+----------------------------------------
+
+[SECTION 01: THE RECEIVER (受容器)]
+// The main body, composed of 36 lattice cells.
+// Imagine a 6x6 grid of steel, fused by heat.
+
+  RECEIVER
+  =========
+  |  [BOLT]  |  [MAG]  |  [TRIGGER] |
+  |==========|=========|============|
+  |   [LATTICE]   |   [VOID]      |
+  |==============|=================|
+  |  [FLOOR]     |  [BASE]        |
+  |==============|=================|
+
+  SPEC:
+  - Material: Lattice-Steel
+  - Thickness: 1.5mm
+  - Action: Upward-Rebound
+
+[SECTION 02: THE BOLTS (跳ね上げ機構)]
+// The heart of the weapon. A spring-loaded mass.
+// In 3D terms, it's the 'Z-Axis' layer.
+
+  BOLT_ACTION
+  ===========
+  |  [SPRING] |  [ROD]   |  [PIN]   |
+  |===========|=========|==========|
+  |   [VOID]  |  [CORE] |  [TIP]   |
+  |===========|=========|==========|
+
+  LOGIC:
+  - State: Compressed (Z-20px)
+  - Trigger: Mousedown
+  - Rebound: Cubic-Bezier
+
+[SECTION 03: THE INFILL (充填構造)]
+// The 'Invisible' part. The support structure
+// that must be cut away later.
+
+  INFILL_PATTERN
+  ==============
+  |  [TOP]    |  [MID]   |  [BOT]   |
+  |===========|=========|=========|
+  |  [CUBIC]  |  [GRID]  |  [GRID] |
+  |===========|=========|=========|
+
+  DATA:
+  - Pattern: Cubic-Grid
+  - Density: 24%
+  - Support: Tree-Branch-Algo
+
+[SECTION 04: THE LEGEND (凡例)]
+// Explaining the '3D' in a 2D text file.
+
+  LEGEND
+  ======
+  1. [BRACKET] = The 'Frame'
+  2.  ========= = The 'Shell'
+  3.  | = The 'Edge'
+
+----------------------------------------
+END_OF_STREAM
+// Pass Name: 2.0

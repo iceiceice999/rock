@@ -1,0 +1,30 @@
+{
+  "runId": "sample-run-20261231",
+  "seed": "f4d6bd7f6ca90f69293ee71f1d3d1083",
+  "rubricVersion": 1,
+  "map": {
+    "A": "evidence-first",
+    "B": "process-first",
+    "C": "structure-first"
+  },
+  "candidates": [
+    {
+      "id": "structure-first",
+      "approach": "structure-first",
+      "author": "Elena Vance",
+      "baseline": true
+    },
+    {
+      "id": "process-first",
+      "approach": "process-first",
+      "author": "Marcus Chen",
+      "baseline": false
+    },
+    {
+      "id": "evidence-first",
+      "approach": "evidence-first",
+      "author": "Samira Ali",
+      "baseline": false
+    }
+  ]
+}

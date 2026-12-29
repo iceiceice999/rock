@@ -1,0 +1,44 @@
+import fs from 'fs';
+
+const path = 'C:\\Users\\Administrator\\source\\rock\\toolkits\\sky-mcp-connector\\server.mjs';
+let content = fs.readFileSync(path, 'utf8');
+
+const oldBlock = `      if (tools.length > MAX_TOOLS)
+        fail('MCP の機能数が上限を超えています。', 409, 'too_many_tools');
+      pages++;
+      console.log(\`  [Connector] After increment: pages=\${pages}, cursor=\${JSON.stringify(cursor)}\`);
+      if (cursor !== undefined) {
+        if (typeof cursor !== 'string' || !cursor.length ||
+            Buffer.byteLength(cursor, 'utf8') > MAX_CURSOR_BYTES || seenCursors.has(cursor))
+          fail('tools/list の継続 cursor が不正です。', 502, 'invalid_tools_cursor');
+        // Empty pages still consume the same bounded discovery budget.
+        console.log(\`  [Connector] Checking \${pages} >= \${MAX_TOOL_PAGES + 1}\`);
+        if (pages >= MAX_TOOL_PAGES + 1)
+          fail('MCP の機能一覧のページ数が上限を超えています。', 409, 'too_many_tool_pages');
+        seenCursors.add(cursor);
+      }
+      pages++;
+      console.log(\`  [Connector] Pre-check pages=\${pages}, cursor=\${JSON.stringify(cursor)}\`);
+    } while (pages > MAX_TOOL_PAGES);`;
+
+const newBlock = `      if (tools.length > MAX_TOOLS)
+        fail('MCP の機能数が上限を超えています。', 409, 'too_many_tools');
+      pages++;
+      console.log(\`  [Connector] After increment: pages=\${pages}, cursor=\${JSON.stringify(cursor)}\`);
+      if (cursor !== undefined) {
+        if (typeof cursor !== 'string' || !cursor.length ||
+            Buffer.byteLength(cursor, 'utf8') > MAX_CURSOR_BYTES || seenCursors.has(cursor))
+          fail('tools/list の継続 cursor が不正です。', 502, 'invalid_tools_cursor');
+        // Empty pages still consume the same bounded discovery budget.
+        console.log(\`  [Connector] Checking \${pages} >= \${MAX_TOOL_PAGES + 1}\`);
+        if (pages >= MAX_TOOL_PAGES + 1)
+          fail('MCP の機能一覧のページ数が上限を超えています。', 409, 'too_many_tool_pages');
+        seenCursors.add(cursor);
+      }
+      pages++;
+      console.log(\`  [Connector] Pre-check pages=\${pages}, cursor=\${JSON.stringify(cursor)}\`);
+    } while (pages > MAX_TOOL_PAGES);`;
+
+content = content.replace(oldBlock, newBlock);
+fs.writeFileSync(path, content);
+console.log('Updated file successfully');

@@ -1,0 +1,83 @@
+{
+  "structure-first": [
+    {
+      "gate": "length",
+      "ok": true,
+      "detail": "346 文字"
+    },
+    {
+      "gate": "off_platform",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "gate": "unsupported_claims",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "gate": "ai_denial",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "gate": "questions",
+      "ok": true,
+      "detail": "質問なし"
+    }
+  ],
+  "process-first": [
+    {
+      "gate": "length",
+      "ok": true,
+      "detail": "337 文字"
+    },
+    {
+      "gate": "off_platform",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "gate": "unsupported_claims",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "gate": "ai_denial",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "gate": "questions",
+      "ok": true,
+      "detail": "質問なし"
+    }
+  ],
+  "evidence-first": [
+    {
+      "gate": "length",
+      "ok": true,
+      "detail": "313 文字"
+    },
+    {
+      "gate": "off_platform",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "gate": "unsupported_claims",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "gate": "ai_denial",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "gate": "questions",
+      "ok": true,
+      "detail": "質問なし"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "runId": "sample-run-20261230",
+  "judge": "B",
+  "ranking": ["A", "B", "C"],
+  "scores": [
+    { "label": "A", "criteria": { "understanding": 5, "proof": 4, "risk": 3, "effort": 4, "trust": 5, "next": 3 }, "gates": { "facts": true, "rules": true, "asks": true }, "evidence": "Nailed the nuance of emergent structure" },
+    { "label": "B", "criteria": { "understanding": 4, "proof": 4, "risk": 3, "effort": 4, "trust": 5, "next": 3 }, "gates": { "facts": true, "rules": true, "asks": true }, "evidence": "Rich evidence of iterative work in action" },
+    { "label": "C", "criteria": { "understanding": 4, "proof": 5, "risk": 4, "effort": 3, "trust": 4, "next": 4 }, "gates": { "facts": true, "rules": true, "asks": true }, "evidence": "Understood the data-to-insight pipeline well" }
+  ]
+}

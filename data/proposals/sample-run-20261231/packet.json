@@ -1,0 +1,76 @@
+{
+  "runId": "sample-run-20261231",
+  "rubric": {
+    "criteria": [
+      {
+        "id": "understanding",
+        "label": "依頼の理解",
+        "question": "私が頼んだ事を、私の言葉の細かい所まで正しくつかんでいるか"
+      },
+      {
+        "id": "proof",
+        "label": "証拠",
+        "question": "できると言うだけでなく、できる証拠（見本・結果・確かめ方）を見せているか"
+      },
+      {
+        "id": "risk",
+        "label": "不安を減らす",
+        "question": "金額・時間・受け取る物・合わなかった時の事がはっきりしていて、頼む不安が減るか"
+      },
+      {
+        "id": "effort",
+        "label": "読む手間",
+        "question": "最初の 2 行で要点がわかり、長すぎず、決まり文句が無いか"
+      },
+      {
+        "id": "trust",
+        "label": "信頼",
+        "question": "正直で具体的か。大げさな言葉や、裏付けの無い自慢が無いか"
+      },
+      {
+        "id": "next",
+        "label": "次の一歩",
+        "question": "私が次に何をすればよいかが 1 つで、楽に返事できるか"
+      }
+    ],
+    "gates": [
+      {
+        "id": "facts",
+        "label": "事実",
+        "question": "渡された経歴に無い実績・年数・評価・顧客の数を書いていないか（書いていなければ true）"
+      },
+      {
+        "id": "rules",
+        "label": "売り場の決まり",
+        "question": "売り場の外での連絡・支払い、電話や面談の申し出をしていないか（していなければ true）"
+      },
+      {
+        "id": "asks",
+        "label": "募集の求め",
+        "question": "募集が「応募に書いて」と求めた事に全部答えているか（求めが無ければ true）"
+      }
+    ],
+    "scale": {
+      "min": 0,
+      "max": 5
+    }
+  },
+  "posting": {
+    "title": "30 ページの探求者へ",
+    "body": "構造、プロセス、証拠——あなたの視点はどの層にあるか？"
+  },
+  "entries": [
+    {
+      "label": "A",
+      "text": "Let the discovery speak through its evidence, and let the systematic patterns emerge only after enough data has accumulated. We reject premature structuring in favor of letting raw observations collide, revealing that systematic order is not imposed but discovered through the friction of evidence against itself."
+    },
+    {
+      "label": "B",
+      "text": "Discovery emerges from the systematic unfolding of process rather than static frameworks. We argue that the discovery journey itself—the iterative, often messy path of questioning—reveals truths that rigid structures obscure. Our systematic observation of how inquiries unfold shows that the process, not the container, holds the secret."
+    },
+    {
+      "label": "C",
+      "text": "We present a systematic approach to discovery, where every claim is anchored in a rigid framework. Our method demands that each observation fit within pre-defined categories, ensuring that the discovery process remains reproducible and predictable. By imposing structure first, we reduce noise and create a scaffold upon which evidence can climb."
+    }
+  ]
+}

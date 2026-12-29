@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>AK-47: The 20-Hour Design Spec</title>
+<style>
+  :root {
+    --grid: 1fr;
+    --line: 1px solid #00ffcc;
+    --cell: 2rem;
+    --bg: #050505;
+  }
+  body {
+    background: var(--bg);
+    color: var(--line);
+    font-family: 'Courier New', monospace; /* The "Coordinate" Font */
+    margin: 0;
+    padding: 20px;
+    display: grid;
+    grid-template-columns: 250px 1fr;
+    gap: 20px;
+    height: 100vh;
+    overflow: hidden;
+  }
+  /* The "Coordinate" System */
+  .grid-container {
+    display: grid;
+    grid-template-columns: repeat(6, var(--grid));
+    grid-template-rows: repeat(4, var(--grid));
+    gap: var(--line);
+    position: relative;
+  }
+  .cell {
+    background: rgba(0, 255, 204, 0.05);
+    border: var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8rem;
+    transition: all 0.1s ease;
+  }
+  .cell:hover {
+    background: rgba(0, 255, 204, 0.2);
+    z-index: 10;
+  }
+  /* The "Bolt" - A floating grid cell */
+  .bolt {
+    grid-column: 3 / span 1;
+    grid-row: 1 / span 2;
+    background: #fff;
+    color: #000;
+    z-index: 20;
+    box-shadow: 0 0 20px #fff;
+    animation: spring 2s infinite ease-in-out;
+  }
+  /* The "Receiver" - The main grid */
+  .receiver {
+    grid-column: 1 / span 3;
+    grid-row: 1 / span 3;
+    position: relative;
+  }
+  /* The "Infill" - The internal void */
+  .infill {
+    grid-column: 4 / span 3;
+    grid-row: 2 / span 2;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 10px,
+      rgba(0, 255, 204, 0.1) 10px,
+      rgba(0, 255, 204, 0.1) 20px
+    );
+    border: var(--line);
+  }
+  /* The "Support" - The hidden layer */
+  .support {
+    grid-column: 2 / span 2;
+    grid-row: 3 / span 1;
+    opacity: 0.3;
+    font-size: 0.6rem;
+    text-transform: uppercase;
+  }
+  
+  /* Animation: The Spring Action */
+  @keyframes spring {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+  }
+  
+  /* Header - The "Meta" */
+  header {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: end;
+    border-bottom: var(--line);
+    padding-bottom: 10px;
+  }
+  h1 {
+    margin: 0;
+    font-size: 1.5rem;
+    letter-spacing: -2px;
+    text-transform: uppercase;
+  }
+  .pass {
+    font-size: 0.8rem;
+    opacity: 0.7;
+  }
+
+  /* Footer - The "Legend" */
+  footer {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    border-top: var(--line);
+    padding-top: 10px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>AK-47 // Design Spec</h1>
+    <div class="pass">Pass Name: 2.0</div>
+  </div>
+  <div style="text-align: right;">
+    <div>State: <strong>Live</strong></div>
+    <div>Material: <strong>Monospace</strong></div>
+  </div>
+</header>
+
+<main class="grid-container" id="grid">
+  <!-- The Bolt (Top Left) -->
+  <div class="cell" style="grid-column: 3/4; grid-row: 1/2;" data-name="Bolt">
+    <span>BOLT</span>
+  </div>
+  
+  <!-- The Receiver (Main Body) -->
+  <div class="cell" style="grid-column: 1/4; grid-row: 1/3;" data-name="Receiver">
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; width:100%;">
+      <div>710mm</div>
+      <div>3.7kg</div>
+      <div>7.62x39</div>
+      <div>Auto</div>
+    </div>
+  </div>
+
+  <!-- The Infill (The Void) -->
+  <div class="cell infill" style="grid-column: 3/5; grid-row: 2/4;" data-name="Infill">
+    <span style="font-size:0.6rem; opacity:0.5;">CUBIC</span>
+  </div>
+
+  <!-- The Support (The Hidden Layer) -->
+  <div class="cell support" style="grid-column: 1/3; grid-row: 3/4;" data-name="Support">
+    <span>SUPPORT</span>
+  </div>
+</main>
+
+<footer>
+  <div>
+    <strong>X-Axis (Width):</strong> 710mm
+  </div>
+  <div>
+    <strong>Z-Axis (Depth):</strong> 290mm
+  </div>
+</footer>
+
+<script>
+  // 20-Hour Logic: Make the grid "breathe"
+  const cells = document.querySelectorAll('.cell');
+  
+  cells.forEach(cell => {
+    cell.addEventListener('mouseenter', () => {
+      cell.style.zIndex = '100';
+      cell.style.transform = 'scale(1.1)';
+    });
+    cell.addEventListener('mouseleave', () => {
+      cell.style.zIndex = '1';
+      cell.style.transform = 'scale(1)';
+    });
+  });
+
+  // 20-Hour Logic: The "Spring" Logic for the Bolt
+  const bolt = document.querySelector('[data-name="Bolt"]');
+  let isPressed = false;
+
+  bolt.addEventListener('mousedown', () => {
+    isPressed = true;
+    bolt.style.transform = 'translateY(0) scale(0.9)';
+  });
+  
+  bolt.addEventListener('mouseup', () => {
+    isPressed = false;
+    bolt.style.transform = 'translateY(-10px) scale(1)';
+  });
+
+  // Continuous "Life" Pulse
+  setInterval(() => {
+    cells.forEach(c => {
+      if(Math.random() > 0.8) {
+        c.style.borderColor = '#fff';
+        setTimeout(() => c.style.borderColor = '', 100);
+      }
+    });
+  }, 2000);
+</script>
+
+</body>
+</html>

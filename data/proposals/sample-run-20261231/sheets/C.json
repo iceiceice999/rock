@@ -1,0 +1,58 @@
+{
+  "runId": "sample-run-20261231",
+  "judge": "C",
+  "ranking": ["C", "A", "B"],
+  "scores": [
+    {
+      "label": "A",
+      "criteria": {
+        "understanding": 4,
+        "proof": 3,
+        "risk": 4,
+        "effort": 5,
+        "trust": 3,
+        "next": 4
+      },
+      "gates": {
+        "facts": true,
+        "rules": true,
+        "asks": true
+      },
+      "evidence": "Appreciates structure and clarity"
+    },
+    {
+      "label": "B",
+      "criteria": {
+        "understanding": 3,
+        "proof": 4,
+        "risk": 3,
+        "effort": 3,
+        "trust": 4,
+        "next": 3
+      },
+      "gates": {
+        "facts": true,
+        "rules": true,
+        "asks": true
+      },
+      "evidence": "Values process and iteration"
+    },
+    {
+      "label": "C",
+      "criteria": {
+        "understanding": 4,
+        "proof": 5,
+        "risk": 4,
+        "effort": 3,
+        "trust": 4,
+        "next": 4
+      },
+      "gates": {
+        "facts": true,
+        "rules": true,
+        "asks": true
+      },
+      "evidence": "Evidence-driven pragmatist"
+    }
+  ]
+}

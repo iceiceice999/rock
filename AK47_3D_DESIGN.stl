@@ -1,0 +1,51 @@
+{
+  "meta": {
+    "passName": "1.0",
+    "designType": "Topological Optimization",
+    "targetPrinter": "FDM/SLA Universal",
+    "material": "PLA / PEEK"
+  },
+  "geometry": {
+    "boundingBox": {
+      "x": 710,
+      "y": 68,
+      "z": 290
+    },
+    "tessellation": {
+      "density": "High",
+      "infillPattern": "Cubic-Grid",
+      "supportStructure": "Tree-Branch-Algo"
+    }
+  },
+  "structure": {
+    "receiver": {
+      "type": "Lattice-Core",
+      "shellThickness": 1.5,
+      "internalVoid": {
+        "function": "Magazine-Access",
+        "shape": "Tapered-Cylinder",
+        "layerLogic": "Stacked-Triangles"
+      }
+    },
+    "bolt": {
+      "type": "Spring-Loaded",
+      "action": "Upward-Rebound",
+      "clearance": "0.2mm",
+      "printDirection": "Z-Axis"
+    },
+    "stock": {
+      "type": "Ergonomic-Flow",
+      "taper": "Linear-Decay",
+      "contactPoint": "Cheek-Pad"
+    }
+  },
+  "fabrication": {
+    "sliceHeight": "0.2mm",
+    "perimeterCount": 3,
+    "infillPercentage": 24,
+    "supportRemoval": "Selective-Laser-Cutting",
+    "postProcess": "Sand-Blasting"
+  },
+  "dataStream": "AK47_BOLT_001_GCODE_STREAM",
+  "version": "1.0"
+}

@@ -1,0 +1,21 @@
+[
+  {
+    "id": "structure-first",
+    "approach": "structure-first",
+    "author": "Elena Vance",
+    "baseline": true,
+    "text": "We present a systematic approach to discovery, where every claim is anchored in a rigid framework. Our method demands that each observation fit within pre-defined categories, ensuring that the discovery process remains reproducible and predictable. By imposing structure first, we reduce noise and create a scaffold upon which evidence can climb."
+  },
+  {
+    "id": "process-first",
+    "approach": "process-first",
+    "author": "Marcus Chen",
+    "text": "Discovery emerges from the systematic unfolding of process rather than static frameworks. We argue that the discovery journey itself—the iterative, often messy path of questioning—reveals truths that rigid structures obscure. Our systematic observation of how inquiries unfold shows that the process, not the container, holds the secret."
+  },
+  {
+    "id": "evidence-first",
+    "approach": "evidence-first",
+    "author": "Samira Ali",
+    "text": "Let the discovery speak through its evidence, and let the systematic patterns emerge only after enough data has accumulated. We reject premature structuring in favor of letting raw observations collide, revealing that systematic order is not imposed but discovered through the friction of evidence against itself."
+  }
+]

@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "rows": [
+    {
+      "runId": "sample-run-20261230",
+      "date": "2026-12-30",
+      "venue": "Internal Review",
+      "postingRef": "2026-1230",
+      "category": "hiring",
+      "rubricVersion": 1,
+      "candidateId": "structure-first",
+      "approach": "structure-first",
+      "author": "Elena Vance",
+      "meanWeighted": 82,
+      "criteria": {
+        "understanding": 4,
+        "proof": 5,
+        "risk": 4,
+        "effort": 3,
+        "trust": 4,
+        "next": 4
+      },
+      "baselineMeanWeighted": 82,
+      "uplift": 1,
+      "agreement": 0.6666666666666666,
+      "judges": [
+        "A",
+        "B",
+        "C"
+      ],
+      "split": true,
+      "chosenBy": "score",
+      "sentAt": null,
+      "outcome": "pending",
+      "outcomeAt": null,
+      "incomeMinor": null,
+      "currency": null
+    }
+  ]
+}

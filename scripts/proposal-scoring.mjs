@@ -42,7 +42,8 @@ function realTarget(file) {
   const target = path.resolve(file);
   if (existsSync(target)) return realpathSync(target);
   const parent = path.dirname(target);
-  return parent === target ? target : path.join(realTarget(parent), path.basename(target));
+  const resolvedParent = realpathSync(parent);
+  return path.join(resolvedParent, path.basename(target));
 }
 function writeJson(file, value, { allowInsideRepo }) {
   const target = realTarget(file);

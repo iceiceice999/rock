@@ -1,0 +1,10 @@
+{
+  "runId": "sample-run-20261230",
+  "judge": "C",
+  "ranking": ["B", "C", "A"],
+  "scores": [
+    { "label": "A", "criteria": { "understanding": 4, "proof": 3, "risk": 4, "effort": 5, "trust": 3, "next": 4 }, "gates": { "facts": true, "rules": true, "asks": true }, "evidence": "Grasped the core tension between form and flow" },
+    { "label": "B", "criteria": { "understanding": 5, "proof": 4, "risk": 3, "effort": 4, "trust": 5, "next": 3 }, "gates": { "facts": true, "rules": true, "asks": true }, "evidence": "Nailed the nuance of emergent structure" },
+    { "label": "C", "criteria": { "understanding": 4, "proof": 5, "risk": 4, "effort": 3, "trust": 4, "next": 4 }, "gates": { "facts": true, "rules": true, "asks": true }, "evidence": "Rich in concrete examples and measurements" }
+  ]
+}

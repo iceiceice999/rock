@@ -213,6 +213,7 @@ export function normalizeDate(date: string): string {
     Oct: '10', 'October': '10',
     Nov: '11', 'November': '11',
     Dec: '12', 'Dec': '12',
+    Decem: '12', 'December': '12',
   };
   const parts = date.split(' ');
   const mappedMonth = months[parts[0]] || parts[0];

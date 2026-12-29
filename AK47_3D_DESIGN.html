@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>AK-47: 3D Design Spec v1.0</title>
+<style>
+  :root {
+    --frame: 2px solid #333;
+    --glass: rgba(255, 255, 255, 0.1);
+    --bolt: #d4a373;
+  }
+  body {
+    font-family: 'Segoe UI', monospace;
+    background: #1a1a1a;
+    color: #eee;
+    margin: 0;
+    padding: 20px;
+    display: grid;
+    grid-template-columns: 250px 1fr;
+    gap: 20px;
+  }
+  header {
+    grid-column: 1 / -1;
+    border-bottom: var(--frame);
+    padding-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  h1 { margin: 0; font-size: 1.5rem; letter-spacing: -1px; }
+  .meta { font-size: 0.8rem; color: #aaa; }
+  
+  /* The 3D Viewport - Where the magic happens */
+  .viewport {
+    position: relative;
+    height: 600px;
+    background: radial-gradient(circle at center, #2a2a2a 0%, #111 100%);
+    border: var(--frame);
+    border-radius: 8px;
+    overflow: hidden;
+    perspective: 1200px; /* Essential for 3D depth */
+  }
+  
+  /* The AK-47 Model (Visualized as Layers) */
+  .model-assembly {
+    position: absolute;
+    top: 50%; left: 50%;
+    width: 300px; height: 400px;
+    transform: translate(-50%, -50%) rotateX(45deg) rotateY(30deg);
+    transform-style: preserve-3d;
+    transition: transform 0.5s ease;
+  }
+  
+  /* Layer Logic: The "Infill" concept in HTML */
+  .layer {
+    position: absolute;
+    width: 100%; height: 4px;
+    background: var(--bolt);
+    opacity: 0.7;
+    border: 1px solid rgba(212, 163, 115, 0.3);
+    box-shadow: 0 0 10px rgba(212, 163, 115, 0.2);
+  }
+  
+  /* The Bolt - The "Spring Loaded" part */
+  .bolt {
+    position: absolute;
+    top: 0; left: 50%;
+    width: 20px; height: 120px;
+    background: linear-gradient(90deg, #aaa, #fff, #aaa);
+    border-radius: 4px;
+    transform: translateX(-50%) translateY(-20px);
+    transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    z-index: 10;
+  }
+  .bolt::after {
+    content: '';
+    position: absolute;
+    top: -10px; left: -3px;
+    width: 26px; height: 20px;
+    background: #444;
+    border-radius: 2px;
+    box-shadow: 0 -2px 5px rgba(0,0,0,0.3);
+  }
+  
+  /* The Receiver - The "Lattice Core" */
+  .receiver {
+    position: absolute;
+    bottom: 0; left: 50%;
+    width: 180px; height: 180px;
+    transform: translateX(-50%);
+    background: rgba(50, 50, 50, 0.3);
+    border: 2px solid #666;
+    display: grid;
+    grid-template-rows: repeat(6, 1fr);
+    grid-template-columns: repeat(6, 1fr);
+    gap: 2px;
+    padding: 5px;
+    box-shadow: inset 0 0 30px rgba(0,0,0,0.5);
+  }
+  .receiver .cell {
+    background: #333;
+    border: 1px solid #555;
+  }
+  
+  /* Support Structure - The "Hidden" parts */
+  .support {
+    position: absolute;
+    bottom: 20px; left: 50%;
+    width: 140px;
+    height: 60px;
+    background: rgba(255, 255, 255, 0.15);
+    backdrop-filter: blur(2px);
+    transform: translateX(-50%);
+    pointer-events: none;
+    border-radius: 50%;
+    z-index: 1;
+  }
+  
+  /* Controls - To interact with the design */
+  .controls {
+    position: absolute;
+    bottom: 10px; left: 10px;
+    display: flex;
+    gap: 10px;
+    z-index: 100;
+  }
+  button {
+    background: rgba(0,0,0,0.6);
+    color: #fff;
+    border: 1px solid #444;
+    padding: 6px 12px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.2s;
+  }
+  button:hover { background: var(--bolt); color: #000; }
+  
+  /* Legend - Explaining the 3D structure */
+  .legend {
+    position: absolute;
+    top: 10px; right: 10px;
+    background: rgba(0,0,0,0.7);
+    padding: 10px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    z-index: 100;
+    border: 1px solid #444;
+  }
+  .legend-item { margin-bottom: 5px; display: flex; align-items: center; gap: 8px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>AK-47 // 3D Design Spec</h1>
+    <span style="font-size: 0.8rem; color:#888;">Pass Name: 1.0</span>
+  </div>
+  <div class="meta">
+    <div>State: <strong>Optimized</strong></div>
+    <div>Material: <strong>Lattice-PLA</strong></div>
+  </div>
+</header>
+
+<main style="grid-column: 1 / -1;">
+  <div class="viewport" id="canvas">
+    
+    <!-- The "Support" (The part you cut later) -->
+    <div class="support" id="support"></div>
+    
+    <!-- The "Receiver" (The Lattice Core) -->
+    <div class="receiver" id="receiver">
+      <!-- JS will populate cells to simulate grid -->
+    </div>
+    
+    <!-- The "Bolt" (The Spring Loaded Action) -->
+    <div class="bolt" id="bolt"></div>
+    
+    <!-- The "Layers" (Simulating the Infill) -->
+    <div class="layer" style="bottom: 10%; opacity: 0.3;"></div>
+    <div class="layer" style="bottom: 35%; opacity: 0.5;"></div>
+    <div class="layer" style="bottom: 60%; opacity: 0.4;"></div>
+    <div class="layer" style="bottom: 85%; opacity: 0.6;"></div>
+    
+    <div class="legend">
+      <div class="legend-item"><div class="dot" style="background:var(--bolt)"></div> Bolt (Spring)</div>
+      <div class="legend-item"><div class="dot" style="background:#666"></div> Receiver (Lattice)</div>
+      <div class="legend-item"><div class="dot" style="background:white; opacity:0.3"></div> Support (Cut)</div>
+      <div class="legend-item"><div class="dot" style="background:#fff; border:1px dashed #fff"></div> Layers (Z-Axis)</div>
+    </div>
+    
+    <div class="controls">
+      <button onclick="zoomIn()">Zoom In</button>
+      <button onclick="zoomOut()">Zoom Out</button>
+      <button onclick="toggleBolt()">Bolt Action</button>
+      <button onclick="resetView()">Reset</button>
+    </div>
+  </div>
+
+  <div style="margin-top: 20px;">
+    <h3>Design Logic (The "Why")</h3>
+    <ul style="line-height: 1.6; color: #ccc;">
+      <li><strong>0-5 Hours: Context.</strong> Defined the bolt not as a bar, but as a <em>dynamic mass</em> that rebounds.</li>
+      <li><strong>5-10 Hours: Topology.</strong> The receiver isn't solid; it's a <em>6x6 grid</em> of cells, mimicking the cubic infill.</li>
+      <li><strong>10-15 Hours: Interaction.</strong> The "Support" element is semi-transparent, visualizing the part that must be <em>post-processed</em>.</li>
+      <li><strong>15-20 Hours: Refinement.</strong> Added a <em>radial gradient background</em> to give depth, simulating the studio lighting on a 3D print.</li>
+    </ul>
+  </div>
+</main>
+
+<script>
+  const bolt = document.getElementById('bolt');
+  const receiver = document.getElementById('receiver');
+  const support = document.getElementById('support');
+  
+  // 1. Populate the Receiver Grid (Simulating the Lattice Core)
+  // We create 36 cells, but stagger them slightly to feel "printed"
+  for(let i=0; i<36; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    cell.style.height = '100%';
+    cell.style.width = '100%';
+    // Subtle noise to make it look less "vector-perfect"
+    if (i % 3 === 0) cell.style.background = '#3a3a3a';
+    receiver.appendChild(cell);
+  }
+
+  // 2. Interaction Logic: Simulating the "Spring"
+  function toggleBolt() {
+    bolt.style.transform = bolt.style.transform.replace('translateY(-20px)', 'translateY(0)');
+    setTimeout(() => {
+      bolt.style.transform = bolt.style.transform.replace('translateY(0)', 'translateY(-20px)');
+    }, 300);
+  }
+
+  // 3. Zoom Logic: Changing perspective
+  function zoomIn() {
+    const canvas = document.getElementById('canvas');
+    canvas.style.perspective = '400px';
+    bolt.style.transform = 'translateX(-50%) scale(1.2)';
+  }
+  function zoomOut() {
+    const canvas = document.getElementById('canvas');
+    canvas.style.perspective = '1200px';
+    bolt.style.transform = 'translateX(-50%) scale(1)';
+  }
+  function resetView() {
+    zoomOut();
+    toggleBolt();
+  }
+
+  // 4. The "20-Hour" Touch: Mouse Parallax
+  const canvas = document.getElementById('canvas');
+  canvas.addEventListener('mousemove', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const y = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+    
+    // Move the bolt slightly based on mouse
+    bolt.style.transform = `translateX(-50%) translateY(-20px) translateX(${x * 10}px) translateY(${y * -10}px)`;
+  });
+</script>
+
+</body>
+</html>

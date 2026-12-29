@@ -1,0 +1,133 @@
+{
+  "runId": "sample-run-20261231",
+  "rubricVersion": 1,
+  "judges": [
+    "A",
+    "B",
+    "C"
+  ],
+  "table": [
+    {
+      "candidateId": "structure-first",
+      "label": "C",
+      "approach": "structure-first",
+      "author": "Elena Vance",
+      "baseline": true,
+      "perJudge": [
+        {
+          "judge": "A",
+          "weighted": 82,
+          "rank": 3
+        },
+        {
+          "judge": "B",
+          "weighted": 82,
+          "rank": 2
+        },
+        {
+          "judge": "C",
+          "weighted": 82,
+          "rank": 1
+        }
+      ],
+      "criteria": {
+        "understanding": 4,
+        "proof": 5,
+        "risk": 4,
+        "effort": 3,
+        "trust": 4,
+        "next": 4
+      },
+      "meanWeighted": 82,
+      "meanZ": 1.1355499479153377,
+      "borda": 1,
+      "gateFailures": []
+    },
+    {
+      "candidateId": "evidence-first",
+      "label": "A",
+      "approach": "evidence-first",
+      "author": "Samira Ali",
+      "baseline": false,
+      "perJudge": [
+        {
+          "judge": "A",
+          "weighted": 76,
+          "rank": 1
+        },
+        {
+          "judge": "B",
+          "weighted": 76,
+          "rank": 3
+        },
+        {
+          "judge": "C",
+          "weighted": 76,
+          "rank": 2
+        }
+      ],
+      "criteria": {
+        "understanding": 4,
+        "proof": 3,
+        "risk": 4,
+        "effort": 5,
+        "trust": 3,
+        "next": 4
+      },
+      "meanWeighted": 76,
+      "meanZ": 0.16222142113076254,
+      "borda": 1,
+      "gateFailures": []
+    },
+    {
+      "candidateId": "process-first",
+      "label": "B",
+      "approach": "process-first",
+      "author": "Marcus Chen",
+      "baseline": false,
+      "perJudge": [
+        {
+          "judge": "A",
+          "weighted": 67,
+          "rank": 2
+        },
+        {
+          "judge": "B",
+          "weighted": 67,
+          "rank": 1
+        },
+        {
+          "judge": "C",
+          "weighted": 67,
+          "rank": 3
+        }
+      ],
+      "criteria": {
+        "understanding": 3,
+        "proof": 4,
+        "risk": 3,
+        "effort": 3,
+        "trust": 4,
+        "next": 3
+      },
+      "meanWeighted": 67,
+      "meanZ": -1.2977713690461004,
+      "borda": 1,
+      "gateFailures": []
+    }
+  ],
+  "winner": "structure-first",
+  "bordaWinner": "structure-first",
+  "agreement": 1,
+  "inconsistentJudges": [
+    "A",
+    "B"
+  ],
+  "split": false,
+  "baseline": {
+    "candidateId": "structure-first",
+    "meanWeighted": 82,
+    "rank": 1
+  },
+  "uplift": 1
+}
