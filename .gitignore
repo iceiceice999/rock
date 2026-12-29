@@ -92,3 +92,7 @@ data/eve-runs/private/
 
 /public/noah-offline.html
 /public/noah-sw.js
+
+# Eve Phone generated Xcode and JavaScript build files
+toolkits/eve-phone/ios/.generated/
+toolkits/eve-phone/ios/*.xcodeproj/
