@@ -1,5 +1,6 @@
 # 07 議事録から抽出した決定事項（日付順）
 - 2026-12-29 本人指示。Eveの相談からクラウドでブラウザや計算環境を使い、同じ仕事の成果を返す。最初の実装は公開ページの月額比較。[作業票421](../../codex/tasks/421-eve-cloud-work.md)
+- 2026-12-29 本人指示。avoado.si の `/princeton`、`/noah/terms/compute-sharing`、`/account/import/pro`、`/settings` を公開ページから廃止する。計算共有の規約本文は `/noah/terms#compute-sharing` に置き、設定の導線は `/noah/preferences` にそろえる。Eve の通常相談の見出しは「What do you want?」に戻し、日本語設定でも同じ表記にする。[作業票 421](../../codex/tasks/421-avoado-si-page-retirement.md)
 - 2026-12-29 本人指示。以前の入口からも最初に Eve を使い、Eve の中から Noah を開く。相談・検索・招待などの行き先は保つ。[作業票 418](../../codex/tasks/418-eve-chat-home.md)
 - 2026-12-29 本人指示。機能ごとにページを増やさない。指定の8ページは廃止し、必要な操作だけを既存画面の使う場所に収める。[作業票 419](../../codex/tasks/419-eve-inline.md)
 - 2026-12-29 09:06 本人指示。avoado.si の総称は Eve（エヴァ）に統一する。Noah は Agent 一覧の副画面。Eve を開く時は相談画面を表示する。[作業票 418](../../codex/tasks/418-eve-chat-home.md)

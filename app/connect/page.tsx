@@ -75,7 +75,7 @@ export default async function ConnectPage({ searchParams }: {
         <Link className={legacy.back} href="/sky/esim">eSIM対応プランの技術・提供条件を見る（調査用カタログ）</Link>
       </section>
 </details>
-      <aside className={styles.note}><strong>接続に困ったら</strong><p>端末のコードと期限を確認して再試行してください。接続状態が不明な場合は、承認や解除を繰り返す前に、端末側と「接続中の端末」を確認します。</p><Link href="/settings">設定へ戻る</Link> · <Link href="/rockstaros/guide">使い方と対応環境</Link></aside>
+      <aside className={styles.note}><strong>接続に困ったら</strong><p>端末のコードと期限を確認して再試行してください。接続状態が不明な場合は、承認や解除を繰り返す前に、端末側と「接続中の端末」を確認します。</p><Link href="/noah/preferences?view=mac">設定へ戻る</Link> · <Link href="/rockstaros/guide">使い方と対応環境</Link></aside>
     </div>
   </WorkspaceShell>;
 }

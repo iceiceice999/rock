@@ -138,6 +138,23 @@ export const NOAH_EVE_VOICE_MESSAGES = {
     'Whisper no necesita una clave API. Descarga unos 1,1 GB la primera vez y después transcribe en el dispositivo. El procesamiento puede tardar varias decenas de segundos al detenerlo.',
     'لا يحتاج Whisper إلى مفتاح API. ينزّل نحو 1.1 غيغابايت مرة واحدة، ثم يحوّل الكلام إلى نص على الجهاز. قد تستغرق المعالجة عشرات الثواني بعد الإيقاف.',
   ],
+  '自動判定 · 端末内Whisper': ['Automatic · on-device Whisper', '自动检测 · 设备端 Whisper', '자동 감지 · 기기 내 Whisper', 'Automático · Whisper en el dispositivo', 'تلقائي · Whisper على الجهاز'],
+  '音声入力はWhisperが言語を自動判定して端末内で行います。APIキーは不要です。初回だけ約1.1GBをダウンロードします。': [
+    'Whisper detects the language and transcribes on your device. No API key is needed. About 1.1 GB downloads the first time.',
+    'Whisper 会自动识别语言并在设备上转写。无需 API 密钥。首次使用需下载约 1.1 GB。',
+    'Whisper가 언어를 자동 감지해 기기에서 변환합니다. API 키는 필요 없습니다. 처음에 약 1.1GB를 다운로드합니다.',
+    'Whisper detecta el idioma y transcribe en el dispositivo. No se necesita clave API. La primera descarga ocupa unos 1,1 GB.',
+    'يكتشف Whisper اللغة تلقائيًا ويحوّل الكلام على الجهاز. لا يلزم مفتاح API. يتطلب الاستخدام الأول تنزيل نحو 1.1 غيغابايت.',
+  ],
+  'Whisperを準備しています…': ['Preparing Whisper…', '正在准备 Whisper…', 'Whisper 준비 중…', 'Preparando Whisper…', 'جارٍ إعداد Whisper…'],
+  '音声モデルをダウンロードしています…': ['Downloading the speech model…', '正在下载语音模型…', '음성 모델 다운로드 중…', 'Descargando el modelo de voz…', 'جارٍ تنزيل نموذج الصوت…'],
+  '音声モデルを準備できませんでした。通信と端末の空き容量を確認して、もう一度マイクを押してください。': [
+    'Could not prepare the speech model. Check your connection and device storage, then press the microphone again.',
+    '无法准备语音模型。请检查网络连接和设备存储空间，然后再次点击麦克风。',
+    '음성 모델을 준비하지 못했습니다. 인터넷 연결과 기기 저장 공간을 확인한 뒤 마이크를 다시 누르세요.',
+    'No se pudo preparar el modelo de voz. Comprueba la conexión y el espacio del dispositivo y vuelve a pulsar el micrófono.',
+    'تعذّر إعداد نموذج الصوت. تحقّق من الاتصال ومساحة الجهاز، ثم اضغط الميكروفون مرة أخرى.',
+  ],
   'Whisperはまだ準備されていません。下の準備ボタンを押してください。': [
     'Whisper is not set up yet. Select the setup button below.',
     'Whisper 尚未设置。请点击下方的设置按钮。',

@@ -13,14 +13,12 @@ const plan = { name: '議事録', summary: '担当者のタスクを整理', inp
 function setup({ search, session, mcp, inventory, saved = [], failedSave = false, failedReply = false, confirm = false, replyPlan = plan, starter, locale, buildHome, startEveDictation, eveVoiceContext } = {}) {
   const storage = new Map(saved.map(c => [c.id, c]));
   const ui = screen({ now: Date.now(), search, storage: session, locale, hostname: inventory ? 'localhost' : undefined,
-    // The dictation fixture mocks the browser provider. Preserve an explicit saved choice.
-    localStorage: (eveVoiceContext || startEveDictation) && { getItem: key =>
-      session?.[key] ?? (startEveDictation && key === 'eve:voice-provider' ? 'browser' : null) },
+    localStorage: eveVoiceContext && { getItem: key => session?.[key] ?? null },
     modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
     ...(startEveDictation && { '@/lib/eve-stt-provider': {
-      eveBrowserSttProvider: browser => ({ id: 'browser', sendsAudioOnline: false,
+      eveWhisperSttProvider: engine => ({ id: 'whisper', sendsAudioOnline: false,
         listen: ({ signal, handlers, limitMs, language, contextText }) =>
-          startEveDictation(browser, signal, handlers, limitMs, language, contextText) }),
+          startEveDictation(engine, signal, handlers, limitMs, language, contextText) }),
     } }),
     ...(eveVoiceContext && { '@/lib/eve-voice-context': { ...voiceContext, eveVoiceContext } }),
     '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({ list: async owner => [...storage.values()].filter(c => c.owner === owner), get: async (owner, id) => storage.get(id)?.owner === owner ? storage.get(id) : null, save: async chat => { if (failedSave) throw Error('保存できません'); const next = { ...chat, revision: chat.revision + 1 }; storage.set(chat.id, structuredClone(next)); return next; } }) },
@@ -173,7 +171,7 @@ void test('the English Eve composer localizes controls, placeholder and examples
 void test('build home opens with the wish composer and examples, then returns to the conversation layout', async () => {
   const { ui, page, storage } = setup({ buildHome: true });
   await page.flush();
-  assert.equal(page.find('h1', '今日は何をしよう？').length, 1);
+  assert.equal(page.find('h1', 'What do you want?').length, 1);
   assert.equal(page.find('button').filter(node => node.props['aria-label'] === '声で言う').length, 1);
   const example = '会議メモから担当者別のタスクを作りたい';
   await page.click('会議を整理');
@@ -184,7 +182,7 @@ void test('build home opens with the wish composer and examples, then returns to
   assert.ok(page.text().includes('ビルド用LLM · GPT-OSS 120B'));
   await page.submit(page.find('form')[0]);
   await page.flush();
-  assert.equal(page.find('h1', '今日は何をしよう？').length, 0);
+  assert.equal(page.find('h1', 'What do you want?').length, 0);
   const picker = page.find('button').find(node => node.props.popoverTarget?.startsWith('eve-build-model-'));
   assert.ok(picker);
   assert.equal(page.find('button', '例題に通った最小のモデルを使う')[0].props['aria-pressed'], false);
@@ -206,13 +204,14 @@ void test('設定のない相談では端末のWhisperが選ばれ、マイク�
   await page.flush();
   await page.press(page.find('button').find(node => node.props['aria-label'] === '音声入力の設定'));
   await page.flush();
-  assert.equal(page.find('button', 'Whisperを準備する').length, 1);
+  assert.match(page.text(), /Whisperが言語を自動判定して端末内で行います/u);
   assert.ok(ui.calls.every(call => call.method === 'GET'));
 });
 
 async function speakingEve(draft, options = {}) {
   let voice, stops = 0;
-  const { page, ui } = setup({ buildHome: true, ...options, async startEveDictation(_browser, signal, handlers) {
+  const { page, ui } = setup({ buildHome: true, ...options, async startEveDictation(_engine, signal, handlers, _limit, language) {
+    assert.equal(language, 'auto');
     voice = { signal, ...handlers };
     return () => { stops++; };
   } });
