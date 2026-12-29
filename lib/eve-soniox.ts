@@ -96,7 +96,6 @@ export async function startEveSoniox(
         reject(Error(message));
       } else finish(message);
     };
-    const connectTimer = setTimeout(() => fail('オンライン音声認識の接続が時間切れになりました。'), 10_000);
     const abort = () => finish(undefined, false);
     signal.addEventListener('abort', abort, { once: true });
 
@@ -169,5 +168,6 @@ export async function startEveSoniox(
     socket.onclose = () => {
       if (!closed) finish(stopping ? undefined : userMessage());
     };
+    const connectTimer = setTimeout(() => fail('オンライン音声認識の接続が時間切れになりました。'), 10_000);
   });
 }

@@ -123,7 +123,9 @@ export default function EveCloudWork({ owner, chatId, initialJobId, open, reques
             setJobs([]); setPlan(undefined); setReadError(data.error || OWNER_CHANGED_MESSAGE);
             return;
           }
-          setReadError(data.error || '依頼を確認できませんでした。');
+          setReadError(response.status === 404 && pendingId.current === selected
+            ? '受付を確認できませんでした。少し待ってから「読み直す」を押してください。'
+            : data.error || '依頼を確認できませんでした。');
           return;
         }
         const found = data.jobs.find(item => item.jobId === selected);
@@ -211,7 +213,7 @@ export default function EveCloudWork({ owner, chatId, initialJobId, open, reques
       <button type="button" disabled={busy} onClick={reload}>{t('読み直す')}</button></div>}
     {selected ? <>
       {job ? <WorkResult job={job} busy={busy} refresh={reload} stop={() => void send('stop')}
-        repeat={rows => edit(draftOf(rows))} /> : !readError && <p role="status">{t('依頼の受付を確認しています。')}</p>}
+        repeat={rows => edit(draftOf(rows))} /> : !readError && <output>{t('依頼の受付を確認しています。')}</output>}
       <button type="button" disabled={busy} onClick={() => {
         pendingId.current = undefined;
         edit([blank()]);
@@ -262,7 +264,7 @@ export default function EveCloudWork({ owner, chatId, initialJobId, open, reques
         <button type="submit" disabled={busy} className={styles.primary}>{t('見積もりを確認')}</button>
       </div>
     </form>}
-    {busy && <p role="status">{t('確認しています…')}</p>}
+    {busy && <output>{t('確認しています…')}</output>}
     {notice && <p role="alert" className={styles.error}>{t(notice)}</p>}
     {!plan && !selected && jobs.length > 0 && <div className={styles.history}>
       <strong>{t('最近の比較')}</strong>
