@@ -220,7 +220,7 @@
       "time": null,
       "area": "eve",
       "title": "Eve の右上メニュー",
-      "detail": "ロゴにマウスを重ねると一覧と K を表示し、離れると閉じる。タッチ操作はタップで開閉する。",
+      "detail": "ロゴにマウスを重ねるとヘッダー内に横一列の項目と K を表示し、離れると閉じる。タッチ操作はタップで開閉する。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "本人指示。Eve の相談画面で右上のロゴ"

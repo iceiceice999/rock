@@ -144,25 +144,28 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
     { href: `${base}/saved`, label: '保存', Icon: Bookmark },
     { href: `${base}/engineering`, label: 'Agentエンジニアリング', Icon: SquareTerminal },
   ];
+  const menuLinks = <>
+    {groupedMenu && accountEditorialNavigation.map(({ href, label, Icon, current }) =>
+      <Link key={href} href={href} aria-current={current ? 'page' : undefined}>
+        <Icon size={19} aria-hidden="true" />{t(label)}
+      </Link>)}
+    {groupedMenu && <a href="/noah/engineering?eveStart=new"
+      aria-current={pathname === '/noah/engineering' ? 'page' : undefined}>
+      <SquareTerminal size={19} aria-hidden="true" />Eve
+    </a>}
+    {!groupedMenu && <>
+      <NoahRevenuePackMenuItem />
+      {legacyMenuItems.map(({ href, label, Icon }) => (
+        <Link key={href} href={href} prefetch={false}><Icon size={19} aria-hidden="true" />{t(label)}</Link>
+      ))}
+    </>}
+    <Link href="/noah/help" prefetch={false} aria-current={pathname === '/noah/help' ? 'page' : undefined}><CircleHelp size={19} aria-hidden="true" />{t('使い方')}</Link>
+    <Link href={settingsHref}><Settings size={19} aria-hidden="true" />{t('操作の設定')}</Link>
+  </>;
   const menu = <NoahAccountMenu eveChat={eveChatPage} profileHref={profileHref} pathname={pathname}
     profileCurrent={pathname === '/noah/manage/cloud' && selectedView === 'profile'}
     usageCurrent={pathname === '/noah/manage/cloud' && (!selectedView || selectedView === 'usage')}>
-        {groupedMenu && accountEditorialNavigation.map(({ href, label, Icon, current }) =>
-          <Link key={href} href={href} aria-current={current ? 'page' : undefined}>
-            <Icon size={19} aria-hidden="true" />{t(label)}
-          </Link>)}
-        {groupedMenu && <a href="/noah/engineering?eveStart=new"
-          aria-current={pathname === '/noah/engineering' ? 'page' : undefined}>
-          <SquareTerminal size={19} aria-hidden="true" />Eve
-        </a>}
-        {!groupedMenu && <>
-          <NoahRevenuePackMenuItem />
-          {legacyMenuItems.map(({ href, label, Icon }) => (
-            <Link key={href} href={href} prefetch={false}><Icon size={19} aria-hidden="true" />{t(label)}</Link>
-          ))}
-        </>}
-        <Link href="/noah/help" prefetch={false} aria-current={pathname === '/noah/help' ? 'page' : undefined}><CircleHelp size={19} aria-hidden="true" />{t('使い方')}</Link>
-        <Link href={settingsHref}><Settings size={19} aria-hidden="true" />{t('操作の設定')}</Link>
+    {menuLinks}
   </NoahAccountMenu>;
   function goHome(event: React.MouseEvent<HTMLAnchorElement>) {
     if (!noahBrandScrollsToTop({ path: pathname, base, search: window.location.search })) return;
@@ -175,7 +178,13 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
     <div className={styles.shell} data-theme={appearance} data-era={era} data-noah-surface={effectiveMode} data-noah-standalone>
       <a href="#noah-content" className={styles.skip}>{t('メインコンテンツへ')}</a>
       {era === 'showa' && <NoahEraBanner />}
-      <header className={styles.gridTopbar} data-store-header={(publicStore && gridHome) || undefined} data-noah-view={view} data-detail-header={!gridHome || undefined} data-profile-header={profilePage || undefined} data-public-navigation>
+      <header className={styles.gridTopbar}
+        onPointerLeave={eveChatPage ? event => {
+          if (event.pointerType !== 'mouse' || !window.matchMedia('(min-width: 768px) and (hover: hover)').matches) return;
+          const development = event.currentTarget.querySelector<HTMLDetailsElement>('#eve-development[open]');
+          if (development) development.open = false;
+        } : undefined}
+        data-store-header={(publicStore && gridHome) || undefined} data-noah-view={view} data-detail-header={!gridHome || undefined} data-profile-header={profilePage || undefined} data-public-navigation>
         {eveChatPage ? <nav className={styles.eveNav} aria-label={t('ストアナビゲーション')}>
           <span aria-current="page"><bdi aria-hidden="true">{EVE_WORDMARK}</bdi><b className="sr-only" lang="ja">エヴァ</b></span>
           <Link href={NOAH_DISCOVER_HREF} prefetch={false} onClick={rememberEveChat} aria-label={t('Agent一覧')} title={t('Agent一覧')}><Bot size={20} aria-hidden="true" /></Link>
@@ -183,7 +192,13 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
           {projectOpen ? <ArrowLeft size={22} aria-hidden="true" /> : <Image className={styles.mark} src="/brand/noah-icon-v2.png" width={40} height={40} alt="" unoptimized/>}
           <strong>Nöah</strong>
         </Link>}
-        {showEveDevelopment ? <NoahEveDevelopment /> : <nav className={styles.publicPrimaryNav} aria-label={t('ストアナビゲーション')}>
+        {eveChatPage ? <div className={styles.eveHeaderLinks}>
+          <NoahEveDevelopment />
+          <div className={styles.eveShortcuts}>
+            {menuLinks}
+            <Link href="/noah/inbox" prefetch={false}>{t('受け取り箱')}</Link>
+          </div>
+        </div> : showEveDevelopment ? <NoahEveDevelopment /> : <nav className={styles.publicPrimaryNav} aria-label={t('ストアナビゲーション')}>
           {groupedMenu && gridHome && <Link href={returnChat ? eveChatHref(EVE_HOME_HREF, returnChat) : EVE_HOME_HREF} prefetch={false} aria-label="エヴァ">{EVE_WORDMARK}</Link>}
           <Link href="/noah/learn" aria-current={pathname === '/noah/learn' ? 'page' : undefined}>{t('学ぶ')}</Link>
         </nav>}

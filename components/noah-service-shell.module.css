@@ -192,13 +192,66 @@
   opacity: 1;
   transform: none;
 }
-@media (min-width: 768px) and (any-hover: hover) {
-  .accountTrigger[data-eve-menu]:has(+ .gridMenuPanel:popover-open)::after {
-    content: "";
-    position: absolute;
-    inset: 50% 0 -16px -16px;
+.eveHeaderLinks { display: contents; }
+.eveShortcuts { display: none; }
+
+@media (min-width: 768px) and (hover: hover) {
+  .eveHeaderLinks {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-self: stretch;
+    align-items: center;
+    justify-content: flex-end;
+    margin-block: -8px;
+    margin-inline-end: -12px;
+    padding-inline-end: 12px;
+    visibility: hidden;
+    opacity: 0;
   }
+  .eveHeaderLinks > details { flex: none; margin: 0; }
+  .eveShortcuts {
+    display: flex;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .eveShortcuts > a, .eveHeaderLinks > details > summary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    white-space: nowrap;
+    min-height: 44px;
+    min-width: 44px;
+    padding-inline: clamp(8px, 1.25vw, 16px);
+    font-size: .9375rem;
+    font-weight: 500;
+    color: var(--noah-theme-text);
+    text-decoration: none;
+  }
+  @media (max-width: 900px) {
+    .eveShortcuts > a, .eveHeaderLinks > details > summary { padding-inline: 4px; }
+  }
+  .eveShortcuts > a > svg { display: none; }
+  .eveShortcuts > a:hover, .eveHeaderLinks > details > summary:hover {
+    color: var(--noah-brand);
+  }
+  .eveHeaderLinks > details > div { inset-block-start: calc(100% - 1px); inset-inline-start: clamp(12px, calc(50% - 12rem), 34%); }
   .accountTrigger[data-eve-menu]:hover { background: transparent; }
+  .gridTopbar:has(.accountTrigger[data-eve-menu]:is(:hover, :focus-visible), .eveNav a:focus-visible, .eveHeaderLinks:hover, .eveHeaderLinks :focus-visible, .eveHeaderLinks details[open]) {
+    .eveHeaderLinks { visibility: visible; opacity: 1; }
+    .accountTrigger .accountPhoto { opacity: 0; transform: scale(.88); }
+    .accountTrigger .eveK { opacity: 1; transform: none; }
+    .eveShortcuts > a, .eveHeaderLinks > details > summary { translate: 0; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .eveHeaderLinks { transition: opacity .2s ease, visibility .2s; }
+    .eveShortcuts > a, .eveHeaderLinks > details > summary {
+      translate: 32px 0;
+      transition: translate .38s cubic-bezier(.22, 1, .36, 1), color .16s;
+    }
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .accountTrigger[data-eve-menu] :is(.accountPhoto, .eveK) {
