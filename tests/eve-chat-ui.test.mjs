@@ -13,7 +13,9 @@ const plan = { name: '議事録', summary: '担当者のタスクを整理', inp
 function setup({ search, session, mcp, inventory, saved = [], failedSave = false, failedReply = false, confirm = false, replyPlan = plan, starter, locale, buildHome, startEveDictation, eveVoiceContext } = {}) {
   const storage = new Map(saved.map(c => [c.id, c]));
   const ui = screen({ now: Date.now(), search, storage: session, locale, hostname: inventory ? 'localhost' : undefined,
-    localStorage: eveVoiceContext && { getItem: key => session?.[key] ?? null },
+    // The dictation fixture mocks the browser provider. Preserve an explicit saved choice.
+    localStorage: (eveVoiceContext || startEveDictation) && { getItem: key =>
+      session?.[key] ?? (startEveDictation && key === 'eve:voice-provider' ? 'browser' : null) },
     modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
     ...(startEveDictation && { '@/lib/eve-stt-provider': {
       eveBrowserSttProvider: browser => ({ id: 'browser', sendsAudioOnline: false,
@@ -197,6 +199,15 @@ void test('build home opens with the wish composer and examples, then returns to
   assert.notEqual(build.body.id, [...storage.values()].at(-1).messages.at(-1).id);
 
   assert.equal(page.find('button', 'この設計で自分用Agentを作る').length, 1);
+});
+
+void test('設定のない相談では端末のWhisperが選ばれ、マイクはまだ開始しない', async () => {
+  const { page, ui } = setup({ buildHome: true });
+  await page.flush();
+  await page.press(page.find('button').find(node => node.props['aria-label'] === '音声入力の設定'));
+  await page.flush();
+  assert.equal(page.find('button', 'Whisperを準備する').length, 1);
+  assert.ok(ui.calls.every(call => call.method === 'GET'));
 });
 
 async function speakingEve(draft, options = {}) {
