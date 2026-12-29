@@ -55,6 +55,7 @@ import { neuronsOutError, NoahNeuronSlap, NoahNeuronsLeft, NoahNeuronsOutText, u
 import { EveEarnInChat } from './eve-earn-plan';
 import { noahIsEarnPhrase } from '@/lib/noah-wish';
 import wish from './noah-wish.module.css';
+import { EveInBrowserSwitch, useEveInBrowser } from './eve-in-browser';
 import styles from './noah-engineering-eve.module.css';
 
 const eventTime = () => Date.now();
@@ -303,6 +304,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const pc = connection?.owner === chat?.owner ? connection : undefined;
   const [pcWindow, setPcWindow] = useState<{ id: string; intent?: 'resume' | 'send'; review?: ReturnType<typeof pcContext> }>();
   const [pcWaiting, setPcWaiting] = useState(false);
+  const inside = useEveInBrowser();
   const pcStop = useRef<AbortController | null>(null);
   useEffect(() => () => pcStop.current?.abort(), []);
   const [chats, setChats] = useState<EveLocalSummary[]>([]);
@@ -1034,6 +1036,30 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       if (mounted.current) setBusy(false);
     }
   }
+  /** この端末の中のエヴァに聞く。会話の文は、どこへも送らない。 */
+  async function sendInside() {
+    const start = current.current, words = draft.trim();
+    if (!start || sending.current || busy || trialBusy || !ready || storageError || !words || draft.length > 3000 || start.messages.length >= 100) return;
+    sending.current = true;
+    const controller = new AbortController();
+    pcStop.current = controller;
+    setPcWaiting(true); setBusy(true); setError('');
+    try {
+      const asked = [...start.messages, { id: crypto.randomUUID(), role: 'user' as const, content: words }];
+      if (!await persist({ ...start, title: start.messages.length ? start.title : words.slice(0, 40), draft: '', messages: asked })) return;
+      putDraft('');
+      const result = start.assist ? await inside.eve().design(words, controller.signal)
+        : await inside.eve().talk(eveChatContext(asked.map(item => ({ role: item.role, content: item.content }))), { signal: controller.signal });
+      if (!mounted.current || current.current?.id !== start.id || current.current.owner !== start.owner) return;
+      await persist({ ...current.current, messages: [...current.current.messages, { id: crypto.randomUUID(), role: 'assistant', content: result.reply, plan: result.plan, candidates: [] }] });
+    } catch (err) {
+      if (mounted.current && !controller.signal.aborted) setError(err instanceof Error ? err.message : '返答を受け取れませんでした。もう一度送信できます。');
+      if (mounted.current && !draftNow.current) putDraft(words);
+    } finally {
+      pcStop.current = null; sending.current = false;
+      if (mounted.current) { setPcWaiting(false); setBusy(false); }
+    }
+  }
   function submitDraft() {
     if (voiceSession.current) return;
     if (reviewing.current || review) clearReview();
@@ -1043,6 +1069,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       setPcWindow({ id: chat.id, intent: 'send', review: pc?.models.includes(chat.pcModel) ? pcContext(chat, draft) : undefined });
       return;
     }
+    if (inside.state === 'on' && !tap) { void sendInside(); return; }
     if (tap?.state === 'full' && (draft === tapFirst.current || draft === tapSent.current)) return tapNext();
     // 止まった後に、本人がふつうの相談を送った時は、今までの相談に戻る（自動では作らない）。
     if (tap?.state !== 'ask' && tap?.state !== 'full') { if ((tap?.state === 'stopped' || tap?.state === 'ended') && draft.trim()) endTap(); void send(); return; }
@@ -1806,7 +1833,8 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     {!buildLanding && !chat?.assist && !chat?.messages.length && <div className={styles.examples}>{examples.map(example => <button key={example} type="button" disabled={busy} onClick={() => editDraft(t(example))}>{t(example)}</button>)}</div>}
     {(chat?.messages.length ?? 0) >= 100 && <output>{t('この会話は長くなりました。書き出して、新しい相談を始めてください。')}</output>}
     {!buildLanding && (!coaching || !chat?.assist) ? roleTable : null}
-    <details className={styles.privacy}><summary>{chat?.pcModel ? '履歴はこの端末に保存・相談は選択したPCのモデルへ' : t('履歴はこの端末に保存・返答はクラウドで生成')}</summary>
+    {!chat?.pcModel && <EveInBrowserSwitch inside={inside} disabled={busy || trialBusy} />}
+    <details className={styles.privacy}><summary>{chat?.pcModel ? '履歴はこの端末に保存・相談は選択したPCのモデルへ' : inside.state === 'on' ? t('履歴も返答も、この端末の中だけ') : t('履歴はこの端末に保存・返答はクラウドで生成')}</summary>
       <p>{t('直近の会話を必要な範囲で送信します（最大10発言）。古い条件を引き継ぎたいときは、もう一度伝えてください。')}</p>
       <p>{t('会話履歴はこのブラウザーのIndexedDBに保存します。ブラウザーのデータを消すと失われるため、書き出して保管できます。別の端末には同期しません。')}</p>
       <p>{t('送信内容は返答生成のためCloudflareへ渡します。Noahには新しい相談の本文・返答を保存しません。利用量と受付記録は上限管理のため保存します。以前の相談履歴は変更しません。')}</p>

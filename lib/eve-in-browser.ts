@@ -1,0 +1,181 @@
+/**
+ * エヴァを、開いているブラウザの中だけで動かす。アプリも、ファイルを移す事も要らない。
+ * 土台（公開の無検閲モデル）は、初めての 1 回だけ自動で届く。エヴァ用に育てた分は約 15MB で、サイトと一緒に届く。
+ * 1 つの土台で、ふつうの相談（育てた分を切る）と、設計（育てた分を入れる）の両方をする。
+ * 依頼の文を送る処理は、このファイルに無い。
+ */
+import { createSha256 } from './noah-model-fetch.mjs';
+import { browserModelStore } from '../toolkits/noah-llm-trial/store.mjs';
+import { parseEveChatReply, type EveChatMessage, type EveChatPlan, type EveChatReply } from './eve-chat.ts';
+import { buildPhonePlan, phoneGrammar, phoneLang, phonePrompt, phoneRequest, readPhoneLabels } from './eve-phone.ts';
+
+export type EveBrowserPart = { name: string; url: string; bytes: number; digest: string };
+export const EVE_BROWSER_BASE: Readonly<EveBrowserPart> = Object.freeze({
+  name: 'Huihui Qwen3.5 0.8B · 無検閲', bytes: 527503840,
+  digest: '411e0f945a5d57c63f33bcb5bfa4d5c2711d1ce28cb7635201ac0c311a7dfdf0',
+  url: 'https://huggingface.co/mradermacher/Huihui-Qwen3.5-0.8B-abliterated-GGUF/resolve/a8afb4737641a05ee0d02b0cef43ac3b6404db28/Huihui-Qwen3.5-0.8B-abliterated.Q4_K_M.gguf',
+});
+/** 2026-12-29 に本人の RTX 5080 で育てた分。 */
+export const EVE_BROWSER_SKILL: Readonly<EveBrowserPart> = Object.freeze({
+  name: 'エヴァの設計', bytes: 14564736, digest: '665ed6a5f1de2a234f225f4c2cb25d50a9c638ec813562e5d16ec8f9066d4fda', url: '/eve-local/eve-design-lora.gguf',
+});
+const PARTS = [EVE_BROWSER_SKILL, EVE_BROWSER_BASE], TOTAL = PARTS.reduce((sum, part) => sum + part.bytes, 0);
+export const EVE_BROWSER_MB = Math.round(TOTAL / 1e6);
+const CHUNK = 4 * 1024 * 1024, CONTEXT = 2048;
+/** 動かす部品。通信が切れた後も開けるように、頭脳と一緒に端末へ置く。版を替えたら、名前も替える。 */
+const RUNTIME = '/eve-local/', RUNTIME_CACHE = 'eve-in-browser-wllama-4.0.0', RUNTIME_FILES = ['engine.js', 'wllama.wasm', 'wllama-compat.wasm'] as const;
+async function runtimeFile(name: typeof RUNTIME_FILES[number], signal?: AbortSignal): Promise<Response> {
+  const cache = await caches.open(RUNTIME_CACHE), kept = await cache.match(RUNTIME + name);
+  if (kept) return kept;
+  const response = await fetch(RUNTIME + name, { signal, credentials: 'omit' });
+  if (!response.ok || response.headers.get('content-type')?.startsWith('text/html')) throw Error('エヴァを動かす部品を受け取れませんでした。');
+  await cache.put(RUNTIME + name, response.clone());
+  return response;
+}
+
+type Engine = {
+  setCompat(source: { wasm: string }): void;
+  loadModel(files: Blob[], options: Record<string, unknown>): Promise<unknown>;
+  tokenize(text: string): Promise<unknown[]>;
+  createCompletion(options: Record<string, unknown>): Promise<{ choices: { text: string }[] }>;
+  createChatCompletion(options: Record<string, unknown>): Promise<AsyncIterable<{ choices?: { delta?: { content?: string | null } }[] }>>;
+  exit(): Promise<unknown>;
+};
+
+async function ready(part: EveBrowserPart) {
+  const store = await browserModelStore(part.digest);
+  return await store.size() === part.bytes && await store.verified();
+}
+/** この端末に、もう届いているか。通信しない。 */
+export async function eveBrowserReady(): Promise<boolean> {
+  try {
+    const cache = await caches.open(RUNTIME_CACHE);
+    return (await Promise.all([...PARTS.map(ready), ...RUNTIME_FILES.map(async name => !!await cache.match(RUNTIME + name))])).every(Boolean);
+  } catch { return false; }
+}
+
+async function bring(part: EveBrowserPart, signal: AbortSignal | undefined, moved: (bytes: number) => void) {
+  const store = await browserModelStore(part.digest);
+  if (await ready(part)) return moved(part.bytes);
+  let at = await store.size();
+  if (at > part.bytes || at % CHUNK && at !== part.bytes) { await store.reset(); at = 0; }
+  if (at < part.bytes) {
+    const response = await fetch(part.url, { signal, credentials: 'omit', headers: at ? { Range: `bytes=${at}-` } : {} });
+    if (!response.ok || !response.body) throw Error('エヴァの頭脳を受け取れませんでした。つながる所で、もう一度押してください。');
+    // 途中から送れない置き場所では、最初から受け取る。
+    if (at && (response.status !== 206 || !response.headers.get('content-range')?.startsWith(`bytes ${at}-`))) {
+      if (response.status === 206) throw Error('受け取りの位置が合いません。もう一度押してください。');
+      await store.reset(); at = 0;
+    }
+    const reader = response.body.getReader();
+    let block = new Uint8Array(CHUNK), filled = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read(); if (done) break;
+        for (let used = 0; used < value.length;) {
+          const take = Math.min(CHUNK - filled, value.length - used);
+          if (at + filled + take > part.bytes) throw Error('大きさが、決めた版と違います。');
+          block.set(value.subarray(used, used + take), filled); filled += take; used += take;
+          if (filled === CHUNK) { await store.append(at, block); at += CHUNK; block = new Uint8Array(CHUNK); filled = 0; moved(at); }
+        }
+      }
+      // 最後の半端は、全部届いた時だけ書く。途中で切れた時は、4MB の区切りから続ける。
+      if (filled && at + filled === part.bytes) { await store.append(at, block.slice(0, filled)); at += filled; moved(at); }
+    } finally { await reader.cancel().catch(() => {}); }
+    if (at !== part.bytes) throw Error('途中で切れました。もう一度押すと、続きから受け取ります。');
+  }
+  const stamp = await store.stamp(), hash = createSha256();
+  for await (const chunk of store.chunks()) { signal?.throwIfAborted(); hash.update(chunk); }
+  if (hash.hex() !== part.digest || !await store.markVerified(stamp, part.bytes)) { await store.reset(); throw Error('届いた物が、決めた版と違うので捨てました。もう一度押してください。'); }
+}
+/** 頭脳を、この端末に届ける。途中で切れても、次は続きから。progress は 0〜1。 */
+export async function prepareEveBrowser(options: { signal?: AbortSignal; progress?: (part: number) => void } = {}) {
+  const work = async () => {
+    for (const name of RUNTIME_FILES) await runtimeFile(name, options.signal);
+    let before = 0;
+    for (const part of PARTS) {
+      await bring(part, options.signal, bytes => options.progress?.((before + bytes) / TOTAL));
+      before += part.bytes;
+    }
+    // 端末の空きが減った時に、ブラウザが勝手に消しにくくする。断られても使える。
+    await navigator.storage?.persist?.().catch(() => false);
+    // 通信が切れた時に /noah を開くと、端末の中のエヴァが出るようにする。
+    await navigator.serviceWorker?.register('/noah-sw.js', { scope: '/noah', updateViaCache: 'none' }).catch(() => null);
+  };
+  // 2 つの画面が同時に始めても、受け取りは 1 つにする。
+  if (navigator.locks) await navigator.locks.request('eve-browser-parts', { signal: options.signal }, work); else await work();
+}
+
+const cut = (text: string, size: number) => text.length <= size ? text : text.slice(0, size - 1).replace(/[\uD800-\uDBFF]$/u, '') + '…';
+const HEAD = {
+  ja: { reply: '設計しました。担当と条件を確かめてください。', summary: '依頼を、仕事ごとの担当に分けた設計です。', outcome: '担当ごとの成果', input: '依頼の文' },
+  en: { reply: 'Here is the design. Please check the roles and conditions.', summary: 'Your request, split into one role per kind of work.', outcome: 'One result per role', input: 'The request text' },
+  zh: { reply: '设计好了。请确认分工和条件。', summary: '把请求按工作种类分给不同的负责人。', outcome: '每个负责人的成果', input: '请求原文' },
+};
+/** 札から、今の画面がそのまま出せる設計案を作る。担当が 5 人の時は、最後の 2 人を 1 つにまとめる。 */
+export function eveBrowserDesign(raw: string, answer: string): EveChatReply {
+  const labels = readPhoneLabels(raw, answer), { agents } = buildPhonePlan(raw, labels), head = HEAD[phoneLang(raw)];
+  const steps = agents.map(agent => ({ agentId: null as string | null, role: cut(agent.role, 180), output: agent.goal }));
+  while (steps.length > 4) { const last = steps.pop()!, prior = steps.at(-1)!; prior.role += ' + ' + last.role; prior.output += ' ' + last.output; }
+  const plan: EveChatPlan = {
+    name: cut(phoneRequest(raw), 40), summary: head.summary, input: head.input, outcome: head.outcome,
+    acceptance: cut([...new Set(agents.map(agent => agent.expect))].join(' '), 300),
+    steps: steps.map(step => ({ ...step, output: cut(step.output, 180) })),
+  };
+  const reply = parseEveChatReply({ reply: head.reply, plan }, []);
+  if (!reply) throw Error('設計案の形にできませんでした。');
+  return reply;
+}
+
+const TALK = 'You are Eve. Answer in the language of the user, briefly and clearly. You run inside this device without the internet: say so when a question needs current facts, and never claim to have searched, sent, or run anything.';
+export class EveInBrowser {
+  private engine: Engine | null = null;
+  private opening: Promise<Engine> | null = null;
+  private busy = false;
+  private async open(): Promise<Engine> {
+    if (this.engine) return this.engine;
+    this.opening ??= (async () => {
+      if (!await eveBrowserReady()) throw Error('エヴァの頭脳が、まだこの端末に届いていません。');
+      const [base, skill] = await Promise.all([EVE_BROWSER_BASE, EVE_BROWSER_SKILL].map(async part => (await browserModelStore(part.digest)).blob()));
+      const [script, wasm, compat] = await Promise.all(RUNTIME_FILES.map(async name => URL.createObjectURL(await (await runtimeFile(name)).blob())));
+      const module = await import(/* @vite-ignore */ script);
+      const engine: Engine = new module.Wllama({ default: wasm }, { logger: module.LoggerWithoutDebug, suppressNativeLog: true, cacheManager: {} });
+      engine.setCompat({ wasm: compat });
+      try { await engine.loadModel([base], { n_ctx: CONTEXT, n_batch: 64, n_threads: 1, lora_adapters: [{ blob: skill, scale: 1 }], lora_init_without_apply: true }); }
+      catch (error) { await engine.exit().catch(() => {}); throw error; }
+      return this.engine = engine;
+    })().finally(() => { this.opening = null; });
+    return this.opening;
+  }
+  private async alone<T>(work: (engine: Engine) => Promise<T>): Promise<T> {
+    if (this.busy) throw Error('エヴァは、いま答えている途中です。');
+    this.busy = true;
+    try { return await work(await this.open()); } finally { this.busy = false; }
+  }
+  /** 依頼を、担当に分けた設計案にする。 */
+  design(raw: string, signal?: AbortSignal): Promise<EveChatReply> {
+    return this.alone(async engine => {
+      const prompt = phonePrompt(raw);
+      if ((await engine.tokenize(prompt)).length > CONTEXT - 420) throw Error('依頼が長すぎます。短く分けてください。');
+      const result = await engine.createCompletion({ prompt, grammar: phoneGrammar(raw), temperature: 0, max_tokens: 400, lora: [{ id: 0, scale: 1 }], abortSignal: signal });
+      signal?.throwIfAborted();
+      return eveBrowserDesign(raw, result.choices[0].text);
+    });
+  }
+  /** ふつうの相談。古い発言から落として、入る分だけ渡す。 */
+  talk(messages: EveChatMessage[], options: { signal?: AbortSignal; onText?: (text: string) => void } = {}): Promise<EveChatReply> {
+    return this.alone(async engine => {
+      const kept = [...messages];
+      while (kept.length > 1 && (await engine.tokenize(kept.map(item => item.content).join('\n'))).length > CONTEXT - 700) kept.shift();
+      if ((await engine.tokenize(kept[0].content)).length > CONTEXT - 700) throw Error('文が長すぎます。短く分けてください。');
+      const stream = await engine.createChatCompletion({ messages: [{ role: 'system', content: TALK }, ...kept], stream: true, temperature: 0.4, max_tokens: 500,
+        lora: [{ id: 0, scale: 0 }], chat_template_kwargs: { enable_thinking: false }, abortSignal: options.signal });
+      let text = '';
+      for await (const part of stream) { options.signal?.throwIfAborted(); text += part.choices?.[0]?.delta?.content ?? ''; options.onText?.(text); }
+      options.signal?.throwIfAborted();
+      if (!text.trim()) throw Error('答えが空でした。もう一度送ってください。');
+      return { reply: cut(text.trim(), 1600), plan: null };
+    });
+  }
+  async close() { const engine = this.engine; this.engine = null; await engine?.exit().catch(() => {}); }
+}
