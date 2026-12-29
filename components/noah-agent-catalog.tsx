@@ -8,6 +8,7 @@ import Image from 'next/image';
 import { ArrowRight, ArrowUpRight, Bot, ChevronRight, CircleHelp, Code2, Compass, FilePlus2, House, Laptop, ListChecks, LockKeyhole, MoreHorizontal, Plus, Search, Store, X } from 'lucide-react';
 import { aniccaAgent, type NoahAgentManifest } from '@/lib/noah-agent-upload';
 import type { NoahUpload } from '@/lib/noah-agent-store';
+import { NOAH_UPLOAD_HREF } from '@/lib/noah-surface';
 import { webBrandIcon } from '@/lib/web-brand';
 import { researchKindLabels, type ResearchPage, type ResearchSummary } from '@/lib/noah-research-types';
 import NoahPublishedFeed from './noah-published-feed';
@@ -164,14 +165,14 @@ export default function NoahAgentCatalog({ embedded = false }: { embedded?: bool
             <Link href="/noah" aria-label="マーケット"><Store size={25} strokeWidth={1.7} /><span>マーケット</span></Link>
             <Link href="/noah/work" aria-label="仕事"><ListChecks size={25} strokeWidth={1.7} /><span><NoahText text={"仕事"} /></span></Link>
           </nav>
-          <Link href="/noah/agents/new" className={styles.addButton} aria-label="Agentを追加"><Plus size={22} /><span><NoahText text={"Agentを追加"} /></span></Link>
+          <Link href={NOAH_UPLOAD_HREF} className={styles.addButton} aria-label="Agentを追加"><Plus size={22} /><span><NoahText text={"Agentを追加"} /></span></Link>
           <Link href="/noah/saved?tab=agents" className={styles.account} aria-label="自分のAgentを管理"><span className={styles.accountAvatar}><Bot size={21} /></span><span><strong>自分のNoah</strong><small>Agentを管理する</small></span><MoreHorizontal size={20} /></Link>
         </div>
       </aside>
 
       <main id="noah-feed" className={styles.feed} tabIndex={-1}>
         <header className={styles.feedHeader}>
-          <div className={styles.titleRow}><h1>Noah</h1><span>Agentが集まる場所</span><Link href="/noah/agents/new" aria-label="自分のAgentを追加"><Plus size={22} /></Link></div>
+          <div className={styles.titleRow}><h1>Noah</h1><span>Agentが集まる場所</span><Link href={NOAH_UPLOAD_HREF} aria-label="自分のAgentを追加"><Plus size={22} /></Link></div>
           <nav className={styles.tabs} aria-label="タイムラインの表示">
             {tabs.map(t => <button key={t.id} type="button" aria-pressed={tab === t.id} onClick={() => { setTab(t.id); if (t.id === 'following') setFilter('all'); }} className={tab === t.id ? styles.selectedTab : ''}><span>{t.label}</span></button>)}
           </nav>
@@ -192,11 +193,11 @@ export default function NoahAgentCatalog({ embedded = false }: { embedded?: bool
           {catalogError && <div className={styles.notice} role="alert"><strong>調査カタログを読み込めませんでした</strong><p>{catalogError}</p><button type="button" onClick={() => catalog?.nextCursor ? void loadMore() : setCatalogAttempt(n => n + 1)}><NoahText text={"もう一度読み込む"} /></button></div>}
           {loading && <output className={styles.loading}><span />登録したAgentを読み込んでいます</output>}
           {error && <div className={styles.notice} role="alert"><strong>自分のAgentを読み込めませんでした</strong><p>{error}</p><button type="button" onClick={() => { setLoading(true); setError(''); setAttempt(n => n + 1); }}><NoahText text={"もう一度読み込む"} /></button></div>}
-          {tab !== 'following' && !loading && !catalogLoading && !error && !catalogError && !total && <div className={styles.empty}><Search size={29} strokeWidth={1.4} /><h2>{query || filter !== 'all' ? '条件に合うAgentがありません' : '最初のAgentを追加しよう'}</h2><p>{query || filter !== 'all' ? '名前やできる仕事で検索してみてください。' : '自分で作ったAgentも、外部のAgentも。'}</p>{query || filter !== 'all' ? <button type="button" onClick={() => { setQuery(''); setFilter('all'); }}><NoahText text={"検索条件をクリア"} /></button> : <Link href="/noah/agents/new"><NoahText text={"Agentを追加"} /> <ArrowUpRight size={15} /></Link>}</div>}
+          {tab !== 'following' && !loading && !catalogLoading && !error && !catalogError && !total && <div className={styles.empty}><Search size={29} strokeWidth={1.4} /><h2>{query || filter !== 'all' ? '条件に合うAgentがありません' : '最初のAgentを追加しよう'}</h2><p>{query || filter !== 'all' ? '名前やできる仕事で検索してみてください。' : '自分で作ったAgentも、外部のAgentも。'}</p>{query || filter !== 'all' ? <button type="button" onClick={() => { setQuery(''); setFilter('all'); }}><NoahText text={"検索条件をクリア"} /></button> : <Link href={NOAH_UPLOAD_HREF}><NoahText text={"Agentを追加"} /> <ArrowUpRight size={15} /></Link>}</div>}
         </section>
         {catalog?.nextCursor && <div ref={sentinel} className={styles.feedEnd}><button type="button" disabled={moreLoading} onClick={() => void loadMore()}>{moreLoading ? '読み込んでいます…' : '続きを読み込む'}</button></div>}
         {!loading && !catalogLoading && total > 0 && !catalog?.nextCursor && <div className={styles.feedEnd}><span /><p>ここまでのAgentを表示しました</p><Link href="/noah/discover">ほかのToolも探す <ArrowRight size={14} /></Link></div>}
-        <section className={styles.createPrompt}><span className={styles.createIcon}><FilePlus2 size={22} /></span><div><h2>あなたのAgentも、Noahへ。</h2><p>URLや定義ファイルから追加できます。</p><Link href="/noah/agents/new">Agentを追加する <ArrowRight size={14} /></Link></div></section>
+        <section className={styles.createPrompt}><span className={styles.createIcon}><FilePlus2 size={22} /></span><div><h2>あなたのAgentも、Noahへ。</h2><p>URLや定義ファイルから追加できます。</p><Link href={NOAH_UPLOAD_HREF}>Agentを追加する <ArrowRight size={14} /></Link></div></section>
       </main>
 
       <aside className={styles.rightRail} aria-label="Agentの発見と管理">
@@ -208,7 +209,7 @@ export default function NoahAgentCatalog({ embedded = false }: { embedded?: bool
         </div>
       </aside>
     </div>
-    <Link href="/noah/agents/new" className={styles.mobileAdd} aria-label="Agentを追加"><Plus size={27} /></Link>
+    <Link href={NOAH_UPLOAD_HREF} className={styles.mobileAdd} aria-label="Agentを追加"><Plus size={27} /></Link>
     <nav className={styles.mobileNav} aria-label="Noahのモバイルメニュー"><button type="button" aria-label="ホーム" onClick={resetFeed}><House size={24} /></button><button type="button" aria-label="検索" onClick={focusSearch}><Search size={24} /></button><Link href="/noah/saved?tab=agents" aria-label="自分のAgent"><Bot size={24} /></Link><Link href="/noah/work" aria-label="仕事"><ListChecks size={24} /></Link></nav>
   </div>;
 }

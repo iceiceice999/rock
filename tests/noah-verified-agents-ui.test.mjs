@@ -10,11 +10,11 @@ void test('live catalog refreshes evidence, filters usable bodies, and expires a
   const ui=screen({now,document,fetch:async({url})=>{
     if(url.endsWith('agent-registry')) return {body:registry};
     if(!online) return {status:503};
-    return {body:{asOf:now,total:786,available:1,connected:0,items:[{id:product.id,familyId:'f',projectId:'p',status:'available',checkedAt:now,succeededAt:now,expiresAt:now+15000,href:'/noah/discover/agent?id=p'}]}};
+    return {body:{asOf:now,total:786,available:1,connected:0,items:[{id:product.id,familyId:'f',projectId:'p',status:'available',checkedAt:now,succeededAt:now,expiresAt:now+15000,href:'/noah?project=p'}]}};
   }});
   const view=ui.mount('components/noah-verified-agents.tsx');await view.flush();
   assert.equal(view.find('li').filter(node => node.props['data-agent-pin-id'] === product.familyId).length, 1);
-  assert.equal(view.find('a', product.name)[0].props.href, '/noah/discover/agent?id=p');
+  assert.equal(view.find('a', product.name)[0].props.href, '/noah?project=p');
   assert.equal(view.find('a','Noahで使う').length,1);
   await view.change(view.find('select').find(n=>n.props['aria-label']==='稼働状態で絞り込む'),'available');
   assert.ok(view.text().includes('Car Agent'));
@@ -26,7 +26,7 @@ void test('live catalog refreshes evidence, filters usable bodies, and expires a
 });
 void test('a stopped Agent says that its last check failed and where the reason is, not only that it is being rechecked',async()=>{
   const ui=screen({now,document:{hidden:false},fetch:async({url})=>url.endsWith('agent-registry')?{body:registry}
-    :{body:{asOf:now,total:786,available:0,connected:0,items:[{id:product.id,familyId:'f',projectId:'p',status:'unavailable',checkedAt:now,succeededAt:now-1000,expiresAt:now+15000,href:'/noah/discover/agent?id=p'}]}}});
+    :{body:{asOf:now,total:786,available:0,connected:0,items:[{id:product.id,familyId:'f',projectId:'p',status:'unavailable',checkedAt:now,succeededAt:now-1000,expiresAt:now+15000,href:'/noah?project=p'}]}}});
   const view=ui.mount('components/noah-verified-agents.tsx');await view.flush();
   assert.match(view.text(),/直近の確認で失敗・再確認中/);
   assert.match(view.text(),/使えない時は、理由を表示します/);

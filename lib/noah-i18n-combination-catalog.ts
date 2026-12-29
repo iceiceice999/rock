@@ -1,4 +1,7 @@
 export const NOAH_COMBINATION_CATALOG_MESSAGES = {
+  '分野ごとの道具の数': ['Tools by category', '各领域工具数量', '분야별 도구 수', 'Herramientas por categoría', 'عدد الأدوات حسب المجال'],
+  '分野なし': ['Uncategorized', '未分类', '분야 미지정', 'Sin categoría', 'بلا مجال'],
+  '待ち': ['Pending', '等待中', '대기 중', 'Pendiente', 'قيد الانتظار'],
   'エージェントの出力を、別のエージェントの入力につなぎます。ここでは、ASP・売り場・銀行の入金を確認するまでの設計例を読めます。': ['Connect the output of one agent to the input of another. These examples cover the steps through confirming a payment from an affiliate network, marketplace, or bank.', '将一个代理的输出连接到另一个代理的输入。这些示例涵盖核实联盟平台、市场或银行入账之前的步骤。', '한 에이전트의 출력을 다른 에이전트의 입력으로 연결합니다. 제휴 네트워크, 마켓플레이스, 은행의 입금 확인까지의 설계 예시를 볼 수 있습니다.', 'Conecta la salida de un agente con la entrada de otro. Estos ejemplos llegan hasta la confirmación de un pago de una red de afiliados, un mercado o un banco.', 'اربط مخرجات وكيل بمدخلات وكيل آخر. تغطّي هذه الأمثلة الخطوات حتى التحقّق من دفعة من شبكة تسويق بالعمولة أو سوق أو بنك.'],
   '組み合わせ': ['Combinations', '组合', '조합', 'Combinaciones', 'التركيبات'],
   '出典付きの需要': ['Demand with sources', '有来源的需求', '출처가 있는 수요', 'Demanda con fuentes', 'الطلب الموثّق بالمصادر'],

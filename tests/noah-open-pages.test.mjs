@@ -7,9 +7,9 @@ const opens = href => { const url = new URL(href, 'https://avoado.si'); return n
 
 void test('read-only pages open before the browser workspace exists', () => {
   for (const href of ['/noah', '/noah/', '/noah?q=献立', '/noah?view=discover', '/noah?helper=menu', '/noah?collectionTopic=life',
-    '/noah/learn', '/noah/pain', '/noah/deep', '/noah/deep/', '/noah/help', '/noah/terms',
+    '/noah/learn', '/noah/pain', '/noah/pain#deep', '/noah/help', '/noah/terms',
     '/noah/guides/how-to-use-noah', '/noah/guides/agent-gif', '/noah/blog', '/noah/blog/creatorstories', '/noah/blog/some-article',
-    '/noah/discover/agent?id=project-' + 'a'.repeat(64), '/noah/ready/agent?id=x']) assert.equal(opens(href), true, href);
+    '/noah?project=project-' + 'a'.repeat(64), '/noah/ready/agent?id=x']) assert.equal(opens(href), true, href);
 });
 
 void test('buying, combining and personal pages keep waiting for the workspace', () => {

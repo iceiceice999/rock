@@ -8,7 +8,7 @@ const summary = users => ({ users, crowns: 12, comments: 34, crowned: false, rev
 function signals(props) {
   const ui = screen({ fetch: async () => ({ body: {} }) });
   return ui.mount('components/noah-agent-feedback.tsx#NoahAgentSignals', {
-    id: 'project-' + 'a'.repeat(64), detailHref: '/noah/discover/agent?id=x', onChange() {}, onRetry() {}, ...props,
+    id: 'project-' + 'a'.repeat(64), detailHref: '/noah?project=x', onChange() {}, onRetry() {}, ...props,
   });
 }
 const label = (page, type) => page.find(type).map(node => node.props['aria-label']).filter(Boolean);

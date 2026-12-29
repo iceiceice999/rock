@@ -86,7 +86,7 @@ void test('Eve finds actual Noah tools from natural article and CSV requests, ke
   assert.ok(articles.some(c => c.id === 'market:tool:mr-free-article'));
   assert.ok(!articles.some(c => c.name === 'spoof'));
   const articleDesign = { ...plan, steps: [{ ...plan.steps[0], agentId: 'market:tool:mr-citations' }] };
-  assert.match(evePlanDraft(articleDesign, articles, id).manifest.guideMarkdown, /\/noah\/discover\/agent\?id=market%3Atool%3Amr-citations/);
+  assert.match(evePlanDraft(articleDesign, articles, id).manifest.guideMarkdown, /\/noah\?project=market%3Atool%3Amr-citations/);
   const csv = eveChatCandidates(entries, '取引記録のCSVをきれいにして');
   assert.equal(csv[0].id, 'market:tool:rockstar-csv-cleanup');
   const design = { ...plan, steps: [{ ...plan.steps[0], agentId: csv[0].id }] };

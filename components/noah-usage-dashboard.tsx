@@ -78,7 +78,7 @@ export default function NoahUsageDashboard({ initialScope, agent, children, mana
   function reset() { setReport(null); setError(''); }
   const selected = report?.sources.find(s => s.source === source);
   return <WorkspaceShell title="Noah" tone="sky"><div className={styles.page}>
-    {!management && <nav className={styles.nav}><Link href="/noah/explore">{t('Agent一覧')}</Link><Link href="/noah/saved?tab=agents">{t('自分のAgent')}</Link><Link href="/noah/agents/new">{t('Agentを追加')}</Link></nav>}
+    {!management && <nav className={styles.nav}><Link href="/noah/explore">{t('Agent一覧')}</Link><Link href="/noah/saved?tab=agents">{t('自分のAgent')}</Link><Link href="/noah/engineering?step=create#engineering-work">{t('Agentを追加')}</Link></nav>}
     <header className={styles.hero}><div><h1>{t('誰が、何を、どのくらい使ったか。')}</h1><p>{t('利用回数、結果、計測時間、確認できた費用を見渡す。')}</p></div>
       <label>{t('期間')} <select value={days} onChange={e => { reset(); setDays(Number(e.target.value)); }}><option value={7}>{t('過去{days}日', { days: 7 })}</option><option value={30}>{t('過去{days}日', { days: 30 })}</option><option value={90}>{t('過去{days}日', { days: 90 })}</option></select></label></header>
     <div className={styles.actions} aria-label={t('閲覧範囲')}>{scopes.filter(([value]) => value !== 'operator' || operatorAllowed || scope === 'operator').map(([value,label]) => <button key={value} aria-pressed={scope === value} className={scope === value ? styles.primary : undefined} onClick={() => { if (value !== scope) { reset(); setScope(value); } }}>{t(label)}</button>)}</div>

@@ -48,7 +48,20 @@ export function noahShortPageDestination(pathname) {
   return NOAH_SHORT_PAGES.find(([source]) => source === path)?.[1] ?? null;
 }
 
+// Former standalone tools live with the action they support. Keep shared links working.
+export const NOAH_INLINE_DESTINATIONS = [
+  ['/noah/engineering/combinations', '/noah/engineering#eve-combinations'],
+  ['/noah/engineering/table', '/noah/engineering#eve-tools'],
+  ['/noah/agents/new', '/noah/engineering?step=create#engineering-work'],
+  ['/noah/guides/eve-workshop', '/noah/learn#eve-workshop'],
+  ['/noah/deep', '/noah/pain#deep'],
+  ['/noah/cards', '/noah/learn#agent-examples'],
+  ['/noah/cards/play.html', '/noah/learn'],
+  ['/noah/discover/agent', '/noah'],
+];
+
 export const NOAH_REDIRECTS = [
+  ...NOAH_INLINE_DESTINATIONS,
   ['/noah/profile', NOAH_PROFILE_PATH],
   ['/cancer', '/noah/engineering?step=connect#engineering-work'],
   ['/noah/explore', NOAH_DISCOVER_HREF],
@@ -73,7 +86,7 @@ export function noahPageRedirect(pathname) {
   const path = pathname.replace(/\/$/, '');
   for (const [from, to] of NOAH_REDIRECTS) {
     const names = [];
-    const pattern = from.replace(/:([a-zA-Z]+)/g, (_, name) => { names.push(name); return '([^/]+)'; });
+    const pattern = from.replaceAll('.', '\\.').replace(/:([a-zA-Z]+)/g, (_, name) => { names.push(name); return '([^/]+)'; });
     const match = path.match(new RegExp('^' + pattern + '$'));
     if (!match) continue;
     return to.replace(/:([a-zA-Z]+)/g, (_, name) => match[names.indexOf(name) + 1]);
@@ -89,6 +102,13 @@ export function noahRedirectURL(source, destination) {
   for (const key of new Set(fixed.keys())) {
     target.searchParams.delete(key);
     for (const value of fixed.getAll(key)) target.searchParams.append(key, value);
+  }
+  if (source.pathname.replace(/\/$/, '') === '/noah/discover/agent') {
+    // Only a single non-empty original ID selects a detail. A query supplied by a
+    // third party must not switch to a different project or a different panel.
+    const ids = source.searchParams.getAll('id');
+    for (const key of ['id', 'project', 'helper', 'package', 'model', 'pack', 'revenueAgent', 'tab']) target.searchParams.delete(key);
+    if (ids.length === 1 && ids[0].trim()) target.searchParams.set('project', ids[0]);
   }
   if(!target.hash) target.hash = source.hash;
   return target;

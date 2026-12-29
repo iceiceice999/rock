@@ -7,9 +7,9 @@
  *   送らずに離れたフォームの値は、全部を確かめ待ちに置く（本人が送ると決めた値ではないため）。
  *
  * 奥の入口（task 260。決まりの正本は docs/noah/spec-260-deep-bridge.md の 7 章）:
- * - 右クリック「Nöah で奥を見る」: 選んだ文を一時の置き場に置き、https://avoado.si/noah/deep を開く（文は URL に載せない）。
- * - noah:handoff-take: Nöah の /noah/deep・/noah/pain の頁に入った橋（deep-bridge.js）が、渡された文を 1 回だけ受け取る。読む前に消す。
- * - noah:deep-ask: /noah/deep の橋が、届き方が extension の場所（arXiv）へのたずねを頼む。受け取るのは場所の id と言葉だけで、
+ * - 右クリック「Nöah で奥を見る」: 選んだ文を一時の置き場に置き、https://avoado.si/noah/pain#deep を開く（文は URL に載せない）。
+ * - noah:handoff-take: Nöah の /noah/pain#deep・/noah/pain の頁に入った橋（deep-bridge.js）が、渡された文を 1 回だけ受け取る。読む前に消す。
+ * - noah:deep-ask: /noah/pain#deep の橋が、届き方が extension の場所（arXiv）へのたずねを頼む。受け取るのは場所の id と言葉だけで、
  *   頁から URL は受け取らない。URL は接続口の式（lib/noah-deep-connectors.ts）が作る。
  */
 import { type AutofillFieldSignals } from '../../../lib/noah-autofill-classify.ts';
@@ -92,14 +92,14 @@ function parseBridge(message: unknown): BridgeRequest | null {
 }
 
 /**
- * 送り主の頁の種類。この拡張の、一番上の画面で、ブラウザが付けた URL が Nöah の /noah/deep か /noah/pain の時だけ。
+ * 送り主の頁の種類。この拡張の、一番上の画面で、ブラウザが付けた URL が Nöah の /noah/pain#deep か /noah/pain の時だけ。
  * それ以外（ほかのサイト・似た path・枠の中）は null。
  */
 function bridgeKindOf(sender: MessageSender): NoahHandoffKind | null {
   if (!fromOurPage(sender)) return null;
   let url: URL;
   try { url = new URL(sender.url); } catch { return null; }
-  return url.origin === NOAH_PUBLIC_ORIGIN ? noahHandoffKindOfPath(url.pathname) : null;
+  return url.origin === NOAH_PUBLIC_ORIGIN ? noahHandoffKindOfPath(url.pathname, url.hash) : null;
 }
 
 /** たずね役は、裏側に 1 つだけ作る（同じ場所への間隔と、10 分の記憶を、全部のタブで分け合うため）。 */
@@ -114,7 +114,7 @@ async function answerBridge(request: BridgeRequest, kind: NoahHandoffKind): Prom
     await chrome.storage.session.remove(NOAH_HANDOFF_KEY);
     return noahHandoffParse(stored[NOAH_HANDOFF_KEY], request.kind, Date.now());
   }
-  // たずねるのは /noah/deep の頁の橋からだけ。届き方が extension の場所だけ。
+  // たずねるのは /noah/pain#deep の頁の橋からだけ。届き方が extension の場所だけ。
   if (kind !== 'deep') return null;
   if (noahDeepPlace(request.place)?.reach !== 'extension') return { place: request.place, state: 'failed', reason: 'blocked' };
   return deepRunner.ask(request.place, request.terms);

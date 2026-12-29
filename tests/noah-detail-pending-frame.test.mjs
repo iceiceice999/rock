@@ -8,8 +8,8 @@ import { screen } from './fixtures/noah/screen.mjs';
 const frameOf = (view) => view.nodes().find((node) => node.props?.['data-noah-fullscreen-detail'] !== undefined);
 
 void test('direct loads of both agent detail routes wait inside the full-screen detail frame', () => {
-  for (const pathname of ['/noah/discover/agent', '/noah/ready/agent']) {
-    const view = screen({ pathname, search: '?id=x' }).mount('components/noah-detail-pending.tsx');
+  for (const [pathname, search] of [['/noah', '?project=x'], ['/noah/ready/agent', '?id=x']]) {
+    const view = screen({ pathname, search }).mount('components/noah-detail-pending.tsx');
     const frame = frameOf(view);
     assert.ok(frame, pathname);
     assert.equal(frame.type, 'main');

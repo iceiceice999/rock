@@ -56,7 +56,7 @@ export default function NoahInstanceDetail({id}:{id:string}) {
   if (!record && !readError) return <NoahDetailPending href={`/noah/library/${encodeURIComponent(id)}`} />;
   const content = <div id="noah-version-controls" tabIndex={-1} className={detailStyles.usage}>
 
-    <nav className={styles.nav}><Link href="/noah/saved?tab=agents">← 自分のAgent</Link><Link href="/noah/work">すべての版の仕事・成果</Link><Link href="/noah/agents/new">新しい版を登録</Link></nav>
+    <nav className={styles.nav}><Link href="/noah/saved?tab=agents">← 自分のAgent</Link><Link href="/noah/work">すべての版の仕事・成果</Link><Link href="/noah/engineering?step=create#engineering-work">新しい版を登録</Link></nav>
 
     {readError&&<p role="alert" className={styles.error}>{readError}</p>}
     {error&&<p role="alert" className={styles.error}>{error}</p>}

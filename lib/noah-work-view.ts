@@ -1,3 +1,4 @@
+import { noahProjectHref } from './noah-page-routes.ts';
 import type { NoahAskItem } from './noah-ask-view.ts';
 import { noahCloudId } from './noah-cloud-contract.ts';
 export const noahWorkHref = (id: string) =>
@@ -6,7 +7,7 @@ export function noahWorkAgentHref(mode: string, agentId: string) {
   const id = encodeURIComponent(agentId);
   if (mode === 'revenue') return `/noah/engineering/combinations/${id}`;
   if (mode === 'cloud' && noahCloudId(agentId)) return `/noah/engineering?personal=${id}`;
-  return `${mode === 'provider' || mode === 'cloud' ? '/noah/discover/agent' : '/noah/ready/agent'}?id=${id}`;
+  return mode === 'provider' || mode === 'cloud' ? noahProjectHref(agentId) : `/noah/ready/agent?id=${id}`;
 }
 export function noahWorkState(
   ask: Pick<NoahAskItem, 'state' | 'stopRequested' | 'delivery' | 'mode'>,

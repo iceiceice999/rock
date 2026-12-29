@@ -9,7 +9,7 @@
 <script>
   // 頁の path から種類を決め、読み込みの時に ready を送る。橋が後から入った時のために、最初の extension を受けた時にも、もう 1 回送る。
   window.__got = [];
-  const kind = location.pathname.startsWith('/noah/pain') ? 'pain' : 'deep';
+  const kind = location.hash === '#deep' ? 'deep' : 'pain';
   let again = true;
   window.addEventListener('message', (event) => {
     if (event.source !== window || event.origin !== location.origin) return;

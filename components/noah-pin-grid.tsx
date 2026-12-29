@@ -56,7 +56,7 @@ export default function NoahPinGrid({ onPickModel, items, signedIn, waitingScope
   const [saving, setSaving] = useState<NoahPinView | null>(null);
   const cards = items.map((item, index) => {
       const guided = guideCard !== undefined && item.id === guideCard;
-      const taskLinks = jobs?.filter(job => new URL(job.href, 'https://avoado.si').searchParams.get('id') === (item.feedbackId ?? item.id));
+      const taskLinks = jobs?.filter(job => new URL(job.href, 'https://avoado.si').searchParams.get('project') === (item.feedbackId ?? item.id));
       const tasks = taskLinks?.map(job => <Link key={job.id} className={styles.taskLink} href={job.href}>{t(job.title)}</Link>);
       const runStatus = item.external ? t('Noahで接続を確認')
         : item.run ? t(NOAH_COLLECTION_RUN_LABELS[item.run]) : item.oneTap ? t('すぐ試せる') : t('接続して使う');

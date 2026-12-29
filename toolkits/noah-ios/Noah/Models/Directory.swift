@@ -74,7 +74,7 @@ struct Agent: Codable, Identifiable, Hashable {
         if let m = marketplace {
             if m.kind == "tool" {
                 if ["coconala","mr-citations","mr-free-article"].contains(m.key) {
-                    return NoahURL.make("/noah/discover/agent", [.init(name:"id", value:"market:tool:" + m.key)])
+                    return NoahURL.make("/noah", [.init(name:"project", value:"market:tool:" + m.key)])
                 }
                 if m.key.range(of: #"^[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,180}$"#, options:.regularExpression) != nil {
                     return NoahURL.make("/noah/tools/" + m.key)
@@ -86,8 +86,8 @@ struct Agent: Codable, Identifiable, Hashable {
             }
         }
         let discovered = external == true || sources?.isEmpty == false
-        return NoahURL.make(discovered ? "/noah/discover/agent" : "/noah/ready/agent",
-                            [.init(name:"id", value:discovered ? key : id)])
+        return NoahURL.make(discovered ? "/noah" : "/noah/ready/agent",
+                            [.init(name:discovered ? "project" : "id", value:discovered ? key : id)])
     }
     var isVisible: Bool {
         guard !name.isEmpty, !id.isEmpty, !id.contains("dev.noah-akira.agent"),

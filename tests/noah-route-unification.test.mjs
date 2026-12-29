@@ -1,10 +1,40 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { NOAH_PAGES, NOAH_REDIRECTS, NOAH_LOCAL_LABS, noahPageRedirect } from '../services/sky-web/noah-page-routes.mjs';
+import { NOAH_PAGES, NOAH_REDIRECTS, NOAH_LOCAL_LABS, NOAH_INLINE_DESTINATIONS, noahPageRedirect } from '../services/sky-web/noah-page-routes.mjs';
 import { mainPageStatus } from '../services/sky-web/main-page-policy.mjs';
 import { withMiniSite } from '../services/sky-web/domain-router.mjs';
 const app = withMiniSite({fetch:request=>new Response(new URL(request.url).pathname)},()=>new Response('mini'));
+
+void test('eight former documents exist only as links into existing screens', async () => {
+  assert.equal(NOAH_INLINE_DESTINATIONS.length, 8);
+  for (const [path, destination] of NOAH_INLINE_DESTINATIONS) {
+    const file = path.endsWith('.html') ? 'public' + path : 'app' + path + '/page.tsx';
+    assert.equal(existsSync(new URL('../' + file, import.meta.url)), false, file);
+    assert.equal(mainPageStatus(path), 404, path);
+    assert.equal(mainPageStatus(destination.split(/[?#]/)[0]), 200, destination);
+    const response = await app.fetch(new Request('https://avoado.si' + path, { method: 'HEAD' }));
+    assert.equal(response.status, 308, path);
+    assert.equal(response.headers.get('location'), 'https://avoado.si' + destination);
+    const preview = await app.fetch(new Request('https://preview.chatgpt.site' + path));
+    assert.equal(preview.headers.get('location'), 'https://preview.chatgpt.site' + destination);
+  }
+  assert.equal(noahPageRedirect('/noah/cards/playXhtml'), null);
+  assert.equal(noahPageRedirect('/noah/cards/app.js'), null);
+  assert.equal(mainPageStatus('/noah/engineering/combinations/example'), 200);
+  assert.equal(mainPageStatus('/noah/agents/example'), 200);
+});
+
+void test('shared external details open in Noah and ambiguous IDs return to the list', async () => {
+  for (const [query, project] of [['id=a%2Bb%26c', 'a+b&c'], ['id=%20', null], ['id=a&id=b', null], ['', null]]) {
+    const source = 'https://avoado.si/noah/discover/agent?' + query + '&project=wrong&helper=x&lang=ja&firstJob=read';
+    const response = await app.fetch(new Request(source));
+    assert.equal(response.status, 308);
+    const target = new URL(response.headers.get('location'));
+    assert.equal(target.pathname, '/noah');
+    assert.deepEqual(Object.fromEntries(target.searchParams), {lang:'ja', firstJob:'read', ...(project && {project})});
+  }
+});
 
 void test('each known old page moves once to its canonical page, retaining selections and fragments', async()=>{
   for(const [from,destination] of NOAH_REDIRECTS){

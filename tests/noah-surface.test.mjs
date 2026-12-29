@@ -6,7 +6,8 @@ void test('both Noah modes use the canonical saved/search destinations without M
   for (const mode of ['local','public']) for (const base of ['/noah','/noah/public']) {
     assert.equal(noahActionHref(mode,base,'library'),base === '/noah' ? '/leo' : base+'/saved?tab=agents');
     assert.equal(noahActionHref(mode,base,'work'),base+'/activity');
-    assert.equal(noahActionHref(mode,base,'register'),'/noah/agents/new');
+    assert.equal(noahActionHref(mode,base,'register'),'/noah/engineering?step=create#engineering-work');
+    assert.equal(noahMacPath('register'),'/noah/engineering?step=create#engineering-work');
     assert.equal(noahActionHref(mode,base,'agent','anicca'),base+'/agents/anicca');
     for(const target of ['models','../../secret','https://evil.test']) assert.equal(noahActionHref(mode,base,target),base);
   }

@@ -12,7 +12,7 @@ const page=await context.newPage();page.setDefaultTimeout(20000);
 const report={url:base,browser:browser.version(),checks:[]};
 await page.route('**/api/**',route=>route.request().method()==='GET'||new URL(route.request().url()).pathname==='/api/noah/session'?route.continue():route.fulfill({status:403,json:{error:'Live QA does not execute Tools or change provider accounts.'}}));
 async function check(name,run){try{const proof=await run();report.checks.push({name,pass:true,proof});console.log('PASS '+name);}catch(e){report.checks.push({name,pass:false,error:String(e)});console.error('FAIL '+name+': '+e);}}
-async function open(card){await page.goto(`${base}/noah/discover/agent?id=${card.feedbackId??card.id}`,{waitUntil:'domcontentloaded'});await page.getByRole('heading',{name:card.name,exact:true}).waitFor();}
+async function open(card){await page.goto(`${base}/noah?project=${card.feedbackId??card.id}`,{waitUntil:'domcontentloaded'});await page.getByRole('heading',{name:card.name,exact:true}).waitFor();}
 function inside(){assert.equal(new URL(page.url()).origin,new URL(base).origin);assert.equal(context.pages().length,1);}
 try{
  await page.goto(`${base}/noah`,{waitUntil:'domcontentloaded'});await page.locator('#noah-collection article').first().waitFor();
@@ -34,7 +34,9 @@ try{
  });
  await check('GitHub card opens internal setup and retains repository URL',async()=>{
   const github=await (await context.request.get(`${base}/api/noah/discover?source=github&q=boss-agent-cli`)).json();const card=github.items[0];assert.ok(card);await open(card);
-  assert.equal(await page.locator('a[target="_blank"]').count(),0);await page.getByRole('link',{name:'Noahで取込・設定する',exact:true}).tap();await page.waitForURL('**/noah/agents/new?**');inside();
+  await page.getByText('自分で実行設定を追加する',{exact:true}).tap();
+  const setup=page.getByRole('link',{name:'取込・設定',exact:true});assert.equal(await setup.getAttribute('target'),null);
+  await setup.tap();await page.waitForURL('**/noah/engineering?step=create**');inside();
   assert.equal(new URL(page.url()).searchParams.get('sourceUrl'),card.href);await page.getByRole('heading',{name:'Agentのコード',exact:true}).waitFor();const repository=page.getByLabel('公開リポジトリのURL',{exact:true});await repository.waitFor();await page.waitForFunction(expected=>[...document.querySelectorAll('input[type=url]')].some(input=>input.value===expected),card.href);assert.equal(await repository.inputValue(),card.href);await page.screenshot({path:`${output}/github-setup.png`});return {name:card.name,url:page.url()};
  });
  await check('verified project resolves to existing Noah connection plan',async()=>{
