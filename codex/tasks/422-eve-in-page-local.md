@@ -11,3 +11,4 @@
 - Windows の Chrome 実測。390 px・1280 px でスイッチが収まり、押す領域は44 px以上。受け取り31.6秒、クラウドが利用不可の状態で相談4.0秒・設計0.9秒、通信切断後に開き直した相談2.9秒。相談と設計を通常画面に保存し、`/api/noah/eve-chat` への POST は0件。先の試行ではオフラインのファイル読み込みで `NotReadableError` が出た。開発サーバーを再起動した次の試行では再現しなかった。オフライン HTML の増加は同じ依存関係で約34 KB。
 - 配布ファイル。承認された LoRA は `/eve-local/eve-design-lora.gguf`、14,564,736 バイト、SHA-256 `665ed6a5f1de2a234f225f4c2cb25d50a9c638ec813562e5d16ec8f9066d4fda`。サイトの公開用成果物に配置する。モデル重みは Git 管理の外に置く。
 - 本番前に残る作業。iPhone 8・8 Plus・X 世代を優先して、受け取り・相談・設計・機内モードで再起動の4項目を測定し、新しい世代も確認する。無検閲モデルの公開条件と同意の記録は [作業票368](368-eve-phone-local-model.md) に従う。翻訳を挟む案は別作業として、同じ30件で原文・英語経由・中国語経由を比較する。
+- 2026-12-30 組み分け（`lib/eve-phone.ts` の `buildPhonePlan`）を直した。元は PR #579 の Astra の設計 `docs/services/eve-design-architecture-20261229.md` §2.2 の表の1〜5番。6番（21文目からを1つにまとめる `phoneLines`）は、学習の時の入力を変えないため直していない。試験は `tests/eve-phone-plan.test.mjs`。

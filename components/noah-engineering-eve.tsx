@@ -1148,7 +1148,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       const asked = [...start.messages, { id: crypto.randomUUID(), role: 'user' as const, content: words }];
       if (!await persist({ ...start, title: start.messages.length ? start.title : words.slice(0, 40), draft: '', messages: asked })) return;
       putDraft('');
-      const result = start.assist ? await inside.eve().design(words, controller.signal)
+      const result = start.assist ? await inside.eve().design(words, controller.signal, locale)
         : await inside.eve().talk(eveChatContext(asked.map(item => ({ role: item.role, content: item.content }))), { signal: controller.signal });
       if (!mounted.current || current.current?.id !== start.id || current.current.owner !== start.owner) return;
       await persist({ ...current.current, messages: [...current.current.messages, { id: crypto.randomUUID(), role: 'assistant', content: result.reply, plan: result.plan, candidates: [] }] });

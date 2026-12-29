@@ -1,5 +1,6 @@
 ## 2026-12-30
 - avoado.si の保存ソースと一致する #575 までの履歴を復元し、#328・#477・#572・#574・#576・#579 の差分を統合。作業票 387 は中断時の控えを維持し、保存した 4 ファイルの照合値を確認した。
+- 端末内エヴァの組み分けを5点直した（モデルと学習用の文は変えない）。別の仕事の後に同じ仕事が戻れば次の担当、「しないで」だけの依頼は聞き返す、独立と書いた工程は依頼だけを材料にする、仕事の文の中の禁止は全担当に付ける、かなの無い日本語は画面の言葉で決める。元は PR #579 の Astra の設計 `docs/services/eve-design-architecture-20261229.md` §2.2。ブランチ `claude/eve-extract-screen-20261230`（未マージ・未公開）。
 
 ## 2026-12-29
 - Record the local RTX 5080 OpenCode compaction repair, early-compaction settings, successful recovery evidence and launcher patch ([record](codex/tasks/records/20261229-opencode-compaction.md)).

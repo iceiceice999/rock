@@ -132,18 +132,20 @@ export async function prepareEveBrowser(options: { signal?: AbortSignal; progres
 
 const cut = (text: string, size: number) => text.length <= size ? text : text.slice(0, size - 1).replace(/[\uD800-\uDBFF]$/u, '') + '…';
 const HEAD = {
-  ja: { reply: '設計しました。担当と条件を確かめてください。', summary: '依頼を、仕事ごとの担当に分けた設計です。', outcome: '担当ごとの成果', input: '依頼の文' },
-  en: { reply: 'Here is the design. Please check the roles and conditions.', summary: 'Your request, split into one role per kind of work.', outcome: 'One result per role', input: 'The request text' },
-  zh: { reply: '设计好了。请确认分工和条件。', summary: '把请求按工作种类分给不同的负责人。', outcome: '每个负责人的成果', input: '请求原文' },
+  ja: { reply: '設計しました。担当と条件を確かめてください。', summary: '依頼を、仕事ごとの担当に分けた設計です。', outcome: '担当ごとの成果', input: '依頼の文', none: '条件は分かりました。何をすればいいか教えてください。' },
+  en: { reply: 'Here is the design. Please check the roles and conditions.', summary: 'Your request, split into one role per kind of work.', outcome: 'One result per role', input: 'The request text', none: 'I understand the condition. What would you like me to do?' },
+  zh: { reply: '设计好了。请确认分工和条件。', summary: '把请求按工作种类分给不同的负责人。', outcome: '每个负责人的成果', input: '请求原文', none: '明白了这个条件。请告诉我要做什么。' },
 };
-/** 札から、今の画面がそのまま出せる設計案を作る。担当が 5 人の時は、最後の 2 人を 1 つにまとめる。 */
-export function eveBrowserDesign(raw: string, answer: string): EveChatReply {
-  const labels = readPhoneLabels(raw, answer), { agents } = buildPhonePlan(raw, labels), head = HEAD[phoneLang(raw)];
+/** 札から、今の画面がそのまま出せる設計案を作る。担当は4人までで、超えた分は最後の担当にまとめる。 */
+export function eveBrowserDesign(raw: string, answer: string, screen?: string): EveChatReply {
+  const labels = readPhoneLabels(raw, answer), head = HEAD[phoneLang(raw, screen)];
+  const { agents } = buildPhonePlan(raw, labels, screen, 4);
+  // 「しないで」だけの依頼は、設計案を作らずに聞き返す。
+  if (!agents.length) return { reply: head.none, plan: null };
   const steps = agents.map(agent => ({ agentId: null as string | null, role: agent.role, output: agent.goal }));
-  while (steps.length > 4) { const last = steps.pop()!, prior = steps.at(-1)!; prior.role += ' + ' + last.role; prior.output += ' ' + last.output; }
   const plan: EveChatPlan = {
     name: cut(phoneRequest(raw), 40), summary: head.summary, input: head.input, outcome: head.outcome,
-    acceptance: cut([...new Set(agents.map(agent => agent.expect))].join(' '), 300),
+    acceptance: cut([...new Set(buildPhonePlan(raw, labels, screen, Infinity).agents.map(agent => agent.expect))].join(' '), 300),
     steps: steps.map(step => ({ ...step, role: cut(step.role, 180), output: cut(step.output, 180) })),
   };
   const reply = parseEveChatReply({ reply: head.reply, plan }, []);
@@ -201,8 +203,8 @@ export class EveInBrowser {
     });
   }
   /** 依頼を、担当に分けた設計案にする。 */
-  design(raw: string, signal?: AbortSignal): Promise<EveChatReply> {
-    return this.runSkill('design', phonePrompt(raw), { signal, grammar: phoneGrammar(raw) }).then(result => eveBrowserDesign(raw, result.text));
+  design(raw: string, signal?: AbortSignal, screen?: string): Promise<EveChatReply> {
+    return this.runSkill('design', phonePrompt(raw), { signal, grammar: phoneGrammar(raw) }).then(result => eveBrowserDesign(raw, result.text, screen));
   }
   /** ふつうの相談。古い発言から落として、入る分だけ渡す。 */
   talk(messages: EveChatMessage[], options: { signal?: AbortSignal; onText?: (text: string) => void } = {}): Promise<EveChatReply> {
