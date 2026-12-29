@@ -63,10 +63,6 @@ const localAuthority = true;
 void test('Eve and Smith SDK job is the same D1 parent accepted by delegation route',
   { timeout: 120000, skip: !existsSync(chrome) && 'ROCK_TEST_CHROME must point to an installed Chrome/Chromium' }, async t => {
     const dir = await mkdtemp(path.join(tmpdir(), 'rock-browser-fixture-'));
-    // Ensure author-workspace structure for sky-tool-sdk
-    const authorWorkspace = path.join(dir, 'author-workspace');
-    // Create .sky- directory directly for PC Tool recognition
-    await mkdtemp(path.join(authorWorkspace, ''));
     const resources = { child: null, server: null, connectorUrl: '', connectorToken: '' };
     t.after(async () => {
       if (resources.child && resources.child.exitCode === null && resources.child.signalCode === null) {

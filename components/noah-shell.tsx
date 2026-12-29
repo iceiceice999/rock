@@ -232,7 +232,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
           <button type="button" className={eveNavigationStyles.trigger} popoverTarget="eve-navigation"
             aria-controls="eve-navigation" aria-expanded={eveNavigationOpen} aria-haspopup="true"
             aria-label={t('メインメニュー')} title={t('メインメニュー')}
-            onPointerEnter={event => { if (event.pointerType !== 'touch') openEveNavigation(); }}
+            onPointerMove={event => { if (event.pointerType !== 'touch') openEveNavigation(); }}
             onPointerLeave={event => { if (event.pointerType !== 'touch') scheduleEveNavigationClose(); }}>
             <span className={eveNavigationStyles.mark} aria-hidden="true"><Image src={webBrandIcon} width={40} height={40} alt="" unoptimized /></span>
             <span className={eveNavigationStyles.letter} aria-hidden="true">K</span>

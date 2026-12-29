@@ -1,0 +1,30 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'si.avoado.eve'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'si.avoado.eve.launcher'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '0.1'
+    }
+}
+
+// The web client displays the first idle frame in the second row.
+def widgetResources = layout.buildDirectory.dir('generated/eve/res')
+def sheetFile = file('../../public/noah/mascots/eve-walk.png')
+def prepareEve = tasks.register('prepareEve') {
+    inputs.file(sheetFile)
+    outputs.dir(widgetResources)
+    doLast {
+        def dir = widgetResources.get().dir('drawable-nodpi').asFile
+        dir.mkdirs()
+        def image = javax.imageio.ImageIO.read(sheetFile)
+        assert image.width == 152 * 16 && image.height == 184 * 2
+        javax.imageio.ImageIO.write(image.getSubimage(0, 184, 152, 184), 'png', new File(dir, 'eve_mark.png'))
+        javax.imageio.ImageIO.write(image.getSubimage(30, 184, 92, 92), 'png', new File(dir, 'eve_icon.png'))
+    }
+}
+android.sourceSets.main.res.srcDir(widgetResources)
+tasks.named('preBuild').configure { dependsOn(prepareEve) }

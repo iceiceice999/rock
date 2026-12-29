@@ -1,8 +1,7 @@
 ## 2026-12-29
-- Eve OpenCode 2作業の中断記録を docs/evidence/eve-opencode-stop-20261229 に保存。会話・ツール記録・関連する旧2セッション・書誌/読解資料・作業中8ファイルのスナップショットを収録。codex/archive-eve-opencode-20261229 で保全（製品反映・学習完了ではない）。
+- PR #573: Eve OpenCode 2作業の中断記録・会話全件・書籍資料・途中変更を docs/evidence/eve-opencode-stop-20261229 に保存。元のコード変更はスナップショットとして保全し、製品へ適用しない。
 
 ## 2026-12-29
-- [作業票 422](codex/tasks/422-eve-security-research-design.md)。Eve言語2とAgent Buildの現状、および公開資料の読み取り・許可済み資産の防御レビューに限る未実装案を整理。実装、Tool、Tor接続、能動スキャンは追加していない（[PR #565](https://github.com/iceiceice999/rock/pull/565)）。
 - Eve の音声入力を自動判定にした後、文脈補正が一度も動かなくなっていたのを直した。聞いた文の文字から言葉を決めて、候補を選ぶ。main の検査が落ちていた物（音声の試験の古い入口、調査の索引の控え）と、Windows 式の改行に変わっていた 8 ファイルも直した。
 - Eveの相談欄で公開ページの月額を比較。本人のWorkに出典とCSVを残し、Noahの成果一覧から開く。[作業票421](codex/tasks/421-eve-cloud-work.md)（[PR #557](https://github.com/iceiceice999/rock/pull/557)）。
 - [作業票422](codex/tasks/422-eve-in-page-local.md)。端末内の Eve で、クラウドが利用できなくても既存画面から相談と設計を送り、会話を端末に保存できるようにした。

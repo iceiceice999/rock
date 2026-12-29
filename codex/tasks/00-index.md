@@ -8,7 +8,6 @@
 - ✅ [420 エヴァの独立ページ17件を既存画面にまとめる](420-eve-inline-support.md)（2026-12-29。[PR #536](https://github.com/iceiceice999/rock/pull/536)）
 
 - [419 Eve と Noah の8ページを既存画面にまとめる](419-eve-inline.md)（2026-12-29。[PR #523](https://github.com/iceiceice999/rock/pull/523)）
-- 設計案 [422 Eve のセキュリティ調査Agent設計を整理する](422-eve-security-research-design.md)（2026-12-29。[PR #565](https://github.com/iceiceice999/rock/pull/565)。文書のみ。機能未実装）
 - 実装中 [421 avoado.si の4ページを廃止し、Eveの相談見出しを戻す](421-avoado-si-page-retirement.md)（2026-12-29。[PR #552](https://github.com/iceiceice999/rock/pull/552)。公開一覧・旧URL・規約本文・設定導線・Pro書き出し案内を整理）
 - [421 Eve のアボカドロゴから主要画面を開く](421-eve-avocado-navigation.md)（2026-12-29。[PR #548](https://github.com/iceiceice999/rock/pull/548)）
 

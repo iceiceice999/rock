@@ -115,15 +115,15 @@ export function compileEve(source: string): EveProgram {
   expect('agent');
   const name = identifier();
   expect('{');
-  const goal = identifier();
+  expect('goal');
   const goalToken = peek();
-  let goalString: string;
+  let goal: string;
   try {
-    goalString = JSON.parse(goalToken.text);
+    goal = JSON.parse(goalToken.text);
   } catch {
     fail(goalToken, '目標を半角の二重引用符で囲んでください。');
   }
-  if (typeof goalString !== 'string' || !goalString.trim() || goalString.length > 400 || /[\p{Cc}]/u.test(goalString))
+  if (typeof goal !== 'string' || !goal.trim() || goal.length > 400 || /[\p{Cc}]/u.test(goal))
     fail(goalToken, '目標は制御文字を含まない1〜400文字の文で指定してください。');
   pos++;
   expect('prove');
