@@ -190,7 +190,7 @@ export default function ProAccountImport() {
   const exposed = view.identity !== 'checking', authorized = view.identity === 'confirmed';
   return <section aria-label="Pro private original archive">
     <p>Move an explicitly selected export from avocadoPro into this account’s private encrypted history. Keep your original file and browser notes.</p>
-    <p>avocadopro.si is Pro; avocadomini.si is Mini; avoado.si is the general and Smith/Sky account entry. This page copies no cookies or other-origin storage.</p>
+    <p>This import copies no cookies or other-origin storage.</p>
     <label htmlFor="pro-original-file">Choose Pro export file (up to 256 KiB)</label>
     <input ref={fileInput} id="pro-original-file" type="file" accept=".json,application/json" disabled={view.busy || view.needsReadback} onChange={e => void choose(e.currentTarget.files?.[0])} />
     <div ref={privatePanel} hidden={!exposed}>
@@ -209,6 +209,6 @@ export default function ProAccountImport() {
     <button type="button" onClick={() => cancel(view.intent)}>Cancel preview / stop later saves</button>
     <button type="button" disabled={!view.verified || view.busy || !authorized} onClick={() => download(view.intent)}>Download verified original bytes</button>
     <output aria-live="polite">{view.status}</output>
-    <p>Saving an original is separate from converting notes to jobs or installing a native Pro OS. <Link href="/connect">Account connection</Link></p>
+    <p>Saving an original is separate from converting notes to jobs or installing a native Pro OS. <Link href="/noah/preferences?view=account">Account settings</Link></p>
   </section>;
 }

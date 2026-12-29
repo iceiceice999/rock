@@ -98,3 +98,19 @@
 
 .overviewIcon{box-shadow:none;background:#f4f4f4;color:#151515}.actions>button>span:first-child{background:#151515!important;color:white}
 .overview h1{font:650 26px/1.4 system-ui,sans-serif}.overview{padding-bottom:20px}.overview small{font-size:10px}.overviewIcon{width:44px;height:44px}.checks article,.actions>button,.gates article{min-height:72px}
+
+.page[data-embedded] {
+  --os-shell-text: var(--noah-theme-text);
+  --os-shell-muted: var(--noah-theme-muted);
+  --os-shell-panel: var(--noah-theme-panel);
+  --os-shell-line: var(--noah-theme-line);
+  --os-shell-accent: var(--noah-theme-link);
+  --os-shell-raised: var(--noah-theme-raised);
+  --os-text: var(--noah-theme-text);
+  margin-top: 16px;
+}
+.page[data-embedded] .topbar { grid-template-columns: 1fr auto; }
+.page[data-embedded] :is(.actions, .checks) { background: var(--noah-theme-panel); }
+.page[data-embedded] .readyIcon { color: var(--noah-theme-success); }
+.page[data-embedded] .attentionIcon { color: var(--noah-theme-warning); }
+.page[data-embedded] .blockedIcon { color: var(--noah-theme-danger); }

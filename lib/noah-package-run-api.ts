@@ -22,7 +22,7 @@ import { noahFormArgs, type NoahToolForm } from './noah-form.ts';
 import {
   isNoahPackageRun, noahPackageRun, noahPackageRunWork, noahPackageRunNext, noahRunAfterAttempt, noahRunAskId, noahRunAsked, noahRunExcerpt, noahRunFinished,
   noahRunGiven, noahRunPersonDone, noahRunRefused, noahRunRetry, noahRunSettle, noahRunSwitch, noahRunUnasked, noahRunWait, noahSentLine, noahStepInput,
-  NOAH_PACKAGE_RUN_LIMITS, NOAH_PACKAGE_RUN_TEMPLATE, type NoahPackageRun, type NoahRunStep, type NoahRunWait,
+  noahRunCriteriaValid, NOAH_PACKAGE_RUN_LIMITS, NOAH_PACKAGE_RUN_TEMPLATE, type NoahPackageRun, type NoahRunStep, type NoahRunWait,
 } from './noah-package-run.ts';
 import { noahShelfOptions, type NoahShelfFlags } from './noah-shelf.ts';
 import { createNoahShelfStore } from './noah-shelf-store.ts';
@@ -53,6 +53,7 @@ export const NOAH_PACKAGE_RUN_MESSAGES = {
   noNext: '次の候補がありません。',
   stopped: '止めました。ここまでの成果は残してあります。',
   busy: '同じ Agent へ続けて頼めない間です。少し待って、自動で続けます。',
+  memoryChanged: '再利用元が変更または削除されたため、続きの工程を止めました。',
   unusable: 'この道具は、入力欄では使えません。',
   connect: (name: string) => `${name} に、まだつないでいません。つなぐと続きます。`,
   next: (name: string) => `次の候補（${name}）に替えます。`,
@@ -204,6 +205,9 @@ export function createNoahPackageRunService(deps: NoahPackageRunDependencies) {
   }): Promise<Driven | 'again'> {
     const run = job.noahPackageRun, step = run.steps[run.current];
     if (exhausted(run, now())) return { job: await save(owner, job, noahRunSettle(run, now(), 'failed', budgetMessage)) };
+    if (run.memory && !(await memory.resolve(owner, run.packageId, run.memory, run.input))) {
+      return { job: await save(owner, job, noahRunSettle(run, now(), 'failed', M.memoryChanged)) };
+    }
     const askId = await noahRunAskId(job.id, run.current, step.attempts.length + 1);
     const claimed = await save(owner, job, noahRunAsked(run, now(), { askId, readOnly: request.readOnly, sent: request.sent, confirmed: request.confirm }));
     if (!claimed) return 'again';
@@ -304,6 +308,7 @@ export function createNoahPackageRunService(deps: NoahPackageRunDependencies) {
           // A concurrent request may still be inserting the ask. Never replay a missing write.
           if (!run.stopRequested && now() < last.at + NOAH_PACKAGE_RUN_LIMITS.queuedMs) return { job };
           await save(owner, job, noahRunAfterAttempt(run, now(), {
+            askId: last.askId,
             state: run.stopRequested ? 'stopped' : 'unknown', error: '依頼の受付を確認できません。', sent: true,
           }));
           continue;
@@ -324,7 +329,7 @@ export function createNoahPackageRunService(deps: NoahPackageRunDependencies) {
           : { state: row.state === 'unknown' ? 'unknown' as const : row.state === 'stopped' ? 'stopped' as const : 'failed' as const, error: row.error, sent: row.tool_calls > 0 };
         const observed = { ...run, steps: run.steps.map(s => s === step ? { ...s,
           attempts: [...s.attempts.slice(0, -1), { ...last, toolCalls: row.tool_calls }] } : s) };
-        await save(owner, job, noahRunAfterAttempt(observed, row.finished_at, outcome));
+        await save(owner, job, noahRunAfterAttempt(observed, row.finished_at, { ...outcome, askId: last.askId }));
         continue;
       }
       if (run.stopRequested) { await save(owner, job, noahRunSettle(run, now(), 'stopped', M.stopped)); continue; }
@@ -424,6 +429,10 @@ export function createNoahPackageRunService(deps: NoahPackageRunDependencies) {
       if (again) return replay(again);
       const other = await runOf(owner, pkg.id, true);
       return other ? reply(200, { ...(await present(owner, other)), opened: true }) : failed(409, M.changedRequest);
+    }
+    if (fresh.memory && !(await memory.resolve(owner, fresh.packageId, fresh.memory, fresh.input))) {
+      const ended = await save(owner, job as RunJob, noahRunSettle(noahRunUnasked(asked, askId), now(), 'failed', M.memoryChanged));
+      return failed(409, M.memoryChanged, { run: await present(owner, ended ?? job as RunJob) });
     }
     // 最初の工程の頼み（本人が入力欄で見た定義と、入れた物。読み取りだけでない道具は、本人の確かめの印と一緒に）。
     let accepted: Reply & { run?: () => Promise<void> };
@@ -595,8 +604,7 @@ export function createNoahPackageRunApi(deps: NoahPackageRunDependencies) {
       for (const limit of [value.maxCalls, value.deadline]) {
         if (limit !== undefined && (!Number.isSafeInteger(limit) || Number(limit) < 1)) throw new NoahAgentError('上限を確認してください。');
       }
-      if (value.criteria !== undefined && (!Array.isArray(value.criteria) || value.criteria.length > 12 ||
-        value.criteria.some(item => typeof item !== 'string' || !item.trim() || item.length > 160))) throw new NoahAgentError('完了条件を確認してください。');
+      if (value.criteria !== undefined && !noahRunCriteriaValid(value.criteria)) throw new NoahAgentError('完了条件を確認してください。');
       if (value.memory !== undefined && !isMemorySelection(value.memory)) throw new NoahAgentError('再利用する成果を確認してください。');
       const started = await service.start(owner, reviewer, {
         memory: value.memory,

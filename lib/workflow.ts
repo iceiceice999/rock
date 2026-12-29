@@ -335,6 +335,7 @@ export type WorkToolObservation = {
   recordedAt: string;
 };
 export type WorkJob = {
+  eveCloudWork?: import('./eve-work-types.ts').EveCloudWork;
   noahAutomation?: {schema: 'noah-automation/1'; kind: string; value: unknown};
   noahWorkspace?: { schema: 'noah-workspace/1' };
   noahRegistration?: import('./noah-registration-contract.ts').RegistrationRecord;
@@ -427,6 +428,10 @@ function defaultWorkPlan(templateId: string, objective: string): WorkPlan {
   };
 }
 export function normalizeWorkJob(job: WorkJob): WorkJob {
+  if (job.templateId === 'eve-cloud-work') {
+    if (job.eveCloudWork?.schema !== 'eve.cloud-work/1' || job.steps.length) throw new WorkError('料金比較の仕事を確認してください。');
+    return job;
+  }
   if (job.templateId === 'noah-automation') {
     if (job.noahAutomation?.schema !== 'noah-automation/1' || job.steps.length || job.status !== 'active') throw new WorkError('予定と接続の記録を確認してください。');
     return job;
@@ -817,7 +822,7 @@ export function applyWorkCommand(
   if (job.templateId === 'noah-resale') throw new WorkError('Noahのリセール画面から操作してください。', 409);
   if (job.eveNews && command.action !== 'cancel') throw new WorkError('ニュース草稿は専用の参照検査を使ってください。掲載・真偽確認の完了にはできません。',409);
   if (job.eveTool?.planning?.commands.some(c => c.id === command.id)) throw new WorkError('同じ操作IDを別の操作へ使えません。', 409);
-  if (['noah-agent-local', 'noah-agent-remote', 'noah-operation', 'noah-revenue-operation', 'noah-outbox', 'noah-workspace', 'noah-automation'].includes(job.templateId)) throw new WorkError('Noahの専用実行画面から操作してください。', 409);
+  if (['eve-cloud-work', 'noah-agent-local', 'noah-agent-remote', 'noah-operation', 'noah-revenue-operation', 'noah-outbox', 'noah-workspace', 'noah-automation'].includes(job.templateId)) throw new WorkError('Noahの専用実行画面から操作してください。', 409);
   if (job.templateId === 'noah-package-run' && (verifiedInspection !== 'noah-package' || command.action !== 'complete'
     || job.noahPackageRun?.state !== 'succeeded' || job.noahPackageRun.inspection?.passed !== true)) {
     throw new WorkError('パッケージの停止は専用画面で行い、成果の検査後に受領してください。', 409);

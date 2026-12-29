@@ -28,7 +28,7 @@ import type { AgentFeedbackPage } from '@/lib/noah-feedback';
 import marketStyles from './noah-market-detail.module.css';
 
 /** 掲載中の詳細の「一番上の箱」の材料（作業票 297。lib/noah-detail-top.ts で作る）。 */
-export type NoahDetailTopConfig = Pick<NoahDetailTopProps, 'outcome' | 'doing' | 'outcomeScoped' | 'peers' | 'quality'> & {
+export type NoahDetailTopConfig = Pick<NoahDetailTopProps, 'outcome' | 'doing' | 'outcomeScoped' | 'peers' | 'quality' | 'pain'> & {
   sample: NoahDetailTopSample;
   line: { give: string; get: string } | { text: string } | null;
   demo: NoahDetailDemo | null;
@@ -220,7 +220,7 @@ export default function NoahDetailTemplate({ id, name, provider, summary, artSum
     return <main className={styles.fullscreenDetail} data-noah-fullscreen-detail data-noah-agent-id={agentNumber ?? undefined} data-noah-detail-glance data-theme={theme}>
       {breadcrumb && <div className={styles.detailBreadcrumb}>{breadcrumb}</div>}
       <div className={`${styles.page} ${styles.compactPage}`} id="noah-project-details" tabIndex={-1}>
-        <NoahDetailTop delivery={receipt} sample={top.sample} name={name} provider={privateAgent ? undefined : provider}
+        <NoahDetailTop delivery={receipt} sample={top.sample} pain={top.pain} name={name} provider={privateAgent ? undefined : provider}
           meta={<>{pin && <span>{t('Noah の説明')}</span>}{meta}</>}
           icon={appIcon} visual={visual} thumb={thumb}
           line={receipt && top.line && 'text' in top.line && top.line.text === delivery?.example ? null : top.line} demo={top.demo} uses={top.uses} holders={top.holders} comments={noahDetailComments(feedbackPage?.summary)}

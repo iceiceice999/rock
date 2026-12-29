@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next';
-import { EVE_HOME_HREF } from '../lib/eve-home-href.ts';
+import { EVE_HOME_HREF, EVE_VOICE_HREF } from '../lib/eve-home-href.ts';
 
 /** Public web identity; legacy hardware manifests keep their existing identifiers. */
 export function noahWebManifest(): MetadataRoute.Manifest {
@@ -7,6 +7,9 @@ export function noahWebManifest(): MetadataRoute.Manifest {
     ...rockstarOsManifest(), name: 'Eve', short_name: 'Eve',
     description: 'Eveに相談し、Agentを作ったり、仕事を頼んで成果を受け取ったりできます。',
     start_url: EVE_HOME_HREF,
+    shortcuts: [{ name: 'Eveに話す', url: EVE_VOICE_HREF, icons: [
+      { src: '/brand/noah-icon-v2.png', sizes: '512x512', type: 'image/png' },
+    ] }],
     share_target: {
       action: '/api/noah/inbox/share-target',
       method: 'POST',

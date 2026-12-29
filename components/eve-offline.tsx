@@ -28,10 +28,10 @@ export function EveOffline() {
       {busy && <output>{t('Eveが考えています…')}</output>}</div>
     {error && <p role="alert">{t(error)}</p>}
     <form onSubmit={event => { event.preventDefault(); void send(); }}>
-      <div role="group" aria-label={t('Eve の使い方')}>
+      <fieldset aria-label={t('Eve の使い方')}>
         <button type="button" disabled={busy} aria-pressed={!make} onClick={() => setMake(false)}>{t('ふつうに相談')}</button>
         <button type="button" disabled={busy} aria-pressed={make} onClick={() => setMake(true)}>{t('Agentを作る')}</button>
-      </div>
+      </fieldset>
       <textarea rows={3} maxLength={3000} value={draft} disabled={busy} aria-label={t('Eveに相談する')} placeholder={t('Eveに相談する')} onChange={event => setDraft(event.target.value)} />
       {busy ? <button type="button" onClick={() => stop.current?.abort()}>{t('止める')}</button> : <button className={styles.send} disabled={!draft.trim()}>{t('送る')}</button>}
     </form>

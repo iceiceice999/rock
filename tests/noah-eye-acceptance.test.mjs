@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { EYE_KEY_TYPES, eyePublishInput } from '../lib/eye/publish.ts';
-import { EYE_PAGES, eyeAllParts, eyeFind, eyePartLock, eyePartOf } from '../lib/eye/noah-parts.ts';
+import { EYE_PAGES, eyeAllParts, eyeFind, eyePageOf, eyePartLock, eyePartOf } from '../lib/eye/noah-parts.ts';
 import { EyeApplier, EyeOpsStore, EYE_HIDDEN_ATTRIBUTE } from '../lib/eye/ops.ts';
 
 /** 選び方は、要素の名前・属性（= と *=）・#id・:not([…])・子孫・> だけを読む。知らない書き方は落とす。 */
@@ -61,10 +61,11 @@ function openPage(detail) {
   for (const el of [root, ...root.all]) el.ownerDocument = doc;
   return { parts, doc };
 }
-const PLACES = [...EYE_PAGES.map(entry => [entry.href, false]), ['/noah/ready/agent', true], ['/noah/discover/agent', true], ['/noah/agents/alpha', true]];
+const PLACES = [...EYE_PAGES.map(entry => [eyePageOf(entry.href), false]), ['/noah/ready/agent', true], ['/noah/discover/agent', true], ['/noah/agents/alpha', true]];
 
 void test('R-03: 帯の「ページ」の 9 頁と Agent の詳細で、見出し・文・ボタン・絵を 1 つずつ選べて、変えられて、公開の形にもなる。取り消すと戻る', () => {
   assert.equal(EYE_PAGES.length, 9);
+  assert.equal(EYE_PAGES.find(entry => entry.en === 'Help')?.href, '/noah/learn?guide=help');
   for (const [page, detail] of PLACES) for (const [type, action] of [['heading', 'rename'], ['text', 'rename'], ['button', 'rename'], ['image', 'hide']]) {
     const { parts, doc } = openPage(detail), el = parts[type], where = `${page} ${type}`, before = el.textContent;
     const part = eyePartOf(el, page, word, null);

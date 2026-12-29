@@ -29,6 +29,7 @@ import { NOAH_FLOW_MESSAGES } from './noah-i18n-flow.ts';
 import { NOAH_RESULT_MESSAGES } from './noah-i18n-results.ts';
 import { NOAH_ACCESS_MESSAGES } from './noah-i18n-access.ts';
 import { NOAH_SOCIAL_MESSAGES } from './noah-i18n-social.ts';
+import { NOAH_GROWTH_MESSAGES } from './noah-i18n-growth.ts';
 import { NOAH_ACCOUNT_MESSAGES } from './noah-i18n-account.ts';
 import { NOAH_EXTRA_MESSAGES } from './noah-i18n-extra.ts';
 import { NOAH_TEIKIBIN_MESSAGES } from './noah-i18n-teikibin.ts';
@@ -135,6 +136,7 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_COMPANION_REGISTRATION_MESSAGES,
   ...NOAH_PROFILE_CONSENT_MESSAGES,
   ...NOAH_SOCIAL_MESSAGES,
+  ...NOAH_GROWTH_MESSAGES,
   ...NOAH_EXTRA_MESSAGES,
   ...NOAH_ACCOUNT_MESSAGES,
   ...NOAH_RESULT_MESSAGES,
@@ -227,6 +229,7 @@ export const NOAH_MESSAGES: Record<
   '登録先の受付が混み合っています。': ['The service is temporarily limiting registrations.', '注册服务暂时限制请求。', '서비스에서 일시적으로 등록을 제한하고 있습니다.', 'El servicio está limitando temporalmente los registros.', 'تحدّ الخدمة مؤقتًا من عمليات التسجيل.'],
   '受付再開の目安: {time}': ['Registration may resume at {time}', '预计可再次注册的时间：{time}', '등록 재개 예상: {time}', 'Hora prevista para volver a registrarse: {time}', 'الوقت المتوقع لاستئناف التسجيل: {time}'],
   タイムライン: ['Timeline', '动态', '타임라인', 'Inicio', 'المنشورات'],
+  '動画ピン': ['Video pins', '视频图钉', '동영상 핀', 'Pines de vídeo', 'دبابيس الفيديو'],
   Agent: ['Agents', 'Agent', 'Agent', 'Agentes', 'الوكلاء'],
   実行中: ['In progress', '进行中', '진행 중', 'En curso', 'قيد التنفيذ'],
   成果: ['Results', '成果', '결과', 'Resultados', 'النتائج'],

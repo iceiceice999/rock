@@ -173,6 +173,53 @@
       "date": "2026-12-29",
       "time": null,
       "area": "eve",
+      "title": "ブラウザーで許可した候補を通常の相談で自動選択",
+      "detail": "仕事の種類に合わせて連携済みの相手に今回の文だけを送る。別の相手に自動再送しない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "Web 版のエヴァはブラウザーで連携"
+      },
+      "status": "code",
+      "use": "gated",
+      "evidence": "lib/eve-browser-session.ts",
+      "id": "2026-12-29-eve-0eb0ff"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
+      "title": "独立ページ17件を既存画面で使えるようにする",
+      "detail": "ガイド・規約・コミュニティ・設定・集計・管理プレビューを既存画面にまとめ、通信が切れたときの案内はブラウザーで表示する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "エヴァの独立ページ17件を既存画面にまとめる"
+      },
+      "status": "code",
+      "evidence": "services/sky-web/noah-page-routes.mjs",
+      "also": [
+        "noah-find"
+      ],
+      "id": "2026-12-29-eve-1b0d5f"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
+      "title": "Eve の相談からクラウドで仕事を頼む",
+      "detail": "公開料金の根拠と前回との差を確認し、結果を本人の Work に保存する。専用ブラウザと Linux は別配備。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "Eveの相談からクラウドでブラウザや計算環境を使い"
+      },
+      "status": "code",
+      "use": "gated",
+      "evidence": "lib/eve-work-api.ts",
+      "id": "2026-12-29-eve-2a50b1"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
       "title": "以前の入口からも Eve を先に開く",
       "detail": "行き先を指定せずに /、/os、/noah を開くと Eve の相談から始まる。上部と棚の「Agent一覧」で Noah を開く。",
       "source": {
@@ -219,6 +266,34 @@
       "date": "2026-12-29",
       "time": null,
       "area": "eve",
+      "title": "アボカドロゴから主要画面へ",
+      "detail": "Eve画面右上のアボカドロゴから全画面メニューを開き、主要画面へ移動する。移動後はEveへ戻れる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 本人指示。Eveの相談画面右上にアボカドロゴを置き"
+      },
+      "status": "replaced",
+      "evidence": "components/noah-shell.tsx",
+      "id": "2026-12-29-eve-5a7bfe"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
+      "title": "ホーム画面からEveに話す",
+      "detail": "通常アイコンとは別の正方形ウィジェットから音声入力する。ダークモードは黒背景。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 本人指示。ホーム画面のボタンから Eve"
+      },
+      "status": "code",
+      "evidence": "",
+      "id": "2026-12-29-eve-82d2e6"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
       "title": "エヴァのロゴを全て小文字の「ėṿė」に変更",
       "detail": "相談画面の左上と一覧から戻るリンクで、左右の e に上の点、中央の v に下の点を付ける。読みは「エヴァ」。",
       "source": {
@@ -228,6 +303,20 @@
       "status": "code",
       "evidence": "components/noah-shell.tsx, tests/eve-home.test.mjs",
       "id": "2026-12-29-eve-8fc5ed"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
+      "title": "PR563でLoRAを片方ずつ使いSafari確認を準備",
+      "detail": "共通土台の2本のLoRAは依頼ごとに片方のみ適用。抜き出し受領前は同じ重みで切り替えとメモリを試す。CodexはGPU・学習・Dドライブの変更を行わず公開とマージは本人指示待ち。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "PR #563は最新mainを取り込み"
+      },
+      "status": "code",
+      "evidence": "codex/tasks/422-eve-in-page-local.md",
+      "id": "2026-12-29-eve-9a0499"
     },
     {
       "date": "2026-12-29",
@@ -270,6 +359,21 @@
       "status": "code",
       "evidence": "lib/eve-dictation.ts",
       "id": "2026-12-29-eve-cdae38"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
+      "title": "アボカドロゴから横ナビを出しKに切り替える",
+      "detail": "ポインターを重ねると主要画面の横ナビが滑り出て、ロゴがKに切り替わる。スマホではタップで開く。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 本人指示。Eveの相談画面右上のアボカドロゴにポインターを"
+      },
+      "status": "code",
+      "evidence": "components/noah-shell.tsx",
+      "id": "2026-12-29-eve-de3b98",
+      "use": "partial"
     },
     {
       "date": "2026-12-29",
@@ -319,6 +423,20 @@
     {
       "date": "2026-12-29",
       "time": null,
+      "area": "eve",
+      "title": "行ごとの成果検査と受領済み条件の再利用",
+      "detail": "複合条件を同じ出力行で照合し、古い依頼IDの回答と変更済みの再利用元を止める。受領済み条件を次回へ戻し、本人が編集して使う。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 本人指示。パッケージ実行で完了条件を行ごとに照合し、古い依頼結果を無効化する。"
+      },
+      "status": "code",
+      "evidence": "lib/noah-package-run.ts",
+      "id": "2026-12-29-eve-fc0d39"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
       "area": "noah-detail",
       "title": "avoado.si 4 ページの公開を終了する",
       "detail": "旧URLは410にし、計算共有規約本文は /noah/terms#compute-sharing に残す。設定導線は /noah/preferences に集約し、Proのアカウント取り込み先を閉じる。",
@@ -329,6 +447,76 @@
       "status": "code",
       "evidence": "",
       "id": "2026-12-29-noah-detail-71c19f"
+    },
+    {
+      "date": "2026-12-28",
+      "time": "01:32",
+      "area": "earn",
+      "title": "Eve が新しい商売を自分で考える",
+      "detail": "困りごとから、払う人・成果・払う時が違う案を作り、根拠の無い物は仮説と書く。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-28 本人指示（01:32）。Eve が、困りごとから新しい商売"
+      },
+      "status": "code",
+      "evidence": "lib/eve-invent.ts",
+      "id": "2026-12-28-earn-884134"
+    },
+    {
+      "date": "2026-12-28",
+      "time": "01:32",
+      "area": "eve",
+      "title": "Eve の糸が、たまごになってキャラが出る",
+      "detail": "待つ・考える・組む で形が変わり、試験に通った時だけ、たまごから Agent の姿が出る。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-28 本人指示（01:32）。Agent を作る画面を作り直す。"
+      },
+      "status": "code",
+      "evidence": "components/eve-thread.tsx",
+      "id": "2026-12-28-eve-01c0d7"
+    },
+    {
+      "date": "2026-12-28",
+      "time": "01:32",
+      "area": "eve",
+      "title": "Eve の 2 択は「ふつうに相談」と「Agentを作る」",
+      "detail": "質問や調べ物にはその場で答え、作る方を選んだ時だけ Agent を設計する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-28 本人指示（01:32）。Eve の画面の 2 択は「ふつう"
+      },
+      "status": "code",
+      "evidence": "components/eve-ask-choice.tsx",
+      "id": "2026-12-28-eve-7c627a"
+    },
+    {
+      "date": "2026-12-28",
+      "time": "01:32",
+      "area": "ops",
+      "title": "本番で本人が使えた時を「終わり」とする",
+      "detail": "main に入っただけでは終わりにしない。残り全部の順番を 1 枚にまとめた。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-28 本人指示（01:32）。まだ終わっていない物を全部仕上げる"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/417-finish-everything-left.md",
+      "id": "2026-12-28-ops-17d463"
+    },
+    {
+      "date": "2026-12-28",
+      "time": "01:32",
+      "area": "ops",
+      "title": "できている機能を、運営の本人だけに開ける",
+      "detail": "閉じている設定を、本人の名義だけに開ける。お金・書類・給付・こどもの物は開けない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-28 本人指示（01:32）。作ってあるのに閉じている機能を、運"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/416-publish-and-open-for-owner.md",
+      "id": "2026-12-28-ops-9812ba"
     },
     {
       "date": "2026-12-28",
@@ -458,6 +646,21 @@
       "use": "partial",
       "evidence": "lib/eve-part-sns.ts",
       "id": "2026-12-28-earn-66f70a"
+    },
+    {
+      "date": "2026-12-28",
+      "time": null,
+      "area": "earn",
+      "title": "稼ぐボタンの見直し",
+      "detail": "CSV・完了・承認再利用と取消、共通登録の待ち解除、本人限定ZIP、公開ページ読み取りの制限、本人別設定。配備はしない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-28 本人指示（作業票415の続き）"
+      },
+      "status": "code",
+      "use": "gated",
+      "evidence": "codex/tasks/415-earn-engine-daily-run.md",
+      "id": "2026-12-28-earn-6fd3d3"
     },
     {
       "date": "2026-12-28",
@@ -901,13 +1104,14 @@
       "time": "18:19",
       "area": "earn",
       "title": "公式の X アカウントで Agent のカードを知らせる",
-      "detail": "アカウントは新しく作る。URL 入りの型を 1 つ足す案。口コミは作らない。作業票 403（先に 363）。",
+      "detail": "アカウントは新しく作る。URL 入りの型を 1 つ足す案。口コミは作らない。作業票 403（先に 363）。毎日の下書きは 2026-12-29 にコードを作った（運営の画面。自動の投稿はまだ）。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-25 本人指示（18:19・公式の X アカウント"
       },
-      "status": "docs",
-      "evidence": "docs/noah/agent-card-and-referral-20261225.md",
+      "status": "code",
+      "evidence": "lib/noah-x-agent-post.ts",
+      "use": "partial",
       "id": "2026-12-25-earn-ea7e5a"
     },
     {
@@ -1414,6 +1618,7 @@
         "key": "携帯のブラウザーの中で小さい LLM を動かして測る試し"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/eve-peer-compute.ts",
       "also": [
         "eve"
@@ -1449,6 +1654,7 @@
         "key": "2026-12-25 【審議の読み】クラウドへ回した計算は、本人"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-compute-neurons.ts",
       "also": [
         "token"
@@ -1511,6 +1717,7 @@
         "key": "2026-12-25 1 台で同時に動かせる Agent の数は、実機で測り、本"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-plan.ts",
       "also": [
         "noah-connect"
@@ -1528,6 +1735,7 @@
         "key": "2026-12-25 【仮の決め】「仕事を作る」の最初の 1 種"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-create.ts",
       "id": "2026-12-25-earn-03be51"
     },
@@ -1589,6 +1797,7 @@
         "key": "2026-12-25 予約投稿は、返事のルールの「きっかけ」に足さず、別の仕組みにする。本人が「予約"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-sns-posts.ts",
       "id": "2026-12-25-earn-8ac85f"
     },
@@ -1883,6 +2092,7 @@
         "key": "2026-12-25 【仮の決め】Eve が作った Agent の成績の行"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/eve-build-results.ts",
       "id": "2026-12-25-eve-cabd24"
     },
@@ -1914,6 +2124,7 @@
         "key": "2026-12-25 合う Agent が無い負は、Eve が作り、試し"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/eve-need-builder.ts",
       "also": [
         "noah-find"
@@ -1949,6 +2160,7 @@
         "key": "2026-12-25 遺伝子・系統: 【仮の決め】親子の記録は、最初の公開の時"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-agent-birth-store.ts",
       "id": "2026-12-25-market-a0da33"
     },
@@ -1963,6 +2175,7 @@
         "key": "2026-12-25 遺伝子・系統: ほかの作者の Agent を親にできるのは"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-gene.ts",
       "id": "2026-12-25-market-fea026"
     },
@@ -1977,6 +2190,7 @@
         "key": "2026-12-25 応援した人に返す物のうち、要望（1 月 1 件"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-supporter-store.ts",
       "id": "2026-12-25-money-7f8719"
     },
@@ -1991,6 +2205,7 @@
         "key": "2026-12-25 分身: 「作業を進める」「順番を決める」の 2 つは、本人"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-bunshin-early.ts",
       "id": "2026-12-25-noah-connect-3ce2b5"
     },
@@ -2005,6 +2220,7 @@
         "key": "2026-12-25 分身: モデルを呼ぶ回数に、全員で 1 日 50 回（候補"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-bunshin-budget.ts",
       "id": "2026-12-25-noah-connect-4053b9"
     },
@@ -2019,6 +2235,7 @@
         "key": "2026-12-25 分身: 新しい言葉が古い言葉に勝つ。取り込みの途中・食い違"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-bunshin-shadow.ts",
       "id": "2026-12-25-noah-connect-660fde"
     },
@@ -2047,6 +2264,7 @@
         "key": "2026-12-25 分身: 答える元は、発言の辞書と同じ物。辞書が正本で、分身"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-bunshin-points.ts",
       "id": "2026-12-25-noah-connect-9eefaf"
     },
@@ -2061,6 +2279,7 @@
         "key": "2026-12-25 分身: 取り込みは、本人ごとに 1 件ずつ回し、期限つきの"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-bunshin-intake.ts",
       "id": "2026-12-25-noah-connect-b16b33"
     },
@@ -2120,6 +2339,7 @@
         "key": "2026-12-25 【仮の決め】リンクのページの「使われた」は、ページから来た人の、その Ag"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-link-use.ts",
       "id": "2026-12-25-noah-find-54a28e"
     },
@@ -2425,6 +2645,7 @@
         "key": "2026-12-25 登録エージェント: 身分証と顔の画像・カードの番号・個人番"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-hand-gate.ts",
       "also": [
         "earn"
@@ -2442,6 +2663,7 @@
         "key": "2026-12-25 任せ方: 何も選んでいない時は、待たずに"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-trust.ts",
       "id": "2026-12-25-safety-69f1c5"
     },
@@ -2473,6 +2695,7 @@
         "key": "2026-12-25 【仮の決め】任せ方: 口座・身分証・支払いでも、本人は「待たない・鳴らさな"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-trust.ts",
       "id": "2026-12-25-safety-859cec"
     },
@@ -2577,6 +2800,7 @@
         "key": "2026-12-25 SNS へ外に出る物（返事・DM・予約投稿）は、任せ方の 1 つの門だけを通る"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-sns-trust.ts",
       "id": "2026-12-25-safety-ea3d32"
     },
@@ -2605,6 +2829,7 @@
         "key": "2026-12-25 手: 委任状の文と版を直した"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-hands.ts",
       "id": "2026-12-25-safety-ed1bf7"
     },
@@ -2619,6 +2844,7 @@
         "key": "2026-12-25 【仮の決め】紹介のお礼は中で使えるニューロンで、現金ではな"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-referral.ts",
       "id": "2026-12-25-token-4e2de5"
     },
@@ -2661,6 +2887,7 @@
         "key": "早く作る"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "docs/services/noah-dove.md",
       "also": [
         "eve"
@@ -2734,6 +2961,7 @@
         "key": "2026-12-23 本人指示（23:53・23:56、分身）"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-bunshin-shadow.ts",
       "id": "2026-12-23-noah-connect-5bfa73"
     },
@@ -3735,12 +3963,13 @@
       "time": "14:23",
       "area": "ops",
       "title": "Eye の変更を、運営者が本番へ公開する",
-      "detail": "運営者が「公開する」を押すと全員の画面に出る。アカウントの無い人の変更はほかの人を変えない。設定 NOAH_EYE_PUBLISH（既定は閉）。",
+      "detail": "運営者が「公開する」を押すと全員の画面に出る。アカウントの無い人の変更はほかの人を変えない。設定 NOAH_EYE_PUBLISH（既定は閉）。本番は 2026-12-14 23:30 に on にした（Sites 419。CHANGELOG の記録）。使えるのは運営者だけ。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-14 14:23 本人指示（同じ言葉の後半）。Eye の変更は"
       },
       "status": "code",
+      "use": "open",
       "evidence": "lib/noah-eye-api.ts",
       "also": [
         "brand"
@@ -3790,6 +4019,7 @@
         "key": "速い便: 払う人は並列で速くなる"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-compute-pool-store.ts",
       "id": "2026-12-14-compute-8f4055"
     },
@@ -3847,6 +4077,7 @@
         "key": "Dove の選び方: Dove（03:52 のメモの設計書"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-reward-lens.ts",
       "id": "2026-12-14-earn-c314c5"
     },
@@ -3921,6 +4152,7 @@
         "key": "任せ方: 種類ごとに、たずねる・知らせる・任せるを本人が決める"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-trust.ts",
       "id": "2026-12-14-safety-7d872e"
     },
@@ -3952,6 +4184,7 @@
         "key": "2026-12-14 本人の音声メモ（03:52。2 人の会話。決定は会話の"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-identity-seal.ts",
       "also": [
         "safety"
@@ -3969,6 +4202,7 @@
         "key": "2026-12-14 本人の音声メモ（03:52）。Eve:「それ今イブで作"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-hands.ts",
       "id": "2026-12-14-eve-2d4090"
     },
@@ -3983,6 +4217,7 @@
         "key": "2026-12-14 本人の音声メモ（03:52）。Eve:「それ今イブで作"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/eve-build-record.ts",
       "id": "2026-12-14-eve-744a63"
     },
@@ -4375,6 +4610,7 @@
         "key": "2026-12-13 本人指示（20:03。続けて任せる Agent）。19:4"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-standing-engine.ts",
       "id": "2026-12-13-external-eaba78"
     },
@@ -4389,6 +4625,7 @@
         "key": "2026-12-13 Claude の決め（続けて任せる Agent。開け方とお"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-standing-server.ts",
       "id": "2026-12-13-noah-connect-009a23"
     },
@@ -4397,12 +4634,13 @@
       "time": "20:03",
       "area": "noah-connect",
       "title": "続けて任せる: 閉じても続くのは eSIM の人。無料の人は開いている間だけ",
-      "detail": "Claude の決め。18:54 の表「続き｜画面を閉じると止まる｜閉じても続く」のとおり。同じ 1 本の仕組みで、起こす物だけを替える。",
+      "detail": "Claude の決め。18:54 の表「続き｜画面を閉じると止まる｜閉じても続く」のとおり。同じ 1 本の仕組みで、起こす物だけを替える。 設定 NOAH_STANDING は閉。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 Claude の決め（続けて任せる Agent。だれが閉じ"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-standing-server.ts",
       "id": "2026-12-13-noah-connect-2a69da"
     },
@@ -4411,12 +4649,13 @@
       "time": "20:03",
       "area": "noah-connect",
       "title": "続けて任せる: 結果が分からない時は送り直さない。3 回続けて失敗したら止める",
-      "detail": "Claude の決め。「始めていない」と分かった時だけ 2 回までやり直す。1 回の失敗では止めない。",
+      "detail": "Claude の決め。「始めていない」と分かった時だけ 2 回までやり直す。1 回の失敗では止めない。 設定 NOAH_STANDING は閉。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 Claude の決め（続けて任せる Agent。失敗した時"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-standing-engine.ts",
       "id": "2026-12-13-noah-connect-4fea93"
     },
@@ -4425,12 +4664,13 @@
       "time": "20:03",
       "area": "noah-connect",
       "title": "続けて任せる: Agent が自分で予定を置ける。本人に聞いて、答えで続ける",
-      "detail": "Claude の決め。予定は同時に 3 件、1 時間以上先・30 日以内。聞けるのは同時に 1 件、72 時間で取り消す。",
+      "detail": "Claude の決め。予定は同時に 3 件、1 時間以上先・30 日以内。聞けるのは同時に 1 件、72 時間で取り消す。 設定 NOAH_STANDING は閉。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 Claude の決め（続けて任せる Agent。Agent"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-standing-engine.ts",
       "id": "2026-12-13-noah-connect-74e1df"
     },
@@ -4439,12 +4679,13 @@
       "time": "20:03",
       "area": "noah-connect",
       "title": "続けて任せる: 本人が止めるまで続く。1 日の回数と、開かれない時の一時停止",
-      "detail": "Claude の決め。1 日の回数は初め 4 回（12 回まで）。知らせが 30 日開かれなければ一時停止。11-20 の初期値（24 時間・100 回）は、この機能では使わない。",
+      "detail": "Claude の決め。1 日の回数は初め 4 回（12 回まで）。知らせが 30 日開かれなければ一時停止。11-20 の初期値（24 時間・100 回）は、この機能では使わない。 設定 NOAH_STANDING は閉。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 Claude の決め（続けて任せる Agent。いつまで続"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-standing-engine.ts",
       "id": "2026-12-13-noah-connect-abf1ad"
     },
@@ -4453,12 +4694,13 @@
       "time": "20:03",
       "area": "noah-connect",
       "title": "続けて任せる: 鳴らすのは 1 つの Agent で 1 日 1 回まで。夜は朝へ回す",
-      "detail": "Claude の決め。Agent は「今回は言わない」を選べる。止まった時と、本人に聞く時は、すぐ。「通知はまとめて届く。毎回は鳴らさない」を数にした。",
+      "detail": "Claude の決め。Agent は「今回は言わない」を選べる。止まった時と、本人に聞く時は、すぐ。「通知はまとめて届く。毎回は鳴らさない」を数にした。 設定 NOAH_STANDING は閉。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 Claude の決め（続けて任せる Agent。知らせ）。"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-standing-engine.ts",
       "id": "2026-12-13-noah-connect-d2e7b6"
     },
@@ -4467,12 +4709,13 @@
       "time": "20:03",
       "area": "noah-connect",
       "title": "続けて任せる: 記憶は Noah が暗号で持ち、毎回の入力に入れる",
-      "detail": "Claude の決め。実行器は依頼ごとに空のまま（11-22）。進み具合は Agent が書く。本人についての覚え書きは、本人が押すまで使わない。",
+      "detail": "Claude の決め。実行器は依頼ごとに空のまま（11-22）。進み具合は Agent が書く。本人についての覚え書きは、本人が押すまで使わない。 設定 NOAH_STANDING は閉。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 Claude の決め（続けて任せる Agent。記憶）。記"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-standing-store.ts",
       "id": "2026-12-13-noah-connect-dd1b63"
     },
@@ -4509,8 +4752,9 @@
       "time": "18:54",
       "area": "brand",
       "title": "無料の画面は昭和のパソコン、eSIM の画面は 2027",
-      "detail": "「無料版は昭和のパソコンのめっちゃ使いづらい画面と、有料版は2027年最新のサイトって感じ」。機能は消さない。",
+      "detail": "「無料版は昭和のパソコンのめっちゃ使いづらい画面と、有料版は2027年最新のサイトって感じ」。機能は消さない。 設定 NOAH_ERA_SPLIT は閉。",
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-era.ts",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
@@ -4656,8 +4900,9 @@
       "time": "18:54",
       "area": "market",
       "title": "Cabin: 証券に当たらない形（ニューロンで売り買いする席）",
-      "detail": "「証券に当たらないスキームを考えてよ、過去の企業の例とか見てさ」。現金に替えない。分け前なし。手本は Roblox の Limited。",
+      "detail": "「証券に当たらないスキームを考えてよ、過去の企業の例とか見てさ」。現金に替えない。分け前なし。手本は Roblox の Limited。 設定 NOAH_CABINS は閉。",
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-cabin-store.ts",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
@@ -4684,8 +4929,9 @@
       "time": "18:54",
       "area": "money",
       "title": "こどもも最初から Ark に入れる（18 歳までは年輪を記録）",
-      "detail": "「子供」。親の eSIM に登録。こどもの分の定期便は今、家に届く。お金は預からない。",
+      "detail": "「子供」。親の eSIM に登録。こどもの分の定期便は今、家に届く。お金は預からない。 設定 NOAH_ARK_CHILDREN は閉。",
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-ark.ts",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
@@ -4824,12 +5070,13 @@
       "time": "15:26",
       "area": "money",
       "title": "応援は額が自由。作った人へ、会社の取り分0%、寄港日にまとめて請求",
-      "detail": "「それ以上は自分の思った金額を出せる」。お礼はニューロン。応援の合計で使える範囲を広げる門は作業票285。",
+      "detail": "「それ以上は自分の思った金額を出せる」。お礼はニューロン。応援の合計で使える範囲を広げる門は作業票285。 設定 NOAH_SUPPORT は閉。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 本人指示（15:26。応援）"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-support-store.ts",
       "id": "2026-12-13-money-8b13c4"
     },
@@ -4866,12 +5113,13 @@
       "time": null,
       "area": "market",
       "title": "Cabin の売り買いの細かい決まり（残りだけで買う・見た値段・10%/5% の切り捨て）",
-      "detail": "掲載をやめても席は残す。値段の線に % や色を付けない。2 つの口座の件は専門家に聞く。作業票 285。PR #351。",
+      "detail": "掲載をやめても席は残す。値段の線に % や色を付けない。2 つの口座の件は専門家に聞く。作業票 285。PR #351。 設定 NOAH_CABINS は閉。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-13 Claude の決め（Cabin。作業票 285。本人"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-cabin.ts",
       "also": [
         "token"
@@ -4918,6 +5166,7 @@
         "key": "2026-12-13 年表の記録。不要なファイルの候補を端末内で分ける"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "toolkits/noah-letting-go/README.md",
       "id": "2026-12-13-noah-find-c194e2"
     },
@@ -5039,6 +5288,7 @@
         "key": "2026-12-11 集めたデータを使うのは Eve の中で、Agent の開発"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-open-data.ts",
       "also": [
         "noah-find"
@@ -5126,6 +5376,7 @@
         "key": "2026-12-11 集めたデータは、無料で出す（13:35 の 2 人の会話。"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-open-data.ts",
       "also": [
         "eve"
@@ -5251,6 +5502,7 @@
       "title": "モデルの棚を、Agentが依頼のたびに使う「つなげるLLM」へつなぐ",
       "detail": "設定 EVE_SHELF_SELECT は既定で閉。「例題に通った」は10問全部。掲載の契約は入金の記録の番号が要る。ビルド用LLMは変えない。",
       "status": "code",
+      "use": "gated",
       "evidence": "lib/eve-shelf-select.ts",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
@@ -5370,6 +5622,7 @@
       "title": "工程1件の値段は請求を変えない影の計算30日から",
       "detail": "学習用の問いは公開データから始める。 設定は閉。中身（測った数字・契約・記録）は 0。",
       "status": "code",
+      "use": "gated",
       "evidence": "lib/eve-step-price.ts",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
@@ -5594,6 +5847,7 @@
       "title": "専門家を最初に出す工程は抽出・分類・整形の全部",
       "detail": "学習の入口は検収に通った記録だけ。設定は全部既定で閉。 設定は閉。中身（測った数字・契約・記録）は 0。",
       "status": "code",
+      "use": "gated",
       "evidence": "lib/eve-step-price.ts",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
@@ -5608,6 +5862,7 @@
       "title": "他社LLMの掲載料は月30万・50万・100万円の3段",
       "detail": "モデルの棚の設計書 0.1 の答え。 設定は閉。中身（測った数字・契約・記録）は 0。",
       "status": "code",
+      "use": "gated",
       "evidence": "lib/eve-model-shelf.ts",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
@@ -5622,6 +5877,7 @@
       "title": "独占できる部分は任せる。名義の台帳を中心にする",
       "detail": "成績の台帳は入口。Eve と Noah の台帳を別会社に分ける考えは無い。 2026-12-25 に、Eve が作った Agent の成績と名義を残すコードを足した。設定は閉。",
       "status": "code",
+      "use": "gated",
       "evidence": "lib/eve-build-results.ts",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
@@ -5827,6 +6083,7 @@
         "key": "2026-12-11 データは、使い方まで計算して、やさしく教える（2 人の会話"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-open-data.ts",
       "also": [
         "noah-find",
@@ -7859,8 +8116,9 @@
       "time": null,
       "area": "money",
       "title": "定期便の台帳は条件がそろった時だけ開き、有料の差し引きは同意した人から",
-      "detail": "同意した金額・月・文面の版・時刻を残す。値段を変えたら同意し直すまで引かない。送り直しは断る。",
+      "detail": "同意した金額・月・文面の版・時刻を残す。値段を変えたら同意し直すまで引かない。送り直しは断る。 設定 NOAH_TEIKIBIN は閉。",
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-teikibin-server.ts",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",

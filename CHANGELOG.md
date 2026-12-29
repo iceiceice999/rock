@@ -1,21 +1,43 @@
 ## 2026-12-29
+- PR #563続行：最新mainを統合し、共通土台の2つのLoRAを依頼ごとに片方だけ使うCPUブラウザ試験と、iPhone Safariの操作手順を追加。仮の抜き出し枠は設計用と同じ重み。学習・GPU・D:の変更・公開・mainへのマージは行わない。
+- [作業票422](codex/tasks/422-eve-in-page-local.md)。端末内の Eve で、クラウドが利用できなくても既存画面から相談と設計を送り、会話を端末に保存できるようにした。
+- Eve の音声入力を自動判定にした後、文脈補正が一度も動かなくなっていたのを直した。聞いた文の文字から言葉を決めて、候補を選ぶ。main の検査が落ちていた物（音声の試験の古い入口、調査の索引の控え）と、Windows 式の改行に変わっていた 8 ファイルも直した。
+- Eveの相談欄で公開ページの月額を比較。本人のWorkに出典とCSVを残し、Noahの成果一覧から開く。[作業票421](codex/tasks/421-eve-cloud-work.md)（[PR #557](https://github.com/iceiceice999/rock/pull/557)）。
 - [作業票422](codex/tasks/422-eve-in-page-local.md)。端末内の Eve で、クラウドが利用できなくても既存画面から相談と設計を送り、会話を端末に保存できるようにした。
 - [作業票 421](codex/tasks/421-avoado-si-page-retirement.md)。avoado.si の `/princeton`、`/noah/terms/compute-sharing`、`/account/import/pro`、`/settings` を廃止。計算共有規約は `/noah/terms#compute-sharing` に残し、設定の導線は `/noah/preferences` にそろえる。Eve の通常相談の見出しは全言語で「What do you want?」に統一（[PR #552](https://github.com/iceiceice999/rock/pull/552)）。
+- Eve相談画面でロゴにポインターを重ねるとKへ切り替わり、主要画面の横ナビが滑り出る（[PR #548](https://github.com/iceiceice999/rock/pull/548)）。
+- Eve のチャット開始時の見出しを「What do you want」にする。新規の事業戦略資料をoverviewの地図へ登録する（[PR #551](https://github.com/iceiceice999/rock/pull/551)）。
+- 通常起動と音声起動を分離。銀髪のEveと赤いマイクのマークだけを表示する白黒の正方形ウィジェットをiOS・Android向けに追加（[PR #558](https://github.com/iceiceice999/rock/pull/558)）。聞き取り中はEveの絵と音声マークがアニメーションする。
+- Eveの音声入力設定に、ホーム画面や専用URLから新規起動した時の端末内聞き取りを追加（[PR #558](https://github.com/iceiceice999/rock/pull/558)）。
+- Noah パッケージの完了条件を強化し、記憶した結果の再利用時に元データを再検証。工程再開時の古い応答も破棄する。リポジトリ地図の生成物を同期し、研究索引の指紋をWindows/Linuxで一致させ、Eveの画面テスト台に新しい音声モジュールを追加（[PR #554](https://github.com/iceiceice999/rock/pull/554)）。
 - 本人の開発作業のモデル運用を [MD](codex/personal-model-routing.md) に保存。初回設計はAstra、通常作業・設計済みの再開はLuna Max、相談はSol Medium。速度はLunaだけFast、SolとAstraは必ずStandard。AGENTS.mdと開始スキルから参照する。製品のモデル設定は変更しない（[PR #540](https://github.com/iceiceice999/rock/pull/540)）。
 - Eveの相談欄に共有とSNS用の小窓、返信案・推敲・要約の下書き操作を追加（[PR #535](https://github.com/iceiceice999/rock/pull/535)）。
+- Eve の相談画面を再構成。端末内の Whisper で録音中の音量を表示し、入力マイクの選択と小さな声の音量調整に対応。
+- Web 版の Eve の通常相談で、本人がこのタブに連携した候補から作業に合わせて一つを選ぶ。PC のログインと OpenRouter の無料モデルに対応（PR #534）。
 - Eve の相談・Agent 作成の入力欄を統一。音声設定と録音の残り時間を入力欄に表示。
+- [作業票 418](codex/tasks/418-eve-chat-home.md)。相談画面と Agent 一覧の「ėṿė」に専用書体を使い、小さく表示しても点と文字を見分けやすくした（[PR #533](https://github.com/iceiceice999/rock/pull/533)）。
+- [作業票 420](codex/tasks/420-eve-inline-support.md)。Eve の独立画面17件を整理し、旧リンクから学ぶ・コミュニティ・設定・Agent 一覧・Eye の該当箇所へ移動。通信断の復帰案内はブラウザー内で表示。[PR #536](https://github.com/iceiceice999/rock/pull/536)
 - [作業票 419](codex/tasks/419-eve-inline.md)。Eve と Noah の単独ページ8件を廃止。作成・用例・資料の検索・外部 Agent の詳細は既存画面内で扱い、前のリンクも該当箇所に案内する。
 - [作業票 418](codex/tasks/418-eve-chat-home.md) の続き。行き先のない `/os` と `/noah` も Eve から始め、上部と棚の「Agent一覧」から Noah を開けるようにした。[PR #516](https://github.com/iceiceice999/rock/pull/516)
 - [作業票 418](codex/tasks/418-eve-chat-home.md) で総称を Eve に統一。メイン画面、共有時の見出し、本人確認、ホーム画面への追加に反映。一般版の起動先は相談画面（[PR #522](https://github.com/iceiceice999/rock/pull/522)）。
+- 仕様の年表の 54 点に、「設定で閉じている」「使える」の印を付けた。説明に「設定は閉」とあるのに印が無い点は、`npm run timeline:check` で落ちる。年表の README に、使える・閉じている・途中・未確認の数が出る（[作業票 417](codex/tasks/417-finish-everything-left.md) の F3）。
+- Agent の詳細の口コミ・評価の欄に「成長」を足した。レベル・次までの回数・たしかさ・つづく力・王冠を付けた人・飾りの名前が、Noah で使われた記録だけで増える。使った人が 5 人から出る（[作業票 202](codex/tasks/202-noah-agent-growth.md) のうち、絵を使わない所。[作業票 417](codex/tasks/417-finish-everything-left.md) の E2）。公開はまだ。
+- 運営の画面 `/eye/operations` に「公式の X の、今日の下書き」を足した。毎日 1 本、Agent の困りごと・名前・リンクの文と、貼った時の絵が出る。自動では投稿しない（[作業票 403](codex/tasks/403-noah-x-agent-card-posts.md) のうち、X の鍵が要らない所。[作業票 417](codex/tasks/417-finish-everything-left.md) の C3）。公開はまだ。
+- Agent のリンクを X などに貼ると出るカードを、4 つの型で作った（[作業票 400](codex/tasks/400-noah-agent-card.md)。既定は型 b「図」）。困りごと・動き方の図・数・「接続」を 1 枚に出す。設定 `NOAH_AGENT_CARD` は閉じたままで、URL に `card=a|b|c|d` を付けた時だけ出る。設定を開けると、共有の子画面に「ひとこと」の欄、押した先の一番上に同じ困りごとの 1 行も出る。公開はまだ。
+- 稼ぐ運転の出品の番で、題・説明・添えるファイル・確かめる事・広告の案を、1 つの一式で渡す。仕事の出品では、出品の画像も受け取れる。値段・出品・広告の予算と配信は本人（[作業票 417](codex/tasks/417-finish-everything-left.md) の B2）。設定は閉じたまま。公開はまだ。
 - [作業票 418](codex/tasks/418-eve-chat-home.md)。エヴァのロゴを、先頭も小文字の「ėṿė」にそろえた（[PR #527](https://github.com/iceiceice999/rock/pull/527)）。
 - [PR #524](https://github.com/iceiceice999/rock/pull/524)　Eve の対話式の単発工程でログイン済みの Codex と Claude を候補に加えた。Web では手順づくりのモデル一覧から本人の接続を直接選べる。外部送信の確認を維持。
 - Eve の相談で6言語の音声入力に対応。端末内で動く Whisper と、前後の文から聞き取り候補を比べる Qwen3 を個別に選べる。候補は本人が選んだ時だけ反映する（[使い方](docs/products/eve.md)、[PR #520](https://github.com/iceiceice999/rock/pull/520)）。
 - [作業票 418](codex/tasks/418-eve-chat-home.md)。avoado.si の入口では画面の初期化を待たずにエヴァへの移動を始め、招待・認証などの引き継ぎ先は維持する。相談画面と Noah の一覧でロゴを「Ėṿė」にそろえた（[PR #519](https://github.com/iceiceice999/rock/pull/519)）。
 - 2026-12-29 04:31:18 JST に avoado.si を Sites v435 から v436 に更新。公開した main は `911a458c9fb0606c2a2b90a0ae83c324089e1e43`。本人指定で `EVE_HOME=on` のみ変更し、全員が Eve から始められる。D1 には `0146_noah_hand_dispatches_ensure.sql`、`0147_eve_earn_consents.sql`、`0148_noah_standing_blueprint_runs.sql` を同梱。手元の空 DB と既存 DB の再現で 2 回適用し、既存定義の変更・再適用差分とも 0。公開前後に Sites で取得できた 50 表の名前は一致。対象表と既存定義の本番照合、各 SQL の適用時刻は未確認。[作業票 418](codex/tasks/418-eve-chat-home.md)（[PR #507](https://github.com/iceiceice999/rock/pull/507)）。
 - [作業票 418](codex/tasks/418-eve-chat-home.md) の続き。Eve を主画面、Noah を副画面として、相談と Agent 一覧を上部で行き来できるようにした（[PR #507](https://github.com/iceiceice999/rock/pull/507)）。
+- Eve の「Agentを作る」に「案件の担当を決める」を足した。募集の文を 12 項目に分け、受けない理由・相手に聞く事・担当・検査する人を出す。依頼者の文は担当へ渡さない（[作業票 417](codex/tasks/417-finish-everything-left.md) の B5）。公開はまだ。
+- 考えた商売を、稼ぐ運転で 1 周できるようにした。見本作り → 本人の番 → 結果 → 次の一手。始められるのは部品がそろう形だけ。枠は 3 つのままで、4 つ目は順番を待つ（[作業票 417](codex/tasks/417-finish-everything-left.md) の B4）。設定は閉じたまま。公開はまだ。
+- 「初回の売上」の画面に「届ける注文」を足した。売り場から書き出した注文の CSV を端末の中だけで読み、届ける物を古い順に並べる。分からない様子の注文は、届ける物に数えない（[作業票 417](codex/tasks/417-finish-everything-left.md) の B2 のうち、注文）。公開はまだ。
 - avoado.si を Eve のチャットから始める設定 `EVE_HOME` と、その下の「届いた物」「Agentの棚」を足した（[作業票 418](codex/tasks/418-eve-chat-home.md)）。既定は閉じている。Eve の読みを「エヴァ」と決めた。公開はまだ。
 
 ## 2026-12-28
+- 本番の画面を毎日 1 回、サインインなしで検査する予定（`.github/workflows/noah-prod-daily.yml`・`scripts/noah-prod-daily.mjs`）を足した。2 回続けて出た物だけを、前の日と違う時だけ、同じ 1 つの Issue に書く。作業票 417 の F1。main に入ってから動く。
 - `node scripts/spec-timeline.mjs gaps [分野]` を足した。決めたのに、作業票もコードも無い年表の点を、件数つきで並べる（今は 160 個）。検査は止めない。作業票 417 の F2。
 - 「初回の売上」の画面に「入金の照合」を足した。売り場と銀行から書き出した CSV を、端末の中だけで照らす。同じ入金を 2 回数えず、読めない行を 0 円にしない（[作業票 417](codex/tasks/417-finish-everything-left.md) の B7）。公開はまだ。
 - Noah の本人用 Agent で、一番新しい成果を開いた状態で最初に出す。表は表として描き、頼んだ内容は折りたたむ。依頼と Eve の相談の送る所に、今日のクラウドの残りと戻る時刻を 1 行で出す（[作業票 417](codex/tasks/417-finish-everything-left.md) の A5・A6）。公開はまだ。
@@ -776,6 +798,7 @@
 - 本人提供の動画を割り当てた17件を、Noahホームの初期表示の先頭に移動（[PR #160](https://github.com/iceiceice999/rock/pull/160)）。
 - Noahの公開Agent 17件に、本人提供の6秒の無音動画を1本ずつカードの表紙に割り当てた（[PR #159](https://github.com/iceiceice999/rock/pull/159)）。
 - Noah に成人向け創作3件、顔の差し替え2件、収益化支援4件を追加。顔の差し替えを掲載対象に含め、「エロ系」「顔の差し替え」「稼げる系」で探せるようにした（[PR #157](https://github.com/iceiceice999/rock/pull/157)）。
+- Noahホーム先頭に「動画ピン」を追加。13本を無音でループし、対応する6本からAgent詳細を開ける（[PR #158](https://github.com/iceiceice999/rock/pull/158)）。
 - Noahの収集・公開検索に成人向けAgentを含め、創作Agent「Uncensia」を掲載候補に追加。本番の定期収集を正本 iceiceice999/rock に切り替えた（[PR #156](https://github.com/iceiceice999/rock/pull/156)）。
 
 - Noahの相棒3体に作業・準備・完了の仕草と固有の台詞を追加。登録画面と仕事一覧で、実際の入力準備や依頼の状態を伝える（task136、[PR #155](https://github.com/iceiceice999/rock/pull/155)）。

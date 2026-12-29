@@ -1,0 +1,12 @@
+{
+  "name": "eve-work-browser",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "wrangler deploy --config wrangler.jsonc"
+  },
+  "dependencies": {
+    "@cloudflare/puppeteer": "2.0.1"
+  }
+}

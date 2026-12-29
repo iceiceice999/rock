@@ -15,7 +15,7 @@
  */
 import { boundedNoahBody } from './noah-bounded-body.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
-import { EYE_KEY_HEADER, EYE_KEY_PATTERN, EYE_PATH, EYE_PREVIEW_PATH } from './eye/flag.ts';
+import { EYE_KEY_HEADER, EYE_KEY_PATTERN, EYE_PATH } from './eye/flag.ts';
 import {
   EYE_KEY_RATE, EYE_KEY_TYPES, EYE_LOCKED, EYE_OWNER_TYPES, EYE_PUBLISH_BODY_BYTES, eyeKeyHash, eyeNewKey, eyeOpLock, eyePageValid, eyeWrite,
   type EyeKeyProblem, type EyeRowState, type EyeStatus,
@@ -177,10 +177,10 @@ export function createNoahEyeService(deps: NoahEyeServiceDeps) {
         const value = newKey(), id = uuid();
         const row: EyeKeyRow & { keyHash: string } = { id, keyHash: await eyeKeyHash(value), label: input.label, audience: input.audience, mode: input.mode, createdBy: owner!.owner, createdAt: at, expiresAt: at + input.days * DAY, revokedAt: null, lastUsedAt: null };
         await store.insertKey(row);
-        // /eye?for=avokado|salon はメニューで、門（EyeGate）が無い。その 2 つは、門のある /eye/preview を渡す。
-        const path = input.audience === 'guest' ? EYE_PATH : EYE_PREVIEW_PATH;
+        // /eye?for=avokado|salon はメニューで、門（EyeGate）が無い。その 2 つは、同じ入口でプレビューを指定する。
+        const path = input.audience === 'guest' ? EYE_PATH + '?' : EYE_PATH + '?preview=1&';
         // 鍵の文字を返すのは、この 1 回だけ。表には指紋だけが残る。
-        return json({ ok: true, key: value, link: `${path}?for=${input.audience}&key=${value}`, view: { id, label: row.label, audience: row.audience, mode: row.mode, createdAt: at, expiresAt: row.expiresAt, revokedAt: null, lastUsedAt: null, changes: 0 } });
+        return json({ ok: true, key: value, link: `${path}for=${input.audience}&key=${value}`, view: { id, label: row.label, audience: row.audience, mode: row.mode, createdAt: at, expiresAt: row.expiresAt, revokedAt: null, lastUsedAt: null, changes: 0 } });
       }
     }
   }

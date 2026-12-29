@@ -53,6 +53,26 @@
 .inside {
   padding: 16px 16px 24px;
 }
+.comment {
+  display: grid;
+  gap: 4px;
+  margin-block: 12px;
+  font-size: 13px;
+}
+.comment textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px;
+  font: inherit;
+  font-size: 17px;
+  line-height: 1.45;
+  color: inherit;
+  background: #fff;
+  border: 1px solid #1414142e;
+  border-radius: 12px;
+  resize: vertical;
+}
 .sheet header,
 .formats,
 .editions {

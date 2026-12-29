@@ -44,6 +44,7 @@ import { noahExplanationWithConnection } from '@/lib/noah-agent-explanation';
 import type { NoahExplanation } from '@/lib/noah-agent-explanation';
 import type { EveLineageView } from '@/lib/eve-agent-lineage';
 import type { NoahLineageCast } from '@/lib/noah-lineage-cast';
+import type { NoahAgentShareCard } from '@/lib/noah-agent-card';
 import NoahAgentLineage from './noah-agent-lineage';
 import { noahDetailDemo, noahDetailDoing, noahDetailHolders, noahDetailOutcome, noahDetailLine, noahDetailQuality, noahDetailStanding, noahDetailTopParam, noahDetailTopSample, noahDetailUses, noahDetailView, noahJstMonth, type NoahDetailNotice, type NoahDetailOutcome } from '@/lib/noah-detail-top';
 import type { NoahMarketPhase } from '@/lib/noah-market-phase';
@@ -70,6 +71,8 @@ export type NoahReadyDetailData = NoahReadyItem & { listed: boolean; website: st
   dataExport?: boolean;
   /** 「この Agent のデータ」を引くか（NOAH_OPEN_DATA=on で、載せている Agent の時だけ true）。無い時は、枠を描かず、集計も引かない。 */
   openData?: boolean;
+  /** 新しい共有のカード（作業票 400。NOAH_AGENT_CARD=on の時だけある）。 */
+  shareCard?: NoahAgentShareCard;
   /** 売り買いの段階（作業票 297。NOAH_MARKET_PHASE）。載せている Agent だけ。無い時は 1（買う所・名義・Cabin・予測リーグを描かない）。 */
   marketPhase?: NoahMarketPhase };
 type Detail = NoahReadyDetailData;
@@ -265,13 +268,15 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
   // 「何がどこに届くか」は、ほかの画面（送っていくカード・モデルを選ぶ画面・Eve の試す画面）と同じ式で作る（R-noah-detail-04）。
   // 例にしてよいのは、返る物だけ。カードで道具を選んだ時は、その道具の定義が返す項目だけを見る。
   const delivery = noahAgentDelivery(detail, { tool, connected, locale, t });
+  // カードの言葉は日本語だけ。
+  const cardWords = locale === 'ja' ? detail.shareCard : undefined;
   const topSample = noahDetailTopSample(noahDetailTopParam(top), { demo });
   const uses = noahDetailUses([...noahPlainUses(detail.explanation?.steps).map((use) => (locale === 'ja' && use.nameJa) || use.name), ...(guide?.examples.map((example) => example.title) ?? [])]);
   const outcome = observation && observation.agent === outcomeAgent && observation.owner === outcomeOwner ? observation.outcome : undefined;
   const notice = standing && standing.agent === outcomeAgent && standing.owner === outcomeOwner ? standing.notice : null;
   const pending = outcome?.kind === 'paid' || outcome?.kind === 'none' ? outcome.pending : null;
   const topConfig = detail.listed && !marketPage ? {
-    sample: topSample, line: noahDetailLine({ pin: detail.pin, summary: lead }), demo, uses,
+    sample: topSample, line: noahDetailLine({ pin: detail.pin ?? cardWords?.io, summary: lead }), pain: cardWords?.pain ?? null, demo, uses,
     holders: noahDetailHolders({ pass: detail.pass, users: detail.users }), connected, version: detail.lineage?.self.version ?? null,
     // 質の言葉（R-noah-detail-13）は、Noah が確かめた記録（握手の表の段）だけから作る。記録が無い時は、空。
     quality: noahDetailQuality({ level: detail.connect.level, badge: detail.connect.badge }),
@@ -311,7 +316,7 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
     exchange={ioMoved && detail.explanation ? <div className={pageStyles.exchange}><NoahExplanationIo explanation={detail.explanation} connected={connected} /></div> : undefined}
     detailsLabel={detail.explanation ? t('操作の流れと道具') : undefined}
     icon={guide ? <span className={pageStyles.phoneMark} aria-hidden="true"><PhoneCall size={26} strokeWidth={1.8} /></span> : undefined}
-    meta={<>{!marketPage && topSample !== 'd' && (cardPreview && mediaId === cardPreview.id ? <NoahAgentShare kind="project" id={cardPreview.id} name={cardPreview.name} summary={cardPreview.summary} /> : detail.listed && <NoahAgentShare id={detail.id} name={detail.name} summary={lead} />)}{guide ? <a href="#noah-guide-terms">{guide.priceLabel}</a> : <span>{t(noahPriceText(detail.connect.price))}</span>}{detail.host && <span>{t('送信先: {host}',{host:detail.host})}</span>}</>}
+    meta={<>{!marketPage && topSample !== 'd' && (cardPreview && mediaId === cardPreview.id ? <NoahAgentShare kind="project" id={cardPreview.id} name={cardPreview.name} summary={cardPreview.summary} /> : detail.listed && <NoahAgentShare id={detail.id} name={detail.name} summary={lead} card={detail.shareCard} />)}{guide ? <a href="#noah-guide-terms">{guide.priceLabel}</a> : <span>{t(noahPriceText(detail.connect.price))}</span>}{detail.host && <span>{t('送信先: {host}',{host:detail.host})}</span>}</>}
     action={<>
       {connected && <a className={styles.primary} href={`#${requestTarget}`} onClick={(event) => { event.preventDefault(); focusRequest(); }}>{askLabel}</a>}
       <NoahConnectButton {...connectProps} resume onboarding={{ formId: starter ? connectForm : undefined, host: detail.host, beforeConnect }} />
@@ -331,7 +336,7 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
       {sourceNotes}
       {/* 主役は成果なので、つなげるボタンの上には置かない（R-noah-data-commons-08）。 */}
       {detail.listed && detail.openData && <NoahAgentData key={`open-data:${detail.id}`} agentId={detail.id} tool={tool} ownerScope={detail.accountSignedIn ? detail.ownerScope : null} exportButton={dataExport(true)} />}
-      <footer className={styles.source}><p>{t(guide ? '登録情報はOfficial MCP Registryの掲載内容です。' : NOAH_READY_TEXT.source)}{NOAH_REPORT_CONTACT && <> <Link href="/noah/help#bot">{t(NOAH_READY_TEXT.report)} →</Link></>}</p></footer>
+      <footer className={styles.source}><p>{t(guide ? '登録情報はOfficial MCP Registryの掲載内容です。' : NOAH_READY_TEXT.source)}{NOAH_REPORT_CONTACT && <> <Link href="/noah/learn?guide=help#bot">{t(NOAH_READY_TEXT.report)} →</Link></>}</p></footer>
       {detail.listed && <NoahPinExtras key={`pin:${detail.id}`} item={detail} ownerScope={detail.ownerScope} />}
       {detail.listed && <NoahSupportLine key={`support:${detail.id}`} agentRef={detail.id} />}
       {/* 名義・Cabin・予測リーグは売り買いの仲間なので、第 2 段階だけ（設計書 4.1）。応援は売り買いではないので、今のまま。 */}
@@ -388,7 +393,7 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
       {detail.website && <p className={styles.quiet}>{internalOnly ? <span>{t('提供元')}: {detail.website}</span> : <a href={detail.website} target="_blank" rel="noopener noreferrer nofollow">{t("提供者のページ（")}{new URL(detail.website).hostname}）</a>}</p>}
       {marketPage && (cardPreview && mediaId === cardPreview.id
         ? <NoahAgentShare shortcuts kind="project" id={cardPreview.id} name={cardPreview.name} summary={cardPreview.summary} />
-        : <NoahAgentShare shortcuts id={detail.id} name={detail.name} summary={lead} />)}
+        : <NoahAgentShare shortcuts id={detail.id} name={detail.name} summary={lead} card={detail.shareCard} />)}
     </details>
     {/* 棚のカードから来た時: 試行の本人の報告と、5 人以上の報告の合計（切り替えが閉の間は、何も出ない）。頼んだ後に、入れられるかを読み直す。 */}
     {from && <NoahTrialReport key={`trial:${from}:${asked}`} packageId={from} />}
