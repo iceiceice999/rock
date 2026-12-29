@@ -27,7 +27,7 @@ export function useEveInBrowser() {
     // 前に選んだ端末では、もう届いている時だけ自動で入れる。勝手に受け取りを始めない。
     let open = true;
     if (eveBrowserSelected()) void eveBrowserReady().then(ready => { if (open) update(ready ? 'on' : 'missing'); });
-    else update('off');
+    else void Promise.resolve().then(() => { if (open) update('off'); });
     return () => { open = false; work.current?.abort(); void engine.current?.close(); engine.current = null; };
   }, []);
   return {
@@ -46,7 +46,7 @@ export function useEveInBrowser() {
 export function EveInBrowserSwitch({ inside, disabled }: { inside: ReturnType<typeof useEveInBrowser>; disabled: boolean }) {
   const { t } = useNoahLocale(), { state, progress, error } = inside;
   return <div className={styles.inside}>
-    <button type="button" role="switch" aria-checked={state !== 'off' && state !== 'checking'} disabled={disabled || state === 'checking'} onClick={inside.toggle} data-eve-in-browser={state}>
+    <button type="button" role="switch" aria-checked={state !== 'off' && state !== 'checking'} disabled={disabled || state === 'checking'} onClick={() => inside.toggle()} data-eve-in-browser={state}>
       <span>{t('この端末の中だけで使う')}
         <small>{state === 'on' ? t('ネットなしでも答えます。相談の文は、端末の外へ出ません。')
           : state === 'getting' ? t('裏で準備しています。終わるまでは、クラウドが答えます。') + ` ${Math.floor(progress * 100)}%`

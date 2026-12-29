@@ -471,6 +471,7 @@ ul.buildExamples li button:hover { color: var(--noah-theme-text, #29251f); }
   .desk .buildComposer ul.buildExamples { gap: 8px; }
   .desk ul.buildExamples li button { padding: 12px 4px; gap: 8px; font-size: 13px; flex-direction: column; text-align: center; justify-content: center; }
   .desk .buildExamples svg:last-child { display: none; }
+}
 .voiceMotion { display: none; }
 .buildHead .eveStage[data-eve-listening] .voiceMotion {
   position: absolute;

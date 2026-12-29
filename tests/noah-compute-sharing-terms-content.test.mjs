@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { mainPageStatus } from '../services/sky-web/main-page-policy.mjs';
-import { noahPageRedirect } from '../services/sky-web/noah-page-routes.mjs';
+
 import { COMPUTE_SHARING_TERMS_MARKDOWN } from '../app/noah/terms/compute-sharing-content.mjs';
 
 const canonical = readFileSync(new URL('../docs/noah/terms-compute-sharing.md', import.meta.url), 'utf8');

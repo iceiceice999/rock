@@ -77,6 +77,9 @@ const buildModelNames: Record<EveBuildModel, string> = {
 const workloadNames = { extract: '情報の抽出', classify: '分類', synthesize: '情報の統合', plan: '計画', reformat: '形を整える工程' };
 const isDeviceHost = () => ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
 
+function voicePreference(key: string, fallback: string) {
+  try { return window.localStorage?.getItem(key) ?? fallback; } catch { return fallback; }
+}
 function requestSignal(signal: AbortSignal, ms: number) {
   const timeout = AbortSignal.timeout(ms);
   if (AbortSignal.any) return AbortSignal.any([signal, timeout]);
@@ -367,24 +370,27 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const reviewing = useRef<AbortController | null>(null);
   const [shortcutCopied, setShortcutCopied] = useState(false);
   const [quickVoice, setQuickVoice] = useState(false);
+  const [voiceOptions, setVoiceOptions] = useState(false);
   const pendingVoiceLaunch = useRef(false);
   useEffect(() => {
     const enabled = voicePreference(EVE_VOICE_LAUNCH_KEY, '') === 'on';
-    setQuickVoice(enabled);
+    let active = true;
+    void Promise.resolve().then(() => { if (active) setQuickVoice(enabled); });
     const entry = performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined;
     const url = new URL(window.location.href);
-    pendingVoiceLaunch.current = !document.hidden && window.top === window.self &&
+    pendingVoiceLaunch.current = enabled && !document.hidden && window.top === window.self &&
       eveVoiceLaunch(url.pathname + url.search + url.hash, entry?.type ?? '', !!document.referrer);
-    if (!enabled && url.search === '?eveVoice=1') { currentVoiceSettings(); setVoiceOptions(true); }
+    if (!enabled && url.search === '?eveVoice=1') { void Promise.resolve().then(() => { if (active) { setUseContext(voicePreference(EVE_CONTEXT_KEY, 'off') === 'on'); setVoiceOptions(true); } }); }
     const expiry = window.setTimeout(() => { pendingVoiceLaunch.current = false; }, 10000);
     const discard = () => { if (document.hidden) pendingVoiceLaunch.current = false; };
     document.addEventListener('visibilitychange', discard);
     return () => {
+      active = false;
       window.clearTimeout(expiry);
       document.removeEventListener('visibilitychange', discard);
     };
   }, []);
-  const [voiceOptions, setVoiceOptions] = useState(false);
+
   const [voiceReload, setVoiceReload] = useState(false);
   const whisper = useRef<EveWhisper | null>(null);
   const voiceSession = useRef<AbortController | null>(null);
@@ -1176,8 +1182,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   useEffect(() => {
     if (tapWords && inside.state !== 'checking' && inside.state !== 'off') {
       tapBegun.current = true;
-      setTapWords('');
-      endTap();
+      void Promise.resolve().then(() => { if (mounted.current) { setTapWords(''); endTap(); } });
       return;
     }
     if (inside.state !== 'off' || !tapWords || tapBegun.current || !ready || !chat || busy) return;
@@ -1411,9 +1416,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     question.current?.setSelectionRange?.(cursor, cursor);
   }, [voiceState]);
   // Don't read local preferences until the user starts voice input or opens its options.
-  function voicePreference(key: string, fallback: string) {
-    try { return window.localStorage?.getItem(key) ?? fallback; } catch { return fallback; }
-  }
+
   function storeVoicePreference(key: string, value: string) {
     try { window.localStorage?.setItem(key, value); } catch { /* This tab only. */ }
   }
@@ -1474,13 +1477,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       if (reviewing.current === controller) reviewing.current = null;
     }
   }
-  useEffect(() => {
-    if (!chat || !pendingVoiceLaunch.current) return;
-    pendingVoiceLaunch.current = false;
-    if (!quickVoice || document.hidden || busy || trialBusy || draft || voiceSession.current ||
-        editedWhileOpening.current || voicePreference('eve:voice-provider', '') === 'soniox' || !question.current) return;
-    void toggleVoice();
-  }, [chat, quickVoice]);
+
 
   async function toggleVoice() {
     if (!inside.allowsCloud()) return;
@@ -1551,6 +1548,13 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       finish(/[ぁ-んァ-ヶ一-龠]/u.test(message) ? message : '音声モデルを準備できませんでした。通信と端末の空き容量を確認して、もう一度マイクを押してください。');
     }
   }
+  useEffect(() => {
+    if (!chat || !quickVoice || !pendingVoiceLaunch.current) return;
+    pendingVoiceLaunch.current = false;
+    if (!quickVoice || document.hidden || busy || trialBusy || draft || voiceSession.current ||
+        editedWhileOpening.current || voicePreference('eve:voice-provider', '') === 'soniox' || !question.current) return;
+    void Promise.resolve().then(() => { if (mounted.current && !document.hidden && !voiceSession.current) void toggleVoice(); });
+  });
   function toolOptions(design?: string) {
     if (!pendingTools || pendingTools.chat !== chat?.id || pendingTools.design !== design) return null;
     return <section className={styles.timelineModels}>

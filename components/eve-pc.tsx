@@ -14,7 +14,7 @@ export function PcDialog({ owner, link, selected, choose, connect, close, review
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState<{ id: string; model?: string }>();
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!link && !review);
   const [remember, setRemember] = useState(true);
   const [manual, setManual] = useState(false);
   const [notice, setNotice] = useState('');
@@ -26,7 +26,6 @@ export function PcDialog({ owner, link, selected, choose, connect, close, review
     el?.showModal();
     let disposed = false;
     if (link) {
-      setLoading(false);
       return () => { el?.close(); };
     }
     if (!review) void (async () => {
