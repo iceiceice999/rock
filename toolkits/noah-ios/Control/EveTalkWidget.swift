@@ -22,17 +22,10 @@ private struct TalkFace: View {
         VStack(spacing: 4) {
             Image("EveMark").resizable().interpolation(.none).scaledToFit()
                 .shadow(color: .white.opacity(dark ? 0.22 : 0), radius: 3)
-            Image(systemName: "speaker.wave.2.fill")
+            Image(systemName: "mic.fill")
                 .font(.system(size: 20, weight: .semibold))
                 .foregroundStyle(Color.red)
-                .frame(width: 46, height: 46)
-                .background(dark ? Color.white.opacity(0.12) : Color.white.opacity(0.76), in: Circle())
-                .overlay {
-                    Circle().strokeBorder(
-                        dark ? Color.white.opacity(0.25) : Color.white.opacity(0.85),
-                        lineWidth: 1
-                    )
-                }
+                .frame(width: 34, height: 40)
         }
         .padding(10)
         .containerBackground(for: .widget) { dark ? Color.black : Color.white }
