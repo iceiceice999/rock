@@ -20,7 +20,7 @@
 .actions .arrow { align-self: center; color: var(--noah-theme-muted, #78675a); }
 .actions a[aria-current], .actions a:hover { background: var(--noah-theme-raised, #fff4e9); }
 .actions a[aria-current] { box-shadow: inset 0 -3px #d9681f; }
-.work { scroll-margin-block-start: 22px; min-width: 0; }
+.work { scroll-margin-block-start: 5rem; min-width: 0; }
 .work > h2 { font-size: clamp(1.375rem, 3vw, 1.75rem); margin: 24px 0 16px; line-height: 1.25; }
 .select { display: grid; gap: 8px; font-weight: 600; margin: 12px 0 24px; max-width: 33rem; }
 .select select { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--noah-theme-line, #b9afa7); border-radius: 8px; color: var(--ink); background: var(--noah-theme-panel, white); font: inherit; }

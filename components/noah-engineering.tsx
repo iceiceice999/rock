@@ -102,21 +102,24 @@ export default function NoahEngineering({ step, agent, draftLocale, starter, man
     if (existingAgent) document.getElementById('eve-existing-title')?.focus();
   }, [existingAgent]);
   useEffect(() => {
-    if (management) return;
     function revealResource() {
       const hash = window.location.hash;
-      if (hash !== '#eve-combinations' && hash !== '#eve-tools') return;
+      if (hash === '#engineering-work') {
+        document.getElementById('engineering-work')?.scrollIntoView?.({ block: 'start' });
+        return;
+      }
+      if (management || (hash !== '#eve-combinations' && hash !== '#eve-tools')) return;
       const examples = document.querySelector<HTMLDetailsElement>('#eve-combinations');
       const target = document.querySelector<HTMLDetailsElement>(hash);
       if (!examples || !target) return;
       examples.open = true;
       target.open = true;
-      target.scrollIntoView({ block: 'nearest' });
+      target.scrollIntoView({ block: 'start' });
     }
     revealResource();
     window.addEventListener('hashchange', revealResource);
     return () => window.removeEventListener('hashchange', revealResource);
-  }, [management]);
+  }, [management, step]);
   return <div className={`${styles.page} ${columns.container}`}>
     {!management && step && <header className={styles.heading}>
       <h1>Eve</h1>

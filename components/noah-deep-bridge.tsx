@@ -102,6 +102,11 @@ export default function NoahDeepBridge({ initialText = '' }: { initialText?: str
   const readyAgain = useRef(false);
   const resultHeading = useRef<HTMLHeadingElement | null>(null);
 
+  // The initial anchor jump can stop short while this section is still loading.
+  useEffect(() => {
+    if (window.location.hash === '#deep') document.getElementById('deep')?.scrollIntoView?.({ block: 'start' });
+  }, []);
+
   const terms = noahDeepPick(reading.candidates, removed, added);
   const others = noahDeepOthers(reading.candidates, terms);
   const hasTerms = terms.ja.length + terms.latin.length > 0;
