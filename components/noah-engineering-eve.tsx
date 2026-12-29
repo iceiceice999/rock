@@ -328,11 +328,9 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     const enabled = voicePreference(EVE_VOICE_LAUNCH_KEY, '') === 'on';
     setQuickVoice(enabled);
     const entry = performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined;
-    const installed = window.matchMedia?.('(display-mode: standalone)').matches ||
-      (window.navigator as Navigator & { standalone?: boolean })?.standalone === true;
     const url = new URL(window.location.href);
     pendingVoiceLaunch.current = !document.hidden && window.top === window.self &&
-      eveVoiceLaunch(url.pathname + url.search + url.hash, installed, entry?.type ?? '', !!document.referrer);
+      eveVoiceLaunch(url.pathname + url.search + url.hash, entry?.type ?? '', !!document.referrer);
     if (!enabled && url.search === '?eveVoice=1') { currentVoiceSettings(); setVoiceOptions(true); }
     const expiry = window.setTimeout(() => { pendingVoiceLaunch.current = false; }, 10000);
     const discard = () => { if (document.hidden) pendingVoiceLaunch.current = false; };
@@ -1604,8 +1602,8 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     {!buildLanding && !latest && reactions}
     {buildLanding && <div className={`${wish.heroHead} ${styles.buildHead}`}>
       <span className={styles.eveStage}><NoahEveFigure label="Eve" /><EveThread shape={thread} moving={busy} /></span>
-      <h1>{locale === 'ja' ? (chat?.assist ? 'どんなAgentを作る？' : '今日は何をしよう？') : 'what do u want？'}</h1>
-      <p>{locale === 'ja' ? (chat?.assist ? '任せたい仕事を、いつもの言葉で教えてください。' : '書いても、話しても。Eveに相談してみよう。') : t(chat?.assist ? '作りたい物を書くと、Eveが設計して、一緒に仕上げます。' : '聞けば、その場で答えます。作りたい時は「Agentを作る」を選びます。')}</p>
+      <h1 aria-live="polite">{voiceState === 'listening' ? t('聞いています') : locale === 'ja' ? (chat?.assist ? 'どんなAgentを作る？' : '今日は何をしよう？') : 'what do u want？'}</h1>
+      <p hidden={voiceState === 'listening'}>{locale === 'ja' ? (chat?.assist ? '任せたい仕事を、いつもの言葉で教えてください。' : '書いても、話しても。Eveに相談してみよう。') : t(chat?.assist ? '作りたい物を書くと、Eveが設計して、一緒に仕上げます。' : '聞けば、その場で答えます。作りたい時は「Agentを作る」を選びます。')}</p>
     </div>}
     {!buildLanding && !chat?.messages.length && <div className={styles.intro}>
       <h2>{t('どんなAgentを作りますか？')}</h2>
@@ -1776,7 +1774,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         {t(voicePack === 'dictation' ? '書き取りデータを入れる' : '音声データを入れる')}
       </button>}
       {voiceState === 'idle' && voiceOptions && <section className={styles.voiceOptions} aria-label={t('音声入力の設定')}>
-        <label>{t('ホーム画面から起動したら聞き取る')}
+        <label>{t('「Eveに話す」で聞き取りを開始')}
           <input type="checkbox" checked={quickVoice} onChange={event => {
             const value = event.target.checked ? 'on' : 'off';
             storeVoicePreference(EVE_VOICE_LAUNCH_KEY, value);
@@ -1785,7 +1783,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
             if (!saved) setVoiceNotice(t('この端末に設定を保存できません。'));
           }} />
         </label>
-        <p>{t('ホーム画面に追加したEveで設定してください。端末内認識で新しく開いた時だけ開始します。始まらない時は「声で言う」を押してください。')}</p>
+        <p>{t('通常のEveはマイクを開きません。ウィジェットやショートカットから端末内認識を開始します。始まらない時は「声で言う」を押してください。')}</p>
         <details><summary>{t('ショートカット用URL')}</summary>
           <p>{t('このブラウザで設定をオンにし、次のURLをiPhoneのアクションボタンやAndroidのショートカットに登録します。')}</p>
           <p>{typeof window !== 'undefined' && window.location.origin}{EVE_VOICE_HREF}</p>

@@ -667,7 +667,8 @@ void test('相談の返答（設計案の無い物）は、渡した資料の出
 
 void test('Eve starts local dictation once for opted-in home launches only', async () => {
   for (const [launch, search, enabled, expected] of [
-    [{ installed: true }, '', true, 1],
+    [{ installed: true }, '', true, 0],
+    [{ installed: true }, '?eveVoice=1', true, 1],
     [{}, '?eveVoice=1', true, 1],
     [{}, '?eveVoice=1', false, 0],
     [{}, '', true, 0],

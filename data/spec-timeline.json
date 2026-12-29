@@ -192,7 +192,7 @@
       "time": null,
       "area": "eve",
       "title": "ホーム画面からEveに話す",
-      "detail": "端末ごとの設定で起動時に音声入力する。",
+      "detail": "通常アイコンとは別の正方形ウィジェットから音声入力する。ダークモードは黒背景。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-29 本人指示。ホーム画面のボタンから Eve"
