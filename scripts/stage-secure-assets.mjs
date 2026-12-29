@@ -2,6 +2,11 @@ import { createHash } from 'node:crypto';
 import { readdir, readFile, writeFile, mkdir, rename, unlink, copyFile } from 'node:fs/promises';
 import { join, dirname, resolve, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
+
+// Only the browser instantiates these ONNX runtimes. Vinext also emits a second
+// copy in the SSR bundle when rendering components that reference a worker.
+const browserRuntime = /^_next\/static\/ort-wasm-simd-threaded(?:\.jsep)?-[\w-]+\.wasm$/;
 
 export async function stageSecureAssets(root) {
   const client = join(root, 'dist/client'), server = join(root, 'dist/server');
@@ -15,15 +20,30 @@ export async function stageSecureAssets(root) {
       const relative = prefix + item.name, file = join(folder, item.name);
       if (item.isDirectory()) { await visit(file, relative + '/'); continue; }
       if (!item.isFile()) throw new Error('Unexpected asset type: ' + relative);
-      const bytes = await readFile(file), hash = createHash('sha256').update(bytes).digest('hex');
+      const bytes = await readFile(file);
+      const gzipWasm = browserRuntime.test(relative);
+      const stored = gzipWasm ? gzipSync(bytes, { level: 9 }) : bytes;
+      const hash = createHash('sha256').update(stored).digest('hex');
       const path = '/' + relative;
       if (['.html', '.svg'].includes(extname(file)) || path === '/sw.js') {
         const types = { '.html': 'text/html; charset=utf-8', '.svg': 'image/svg+xml', '.js': 'application/javascript; charset=utf-8' };
         entries[path] = { body: bytes.toString('base64'), type: types[extname(file)], etag: '"' + hash + '"' };
         await unlink(file);
       } else {
-        const storage = '/_site-assets/' + hash + '/' + relative;
+        const storage = '/_site-assets/' + hash + '/' + relative + (gzipWasm ? '.bin' : '');
         await mkdir(dirname(join(client, storage)), { recursive: true });
+        if (gzipWasm) {
+          await writeFile(join(client, storage), stored);
+          entries[path] = { storage, gzipWasm: true };
+          await unlink(file);
+          const duplicate = join(server, 'ssr', relative);
+          try {
+            if ((await readFile(duplicate)).equals(bytes)) await unlink(duplicate);
+          } catch (error) {
+            if (error.code !== 'ENOENT') throw error;
+          }
+          continue;
+        }
         await rename(file, join(client, storage));
         entries[path] = { storage };
         if (/^\/noah\/theater\/[\w-]+\.mp4$/.test(path)) entries[path].theaterVideoBytes = bytes.length;
