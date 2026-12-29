@@ -1,6 +1,25 @@
 /** Eve の音声入力と文脈補正。順は en、zh-CN、ko、es、ar。 */
 export const NOAH_EVE_VOICE_MESSAGES = {
   '音声入力の設定': ['Voice input settings', '语音输入设置', '음성 입력 설정', 'Ajustes de dictado', 'إعدادات الإدخال الصوتي'],
+  '認識方法': ['Recognition method', '识别方式', '인식 방식', 'Método de reconocimiento', 'طريقة التعرّف'],
+  '端末内・標準': ['On-device · Standard', '设备端 · 标准', '기기 내 · 기본', 'En el dispositivo · Estándar', 'على الجهاز · قياسي'],
+  '端末内・Whisper': ['On-device · Whisper', '设备端 · Whisper', '기기 내 · Whisper', 'En el dispositivo · Whisper', 'على الجهاز · Whisper'],
+  'オンライン・Soniox（多言語）': ['Online · Soniox (multilingual)', '在线 · Soniox（多语言）', '온라인 · Soniox (다국어)', 'En línea · Soniox (multilingüe)', 'عبر الإنترنت · Soniox (متعدد اللغات)'],
+  '自動判定（多言語・オンライン）': ['Automatic (multilingual · online)', '自动检测（多语言 · 在线）', '자동 감지 (다국어 · 온라인)', 'Detección automática (multilingüe · en línea)', 'تلقائي (متعدد اللغات · عبر الإنترنت)'],
+  '選ぶと音声をオンライン音声認識サービスへ送信します。サーバー側に接続設定が必要です。': [
+    'This sends audio to an online speech recognition service. Server-side setup is required.',
+    '这会将音频发送到在线语音识别服务。需要在服务器端完成连接设置。',
+    '음성을 온라인 음성 인식 서비스로 전송합니다. 서버 측 연결 설정이 필요합니다.',
+    'El audio se envía a un servicio de reconocimiento en línea. Se requiere configuración en el servidor.',
+    'يُرسل الصوت إلى خدمة تعرّف عبر الإنترنت. يلزم إعداد الاتصال على الخادم.',
+  ],
+  'オンライン音声認識で聞いています。文字を表示しながら処理します（最長30秒）。': [
+    'Listening with online speech recognition. Text appears as you speak (up to 30 seconds).',
+    '正在使用在线语音识别。说话时会显示文字（最长30秒）。',
+    '온라인 음성 인식으로 듣고 있습니다. 말하는 동안 텍스트가 표시됩니다 (최대 30초).',
+    'Escuchando con reconocimiento en línea. El texto aparece mientras hablas (máximo 30 segundos).',
+    'يستمع عبر التعرّف على الكلام عبر الإنترنت. يظهر النص أثناء التحدث (حتى 30 ثانية).',
+  ],
   '標準': ['Standard', '标准', '기본', 'Estándar', 'قياسي'],
   '中止': ['Cancel', '取消', '취소', 'Cancelar', 'إلغاء'],
   '話す言語': ['Spoken language', '说话语言', '말할 언어', 'Idioma del dictado', 'لغة التحدث'],
