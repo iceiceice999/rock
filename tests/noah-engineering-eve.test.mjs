@@ -11,6 +11,57 @@ import * as cloud from '../lib/noah-cloud-contract.ts';
 import * as intent from '../lib/owner-intent.ts';
 import * as chat from '../lib/eve-chat.ts';
 import * as local from '../lib/eve-chat-local.ts';
+import * as browser from '../lib/eve-in-browser.ts';
+import { EVE_MAKE_KEY, EVE_MAKE_TTL_MS } from '../lib/eve-make-handoff.ts';
+
+void test('browser-local consultation and design persist with no cloud submission or one-tap automation', async () => {
+  const scope = await intent.ownerScopeFor('browser-local-test');
+  const now = Date.UTC(2026, 11, 29);
+  const draft = '端末だけの相談：パンの保存方法';
+  const request = '端末だけの設計：会議メモから担当者を抜き出す。';
+  const design = browser.eveBrowserDesign(request, '[["chores"]]');
+  for (const available of [false, true]) {
+    const saved = new Map();
+    const ui = screen({
+      now, search: '?make=1&lang=ja',
+      storage: { [EVE_MAKE_KEY]: JSON.stringify({ token: '11111111-1111-4111-8111-111111111111', words: draft, expiresAt: now + EVE_MAKE_TTL_MS }) },
+      modules: {
+        '@/lib/eve-chat': chat,
+        '@/components/eve-one-tap': { useEveOneTap: () => ({ open: true, extensionId: null }) },
+        '@/lib/eve-in-browser': { ...browser, eveBrowserSelected: () => true, eveBrowserReady: async () => true, EveInBrowser: class {
+          async talk(messages) { assert.equal(messages.at(-1).content, draft); return { reply: 'パンは冷凍できます。', plan: null }; }
+          async design(text) { assert.equal(text, request); return design; }
+        } },
+        '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({
+          list: async () => [],
+          get: async (_owner, id) => saved.get(id),
+          save: async chat => {
+            const next = { ...chat, revision: chat.revision + 1 };
+            saved.set(next.id, next);
+            return next;
+          },
+        }) },
+      },
+      fetch({ method, url }) {
+        if (method === 'GET' && url === '/api/noah/eve-chat') return { body: { ownerScope: scope, available } };
+        return { status: 503, body: {} };
+      },
+    });
+    const page = ui.mount('components/noah-engineering-eve.tsx', { emptyDraft: true, buildHome: true });
+    await page.flush();
+    const submit = () => page.find('button').find(node => node.props.type === 'submit');
+    assert.equal(submit().props.disabled, false);
+    await page.submit(page.find('form')[0]);
+    assert.match(page.text(), /パンは冷凍できます。/u);
+    await page.click('Agentを作る');
+    await page.change(page.find('textarea')[0], request);
+    assert.equal(submit().props.disabled, false);
+    await page.submit(page.find('form')[0]);
+    assert.match(page.text(), /設計しました/u);
+    assert.deepEqual(Array.from([...saved.values()][0].messages, message => message.content), [draft, 'パンは冷凍できます。', request, design.reply]);
+    assert.deepEqual(ui.calls.filter(call => call.method === 'POST' || call.url.includes('view=models') || call.url.includes('pain')), []);
+  }
+});
 
 void test('every author stage embeds the editable Eve consultation, keeping the device and catalog reachable', () => {
   for (const locale of NOAH_LOCALES) {

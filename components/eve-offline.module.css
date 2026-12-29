@@ -1,0 +1,16 @@
+.eve { box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; min-height: 100dvh; max-width: 720px; margin: auto; padding: 16px; background: #0b0b0c; color: #f4f4f5; font-size: 17px; line-height: 1.5; }
+.eve header { display: flex; align-items: baseline; gap: 12px; }
+.eve header strong { font-size: 22px; }
+.eve small, .eve output { font-size: 13px; color: #b6b6c0; }
+.talk { flex: 1; display: grid; align-content: start; gap: 16px; }
+.talk p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.talk [data-role="user"] { justify-self: end; max-width: 85%; padding: 12px 16px; border-radius: 20px; background: #242427; }
+.talk ol { display: grid; gap: 12px; margin: 12px 0 0; padding-inline-start: 24px; }
+.eve form { display: grid; gap: 12px; padding: 16px; border: 1px solid #3b3b41; border-radius: 20px; background: #171719; }
+.eve form > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.eve button { min-height: 44px; padding: 8px 16px; border: 1px solid #3b3b41; border-radius: 12px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.eve button[aria-pressed="true"] { background: #242427; }
+.eve .send { border-color: transparent; background: #a14206; color: #fff; }
+.eve button:disabled { opacity: .5; }
+.eve textarea { box-sizing: border-box; width: 100%; border: 0; background: transparent; color: inherit; font: inherit; resize: vertical; }
+.eve [role="alert"] { margin: 0; }

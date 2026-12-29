@@ -4,6 +4,7 @@
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
 - [421 Eveのクラウド作業環境と月額比較](421-eve-cloud-work.md)（2026-12-29。月額比較の実装 ✅ [PR #557](https://github.com/iceiceice999/rock/pull/557)。専用ブラウザと隔離Linuxは別配備）
+- 検証中 [422 いつもの Eve で端末内の相談と設計](422-eve-in-page-local.md)（2026-12-29。実機確認と本番公開は未完了）
 
 - [419 Eve と Noah の8ページを既存画面にまとめる](419-eve-inline.md)（2026-12-29。[PR #523](https://github.com/iceiceice999/rock/pull/523)）
 - 実装中 [421 avoado.si の4ページを廃止し、Eveの相談見出しを戻す](421-avoado-si-page-retirement.md)（2026-12-29。[PR #552](https://github.com/iceiceice999/rock/pull/552)。公開一覧・旧URL・規約本文・設定導線・Pro書き出し案内を整理）

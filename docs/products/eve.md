@@ -44,6 +44,7 @@ Eveの相談、Agent Engineering、工程と検収、開発資金の画面の説
 
 ## 新しい記録（上が新しい）
 - 2026-12-29 Eve相談画面のアボカドロゴにポインターを重ねると、Kへ切り替わり、主要画面への横ナビが滑り出る。スマホはタップで開く（[作業票421](../../codex/tasks/421-eve-avocado-navigation.md)・[PR #548](https://github.com/iceiceice999/rock/pull/548)）。
+- 2026-12-29　[既存画面の端末内 Eve](../../codex/tasks/422-eve-in-page-local.md)。準備済みの端末では、クラウドが利用できない間も相談と設計を同じ入力欄で行う。iPhone の実機確認と本番公開は未完了。
 - 2026-12-29　[Web版のPC接続と再接続](../../codex/tasks/420-eve-pc.md)。相談とAgent設計で、同じPCのCodex・Claude Code・Ollama・LM Studioを選べる。接続を記憶すると、切断や再起動の後も同じブラウザから前のモデルに戻れる。登録の削除と一時的な切断を分けた。
 - 2026-12-29　相談欄の「料金を比較」から、前回の月額と公開URLを1〜3件渡せる。読取結果・出典・比較表を同じ相談とNoahの成果一覧から開く。[実行範囲と制限](../../codex/tasks/421-eve-cloud-work.md)
 - 2026-12-29　本人指示。Eve の通常相談画面の見出しを「What do you want?」に統一する。日本語設定でもこの英語表記を使う。Agent 作成モードの見出しはそのままにする。[作業票 421](../../codex/tasks/421-avoado-si-page-retirement.md)

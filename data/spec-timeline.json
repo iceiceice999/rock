@@ -16337,6 +16337,62 @@
       "use": "gated",
       "evidence": "lib/eve-browser-session.ts",
       "id": "2026-12-29-eve-0eb0ff"
+    },
+    {
+      "date": "2026-12-29",
+      "time": "16:26",
+      "area": "eve",
+      "title": "既存の Eve 画面で端末内モデルを準備",
+      "detail": "端末内の Eve は既存画面のスイッチから裏でモデルを受け取り、同じ入力欄で使う。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 16:26 本人指示。端末内の Eve は既存画面のスイッ"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/422-eve-in-page-local.md",
+      "id": "2026-12-29-eve-d22be4"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
+      "title": "iPhone 8 以降の Safari を対応目標に",
+      "detail": "端末内 Eve の Safari での対応目標は iPhone 8 以降の全機種。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 本人指示。端末内 Eve の Safari での対応目標は"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/422-eve-in-page-local.md",
+      "id": "2026-12-29-eve-0077de"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
+      "title": "端末内 Eve のスイッチを全員に表示",
+      "detail": "端末内 Eve のスイッチは全員に表示する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 本人指示。端末内 Eve のスイッチは全員に表示する。[作"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/422-eve-in-page-local.md",
+      "id": "2026-12-29-eve-9e5f73"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
+      "title": "Eve の設計用 LoRA をサイトに掲載",
+      "detail": "Eve の設計用 LoRA をサイトに掲載してよい。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 本人指示。Eve の設計用 LoRA をサイトに掲載してよ"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/422-eve-in-page-local.md",
+      "id": "2026-12-29-eve-abb4ca"
     }
   ]
 }
