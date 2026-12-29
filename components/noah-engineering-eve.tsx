@@ -1500,7 +1500,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     {!buildLanding && !latest && reactions}
     {buildLanding && <div className={`${wish.heroHead} ${styles.buildHead}`}>
       <span className={styles.eveStage}><NoahEveFigure label="Eve" /><EveThread shape={thread} moving={busy} /></span>
-      <h1>{locale === 'ja' ? (chat?.assist ? 'どんなAgentを作る？' : '今日は何をしよう？') : 'what do u want？'}</h1>
+      <h1>{locale === 'ja' && chat?.assist ? 'どんなAgentを作る？' : 'what do u want？'}</h1>
       <p>{locale === 'ja' ? (chat?.assist ? '任せたい仕事を、いつもの言葉で教えてください。' : '書いても、話しても。Eveに相談してみよう。') : t(chat?.assist ? '作りたい物を書くと、Eveが設計して、一緒に仕上げます。' : '聞けば、その場で答えます。作りたい時は「Agentを作る」を選びます。')}</p>
     </div>}
     {!buildLanding && !chat?.messages.length && <div className={styles.intro}>
