@@ -1,4 +1,36 @@
 .consultation { min-width: 0; scroll-margin-block: 20px; color: var(--noah-theme-text, #29251f); }
+.pcDialog {
+  margin: auto;
+  width: min(28rem, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  padding: 16px;
+  border: 1px solid var(--noah-theme-line, #e1d8ce);
+  border-radius: 20px;
+  background: var(--noah-theme-panel, #fff);
+  color: var(--noah-theme-text, #29251f);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+}
+.pcDialog[open] { display: grid; gap: 12px; }
+.pcDialog .pcRemember { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
+.pcDialog .pcRemember input { width: 20px; min-height: 20px; height: 20px; flex: none; margin: 0; accent-color: var(--noah-theme-link, #a14206); }
+.pcDialog button { overflow-wrap: anywhere; }
+.pcDialog::backdrop { background: #08080880; }
+.pcDialog > * { margin: 0; min-width: 0; }
+.pcDialog header, .pcDialog .pcControls { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.pcDialog header strong { font-size: 1.0625rem; }
+.pcDialog ol { padding-inline-start: 24px; list-style: decimal; }
+.pcDialog li + li { margin-top: 8px; }
+.pcDialog :is(summary, a) { color: var(--noah-theme-link, #a14206); cursor: pointer; }
+.pcDialog summary { min-height: 44px; display: flex; align-items: center; text-decoration: underline; }
+.pcDialog input { display: block; width: 100%; box-sizing: border-box; min-height: 44px; padding: 8px; border-radius: 8px; font: inherit; color: inherit; background: var(--noah-theme-raised, #f2f2f6); border: 1px solid var(--noah-theme-line, #e1d8ce); }
+.pcDialog [aria-pressed="true"], .pcReview { background: var(--noah-theme-raised, #f2f2f6); }
+.pcReview { border-radius: 12px; padding: 12px; white-space: pre-wrap; max-height: 40dvh; overflow: auto; }
+.pcReview p { margin: 0; }
+.pcReview p + p { margin-top: 12px; }
+.consultation .pcBadge { justify-self: start; max-width: 100%; overflow-wrap: anywhere; }
 .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .eve { margin-inline-end: auto; font-size: 1.375rem; font-weight: 700; }
 .consultation button, .consultation select { font: inherit; color: inherit; background: var(--noah-theme-panel, #fff); border: 1px solid var(--noah-theme-line, #e1d8ce); border-radius: 12px; min-height: 44px; padding: 8px 12px; cursor: pointer; }

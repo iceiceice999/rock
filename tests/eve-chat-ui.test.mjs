@@ -15,7 +15,11 @@ function setup({ search, session, mcp, inventory, saved = [], failedSave = false
   const ui = screen({ now: Date.now(), search, storage: session, locale, hostname: inventory ? 'localhost' : undefined,
     localStorage: eveVoiceContext && { getItem: key => session?.[key] ?? null },
     modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
-    ...(startEveDictation && { '@/lib/eve-dictation': { startEveDictation } }),
+    ...(startEveDictation && { '@/lib/eve-stt-provider': {
+      eveWhisperSttProvider: engine => ({ id: 'whisper', sendsAudioOnline: false,
+        listen: ({ signal, handlers, limitMs, language, contextText }) =>
+          startEveDictation(engine, signal, handlers, limitMs, language, contextText) }),
+    } }),
     ...(eveVoiceContext && { '@/lib/eve-voice-context': { ...voiceContext, eveVoiceContext } }),
     '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({ list: async owner => [...storage.values()].filter(c => c.owner === owner), get: async (owner, id) => storage.get(id)?.owner === owner ? storage.get(id) : null, save: async chat => { if (failedSave) throw Error('保存できません'); const next = { ...chat, revision: chat.revision + 1 }; storage.set(chat.id, structuredClone(next)); return next; } }) },
   }, fetch({ method, body, headers, url }) {
@@ -167,7 +171,7 @@ void test('the English Eve composer localizes controls, placeholder and examples
 void test('build home opens with the wish composer and examples, then returns to the conversation layout', async () => {
   const { ui, page, storage } = setup({ buildHome: true });
   await page.flush();
-  assert.equal(page.find('h1', '今日は何をしよう？').length, 1);
+  assert.equal(page.find('h1', 'What do you want?').length, 1);
   assert.equal(page.find('button').filter(node => node.props['aria-label'] === '声で言う').length, 1);
   const example = '会議メモから担当者別のタスクを作りたい';
   await page.click('会議を整理');
@@ -178,7 +182,7 @@ void test('build home opens with the wish composer and examples, then returns to
   assert.ok(page.text().includes('ビルド用LLM · GPT-OSS 120B'));
   await page.submit(page.find('form')[0]);
   await page.flush();
-  assert.equal(page.find('h1', '今日は何をしよう？').length, 0);
+  assert.equal(page.find('h1', 'What do you want?').length, 0);
   const picker = page.find('button').find(node => node.props.popoverTarget?.startsWith('eve-build-model-'));
   assert.ok(picker);
   assert.equal(page.find('button', '例題に通った最小のモデルを使う')[0].props['aria-pressed'], false);
@@ -197,7 +201,7 @@ void test('build home opens with the wish composer and examples, then returns to
 
 async function speakingEve(draft, options = {}) {
   let voice, stops = 0;
-  const { page, ui } = setup({ buildHome: true, ...options, async startEveDictation(_browser, signal, handlers) {
+  const { page, ui } = setup({ buildHome: true, ...options, async startEveDictation(_engine, signal, handlers) {
     voice = { signal, ...handlers };
     return () => { stops++; };
   } });

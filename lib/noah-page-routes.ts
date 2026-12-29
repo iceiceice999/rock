@@ -26,8 +26,8 @@ export function noahExternalToolId(id: string) {
 export function noahHomeView(params: Pick<URLSearchParams, 'get'>) {
   const tab = params.get('tab');
   if (tab === 'tools') return undefined;
-  // The public home is the discover collection. `?view=discover` remains a
-  // compatible shared URL, while an unadorned `/noah` is now canonical.
+  // Eve links to the collection explicitly with ?view=discover. A bare
+  // /noah can open Eve on first entry when EVE_HOME is enabled.
   return 'discover';
 }
 

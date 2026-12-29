@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { ArrowLeft, Bot, CircleHelp, Home, RefreshCw, Settings, Bookmark, Search, SlidersHorizontal, SquareTerminal, Users, Newspaper } from 'lucide-react';
 import { EVE_HOME_HREF } from '@/lib/eve-home-href';
-import { noahHomeView, noahSelectedProject } from '@/lib/noah-page-routes';
+import { NOAH_DISCOVER_HREF, noahHomeView, noahSelectedProject } from '@/lib/noah-page-routes';
 import { noahLegacyHref, type NoahSurfaceMode } from '@/lib/noah-surface';
 import { noahShortPageDestination } from '../services/sky-web/noah-page-routes.mjs';
 import { useNoahLocale } from './noah-locale';
@@ -178,7 +178,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
       <header className={styles.gridTopbar} data-store-header={(publicStore && gridHome) || undefined} data-noah-view={view} data-detail-header={!gridHome || undefined} data-profile-header={profilePage || undefined} data-public-navigation>
         {eveChatPage ? <nav className={styles.eveNav} aria-label={t('ストアナビゲーション')}>
           <span aria-current="page"><bdi aria-hidden="true">{EVE_WORDMARK}</bdi><b className="sr-only" lang="ja">エヴァ</b></span>
-          <Link href={base} prefetch={false} onClick={rememberEveChat} aria-label={t('Agent一覧')} title={t('Agent一覧')}><Bot size={20} aria-hidden="true" /></Link>
+          <Link href={NOAH_DISCOVER_HREF} prefetch={false} onClick={rememberEveChat} aria-label={t('Agent一覧')} title={t('Agent一覧')}><Bot size={20} aria-hidden="true" /></Link>
         </nav> : <Link href={base} className={styles.gridBrand} aria-label={projectOpen ? t('Agent一覧') : 'Nöah'} onClick={goHome}>
           {projectOpen ? <ArrowLeft size={22} aria-hidden="true" /> : <Image className={styles.mark} src="/brand/noah-icon-v2.png" width={40} height={40} alt="" unoptimized/>}
           <strong>Nöah</strong>
