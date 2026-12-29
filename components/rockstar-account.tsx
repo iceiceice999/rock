@@ -204,6 +204,6 @@ export default function RockstarAccount({ service = 'os' }: { service?: 'os' | '
         {access?.recoveryConfigured && <p>{t("鍵とeSIMを両方無くした時は、保存した復旧コードで戻れます。その時は、今あるログイン方法がすべて止まります。")}</p>}
       </section>}<button disabled={busy} onClick={() => change('login', 'passkey')}>{t("パスキーで本人確認")}</button>{!noah && <p><Link href="/connect">{t("接続済みの端末を管理")}</Link></p>}</details>}
       {!signedIn && !recoveryCode && !showChoices && <details className={styles.credentials}><summary>{t(noah ? "ほかのログイン方法" : "以前のアカウントを使っていた方")}</summary><p>{t("既存アカウントでログイン後、同じデータへログイン方法を追加できます。")}</p><a href={`/signin-with-chatgpt?return_to=${encodeURIComponent(noah ? returnNavigation.href : accountPath)}`} target="_top">{t(noah ? "ChatGPTでログイン" : "以前のデータを引き継ぐ")}</a></details>}
-    </section><p className={styles.footer}>Eve · by avokado</p>
+    </section><p className={styles.footer}>{noah ? 'Noah · by avokado' : 'Eve · by avokado'}</p>
   </main>;
 }
