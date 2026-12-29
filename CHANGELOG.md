@@ -1,5 +1,5 @@
 ## 2026-12-29
-- 通常起動と「Eveに話す」を分離。銀髪のEveを表示する白黒の正方形ウィジェットをiOS・Android向けに追加（[PR #558](https://github.com/iceiceice999/rock/pull/558)）。
+- 通常起動と「Eveに話す」を分離。銀髪のEveとスピーカーの音量マークを表示する白黒の正方形ウィジェットをiOS・Android向けに追加（[PR #558](https://github.com/iceiceice999/rock/pull/558)）。
 - Eveの音声入力設定に、ホーム画面や専用URLから新規起動した時の端末内聞き取りを追加（[PR #558](https://github.com/iceiceice999/rock/pull/558)）。
 - 本人の開発作業のモデル運用を [MD](codex/personal-model-routing.md) に保存。初回設計はAstra、通常作業・設計済みの再開はLuna Max、相談はSol Medium。速度はLunaだけFast、SolとAstraは必ずStandard。AGENTS.mdと開始スキルから参照する。製品のモデル設定は変更しない（[PR #540](https://github.com/iceiceice999/rock/pull/540)）。
 - Eveの相談欄に共有とSNS用の小窓、返信案・推敲・要約の下書き操作を追加（[PR #535](https://github.com/iceiceice999/rock/pull/535)）。

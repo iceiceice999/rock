@@ -22,12 +22,17 @@ private struct TalkFace: View {
         VStack(spacing: 4) {
             Image("EveMark").resizable().interpolation(.none).scaledToFit()
                 .shadow(color: .white.opacity(dark ? 0.22 : 0), radius: 3)
-            HStack(spacing: 5) {
-                Image(systemName: "mic.fill").foregroundStyle(.red)
-                Text("Eveに話す").foregroundStyle(dark ? Color.white : Color.black)
-            }
-            .font(.system(size: 16, weight: .semibold))
-            .lineLimit(1).minimumScaleFactor(0.7)
+            Image(systemName: "speaker.wave.2.fill")
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(Color.red)
+                .frame(width: 46, height: 46)
+                .background(dark ? Color.white.opacity(0.12) : Color.white.opacity(0.76), in: Circle())
+                .overlay {
+                    Circle().strokeBorder(
+                        dark ? Color.white.opacity(0.25) : Color.white.opacity(0.85),
+                        lineWidth: 1
+                    )
+                }
         }
         .padding(10)
         .containerBackground(for: .widget) { dark ? Color.black : Color.white }
@@ -44,7 +49,7 @@ struct EveTalkWidget: Widget {
         }
         .contentMarginsDisabled()
         .supportedFamilies([.systemSmall])
-        .configurationDisplayName("Eveに話す")
+        .configurationDisplayName("Eve（音声）")
         .description("Eveの音声入力を開きます。初回はブラウザで設定してください。")
     }
 }
