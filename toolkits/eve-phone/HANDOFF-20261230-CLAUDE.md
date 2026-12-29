@@ -35,8 +35,8 @@ $env:EVE_TASK='more'; irm https://raw.githubusercontent.com/iceiceice999/rock/45
 試験の問いを学習に入れない。通すために採点を緩めない。新しい②が悪ければ、前の②を使う。
 
 ## 5. iPhone で使うための仕事（Codex が別のチャットで進めている）
-- PR #563（枝 `claude/eve-in-page-local-20261229`）。23:53 の時点で、先頭 `c2a05ae4d`、最後の `verify` が実行中、未マージ。残件は Issue #570。
-- 前の②の部品をサイトの `/eve-local/eve-design-lora.gguf` に置いて、お試しで公開する文を本人に渡した。23:53 では 404。`engine.js` などの 3 つは 200。
+- PR #563 は main にマージ済み（0:16 に確認）。残件は Issue #570。
+- 前の②の部品をサイトの `/eve-local/eve-design-lora.gguf` に置いて、お試しで公開する文を本人に渡した。0:16 でも 404 なので、公開はまだ。`engine.js` などの 3 つは 200。
 - 前の②: 14,564,736 バイト、SHA-256 `665ed6a5f1de2a234f225f4c2cb25d50a9c638ec813562e5d16ec8f9066d4fda`。
 - ⑤の画面（文章・探す物・項目 1〜6 個 → 表、CSV はコードで作る）を先に作る文も渡した。`lib/eve-extract.ts` は 1 文字も変えない。公開は、本人が「⑤を入れて」と言ってから。
 - 本物の⑤が来たら、`lib/eve-in-browser.ts` の `EVE_BROWSER_EXTRACTION_SKILL` の置き場所・大きさ・SHA-256 を替える。
