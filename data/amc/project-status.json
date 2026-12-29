@@ -2711,6 +2711,7 @@
         "app/sky/page.tsx",
         "components/home-screen.tsx",
         "components/home-screen.module.css",
+        "app/settings/page.tsx",
         "components/system-settings.tsx",
         "components/system-settings.module.css",
         "docs/product-baseline.md"
