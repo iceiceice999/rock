@@ -352,4 +352,4 @@ main 995e3e9 に #561 #533 #548 #551 #539 #558 #534 #557 #563 #536 を統合。�
 - 失敗と理由: 以前のWindows分岐には実測根拠のない `Pages free=100`、`percent=70`、`pressure_level=1` が入り、`admitted` を誤って真にできる状態だったため採用しない。該当する学習・メモリ測定は行っていない。
 - 検証: `manifest.py` のWindows guard が `time.monotonic` と外部サンプルより前にあること、元macOS契約が残っていることをNodeで確認し、`git diff --check` は成功。Python実行環境が見つからず、ローカルの `test_manifest.py` と `test_profiles.py` は未実行。`test_manifest.py` はEve toolkitのCIテストからPython 3で実行する。PRの必須CIは別途確認してからマージする。
 - モデル・速度設定: このチャットから作業モデルの選択UI/APIを確認できず、本人用のLuna Max/Fast指定は適用済みと主張しない。製品内モデル設定や学習は変更していない。
-- 次の確認: PRの必須検査結果とmain統合。Windows対応を再評価するには、実際のメモリ測定と学習プロセス側の対応を別途設計・検証する。
+- 次の確認: PR #574の必須検査結果とmain統合。Windows対応を再評価するには、実際のメモリ測定と学習プロセス側の対応を別途設計・検証する。
