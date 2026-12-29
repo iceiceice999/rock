@@ -174,7 +174,7 @@ void test('database status inventories every boundary and keeps production readb
     report.webSchema.domains.map(({ id, tableCount }) => [id, tableCount]),
     [
       ['core', 44],
-      ['sky', 255],
+      ['sky', 256],
       ['marketplace', 7],
       ['csv', 5],
       ['business', 26],
