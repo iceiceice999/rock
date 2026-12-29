@@ -22,7 +22,9 @@ export async function stageSecureAssets(root) {
       if (!item.isFile()) throw new Error('Unexpected asset type: ' + relative);
       const bytes = await readFile(file);
       const gzipWasm = browserRuntime.test(relative) || /^eve-local\/wllama(?:-compat)?\.wasm$/.test(relative);
-      const stored = gzipWasm ? gzipSync(bytes, { level: 9 }) : bytes;
+      const gzipFont = /^fonts\/noah-noto-sans-jp-(?:regular|black)\.ttf$/.test(relative);
+      const compressed = gzipWasm || gzipFont;
+      const stored = compressed ? gzipSync(bytes, { level: 9 }) : bytes;
       const hash = createHash('sha256').update(stored).digest('hex');
       const path = '/' + relative;
       if (['.html', '.svg'].includes(extname(file)) || path === '/sw.js') {
@@ -32,11 +34,11 @@ export async function stageSecureAssets(root) {
         entries[path] = { ...(gzipBody ? { gzipBody: true } : {}), body: inline.toString('base64'), type: types[extname(file)], etag: '"' + hash + '"' };
         await unlink(file);
       } else {
-        const storage = '/_site-assets/' + hash + '/' + relative + (gzipWasm ? '.bin' : '');
+        const storage = '/_site-assets/' + hash + '/' + relative + (compressed ? '.bin' : '');
         await mkdir(dirname(join(client, storage)), { recursive: true });
-        if (gzipWasm) {
+        if (compressed) {
           await writeFile(join(client, storage), stored);
-          entries[path] = { storage, gzipWasm: true };
+          entries[path] = gzipFont ? { storage, gzipFont: true } : { storage, gzipWasm: true };
           await unlink(file);
           const duplicate = join(server, 'ssr', relative);
           try {

@@ -2,10 +2,14 @@
 
 <!-- 手で直さない。`npm run timeline:sync` が data/spec-timeline.json から書き直します。 -->
 
-[年表の入口](README.md)　点 140
+[年表の入口](README.md)　点 142
 
 ## 2026-12
 
+◐ 2026-12-28 01:32　**本番で本人が使えた時を「終わり」とする**　— main に入っただけでは終わりにしない。残り全部の順番を 1 枚にまとめた。　〔設計書だけ: `codex/tasks/417-finish-everything-left.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L28)<br>
+│<br>
+◐ 2026-12-28 01:32　**できている機能を、運営の本人だけに開ける**　— 閉じている設定を、本人の名義だけに開ける。お金・書類・給付・こどもの物は開けない。　〔設計書だけ: `codex/tasks/416-publish-and-open-for-owner.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L27)<br>
+│<br>
 ● 2026-12-27　**年表はコードの有無と利用条件を分ける**　— 設定、途中の作業、既定画面を区別する。利用欄が無い点は使えるか未確認。開発環境の年表生成で検査。　〔コードあり（使える）: `scripts/spec-timeline.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L40)<br>
 │<br>
 ● 2026-12-26 15:35　**Noah と Eve の新案を発言の先例に照らして審議する**　— 前後の発言・訂正・反対根拠から設計と検証へたどる。1,000 人の同時利用と実際の成果受領は別に測る。　〔コードあり: `scripts/statement-precedents.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L46)<br>
@@ -52,7 +56,7 @@
 │<br>
 ● 2026-12-14 14:32　**鍵を渡した人も、Eye の変更を公開できる**　— 運営者が作る鍵（期限・取り消し・すぐ公開か承認のあと）。文字と並びの変更だけ。どの鍵の変更かを残し、鍵ごとに全部戻せる。　〔コードあり: `lib/noah-eye-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L235)<br>
 │<br>
-● 2026-12-14 14:23　**Eye の変更を、運営者が本番へ公開する**　— 運営者が「公開する」を押すと全員の画面に出る。アカウントの無い人の変更はほかの人を変えない。設定 NOAH\_EYE\_PUBLISH（既定は閉）。　〔コードあり: `lib/noah-eye-api.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L234)<br>
+● 2026-12-14 14:23　**Eye の変更を、運営者が本番へ公開する**　— 運営者が「公開する」を押すと全員の画面に出る。アカウントの無い人の変更はほかの人を変えない。設定 NOAH\_EYE\_PUBLISH（既定は閉）。本番は 2026-12-14 23:30 に on にした（Sites 419。CHANGELOG の記録）。使えるのは運営者だけ。　〔コードあり（使える）: `lib/noah-eye-api.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L234)<br>
 │<br>
 ● 2026-12-14 14:23　**Eye で、押せばほかの頁へ進み、どの頁も変えられる**　— 選んだ部分をもう一度押すと（間が空いても）開くか押す。バーの 1 行目に開く・押す。帯の「ページ」でほかの頁へ。扉は 1 タブで 1 回。短い文字も選べる。　〔コードあり: `lib/eye/kit.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L233)<br>
 │<br>

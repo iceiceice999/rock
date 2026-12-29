@@ -6,19 +6,19 @@
 
 ## 2026-12
 
-● 2026-12-25　**クラウドへ回した計算は、本人のニューロンから 1 回だけ引く**　— 審議の読み。会社の仕事の分は会社が持つ。設定 EVE\_REVENUE\_NEURONS は閉。先に Worker の配備が要る。　〔コードあり: `lib/noah-compute-neurons.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L100)　（主な分野: みんなの計算・端末の LLM）<br>
+● 2026-12-25　**クラウドへ回した計算は、本人のニューロンから 1 回だけ引く**　— 審議の読み。会社の仕事の分は会社が持つ。設定 EVE\_REVENUE\_NEURONS は閉。先に Worker の配備が要る。　〔コードあり（設定で閉じている）: `lib/noah-compute-neurons.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L100)　（主な分野: みんなの計算・端末の LLM）<br>
 │<br>
-● 2026-12-25　**友だちの紹介のお礼は、中で使えるニューロンだけ**　— 直接紹介した 1 人分だけ。現金は無い。お礼の量は候補。設定は既定で閉。本番の表は未適用。　〔コードあり: `lib/noah-referral.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L121)<br>
+● 2026-12-25　**友だちの紹介のお礼は、中で使えるニューロンだけ**　— 直接紹介した 1 人分だけ。現金は無い。お礼の量は候補。設定は既定で閉。本番の表は未適用。　〔コードあり（設定で閉じている）: `lib/noah-referral.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L121)<br>
 │<br>
 ◐ 2026-12-13 18:54　**ニューロンの有料の仕組み（月 100,000・超えた分は後払い）**　— 「詳細に有料枠まで仕組みと点数計算みたいなの考えて、一般的なサイトと同じくらいの平均価格になるように」。実費 + 5.5%。　〔設計書だけ: `docs/noah/pass-cabin-ark-20261213.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L308)<br>
 │<br>
-● 2026-12-13　**Cabin の売り買いの細かい決まり（残りだけで買う・見た値段・10%/5% の切り捨て）**　— 掲載をやめても席は残す。値段の線に % や色を付けない。2 つの口座の件は専門家に聞く。作業票 285。PR #351。　〔コードあり: `lib/noah-cabin.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L271)　（主な分野: マーケットプレイス（売り買い・評価額・予測））<br>
+● 2026-12-13　**Cabin の売り買いの細かい決まり（残りだけで買う・見た値段・10%/5% の切り捨て）**　— 掲載をやめても席は残す。値段の線に % や色を付けない。2 つの口座の件は専門家に聞く。作業票 285。PR #351。 設定 NOAH\_CABINS は閉。　〔コードあり（設定で閉じている）: `lib/noah-cabin.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L271)　（主な分野: マーケットプレイス（売り買い・評価額・予測））<br>
 │<br>
 ◐ 2026-12-13　**失敗と見えた仕事には、円を請求しない**　— 使ったと返したは先に決まった方が勝つ。実費は会社が持つ。作業票 283。PR #343（main 未入り）。　〔設計書だけ: `docs/structure/07-decisions-from-minutes.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L270)<br>
 │<br>
 ● 2026-12-11 04:31　**掲載料が効く幅は「実費は最安他社の1.1倍まで」**　— 本人が任せ、Claude が決めた。お金を賭ける市場は求められたが作らないと答えた。　〔コードあり: `lib/eve-model-shelf.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L347)<br>
 │<br>
-● 2026-12-11 03:41　**工程1件の値段は請求を変えない影の計算30日から**　— 学習用の問いは公開データから始める。 設定は閉。中身（測った数字・契約・記録）は 0。　〔コードあり: `lib/eve-step-price.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L366)<br>
+● 2026-12-11 03:41　**工程1件の値段は請求を変えない影の計算30日から**　— 学習用の問いは公開データから始める。 設定は閉。中身（測った数字・契約・記録）は 0。　〔コードあり（設定で閉じている）: `lib/eve-step-price.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L366)<br>
 │<br>
 ● 2026-12-06　**Sequential Thinkingは1件100トークン以下にする**　— 公式2.2.0の操作へ入力項目を直接渡し、結果と計上値をWorkに保存。　〔コードあり: `lib/noah-thinking-direct.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1438)<br>
 │<br>

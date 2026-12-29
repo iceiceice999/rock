@@ -28,7 +28,7 @@
 │<br>
 ● 2026-12-11 04:44　**「こんな用途に使えます」と同じ説明を「詳細」でくり返さない**　— 掲載の説明をそのまま出す時、同じ文を本文に2回出さない。原文を開く所は残す。　〔コードあり: `components/noah-ready-detail.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L359)<br>
 │<br>
-● 2026-12-11　**データは使い方まで計算して、やさしく教える**　— 生の表より先に「こう使えます」の文を出し、詳細から Eve の開発へ進めるようにする。設定 NOAH\_OPEN\_DATA は閉。　〔コードあり: `lib/noah-open-data.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L90)<br>
+● 2026-12-11　**データは使い方まで計算して、やさしく教える**　— 生の表より先に「こう使えます」の文を出し、詳細から Eve の開発へ進めるようにする。設定 NOAH\_OPEN\_DATA は閉。　〔コードあり（設定で閉じている）: `lib/noah-open-data.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L90)<br>
 │<br>
 ● 2026-12-06　**プロフィールの仕事場で、Agent が円卓を囲む**　— 各席の状態と仕事の詳細を見られる（task 150）。　〔コードあり: `components/noah-agent-office.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L378)<br>
 │<br>
