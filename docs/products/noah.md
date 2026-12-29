@@ -9,6 +9,7 @@ Noahのストア、ホーム、検索、Agentの詳細、登録、クラウド�
 - 2026-12-29　Eve を全員に公開した後も、[Noah](https://avoado.si/noah) で Agent を探せる。Eve の棚から自分の Agent、保存したもの、実行中の仕事に進める。上部の「Eve」から同じタブの相談に戻れる。[作業票 418](../../codex/tasks/418-eve-chat-home.md)（[PR #506](https://github.com/iceiceice999/rock/pull/506)・[PR #507](https://github.com/iceiceice999/rock/pull/507)）。
 - 2026-12-29　Noah の一覧、検索、保存と新規相談の操作を残し、一覧の上部に「Eve」を追加した。Eve の棚から一覧、自分の Agent、保存したもの、実行中の仕事を直接開ける。[作業票 418](../../codex/tasks/418-eve-chat-home.md)（[PR #507](https://github.com/iceiceice999/rock/pull/507)）。
 
+- 2026-12-29　「初回の売上」に「届ける注文」を足した。注文の CSV を選ぶと、届ける物を古い順に並べる。名前や住所の列は読まず、送りも保存もしない。本番公開はまだ。
 - 2026-12-28　[作業票 415](../../codex/tasks/415-earn-engine-daily-run.md) の束 4-7（[PR #502](https://github.com/iceiceice999/rock/pull/502)）。AI の道具を紹介する Instagram の計画・本文・見出し画像・広告と AI 表示の検査を同じ回に接続。既存の 1 件で総数に増減なし。NOAH_CREATE が閉じていれば選ばない。日次上限はこの仕事だけを数える。公式に禁止なら停止。決まりや開放条件が未確認の間は投稿は本人。無料 Worker 版の未確認部品は準備中。部品がそろった設計図は 273 / 569。配備・外部送信・実収益なし。
 
 - 2026-12-28　[作業票 415](../../codex/tasks/415-earn-engine-daily-run.md) の束 4-6（[PR #500](https://github.com/iceiceice999/rock/pull/500)）。SNS の固定文に既存 Broker の承認検査、受注後の返信に売り場と手の検査を適用。受信とこの回を一意に照合できず、ココナラには返信禁止の印がある。未対応 3 能力を残す既存試験も維持し、下書きの見本に限定。部品がそろった設計図は 273 / 569。配備・外部送信・実収益なし。

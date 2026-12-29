@@ -24,6 +24,7 @@
 - 2026-12-29 04:31:18 JST に avoado.si を Sites v435 から v436 に更新。公開した main は `911a458c9fb0606c2a2b90a0ae83c324089e1e43`。本人指定で `EVE_HOME=on` のみ変更し、全員が Eve から始められる。D1 には `0146_noah_hand_dispatches_ensure.sql`、`0147_eve_earn_consents.sql`、`0148_noah_standing_blueprint_runs.sql` を同梱。手元の空 DB と既存 DB の再現で 2 回適用し、既存定義の変更・再適用差分とも 0。公開前後に Sites で取得できた 50 表の名前は一致。対象表と既存定義の本番照合、各 SQL の適用時刻は未確認。[作業票 418](codex/tasks/418-eve-chat-home.md)（[PR #507](https://github.com/iceiceice999/rock/pull/507)）。
 - [作業票 418](codex/tasks/418-eve-chat-home.md) の続き。Eve を主画面、Noah を副画面として、相談と Agent 一覧を上部で行き来できるようにした（[PR #507](https://github.com/iceiceice999/rock/pull/507)）。
 - Eve の「Agentを作る」に「案件の担当を決める」を足した。募集の文を 12 項目に分け、受けない理由・相手に聞く事・担当・検査する人を出す。依頼者の文は担当へ渡さない（[作業票 417](codex/tasks/417-finish-everything-left.md) の B5）。公開はまだ。
+- 「初回の売上」の画面に「届ける注文」を足した。売り場から書き出した注文の CSV を端末の中だけで読み、届ける物を古い順に並べる。分からない様子の注文は、届ける物に数えない（[作業票 417](codex/tasks/417-finish-everything-left.md) の B2 のうち、注文）。公開はまだ。
 - avoado.si を Eve のチャットから始める設定 `EVE_HOME` と、その下の「届いた物」「Agentの棚」を足した（[作業票 418](codex/tasks/418-eve-chat-home.md)）。既定は閉じている。Eve の読みを「エヴァ」と決めた。公開はまだ。
 
 ## 2026-12-28
