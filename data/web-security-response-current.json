@@ -1,45 +1,35 @@
 {
   "schema": "rockstaros-web-security-response-evidence/1",
-  "observedAt": "2026-12-29T15:40:33Z",
+  "observedAt": "2026-12-29T15:38:25Z",
   "scope": "LOCAL_PRODUCTION_BUILD_NOT_SITES_DEPLOYMENT",
   "server": {
     "runtime": "wrangler-local",
     "origin": "http://127.0.0.1:8787",
     "productionBuild": true
   },
+  "sourceCommit": "4f0ee1a5f1bd3c1001a994673030ab0802672a7d",
+  "measurement": {
+    "githubRunId": "52554012348",
+    "githubRunAttempt": "1",
+    "nodeVersion": "v22.23.5",
+    "packageLockSha256": "92f0c61e42af0963be7e2824be7fdb27b5b3478bbb2e5c86d05e5e6ba9c446ac",
+    "servedWorkerSha256": "dc8028b52fafd95c7cf27a0081e1db0db4bb5f1f9268300ff35eaeb14004b408"
+  },
   "inputs": {
-    "services/sky-web/asset-responses.mjs": "77f40ed8a6302fbbacfcdedeec65553b96ba747d257e62b0cb388ce1138c7693",
-    "scripts/stage-secure-assets.mjs": "4b8ce79e2a2e0a59f5b3fdd40841d4fba4861398fbdc63b930387c7b5d249c05",
-    "services/sky-web/noah-page-routes.mjs": "919f168fd3150091db46e998f9cabfadf9c44489ac41348380374046acf6fbb7",
-    "services/sky-web/main-page-policy.mjs": "664ef25bb237ef903dd65156888d9c5c7a6537037c5c238e20d0c7eea439181e",
-    "services/sky-web/domain-router.mjs": "be84eaaafdb2a0f64257a41c17a1dc0e1dabae65aa4a2e912a84a8e3d22718bc",
-    "scripts/stage-sky-domain-router.mjs": "88294ebfabe808434cc3696730d7fd2cdbf3dcba2dc074bbc00b659f3e23ac9b",
-    "data/web-security-policy.json": "012e3211009bdcaf58ce098752cbc1f49d6966a95220faff4d46d1379d268cbe",
-    "public/_headers": "11b0fbe28438c277970864c2e852750d94bb132a96c6b8a4d2b71792ad687c3b",
-    "next.config.ts": "d2edf9de4ea7a54c9939978ec2bdc8e7c27815529cba08cdabcaa8408bc6f7ab",
-    "scripts/check-web-security-response.mjs": "69f1d41b1141e50a92d51e03c023a03a23b007912238c48314daf7ea64d06200",
-    "scripts/web-security-evidence.mjs": "9509371cdf2d09f5feffc3af246d3ddf1a9c34afe8420a214e85092931a8eafa",
-    "public/sw.js": "45e9288dccc99b6735f5c8229efddc59eeccddcfb4b6576e4c98ae32e195d0ef",
-    "app/web-app-manifests.ts": "61fdd8eb1b658e67037b118353509cd5eb1dbed6587255c5a392d4ab83ff3b95",
-    "app/manifest.webmanifest/route.ts": "0840232cb830e3104c5cf3cb90aed20d64f74020dea5dc6d5c2463a541e007aa",
-    "app/layout.tsx": "9999161c54ec97df791f74856dd160cfbc6343e64fa9f54817460e265a5b1644",
-    "app/connect/eve.webmanifest/route.ts": "222c96a9ca6419f304ee712b10bc68828824c97d75154e9dbd1bf7b4b01e3a86",
-    "app/connect/done/page.tsx": "81905b22531fb7c7243d6ae714776e07e04d1835441d4aec30bca122c2de26cf",
-    "app/os/eve/page.tsx": "030514b0bf725766e841b55bca767998e97a9b74de03604029e3137a3c6c612c",
-    "app/page.tsx": "76face96fd2090cd0e6f14fd1c3b19f744870c48463bd7c992ee4cd3728ea64e",
-    "lib/os-entry.ts": "b0322f134d801ab9c825d746c78dc4d37534e8b1bb52a7472ee055ed1f3e5736",
-    "app/noah/page.tsx": "59213246599c02b9a0c97bcae32c01544d63c0ef9088101234678eab9d45a6a1",
-    "components/noah-shell.tsx": "9ffcb8e376bf366e8ee62fd3d9af5f0e9b4d98cd1181e7227afa5bac07cec779",
-    "components/noah-timeline.tsx": "1dcbfecc2397e56f746fdd61954201db49218ceb852b8d1da8ca7bcb2c01e8e7",
-    "public/brand/noah-icon-v2.png": "e1ccbc03fd9a6ba369a439b36d16d2d28c1c57c0efd30ba643d32b7c3d497fda",
+    "data/web-security-policy.json": "919c45822d2a6c7421a4423f918545f24d406d6acb8579d597472756c66daec5",
+    "public/_headers": "267ced696576848bf2882547dddb9f7f41a17a45390cfc3b5647f1d87b06bcb9",
+    "next.config.ts": "e3fbaaac39d3101c700426292d7dcb42c4580680792476129cd9c2023c2cf8d5",
+    "scripts/check-web-security-response.mjs": "ba1daa7726958b0c75de29e9b23e9ff179eff969870e08c8008ef8fe83233878",
+    "public/sw.js": "dc8028b52fafd95c7cf27a0081e1db0db4bb5f1f9268300ff35eaeb14004b408",
+    "app/web-app-manifests.ts": "86cafa809ddb18a7f7ac57e60d072e7415acfee082deec62c60bfd0a570fbddb",
+    "app/manifest.webmanifest/route.ts": "65f3e46d6dd895af5a499270848e9fa6a3faea15dfe8be779237e0ceb980df44",
+    "app/connect/eve.webmanifest/route.ts": "dc48fec51ab25b31ed24d1ba386d673d6903ecfa4622f488634cf3f9b4a7baa3",
     "public/rock-icon-192.png": "3a8f750e40b79713f055a5ec5485ab7db04878744f3301bff34aa4b579abd8c0",
     "public/rock-icon-512.png": "c6a0cf9b9faf023da925ab29081b41be18eedf212bb673d2d6a5b17bb47393dc",
-    "public/rock-icon-maskable.svg": "dbe533b34020139d6e676d4310a0733a9e8c2037ae1de32049b0b77118b4fbac"
+    "public/rock-icon-maskable.svg": "114f7f18e620c02d8272db9b647d91f9c820e8113955ec166c4c072602f63206"
   },
   "result": {
-    "schema": "rockstaros-web-security-response-check/1",
     "status": "PASS",
-    "baseOrigin": "http://127.0.0.1:8787",
     "universalHeaders": 8,
     "routes": [
       "/",
@@ -50,18 +40,12 @@
       "/rock-icon-192.png",
       "/rock-icon-512.png",
       "/rock-icon-maskable.svg",
-      "/_next/static/chunks/index-0ict4r1A.js"
+      "/_next/static/chunks/index-DWkAo8EZ.js"
     ],
-    "evePwa": {
-      "manifest": "/connect/eve.webmanifest",
-      "pages": [
-        "/connect/done",
-        "/os/eve"
-      ]
-    }
+    "baseOrigin": "http://127.0.0.1:8787"
   },
   "boundary": {
     "sitesDeploymentVerified": false,
-    "nextAction": "Verify the authorized public deployment separately."
+    "nextAction": "同じsource SHAを本人限定Sitesへ同期した後、本人認証済みresponseから同じ8 headerを再読取りする"
   }
 }
