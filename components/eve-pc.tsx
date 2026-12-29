@@ -47,7 +47,7 @@ export function PcDialog({ owner, link, selected, choose, connect, close, review
         }
         const next = await pairPc(initial.owner, 'auto');
         if (disposed) { void pcRequest(next, 'disconnect').catch(() => {}); return; }
-        let connected = next;
+        let connected: PcLink = next;
         if (next.canRemember) {
           try {
             connected = await rememberPc(next, initial.selected);

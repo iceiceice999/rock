@@ -77,6 +77,20 @@
   "points": [
     {
       "date": "2026-12-29",
+      "time": "16:26",
+      "area": "eve",
+      "title": "既存の Eve 画面で端末内モデルを準備",
+      "detail": "端末内の Eve は既存画面のスイッチから裏でモデルを受け取り、同じ入力欄で使う。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 16:26 本人指示。端末内の Eve は既存画面のスイッ"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/422-eve-in-page-local.md",
+      "id": "2026-12-29-eve-d22be4"
+    },
+    {
+      "date": "2026-12-29",
       "time": "09:06",
       "area": "brand",
       "title": "avoado.si の総称は Eve",
@@ -145,6 +159,52 @@
       "date": "2026-12-29",
       "time": null,
       "area": "eve",
+      "title": "iPhone 8 以降の Safari を対応目標に",
+      "detail": "端末内 Eve の Safari での対応目標は iPhone 8 以降の全機種。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 本人指示。端末内 Eve の Safari での対応目標は"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/422-eve-in-page-local.md",
+      "id": "2026-12-29-eve-0077de"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
+      "title": "ブラウザーで許可した候補を通常の相談で自動選択",
+      "detail": "仕事の種類に合わせて連携済みの相手に今回の文だけを送る。別の相手に自動再送しない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "Web 版のエヴァはブラウザーで連携"
+      },
+      "status": "code",
+      "use": "gated",
+      "evidence": "lib/eve-browser-session.ts",
+      "id": "2026-12-29-eve-0eb0ff"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
+      "title": "独立ページ17件を既存画面で使えるようにする",
+      "detail": "ガイド・規約・コミュニティ・設定・集計・管理プレビューを既存画面にまとめ、通信が切れたときの案内はブラウザーで表示する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "エヴァの独立ページ17件を既存画面にまとめる"
+      },
+      "status": "code",
+      "evidence": "services/sky-web/noah-page-routes.mjs",
+      "also": [
+        "noah-find"
+      ],
+      "id": "2026-12-29-eve-1b0d5f"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
       "title": "Eve の相談からクラウドで仕事を頼む",
       "detail": "公開料金の根拠と前回との差を確認し、結果を本人の Work に保存する。専用ブラウザと Linux は別配備。",
       "source": {
@@ -206,6 +266,20 @@
       "date": "2026-12-29",
       "time": null,
       "area": "eve",
+      "title": "アボカドロゴから主要画面へ",
+      "detail": "Eve画面右上のアボカドロゴから全画面メニューを開き、主要画面へ移動する。移動後はEveへ戻れる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 本人指示。Eveの相談画面右上にアボカドロゴを置き"
+      },
+      "status": "replaced",
+      "evidence": "components/noah-shell.tsx",
+      "id": "2026-12-29-eve-5a7bfe"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
       "title": "ホーム画面からEveに話す",
       "detail": "通常アイコンとは別の正方形ウィジェットから音声入力する。ダークモードは黒背景。",
       "source": {
@@ -234,6 +308,34 @@
       "date": "2026-12-29",
       "time": null,
       "area": "eve",
+      "title": "端末内 Eve のスイッチを全員に表示",
+      "detail": "端末内 Eve のスイッチは全員に表示する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 本人指示。端末内 Eve のスイッチは全員に表示する。[作"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/422-eve-in-page-local.md",
+      "id": "2026-12-29-eve-9e5f73"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
+      "title": "Eve の設計用 LoRA をサイトに掲載",
+      "detail": "Eve の設計用 LoRA をサイトに掲載してよい。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 本人指示。Eve の設計用 LoRA をサイトに掲載してよ"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/422-eve-in-page-local.md",
+      "id": "2026-12-29-eve-abb4ca"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
       "title": "Eve の音声入力で文脈に合う言葉を選ぶ",
       "detail": "6言語の書き取りに対応。端末内の Whisper と、前後の文から修正候補を選ぶ Qwen3 を個別に使える。",
       "source": {
@@ -243,6 +345,21 @@
       "status": "code",
       "evidence": "lib/eve-dictation.ts",
       "id": "2026-12-29-eve-cdae38"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
+      "title": "アボカドロゴから横ナビを出しKに切り替える",
+      "detail": "ポインターを重ねると主要画面の横ナビが滑り出て、ロゴがKに切り替わる。スマホではタップで開く。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 本人指示。Eveの相談画面右上のアボカドロゴにポインターを"
+      },
+      "status": "code",
+      "evidence": "components/noah-shell.tsx",
+      "id": "2026-12-29-eve-de3b98",
+      "use": "partial"
     },
     {
       "date": "2026-12-29",
@@ -16293,123 +16410,6 @@
         "key": "2026-08-23 | 開発運用 | 「自前のサイバーセキュリティモデル」構想"
       },
       "id": "2026-08-23-safety-14dde3"
-    },
-    {
-      "date": "2026-12-29",
-      "time": null,
-      "area": "eve",
-      "title": "アボカドロゴから主要画面へ",
-      "detail": "Eve画面右上のアボカドロゴから全画面メニューを開き、主要画面へ移動する。移動後はEveへ戻れる。",
-      "source": {
-        "file": "docs/structure/07-decisions-from-minutes.md",
-        "key": "2026-12-29 本人指示。Eveの相談画面右上にアボカドロゴを置き"
-      },
-      "status": "replaced",
-      "evidence": "components/noah-shell.tsx",
-      "id": "2026-12-29-eve-5a7bfe"
-    },
-    {
-      "date": "2026-12-29",
-      "time": null,
-      "area": "eve",
-      "title": "アボカドロゴから横ナビを出しKに切り替える",
-      "detail": "ポインターを重ねると主要画面の横ナビが滑り出て、ロゴがKに切り替わる。スマホではタップで開く。",
-      "source": {
-        "file": "docs/structure/07-decisions-from-minutes.md",
-        "key": "2026-12-29 本人指示。Eveの相談画面右上のアボカドロゴにポインターを"
-      },
-      "status": "code",
-      "evidence": "components/noah-shell.tsx",
-      "id": "2026-12-29-eve-de3b98",
-      "use": "partial"
-    },
-    {
-      "date": "2026-12-29",
-      "time": null,
-      "area": "eve",
-      "title": "ブラウザーで許可した候補を通常の相談で自動選択",
-      "detail": "仕事の種類に合わせて連携済みの相手に今回の文だけを送る。別の相手に自動再送しない。",
-      "source": {
-        "file": "docs/structure/07-decisions-from-minutes.md",
-        "key": "Web 版のエヴァはブラウザーで連携"
-      },
-      "status": "code",
-      "use": "gated",
-      "evidence": "lib/eve-browser-session.ts",
-      "id": "2026-12-29-eve-0eb0ff"
-    },
-    {
-      "date": "2026-12-29",
-      "time": "16:26",
-      "area": "eve",
-      "title": "既存の Eve 画面で端末内モデルを準備",
-      "detail": "端末内の Eve は既存画面のスイッチから裏でモデルを受け取り、同じ入力欄で使う。",
-      "source": {
-        "file": "docs/structure/07-decisions-from-minutes.md",
-        "key": "2026-12-29 16:26 本人指示。端末内の Eve は既存画面のスイッ"
-      },
-      "status": "docs",
-      "evidence": "codex/tasks/422-eve-in-page-local.md",
-      "id": "2026-12-29-eve-d22be4"
-    },
-    {
-      "date": "2026-12-29",
-      "time": null,
-      "area": "eve",
-      "title": "iPhone 8 以降の Safari を対応目標に",
-      "detail": "端末内 Eve の Safari での対応目標は iPhone 8 以降の全機種。",
-      "source": {
-        "file": "docs/structure/07-decisions-from-minutes.md",
-        "key": "2026-12-29 本人指示。端末内 Eve の Safari での対応目標は"
-      },
-      "status": "docs",
-      "evidence": "codex/tasks/422-eve-in-page-local.md",
-      "id": "2026-12-29-eve-0077de"
-    },
-    {
-      "date": "2026-12-29",
-      "time": null,
-      "area": "eve",
-      "title": "端末内 Eve のスイッチを全員に表示",
-      "detail": "端末内 Eve のスイッチは全員に表示する。",
-      "source": {
-        "file": "docs/structure/07-decisions-from-minutes.md",
-        "key": "2026-12-29 本人指示。端末内 Eve のスイッチは全員に表示する。[作"
-      },
-      "status": "docs",
-      "evidence": "codex/tasks/422-eve-in-page-local.md",
-      "id": "2026-12-29-eve-9e5f73"
-    },
-    {
-      "date": "2026-12-29",
-      "time": null,
-      "area": "eve",
-      "title": "Eve の設計用 LoRA をサイトに掲載",
-      "detail": "Eve の設計用 LoRA をサイトに掲載してよい。",
-      "source": {
-        "file": "docs/structure/07-decisions-from-minutes.md",
-        "key": "2026-12-29 本人指示。Eve の設計用 LoRA をサイトに掲載してよ"
-      },
-      "status": "docs",
-      "evidence": "codex/tasks/422-eve-in-page-local.md",
-      "id": "2026-12-29-eve-abb4ca"
-    },
-    {
-      "date": "2026-12-29",
-      "time": null,
-      "area": "eve",
-      "title": "独立ページ17件を既存画面で使えるようにする",
-      "detail": "ガイド・規約・コミュニティ・設定・集計・管理プレビューを既存画面にまとめ、通信が切れたときの案内はブラウザーで表示する。",
-      "source": {
-        "file": "docs/structure/07-decisions-from-minutes.md",
-        "key": "エヴァの独立ページ17件を既存画面にまとめる"
-      },
-      "status": "code",
-      "evidence": "services/sky-web/noah-page-routes.mjs",
-      "also": [
-        "noah-find"
-      ],
-      "id": "2026-12-29-eve-1b0d5f"
     }
   ]
 }

@@ -218,7 +218,7 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     }
     const profileHref = mode === 'public' && base === '/noah' ? '/noah/manage/cloud?view=profile' : `${base}/profile`;
     const brandName = 'Nöah';
-    assert.equal(shell.find('a').filter(node=>node.props.href===profileHref).length,1,pathname);
+    assert.equal(shell.find('a').filter(node=>node.props.href===profileHref).length,eveDevelopment ? 2 : 1,pathname);
     const brandHref = eveDevelopment ? '/noah?view=discover' : base;
     assert.equal(shell.find('a').filter(node => node.props.href === brandHref &&
       node.props['aria-label'] === (eveDevelopment ? 'Agent一覧' : brandName)).length, 1, pathname);

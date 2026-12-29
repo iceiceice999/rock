@@ -1478,7 +1478,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     if (!chat || !pendingVoiceLaunch.current) return;
     pendingVoiceLaunch.current = false;
     if (!quickVoice || document.hidden || busy || trialBusy || draft || voiceSession.current ||
-        editedWhileOpening.current || !question.current) return;
+        editedWhileOpening.current || voicePreference('eve:voice-provider', '') === 'soniox' || !question.current) return;
     void toggleVoice();
   }, [chat, quickVoice]);
 
@@ -1804,7 +1804,6 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     {(!importOpen || browserBlocksCloud) && error && (!browserLocal || error !== 'Eveのクラウドは準備中です。') && <p role="alert" className={styles.error}>{t(error)}</p>}
     {pcWaiting && <button type="button" onClick={() => pcStop.current?.abort()}>応答待ちを中止</button>}
     {chat && pcWindow?.id === chat.id && <PcDialog key={chat.owner + chat.id} owner={chat.owner} link={pc} selected={chat.pcModel}
-      resume={!!pcWindow.intent && !pc && !pcWindow.review}
       ready={(link, model) => {
         if (current.current?.id !== chat.id || current.current.owner !== link.owner) return;
         setConnection(link);

@@ -185,7 +185,7 @@ void test('Selected microphone starts before model load and is released exactly 
   const engine = new EveWhisper();
   const pending = Promise.withResolvers();
   engine.prepare = () => pending.promise;
-  await engine.listen(controller.signal, { heard: () => assert.fail('unexpected text'), ended: () => assert.fail('unexpected completion') }, 30000, 'ja', false, 'usb');
+  await engine.listen(controller.signal, { heard: () => assert.fail('unexpected text'), ended: () => assert.fail('unexpected completion') }, 30000, 'ja', false, undefined, 'usb');
   assert.equal(id, 'usb');
   assert.ok(started);
   controller.abort();

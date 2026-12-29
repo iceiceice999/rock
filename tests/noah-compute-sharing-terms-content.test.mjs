@@ -28,7 +28,7 @@ void test('the Learn panel renders the canonical document and keeps legal prose 
 });
 
 void test('terms are public document paths and leave retired account entrypoints closed', () => {
-  assert.equal(mainPageStatus('/noah/terms'), 200);
+  assert.equal(mainPageStatus('/noah/terms'), 404);
   assert.equal(mainPageStatus('/noah/terms/compute-sharing'), 410);
   assert.equal(mainPageStatus('/noah/terms/compute-sharing/other'), 404);
   assert.equal(mainPageStatus('/noah/account'), 410);
