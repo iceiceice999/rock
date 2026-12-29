@@ -3,7 +3,7 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
-- [420 エヴァの独立ページ17件を既存画面にまとめる](420-eve-inline-support.md)（2026-12-29）
+- ✅ [420 エヴァの独立ページ17件を既存画面にまとめる](420-eve-inline-support.md)（2026-12-29。[PR #536](https://github.com/iceiceice999/rock/pull/536)）
 
 - [419 Eve と Noah の8ページを既存画面にまとめる](419-eve-inline.md)（2026-12-29。[PR #523](https://github.com/iceiceice999/rock/pull/523)）
 

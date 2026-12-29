@@ -1,5 +1,6 @@
 'use client';
 
+import { MessageCircle, Bot } from 'lucide-react';
 import { useState } from 'react';
 import styles from './eve-ask-choice.module.css';
 
@@ -77,6 +78,7 @@ export function EveBuildMark({ rtl }: { rtl: boolean }) {
 }
 
 type EveAskChoiceProps = {
+  compact?: boolean;
   /** 真＝Agent を作る（設計する）。偽＝ふつうに相談（その場で答える）。 */
   build: boolean;
   disabled: boolean;
@@ -86,7 +88,7 @@ type EveAskChoiceProps = {
   onChange: (build: boolean) => void;
 };
 
-export function EveAskChoice({ build, disabled, buildAvailable, rtl, labels, onChange }: EveAskChoiceProps) {
+export function EveAskChoice({ compact, build, disabled, buildAvailable, rtl, labels, onChange }: EveAskChoiceProps) {
   const [activation, setActivation] = useState<{ build: boolean; count: number }>();
 
   /* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- 作業票414の指定に合わせ、二つのボタンを role="group" でまとめる。 */
@@ -102,7 +104,7 @@ export function EveAskChoice({ build, disabled, buildAvailable, rtl, labels, onC
           setActivation(previous => ({ build: choice, count: (previous?.count ?? 0) + 1 }));
           onChange(choice);
         }}>
-        <ChoicePicture key={animated} build={choice} rtl={rtl} animate={animated > 0} />
+        {compact ? (choice ? <Bot size={18} aria-hidden="true" /> : <MessageCircle size={18} aria-hidden="true" />) : <ChoicePicture key={animated} build={choice} rtl={rtl} animate={animated > 0} />}
         <span className={styles.label} aria-hidden="true">{label}</span>
       </button>;
     })}
