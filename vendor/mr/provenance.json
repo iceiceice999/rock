@@ -6,26 +6,26 @@
     {
       "sourcePath": "skills/writer-agent/scripts/_shared/make-free-version.py",
       "file": "make-free-version.py",
-      "blobSha": "b8769f67d3099fd3891ecca392c11a799de65f0b",
-      "sha256": "4f045a4e54456c687eec190d7650b75a3b00281a466a635c57523e26cce16be9"
+      "blobSha": "0e3b93eeab2293979cff33393623a7fe6d4ea161",
+      "sha256": "f5f3f6e166bde30ddae0730b8e1fdda175675a37cafcf262cdc72f7ef1edee0a"
     },
     {
       "sourcePath": "skills/writer-agent/scripts/_shared/citation-strip.py",
       "file": "citation-strip.py",
-      "blobSha": "5443c7632fea2dc110bbe246074ab3c3861f5ffa",
-      "sha256": "ed5c28225402c5885c1265c0648b5d4d227a2345ca71e387275a8f205b4ffd13"
+      "blobSha": "e101cc3b669ae06919ed1c3c2dc4e48bd8ed3414",
+      "sha256": "f22996fbbb0b2b924b86f11fa92906579440f2aade451198c11b37d35e38b2b3"
     },
     {
       "sourcePath": "skills/earn/gig/scripts/application_eligibility.py",
       "file": "application_eligibility.py",
-      "blobSha": "452810000f0531d8f21eed6b1f396d795a2d753d",
-      "sha256": "bb1c79986ee20ed6a2f7304fbe09936cccc019397ff855a3fc112095902825f7"
+      "blobSha": "754f283fd7925870d3e147e84d15603a9168d879",
+      "sha256": "cd3bf52783b9870d88a5aa4ce2989c117a460f61296f4f685594a5d572496a50"
     },
     {
       "sourcePath": "skills/earn/gig/scripts/deliverable_verifier.py",
       "file": "deliverable_verifier.py",
-      "blobSha": "9abd9806c505a94eb7963cc44473f30063c409e2",
-      "sha256": "74b30ee9442467d96f6bfc488c0d70421e7624490068daa62ef6a62bf45830c3"
+      "blobSha": "67fa596155893055a584027076815aa03a070034",
+      "sha256": "868bfead2c5dd9931351c86fc98b2d2f073175c72945a8fa94d3f4674e1431f9"
     }
   ]
 }
