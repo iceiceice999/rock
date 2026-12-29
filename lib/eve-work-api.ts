@@ -164,7 +164,7 @@ async function run(o: Options, owner: string, queued: Stored) {
           }),
         );
       }
-    const pending = Promise.allSettled([...reads.values()]);
+    const pending = Promise.allSettled(reads.values());
     const pages: Page[] = [];
     for (const row of rows) {
       const page = await reads.get(row.url)!;
