@@ -11,16 +11,37 @@ export const COWAGENT_TUTORIAL = {
   poster: '/noah/store-guides/cowagent.jpg',
 } as const;
 
+const COMMUNITY_TABS = [
+  { id: 'community', label: 'コミュニティ' },
+  { id: 'feed', label: 'フィード' },
+  { id: 'projects', label: 'プロジェクト' },
+  { id: 'shots', label: '短いデモ' },
+  { id: 'creators', label: '作り手' },
+] as const;
+type CommunityTab = (typeof COMMUNITY_TABS)[number]['id'];
+
+export function noahCommunityTab(value: string | null): CommunityTab {
+  return COMMUNITY_TABS.find(tab => tab.id === value)?.id ?? 'community';
+}
+
+// Only the project filters travel between panels. Room identity stays in its own route.
+export function noahCommunityTabHref(
+  tab: CommunityTab,
+  filters?: Pick<URLSearchParams | FormData, 'get'>,
+) {
+  const params = new URLSearchParams();
+  if (tab !== 'community') params.set('view', tab);
+  const q = filters?.get('q');
+  if (typeof q === 'string' && q) params.set('q', q.slice(0, 200));
+  if (filters?.get('order') === 'latest') params.set('order', 'latest');
+  return params.size ? `/noah/community?${params}` : '/noah/community';
+}
+
 export const NOAH_COMMUNITY_NAV = [
-  { id: 'community', label: 'コミュニティ', href: '/noah/community' },
-  { id: 'feed', label: 'フィード', href: '/noah/community/feed' },
-  { id: 'projects', label: 'プロジェクト', href: '/noah/community/projects' },
-  { id: 'shots', label: '短いデモ', href: '/noah/community/shots' },
-  { id: 'creators', label: '作り手', href: '/noah/community/creators' },
+  ...COMMUNITY_TABS,
   { id: 'contests', label: 'コンテスト', href: '/noah/contests' },
   { id: 'rooms', label: 'ルーム', href: '/noah/community/rooms' },
   { id: 'blogs', label: 'コミュニティブログ', href: '/noah/community/blogs' },
-  { id: 'originals', label: 'Noah制作', href: '/noah/community/originals' },
 ] as const;
 
 export type NoahCommunityNavId = (typeof NOAH_COMMUNITY_NAV)[number]['id'];

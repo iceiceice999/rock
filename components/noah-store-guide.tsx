@@ -185,12 +185,15 @@ function HowToUse() {
   </>;
 }
 
-export default function NoahStoreGuide({ id }: { id: Exclude<NoahStoreGuideId, 'eve-workshop'> }) {
+export default function NoahStoreGuide({ id, embedded }: { id: Exclude<NoahStoreGuideId, 'eve-workshop'>; embedded?: boolean }) {
   const guide = noahGuide(id);
   const { locale, t } = useNoahLocale();
-  return <main className={styles.guide} lang={locale}>
-    <BackToNoah/>
-    <header className={styles.header}><p>{t('Noahガイド')}</p><h1>{t(guide.title)}</h1><p>{t(guide.summary)}</p></header>
+  const Container = embedded ? 'article' : 'main';
+  return <Container className={styles.guide} lang={locale}>
+    {embedded ? <h2>{t(guide.title)}</h2> : <>
+      <BackToNoah/>
+      <header className={styles.header}><p>{t('Noahガイド')}</p><h1>{t(guide.title)}</h1><p>{t(guide.summary)}</p></header>
+    </>}
     <div className={styles.guideBody} lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'}>{id === 'claude-mcp' ? <ClaudeMcp/> : id === 'agent-gif' ? <AgentGif/> : <HowToUse/>}</div>
-  </main>;
+  </Container>;
 }

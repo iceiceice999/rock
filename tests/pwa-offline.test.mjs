@@ -9,9 +9,6 @@ const root = resolve(import.meta.dirname, '..');
 function worker() {
   const handlers = new Map();
   const saved = new Map();
-  const offline = new Response(readFileSync(resolve(root, 'public/offline.html')), {
-    headers: { 'Content-Type': 'text/html; charset=utf-8' },
-  });
   const context = {
     URL,
     Response,
@@ -21,7 +18,7 @@ function worker() {
       addEventListener: (type, handler) => handlers.set(type, handler),
     },
     caches: {
-      open: async () => ({ add: async (path) => saved.set(path, offline) }),
+      open: async () => ({ add: async () => assert.fail('no navigation to cache during installation') }),
       match: async (request) => saved.get(typeof request === 'string' ? request : request.url),
     },
     fetch: async () => { throw new TypeError('Network unavailable'); },
@@ -36,7 +33,7 @@ void test('PWA shows a static recovery page for an uncached navigation while off
   let installed;
   handlers.get('install')({ waitUntil: (promise) => { installed = promise; } });
   await installed;
-  assert.ok(saved.has('/offline.html'));
+  assert.equal(saved.size, 0);
 
   /** @type {Promise<Response>} */
   let result;
@@ -47,7 +44,9 @@ void test('PWA shows a static recovery page for an uncached navigation while off
   const response = await result;
   const html = await response.text();
   assert.match(html, /仕事の状態や成果は取得できていません/);
-  assert.match(html, /<form action="" method="get">/);
+  assert.match(html, /<a href="">再読み込み/);
+  assert.match(response.headers.get('Content-Type'), /text\/html/);
+  assert.equal(response.headers.get('Cache-Control'), 'no-store');
   assert.doesNotMatch(html, /onclick=|<script/);
 });
 

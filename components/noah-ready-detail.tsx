@@ -331,7 +331,7 @@ export default function NoahReadyDetail({ id, tool = null, from = null, internal
       {sourceNotes}
       {/* 主役は成果なので、つなげるボタンの上には置かない（R-noah-data-commons-08）。 */}
       {detail.listed && detail.openData && <NoahAgentData key={`open-data:${detail.id}`} agentId={detail.id} tool={tool} ownerScope={detail.accountSignedIn ? detail.ownerScope : null} exportButton={dataExport(true)} />}
-      <footer className={styles.source}><p>{t(guide ? '登録情報はOfficial MCP Registryの掲載内容です。' : NOAH_READY_TEXT.source)}{NOAH_REPORT_CONTACT && <> <Link href="/noah/help#bot">{t(NOAH_READY_TEXT.report)} →</Link></>}</p></footer>
+      <footer className={styles.source}><p>{t(guide ? '登録情報はOfficial MCP Registryの掲載内容です。' : NOAH_READY_TEXT.source)}{NOAH_REPORT_CONTACT && <> <Link href="/noah/learn?guide=help#bot">{t(NOAH_READY_TEXT.report)} →</Link></>}</p></footer>
       {detail.listed && <NoahPinExtras key={`pin:${detail.id}`} item={detail} ownerScope={detail.ownerScope} />}
       {detail.listed && <NoahSupportLine key={`support:${detail.id}`} agentRef={detail.id} />}
       {/* 名義・Cabin・予測リーグは売り買いの仲間なので、第 2 段階だけ（設計書 4.1）。応援は売り買いではないので、今のまま。 */}

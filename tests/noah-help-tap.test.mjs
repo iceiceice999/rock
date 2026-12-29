@@ -2,6 +2,58 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { NOAH_LOCALES, NOAH_MESSAGES, noahTranslate } from '../lib/noah-i18n.ts';
+import { screen } from './fixtures/noah/screen.mjs';
+import * as limits from '../lib/noah-limits.ts';
+import * as fee from '../lib/noah-fee-text.ts';
+import * as steps from '../lib/noah-help-content.ts';
+import { noahPageRedirect, noahRedirectURL } from '../services/sky-web/noah-page-routes.mjs';
+
+await test('選んだ案内だけを学ぶの中で開き、共有された節へ移動し、閉じられる', () => {
+  const moved = [];
+  const target = id => ({ scrollIntoView: () => moved.push(id), focus() {} });
+  const bot = target('bot');
+  const ui = screen({
+    hostElement: () => ({ ...target('panel'), contains: node => node === bot }),
+    document: { getElementById: id => id === 'bot' ? bot : null },
+    modules: {
+      '@/app/noah/learn/help': { default: () => 'help' },
+      '@/app/princeton/guide': { default: () => 'princeton' },
+      '@/app/noah/terms/compute-sharing/terms-document': { ComputeSharingTermsDocument: () => 'compute-sharing' },
+      './noah-store-guide': { default: ({ id, embedded }) => embedded ? id : 'standalone' },
+    },
+  });
+  for (const guide of ['help', 'princeton', 'compute-sharing', 'agent-gif', 'claude-mcp']) {
+    ui.location().hash = guide === 'help' ? '#bot' : '';
+    const panel = ui.mount('components/noah-learn-guide.tsx', { guide });
+    assert.equal(panel.find('section')[0].props['data-learn-guide'], guide);
+    assert.equal(panel.find('a', '閉じる')[0].props.href, '/noah/learn');
+    assert.ok(panel.text().endsWith(guide));
+  }
+  assert.deepEqual(moved, ['bot', 'panel', 'panel', 'panel', 'panel']);
+  assert.equal(ui.mount('components/noah-learn-guide.tsx', { guide: 'other' }).text(), '');
+});
+
+await test('学ぶの中の使い方は窓口、制限、公開集計、学生用の案内への入口を保つ', () => {
+  const ui = screen({ modules: {
+    './workspace-shell': { default: () => 'standalone' },
+    '@/lib/use-sky-service-status': { useSkyServiceStatus: () => null },
+    '@/lib/noah-limits': limits, '@/lib/noah-fee-text': fee, './noah-howto-card': steps,
+  } });
+  const help = ui.mount('components/sky-service-help.tsx', { embedded: true });
+  assert.equal(help.find('main').length, 0);
+  assert.equal(help.find('h1').length, 0);
+  for (const id of ['bot', 'bot-en', 'limits']) {
+    const source = new URL('https://avoado.si/noah/help?lang=en#' + id);
+    const target = noahRedirectURL(source, noahPageRedirect(source.pathname));
+    assert.equal(target.pathname, '/noah/learn');
+    assert.equal(target.searchParams.get('guide'), 'help');
+    assert.equal(target.searchParams.get('lang'), 'en');
+    assert.equal(target.hash, '#' + id);
+    assert.ok(help.find('section').some(node => node.props.id === id && !node.props.hidden));
+  }
+  assert.equal(help.find('a', 'Agentの種類と利用')[0].props.href, '/noah?stats=1');
+  assert.equal(help.find('a', 'Princeton')[0].props.href, '/noah/learn?guide=princeton');
+});
 
 // task 129 の D7 の続き: 本番の avoado.si の /noah/help（2026-11-27、スマホ幅）で、文の外に 1 つで置いたリンク
 // 「マーケットへ戻る」（120×19px）と「Mac用Noahと導入手順を見る」（203×19px）が小さかった（scripts/noah-public-walk.mjs で測った）。

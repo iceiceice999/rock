@@ -1,24 +1,11 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
-import { NOAH_PUBLIC_ORIGIN } from '@/lib/noah-public-origin';
-import shell from '@/components/noah-service-shell.module.css';
 import styles from './page.module.css';
 
-const title = 'Noah and Eve for Princeton';
-const description = 'Organize a reading list with Noah, explore research tools, or draft a student club meeting agenda with Eve.';
-
-export const metadata: Metadata = {
-  title,
-  description,
-  alternates: { canonical: `${NOAH_PUBLIC_ORIGIN}/princeton` },
-};
-
-export default function PrincetonPage() {
+export default function PrincetonGuide() {
   return (
-    <main lang="en" className={shell.shell}>
-      <div className={styles.guide}>
+      <article lang="en" dir="ltr" className={styles.guide}>
         <header className={styles.intro}>
-          <h1>{title}</h1>
+          <h2>Noah and Eve for Princeton</h2>
           <p>An independent guide to using Noah and Eve for coursework, research and student groups.</p>
         </header>
 
@@ -40,7 +27,6 @@ export default function PrincetonPage() {
           <a href="https://library.princeton.edu/">Princeton University Library</a>
           <a href="https://odus.princeton.edu/undergraduate-student-organizations">Princeton’s undergraduate club directory</a>
         </nav>
-      </div>
-    </main>
+      </article>
   );
 }

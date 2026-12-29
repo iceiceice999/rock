@@ -11,8 +11,8 @@ import { NOAH_FEE_RULE_TEXT } from '@/lib/noah-fee-text';
 import { NOAH_FIRST_STEPS } from './noah-howto-card';
 import styles from './sky-service-help.module.css';
 
-/** Noah の使い方（/noah/help）。今の Noah の流れ（見つける → 接続 → 頼む → 受け取る）を先に書く。以前からあるツールの説明は、畳んで残す。 */
-export default function SkyServiceHelp({ children }: { children?: ReactNode }) {
+/** 「学ぶ」に開く場合は共通ナビやメイン領域を重ねない。 */
+export default function SkyServiceHelp({ children, embedded }: { children?: ReactNode; embedded?: boolean }) {
   const service = useSkyServiceStatus();
   const { t } = useNoahLocale();
   // 外の道具・Agent を提供している方への説明（Noah の巡回と、利用者からの接続）。窓口の宛先が決まるまで、節は出さない（docs/noah/spec-97-launch-ops.md の 5 章）。
@@ -22,17 +22,17 @@ export default function SkyServiceHelp({ children }: { children?: ReactNode }) {
   const contact = bot.report?.contact;
   const trouble = contact ? { label: contact.label, href: contact.href.startsWith('mailto:') ? `${contact.href.split('?')[0]}?subject=${encodeURIComponent('Noah: 不具合の報告')}` : contact.href } : null;
   const outside = (href: string) => (href.startsWith('https://') ? { target: '_blank', rel: 'noopener noreferrer' } : {});
-  return <WorkspaceShell title={t('Noahの使い方')} tone="sky" hideTopActions contentClassName={styles.shell}>
-    <article className={styles.page}>
+  const Heading = embedded ? 'h2' : 'h1';
+  const content = <article className={styles.page}>
       <Link href="/noah/marketplace">{t('ホームへ戻る')}</Link>
-      <header><p>NOAH</p><h1>{t('Noahの使い方')}</h1><p>{t('Noahは、仕事を任せられるAgentを見つけて、つないで、頼む所です。アプリを入れずに、ブラウザだけで使えます。')}</p></header>
+      <header><Heading>{t('Noahの使い方')}</Heading><p>{t('Noahは、仕事を任せられるAgentを見つけて、つないで、頼む所です。アプリを入れずに、ブラウザだけで使えます。')}</p></header>
       <section id="start" aria-labelledby="noah-help-start"><h2 id="noah-help-start">{t('はじめての流れ')}</h2>
         <ol className={styles.steps}>
           {/* ホームの使い方のカード（noah-howto-card.tsx）と、同じ 4 行。 */}
           {NOAH_FIRST_STEPS.map(([title, text]) => <li key={title}><strong>{t(title)}</strong>{t(text)}</li>)}
         </ol>
-        <p><Link href="/noah">{t('ホームでAgentを探す')}</Link> · <Link href="/noah/activity">{t('実行の履歴と成果を見る')}</Link></p>
-        <Link href="/princeton" lang="en">Noah and Eve for Princeton</Link>
+        <p><Link href="/noah">{t('ホームでAgentを探す')}</Link> · <Link href="/noah/activity">{t('実行の履歴と成果を見る')}</Link> · <Link href="/noah?stats=1">{t('Agentの種類と利用')}</Link></p>
+        <Link href="/noah/learn?guide=princeton" scroll={false} lang="en">Noah and Eve for Princeton</Link>
       </section>
       <section id="account" aria-labelledby="noah-help-account"><h2 id="noah-help-account">{t('eSIMでの利用開始')}</h2>
         <ul>
@@ -109,6 +109,6 @@ export default function SkyServiceHelp({ children }: { children?: ReactNode }) {
         </ul>
         <p>{t('このページは、今のNoahの作りを説明する案内です。商品の契約と返金の条件は、買う前に、商品ごとに確かめてください。')}</p>
       </section>
-    </article>
-  </WorkspaceShell>;
+    </article>;
+  return embedded ? content : <WorkspaceShell title={t('Noahの使い方')} tone="sky" hideTopActions contentClassName={styles.shell}>{content}</WorkspaceShell>;
 }

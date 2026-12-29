@@ -15,17 +15,16 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 void test('画面の一覧: app/noah の全部の画面と、星座名の URL。値の要る画面は入れない', () => {
   const paths = noahPagePaths();
   assert.equal(new Set(paths).size, paths.length, '同じ画面を 2 回入れない');
-  for (const path of ['/noah', '/noah/help', '/noah/registration', '/noah/first-earning', '/noah/shared-compute', '/noah/shared-compute/embed']) assert.ok(paths.includes(path), path);
+  for (const path of ['/noah', '/noah/learn?guide=help', '/noah?stats=1', '/noah/registration', '/noah/first-earning', '/noah/shared-compute', '/noah/shared-compute/embed']) assert.ok(paths.includes(path), path);
   for (const [short] of NOAH_SHORT_PAGES) assert.ok(paths.includes(short), short);
   assert.ok(paths.includes('/aries'));
   assert.equal(paths.some((path) => path.includes('[')), false, '値の要る画面（[id] など）は、例の値を入れた物だけ');
   assert.ok(!paths.includes('/noah/account'), '公開終了したページは除外する');
-  assert.deepEqual(paths.filter((path) => path.startsWith('/noah/review')), ['/noah/review/stats']);
+  assert.deepEqual(paths.filter((path) => path.startsWith('/noah/review')), []);
   for (const path of paths.filter((one) => one.startsWith('/noah/'))) {
     const { pathname } = new URL(path, 'https://avoado.si');
     const group = pathname === '/noah/shared-compute/embed' ? '/(noah-embed)' : '';
-    const page = pathname === '/noah/review/stats' ? '/noah/(public)/review/stats' : pathname;
-    assert.ok(existsSync(`${root}app${group}${page}/page.tsx`), `${path} の page がある`);
+    assert.ok(existsSync(`${root}app${group}${pathname}/page.tsx`), `${path} の page がある`);
   }
   for (const id of ['coconala', 'mr-citations', 'mr-free-article']) {
     assert.ok(paths.includes(`/noah?project=market%3Atool%3A${id}`));

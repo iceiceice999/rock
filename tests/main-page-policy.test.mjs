@@ -44,12 +44,15 @@ void test('current workflows, retained detail records, API writes and shared ass
   assert.equal(assetPath, '/_next/static/fixture.js');
 });
 
-void test('the Princeton guide dispatches to Noah on the public host and is discoverable', async () => {
+void test('the Princeton guide opens within Learn and only the parent is listed', async () => {
   const app = withMiniSite({ fetch: () => new Response('Noah') }, () => assert.fail('guide reached Mini'));
   for (const path of ['/princeton', '/princeton/']) {
-    assert.equal(await (await app.fetch(new Request('https://avoado.si' + path))).text(), 'Noah');
+    const response = await app.fetch(new Request('https://avoado.si' + path));
+    assert.equal(response.status, 308);
+    assert.equal(response.headers.get('location'), 'https://avoado.si/noah/learn?guide=princeton');
   }
-  assert.ok(MAIN_DISCOVERY_PATHS.includes('/princeton'));
+  assert.ok(MAIN_DISCOVERY_PATHS.includes('/noah/learn'));
+  assert.ok(!MAIN_DISCOVERY_PATHS.includes('/princeton'));
   assert.equal(mainPageStatus('/princeton/unknown'), 404);
 });
 

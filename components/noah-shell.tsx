@@ -161,7 +161,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
             <Link key={href} href={href} prefetch={false}><Icon size={19} aria-hidden="true" />{t(label)}</Link>
           ))}
         </>}
-        <Link href="/noah/help" prefetch={false} aria-current={pathname === '/noah/help' ? 'page' : undefined}><CircleHelp size={19} aria-hidden="true" />{t('使い方')}</Link>
+        <Link href="/noah/learn?guide=help" prefetch={false} aria-current={pathname === '/noah/learn' && searchParams.get('guide') === 'help' ? 'page' : undefined}><CircleHelp size={19} aria-hidden="true" />{t('使い方')}</Link>
         <Link href={settingsHref}><Settings size={19} aria-hidden="true" />{t('操作の設定')}</Link>
   </NoahAccountMenu>;
   function goHome(event: React.MouseEvent<HTMLAnchorElement>) {
