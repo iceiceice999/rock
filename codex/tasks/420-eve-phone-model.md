@@ -203,6 +203,8 @@ open toolkits/eve-phone/ios/EvePhone.xcodeproj
 
 ### 束 3 — お手本を作る（NVIDIA の PC）
 
+**束 3〜5 は、[1 回貼るだけの台本](../../toolkits/eve-phone/README-5080.md)で、続けて終わらせられる。** 本人が貼る。Codex は、同じ PC で束 3〜5 を同時に動かさない。下の手順は、台本が使えない時と、中身を直す時に使う。
+
 1. 道具をそろえる。管理者の許しは要らない。Windows の例:
 
 ```powershell

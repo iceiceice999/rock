@@ -1,5 +1,22 @@
 # Eve Phone 0.8B training on the Windows RTX 5080
 
+## いちばん簡単な使い方 — 1 回貼るだけ（2026-12-29 本人の依頼）
+
+`one-paste.ps1` は、準備・お手本作り・学習・変換・採点・持ち帰るフォルダまでを、質問なしで進める。Codex の確認も、途中の承認も要らない。PowerShell に次の 1 行を貼る。`<SHA>` は、`one-paste.ps1` が入ったコミットの 40 文字。
+
+```powershell
+irm https://raw.githubusercontent.com/iceiceice999/rock/<SHA>/toolkits/eve-phone/one-paste.ps1 | iex
+```
+
+- 途中で切れたら、同じ 1 行をもう一度貼る。終わった所は飛ばして、続きから進む。
+- 時間の上限は、お手本作り 25 分、学習 40 分。最初の 20 歩で速さを測り、上限に収まる歩数にする（300〜1,500 歩）。
+- 195 行を人が読む確認は、台本には無い。代わりに、先生に札を隠してもう一度付けさせ、一致した文だけを使う。最後に、初めて見る 24 問で採点する。
+- できた物は、デスクトップの `Eve-0.8B` に入る。USB の SSD があれば、そこにも写す。`eve-adapter-small.zip`（約 13MB）と土台があれば、本体を作り直せる。
+- `one-paste.ps1` の `$rev` は、道具（`train.py` など）を取るコミット。道具を直したら、先にそれをコミットし、`$rev` を新しい SHA に替えてから、もう一度コミットする。
+- 確かめた事: 2026-12-29 に、クラウドの Linux の PowerShell 7.5 で、最初から最後まで流した。GPU・先生・学習は代わりの物を使い、文の組み合わせ・土台への足し込み・変換・縮め・採点は本物を使った。途中の失敗を 2 回わざと入れ、続きから進む事も見た。**Windows と RTX 5080 では、まだ動かしていない。**
+
+`start-420-5080-ssd.ps1` と、下の手順は、前の作り（質問と承認が入る物）。
+
 This workflow implements task 420's 0.8B LoRA run. The Windows workstation is the only training target. Cloud Linux and CPU are rejected by the runner. The 4B/136-example pilot is a separate project and is not used here.
 
 ## What the runner does

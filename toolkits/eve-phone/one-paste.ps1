@@ -3,6 +3,7 @@
 # 途中で切れても、同じ1行をもう一度貼れば、できた所の続きから始まる。
 # Windows PowerShell 5.1 でも動く書き方だけを使う。保存は BOM なしの UTF-8（irm | iex で読むため）。
 & {
+Set-StrictMode -Off
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $PSNativeCommandUseErrorActionPreference = $false
@@ -10,9 +11,9 @@ try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::S
 try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch {}
 $env:PYTHONUTF8 = '1'; $env:PYTHONIOENCODING = 'utf-8'; $env:PYTHONUNBUFFERED = '1'
 $env:HF_HUB_DISABLE_TELEMETRY = '1'; $env:TOKENIZERS_PARALLELISM = 'false'; $env:UV_HTTP_TIMEOUT = '900'
-$env:NODE_NO_WARNINGS = '1'; $env:HF_HUB_OFFLINE = '1'
+$env:NODE_NO_WARNINGS = '1'; $env:TQDM_DISABLE = '1'; $env:HF_HUB_OFFLINE = '1'
 
-$rev = '@@REV@@'
+$rev = 'c4ad8893f2afe40b9b7f629c2cd576534838a0fb'
 $bankMinutes = 25     # お手本作りに使う時間の上限
 $trainMinutes = 40    # 学習に使う時間の上限
 $S = @{ server = $null; root = $null; log = $null; mutex = $null; began = Get-Date; teacher = $null; drives = @() }
@@ -36,7 +37,7 @@ function Exec([string]$exe, [string[]]$list, [switch]$Quiet) {
   $text = New-Object System.Collections.ArrayList
   Note ('$ ' + $exe + ' ' + ($list -join ' '))
   $global:LASTEXITCODE = 1
-  & $exe @list 2>&1 | ForEach-Object { $line = "$_"; [void]$text.Add($line); Note $line; if (-not $Quiet) { Write-Host ('   ' + $line) } }
+  & $exe @list 2>&1 | ForEach-Object { $line = "$_"; if ($line -eq 'System.Management.Automation.RemoteException') { $line = '' }; [void]$text.Add($line); Note $line; if (-not $Quiet -and $line) { Write-Host ('   ' + $line) } }
   return New-Object psobject -Property @{ Code = $LASTEXITCODE; Text = ($text -join "`n") }
 }
 function Fetch([string]$url, [string]$dest, [long]$bytes = 0, [string]$sha = '') {
@@ -55,7 +56,7 @@ function Fetch([string]$url, [string]$dest, [long]$bytes = 0, [string]$sha = '')
       if ($now -gt $bytes) { Remove-Item -LiteralPath $partPath -Force } elseif ($now -eq $bytes) { break }
     }
     $code = 1
-    if ($curl) {
+    if ($curl -and ($bytes -gt 100MB -or $try % 3 -ne 0)) {
       $ErrorActionPreference = 'Continue'
       Push-Location -LiteralPath $dir
       try {
