@@ -58,7 +58,10 @@ export function withAssetResponses(worker, entries, upstreamFetch = fetch) {
         });
       } else {
         const headers = new Headers();
-        for (const name of FORWARDED_HEADERS) if (request.headers.has(name)) headers.set(name, request.headers.get(name));
+        for (const name of FORWARDED_HEADERS) {
+          if (entry.gzipWasm && (name === 'range' || name === 'if-range')) continue;
+          if (request.headers.has(name)) headers.set(name, request.headers.get(name));
+        }
         // The destination comes exclusively from the generated map. No client
         // query, cookie, bearer token, or request body reaches asset storage.
         const target = new URL(entry.storage, env?.ASSETS?.fetch ? url.origin : STORAGE_ORIGIN);
@@ -67,6 +70,16 @@ export function withAssetResponses(worker, entries, upstreamFetch = fetch) {
         if (entry.theaterVideoBytes !== undefined) response = await theaterRangeResponse(request, response, entry.theaterVideoBytes);
       }
       const headers = new Headers(response.headers);
+      let body = response.body;
+      // Compression is internal to storage. The browser sees the original bytes
+      // and MIME type at the original hashed URL. A range of compressed bytes
+      // cannot be decoded independently, so these requests get the full entity.
+      if (entry.gzipWasm && (response.status === 200 || response.status === 304)) {
+        headers.set('content-type', 'application/wasm');
+        for (const key of ['content-length', 'content-encoding', 'content-range', 'accept-ranges']) headers.delete(key);
+        body = request.method === 'GET' && response.status === 200 && body
+          ? body.pipeThrough(new DecompressionStream('gzip')) : null;
+      }
       if ([200, 206, 304].includes(response.status)) {
         headers.set('cache-control', url.pathname === '/sw.js' ? 'no-cache, no-store, must-revalidate' :
           url.pathname.startsWith('/_next/static/') ? 'public, max-age=31536000, immutable' :
@@ -74,7 +87,7 @@ export function withAssetResponses(worker, entries, upstreamFetch = fetch) {
           url.pathname.startsWith('/noah/assigned-clips/') ? 'public, max-age=2592000' : 'no-cache, must-revalidate');
         if (url.pathname === '/sw.js') headers.set('Service-Worker-Allowed', '/');
       } else headers.set('cache-control', 'no-store');
-      return secureResponse(new Response(response.body, { status: response.status, statusText: response.statusText, headers }));
+      return secureResponse(new Response(body, { status: response.status, statusText: response.statusText, headers }));
     },
   };
 }
