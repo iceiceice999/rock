@@ -4,9 +4,11 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Readable } from 'node:stream';
 import { chooseOperationModel } from '../lib/eve-operation-model.ts';
+import { EVE_RULES_DEFAULT, readEveRules } from '../lib/eve-rules.ts';
 import { NOAH_MODELS, NOAH_UNFILTERED_CONSENT, noahAliasTail } from '../lib/noah-model-catalog.mjs';
-import { cliDraft, operationOptions, operationRunner } from '../scripts/eve-operation.mjs';
+import { cliDraft, oneShotOperation, operationOptions, operationRunner } from '../scripts/eve-operation.mjs';
 import { preparedHuihui } from '../scripts/noah-model-manager.mjs';
 
 const allowed = { codex: true, claude: true, huihui: true };
@@ -38,6 +40,100 @@ void test('no implicit grants, incorrect digests, aliases or unapproved unfilter
   assert.throws(() => select('plan', {}, { installed: [] }));
   assert.throws(() => select('revise', { huihui: true }, { installed: installed.filter(m => m.name.includes('huihui')) }));
   assert.equal(select('creative', { huihui: true }).basis, 'preference');
+});
+
+function command(args, { signedIn = live, input = '入力の例', answer = '', pipe = false,
+  rules = EVE_RULES_DEFAULT, count = 0, ready = null } = {}) {
+  const calls = [], questions = [], charges = [], policies = [], traces = [];
+  const result = oneShotOperation(args, signal, {
+    stdin:Readable.from([input]), load:() => ({ rules }),
+    question:pipe ? undefined : async text => { questions.push(text); return questions.length === 1 ? input : answer; },
+    ledger:() => ({ take(...values) { charges.push(values); return count; } }),
+    preflight:() => ready, shelf:() => null, trace:row => traces.push(row),
+    available:policy => { policies.push(policy); return signedIn; },
+    run:target => { calls.push(target.provider); return '{"回答":"確認済み"}'; },
+  });
+  return { result, calls, questions, charges, policies, traces };
+}
+
+void test('単発のプレビューは、ログイン済みの候補を工程ごとに選び、依頼も許可も求めず何も送らない', async () => {
+  for (const [step, provider] of [['code','codex'], ['plan','claude'], ['extract','local']]) {
+    const trial = command([step, '--preview'], { pipe:true });
+    const chosen = JSON.parse(await trial.result);
+    assert.equal(chosen.provider, provider);
+    assert.ok(chosen.candidates.includes('codex') && chosen.candidates.includes('claude'));
+    assert.ok(!chosen.candidates.some(name => name.includes('huihui')));
+    assert.deepEqual([trial.calls, trial.questions, trial.charges], [[], [], []]);
+    assert.deepEqual(trial.policies, [{ codex:true, claude:true }]);
+  }
+  const one = command(['code', '--preview'], { signedIn:{ ...live, codex:false, installed:[] } });
+  assert.deepEqual(JSON.parse(await one.result).candidates, ['claude']);
+  const none = command(['code', '--preview'], { signedIn:{ ...live, codex:false, claude:false } });
+  assert.equal(JSON.parse(await none.result).provider, 'local');
+  await assert.rejects(command(['code', '--preview', '--max-median-ms=10']).result, /比較条件/);
+});
+
+void test('対話の単発で自動選択しても、選ばれた送信先を本人が許可した時だけ依頼を渡す', async () => {
+  for (const [step, provider, label] of [['code','codex','Codex'], ['plan','claude','Claude']]) {
+    for (const answer of ['n', '', 'はい', 'y']) {
+      const trial = command([step], { answer });
+      if (answer === 'はい' || answer === 'y') {
+        assert.equal(await trial.result, '回答　確認済み');
+        assert.deepEqual(trial.calls, [provider]);
+      } else {
+        await assert.rejects(trial.result, /送信しませんでした/);
+        assert.deepEqual(trial.calls, []);
+      }
+      assert.equal(trial.questions.length, 2);
+      assert.ok(trial.questions[1].includes(label));
+      assert.ok(!JSON.stringify(trial.traces).includes('入力の例'));
+    }
+  }
+  for (const opts of [{ ready:'offline' }, { signedIn:{ ...live, codex:false, claude:false } }]) {
+    const local = command(['code'], opts);
+    await local.result;
+    assert.deepEqual(local.calls, ['local']);
+    assert.equal(local.questions.length, 1);
+    assert.deepEqual(local.charges, []);
+  }
+});
+
+void test('Codex の事前許可は回数と文字数を照合し、個人情報・上限・別の送信先では再確認する', async () => {
+  const rules = readEveRules('## 外のモデル\n- codex: 確認なしで渡す（1日2回まで）\n- codex に送る量: 1日1000字まで');
+  const free = command(['code'], { rules, count:1 });
+  await free.result;
+  assert.deepEqual(free.calls, ['codex']);
+  assert.equal(free.questions.length, 1);
+  const [[provider, perDay, chars, limit]] = free.charges;
+  assert.deepEqual([provider, perDay, limit], ['codex', 2, 1000]);
+  assert.ok(chars > '入力の例'.length);
+  for (const [step, input, count, taken] of [['code','例',0,1], ['code','eve@example.org',1,0], ['plan','例',1,0]]) {
+    const trial = command([step], { rules, input, count });
+    await assert.rejects(trial.result, /送信しませんでした/);
+    assert.equal(trial.questions.length, 2);
+    assert.equal(trial.charges.length, taken);
+    assert.deepEqual(trial.calls, []);
+  }
+});
+
+void test('パイプ入力・明示した候補・端末内限定の範囲を広げない', async () => {
+  const piped = command(['code'], { pipe:true });
+  await piped.result;
+  assert.deepEqual(piped.policies, [{}]);
+  assert.deepEqual(piped.calls, ['local']);
+  for (const [args, expected] of [
+    [['code', '--allow-claude'], 'claude'], [['plan', '--allow-codex'], 'codex'],
+    [['code', '--allow-huihui'], 'local'], [['code', '--local-only'], 'local'],
+    [['code', '--allow-codex', '--local-only'], 'local'],
+  ]) {
+    const trial = command(args);
+    await trial.result;
+    assert.deepEqual(trial.calls, [expected]);
+    assert.equal(trial.questions.length, 1);
+  }
+  const explicit = command(['plan', '--allow-claude'], { pipe:true });
+  await explicit.result;
+  assert.deepEqual(explicit.calls, ['claude']);
 });
 
 void test('owner alias, saved consent and prepared digest must still match at inference', async t => {

@@ -21,7 +21,7 @@ import { noahNeedRemember } from '@/lib/noah-need-store';
 import { useNoahLocale } from './noah-locale';
 import { McpPicker, type Directory } from './noah-mcp-picker';
 import { McpBuildReview } from './noah-mcp-build';
-import { generationField, timelineVisit, timelineVisitKey, modelDirectory, type McpChoice } from '@/lib/eve-model-source';
+import { generationChoices, timelineVisit, timelineVisitKey, modelDirectory, type McpChoice } from '@/lib/eve-model-source';
 import { EveTrial, EveReactions, trialText } from './eve-studio';
 import EveSourcedDraftView from './eve-sourced-draft';
 import { useEveOneTap } from './eve-one-tap';
@@ -164,6 +164,7 @@ function BuildModelPicker({ openTimeline, id, selected, directory, device, cloud
 }) {
   const { t } = useNoahLocale();
   const [connect, setConnect] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [confirm, setConfirm] = useState<DeviceModel>();
   const back = useRef<HTMLButtonElement>(null);
@@ -177,6 +178,7 @@ function BuildModelPicker({ openTimeline, id, selected, directory, device, cloud
   const menuId = 'eve-build-model-' + id;
   const automatic = t('自動選択（おすすめ）');
   function choose(model?: Choice) {
+    setMenuOpen(false);
     setConnect(false);
     if (typeof model === 'object') directory.remember(model);
     onChange(model);
@@ -232,16 +234,12 @@ function BuildModelPicker({ openTimeline, id, selected, directory, device, cloud
       {!compact && <ChevronDown size={17} aria-hidden="true" />}
     </button>
     <div id={menuId} popover="auto" className={styles.modelPanel}
-      onBeforeToggle={event => { if (event.newState === 'open') void directory.load(directory.owner).catch(() => {});
+      onBeforeToggle={event => { setMenuOpen(event.newState === 'open');
         if (event.newState === 'closed') { setConnect(false); setConfirm(undefined); setAgreed(false); } }}>
       {!connect && extras}
       {connect ? <button type="button" ref={back} className={styles.modelBack} onClick={() => switchView(false)}>
         <ArrowLeft size={18} aria-hidden="true" />{t('モデル選択に戻る')}
       </button> : option(undefined, true, t('例題に通った最小のモデルを使う'))}
-      {!connect && directory.recent && typeof selected !== 'object' &&
-        <button type="button" className={styles.modelOption} disabled={disabled} onClick={() => choose(directory.recent)}>
-          <span>{choiceLabel(directory.recent)}<small>{t('最近使ったMCP')}</small></span>
-        </button>}
       {connect && <section className={styles.modelGroup}>
         <div className={styles.modelProvider}>{t('このMac限定')} <small>{t('手動選択のみ')}</small></div>
         {localOption(eveManualModel)}
@@ -261,6 +259,8 @@ function BuildModelPicker({ openTimeline, id, selected, directory, device, cloud
           {device.error && <button type="button" onClick={device.refresh}>{t('状態を再確認')}</button>}
         </output>}
       </section>}
+      {!connect && menuOpen && !disabled && directory.owner &&
+        <McpPicker key={directory.owner} directory={directory} choose={choose} connectedOnly />}
       {!connect && <button ref={add} type="button" className={styles.modelConnect} disabled={disabled} onClick={openTimeline}>
         <Plus size={18} aria-hidden="true" />{t('モデルを繋ぐ')}
       </button>}
@@ -565,10 +565,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         if (!connection || controller.signal.aborted) throw Error();
         const data = await loadDirectory(owner, connection);
         if (controller.signal.aborted || current.current?.id !== found.id) return;
-        const tools = data.tools!.flatMap(tool => {
-          const field = generationField(tool);
-          return field ? [{ owner, connection, host: data.host!, tool, field }] : [];
-        });
+        const tools = generationChoices(owner, connection, data);
         if (tools.length === 1) applyChoice(found.id, design, tools[0]);
         else setPendingTools({ chat: found.id, design, tools });
       } catch {

@@ -22,9 +22,20 @@ export type McpChoice = { owner: string; connection: ModelConnection; host: stri
 export type McpBuild = { source: 'mcp'; model: string; instructions: string; askId: string };
 
 export function generationField(tool: NoahAskTool) {
-  if (!tool.usable || !tool.form?.usable || !/(?:^|[._-])(?:chat|generate(?:_?text|_?content)?|completion[s]?|inference|ask|llm|claude|gemini)(?:[._-]|$)/i.test(tool.name)) return;
-  if (tool.form.fields.some(f => /password|secret|token$|api_?key|credential|authorization/i.test(f.name))) return;
+  if (!tool.usable || !tool.form?.usable || !/(?:^|[._-])(?:chat(?:gpt)?|generate(?:[._-]?text|[._-]?content)?|completion[s]?|inference|ask|llm|claude|gemini)(?:[._-]|$)/i.test(tool.name)) return;
+  const secret = /password|secret|token$|api[._-]?key|credential|authorization|cookie|bearer/i;
+  if (tool.form.fields.some(f => secret.test(f.name)) || Object.keys(tool.form.fixed ?? {}).some(name => secret.test(name))) return;
   return tool.form.fields.find(f => f.kind === 'text' && /^(prompt|message|query|input|text|question|content)$/i.test(f.name))?.name;
+}
+
+/** Only the owner's live connection, never credentials or an inferred provider based on a display name. */
+export function generationChoices(owner: string, connection: ModelConnection, data: DirectoryReply): McpChoice[] {
+  const { host, tools } = data;
+  if (!owner || data.ownerScope !== owner || connection.state !== 'connected' || !host || !tools) return [];
+  return tools.flatMap(tool => {
+    const field = generationField(tool);
+    return field ? [{ owner, connection, host, tool, field }] : [];
+  });
 }
 
 export function mcpBuildResult(ask: Partial<NoahAskItem>, id: string): McpBuild | null {

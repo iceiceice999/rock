@@ -1,16 +1,18 @@
-// Mac の Eve から文章だけを依頼する。外部 CLI は許可した起動時だけ使う。
+// 端末の Eve から文章だけを依頼する。ログイン済みの候補を探すことと、外へ送る許可を分ける。
 import { execFile } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { tmpdir, totalmem } from 'node:os';
 import { join } from 'node:path';
+import { createInterface } from 'node:readline/promises';
 import { chooseOperationModel, isEveOperation } from '../lib/eve-operation-model.ts';
-import { handoffStep, handoffTimeoutMs } from '../lib/eve-handoff.ts';
+import { engineLabel, handoffChars, handoffStep, handoffTimeoutMs, unsentCause } from '../lib/eve-handoff.ts';
+import { hasPersonalMarks } from '../lib/eve-rules.ts';
 import { eveShelfCurrent } from '../lib/eve-shelf-current.ts';
 import { fileURLToPath } from 'node:url';
 import { evePersonalReviewPlan } from '../lib/eve-personal-build.ts';
 import { preparedHuihui } from './noah-model-manager.mjs';
-import { loadEveRules, rulesWarning } from './eve-rules.mjs';
+import { loadEveRules, rulesWarning, sendLedger } from './eve-rules.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
 
 const macCodex = '/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex';
@@ -66,13 +68,7 @@ export const commandWithin = limit => (...args) => command(...args, limit);
 const signInArgs = provider => provider === 'codex' ? ['login', 'status'] : ['auth', 'status', '--json'];
 
 async function signedIn(provider, signal) {
-  try {
-    const codex = provider === 'codex';
-    const result = await command(provider, signInArgs(provider), tmpdir(), signal);
-    return codex || JSON.parse(result).loggedIn === true;
-  } catch {
-    return false;
-  }
+  return await signInState(provider, signal) === 'in';
 }
 
 // The check before sending. It only decides whether to carry on without the outside engine.
@@ -197,7 +193,7 @@ async function draft(target, messages, schema, signal) {
 // Read readiness before each call. An outside engine that stays silent hands the same step to a seat model once.
 export function operationRunner(policy = {}, {
   available = inventory, run = draft, shelf = eveShelfCurrent,
-  trace = row => console.error(JSON.stringify(row)), timeouts, preflight, continueOn,
+  trace = row => console.error(JSON.stringify(row)), timeouts, preflight, continueOn, authorize,
 } = {}) {
   const select = async (operation, signal) => {
     signal.throwIfAborted();
@@ -219,9 +215,13 @@ export function operationRunner(policy = {}, {
       let raw;
       if (['codex','claude'].includes(target.provider)) {
         const outside = target;
+        const cause = preflight && await unsentCause(each => preflight(outside.provider, each), signal);
+        // Unlike a connectivity probe, a missing answer or failed permission check must never allow a send.
+        if (!cause && authorize && await authorize(outside.provider, messages, schema) !== true)
+          throw Object.assign(Error('外へ送信しませんでした。端末内だけで動かす時は --local-only を付けてください。'), { held:'unanswered' });
         ({ reply: raw } = await handoffStep({
           stepId: operation, signal, timeoutMs: handoffTimeoutMs(operation, timeouts), continueOn,
-          preflight: preflight && (each => preflight(outside.provider, each)),
+          preflight: cause ? () => cause : undefined,
           first: { engine: outside.provider, run: each => run(outside, messages, schema, each) },
           async next() {
             // Never the unfiltered build: the owner chooses that one by name.
@@ -274,6 +274,7 @@ export function operationRunner(policy = {}, {
 const instructions = {
   classify: '指定された分類に従い、分類結果だけを答えてください。',
   extract: '指定された情報を抜き出し、結果だけを答えてください。',
+  reformat: '内容を変えずに、指定された形式に整えてください。',
   code: '依頼に合うコード、またはテスト手順を具体的に作成してください。',
   plan: '目的に合う実行計画を順序立てて作成してください。',
   synthesize: '入力を整理して要点を正確にまとめてください。',
@@ -281,31 +282,69 @@ const instructions = {
   revise: '指示に沿って原稿を修正し、修正後の原稿だけを返してください。',
 };
 
-if (import.meta.main) {
-  const { policy, rest } = operationOptions(process.argv.slice(2));
+// Only this foreground command discovers signed-in CLIs by default. Piped input, scheduled jobs
+// and callers of operationOptions / operationRunner keep their explicit provider policy.
+export async function oneShotOperation(args, signal, {
+  question, stdin = process.stdin, load = loadEveRules, ledger = sendLedger, preflight = outsideReady, ...options
+} = {}) {
+  const { policy, rest } = operationOptions(args.filter(arg => arg !== '--local-only'));
+  if (args.includes('--local-only')) policy.localOnly = true;
   const [task, mode] = rest;
   const operation = task === 'agent' ? 'plan' : task;
   if (!isEveOperation(operation) || rest.length > 2 || (mode && mode !== '--preview'))
-    throw Error('工程は agent / classify / extract / plan / code / synthesize / creative / revise。選択だけを見る場合は --preview。');
-  const { rules, error } = loadEveRules();
+    throw Error('工程は agent / classify / extract / reformat / plan / code / synthesize / creative / revise。選択だけを見る場合は --preview、端末内だけで動かす場合は --local-only。');
+  const auto = (mode === '--preview' || !!question) && !policy.localOnly && !policy.codex && !policy.claude && !policy.huihui;
+  if (auto) Object.assign(policy, { codex:true, claude:true });
+  const { rules, error } = load();
   if (error) console.error(rulesWarning(error));
-  const runner = operationRunner(policy, { preflight: outsideReady, continueOn: cause => rules.stops[cause] !== 'stop' });
-  const signal = AbortSignal.timeout(200000);
-  if (mode) console.log(JSON.stringify(await runner.select(operation, signal), null, 2));
+  async function authorize(provider, messages, schema) {
+    const { codex, codexCharsPerDay } = rules.outside;
+    const personal = messages.some(m => m.role === 'user' && hasPersonalMarks(m.content));
+    let notice = personal ? '個人情報や鍵が含まれていないか確認してください。' : '';
+    if (provider === 'codex' && !error && !personal && codex.ask === 'standing') {
+      if (ledger().take(provider, codex.perDay, handoffChars(messages, schema), codexCharsPerDay) > 0) return true;
+      notice = '今日の自動送信枠を使えません。';
+    }
+    const answer = await question(notice + engineLabel(provider) + ' に今回の入力を送りますか？ ログイン中のアカウントの利用枠を使います。 [y/N] ');
+    return /^(?:y|yes|はい)$/iu.test(answer.trim());
+  }
+  const runner = operationRunner(policy, { ...options, preflight, authorize:auto ? authorize : undefined,
+    continueOn:cause => rules.stops[cause] !== 'stop' });
+  if (mode) return JSON.stringify(await runner.select(operation, signal), null, 2);
+  let input = '';
+  if (question) input = await question('依頼を1行で入力してください。 ');
   else {
-    let input = '';
-    for await (const chunk of process.stdin.setEncoding('utf8')) {
+    for await (const chunk of stdin.setEncoding('utf8')) {
       input += chunk;
       if (input.length > 3000) throw Error('入力は3000文字までです。');
     }
-    if (!input.trim()) throw Error('許可済みの入力を標準入力で渡してください。');
-    if (task === 'agent') console.log(JSON.stringify(await runner.designAgent(input, signal), null, 2));
-    else {
-      const text = await runner.infer(null, [
-        { role: 'system', content: instructions[operation] + '日本語で書く。外部操作はしない。/no_think' },
-        { role: 'user', content: input },
-      ], signal, ['回答'], operation);
-      console.log(text);
-    }
+  }
+  if (input.length > 3000) throw Error('入力は3000文字までです。');
+  if (!input.trim()) throw Error('依頼を入力してください。');
+  if (task === 'agent') return JSON.stringify(await runner.designAgent(input, signal), null, 2);
+  return runner.infer(null, [
+    { role: 'system', content: instructions[operation] + '日本語で書く。外部操作はしない。/no_think' },
+    { role: 'user', content: input },
+  ], signal, ['回答'], operation);
+}
+
+if (import.meta.main) {
+  const args = process.argv.slice(2);
+  const terminal = process.stdin.isTTY && process.stderr.isTTY && !args.includes('--preview')
+    ? createInterface({ input:process.stdin, output:process.stderr, historySize:0 }) : null;
+  const cancel = new AbortController();
+  terminal?.once('SIGINT', () => cancel.abort());
+  terminal?.once('close', () => cancel.abort());
+  const signal = AbortSignal.any([cancel.signal, AbortSignal.timeout(200000)]);
+  try {
+    console.log(await oneShotOperation(args, signal, {
+      question:terminal ? prompt => terminal.question(prompt, { signal }) : undefined,
+    }));
+  } catch (error) {
+    if (!error?.held && !signal.aborted) throw error;
+    console.error(signal.aborted ? '処理を中止しました。' : error.message);
+    process.exitCode = 1;
+  } finally {
+    terminal?.close();
   }
 }

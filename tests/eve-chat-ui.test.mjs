@@ -229,6 +229,59 @@ void test('device preparation needs confirmation and a matching ready inventory 
   assert.match(page.text(), /ビルド用LLM · Qwen 3 4B/);
   assert.equal(ui.calls.filter(call => call.method === 'POST').length, 1);
 });
+void test('the first model menu reuses a connected account and picks its only keyless text tool without sending', async () => {
+  const connection = { id:'one', name:'Claude bridge', state:'connected', revision:1, agentId:'demo' };
+  const field = { name:'prompt', kind:'text', required:true };
+  const tool = { name:'generate_text', sha256:'b'.repeat(64), usable:true, form:{ usable:true, fixed:{}, fields:[field] } };
+  let revision = 1;
+  const { ui, page } = setup({ buildHome:true, mcp:url => ({ body:{ ownerScope:scope, ...(url.endsWith('/tools')
+    ? { host:'example.test', tools:[tool, { ...tool, name:'chat', form:{...tool.form, fields:[field,{name:'api-key',kind:'text'}]} }] }
+    : { connections:[{...connection, revision}, {...connection, id:'two', name:'Gemini'}, {...connection,id:'off',name:'Disconnected',state:'blocked'}] }) } }) });
+  await page.flush();
+  const open = async () => {
+    page.nodes().find(n => n.props.popover === 'auto' && n.props.id.startsWith('eve-build-model-')).props.onBeforeToggle({newState:'open'});
+    await page.flush();
+  };
+  await page.change(page.find('textarea')[0], 'この原稿はまだ送らない');
+  assert.ok(!ui.calls.some(c => c.url.startsWith('/api/noah/connect')));
+  await open();
+  assert.equal(page.find('button','Disconnected').length, 0);
+  assert.equal(page.find('button','Gemini').length, 1);
+  assert.ok(!ui.calls.some(c => c.url.endsWith('/tools')));
+  await page.click('Claude bridge');
+  assert.match(page.text(), /ビルド用LLM · example.test · generate_text/);
+  assert.equal(page.find('textarea')[0].props.value,'この原稿はまだ送らない');
+  assert.deepEqual(ui.calls.filter(c => c.url.endsWith('/tools')).map(c => c.url), ['/api/noah/connect/one/tools']);
+  revision++;
+  await open();
+  assert.equal(page.find('button', '最近使ったMCP').length, 0);
+  assert.ok(ui.calls.every(c => c.method === 'GET'));
+  assert.deepEqual(ui.visits, []);
+});
+
+void test('the quick picker asks which text tool to use and rejects stale account data', async () => {
+  const connection = { id:'one', name:'Writer', state:'connected', revision:1, agentId:'demo' };
+  const tool = { name:'chat', sha256:'a'.repeat(64), usable:true, form:{ usable:true, fields:[{name:'message', kind:'text'}] } };
+  for (const owner of [scope, 'changed-owner']) {
+    const {ui, page} = setup({buildHome:true, mcp:url => ({body: url.endsWith('/tools')
+      ? {ownerScope:owner, host:'example.test', tools:[tool, {...tool, name:'generate_content', sha256:'b'.repeat(64)}]}
+      : {ownerScope:scope, connections:[connection]} })});
+    await page.flush();
+    page.nodes().find(n => n.props.popover === 'auto' && n.props.id.startsWith('eve-build-model-')).props.onBeforeToggle({newState:'open'});
+    await page.flush();
+    await page.click('Writer');
+    assert.doesNotMatch(page.text(), /ビルド用LLM · example.test/);
+    if (owner === scope) {
+      await page.click('generate_content');
+      assert.match(page.text(), /ビルド用LLM · example.test · generate_content/);
+    } else {
+      assert.doesNotMatch(page.text(), /example.test|generate_content/);
+      assert.match(page.text(), /ログイン状態を確認/);
+    }
+    assert.ok(ui.calls.every(c => c.method === 'GET'));
+  }
+});
+
 void test('selecting an MCP generation tool only reads the chosen connection and preserves the draft', async () => {
   const connection = { id:'one', name:'Claude bridge', state:'connected', revision:1, agentId:'demo' };
   const tool = { name:'generate_text', sha256:'b'.repeat(64), usable:true, form:{ usable:true, fixed:{}, omitted:0, fields:[{name:'prompt',label:'prompt',help:'',kind:'text',required:true}] } };
