@@ -11,7 +11,7 @@ try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::S
 try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch {}
 $env:PYTHONUTF8 = '1'; $env:PYTHONIOENCODING = 'utf-8'; $env:PYTHONUNBUFFERED = '1'
 $env:HF_HUB_DISABLE_TELEMETRY = '1'; $env:TOKENIZERS_PARALLELISM = 'false'; $env:UV_HTTP_TIMEOUT = '900'
-$env:NODE_NO_WARNINGS = '1'; $env:TQDM_DISABLE = '1'; $env:HF_HUB_OFFLINE = '1'
+$env:NODE_NO_WARNINGS = '1'; $env:TQDM_DISABLE = '1'; $env:USE_HUB_KERNELS = 'NO'; $env:HF_HUB_OFFLINE = '1'
 
 $rev = 'c10cb9116f5c6a6bf3e3aac8cacf66bbd985b117'
 $bankMinutes = 25     # お手本作りに使う時間の上限
@@ -150,6 +150,34 @@ function UsbRoots {
   try { foreach ($d in @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=2' -ErrorAction Stop)) { if ($d.Size) { $found += ($d.DeviceID + '\') } } } catch {}
   return @($found | Select-Object -Unique)
 }
+# 途中の成果を写しておく、別のドライブのフォルダ。無ければ空。
+function SafePlace {
+  foreach ($r in @(UsbRoots) + @(Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Free -gt 3GB -and $_.Root -ne ($env:SystemDrive + '\') } | ForEach-Object { $_.Root })) {
+    try { $d = P $r 'Eve-backup'; New-Item -ItemType Directory -Force -Path $d | Out-Null; [IO.File]::WriteAllText((P $d 'ok.txt'), 'ok'); return $d } catch {}
+  }
+  return $null
+}
+$bankFiles = @('bank.jsonl', 'bank.ok', 'ban.txt', 'data')
+# パソコンが変わったり、消えたりした時に、写しておいた成果を戻す。
+function Restore([string]$root) {
+  $places = @(Get-PSDrive -PSProvider FileSystem | ForEach-Object { P $_.Root 'Eve-backup' }) + @([Environment]::GetFolderPath('Desktop'))
+  if ($env:USERPROFILE) { $places += (P $env:USERPROFILE 'Downloads') }
+  foreach ($place in $places) {
+    if (-not $place -or -not (Test-Path -LiteralPath $place)) { continue }
+    try {
+      if ((Test-Path -LiteralPath (P $place 'bank.ok')) -and (Test-Path -LiteralPath (P $place 'data' 'test.jsonl'))) {
+        foreach ($f in $bankFiles) { if (Test-Path -LiteralPath (P $place $f)) { Copy-Item -LiteralPath (P $place $f) -Destination $root -Recurse -Force } }
+        Say "写しておいたお手本を戻しました: $place" 'Green'; return
+      }
+      $zip = Get-ChildItem -LiteralPath $place -Filter 'Eve-backup*.zip' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+      if ($zip) {
+        Unpack $zip.FullName $root
+        if (-not (Test-Path -LiteralPath (P $root 'data' 'test.jsonl'))) { Expand-Archive -LiteralPath $zip.FullName -DestinationPath $root -Force }
+        Say "写しておいたお手本を戻しました: $($zip.FullName)" 'Green'; return
+      }
+    } catch { Say "戻せませんでした: $place $_" 'Yellow' }
+  }
+}
 function CopyToUsb([string]$from) {
   $done = @()
   foreach ($usb in @(UsbRoots)) {
@@ -275,6 +303,7 @@ function Main {
 
   Stage '5/8 無検閲の先生に、お手本を書かせます'
   $data = P $root 'data'; $bank = P $root 'bank.jsonl'; $strip = '--experimental-strip-types'
+  if (-not (Test-Path -LiteralPath (P $root 'bank.ok'))) { Restore $root }
   $ready = (CountLines (P $data 'train.jsonl')) -ge 2000 -and (CountLines (P $data 'valid.jsonl')) -ge 50 -and (CountLines (P $data 'test.jsonl')) -ge 100
   if ($ready) { Say 'お手本はもうできています。' }
   else {
@@ -320,15 +349,28 @@ function Main {
     if (-not $made) { Remove-Item -LiteralPath (P $root 'bank.ok') -Force -ErrorAction SilentlyContinue; throw '学習の束を作れませんでした。お手本を足して、やり直します。' }
   }
 
+  $safe = SafePlace
+  if ($safe) {
+    try { foreach ($f in $bankFiles) { if (Test-Path -LiteralPath (P $root $f)) { Copy-Item -LiteralPath (P $root $f) -Destination $safe -Recurse -Force } }; Say "お手本を、別のドライブにも写しました: $safe" 'Green' }
+    catch { Say "別のドライブへ写せませんでした: $_" 'Yellow' }
+  } else { Say '別のドライブがないので、途中の成果はこの PC だけに残ります。' 'Yellow' }
+
   Stage '6/8 学習します'
   $run = $null; $train = P $tool 'train.py'
   foreach ($try in @(@('phone-0.8b', '8', '0.0002'), @('phone-0.8b-new', '8', '0.0002'), @('phone-0.8b-slow', '8', '0.0001'), @('phone-0.8b-b4', '4', '0.0001'), @('phone-0.8b-b2', '2', '0.0001'))) {
     $out = P $root $try[0]
     $batch = $try[1]; $lr = $try[2]
     if (Test-Path -LiteralPath (P $out 'trained.ok')) { $run = $out; Say '学習はもう終わっています。'; break }
+    $mirror = $null; if ($safe) { $mirror = P $safe $try[0] }
+    $whole = (Test-Path -LiteralPath (P $out 'state.pt')) -and (Test-Path -LiteralPath (P $out 'last'))
+    if (-not $whole -and $mirror -and (Test-Path -LiteralPath (P $mirror 'state.pt')) -and (Test-Path -LiteralPath (P $mirror 'last'))) {
+      if (Test-Path -LiteralPath $out) { Move-Item -LiteralPath $out -Destination ($out + (Get-Date -Format '-HHmmss')) }
+      Copy-Item -LiteralPath $mirror -Destination $out -Recurse -Force; Say '写しておいた学習の途中から続けます。' 'Green'
+    }
     if ((Test-Path -LiteralPath (P $out 'state.pt')) -ne (Test-Path -LiteralPath (P $out 'last'))) { Say '途中で壊れた学習の記録があるので、新しく始めます。' 'Yellow'; continue }
     FreeGpu
     $common = @('-B', $train, '--base', $base, '--data', $data, '--out', $out, '--batch', $batch, '--lr', $lr, '--require-gpu')
+    if ($mirror) { $common += @('--mirror', $mirror) }
     $stepsFile = P $out 'steps.txt'; $r = $null
     if (-not (Test-Path -LiteralPath $stepsFile)) {
       $steps = 1500
@@ -349,7 +391,7 @@ function Main {
     if (Test-Path -LiteralPath $stepsFile) {
       $steps = [int]([IO.File]::ReadAllText($stepsFile).Trim())
       for ($again = 1; $again -le 3; $again++) {
-        $r = Exec $python ($common + @('--steps', "$steps", '--save', '100'))
+        $r = Exec $python ($common + @('--steps', "$steps", '--save', '50'))
         if ($r.Code -eq 0 -or $r.Text -match 'out of memory|changed since this run|--lr を半分') { break }
         Say '学習が途中で止まりました。最後の保存から続けます。' 'Yellow'; Start-Sleep -Seconds 10; FreeGpu
       }

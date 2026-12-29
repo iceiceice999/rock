@@ -1,4 +1,5 @@
 ## 2026-12-29
+- 作業票 420 の学習が、本人の RTX 5080 で始まる所で止まったのを直した（PR #541）。transformers が GPU の時だけネットから足す部品（`kernels-community/fla`）を、オフラインの設定が止めていた。`USE_HUB_KERNELS=NO` で使わない。お手本と学習の途中を、別のドライブの `Eve-backup` へ自動で写し、そこから戻せるようにした。
 - `one-paste.ps1` の先生を、Inkling から Huihui-Qwen3.5-9B に替えた（PR #541）。本人の RTX 5080 の PC で動かしたら、道具の準備は通り、Inkling は答えの前に `<|message_` を付けて、お手本が 0 文だった。返事の中の JSON だけを読むようにし、書けない先生は 6 回で見切る。
 - 作業票 420 の学習を、PowerShell に 1 行貼るだけで最後まで進める台本 [`one-paste.ps1`](toolkits/eve-phone/one-paste.ps1) を足した（PR #541）。質問と途中の承認は無い。切れても同じ 1 行で続きから進む。Windows と RTX 5080 ではまだ動かしていない。
 - [作業票 421](codex/tasks/421-eve-offline-unfiltered.md)。役割表 `unfiltered` を足した。端末にある無検閲のモデルを、仕事の種類で自動で選び、調べ物は資料のフォルダだけを読む。会話の画面と Windows の起動は設計まで。最後まで動かす確かめはまだ。

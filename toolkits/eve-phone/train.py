@@ -1,6 +1,7 @@
 # 差分（LoRA）の学習。途中で止まっても、同じ命令で続きから始まる。
 # python train.py --base <重み> --data <gen.mjs の出力> --out <Gitの外> --steps 1500 --batch 8
-import argparse, hashlib, json, os, random, time
+import argparse, hashlib, json, os, random, shutil, time
+os.environ["USE_HUB_KERNELS"] = "NO"  # GPU の時だけネットから足される部品を使わない。無くても答えは同じ
 import torch
 from peft import LoraConfig, PeftModel, get_peft_model
 from transformers import AutoModelForImageTextToText, AutoTokenizer
@@ -11,6 +12,7 @@ p.add_argument("--steps", type=int, default=1500); p.add_argument("--batch", typ
 p.add_argument("--lr", type=float, default=2e-4); p.add_argument("--save", type=int, default=100)
 p.add_argument("--require-gpu", action="store_true")
 p.add_argument("--expected-gpu", default="")
+p.add_argument("--mirror", default="")  # 保存のたびに、別のドライブのここへも写す
 p.add_argument("--merge", action="store_true"); a = p.parse_args()
 gpu = torch.cuda.is_available()
 if a.require_gpu and not gpu:
@@ -60,10 +62,24 @@ manifest = {
 manifest_path = os.path.join(a.out, "manifest.json")
 if os.path.exists(manifest_path):
     with open(manifest_path, encoding="utf-8") as f: old_manifest = json.load(f)
-    if old_manifest != manifest:
+    same = lambda m: {k: v for k, v in m.items() if k not in ("base", "data")}  # 置き場所は違ってもよい。中身で比べる
+    if same(old_manifest) != same(manifest):
         raise SystemExit("Base model or data changed since this run. Use a new --out folder; refusing unsafe resume.")
 else:
     with open(manifest_path, "w", encoding="utf-8") as f: json.dump(manifest, f, indent=2)
+
+def keep(done, best):  # 途中で固まっても、前の保存が残るように、書き終えてから入れ替える
+    fresh = last + ".new"; shutil.rmtree(fresh, ignore_errors=True); model.save_pretrained(fresh)
+    torch.save(dict(done=done, best=best, opt=opt.state_dict()), state + ".new")
+    shutil.rmtree(last, ignore_errors=True); os.replace(fresh, last); os.replace(state + ".new", state)
+    if not a.mirror: return
+    try:
+        copy = a.mirror + ".new"; shutil.rmtree(copy, ignore_errors=True); os.makedirs(copy)
+        for name in ("last", "best"): shutil.copytree(os.path.join(a.out, name), os.path.join(copy, name))
+        for name in ("state.pt", "manifest.json", "steps.txt"):
+            if os.path.exists(os.path.join(a.out, name)): shutil.copy2(os.path.join(a.out, name), copy)
+        shutil.rmtree(a.mirror, ignore_errors=True); os.replace(copy, a.mirror); print(f"backup {done} -> {a.mirror}", flush=True)
+    except OSError as error: print("別のドライブへ写せませんでした（学習は続けます）:", error, flush=True)
 
 def load(): return AutoModelForImageTextToText.from_pretrained(a.base, dtype=dtype).to(dev)
 
@@ -122,4 +138,4 @@ for step in range(done + 1, a.steps + 1):
     if step % a.save == 0 or step == a.steps:
         v = check(); print(f"valid {step} {v:.4f}", flush=True)
         if v < best: best = v; model.save_pretrained(os.path.join(a.out, "best"))
-        model.save_pretrained(last); torch.save(dict(done=step, best=best, opt=opt.state_dict()), state)
+        keep(step, best)
