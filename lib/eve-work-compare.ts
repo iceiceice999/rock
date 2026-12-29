@@ -92,7 +92,7 @@ export function parsePreviousCsv(text: string): Row[] {
 type Observation = Pick<Comparison, 'current' | 'evidence' | 'reason'>;
 const missing = (reason: string): Observation => ({ current: null, evidence: '', reason });
 const monthly = /月額|月々|月払|毎月|\/\s*月|月あたり|per month|\/\s*month|monthly/i;
-const annual = /年額|年間|年契約|年払|一括|年割|annual|year/i;
+const conditionalPrice = /年額|年間|年契約|年払|年ごと|年単位|一括|年割|12\s*[かヶカ]?月(?:分|契約)|annual|year|初月|初回|初年度|期間限定|キャンペーン|割引|お試し|無料期間|trial|promotion/i;
 const included = /税込|内税|tax included/i;
 const excluded = /税抜|税別|外税|税金別|tax excluded/i;
 const amount = /(?:(?:¥|JPY)\s*[\d,]+(?:\s*円)?|[\d,]+\s*(?:円|JPY))/gi;
@@ -111,7 +111,7 @@ function priceDetails(lines: string[], i: number, prefix: string) {
     details += ' ' + next;
     end++;
   }
-  return { details, evidence: lines.slice(i, end + 1).join(' ') };
+  return { details, evidence: lines.slice(i, end + 1).join(' '), end };
 }
 
 function observe(row: Row, page: Page): Observation {
@@ -126,8 +126,10 @@ function observe(row: Row, page: Page): Observation {
     if (line.length > 240) continue;
     const prefix = prefixes.find(name => line.toLowerCase().startsWith(name));
     if (!prefix) continue;
-    const { details, evidence } = priceDetails(lines, i, prefix);
-    if (annual.test(details) || !monthly.test(details)) {
+    const { details, evidence, end } = priceDetails(lines, i, prefix);
+    // 見出しや直後の注記が年契約・特別料金なら、月払いの通常料金とは断定しない。
+    const context = [lines[i - 1], evidence, lines[end + 1]].join(' ');
+    if (conditionalPrice.test(context) || !monthly.test(details)) {
       reason = '月払いの通常料金を確認できません。';
       continue;
     }
@@ -196,7 +198,7 @@ export function verifyComparison(input: Row[], pages: Page[], result: Comparison
       }
       const expected = [row.company, row.plan, String(row.previous), String(observed.current ?? ''),
         String(item.delta ?? ''), 'JPY', row.tax, 'monthly', row.url, item.observedAt, item.status, observed.reason];
-      if (table.rows[i].some((cell, index) => cell !== expected[index])) return false;
+      if (table.rows[i].length !== expected.length || table.rows[i].some((cell, index) => cell !== expected[index])) return false;
     }
     return verified === result.verified && result.status === (verified === 0 ? 'failed' : verified < source.length ? 'partial' : 'completed');
   } catch {

@@ -14,7 +14,7 @@ import {
   type Page,
   type ComparisonResult,
 } from './eve-work-compare.ts';
-import { readPublicPage } from './eve-work-reader.ts';
+import { readPublicPage, validBrowserEndpoint } from './eve-work-reader.ts';
 import {
   advance,
   remaining,
@@ -85,6 +85,10 @@ async function digest(o: Options, owner: string, id: string, rows: Row[]) {
   ).join('');
 }
 
+function validComputeEndpoint(url?: string, key?: string) {
+  return !!url && /^https:\/\/eve-work-compute\.[a-z0-9-]+\.workers\.dev\/?$/.test(url) && !!key && key.length >= 32;
+}
+
 async function compute(
   o: Options,
   rows: Row[],
@@ -92,18 +96,11 @@ async function compute(
   deadline: number,
 ): Promise<ComparisonResult> {
   if (!o.computeUrl && !o.computeKey) return compareRows(rows, pages);
-  if (
-    !o.computeUrl ||
-    !/^https:\/\/eve-work-compute\.[a-z0-9-]+\.workers\.dev\/?$/.test(
-      o.computeUrl,
-    ) ||
-    !o.computeKey ||
-    o.computeKey.length < 32
-  )
+  if (!o.computeUrl || !validComputeEndpoint(o.computeUrl, o.computeKey))
     throw Error('compute configuration');
   const response = await fetch(new URL('/compare', o.computeUrl).href, {
     method: 'POST',
-    redirect: 'error',
+    redirect: 'manual',
     signal: AbortSignal.timeout(
       Math.max(1, Math.min(9000, deadline - Date.now())),
     ),
@@ -113,7 +110,7 @@ async function compute(
     },
     body: JSON.stringify({ rows, pages }),
   });
-  if (!response.ok) {
+  if (response.status !== 200 || response.redirected) {
     await response.body?.cancel();
     throw Error('compute');
   }
@@ -284,8 +281,8 @@ export async function eveWorkApi(
       return bad('依頼番号を確認してください。');
     const present =
       action === 'plan' ? null : (await recentWork(o.db, owner, jobId))[0];
-    const answer = (job: Stored, status = 200) =>
-      reply({ ownerScope, job: workView(job) }, status);
+    const answer = async (job: Stored, status = 200) =>
+      reply({ ownerScope, job: await workView(job) }, status);
     if (action === 'stop') {
       if (!present) return missing();
       if (
@@ -321,6 +318,10 @@ export async function eveWorkApi(
       return answer(await reconcile(o, owner, present));
     }
     if (o.closed) return bad('新しい料金比較の受付を休止しています。', 503);
+    // 別配備の設定不足で本人の枠を消費しない。履歴照会と停止は常に許す。
+    if (((o.browserUrl || o.browserKey) && !validBrowserEndpoint(o.browserUrl, o.browserKey)) ||
+        ((o.computeUrl || o.computeKey) && !validComputeEndpoint(o.computeUrl, o.computeKey)))
+      return bad('専用の作業環境を準備中です。時間をおいてお試しください。', 503);
     if (action === 'plan') {
       const expires = now + planLifetime;
       const id = expires + '.' + crypto.randomUUID();

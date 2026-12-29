@@ -3,7 +3,6 @@
 import { PcDialog } from './eve-pc';
 import { askPc, pcContext, pcName, type PcLink } from '@/lib/eve-pc';
 import EveSocialActions from './eve-social-actions';
-import { useEveCloudWork } from './eve-cloud-work-entry';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ListChecks, Newspaper, FilePenLine, SlidersHorizontal, History, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, Plus, Download, Mic, Square } from 'lucide-react';
@@ -29,6 +28,7 @@ import { useNoahLocale } from './noah-locale';
 import { McpPicker, type Directory } from './noah-mcp-picker';
 import { McpBuildReview } from './noah-mcp-build';
 import { generationChoices, timelineVisit, timelineVisitKey, modelDirectory, type McpChoice } from '@/lib/eve-model-source';
+import { useEveCloudWork } from './eve-cloud-work-entry';
 import { EveTrial, EveReactions, trialText } from './eve-studio';
 import EveSourcedDraftView from './eve-sourced-draft';
 import { useEveOneTap } from './eve-one-tap';

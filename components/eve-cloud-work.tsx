@@ -19,7 +19,7 @@ const yen = (n: number) => n.toLocaleString('ja-JP') + '円';
 const date = (iso: string) => new Date(iso).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 function download(csv: string, filename: string) {
-  const url = URL.createObjectURL(new Blob(['\uFEFF', csv.replace(/^\uFEFF/, '')], { type: 'text/csv;charset=utf-8' }));
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = url;
   link.download = filename;
@@ -239,7 +239,7 @@ export default function EveCloudWork({ owner, chatId, initialJobId, open, reques
           if (selectedFile) void importCsv(selectedFile);
         }} />
         <button type="button" disabled={busy} onClick={() => file.current?.click()}>{t('前回のCSVを読み込む')}</button>
-        <button type="button" onClick={() => download('company,plan,url,previous,tax\r\n', 'previous.csv')}>{t('ひな形を保存')}</button>
+        <button type="button" onClick={() => download('\uFEFFcompany,plan,url,previous,tax\r\n', 'previous.csv')}>{t('ひな形を保存')}</button>
       </div>
       <details>
         <summary>{t('CSVの書き方')}</summary>

@@ -10,9 +10,10 @@ const kind = "json_extract(payload,'$.templateId')='eve-cloud-work'";
 const iso = (n: number) => new Date(n).toISOString();
 const today = (n: number) => iso(n).slice(0, 10);
 
-export function workView(job: Stored): EveWorkView {
+export async function workView(job: Stored): Promise<EveWorkView> {
   const { state, rows, results, csv, error } = job.eveCloudWork;
   const { id: jobId, revision, createdAt, updatedAt } = job;
+  const validFile = csv === undefined || (csv && (await noahCloudDigest(csv)) === job.eveCloudWork.receipt?.fileSha256);
   return {
     jobId,
     revision,
@@ -21,8 +22,8 @@ export function workView(job: Stored): EveWorkView {
     state,
     rows,
     results,
-    csv,
-    error,
+    csv: validFile ? csv : undefined,
+    error: validFile ? error : '保存した比較表と受領票が一致しないため、CSVは開けません。',
     processed: results.length,
   };
 }

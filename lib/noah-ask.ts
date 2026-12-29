@@ -617,7 +617,9 @@ export function createNoahAskApi(deps: NoahAskApiDependencies) {
         await wake(owner, listed.body.asks as { state?: unknown }[]);
         const asks = [...listed.body.asks as { id: string; updatedAt: number }[], ...providerWorks, ...managedWorks,
           ...comparisons.filter(job => job.eveCloudWork.receipt && job.eveCloudWork.csv).map(asAsk)];
-        return reply(200, { asks: asks.sort((a, b) => b.updatedAt - a.updatedAt || b.id.localeCompare(a.id)).slice(0, NOAH_ASK_RUN_LIMITS.listed) });
+        const comparisonPending = comparisons.some(job => job.status === 'active' && job.eveCloudWork.deadline > Date.now());
+        return reply(200, { asks: asks.sort((a, b) => b.updatedAt - a.updatedAt || b.id.localeCompare(a.id)).slice(0, NOAH_ASK_RUN_LIMITS.listed),
+          ...(comparisonPending ? { comparisonPending: true } : {}) });
       }
       const value = await body(request);
       // 1 文で頼む（prompt）は、まだ受けない。

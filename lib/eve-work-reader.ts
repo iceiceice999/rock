@@ -92,9 +92,13 @@ function pageText(raw: string) {
   return text;
 }
 
+export function validBrowserEndpoint(endpoint?: string, key?: string) {
+  return !!endpoint && /^https:\/\/eve-work-browser\.[a-z0-9-]+\.workers\.dev\/?$/.test(endpoint) && !!key && key.length >= 32;
+}
+
 /** この接続先は運営設定からのみ。署名する本文は公開 URL 1 件。 */
 async function browserPage(url: URL, endpoint: string, key: string, signal: AbortSignal): Promise<Page> {
-  if (!/^https:\/\/eve-work-browser\.[a-z0-9-]+\.workers\.dev\/?$/.test(endpoint) || key.length < 32) {
+  if (!validBrowserEndpoint(endpoint, key)) {
     throw new ReadFailure('専用ブラウザの接続を確認できませんでした。');
   }
   const time = String(Date.now()), body = url.href;
