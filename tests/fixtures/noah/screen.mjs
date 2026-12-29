@@ -249,6 +249,7 @@ export function screen(options = {}) {
       if (id === './noah-page-routes.ts' || id === '@/lib/noah-page-routes') return load('lib/noah-page-routes.ts');
       if (id === './noah-marketplace-view.ts') return load('lib/noah-marketplace-view.ts');
       if (id === 'next/image') return { default: 'img' };
+      if (id === '@/lib/web-brand') return load('lib/web-brand.ts');
       if (id === '@/data/noah-business-capabilities.json') return { default: JSON.parse(readFileSync(new URL('../../../data/noah-business-capabilities.json', import.meta.url), 'utf8')) };
       if (id === '@/data/noah-part-cards.json') return { default: noahNeedCards };
       if (id === '@/data/noah-part-card-vectors.json') return { default: noahNeedVectors };

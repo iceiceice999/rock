@@ -16264,6 +16264,35 @@
         "key": "2026-08-23 | 開発運用 | 「自前のサイバーセキュリティモデル」構想"
       },
       "id": "2026-08-23-safety-14dde3"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
+      "title": "アボカドロゴから主要画面へ",
+      "detail": "Eve画面右上のアボカドロゴから全画面メニューを開き、主要画面へ移動する。移動後はEveへ戻れる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 本人指示。Eveの相談画面右上にアボカドロゴを置き"
+      },
+      "status": "replaced",
+      "evidence": "components/noah-shell.tsx",
+      "id": "2026-12-29-eve-5a7bfe"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
+      "title": "アボカドロゴから横ナビを出しKに切り替える",
+      "detail": "ポインターを重ねると主要画面の横ナビが滑り出て、ロゴがKに切り替わる。スマホではタップで開く。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 本人指示。Eveの相談画面右上のアボカドロゴにポインターを"
+      },
+      "status": "code",
+      "evidence": "components/noah-shell.tsx",
+      "id": "2026-12-29-eve-de3b98",
+      "use": "partial"
     }
   ]
 }

@@ -11,6 +11,8 @@ import { noahLegacyHref, type NoahSurfaceMode } from '@/lib/noah-surface';
 import { noahShortPageDestination } from '../services/sky-web/noah-page-routes.mjs';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-service-shell.module.css';
+import eveNavigationStyles from './eve-navigation.module.css';
+import { webBrandIcon } from '@/lib/web-brand';
 import { useNoahAllowances } from './use-noah-usage-meter';
 import { useNoahBrowserReady } from './noah-browser-ready';
 import { noahCloudDayMeter } from './noah-allowance-view';
@@ -48,6 +50,9 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   const pathname = noahShortPageDestination(browserPath)?.split('?')[0] ?? browserPath;
   const searchParams = useSearchParams();
   const [returnChat, setReturnChat] = useState<string | null>(null);
+  const [eveNavigationOpen, setEveNavigationOpen] = useState(false);
+  const eveNavigationPopover = useRef<HTMLDivElement>(null);
+  const eveNavigationCloseTimer = useRef<number | null>(null);
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       try {
@@ -58,6 +63,9 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
     });
     return () => cancelAnimationFrame(frame);
   }, [pathname]);
+  useEffect(() => () => {
+    if (eveNavigationCloseTimer.current !== null) window.clearTimeout(eveNavigationCloseTimer.current);
+  }, []);
   const selectedView = searchParams.get('view');
   const [opening, setOpening] = useState<{ href: string; card: NoahDetailPreview } | null>(null);
   const destination = opening ? new URL(opening.href, 'https://avoado.si') : null;
@@ -164,6 +172,36 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
         <Link href="/noah/help" prefetch={false} aria-current={pathname === '/noah/help' ? 'page' : undefined}><CircleHelp size={19} aria-hidden="true" />{t('使い方')}</Link>
         <Link href={settingsHref}><Settings size={19} aria-hidden="true" />{t('操作の設定')}</Link>
   </NoahAccountMenu>;
+  const menuReturnChat = eveChatFromSearch(searchParams.toString()) ?? returnChat;
+  const eveNavigationItems = [
+    { href: menuReturnChat ? eveChatHref(EVE_HOME_HREF, menuReturnChat) : EVE_HOME_HREF, label: 'Eve', detail: '相談する', current: pathname === EVE_HOME_HREF },
+    { href: NOAH_DISCOVER_HREF, label: 'Agent一覧', detail: 'AGENTS' },
+    { href: '/noah/learn', label: '学ぶ', detail: 'LEARN' },
+    { href: '/noah/community', label: 'コミュニティ', detail: 'COMMUNITY' },
+    { href: noahManagementHref('cloud', 'saved', { tab: 'boards' }), label: '保存したもの', detail: 'SAVED' },
+    { href: '/noah/inbox', label: '受け取り箱', detail: 'INBOX' },
+    { href: profileHref, label: 'プロフィール', detail: 'PROFILE' },
+  ];
+  function clearEveNavigationClose() {
+    if (eveNavigationCloseTimer.current !== null) {
+      window.clearTimeout(eveNavigationCloseTimer.current);
+      eveNavigationCloseTimer.current = null;
+    }
+  }
+  function openEveNavigation() {
+    clearEveNavigationClose();
+    const popover = eveNavigationPopover.current;
+    if (popover && !popover.matches(':popover-open')) popover.showPopover();
+  }
+  function scheduleEveNavigationClose() {
+    clearEveNavigationClose();
+    eveNavigationCloseTimer.current = window.setTimeout(() => {
+      eveNavigationCloseTimer.current = null;
+      const active = document.activeElement;
+      if (eveNavigationPopover.current?.contains(active)) return;
+      eveNavigationPopover.current?.hidePopover();
+    }, 180);
+  }
   function goHome(event: React.MouseEvent<HTMLAnchorElement>) {
     if (!noahBrandScrollsToTop({ path: pathname, base, search: window.location.search })) return;
     event.preventDefault();
@@ -190,6 +228,30 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
         {showGlobalSearch && <NoahGlobalSearch />}
         {publicStore && gridHome && !preview && <button type="button" className={styles.feedControlsButton}
           popoverTarget="noah-mobile-feed-controls" aria-label={t('一覧の表示設定')}><SlidersHorizontal size={22} aria-hidden="true"/></button>}
+        {eveChatPage && <div className={eveNavigationStyles.control}>
+          <button type="button" className={eveNavigationStyles.trigger} popoverTarget="eve-navigation"
+            aria-controls="eve-navigation" aria-expanded={eveNavigationOpen} aria-haspopup="true"
+            aria-label={t('メインメニュー')} title={t('メインメニュー')}
+            onPointerEnter={event => { if (event.pointerType !== 'touch') openEveNavigation(); }}
+            onPointerLeave={event => { if (event.pointerType !== 'touch') scheduleEveNavigationClose(); }}>
+            <span className={eveNavigationStyles.mark} aria-hidden="true"><Image src={webBrandIcon} width={40} height={40} alt="" unoptimized /></span>
+            <span className={eveNavigationStyles.letter} aria-hidden="true">K</span>
+          </button>
+          <div ref={eveNavigationPopover} id="eve-navigation" popover="auto" className={eveNavigationStyles.menu}
+            aria-label={t('メインメニュー')} onToggle={event => setEveNavigationOpen(event.currentTarget.matches(':popover-open'))}
+            onPointerEnter={event => { if (event.pointerType !== 'touch') clearEveNavigationClose(); }}
+            onPointerLeave={event => { if (event.pointerType !== 'touch') scheduleEveNavigationClose(); }}>
+            <nav className={eveNavigationStyles.links} aria-label={t('メインメニュー')}>
+              {eveNavigationItems.map(item => <Link key={item.label} href={item.href} prefetch={false}
+                aria-current={item.current ? 'page' : undefined} onClick={() => {
+                  rememberEveChat();
+                  eveNavigationPopover.current?.hidePopover();
+                }}>
+                <span>{t(item.label)}</span><small>{item.detail}</small>
+              </Link>)}
+            </nav>
+          </div>
+        </div>}
         {menu}
       </header>
       <div className={gridHome ? styles.gridBody : styles.content} data-public-editorial={publicEditorialPage || undefined} id="noah-content" ref={content} tabIndex={-1}>{navigating && opening ? <NoahDetailPending href={opening.href} card={opening.card} /> : children}</div>
