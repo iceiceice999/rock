@@ -1,5 +1,6 @@
 // 本人が選ぶ役割表。仕事の種類ごとに頭脳を1つ割り当てる。
 // 依頼文・Agentの設計案・モデルの返答は、仕事の種類だけを書ける。モデル名や接続先は書けない。
+import { isNoahUnfilteredModelName } from './noah-model-catalog.mjs';
 import type { StepKind } from './eve-engine-router.ts';
 
 export const CREW_WORK = ['design', 'code', 'write', 'search', 'chores'] as const;
@@ -64,6 +65,8 @@ export const CREW_ENGINES: Readonly<Record<string, CrewEngine>> = Object.freeze(
   'qwen3:4b': local('qwen3:4b'),
   // 同意と版の照合が済んだ物だけ。ここに書いてあっても、同意がなければ動かない。
   huihui: { provider: 'huihui', model: 'huihui', external: false },
+  // 端末にある無検閲のモデルから、仕事の種類で自動で選ぶ。調べ物も、端末の中の資料だけを読む。
+  unfiltered: local('unfiltered'),
   codex: { provider: 'codex', model: 'codex', external: true },
 });
 // ollama/gemma3:4b のように、本人が端末に入れたほかのモデルも名前で選べる。
@@ -75,15 +78,41 @@ export function crewEngine(seat: unknown): CrewEngine | null {
   return model && !/cloud/iu.test(model) ? local(model) : null;
 }
 
+/** 端末の中で動く無検閲のモデルの名前か。版（:の後ろ）が無い名前と、端末の外で動く物は選ばない。 */
+export const isLocalUnfiltered = (name: unknown): name is string =>
+  typeof name === 'string' && /^[^:\s]+:[^:\s]+$/u.test(name) && !/cloud/iu.test(name) && isNoahUnfilteredModelName(name);
+const CODER = /cod(?:e|er|ing)/iu;
+const LIGHT_BYTES = 1_500_000_000; // これより小さい物は、ほかに無い時だけ使う（候補）
+
+/**
+ * 仕事の種類に合う無検閲のモデルを1つ選ぶ。同じ一覧なら、並びが違っても同じ物を選ぶ。
+ * コードはコード用、雑用は軽い物、ほかは入る中で一番大きい物。
+ */
+export function pickUnfiltered(work: CrewWork, installed: readonly { name: string; size: number; digest: string }[], maxBytes: number) {
+  const fit = installed.filter(m => isLocalUnfiltered(m.name) && Number.isSafeInteger(m.size) && m.size > 0 && m.size <= maxBytes)
+    .sort((a, b) => b.size - a.size || (a.name < b.name ? -1 : 1));
+  if (!fit.length) return null;
+  const coders = fit.filter(m => CODER.test(m.name)), others = fit.filter(m => !CODER.test(m.name));
+  const pool = work === 'code' ? (coders.length ? coders : fit) : (others.length ? others : fit);
+  const model = work === 'chores' ? pool.findLast(m => m.size >= LIGHT_BYTES) ?? pool[0] : pool[0];
+  const why = work === 'code' && coders.length ? 'コード用の無検閲' : work === 'chores' ? '軽い無検閲' : '入る中で一番大きい無検閲';
+  return { model: model.name, digest: model.digest, reason: why + '（例題では測っていない）' };
+}
+
 export type Crew = { name: string; seats: Record<CrewWork, string> };
 const all = (seat: string) => Object.fromEntries(CREW_WORK.map(work => [work, seat])) as Crew['seats'];
 export const CREWS: Readonly<Record<string, Crew['seats']>> = Object.freeze({
   qwen: all('qwen'),
   huihui: { ...all('qwen'), design: 'huihui' },
+  // 全部無検閲・全部端末の中（2026-12-29 本人の決め）。
+  unfiltered: all('unfiltered'),
 });
 
 export const isCrewWork = (value: unknown): value is CrewWork =>
   typeof value === 'string' && (CREW_WORK as readonly string[]).includes(value);
+
+/** 全部を端末の中で動かす役割表か。`unfiltered+code=ollama/…` のように、1つだけ替えた物も含む。 */
+export const isOfflineCrew = (crew: Crew | undefined | null): boolean => crew?.name.split('+')[0] === 'unfiltered';
 
 export function checkCrew(crew: Crew): Crew {
   if (!crew || typeof crew !== 'object' || typeof crew.name !== 'string' || !crew.seats ||
@@ -92,6 +121,8 @@ export function checkCrew(crew: Crew): Crew {
     throw Error('役割は ' + CREW_WORK.join(' / ') + ' を1つずつ指定してください。');
   for (const work of CREW_WORK) if (!crewEngine(crew.seats[work]))
     throw Error('モデルは ' + Object.keys(CREW_ENGINES).join(' / ') + ' / ollama/モデル名:版 から選んでください。');
+  if (isOfflineCrew(crew) && CREW_WORK.some(work => crewEngine(crew.seats[work])!.external))
+    throw Error('役割表 unfiltered では、端末の外のモデルを使えません。');
   return crew;
 }
 

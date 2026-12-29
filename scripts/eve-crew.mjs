@@ -1,6 +1,6 @@
 // 役割表のモデルを1つ呼ぶ。断られた時と理由の分からない失敗では、別のモデルへ回さない。
 // 外のモデル（codex）から返事が無い時だけ、計画に書いた端末内の通常版で、同じ工程を1回続ける。
-import { CREW_WORK, CREW_WORK_LABEL, crewEngine } from '../lib/eve-crew.ts';
+import { CREW_WORK, CREW_WORK_LABEL, crewEngine, isLocalUnfiltered, pickUnfiltered } from '../lib/eve-crew.ts';
 import { WORK_OPERATION } from '../lib/eve-operation-model.ts';
 import { EVE_HANDOFF_TIMEOUTS, handoffChars, handoffStep, handoffTimeoutMs, SILENT_CAUSES } from '../lib/eve-handoff.ts';
 import { DEFAULT_SEARCH_HOSTS, SEARCH_PLACES, usualSearchHosts, validSearchHosts } from '../lib/eve-search-places.ts';
@@ -33,6 +33,11 @@ export async function seatEngine(crew, work, options = {}) {
     return { ...row, model:picked.model, digest:picked.digest, reason:row.reason + '。' + picked.reason };
   }
   const live = await list({ localOnly:true, huihui:provider === 'huihui' }, signal);
+  if (model === 'unfiltered') {
+    const picked = pickUnfiltered(work, live.installed, live.maxModelBytes);
+    if (!picked) throw Error('この端末に、使える無検閲のモデルがありません。Ollamaで先に入れてください。');
+    return { ...row, model:picked.model, digest:bare(picked.digest), reason:row.reason + '。' + picked.reason };
+  }
   const pinned = seat.startsWith('ollama/') ? null : selectedModel(model);
   const item = live.installed.find(m => m.name === (pinned?.id ?? model) && (!pinned || bare(m.digest) === pinned.digest));
   if (provider === 'huihui' && !(item?.consent && item.alias))
@@ -49,6 +54,7 @@ export function engineMatches(crew, work, engine) {
   if (known.provider === 'codex') return engine.digest === null && engine.model === 'codex' &&
     (engine.fallback == null || (engine.fallback.model !== 'huihui' &&
       engine.fallback.digest === selectedModel(engine.fallback.model).digest));
+  if (known.model === 'unfiltered') return isLocalUnfiltered(engine.model) && /^[0-9a-f]{64}$/u.test(engine.digest);
   if (known.model === 'auto' ? engine.model === 'huihui' : engine.model !== known.model) return false;
   return engine.seat.startsWith('ollama/') ? /^[0-9a-f]{64}$/u.test(engine.digest)
     : engine.digest === selectedModel(engine.model).digest;
@@ -90,7 +96,7 @@ async function localReply(engine, messages, schema, signal, { list = inventory, 
     method:'POST', redirect:'error', signal, headers:{ 'content-type':'application/json' },
     // Streaming keeps a slow local answer from hitting fetch's header timeout.
     body:JSON.stringify({ model, messages, stream:true, ...(shape ? { format:shape } : {}),
-      ...(thinks ? { think } : {}),
+      ...(thinks ? { think } : isLocalUnfiltered(engine.model) ? { think:false } : {}),
       options:{ temperature:0.2, repeat_penalty:1.15, num_ctx:16384,
         num_predict:think ? 6000 : 3000 } }),
   });

@@ -98,6 +98,39 @@ node scripts/eve-amc.mjs run ./my-tool
 
 2026-12-24に、メモリ8GBのLinuxで本物のモデルを動かした。大晦日までの日数を出すコマンドはQwen 2.5 Coder 3Bが書き、本人確認待ちまで約2分。抹茶の調べ物と紹介文は約3分半。調べ物と文章をQwen 2.5 1.5Bに任せると、関係のない内容や誤りが多かった。3Bでは大きく減ったが、不自然な日本語は残った。機械検査は内容の正しさを見ないので、最後に本人が読む。Qwen 3 4Bはこの環境のメモリに収まらず未確認。Huihui、Codex、Macでの実行も未確認。[試験](../../tests/eve-crew.test.mjs)
 
+<a id="crew-offline"></a>
+
+### 全部無検閲・全部端末の中で動かす（2026-12-29）
+
+役割表 `unfiltered` は、端末にある無検閲のモデルだけを使い、仕事の種類で自動で切り替える。ネットを切っても、設計・実行・検査まで動く。
+
+```sh
+ollama pull huihui_ai/qwen3.5-abliterated:9b            # 設計・文章・調べ物。6.6 GB
+ollama pull huihui_ai/qwen2.5-coder-abliterate:7b       # コード。4.7 GB
+ollama pull huihui_ai/qwen3.5-abliterated:2b            # 雑用。1.9 GB
+node --experimental-strip-types scripts/eve-amc.mjs crew unfiltered      # どの仕事を、どのモデルがするか
+node --experimental-strip-types scripts/eve-amc.mjs goal ./job "目標" --crew unfiltered
+node --experimental-strip-types scripts/eve-amc.mjs approve ./job 0 synthetic-test
+node --experimental-strip-types scripts/eve-amc.mjs run ./job
+```
+
+ネットが要るのは、モデルを入れる時だけ。
+
+| 仕事 | 選ぶ物 |
+| --- | --- |
+| コード | 名前に coder などが付くコード用のモデル。無ければ、入る中で一番大きい物 |
+| 雑用 | 1.5 GB より大きい中で、一番軽い物 |
+| 設計・文章・調べ物 | 端末に入る中で、一番大きい物 |
+
+- 無検閲のモデルを Ollama に足すと、次の計画から候補に入る。設定は要らない。決め打ちしたい仕事は、`unfiltered+code=ollama/モデル名:版` と書く。
+- 見分けは名前（abliterated・uncensored・heretic など）でする。名前に印が無い無検閲のモデルは、`ollama/モデル名:版` で書く。
+- 端末に入る大きさは、PC のメモリの 4 分の 1 と、NVIDIA の GPU のメモリの 9 割の、大きい方。16 GB の GPU なら約 15.4 GB まで。
+- 調べ物は、資料のフォルダにある `.txt` と `.md` だけを読む。場所は、[決まりのファイル](eve-rules.md)と同じフォルダの中の `library`（Windows と Linux は `~/.config/noah/library`）。`EVE_LIBRARY` で変えられる。合う文書が無ければ、作り話をせずに止まる。
+- 選ぶ順は、大きさと名前で決めた物。どれが一番うまいかは測っていない。
+- 計画を作った後にモデルを消すか入れ替えると、版が合わず止まる。計画を作り直す。
+
+会話の画面と Windows の起動は、[作業票 421](../../codex/tasks/421-eve-offline-unfiltered.md) で作る。2026-12-29 に、クラウドの Linux でネットを切り、計画作りと、モデルが切り替わる所までを確かめた。最後まで終える所と、GPU・Windows・Mac は未確認。
+
 <a id="crew-trial"></a>
 
 ### 設計の席を比べる

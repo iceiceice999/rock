@@ -77,6 +77,20 @@
   "points": [
     {
       "date": "2026-12-29",
+      "time": "13:26",
+      "area": "eve",
+      "title": "切り替えを、全部ローカルの無検閲モデルで、オフラインでもする",
+      "detail": "役割表 unfiltered と資料のフォルダのコードあり。会話の画面・Windows の起動・受け入れは作業票 421。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 13:26 本人指示。エヴァの自動の切り替えを、全部ローカ"
+      },
+      "status": "code",
+      "evidence": "lib/eve-crew.ts",
+      "id": "2026-12-29-eve-16edff"
+    },
+    {
+      "date": "2026-12-29",
       "time": "12:37",
       "area": "eve",
       "title": "エヴァの携帯のモデルは、土台も先生も全部無検閲にする",
