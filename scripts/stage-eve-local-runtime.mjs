@@ -1,4 +1,5 @@
-/** Stage the pinned browser runtime only; model weights are never downloaded here. */
+/** Stage the pinned browser runtime; model weights are never downloaded here.
+ *  --parts=DIR also copies Eve's two trained parts from a local folder, after checking their fixed size and SHA-256. */
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -182,6 +183,20 @@ export async function stageEveLocalRuntime(options = {}) {
   }
 }
 
+/** 本人の手元の育てた分（2つ）を、大きさと SHA-256 を確かめてから置き場へ写す。違う中身の同じ名前は、上書きしない。 */
+export async function placeEveLocalParts(partsDir, outDir = join(ROOT, 'public/eve-local'), parts) {
+  const app = parts ? null : await import('../lib/eve-in-browser.ts');
+  const checked = (parts ?? [app.EVE_BROWSER_SKILL, app.EVE_BROWSER_EXTRACTION_SKILL]).map(part => {
+    const name = basename(part.url), bytes = readFileSync(join(resolve(partsDir), name)), target = join(resolve(outDir), name);
+    if (bytes.length !== part.bytes || hash(bytes) !== part.digest) throw Error(`Eve part does not match the fixed version: ${name}`);
+    if (existsSync(target) && hash(readFileSync(target)) !== part.digest) throw Error(`A different file is already there: ${target}`);
+    return {name, bytes, target};
+  });
+  mkdirSync(resolve(outDir), {recursive: true});
+  for (const {bytes, target} of checked) if (!existsSync(target)) writeFileSync(target, bytes, {flag: 'wx'});
+  return checked.map(item => item.name);
+}
+
 function cliOptions(args) {
   const options = {};
   for (const arg of args) {
@@ -191,6 +206,7 @@ function cliOptions(args) {
     else if (arg.startsWith('--cache=')) options.cacheDir = arg.slice(8);
     else if (arg.startsWith('--wllama-tarball=')) options.tarball = arg.slice(17);
     else if (arg.startsWith('--compat-tarball=')) options.compatTarball = arg.slice(17);
+    else if (arg.startsWith('--parts=')) options.partsDir = arg.slice(8);
     else throw Error(`Unknown runtime staging option: ${arg}`);
   }
   return options;
@@ -205,6 +221,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     } else {
       const result = await stageEveLocalRuntime(options);
       console.log(`EVA local runtime ${result.reused ? 'verified' : 'staged'}: ${result.manifest.files.length} assets; no model weights.`);
+      if (options.partsDir) console.log(`Eve parts placed: ${(await placeEveLocalParts(options.partsDir, result.outDir)).join(', ')}`);
     }
   } catch (error) {
     console.error(`EVA runtime staging failed: ${error.message}`);

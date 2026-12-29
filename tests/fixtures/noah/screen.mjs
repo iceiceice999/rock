@@ -336,6 +336,9 @@ export function screen(options = {}) {
       if (id === '@/lib/eve-pc') return evePc;
       if (id === '@/lib/eve-chat-local') return eveLocalChat;
       if (id === '@/lib/eve-in-browser') return eveBrowser;
+      // 抜き出しの欄の形と、表の式。通信も保存もしないので、本物をそのまま渡す。
+      if (id === '@/lib/eve-extract') return load('lib/eve-extract.ts');
+      if (id === '@/lib/eve-extract-table') return load('lib/eve-extract-table.ts');
       if (id === '@/lib/eve-phone') return load('lib/eve-phone.ts');
       if (id === '@/lib/noah-hands') return noahHands;
       if (id === '@/lib/noah-profile-unlocks') return profileUnlocks;

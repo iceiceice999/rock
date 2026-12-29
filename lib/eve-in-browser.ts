@@ -1,12 +1,13 @@
 /**
  * エヴァを、開いているブラウザの中だけで動かす。アプリも、ファイルを移す事も要らない。
- * 土台（公開の無検閲モデル）は、初めての 1 回だけ自動で届く。エヴァ用に育てた分は約 15MB で、サイトと一緒に届く。
- * 1 つの土台で、ふつうの相談（育てた分を切る）と、設計（育てた分を入れる）の両方をする。
+ * 土台（公開の無検閲モデル）は、初めての 1 回だけ自動で届く。エヴァ用に育てた分（設計と抜き出し、各約 15MB）は、サイトと一緒に届く。
+ * 1 つの土台で、ふつうの相談（育てた分を切る）、設計、抜き出し（使う方の育てた分だけ入れる）をする。
  * 依頼の文を送る処理は、このファイルに無い。
  */
 import { createSha256 } from './noah-model-fetch.mjs';
 import { browserModelStore } from '../toolkits/noah-llm-trial/store.mjs';
 import { parseEveChatReply, type EveChatMessage, type EveChatPlan, type EveChatReply } from './eve-chat.ts';
+import { EXTRACT_MAX, extractGrammar, extractPrompt, extractText, readExtract, type ExtractRow } from './eve-extract.ts';
 import { buildPhonePlan, phoneGrammar, phoneLang, phonePrompt, phoneRequest, readPhoneLabels } from './eve-phone.ts';
 
 export type EveBrowserPart = { name: string; url: string; bytes: number; digest: string };
@@ -15,21 +16,27 @@ export const EVE_BROWSER_BASE: Readonly<EveBrowserPart> = Object.freeze({
   digest: '411e0f945a5d57c63f33bcb5bfa4d5c2711d1ce28cb7635201ac0c311a7dfdf0',
   url: 'https://huggingface.co/mradermacher/Huihui-Qwen3.5-0.8B-abliterated-GGUF/resolve/a8afb4737641a05ee0d02b0cef43ac3b6404db28/Huihui-Qwen3.5-0.8B-abliterated.Q4_K_M.gguf',
 });
-/** 2026-12-29 に本人の RTX 5080 で育てた分。 */
+/** 2026-12-30 に本人から受け取った育てた分。重みは Git に入れず、サイトの /eve-local/ に置く。 */
 export const EVE_BROWSER_SKILL: Readonly<EveBrowserPart> = Object.freeze({
-  name: 'エヴァの設計', bytes: 14564736, digest: '665ed6a5f1de2a234f225f4c2cb25d50a9c638ec813562e5d16ec8f9066d4fda', url: '/eve-local/eve-design-lora.gguf',
+  name: 'エヴァの設計', bytes: 14565056, digest: 'ea33640ad088c03385d216aac1319f47b1fdc15217ebc956a3724b3927ed85e3', url: '/eve-local/eve-design-lora-v2.gguf',
 });
-/** 切り替えとメモリだけの試験。抽出の学習済み成果ではない。受領後に固定版・hash・容量を更新する。 */
-export const EVE_BROWSER_EXTRACTION_SKILL = Object.freeze({ ...EVE_BROWSER_SKILL, name: '抜き出し枠（設計用と同じ重みで試験）', trial: true });
+export const EVE_BROWSER_EXTRACTION_SKILL: Readonly<EveBrowserPart> = Object.freeze({
+  name: 'エヴァの抜き出し', bytes: 14565056, digest: 'a589d8091112c0d2529a50815a5c510e7f6ce4ea315efb8e4a6f67c261d91817', url: '/eve-local/eve-extract-lora.gguf',
+});
+/** 使わなくなった版。新しい部品がそろった後に、端末から消す。 */
+const RETIRED = ['665ed6a5f1de2a234f225f4c2cb25d50a9c638ec813562e5d16ec8f9066d4fda'];
 export type EveBrowserSkill = 'design' | 'extract';
 const ADAPTERS = [EVE_BROWSER_SKILL, EVE_BROWSER_EXTRACTION_SKILL];
-// 同じ試験ファイルは保存・受け取りを重複させず、runtime内では別のadapter IDとして読み込む。
-const PARTS = [...new Map([...ADAPTERS, EVE_BROWSER_BASE].map(part => [part.digest, part])).values()], TOTAL = PARTS.reduce((sum, part) => sum + part.bytes, 0);
-export function eveBrowserAdapterSelection(skill: EveBrowserSkill | 'talk') {
-  return ADAPTERS.map((_, id) => ({ id, scale: skill === (id === 0 ? 'design' : 'extract') ? 1 : 0 }));
+// 相談と設計に要るのは設計の部品と土台だけ。抜き出しの部品が無くても、この2つは動く。
+const REQUIRED = [EVE_BROWSER_SKILL, EVE_BROWSER_BASE], PARTS = [...ADAPTERS, EVE_BROWSER_BASE], TOTAL = PARTS.reduce((sum, part) => sum + part.bytes, 0);
+/** loaded は、読み込んだ育てた分の数。抜き出しの部品が無い時は 1。 */
+export function eveBrowserAdapterSelection(skill: EveBrowserSkill | 'talk', loaded = ADAPTERS.length) {
+  return ADAPTERS.slice(0, loaded).map((_, id) => ({ id, scale: skill === (id === 0 ? 'design' : 'extract') ? 1 : 0 }));
 }
 export const EVE_BROWSER_MB = Math.round(TOTAL / 1e6);
 const CHUNK = 4 * 1024 * 1024, CONTEXT = 2048;
+const NO_EXTRACT = '抜き出しの部品が、まだこの端末にありません。上のスイッチを一度切って、もう一度入れると受け取ります。';
+const TOO_LONG = '文章が長すぎます。短く分けてください。';
 const EVE_BROWSER_CHOICE = 'eve-in-browser';
 export function eveBrowserSelected(): boolean {
   try { return localStorage.getItem(EVE_BROWSER_CHOICE) === '1'; } catch { return false; }
@@ -69,8 +76,12 @@ async function ready(part: EveBrowserPart) {
 export async function eveBrowserReady(): Promise<boolean> {
   try {
     const cache = await caches.open(RUNTIME_CACHE);
-    return (await Promise.all([...PARTS.map(ready), ...RUNTIME_FILES.map(async name => !!await cache.match(RUNTIME + name))])).every(Boolean);
+    return (await Promise.all([...REQUIRED.map(ready), ...RUNTIME_FILES.map(async name => !!await cache.match(RUNTIME + name))])).every(Boolean);
   } catch { return false; }
+}
+/** 抜き出しの部品も、この端末にあるか。通信しない。 */
+export async function eveBrowserExtractReady(): Promise<boolean> {
+  try { return await ready(EVE_BROWSER_EXTRACTION_SKILL); } catch { return false; }
 }
 
 export async function downloadEveBrowserPart(part: EveBrowserPart, store: Awaited<ReturnType<typeof browserModelStore>>, signal: AbortSignal | undefined, moved: (bytes: number) => void) {
@@ -111,16 +122,23 @@ export async function downloadEveBrowserPart(part: EveBrowserPart, store: Awaite
   }
   if (!await store.markVerified(stamp, part.bytes)) throw Error('別の画面で受け取りが変わりました。もう一度押してください。');
 }
+/** 部品を順に受け取る。無くてもよい部品（optional）が受け取れなくても、ほかの部品は受け取る。 */
+export async function downloadEveBrowserParts(parts: readonly EveBrowserPart[], optional: EveBrowserPart, signal?: AbortSignal, progress?: (part: number) => void, open = browserModelStore) {
+  const total = parts.reduce((sum, part) => sum + part.bytes, 0);
+  let before = 0;
+  for (const part of parts) {
+    const store = await open(part.digest);
+    try { await downloadEveBrowserPart(part, store, signal, bytes => progress?.((before + bytes) / total)); }
+    catch (error) { if (part !== optional || signal?.aborted) throw error; }
+    before += part.bytes;
+  }
+}
 /** 頭脳を、この端末に届ける。途中で切れても、次は続きから。progress は 0〜1。 */
 export async function prepareEveBrowser(options: { signal?: AbortSignal; progress?: (part: number) => void } = {}) {
   const work = async () => {
     for (const name of RUNTIME_FILES) await runtimeFile(name, options.signal);
-    let before = 0;
-    for (const part of PARTS) {
-      const store = await browserModelStore(part.digest);
-      await downloadEveBrowserPart(part, store, options.signal, bytes => options.progress?.((before + bytes) / TOTAL));
-      before += part.bytes;
-    }
+    await downloadEveBrowserParts(PARTS, EVE_BROWSER_EXTRACTION_SKILL, options.signal, options.progress);
+    for (const digest of RETIRED) await browserModelStore(digest).then(store => store.reset()).catch(() => {});
     // 端末の空きが減った時に、ブラウザが勝手に消しにくくする。断られても使える。
     await navigator.storage?.persist?.().catch(() => false);
     // 通信が切れた時に /noah を開くと、端末の中のエヴァが出るようにする。
@@ -159,11 +177,13 @@ export class EveInBrowser {
   private closing = false;
   private running: Promise<unknown> | null = null;
   private closed: Promise<void> | null = null;
+  private loaded = ADAPTERS.length;
   private async open(): Promise<Engine> {
     if (this.engine) return this.engine;
     this.opening ??= (async () => {
       if (!await eveBrowserReady()) throw Error('エヴァの頭脳が、まだこの端末に届いていません。');
-      const [base, ...skills] = await Promise.all([EVE_BROWSER_BASE, ...ADAPTERS].map(async part => (await browserModelStore(part.digest)).blob()));
+      const parts = await eveBrowserExtractReady() ? ADAPTERS : [EVE_BROWSER_SKILL];
+      const [base, ...skills] = await Promise.all([EVE_BROWSER_BASE, ...parts].map(async part => (await browserModelStore(part.digest)).blob()));
       const [script, wasm, compat] = await Promise.all(RUNTIME_FILES.map(async name => URL.createObjectURL(await (await runtimeFile(name)).blob())));
       try {
         const runtime = await import(/* @vite-ignore */ script);
@@ -172,6 +192,7 @@ export class EveInBrowser {
         try { await engine.loadModel([base], { n_ctx: CONTEXT, n_batch: 64, n_threads: 1, n_gpu_layers: 0,
           lora_adapters: skills.map(blob => ({ blob, scale: 0 })), lora_init_without_apply: true }); }
         catch (error) { await engine.exit().catch(() => {}); throw error; }
+        this.loaded = skills.length;
         return this.engine = engine;
       } finally { for (const url of [script, wasm, compat]) URL.revokeObjectURL(url); }
     })().finally(() => { this.opening = null; });
@@ -184,20 +205,46 @@ export class EveInBrowser {
     const running = this.running = (async () => work(await this.open()))();
     try { return await running; } finally { this.busy = false; this.running = null; }
   }
-  /** 依頼ごとに片方だけ適用する。試験用extractの結果を学習済み抽出と呼ばない。 */
+  /** 依頼ごとに、使う方の育てた分だけを適用する。 */
   runSkill(skill: EveBrowserSkill, prompt: string, options: { signal?: AbortSignal; grammar?: string; maxTokens?: number } = {}) {
     if (skill !== 'design' && skill !== 'extract') return Promise.reject(Error('使う担当が正しくありません。'));
     const maxTokens = options.maxTokens ?? 400;
     if (!prompt.trim() || !Number.isInteger(maxTokens) || maxTokens < 1 || maxTokens > 500) return Promise.reject(Error('入力か回答の長さが正しくありません。'));
     return this.alone(async engine => {
+      if (skill === 'extract' && this.loaded < 2) throw Error(NO_EXTRACT);
       options.signal?.throwIfAborted();
       if ((await engine.tokenize(prompt)).length > CONTEXT - maxTokens - 20) throw Error('依頼が長すぎます。短く分けてください。');
       const result = await engine.createCompletion({ prompt, grammar: options.grammar, temperature: 0, max_tokens: maxTokens,
-        lora: eveBrowserAdapterSelection(skill), abortSignal: options.signal });
+        lora: eveBrowserAdapterSelection(skill, this.loaded), abortSignal: options.signal });
       options.signal?.throwIfAborted();
       const text = result.choices[0]?.text ?? '';
       if (!text.trim()) throw Error('答えが空でした。もう一度送ってください。');
-      return { text, skill, trial: skill === 'extract' && EVE_BROWSER_EXTRACTION_SKILL.trial };
+      return { text, skill };
+    });
+  }
+  /** 文章から、頼まれた項目を抜き出す。長い文は切り詰めずに断る。full は、一度に読める数まで埋まった印。 */
+  extract(text: string, find: string, fields: string[], signal?: AbortSignal): Promise<{ rows: ExtractRow[]; missing: number; full: boolean }> {
+    const ask = { find: find.trim(), fields }, source = extractText(text);
+    if (!source) return Promise.reject(Error('抜き出す文章を入れてください。'));
+    if (!ask.find) return Promise.reject(Error('何を探すかを入れてください。'));
+    // 2048 にはとても入らない長さは、頭脳を読み込む前に断る。
+    if (source.length > 20_000) return Promise.reject(Error(TOO_LONG));
+    let prompt: string;
+    try { prompt = extractPrompt(ask, text); } catch (error) { return Promise.reject(error); }
+    return this.alone(async engine => {
+      if (this.loaded < 2) throw Error(NO_EXTRACT);
+      signal?.throwIfAborted();
+      // 答えは文章の言葉の写し。文章の長さに 200 を足した分（多くて 800）の空きが無ければ、始めない。
+      const room = CONTEXT - (await engine.tokenize(prompt)).length - 20;
+      if (room < Math.min(800, (await engine.tokenize(source)).length + 200)) throw Error(TOO_LONG);
+      const result = await engine.createCompletion({ prompt, grammar: extractGrammar(ask), temperature: 0, max_tokens: Math.min(800, room),
+        lora: eveBrowserAdapterSelection('extract', this.loaded), abortSignal: signal });
+      signal?.throwIfAborted();
+      const answer = result.choices[0]?.text ?? '';
+      let list: unknown;
+      // 形は決めて書かせるので、読めないのは途中で切れた時。
+      try { list = JSON.parse(answer); } catch { throw Error('答えが途中で切れました。文章を短く分けて、もう一度試してください。'); }
+      return { ...readExtract(ask, text, answer), full: Array.isArray(list) && list.length === EXTRACT_MAX };
     });
   }
   /** 依頼を、担当に分けた設計案にする。 */
@@ -212,7 +259,7 @@ export class EveInBrowser {
       while (kept.length > 1 && (await engine.tokenize(kept.map(item => item.content).join('\n'))).length > CONTEXT - 700) kept.shift();
       if ((await engine.tokenize(kept[0].content)).length > CONTEXT - 700) throw Error('文が長すぎます。短く分けてください。');
       const stream = await engine.createChatCompletion({ messages: [{ role: 'system', content: TALK }, ...kept], stream: true, temperature: 0.4, max_tokens: 500,
-        lora: eveBrowserAdapterSelection('talk'), chat_template_kwargs: { enable_thinking: false }, abortSignal: options.signal });
+        lora: eveBrowserAdapterSelection('talk', this.loaded), chat_template_kwargs: { enable_thinking: false }, abortSignal: options.signal });
       let text = '';
       for await (const part of stream) { options.signal?.throwIfAborted(); text += part.choices?.[0]?.delta?.content ?? ''; options.onText?.(text); }
       options.signal?.throwIfAborted();
@@ -226,9 +273,7 @@ export class EveInBrowser {
       let runtime: unknown = null;
       try { runtime = await engine._getDebugInfo?.() ?? null; }
       catch { runtime = { unavailable: true }; } // この固定runtimeにはdebug未対応のビルドもある。
-      return { baseBytes: EVE_BROWSER_BASE.bytes, adapterFileBytes: ADAPTERS.map(part => part.bytes),
-        distinctStoredAdapterBytes: [...new Map(ADAPTERS.map(part => [part.digest, part.bytes])).values()].reduce((sum, bytes) => sum + bytes, 0),
-        extractionTrial: EVE_BROWSER_EXTRACTION_SKILL.trial, runtime };
+      return { baseBytes: EVE_BROWSER_BASE.bytes, adapterFileBytes: ADAPTERS.slice(0, this.loaded).map(part => part.bytes), runtime };
     });
   }
   close(): Promise<void> {

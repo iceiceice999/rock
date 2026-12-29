@@ -1,7 +1,10 @@
 import { createHash } from 'node:crypto';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { downloadEveBrowserPart, EveInBrowser, eveBrowserDesign, eveBrowserAdapterSelection, EVE_BROWSER_EXTRACTION_SKILL, EVE_BROWSER_SKILL } from '../lib/eve-in-browser.ts';
+import { downloadEveBrowserPart, downloadEveBrowserParts, EveInBrowser, eveBrowserDesign, eveBrowserAdapterSelection, EVE_BROWSER_EXTRACTION_SKILL, EVE_BROWSER_MB, EVE_BROWSER_SKILL } from '../lib/eve-in-browser.ts';
 
 const chunk = 4 * 1024 * 1024;
 const bytes = new Uint8Array(chunk + 1).fill(42);
@@ -75,26 +78,112 @@ void test('reject empty input and a completion with no answer', async () => {
   await assert.rejects(eve.talk([{ role: 'user', content: 'A question' }]), /答えが空/u);
 });
 
-void test('two slots use the approved same weights only as an explicitly marked extraction trial', () => {
-  assert.equal(EVE_BROWSER_EXTRACTION_SKILL.digest, EVE_BROWSER_SKILL.digest);
-  assert.equal(EVE_BROWSER_EXTRACTION_SKILL.trial, true);
+void test('the two trained parts are separate fixed files, and each use turns on only its own part', () => {
+  assert.deepEqual([EVE_BROWSER_SKILL.url, EVE_BROWSER_SKILL.bytes, EVE_BROWSER_SKILL.digest],
+    ['/eve-local/eve-design-lora-v2.gguf', 14565056, 'ea33640ad088c03385d216aac1319f47b1fdc15217ebc956a3724b3927ed85e3']);
+  assert.deepEqual([EVE_BROWSER_EXTRACTION_SKILL.url, EVE_BROWSER_EXTRACTION_SKILL.bytes, EVE_BROWSER_EXTRACTION_SKILL.digest],
+    ['/eve-local/eve-extract-lora.gguf', 14565056, 'a589d8091112c0d2529a50815a5c510e7f6ce4ea315efb8e4a6f67c261d91817']);
+  assert.equal(EVE_BROWSER_MB, 557);
   assert.deepEqual(eveBrowserAdapterSelection('design'), [{id:0,scale:1},{id:1,scale:0}]);
   assert.deepEqual(eveBrowserAdapterSelection('extract'), [{id:0,scale:0},{id:1,scale:1}]);
   assert.deepEqual(eveBrowserAdapterSelection('talk'), [{id:0,scale:0},{id:1,scale:0}]);
+  // 抜き出しの部品が無い端末では、読み込んだ設計の部品だけを切り替える。
+  assert.deepEqual(eveBrowserAdapterSelection('design', 1), [{id:0,scale:1}]);
+  assert.deepEqual(eveBrowserAdapterSelection('talk', 1), [{id:0,scale:0}]);
 });
 
+/** 抜き出しの答えを返す頭脳のふり。数える長さは、文字数の代わりに 1。 */
+function fakeEngine(extracted = '[["りんご","298円"]]', tokens = () => 1) {
+  const seen = [];
+  return { seen, engine: {
+    async tokenize(text) { return Array(tokens(text)).fill(0); },
+    async createCompletion(options) { seen.push(options); return { choices: [{ text: options.grammar?.startsWith('root ::= "[" (row') ? extracted : '[["search"]]' }] }; },
+    async *createChatCompletion(options) { seen.push(options); yield { choices: [{ delta: { content: 'A reply' } }] }; },
+  } };
+}
+const receipt = 'レシート\nりんご 298円\n牛乳 210円';
+
 void test('design, extract, talk and design again explicitly reset both adapter scales', async () => {
-  const eve = new EveInBrowser(), seen = [];
-  eve.engine = {
-    async tokenize() { return [1]; },
-    async createCompletion(options) { seen.push(options.lora); return {choices:[{text:'[["search"]]'}]}; },
-    async *createChatCompletion(options) { seen.push(options.lora); yield {choices:[{delta:{content:'A reply'}}]}; },
-  };
+  const eve = new EveInBrowser(), fake = fakeEngine();
+  eve.engine = fake.engine;
   await eve.design('Research tea.');
-  assert.equal((await eve.runSkill('extract','A switching test')).trial,true);
+  assert.deepEqual(await eve.extract(receipt, '買った物', ['品物', '値段']), { rows: [{ values: ['りんご', '298円'], line: 'りんご 298円' }], missing: 0, full: false });
   await eve.talk([{role:'user',content:'Hello'}]);
   await eve.design('Research tea.');
-  assert.deepEqual(seen.map(pair=>pair.map(item=>item.scale)),[[1,0],[0,1],[0,0],[1,0]]);
+  assert.deepEqual(fake.seen.map(options=>options.lora.map(item=>item.scale)),[[1,0],[0,1],[0,0],[1,0]]);
+  assert.equal(fake.seen[1].temperature, 0);
+  assert.equal(fake.seen[1].max_tokens, 800);
+  assert.match(fake.seen[1].prompt, /Find: 買った物\nFields: 品物 \| 値段\nText:\nレシート/u);
+});
+
+void test('a word that is not in the text is dropped and counted, and a full answer is flagged', async () => {
+  const eve = new EveInBrowser();
+  eve.engine = fakeEngine('[["りんご","300円"]]').engine;
+  assert.deepEqual(await eve.extract(receipt, '買った物', ['品物', '値段']), { rows: [{ values: ['りんご', ''], line: 'りんご 298円' }], missing: 1, full: false });
+  eve.engine = fakeEngine(JSON.stringify(Array(12).fill(['牛乳', '210円']))).engine;
+  const many = await eve.extract(receipt, '買った物', ['品物', '値段']);
+  assert.deepEqual([many.rows.length, many.full], [1, true]);
+});
+
+void test('a text that does not fit is refused before writing, never cut short', async () => {
+  const eve = new EveInBrowser(), fake = fakeEngine('[]', text => text.length > 100 ? 1300 : 700);
+  eve.engine = fake.engine;
+  await assert.rejects(eve.extract('長い文'.repeat(40), '物', ['品物']), /長すぎ/u);
+  await assert.rejects(eve.extract('あ'.repeat(20_001), '物', ['品物']), /長すぎ/u);
+  assert.equal(fake.seen.length, 0);
+  await assert.rejects(eve.extract('  ', '物', ['品物']), /文章を入れて/u);
+  await assert.rejects(eve.extract('りんご', ' ', ['品物']), /何を探すか/u);
+  await assert.rejects(eve.extract('りんご', '物', []), /1〜6個/u);
+  await assert.rejects(eve.extract('りんご', '物', Array(7).fill('列')), /1〜6個/u);
+  eve.engine = fakeEngine('[["りんご"').engine;
+  await assert.rejects(eve.extract('りんご', '物', ['品物']), /途中で切れ/u);
+});
+
+void test('without the extraction part, chat and design still work and extraction says why it cannot', async () => {
+  const eve = new EveInBrowser(), fake = fakeEngine();
+  eve.engine = fake.engine;
+  eve.loaded = 1;
+  await eve.design('Research tea.');
+  await eve.talk([{role:'user',content:'Hello'}]);
+  await assert.rejects(eve.extract(receipt, '買った物', ['品物']), /抜き出しの部品が、まだこの端末にありません/u);
+  await assert.rejects(eve.runSkill('extract', 'test'), /抜き出しの部品/u);
+  assert.deepEqual(fake.seen.map(options=>options.lora.map(item=>item.scale)),[[1],[0]]);
+});
+
+void test('a missing extraction file does not stop the rest of the download; a missing required part does', async context => {
+  const make = (name, value) => { const data = new TextEncoder().encode(value); return { data, part: { name, url: '/' + name, bytes: data.length, digest: createHash('sha256').update(data).digest('hex') } }; };
+  const design = make('design', 'design weights'), extraction = make('extract', 'extraction weights'), base = make('base', 'base weights');
+  const served = new Map([design, base].map(item => [item.part.url, item.data]));
+  const fetched = [];
+  context.mock.method(globalThis, 'fetch', async url => { fetched.push(url); return served.has(url) ? new Response(served.get(url)) : new Response('not found', { status: 404 }); });
+  const stores = new Map(), open = async digest => stores.get(digest) ?? stores.set(digest, modelStore()).get(digest);
+  const parts = [design.part, extraction.part, base.part], progress = [];
+  await downloadEveBrowserParts(parts, extraction.part, undefined, value => progress.push(value), open);
+  assert.deepEqual(fetched, ['/design', '/extract', '/base']);
+  assert.equal(await (await open(design.part.digest)).verified(), true);
+  assert.equal(await (await open(base.part.digest)).verified(), true);
+  assert.equal(await (await open(extraction.part.digest)).verified(), false);
+  assert.equal(progress.at(-1), 1);
+  served.delete('/base');
+  stores.clear();
+  await assert.rejects(downloadEveBrowserParts(parts, extraction.part, undefined, undefined, open), /受け取れませんでした/u);
+});
+
+void test('the staging script places only the fixed parts and never overwrites a different file', async context => {
+  const { placeEveLocalParts } = await import('../scripts/stage-eve-local-runtime.mjs');
+  const dir = await mkdtemp(join(tmpdir(), 'eve-parts-'));
+  context.after(() => rm(dir, { recursive: true, force: true }));
+  const from = join(dir, 'from'), out = join(dir, 'out'), data = Buffer.from('trained weights');
+  const parts = [{ url: '/eve-local/a.gguf', bytes: data.length, digest: createHash('sha256').update(data).digest('hex') }];
+  await mkdir(from);
+  await writeFile(join(from, 'a.gguf'), 'other weights!!');
+  await assert.rejects(placeEveLocalParts(from, out, parts), /does not match/u);
+  await writeFile(join(from, 'a.gguf'), data);
+  assert.deepEqual(await placeEveLocalParts(from, out, parts), ['a.gguf']);
+  assert.deepEqual(await placeEveLocalParts(from, out, parts), ['a.gguf']);
+  await writeFile(join(out, 'a.gguf'), 'something else');
+  await assert.rejects(placeEveLocalParts(from, out, parts), /already there/u);
+  assert.equal(await readFile(join(out, 'a.gguf'), 'utf8'), 'something else');
 });
 
 void test('abort releases the request lock; close waits for a running completion and exits once', async () => {
