@@ -93,11 +93,12 @@ const studio = `<!doctype html><html lang="ja"><head>
 </body></html>`;
 
 function Example({ card, read = false }: { card: FeaturedCard; read?: boolean }) {
+  const title = card.category + "の操作例";
   return (
     <iframe
       key={card.key}
       className={styles.example}
-      title={card.category + "の操作例"}
+      title={title}
       data-example={read ? "read" : card.key}
       srcDoc={studio}
     />

@@ -21,7 +21,7 @@ import { installMiniLocalSpeech, startMiniLocalSpeech, type LocalSpeechConstruct
 import styles from './noah-unified.module.css';
 import own from './noah-pain-entrance.module.css';
 
-const NoahDeepBridge = dynamic(() => import('./noah-deep-bridge'), { loading: () => <p role="status">…</p> });
+const NoahDeepBridge = dynamic(() => import('./noah-deep-bridge'), { loading: () => <output>…</output> });
 
 /** 部品の名前を、人が読む形にする（相手の id の前置きを落とす）。 */
 const serverLabel = (card: NoahPartCard) => card.name.replace(/^mcp-registry:/u, '');
