@@ -43,6 +43,8 @@ Eveの相談、Agent Engineering、工程と検収、開発資金の画面の説
 [全体の役割と処理の順序](../structure/04-eve-noa-amc-sky.md#1-一周の流れ公開入口は-eve-と-noah)には目標とする流れも含まれます。ブラウザでの相談、文章の試運転・モデル比較、自分用Agentの作成には実装があります。外部サービスの操作や検収まで進められる範囲は、Agentと接続先ごとに異なります。[仕様の年表](../timeline/eve.md)で設計と実装を見分けられます。[2026年11月24日の設計書](../services/eve-si-design.md)は収益型を中心にした当時の写しです。
 
 ## 新しい記録（上が新しい）
+
+- 2026-12-29 [PR #534](https://github.com/iceiceice999/rock/pull/534)　Web の普通の相談で、連携した候補から依頼の種類に合わせて一つを選ぶ。「＋」の「相談の自動選択」で OpenRouter を許可すると、無料の文章モデルが候補になる。鍵の入力は不要。鍵はタブのメモリに最長1時間置く。許可先の管理と失効は OpenRouter の設定で行う。Windows ではログイン済みの Codex または Claude Code がある時に node --experimental-strip-types scripts/eve-browser-companion.mjs を起動し、開いたタブで「このタブで連携する」を押す。公式アプリで使っている利用枠を使う。閉じるか再読み込みすると連携は終了。入力は一回分だけ渡し、自動再送はしない。履歴を要する設計、検索、Agent の実行は元の経路のまま。
 - 2026-12-29 [作業票 418](../../codex/tasks/418-eve-chat-home.md)。総称は Eve。相談画面から「Agent一覧」で Noah を開ける。一般版のホーム画面アイコンも Eve の相談画面を開く。[PR #522](https://github.com/iceiceice999/rock/pull/522)
 - 2026-12-29　相談画面の左上と一覧から戻るリンクのロゴは、3 文字とも小文字の「ėṿė」。読み上げは「エヴァ」のまま（[PR #527](https://github.com/iceiceice999/rock/pull/527)）。
 
