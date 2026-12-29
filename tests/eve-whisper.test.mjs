@@ -76,7 +76,10 @@ void test('Whisper requests unprocessed mono audio, prefers PCM, and releases th
   for (const supported of [true, false]) {
     supportsPCM = supported;
     const controller = new AbortController();
-    await whisper.listen(controller.signal, { heard: assert.fail, ended: assert.fail });
+    await whisper.listen(controller.signal, {
+      heard: () => assert.fail('An aborted recording must not produce text'),
+      ended: () => assert.fail('An aborted recording must not complete'),
+    });
     controller.abort();
   }
   assert.deepEqual(created, ['audio/webm;codecs=pcm', undefined]);
