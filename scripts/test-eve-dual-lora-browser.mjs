@@ -9,6 +9,7 @@ import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {resolve,join} from 'node:path';
 import {build} from 'esbuild';
+import {EVE_BROWSER_SKILL} from '../lib/eve-browser-design-artifact.mjs';
 
 const output=process.env.EVE_BROWSER_TEST_OUTPUT;
 const base=process.env.EVE_BROWSER_TEST_BASE;
@@ -19,10 +20,10 @@ const require=createRequire(import.meta.url);
 const {chromium}=require(process.env.NOAH_PLAYWRIGHT_PACKAGE||'playwright');
 const digest=async file=>{const h=createHash('sha256');for await(const data of createReadStream(file))h.update(data);return h.digest('hex');};
 assert.equal(await digest(base),'411e0f945a5d57c63f33bcb5bfa4d5c2711d1ce28cb7635201ac0c311a7dfdf0');
-assert.equal(await digest(lora),'665ed6a5f1de2a234f225f4c2cb25d50a9c638ec813562e5d16ec8f9066d4fda');
+assert.equal(await digest(lora),EVE_BROWSER_SKILL.digest);
 const bundle=join(out,'trial.js');
 await build({stdin:{contents:"export * from './lib/eve-in-browser.ts';export {phonePrompt,phoneGrammar} from './lib/eve-phone.ts';export {browserModelStore} from './toolkits/noah-llm-trial/store.mjs';",resolveDir:process.cwd(),loader:'ts'},outfile:bundle,bundle:true,format:'esm',platform:'browser',target:'safari16.4',plugins:[{name:'local-test-base-only',setup(b){b.onLoad({filter:/eve-in-browser\.ts$/},async args=>({contents:(await readFile(args.path,'utf8')).replace(/https:\/\/huggingface\.co\/[^']+\.gguf/,'/base.gguf'),loader:'ts'}));}}]});
-const files=new Map([['/trial.js',bundle],['/base.gguf',base],['/noah-offline.html',resolve('public/noah-offline.html')],['/noah/engineering',resolve('public/noah-offline.html')],['/noah-sw.js',resolve('public/noah-sw.js')],['/eve-local/eve-design-lora.gguf',lora],...['engine.js','wllama.wasm','wllama-compat.wasm'].map(name=>['/eve-local/'+name,resolve('public/eve-local',name)])]);
+const files=new Map([['/trial.js',bundle],['/base.gguf',base],['/noah-offline.html',resolve('public/noah-offline.html')],['/noah/engineering',resolve('public/noah-offline.html')],['/noah-sw.js',resolve('public/noah-sw.js')],[EVE_BROWSER_SKILL.url,lora],...['engine.js','wllama.wasm','wllama-compat.wasm'].map(name=>['/eve-local/'+name,resolve('public/eve-local',name)])]);
 const server=createServer(async(req,res)=>{try{
   if(req.url==='/'){res.setHeader('content-type','text/html');return res.end('<!doctype html><meta name="viewport" content="width=device-width"><title>Eve adapter switching · local test</title><h1>設計／抜き出し枠の切り替え試験</h1><p>2本目は設計用と同じ重み。抽出精度の試験ではありません。</p><pre id="status">CPU only</pre>');}
   const pathname=new URL(req.url,'http://localhost').pathname;

@@ -5,6 +5,7 @@
  * 依頼の文を送る処理は、このファイルに無い。
  */
 import { createSha256 } from './noah-model-fetch.mjs';
+import { EVE_BROWSER_SKILL } from './eve-browser-design-artifact.mjs';
 import { browserModelStore } from '../toolkits/noah-llm-trial/store.mjs';
 import { parseEveChatReply, type EveChatMessage, type EveChatPlan, type EveChatReply } from './eve-chat.ts';
 import { buildPhonePlan, phoneGrammar, phoneLang, phonePrompt, phoneRequest, readPhoneLabels } from './eve-phone.ts';
@@ -15,10 +16,7 @@ export const EVE_BROWSER_BASE: Readonly<EveBrowserPart> = Object.freeze({
   digest: '411e0f945a5d57c63f33bcb5bfa4d5c2711d1ce28cb7635201ac0c311a7dfdf0',
   url: 'https://huggingface.co/mradermacher/Huihui-Qwen3.5-0.8B-abliterated-GGUF/resolve/a8afb4737641a05ee0d02b0cef43ac3b6404db28/Huihui-Qwen3.5-0.8B-abliterated.Q4_K_M.gguf',
 });
-/** 2026-12-29 に本人の RTX 5080 で育てた分。 */
-export const EVE_BROWSER_SKILL: Readonly<EveBrowserPart> = Object.freeze({
-  name: 'エヴァの設計', bytes: 14564736, digest: '665ed6a5f1de2a234f225f4c2cb25d50a9c638ec813562e5d16ec8f9066d4fda', url: '/eve-local/eve-design-lora.gguf',
-});
+export { EVE_BROWSER_SKILL };
 /** 切り替えとメモリだけの試験。抽出の学習済み成果ではない。受領後に固定版・hash・容量を更新する。 */
 export const EVE_BROWSER_EXTRACTION_SKILL = Object.freeze({ ...EVE_BROWSER_SKILL, name: '抜き出し枠（設計用と同じ重みで試験）', trial: true });
 export type EveBrowserSkill = 'design' | 'extract';
