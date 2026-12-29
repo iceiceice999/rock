@@ -43,6 +43,7 @@ Eveの相談、Agent Engineering、工程と検収、開発資金の画面の説
 [全体の役割と処理の順序](../structure/04-eve-noa-amc-sky.md#1-一周の流れ公開入口は-eve-と-noah)には目標とする流れも含まれます。ブラウザでの相談、文章の試運転・モデル比較、自分用Agentの作成には実装があります。外部サービスの操作や検収まで進められる範囲は、Agentと接続先ごとに異なります。[仕様の年表](../timeline/eve.md)で設計と実装を見分けられます。[2026年11月24日の設計書](../services/eve-si-design.md)は収益型を中心にした当時の写しです。
 
 ## 新しい記録（上が新しい）
+- 2026-12-29 [作業票 418](../../codex/tasks/418-eve-chat-home.md)。総称は Eve。相談画面から「Agent一覧」で Noah を開ける。一般版のホーム画面アイコンも Eve の相談画面を開く。[PR #522](https://github.com/iceiceice999/rock/pull/522)
 - 2026-12-29　相談画面の左上と一覧から戻るリンクのロゴは、3 文字とも小文字の「ėṿė」。読み上げは「エヴァ」のまま（[PR #527](https://github.com/iceiceice999/rock/pull/527)）。
 
 - 2026-12-29 [PR #524](https://github.com/iceiceice999/rock/pull/524)　端末で `node --experimental-strip-types scripts/eve-operation.mjs code` を対話で開くと、ログイン済みの Codex と Claude を自動で候補に加える。設計は `plan`、要約は `synthesize`。選択だけを見るには `--preview`、端末内だけなら `--local-only` を付ける。パイプ入力と定期処理では外部への送信先を増やさない。Web は入力欄の「＋」か設計案のモデル一覧で、接続済みの MCP を選ぶ。使える文章生成ツールが一つならそのまま選び、送信前に相手と設計案を表示する。Web が PC のログインを取得することはない。

@@ -4,12 +4,15 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import manifest, { eveManifest, noahWebManifest } from '../app/web-app-manifests.ts';
 
+import { eveShareMetadata } from '../lib/noah-share-metadata.ts';
+
 const root = resolve(import.meta.dirname, '..');
 
-void test('public web manifest uses Noah and the transparent current icon', () => {
+void test('public web manifest uses Eve and the transparent current icon', () => {
   const value = noahWebManifest();
-  assert.equal(value.name, 'Noah');
-  assert.equal(value.start_url, '/noah');
+  assert.equal(value.name, 'Eve');
+  assert.equal(value.short_name, 'Eve');
+  assert.equal(value.start_url, '/noah/engineering');
   assert.equal(value.id, '/');
   assert.equal(value.icons[0].src, '/brand/noah-icon-v2.png');
   assert.equal(readFileSync(resolve(root, 'public/brand/noah-icon-v2.png'))[25], 6);
@@ -25,7 +28,7 @@ function pngSize(path) {
 void test('PWA identity uses RockstarOS while navigation stays on the compatibility root scope', () => {
   const value = manifest();
   assert.equal(value.name, 'RockstarOS');
-  assert.match(value.description, /^NoahとEve/);
+  assert.match(value.description, /^Eveの会話/);
   assert.equal(value.short_name, 'RockstarOS');
   assert.equal(value.id, '/');
   assert.equal(value.start_url, '/');
@@ -66,4 +69,18 @@ void test('PWA provides exact install icons and an opaque full-bleed maskable ic
   assert.match(source, /<rect width="1024" height="1024" fill="white"\/>/);
   assert.match(source, /<image x="128" y="128" width="768" height="768"/);
   assert.doesNotMatch(source, /<rect[^>]+\brx=/);
+});
+
+void test('Eve is the sole brand on the home and consultation share cards', () => {
+  for (const path of ['/', '/noah/engineering']) {
+    const meta = eveShareMetadata(path);
+    assert.equal(meta.title, 'Eve');
+    assert.equal(meta.applicationName, 'Eve');
+    assert.equal(meta.openGraph.siteName, 'Eve');
+    assert.equal(meta.openGraph.title, 'Eve');
+    assert.equal(meta.twitter.title, 'Eve');
+    assert.equal(meta.alternates.canonical, 'https://avoado.si' + path);
+    assert.equal(meta.openGraph.images[0].alt, 'Eve');
+    assert.doesNotMatch(meta.openGraph.images[0].url, /noah-social-card/);
+  }
 });

@@ -77,6 +77,24 @@
   "points": [
     {
       "date": "2026-12-29",
+      "time": "09:06",
+      "area": "brand",
+      "title": "avoado.si の総称は Eve",
+      "detail": "エヴァを開くと相談画面を表示する。Noah は Agent 一覧の副画面として残す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 09:06 本人指示。avoado.si の総称は Eve"
+      },
+      "status": "code",
+      "use": "open",
+      "evidence": "app/web-app-manifests.ts",
+      "also": [
+        "eve"
+      ],
+      "id": "2026-12-29-brand-4caac5"
+    },
+    {
+      "date": "2026-12-29",
       "time": "03:45",
       "area": "brand",
       "title": "Eve をメインにし、Noah をサブとして残す",
