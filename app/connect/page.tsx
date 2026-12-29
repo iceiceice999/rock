@@ -66,7 +66,7 @@ export default async function ConnectPage({ searchParams }: {
         </div>
         <div className={legacy.esimPlanList}>
           <div className={legacy.esimPlanCard}><strong>購入・通信開通</strong><span>購入チャネルと通信事業者が提供します。回線状態はRockstarOSサービス利用権とは別に確認します。</span></div>
-          <div className={legacy.esimPlanCard}><strong>RockstarOSサービス利用権</strong><span>Noah・Eve・Agentは同じアカウントで利用します。既存の購入claimがある場合は、その利用権を確認します。</span></div>
+          <div className={legacy.esimPlanCard}><strong>RockstarOSサービス利用権</strong><span>EveとAgentは同じアカウントで利用します。既存の購入claimがある場合は、その利用権を確認します。</span></div>
           <div className={legacy.esimPlanCard}><strong>端末への導入</strong><span>対応機種は署名済みOS、それ以外は既存OSのアプリまたはブラウザを使います。</span></div>
           <Link className={legacy.esimPlanCard} href="/sky"><strong>smisを開く</strong><span> AgentやToolを探す <ArrowRight size={15} /></span></Link>
           <Link className={legacy.esimPlanCard} href="/os/eve"><strong>Eveを開く</strong><span> 相談・進捗・成果をまとめて確認する <ArrowRight size={15} /></span></Link>

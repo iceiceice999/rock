@@ -160,10 +160,10 @@ export default function RockstarAccount({ service = 'os' }: { service?: 'os' | '
   }
   return <main className={`${styles.page}${noah ? ` ${styles.noah}` : ''}`}>
     {noah ? <nav className={styles.top} aria-label={t("Noahのアカウント")}><Link href="/noah"><img src="/company-mark.png" alt="" width="32" height="32" />Noah</Link><Link href={returnNavigation.href}>{t("戻る")}</Link></nav>
-      : <nav className={styles.top}><Link href="/noah"><img src="/company-mark.png" alt="" width="28" height="28" />Noah</Link><Link href="/os/eve">Eve</Link><Link href={returnNavigation.href}>{t(returnNavigation.label)}</Link></nav>}
+      : <nav className={styles.top}><Link href="/noah/engineering"><img src="/company-mark.png" alt="" width="28" height="28" />Eve</Link><Link href={returnNavigation.href}>{t(returnNavigation.label)}</Link></nav>}
     <section className={styles.card} aria-labelledby="account-title" aria-busy={busy}>
-      <h1 id="account-title">{showChoices && !recoveryCode && !complete ? t("利用開始") : complete || configured ? noah ? t("あなたのNoahへ。") : t("自分のNoahとEveへ。") : mode === 'login' ? t("おかえりなさい。") : mode === 'recover' ? t("続きを、取り戻そう。") : noah ? t("あなたの成果を、ここに。") : t("登録して、はじめよう。")}</h1>
-      <p className={styles.description}>{noah ? signedIn ? t("Agentとの仕事と成果を引き継げます。") : t("Agentの接続と成果を保存できます。閲覧だけなら登録は不要です。") : signedIn ? t("今までの会話・仕事・成果を引き継ぎます。") : t("自分のNoahとEveを、PixelでもWebでも。ChatGPTアカウントは必要ありません。")}</p>
+      <h1 id="account-title">{showChoices && !recoveryCode && !complete ? t("利用開始") : complete || configured ? noah ? t("あなたのNoahへ。") : t("自分のEveへ。") : mode === 'login' ? t("おかえりなさい。") : mode === 'recover' ? t("続きを、取り戻そう。") : noah ? t("あなたの成果を、ここに。") : t("登録して、はじめよう。")}</h1>
+      <p className={styles.description}>{noah ? signedIn ? t("Agentとの仕事と成果を引き継げます。") : t("Agentの接続と成果を保存できます。閲覧だけなら登録は不要です。") : signedIn ? t("今までの会話・仕事・成果を引き継ぎます。") : t("自分のEveを、PixelでもWebでも。ChatGPTアカウントは必要ありません。")}</p>
       {signedIn && !recoveryCode && <NoahContractLinks />}
       {recoveryCode ? <div className={styles.notice}>
         <h2>{t("復旧コードを安全な場所に保存")}</h2><p>{t("ログイン方法を失ったときに必要です。一度だけ表示します。パスワード管理アプリなどへ保存し、チャットや投稿には送らないでください。")}</p>
@@ -204,6 +204,6 @@ export default function RockstarAccount({ service = 'os' }: { service?: 'os' | '
         {access?.recoveryConfigured && <p>{t("鍵とeSIMを両方無くした時は、保存した復旧コードで戻れます。その時は、今あるログイン方法がすべて止まります。")}</p>}
       </section>}<button disabled={busy} onClick={() => change('login', 'passkey')}>{t("パスキーで本人確認")}</button>{!noah && <p><Link href="/connect">{t("接続済みの端末を管理")}</Link></p>}</details>}
       {!signedIn && !recoveryCode && !showChoices && <details className={styles.credentials}><summary>{t(noah ? "ほかのログイン方法" : "以前のアカウントを使っていた方")}</summary><p>{t("既存アカウントでログイン後、同じデータへログイン方法を追加できます。")}</p><a href={`/signin-with-chatgpt?return_to=${encodeURIComponent(noah ? returnNavigation.href : accountPath)}`} target="_top">{t(noah ? "ChatGPTでログイン" : "以前のデータを引き継ぐ")}</a></details>}
-    </section><p className={styles.footer}>{noah ? 'Noah · by avokado' : 'Noah・Eve · by avokado'}</p>
+    </section><p className={styles.footer}>Eve · by avokado</p>
   </main>;
 }

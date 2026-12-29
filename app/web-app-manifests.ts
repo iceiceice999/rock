@@ -1,11 +1,12 @@
 import type { MetadataRoute } from 'next';
+import { EVE_HOME_HREF } from '../lib/eve-home-href.ts';
 
 /** Public web identity; legacy hardware manifests keep their existing identifiers. */
 export function noahWebManifest(): MetadataRoute.Manifest {
   return {
-    ...rockstarOsManifest(), name: 'Noah', short_name: 'Noah',
-    description: 'NoahでAgentを見つけ、Eveと相談し、仕事の成果を受け取る。',
-    start_url: '/noah',
+    ...rockstarOsManifest(), name: 'Eve', short_name: 'Eve',
+    description: 'Eveに相談し、Agentを作ったり、仕事を頼んで成果を受け取ったりできます。',
+    start_url: EVE_HOME_HREF,
     share_target: {
       action: '/api/noah/inbox/share-target',
       method: 'POST',
@@ -24,7 +25,7 @@ export default function rockstarOsManifest(): MetadataRoute.Manifest {
     id: '/',
     name: 'RockstarOS',
     short_name: 'RockstarOS',
-    description: 'NoahとEveの会話・仕事・成果を、同じアカウントで引き継ぐWebOS。',
+    description: 'Eveの会話・仕事・成果を、同じアカウントで引き継ぐWebOS。',
     start_url: '/',
     scope: '/',
     display: 'standalone',

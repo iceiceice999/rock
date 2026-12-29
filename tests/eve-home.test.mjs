@@ -57,7 +57,8 @@ void test('Eve から Noah の一覧へ、一覧から新規相談を作らず E
     const target = pathname === '/noah' ? '/noah/engineering' : '/noah';
     const link = links.find(item => item.props.href === target);
     assert.ok(link, target);
-    assert.equal(shell.text(link), pathname === '/noah' ? 'Eve' : 'Noah');
+    assert.equal(link.props['aria-label'] ?? shell.text(link), pathname === '/noah' ? 'Eve' : 'Agent一覧');
+    if (pathname !== '/noah') assert.doesNotMatch(shell.text(header), /Noah|Nöah/);
     assert.equal(ui.visits.length, 0);
   }
 });
