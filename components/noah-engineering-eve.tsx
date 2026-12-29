@@ -3,6 +3,7 @@
 import { PcDialog } from './eve-pc';
 import { askPc, pcContext, pcName, type PcLink } from '@/lib/eve-pc';
 import EveSocialActions from './eve-social-actions';
+import { EVE_VOICE_HREF, EVE_VOICE_LAUNCH_KEY, eveVoiceLaunch } from '@/lib/eve-home-href';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ListChecks, Newspaper, FilePenLine, SlidersHorizontal, History, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, Plus, Download, Mic, Square } from 'lucide-react';
@@ -320,6 +321,27 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const [useContext, setUseContext] = useState(false);
   const [review, setReview] = useState<{ original: string; candidate?: string; edited?: ReturnType<typeof voiceEdit>; notice: string }>();
   const reviewing = useRef<AbortController | null>(null);
+  const [shortcutCopied, setShortcutCopied] = useState(false);
+  const [quickVoice, setQuickVoice] = useState(false);
+  const pendingVoiceLaunch = useRef(false);
+  useEffect(() => {
+    const enabled = voicePreference(EVE_VOICE_LAUNCH_KEY, '') === 'on';
+    setQuickVoice(enabled);
+    const entry = performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined;
+    const installed = window.matchMedia?.('(display-mode: standalone)').matches ||
+      (window.navigator as Navigator & { standalone?: boolean })?.standalone === true;
+    const url = new URL(window.location.href);
+    pendingVoiceLaunch.current = !document.hidden && window.top === window.self &&
+      eveVoiceLaunch(url.pathname + url.search + url.hash, installed, entry?.type ?? '', !!document.referrer);
+    if (!enabled && url.search === '?eveVoice=1') { currentVoiceSettings(); setVoiceOptions(true); }
+    const expiry = window.setTimeout(() => { pendingVoiceLaunch.current = false; }, 10000);
+    const discard = () => { if (document.hidden) pendingVoiceLaunch.current = false; };
+    document.addEventListener('visibilitychange', discard);
+    return () => {
+      window.clearTimeout(expiry);
+      document.removeEventListener('visibilitychange', discard);
+    };
+  }, []);
   const [voiceOptions, setVoiceOptions] = useState(false);
   const [voiceReload, setVoiceReload] = useState(false);
   const whisper = useRef<EveWhisper | null>(null);
@@ -558,6 +580,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       const token = canonical.searchParams.get('eveSelection');
       canonical.searchParams.delete('eveSelection');
       canonical.searchParams.delete('eveStart');
+      canonical.searchParams.delete('eveVoice');
       canonical.searchParams.delete('improve');
       if (oneTap.open) { canonical.searchParams.delete(EVE_MAKE_MARK); canonical.searchParams.delete(NOAH_IN_PLACE_MAKE_PARAM); }
       noahReplaceUrl(eveChatHref(canonical.href, initial.id));
@@ -1363,6 +1386,14 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       if (reviewing.current === controller) reviewing.current = null;
     }
   }
+  useEffect(() => {
+    if (!chat || !pendingVoiceLaunch.current) return;
+    pendingVoiceLaunch.current = false;
+    if (!quickVoice || document.hidden || busy || trialBusy || draft || voiceSession.current ||
+        editedWhileOpening.current || storedVoiceProvider() === 'soniox' || !question.current) return;
+    void toggleVoice();
+  }, [chat, quickVoice]);
+
   async function toggleVoice() {
     if (voiceState === 'listening') { stopVoice.current?.(); return; }
     if (voiceSession.current) { cancelVoice(); return; }
@@ -1745,6 +1776,29 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         {t(voicePack === 'dictation' ? '書き取りデータを入れる' : '音声データを入れる')}
       </button>}
       {voiceState === 'idle' && voiceOptions && <section className={styles.voiceOptions} aria-label={t('音声入力の設定')}>
+        <label>{t('ホーム画面から起動したら聞き取る')}
+          <input type="checkbox" checked={quickVoice} onChange={event => {
+            const value = event.target.checked ? 'on' : 'off';
+            storeVoicePreference(EVE_VOICE_LAUNCH_KEY, value);
+            const saved = voicePreference(EVE_VOICE_LAUNCH_KEY, '') === value;
+            setQuickVoice(voicePreference(EVE_VOICE_LAUNCH_KEY, '') === 'on');
+            if (!saved) setVoiceNotice(t('この端末に設定を保存できません。'));
+          }} />
+        </label>
+        <p>{t('ホーム画面に追加したEveで設定してください。端末内認識で新しく開いた時だけ開始します。始まらない時は「声で言う」を押してください。')}</p>
+        <details><summary>{t('ショートカット用URL')}</summary>
+          <p>{t('このブラウザで設定をオンにし、次のURLをiPhoneのアクションボタンやAndroidのショートカットに登録します。')}</p>
+          <p>{typeof window !== 'undefined' && window.location.origin}{EVE_VOICE_HREF}</p>
+          <button type="button" onClick={async event => {
+            const text = event.currentTarget.previousElementSibling;
+            try {
+              await navigator.clipboard.writeText(window.location.origin + EVE_VOICE_HREF);
+              setShortcutCopied(true);
+            } catch {
+              if (text) window.getSelection()?.selectAllChildren(text);
+            }
+          }}>{t(shortcutCopied ? 'コピーしました' : 'コピー')}</button>
+        </details>
         <label>{t('認識方法')} <select value={voiceProvider} onChange={event => selectVoiceProvider(event.target.value as EveSttProviderId)}>
           <option value="browser">{t('端末内・標準')}</option>
           <option value="whisper">{t('端末内・Whisper')}</option>

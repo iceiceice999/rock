@@ -10,10 +10,13 @@ import { NOAH_HAND_LEDGER } from '../lib/noah-hands.ts';
 import { NOAH_LOCALES, noahTranslate } from '../lib/noah-i18n.ts';
 const scope = await intent.ownerScopeFor('eve-test');
 const plan = { name: '議事録', summary: '担当者のタスクを整理', input: 'メモ', outcome: 'タスク', acceptance: '担当者がある', steps: [{ agentId: null, role: '整理', output: '一覧' }] };
-function setup({ search, session, mcp, inventory, saved = [], failedSave = false, failedReply = false, confirm = false, replyPlan = plan, starter, locale, buildHome, startEveDictation, eveVoiceContext } = {}) {
+function setup({ launch, search, session, mcp, inventory, saved = [], failedSave = false, failedReply = false, confirm = false, replyPlan = plan, starter, locale, buildHome, startEveDictation, eveVoiceContext } = {}) {
   const storage = new Map(saved.map(c => [c.id, c]));
   const ui = screen({ now: Date.now(), search, storage: session, locale, hostname: inventory ? 'localhost' : undefined,
-    localStorage: eveVoiceContext && { getItem: key => session?.[key] ?? null },
+    pathname: launch && "/noah/engineering", navigationType: launch?.type, document: launch?.document,
+    hostElement: launch && (tag => tag === "textarea" ? { selectionStart: 0, selectionEnd: 0 } : null),
+    matchMedia: launch && (() => ({ matches: !!launch.installed })),
+    localStorage: (launch || eveVoiceContext) && { getItem: key => session?.[key] ?? null },
     modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
     ...(startEveDictation && { '@/lib/eve-dictation': { startEveDictation } }),
     ...(eveVoiceContext && { '@/lib/eve-voice-context': { ...voiceContext, eveVoiceContext } }),
@@ -660,4 +663,31 @@ void test('相談の返答（設計案の無い物）は、渡した資料の出
   assert.match(page.text(), /甲の話の短い文。[\s\S]*出どころ: 甲の話／example\.org https:\/\/example\.org\/a/u);
   assert.match(page.text(), /渡した資料に無い URL を 1 件/u);
   assert.ok(ui.calls.every((call) => call.method === 'GET'));
+});
+
+void test('Eve starts local dictation once for opted-in home launches only', async () => {
+  for (const [launch, search, enabled, expected] of [
+    [{ installed: true }, '', true, 1],
+    [{}, '?eveVoice=1', true, 1],
+    [{}, '?eveVoice=1', false, 0],
+    [{}, '', true, 0],
+    [{ draft: '相談中' }, '?eveVoice=1', true, 0],
+    [{ provider: 'soniox' }, '?eveVoice=1', true, 0],
+    [{ installed: true }, '?starter=club-agenda', true, 0],
+    [{ type: 'reload' }, '?eveVoice=1', true, 0],
+    [{ type: 'back_forward' }, '?eveVoice=1', true, 0],
+    [{ document: { hidden: true } }, '?eveVoice=1', true, 0],
+    [{ document: { referrer: 'https://example.com/' } }, '?eveVoice=1', true, 0],
+  ]) {
+    let starts = 0;
+    const { page, ui } = setup({ launch, search, buildHome: true,
+      saved: launch.draft ? [{ ...local.newEveChat(scope), draft: launch.draft }] : [],
+      session: { 'eve.voice.launch.v1': enabled ? 'on' : 'off', 'eve:voice-provider': launch.provider },
+      async startEveDictation() { starts++; return () => {}; },
+    });
+    await page.flush();
+    await page.flush();
+    assert.equal(starts, expected, JSON.stringify({ launch, search, enabled }));
+    assert.equal(ui.calls.some(call => call.method === 'POST'), false);
+  }
 });

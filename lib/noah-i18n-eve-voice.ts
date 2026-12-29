@@ -165,4 +165,9 @@ export const NOAH_EVE_VOICE_MESSAGES = {
   '候補を使う': ['Use suggestion', '采纳建议', '제안 적용', 'Usar sugerencia', 'تطبيق الاقتراح'],
   '原文のまま': ['Keep original', '保留原文', '원문 유지', 'Conservar original', 'إبقاء النص الأصلي'],
   '確認を中止': ['Cancel review', '取消检查', '검토 취소', 'Cancelar revisión', 'إلغاء المراجعة'],
+  'ホーム画面から起動したら聞き取る': ['Listen when launched from Home Screen', '从主屏幕启动时听写', '홈 화면에서 열면 듣기', 'Escuchar al abrir desde la pantalla de inicio', 'الاستماع عند الفتح من الشاشة الرئيسية'],
+  'この端末に設定を保存できません。': ['Cannot save settings on this device.', '无法在此设备保存设置。', '이 기기에 설정을 저장할 수 없습니다.', 'No se pudo guardar el ajuste en este dispositivo.', 'تعذر حفظ الإعدادات على هذا الجهاز.'],
+  'ホーム画面に追加したEveで設定してください。端末内認識で新しく開いた時だけ開始します。始まらない時は「声で言う」を押してください。': ['Enable this in Eve on your Home Screen. Only new launches with on-device recognition start listening. Otherwise tap the microphone.', '在主屏幕上的 Eve 中启用。仅新启动且使用设备端识别时自动开始。未开始时请点麦克风。', '홈 화면에 추가한 Eve에서 설정하세요. 새로 열 때 기기 내 인식만 시작합니다. 시작되지 않으면 마이크를 누르세요.', 'Actívalo en Eve desde la pantalla de inicio. Solo se inicia al abrir de nuevo con reconocimiento local. Si no empieza, toca el micrófono.', 'فعّل الخيار من Eve على الشاشة الرئيسية. يبدأ الاستماع عند التشغيل الجديد مع التعرف المحلي فقط. وإلا اضغط على الميكروفون.'],
+  'ショートカット用URL': ['Shortcut URL', '快捷方式网址', '바로가기 URL', 'URL del acceso directo', 'رابط الاختصار'],
+  'このブラウザで設定をオンにし、次のURLをiPhoneのアクションボタンやAndroidのショートカットに登録します。': ['Enable this in this browser and assign the URL to an iPhone Action Button shortcut or an Android shortcut.', '在此浏览器中启用，然后将网址添加到 iPhone 操作按钮的快捷指令或安卓快捷方式。', '이 브라우저에서 켜고 URL을 iPhone 동작 버튼 단축어나 Android 바로가기에 등록하세요.', 'Actívalo en este navegador y usa la URL en un atajo del botón de acción de iPhone o un acceso directo de Android.', 'فعّل الخيار في هذا المتصفح واستخدم الرابط في اختصار زر الإجراءات على iPhone أو اختصار Android.'],
 } as const;
