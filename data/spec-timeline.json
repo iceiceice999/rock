@@ -219,6 +219,20 @@
       "date": "2026-12-29",
       "time": null,
       "area": "eve",
+      "title": "Eve 通常相談の見出しを What do you want? に戻す",
+      "detail": "日本語設定でも通常相談の見出しを同じ英語表記にし、Agent 作成モードの見出しは維持する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 本人指示。avoado.si の `/princeton`"
+      },
+      "status": "code",
+      "evidence": "",
+      "id": "2026-12-29-eve-e26991"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
       "title": "エヴァのロゴを「Ėṿė」に決定",
       "detail": "相談画面と Noah から戻るリンクでは 3 文字に 1 点ずつ付いた「Ėṿė」を使う。読みは「エヴァ」、名称は Eve。",
       "source": {
@@ -245,6 +259,20 @@
         "noah-find"
       ],
       "id": "2026-12-29-eve-f6bc4c"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "noah-detail",
+      "title": "avoado.si 4 ページの公開を終了する",
+      "detail": "旧URLは410にし、計算共有規約本文は /noah/terms#compute-sharing に残す。設定導線は /noah/preferences に集約し、Proのアカウント取り込み先を閉じる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 本人指示。avoado.si の `/princeton`"
+      },
+      "status": "code",
+      "evidence": "",
+      "id": "2026-12-29-noah-detail-71c19f"
     },
     {
       "date": "2026-12-28",

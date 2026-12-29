@@ -225,7 +225,7 @@ export default function NoahComputePool() {
 
   const [beforeTerms, afterTerms] = t('参加すると、{terms}に沿って、この端末の計算を貸します。いつでも止められます。').split('{terms}');
   const joinTerms = <p className={base.note}>
-    {beforeTerms}<Link className={styles.termsLink} href="/noah/terms/compute-sharing">{t('計算共有の規約')}</Link>{afterTerms}
+    {beforeTerms}<Link className={styles.termsLink} href="/noah/terms#compute-sharing">{t('計算共有の規約')}</Link>{afterTerms}
   </p>;
 
   return <section className={styles.pool} aria-labelledby="pool-title">

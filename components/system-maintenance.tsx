@@ -434,7 +434,7 @@ export default function SystemMaintenance() {
       <header className={styles.topbar}>
         <nav className={styles.topbarLinks} aria-label="戻る">
           <Link href="/" aria-label="ホームへ戻る"><House size={19} /></Link>
-          <Link href="/settings" aria-label="設定へ戻る"><ArrowLeft size={19} /></Link>
+          <Link href="/noah/preferences" aria-label="設定へ戻る"><ArrowLeft size={19} /></Link>
         </nav>
         <strong>システム</strong>
         <button onClick={() => { if (!running) void runDiagnostics(); }} aria-disabled={running} aria-controls="maintenance-checks" aria-label="再診断">

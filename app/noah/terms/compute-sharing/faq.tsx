@@ -20,6 +20,6 @@ export default function NoahComputeSharingFaq() {
     <dl>{questions.map(([question, answer]) =>
       <div key={question}><dt>{t(question)}</dt><dd>{t(answer)}</dd></div>,
     )}</dl>
-    <Link className={controls.secondary} href="/noah/terms/compute-sharing">{t('計算共有の規約')}</Link>
+    <Link className={controls.secondary} href="/noah/terms#compute-sharing">{t('計算共有の規約')}</Link>
   </section>;
 }

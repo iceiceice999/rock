@@ -18,7 +18,7 @@ export default function WorkspaceFlowNavigation({running=false}:{running?:boolea
     {label:'Eve',href:eve?toolNavigation.compose:'/os/eve',icon:MessageCircle,active:eve&&!results},
     {label:'仕事と成果',href:eve?toolNavigation.results:'/os/eve#eve-work-results',icon:ListChecks,active:eve&&results},
     {label:'接続',href:'/connect/service',icon:Cable,active:path.startsWith('/connect')||path==='/sky/network'||path==='/os/sky/network'},
-    {label:'設定',href:'/settings',icon:Settings,active:path.startsWith('/settings')},
+    {label:'設定',href:'/noah/preferences',icon:Settings,active:path.startsWith('/noah/preferences')},
   ];
   return <nav className="os-flow-navigation" aria-label="仕事と利用環境">{items.map(item=><Link key={item.label} href={item.href} aria-current={item.active?'page':undefined} aria-disabled={running||undefined}><item.icon size={18}/><span>{item.label}</span></Link>)}</nav>;
 }
