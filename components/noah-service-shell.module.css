@@ -182,27 +182,43 @@
   width: 26px;
   height: 26px;
   opacity: 0;
-  transform: rotate(-30deg) scale(.7);
+  transform: scale(.88);
 }
 .accountTrigger[data-eve-menu]:has(+ .gridMenuPanel:popover-open) .accountPhoto {
   opacity: 0;
-  transform: rotate(30deg) scale(.7);
+  transform: scale(.88);
 }
 .accountTrigger[data-eve-menu]:has(+ .gridMenuPanel:popover-open) .eveK {
   opacity: 1;
   transform: none;
 }
+@media (min-width: 768px) and (any-hover: hover) {
+  .accountTrigger[data-eve-menu]:has(+ .gridMenuPanel:popover-open)::after {
+    content: "";
+    position: absolute;
+    inset: 50% 0 -16px -16px;
+  }
+  .accountTrigger[data-eve-menu]:hover { background: transparent; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .accountTrigger[data-eve-menu] :is(.accountPhoto, .eveK) {
-    transition: opacity .2s ease, transform .32s ease;
+    transition: opacity .16s ease, transform .22s ease;
+  }
+  .accountTrigger[data-eve-menu] + .gridMenuPanel {
+    opacity: 0;
+    transform: translateX(16px);
+    transition: opacity .16s ease, transform .22s ease,
+      display .22s allow-discrete, overlay .22s allow-discrete;
   }
   .accountTrigger[data-eve-menu] + .gridMenuPanel:popover-open {
-    animation: eveMenuIn .42s cubic-bezier(.22, 1, .36, 1);
+    opacity: 1;
+    transform: none;
+    @starting-style {
+      opacity: 0;
+      transform: translateX(16px);
+    }
   }
-}
-@keyframes eveMenuIn {
-  from { opacity: 0; transform: translateX(35%); }
-  to { opacity: 1; transform: none; }
+  .accountTrigger[data-eve-menu] + .gridMenuPanel:not(:popover-open) { pointer-events: none; }
 }
 .usageDial {
   --noah-usage-color: var(--noah-theme-link, var(--noah-action));

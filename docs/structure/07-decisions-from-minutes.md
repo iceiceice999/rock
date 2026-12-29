@@ -1,5 +1,5 @@
 # 07 議事録から抽出した決定事項（日付順）
-- 2026-12-29 本人指示。Eve の相談画面で右上のロゴを押すとメニュー一覧が右から開き、ロゴが K に切り替わる。K を押すと元に戻る。 動きの参考は https://yukinara.jp/ 。
+- 2026-12-29 本人指示。Eve の相談画面で右上のロゴにマウスを重ねると一覧が開いて K に変わり、ロゴと一覧から離れると閉じる。タッチ操作ではタップで開閉する。 動きの参考は https://yukinara.jp/ 。
 - 2026-12-29 本人指示。avoado.si の `/princeton`、`/noah/terms/compute-sharing`、`/account/import/pro`、`/settings` を公開ページから廃止する。計算共有の規約本文は `/noah/terms#compute-sharing` に置き、設定の導線は `/noah/preferences` にそろえる。Eve の通常相談の見出しは「What do you want?」に戻し、日本語設定でも同じ表記にする。[作業票 421](../../codex/tasks/421-avoado-si-page-retirement.md)
 - 2026-12-29 本人指示。以前の入口からも最初に Eve を使い、Eve の中から Noah を開く。相談・検索・招待などの行き先は保つ。[作業票 418](../../codex/tasks/418-eve-chat-home.md)
 - 2026-12-29 本人指示。機能ごとにページを増やさない。指定の8ページは廃止し、必要な操作だけを既存画面の使う場所に収める。[作業票 419](../../codex/tasks/419-eve-inline.md)

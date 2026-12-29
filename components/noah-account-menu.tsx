@@ -28,7 +28,46 @@ export function NoahAccountMenu({ eveChat, profileHref, pathname, profileCurrent
 }) {
   const { t, locale } = useNoahLocale();
   const menuId = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const button = trigger.current;
+    const menu = panel.current;
+    if (!eveChat || !button || !menu || !menu.showPopover) return;
+
+    const desktop = window.matchMedia('(min-width: 768px) and (any-hover: hover)');
+    let timer: number | undefined;
+    const cancelClose = () => window.clearTimeout(timer);
+    const enter = (event: PointerEvent) => {
+      cancelClose();
+      if (event.pointerType === 'mouse' && desktop.matches && !menu.matches(':popover-open')) {
+        menu.showPopover();
+      }
+    };
+    const leave = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse' || !desktop.matches) return;
+      cancelClose();
+      // Allow diagonal travel across the small gap between the mark and the panel.
+      timer = window.setTimeout(() => {
+        if (!button.matches(':hover') && !menu.matches(':hover')) menu.hidePopover();
+      }, 90);
+    };
+    const reset = () => { cancelClose(); menu.hidePopover(); };
+    button.addEventListener('pointerenter', enter);
+    menu.addEventListener('pointerenter', cancelClose);
+    button.addEventListener('pointerleave', leave);
+    menu.addEventListener('pointerleave', leave);
+    desktop.addEventListener('change', reset);
+    return () => {
+      cancelClose();
+      button.removeEventListener('pointerenter', enter);
+      menu.removeEventListener('pointerenter', cancelClose);
+      button.removeEventListener('pointerleave', leave);
+      menu.removeEventListener('pointerleave', leave);
+      desktop.removeEventListener('change', reset);
+    };
+  }, [eveChat]);
+
   const [profile, setProfile] = useState<NoahHeaderProfile | null>(null);
   // 顔と名前（本人の物）は、保存先ができてから読む（docs/noah/spec-251-first-result.md の 2.3）。
   const browserReady = useNoahBrowserReady();
@@ -96,8 +135,8 @@ export function NoahAccountMenu({ eveChat, profileHref, pathname, profileCurrent
   }, []);
 
   return <>
-    <button type="button" className={styles.accountTrigger} popoverTarget={menuId} data-eve-menu={eveChat || undefined}
-      aria-label={t('メニュー')} title={summary ?? t('アカウントメニュー')}>
+    <button ref={trigger} type="button" className={styles.accountTrigger} popoverTarget={menuId} data-eve-menu={eveChat || undefined}
+      aria-label={t('メニュー')} title={eveChat ? undefined : summary ?? t('アカウントメニュー')}>
       {primary && <NoahAllowanceDial allowance={primary} showDot={false} />}
       <AccountPhoto src={image} companion={isCompanion} />
       {eveChat && <svg className={styles.eveK} viewBox="0 0 26 26" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
