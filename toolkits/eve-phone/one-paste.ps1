@@ -257,7 +257,7 @@ function Setup {
   Stage '準備 2/4 台本と道具を用意します'
   $kit = P $root 'kit' $rev.Substring(0, 10)
   $raw = "https://raw.githubusercontent.com/iceiceice999/rock/$rev"
-  foreach ($file in @('lib/eve-phone.ts', 'lib/eve-extract.ts', 'data/eve-design-trial/goals.json') + @('train.py', 'bank.mjs', 'gen.mjs', 'eval.mjs', 'make-ban.mjs', 'hand.json', 'hand2.json', 'extract-bank.mjs', 'extract-words.mjs', 'extract-gen.mjs', 'extract-eval.mjs', 'extract-hand.json', 'helper.py' | ForEach-Object { 'toolkits/eve-phone/' + $_ })) {
+  foreach ($file in @('lib/eve-phone.ts', 'lib/eve-extract.ts', 'data/eve-design-trial/goals.json') + @('train.py', 'bank.mjs', 'gen.mjs', 'eval.mjs', 'make-ban.mjs', 'hand.json', 'hand2.json', 'extract-bank.mjs', 'extract-kinds.mjs', 'extract-gen.mjs', 'extract-eval.mjs', 'extract-hand.json', 'helper.py' | ForEach-Object { 'toolkits/eve-phone/' + $_ })) {
     Fetch "$raw/$file" (P $kit ($file -split '/')[0] (($file -split '/', 2)[1]))
   }
   $tool = P $kit 'toolkits' 'eve-phone'; $helper = P $tool 'helper.py'
@@ -500,12 +500,13 @@ function MainMore {
     $ok = $false
     foreach ($way in @(@('cuda', '-ngl 99'), @('cuda', ''), @('vulkan', ''))) {
       Say '先生を起動しています。'
-      $more = @('--jinja', '-c', '8192', '-np', '3', '-kvu', '--reasoning-budget', '0'); if ($way[1]) { $more += ($way[1] -split ' ') }
+      $more = @('--jinja', '-c', '12288', '-np', '4', '-kvu', '--reasoning-budget', '0'); if ($way[1]) { $more += ($way[1] -split ' ') }
       $port = StartServer (Llama $way[0]) $model $more
       if (-not $port) { continue }
-      $a = Exec $node @($strip, (P $tool 'extract-bank.mjs'), "--port=$port", "--out=$memos", '--memos=240', '--minutes=12', '--least=60')
-      if ($a.Code -eq 3) { Say 'メモが少し足りないので、足します。'; $a = Exec $node @($strip, (P $tool 'extract-bank.mjs'), "--port=$port", "--out=$memos", '--memos=120', '--minutes=8', '--least=45') }
-      $b = Exec $node @($strip, (P $tool 'bank.mjs'), "--port=$port", '--focus=1', '--langs=en,zh', '--per=60', '--parallel=3', '--minutes=5', "--out=$bank")
+      $a = Exec $node @($strip, (P $tool 'extract-bank.mjs'), "--port=$port", "--out=$memos", '--texts=300', '--minutes=20', '--least=90')
+      if ($a.Code -eq 3) { Say '文章が少し足りないので、足します。'; $a = Exec $node @($strip, (P $tool 'extract-bank.mjs'), "--port=$port", "--out=$memos", '--texts=200', '--minutes=8', '--least=70') }
+      $b = Exec $node @($strip, (P $tool 'bank.mjs'), "--port=$port", '--langs=ja', '--per=100', '--parallel=4', '--minutes=6', "--out=$bank")
+      if ($b.Code -eq 0) { $b = Exec $node @($strip, (P $tool 'bank.mjs'), "--port=$port", '--focus=1', '--per=60', '--parallel=4', '--minutes=6', "--out=$bank") }
       StopServer
       if ($a.Code -eq 0 -and $b.Code -eq 0) { $ok = $true; break }
       if ($a.Code -eq 3) { break }
@@ -522,7 +523,7 @@ function MainMore {
     FreeGpu
     Say '学習する前の点数を測ります（出力の例を 2 つ見せた、何も足していない土台）。'
     Score $c '' @(@('extract-eval.mjs', $hand, (P $give 'extract-hand-before.json'), '--examples=1'), @('extract-eval.mjs', (P $data 'test.jsonl'), (P $give 'extract-test-before.json'), '--examples=1'))
-    $done = @(Learn $c 'extract-0.8b' $data 600 15 $safe)[-1]
+    $done = @(Learn $c 'extract-0.8b' $data 900 20 $safe)[-1]
     ToLora $c $done.Run $lora
     [IO.File]::WriteAllText((P $root 'extract.ok'), 'ok')
   }
@@ -535,7 +536,7 @@ function MainMore {
   if (-not (Test-Path -LiteralPath (P $root 'design2.ok'))) {
     $ban = P $root 'ban2.txt'
     $r = Exec $node @($strip, (P $tool 'make-ban.mjs'), "--out=$ban"); if ($r.Code -ne 0) { throw '試験の問いの一覧を作れませんでした。' }
-    $r = Exec $node @($strip, (P $tool 'gen.mjs'), "--bank=$bank", "--out=$data2", '--train=10000', '--valid=200', '--test=400', "--ban=$ban"); if ($r.Code -ne 0) { throw '設計の学習の束を作れませんでした。' }
+    $r = Exec $node @($strip, (P $tool 'gen.mjs'), "--bank=$bank", "--out=$data2", '--train=10000', '--valid=200', '--test=400', '--langs=en,zh,ja', "--ban=$ban"); if ($r.Code -ne 0) { throw '設計の学習の束を作れませんでした。' }
     $done = @(Learn $c 'design-v2' $data2 1200 25 $safe)[-1]
     ToLora $c $done.Run $lora2
     [IO.File]::WriteAllText((P $root 'design2.ok'), 'ok')

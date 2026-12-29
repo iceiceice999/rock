@@ -1,5 +1,5 @@
 // お手本の文を組み合わせて、学習・検証・試験の3つの束を作る。文の札が先に決まっているので、正解は必ず合う。
-// 使い方: node --experimental-strip-types gen.mjs --bank=bank.jsonl --out=<Gitの外のフォルダ> --train=12000 --valid=600 --test=600 [--ban=goals.txt]
+// 使い方: node --experimental-strip-types gen.mjs --bank=bank.jsonl --out=<Gitの外のフォルダ> --train=12000 --valid=600 --test=600 [--ban=goals.txt] [--langs=en,zh,ja（出す割合。既定は en,en,zh,zh,ja）]
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { phoneLines, phonePrompt } from '../../lib/eve-phone.ts';
@@ -23,7 +23,7 @@ for (const split of ['train', 'valid', 'test']) {
   for (const row of bank) if (part(row) === split && !ban.has(plain(row.text))) (pool[row.lang + row.label] ??= []).push(row.text);
   const rows = [], seen = new Set();
   for (let guard = 0; rows.length < Number(arg[split]) && guard < Number(arg[split]) * 50; guard++) {
-    const lang = pick(['en', 'en', 'zh', 'zh', 'ja']);
+    const lang = pick(arg.langs ? arg.langs.split(',') : ['en', 'en', 'zh', 'zh', 'ja']);
     const works = [...WORKS].sort(() => rand() - 0.5).slice(0, pick([1, 1, 1, 1, 2, 2, 2, 3]));
     const segments = [];
     // 仕事が2つの時の半分は、先生が1つの文に2つの仕事を書いた物を使う。
