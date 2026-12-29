@@ -44,6 +44,7 @@ Eveの相談、Agent Engineering、工程と検収、開発資金の画面の説
 
 ## 新しい記録（上が新しい）
 - 2026-12-29　以前のブックマークやホーム画面の `/noah`、`/os` からも Eve が開く。上部か棚の「Agent一覧」で Noah に移る。検索や成果を指定したリンクは直接開ける。[作業票 418](../../codex/tasks/418-eve-chat-home.md)・[PR #516](https://github.com/iceiceice999/rock/pull/516)
+- 2026-12-29 Noah Hands に停止まで有効な委任を追加。専用仮想画面は個人Agent/Noah Standingに未接続であり、仮想ブラウザ操作はまだ使えない。[作業票 421](../../codex/tasks/421-eve-background-approval.md)・[作業票 91](../../codex/tasks/91-noah-device-browser.md)
 - 2026-12-29 「エヴァを共有」で相談画面のリンクだけを渡す。「SNSで使う」で投稿を貼って返信案・推敲・要約を選ぶか、小窓で別の相談を開く。自分のAgent、接続設定、受け取り箱にも進める。
 - 2026-12-29　相談画面の「声で言う」の隣から音声入力を設定できる。録音中は残り時間を表示し、相談と Agent 作成を切り替えても下書きを維持する。
 - 2026-12-29 [作業票 418](../../codex/tasks/418-eve-chat-home.md)。総称は Eve。相談画面から「Agent一覧」で Noah を開ける。一般版のホーム画面アイコンも Eve の相談画面を開く。[PR #522](https://github.com/iceiceice999/rock/pull/522)

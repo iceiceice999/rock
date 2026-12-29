@@ -219,6 +219,20 @@
       "date": "2026-12-29",
       "time": null,
       "area": "eve",
+      "title": "Web 版でこの PC のモデルに相談する",
+      "detail": "PC の接続コードでタブを結び、ログイン済みの Codex・Claude Code や端末のモデルを相談と Agent 設計に選ぶ。送信ごとに相手と内容を確認する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 本人指示。Web 版の Eve から各自の PC"
+      },
+      "status": "code",
+      "evidence": "public/eve-pc.mjs",
+      "id": "2026-12-29-eve-f543b0"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
       "title": "エヴァのロゴを「Ėṿė」に決定",
       "detail": "相談画面と Noah から戻るリンクでは 3 文字に 1 点ずつ付いた「Ėṿė」を使う。読みは「エヴァ」、名称は Eve。",
       "source": {
@@ -245,6 +259,35 @@
         "noah-find"
       ],
       "id": "2026-12-29-eve-f6bc4c"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "noah-connect",
+      "title": "Agent の継続実行はサーバー側で行い、委任は解除まで有効",
+      "detail": "本人が選んだ Noah Hands の範囲を一度の同意で revoke まで有効にする。継続実行は Noah Standing の既存サーバースケジュールを使い、画面操作を占有しない。closedRuns と利用条件、手の門、上限、再同意は維持。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 本人指示。Eve で作った Agent は画面"
+      },
+      "status": "code",
+      "use": "gated",
+      "evidence": "lib/noah-hands-api.ts",
+      "id": "2026-12-29-noah-connect-01ffa0"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "other",
+      "title": "Eve で作った Agent は、ユーザーの画面を使わず、Agent 専用の仮想",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 本人指示。Eve で作った Agent は、ユーザーの画面"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-29-other-377f91"
     },
     {
       "date": "2026-12-28",
