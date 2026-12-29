@@ -1477,40 +1477,17 @@ regexTarget = "secret"
 paths = ['''\A(?:toolkits/youtube\-mp3/extension/manifest\.json)\z''']
 regexes = ['''\AMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAv1KjqaqmUsFuLi8I698139XNvZ3KvuTMPYumUShjWV/QmsPzd\+4nwRafNweV52Eq55tu\+KB\+9m/cbd3cEP8cWuRY5h\+7QjTX2SJ/LdNM39Sfv0dGRgIcvxE5L2O/LdHBwOe7HPJ9pCGaqUyHlYO\+d0SlahXt6dt7Mc3JiSvwHXDkI3cJhi71aXxgmmgRGJJeAYBwoR87EAx4w\+vn\+lQ4BvyJWJyB2yg5KdAppGoHWFiJwXLJe6kio5MmuOM0cpUXaBcny7lZ3mv1pRXHRsiSHRXMlYnXjf3\+8bSTsQ68ZsMq\+d20Jiq2cRsyQAaQf7v5oZS9c5Co4EeOn04mCSVMdwIDAQAB\z''']
 
-# Public model artifact SHA-256 values and transformers class names in the
-# source-only Eve recovery snapshot. Each exception binds an exact path and value.
-
+# Reviewed Eve recovery values. Every exception requires an exact value and path.
 [[rules.allowlists]]
-description = "Eve recovery public tokenizer SHA-256"
+description = "public-artifact-digest 0ba4bc3a144b"
 condition = "AND"
 regexTarget = "secret"
-paths = ['''\Atoolkits/eve-model/recovered-20261229/approved-originals/deliverables/Eve-Start-5080\.cmd\z''']
+paths = ['''\A(?:toolkits/eve-model/recovered-20261229/approved-originals/deliverables/Eve-Start-5080\.cmd|toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/assets\.py|toolkits/eve-model/recovered-20261229/sources/Eve-Jev-5080/assets\.py|toolkits/eve-model/recovered-20261229/sources/Eve-NDL-PC/assets\.py)\z''']
 regexes = ['''\A5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42\z''']
 
 [[rules.allowlists]]
-description = "Eve recovery public tokenizer SHA-256"
-condition = "AND"
-regexTarget = "secret"
-paths = ['''\Atoolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/assets\.py\z''']
-regexes = ['''\A5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42\z''']
-
-[[rules.allowlists]]
-description = "Eve recovery public tokenizer SHA-256"
-condition = "AND"
-regexTarget = "secret"
-paths = ['''\Atoolkits/eve-model/recovered-20261229/sources/Eve-Jev-5080/assets\.py\z''']
-regexes = ['''\A5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42\z''']
-
-[[rules.allowlists]]
-description = "Eve recovery public tokenizer SHA-256"
-condition = "AND"
-regexTarget = "secret"
-paths = ['''\Atoolkits/eve-model/recovered-20261229/sources/Eve-NDL-PC/assets\.py\z''']
-regexes = ['''\A5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42\z''']
-
-[[rules.allowlists]]
-description = "Eve recovery Python transformers import name"
+description = "ordinary-text 94edb25c0fc5"
 condition = "AND"
 regexTarget = "secret"
 paths = ['''\A(?:toolkits/eve-model/recovered-20261229/approved-originals/deliverables/Eve-Start-5080\.cmd|toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/train\.py|toolkits/eve-model/recovered-20261229/sources/Eve-5080-Ready/train\.py|toolkits/eve-model/recovered-20261229/sources/Eve-Jev-5080/train\.py|toolkits/eve-model/recovered-20261229/sources/Eve-NDL-PC/train\.py|toolkits/eve-model/recovered-20261229/sources/Eve-4B-JA-136/eve\.py)\z''']
-regexes = ['''\A(?:AutoModelForCausalLM|AutoTokenizer, AutoModelForCausalLM)\z''']
+regexes = ['''\AAutoModelForCausalLM\z''']
