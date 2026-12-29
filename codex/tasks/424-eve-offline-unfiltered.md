@@ -1,4 +1,4 @@
-# 421 — エヴァを、全部ローカル・全部無検閲・オフラインで使えるようにする
+# 424 — エヴァを、全部ローカル・全部無検閲・オフラインで使えるようにする
 
 作成: 2026-12-29（Claude）。実装と検証: Codex。もとの言葉: 本人（2026-12-29 13:26・13:46）。
 
@@ -371,7 +371,7 @@ ollama\ollama.exe run inkling-2-mini-uncensored:iq3s "Say hello in Chinese."
 | 道 | 票 | すぐ使えるか |
 | --- | --- | --- |
 | Safari で動く形（会話と設計） | [PR #532](https://github.com/iceiceice999/rock/pull/532) | 作った物がある。iPhone の実機は未確認。今は通常版のモデル |
-| アプリ（設計書だけ。iPhone 8 から） | [作業票 420](420-eve-phone-model.md) | 学習とアプリが要る |
+| アプリ（設計書だけ。iPhone 8 から） | [作業票 423](423-eve-phone-model.md) | 学習とアプリが要る |
 
 **#532 を無検閲にする直し。** `lib/eve-browser-model.ts` の `EVE_PUBLIC_MODEL` を、次に替える。ほかの所で、名前・大きさ・ハッシュを固定している試験も、同じ値に直す。
 

@@ -1,6 +1,6 @@
 # Eve Phone (iPhone 8 local design)
 
-This toolkit follows [work item 420](../../codex/tasks/420-eve-phone-model.md). The model returns one work label per sentence; deterministic code builds the agent plan and carries the original conditions into it. It does not execute tasks or send the plan elsewhere.
+This toolkit follows [work item 423](../../codex/tasks/423-eve-phone-model.md). The model returns one work label per sentence; deterministic code builds the agent plan and carries the original conditions into it. It does not execute tasks or send the plan elsewhere.
 
 ## Current state
 
@@ -11,4 +11,4 @@ This toolkit follows [work item 420](../../codex/tasks/420-eve-phone-model.md). 
 
 ## Order
 
-Follow work item 420 in order. Measure the untrained Q4 model on iPhone 8 before spending time on GPU training. The tool commands, pinned model revisions, hashes, acceptance thresholds, and stop conditions are in that work item. Do not mark hardware-dependent steps as passed without measurements.
+Follow work item 423 in order. Measure the untrained Q4 model on iPhone 8 before spending time on GPU training. The tool commands, pinned model revisions, hashes, acceptance thresholds, and stop conditions are in that work item. Do not mark hardware-dependent steps as passed without measurements.

@@ -129,7 +129,7 @@ node --experimental-strip-types scripts/eve-amc.mjs run ./job
 - 選ぶ順は、大きさと名前で決めた物。どれが一番うまいかは測っていない。
 - 計画を作った後にモデルを消すか入れ替えると、版が合わず止まる。計画を作り直す。
 
-会話の画面と Windows の起動は、[作業票 421](../../codex/tasks/421-eve-offline-unfiltered.md) で作る。2026-12-29 に、クラウドの Linux でネットを切り、計画作りと、モデルが切り替わる所までを確かめた。最後まで終える所と、GPU・Windows・Mac は未確認。
+会話の画面と Windows の起動は、[作業票 424](../../codex/tasks/424-eve-offline-unfiltered.md) で作る。2026-12-29 に、クラウドの Linux でネットを切り、計画作りと、モデルが切り替わる所までを確かめた。最後まで終える所と、GPU・Windows・Mac は未確認。
 
 <a id="crew-trial"></a>
 

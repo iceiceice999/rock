@@ -6,11 +6,11 @@
 
 ## 2026-12
 
-● 2026-12-29 13:26　**切り替えを、全部ローカルの無検閲モデルで、オフラインでもする**　— 役割表 unfiltered と資料のフォルダのコードあり。会話の画面・Windows の起動・受け入れは作業票 421。　〔コードあり: `lib/eve-crew.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L2)<br>
+● 2026-12-29 13:26　**切り替えを、全部ローカルの無検閲モデルで、オフラインでもする**　— 役割表 unfiltered と資料のフォルダのコードあり。会話の画面・Windows の起動・受け入れは作業票 424。　〔コードあり: `lib/eve-crew.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L2)<br>
 │<br>
 ● 2026-12-29 12:37　**エヴァの携帯のモデルは、土台も先生も全部無検閲にする**　— 無検閲で作った成果を学習に入れない決まり（C7）を廃止。役割表で、無検閲のモデルを名前で選べる。　〔コードあり: `lib/eve-learning-gate.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L3)<br>
 │<br>
-◐ 2026-12-29 10:34　**エヴァを iPhone 8 の中だけで動かす**　— 0.8B のモデルが文ごとに札を付け、設計書はコードが組み立てる。実機は未測定。　〔設計書だけ: `codex/tasks/420-eve-phone-model.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L4)<br>
+◐ 2026-12-29 10:34　**エヴァを iPhone 8 の中だけで動かす**　— 0.8B のモデルが文ごとに札を付け、設計書はコードが組み立てる。実機は未測定。　〔設計書だけ: `codex/tasks/423-eve-phone-model.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L4)<br>
 │<br>
 ● 2026-12-29 09:06　**avoado.si の総称は Eve**　— エヴァを開くと相談画面を表示する。Noah は Agent 一覧の副画面として残す。　〔コードあり（使える）: `app/web-app-manifests.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L6)　（主な分野: 見た目・ブランド・入口）<br>
 │<br>
@@ -94,7 +94,7 @@
 │<br>
 ● 2026-12-25 06:23　**応募の採点（案を複数作り、作者を隠して選ぶ）**　— Dove のサーバーの流れにつないだ（作業票 361）。採点者の点は仮説で、証拠は返事と採用の数。割れた時は本人が選ぶ。設定は閉じたまま、本物のモデルではまだ動かしていない。　〔コードあり（設定で閉じている）: `lib/noah-proposal-scoring-run.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L160)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
-● 2026-12-25　**ほかの人の端末に計算を頼む芯**　— 閉じた芯と偽の相手の試験だけ。設定 EVE\_PEER\_COMPUTE は閉。先に端末の LLM の測定が要る。　〔コードあり: `lib/eve-peer-compute.ts`〕　[出どころ](../../CHANGELOG.md#L99)　（主な分野: みんなの計算・端末の LLM）<br>
+● 2026-12-25　**ほかの人の端末に計算を頼む芯**　— 閉じた芯と偽の相手の試験だけ。設定 EVE\_PEER\_COMPUTE は閉。先に端末の LLM の測定が要る。　〔コードあり: `lib/eve-peer-compute.ts`〕　[出どころ](../../CHANGELOG.md#L104)　（主な分野: みんなの計算・端末の LLM）<br>
 │<br>
 ● 2026-12-25　**携帯やMacを操作しない間も案件の処理を進める**　— 権限と確認がそろった工程だけ自動で進め、ほかの案件を止めない。無人の実取引は接続と検収を待つ。　〔コードあり: `scripts/eve-revenue-unattended.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L164)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
@@ -102,11 +102,11 @@
 │<br>
 ● 2026-12-25　**新着がある時だけ次の仕事を作る**　— 進行中・完了・提案済みの仕事を除き、文章の生成が要る時だけLLMを呼ぶ。　〔コードあり: `lib/eve-next-work.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1468)<br>
 │<br>
-● 2026-12-25　**端末のモデルの取り込みを、続きから再開・照合する**　— 一部。本物のモデルと実機では未測定。本番にはつないでいない。　〔コードあり: `lib/noah-model-fetch.mjs`〕　[出どころ](../../CHANGELOG.md#L99)<br>
+● 2026-12-25　**端末のモデルの取り込みを、続きから再開・照合する**　— 一部。本物のモデルと実機では未測定。本番にはつないでいない。　〔コードあり: `lib/noah-model-fetch.mjs`〕　[出どころ](../../CHANGELOG.md#L104)<br>
 │<br>
 ● 2026-12-25　**Agentモードで設計する**　— 目的から渡す物、手順、成果と合格条件をまとめる。Macでの端末内設計は同意済みのモデルを選ぶ。　〔コードあり: `components/noah-engineering-eve.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L169)<br>
 │<br>
-● 2026-12-25　**通信が無い間に、外へ送る物をためる箱**　— 一部。芯と画面の 1 行だけ。実際の送信にはつないでいない。　〔コードあり: `lib/eve-offline-outbox.ts`〕　[出どころ](../../CHANGELOG.md#L99)<br>
+● 2026-12-25　**通信が無い間に、外へ送る物をためる箱**　— 一部。芯と画面の 1 行だけ。実際の送信にはつないでいない。　〔コードあり: `lib/eve-offline-outbox.ts`〕　[出どころ](../../CHANGELOG.md#L104)<br>
 │<br>
 ● 2026-12-25　**MacのEveでAgentを設計し、別のLLMに渡す**　— 端末内で設計し、本人が修正した設計書と合格条件をそのまま引き継ぐ。　〔コードあり: `scripts/eve-mac.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1471)<br>
 │<br>

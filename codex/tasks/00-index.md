@@ -3,9 +3,9 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
-- Codex 待ち [421 エヴァを、全部ローカル・全部無検閲・オフラインで使えるようにする](421-eve-offline-unfiltered.md)（2026-12-29。部品のコードあり。会話の画面・起動・受け入れが残り）
-- 設計 [420 エヴァを、携帯の中だけで動かす（iPhone 8 から）](420-eve-phone-model.md)（2026-12-29。Codex 待ち。小さい学習での確かめまで済み）
-- 実装中 [420 エヴァを、携帯の中だけで動かす（iPhone 8 から）](420-eve-phone-model.md)（2026-12-29。[PR #541](https://github.com/iceiceice999/rock/pull/541)。付録 A〜G を追加、CI待ち。iPhone実機・GPU未確認）
+- Codex 待ち [424 エヴァを、全部ローカル・全部無検閲・オフラインで使えるようにする](424-eve-offline-unfiltered.md)（2026-12-29。部品のコードあり。会話の画面・起動・受け入れが残り）
+- 設計 [423 エヴァを、携帯の中だけで動かす（iPhone 8 から）](423-eve-phone-model.md)（2026-12-29。Codex 待ち。小さい学習での確かめまで済み）
+- 実装中 [423 エヴァを、携帯の中だけで動かす（iPhone 8 から）](423-eve-phone-model.md)（2026-12-29。[PR #541](https://github.com/iceiceice999/rock/pull/541)。付録 A〜G を追加、CI待ち。iPhone実機・GPU未確認）
 - [419 Eve と Noah の8ページを既存画面にまとめる](419-eve-inline.md)（2026-12-29。[PR #523](https://github.com/iceiceice999/rock/pull/523)）
 
 - ✅ [413 サインインした画面の直し（PR #479）を、本番へ公開する](413-publish-noah-screen-fixes.md)（2026-12-27。Sites v435 を公開し本番検査済み。migration 0 本）

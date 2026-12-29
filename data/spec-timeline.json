@@ -80,7 +80,7 @@
       "time": "13:26",
       "area": "eve",
       "title": "切り替えを、全部ローカルの無検閲モデルで、オフラインでもする",
-      "detail": "役割表 unfiltered と資料のフォルダのコードあり。会話の画面・Windows の起動・受け入れは作業票 421。",
+      "detail": "役割表 unfiltered と資料のフォルダのコードあり。会話の画面・Windows の起動・受け入れは作業票 424。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-29 13:26 本人指示。エヴァの自動の切り替えを、全部ローカ"
@@ -114,7 +114,7 @@
         "key": "2026-12-29 10:34 本人指示。エヴァの完成品は、RTX 5080 "
       },
       "status": "docs",
-      "evidence": "codex/tasks/420-eve-phone-model.md",
+      "evidence": "codex/tasks/423-eve-phone-model.md",
       "id": "2026-12-29-eve-d95ca5"
     },
     {
