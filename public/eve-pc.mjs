@@ -3,7 +3,7 @@
 import { createServer } from 'node:http';
 import { randomBytes, subtle } from 'node:crypto';
 import { execFile } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir, homedir } from 'node:os';
 import { join, delimiter, isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -129,14 +129,44 @@ export function pcModels(cli = runCli, request = local) {
   };
 }
 
+// One opt-in registration per OS user. Never store pairing codes, messages or provider credentials.
+export function pcRegistration(directory) {
+  const file = join(directory, 'pairing-v2');
+  return {
+    read() {
+      try {
+        const key = readFileSync(file);
+        if (key.length === 32) return key;
+      } catch { /* First launch or a deleted registration. */ }
+    },
+    save(key) {
+      mkdirSync(directory, { recursive: true, mode: 0o700 });
+      const temp = file + '.' + randomBytes(12).toString('hex');
+      writeFileSync(temp, key, { mode: 0o600, flag: 'wx' });
+      try { renameSync(temp, file); } finally { rmSync(temp, { force: true }); }
+    },
+    forget() { rmSync(file, { force: true }); },
+  };
+}
+
+// The public challenge is unique to this session. The registration key never encrypts chat.
+async function resumeKey(secret, salt) {
+  const key = await subtle.importKey('raw', secret, 'HKDF', false, ['deriveKey']);
+  return subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt, info: Buffer.from('Eve PC resume v2') },
+    key, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+
 // A fresh one-time pairing key authenticates the first tab. No cookies, credentials or prompts in URLs.
 // Separate request/reply nonces. Bind each reply to the exact request, including its random nonce.
-export function pcServer(show, handle = pcModels()) {
+export function pcServer(show, handle = pcModels(), registration) {
   let key, expires, client, busy = false, generation = 0;
+  let salt, remembered = false;
   const used = new Set();
   function reset() {
     const bytes = randomBytes(32);
     key = keyFor(bytes);
+    salt = randomBytes(32);
+    remembered = false;
     generation++;
     used.clear();
     client = null;
@@ -145,21 +175,29 @@ export function pcServer(show, handle = pcModels()) {
   }
   const server = createServer({ requestTimeout: 10000, headersTimeout: 5000, maxHeaderSize: 4096 }, async (req, res) => {
     const deny = (status = 403) => { res.writeHead(status); res.end(); };
+    const resume = req.url === '/eve/v1/resume' && !!registration;
     if (req.headers.host !== '127.0.0.1:' + server.address()?.port || req.headers.origin !== origin ||
-        req.url !== '/eve/v1' || req.headers.cookie || req.headers.authorization) return deny();
+        (!resume && req.url !== '/eve/v1') || req.headers.cookie || req.headers.authorization) return deny();
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Vary', 'Origin');
     if (req.method === 'OPTIONS') {
-      res.setHeader('Access-Control-Allow-Methods', 'POST');
+      res.setHeader('Access-Control-Allow-Methods', resume ? 'GET, POST' : 'POST');
       res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
       res.setHeader('Access-Control-Allow-Private-Network', 'true');
       return deny(204);
     }
+    if (resume && req.method === 'GET') {
+      res.writeHead(200, { 'Content-Type': 'application/octet-stream' });
+      return res.end(salt);
+    }
     if (req.method !== 'POST' || req.headers['content-type'] !== 'application/octet-stream') return deny();
-    if (Date.now() >= expires || used.size >= 512) return deny(410);
-    const current = generation, active = await key;
+    if (!resume && (Date.now() >= expires || used.size >= 512)) return deny(410);
+    const current = generation;
     try {
+      const secret = resume && registration.read();
+      if (resume && !secret) return deny();
+      const active = await (resume ? resumeKey(secret, salt) : key);
       let size = 0;
       const parts = [];
       for await (const part of req) {
@@ -170,19 +208,48 @@ export function pcServer(show, handle = pcModels()) {
       if (packet.length < 30 || iv[0] !== 0) return deny();
       const job = JSON.parse(Buffer.from(await subtle.decrypt({ name: 'AES-GCM', iv }, active, packet.subarray(12))).toString());
       const nonce = iv.toString('hex');
-      if (generation !== current || used.has(nonce) || Date.now() >= expires || !/^[a-f0-9-]{36}$/.test(job.client) ||
-          (client ? client !== job.client : job.action !== 'list')) return deny();
-      used.add(nonce);
+      if (generation !== current || !/^[a-f0-9-]{36}$/.test(job.client)) return deny();
+      if (resume) {
+        if (job.action !== 'list') return deny();
+      } else {
+        if (used.has(nonce) || Date.now() >= expires || (client ? client !== job.client : job.action !== 'list')) return deny();
+        used.add(nonce);
+      }
       if (busy) return deny(409);
+      if (resume) {
+        // Only an authenticated list request may replace an idle tab. Invalidate the previous session.
+        generation++;
+        key = Promise.resolve(active);
+        salt = randomBytes(32);
+        used.clear();
+        used.add(nonce);
+        remembered = true;
+      }
       client = job.client;
       expires = Date.now() + 60 * 60000;
       busy = true;
       try {
         const controller = new AbortController();
         res.once('close', () => controller.abort());
-        const stop = job.action === 'disconnect';
+        const stop = job.action === 'disconnect' || job.action === 'forget';
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(130000)]);
-        const result = stop ? { closed: true } : await handle(job, signal).catch(() => ({ error: 'failed' }));
+        let result;
+        if (job.action === 'remember' && registration && !remembered) {
+          const fresh = randomBytes(32);
+          try {
+            registration.save(fresh);
+            remembered = true;
+            salt = randomBytes(32);
+            generation++;
+            result = { registration: fresh.toString('base64url') };
+          } catch { result = { error: 'storage' }; }
+        } else if (stop) {
+          if (job.action === 'forget' && remembered) registration.forget();
+          result = { closed: true };
+        } else if (job.action === 'ask' || job.action === 'list') {
+          result = await handle(job, signal).catch(() => ({ error: 'failed' }));
+          if (job.action === 'list' && registration) result = { ...result, canRemember: true };
+        } else result = { error: 'unsupported' };
         const out = randomBytes(12);
         out[0] = 1;
         const body = await subtle.encrypt({ name: 'AES-GCM', iv: out, additionalData: iv }, active, Buffer.from(JSON.stringify(result)));
@@ -203,11 +270,15 @@ export function pcServer(show, handle = pcModels()) {
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const state = process.platform === 'win32' ? process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local')
+    : process.platform === 'darwin' ? join(homedir(), 'Library', 'Application Support')
+      : process.env.XDG_STATE_HOME || join(homedir(), '.local', 'state');
+  const registration = pcRegistration(join(state, 'Eve-PC'));
   const server = pcServer(code => {
     console.log('\nEve · このPCで相談\nhttps://avoado.si/noah/engineering の「＋」から「このPCで相談」を選択してください。');
     console.log('接続コード（10分以内に一度だけ使用。人に渡さないでください）\n\n' + code + '\n');
-    console.log('この画面を開いたまま使います。終了は Ctrl+C。再接続するときは起動し直してください。');
-  });
+    console.log('登録済みなら同じブラウザで「再接続」を押してください。コードは不要です。終了は Ctrl+C。');
+  }, pcModels(), registration);
   server.on('error', () => { console.error('起動できません。前の Eve PC を閉じてください。'); process.exitCode = 1; });
   server.listen(port, '127.0.0.1');
 }

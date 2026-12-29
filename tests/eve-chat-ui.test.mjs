@@ -15,7 +15,11 @@ function setup({ search, session, mcp, inventory, saved = [], failedSave = false
   const ui = screen({ now: Date.now(), search, storage: session, locale, hostname: inventory ? 'localhost' : undefined,
     localStorage: eveVoiceContext && { getItem: key => session?.[key] ?? null },
     modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
-    ...(startEveDictation && { '@/lib/eve-dictation': { startEveDictation } }),
+    ...(startEveDictation && { '@/lib/eve-stt-provider': {
+      eveBrowserSttProvider: browser => ({ id: 'browser', sendsAudioOnline: false,
+        listen: ({ signal, handlers, limitMs, language, contextText }) =>
+          startEveDictation(browser, signal, handlers, limitMs, language, contextText) }),
+    } }),
     ...(eveVoiceContext && { '@/lib/eve-voice-context': { ...voiceContext, eveVoiceContext } }),
     '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({ list: async owner => [...storage.values()].filter(c => c.owner === owner), get: async (owner, id) => storage.get(id)?.owner === owner ? storage.get(id) : null, save: async chat => { if (failedSave) throw Error('保存できません'); const next = { ...chat, revision: chat.revision + 1 }; storage.set(chat.id, structuredClone(next)); return next; } }) },
   }, fetch({ method, body, headers, url }) {
