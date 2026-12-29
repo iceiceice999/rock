@@ -26,7 +26,7 @@
 │<br>
 ● 2026-12-25　**Eye の変更を、Agent の番号ごとに覚える**　— ほかの Agent に出ない。全部の詳細は運営者だけ。本番では未確認。　〔コードあり: `lib/noah-eye-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L64)<br>
 │<br>
-● 2026-12-25　**Eye の言葉の頼みは、前と後を見せてから当てる**　— 運営者と鍵の人だけ。6 つの型だけ。NOAH\_EYE\_ASK は既定で閉。本物のモデルでは未確認。　〔コードあり: `lib/noah-eye-ask.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L114)<br>
+● 2026-12-25　**Eye の言葉の頼みは、前と後を見せてから当てる**　— 運営者と鍵の人だけ。6 つの型だけ。NOAH\_EYE\_ASK は既定で閉。本物のモデルでは未確認。　〔コードあり（設定で閉じている）: `lib/noah-eye-ask.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L114)<br>
 │<br>
 ● 2026-12-25　**Eye のアイコンは、今ある絵の番号から選ぶ**　— 仮の決め。画像は送れない。全員の画面へ出せるのは運営者だけ。本番の表は未適用。　〔コードあり: `lib/eye/icons.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L113)<br>
 │<br>

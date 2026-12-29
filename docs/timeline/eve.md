@@ -94,19 +94,19 @@
 │<br>
 ● 2026-12-25 06:23　**応募の採点（案を複数作り、作者を隠して選ぶ）**　— Dove のサーバーの流れにつないだ（作業票 361）。採点者の点は仮説で、証拠は返事と採用の数。割れた時は本人が選ぶ。設定は閉じたまま、本物のモデルではまだ動かしていない。　〔コードあり（設定で閉じている）: `lib/noah-proposal-scoring-run.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L158)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
-● 2026-12-25　**ほかの人の端末に計算を頼む芯**　— 閉じた芯と偽の相手の試験だけ。設定 EVE\_PEER\_COMPUTE は閉。先に端末の LLM の測定が要る。　〔コードあり（設定で閉じている）: `lib/eve-peer-compute.ts`〕　[出どころ](../../CHANGELOG.md#L115)　（主な分野: みんなの計算・端末の LLM）<br>
+● 2026-12-25　**ほかの人の端末に計算を頼む芯**　— 閉じた芯と偽の相手の試験だけ。設定 EVE\_PEER\_COMPUTE は閉。先に端末の LLM の測定が要る。　〔コードあり（設定で閉じている）: `lib/eve-peer-compute.ts`〕　[出どころ](../../CHANGELOG.md#L116)　（主な分野: みんなの計算・端末の LLM）<br>
 │<br>
-● 2026-12-25　**携帯やMacを操作しない間も案件の処理を進める**　— 権限と確認がそろった工程だけ自動で進め、ほかの案件を止めない。無人の実取引は接続と検収を待つ。　〔コードあり: `scripts/eve-revenue-unattended.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L162)　（主な分野: 稼ぐ仕組み）<br>
+● 2026-12-25　**携帯やMacを操作しない間も案件の処理を進める**　— 権限と確認がそろった工程だけ自動で進め、ほかの案件を止めない。無人の実取引は接続と検収を待つ。　〔コードあり（途中）: `scripts/eve-revenue-unattended.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L162)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
-● 2026-12-25　**Macの電源を切った時の応募から入金確認まで**　— 本人が選んだクラウド取引で、売り場の許可、仮払い、独立検収、購入者の受領と銀行の着金を別々に照合する。実取引は専用接続の登録待ち。　〔コードあり: `codex/tasks/318-eve-monthly-orders.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1468)　（主な分野: 稼ぐ仕組み）<br>
+● 2026-12-25　**Macの電源を切った時の応募から入金確認まで**　— 本人が選んだクラウド取引で、売り場の許可、仮払い、独立検収、購入者の受領と銀行の着金を別々に照合する。実取引は専用接続の登録待ち。　〔コードあり（途中）: `codex/tasks/318-eve-monthly-orders.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1468)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
 ● 2026-12-25　**新着がある時だけ次の仕事を作る**　— 進行中・完了・提案済みの仕事を除き、文章の生成が要る時だけLLMを呼ぶ。　〔コードあり: `lib/eve-next-work.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1466)<br>
 │<br>
-● 2026-12-25　**端末のモデルの取り込みを、続きから再開・照合する**　— 一部。本物のモデルと実機では未測定。本番にはつないでいない。　〔コードあり: `lib/noah-model-fetch.mjs`〕　[出どころ](../../CHANGELOG.md#L115)<br>
+● 2026-12-25　**端末のモデルの取り込みを、続きから再開・照合する**　— 一部。本物のモデルと実機では未測定。本番にはつないでいない。　〔コードあり: `lib/noah-model-fetch.mjs`〕　[出どころ](../../CHANGELOG.md#L116)<br>
 │<br>
 ● 2026-12-25　**Agentモードで設計する**　— 目的から渡す物、手順、成果と合格条件をまとめる。Macでの端末内設計は同意済みのモデルを選ぶ。　〔コードあり: `components/noah-engineering-eve.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L167)<br>
 │<br>
-● 2026-12-25　**通信が無い間に、外へ送る物をためる箱**　— 一部。芯と画面の 1 行だけ。実際の送信にはつないでいない。　〔コードあり: `lib/eve-offline-outbox.ts`〕　[出どころ](../../CHANGELOG.md#L115)<br>
+● 2026-12-25　**通信が無い間に、外へ送る物をためる箱**　— 一部。芯と画面の 1 行だけ。実際の送信にはつないでいない。　〔コードあり: `lib/eve-offline-outbox.ts`〕　[出どころ](../../CHANGELOG.md#L116)<br>
 │<br>
 ● 2026-12-25　**MacのEveでAgentを設計し、別のLLMに渡す**　— 端末内で設計し、本人が修正した設計書と合格条件をそのまま引き継ぐ。　〔コードあり: `scripts/eve-mac.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1469)<br>
 │<br>
@@ -170,7 +170,7 @@
 │<br>
 ◐ 2026-12-15　**Eve の作成画面を三つの案で比較する**　— 計器・遺伝子・一点集中の見本 3 つを 1 枚に並べ、本人が 1 つ選ぶ。選ぶまで、製品の型・トラ・見出しは変えない。　〔設計書だけ: `codex/tasks/371-eve-create-screen.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L150)<br>
 │<br>
-● 2026-12-14 03:52　**仕事を取ってくる Agent を完全自動にする（Dove）**　— 外へ出す操作は手だけ。門 8 条件。自動が初期値。指示書 160 の問い 5 は閉じる。作業票 293・294・296。　〔コードあり: `docs/noah/dove-and-registration-20261214.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L248)　（主な分野: 稼ぐ仕組み）<br>
+● 2026-12-14 03:52　**仕事を取ってくる Agent を完全自動にする（Dove）**　— 外へ出す操作は手だけ。門 8 条件。自動が初期値。指示書 160 の問い 5 は閉じる。作業票 293・294・296。　〔コードあり（設定で閉じている）: `docs/noah/dove-and-registration-20261214.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L248)　（主な分野: 稼ぐ仕組み）<br>
 │<br>
 ● 2026-12-14 03:52　**Eve が、手を持つ Agent を作れるようにする**　— 返事の最後の use: を、AMC が門に通して実行。結果は出来事で戻る。作業票 293・296。 コード・表・画面・試験がある。設定は閉じている。本番の表 0094・0095 は、作業票 328 の照合待ち。　〔コードあり（設定で閉じている）: `lib/noah-hands.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L250)<br>
 │<br>

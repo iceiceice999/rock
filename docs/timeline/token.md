@@ -16,7 +16,7 @@
 │<br>
 ◐ 2026-12-13　**失敗と見えた仕事には、円を請求しない**　— 使ったと返したは先に決まった方が勝つ。実費は会社が持つ。作業票 283。PR #343（main 未入り）。　〔設計書だけ: `docs/structure/07-decisions-from-minutes.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L259)<br>
 │<br>
-● 2026-12-11 04:31　**掲載料が効く幅は「実費は最安他社の1.1倍まで」**　— 本人が任せ、Claude が決めた。お金を賭ける市場は求められたが作らないと答えた。　〔コードあり: `lib/eve-model-shelf.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L336)<br>
+● 2026-12-11 04:31　**掲載料が効く幅は「実費は最安他社の1.1倍まで」**　— 本人が任せ、Claude が決めた。お金を賭ける市場は求められたが作らないと答えた。　〔コードあり（設定で閉じている）: `lib/eve-model-shelf.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L336)<br>
 │<br>
 ● 2026-12-11 03:41　**工程1件の値段は請求を変えない影の計算30日から**　— 学習用の問いは公開データから始める。 設定は閉。中身（測った数字・契約・記録）は 0。　〔コードあり（設定で閉じている）: `lib/eve-step-price.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L355)<br>
 │<br>

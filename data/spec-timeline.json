@@ -1549,6 +1549,7 @@
         "key": "2026-12-25 本人指示「完全放置でもできるように」"
       },
       "status": "code",
+      "use": "partial",
       "evidence": "scripts/eve-revenue-unattended.mjs",
       "also": [
         "eve"
@@ -1684,6 +1685,7 @@
         "key": "2026-12-25 本人指示（Macの電源を切った時）"
       },
       "status": "code",
+      "use": "partial",
       "evidence": "codex/tasks/318-eve-monthly-orders.md",
       "also": [
         "eve"
@@ -2240,6 +2242,7 @@
         "key": "2026-12-25 Eye の言葉の頼みは、運営者と鍵の人だけモデルに渡す。渡すのは部品の種類"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-eye-ask.ts",
       "id": "2026-12-25-ops-c2975f"
     },
@@ -2672,6 +2675,7 @@
         "key": "ここならだけじゃない"
       },
       "status": "code",
+      "use": "partial",
       "evidence": "docs/services/noah-earn-venues.md",
       "id": "2026-12-24-earn-69b8fb"
     },
@@ -2877,6 +2881,7 @@
         "key": "2026-12-22 音声メモ（「eSIM を普通に買ったらクラウドにつなげられ"
       },
       "status": "code",
+      "use": "partial",
       "evidence": "codex/tasks/327-esim-endorse-live.md",
       "id": "2026-12-22-esim-737dea"
     },
@@ -3399,6 +3404,7 @@
         "key": "2026-12-18 本人依頼。avokado が一括して募集を探し、案件別の "
       },
       "status": "code",
+      "use": "partial",
       "evidence": "scripts/eve-revenue-run.mjs",
       "id": "2026-12-18-earn-7695a7"
     },
@@ -3413,6 +3419,7 @@
         "key": "2026-12-18 本人依頼。受注から受け取りまでの接続を Noah で進め、"
       },
       "status": "code",
+      "use": "partial",
       "evidence": "scripts/eve-revenue-connection.mjs",
       "id": "2026-12-18-earn-f50212"
     },
@@ -3427,6 +3434,7 @@
         "key": "2026-12-18 本人の決定（2 人の会話。記録は 2026-12-25）。"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-hands.ts",
       "id": "2026-12-18-earn-ffd5af"
     },
@@ -3966,6 +3974,7 @@
         "key": "2026-12-14 本人の音声メモ（03:52）。仕事を取ってくる Age"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "docs/noah/dove-and-registration-20261214.md",
       "also": [
         "eve"
@@ -4820,6 +4829,7 @@
         "key": "2026-12-13（18:26）本人指示「もっといいのない？外に出ないやつで（"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "toolkits/noah-letting-go/model.mjs",
       "id": "2026-12-13-noah-connect-0c34b6"
     },
@@ -4834,6 +4844,7 @@
         "key": "2026-12-13（18:26）本人指示「もっといいのない？外に出ないやつで（"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "toolkits/noah-letting-go/things.mjs",
       "id": "2026-12-13-noah-connect-bd20e5"
     },
@@ -4848,6 +4859,7 @@
         "key": "2026-12-13（18:26）本人指示「もっといいのない？外に出ないやつで（"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "toolkits/noah-letting-go/record.mjs",
       "id": "2026-12-13-noah-connect-c971a2"
     },
@@ -4937,6 +4949,7 @@
         "key": "2026-12-13 本人指示「いらないファイル消す時に昔の大学の入れなかったサ"
       },
       "status": "code",
+      "use": "gated",
       "evidence": "toolkits/noah-letting-go/",
       "id": "2026-12-13-noah-connect-171658"
     },
@@ -5247,6 +5260,7 @@
       "title": "探して無い時にその場で作る設計を書き直す（案。答えは4つ）",
       "detail": "すぐ使える・1回つなげば使える・作るのに少し待つ・できない。決定ではない。",
       "status": "code",
+      "use": "gated",
       "evidence": "lib/noah-make-entry.ts",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
@@ -5275,6 +5289,7 @@
       "title": "掲載料が効く幅は「実費は最安他社の1.1倍まで」",
       "detail": "本人が任せ、Claude が決めた。お金を賭ける市場は求められたが作らないと答えた。",
       "status": "code",
+      "use": "gated",
       "evidence": "lib/eve-model-shelf.ts",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
@@ -9271,6 +9286,7 @@
       "title": "定期便は中身おまかせ・今は生活必需品・基本は物",
       "detail": "渡すのは基本は物。残る事は予算の配り方（等分に計算の寄与を足すか）と「月30万」の意味。",
       "status": "code",
+      "use": "gated",
       "evidence": "db/schema.ts",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
@@ -9285,6 +9301,7 @@
       "title": "定期便の物は受取人が払わない。従量は予算から引く",
       "detail": "初回の体験を超えて使う人は eSIM 月 800 円。800 円を予算から引くかカードかは未決。",
       "status": "code",
+      "use": "gated",
       "evidence": "components/noah-storefront.tsx",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
@@ -10131,6 +10148,7 @@
       "title": "余剰の 75% を配り、会社に残るのは 25%",
       "detail": "会社の利益を月 8 億にするには余剰が月 32 億要る。11-27 も未回答。",
       "status": "code",
+      "use": "gated",
       "evidence": "components/noah-teikibin-operator.tsx",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
@@ -11513,6 +11531,7 @@
       "title": "配給制にする。画面の呼び名は「定期便」",
       "detail": "Agentの利益の本人の分を、ゆくゆく物で渡す。最初は現金。割合は未定。1人1回線はゆくゆくeSIM。",
       "status": "code",
+      "use": "gated",
       "evidence": "db/schema.ts",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",

@@ -76,11 +76,11 @@
 │<br>
 ◐ 2026-11-27　**予算は参加型計算の記録から。定期便は中身おまかせ**　— 6の差し引きはeSIMに置換。初回体験を超える人はeSIM登録が要り月800円。　〔設計書だけ: `docs/noah/spec-124-teikibin-ledger.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L607)<br>
 │<br>
-● 2026-11-27　**定期便は中身おまかせ・今は生活必需品・基本は物**　— 渡すのは基本は物。残る事は予算の配り方（等分に計算の寄与を足すか）と「月30万」の意味。　〔コードあり: `db/schema.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1181)<br>
+● 2026-11-27　**定期便は中身おまかせ・今は生活必需品・基本は物**　— 渡すのは基本は物。残る事は予算の配り方（等分に計算の寄与を足すか）と「月30万」の意味。　〔コードあり（設定で閉じている）: `db/schema.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1181)<br>
 │<br>
-● 2026-11-27　**定期便の物は受取人が払わない。従量は予算から引く**　— 初回の体験を超えて使う人は eSIM 月 800 円。800 円を予算から引くかカードかは未決。　〔コードあり: `components/noah-storefront.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1182)<br>
+● 2026-11-27　**定期便の物は受取人が払わない。従量は予算から引く**　— 初回の体験を超えて使う人は eSIM 月 800 円。800 円を予算から引くかカードかは未決。　〔コードあり（設定で閉じている）: `components/noah-storefront.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1182)<br>
 │<br>
-● 2026-11-25　**余剰の 75% を配り、会社に残るのは 25%**　— 会社の利益を月 8 億にするには余剰が月 32 億要る。11-27 も未回答。　〔コードあり: `components/noah-teikibin-operator.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1184)<br>
+● 2026-11-25　**余剰の 75% を配り、会社に残るのは 25%**　— 会社の利益を月 8 億にするには余剰が月 32 億要る。11-27 も未回答。　〔コードあり（設定で閉じている）: `components/noah-teikibin-operator.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1184)<br>
 │<br>
 ◐ 2026-11-25　**定期便は予算内で買い物。受け取る人は払わない**　— 中身は食材・生活必需品。厚い紙や万年筆は伝統工芸品の案。回答待ち。　〔設計書だけ: `docs/noah/spec-124-teikibin-ledger.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L659)<br>
 │<br>
@@ -98,7 +98,7 @@
 │<br>
 ○ 2026-11-22　**農家検索を廃止し、仕入れは運営のDockで扱う**　— 利用者は指定された物資の内容を確認して受け取る。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1238)<br>
 │<br>
-● 2026-11-22　**配給制にする。画面の呼び名は「定期便」**　— Agentの利益の本人の分を、ゆくゆく物で渡す。最初は現金。割合は未定。1人1回線はゆくゆくeSIM。　〔コードあり: `db/schema.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L753)<br>
+● 2026-11-22　**配給制にする。画面の呼び名は「定期便」**　— Agentの利益の本人の分を、ゆくゆく物で渡す。最初は現金。割合は未定。1人1回線はゆくゆくeSIM。　〔コードあり（設定で閉じている）: `db/schema.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L753)<br>
 │<br>
 ○ 2026-11-22　**配給の受取人が専用回線で配送先を登録する**　— 運営Dockは入荷済み在庫を割り当て、発送先・負担額・通知・受取時刻を照合。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1240)<br>
 │<br>

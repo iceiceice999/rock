@@ -18,7 +18,7 @@
 │<br>
 ◐ 2026-12-25　**公的な機関への協力の手順**　— 設計書だけ。6 つの手順のうち決まっているのは 1 つ。決まるまで、提供の手続きを始めない。　〔設計書だけ: `docs/structure/03-esim.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L99)　（主な分野: 安全・法律・規約）<br>
 │<br>
-● 2026-12-22　**SORACOM実回線1本でEndorseを確かめる**　— SIMの証明、回線の停止と再開、生の番号を残さない事を確認する。ログを限定する確認用の道具と手順を準備。実回線の合否は未確認。作業票 327。　〔コードあり: `codex/tasks/327-esim-endorse-live.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L179)<br>
+● 2026-12-22　**SORACOM実回線1本でEndorseを確かめる**　— SIMの証明、回線の停止と再開、生の番号を残さない事を確認する。ログを限定する確認用の道具と手順を準備。実回線の合否は未確認。作業票 327。　〔コードあり（途中）: `codex/tasks/327-esim-endorse-live.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L179)<br>
 │<br>
 ◌ 2026-12-22　**eSIMの解約を妨げるために不便にする案**　— 案は採用しない。無料版でも機能を使えるという既存の本人決定に従う。　〔未確認: `docs/noah/memo-20261222-design.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L183)<br>
 │<br>

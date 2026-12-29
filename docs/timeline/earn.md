@@ -50,7 +50,7 @@
 │<br>
 ● 2026-12-25　**「仕事を作る」の最初の 1 種類は AI のインフルエンサー**　— 仮の決め。芯とボタンのコードはある。設定 NOAH\_CREATE は閉。公式の決まりは 2026-12-26 に 3 行ぶん頁を読んだが、5 行とも未確認のまま。本物の送り手は無い。　〔コードあり（設定で閉じている）: `lib/noah-create.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L62)<br>
 │<br>
-● 2026-12-25　**携帯やMacを操作しない間も案件の処理を進める**　— 権限と確認がそろった工程だけ自動で進め、ほかの案件を止めない。無人の実取引は接続と検収を待つ。　〔コードあり: `scripts/eve-revenue-unattended.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L162)<br>
+● 2026-12-25　**携帯やMacを操作しない間も案件の処理を進める**　— 権限と確認がそろった工程だけ自動で進め、ほかの案件を止めない。無人の実取引は接続と検収を待つ。　〔コードあり（途中）: `scripts/eve-revenue-unattended.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L162)<br>
 │<br>
 ● 2026-12-25　**給付の頁の入金は、本人が確かめた物だけを数える**　— 同じ給付は 1 件。金額は空でもよい。確かめた記録を押し直しで消さない所は Claude の仮の決め。設定は閉じたまま。　〔コードあり（設定で閉じている）: `lib/noah-benefit-finder.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L96)<br>
 │<br>
@@ -68,7 +68,7 @@
 │<br>
 ● 2026-12-25　**稼ぎ方の事例集を、一覧に無い型を見つける材料にする**　— Claude の案で、本人の指示ではない。写しは置かず、毎日取りに行く仕組みも作らない。　〔コードあり: `lib/noah-business.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L101)<br>
 │<br>
-● 2026-12-25　**Macの電源を切った時の応募から入金確認まで**　— 本人が選んだクラウド取引で、売り場の許可、仮払い、独立検収、購入者の受領と銀行の着金を別々に照合する。実取引は専用接続の登録待ち。　〔コードあり: `codex/tasks/318-eve-monthly-orders.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1468)<br>
+● 2026-12-25　**Macの電源を切った時の応募から入金確認まで**　— 本人が選んだクラウド取引で、売り場の許可、仮払い、独立検収、購入者の受領と銀行の着金を別々に照合する。実取引は専用接続の登録待ち。　〔コードあり（途中）: `codex/tasks/318-eve-monthly-orders.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1468)<br>
 │<br>
 ● 2026-12-25　**SNS を止めた・直した・つなぎ直した時、待っていた返事は捨てる**　— 仮の決め。もう一度動かしても、許可が出ても送らない。その後に来た物だけに返す。使えると確かめた SNS は 0 個。　〔コードあり（途中）: `lib/noah-sns-store.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L46)<br>
 │<br>
@@ -76,7 +76,7 @@
 │<br>
 ● 2026-12-24 17:16　**受けるのは、遠隔で、AI だけで終わる仕事だけ**　— 電話・面談・顔・声・現地・居住地・資格・体験談が要る募集を外す。全部の売り場に当てはめる。　〔コードあり: `lib/sky-gig-desk.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L171)<br>
 │<br>
-● 2026-12-24 16:57　**仕事を取るのは、登録した売り場の全部**　— クラウドワークスを足した。自動で送れない売り場は、文まで作って本人が送る。Upwork は公式の接続口で次に作る。　〔コードあり: `docs/services/noah-earn-venues.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L172)<br>
+● 2026-12-24 16:57　**仕事を取るのは、登録した売り場の全部**　— クラウドワークスを足した。自動で送れない売り場は、文まで作って本人が送る。Upwork は公式の接続口で次に作る。　〔コードあり（途中）: `docs/services/noah-earn-venues.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L172)<br>
 │<br>
 ● 2026-12-24 15:09　**Dove を先に作る（応募は本人の Mac から 1 件ずつ）**　— 募集を読む → 門 → 暗号の箱 → 本人の Mac が 1 回だけ送る → 結果を Agent へ。設定は閉じたまま。　〔コードあり（設定で閉じている）: `docs/services/noah-dove.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L173)<br>
 │<br>
@@ -100,11 +100,11 @@
 │<br>
 ○ 2026-12-19　**自動取得の利用料と通常利用を分けて検討した**　— 自動取得の利用料率は仮の X%、ほかは0%とした当時の案。最新の料金は2026-12-21の決定を参照。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L142)　（主な分野: お金（決済・払い出し・定期便））<br>
 │<br>
-● 2026-12-18　**案件別の担当と着金の照合**　— Mac で公開募集を確認し、制作担当の試作から応募・受注・納品・検収・入金の照合までを分ける。月 30 万円は端末別の目標。実取引は未接続。　〔コードあり: `scripts/eve-revenue-run.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L210)<br>
+● 2026-12-18　**案件別の担当と着金の照合**　— Mac で公開募集を確認し、制作担当の試作から応募・受注・納品・検収・入金の照合までを分ける。月 30 万円は端末別の目標。実取引は未接続。　〔コードあり（途中）: `scripts/eve-revenue-run.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L210)<br>
 │<br>
-● 2026-12-18　**Noah の取引接続の確認**　— Mac で事業者・権限と入金を別々に照合。実取引用の署名元は未接続。　〔コードあり: `scripts/eve-revenue-connection.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L207)<br>
+● 2026-12-18　**Noah の取引接続の確認**　— Mac で事業者・権限と入金を別々に照合。実取引用の署名元は未接続。　〔コードあり（途中）: `scripts/eve-revenue-connection.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L207)<br>
 │<br>
-● 2026-12-18　**Eve が本人名義で仕事を取り、会社ではまとめて受けない**　— 2026-12-18 の本人決定。会社の名義でまとめて受ける経路を閉じ、本人名義と本人の操作範囲を売り場ごとの根拠で確かめる。　〔コードあり: `lib/noah-hands.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L156)<br>
+● 2026-12-18　**Eve が本人名義で仕事を取り、会社ではまとめて受けない**　— 2026-12-18 の本人決定。会社の名義でまとめて受ける経路を閉じ、本人名義と本人の操作範囲を売り場ごとの根拠で確かめる。　〔コードあり（設定で閉じている）: `lib/noah-hands.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L156)<br>
 │<br>
 ● 2026-12-18　**個人と会社を分けた事業への再投資**　— Mac で着金と費用を照合し、名義ごとの留保と上限を守って事業への再投資案を作る。支出は行わない。 再投資に使った割合と前の月の割合を、個人と会社で別々に出す。　〔コードあり: `scripts/eve-reinvestment.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L204)　（主な分野: お金（決済・払い出し・定期便））<br>
 │<br>
@@ -112,7 +112,7 @@
 │<br>
 ● 2026-12-14 03:56　**Dove の選び方: 見方の組み合わせ**　— Dove（03:52 のメモの設計書。PR #363）がどの稼ぎ方から取りに行くかを、本人が「見方」の組み合わせで決める。公式の種 3 つと本人の組。取りに行く・登録する・出すは Dove と手が受け持ち、2 つ目を作らない。切り替え NOAH\_REWARD\_LENS（設計書 7 章、作業票 299）。　〔コードあり（設定で閉じている）: `lib/noah-reward-lens.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L240)<br>
 │<br>
-● 2026-12-14 03:52　**仕事を取ってくる Agent を完全自動にする（Dove）**　— 外へ出す操作は手だけ。門 8 条件。自動が初期値。指示書 160 の問い 5 は閉じる。作業票 293・294・296。　〔コードあり: `docs/noah/dove-and-registration-20261214.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L248)<br>
+● 2026-12-14 03:52　**仕事を取ってくる Agent を完全自動にする（Dove）**　— 外へ出す操作は手だけ。門 8 条件。自動が初期値。指示書 160 の問い 5 は閉じる。作業票 293・294・296。　〔コードあり（設定で閉じている）: `docs/noah/dove-and-registration-20261214.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L248)<br>
 │<br>
 ◌ 2026-12-14　**登録情報 Agent を使って収益の試作を繰り返す**　— 仕事の発見、Agent の生成、実行、改善を利用者が止めるまで繰り返す。　〔未確認〕　[出どころ](../structure/07-decisions-from-minutes.md#L234)<br>
 │<br>
