@@ -18,7 +18,8 @@ import styles from './noah-service-shell.module.css';
 const noahIcon = '/brand/noah-icon-v2.png';
 const NEURON_DOT_COUNT = 33;
 
-export function NoahAccountMenu({ profileHref, pathname, profileCurrent, usageCurrent, children }: {
+export function NoahAccountMenu({ eveChat, profileHref, pathname, profileCurrent, usageCurrent, children }: {
+  eveChat?: boolean;
   profileHref: string;
   pathname: string;
   profileCurrent?: boolean;
@@ -95,10 +96,13 @@ export function NoahAccountMenu({ profileHref, pathname, profileCurrent, usageCu
   }, []);
 
   return <>
-    <button type="button" className={styles.accountTrigger} popoverTarget={menuId}
+    <button type="button" className={styles.accountTrigger} popoverTarget={menuId} data-eve-menu={eveChat || undefined}
       aria-label={t('メニュー')} title={summary ?? t('アカウントメニュー')}>
       {primary && <NoahAllowanceDial allowance={primary} showDot={false} />}
       <AccountPhoto src={image} companion={isCompanion} />
+      {eveChat && <svg className={styles.eveK} viewBox="0 0 26 26" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+        <path d="M6 3v20M20 3 6 16m5-4.6L20 23" />
+      </svg>}
     </button>
     <div ref={panel} id={menuId} popover="auto" className={styles.gridMenuPanel}
       aria-label={t('アカウントメニュー')}>

@@ -176,6 +176,34 @@
 .accountTrigger .usageDial { position: absolute; width: 40px; height: 40px; }
 .accountPhoto { display: block; width: 26px; height: 26px; border-radius: 50%; object-fit: cover; }
 .accountPhoto[data-companion] { image-rendering: pixelated; }
+
+.eveK {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  opacity: 0;
+  transform: rotate(-30deg) scale(.7);
+}
+.accountTrigger[data-eve-menu]:has(+ .gridMenuPanel:popover-open) .accountPhoto {
+  opacity: 0;
+  transform: rotate(30deg) scale(.7);
+}
+.accountTrigger[data-eve-menu]:has(+ .gridMenuPanel:popover-open) .eveK {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .accountTrigger[data-eve-menu] :is(.accountPhoto, .eveK) {
+    transition: opacity .2s ease, transform .32s ease;
+  }
+  .accountTrigger[data-eve-menu] + .gridMenuPanel:popover-open {
+    animation: eveMenuIn .42s cubic-bezier(.22, 1, .36, 1);
+  }
+}
+@keyframes eveMenuIn {
+  from { opacity: 0; transform: translateX(35%); }
+  to { opacity: 1; transform: none; }
+}
 .usageDial {
   --noah-usage-color: var(--noah-theme-link, var(--noah-action));
   display: block;

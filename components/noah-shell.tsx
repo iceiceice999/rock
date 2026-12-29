@@ -144,7 +144,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
     { href: `${base}/saved`, label: '保存', Icon: Bookmark },
     { href: `${base}/engineering`, label: 'Agentエンジニアリング', Icon: SquareTerminal },
   ];
-  const menu = <NoahAccountMenu profileHref={profileHref} pathname={pathname}
+  const menu = <NoahAccountMenu eveChat={eveChatPage} profileHref={profileHref} pathname={pathname}
     profileCurrent={pathname === '/noah/manage/cloud' && selectedView === 'profile'}
     usageCurrent={pathname === '/noah/manage/cloud' && (!selectedView || selectedView === 'usage')}>
         {groupedMenu && accountEditorialNavigation.map(({ href, label, Icon, current }) =>

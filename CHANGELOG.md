@@ -1,4 +1,5 @@
 ## 2026-12-29
+- Eve の相談画面で右上のロゴを押すとメニュー一覧が右から開き、ロゴが K に切り替わる。K を押すと元に戻る。（codex/eve-k-header）
 - Eve の音声入力を自動判定にした後、文脈補正が一度も動かなくなっていたのを直した。聞いた文の文字から言葉を決めて、候補を選ぶ。main の検査が落ちていた物（音声の試験の古い入口、調査の索引の控え）と、Windows 式の改行に変わっていた 8 ファイルも直した。
 - [作業票 421](codex/tasks/421-avoado-si-page-retirement.md)。avoado.si の `/princeton`、`/noah/terms/compute-sharing`、`/account/import/pro`、`/settings` を廃止。計算共有規約は `/noah/terms#compute-sharing` に残し、設定の導線は `/noah/preferences` にそろえる。Eve の通常相談の見出しは全言語で「What do you want?」に統一（[PR #552](https://github.com/iceiceice999/rock/pull/552)）。
 - 本人の開発作業のモデル運用を [MD](codex/personal-model-routing.md) に保存。初回設計はAstra、通常作業・設計済みの再開はLuna Max、相談はSol Medium。速度はLunaだけFast、SolとAstraは必ずStandard。AGENTS.mdと開始スキルから参照する。製品のモデル設定は変更しない（[PR #540](https://github.com/iceiceice999/rock/pull/540)）。
