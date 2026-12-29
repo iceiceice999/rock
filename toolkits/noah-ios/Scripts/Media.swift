@@ -19,6 +19,12 @@ func copyAsset(_ name: String, from path: String, type: String) throws {
     try Data(contentsOf: root.appendingPathComponent("../../public/" + path))
         .write(to: folder.appendingPathComponent(file), options: .atomic)
 }
+// Match NoahEveFigure: first idle frame in row two, no interpolation.
+let sheet = NSBitmapImageRep(data: try Data(contentsOf: root.appendingPathComponent("../../public/noah/mascots/eve-walk.png")))!.cgImage!
+precondition(sheet.width == 152 * 16 && sheet.height == 184 * 2)
+let standing = sheet.cropping(to: CGRect(x: 0, y: 184, width: 152, height: 184))!
+try NSBitmapImageRep(cgImage: standing).representation(using: .png, properties: [:])!
+    .write(to: root.appendingPathComponent("Control/EveMark.png"), options: .atomic)
 try writeJSON(assets)
 try copyAsset("NoahMark", from: "brand/noah-icon-v2.png", type: "png")
 let dest = assets.appendingPathComponent("AppIcon.appiconset")
