@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "id": "B0471",
+  "title": "サイバーセキュリティ 2021 (2020年度年次報告・2021年度年次計画)",
+  "isbn": "",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I031853472",
+  "checkedAt": "2026-12-29T14:10:54.526Z",
+  "status": "書誌・紹介確認・本文入手未確認",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I031853472",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I031853472",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "サイバーセキュリティ 2021 (2020年度年次報告・2021年度年次計画) | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "b\\u002F031853472\",[576],{\"v\":577},\"インターネット公開\",[579],{\"d\":89,\"s\":580,\"v\":90},\"dl-online\",[582],"
+      ],
+      "candidates": []
+    }
+  ],
+  "probes": [],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

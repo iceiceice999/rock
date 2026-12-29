@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "id": "B0781",
+  "title": "コンピュータセキュリティシンポジウム論文集 2000 (情報処理学会シンポジウムシリーズ = IPSJ symposium series ; v.2000 no.12)",
+  "isbn": "",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I000002975256",
+  "checkedAt": "2026-12-29T14:11:33.645Z",
+  "status": "デジタル資料あり・登録または館内利用条件あり",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I000002975256",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I000002975256",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "コンピュータセキュリティシンポジウム論文集 2000 (情報処理学会シンポジウムシリーズ = IPSJ symposium series ; v.2000 no.12) | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "異なることがあります ヘルプページへのリンク ヘルプページへのリンク 図書館・個人送信サービスを利用する 収録元データベースで確認する 国立国会図書館デジタルコレクション 国立国会図書館",
+        "の登録利用者（本登録）の方を対象とした、個人送信サービスで閲覧可能です。ただし、日本国外に居住している場合は、個人送信サービスを利用できません。 利用者登録",
+        "する &gt; ログインする &gt; コンピュータセキュリティシンポジウム論文集. 2000 (情報処理学会シンポジウムシ",
+        "00 記録形式（IMT） image/jp2 オンライン閲覧公開範囲 国立国会図書館内限定公開 デジタル化資料送信 図書館・個人送信対象 遠隔複写可否（NDL） 可 請求記号 M154-G1",
+        ",{\"v\":433},\"デジタル\",[435],{\"v\":436},\"図書館・個人送信対象\",[438],{\"v\":439},\"国立国会図書館内限定公開\",[441],{\"d\":90,\"",
+        "},[829],{\"v\":433},[831],{\"v\":832},\"図書館・個人送信対象外\",[834],{\"v\":439},[836],{\"d\":90,\"s\":442,\"v\":91}"
+      ],
+      "candidates": [
+        {
+          "url": "https://dl.ndl.go.jp/pid/14142235",
+          "label": "https://dl.ndl.go.jp/pid/14142235"
+        }
+      ]
+    },
+    {
+      "requestedUrl": "https://dl.ndl.go.jp/pid/14142235",
+      "url": "https://dl.ndl.go.jp/pid/14142235",
+      "http": 200,
+      "contentType": "text/html",
+      "title": "国立国会図書館デジタルコレクション",
+      "accessNotes": [],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://doi.org/10.11501/14142235",
+      "url": "https://dl.ndl.go.jp/pid/14142235",
+      "http": 200,
+      "contentType": "text/html",
+      "title": "国立国会図書館デジタルコレクション",
+      "accessNotes": [],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://dl.ndl.go.jp/pid/14142235",
+      "url": "https://dl.ndl.go.jp/pid/14142235",
+      "http": 200,
+      "contentType": "text/html",
+      "title": "国立国会図書館デジタルコレクション",
+      "accessNotes": [],
+      "candidates": []
+    }
+  ],
+  "probes": [
+    {
+      "url": "https://dl.ndl.go.jp/pid/14142235",
+      "label": "https://dl.ndl.go.jp/pid/14142235",
+      "http": 200,
+      "finalUrl": "https://dl.ndl.go.jp/pid/14142235",
+      "contentType": "text/html",
+      "error": null,
+      "requiresVisualOrTextVerification": true
+    }
+  ],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

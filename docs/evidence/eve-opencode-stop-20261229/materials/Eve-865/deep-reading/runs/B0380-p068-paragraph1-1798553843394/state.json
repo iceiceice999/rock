@@ -1,0 +1,11 @@
+{
+  "id": "B0380-p068-paragraph1",
+  "inputHash": "d662c64bd94f8e5abe2b85ea80780fbe184d9daab731c9f62f8d4c5be638f967",
+  "sourceHash": "0772ccd1911d3e33eaf48483ae9c58846dc7782f705f835646554ffb98185bc0",
+  "status": "draft_saved",
+  "model": "qwen35-9b",
+  "endpoint": "http://127.0.0.1:52593/v1",
+  "startedAt": "2026-12-29T14:17:23.395Z",
+  "output": "C:\\Users\\Administrator\\Documents\\ChatGPT\\eve\\Eve-865\\deep-reading\\units\\B0380-p068-paragraph1\\draft.json",
+  "completedAt": "2026-12-29T14:17:34.766Z"
+}

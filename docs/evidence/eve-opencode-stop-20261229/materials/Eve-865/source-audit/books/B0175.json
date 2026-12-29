@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "id": "B0175",
+  "title": "空と宇宙のサイバーセキュリティ入門 : 航空宇宙システムの基礎から衛星ハッキング対策まで (技術の泉シリーズ)",
+  "isbn": "978-4-295-60377-1",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I034270527",
+  "checkedAt": "2026-12-29T14:13:14.516Z",
+  "status": "書誌・紹介確認・本文入手未確認",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I034270527",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I034270527",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "空と宇宙のサイバーセキュリティ入門 : 航空宇宙システムの基礎から衛星ハッキング対策まで (技術の泉シリーズ) | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "Database Linker 書店で探す 出版書誌データベース から購入できる書店を探す 『Books』は各出版社から提供された情報による出版業界のデータベースです。 現在"
+      ],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://www.books.or.jp/book-details/2956037711000000000W",
+      "url": "https://www.books.or.jp/book-details/2956037711000000000W",
+      "http": 200,
+      "contentType": "text/html; charset=UTF-8",
+      "title": "空と宇宙のサイバーセキュリティ入門 | 本の総合カタログBooks 出版書誌データベース",
+      "accessNotes": [],
+      "candidates": []
+    }
+  ],
+  "probes": [],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

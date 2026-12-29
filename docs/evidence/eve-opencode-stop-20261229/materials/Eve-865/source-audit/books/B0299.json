@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "id": "B0299",
+  "title": "ハッキング対策マニュアル",
+  "isbn": "4-7973-2145-8",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I000004327114",
+  "checkedAt": "2026-12-29T14:10:43.733Z",
+  "status": "書誌・紹介確認・本文入手未確認",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I000004327114",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I000004327114",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "ハッキング対策マニュアル | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "蔵の個人貸出対象の資料で、以下の資料を除く。 \\r\\n（１）原則として購入可能な資料 （２）借受館の属する都道府県内図書館等が所蔵する資料 （３）館内利用としている資料 （４",
+        "要。\",\"5週間以内。\",\"以下のものを除きます。\\n\\t\\t\\t\\t購入可能な資料もしくは容易に入手可能な資料。\\n\\t\\t 依頼館の属する都道府県内および各地域のブロック"
+      ],
+      "candidates": []
+    }
+  ],
+  "probes": [],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

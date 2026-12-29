@@ -1,0 +1,8 @@
+{
+  "checkedAt": "2026-12-29T14:17:34.770Z",
+  "model": "qwen35-9b",
+  "processedThisRun": 1,
+  "verifiedSourcePages": 3,
+  "next": "追加の本文または公開サンプルを判読し、ページと根拠をverified-sources.jsonへ登録。既存の確定成果は再生成しない。",
+  "trainingCompleted": false
+}
