@@ -199,11 +199,11 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     const hasHeaderSearch = grouped && resolvedPath !== '/noah/profile' && !ownerProfile && !pathname.startsWith('/noah/u/') && !eveDevelopment;
     assert.equal(headerSearch.length, Number(hasHeaderSearch), pathname);
     assert.equal(primary.length, 1, pathname);
-    const expected = eveDevelopment ? [['Noah', '/noah']] : [
-      ...(mobileHome ? [['ėṿė', '/noah/engineering']] : []),
+    const expected = eveDevelopment ? [['Agent一覧', '/noah']] : [
+      ...(mobileHome ? [['エヴァ', '/noah/engineering']] : []),
       ['学ぶ', '/noah/learn'],
     ];
-    assert.deepEqual(shell.nodes(primary[0]).filter(node => node.type === 'a').map(node => [shell.text(node), node.props.href]), expected, pathname);
+    assert.deepEqual(shell.nodes(primary[0]).filter(node => node.type === 'a').map(node => [node.props['aria-label'] ?? shell.text(node), node.props.href]), expected, pathname);
     if (eveDevelopment) assert.equal(shell.nodes(primary[0]).filter(node => node.props['aria-current'] === 'page' && shell.text(node).includes('ėṿė')).length, 1);
     assert.equal(shell.find('nav').length, 2 + Number(mobileHome), pathname);
     if (mobileHome) {
@@ -219,7 +219,7 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     const profileHref = mode === 'public' && base === '/noah' ? '/noah/manage/cloud?view=profile' : `${base}/profile`;
     const brandName = 'Nöah';
     assert.equal(shell.find('a').filter(node=>node.props.href===profileHref).length,1,pathname);
-    assert.equal(shell.find('a').filter(node=>node.props.href===base && (eveDevelopment ? shell.text(node) === 'Noah' : node.props['aria-label']===brandName)).length,1,pathname);
+    assert.equal(shell.find('a').filter(node=>node.props.href===base && (eveDevelopment ? node.props['aria-label'] === 'Agent一覧' : node.props['aria-label']===brandName)).length,1,pathname);
     assert.equal(typeof onMenuClick, 'function', pathname);
     onMenuClick({ target: new MenuTarget(null) });
     assert.equal(closed, 0, pathname);

@@ -52,7 +52,7 @@
 ## 2. 名前
 
 - 正本は `docs/structure/06-naming.md`。外: avokado / mii / Eve / Sky / RockstarOS / Pro。内: Eve（2026-11-24 に Noa＝旧Smith を統合）, AMC（旧Jennifer を吸収）, Jev, Spider, Sky, Work/Job/Receipt（旧Zema）, Broker, Wallet, Game。
-- avoado.si の公開サービス名は最新の本人指示により Eve と Noah。他は内部名。AI の表記は si。
+- avoado.si の総称は Eve（エヴァ）。メインは /noah/engineering。Noah は Agent 一覧の副画面。他は内部名。AI の表記は si。
 - 旧名が本文にあったら task 03/04 の手順で直す。API path・D1 table・enum・環境変数は変えない。
 
 ## 3. 設計の変え方

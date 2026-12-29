@@ -43,6 +43,7 @@ Eveの相談、Agent Engineering、工程と検収、開発資金の画面の説
 [全体の役割と処理の順序](../structure/04-eve-noa-amc-sky.md#1-一周の流れ公開入口は-eve-と-noah)には目標とする流れも含まれます。ブラウザでの相談、文章の試運転・モデル比較、自分用Agentの作成には実装があります。外部サービスの操作や検収まで進められる範囲は、Agentと接続先ごとに異なります。[仕様の年表](../timeline/eve.md)で設計と実装を見分けられます。[2026年11月24日の設計書](../services/eve-si-design.md)は収益型を中心にした当時の写しです。
 
 ## 新しい記録（上が新しい）
+- 2026-12-29 [作業票 418](../../codex/tasks/418-eve-chat-home.md)。総称は Eve。相談画面から「Agent一覧」で Noah を開ける。一般版のホーム画面アイコンも Eve の相談画面を開く。[PR #522](https://github.com/iceiceice999/rock/pull/522)
 - 2026-12-29　相談画面の左上と一覧から戻るリンクのロゴは、3 文字とも小文字の「ėṿė」。読み上げは「エヴァ」のまま（[PR #527](https://github.com/iceiceice999/rock/pull/527)）。
 
 - 2026-12-29 組み合わせの例、道具の選択、Agent の追加を Eve にまとめた。外部 Agent の詳細は Noah の一覧、教材と操作例は「学ぶ」、資料を調べる機能は「困りごとから選ぶ」で開く。[作業票 419](../../codex/tasks/419-eve-inline.md)

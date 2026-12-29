@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { NOAH_PUBLIC_ORIGIN } from './noah-public-origin';
+import { NOAH_PUBLIC_ORIGIN } from './noah-public-origin.ts';
 
 const NOAH_SHARE_TEXT = {
   title: 'Noah — Agentストア',
@@ -39,5 +39,20 @@ export function noahShareMetadata(path: '/' | '/noah' | '/noah/learn' | '/noah/g
       description,
       images: [image],
     },
+  };
+}
+
+/** 共有する URL に個別の相談 ID や下書きは含めない。 */
+export function eveShareMetadata(path: '/' | '/noah/engineering'): Metadata {
+  const title = 'Eve';
+  const description = 'Eveに相談し、Agentを作ったり、仕事を頼んで成果を受け取ったりできます。';
+  const url = NOAH_PUBLIC_ORIGIN + path;
+  const icon = { url: NOAH_PUBLIC_ORIGIN + '/brand/noah-icon-v2.png', alt: title, width: 512, height: 512 };
+  return {
+    title, description, applicationName: title,
+    metadataBase: new URL(NOAH_PUBLIC_ORIGIN),
+    alternates: { canonical: url },
+    openGraph: { type: 'website', locale: 'ja_JP', url, siteName: title, title, description, images: [icon] },
+    twitter: { card: 'summary', title, description, images: [icon] },
   };
 }

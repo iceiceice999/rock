@@ -178,7 +178,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
       <header className={styles.gridTopbar} data-store-header={(publicStore && gridHome) || undefined} data-noah-view={view} data-detail-header={!gridHome || undefined} data-profile-header={profilePage || undefined} data-public-navigation>
         {eveChatPage ? <nav className={styles.eveNav} aria-label={t('ストアナビゲーション')}>
           <span aria-current="page"><bdi aria-hidden="true">{EVE_WORDMARK}</bdi><b className="sr-only" lang="ja">エヴァ</b></span>
-          <Link href={base} prefetch={false} onClick={rememberEveChat}>Noah</Link>
+          <Link href={base} prefetch={false} onClick={rememberEveChat} aria-label={t('Agent一覧')} title={t('Agent一覧')}><Bot size={20} aria-hidden="true" /></Link>
         </nav> : <Link href={base} className={styles.gridBrand} aria-label={projectOpen ? t('Agent一覧') : 'Nöah'} onClick={goHome}>
           {projectOpen ? <ArrowLeft size={22} aria-hidden="true" /> : <Image className={styles.mark} src="/brand/noah-icon-v2.png" width={40} height={40} alt="" unoptimized/>}
           <strong>Nöah</strong>

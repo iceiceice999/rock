@@ -12,7 +12,9 @@ import { headers } from 'next/headers';
 import type { NoahPageParams } from '@/lib/noah-page-routes';
 import EveResources from './resources';
 
-export const metadata = { title: 'Eve — Noah' };
+import { eveShareMetadata } from '@/lib/noah-share-metadata';
+
+export const metadata = eveShareMetadata('/noah/engineering');
 
 export default async function Page({ searchParams }: { searchParams: Promise<NoahPageParams> }) {
   const params = await searchParams;
