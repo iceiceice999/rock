@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { Share2, PanelsTopLeft, MessageCircle, Copy } from 'lucide-react';
 import { EVE_HOME_HREF } from '@/lib/eve-home-href';
 import { NOAH_PUBLIC_ORIGIN } from '@/lib/noah-public-origin';
@@ -13,20 +13,18 @@ const tools = [
   ['要約', '次の投稿の要点を3つ以内にまとめてください。'],
 ];
 
+const subscribe = () => () => {};
+const inSmallWindow = () => window.location.hash === '#eve-sns' || window.name === 'eve-social-tools';
+
 export default function EveSocialActions({ disabled, onDraft }: {
   disabled: boolean; onDraft: (instruction: string, choices: string[]) => void;
 }) {
   const { t } = useNoahLocale();
-  const [open, setOpen] = useState(false);
-  const [mini, setMini] = useState(false);
+  const mini = useSyncExternalStore(subscribe, inSmallWindow, () => false);
+  const [expanded, setOpen] = useState<boolean>();
+  const open = expanded ?? mini;
   const [notice, setNotice] = useState('');
   const [manual, setManual] = useState(false);
-  useEffect(() => {
-    if (window.location.hash === '#eve-sns' || window.name === 'eve-social-tools') {
-      setMini(true);
-      setOpen(true);
-    }
-  }, []);
   async function share(copyOnly: boolean) {
     setManual(false);
     setNotice('');
@@ -46,7 +44,7 @@ export default function EveSocialActions({ disabled, onDraft }: {
       </button>
       <button type="button" onClick={() => void share(false)}><Share2 size={16} aria-hidden />{t('エヴァを共有')}</button>
     </div>
-    <div role="status">{notice}</div>
+    <output>{notice}</output>
     {manual && <input aria-label={t('共有リンク')} readOnly value={link} onFocus={e => e.target.select()} />}
     <div id="eve-social-panel" hidden={!open} className={styles.panel}>
       <p>{t('下の相談欄に投稿を貼り付けて、やりたいことを選んでください。送信前に編集できます。')}</p>
