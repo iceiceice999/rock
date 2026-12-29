@@ -9,8 +9,8 @@ void test("share URLs retain the detail type and a single public identity", () =
   const id = "project-" + "a".repeat(64);
   for (const [kind, ref, expected] of [
     ["ready", "mcp:x&via=me", "/noah/ready/agent?id=mcp%3Ax%26via%3Dme"],
-    ["project", id, "/noah/discover/agent?id=" + id],
-    ["project", "market:tool:mr-citations", "/noah/discover/agent?id=market%3Atool%3Amr-citations"],
+    ["project", id, "/noah?project=" + id],
+    ["project", "market:tool:mr-citations", "/noah?project=market%3Atool%3Amr-citations"],
     ["catalog", "research-demo", "/noah/agents/research-demo"],
   ]) {
     const shared = detailShare({ ...src, id: ref, kind }, "red");

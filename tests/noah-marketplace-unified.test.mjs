@@ -45,7 +45,7 @@ void test('the three Mr. tools enter the ordinary external Agent search once per
     assert.equal(card.external, true);
     assert.equal(card.provider, 'Mr.');
     assert.equal(card.marketplace, undefined);
-    assert.equal(noahCardHref(card), `/noah/discover/agent?id=market%3Atool%3A${id}`);
+    assert.equal(noahCardHref(card), `/noah?project=market%3Atool%3A${id}`);
   }
 });
 void test('exact single distribution merges purchase into one existing card without losing saves or identity', async () => {

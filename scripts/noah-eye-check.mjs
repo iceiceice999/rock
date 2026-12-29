@@ -24,8 +24,8 @@ const outDir = args.find(value => value.startsWith('--out='))?.slice(6);
 if (outDir) mkdirSync(outDir, { recursive: true });
 const WIDTHS = [[1280, 900, 'pc', false], [390, 844, 'phone', true]];
 const CARD = 'li[data-agent-pin-id]';
-/** Agent の詳細の住所（/noah/agents/…・/noah/ready/agent・/noah/discover/agent）。 */
-const DETAIL = /\/noah\/(?:agents\/|ready\/agent|discover\/agent)/;
+/** Agent の詳細の住所（/noah/agents/…・/noah/ready/agent・/noah?project=）。 */
+const DETAIL = /\/noah(?:\?project=|\/(?:agents\/|ready\/agent))/;
 const SH = "document.getElementById('eye-host')?.shadowRoot";
 /** Eye の本体の通信（開発の時は /lib/eye/… の file。小さな印の file flag.ts は門と一緒に読み込む物なので数えない。本番の build では本体の塊 start-*.js / kit-*.js）。 */
 // 2026-12-14（作業票 304）: 公開した変更を当てる小さな仕組み（published・ops・noah-parts・publish・cover）は、設定が開いていて公開中の物がある時に、普通の頁でも読まれる（段 2 の設計）。
@@ -61,11 +61,11 @@ for (const [width, height, name, mobile] of WIDTHS.filter(() => only.includes('b
     await page.waitForTimeout(500);
   };
   const row = async text => { const ok = await sh(`(()=>{const r=[...s.querySelectorAll('#rows .row')].find(r=>r.textContent.includes(${JSON.stringify(text)})); if(r){r.click();return true}return false})()`); await page.waitForTimeout(500); return ok; };
-  /** Agent の詳細へのリンクを持つカードの順番（n 番目）。/noah/discover/agent を先にする（手元の確かめでは、公開の一覧と同じ所から詳細を読める）。 */
+  /** Agent の詳細へのリンクを持つカードの順番（n 番目）。/noah?project= を先にする（手元の確かめでは、公開の一覧と同じ所から詳細を読める）。 */
   const detailCard = n => page.evaluate(([sel, n]) => {
     const href = li => li.querySelector('a[href]')?.getAttribute('href') ?? '';
     const all = [...document.querySelectorAll(sel)].map((li, i) => [i, li.getBoundingClientRect().height > 0 ? href(li) : '']);
-    const hits = [...all.filter(([, h]) => h.startsWith('/noah/discover/agent')), ...all.filter(([, h]) => /^\/noah\/(?:agents\/|ready\/agent)/.test(h))].map(([i]) => i);
+    const hits = [...all.filter(([, h]) => h.startsWith('/noah?project=')), ...all.filter(([, h]) => /^\/noah\/(?:agents\/|ready\/agent)/.test(h))].map(([i]) => i);
     // 手元の一覧では、詳細へのカードが少ない時がある（ホームの多くが「その場で答える」カード）。足りない時は、最後の詳細のカードを使う。
     return hits[n] ?? hits[hits.length - 1] ?? -1;
   }, [CARD, n]);
@@ -136,10 +136,10 @@ for (const [width, height, name, mobile] of WIDTHS.filter(() => only.includes('b
       check('coverSurvivesReload', now === renamedCover, now ? 'pixels differ' : 'no cover');
     } else results.coverSurvivesReload = 'SKIP（このカードの表紙は、描く仕組みの絵ではない）';
     // 6. 「このページを開く」で詳細へ。帯はそのまま。詳細の題名を押すとバー。
-    // 手元では /noah/ready/agent の中身を読めない時があるので、/noah/discover/agent のカードを探す（無ければ、下へ送って次のカードを読む）。
+    // 手元では /noah/ready/agent の中身を読めない時があるので、/noah?project= のカードを探す（無ければ、下へ送って次のカードを読む）。
     let index = -1;
     for (let i = 0; i < 8 && index < 0; i++) {
-      index = await page.evaluate(sel => [...document.querySelectorAll(sel)].findIndex(li => (li.querySelector('a[href]')?.getAttribute('href') ?? '').startsWith('/noah/discover/agent')), CARD);
+      index = await page.evaluate(sel => [...document.querySelectorAll(sel)].findIndex(li => (li.querySelector('a[href]')?.getAttribute('href') ?? '').startsWith('/noah?project=')), CARD);
       if (index < 0) { await page.mouse.wheel(0, 4000); await page.waitForTimeout(900); }
     }
     if (index < 0) index = await page.evaluate(([sel, id]) => [...document.querySelectorAll(sel)].findIndex(li => li.dataset.agentPinId === id), [CARD, id]);
@@ -297,7 +297,7 @@ async function movePhase(width, height, name, mobile, audience) {
     check('stripFits', await stripFits());
     await escape();
     // 3. 1 回押す → 間を空けて（0.9 秒）もう一度押す → 詳細へ。帯はそのまま。住所は /eye/… のまま。
-    const detailIndex = await page.evaluate(sel => [...document.querySelectorAll(sel)].findIndex(li => /^\/noah\/(?:agents\/|ready\/agent|discover\/agent)/.test(li.querySelector('a[href]')?.getAttribute('href') ?? '')), CARD);
+    const detailIndex = await page.evaluate(sel => [...document.querySelectorAll(sel)].findIndex(li => /^\/noah(?:\?project=|\/(?:agents\/|ready\/agent))/.test(li.querySelector('a[href]')?.getAttribute('href') ?? '')), CARD);
     const target = page.locator(CARD).nth(Math.max(0, detailIndex));
     await pressEl(target, 900);
     check('firstPressOnlySelects', await barOpen() && !DETAIL.test(page.url()));
@@ -587,7 +587,7 @@ async function compareLive() {
     try {
       await page.goto(live + '/noah', { waitUntil: 'domcontentloaded', timeout: 90_000 });
       await page.waitForSelector(CARD, { timeout: 60_000 }); await page.waitForTimeout(1500);
-      const hrefs = await page.evaluate(sel => [...new Set([...document.querySelectorAll(`${sel} a[href]`)].map(a => a.getAttribute('href')).filter(h => /^\/noah\/(?:agents\/|ready\/agent|discover\/agent)/.test(h)))].slice(0, 3), CARD);
+      const hrefs = await page.evaluate(sel => [...new Set([...document.querySelectorAll(`${sel} a[href]`)].map(a => a.getAttribute('href')).filter(h => /^\/noah(?:\?project=|\/(?:agents\/|ready\/agent))/.test(h)))].slice(0, 3), CARD);
       await inject();
       const card = page.locator(CARD).nth(1); await card.scrollIntoViewIfNeeded(); await page.waitForTimeout(300);
       const box = await card.boundingBox(); if (mobile) await page.touchscreen.tap(box.x + 30, box.y + 50); else await page.mouse.click(box.x + 30, box.y + 50); await page.waitForTimeout(600);

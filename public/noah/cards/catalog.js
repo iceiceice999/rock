@@ -1,10 +1,10 @@
 const assets = [
-  "./photo0.webp",
-  "./photo1.webp",
-  "./photo2.webp",
-  "./photo3.webp",
+  "/noah/cards/photo0.webp",
+  "/noah/cards/photo1.webp",
+  "/noah/cards/photo2.webp",
+  "/noah/cards/photo3.webp",
   "/brand/noah-icon-v2.png",
-  "./photo4.webp",
+  "/noah/cards/photo4.webp",
 ];
 const photos = assets.map((src) => {
   const image = new Image();

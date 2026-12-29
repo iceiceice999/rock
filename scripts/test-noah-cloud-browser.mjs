@@ -38,7 +38,7 @@ try {
       return route.fulfill({ json: { ownerScope: 'scope-a', connection } });
     });
     try {
-      await page.goto(`${base}/noah/discover/agent?id=${project}`, { waitUntil: 'domcontentloaded' });
+      await page.goto(`${base}/noah?project=${project}`, { waitUntil: 'domcontentloaded' });
       const panel = page.getByRole('region', { name: 'クラウドで使う' });
       const connect = panel.getByRole('button', { name: '接続して使う', exact: true }); await connect.waitFor();
       await page.screenshot({ path: `${output}/connect-${width}.png` });

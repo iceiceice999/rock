@@ -1,11 +1,11 @@
 /**
- * 橋: Nöah の /noah/deep と /noah/pain の頁に入り、頁と拡張の裏側をつなぐ（task 260。決まりの正本は docs/noah/spec-260-deep-bridge.md の 7 章）。
+ * 橋: Nöah の /noah/pain#deep と /noah/pain の頁に入り、頁と拡張の裏側をつなぐ（task 260。決まりの正本は docs/noah/spec-260-deep-bridge.md の 7 章）。
  *
  * - 頁からの知らせは、同じ窓（event.source === window）・同じ origin の物だけを受け、noahBridgeMessage に通った物だけを扱う。
  * - ready: 拡張がある事（版）を知らせ、裏側に渡しを 1 回だけ聞いて、文があれば頁へ知らせる。種類が今の path と合う時だけ。
- * - ask: /noah/deep の頁の時だけ、裏側にたずねてもらい、結果を頁へ返す。送るのは場所の id と言葉だけ（URL は送らない）。
+ * - ask: /noah/pain#deep の頁の時だけ、裏側にたずねてもらい、結果を頁へ返す。送るのは場所の id と言葉だけ（URL は送らない）。
  * - 頁へ送る時は、送り先の origin を今の頁の origin に決める。
- * - 頁は SPA なので、/noah/pain から /noah/deep へ読み込み直さずに移る事がある。path は知らせを受けるたびに読む。
+ * - 頁は SPA なので、/noah/pain から /noah/pain#deep へ読み込み直さずに移る事がある。path は知らせを受けるたびに読む。
  * 文を記録（console）に出さない。保存しない。
  */
 import { NOAH_BRIDGE_TAG, type NoahBridgeMessage, type NoahHandoffKind, noahBridgeMessage, noahHandoffKindOfPath } from '../../../lib/noah-handoff.ts';
@@ -13,7 +13,7 @@ import { NOAH_PUBLIC_ORIGIN } from '../../../lib/noah-public-origin.ts';
 import { chrome } from './chrome.ts';
 
 const send = (message: NoahBridgeMessage) => window.postMessage(message, location.origin);
-const kindHere = (): NoahHandoffKind | null => noahHandoffKindOfPath(location.pathname);
+const kindHere = (): NoahHandoffKind | null => noahHandoffKindOfPath(location.pathname, location.hash);
 const announce = () => send({ noah: NOAH_BRIDGE_TAG, type: 'extension', version: chrome.runtime.getManifest().version });
 
 /** 知らせの形に通らなかった ask にも、id が読める時だけ「断った」と返す（頁が待ち続けないように）。場所の名前は短い英数字の時だけ返す。 */

@@ -296,7 +296,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
     if(r.ok)setState(old=>{
       if(old?.key!==key || !old.page)return old;
       const projectId=old.page.items.find(item=>item.id===id)?.feedbackId??id;
-      const firstJobs=old.page.firstJobs?.filter(job=>!job.href || new URL(job.href,window.location.href).searchParams.get('id')!==projectId);
+      const firstJobs=old.page.firstJobs?.filter(job=>!job.href || new URL(job.href,window.location.href).searchParams.get('project')!==projectId);
       return {...old,page:{...old.page,firstJobs,items:old.page.items.filter(item=>item.id!==id)}};
     });
     else setState({...current,error:'非表示にできませんでした。再試行してください。'});

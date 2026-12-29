@@ -1,4 +1,4 @@
-import { NOAH_LOCAL_LABS, noahPageRedirect, noahRedirectURL, noahShortPageDestination } from './noah-page-routes.mjs';
+import { NOAH_INLINE_DESTINATIONS, NOAH_LOCAL_LABS, noahPageRedirect, noahRedirectURL, noahShortPageDestination } from './noah-page-routes.mjs';
 import { MAIN_DISCOVERY_PATHS, mainPageStatus, mainPageUnavailable } from './main-page-policy.mjs';
 
 // Keep outer-router responses under the same policy as application responses.
@@ -306,7 +306,7 @@ export function withMiniSite(skyWorker, upstreamFetch = fetch) {
             if (request.method === 'HEAD') return new Response(null, { headers });
             return listedAgentLocations(env).then(agents => new Response(body(agents), { headers }));
           }
-          if (destination && source.hostname === MINI_PUBLIC_HOST)
+          if (destination && (source.hostname === MINI_PUBLIC_HOST || NOAH_INLINE_DESTINATIONS.some(([old]) => old === path.replace(/\/$/, ''))))
             return Response.redirect(noahRedirectURL(source, destination).href, 308);
         }
         if (shortPage) return skyWorker.fetch(request, env, context);

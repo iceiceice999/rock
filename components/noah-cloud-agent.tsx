@@ -1,4 +1,5 @@
 'use client';
+import { noahProjectHref } from '@/lib/noah-page-routes';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { NOAH_CLOUD_MODEL, NOAH_CLOUD_PROFILES, NOAH_CLOUD_TOKEN_SAMPLES, NOAH_FREE_CLOUD_LIMITS, noahCloudListYen, type NoahCloudConnection, type NoahCloudFile, type NoahCloudProfile, type NoahCloudUsage } from '@/lib/noah-cloud-contract';
@@ -51,7 +52,7 @@ function CombinationReply({ proposal }: { proposal: EveProposal }) {
     <ol>{proposal.steps.map((step, index) => <li key={index}>
       <strong>{step.profile ? NOAH_CLOUD_PROFILES[step.profile].name : step.role}</strong>
       {step.profile && <p>{step.role}</p>}
-      {step.projectId && <a href={'/noah/discover/agent?' + new URLSearchParams({ id: step.projectId })}>{t('ストアの掲載を見る')}</a>}
+      {step.projectId && <a href={noahProjectHref(step.projectId)}>{t('ストアの掲載を見る')}</a>}
       <small>{t(step.profile ? '対応する実行先の候補' : '新しく作る役割の候補')}</small>
       <dl><dt>{t(index === 0 ? '最初に渡すもの' : '前のAgentから受け取るもの')}</dt><dd>{step.input}</dd>
         <dt>{t(index === proposal.steps.length - 1 ? '最後に受け取る成果' : '次のAgentに渡すもの')}</dt><dd>{step.output}</dd></dl>

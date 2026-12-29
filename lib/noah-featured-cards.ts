@@ -128,7 +128,7 @@ export const featuredCards = selections.map(([key, hash, name, category, form, g
     url: NOAH_PUBLIC_ORIGIN + path,
     poster: "/noah/cards/" + key + ".jpg",
     movie: "/noah/theater/card-" + key + ".mp4",
-    play: "/noah/cards/play.html#" + key,
+    play: "/noah/learn#" + key,
   };
 });
 export type FeaturedCard = (typeof featuredCards)[number];

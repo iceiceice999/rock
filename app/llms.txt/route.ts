@@ -20,7 +20,7 @@ ${guideLines}
 
 ## URL の形
 - Agent の詳細（Noah の中で頼める物）: ${NOAH_PUBLIC_ORIGIN}/noah/ready/agent?id=<id>
-- Agent の詳細（外で見つかった物の紹介）: ${NOAH_PUBLIC_ORIGIN}/noah/discover/agent?id=<id>
+- Agent の詳細（外で見つかった物の紹介）: ${NOAH_PUBLIC_ORIGIN}/noah?project=<id>
 - 検索: ${NOAH_PUBLIC_ORIGIN}/noah?q=<言葉>
 
 ## 使う時の決まり
@@ -37,7 +37,7 @@ Noah is a store for finding AI agents, checking how they connect, requesting wor
 - [Blog](${NOAH_PUBLIC_ORIGIN}/noah/blog): Noah updates and creator notes.
 - [Sitemap](${NOAH_PUBLIC_ORIGIN}/noah/sitemap.xml): Public page locations.
 
-Agent details: ${NOAH_PUBLIC_ORIGIN}/noah/ready/agent?id=<id> or ${NOAH_PUBLIC_ORIGIN}/noah/discover/agent?id=<id>
+Agent details: ${NOAH_PUBLIC_ORIGIN}/noah/ready/agent?id=<id> or ${NOAH_PUBLIC_ORIGIN}/noah?project=<id>
 Search: ${NOAH_PUBLIC_ORIGIN}/noah?q=<query>
 Terms: ${NOAH_PUBLIC_ORIGIN}/noah/terms
 `;

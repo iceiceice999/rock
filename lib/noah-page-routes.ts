@@ -6,7 +6,13 @@ export type NoahPageParams = Record<string, string | string[] | undefined>;
 export const NOAH_EXTERNAL_TOOL_IDS = ['coconala', 'mr-citations', 'mr-free-article'] as const;
 const externalToolIds = new Set<string>(NOAH_EXTERNAL_TOOL_IDS);
 const toolPrefix = 'market:tool:';
-export const noahProjectHref = (id: string) => `/noah/discover/agent?${new URLSearchParams({ id })}`;
+export const noahProjectHref = (id: string) => `/noah?${new URLSearchParams({ project: id })}`;
+
+/** A single catalog selection opens inside Noah. Empty or conflicting selections leave the list usable. */
+export function noahSelectedProject(value: NoahPageParams['project']): string | null {
+  const id = Array.isArray(value) && value.length === 1 ? value[0] : value;
+  return typeof id === 'string' && id.length <= 400 && id.trim() ? id : null;
+}
 
 export function noahExternalToolHref(toolId: string) {
   return externalToolIds.has(toolId) ? noahProjectHref(toolPrefix + toolId) : null;

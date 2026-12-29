@@ -641,8 +641,9 @@ void test('the entry on the explore screen appears only for people who may see t
 });
 
 void test('the public store and detail pages keep management categories in the menu without a bottom tab bar', () => {
-  for (const pathname of ['/noah', '/noah/explore', '/noah/discover/agent', '/noah/ready', '/noah/my', '/noah/saved', '/noah/activity']) {
-    const ui = screen({ modules: { ...MODULES, 'next/navigation': { usePathname: () => pathname } } });
+  for (const pathname of ['/noah', '/noah/explore', '/noah?project=example', '/noah/ready', '/noah/my', '/noah/saved', '/noah/activity']) {
+    const target = new URL(pathname, 'https://avoado.si');
+    const ui = screen({ search: target.search, modules: { ...MODULES, 'next/navigation': { usePathname: () => target.pathname } } });
     const shell = ui.mount('components/noah-shell.tsx', { mode: 'public', children: null });
     assert.ok(!shell.nodes().some(node => node.props.className === 'bottomNav'));
     assert.ok(!shell.find('a').some(link => link.props.href === '/noah/my' || shell.text(link).includes('シアター')));

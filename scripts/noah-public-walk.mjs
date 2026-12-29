@@ -11,7 +11,7 @@ try { ({ chromium } = createRequire(import.meta.url)('playwright')); }
 catch { console.error('Playwright が見つかりません。npx playwright を使える環境で動かしてください。'); process.exit(2); }
 
 const base = (process.argv[2] || 'https://avoado.si').replace(/\/$/, '');
-const paths = (process.argv[3] || '/noah,/noah/explore,/noah/saved,/noah/activity,/noah/profile,/noah/registration,/noah/agents/new,/noah/teikibin,/noah/help,/noah/usage').split(',');
+const paths = (process.argv[3] || '/noah,/noah/explore,/noah/saved,/noah/activity,/noah/profile,/noah/registration,/noah/engineering?step=create#engineering-work,/noah/teikibin,/noah/help,/noah/usage').split(',');
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'ja-JP' });
 let problems = 0;

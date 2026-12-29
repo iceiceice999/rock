@@ -108,7 +108,7 @@ try {
     const shot = async (target, name) => { await target.evaluate(() => window.scrollTo(0, 0)); await target.screenshot({ path: `${output}/${name}-${width}.png`, fullPage: true }); };
     try {
       // 0. ふつうに開いて、接続済みのクラウドの画面を出す。
-      await page.goto(`${base}/noah/discover/agent?id=${project}`, { waitUntil: 'domcontentloaded' });
+      await page.goto(`${base}/noah?project=${project}`, { waitUntil: 'domcontentloaded' });
       let panel = page.getByRole('region', { name: 'クラウドで使う' });
       await panel.getByText('接続済み', { exact: true }).waitFor();
       await shot(page, '1-online'); step('online panel');
@@ -159,7 +159,7 @@ try {
 
       // 5. 開き直す → 成果と、止まっていた間に進んだ段。
       page = await context.newPage(); page.setDefaultTimeout(20000); page.on('pageerror', error => errors.push(error.message));
-      await page.goto(`${base}/noah/discover/agent?id=${project}`, { waitUntil: 'domcontentloaded' });
+      await page.goto(`${base}/noah?project=${project}`, { waitUntil: 'domcontentloaded' });
       panel = page.getByRole('region', { name: 'クラウドで使う' });
       await panel.getByText('結果を受け取りました', { exact: true }).waitFor();
       await panel.getByText('田中さん: 会場の担当。森さん: 招待状の担当。').waitFor();
@@ -258,7 +258,7 @@ try {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'ja-JP' });
   const page = await context.newPage(); page.setDefaultTimeout(20000);
   try {
-    await page.goto(`${base}/noah/discover/agent?id=${project}`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${base}/noah?project=${project}`, { waitUntil: 'domcontentloaded' });
     await page.evaluate(() => navigator.serviceWorker.ready);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.evaluate(() => navigator.serviceWorker.ready);

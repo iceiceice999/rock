@@ -33,8 +33,6 @@ function harness(fetcher, search = '?launch=1', props, animateNoahCover) {
       if (id === 'react') return react;
       if (id === '@/components/noah-locale' || id === './noah-locale') return japaneseNoahLocale;
       if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx };
-      if (id === 'next/link') return { default: 'a' };
-      if (id === 'next/navigation') return { useRouter: () => ({ push() {} }) };
       if (id === '@/lib/noah-surface') return { noahUploadPath };
       if (id === '@/lib/noah-navigation') return { noahEsimAccessHref };
       if (id === '@/lib/noah-agent-upload') return manifestApi;
@@ -51,7 +49,7 @@ function harness(fetcher, search = '?launch=1', props, animateNoahCover) {
       throw Error(id);
     },
   });
-  function render() { cursor = 0; tree = exports.default(props); effects.splice(0).forEach(fn => fn()); }
+  function render() { cursor = 0; tree = exports.default({ engineeringMode: 'create', onRegistered() {}, ...props }); effects.splice(0).forEach(fn => fn()); }
   function walk(n, disabled = false) {
     if (Array.isArray(n)) return n.flatMap(v => walk(v, disabled));
     if (!n || typeof n !== 'object') return [];
@@ -76,7 +74,7 @@ void test('signed-out registration offers sign-in and retry, then links to the c
   t.after(() => h.unmount()); await h.flush();
   assert.match(h.text(), /サインインすると、自分のAgent/);
   assert.doesNotMatch(h.text(), /保存した下書きを確認中/);
-  assert.ok(h.nodes().some(n => n.type === 'a' && n.props.href === '/noah/esim?returnTo=%2Fnoah%2Fagents%2Fnew%3Flaunch%3D1'));
+  assert.ok(h.nodes().some(n => n.type === 'a' && n.props.href === '/noah/esim?returnTo=%2Fnoah%2Fengineering%3Fstep%3Dcreate%26launch%3D1'));
   assert.equal(h.calls.some(c => c.url === '/api/noah/drafts'), false);
   assert.equal(h.nodes().find(n => n.type === 'fieldset').disabled, true);
   authenticated = true; h.click('アカウントを再確認'); await h.flush();
@@ -125,11 +123,11 @@ void test('network failures, invalid replies and timeouts leave an enabled retry
 
 void test('registration return and draft changes preserve public mode without accepting another destination', () => {
   const id = '7cb31446-8023-4ee4-92fd-e88760e55970';
-  assert.equal(noahUploadPath('?launch=1', id), `/noah/agents/new?launch=1&draft=${id}`);
-  assert.equal(noahUploadPath(`?launch=1&draft=${id}`), `/noah/agents/new?launch=1&draft=${id}`);
-  assert.equal(noahUploadPath(`?launch=1&draft=${id}`, ''), '/noah/agents/new?launch=1');
-  assert.equal(noahUploadPath('', id), `/noah/agents/new?draft=${id}`);
-  assert.equal(noahUploadPath('?launch=1&return_to=https://evil.test&draft=../../secret'), '/noah/agents/new?launch=1');
+  assert.equal(noahUploadPath('?launch=1', id), `/noah/engineering?step=create&launch=1&draft=${id}`);
+  assert.equal(noahUploadPath(`?launch=1&draft=${id}`), `/noah/engineering?step=create&launch=1&draft=${id}`);
+  assert.equal(noahUploadPath(`?launch=1&draft=${id}`, ''), '/noah/engineering?step=create&launch=1');
+  assert.equal(noahUploadPath('', id), `/noah/engineering?step=create&draft=${id}`);
+  assert.equal(noahUploadPath('?launch=1&return_to=https://evil.test&draft=../../secret'), '/noah/engineering?step=create&launch=1');
 });
 
 void test('collected repository handoff opens the internal import fields after owner restoration',async t=>{

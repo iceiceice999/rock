@@ -118,7 +118,7 @@ export function DiscoveryDetail({ id }: { id: string }) {
               {m.commit && (
                 <p>
                   <Link
-                    href={`/noah/agents/new?sourceUrl=${encodeURIComponent(m.url)}&revision=${m.commit}`}
+                    href={`/noah/engineering?step=create&sourceUrl=${encodeURIComponent(m.url)}&revision=${m.commit}#engineering-work`}
                   >
                     {t('この固定版を登録画面へ渡す')}
                   </Link>

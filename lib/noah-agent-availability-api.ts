@@ -1,3 +1,4 @@
+import { noahProjectHref } from './noah-page-routes.ts';
 import { createNoahAvailabilityStore, presentNoahAvailability, type AvailabilityView } from './noah-agent-availability.ts';
 export type VerifiedIdentity = { id: string; familyId: string; projectId: string; name: string; source: string; category: string };
 export type NoahAvailabilityResponse = {
@@ -17,7 +18,7 @@ export function createNoahAvailabilityApi(deps: {
       const byId = new Map(rows.map(row => [row.project_id, row]));
       const items = identities.map(identity => ({ ...presentNoahAvailability(byId.get(identity.projectId), at),
         id: identity.id, familyId: identity.familyId, projectId: identity.projectId,
-        href: `/noah/discover/agent?id=${encodeURIComponent(identity.projectId)}` }));
+        href: noahProjectHref(identity.projectId) }));
       // Bounded public metadata checks only. A browser refresh never executes an Agent task.
       if (deps.waitUntil && deps.recheck) deps.waitUntil(deps.recheck().catch(() => undefined));
       const result: NoahAvailabilityResponse = { asOf: at, refreshSeconds: 10, total: items.length,

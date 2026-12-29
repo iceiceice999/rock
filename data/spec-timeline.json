@@ -138,6 +138,23 @@
       "id": "2026-12-29-eve-f68503"
     },
     {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
+      "title": "機能ごとにページを増やさず既存画面で使う",
+      "detail": "指定の8ページを廃止。作成、用例、資料検索、外部Agentの詳細を関連する操作のそばに収める。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "機能ごとにページを増やさない"
+      },
+      "status": "code",
+      "evidence": "services/sky-web/noah-page-routes.mjs",
+      "also": [
+        "noah-find"
+      ],
+      "id": "2026-12-29-eve-f6bc4c"
+    },
+    {
       "date": "2026-12-28",
       "time": "01:32",
       "area": "other",

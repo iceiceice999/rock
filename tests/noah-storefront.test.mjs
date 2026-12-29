@@ -8,6 +8,7 @@ import {
 
 void test('storefront guide rail and problem filters use the canonical destinations', () => {
   assert.deepEqual(NOAH_STORE_GUIDES.map(item => item.id), ['eve-workshop', 'claude-mcp', 'agent-gif', 'how-to-use-noah']);
+  assert.equal(NOAH_STORE_GUIDES[0].href, '/noah/learn#eve-workshop');
   assert.equal(new Set(NOAH_STORE_GUIDES.map(item => item.href)).size, 4);
   assert.ok(NOAH_STORE_GUIDES.filter(item => item.video).every(item => item.video.endsWith('.mp4') && item.captions.endsWith('.vtt')));
   assert.equal(NOAH_STORE_GUIDES.find(item => item.id === 'claude-mcp').video, null, 'a CowAgent recording is not relabelled as a Claude recording');

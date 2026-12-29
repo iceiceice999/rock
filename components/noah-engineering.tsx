@@ -2,8 +2,8 @@
 /* oxlint-disable next/no-html-link-for-pages -- Stage navigation respects the editor's native unsaved-changes prompt. */
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
-import { ArrowRight, BookOpen, Monitor } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { ArrowRight, Monitor } from 'lucide-react';
 import { prepareEveExistingAgent, type EveExistingAgent } from '@/lib/eve-existing-agent';
 import type { NoahUpload } from '@/lib/noah-agent-store';
 import { noahEsimAccessHref } from '@/lib/noah-navigation';
@@ -89,7 +89,7 @@ function RegisteredAgent({ step, agent, management }: { management: boolean; ste
   </>;
 }
 
-export default function NoahEngineering({ step, agent, draftLocale, starter, manageListings = false, manageSales = false, management = false, shelf }: { shelf?: readonly EveShelfAgent[]; management?: boolean; step: NoahEngineeringStep | null; agent: string | null; draftLocale?: NoahLocale; starter?: EngineeringStarter; manageListings?: boolean; manageSales?: boolean }) {
+export default function NoahEngineering({ step, agent, draftLocale, starter, manageListings = false, manageSales = false, management = false, shelf, examples }: { examples?: ReactNode; shelf?: readonly EveShelfAgent[]; management?: boolean; step: NoahEngineeringStep | null; agent: string | null; draftLocale?: NoahLocale; starter?: EngineeringStarter; manageListings?: boolean; manageSales?: boolean }) {
   const { t, locale } = useNoahLocale();
   const links = eveEngineeringNavigation(step, draftLocale ?? locale);
   const [existingAgent, setExistingAgent] = useState<EveExistingAgent | null>(null);
@@ -101,6 +101,22 @@ export default function NoahEngineering({ step, agent, draftLocale, starter, man
   useEffect(() => {
     if (existingAgent) document.getElementById('eve-existing-title')?.focus();
   }, [existingAgent]);
+  useEffect(() => {
+    if (management) return;
+    function revealResource() {
+      const hash = window.location.hash;
+      if (hash !== '#eve-combinations' && hash !== '#eve-tools') return;
+      const examples = document.querySelector<HTMLDetailsElement>('#eve-combinations');
+      const target = document.querySelector<HTMLDetailsElement>(hash);
+      if (!examples || !target) return;
+      examples.open = true;
+      target.open = true;
+      target.scrollIntoView({ block: 'nearest' });
+    }
+    revealResource();
+    window.addEventListener('hashchange', revealResource);
+    return () => window.removeEventListener('hashchange', revealResource);
+  }, [management]);
   return <div className={`${styles.page} ${columns.container}`}>
     {!management && step && <header className={styles.heading}>
       <h1>Eve</h1>
@@ -130,11 +146,15 @@ export default function NoahEngineering({ step, agent, draftLocale, starter, man
       </div>
       <div className={columns.secondary} data-engineering-secondary>
         {management && <NoahEngineeringActions agent={agent} step={step} management />}
-          <nav className={styles.resources} aria-label="Eve">
-            <a href={links.catalog}><BookOpen size={17} aria-hidden="true" />{t('組み合わせ例')}</a>
-            <a href={links.device}><Monitor size={17} aria-hidden="true" />{t('自分の端末でEveに相談する')}</a>
-            <a href="/noah/engineering/table">負の周期表</a>
-          </nav>
+        <div className={styles.resources}>
+          {management
+            ? <a href={eveEngineeringNavigation(null, links.locale).catalog}>{t('組み合わせ例')}</a>
+            : <details id="eve-combinations">
+                <summary>{t('組み合わせ例')}</summary>
+                {examples}
+              </details>}
+          <a href={links.device}><Monitor size={17} aria-hidden="true" />{t('自分の端末でEveに相談する')}</a>
+        </div>
       </div>
     </div>
     {!management && step && <section className={styles.contestInvitation} aria-labelledby="eve-contest-title">

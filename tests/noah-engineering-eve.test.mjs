@@ -24,7 +24,7 @@ void test('every author stage embeds the editable Eve consultation, keeping the 
       assert.equal(page.find('textarea')[0].props.value, noahTranslate(locale, guidance.engineeringAdvice[stage].question));
       assert.equal(page.find('a').filter(a => a.props.href.startsWith('/os/eve')).length, 0, 'Eve is embedded in this page');
       assert.equal(links.consultation, `/noah/engineering?step=${stage}&lang=${locale}#eve-compose`);
-      assert.equal(links.catalog, `/noah/engineering/combinations?engineering=${stage}&lang=${locale}`);
+      assert.equal(links.catalog, `/noah/engineering?step=${stage}&lang=${locale}#eve-combinations`);
       assert.equal(links.device, `/noah/devices?engineering=${stage}&lang=${locale}`);
     }
     const initial = ui.mount('components/noah-engineering-eve.tsx', { emptyDraft: true });
@@ -35,6 +35,8 @@ void test('every author stage embeds the editable Eve consultation, keeping the 
   for (const stage of [undefined, null, '', 'constructor', '__proto__', 'custom request', ['test']]) {
     assert.equal(guidance.engineeringEveDraft(stage, 'ja'), '');
     assert.equal(navigation.eveEngineeringNavigation(stage, ['ar']).consultation, '/noah/engineering?step=create&lang=ja#eve-compose');
+    assert.equal(navigation.eveEngineeringNavigation(stage, ['ar']).search, '?lang=ja');
+    assert.equal(navigation.eveEngineeringNavigation(stage, ['ar']).catalog, '/noah/engineering?lang=ja#eve-combinations');
   }
 });
 

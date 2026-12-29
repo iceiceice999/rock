@@ -15,9 +15,8 @@ const app = withMiniSite({
   fetch(request) { return new Response(new URL(request.url).pathname); },
 }, () => assert.fail('Noah public documents must not reach a different product host'));
 
-void test('the four guides and every fixed community, blog and contest route dispatch on the public host', async () => {
+void test('the standalone guides and every fixed community, blog and contest route dispatch on the public host', async () => {
   assert.deepEqual(NOAH_PUBLIC_GUIDE_PATHS, [
-    '/noah/guides/eve-workshop',
     '/noah/guides/claude-mcp',
     '/noah/guides/agent-gif',
     '/noah/guides/how-to-use-noah',

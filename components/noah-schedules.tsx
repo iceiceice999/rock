@@ -1,4 +1,5 @@
 'use client';
+import { noahProjectHref } from '@/lib/noah-page-routes';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
@@ -238,12 +239,7 @@ export default function NoahSchedules({
                 })}
               </p>
             )}
-            <Link
-              href={
-                '/noah/discover/agent?' +
-                new URLSearchParams({ id: s.spec.projectId })
-              }
-            >
+            <Link href={noahProjectHref(s.spec.projectId)}>
               {t('Agentで結果を確認')}
             </Link>
             {s.state === 'active' ? (

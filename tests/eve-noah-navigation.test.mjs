@@ -1,15 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { eveToolPath, eveWorkspaceNavigation, accountReturnNavigation, newsSourceNavigation } from '../lib/eve-noah-navigation.ts';
-import { eveNoahProjectHref, noahProjectHandoffDraft } from '../lib/noah-project-view.ts';
+import { noahProjectHandoffDraft } from '../lib/noah-project-view.ts';
 import { screen } from './fixtures/noah/screen.mjs';
 
-void test('Noah sends an existing project identity and Eve can draft a package with the official release and social sources', () => {
-  const id = 'project-' + 'a'.repeat(64);
-  const handoff = new URL(eveNoahProjectHref(id), 'https://avoado.si');
-  assert.equal(handoff.pathname, '/os/eve');
-  assert.equal(handoff.searchParams.get('noahProject'), id);
-  assert.equal(handoff.hash, '#eve-compose');
+void test('Noah supplies a bounded Eve draft with the official release and social sources', () => {
   const release = 'https://github.com/sandbox-quantum/switch/releases/tag/switch-console-v0.41.1';
   const discovery = 'https://x.com/switch_ai_/status/123456789';
   const draft = noahProjectHandoffDraft({ card: { name: 'Switch Buddy', sources: [
@@ -19,7 +14,14 @@ void test('Noah sends an existing project identity and Eve can draft a package w
   ] } });
   assert.match(draft, /Switch Buddy/);
   assert.deepEqual(draft.split('\n').filter(line => line.startsWith('出典：')), [`出典：${release}`, `出典：${discovery}`]);
-  assert.ok(draft.length <= 2000);
+  assert.ok(draft.length <= 500);
+  const long = noahProjectHandoffDraft({ card: { name: 'Agent', sources: [
+    { source: 'github', sourceUrl: 'https://github.com/' + 'a'.repeat(600) },
+    { source: 'x', sourceUrl: discovery },
+  ] } });
+  assert.ok(long.length <= 500);
+  assert.ok(long.includes(discovery) && !long.includes('github.com'));
+  assert.match(long, /調査と計画までです。$/);
 });
 
 void test('Eve refreshes the public candidate and fills a draft only after the user clicks', async () => {

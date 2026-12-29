@@ -31,8 +31,6 @@ function harness(fetcher, search = '?launch=1') {
       if (id === 'react') return react;
       if (id === '@/components/noah-locale' || id === './noah-locale') return japaneseNoahLocale;
       if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx };
-      if (id === 'next/link') return { default: 'a' };
-      if (id === 'next/navigation') return { useRouter: () => ({ push() {} }) };
       if (id === '@/lib/noah-surface') return { noahUploadPath };
       if (id === '@/lib/noah-agent-upload') return { NOAH_PERMISSIONS: [], noahAgentTemplate: { permissions: [] } };
       if (id === '@/lib/owner-intent') return { OWNER_SCOPE_HEADER: 'X-Rock-Owner-Scope' };
@@ -47,7 +45,7 @@ function harness(fetcher, search = '?launch=1') {
       throw Error(id);
     },
   });
-  function render() { cursor = 0; tree = exports.default(); effects.splice(0).forEach(fn => fn()); }
+  function render() { cursor = 0; tree = exports.default({ engineeringMode: 'create', onRegistered() {} }); effects.splice(0).forEach(fn => fn()); }
   function walk(n, disabled = false) {
     if (Array.isArray(n)) return n.flatMap(v => walk(v, disabled));
     if (!n || typeof n !== 'object') return [];

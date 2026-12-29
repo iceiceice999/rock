@@ -1,7 +1,6 @@
 // Public document boundary for the Noah/Eve site. APIs, assets, stored work and
 // other hardware/campus hosts have their own routing and authorization.
 export const NOAH_PUBLIC_GUIDE_PATHS = [
-  '/noah/guides/eve-workshop',
   '/noah/guides/claude-mcp',
   '/noah/guides/agent-gif',
   '/noah/guides/how-to-use-noah',
@@ -38,15 +37,15 @@ export const MAIN_PAGE_PATHS = [
   '/', '/princeton', '/noah', '/noah/activity', '/noah/saved',
   '/noah/profile', '/noah/preferences', '/noah/help', '/noah/terms', '/noah/terms/compute-sharing', '/noah/usage',
   '/noah/manage/work', '/noah/manage/store', '/noah/manage/cloud', '/noah/manage/connections', '/noah/manage/share',
-  '/noah/engineering', '/noah/engineering/combinations', '/noah/combinations',
-  '/noah/cards', '/noah/agents/new', '/noah/agents/verified', '/noah/discover/agent', '/noah/ready/agent',
+  '/noah/engineering', '/noah/combinations',
+  '/noah/agents/verified', '/noah/ready/agent',
   '/noah/registration', '/noah/registration/browser', '/noah/publisher',
   '/noah/publish', '/noah/register', '/noah/developers',
   '/noah/devices', '/noah/models', '/noah/network', '/noah/shared-compute', '/noah/shared-compute/embed', '/noah/free-cloud', '/noah/linux', '/noah/esim',
   '/noah/mac/connect', '/noah/purchases', '/noah/marketplace', '/noah/sell',
   '/noah/add', '/noah/add/data', '/noah/inbox', '/noah/outbox', '/noah/my/cloud-results',
-  '/noah/revenue-pack', '/noah/first-earning', '/noah/pain', '/noah/deep', '/noah/clips',
-  '/noah/sns', '/noah/engineering/table', '/noah/league', '/noah/market',
+  '/noah/revenue-pack', '/noah/first-earning', '/noah/pain', '/noah/clips',
+  '/noah/sns', '/noah/league', '/noah/market',
   ...NOAH_PUBLIC_EDITORIAL_PATHS,
   '/noah/review', '/noah/review/intake', '/noah/review/business',
   NOAH_PUBLIC_STATS_PATH, '/noah/review/stats/internal',
@@ -102,6 +101,8 @@ export function mainPageStatus(pathname) {
   const handlePath = /^\/u\/([^/]+)$/.exec(path);
   const publicHandle = handlePath && /^[a-z][a-z0-9_]{2,29}$/i.test(handlePath[1].trim());
   if (retiredExact.has(path) || RETIRED_MAIN_PAGE_ROOTS.some(root => below(path, root))) return 410;
+  // Reserved legacy names must never fall through to dynamic Agent IDs.
+  if (path === '/noah/agents/new') return 404;
   if (exact.has(path) || dynamic.test(path) || publicRoom.test(path) || publicEditorialRecord.test(path) || /^\/(?:noah\/engineering|os\/eve)\/combinations\/[^/]+$/.test(path) ||
       /^\/noah\/u\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(path) ||
       /^\/noah\/sns\/events\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(path) ||

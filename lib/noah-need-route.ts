@@ -126,7 +126,7 @@ export type NoahNeedRouteStep = {
 };
 
 /** 奥の入口（検索に出ない正規の場所から、元の資料を探す）。部品のカードではないので、カードの一覧にも数のファイルにも入れない。 */
-export const NOAH_NEED_DEEP_HREF = '/noah/deep';
+export const NOAH_NEED_DEEP_HREF = '/noah/pain#deep';
 
 /** 店・場所・なくした物を探す言葉と、物の使い方の言葉。奥の入口（法令・統計・論文など）では済まない。 */
 const NOT_LOOKUP = new RegExp([

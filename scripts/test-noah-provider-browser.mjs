@@ -129,7 +129,7 @@ try {
         json: { ownerScope: scope, asks: [], connections: [], items: [] },
       });
     });
-    await page.goto(`${base}/noah/discover/agent?id=${id}`);
+    await page.goto(`${base}/noah?project=${id}`);
     const press = locator => width < 600 ? locator.tap() : locator.click();
     await press(page.getByRole('button', { name: '使う', exact: true }));
     await page
