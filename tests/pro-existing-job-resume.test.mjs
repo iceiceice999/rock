@@ -64,7 +64,8 @@ void test('saved-job input builds only a fixed lookup URL; new-job and archive e
   assert.match(h.elements.status.textContent, /not checked/);
   assert.match(h.section, /local board/); assert.match(h.section, /does not create a replacement/);
   assert.match(page(), /href="https:\/\/avoado.si\/zema\/compose\?tool=mr-citations"/);
-  assert.match(page(), /href="https:\/\/avoado.si\/account\/import\/pro"/);
+  assert.match(page(), /data-migration-download/);
+  assert.doesNotMatch(page(), /href="https:\/\/avoado.si\/account\/import\/pro"/);
 });
 
 void test('empty, local-card, URL, extra-query and body-like inputs cannot become lookup or authority', () => {
