@@ -15,6 +15,7 @@ import {
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent';
 import { eveWorkFinishedHook } from './eve-build-record-server';
 import { noahCabinRangeReader } from './noah-cabin-server';
+import { noahNeuronMeter } from './noah-neuron-server';
 import { NoahAgentError } from './noah-agent-upload';
 import {
   createNoahSchedules,
@@ -39,6 +40,8 @@ export function noahCloudDependencies(authenticate = requestUser) {
     stepShadow: eveWorkFinishedHook(db),
     // Cabin の範囲（task 285）。NOAH_CABINS が閉なら undefined（何も読まない）。
     cabinRange: noahCabinRangeReader(),
+    // ニューロンの有料の仕組み（作業票 283）。NOAH_NEURON_PAID が閉なら undefined で、今の動きのまま。
+    neurons: noahNeuronMeter() ?? undefined,
     directory: noahAgentDirectory,
     authorize: noahProfileStore().authorize,
     receiptKey: config.NOAH_CLOUD_KEY,
