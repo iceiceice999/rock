@@ -17,6 +17,7 @@ struct NoahApp: App {
     @State private var compute = ComputeManager.shared
     @State private var shelf = Shelf()
     @State private var directory = Directory()
+    @Environment(\.openURL) private var openURL
     @State private var tab = SectionTab.discover
     @State private var chat = Conversation()
 
@@ -38,6 +39,10 @@ struct NoahApp: App {
 
                 NavigationStack { MoreView(chat:chat) }
                     .tabItem { Label("メニュー",systemImage:"line.3.horizontal") }.tag(SectionTab.more)
+            }
+            .onOpenURL { url in
+                guard url == EveTalkLink.widget else { return }
+                openURL(EveTalkLink.voice)
             }
             .environment(shelf)
             .environment(compute)

@@ -70,6 +70,7 @@ import * as wishCast from '../../../lib/noah-wish-cast.ts';
 import * as wishInstant from '../../../lib/noah-wish-instant.ts';
 import * as wishStore from '../../../lib/noah-wish-store.ts';
 import * as wishVoice from '../../../lib/noah-wish-voice.ts';
+import * as eveSoniox from '../../../lib/eve-soniox.ts';
 import * as eveDictation from '../../../lib/eve-dictation.ts';
 import * as eveSttProvider from '../../../lib/eve-stt-provider.ts';
 import * as eveWhisper from '../../../lib/eve-whisper.ts';
@@ -178,7 +179,7 @@ export function screen(options = {}) {
     FormData: class {constructor(form){this.form=form;}get(key){return this.form.values?.[key]??null;}},
     console, queueMicrotask, Event, Element: options.Element, File, Blob, Uint8Array, atob, btoa, TextEncoder, TextDecoder, navigator: options.navigator ?? {}, URL, URLSearchParams, JSON, Math, Array, Object, Number, String, Boolean, Error, Promise, Symbol, Map, Set, RegExp, Reflect, Proxy, Intl, AbortController, AbortSignal,
     Date: class extends Date { constructor(...args) { if (args.length) super(...args); else super(clock); } static now() { return clock; } },
-    performance: { now: () => clock - startTime },
+    performance: { getEntriesByType: () => [{ type: options.navigationType ?? "navigate" }], now: () => clock - startTime },
     // 番号は、既定では画面ごとに同じ並び。2 つの画面を比べる試験は、options.randomUUID に、毎回違う番号を渡す。
     crypto: { randomUUID: options.randomUUID ?? (() => `00000000-0000-4000-8000-${String(++uuid).padStart(12, '0')}`), getRandomValues: (array) => globalThis.crypto.getRandomValues(array) },
     fetch: async (url, init = {}) => {
@@ -212,7 +213,7 @@ export function screen(options = {}) {
   context.window = {
     localStorage: options.localStorage,
     sessionStorage: { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => { storage.set(key, String(value)); }, removeItem: (key) => { storage.delete(key); } },
-    location: { hostname: options.hostname ?? 'noah.test', assign: (href) => { visits.push(String(href)); }, replace: (href) => { visits.push(String(href)); }, href: `https://noah.test/noah${options.search??''}`, hash: '', search: options.search ?? '', origin: 'https://noah.test' },
+    location: { hostname: options.hostname ?? 'noah.test', assign: (href) => { visits.push(String(href)); }, replace: (href) => { visits.push(String(href)); }, href: `https://noah.test${options.pathname ?? "/noah"}${options.search??''}`, hash: '', search: options.search ?? '', origin: 'https://noah.test' },
     history: {state:null,pushState(...args){ context.window.history.replaceState(...args); },replaceState(_state,_title,href){ const url=new URL(href,'https://noah.test'); context.window.location.href=url.href;context.window.location.search=url.search;}},
     addEventListener: windowEvents.addEventListener.bind(windowEvents),
     removeEventListener: windowEvents.removeEventListener.bind(windowEvents),
@@ -433,6 +434,9 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-link-paste') return linkPaste;
       if (id === '@/lib/noah-x-likes') return xLikes;
       if (id === '@/lib/noah-wish-voice') return wishVoice;
+      if (id === '@/lib/eve-stt-provider') return load('lib/eve-stt-provider.ts');
+      if (id === './eve-dictation.ts') return options.modules?.['@/lib/eve-dictation'] ?? eveDictation;
+      if (id === './eve-soniox.ts') return eveSoniox;
       if (id === '@/lib/eve-dictation') return eveDictation;
       if (id === '@/lib/eve-stt-provider') return eveSttProvider;
       if (id === '@/lib/eve-whisper') return eveWhisper;

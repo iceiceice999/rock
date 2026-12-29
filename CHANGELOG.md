@@ -3,6 +3,8 @@
 - [作業票 421](codex/tasks/421-avoado-si-page-retirement.md)。avoado.si の `/princeton`、`/noah/terms/compute-sharing`、`/account/import/pro`、`/settings` を廃止。計算共有規約は `/noah/terms#compute-sharing` に残し、設定の導線は `/noah/preferences` にそろえる。Eve の通常相談の見出しは全言語で「What do you want?」に統一（[PR #552](https://github.com/iceiceice999/rock/pull/552)）。
 - Eve相談画面でロゴにポインターを重ねるとKへ切り替わり、主要画面の横ナビが滑り出る（[PR #548](https://github.com/iceiceice999/rock/pull/548)）。
 - Eve のチャット開始時の見出しを「What do you want」にする。新規の事業戦略資料をoverviewの地図へ登録する（[PR #551](https://github.com/iceiceice999/rock/pull/551)）。
+- 通常起動と音声起動を分離。銀髪のEveと赤いマイクのマークだけを表示する白黒の正方形ウィジェットをiOS・Android向けに追加（[PR #558](https://github.com/iceiceice999/rock/pull/558)）。聞き取り中はEveの絵と音声マークがアニメーションする。
+- Eveの音声入力設定に、ホーム画面や専用URLから新規起動した時の端末内聞き取りを追加（[PR #558](https://github.com/iceiceice999/rock/pull/558)）。
 - 本人の開発作業のモデル運用を [MD](codex/personal-model-routing.md) に保存。初回設計はAstra、通常作業・設計済みの再開はLuna Max、相談はSol Medium。速度はLunaだけFast、SolとAstraは必ずStandard。AGENTS.mdと開始スキルから参照する。製品のモデル設定は変更しない（[PR #540](https://github.com/iceiceice999/rock/pull/540)）。
 - Eveの相談欄に共有とSNS用の小窓、返信案・推敲・要約の下書き操作を追加（[PR #535](https://github.com/iceiceice999/rock/pull/535)）。
 - Eve の相談画面を再構成。端末内の Whisper で録音中の音量を表示し、入力マイクの選択と小さな声の音量調整に対応。
