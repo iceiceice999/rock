@@ -3,7 +3,7 @@
 **Created:** 2026-12-29  
 **Module:** `lib/eve-investigation.mjs`  
 **Entry Point:** `codex/tasks/387-eve-investigation.md`  
-**Last Updated:** 2026-12-30 12:30
+**Last Updated:** 2026-12-30 13:35 (Git Snapshot)
 
 ---
 
