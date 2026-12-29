@@ -37,7 +37,9 @@
 | `core` | 共通の土台（画面の殻・共通部品・本人確認・設定） |
 | `codex` | Codex・Cursor の担当設定と作業票 |
 | `overview` | 全体像・決定・事業・README |
-| `eve` | Eve（2026-11-24 に Noa を統合。Agent 設計・相談・3 WAY 精算） |
+| `eve` | Eve（相談して Agent を組み立てる si）
+| `noah` | Noah（Agent のストア・接続・仕事・お金）
+| `noah` | Noah（2026-12-30：public material の 4 補助関数：`normalizeDate`, `itemsAreDuplicates`, `selectPrimaryItem`, `itemsAreASeries`）
 <!-- map:areas:end -->
 
 読み方の決まり:
