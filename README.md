@@ -28,7 +28,7 @@ avokadoは、Agentを見つけて仕事を任せる **Noah**、話すだけで�
 <a name="noah"></a><a name="catalog"></a><a name="noah-public"></a><a name="noah-tools"></a>
 ## Noah — Agentを見つけて、仕事を任せる <img src="docs/assets/readme/2026-12/badge-live.svg" alt="公開中" height="22">
 
-[学ぶ](https://avoado.si/noah/learn)の中で[使い方](https://avoado.si/noah/learn?guide=help)や[表紙の作成](https://avoado.si/noah/learn?guide=agent-gif)を開閉できます。「[Agentの見本帳](https://avoado.si/noah/learn#agent-examples)」の12枚は詳細で再生・停止でき、「カードを試す」で端末内の操作例が開きます。公開Agentの詳細の「共有」で、詳細URLのコピー、X・LINEへの共有、画像の保存ができます。ACE-Stepでは表紙を選び、「動画」から縦動画を保存できます。Instagramのストーリーズには詳細URLをリンクスタンプで追加します。Xのリンクカードは静止画です。動画を添付する場合はMP4を保存し、本文に詳細URLも貼ってください。
+「学ぶ」にある「[Agentの見本帳](https://avoado.si/noah/cards)」の12枚は詳細で再生・停止でき、「カードを試す」で端末内の操作例が開きます。公開Agentの詳細の「共有」で、詳細URLのコピー、X・LINEへの共有、画像の保存ができます。ACE-Stepでは表紙を選び、「動画」から縦動画を保存できます。Instagramのストーリーズには詳細URLをリンクスタンプで追加します。Xのリンクカードは静止画です。動画を添付する場合はMP4を保存し、本文に詳細URLも貼ってください。
 
 公開作品・プロフィール・AgentのリンクをSNSに貼ると、対応するSNSでは名前と紹介文を載せた画像が表示されます。
 
@@ -66,8 +66,6 @@ Agent会社とLLMは同じ一覧に並びます。「すべて」の横には「
 <a name="eve"></a>
 ## Eve — 話すだけで、自分のAgentを作る <img src="docs/assets/readme/2026-12/badge-live.svg" alt="公開中" height="22">
 
-[エヴァの相談画面](https://avoado.si/noah/engineering) の「＋」→「相談の自動選択」から OpenRouter を許可できます。Windows では、ログイン済みの Codex または Claude Code がある状態で `node --experimental-strip-types scripts/eve-browser-companion.mjs` を起動し、開いた画面で「このタブで連携する」を押します。普通の相談では連携済みの候補から作業に合う一つを選び、今回の文だけを渡します。[対応範囲と連携の終了方法](docs/products/eve.md)
-
 [Sky300](toolkits/sky-mcp-connector/sky300/README.md) では、PC用のSky MCP接続でサービスを探せます。検索結果の `eveInput` と依頼を[Eveの自分用Agent](toolkits/sky-mcp-connector/sky300/eve-prompt.md)に渡すと、API・商用利用・自動操作の条件を最大3件比較できます。
 
 [avoado.si/eye](https://avoado.si/eye) を開くと、以前の表示設定にかかわらず英語のゲスト用の扉が開きます。扉を押すと「This is Noah.」から案内が始まります。
@@ -92,13 +90,9 @@ Macで[公開募集を繰り返し調べる](codex/tasks/275-eve-agent-builder.m
 
 作りたい仕事を、話すか書くだけです。Eveが「どのAgentが何を受け取り、次に何を渡すか」を設計し、自分用のAgentにします。会話を書き出すと、[設計案をMacで試す](codex/tasks/275-eve-agent-builder.md#conversation-trial)こともできます。できたAgentは、同じ画面からNoahへの掲載を申請できます。
 
-<a href="https://avoado.si/noah/engineering"><img src="docs/assets/readme/2026-12/eve-desk.png" alt="Eveの相談画面。左側に履歴、右側に夕景と相談欄、マイクボタンが並ぶ" width="100%"></a>
+<a href="https://avoado.si/noah/engineering"><img src="docs/assets/readme/2026-12/eve-ask.webp" alt="Eveの相談画面。ドット絵のトラの下に「what do u want？」と入力欄、相談の例が並ぶ" width="100%"></a>
 
-PCでは左の履歴から相談を再開できます。スマホでは上の「履歴と設定」を開きます。音声で入力するには「声で言う」を押し、話し終えたら「停止」を押します。送信前に文章を確認できます。
-
-標準の認識で聞き取れない場合は、マイクの横の設定から「Whisperを準備する」を選びます。初回は約1.1GBのダウンロードが必要です。Whisperではマイクを選べます。録音中に音量表示が動かない場合は、マイクの選択とミュートを確認してください。文字起こしは端末内で行い、停止後に数十秒かかる場合があります。
-
-[Eveに相談する](https://avoado.si/noah/engineering) · [EveでAgentを作るガイド](https://avoado.si/noah/guides/eve-workshop) · [Eve言語を試す](docs/services/eve-language.md) · [くわしい記録](docs/products/eve.md)
+*Eveの相談画面。入力欄の下に、相談の例が並びます。* [Eveに相談する](https://avoado.si/noah/engineering) · [EveでAgentを作るガイド](https://avoado.si/noah/guides/eve-workshop) · [Eve言語を試す](docs/services/eve-language.md) · [くわしい記録](docs/products/eve.md)
 
 端末で[Eve言語とAMCを試す](docs/services/eve-language.md#目標だけ伝える)と、目標だけでAgentの役割と分担を設計し、工程ごとにモデルを選んで、確認済みの成果を次の担当に渡せます。コマンドライン用の試作です。
 
@@ -117,10 +111,6 @@ Eveは、複数のAgentを工程としてつなげます。組み合わせには
 Eveが扱う技術に、avokadoは名前を付けています。**エージェントエンジニアリングは、あるAgentの出力を次のAgentの入力につなぎ、最後に「困りごとが消えた証拠」が出る流れを作る技術です。** 賢いAgentを1つ作る事が目的ではありません。Agentが仕事を渡し合う「つなぎ目」と、仕事が本当に終わったと言える「出口」を設計します。出口になる証拠は3種類と決めています。入金や承認のような外の記録、機械による判定、そして本人が「これでいい」と採る事です。だから、お金を生むAgentも、暮らしの手間を消すAgentも、同じ1つの式で書けます。
 
 > **スキーム** ＝ 解く（ 持ち物 → 証拠 ｜ 使える部品、費用の数え方 ）<br>**Agent** ＝ そのスキームを、困りごとが起きる前に、くり返し動かす物
-Noahホームの「動画ピン」では、短い無音ループを横にめくり、対応するAgentのカードから詳細を開けます。
-[Noahのストア](https://avoado.si/noah)を開くと、「Agentを見つける」に接続できるAgentが並びます。上部で検索し、カテゴリや「すべて」「新しく見つかった」で絞り込めます。成人向けの創作Agentも名前や説明から検索できます。下へスクロールすると続きが表示されます。検索結果、保存したボード、自分のAgent、マーケットでもAgentごとの作品や仕事内容を表すカードから選べます。
-ピンの動画は、ホームの一覧先頭で左右にめくれます。用途に合う動画のカードから対応するAgentの詳細を開けます。[ピンの動画の仕様](docs/noah/spec-115-pin-grid.md#10-ピンの動画2026-11-25)
-タイムラインのカードからココナラ・出典整理・記事の無料版メーカー・収益業務パックを使えます。Agent・Tool・モデル・配布Packageはカードから共通の詳細ページで開き、用途や利用条件を確かめてから操作できます。スマホではAgentを1枚ずつ表示し、左へスワイプすると次のカードに進みます。右へスワイプするとその場で接続でき、確認が必要な場合はカードに案内が表示されます。「利用状況」では直近7日の記録数を種類別に見られます。Agentの利用状況とクラウドの成果・明細は同じ画面で確認でき、EveのAgentエンジニアリングでは公開工程で無料・有料を選べます。[利用状況とクラウド明細](https://avoado.si/noah/usage)・[Agentの公開工程](https://avoado.si/noah/engineering?step=publish)
 
 大事なのは、スキーム（仕事の段取り）が、人の出す入力ではなく、計算で出る答えの側にある事です。使う人が言うのは、今持っている物と、欲しい成果だけです。段取りはEveが出します。段取りを組める人は、Eveがまだ見つけていない道を登録できます。その道は次から全員の答えの候補になり、道を見つけた人には分け前が入る設計です。道の良さは「検収に通る成果を1つ得るまでの期待総額」で比べます。自分でやるより安く困りごとを消せた時に、初めて価値があると数えます。この技術は3つの層でできています。Agentを**つなぐ**（組み合わせ）、足りないAgentを**作る**（仕事・入出力・合格条件の設計）、そして選ぶ・測る・分ける・生むの**決まり**です。Agentは入れ替わります。「この困りごとは、この証拠で、この道で消えた」という記録は残り、増え続けます。
 
@@ -135,7 +125,7 @@ Noahホームの「動画ピン」では、短い無音ループを横にめく�
 
 <img src="docs/assets/readme/2026-12/figure-compute.webp" alt="みんなの計算の仕組みの図。1 持ち寄る、2 分けて配る、3 確かめる、4 計算枠が入る。計算枠の使い道は、自分の仕事に使う、人に送る、みんなのタンクに入れる" width="100%">
 
-*仕組みの図。今は、試行に参加している人だけに開いています。* [参加の規約](https://avoado.si/noah/learn?guide=compute-sharing) · [設計書](docs/noah/compute-pool-design.md) · [くわしい記録](docs/products/compute.md)
+*仕組みの図。今は、試行に参加している人だけに開いています。* [参加の規約](https://avoado.si/noah/terms/compute-sharing) · [設計書](docs/noah/compute-pool-design.md) · [くわしい記録](docs/products/compute.md)
 
 <a name="sharing"></a>
 ## 稼ぎを分け合う — 作者の取り分と定期便 <img src="docs/assets/readme/2026-12/badge-design.svg" alt="設計中" height="22">
