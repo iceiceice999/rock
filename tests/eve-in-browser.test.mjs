@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { downloadEveBrowserPart, EveInBrowser, eveBrowserDesign } from '../lib/eve-in-browser.ts';
+import { downloadEveBrowserPart, EveInBrowser, eveBrowserDesign, eveBrowserAdapterSelection, EVE_BROWSER_EXTRACTION_SKILL, EVE_BROWSER_SKILL } from '../lib/eve-in-browser.ts';
 
 const chunk = 4 * 1024 * 1024;
 const bytes = new Uint8Array(chunk + 1).fill(42);
@@ -73,4 +73,42 @@ void test('reject empty input and a completion with no answer', async () => {
     async *createChatCompletion() { yield { choices: [{ delta: { content: ' ' } }] }; },
   };
   await assert.rejects(eve.talk([{ role: 'user', content: 'A question' }]), /答えが空/u);
+});
+
+void test('two slots use the approved same weights only as an explicitly marked extraction trial', () => {
+  assert.equal(EVE_BROWSER_EXTRACTION_SKILL.digest, EVE_BROWSER_SKILL.digest);
+  assert.equal(EVE_BROWSER_EXTRACTION_SKILL.trial, true);
+  assert.deepEqual(eveBrowserAdapterSelection('design'), [{id:0,scale:1},{id:1,scale:0}]);
+  assert.deepEqual(eveBrowserAdapterSelection('extract'), [{id:0,scale:0},{id:1,scale:1}]);
+  assert.deepEqual(eveBrowserAdapterSelection('talk'), [{id:0,scale:0},{id:1,scale:0}]);
+});
+
+void test('design, extract, talk and design again explicitly reset both adapter scales', async () => {
+  const eve = new EveInBrowser(), seen = [];
+  eve.engine = {
+    async tokenize() { return [1]; },
+    async createCompletion(options) { seen.push(options.lora); return {choices:[{text:'[["search"]]'}]}; },
+    async *createChatCompletion(options) { seen.push(options.lora); yield {choices:[{delta:{content:'A reply'}}]}; },
+  };
+  await eve.design('Research tea.');
+  assert.equal((await eve.runSkill('extract','A switching test')).trial,true);
+  await eve.talk([{role:'user',content:'Hello'}]);
+  await eve.design('Research tea.');
+  assert.deepEqual(seen.map(pair=>pair.map(item=>item.scale)),[[1,0],[0,1],[0,0],[1,0]]);
+});
+
+void test('abort releases the request lock; close waits for a running completion and exits once', async () => {
+  const eve = new EveInBrowser();
+  let finish, exited=0;
+  const gate = new Promise(resolve=>{finish=resolve;});
+  eve.engine = { async tokenize(){return [1];}, async createCompletion(){await gate;return {choices:[{text:'ok'}]};}, async exit(){exited++;} };
+  const abort = new AbortController(); abort.abort();
+  await assert.rejects(eve.runSkill('extract','test',{signal:abort.signal}),{name:'AbortError'});
+  const running = eve.runSkill('design','test');
+  await assert.rejects(eve.runSkill('extract','test'),/途中/u);
+  const closing = eve.close();
+  assert.equal(exited,0);
+  await assert.rejects(eve.runSkill('extract','test'),/閉じて/u);
+  finish(); await running; await closing; await eve.close();
+  assert.equal(exited,1);
 });

@@ -336,6 +336,7 @@ export function screen(options = {}) {
       if (id === '@/lib/eve-pc') return evePc;
       if (id === '@/lib/eve-chat-local') return eveLocalChat;
       if (id === '@/lib/eve-in-browser') return eveBrowser;
+      if (id === '@/lib/eve-phone') return load('lib/eve-phone.ts');
       if (id === '@/lib/noah-hands') return noahHands;
       if (id === '@/lib/noah-profile-unlocks') return profileUnlocks;
       if (id === '@/lib/noah-earning-venues') return earningVenues;

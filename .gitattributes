@@ -24,3 +24,9 @@ codex/tasks/00-index.md merge=union
 
 # Match the published research index digest on Windows and Linux.
 data/noah-research-index.json text eol=lf
+
+vendor/mr/** -text
+.codex/agents/*.toml text eol=lf
+drizzle/*.sql text eol=lf
+drizzle-main/*.sql text eol=lf
+tests/fixtures/sky-monthly-historical-schema.sql text eol=lf
