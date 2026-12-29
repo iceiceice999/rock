@@ -73,7 +73,6 @@ import * as wishVoice from '../../../lib/noah-wish-voice.ts';
 import * as eveDictation from '../../../lib/eve-dictation.ts';
 import * as eveSttProvider from '../../../lib/eve-stt-provider.ts';
 import * as eveWhisper from '../../../lib/eve-whisper.ts';
-import * as eveSttProvider from '../../../lib/eve-stt-provider.ts';
 import * as eveVoiceLanguage from '../../../lib/eve-voice-language.ts';
 import * as eveVoiceContext from '../../../lib/eve-voice-context.ts';
 import * as characterFaces from '../../../lib/noah-character.ts';
@@ -436,7 +435,6 @@ export function screen(options = {}) {
       if (id === '@/lib/eve-dictation') return eveDictation;
       if (id === '@/lib/eve-stt-provider') return eveSttProvider;
       if (id === '@/lib/eve-whisper') return eveWhisper;
-      if (id === '@/lib/eve-stt-provider') return eveSttProvider;
       if (id === '@/lib/eve-voice-language') return eveVoiceLanguage;
       if (id === '@/lib/eve-voice-context') return eveVoiceContext;
       if (id === '@/lib/noah-character') return characterFaces;
