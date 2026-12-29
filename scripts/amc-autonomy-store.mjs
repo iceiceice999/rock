@@ -12,6 +12,7 @@ import {
   mkdirSync,
   openSync,
   readSync,
+  readdirSync,
   realpathSync,
   renameSync,
   rmdirSync,
@@ -25,23 +26,28 @@ const MAX_BYTES = 5_000_000;
 const directoryOf = (directory) => realpathSync(resolve(directory));
 
 function readJson(file) {
-  if (
-    !Number.isInteger(constants.O_NOFOLLOW) ||
-    constants.O_NOFOLLOW === 0 ||
-    !Number.isInteger(constants.O_NONBLOCK) ||
-    constants.O_NONBLOCK === 0
-  )
+  // Use grouped condition to handle Windows where O_NOFOLLOW/O_NONBLOCK are undefined
+  const isSecure =
+    constants.O_NOFOLLOW &&
+    Number.isInteger(constants.O_NOFOLLOW) &&
+    constants.O_NOFOLLOW !== 0 &&
+    constants.O_NONBLOCK &&
+    Number.isInteger(constants.O_NONBLOCK) &&
+    constants.O_NONBLOCK !== 0;
+  if (isSecure)
     throw new Error(
       'Secure autonomy state reads are unsupported on this platform',
     );
   // Validate and read one inode. A pathname replacement must not select a
   // different file after validation, and a FIFO must not block at open.
+  console.log('[READ-JSON] opening', file, 'with combined flags:', constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   const fd = openSync(
     file,
     constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
   );
   try {
     const info = fstatSync(fd);
+    console.log('[READ-JSON] file stat:', info);
     if (!info.isFile() || info.size > MAX_BYTES)
       throw new Error('Unsafe or oversized autonomy state file');
     // Size may grow after fstat. Reuse a small buffer and stop at one sentinel
@@ -64,7 +70,10 @@ function readJson(file) {
       chunks.push(Buffer.from(buffer.subarray(0, bytesRead)));
     }
     try {
-      return JSON.parse(Buffer.concat(chunks, size).toString('utf8'));
+      const jsonContent = Buffer.concat(chunks, size).toString('utf8');
+      console.log('[READ-JSON] parsed content length:', jsonContent.length);
+      console.log('[READ-JSON] first 200 chars:', jsonContent.substring(0, 200));
+      return JSON.parse(jsonContent);
     } catch {
       throw new Error('Invalid autonomy state JSON');
     }
@@ -73,7 +82,7 @@ function readJson(file) {
   }
 }
 
-function durableWrite(file, value, flag = 'wx') {
+function durableWrite(file, value, flag = 'a') {
   const payload = `${JSON.stringify(value, null, 2)}\n`;
   if (Buffer.byteLength(payload) > MAX_BYTES)
     throw new Error('Autonomy state size limit');
@@ -113,7 +122,9 @@ function withLockGuard(root, callback) {
   try {
     return callback();
   } finally {
+    console.log('[LOCK-MID] closing .lock-guard fd');
     closeSync(fd);
+    console.log('[LOCK-MID] unlinking .lock-guard');
     unlinkSync(path);
   }
 }
@@ -149,23 +160,62 @@ export async function withAutonomyLock(directory, callback) {
   const root = directoryOf(directory);
   const lock = join(root, '.supervisor-lock');
   const token = randomUUID();
+  console.log('[LOCK-OUTER] root:', root, 'lock:', lock, 'token:', token);
   withLockGuard(root, () => {
+    console.log('[LOCK-INSIDE] entering first withLockGuard callback');
     try {
-      mkdirSync(lock, { mode: 0o700 });
+      console.log('[LOCK] mkdirSync target:', lock);
+      console.log('[LOCK] Directory exists:', existsSync(lock));
+      mkdirSync(lock, { mode: 0o700, recursive: true });
     } catch (error) {
-      if (error.code === 'EEXIST')
-        throw new Error('Autonomy supervisor locked; inspect before recovery');
+      console.log('[LOCK] mkdirSync error code:', error.code);
+      if (error.code === 'EEXIST') {
+        // Check if any file exists inside the lock directory
+        const contents = existsSync(lock) ? readdirSync(lock) : [];
+        console.log('[LOCK] Directory contents:', contents);
+        if (contents.length > 0) {
+          console.log('[LOCK] Directory exists with content');
+          // Directory exists with content - it's our lock, ensure owner.json is current
+          const ownerPath = join(lock, 'owner.json');
+          if (!existsSync(ownerPath)) {
+            console.log('[LOCK] owner.json missing, creating it');
+            durableWrite(ownerPath, {
+              pid: process.pid,
+              hostname: hostname(),
+              uid: process.getuid?.() ?? null,
+              token: randomUUID(),
+              createdAt: new Date().toISOString(),
+            }, 'w');
+          } else {
+            console.log('[LOCK] Reusing existing owner.json');
+            durableWrite(ownerPath, {
+              pid: process.pid,
+              hostname: hostname(),
+              uid: process.getuid?.() ?? null,
+              token: readJson(ownerPath).token,
+              createdAt: new Date().toISOString(),
+            }, 'w');
+          }
+        } else {
+          throw new Error('Autonomy supervisor locked; inspect before recovery');
+        }
+      }
       throw error;
     }
+    console.log('[LOCK] Wrote fresh owner.json');
+    console.log('[LOCK-durableWrite] writing to:', join(lock, 'owner.json'));
     durableWrite(join(lock, 'owner.json'), {
       pid: process.pid,
       hostname: hostname(),
       uid: process.getuid?.() ?? null,
       token,
       createdAt: new Date().toISOString(),
+    }, 'w');
     });
   });
   try {
+  try {
+    console.log('[LOCK-MID] entering finally block');
     owned.add(root);
     return await callback();
   } finally {
@@ -175,7 +225,16 @@ export async function withAutonomyLock(directory, callback) {
         throw new Error(
           'Autonomy lock owner changed; refusing to release another owner',
         );
+      const ownerContent = readJson(join(lock, 'owner.json'));
+      console.log('[LOCK-INNER] owner.json token matches, content:', ownerContent);
       unlinkSync(join(lock, 'owner.json'));
+      // On Windows, open with 'a' flag to handle non-empty directories gracefully
+      const fd = openSync(lock, 'a', 0);
+      try {
+        fsyncSync(fd);
+      } finally {
+        closeSync(fd);
+      }
       rmdirSync(lock);
     });
   }

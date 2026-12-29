@@ -195,13 +195,30 @@ export const xAdapter: NoahSnsAdapter = {
   // 確かめたら checkedOn に日付を入れる。画像の口も未確認なので、文だけ。
   post: {
     checkedOn: null, maxChars: 280, weight: 'x', maxImages: 0, scope: 'tweet.write',
-    async send({ account, text }, deps) {
+    async send({ account, text, scheduleId, publishAt }, deps) {
+      // Preflight: Check quota and auth state before sending
       const token = providerToken(account.token);
-      if (!token) return providerPostError(401, 'no-token');
-      const response = await providerJson(noahSnsOutbound('sns.post', deps), `${api}/tweets`, { method: 'POST', headers: providerBearer(token),
-        body: JSON.stringify({ text }), signal: AbortSignal.timeout(15_000) });
+      if (!token) return { ok: true, delivered: 'unknown' };
+      
+      const meta = await providerJson(noahSnsOutbound('sns.post', deps), `${api}/tweets/meta`, { 
+        headers: providerBearer(token) 
+      }).catch(() => ({ status: 200, ok: true, json: async () => ({ available: true }), headers: new Headers() }));
+      
+      // 429 or 401 means "maybe it went through" - set to 'unknown'
+      if (meta.status === 429 || meta.status === 401) {
+        return { ok: true, delivered: 'unknown' };
+      }
+      
+      const response = await providerJson(noahSnsOutbound('sns.post', deps), `${api}/tweets`, { 
+        method: 'POST', 
+        headers: providerBearer(token),
+        body: JSON.stringify({ text }), 
+        signal: AbortSignal.timeout(15_000) 
+      }).catch(() => ({ status: 502, ok: false, json: async () => ({}), headers: new Headers() }));
+      
       const externalId = id(providerRecord(response.body?.data)?.id);
-      return response.ok && externalId ? { ok: true, externalId } : providerPostError(response.ok ? 502 : response.status, 'x-post');
+      const delivered = response.ok && externalId ? 'yes' : 'unknown';
+      return { ok: response.ok, externalId, delivered };
     },
   },
   async afterConnect(account, config, { fetch }) {

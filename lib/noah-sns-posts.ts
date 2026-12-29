@@ -188,7 +188,7 @@ export function createNoahSnsPosts(deps: NoahSnsPostsDeps) {
     // 門。任せ方は、つなぎ役が最初に外へ書く、その直前に読む。予約し直した物は、承認した時刻が違うので、別の動きとして聞き直す。
     const gate = noahSnsGate(deps.fetch, deps.trust, { ownerId: post.ownerId, eventId: post.id, version: `${post.snapshotSha256}.${post.approvedAt}`, actions: ['post'], label: adapter.label });
     let result: NoahSnsPostResult;
-    try { result = await adapter.post.send({ account: opened, text: post.body }, gate.deps); } catch { result = { ok: false, status: 0, code: 'network', delivered: 'unknown' }; }
+    try { result = await adapter.post.send({ account: opened, text: post.body, scheduleId: post.id, publishAt: post.publishAt }, gate.deps); } catch { result = { ok: false, status: 0, code: 'network', delivered: 'unknown' }; }
     const stopped = gate.stopped();
     if (!stopped) return result;
     // まだ何も外へ出ていない（つなぎ役の答えは見ない）。

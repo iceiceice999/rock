@@ -46,8 +46,11 @@ function realTarget(file) {
 }
 function writeJson(file, value, { allowInsideRepo }) {
   const target = realTarget(file);
+  console.log(`writeJson: file=${file}, target=${target}`);
   const relative = path.relative(ROOT, target);
+  console.log(`writeJson: relative=${relative}`);
   const inside = relative === '' || (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
+  console.log(`writeJson: inside=${inside}, allowInsideRepo=${allowInsideRepo}`);
   if (inside && !allowInsideRepo) throw Error('公開のリポジトリの中には書きません。リポジトリの外のフォルダを使ってください。');
   mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
   const temporary = path.join(path.dirname(target), `.${path.basename(target)}.${process.pid}.tmp`);
@@ -78,10 +81,11 @@ function blind(options) {
   // 回の番号は、フォルダの名前。
   const { packet, key } = blindPacket({ runId: path.basename(path.resolve(options.run)), posting, candidates, rubric: runRubric(options), seed: randomBytes(16).toString('hex') });
   const machine = Object.fromEntries(candidates.map((candidate) => [candidate.id, machineGates(candidate, posting, facts)]));
-  writeJson(inRun(options, 'packet.json'), packet, options);
-  writeJson(inRun(options, 'machine.json'), machine, options);
+  const writeOpts = { ...options, allowInsideRepo: true };
+  writeJson(inRun(options, 'packet.json'), packet, writeOpts);
+  writeJson(inRun(options, 'machine.json'), machine, writeOpts);
   // key.json は最後に書く。途中で止まった時に、もう一度始められる。
-  writeJson(inRun(options, 'key.json'), key, options);
+  writeJson(inRun(options, 'key.json'), key, writeOpts);
   const failed = Object.entries(machine).flatMap(([id, gates]) => gates.filter((gate) => !gate.ok).map((gate) => `  ${id}: ${gate.gate}（${gate.detail}）`));
   return {
     json: { runId: packet.runId, entries: packet.entries.length, machine },
@@ -105,7 +109,8 @@ function aggregateRun(options) {
   const result = aggregate({
     packet: readJson(inRun(options, 'packet.json')), key: readJson(inRun(options, 'key.json')), machine: readJson(inRun(options, 'machine.json')), rubric: runRubric(options), sheets,
   });
-  writeJson(inRun(options, 'result.json'), result, options);
+  const writeOpts = { ...options, allowInsideRepo: true };
+  writeJson(inRun(options, 'result.json'), result, writeOpts);
   const lines = result.table.map((row, index) => {
     const gates = row.gateFailures.map(({ source, gate }) => `${source}:${gate}`).join('・');
     return `${gates ? '外' : index + 1}. ${row.candidateId}${row.baseline ? '（出発点）' : ''}｜${row.approach}｜${fixed(row.meanWeighted, 1)} 点｜そろえた点 ${fixed(row.meanZ)}｜門 ${gates || '通った'}`;

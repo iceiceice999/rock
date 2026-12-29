@@ -256,6 +256,15 @@ export function eveSaleRecordsFromScores(scores: readonly EveScorecard[]): Recor
 /** 作者の割合（万分率）。2026-11-24 13:54 の本人回答で 20%（設計書 13 章 I2。Noah の Agent の作者と同じ割合）。元は「入金 − 費用」（I8）。 */
 export const EVE_AUTHOR_SHARE_BPS = 2_000;
 
+/**
+ * Compensation System — 3-way split for revenue-based compensation.
+ * Total: 10,000 bps (100% of profit after fee).
+ * Creator (6,000 bps = 60%), Operator (4,000 bps = 40%), Fee (1,000 bps = 10% of revenue).
+ */
+export const COMPENSATION_CREATOR_SHARE_BPS = 6_000;
+export const COMPENSATION_OPERATOR_SHARE_BPS = 4_000;
+export const COMPENSATION_FEE_RATE_BPS = 1_000;
+
 export type EveAuthorShare = {
   combinationId: string;
   version: number;

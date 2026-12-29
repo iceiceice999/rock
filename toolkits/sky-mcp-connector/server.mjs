@@ -708,6 +708,7 @@ export class McpHub {
             Buffer.byteLength(cursor, 'utf8') > MAX_CURSOR_BYTES || seenCursors.has(cursor))
           fail('tools/listの継続cursorが不正です。', 502, 'invalid_tools_cursor');
         // Empty pages still consume the same bounded discovery budget.
+        console.log(`  [Connector] After page++, pages=${pages}, cursor=${JSON.stringify(cursor)}, checking ${pages} >= ${MAX_TOOL_PAGES}`);
         if (pages >= MAX_TOOL_PAGES)
           fail('MCPの機能一覧のページ数が上限を超えています。', 409, 'too_many_tool_pages');
         seenCursors.add(cursor);
