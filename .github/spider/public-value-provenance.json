@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "reviewedHead": "9dfcbcf62d3678bcbfdf6bf76354a2693cf3124e",
   "occurrences": 2955,
-  "distinctValues": 204,
+  "distinctValues": 205,
   "classifications": {
     "idempotency-fixture": 87,
     "public-artifact-digest": 83,
@@ -15,7 +15,7 @@
     "public-attestation-root": 4,
     "synthetic-signature-test": 1,
     "synthetic-authenticator-fixture": 1,
-    "ordinary-text": 3,
+    "ordinary-text": 4,
     "public-signed-cursor-fixture": 2,
     "public-fixture-digest": 1,
     "public-upstream-signer-fingerprint": 1,
@@ -2027,6 +2027,20 @@
         "line": 407,
         "field": [
           "/business/jobs/39/key"
+        ]
+      },
+      "exactPathCount": 1
+    },
+    {
+      "candidateSha256": "b0043a08aaccff3fd9979ca56972f9383930fd32ef9fda768d564ee35b3bcce6",
+      "classification": "ordinary-text",
+      "evidence": "Public transformers Python class name imported by the recovered Eve source; Gitleaks matched it on the import line, not a credential.",
+      "source": {
+        "commit": "5c5169726f4dc55057455af7b38add4fcdef95a4",
+        "path": "toolkits/eve-model/recovered-20261229/sources/Eve-4B-JA-136/eve.py",
+        "line": 51,
+        "field": [
+          "Qwen3ForCausalLM"
         ]
       },
       "exactPathCount": 1
