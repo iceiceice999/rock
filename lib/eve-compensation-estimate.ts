@@ -8,7 +8,14 @@
  * Profit = JPY 700 split as: Creator (60%) = JPY 420, Operator (40%) = JPY 280
  */
 
-import { EVE_AUTHOR_SHARE_BPS, eveAuthorShare, type EveAuthor } from './eve-combination-score.ts';
+import {
+  EVE_AUTHOR_SHARE_BPS,
+  eveAuthorShare,
+  type EveAuthor,
+  COMPENSATION_CREATOR_SHARE_BPS,
+  COMPENSATION_OPERATOR_SHARE_BPS,
+  COMPENSATION_FEE_RATE_BPS,
+} from './eve-combination-score.ts';
 import { isNoahRevenueOperation, noahRevenueReadContext, type NoahRevenueConfig } from './noah-revenue-operation.ts';
 import type { WorkJob } from './workflow.ts';
 
@@ -139,8 +146,9 @@ export function buildCompensationEstimate(
     distribution: {
       creatorYen: creator,
       operatorYen: operator,
-      creatorShareBps: 6_000,
-      operatorShareBps: 4_000,
+      creatorShareBps: COMPENSATION_CREATOR_SHARE_BPS,
+      operatorShareBps: COMPENSATION_OPERATOR_SHARE_BPS,
+      feeShareBps: COMPENSATION_FEE_RATE_BPS,
       source: 'profit-share',
     },
     state: 'initial',
