@@ -124,6 +124,20 @@
       "id": "2026-12-29-eve-927c52"
     },
     {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
+      "title": "エヴァのロゴを「Ėṿė」に決定",
+      "detail": "相談画面と Noah から戻るリンクでは 3 文字に 1 点ずつ付いた「Ėṿė」を使う。読みは「エヴァ」、名称は Eve。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 本人指定。Eve（エヴァ）のロゴは「Ėṿė」。左右の E "
+      },
+      "status": "code",
+      "evidence": "components/noah-shell.tsx, tests/eve-home.test.mjs",
+      "id": "2026-12-29-eve-f68503"
+    },
+    {
       "date": "2026-12-28",
       "time": "01:32",
       "area": "earn",
@@ -192,6 +206,76 @@
       "status": "docs",
       "evidence": "codex/tasks/416-publish-and-open-for-owner.md",
       "id": "2026-12-28-ops-9812ba"
+    },
+    {
+      "date": "2026-12-28",
+      "time": "01:32",
+      "area": "other",
+      "title": "Eve が、困りごとから新しい商売を自分で考える仕組みを、コードにする。払う人・",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-28 本人指示（01:32）。Eve が、困りごとから新しい商売"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-28-other-207329"
+    },
+    {
+      "date": "2026-12-28",
+      "time": "01:32",
+      "area": "other",
+      "title": "Agent を作る画面を作り直す。型は「一点集中」、絵は Eve。Eve の糸は",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-28 本人指示（01:32）。Agent を作る画面を作り直す。"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-28-other-4799a6"
+    },
+    {
+      "date": "2026-12-28",
+      "time": "01:32",
+      "area": "other",
+      "title": "まだ終わっていない物を全部仕上げる。main に入っただけでは終わりにせず、本番",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-28 本人指示（01:32）。まだ終わっていない物を全部仕上げる"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-28-other-66ca08"
+    },
+    {
+      "date": "2026-12-28",
+      "time": "01:32",
+      "area": "other",
+      "title": "Eve の画面の 2 択は「ふつうに相談」と「Agentを作る」。前者は質問や調",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-28 本人指示（01:32）。Eve の画面の 2 択は「ふつう"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-28-other-7959b8"
+    },
+    {
+      "date": "2026-12-28",
+      "time": "01:32",
+      "area": "other",
+      "title": "作ってあるのに閉じている機能を、運営の本人だけに開けて使えるようにする。開ける設",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-28 本人指示（01:32）。作ってあるのに閉じている機能を、運"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-28-other-b40252"
     },
     {
       "date": "2026-12-28",
@@ -326,6 +410,20 @@
       "use": "partial",
       "evidence": "scripts/eve-check-media.mjs",
       "id": "2026-12-28-earn-bfcd07"
+    },
+    {
+      "date": "2026-12-28",
+      "time": null,
+      "area": "other",
+      "title": "成果CSVは改行を保持し、済んだ返事はボタンにする。応募が無い稼ぎ方はHands",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-28 本人指示（作業票415の続き）。成果CSVは改行を保持し、"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-28-other-83cf5c"
     },
     {
       "date": "2026-12-27",
