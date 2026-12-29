@@ -162,7 +162,7 @@ for (const name of `
   noah_identity_seal_notices noah_link_page_uses noah_owner_key_wraps noah_proposal_ledger noah_proposal_scorings noah_trust_digests
   noah_agent_births noah_agent_census noah_gene_births noah_gene_permissions noah_rank_counts noah_rank_rollups
   noah_teikibin_sent_marks noah_teikibin_sent_returns noah_teikibin_send_claims noah_teikibin_send_claim_ends
-  noah_hand_applications noah_hand_mandate_notices noah_hand_mandate_scopes noah_hand_after_items noah_hand_payments
+  noah_hand_applications noah_hand_mandate_notices noah_hand_mandate_scopes noah_hand_after_items noah_hand_payments noah_agent_serials
 `.trim().split(/\s+/u)) BEFORE_D1.add(name);
 /** コードにある R2 の鍵の頭（「noah…/名前/」「eve…/名前/」で始まる文字。鍵の版などは、その後ろ）。 */
 const r2Places = text => [...text.matchAll(/['"`]((?:noah|eve)[a-z-]*\/[a-z0-9-]+\/)([^'"`$\s]*)/gu)].map(([, head, rest]) => ({ store: 'R2', name: head + rest }));

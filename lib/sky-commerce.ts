@@ -14,6 +14,7 @@ import { includedSkyPackage } from './sky-package-entitlement.ts';
 import { skyPurchaseConnection, connectSkyPurchaseAgent } from './sky-purchase-connection.ts';
 import { noahAkiraPurchaseHook, type NoahAkiraPurchaseHook } from './noah-akira-purchase.ts';
 import { parseAkiraRules, type AkiraRules } from './noah-akira-config.ts';
+import { noahLockDay, noahLockedPriceSame, noahTitleLockFrom, type NoahTitleLock } from './noah-title-lock.ts';
 import { akiraCommissionMinor } from './noah-akira.ts';
 
 type Database = Pick<D1Database, 'prepare' | 'batch'>;
@@ -72,6 +73,8 @@ export function skyCommerce(
   ledger?: NoahAkiraPurchaseHook | null,
   // アキラ決済の決まり（NOAH_AKIRA_RULES）。テスト台帳の注文の会社の取り分を、帳簿と同じ率で作る（作業票 220 の手順 3）。
   akiraRules: AkiraRules = parseAkiraRules(undefined),
+  // 名義が売り買いで替わった後のロック（作業票 417 の E4）。無ければ、かからない。
+  titleLock?: NoahTitleLock,
 ) {
   const store = skyCommerceStore(db);
   const local = 'provider' in config;
@@ -301,6 +304,10 @@ export function skyCommerce(
       if (typeof input.active !== 'boolean' || !Number.isSafeInteger(input.amountMinor) ||
         (input.amountMinor as number) < 50 || (input.amountMinor as number) > 99_999_999 || input.currency !== 'jpy')
         throw new SkyPaymentError('価格は50〜99,999,999円で入力してください。', 400);
+      // 名義が替わった後の期間は、替わる前の値段でだけ売れる。止める保存は、いつでも通す。
+      const lockedUntil = input.active ? await titleLock?.(item.definition.id) : null;
+      if (lockedUntil && !await noahLockedPriceSame(db, { toolId: item.definition.id, ownerId: userId, mode, amountMinor: input.amountMinor as number, currency: 'jpy' }))
+        throw new SkyPaymentError(`名義が替わったばかりの Agent は、${noahLockDay(lockedUntil)} まで値段を変えられません。前と同じ値段なら、売れます。`, 409);
       // Stripe の道で、売り始める保存だけを確かめる。止める保存（active=false）は、いつでも通す。
       if (!local && input.active) await stripeSaleTake(item.manifest, true);
       const termsUrl = secureUrl(input.termsUrl);
@@ -503,6 +510,7 @@ export async function handleSkyCommerce(request: Request, action: string, db: Da
       connection,
       await noahAkiraPurchaseHook(runtime, db),
       parseAkiraRules(runtime.NOAH_AKIRA_RULES),
+      noahTitleLockFrom(db, runtime as Record<string, string | undefined>),
     );
     if (action === 'webhook' && request.method === 'POST') {
       const raw = await request.text();

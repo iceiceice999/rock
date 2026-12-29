@@ -21,6 +21,7 @@ import { AKIRA_TITLE_TERMS, akiraTitlePrice, type NoahAkiraTitle } from './noah-
 import type { NoahGenome } from './noah-genome.ts';
 import { noahTitleEligible, noahUnitOverlap, NOAH_TITLE_RULES, type NoahTitleCheck } from './noah-title-eligible.ts';
 import { noahPublicWorth, noahTitleIncome, noahTitleValue, type NoahPublicWorth, type NoahTitleIncome, type NoahTitleLine } from './noah-title-income.ts';
+import { noahAgentSerial, noahLockDay, type NoahTitleLock } from './noah-title-lock.ts';
 import { isNoahPartyMarksTableMissing, noahMarketPartyMarks, noahMarketRelatedParties, type NoahMarketPartyReader } from './noah-market-related-parties.ts';
 
 /** 売り場が使う表（下書き docs/contracts/noah-akira-v1.sql の 10・11）。無い時は、売り場は閉じる。 */
@@ -98,7 +99,7 @@ export function noahHandover(value: unknown): string {
 }
 
 export function createNoahTitleMarket(store: NoahAkiraStore, title: NoahAkiraTitle, deps: {
-  db: D1Database; now: () => number; uuid?: () => string; facts?: NoahAgentFactsPort | null; partyReader?: NoahMarketPartyReader | null;
+  db: D1Database; now: () => number; uuid?: () => string; facts?: NoahAgentFactsPort | null; lock?: NoahTitleLock | null; partyReader?: NoahMarketPartyReader | null;
 }) {
   const { db } = deps;
   const realm = store.realm;
@@ -398,6 +399,12 @@ export function createNoahTitleMarket(store: NoahAkiraStore, title: NoahAkiraTit
    */
   async function box(agentRefInput: unknown, viewer: string | null) {
     const agentRef = ref(agentRefInput);
+    // 通し番号と、替わった後のロックの終わりは、だれが見ても同じ（買う前に分かるように）。
+    const [serial, lockedUntil] = await Promise.all([noahAgentSerial(db, agentRef), deps.lock ? deps.lock(agentRef) : null]);
+    return { ...(await titleBox(agentRef, viewer)), ...(serial === null ? {} : { serial }), ...(lockedUntil === null ? {} : { lockedUntil: noahLockDay(lockedUntil) }) };
+  }
+
+  async function titleBox(agentRef: string, viewer: string | null) {
     const owner = await store.titleOwner(agentRef);
     if (!owner) return { agentRef, state: 'none' as const };
     const mine = viewer === owner;

@@ -33,7 +33,7 @@ function world(t, { market = PUBLIC, rules = OPEN, facts = FACTS, count = 12, ..
 void test('設定: 既定は閉。形が違う値・知らない鍵がある時も閉', () => {
   assert.equal(NOAH_MARKET_DECIDED.worthPublic, false);
   for (const value of [undefined, '', '{', '[]', '{"worthPublic":"yes"}', '{"worthPublic":true,"other":true}']) assert.equal(parseNoahMarketRules(value).worthPublic, false, String(value));
-  assert.deepEqual({ ...parseNoahMarketRules(PUBLIC) }, { marketOpen: false, careOpen: false, worthPublic: true, invalid: false });
+  assert.deepEqual({ ...parseNoahMarketRules(PUBLIC) }, { marketOpen: false, careOpen: false, worthPublic: true, lockOpen: false, lockDays: 90, invalid: false });
 });
 
 void test('入口: 設定・名義・アキラ決済のどれかが閉なら 404。棚に無い物・外の入金がある物も 404', async (t) => {

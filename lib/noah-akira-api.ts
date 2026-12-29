@@ -21,6 +21,7 @@ import { parseNoahMarketRules, type NoahMarketRules } from './noah-market-config
 import { createNoahTitleMarket, noahHandover, type NoahAgentFactsPort } from './noah-title-market.ts';
 import { createNoahMarketPartyReader } from './noah-market-related-parties.ts';
 import { createNoahTitleCare } from './noah-title-care.ts';
+import { noahTitleLock } from './noah-title-lock.ts';
 import { noahTitleDoneHook } from './noah-title-control.ts';
 import { createNoahSupportStore } from './noah-support-store.ts';
 import { createNoahSupporterStore } from './noah-supporter-store.ts';
@@ -119,6 +120,7 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
   });
   const market = createNoahTitleMarket(store, title, {
     db: deps.db, now: () => deps.now(), uuid: deps.uuid, facts: deps.agentFacts ?? null, partyReader,
+    lock: noahTitleLock(deps.db, { realm: deps.flags.realm, titleOpen: rules.titleOpen && !rules.invalid, market: marketRules, now: () => deps.now() }),
   });
   marketSheet = async (agentRef) => ((await market.ready()) ? market.sheet(agentRef) : null);
   // 一般の人に見せる試算の評価額（task 274 の 1.3）。売り場が閉じていても、この設定だけで開く。

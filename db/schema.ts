@@ -4300,6 +4300,13 @@ export const noahArkHandovers = sqliteTable('noah_ark_handovers', {
 }, (t) => [uniqueIndex('noah_ark_handovers_code').on(t.codeSha256).where(sql`${t.codeSha256} IS NOT NULL`),
   index('noah_ark_handovers_receiver').on(t.receiverOwnerId, t.receivedAt).where(sql`${t.receiverOwnerId} IS NOT NULL`)]);
 
+// Agent の通し番号の台帳（作業票 417 の E4。drizzle/0150_noah_agent_serials.sql）。足すだけ。消せない・書き換えられない trigger 付き。
+export const noahAgentSerials = sqliteTable('noah_agent_serials', {
+  serial: integer('serial').primaryKey().notNull(),
+  toolId: text('tool_id').notNull(),
+  takenAt: integer('taken_at').notNull(),
+}, (t) => [uniqueIndex('noah_agent_serials_tool').on(t.toolId)]);
+
 // 続けて任せる Agent（作業票 290。drizzle/0083_noah_standing.sql）。本人の文は *_cipher（暗号）の中にだけ置く。
 export const noahStandingAgents = sqliteTable('noah_standing_agents', {
   ownerId: text('owner_id').notNull(),

@@ -5081,9 +5081,10 @@
       "time": "17:59",
       "area": "market",
       "title": "売り方は写しと1体渡しの両方、貸す形を足す、通し番号を付ける",
-      "detail": "持ち主が替わった後にすぐ変えられない決まり。Agent 1 体ごとに通し番号。データは売り物に入れない。",
-      "status": "docs",
-      "evidence": "docs/noah/drafts/agent-market-main-and-support-flow-20261211.md",
+      "detail": "持ち主が替わった後にすぐ変えられない決まり。Agent 1 体ごとに通し番号。データは売り物に入れない。番号と替わった後のロックはコードあり（設定は閉）。貸す形はまだ。",
+      "status": "code",
+      "use": "partial",
+      "evidence": "lib/noah-title-lock.ts",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-11 本人指示（17:08・17:59・18:17。17:59 "
