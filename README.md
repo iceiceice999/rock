@@ -66,6 +66,8 @@ Agent会社とLLMは同じ一覧に並びます。「すべて」の横には「
 <a name="eve"></a>
 ## Eve — 話すだけで、自分のAgentを作る <img src="docs/assets/readme/2026-12/badge-live.svg" alt="公開中" height="22">
 
+[エヴァの相談画面](https://avoado.si/noah/engineering) の「＋」→「相談の自動選択」から OpenRouter を許可できます。Windows では、ログイン済みの Codex または Claude Code がある状態で `node --experimental-strip-types scripts/eve-browser-companion.mjs` を起動し、開いた画面で「このタブで連携する」を押します。普通の相談では連携済みの候補から作業に合う一つを選び、今回の文だけを渡します。[対応範囲と連携の終了方法](docs/products/eve.md)
+
 [Sky300](toolkits/sky-mcp-connector/sky300/README.md) では、PC用のSky MCP接続でサービスを探せます。検索結果の `eveInput` と依頼を[Eveの自分用Agent](toolkits/sky-mcp-connector/sky300/eve-prompt.md)に渡すと、API・商用利用・自動操作の条件を最大3件比較できます。
 
 [avoado.si/eye](https://avoado.si/eye) を開くと、以前の表示設定にかかわらず英語のゲスト用の扉が開きます。扉を押すと「This is Noah.」から案内が始まります。
@@ -253,6 +255,7 @@ npm run dev
 <details>
 <summary><b>Eve の仕様</b>　点 153・最新 2026-12-29</summary>
 <summary><b>Eve の仕様</b>　点 154・最新 2026-12-29</summary>
+<summary><b>Eve の仕様</b>　点 151・最新 2026-12-29</summary>
 
 ● 2026-12-29 09:06　**avoado.si の総称は Eve**　— エヴァを開くと相談画面を表示する。Noah は Agent 一覧の副画面として残す。　〔コードあり（使える）〕　（主な分野: 見た目・ブランド・入口）<br>
 │<br>
@@ -263,6 +266,7 @@ npm run dev
 ● 2026-12-29　**以前の入口からも Eve を先に開く**　— 行き先を指定せずに /、/os、/noah を開くと Eve の相談から始まる。上部と棚の「Agent一覧」で Noah を開く。<br>
 │<br>
 ● 2026-12-29　**相談欄から共有とSNSの操作を開く**　— 会話を含まないリンクを共有。SNS用の小窓から自分のAgentと投稿の下書きへ進む。　〔コードあり（使える）〕<br>
+● 2026-12-29　**ブラウザーで許可した候補を通常の相談で自動選択**　— 仕事の種類に合わせて連携済みの相手に今回の文だけを送る。別の相手に自動再送しない。　〔コードあり（設定で閉じている）〕<br>
 │<br>
 ● 2026-12-29　**ログイン済みの LLM を鍵の再登録なしで選ぶ**　— 端末の対話式の単発工程は Codex と Claude のログインを確認する。Web の手順づくりでは接続済みの相手を直接選べる。外部送信の許可は別に確認する。<br>
 │<br>
@@ -280,6 +284,11 @@ npm run dev
 [この分野の全部の点（153）](docs/timeline/eve.md)
 ● 2026-12-29　**アボカドロゴから横ナビを出しKに切り替える**　— ポインターを重ねると主要画面の横ナビが滑り出て、ロゴがKに切り替わる。スマホではタップで開く。　〔コードあり（途中）〕<br>
 [この分野の全部の点（154）](docs/timeline/eve.md)
+│<br>
+● 2026-12-29　**機能ごとにページを増やさず既存画面で使う**　— 指定の8ページを廃止。作成、用例、資料検索、外部Agentの詳細を関連する操作のそばに収める。<br>
+│<br>
+● 2026-12-28 01:29　**Mac の Eve は、Agentモードが入なら設計、切なら Codex へ相談**　— 切の時は毎回の確認の窓を出さない。本人の情報・1日の上限・決まりのファイルの時だけ確かめる。<br>
+[この分野の全部の点（151）](docs/timeline/eve.md)
 
 </details>
 

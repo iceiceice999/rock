@@ -16307,6 +16307,21 @@
       "evidence": "components/noah-shell.tsx",
       "id": "2026-12-29-eve-de3b98",
       "use": "partial"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
+      "title": "ブラウザーで許可した候補を通常の相談で自動選択",
+      "detail": "仕事の種類に合わせて連携済みの相手に今回の文だけを送る。別の相手に自動再送しない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "Web 版のエヴァはブラウザーで連携"
+      },
+      "status": "code",
+      "use": "gated",
+      "evidence": "lib/eve-browser-session.ts",
+      "id": "2026-12-29-eve-0eb0ff"
     }
   ]
 }

@@ -287,6 +287,7 @@ const ALLOWED = {
   'agent-control-plane.ts': { writes: 1, why: '開発の道具へ仕事を頼む' },
   'esimgo-provider.ts': { writes: 2, why: '運営が回線の会社へ注文する' },
   'llm-providers.ts': { writes: 6, why: 'モデルに文を作らせる' },
+  'eve-browser-session.ts': { writes: 3, why: '連携を許可した PC への状態確認・推論、OpenRouter の認証交換と文章生成。人への投稿や配信はしない' },
   'noah-eve.ts': { writes: 1, why: 'モデルに文を作らせる' },
   'noah-registration-native.ts': { writes: 1, why: '登録の実行。手から来る時は registration.start、画面から来る時は本人が押す' },
   'noah-revenue-pack.ts': { writes: 1, why: 'モデルに文を作らせる' },
@@ -308,6 +309,17 @@ function unnamedWrites(source) {
   });
 }
 const LIB = new URL('../lib/', import.meta.url);
+void test('Eve のブラウザー連携から書ける先は手元の窓口、認証交換、文章生成だけ', () => {
+  const source = readFileSync(new URL('eve-browser-session.ts', LIB), 'utf8');
+  const writes = unnamedWrites(source);
+  assert.equal(writes.length, 3);
+  assert.match(writes[0], /fetcher\(PC \+ path,/u);
+  assert.match(writes[1], /fetcher\(ROUTER \+ '\/auth\/keys',/u);
+  assert.match(writes[2], /fetcher\(ROUTER \+ '\/chat\/completions',/u);
+  assert.ok(source.includes("const PC = 'http://127.0.0.1:49732'"));
+  assert.ok(source.includes("const ROUTER = 'https://openrouter.ai/api/v1'"));
+  assert.ok(source.includes("path: '/status'|'/ask'"));
+});
 const sources = () => readdirSync(LIB).filter((name) => name.endsWith('.ts') && !name.includes('.generated.')).map((file) => [file, readFileSync(new URL(file, LIB), 'utf8')]);
 
 void test('外の相手へ書く所は、全部、一覧の道の名前を言っているか、許す物の一覧にある（知らない相手への書き込みを足すと落ちる）', () => {
