@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "id": "B0491",
+  "title": "Wi-Fi提供者向けセキュリティ対策の手引き : 安全なWi-Fiの提供に向けて 令和2年5月版",
+  "isbn": "",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I030774132",
+  "checkedAt": "2026-12-29T14:10:55.930Z",
+  "status": "書誌・紹介確認・本文入手未確認",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I030774132",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I030774132",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "Wi-Fi提供者向けセキュリティ対策の手引き : 安全なWi-Fiの提供に向けて 令和2年5月版 | NDLサーチ | 国立国会図書館",
+      "accessNotes": [],
+      "candidates": [
+        {
+          "url": "https://warp.ndl.go.jp/20200615/20200601092527/https://www.soumu.go.jp/main_content/000690267.pdf",
+          "label": "「Wi-Fi提供者向けセキュリティ対策の手引き : 安全なWi-Fiの提供に向けて. 令和2年5月版.」と同タイトルのファイル"
+        }
+      ]
+    }
+  ],
+  "probes": [
+    {
+      "url": "https://warp.ndl.go.jp/20200615/20200601092527/https://www.soumu.go.jp/main_content/000690267.pdf",
+      "label": "「Wi-Fi提供者向けセキュリティ対策の手引き : 安全なWi-Fiの提供に向けて. 令和2年5月版.」と同タイトルのファイル",
+      "http": 200,
+      "finalUrl": "https://warp.ndl.go.jp/20200615/20200601092527/https://www.soumu.go.jp/main_content/000690267.pdf",
+      "contentType": "application/pdf",
+      "error": null,
+      "requiresVisualOrTextVerification": true
+    }
+  ],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

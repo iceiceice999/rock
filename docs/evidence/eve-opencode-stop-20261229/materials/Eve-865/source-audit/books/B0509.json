@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "id": "B0509",
+  "title": "産業政策編 (2018.10-2020.1) : サイバーセキュリティ、高齢化社会、温暖化政策、税制、農業 (21世紀政策研究所新書. 解説 ; 4)",
+  "isbn": "",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I030300222",
+  "checkedAt": "2026-12-29T14:10:56.665Z",
+  "status": "書誌・紹介確認・本文入手未確認",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I030300222",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I030300222",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "産業政策編 (2018.10-2020.1) : サイバーセキュリティ、高齢化社会、温暖化政策、税制、農業 (21世紀政策研究所新書. 解説 ; 4) | NDLサーチ | 国立国会図書館",
+      "accessNotes": [],
+      "candidates": []
+    }
+  ],
+  "probes": [],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

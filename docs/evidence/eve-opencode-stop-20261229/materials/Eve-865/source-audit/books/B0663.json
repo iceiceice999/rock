@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "id": "B0663",
+  "title": "セキュアなPCプラットフォームに関する調査研究報告書 : 個人ユーザにおけるセキュリティ対策の実態調査",
+  "isbn": "",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I000008224204",
+  "checkedAt": "2026-12-29T14:11:13.575Z",
+  "status": "書誌・紹介確認・本文入手未確認",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I000008224204",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I000008224204",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "セキュアなPCプラットフォームに関する調査研究報告書 : 個人ユーザにおけるセキュリティ対策の実態調査 | NDLサーチ | 国立国会図書館",
+      "accessNotes": [],
+      "candidates": []
+    }
+  ],
+  "probes": [],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

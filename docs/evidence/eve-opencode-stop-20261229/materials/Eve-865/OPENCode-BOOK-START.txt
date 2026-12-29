@@ -1,0 +1,1 @@
+Eveの書籍資料作業を途中から再開してください。Rockの work/eve-books/OPENCode-BOOK-RESUME.md を20〜30行ずつ読み、book-records と進捗台帳の確定記録から続けてください。日本語で、終わった本を一冊ずつ保存し、作業進捗をGitHubにも反映してください。

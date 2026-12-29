@@ -1,0 +1,65 @@
+﻿[CmdletBinding()]
+param([switch]$CheckOnly,[switch]$LaunchCheck)
+$ErrorActionPreference = 'Stop'
+$root = $PSScriptRoot
+$ocRoot = Join-Path $env:LOCALAPPDATA 'OpenCode-RTX5080'
+$exe = Join-Path $ocRoot 'opencode-2.6.7\opencode.exe'
+$configDir = Join-Path $ocRoot 'eve-reading-config'
+$project = Join-Path $env:USERPROFILE 'source\rock'
+$docs = @('EVE-DEEP-READING-PROMPT.md','EVE-DEEP-READING-EXAMPLE.md','Eve-PowerShell-Handoff.md') | ForEach-Object {Join-Path $root $_}
+foreach ($path in @($exe,$project,(Join-Path $configDir 'opencode.json')) + $docs) {
+    if (-not (Test-Path -LiteralPath $path)) {throw "必要なファイルがありません $path"}
+}
+$config = Get-Content (Join-Path $configDir 'opencode.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+if (-not $config.model) {throw '作業モデルの設定がありません'}
+if ($CheckOnly) {Write-Output "起動準備の確認完了。モデル $($config.model)。指示書 $($docs.Count)件。推論と作業は実行していません。"; return}
+$runDir = Join-Path $root 'deep-reading\launcher'
+New-Item -ItemType Directory -Path $runDir -Force | Out-Null
+$lock = $null
+$oldEnv = @{}
+$names = @('OPENCODE_CONFIG_DIR','OPENCODE_DISABLE_PROJECT_CONFIG','OPENCODE_DISABLE_MODELS_FETCH','OPENCODE_DISABLE_FREE_MODELS','PATH')
+foreach ($name in $names) {$oldEnv[$name]=[Environment]::GetEnvironmentVariable($name,'Process')}
+try {
+    try {
+        $lock=[IO.File]::Open((Join-Path $runDir 'active.lock'),[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
+    } catch [IO.IOException] {
+        $nativeCode=$_.Exception.HResult -band 65535
+        if ($nativeCode -notin @(32,33)) {throw}
+        Write-Output 'Eveの作業は既に実行中です。そのまま継続しています。追加起動はしていません。'
+        $latest=Get-ChildItem -LiteralPath $runDir -Filter '*.log' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        if ($latest) {
+            Write-Output "詳細ログ $($latest.FullName)"
+            Write-Output "ログの最終更新 $($latest.LastWriteTime.ToString('yyyy-MM-dd HH:mm:ss'))。更新時刻だけでは処理の進行は判断できません。"
+        }
+        return
+    }
+    $env:OPENCODE_CONFIG_DIR=$configDir
+    $env:OPENCODE_DISABLE_PROJECT_CONFIG='1'
+    $env:OPENCODE_DISABLE_MODELS_FETCH='1'
+    $env:OPENCODE_DISABLE_FREE_MODELS='1'
+    $env:PATH=(Join-Path $ocRoot 'node-v24.24.0-win-x64')+';'+$env:PATH
+    $log=Join-Path $runDir ((Get-Date -Format 'yyyyMMdd-HHmmss')+'-'+[guid]::NewGuid().ToString('N').Substring(0,8)+'.log')
+    $message='添付した3件の指示書に従い、日本語でEveの精読・応用・検証作業を実行してください。既存の単元記録、進捗台帳、最新resume.mdを先に照合し、確定済みの続きから進めてください。本文を確認できなければ資料待ちを記録し、実在するEveのコードで最初の一件を進めてください。一件の検証と保存、再開確認、公開可能な進捗のGit反映を一区切りとして今回を終え、次回の再開位置を保存してください。既存の他の作業を中断しないでください。'
+    $argsList=@('run','--standalone','--auto','--model',[string]$config.model,'--title','Eve 精読と応用の再開')
+    foreach($doc in $docs) {$argsList+=@('--file',$doc)}
+    $argsList+=$message
+    if ($LaunchCheck) {$argsList=@('--version')}
+    Write-Output "作業開始。詳細ログ $log"
+    Write-Output 'このウィンドウは開いたままにしてください。次回も同じ一行で保存済みの続きから開始します。'
+    Push-Location $project
+    try {
+        # Windows PowerShell 5.1 represents native stderr as ErrorRecord.
+        # Preserve diagnostics and decide success using the process exit code.
+        $savedPreference=$ErrorActionPreference
+        try {
+            $ErrorActionPreference='Continue'
+            & $exe @argsList *> $log
+            $code=$LASTEXITCODE
+        } finally {$ErrorActionPreference=$savedPreference}
+    } finally {Pop-Location}
+    if($code -ne 0) {throw "OpenCodeが終了コード $code で停止しました。確定済みの記録から次回再開します。ログ $log"}
+    Write-Output "OpenCodeの実行が終了しました。成果と未完の確認先 $log"
+} finally {
+    foreach($name in $names) {[Environment]::SetEnvironmentVariable($name,$oldEnv[$name],'Process')}
+    if($null -ne $lock) {$lock.Dispose()}
+}

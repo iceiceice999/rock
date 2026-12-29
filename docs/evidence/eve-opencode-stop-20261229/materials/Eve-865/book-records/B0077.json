@@ -1,0 +1,20 @@
+{
+  "id": "B0077",
+  "title": "Windowsセキュリティ対策大全 : ウイルス・不正アクセス・情報漏えい完全対策 : NT/2000/XP/2003対応",
+  "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I000004242252",
+  "isbn": "4-8222-2348-5",
+  "status": "公開紹介の要約済み",
+  "source": "https://store-tsutaya.tsite.jp/search/item/sell_book/40303308/9784822223489",
+  "summary": "Windows PCのウイルス感染、不正アクセス、情報漏えいを防ぐために、基本知識と設定項目をまとめた資料。古い版のため、現行の設定に適用する際はOSの版を別途確認する。",
+  "evidence": "公開紹介・目次など",
+  "checkedAt": "2026-12-29T11:54:20.599Z",
+  "readingStatus": "本文精読未確認",
+  "trainingStatus": "追加学習未確認",
+  "fullTextVerified": false,
+  "correction": {
+    "at": "2026-12-29T23:10:41.1199391+09:00",
+    "reason": "公開紹介の要約を本文精読と区別。未確認の章抜粋・学習済みの主張を撤回",
+    "backup": "C:\\Users\\Administrator\\Documents\\ChatGPT\\eve\\Eve-865\\record-backups\\20261229-231041",
+    "invalidJsonRepaired": false
+  }
+}

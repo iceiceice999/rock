@@ -1,0 +1,109 @@
+{
+  "schema": 1,
+  "id": "B0844",
+  "title": "サイバー捜査・デジタルフォレンジック実務ハンドブック : 実務家の分かりやすい解説とQ&A形式、ケーススタディ形式で学べる捜査・実務の要点",
+  "isbn": "978-4-8037-4288-6",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I032084463",
+  "checkedAt": "2026-12-29T14:11:44.234Z",
+  "status": "デジタル資料あり・登録または館内利用条件あり",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I032084463",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I032084463",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "サイバー捜査・デジタルフォレンジック実務ハンドブック : 実務家の分かりやすい解説とQ&A形式、ケーススタディ形式で学べる捜査・実務の要点 | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "向け資料で読む みなサーチ 透明テキスト付きPDF みなサーチに登録・ログインで利用できます 書誌情報 この資料の詳細や典拠（同じ主題の資料を指すキーワード、著者名）等を確認でき",
+        "式（IMT） application/zip オンライン閲覧公開範囲 国立国会図書館内限定公開 デジタル化資料送信 視覚障害者等用データ送信対象 著作権情報 第37条第3項の権利制限 連携機",
+        "v\":1004},\"incr\",[1006],{\"v\":1007},\"国立国会図書館内限定公開\",[1009,1012,1015,1018,1021],{\"d\":1010,\"v\":1011}"
+      ],
+      "candidates": [
+        {
+          "url": "https://mina.ndl.go.jp/books/R100000073-I14823514",
+          "label": "透明テキスト付きPDF"
+        },
+        {
+          "url": "https://ndlsearch.ndl.go.jp/search?cs=bib&from=0&size=20&keyword=%22%E9%80%8F%E6%98%8E%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E4%BB%98%E3%81%8DPDF%22",
+          "label": "透明テキスト付きPDF"
+        }
+      ]
+    },
+    {
+      "requestedUrl": "https://mina.ndl.go.jp/books/R100000073-I14823514",
+      "url": "https://mina.ndl.go.jp/books/R100000073-I14823514",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "サイバー捜査・デジタルフォレンジック実務ハンドブック : 実務家の分かりやすい解説とQ&A形式、ケーススタディ形式で学べる捜査・実務の要点 [画像PDF未校正テキスト付] | みなサーチ | 国立国会図書館",
+      "accessNotes": [
+        "}] 本文へ移動 みなサーチ：国立国会図書館障害者用資料検索 ヘルプ ログイン 透明テキスト付きPDF 未校正 未校正 ヘルプページへのリンク 未校正 ヘルプページへのリンク テ",
+        "リンク この本を読むには ヘルプページへのリンク 視覚障害者等用データ送信サービスに登録している方はログインしてください。 ログイン ログインするとデータをダウンロードしたり、サイト",
+        " 7. お知らせ 国立国会図書館のサービス 8. 視覚障害者等用データ送信サービスの利用者登録 外部サイト 9. 障害のある方へ 外部サイト 国立国会図書館ホームページ 外部サイト ",
+        "v\":87},\"jps\",\"incr\",[89],{\"v\":90},\"国立国会図書館内限定公開\",[92,95,98,101,104],{\"d\":93,\"v\":94},\"その他の注記\",\"索"
+      ],
+      "candidates": [
+        {
+          "url": "https://mina.ndl.go.jp/search/detail?cs=bib-mina&from=0&size=20&f-material_type_lv2=text_pdf",
+          "label": "透明テキスト付きPDF"
+        },
+        {
+          "url": "https://mina.ndl.go.jp/search/fulltext?focus=keyword",
+          "label": "3. 全文検索"
+        }
+      ]
+    },
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/search?cs=bib&from=0&size=20&keyword=%22%E9%80%8F%E6%98%8E%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E4%BB%98%E3%81%8DPDF%22",
+      "url": "https://ndlsearch.ndl.go.jp/search?cs=bib&from=0&size=20&keyword=%22%E9%80%8F%E6%98%8E%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E4%BB%98%E3%81%8DPDF%22",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "「\"透明テキスト付きPDF\"」の検索結果 | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "\":1099},\"Available without login\",\"ログインなしで閲覧可能\",{\"filter\":1101},[1102],\"_public\",{\"isDefa",
+        " Digitized Contents Transmission\",\"送信サービスで閲覧可能\",{\"filter\":1109},[1110],\"_send\",{\"isDefault\"",
+        "},\"Limited (Only at NDL on-site)\",\"国立国会図書館内限定\",{\"filter\":1117},[1118],\"_ndl\",{\"isDefault\":9,\"ke",
+        "Persons with Print Disabilities)\",\"送信サービスで閲覧可能（障害者向け資料）\",{\"filter\":1133},[1134],\"_send_acce",
+        "1139},\"Available with purchasing\",\"購入して閲覧可能\",{\"filter\":1141},[1142],\"_commercial_digita"
+      ],
+      "candidates": [
+        {
+          "url": "https://ndlsearch.ndl.go.jp/rss/ndls/bib.xml?cs=bib&display=panel&from=0&size=20&keyword=%22%E9%80%8F%E6%98%8E%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E4%BB%98%E3%81%8DPDF%22",
+          "label": "RSS RSS"
+        },
+        {
+          "url": "https://ndlsearch.ndl.go.jp/en/search?cs=bib&from=0&size=20&keyword=%22%E9%80%8F%E6%98%8E%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E4%BB%98%E3%81%8DPDF%22",
+          "label": "Language：English"
+        }
+      ]
+    }
+  ],
+  "probes": [
+    {
+      "url": "https://mina.ndl.go.jp/books/R100000073-I14823514",
+      "label": "透明テキスト付きPDF",
+      "http": 200,
+      "finalUrl": "https://mina.ndl.go.jp/books/R100000073-I14823514",
+      "contentType": "text/html;charset=utf-8",
+      "error": null,
+      "requiresVisualOrTextVerification": true
+    },
+    {
+      "url": "https://ndlsearch.ndl.go.jp/search?cs=bib&from=0&size=20&keyword=%22%E9%80%8F%E6%98%8E%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E4%BB%98%E3%81%8DPDF%22",
+      "label": "透明テキスト付きPDF",
+      "http": 200,
+      "finalUrl": "https://ndlsearch.ndl.go.jp/search?cs=bib&from=0&size=20&keyword=%22%E9%80%8F%E6%98%8E%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88%E4%BB%98%E3%81%8DPDF%22",
+      "contentType": "text/html;charset=utf-8",
+      "error": null,
+      "requiresVisualOrTextVerification": true
+    }
+  ],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "B0119",
+  "title": "カード犯罪・コンピュータ犯罪裁判例集 (刑事裁判資料 ; 第273号)",
+  "isbn": "",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I000002700013",
+  "checkedAt": "2026-12-29T14:10:10.962Z",
+  "status": "デジタル資料あり・登録または館内利用条件あり",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I000002700013",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I000002700013",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "カード犯罪・コンピュータ犯罪裁判例集 (刑事裁判資料 ; 第273号) | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "00 記録形式（IMT） image/jp2 オンライン閲覧公開範囲 国立国会図書館内限定公開 デジタル化資料送信 図書館・個人送信対象外 遠隔複写可否（NDL） 可 請求記号 CZ-244",
+        ",{\"v\":188},\"デジタル\",[190],{\"v\":191},\"図書館・個人送信対象外\",[193],{\"v\":194},\"国立国会図書館内限定公開\",[196],{\"d\":91,",
+        "},[507],{\"v\":188},[509],{\"v\":510},\"図書館・個人送信対象\",[512],{\"v\":194},[514],{\"d\":91,\"s\":197,\"v\":92},"
+      ],
+      "candidates": [
+        {
+          "url": "https://dl.ndl.go.jp/pid/14661980",
+          "label": "https://dl.ndl.go.jp/pid/14661980"
+        }
+      ]
+    },
+    {
+      "requestedUrl": "https://dl.ndl.go.jp/pid/14661980",
+      "url": "https://dl.ndl.go.jp/pid/14661980",
+      "http": 200,
+      "contentType": "text/html",
+      "title": "国立国会図書館デジタルコレクション",
+      "accessNotes": [],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://doi.org/10.11501/14661980",
+      "url": "https://dl.ndl.go.jp/pid/14661980",
+      "http": 200,
+      "contentType": "text/html",
+      "title": "国立国会図書館デジタルコレクション",
+      "accessNotes": [],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://dl.ndl.go.jp/pid/14661980",
+      "url": "https://dl.ndl.go.jp/pid/14661980",
+      "http": 200,
+      "contentType": "text/html",
+      "title": "国立国会図書館デジタルコレクション",
+      "accessNotes": [],
+      "candidates": []
+    }
+  ],
+  "probes": [
+    {
+      "url": "https://dl.ndl.go.jp/pid/14661980",
+      "label": "https://dl.ndl.go.jp/pid/14661980",
+      "http": 200,
+      "finalUrl": "https://dl.ndl.go.jp/pid/14661980",
+      "contentType": "text/html",
+      "error": null,
+      "requiresVisualOrTextVerification": true
+    }
+  ],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

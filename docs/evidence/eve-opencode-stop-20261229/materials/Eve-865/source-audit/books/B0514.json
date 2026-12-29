@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "id": "B0514",
+  "title": "サイバーセキュリティ 2019 (2018年度報告・2019年度計画)",
+  "isbn": "",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I029794797",
+  "checkedAt": "2026-12-29T14:10:56.871Z",
+  "status": "書誌・紹介確認・本文入手未確認",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I029794797",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I029794797",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "サイバーセキュリティ 2019 (2018年度報告・2019年度計画) | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "4797\",\"029794797\",[351],{\"v\":352},\"インターネット公開\",[354],{\"d\":88,\"s\":355,\"v\":89},\"dl-online\",[357],"
+      ],
+      "candidates": []
+    }
+  ],
+  "probes": [],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

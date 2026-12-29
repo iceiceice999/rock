@@ -1,0 +1,19 @@
+{
+  "checkedAt": "2026-12-29T21:58:48.4465438+09:00",
+  "books": 865,
+  "bookStatuses": [
+    {
+      "status": "公開紹介の要約済み",
+      "count": 15
+    },
+    {
+      "status": "未調査",
+      "count": 850
+    }
+  ],
+  "individualRecords": 15,
+  "stoppedReason": "external_directory permission denied",
+  "restartedLog": "20261229-215759-a527371e.log",
+  "accessReadConfirmed": true,
+  "newUnitSaved": false
+}

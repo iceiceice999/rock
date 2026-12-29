@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "id": "B0340",
+  "title": "テイクダウン : 若き天才日本人学者vs超大物ハッカー 下",
+  "isbn": "4-19-860502-5",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I000002506719",
+  "checkedAt": "2026-12-29T14:10:46.350Z",
+  "status": "デジタル資料あり・登録または館内利用条件あり",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I000002506719",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I000002506719",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "テイクダウン : 若き天才日本人学者vs超大物ハッカー 下 | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "異なることがあります ヘルプページへのリンク ヘルプページへのリンク 図書館・個人送信サービスを利用する 収録元データベースで確認する 国立国会図書館デジタルコレクション 国立国会図書館",
+        "の登録利用者（本登録）の方を対象とした、個人送信サービスで閲覧可能です。ただし、日本国外に居住している場合は、個人送信サービスを利用できません。 利用者登録",
+        "する &gt; ログインする &gt; テイクダウン : 若き天才日本人学者vs超大物ハッカー. 下 国立国会図書館請求記号",
+        "セットテープ 宇都宮市立中央図書館 音声DAISY みなサーチに登録・ログインで利用できます 他サービス カセットテープ サピエ図書館資料検索で確認する（宇都宮市立中央図書館） ",
+        "jp2 入手条件・定価 1500円 (税込) オンライン閲覧公開範囲 国立国会図書館内限定公開 デジタル化資料送信 図書館・個人送信対象 遠隔複写可否（NDL） 可 請求記号 AU-741-",
+        "式（IMT） application/zip オンライン閲覧公開範囲 国立国会図書館内限定公開 デジタル化資料送信 視覚障害者等用データ送信対象 著作権情報 第37条第3項の権利制限 連携機"
+      ],
+      "candidates": [
+        {
+          "url": "https://dl.ndl.go.jp/pid/13969168",
+          "label": "https://dl.ndl.go.jp/pid/13969168"
+        }
+      ]
+    },
+    {
+      "requestedUrl": "https://dl.ndl.go.jp/pid/13969168",
+      "url": "https://dl.ndl.go.jp/pid/13969168",
+      "http": 200,
+      "contentType": "text/html",
+      "title": "国立国会図書館デジタルコレクション",
+      "accessNotes": [],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://doi.org/10.11501/13969168",
+      "url": "https://dl.ndl.go.jp/pid/13969168",
+      "http": 200,
+      "contentType": "text/html",
+      "title": "国立国会図書館デジタルコレクション",
+      "accessNotes": [],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://dl.ndl.go.jp/pid/13969168",
+      "url": "https://dl.ndl.go.jp/pid/13969168",
+      "http": 200,
+      "contentType": "text/html",
+      "title": "国立国会図書館デジタルコレクション",
+      "accessNotes": [],
+      "candidates": []
+    }
+  ],
+  "probes": [
+    {
+      "url": "https://dl.ndl.go.jp/pid/13969168",
+      "label": "https://dl.ndl.go.jp/pid/13969168",
+      "http": 200,
+      "finalUrl": "https://dl.ndl.go.jp/pid/13969168",
+      "contentType": "text/html",
+      "error": null,
+      "requiresVisualOrTextVerification": true
+    }
+  ],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

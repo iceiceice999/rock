@@ -1,0 +1,1 @@
+C:\Users\Administrator\Documents\ChatGPT\eve\Eve-865 の EVE-DEEP-READING-PROMPT.md を分割して最後まで読み、同じ場所の EVE-DEEP-READING-EXAMPLE.md と Eve-PowerShell-Handoff.md を参照して実行してください。日本語で、確定済みの続きから、まず一つのコードか数式を選び、誰のどんな困りごとにどう使えるか、反例と実測まで確かめ、保存と再開をテストしてください。書誌・紹介・本文・実装・モデル学習を区別し、本文がなければ資料待ちを記録してEveの実コードで進めてください。

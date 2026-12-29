@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "id": "B0446",
+  "title": "ISO/IEC 27001・27002拡張によるサイバーセキュリティ対策 : ISO/IEC TS 27100:2020の解説とISMS活用術 : Cybersecurity-Overview and concepts (Management System ISO SERIES)",
+  "isbn": "978-4-542-30548-9",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I032355289",
+  "checkedAt": "2026-12-29T14:10:53.129Z",
+  "status": "書誌・紹介確認・本文入手未確認",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I032355289",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I032355289",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "ISO&#x2F;IEC 27001・27002拡張によるサイバーセキュリティ対策 : ISO&#x2F;IEC TS 27100:2020の解説とISMS活用術 : Cybersecurity-Overview and concepts (Management System ISO SERIES) | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "Database Linker 書店で探す 出版書誌データベース から購入できる書店を探す 『Books』は各出版社から提供された情報による出版業界のデータベースです。 現在",
+        "要。\",\"5週間以内。\",\"以下のものを除きます。\\n\\t\\t\\t\\t購入可能な資料もしくは容易に入手可能な資料。\\n\\t\\t 依頼館の属する都道府県内および各地域のブロック"
+      ],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://www.books.or.jp/book-details/9784542305489",
+      "url": "https://www.books.or.jp/book-details/9784542305489",
+      "http": 429,
+      "contentType": "text/html; charset=iso-8859-1",
+      "title": "429 Too Many Requests",
+      "accessNotes": [],
+      "candidates": []
+    }
+  ],
+  "probes": [],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

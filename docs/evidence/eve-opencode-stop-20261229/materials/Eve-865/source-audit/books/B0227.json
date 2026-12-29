@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "id": "B0227",
+  "title": "IoTクライシス : サイバー攻撃があなたの暮らしを破壊する",
+  "isbn": "978-4-14-081750-6",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I029091412",
+  "checkedAt": "2026-12-29T14:10:38.885Z",
+  "status": "デジタル資料あり・登録または館内利用条件あり",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I029091412",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I029091412",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "IoTクライシス : サイバー攻撃があなたの暮らしを破壊する | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "Database Linker 書店で探す 出版書誌データベース から購入できる書店を探す 『Books』は各出版社から提供された情報による出版業界のデータベースです。 現在",
+        " 障害者向け資料で読む みなサーチ 音声DAISY みなサーチに登録・ログインで利用できます 他サービス 点字データ サピエ図書館資料検索で確認する（神戸市立点字図書館） 外部サ",
+        "式（IMT） application/zip オンライン閲覧公開範囲 国立国会図書館内限定公開 デジタル化資料送信 視覚障害者等用データ送信対象 著作権情報 第37条第3項の権利制限 連携機",
+        "v\":2852},\"incr\",[2854],{\"v\":2855},\"国立国会図書館内限定公開\",[2857,2860,2863,2866],{\"d\":2858,\"v\":2859},\"収録時",
+        "蔵の個人貸出対象の資料で、以下の資料を除く。 \\r\\n（１）原則として購入可能な資料 （２）借受館の属する都道府県内図書館等が所蔵する資料 （３）館内利用としている資料 （４",
+        "。\\n・デジタル化された資料でインターネット上で利用可能な場合（ＮＤＬ図書館・個人送信含む）で申し込まれる際は、「現物希望のため」 \\n とお書き添えください。\",\"k-sotai@li"
+      ],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://www.books.or.jp/book-details/1408175001000000000B",
+      "url": "https://www.books.or.jp/book-details/1408175001000000000B",
+      "http": 200,
+      "contentType": "text/html; charset=UTF-8",
+      "title": "ＩｏＴクライシス サイバー攻撃があなたの暮らしを破壊する | 本の総合カタログBooks 出版書誌データベース",
+      "accessNotes": [],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://www.books.or.jp/book-details/9784140817506",
+      "url": "https://www.books.or.jp/book-details/9784140817506",
+      "http": 200,
+      "contentType": "text/html; charset=UTF-8",
+      "title": "IoTクライシス | 本の総合カタログBooks 出版書誌データベース",
+      "accessNotes": [
+        "クへシェアする はてなブックマークへシェアする ラインへシェアする ご購入はこちら HMV&Booksの購入サイトを開く 紀伊国屋書店の購入サイトを開く 本屋クラブの購入サイ",
+        "トを開く 丸善 ジュンク堂の購入サイトを開く セブンネットの購入サイトを開く イーホンの購入サイトを開く 楽天ブックスの購入サイトを開く アマゾンの購入サイトを開く"
+      ],
+      "candidates": []
+    }
+  ],
+  "probes": [],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

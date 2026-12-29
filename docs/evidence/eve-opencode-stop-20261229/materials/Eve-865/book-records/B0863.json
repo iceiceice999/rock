@@ -1,0 +1,20 @@
+{
+  "id": "B0863",
+  "title": "学校の情報セキュリティ実践マニュアル : 教育の現場で安心してICTを活用するために",
+  "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I029078398",
+  "isbn": "978-4-7981-5692-7",
+  "status": "公開紹介の要約済み",
+  "source": "https://ci.nii.ac.jp/ncid/BB26656869",
+  "summary": "学校でICTを運用する際の情報資産の取り扱い、組織体制、事故時の対応を整理する。教職員と管理者に分けて説明し、児童生徒への指導や帳票の例も扱う。",
+  "evidence": "公開紹介・目次など",
+  "checkedAt": "2026-12-29T11:54:20.654Z",
+  "readingStatus": "本文精読未確認",
+  "trainingStatus": "追加学習未確認",
+  "fullTextVerified": false,
+  "correction": {
+    "at": "2026-12-29T23:10:41.1672974+09:00",
+    "reason": "公開紹介の要約を本文精読と区別。未確認の章抜粋・学習済みの主張を撤回",
+    "backup": "C:\\Users\\Administrator\\Documents\\ChatGPT\\eve\\Eve-865\\record-backups\\20261229-231041",
+    "invalidJsonRepaired": false
+  }
+}

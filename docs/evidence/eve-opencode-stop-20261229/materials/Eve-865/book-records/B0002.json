@@ -1,0 +1,18 @@
+{
+  "id": "B0002",
+  "title": "よくわかる世界のサイバー犯罪 : フェイクニュース、スパイウェア、個人情報の流出から身を守る : サイバー犯罪の現在を知り自分の身を守ろう (I/O BOOKS)",
+  "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I033433093",
+  "isbn": "978-4-7775-2275-0",
+  "status": "公開紹介の要約済み",
+  "source": "https://www.kohgakusha.co.jp/books/detail/978-4-7775-2275-0",
+  "summary": "実際のサイバー犯罪を題材に、生成AIを悪用した偽情報、通信契約やクラウドに関わる被害、認証の変化を紹介する。日常生活で被害の兆候を意識するための事例集。",
+  "readingStatus": "本文精読未確認",
+  "trainingStatus": "追加学習未確認",
+  "fullTextVerified": false,
+  "correction": {
+    "at": "2026-12-29T23:10:41.1113425+09:00",
+    "reason": "公開紹介の要約を本文精読と区別。未確認の章抜粋・学習済みの主張を撤回",
+    "backup": "C:\\Users\\Administrator\\Documents\\ChatGPT\\eve\\Eve-865\\record-backups\\20261229-231041",
+    "invalidJsonRepaired": true
+  }
+}

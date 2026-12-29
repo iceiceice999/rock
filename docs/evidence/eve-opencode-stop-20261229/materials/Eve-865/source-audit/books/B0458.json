@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "id": "B0458",
+  "title": "世界の注目サイバーセキュリティ企業81社の実態調査 2022-2023年版 (シード・プランニングの専門マーケティング資料)",
+  "isbn": "978-4-86473-944-3",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I033973218",
+  "checkedAt": "2026-12-29T14:10:53.710Z",
+  "status": "書誌・紹介確認・本文入手未確認",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I033973218",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I033973218",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "世界の注目サイバーセキュリティ企業81社の実態調査 2022-2023年版 (シード・プランニングの専門マーケティング資料) | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        ":337,\"s\":315,\"v\":342},\"(5)ボットによる無差別ログイン攻撃\",{\"r\":344,\"s\":315,\"v\":345},\"19\",\"(6)特権アクセスによる侵入"
+      ],
+      "candidates": []
+    }
+  ],
+  "probes": [],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

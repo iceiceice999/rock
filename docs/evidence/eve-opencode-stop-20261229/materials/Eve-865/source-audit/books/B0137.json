@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "id": "B0137",
+  "title": "コンピュータ犯罪と刑法 2",
+  "isbn": "4-7923-1172-1",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I000001958641",
+  "checkedAt": "2026-12-29T14:10:14.398Z",
+  "status": "デジタル資料あり・登録または館内利用条件あり",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I000001958641",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I000001958641",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "コンピュータ犯罪と刑法 2 | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "異なることがあります ヘルプページへのリンク ヘルプページへのリンク 図書館・個人送信サービスを利用する 収録元データベースで確認する 国立国会図書館デジタルコレクション 国立国会図書館",
+        "の登録利用者（本登録）の方を対象とした、個人送信サービスで閲覧可能です。ただし、日本国外に居住している場合は、個人送信サービスを利用できません。 利用者登録",
+        "する &gt; ログインする &gt; コンピュータ犯罪と刑法. 2 国立国会図書館請求記号 AG4-716-3 国立国会図",
+        "Database Linker 書店で探す 出版書誌データベース から購入できる書店を探す 『Books』は各出版社から提供された情報による出版業界のデータベースです。 現在",
+        "障害者向け資料で読む みなサーチ プレーンテキスト みなサーチに登録・ログインで利用できます 書誌情報 この資料の詳細や典拠（同じ主題の資料を指すキーワード、著者名）等を確認でき",
+        "jp2 入手条件・定価 4000円 (税込) オンライン閲覧公開範囲 国立国会図書館内限定公開 デジタル化資料送信 図書館・個人送信対象 遠隔複写可否（NDL） 可 請求記号 AG4-716"
+      ],
+      "candidates": [
+        {
+          "url": "https://dl.ndl.go.jp/pid/11930696",
+          "label": "https://dl.ndl.go.jp/pid/11930696"
+        }
+      ]
+    },
+    {
+      "requestedUrl": "https://dl.ndl.go.jp/pid/11930696",
+      "url": "https://dl.ndl.go.jp/pid/11930696",
+      "http": 200,
+      "contentType": "text/html",
+      "title": "国立国会図書館デジタルコレクション",
+      "accessNotes": [],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://www.books.or.jp/book-details/9784792311728",
+      "url": "https://www.books.or.jp/book-details/9784792311728",
+      "http": 200,
+      "contentType": "text/html; charset=UTF-8",
+      "title": "コンピュータ犯罪と刑法 Ⅱ | 本の総合カタログBooks 出版書誌データベース",
+      "accessNotes": [
+        "クへシェアする はてなブックマークへシェアする ラインへシェアする ご購入はこちら HMV&Booksの購入サイトを開く 紀伊国屋書店の購入サイトを開く 本屋クラブの購入サイ",
+        "トを開く 丸善 ジュンク堂の購入サイトを開く セブンネットの購入サイトを開く イーホンの購入サイトを開く 楽天ブックスの購入サイトを開く アマゾンの購入サイトを開く"
+      ],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://doi.org/10.11501/11930696",
+      "url": "https://dl.ndl.go.jp/pid/11930696",
+      "http": 200,
+      "contentType": "text/html",
+      "title": "国立国会図書館デジタルコレクション",
+      "accessNotes": [],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://dl.ndl.go.jp/pid/11930696",
+      "url": "https://dl.ndl.go.jp/pid/11930696",
+      "http": 200,
+      "contentType": "text/html",
+      "title": "国立国会図書館デジタルコレクション",
+      "accessNotes": [],
+      "candidates": []
+    }
+  ],
+  "probes": [
+    {
+      "url": "https://dl.ndl.go.jp/pid/11930696",
+      "label": "https://dl.ndl.go.jp/pid/11930696",
+      "http": 200,
+      "finalUrl": "https://dl.ndl.go.jp/pid/11930696",
+      "contentType": "text/html",
+      "error": null,
+      "requiresVisualOrTextVerification": true
+    }
+  ],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}
