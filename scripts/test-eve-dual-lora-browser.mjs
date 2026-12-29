@@ -22,12 +22,13 @@ assert.equal(await digest(base),'411e0f945a5d57c63f33bcb5bfa4d5c2711d1ce28cb7635
 assert.equal(await digest(lora),'665ed6a5f1de2a234f225f4c2cb25d50a9c638ec813562e5d16ec8f9066d4fda');
 const bundle=join(out,'trial.js');
 await build({stdin:{contents:"export * from './lib/eve-in-browser.ts';export {phonePrompt,phoneGrammar} from './lib/eve-phone.ts';export {browserModelStore} from './toolkits/noah-llm-trial/store.mjs';",resolveDir:process.cwd(),loader:'ts'},outfile:bundle,bundle:true,format:'esm',platform:'browser',target:'safari16.4',plugins:[{name:'local-test-base-only',setup(b){b.onLoad({filter:/eve-in-browser\.ts$/},async args=>({contents:(await readFile(args.path,'utf8')).replace(/https:\/\/huggingface\.co\/[^']+\.gguf/,'/base.gguf'),loader:'ts'}));}}]});
-const files=new Map([['/trial.js',bundle],['/base.gguf',base],['/eve-local/eve-design-lora.gguf',lora],...['engine.js','wllama.wasm','wllama-compat.wasm'].map(name=>['/eve-local/'+name,resolve('public/eve-local',name)])]);
+const files=new Map([['/trial.js',bundle],['/base.gguf',base],['/noah-offline.html',resolve('public/noah-offline.html')],['/noah/engineering',resolve('public/noah-offline.html')],['/noah-sw.js',resolve('public/noah-sw.js')],['/eve-local/eve-design-lora.gguf',lora],...['engine.js','wllama.wasm','wllama-compat.wasm'].map(name=>['/eve-local/'+name,resolve('public/eve-local',name)])]);
 const server=createServer(async(req,res)=>{try{
   if(req.url==='/'){res.setHeader('content-type','text/html');return res.end('<!doctype html><meta name="viewport" content="width=device-width"><title>Eve adapter switching · local test</title><h1>設計／抜き出し枠の切り替え試験</h1><p>2本目は設計用と同じ重み。抽出精度の試験ではありません。</p><pre id="status">CPU only</pre>');}
-  const file=files.get(req.url);if(!file){res.writeHead(404);return res.end();}
+  const pathname=new URL(req.url,'http://localhost').pathname;
+  const file=files.get(pathname);if(!file){res.writeHead(404);return res.end();}
   const size=(await stat(file)).size;res.setHeader('content-length',size);
-  res.setHeader('content-type',req.url.endsWith('.js')?'text/javascript':req.url.endsWith('.wasm')?'application/wasm':'application/octet-stream');createReadStream(file).pipe(res);
+  res.setHeader('content-type',pathname.endsWith('.js')?'text/javascript':pathname.endsWith('.wasm')?'application/wasm':pathname.endsWith('.html')||pathname==='/noah/engineering'?'text/html':'application/octet-stream');createReadStream(file).pipe(res);
 }catch(error){res.writeHead(500);res.end(String(error));}});
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const origin='http://127.0.0.1:'+server.address().port;
@@ -43,7 +44,7 @@ async function memory(label,page){
 }
 try{
   const page=await context.newPage();page.on('pageerror',error=>report.errors.push(String(error)));page.on('request',request=>{if(request.method()==='POST')report.requests.push({url:request.url(),method:'POST'});});
-  await page.goto(origin);await page.evaluate(async()=>{window.trial=await import('/trial.js');await trial.prepareEveBrowser();document.querySelector('#status').textContent='準備完了';});
+  await page.goto(origin);await page.evaluate(async()=>{window.trial=await import('/trial.js');await trial.prepareEveBrowser();trial.rememberEveBrowser(true);document.querySelector('#status').textContent='準備完了';});
   await memory('stored-before-model-load',page);
   report.single=await page.evaluate(async()=>{const t=window.trial,r=await import('/eve-local/engine.js');const engine=new r.Wllama({default:'/eve-local/wllama.wasm'},{logger:r.LoggerWithoutDebug,suppressNativeLog:true,cacheManager:{}});engine.setCompat({wasm:'/eve-local/wllama-compat.wasm'});await engine.loadModel([await(await t.browserModelStore(t.EVE_BROWSER_BASE.digest)).blob()],{n_ctx:2048,n_batch:64,n_threads:1,n_gpu_layers:0,lora_adapters:[{blob:await(await t.browserModelStore(t.EVE_BROWSER_SKILL.digest)).blob(),scale:0}],lora_init_without_apply:true});window.single=engine;const raw='Research tea.';return {completion:(await engine.createCompletion({prompt:t.phonePrompt(raw),grammar:t.phoneGrammar(raw),max_tokens:32,temperature:0,lora:[{id:0,scale:1}]})).choices[0].text};});
   await memory('single-adapter-loaded',page);await page.evaluate(async()=>{await window.single.exit();window.single=null;});
@@ -61,6 +62,22 @@ try{
   await page.screenshot({path:join(out,'switching-390.png'),fullPage:true});
   await page.setViewportSize({width:1280,height:844});await page.screenshot({path:join(out,'switching-1280.png'),fullPage:true});
   await page.evaluate(async()=>{await eve.close();});await memory('two-adapters-closed',page);
+  // The real self-contained offline entry, without Vite's reconnect/reload behavior.
+  await context.setOffline(false);
+  await page.goto(origin+'/noah/engineering?eveAdapterTrial=1');
+  await page.getByRole('textbox',{name:'Eveに相談する',exact:true}).waitFor({timeout:30000});
+  await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
+  await context.setOffline(true);await page.reload({waitUntil:'domcontentloaded'});
+  const input=page.getByRole('textbox',{name:'Eveに相談する',exact:true});
+  await input.waitFor({timeout:30000});await input.fill('Say hello in one short sentence.');
+  await page.getByRole('button',{name:'送る',exact:true}).click();
+  await page.locator('[data-role="assistant"]').waitFor({timeout:60000});
+  report.offlineReloadTalk=await page.locator('[data-role="assistant"]').innerText();assert.ok(report.offlineReloadTalk.trim());
+  await page.getByRole('button',{name:'Agentを作る',exact:true}).click();await input.fill('Research tea.');
+  await page.getByRole('button',{name:'送る',exact:true}).click();
+  await page.locator('[data-role="assistant"]').nth(1).waitFor({timeout:60000});
+  report.offlineReloadDesign=await page.locator('[data-role="assistant"]').nth(1).innerText();assert.ok(report.offlineReloadDesign.trim());
+  await page.screenshot({path:join(out,'offline-reload.png'),fullPage:true});
   assert.equal(report.requests.length,0);assert.deepEqual(report.errors,[]);report.passed=true;
 }finally{await writeFile(join(out,'report.json'),JSON.stringify(report,null,2)+'\n');await context.close();await new Promise(resolve=>server.close(resolve));}
 console.log('CPU browser switching check passed; report:',join(out,'report.json'));

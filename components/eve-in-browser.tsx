@@ -47,7 +47,11 @@ export function useEveInBrowser() {
 export function EveInBrowserSwitch({ inside, disabled }: { inside: ReturnType<typeof useEveInBrowser>; disabled: boolean }) {
   const { t } = useNoahLocale(), { state, progress, error } = inside;
   const [trial, setTrial] = useState(false), [trying, setTrying] = useState(false), [trialResult, setTrialResult] = useState('');
-  useEffect(() => { setTrial(new URLSearchParams(window.location.search).get('eveAdapterTrial') === '1'); }, []);
+  useEffect(() => {
+    let open = true;
+    void Promise.resolve().then(() => { if (open) setTrial(new URLSearchParams(window.location.search).get('eveAdapterTrial') === '1'); });
+    return () => { open = false; };
+  }, []);
   async function tryAdapter(skill: 'design' | 'extract') {
     setTrying(true); setTrialResult('確認中…');
     try {
@@ -75,7 +79,7 @@ export function EveInBrowserSwitch({ inside, disabled }: { inside: ReturnType<ty
       <p>2本目も設計用と同じファイルです。抜き出しの学習成果ではありません。各依頼で片方だけ使います。</p>
       <button type="button" disabled={disabled || trying} onClick={() => void tryAdapter('design')}>設計用を試す</button>
       <button type="button" disabled={disabled || trying} onClick={() => void tryAdapter('extract')}>抜き出し枠を試す</button>
-      <p role="status">{trialResult}</p>
+      <output>{trialResult}</output>
     </details>}
   </div>;
 }
