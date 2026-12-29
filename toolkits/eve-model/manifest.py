@@ -38,6 +38,7 @@ def base_identity(base):
 
 def admission(root,profile_name='standard'):
     """macOS reports a reclaimability estimate, not a hard isolation guarantee."""
+    if os.name=='nt': raise RuntimeError('Eve MLX training admission is unsupported on Windows; no resource measurements or training were performed')
     sample_started=time.monotonic();sample_deadline=sample_started+2
     def query(command):
         remaining=sample_deadline-time.monotonic()
