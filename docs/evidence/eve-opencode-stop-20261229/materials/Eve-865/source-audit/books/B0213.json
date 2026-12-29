@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "id": "B0213",
+  "title": "交通分野へのサイバー攻撃に対するセキュリティ人材育成等に関する調査研究報告書 (運輸総研資料 ; 310004)",
+  "isbn": "",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I030425663",
+  "checkedAt": "2026-12-29T14:10:34.814Z",
+  "status": "書誌・紹介確認・本文入手未確認",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I030425663",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I030425663",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "交通分野へのサイバー攻撃に対するセキュリティ人材育成等に関する調査研究報告書 (運輸総研資料 ; 310004) | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "書館館相互貸借指針」第３条関係）内の他の図書館に所蔵のある資料\\n* 購入等により容易に入手できる資料（発行後概ね1年を経過していない資料）\\n* 複本のない郷土資料\\n* "
+      ],
+      "candidates": []
+    }
+  ],
+  "probes": [],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

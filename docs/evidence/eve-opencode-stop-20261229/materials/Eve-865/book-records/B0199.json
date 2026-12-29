@@ -1,0 +1,20 @@
+{
+  "id": "B0199",
+  "title": "詳解インシデントレスポンス : 現代のサイバー攻撃に対処するデジタルフォレンジックの基礎から実践まで",
+  "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I031921016",
+  "isbn": "978-4-87311-974-8",
+  "status": "公開紹介の要約済み",
+  "source": "https://www.oreilly.co.jp/books/9784873119748/mobile.html",
+  "summary": "情報漏えいや侵害への備え、検知、対応を担う実務者向け。デジタルフォレンジックとインシデントレスポンスの基礎から現場での対応までを扱う。",
+  "evidence": "公開紹介・目次など",
+  "checkedAt": "2026-12-29T12:02:29.117Z",
+  "readingStatus": "本文精読未確認",
+  "trainingStatus": "追加学習未確認",
+  "fullTextVerified": false,
+  "correction": {
+    "at": "2026-12-29T23:10:41.1240029+09:00",
+    "reason": "公開紹介の要約を本文精読と区別。未確認の章抜粋・学習済みの主張を撤回",
+    "backup": "C:\\Users\\Administrator\\Documents\\ChatGPT\\eve\\Eve-865\\record-backups\\20261229-231041",
+    "invalidJsonRepaired": false
+  }
+}

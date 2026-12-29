@@ -1,0 +1,78 @@
+{
+  "schema": 1,
+  "id": "B0127",
+  "title": "「金融情報に係る国際間の法律上の脆弱性」に関する研究報告書 : 国際的なコンピュータ犯罪・セキュリティに関する法制面の研究",
+  "isbn": "",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I000002599436",
+  "checkedAt": "2026-12-29T14:10:12.133Z",
+  "status": "デジタル資料あり・登録または館内利用条件あり",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I000002599436",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I000002599436",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "「金融情報に係る国際間の法律上の脆弱性」に関する研究報告書 : 国際的なコンピュータ犯罪・セキュリティに関する法制面の研究 | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "異なることがあります ヘルプページへのリンク ヘルプページへのリンク 図書館・個人送信サービスを利用する 収録元データベースで確認する 国立国会図書館デジタルコレクション 国立国会図書館",
+        "の登録利用者（本登録）の方を対象とした、個人送信サービスで閲覧可能です。ただし、日本国外に居住している場合は、個人送信サービスを利用できません。 利用者登録",
+        "する &gt; ログインする &gt; 「金融情報に係る国際間の法律上の脆弱性」に関する研究報告書 : 国際的なコンピュータ",
+        "00 記録形式（IMT） image/jp2 オンライン閲覧公開範囲 国立国会図書館内限定公開 デジタル化資料送信 図書館・個人送信対象 遠隔複写可否（NDL） 可 請求記号 A411-G5",
+        ",{\"v\":166},\"デジタル\",[168],{\"v\":169},\"図書館・個人送信対象\",[171],{\"v\":172},\"国立国会図書館内限定公開\",[174],{\"d\":89,\""
+      ],
+      "candidates": [
+        {
+          "url": "https://dl.ndl.go.jp/pid/13843654",
+          "label": "https://dl.ndl.go.jp/pid/13843654"
+        }
+      ]
+    },
+    {
+      "requestedUrl": "https://dl.ndl.go.jp/pid/13843654",
+      "url": "https://dl.ndl.go.jp/pid/13843654",
+      "http": 200,
+      "contentType": "text/html",
+      "title": "国立国会図書館デジタルコレクション",
+      "accessNotes": [],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://doi.org/10.11501/13843654",
+      "url": "https://dl.ndl.go.jp/pid/13843654",
+      "http": 200,
+      "contentType": "text/html",
+      "title": "国立国会図書館デジタルコレクション",
+      "accessNotes": [],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://dl.ndl.go.jp/pid/13843654",
+      "url": "https://dl.ndl.go.jp/pid/13843654",
+      "http": 200,
+      "contentType": "text/html",
+      "title": "国立国会図書館デジタルコレクション",
+      "accessNotes": [],
+      "candidates": []
+    }
+  ],
+  "probes": [
+    {
+      "url": "https://dl.ndl.go.jp/pid/13843654",
+      "label": "https://dl.ndl.go.jp/pid/13843654",
+      "http": 200,
+      "finalUrl": "https://dl.ndl.go.jp/pid/13843654",
+      "contentType": "text/html",
+      "error": null,
+      "requiresVisualOrTextVerification": true
+    }
+  ],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

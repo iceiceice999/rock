@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "id": "B0627",
+  "title": "フェイスブック情報セキュリティと使用ルール : ビジネスマン必携",
+  "isbn": "978-4-86063-620-3",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I024661774",
+  "checkedAt": "2026-12-29T14:11:08.235Z",
+  "status": "デジタル資料あり・登録または館内利用条件あり",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I024661774",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I024661774",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "フェイスブック情報セキュリティと使用ルール : ビジネスマン必携 | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "v\":3442},\"incr\",[3444],{\"v\":3445},\"国立国会図書館内限定公開\",[3447,3449,3452,3455,3458],{\"d\":3448,\"v\":2139}"
+      ],
+      "candidates": []
+    }
+  ],
+  "probes": [],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}
