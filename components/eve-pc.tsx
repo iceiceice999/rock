@@ -4,10 +4,10 @@ import { pairPc, pcName, pcRequest, pcRegistration, rememberPc, resumePc, PcDisc
 import type { EveChatMessage } from '@/lib/eve-chat';
 import styles from './noah-engineering-eve.module.css';
 
-export function PcDialog({ owner, link, selected, choose, connect, close, review, submit, resume, ready }: {
+export function PcDialog({ owner, link, selected, choose, connect, close, review, submit, ready }: {
   owner: string; link?: PcLink; selected?: string; choose: (model?: string) => void;
   connect: (link?: PcLink) => void; close: () => void; review?: EveChatMessage[]; submit: () => void;
-  resume?: boolean; ready: (link: PcLink, model: string) => void;
+  ready: (link: PcLink, model: string) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const code = useRef<HTMLInputElement>(null);
@@ -18,29 +18,57 @@ export function PcDialog({ owner, link, selected, choose, connect, close, review
   const [remember, setRemember] = useState(true);
   const [manual, setManual] = useState(false);
   const [notice, setNotice] = useState('');
+  const windows = typeof navigator !== 'undefined' && /Windows NT/i.test(navigator.userAgent);
   const previous = selected || saved?.model;
-  const [initial] = useState({ owner, resume, selected, ready, connect });
+  const [initial] = useState({ owner, selected, ready, connect });
   useEffect(() => {
     const el = dialog.current;
     el?.showModal();
     let disposed = false;
+    if (link) {
+      setLoading(false);
+      return () => { el?.close(); };
+    }
     if (!review) void (async () => {
       try {
         const row = await pcRegistration(initial.owner);
-        if (!row || disposed) return;
-        setSaved({ id: row.id, model: row.model });
-        // Only the user's badge or send action may take over an idle tab.
-        if (!initial.resume || !initial.selected) return;
-        const next = await resumePc(initial.owner, row);
+        if (disposed) return;
+        if (row) {
+          setSaved({ id: row.id, model: row.model });
+          const next = await resumePc(initial.owner, row);
+          if (disposed) { void pcRequest(next, 'disconnect').catch(() => {}); return; }
+          const model = initial.selected ? next.models.includes(initial.selected) ? initial.selected : undefined
+            : row.model && next.models.includes(row.model) ? row.model
+              : next.models.includes('codex') ? 'codex' : next.models[0];
+          setError('');
+          if (model) initial.ready(next, model);
+          else initial.connect(next);
+          return;
+        }
+        const next = await pairPc(initial.owner, 'auto');
         if (disposed) { void pcRequest(next, 'disconnect').catch(() => {}); return; }
-        if (next.models.includes(initial.selected)) initial.ready(next, initial.selected);
-        else initial.connect(next);
-      } catch (e) {
-        if (!disposed) setError(e instanceof Error ? e.message : 'このブラウザで登録を確認できません。');
+        let connected = next;
+        if (next.canRemember) {
+          try {
+            connected = await rememberPc(next, initial.selected);
+            if (disposed) { void pcRequest(connected, 'disconnect').catch(() => {}); return; }
+            setSaved({ id: connected.registrationId!, model: initial.selected });
+          } catch (error) {
+            await pcRequest(next, 'disconnect').catch(() => {});
+            throw error;
+          }
+        }
+        const model = initial.selected ? connected.models.includes(initial.selected) ? initial.selected : undefined
+          : connected.models.includes('codex') ? 'codex' : connected.models[0];
+        setError('');
+        if (model) initial.ready(connected, model);
+        else initial.connect(connected);
+      } catch (error) {
+        if (!disposed) setError(error instanceof Error ? error.message : 'PCへ接続できません。');
       } finally { if (!disposed) setLoading(false); }
     })();
     return () => { disposed = true; el?.close(); };
-  }, [initial, review]);
+  }, [initial, review, link]);
   async function update(action: 'pair' | 'resume' | 'refresh' | 'disconnect' | 'forget' | 'remember') {
     if (busy) return;
     setBusy(true);
@@ -73,7 +101,7 @@ export function PcDialog({ owner, link, selected, choose, connect, close, review
         }
         next = await resumePc(owner, row);
       } else {
-        const input = link ?? code.current?.value.trim() ?? '';
+        const input = link ?? (manual ? code.current?.value.trim() ?? '' : 'auto');
         if (code.current) code.current.value = '';
         next = await pairPc(owner, input);
         if (dialog.current?.open && (action === 'remember' || (action === 'pair' && remember))) {
@@ -120,23 +148,32 @@ export function PcDialog({ owner, link, selected, choose, connect, close, review
       <button type="button" className={styles.primary} onClick={submit}>確認して送信</button>
     </> : <>
       {notice && <output>{notice}</output>}
-      {loading ? <output>登録を確認中…</output> : !link && saved && !manual ? <>
-        <p>このPCで接続プログラムを起動しておけば、コードの入力は不要です。</p>
+      {loading ? <output>PCへ自動接続中…</output> : !link && saved && !manual ? <>
+        <p>保存したPCへ接続しています。つながらない場合は接続プログラムを起動して再試行してください。</p>
+        {windows && <a href="/noah-downloads/Eve-PC-Windows.zip" download>Windows用の起動パッケージ</a>}
         <button type="button" className={styles.primary} disabled={busy} onClick={() => void update('resume')}>
           {previous ? pcName(previous) + ' に再接続' : 'このPCに再接続'}</button>
-        <button type="button" disabled={busy} onClick={() => { setManual(true); setError(''); }}>新しいコードで接続</button>
+        <button type="button" disabled={busy} onClick={() => { setManual(true); setError(''); }}>接続コードを手入力</button>
+      </> : !link && !manual ? <>
+        <p>このPCの接続プログラムを起動してください。起動後はここで自動接続します。</p>
+        {windows ? <a href="/noah-downloads/Eve-PC-Windows.zip" download>Windows用の起動パッケージ</a>
+          : <a href="/eve-pc.mjs" download="eve-pc.mjs">接続プログラムを保存</a>}
+        {windows && <small>すでに古い版が起動中なら、先にCtrl+Cで終了してください。</small>}
+        <small>初回だけ、ブラウザのローカルネットワーク接続を許可してください。</small>
+        <button type="button" className={styles.primary} disabled={busy} onClick={() => void update('pair')}>接続を再試行</button>
+        <button type="button" disabled={busy} onClick={() => setManual(true)}>接続コードを手入力</button>
       </> : !link ? <>
         <ol>
           <li><a download="eve-pc.mjs" href="/eve-pc.mjs">接続プログラムを保存</a>し、保存先でターミナルを開きます。<a href="https://nodejs.org/ja/download" target="_blank" rel="noreferrer">Node.js</a> 22.13 以上が必要です。</li>
-          <li><code>node eve-pc.mjs</code> を実行し、この画面を開いたままにします。</li>
-          <li>ターミナルの接続コードを貼り付けます。ブラウザが確認したらローカルネットワークへの接続を許可してください。</li>
+          <li><code>node eve-pc.mjs</code> を実行します。</li>
+          <li>ターミナルの接続コードを下に貼り付けます。</li>
         </ol>
         <label>接続コード<input ref={code} type="password" autoComplete="off" spellCheck={false} maxLength={48} disabled={busy}
           onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void update('pair'); } }} /></label>
         <label className={styles.pcRemember}><input type="checkbox" checked={remember} disabled={busy}
           onChange={e => setRemember(e.target.checked)} />このブラウザに接続とモデルを記憶する</label>
         <small>共用PCではオフにしてください。記憶すると以前の登録を置き換えます。</small>
-        <button type="button" className={styles.primary} disabled={busy} onClick={() => void update('pair')}>このPCに接続</button>
+        <button type="button" className={styles.primary} disabled={busy} onClick={() => void update('pair')}>接続する</button>
         {saved && <button type="button" disabled={busy} onClick={() => setManual(false)}>登録したPCに戻る</button>}
       </> : <>
         {link.registrationId && <p>登録済み · 接続を切っても同じブラウザから再接続できます。</p>}
