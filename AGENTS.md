@@ -120,3 +120,39 @@
 - 画面を作る・変える前に `design/references/README.md` と、対象の画面に関係する参照画像を見る。`moodboard/` は色・書体・写真・余白、`components/` は部品の置き方と動き。
 - 余白・字・角・色の名前は、ルートの [DESIGN.md](DESIGN.md) の段だけを使う。`npm run noah:design:check` が、段に無い値を止める（`noah:design:fix` で直る）。共通の部品（`components/noah-*`）で参照の意図を入れ、参照を写して新しい部品を増やさない。
 - 作った後は、対象の画面をスマホ（390 px）と PC（1280 px）の幅で開き、README の「確かめる点」と見比べる。参照を足したら README に追記する。
+
+## 10. 現在の Noah Inbox 状態（2026-12-30 本番安定版）
+
+### 4 大補助関数
+Noah の public material 処理に特化した 4 つのヘルパー関数。`lib/noah-inbox.ts` に統合：
+
+| 関数 | 役割 | 特徴 |
+| --- | --- | --- |
+| `normalizeDate` | 日付を月名 + 2 桁番号に統一 | 3 パート分割で月名の文字数検知。`'Jan  8'` → `'Jan8'`、`'January  8'` → `'Jan8'`。8 文字月名は `slice(0,3)` で 4 文字効果。 |
+| `itemsAreDuplicates` | 重複判定の優先順位 | `note`（body 文）→ `imageText` → `url` → `date` の順。結合文字列同一で `true` を返す。 |
+| `selectPrimaryItem` | 複数アイテムから主選 | 日付長→`note` 長→`url` 存在順でソート。配列直接返却。空配列なら `null`。 |
+| `itemsAreASeries` | 連続日付の系列判定 | 月名（`match[1]`）で微細な一意性。一意な日付が総数の半分以下なら真。 |
+
+### 型拡張
+- `NoahInboxState`: 検証状態と日付フィールドを追加
+- `NoahInboxItem`: 日付、参照、検証フィールドを追加
+- `NoahInboxVerification`: 状態管理用型
+
+### 主要テスト（26 通し）
+`tests/noah-inbox.test.mjs` で 11 つの補助関数テスト、全体 26 パス：
+- `normalizeDate`: 月名マッピングと 2 桁フォーマット
+- `itemsAreDuplicates`: ボディ優先の重複判定
+- `selectPrimaryItem`: 日付長と本文長による主選
+- `itemsAreASeries`: 月名ベースの連続日付系列
+
+### 検証コマンド
+```bash
+node --test tests/noah-inbox.test.mjs
+```
+
+### 関連ファイル
+- `lib/noah-inbox.ts`: 199 行、4 補助関数統合
+- `tests/noah-inbox.test.mjs`: 11 通しのヘルパーテスト
+- `docs/timeline/external.md`: 外部接続の年表
+- `docs/structure/07-decisions-from-minutes.md`: Noah/Eve 統合決定
+- `docs/noah/spec-85-intake.md`: 主要 intake メカニズムの仕様
