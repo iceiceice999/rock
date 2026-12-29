@@ -1,8 +1,14 @@
 import { EVE_HOME_HREF } from './eve-home-href.ts';
 
-/** Only a bare root opens Eve. /os keeps its Noah destination. Existing fragments and query handoffs stay intact. */
+const osEntries = ['/', '/os', '/os/'];
+const eveEntries = [...osEntries, '/noah', '/noah/'];
+
+// サーバーに届かない # も含めて、初期 HTML とアプリ内の入口で同じ条件を使う。
+export const eveFirstPaint = `if(${JSON.stringify(eveEntries)}.includes(location.pathname)&&!location.search&&!location.hash)location.replace(${JSON.stringify(EVE_HOME_HREF)})`;
+
+/** 作業票 418。検索・招待・成果などの行き先を上書きしない。 */
 export function osEntryRedirect(pathname: string, search: string, hash: string, eveHome = false): string | null {
-  // 作業票 418: 設定 EVE_HOME が開いている人は、avoado.si を開くと Eve のチャットから始まる。/os は今までどおり Noah。
-  if (pathname === '/' && !search && !hash && eveHome) return EVE_HOME_HREF;
-  return (pathname === '/' || pathname === '/os') && !search && !hash ? '/noah' : null;
+  if (search || hash) return null;
+  if (eveHome && eveEntries.includes(pathname)) return EVE_HOME_HREF;
+  return osEntries.includes(pathname) ? '/noah' : null;
 }

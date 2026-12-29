@@ -145,6 +145,23 @@
       "date": "2026-12-29",
       "time": null,
       "area": "eve",
+      "title": "以前の入口からも Eve を先に開く",
+      "detail": "行き先を指定せずに /、/os、/noah を開くと Eve の相談から始まる。上部と棚の「Agent一覧」で Noah を開く。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 本人指示。以前の入口からも最初に Eve を使い、Eve の中から Noah を開く。"
+      },
+      "status": "code",
+      "evidence": "lib/os-entry.ts",
+      "also": [
+        "noah-find"
+      ],
+      "id": "2026-12-29-eve-36ec07"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
       "title": "相談欄から共有とSNSの操作を開く",
       "detail": "会話を含まないリンクを共有。SNS用の小窓から自分のAgentと投稿の下書きへ進む。",
       "source": {

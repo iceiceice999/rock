@@ -1,14 +1,11 @@
 import { eveOneTapConfig } from '@/lib/eve-one-tap-server';
-import { EVE_HOME_HREF } from '@/lib/eve-home-href';
+import { eveFirstPaint } from '@/lib/os-entry';
 import { EveOneTapProvider } from './eve-one-tap';
 import NoahShell from './noah-shell';
 import { NoahLocaleProvider } from './noah-locale';
 import NoahHome from './noah-home';
 import NoahStandingPump from './noah-standing-pump';
 import OsHomeGate from './os-home-gate';
-
-// # はサーバーに届かない。ブラウザーが最初の HTML を読む時に、指定のないトップだけで移動を始める。
-const eveFirstPaint = `if(location.pathname==='/'&&!location.search&&!location.hash)location.replace(${JSON.stringify(EVE_HOME_HREF)})`;
 
 /**
  * avoado.si のホーム。1 回押しで作る流れの設定（EVE_MAKE_ONE_TAP）を環境変数から読んで渡すため、サーバーの部品にする。

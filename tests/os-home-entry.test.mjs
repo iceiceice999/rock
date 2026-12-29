@@ -35,11 +35,14 @@ void test('初期 HTML からエヴァへ移動し、招待やログイン後の
   } });
   const page = ui.mount('components/os-home-entry.tsx', { eveHome: true });
   const [script] = page.find('script');
-  for (const path of ['/', '/?code=x&state=y', '/#community=example&invite=x', '/#timeline', '/os', '/noah', '/noah/engineering']) {
+  const entries = ['/', '/os', '/os/', '/noah', '/noah/'];
+  for (const path of [...entries, '/?code=x&state=y', '/#community=example&invite=x', '/#timeline', '/os?device=x',
+    '/noah?view=discover', '/noah?project=example', '/noah#noah-results', '/noah/engineering', '/eye/noah']) {
     const location = new URL(path, 'https://avoado.si');
     const visits = [];
     location.replace = destination => visits.push(destination);
     runInNewContext(script.props.dangerouslySetInnerHTML.__html, { location });
-    assert.deepEqual(visits, path === '/' ? ['/noah/engineering'] : [], path);
+    assert.deepEqual(visits, entries.includes(path) ? ['/noah/engineering'] : [], path);
+    assert.equal(visits[0] ?? null, osEntry.osEntryRedirect(location.pathname, location.search, location.hash, true), path);
   }
 });
