@@ -13,10 +13,10 @@ $env:PYTHONUTF8 = '1'; $env:PYTHONIOENCODING = 'utf-8'; $env:PYTHONUNBUFFERED = 
 $env:HF_HUB_DISABLE_TELEMETRY = '1'; $env:TOKENIZERS_PARALLELISM = 'false'; $env:UV_HTTP_TIMEOUT = '900'
 $env:NODE_NO_WARNINGS = '1'; $env:TQDM_DISABLE = '1'; $env:HF_HUB_OFFLINE = '1'
 
-$rev = 'c4ad8893f2afe40b9b7f629c2cd576534838a0fb'
+$rev = '35b5ae461b02822f91e3f3b96df650b442fa2c2d'
 $bankMinutes = 25     # お手本作りに使う時間の上限
 $trainMinutes = 40    # 学習に使う時間の上限
-$S = @{ server = $null; root = $null; log = $null; mutex = $null; began = Get-Date; teacher = $null; drives = @() }
+$S = @{ server = $null; root = $null; log = $null; mutex = $null; began = Get-Date; teacher = $null; spare = $null; drives = @() }
 
 function P { $path = [string]$args[0]; for ($i = 1; $i -lt $args.Count; $i++) { $path = [IO.Path]::Combine($path, [string]$args[$i]) }; $path }
 function Note([string]$text) { if ($S.log) { try { [IO.File]::AppendAllText($S.log, $text + "`n") } catch {} } }
@@ -160,7 +160,7 @@ function CopyToUsb([string]$from) {
   return @($done)
 }
 function PickRoot {
-  $need = 28GB; if ($S.teacher) { $need = 15GB }; $list = @()
+  $need = 25GB; if ($S.teacher -or $S.spare) { $need = 15GB }; $list = @()
   if ($env:LOCALAPPDATA) { $list += (P $env:LOCALAPPDATA 'Eve420') }
   $ascii = $list.Count -and $list[0] -notmatch '[^\x20-\x7e]'
   $drives = @(Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Free -gt 0 } | Sort-Object Free -Descending)
@@ -198,7 +198,8 @@ function Main {
   Say ("GPU: {0}（メモリ {1:N0}GB、ドライバー {2}）" -f $gpu.Name, ($gpu.Total / 1024), $gpu.Driver)
   if ($gpu.Total -lt 7500) { throw 'STOP: GPU のメモリが 8GB より小さいので、学習できません。' }
   if (-not $S.root) {
-    $S.teacher = FindFile 'Inkling-2-Mini-Uncensored-AD-IQ3_S.gguf' 13340510176
+    $S.teacher = FindFile 'Huihui-Qwen3.5-9B-abliterated.Q8_0.gguf' 9527502208
+    $S.spare = FindFile 'Inkling-2-Mini-Uncensored-AD-IQ3_S.gguf' 13340510176
     $S.root = P (PickRoot) 'eve-phone-runs'
   }
   $root = $S.root
@@ -279,10 +280,14 @@ function Main {
       $teachers = @(
         @('Inkling-2-Mini-Uncensored-AD-IQ3_S.gguf', 13340510176, '23a8e6792481b6f1d0ebad51399e9ee2a2c2be8525b09ed1ae6737811159f892', 'https://huggingface.co/AtomicChat/Inkling-2-Mini-Uncensored-GGUF/resolve/84855a7747bf49911a06f27a81c275270bfaa2cb/'),
         @('Huihui-Qwen3.5-9B-abliterated.Q8_0.gguf', 9527502208, '9df7ce00f4df74344dd788ade97c412ef9850e58b44ff337e56fbf07be24a97f', 'https://huggingface.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF/resolve/419ca34f424adbd9276c09e0271cb6b718e8da1d/'))
-      if ($gpu.Total -lt 15000) { $teachers = @(, $teachers[1]) }
+      # Inkling は、返事の頭に役の印を書くので、この PC でまだ動きを確かめていない。先に Qwen を使う。
+      $qwen = $teachers[1]; $inkling = $teachers[0]; $teachers = @($qwen, $inkling)
+      $room = 0; try { $room = (Get-PSDrive -PSProvider FileSystem | Where-Object { $root.StartsWith($_.Root, [StringComparison]::OrdinalIgnoreCase) } | Sort-Object { $_.Root.Length } -Descending | Select-Object -First 1).Free } catch {}
+      if ($S.spare -and -not $S.teacher -and $room -lt 18GB) { $teachers = @($inkling, $qwen) }
+      if ($gpu.Total -lt 15000) { $teachers = @(, $qwen) }
       $written = $false
       foreach ($t in $teachers) {
-        $model = $null; if ($S.teacher -and $S.teacher.EndsWith($t[0])) { $model = $S.teacher } else { $model = FindFile $t[0] $t[1] }
+        $model = @(@($S.teacher, $S.spare) | Where-Object { $_ -and $_.EndsWith($t[0]) -and (Test-Path -LiteralPath $_) })[0]; if (-not $model) { $model = FindFile $t[0] $t[1] }
         if ($model) { Say "もうある先生を使います: $model" } else { $model = P $root $t[0]; Fetch ($t[3] + $t[0]) $model $t[1] $t[2] }
         foreach ($way in @(@('cuda', '-ngl 99'), @('cuda', ''), @('vulkan', ''))) {
           Say '先生を起動しています。最初は数分かかる事があります。'
