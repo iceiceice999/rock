@@ -342,3 +342,10 @@ main 995e3e9 に #561 #533 #548 #551 #539 #558 #534 #557 #563 #536 を統合。�
 452版 (885475aa) でロゴの上にポインターを止め Esc を押すと4回中4回、再表示した。画面の重なりが変わるだけでも発火する pointerenter から pointermove へ変更し、ボタンのキーボード・タッチ操作は維持する。
 
 ローカル製品ビルドで、開いた直後とアニメーション終了後を交互に4回試し、すべて閉じたままになることを確認。390pxと1280pxで7項目・音声設定・下書き保持を確認。
+
+## 2026-12-29 — Local OpenCode compaction recovery
++- User request: prevent repeated summary output-limit interruptions and use the local RTX 5080 for summaries with earlier compaction.
++- Observed: the affected summaries already used local/qwen35-9b with recorded cost 0; client limits 8192/2048 did not match the active 32768-token llama.cpp server, and failed summaries ended after 1228 output tokens.
++- Applied locally: synchronized context/input to 32768, output to 6144, automatic compaction with buffer 12288 and retained tail 2048, bounded local summary instructions, smaller tool outputs/edits, and matching launcher templates. Preserved histories and other workers' changes.
++- Verification: both previously failed sessions completed local manual compaction (1130 and 1183 output tokens); effective service configuration and model limits were read back. The record and exact launcher patch are in codex/tasks/records/20261229-opencode-compaction.md and 20261229-opencode-launcher.patch.
++- Boundary: this is a local runtime repair and its reproducible record, not a product model-routing change or evidence of completed Windows training. The unused port-4096 service was not authenticated/reloaded. Repository-wide CI and merge remain separate.
