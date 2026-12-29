@@ -67,7 +67,6 @@ export async function startEveSoniox(
   return await new Promise<() => void>((resolve, reject) => {
     let started = false, closed = false, stopping = false, hasText = false;
     let confirmed = '', provisional = '';
-    let connectTimer: ReturnType<typeof setTimeout> | undefined;
     let limitTimer: ReturnType<typeof setTimeout> | undefined;
     let finishTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -169,6 +168,6 @@ export async function startEveSoniox(
     socket.onclose = () => {
       if (!closed) finish(stopping ? undefined : userMessage());
     };
-    connectTimer = setTimeout(() => fail('オンライン音声認識の接続が時間切れになりました。'), 10_000);
+    const connectTimer = setTimeout(() => fail('オンライン音声認識の接続が時間切れになりました。'), 10_000);
   });
 }
