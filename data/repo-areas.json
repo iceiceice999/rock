@@ -352,6 +352,9 @@
       "paths": [
         "docs/products/eve.md",
         "docs/services/eve-*.md",
+        "docs/services/Eve-Cloud-Workspace.*",
+        "services/eve-work-browser/**",
+        "services/eve-work-compute/**",
         "docs/services/agent-engineering-rules.md",
         "docs/services/local-uncensored-model.md",
         "docs/eve-*.md",
