@@ -1,6 +1,6 @@
 {
   "schema": "rockstaros-web-security-response-evidence/1",
-  "observedAt": "2026-12-29T00:34:59Z",
+  "observedAt": "2026-12-29T01:02:12Z",
   "scope": "LOCAL_PRODUCTION_BUILD_NOT_SITES_DEPLOYMENT",
   "server": {
     "runtime": "wrangler-local",
@@ -8,15 +8,15 @@
     "productionBuild": true
   },
   "inputs": {
-    "services/sky-web/asset-responses.mjs": "11d30415d77473d5224d9e6ce161c072a05b8e75b5db2fff5dce98c30bebdae9",
-    "scripts/stage-secure-assets.mjs": "3f4c24209a138464b4eef84da1f41e427a343fd5373a180c7285ca4bbf3455bd",
+    "services/sky-web/asset-responses.mjs": "7fdf0161fe2ca8e1883ab98861a431bec6406c60516dafca4c05dbceb5848a5f",
+    "scripts/stage-secure-assets.mjs": "9c06c7e26de73fa6249105bda8692a3ff5e18f8a989d2f7f03d37da5ab3edb6e",
     "services/sky-web/noah-page-routes.mjs": "04f3cdd617127fee2ee8be35457562dd02017a191c5d6b536328d1768a886d7e",
-    "services/sky-web/main-page-policy.mjs": "2669bfa45f34efc2faa0677229537a87ac088fddf7e2364e885fe1bb5bb42a0a",
-    "services/sky-web/domain-router.mjs": "abf32af4cd4f839aeb4502cfec9be00e8c669f080c7fab57fb283cf6d5d6c179",
+    "services/sky-web/main-page-policy.mjs": "03be2fa331591701c48fb4afa9aab2bfe5f97cbcb8b6a62291e515b7844f5254",
+    "services/sky-web/domain-router.mjs": "e342423b4828a3ace4ead1bdb8158ff6bd7b7e206a7fe9c4755f80b525e5d7ca",
     "scripts/stage-sky-domain-router.mjs": "4b8df1f548831d9c80a97846c96144a4d1facfa4b52799f79fd3b91686c384b0",
     "data/web-security-policy.json": "919c45822d2a6c7421a4423f918545f24d406d6acb8579d597472756c66daec5",
     "public/_headers": "267ced696576848bf2882547dddb9f7f41a17a45390cfc3b5647f1d87b06bcb9",
-    "next.config.ts": "29a8401be2244f4c8a31a90755deb596180d9eebd86c3459a3289a2415acd708",
+    "next.config.ts": "e3fbaaac39d3101c700426292d7dcb42c4580680792476129cd9c2023c2cf8d5",
     "scripts/check-web-security-response.mjs": "3cc398f98950d21b61571ae5f9d167fa351d58a16a8a480123d059914d9c6206",
     "scripts/web-security-evidence.mjs": "94407e4ff358599993bd08939c3fb1551ebde1cfb1180228dd4421ed4dad2cc6",
     "public/sw.js": "b1e8cc5d8bd3e927cae7d6936fa8f69c06239f7d7951059d2ab23e176996d2d7",
@@ -50,7 +50,7 @@
       "/rock-icon-192.png",
       "/rock-icon-512.png",
       "/rock-icon-maskable.svg",
-      "/_next/static/chunks/index-BHPXOmvW.js"
+      "/_next/static/chunks/index-BqCrThRo.js"
     ],
     "evePwa": {
       "manifest": "/connect/eve.webmanifest",

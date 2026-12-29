@@ -1,5 +1,24 @@
 // Public document boundary for the Noah/Eve site. APIs, assets, stored work and
 // other hardware/campus hosts have their own routing and authorization.
+// Eve の相談欄を開いた文書だけが、マイクの許可を本人に求められる。
+export const EVE_VOICE_PATHS = ['/noah/engineering', '/capricorn'];
+// These query variants replace the chat with another screen.
+export const EVE_VOICE_EXCLUSIONS = [{ key: 'personal' }, { key: 'mii', value: '1' }, { key: 'mode', value: 'device' }];
+// The framework normalizes hosts to hostnames before matching its header rules.
+export const EVE_VOICE_HOST = '(avoado\\.si|sky-marketplace\\.noellesugar1\\.chatgpt\\.site|localhost|127\\.0\\.0\\.1|\\[::1\\])';
+const eveVoiceHost = new RegExp(`^${EVE_VOICE_HOST}$`);
+
+export function eveVoicePermissions(baseline) {
+  return baseline.replace('microphone=()', 'microphone=(self)');
+}
+
+export function isEveVoiceDocument(url, response) {
+  return response.status === 200 && !response.headers.has('content-disposition') &&
+    response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() === 'text/html' &&
+    eveVoiceHost.test(url.hostname) && EVE_VOICE_PATHS.includes(url.pathname.replace(/\/$/, '')) &&
+    !EVE_VOICE_EXCLUSIONS.some(({ key, value }) => value ? url.searchParams.getAll(key).includes(value) : url.searchParams.has(key));
+}
+
 export const NOAH_PUBLIC_GUIDE_PATHS = [
   '/noah/guides/claude-mcp',
   '/noah/guides/agent-gif',
