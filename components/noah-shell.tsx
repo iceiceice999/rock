@@ -31,7 +31,7 @@ import NoahEveDevelopment from './noah-eve-development';
 import NoahGlobalSearch, { requestNoahGlobalSearch } from './noah-global-search';
 import { useNoahIdle } from './use-noah-idle';
 
-const EVE_WORDMARK = 'Ėṿė';
+const EVE_WORDMARK = 'ėṿė';
 
 // Noah へ移ったタブだけで、直前の相談へ戻れるようにする。本文やほかの引き継ぎ条件は保存しない。
 const returnChatKey = 'noah-return-to-eve';
