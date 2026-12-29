@@ -31,7 +31,7 @@ const same = (found, truth) => found.length === truth.length && truth.every(t =>
 const missed = { 言葉が違う: 0, 言葉が文章に無い: 0, 二回目と違う: 0 }, got = {};
 const lines = fs.existsSync(out) ? fs.readFileSync(out, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) : [];
 for (const row of lines) got[row.kind] = (got[row.kind] ?? 0) + 1;
-let kept = lines.length, tried = 0, failures = 0, worked = kept > 0, broken = false, shown = 0;
+let kept = lines.length, tried = 0, failures = 0, worked = kept > 0, broken = false, shown = 0, rescued = 0;
 const began = Date.now(), late = () => Date.now() - began > minutes * 60_000;
 async function one(turn) {
   tried++;
@@ -47,16 +47,25 @@ async function one(turn) {
       (n ? `It gives ${n} ${n === 1 ? 'entry' : 'different entries'} with realistic details in varied formats.` : 'But it contains no such entry at all, only other news; the rows are empty.') + ` Also put in ${extra.join('; and ')}. Write it the way a real person would. No real people or companies.\n` +
       `Then fill "rows" from your text: one row per entry, with ${fields.map(field => `"${field}"`).join(', ')}. Copy each value word for word from your text, as short as possible. "text" holds only the text itself, never the rows.` }],
       { type: 'object', required: ['text', 'rows'], additionalProperties: false, properties: { text: { type: 'string' }, rows: table(n ? { minItems: 1, maxItems: 8 } : { maxItems: 0 }, fields).properties.rows } }, 0.9);
-    const text = extractText(made.text.split(/\n\s*(?:[{[`]|"?rows"?\s*:)/u)[0]), low = text.toLowerCase();
-    // 大文字と小文字だけの違いは、文章の方の文字に直す。
-    const real = part => { const at = low.indexOf(part.toLowerCase()); return text.includes(part) || at < 0 || low.length !== text.length ? part : text.slice(at, at + part.length); };
-    const truth = cells(made, fields).filter(row => row.some(Boolean)).map(row => row.map(real));
+    const text = extractText(made.text.split(/\n\s*(?:[{[`]|"?rows"?\s*:)/u)[0]), spots = [];
+    // 空白・全角半角・大文字小文字だけの違いは、文章に書いてある通りの形に直す。文章に無い言葉は null。
+    let flat = ''; for (let i = 0; i < text.length; i++) for (const c of text[i].normalize('NFKC').toLowerCase()) if (/\S/u.test(c)) { flat += c; for (let k = 0; k < c.length; k++) spots.push(i); }
+    const real = part => {
+      if (!part || text.includes(part) && !/["\\\n]/u.test(part)) return part;
+      const key = part.normalize('NFKC').toLowerCase().replace(/\s/gu, ''), at = key ? flat.indexOf(key) : -1; if (at < 0) return null;
+      const cut = text.slice(spots[at], spots[at + key.length - 1] + 1); return /["\\\n]/u.test(cut) ? null : cut;
+    };
+    const fit = rows => { const list = rows.filter(row => row.some(Boolean)).map(row => row.map(real)); return list.every(row => row[0] && !row.includes(null)) ? list : null; };
     if (/[{}]|"rows"/u.test(text) || text.length < 25 || text.length > 1200 || !(lang === 'ja' ? /[ぁ-んァ-ン]/u.test(text) : lang === 'zh' ? /\p{Script=Han}/u.test(text) && !/[ぁ-んァ-ン]/u.test(text) : /^[\p{ASCII}\p{P}\p{Sc}é\s]+$/u.test(text))) { missed.言葉が違う++; return; }
-    if (truth.some(row => !row[0] || row.some(part => /["\\\n]/u.test(part) || !text.includes(part)))) { missed.言葉が文章に無い++; if (arg.debug) console.log('MISS', JSON.stringify(truth), text); return; }
     const user = extractPrompt({ find, fields }, text).split('<|im_start|>user\n')[1].split('<|im_end|>')[0];
-    const found = cells(await ask([{ role: 'system', content: EXTRACT_SYSTEM + ' Put the items in "rows".' }, { role: 'user', content: user }], table({ maxItems: 12 }, fields), 0), fields).filter(row => row.some(Boolean));
+    const again = async heat => fit(cells(await ask([{ role: 'system', content: EXTRACT_SYSTEM + ' Put the items in "rows".' }, { role: 'user', content: user }], table({ maxItems: 12 }, fields), heat), fields));
+    const first = fit(cells(made, fields)), found = await again(0);
     failures = 0; worked = true;
-    if (!same(found, truth)) { missed.二回目と違う++; if (arg.debug) console.log('DIFF', JSON.stringify(truth), JSON.stringify(found), text); return; }
+    if (!found) { missed.言葉が文章に無い++; return; }
+    let truth = first && same(found, first) ? first : null;
+    // 書いた時の表が使えない時は、同じ文章からもう一度抜き出させる。2 回が一致し、頼んだ件数とも合う物だけ残す。
+    if (!truth && found.length === n) { const other = await again(0.7); if (other && same(found, other)) { truth = found; rescued++; } }
+    if (!truth) { missed.二回目と違う++; return; }
     truth.sort((a, b) => text.indexOf(a[0]) - text.indexOf(b[0]));
     fs.appendFileSync(out, JSON.stringify({ kind: kind.id, hold: !!kind.hold, lang, find, fields, text, rows: truth }) + '\n'); kept++; got[kind.id] = (got[kind.id] ?? 0) + 1;
   } catch (error) { failures++; if (failures < 4) console.log(String(error).slice(0, 140)); if (failures >= (worked ? 24 : 6)) broken = true; }
@@ -64,5 +73,5 @@ async function one(turn) {
 }
 let turn = 0;
 await Promise.all([...Array(Number(arg.parallel ?? 4))].map(async () => { while (kept < want && !late() && !broken) await one(turn++); }));
-console.log(`抜き出しのお手本 ${kept} 本、試した数 ${tried}`, missed, got);
+console.log(`抜き出しのお手本 ${kept} 本、試した数 ${tried}、二度の抜き出しで残した数 ${rescued}`, missed, got);
 if (broken) process.exitCode = 2; else if (kept < least) process.exitCode = 3;

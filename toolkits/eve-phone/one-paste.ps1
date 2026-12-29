@@ -257,7 +257,7 @@ function Setup {
   Stage '準備 2/4 台本と道具を用意します'
   $kit = P $root 'kit' $rev.Substring(0, 10)
   $raw = "https://raw.githubusercontent.com/iceiceice999/rock/$rev"
-  foreach ($file in @('lib/eve-phone.ts', 'lib/eve-extract.ts', 'data/eve-design-trial/goals.json') + @('train.py', 'bank.mjs', 'gen.mjs', 'eval.mjs', 'make-ban.mjs', 'hand.json', 'hand2.json', 'extract-bank.mjs', 'extract-kinds.mjs', 'extract-gen.mjs', 'extract-eval.mjs', 'extract-hand.json', 'helper.py' | ForEach-Object { 'toolkits/eve-phone/' + $_ })) {
+  foreach ($file in @('lib/eve-phone.ts', 'lib/eve-extract.ts', 'data/eve-design-trial/goals.json') + @('train.py', 'bank.mjs', 'gen.mjs', 'eval.mjs', 'make-ban.mjs', 'hand.json', 'hand2.json', 'extract-bank.mjs', 'import-bank.mjs', 'extract-kinds.mjs', 'extract-gen.mjs', 'extract-eval.mjs', 'extract-hand.json', 'helper.py' | ForEach-Object { 'toolkits/eve-phone/' + $_ })) {
     Fetch "$raw/$file" (P $kit ($file -split '/')[0] (($file -split '/', 2)[1]))
   }
   $tool = P $kit 'toolkits' 'eve-phone'; $helper = P $tool 'helper.py'
@@ -481,75 +481,111 @@ function KeepParts([string]$from) {
     try { $to = P $usb $S.keep; New-Item -ItemType Directory -Force -Path $to | Out-Null; Copy-Item -Path (P $from '*') -Destination $to -Recurse -Force; Say "SSD にも写しました: $to" 'Green' } catch { Say ("$usb へ写せませんでした: $_") 'Yellow' }
   }
 }
-# 同じ土台（0.8B 無検閲）に足す部品を 2 つ作る。⑤ 抜き出し、② 設計の直し。前の物は消さない。
-function MainMore {
-  $c = @(Setup)[-1]; $root = $c.Root; $tool = $c.Tool; $node = $c.Node; $strip = '--experimental-strip-types'
-  $desk = [Environment]::GetFolderPath('Desktop'); if (-not $desk) { $desk = $root }
-  $give = P $desk 'Eve-parts-2'; New-Item -ItemType Directory -Force -Path $give | Out-Null
-  Fetch 'https://huggingface.co/mradermacher/Huihui-Qwen3.5-0.8B-abliterated-GGUF/resolve/a8afb4737641a05ee0d02b0cef43ac3b6404db28/Huihui-Qwen3.5-0.8B-abliterated.Q4_K_M.gguf' (P $root 'base-Q4_K_M.gguf') 527503840 '411e0f945a5d57c63f33bcb5bfa4d5c2711d1ce28cb7635201ac0c311a7dfdf0'
-  $safe = SafePlace
-
-  Stage '本番 1/5 無検閲の先生に、2 つの仕事のお手本を書かせます'
-  if (-not (Test-Path -LiteralPath (P $root 'bank.jsonl'))) { Restore $root }
-  $memos = P $root 'extract3-bank.jsonl'; $bank = P $root 'bank3.jsonl'
-  if (-not (Test-Path -LiteralPath $bank)) { if (Test-Path -LiteralPath (P $root 'bank.jsonl')) { Copy-Item -LiteralPath (P $root 'bank.jsonl') -Destination $bank } else { throw 'STOP: 前に作ったお手本（bank.jsonl）が見つかりません。D ドライブの SSD を挿してから、もう一度貼ってください。' } }
-  if (-not (Test-Path -LiteralPath (P $root 'bank3.ok'))) {
-    FreeGpu
-    $name = 'Huihui-Qwen3.5-9B-abliterated.Q8_0.gguf'; $model = $S.teacher
-    if (-not $model) { $model = P $root $name; Fetch ('https://huggingface.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF/resolve/419ca34f424adbd9276c09e0271cb6b718e8da1d/' + $name) $model 9527502208 '9df7ce00f4df74344dd788ade97c412ef9850e58b44ff337e56fbf07be24a97f' }
-    $ok = $false
-    foreach ($way in @(@('cuda', '-ngl 99'), @('cuda', ''), @('vulkan', ''))) {
-      Say '先生を起動しています。'
-      $more = @('--jinja', '-c', '12288', '-np', '4', '-kvu', '--reasoning-budget', '0'); if ($way[1]) { $more += ($way[1] -split ' ') }
-      $port = StartServer (Llama $way[0]) $model $more
-      if (-not $port) { continue }
-      $a = Exec $node @($strip, (P $tool 'extract-bank.mjs'), "--port=$port", "--out=$memos", '--texts=300', '--minutes=20', '--least=90')
-      if ($a.Code -eq 3) { Say '文章が少し足りないので、足します。'; $a = Exec $node @($strip, (P $tool 'extract-bank.mjs'), "--port=$port", "--out=$memos", '--texts=200', '--minutes=8', '--least=70') }
-      $b = Exec $node @($strip, (P $tool 'bank.mjs'), "--port=$port", '--langs=ja', '--per=100', '--parallel=4', '--minutes=6', "--out=$bank")
-      if ($b.Code -eq 0) { $b = Exec $node @($strip, (P $tool 'bank.mjs'), "--port=$port", '--focus=1', '--per=60', '--parallel=4', '--minutes=6', "--out=$bank") }
-      StopServer
-      if ($a.Code -eq 0 -and $b.Code -eq 0) { $ok = $true; break }
-      if ($a.Code -eq 3) { break }
-    }
-    if (-not $ok) { throw 'お手本がそろいませんでした。' }
-    [IO.File]::WriteAllText((P $root 'bank3.ok'), 'ok')
+# 無検閲の先生を起動して、仕事をさせる。動かし方を 3 通り試す。
+function WithTeacher($c, [scriptblock]$work) {
+  $root = $c.Root; $name = 'Huihui-Qwen3.5-9B-abliterated.Q8_0.gguf'; $model = $S.teacher
+  FreeGpu
+  if (-not $model) { $model = P $root $name; Fetch ('https://huggingface.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF/resolve/419ca34f424adbd9276c09e0271cb6b718e8da1d/' + $name) $model 9527502208 '9df7ce00f4df74344dd788ade97c412ef9850e58b44ff337e56fbf07be24a97f' }
+  foreach ($way in @(@('cuda', '-ngl 99'), @('cuda', ''), @('vulkan', ''))) {
+    Say '先生を起動しています。'
+    $more = @('--jinja', '-c', '12288', '-np', '4', '-kvu', '--reasoning-budget', '0'); if ($way[1]) { $more += ($way[1] -split ' ') }
+    $port = StartServer (Llama $way[0]) $model $more
+    if (-not $port) { continue }
+    try { $good = @(& $work $port)[-1] } finally { StopServer }
+    if ($good) { return $true }
   }
-  if ($safe) { try { foreach ($f in @($memos, $bank)) { Copy-Item -LiteralPath $f -Destination $safe -Force } } catch { Say "SSD へ写せませんでした: $_" 'Yellow' } }
-
-  Stage '本番 2/5 ⑤ 抜き出しを学習します'
-  $data = P $root 'extract3-data'; $lora = P $give 'eve-extract-lora.gguf'; $hand = P $tool 'extract-hand.json'
-  if (-not (Test-Path -LiteralPath (P $root 'extract3.ok'))) {
-    $r = Exec $node @($strip, (P $tool 'extract-gen.mjs'), "--bank=$memos", "--out=$data"); if ($r.Code -ne 0) { throw '抜き出しの学習の束を作れませんでした。' }
-    FreeGpu
-    Say '学習する前の点数を測ります（出力の例を 2 つ見せた、何も足していない土台）。'
-    Score $c '' @(@('extract-eval.mjs', $hand, (P $give 'extract-hand-before.json'), '--examples=1'), @('extract-eval.mjs', (P $data 'test.jsonl'), (P $give 'extract-test-before.json'), '--examples=1'))
-    $done = @(Learn $c 'extract3-0.8b' $data 900 20 $safe)[-1]
-    ToLora $c $done.Run $lora
-    [IO.File]::WriteAllText((P $root 'extract3.ok'), 'ok')
-  }
-  Stage '本番 3/5 ⑤ を採点します'
-  Score $c $lora @(@('extract-eval.mjs', $hand, (P $give 'extract-hand-after.json')), @('extract-eval.mjs', (P $data 'test.jsonl'), (P $give 'extract-test-after.json')))
-  [void](Exec $c.Python @('-B', $c.Helper, 'parts', $give)); KeepParts $give
-
-  Stage '本番 4/5 ② 設計の弱い所を直します'
+  return $false
+}
+# ② 設計の直し。
+function DesignPart($c, [string]$give, [string]$safe, [string]$bank) {
+  $root = $c.Root; $tool = $c.Tool; $node = $c.Node; $strip = '--experimental-strip-types'
   $data2 = P $root 'data3'; $lora2 = P $give 'eve-design-lora-v2.gguf'; $old = P $root 'eve-design-lora-v1.gguf'
+  Stage '本番 1/4 ② 設計の弱い所を直します'
   if (-not (Test-Path -LiteralPath (P $root 'design3.ok'))) {
-    $ban = P $root 'ban2.txt'
-    $r = Exec $node @($strip, (P $tool 'make-ban.mjs'), "--out=$ban"); if ($r.Code -ne 0) { throw '試験の問いの一覧を作れませんでした。' }
-    $r = Exec $node @($strip, (P $tool 'gen.mjs'), "--bank=$bank", "--out=$data2", '--train=10000', '--valid=200', '--test=400', '--langs=en,zh,ja', "--ban=$ban"); if ($r.Code -ne 0) { throw '設計の学習の束を作れませんでした。' }
+    if (-not (Test-Path -LiteralPath (P $root 'data3.ok'))) {
+      $ja = 0; foreach ($l in [IO.File]::ReadLines($bank)) { if ($l.Contains('"lang":"ja"')) { $ja++ } }
+      if ($ja -lt 1200) {
+        [void](WithTeacher $c { param($port)
+          [void](Exec $node @($strip, (P $tool 'bank.mjs'), "--port=$port", '--langs=ja', '--per=100', '--parallel=4', '--minutes=6', "--out=$bank"))
+          [void](Exec $node @($strip, (P $tool 'bank.mjs'), "--port=$port", '--focus=1', '--per=60', '--parallel=4', '--minutes=6', "--out=$bank"))
+          $true })
+      }
+      $ban = P $root 'ban2.txt'
+      $r = Exec $node @($strip, (P $tool 'make-ban.mjs'), "--out=$ban"); if ($r.Code -ne 0) { throw '試験の問いの一覧を作れませんでした。' }
+      $r = Exec $node @($strip, (P $tool 'gen.mjs'), "--bank=$bank", "--out=$data2", '--train=10000', '--valid=200', '--test=400', '--langs=en,zh,ja', "--ban=$ban"); if ($r.Code -ne 0) { throw '設計の学習の束を作れませんでした。' }
+      [IO.File]::WriteAllText((P $root 'data3.ok'), 'ok')
+    }
+    if ($safe) { try { Copy-Item -LiteralPath $bank -Destination $safe -Force } catch {} }
     $done = @(Learn $c 'design-v3' $data2 1200 25 $safe)[-1]
     ToLora $c $done.Run $lora2
     [IO.File]::WriteAllText((P $root 'design3.ok'), 'ok')
   }
-  Stage '本番 5/5 ② を、前の物と比べます'
-  $h1 = P $tool 'hand.json'; $h2 = P $tool 'hand2.json'
-  $first = P $root 'phone-0.8b'; if (-not (Test-Path -LiteralPath (P $first 'best')) -and $safe) { $first = P $safe 'phone-0.8b' }
-  if (Test-Path -LiteralPath (P $first 'best')) { if (-not (Test-Path -LiteralPath $old)) { ToLora $c $first $old }; Score $c $old @(@('eval.mjs', $h1, (P $give 'design-hand-v1.json')), @('eval.mjs', $h2, (P $give 'design-hand2-v1.json'))) }
-  Score $c $lora2 @(@('eval.mjs', $h1, (P $give 'design-hand-v2.json')), @('eval.mjs', $h2, (P $give 'design-hand2-v2.json')), @('eval.mjs', (P $data2 'test.jsonl'), (P $give 'design-test-v2.json')))
-  foreach ($f in @($lora, $lora2)) { [IO.File]::WriteAllText(($f + '.sha256'), ((Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash.ToLowerInvariant() + '  ' + (Split-Path $f -Leaf) + "`n")) }
+  if (-not (Test-Path -LiteralPath (P $root 'design3-score.ok'))) {
+    Stage '本番 2/4 ② を、前の物と比べます'
+    $h1 = P $tool 'hand.json'; $h2 = P $tool 'hand2.json'
+    $first = P $root 'phone-0.8b'; if (-not (Test-Path -LiteralPath (P $first 'best')) -and $safe) { $first = P $safe 'phone-0.8b' }
+    if (Test-Path -LiteralPath (P $first 'best')) { try { if (-not (Test-Path -LiteralPath $old)) { ToLora $c $first $old }; Score $c $old @(@('eval.mjs', $h1, (P $give 'design-hand-v1.json')), @('eval.mjs', $h2, (P $give 'design-hand2-v1.json'))) } catch { Say "前の物は測れませんでした: $_" 'Yellow' } }
+    Score $c $lora2 @(@('eval.mjs', $h1, (P $give 'design-hand-v2.json')), @('eval.mjs', $h2, (P $give 'design-hand2-v2.json')), @('eval.mjs', (P $data2 'test.jsonl'), (P $give 'design-test-v2.json')))
+    Finish $c $give; [IO.File]::WriteAllText((P $root 'design3-score.ok'), 'ok')
+  }
+}
+# ⑤ 抜き出し。
+function ExtractPart($c, [string]$give, [string]$safe, [string]$memos) {
+  $root = $c.Root; $tool = $c.Tool; $node = $c.Node; $strip = '--experimental-strip-types'
+  $data = P $root 'extract3-data'; $lora = P $give 'eve-extract-lora.gguf'; $hand = P $tool 'extract-hand.json'
+  if (-not (Test-Path -LiteralPath (P $root 'extract3.ok'))) {
+    if (-not (Test-Path -LiteralPath (P $root 'extract3-data.ok'))) {
+      Stage '本番 3/4 ⑤ 抜き出しのお手本を増やします'
+      if (-not (Test-Path -LiteralPath (P $root 'extract3-bank.ok'))) {
+        # 目標に届かなくても、使える本数があれば先へ進む。
+        [void](WithTeacher $c { param($port) $a = Exec $node @($strip, (P $tool 'extract-bank.mjs'), "--port=$port", "--out=$memos", '--texts=500', '--minutes=25', '--least=80'); ($a.Code -eq 0) -or ((CountLines $memos) -ge 80) })
+        if ((CountLines $memos) -lt 80) { throw '抜き出しのお手本がそろいませんでした。' }
+        [IO.File]::WriteAllText((P $root 'extract3-bank.ok'), 'ok')
+      }
+      if ($safe) { try { Copy-Item -LiteralPath $memos -Destination $safe -Force } catch {} }
+      $r = Exec $node @($strip, (P $tool 'extract-gen.mjs'), "--bank=$memos", "--out=$data")
+      if ($r.Code -ne 0) { Remove-Item -LiteralPath (P $root 'extract3-bank.ok') -Force -ErrorAction SilentlyContinue; throw '抜き出しの学習の束を作れませんでした。' }
+      [IO.File]::WriteAllText((P $root 'extract3-data.ok'), 'ok')
+    }
+    Stage '本番 4/4 ⑤ 抜き出しを学習します'
+    FreeGpu
+    if (-not (Test-Path -LiteralPath (P $give 'extract-hand-before.json'))) {
+      Say '学習する前の点数を測ります（出力の例を 2 つ見せた、何も足していない土台）。'
+      Score $c '' @(@('extract-eval.mjs', $hand, (P $give 'extract-hand-before.json'), '--examples=1'), @('extract-eval.mjs', (P $data 'test.jsonl'), (P $give 'extract-test-before.json'), '--examples=1'))
+    }
+    $done = @(Learn $c 'extract3-0.8b' $data 900 20 $safe)[-1]
+    ToLora $c $done.Run $lora
+    [IO.File]::WriteAllText((P $root 'extract3.ok'), 'ok')
+  }
+  if (-not (Test-Path -LiteralPath (P $root 'extract3-score.ok'))) {
+    Score $c $lora @(@('extract-eval.mjs', $hand, (P $give 'extract-hand-after.json')), @('extract-eval.mjs', (P $data 'test.jsonl'), (P $give 'extract-test-after.json')))
+    Finish $c $give; [IO.File]::WriteAllText((P $root 'extract3-score.ok'), 'ok')
+  }
+}
+# 結果をまとめて、SSD へ写す。
+function Finish($c, [string]$give) {
+  foreach ($f in @(Get-ChildItem -LiteralPath $give -Filter '*.gguf')) { [IO.File]::WriteAllText(($f.FullName + '.sha256'), ((Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant() + '  ' + $f.Name + "`n")) }
   [void](Exec $c.Python @('-B', $c.Helper, 'parts', $give))
   Copy-Item -LiteralPath $S.log -Destination (P $give 'log.txt') -Force -ErrorAction SilentlyContinue
   KeepParts $give
+}
+# 同じ土台（0.8B 無検閲）に足す部品を 2 つ作る。片方が失敗しても、もう片方は最後まで進める。前の物は消さない。
+function MainMore {
+  $c = @(Setup)[-1]; $root = $c.Root
+  $desk = [Environment]::GetFolderPath('Desktop'); if (-not $desk) { $desk = $root }
+  $give = P $desk 'Eve-parts-2'; New-Item -ItemType Directory -Force -Path $give | Out-Null
+  Fetch 'https://huggingface.co/mradermacher/Huihui-Qwen3.5-0.8B-abliterated-GGUF/resolve/a8afb4737641a05ee0d02b0cef43ac3b6404db28/Huihui-Qwen3.5-0.8B-abliterated.Q4_K_M.gguf' (P $root 'base-Q4_K_M.gguf') 527503840 '411e0f945a5d57c63f33bcb5bfa4d5c2711d1ce28cb7635201ac0c311a7dfdf0'
+  $safe = SafePlace; $memos = P $root 'extract3-bank.jsonl'; $bank = P $root 'bank3.jsonl'
+  if (-not (Test-Path -LiteralPath (P $root 'import3.ok'))) {
+    if (-not (Test-Path -LiteralPath (P $root 'bank.jsonl'))) { Restore $root }
+    [void](Exec $c.Node @('--experimental-strip-types', (P $c.Tool 'import-bank.mjs'), ('--from=' + (Split-Path $root -Parent)), "--bank=$bank", "--extract=$memos"))
+    if ((CountLines $bank) -lt 200) { throw 'STOP: 前に作ったお手本が見つかりません。SSD を挿してから、もう一度貼ってください。' }
+    [IO.File]::WriteAllText((P $root 'import3.ok'), 'ok')
+  }
+  $bad = @()
+  try { DesignPart $c $give $safe $bank } catch { StopServer; $bad += "② $($_.Exception.Message)"; Say "② で止まりました。先に⑤へ進みます: $($_.Exception.Message)" 'Yellow'; Note ($_.ScriptStackTrace) }
+  try { ExtractPart $c $give $safe $memos } catch { StopServer; $bad += "⑤ $($_.Exception.Message)"; Note ($_.ScriptStackTrace) }
+  if ($bad.Count) { Finish $c $give; throw ($bad -join ' / ') }
   return $give
 }
 
