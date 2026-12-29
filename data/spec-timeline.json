@@ -191,6 +191,21 @@
       "date": "2026-12-29",
       "time": null,
       "area": "eve",
+      "title": "アボカドロゴから主要画面へ",
+      "detail": "Eve画面右上のアボカドロゴから全画面メニューを開き、主要画面へ移動する。移動後はEveへ戻れる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 本人指示。Eveの相談画面右上にアボカドロゴを置き"
+      },
+      "status": "code",
+      "use": "partial",
+      "evidence": "components/noah-shell.tsx",
+      "id": "2026-12-29-eve-5a7bfe"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
       "title": "エヴァのロゴを全て小文字の「ėṿė」に変更",
       "detail": "相談画面の左上と一覧から戻るリンクで、左右の e に上の点、中央の v に下の点を付ける。読みは「エヴァ」。",
       "source": {
