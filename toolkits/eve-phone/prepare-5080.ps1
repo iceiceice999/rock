@@ -9,18 +9,26 @@ $PyRoot = Join-Path $RunsRoot 'py'
 $BaseRoot = Join-Path $RunsRoot 'base'
 New-Item -ItemType Directory -Force -Path $RunsRoot | Out-Null
 
-if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
+if (-not (Get-Command uv.exe -ErrorAction SilentlyContinue) -and -not (Get-Command uv -ErrorAction SilentlyContinue)) {
   Write-Host 'Installing uv for the current Windows user...'
   irm https://astral.sh/uv/install.ps1 | iex
 }
-if (-not (Get-Command uv -ErrorAction SilentlyContinue)) { throw 'uv was not found after installation.' }
+$UvCommand = Get-Command uv.exe -ErrorAction SilentlyContinue
+if (-not $UvCommand) { $UvCommand = Get-Command uv -ErrorAction SilentlyContinue }
+if (-not $UvCommand) {
+  $UvCandidate = Join-Path $env:USERPROFILE '.local\bin\uv.exe'
+  if (Test-Path $UvCandidate) { $Uv = $UvCandidate } else { throw 'uv was not found after installation.' }
+} else { $Uv = $UvCommand.Source }
 
 if (-not (Test-Path (Join-Path $PyRoot 'Scripts\python.exe'))) {
-  uv venv --python 3.12 $PyRoot
+  & $Uv venv --python 3.12 $PyRoot
+  if ($LASTEXITCODE -ne 0) { throw 'Could not create the Python 3.12 environment.' }
 }
 $Python = Join-Path $PyRoot 'Scripts\python.exe'
-uv pip install --python $Python torch==2.16.0 --index-url https://download.pytorch.org/whl/cu132
-uv pip install --python $Python transformers==5.27.1 peft==0.22.0 accelerate safetensors sentencepiece gguf
+& $Uv pip install --python $Python torch==2.16.0 --index-url https://download.pytorch.org/whl/cu132
+if ($LASTEXITCODE -ne 0) { throw 'Could not install the pinned CUDA PyTorch build.' }
+& $Uv pip install --python $Python transformers==5.27.1 peft==0.22.0 accelerate safetensors sentencepiece gguf
+if ($LASTEXITCODE -ne 0) { throw 'Could not install the task-420 training packages.' }
 
 $env:HF_HUB_DISABLE_TELEMETRY = '1'
 $Code = @"
