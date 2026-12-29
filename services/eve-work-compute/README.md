@@ -25,9 +25,13 @@
 Cloudflare Containers が利用できるアカウント、Docker、Node.js とリポジトリの開発依存を使う。計算とイメージ保管には事業者の料金が適用される。対象アカウント・運営予算・実行枠は配備先で管理する。
 
 1. リポジトリのルートで `npm ci` を終え、`services/eve-work-compute` に移動する。以降のコマンドはこのディレクトリで実行する。
-2. `npx wrangler deploy` で専用 Worker を配備する。Wrangler が `node build.mjs` を呼び、Docker のビルド範囲に `container/compute.mjs` を生成する。生成物は Git に入れない。鍵が未設定の間は認証が通らない。
-3. `npx wrangler secret put EVE_WORK_COMPUTE_KEY` で 32 文字以上の専用のランダムな値を設定する。呼出元のサーバーにも同じ値を秘密情報として設定する。画面、URL、設定ファイルには書かない。
+2. `npx --yes --package=wrangler@4.166.0 -- wrangler deploy` で専用 Worker を配備する。Wrangler が `node build.mjs` を呼び、Docker のビルド範囲に `container/compute.mjs` を生成する。生成物は Git に入れない。鍵が未設定の間は認証が通らない。
+3. `npx --yes --package=wrangler@4.166.0 -- wrangler secret put EVE_WORK_COMPUTE_KEY` で 32 文字以上の専用のランダムな値を設定する。呼出元のサーバーにも同じ値を秘密情報として設定する。画面、URL、設定ファイルには書かない。
 4. 呼出元には配備した Worker の HTTPS オリジンを設定する。接続先は `https://eve-work-compute.<アカウントのサブドメイン>.workers.dev`。/compare の応答、外部通信の遮断、終了時の回収を確認してから運営枠を開く。計算処理を変えるときは Sites 側の検収処理と同じ版を使う。
+
+### 配備前の確認
+
+ルートの Wrangler 4.122.0 はこのコンテナ設定を認識できないため、既存の noah-cloud-agents と同じ 4.166.0 を指定する。Docker が使える場所では `npx --yes --package=wrangler@4.166.0 -- wrangler deploy --dry-run` で確認する。Docker がない場合の `--dry-run --containers-rollout none` は Worker と計算プログラムのビルド、設定の確認まで。Linux イメージの作成と起動は検証されない。
 
 ## Cloudflare の仕様
 
