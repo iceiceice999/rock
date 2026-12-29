@@ -16,7 +16,7 @@ $env:NODE_NO_WARNINGS = '1'; $env:TQDM_DISABLE = '1'; $env:USE_HUB_KERNELS = 'NO
 $rev = 'c2c8f8aae45b67f9c7f1a76a108553c7861c2c3d'
 $bankMinutes = 25     # お手本作りに使う時間の上限
 $trainMinutes = 40    # 学習に使う時間の上限
-$S = @{ server = $null; root = $null; log = $null; mutex = $null; began = Get-Date; teacher = $null; drives = @(); keep = '' }
+$S = @{ server = $null; root = $null; log = $null; mutex = $null; began = Get-Date; teacher = $null; drives = @(); keep = ''; live = ''; liveAt = [datetime]::MinValue; seen = @{} }
 
 function P { $path = [string]$args[0]; for ($i = 1; $i -lt $args.Count; $i++) { $path = [IO.Path]::Combine($path, [string]$args[$i]) }; $path }
 function Note([string]$text) { if ($S.log) { try { [IO.File]::AppendAllText($S.log, $text + "`n") } catch {} } }
@@ -31,13 +31,38 @@ function Tool([string]$name) {
   if ($found) { return $found.Source }
   return $null
 }
+# 5 分ごとに、お手本・学習の束・記録・進み具合を SSD の新しいフォルダへ写す。同じ画面の中で動き、別の画面は要らない。
+# 学習の重みは、train.py が 50 歩ごとに Eve-backup へ写す。書き込みを邪魔しない開き方で読み、失敗しても学習は止めない。
+function LiveSave {
+  if ($env:EVE_TASK -ne 'more' -or -not $S.log -or ((Get-Date) - $S.liveAt).TotalSeconds -lt 300) { return }
+  $S.liveAt = Get-Date
+  try {
+    $from = Split-Path $S.log -Parent
+    if (-not $S.live) { $ssd = SafePlace; if (-not $ssd) { return }; $S.live = P (Split-Path $ssd -Parent) ('Eve-live-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) }
+    $list = @(Get-ChildItem -LiteralPath $from -File | Where-Object { $_.Name -match '^(bank3|extract3-bank|bank)\.jsonl$|^ban2\.txt$|3.*\.ok$' }) + @(Get-Item -LiteralPath $S.log)
+    foreach ($d in 'data3', 'extract3-data') { $dir = P $from $d; if (Test-Path -LiteralPath $dir) { $list += @(Get-ChildItem -LiteralPath $dir -Filter '*.jsonl' -File) } }
+    $n = 0
+    foreach ($f in $list) {
+      $mark = "$($f.Length)-$($f.LastWriteTimeUtc.Ticks)"; if ($S.seen[$f.FullName] -eq $mark) { continue }
+      try {
+        $to = P $S.live $f.FullName.Substring($from.Length + 1); New-Item -ItemType Directory -Force -Path (Split-Path $to -Parent) | Out-Null
+        $in = New-Object IO.FileStream($f.FullName, [IO.FileMode]::Open, [IO.FileAccess]::Read, ([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))
+        try { $out = [IO.File]::Create("$to.new"); try { $in.CopyTo($out) } finally { $out.Close() } } finally { $in.Close() }
+        Move-Item -LiteralPath "$to.new" -Destination $to -Force; $S.seen[$f.FullName] = $mark; $n++
+      } catch {}
+    }
+    $tail = @(Get-Content -LiteralPath $S.log -Tail 25 -Encoding UTF8)
+    [IO.File]::WriteAllText((P $S.live '進み具合.txt'), ("$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') の時点`r`n`r`n" + ($tail -join "`r`n")), (New-Object Text.UTF8Encoding($true)))
+    Say "SSD に途中経過を写しました（$n 個）: $($S.live)" 'DarkGray'
+  } catch { Note "LiveSave: $_" }
+}
 # 命令を動かし、画面と記録の両方へ流す。答えは、終わりの番号と文字。
 function Exec([string]$exe, [string[]]$list, [switch]$Quiet) {
   $ErrorActionPreference = 'Continue'
   $text = New-Object System.Collections.ArrayList
   Note ('$ ' + $exe + ' ' + ($list -join ' '))
   $global:LASTEXITCODE = 1
-  & $exe @list 2>&1 | ForEach-Object { $line = "$_"; if ($line -eq 'System.Management.Automation.RemoteException') { $line = '' }; [void]$text.Add($line); Note $line; if (-not $Quiet -and $line) { Write-Host ('   ' + $line) } }
+  & $exe @list 2>&1 | ForEach-Object { $line = "$_"; if ($line -eq 'System.Management.Automation.RemoteException') { $line = '' }; [void]$text.Add($line); Note $line; if (-not $Quiet -and $line) { Write-Host ('   ' + $line) }; LiveSave }
   return New-Object psobject -Property @{ Code = $LASTEXITCODE; Text = ($text -join "`n") }
 }
 function Fetch([string]$url, [string]$dest, [long]$bytes = 0, [string]$sha = '') {
@@ -593,7 +618,7 @@ function Finish($c, [string]$give) {
   foreach ($f in @(Get-ChildItem -LiteralPath $give -Filter '*.gguf')) { [IO.File]::WriteAllText(($f.FullName + '.sha256'), ((Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant() + '  ' + $f.Name + "`n")) }
   [void](Exec $c.Python @('-B', $c.Helper, 'parts', $give))
   Copy-Item -LiteralPath $S.log -Destination (P $give 'log.txt') -Force -ErrorAction SilentlyContinue
-  KeepParts $give
+  KeepParts $give; $S.liveAt = [datetime]::MinValue; LiveSave
 }
 # 同じ土台（0.8B 無検閲）に足す部品を 2 つ作る。片方が失敗しても、もう片方は最後まで進める。前の物は消さない。
 function MainMore {
