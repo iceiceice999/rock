@@ -40,6 +40,7 @@ import * as workPanelsLib from '../../../lib/noah-work-panels.ts';
 import * as panelExportLib from '../../../lib/noah-panel-export.ts';
 import * as pinVideo from '../../../lib/noah-pin-video.ts';
 import * as pinScene from '../../../lib/noah-pin-scene.ts';
+import * as homeVideoPins from '../../../lib/noah-home-video-pins.ts';
 import * as shelfScenes from '../../../lib/noah-pin-scenes-shelf.ts';
 import * as readyView from '../../../lib/noah-ready-view.ts';
 import * as navigation from '../../../lib/noah-navigation.ts';
@@ -311,6 +312,7 @@ export function screen(options = {}) {
       // 通信も保存もしない、決まった式だけの lib（ピンタレスト風の一覧の分野・形。task 115）は、本物をそのまま渡す。
       if (id === '@/lib/noah-pins') return pins;
       if (id === '@/lib/noah-pin-video') return pinVideo;
+      if (id === '@/lib/noah-home-video-pins') return homeVideoPins;
       // ピンの図解の形と、棚の 17 枚の図解（spec-115 の 9 章）。決まった表だけの式なので、本物をそのまま渡す。
       if (id === '@/lib/noah-pin-scene') return pinScene;
       if (id === '@/lib/noah-pin-scenes-shelf') return shelfScenes;
