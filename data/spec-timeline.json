@@ -141,6 +141,20 @@
       "date": "2026-12-29",
       "time": null,
       "area": "eve",
+      "title": "Eve の音声入力で文脈に合う言葉を選ぶ",
+      "detail": "6言語の書き取りに対応。端末内の Whisper と、前後の文から修正候補を選ぶ Qwen3 を個別に使える。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 本人指示。Eve のマイクから入れた日本語を"
+      },
+      "status": "code",
+      "evidence": "lib/eve-dictation.ts",
+      "id": "2026-12-29-eve-cdae38"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
       "title": "エヴァのロゴを「Ėṿė」に決定",
       "detail": "相談画面と Noah から戻るリンクでは 3 文字に 1 点ずつ付いた「Ėṿė」を使う。読みは「エヴァ」、名称は Eve。",
       "source": {
