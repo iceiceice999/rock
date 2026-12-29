@@ -5,7 +5,7 @@ export type PcLink = { owner: string; client: string; key: CryptoKey; models: st
 export type PcRegistration = { owner: string; id: string; key: CryptoKey; model?: string };
 export const pcName = (id: string) => id === 'codex' ? 'Codex' : id === 'claude' ? 'Claude Code'
   : id.startsWith('ollama/') ? 'Ollama · ' + id.slice(7) : 'LM Studio · ' + id.slice(7);
-const lost = 'PCに接続できません。接続プログラムを起動し、再接続してください。';
+const lost = 'PCに接続できません。接続プログラムの起動と、ブラウザのローカルネットワーク許可を確認してください。';
 export class PcDisconnected extends Error {
   constructor() { super(lost); }
 }
@@ -45,12 +45,23 @@ export async function pcRequest(link: PcLink, action: 'list' | 'ask' | 'disconne
   } catch { throw new PcDisconnected(); }
 }
 
+async function autoPairKey() {
+  const response = await fetch(local + '/pair', { ...options, signal: AbortSignal.timeout(10000) })
+    .catch(() => { throw new PcDisconnected(); });
+  if (!response.ok) throw new PcDisconnected();
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.byteLength !== 32) throw new PcDisconnected();
+  return bytes;
+}
+
 export async function pairPc(owner: string, source: string | PcLink) {
-  if (typeof source === 'string' && !/^[\w-]{43}$/.test(source)) throw Error('PCに表示された接続コードを貼り付けてください。');
-  const link: PcLink = typeof source === 'string' ? {
-    owner, client: crypto.randomUUID(), models: [],
-    key: await crypto.subtle.importKey('raw', fromCode(source), 'AES-GCM', false, ['encrypt', 'decrypt']),
-  } : source;
+  let link: PcLink;
+  if (typeof source === 'string') {
+    if (source !== 'auto' && !/^[\w-]{43}$/.test(source)) throw Error('PCに表示された接続コードを貼り付けてください。');
+    const secret = source === 'auto' ? await autoPairKey() : fromCode(source);
+    link = { owner, client: crypto.randomUUID(), models: [],
+      key: await crypto.subtle.importKey('raw', secret, 'AES-GCM', false, ['encrypt', 'decrypt']) };
+  } else link = source;
   if (link.owner !== owner) throw Error(changed);
   await checkPcOwner(owner);
   return listModels(link, 'list');
