@@ -45,6 +45,7 @@ Eveの相談、Agent Engineering、工程と検収、開発資金の画面の説
 ## 新しい記録（上が新しい）
 
 - 2026-12-29 [PR #534](https://github.com/iceiceice999/rock/pull/534)　Web の普通の相談で、連携した候補から依頼の種類に合わせて一つを選ぶ。「＋」の「相談の自動選択」で OpenRouter を許可すると、無料の文章モデルが候補になる。鍵の入力は不要。鍵はタブのメモリに最長1時間置く。許可先の管理と失効は OpenRouter の設定で行う。Windows ではログイン済みの Codex または Claude Code がある時に node --experimental-strip-types scripts/eve-browser-companion.mjs を起動し、開いたタブで「このタブで連携する」を押す。公式アプリで使っている利用枠を使う。閉じるか再読み込みすると連携は終了。入力は一回分だけ渡し、自動再送はしない。履歴を要する設計、検索、Agent の実行は元の経路のまま。
+- 2026-12-29　相談画面の「声で言う」の隣から音声入力を設定できる。録音中は残り時間を表示し、相談と Agent 作成を切り替えても下書きを維持する。
 - 2026-12-29 [作業票 418](../../codex/tasks/418-eve-chat-home.md)。総称は Eve。相談画面から「Agent一覧」で Noah を開ける。一般版のホーム画面アイコンも Eve の相談画面を開く。[PR #522](https://github.com/iceiceice999/rock/pull/522)
 - 2026-12-29　相談画面の左上と一覧から戻るリンクのロゴは、3 文字とも小文字の「ėṿė」。読み上げは「エヴァ」のまま（[PR #527](https://github.com/iceiceice999/rock/pull/527)）。
 
