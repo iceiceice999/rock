@@ -306,10 +306,39 @@ function Setup {
   return New-Object psobject -Property @{ Root = $root; Tool = $tool; Helper = $helper; Node = $node; Python = $python; Base = $base; Gpu = $gpu }
 }
 # 土台に足す部品（LoRA）を 1 つ学習する。止まっても続きから。最大 $most 歩、$limit 分に収まる歩数にする。
+# GPU のメモリが空くのを待つ。ほかの物が使っている時は、何が使っているかを出す。10 分待っても空かなければ、そのまま進む。
+function WaitGpu {
+  for ($i = 0; $i -lt 60; $i++) {
+    $smi = Tool 'nvidia-smi.exe'; if (-not $smi) { return }
+    $cell = @(((& $smi '--query-gpu=memory.used,memory.total,temperature.gpu' '--format=csv,noheader,nounits' 2>$null | Select-Object -First 1) -split ',') | ForEach-Object { $_.Trim() })
+    if ($cell.Count -lt 3 -or $cell[0] -notmatch '^\d+$' -or $cell[1] -notmatch '^\d+$') { return }
+    $free = [int]$cell[1] - [int]$cell[0]; $line = "GPU の空き $free MB / 全部で $($cell[1]) MB、温度 $($cell[2]) 度"
+    if ($free -ge [int]$cell[1] * 0.65) { Say $line; return }
+    if ($i % 6 -eq 0) {
+      Say "$line。ほかの物が GPU を使っているので、空くのを待ちます。Codex の作業なら止めてください。" 'Yellow'
+      $busy = @(); try { $busy = @(Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object { $_.Name -match '^(python|node|llama|ollama|LM Studio)' }) } catch {}
+      try { foreach ($p in $busy) { $cmd = "$($p.CommandLine)"; Say ('   ' + $p.ProcessId + ' ' + $p.Name + ' ' + $cmd.Substring(0, [Math]::Min(140, $cmd.Length))) } } catch {}
+      if (-not $busy.Count -and $i -ge 6) { Say '使っているのは画面のアプリだけのようなので、このまま進みます。' 'Yellow'; return }
+    }
+    Start-Sleep -Seconds 10
+  }
+}
+# 学習を動かす。GPU の計算が失敗した時や固まった時は、GPU が空くのを待って、最後の保存から続ける。
+function RunTrain([string]$python, [string[]]$list) {
+  $r = $null
+  for ($again = 1; $again -le 4; $again++) {
+    WaitGpu
+    $r = Exec $python $list
+    if ($r.Code -eq 0 -or $r.Text -match 'out of memory|changed since this run|--lr を半分') { return $r }
+    Say "学習が途中で止まりました（$again 回目）。GPU を空けて、最後の保存から続けます。" 'Yellow'; Start-Sleep -Seconds 20; FreeGpu
+  }
+  return $r
+}
 function Learn($c, [string]$name, [string]$data, [int]$most, [int]$limit, [string]$safe) {
   $root = $c.Root; $python = $c.Python; $base = $c.Base; $tool = $c.Tool
-  $run = $null; $train = P $tool 'train.py'
+  $run = $null; $train = P $tool 'train.py'; $below = 99
   foreach ($try in @(@($name, '8', '0.0002'), @(($name + '-new'), '8', '0.0002'), @(($name + '-slow'), '8', '0.0001'), @(($name + '-b4'), '4', '0.0001'), @(($name + '-b2'), '2', '0.0001'))) {
+    if ([int]$try[1] -ge $below) { continue }
     $out = P $root $try[0]
     $batch = $try[1]; $lr = $try[2]
     if (Test-Path -LiteralPath (P $out 'trained.ok')) { $run = $out; Say '学習はもう終わっています。'; break }
@@ -328,7 +357,7 @@ function Learn($c, [string]$name, [string]$data, [int]$most, [int]$limit, [strin
       $steps = $most
       if (-not (Test-Path -LiteralPath (P $out 'state.pt'))) {
         Say '最初に 20 歩だけ動かして、速さを測ります。'
-        $r = Exec $python ($common + @('--steps', '20', '--save', '20'))
+        $r = @(RunTrain $python ($common + @('--steps', '20', '--save', '20')))[-1]
         if ($r.Code -eq 0) {
           $speed = @([regex]::Matches($r.Text, '([0-9.]+)s/step'))
           if ($speed.Count) {
@@ -342,16 +371,13 @@ function Learn($c, [string]$name, [string]$data, [int]$most, [int]$limit, [strin
     }
     if (Test-Path -LiteralPath $stepsFile) {
       $steps = [int]([IO.File]::ReadAllText($stepsFile).Trim())
-      for ($again = 1; $again -le 3; $again++) {
-        $r = Exec $python ($common + @('--steps', "$steps", '--save', '50'))
-        if ($r.Code -eq 0 -or $r.Text -match 'out of memory|changed since this run|--lr を半分') { break }
-        Say '学習が途中で止まりました。最後の保存から続けます。' 'Yellow'; Start-Sleep -Seconds 10; FreeGpu
-      }
+      $r = @(RunTrain $python ($common + @('--steps', "$steps", '--save', '50')))[-1]
     }
     if ($r.Code -eq 0) { [IO.File]::WriteAllText((P $out 'trained.ok'), 'ok'); $run = $out; break }
     if ($r.Text -match 'out of memory') { Say 'GPU のメモリが足りません。一度に覚える量を減らして、やり直します。' 'Yellow'; continue }
     if ($r.Text -match '--lr を半分') { Say '学習の数字が壊れました。ゆっくり覚える設定で、やり直します。' 'Yellow'; continue }
     if ($r.Text -match 'changed since this run') { Say '前の学習とお手本が違うので、新しく始めます。' 'Yellow'; continue }
+    if ($r.Text -match 'CUDA error|CUBLAS|cuDNN|GPU が答えません') { Say 'GPU の計算が続けて失敗しました。一度に覚える量を減らして、やり直します。' 'Yellow'; $below = [int]$batch; continue }
     throw '学習が止まりました。'
   }
   if (-not $run) { throw '学習を終えられませんでした。' }

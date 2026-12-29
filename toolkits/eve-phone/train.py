@@ -127,6 +127,19 @@ def check():
         for i in range(0, len(valid), a.batch): total += model(**batch(valid[i:i + a.batch])).loss.item() * len(valid[i:i + a.batch])
     model.train(); return total / max(1, len(valid))
 
+# GPU の失敗の後に終われず固まる事がある。失敗したらすぐ終え、5 分動かない時も終える。台本が、最後の保存から続ける。
+import sys, threading, traceback
+beat = [time.time()]
+def watch():
+    while True:
+        time.sleep(10)
+        if time.time() - beat[0] > 300: print("GPU が答えません。最後の保存から続けます。", flush=True); os._exit(4)
+def crash(kind, error, trace):
+    traceback.print_exception(kind, error, trace)
+    try: free, whole = torch.cuda.mem_get_info(); print(f"GPU memory free {free >> 20} MB / {whole >> 20} MB, this run peak {torch.cuda.max_memory_reserved() >> 20} MB", flush=True)
+    except Exception: pass
+    sys.stdout.flush(); sys.stderr.flush(); os._exit(3)
+sys.excepthook = crash; threading.Thread(target=watch, daemon=True).start()
 model.train(); start = time.time(); first = done
 for step in range(done + 1, a.steps + 1):
     for g in opt.param_groups: g["lr"] = a.lr * min(1, step / 20) * max(0.05, 1 - step / a.steps)
@@ -135,7 +148,8 @@ for step in range(done + 1, a.steps + 1):
     if not torch.isfinite(loss): raise SystemExit("損失が数でなくなった。--lr を半分にして、新しい --out でやり直す。")
     loss.backward(); torch.nn.utils.clip_grad_norm_(weights, 1.0); opt.step(); opt.zero_grad()
     if step % 10 == 0 or step == first + 1: print(f"step {step}/{a.steps} loss {loss.item():.4f} {(time.time() - start) / (step - first):.2f}s/step", flush=True)
+    beat[0] = time.time()
     if step % a.save == 0 or step == a.steps:
-        v = check(); print(f"valid {step} {v:.4f}", flush=True)
+        v = check(); beat[0] = time.time(); print(f"valid {step} {v:.4f}", flush=True)
         if v < best: best = v; model.save_pretrained(os.path.join(a.out, "best"))
         keep(step, best)
