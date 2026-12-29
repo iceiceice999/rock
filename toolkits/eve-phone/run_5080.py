@@ -111,10 +111,11 @@ def main() -> None:
 
     apps = subprocess.run([smi, "--query-compute-apps=pid,process_name,used_memory", "--format=csv,noheader,nounits"],
                           capture_output=True, text=True, encoding="utf-8", errors="replace")
-    if apps.returncode == 0:
-        active = [line.strip() for line in apps.stdout.splitlines() if line.strip() and "no running processes" not in line.lower()]
-        if active:
-            fail("GPU compute is already active; no process was stopped and this job was not started:\n" + "\n".join(active))
+    if apps.returncode != 0:
+        fail("Could not check whether another GPU compute job is active; refusing to risk a duplicate. " + apps.stderr.strip())
+    active = [line.strip() for line in apps.stdout.splitlines() if line.strip() and "no running processes" not in line.lower()]
+    if active:
+        fail("GPU compute is already active; no process was stopped and this job was not started:\n" + "\n".join(active))
 
     probe = subprocess.run([str(python), "-c", "import torch; print(torch.cuda.is_available()); print(torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'NO CUDA')"],
                            capture_output=True, text=True, encoding="utf-8", errors="replace")
