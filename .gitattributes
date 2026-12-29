@@ -1,5 +1,7 @@
 # Preserve patch context, whitespace test inputs and pinned upstream bytes.
 *.pdf binary
+# Keep the content-addressed research index stable across Windows and Linux checkouts.
+data/noah-research-index.json text eol=lf
 systems/rock-star-os/experiments/startup-health/changes.patch -whitespace
 os/physical/local-ai-overlay.patch -whitespace
 os/physical/local-ai-plan-v2.patch -whitespace
