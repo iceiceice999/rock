@@ -74,6 +74,11 @@ function Fetch([string]$url, [string]$dest, [long]$bytes = 0, [string]$sha = '')
   New-Item -ItemType Directory -Force -Path $dir | Out-Null
   $curl = Tool 'curl.exe'
   if ($bytes -gt 100MB) { Say ('ダウンロード: {0}（{1:N1}GB）' -f (Split-Path $dest -Leaf), ($bytes / 1GB)) }
+  if ($bytes -gt 100MB) {
+    $have = 0; if (Test-Path -LiteralPath $partPath) { $have = (Get-Item -LiteralPath $partPath).Length }
+    $room = $null; try { $room = (New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($dir))).AvailableFreeSpace } catch {}
+    if ($null -ne $room -and $room -lt $bytes - $have + 2GB) { throw ('STOP: 空きが足りないので、ダウンロードしません（{0}。要る空き {1:N1}GB、今の空き {2:N1}GB）。先生のモデルが入った SSD を挿してから、もう一度貼ってください。' -f (Split-Path $dest -Leaf), (($bytes - $have + 2GB) / 1GB), ($room / 1GB)) }
+  }
   $most = 8; if ($bytes -gt 100MB) { $most = 40 }
   for ($try = 1; $try -le $most; $try++) {
     if ($bytes -gt 0 -and (Test-Path -LiteralPath $partPath)) {
@@ -92,6 +97,7 @@ function Fetch([string]$url, [string]$dest, [long]$bytes = 0, [string]$sha = '')
       } finally { Pop-Location; $ErrorActionPreference = 'Stop' }
     } else { try { Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $partPath; $code = 0 } catch { Note "$_" } }
     if ($code -eq 0 -and (Test-Path -LiteralPath $partPath) -and ($bytes -eq 0 -or (Get-Item -LiteralPath $partPath).Length -eq $bytes)) { break }
+    if ($code -eq 23) { throw "STOP: ファイルに書き込めません。ドライブが満杯か、SSD が抜けています: $partPath" }
     Say ("つながりが切れました（{0} 回目、番号 {1}）。続きから取り直します。" -f $try, $code) 'Yellow'
     Start-Sleep -Seconds ([Math]::Min(30, 3 * $try))
   }
@@ -170,17 +176,25 @@ function StartServer([string]$exe, [string]$model, [string[]]$more) {
 function UsbRoots {
   $found = @()
   try { foreach ($d in @(Get-Disk -ErrorAction Stop | Where-Object { $_.BusType -eq 'USB' })) { foreach ($q in @($d | Get-Partition -ErrorAction SilentlyContinue)) { if ($q.DriveLetter -match '[A-Za-z]') { $found += "$($q.DriveLetter):\" } } } } catch {}
-  # 始めた後に増えたドライブは、後から挿した SSD とみなす。
-  foreach ($d in @(Get-PSDrive -PSProvider FileSystem)) { if ($S.drives.Count -and $S.drives -notcontains $d.Root -and $d.Free -gt 1GB) { $found += $d.Root } }
   try { foreach ($d in @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=2' -ErrorAction Stop)) { if ($d.Size) { $found += ($d.DeviceID + '\') } } } catch {}
   return @($found | Select-Object -Unique)
 }
 # 途中の成果を写しておく、別のドライブのフォルダ。無ければ空。
+# 途中の成果を写す SSD。USB でつながった物だけを使う。お店の PC の内蔵や仮想のドライブ（再起動で消える）は、SSD とみなさない。
 function SafePlace {
-  foreach ($r in @(UsbRoots) + @(Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Free -gt 3GB -and $_.Root -ne ($env:SystemDrive + '\') } | ForEach-Object { $_.Root })) {
-    try { $d = P $r 'Eve-backup'; New-Item -ItemType Directory -Force -Path $d | Out-Null; [IO.File]::WriteAllText((P $d 'ok.txt'), 'ok'); return $d } catch {}
+  $roots = @(UsbRoots); if ($env:EVE_SSD) { $roots = @($env:EVE_SSD) }
+  foreach ($r in $roots) {
+    if ($r -eq ($env:SystemDrive + '\')) { continue }
+    try { $d = P $r 'Eve-backup'; New-Item -ItemType Directory -Force -Path $d | Out-Null; $t = P $d 'ok.txt'; [IO.File]::WriteAllText($t, 'ok'); if ([IO.File]::ReadAllText($t) -eq 'ok') { return $d } } catch { Note "SafePlace ${r}: $_" }
   }
   return $null
+}
+# 長い学習の前に、本物の SSD があるかを確かめる。無ければ、時間を使う前に止める。
+function NeedSsd {
+  $d = SafePlace
+  if (-not $d) { throw 'STOP: USB の SSD が見つかりません。SSD を挿し、エクスプローラーで開ける事を確かめてから、もう一度貼ってください。学習は始めていません。' }
+  $r = Split-Path $d -Parent; $name = ''; try { $name = (Get-Volume -DriveLetter $r.Substring(0, 1) -ErrorAction Stop).FileSystemLabel } catch {}
+  Say "保存先の SSD: $r $name" 'Green'
 }
 $bankFiles = @('bank.jsonl', 'bank.ok', 'ban.txt', 'data')
 # パソコンが変わったり、消えたりした時に、写しておいた成果を戻す。
@@ -645,6 +659,7 @@ function RestoreLive([string]$root, [string]$give) {
 }
 # 同じ土台（0.8B 無検閲）に足す部品を 2 つ作る。片方が失敗しても、もう片方は最後まで進める。前の物は消さない。
 function MainMore {
+  NeedSsd
   $c = @(Setup)[-1]; $root = $c.Root
   $desk = [Environment]::GetFolderPath('Desktop'); if (-not $desk) { $desk = $root }
   $give = P $desk 'Eve-parts-2'; New-Item -ItemType Directory -Force -Path $give | Out-Null
@@ -666,6 +681,7 @@ function MainMore {
 
 # ⑤ だけを、お手本と種類を増やして学習し直す。前の⑤・お手本・束は変えない。同じ試験で前と比べる。
 function MainExtractMore {
+  NeedSsd
   $c = @(Setup)[-1]; $root = $c.Root; $tool = $c.Tool; $node = $c.Node; $strip = '--experimental-strip-types'
   $desk = [Environment]::GetFolderPath('Desktop'); if (-not $desk) { $desk = $root }
   $give = P $desk 'Eve-parts-3'; $before = P $desk 'Eve-parts-2'; foreach ($d in $give, $before) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
@@ -717,7 +733,7 @@ try {
     try { if ($env:EVE_TASK -eq 'more') { $give = @(MainMore)[-1] } elseif ($env:EVE_TASK -eq 'extract-more') { $give = @(MainExtractMore)[-1] } else { $give = @(Main)[-1] } } catch {
       StopServer
       Say ("止まった理由: $($_.Exception.Message)") 'Red'; Note ($_.ScriptStackTrace)
-      if ("$($_.Exception.Message)" -match '^STOP:' -or $round -eq 4) {
+      if ("$($_.Exception.Message)" -match 'STOP:' -or $round -eq 4) {
         Write-Host ''; Write-Host '自動では直せませんでした。この画面を写真に撮って、Claude に送ってください。できた所は残っています。' -ForegroundColor Red
         if ($S.log) { Write-Host "記録: $($S.log)"; Get-Content -LiteralPath $S.log -Tail 15 -Encoding UTF8 | ForEach-Object { Write-Host ('   ' + $_) } }
         return

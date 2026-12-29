@@ -4,7 +4,7 @@
 & {
   $from = Join-Path $env:LOCALAPPDATA 'Eve420\eve-phone-runs'.Replace('\', [string][IO.Path]::DirectorySeparatorChar)
   $ssd = $env:EVE_LIVE_TO
-  if (-not $ssd) { $ssd = @(Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Root -ne ($env:SystemDrive + '\') -and (Test-Path -LiteralPath (Join-Path $_.Root 'Eve-backup')) } | ForEach-Object { $_.Root })[0] }
+  if (-not $ssd) { $ssd = @(foreach ($d in @(Get-Disk | Where-Object BusType -eq 'USB')) { foreach ($q in @($d | Get-Partition -ErrorAction SilentlyContinue)) { if ($q.DriveLetter -match '[A-Za-z]') { "$($q.DriveLetter):\" } } })[0] } # USB の物だけ。お店の PC のドライブは使わない。
   if (-not $ssd) { Write-Host 'SSD が見つかりません。SSD を挿してから、もう一度貼ってください。' -ForegroundColor Red; return }
   $to = Join-Path $ssd ('Eve-live-' + (Get-Date -Format 'yyyyMMdd-HHmmss')); New-Item -ItemType Directory -Force -Path $to | Out-Null
   function CopyShared([string]$a, [string]$b) {
