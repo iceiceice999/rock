@@ -131,3 +131,5 @@
 .rewardConditions input { box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px 8px; font: inherit; color: inherit; background: var(--sky-bg, #0e161d); border: 1px solid var(--sky-line, #354751); border-radius: 8px; }
 .rewardConditions p { line-height: 1.7; font-size: 15px; }
 .esimPlanCard button:enabled { min-height: 44px; cursor: pointer; }
+/* 見出しの字が、長い説明に押されて縦に折れないようにする。 */
+.feeBreakdown dt { flex-shrink: 0; }

@@ -1,6 +1,8 @@
 /** アキラ決済の分け前レシート（components/sky-commerce.tsx。task 212）の文。en / zh-CN / ko / es / ar の順。 */
 export const NOAH_AKIRA_MESSAGES: Record<string, readonly [string, string, string, string, string]> = {
   '分け前（テスト取引の内訳）': ['Where the money went (test transaction)', '分配明细（测试交易）', '분배 내역 (테스트 거래)', 'Reparto (transacción de prueba)', 'توزيع المبلغ (معاملة تجريبية)'],
+  '残高から {offset}・カードから {card}': ['{offset} from your balance, {card} by card', '余额支付 {offset}，银行卡支付 {card}', '잔액에서 {offset}, 카드에서 {card}', '{offset} de tu saldo y {card} con tarjeta', '{offset} من رصيدك و{card} بالبطاقة'],
+  '実際の内訳は、買うボタンを押した時の残高で決まります。': ['The actual split is decided by your balance when you press Buy.', '实际比例以按下购买按钮时的余额为准。', '실제 내역은 구매 버튼을 누를 때의 잔액으로 정해집니다.', 'El reparto real depende de tu saldo al pulsar Comprar.', 'يُحدَّد التقسيم الفعلي حسب رصيدك عند الضغط على زر الشراء.'],
   払った額: ['You paid', '支付金额', '결제 금액', 'Pagaste', 'المبلغ المدفوع'],
   作者へ: ['To the maker', '给作者', '제작자에게', 'Para quien lo creó', 'إلى المُنشئ'],
   'Noah へ': ['To Noah', '给 Noah', 'Noah에게', 'Para Noah', 'إلى Noah'],

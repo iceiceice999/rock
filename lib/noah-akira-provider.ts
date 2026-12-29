@@ -12,7 +12,7 @@
  * 会社を替える前に、2 つの準備が要る（まだ無い）。保存した番号（顧客・支払い方法・集金）がどの会社の物かを分ける列と、支払い方法の登録し直し。
  * 前の会社の番号は、新しい会社では読めない。
  *
- * - 請求する: ensureCustomer・setupCheckout・createPayment・confirmOffSession・payCheckout
+ * - 請求する: ensureCustomer・setupCheckout・createPayment・confirmOffSession・payCheckout・capturePayment
  * - 預かる: 集めたお金は、渡すまで決済の会社の残高にある。readPayment・readCheckout・readSetup で読み直す
  * - 渡す: accountReady・transfer・findTransfers・readTransfer
  * - 返す: refund・cancelPayment・expireCheckout・readDispute
@@ -47,6 +47,8 @@ export type AkiraProviderPayment = AkiraMoney & {
   id: string;
   status: string;
   receivedMinor: number;
+  /** 仮売上のうち、まだ確定できる額（買い切り。task 219）。仮売上でない時は 0。 */
+  capturableMinor: number;
   livemode: boolean;
   statementId: string | null;
   realm: AkiraRealm | null;
@@ -88,11 +90,15 @@ export interface AkiraProvider {
   confirmOffSession(input: Attempt & { paymentRef: string }): Promise<void>;
   payCheckout(input: Attempt & AkiraMoney & {
     customer: string | null; label: string; save: boolean; returnTo: string; bank?: boolean;
+    /** 真の時は、仮売上だけをする（capturePayment で確定するまで、お金は動かない）。 */
+    hold?: boolean;
   }): Promise<{ sessionRef: string; url: string }>;
+  /** 仮売上を確定する。答えは、呼んだ側が readPayment で読み直して決める。 */
+  capturePayment(input: Attempt & AkiraMoney & { paymentRef: string }): Promise<void>;
   cancelPayment(input: Attempt & { paymentRef: string }): Promise<void>;
   expireCheckout(input: Attempt & { sessionRef: string }): Promise<void>;
   readPayment(paymentRef: string): Promise<AkiraProviderPayment>;
-  readCheckout(sessionRef: string): Promise<{ status: string; paymentRef: string | null; statementId: string | null }>;
+  readCheckout(sessionRef: string): Promise<{ status: string; paymentRef: string | null; statementId: string | null; /** まだ開いている画面の URL。閉じた時は null。 */ url: string | null }>;
 
   refund(input: AkiraMoney & { lineId: string; paymentRef: string }): Promise<{ refundRef: string; status: string }>;
   readDispute(disputeRef: string): Promise<AkiraProviderDispute>;

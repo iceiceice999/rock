@@ -11,7 +11,7 @@ import { boundedNoahBody } from './noah-bounded-body.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 import { AKIRA_MAX_AMOUNT_MINOR, type AkiraRules } from './noah-akira-config.ts';
 import { AKIRA_CHARGE_CLOSED, AKIRA_LINE_KINDS, akiraAgentRef, akiraAssertChargeable, akiraMonth, type AkiraLineKind, type AkiraRealm } from './noah-akira.ts';
-import { createNoahAkiraCollect } from './noah-akira-collect.ts';
+import { createNoahAkiraCollect, type NoahAkiraCollect } from './noah-akira-collect.ts';
 import { createNoahAkiraTitle } from './noah-akira-title.ts';
 import { noahLineageCreators } from './noah-lineage-creators.ts';
 import type { AkiraProvider } from './noah-akira-provider.ts';
@@ -22,6 +22,9 @@ import { createNoahTitleMarket, noahHandover, type NoahAgentFactsPort } from './
 import { createNoahMarketPartyReader } from './noah-market-related-parties.ts';
 import { createNoahTitleCare } from './noah-title-care.ts';
 import { noahTitleLock } from './noah-title-lock.ts';
+import { createNoahAkiraInstant } from './noah-akira-instant.ts';
+import { akiraPayments } from './sky-akira-payments.ts';
+import { skyCommerceStore } from './sky-commerce-store.ts';
 import { noahTitleDoneHook } from './noah-title-control.ts';
 import { createNoahSupportStore } from './noah-support-store.ts';
 import { createNoahSupporterStore } from './noah-supporter-store.ts';
@@ -106,7 +109,15 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
   const care = createNoahTitleCare(store, { db: deps.db, now: () => deps.now(), uuid: deps.uuid, open: careOpen });
   const enabled = () => deps.flags.open && !rules.invalid;
   const isOpen = async () => enabled() && (await store.ready());
-  const collect = deps.stripe ? createNoahAkiraCollect(store, deps.stripe, () => deps.now()) : null;
+  // 途中で止まった買い切りの片付け（task 219 の手順 6）。設定が stripe_card の、試験の帳簿だけ。
+  const instantOpen = rules.instantRail === 'stripe_card' && deps.flags.realm === 'test';
+  const collect: NoahAkiraCollect | null = deps.stripe ? createNoahAkiraCollect(store, deps.stripe, () => deps.now(), {
+    sweepInstant: instantOpen ? (limit) => {
+      const orders = skyCommerceStore(deps.db), provider = deps.stripe as AkiraProvider;
+      return createNoahAkiraInstant({ store, provider, now: () => deps.now(), refundLine: (lineId, actor) => (collect as NoahAkiraCollect).refund(lineId, actor) })
+        .sweep(limit, { read: (id) => orders.order(id), akira: akiraPayments(orders) });
+    } : null,
+  }) : null;
   // 売り場は、titleOpen と marketOpen の両方が真で、設定が正しく、表がある時だけ開く（task 222 の最初の行）。
   const marketConfigured = () => rules.titleOpen && marketRules.marketOpen && !marketRules.invalid;
   let marketSheet: ((agentRef: string) => Promise<Record<string, unknown> | null>) | null = null;
@@ -218,6 +229,13 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
       const found = await store.userStatement(owner, recordId(query.get('statement')));
       return found ? json(found) : json({ error: NOT_FOUND }, 404);
     }
+    // 買う前に見せる、払い方の内訳（読むだけ。task 219 の手順 7）。
+    if (query.has('quote')) {
+      const amount = /^\d{1,9}$/u.test(query.get('quote') ?? '') ? Number(query.get('quote')) : 0;
+      if (!open || !instantOpen) return json({ error: NOT_FOUND }, 404);
+      if (amount < 1) throw new NoahAgentError('額を確かめてください。', 400);
+      return json(await store.quote(owner, amount));
+    }
     if (query.has('sales')) return json(await store.sales(owner, akiraMonth(query.get('sales'))));
     if (query.has('titleQuote')) {
       if (!titleOpen()) return json({ error: NOT_FOUND }, 404);
@@ -238,6 +256,7 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
     }
     return json({
       open, realm: store.realm, merchant: deps.flags.merchant, reviewerPreview: !open,
+      ...(instantOpen ? { instantRail: rules.instantRail } : {}),
       payoutOpen: rules.payoutOpen, portDayOnly: rules.portDayOnly,
       // 次の寄港日。知らせる時（開く 72 時間前）より前は { announced: false } だけで、日を返さない。
       ...(deps.flags.open && rules.portDayOnly ? { portDay: await store.portDay.notice(deps.now()) } : {}),
