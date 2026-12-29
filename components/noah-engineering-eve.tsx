@@ -1,7 +1,7 @@
 'use client';
 /* oxlint-disable next/no-html-link-for-pages -- Draft navigation keeps the editor's native lifecycle. */
 import { PcDialog } from './eve-pc';
-import { askPc, pcContext, pcName, type PcLink } from '@/lib/eve-pc';
+import { askPc, pcContext, pcName, PcDisconnected, type PcLink } from '@/lib/eve-pc';
 import EveSocialActions from './eve-social-actions';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -302,7 +302,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const [chat, setChat] = useState<EveLocalChat | null>(null);
   const [connection, setConnection] = useState<PcLink>();
   const pc = connection?.owner === chat?.owner ? connection : undefined;
-  const [pcWindow, setPcWindow] = useState<{ id: string; review?: ReturnType<typeof pcContext> }>();
+  const [pcWindow, setPcWindow] = useState<{ id: string; intent?: 'resume' | 'send'; review?: ReturnType<typeof pcContext> }>();
   const [pcWaiting, setPcWaiting] = useState(false);
   const pcStop = useRef<AbortController | null>(null);
   useEffect(() => () => pcStop.current?.abort(), []);
@@ -1027,6 +1027,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         ] });
       if (saved) putDraft('');
     } catch (err) {
+      if (err instanceof PcDisconnected) setConnection(undefined);
       if (mounted.current) setError(err instanceof Error ? err.message : 'PCの応答を確認できません。');
     } finally {
       pcStop.current = null;
@@ -1042,7 +1043,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     if (chat?.pcModel && (!tap || tap.state === 'stopped' || tap.state === 'ended')) {
       if (sending.current || busy || trialBusy || storageError || !draft.trim() || draft.length > 3000 || chat.messages.length >= 100) return;
       if (tap) endTap();
-      setPcWindow({ id: chat.id, review: pc?.models.includes(chat.pcModel) ? pcContext(chat, draft) : undefined });
+      setPcWindow({ id: chat.id, intent: 'send', review: pc?.models.includes(chat.pcModel) ? pcContext(chat, draft) : undefined });
       return;
     }
     if (tap?.state === 'full' && (draft === tapFirst.current || draft === tapSent.current)) return tapNext();
@@ -1076,7 +1077,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     if (!await persist({ ...current.current, draft })) return;
     const owner = current.current.owner;
     let next: EveLocalChat | null;
-    try { next = id ? await store.current!.get(owner, id) : { ...newEveChat(owner), models: current.current?.models }; }
+    try { next = id ? await store.current!.get(owner, id) : { ...newEveChat(owner), models: current.current?.models, pcModel: current.current?.pcModel }; }
     catch { setStorageError('会話を読み込めませんでした。画面を読み直してください。'); return; }
     // 戻った先が保存前の新しい相談だった時は、同じIDの空の相談を開く。
     if (!next && id && history === 'none') next = { ...newEveChat(owner), id };
@@ -1654,7 +1655,18 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     {storageError && <p role="alert" className={styles.error}>{t(storageError)}</p>}
     {!importOpen && error && <p role="alert" className={styles.error}>{t(error)}</p>}
     {pcWaiting && <button type="button" onClick={() => pcStop.current?.abort()}>応答待ちを中止</button>}
-    {chat && pcWindow?.id === chat.id && <PcDialog owner={chat.owner} link={pc} selected={chat.pcModel}
+    {chat && pcWindow?.id === chat.id && <PcDialog key={chat.owner + chat.id} owner={chat.owner} link={pc} selected={chat.pcModel}
+      resume={!!pcWindow.intent && !pc && !pcWindow.review}
+      ready={(link, model) => {
+        if (current.current?.id !== chat.id || current.current.owner !== link.owner) return;
+        setConnection(link);
+        setError('');
+        if (pcWindow.intent === 'send' && model === chat.pcModel) setPcWindow({ id: chat.id, review: pcContext(chat, draft) });
+        else {
+          setPcWindow(undefined);
+          if (model !== chat.pcModel) void persist({ ...chat, draft, pcModel: model });
+        }
+      }}
       connect={setConnection} close={() => setPcWindow(undefined)} review={pcWindow.review}
       submit={() => { if (pcWindow.review) void sendToPc(pcWindow.review); }}
       choose={model => {
@@ -1726,7 +1738,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         </>
       </div>
       {chat?.pcModel && !tap && <button type="button" className={styles.pcBadge} disabled={busy || trialBusy}
-        onClick={() => setPcWindow({ id: chat.id })}>相談 · {pcName(chat.pcModel)}{!pc?.models.includes(chat.pcModel) && '（再接続）'}<ChevronDown size={16} /></button>}
+        onClick={() => setPcWindow({ id: chat.id, intent: 'resume' })}>相談 · {pcName(chat.pcModel)}{!pc?.models.includes(chat.pcModel) && '（再接続）'}<ChevronDown size={16} /></button>}
       {!latest && conversationModel && <output className={styles.composerModelChoice}>{t('ビルド用LLM')} · {choiceLabel(conversationModel)}</output>}
       {voiceNotice && <output className={wish.notice}>{t(voiceNotice)}</output>}
       {review && draft === review.original && <section className={styles.voiceOptions} aria-live="polite">
