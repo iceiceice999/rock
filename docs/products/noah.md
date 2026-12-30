@@ -5,6 +5,7 @@
 Noahのストア、ホーム、検索、Agentの詳細、登録、クラウド、Agentの収集、収益系のAgentの説明と、確認の記録を置く場所です。READMEには、入口の説明と画像だけを置きます。
 
 ## 新しい記録（上が新しい）
+- 2026-12-30　[PR #581](https://github.com/iceiceice999/rock/pull/581) を v455 に公開。Eve から Noah の Agent一覧を開き、相談へ戻れることを Chrome で確認した。委任を解除まで有効にする期限は、本人が選んだ時だけ使う。紹介リンク、貸し出し、支払いなどの本番設定は変更していない。
 - 2026-12-29　Agent の共有に「紹介リンクにする」を足した。選んだ時だけ番号と「PR」が付き、来た人が押した時だけ登録される。設定は閉じたまま。公開はまだ。[作業票 402](../../codex/tasks/402-noah-referral-link.md)。
 - 2026-12-29 本人指示。[指定された4ページ](../../codex/tasks/421-avoado-si-page-retirement.md)を公開一覧から外し、旧URLは公開終了（410）にする。計算共有規約本文は `/noah/terms#compute-sharing` に残す。設定の入口は `/noah/preferences` にそろえる。Pro のブラウザー書き出しは端末内のファイル保存を続け、アカウントへの取り込み先は閉じる。
 - 2026-12-29　Eve を全員に公開した後も、[Noah](https://avoado.si/noah) で Agent を探せる。Eve の棚から自分の Agent、保存したもの、実行中の仕事に進める。上部の「Eve」から同じタブの相談に戻れる。[作業票 418](../../codex/tasks/418-eve-chat-home.md)（[PR #506](https://github.com/iceiceice999/rock/pull/506)・[PR #507](https://github.com/iceiceice999/rock/pull/507)）。
