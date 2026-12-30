@@ -30,6 +30,7 @@ import { NOAH_RESULT_MESSAGES } from './noah-i18n-results.ts';
 import { NOAH_ACCESS_MESSAGES } from './noah-i18n-access.ts';
 import { NOAH_SOCIAL_MESSAGES } from './noah-i18n-social.ts';
 import { NOAH_GROWTH_MESSAGES } from './noah-i18n-growth.ts';
+import { NOAH_WORTH_MESSAGES } from './noah-i18n-worth.ts';
 import { NOAH_ACCOUNT_MESSAGES } from './noah-i18n-account.ts';
 import { NOAH_EXTRA_MESSAGES } from './noah-i18n-extra.ts';
 import { NOAH_TEIKIBIN_MESSAGES } from './noah-i18n-teikibin.ts';
@@ -61,6 +62,8 @@ import { NOAH_DETAIL_TOP_MESSAGES } from './noah-i18n-detail-top.ts';
 import { NOAH_STOREFRONT_MESSAGES } from './noah-i18n-storefront.ts';
 import { NOAH_LEARNING_MESSAGES } from './noah-i18n-learning.ts';
 import { NOAH_WORK_SHARE_MESSAGES } from './noah-i18n-work-share.ts';
+import { NOAH_RENTAL_MESSAGES } from './noah-i18n-rental.ts';
+import { NOAH_REFERRAL_LINK_MESSAGES } from './noah-i18n-referral-link.ts';
 import { NOAH_REFERRAL_MESSAGES } from './noah-i18n-referral.ts';
 import { NOAH_SNS_MESSAGES } from './noah-i18n-sns.ts';
 import { NOAH_HOME_FIRST_MESSAGES } from './noah-i18n-home-first.ts';
@@ -137,6 +140,7 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_PROFILE_CONSENT_MESSAGES,
   ...NOAH_SOCIAL_MESSAGES,
   ...NOAH_GROWTH_MESSAGES,
+  ...NOAH_WORTH_MESSAGES,
   ...NOAH_EXTRA_MESSAGES,
   ...NOAH_ACCOUNT_MESSAGES,
   ...NOAH_RESULT_MESSAGES,
@@ -173,6 +177,8 @@ export const NOAH_MESSAGES: Record<
   ...NOAH_LINEAGE_MESSAGES,
   ...NOAH_GENE_MESSAGES,
   ...NOAH_WORK_SHARE_MESSAGES,
+  ...NOAH_RENTAL_MESSAGES,
+  ...NOAH_REFERRAL_LINK_MESSAGES,
   ...NOAH_REFERRAL_MESSAGES,
   ...NOAH_STOREFRONT_MESSAGES,
   ...NOAH_LINK_PAGE_MESSAGES,

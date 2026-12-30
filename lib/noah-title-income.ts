@@ -153,3 +153,34 @@ export function noahTitleValue(income: NoahTitleIncome, ownerMinutesPerMonth: nu
   });
   return { midYen: valuation.ok ? valuation.midYen : null, tenureMonths: valuation.tenureMonths };
 }
+
+/** 一般の画面に出す、試算の評価額（作業票 274 の 1.3）。数は、必ず下・中・上の 3 つを一緒に持つ。 */
+export type NoahPublicWorth = {
+  /** short = 記録が 3 か月より短い。none = 入金が費用を上回っていない。ok = 出せる。 */
+  state: 'short' | 'none' | 'ok';
+  lowYen?: number; midYen?: number; highYen?: number;
+  /** 締まった月の数・今の月の半分以上を続けた月数・一番大きい買い手の割合（%。分からない時は null）。 */
+  months: number; tenureMonths: number; topBuyerPercent: number | null;
+  /** 新しい 12 か月まで（古い順）。netYen = 名義に入った額 − 持ち主が払った手入れの利用料。関係者の入金は、先に外してある。 */
+  record: { month: string; netYen: number }[];
+};
+/** 数を出し始める月数（本人の決定。作業票 274 の 1.3）。 */
+export const NOAH_PUBLIC_WORTH_MONTHS = 3;
+
+/**
+ * 利回り・元を取る月数・月の見込みは、返さない（まだ決まっていない）。式の根拠の文（notes）には利回りが入るので、それも渡さず、数だけを渡す。
+ * 親の実績からの見込みは使わない（この Agent の、確かめた記録だけ）。
+ */
+export function noahPublicWorth(income: NoahTitleIncome): NoahPublicWorth {
+  const net = income.months.map((month) => month.titleYen - month.upkeepYen);
+  const value = noahValuation({
+    monthlyNetYen: net, topBuyerShare: income.topBuyerShare, ownerMinutesPerMonth: null,
+    excludedRelatedYen: income.months.slice(-12).reduce((total, month) => total + month.relatedYen, 0),
+  });
+  const base = {
+    months: net.length, tenureMonths: value.tenureMonths, topBuyerPercent: income.topBuyerShare === null ? null : Math.round(income.topBuyerShare * 100),
+    record: income.months.slice(-12).map((month) => ({ month: month.month, netYen: month.titleYen - month.upkeepYen })),
+  };
+  if (net.length < NOAH_PUBLIC_WORTH_MONTHS) return { state: 'short', ...base };
+  return value.ok ? { state: 'ok', lowYen: value.lowYen, midYen: value.midYen, highYen: value.highYen, ...base } : { state: 'none', ...base };
+}

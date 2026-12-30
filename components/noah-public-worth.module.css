@@ -1,0 +1,17 @@
+.worth { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--noah-theme-line, #e6e8ec); color: var(--noah-theme-text, #23272d); font-size: 15px; line-height: 1.6; }
+.worth h2 { margin: 0 0 8px; font-size: 17px; }
+.worth p { margin: 8px 0; }
+.range { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
+.range div { min-width: 0; padding: 12px 8px; border-radius: 12px; background: var(--noah-theme-raised, #f2f2f7); text-align: center; }
+.range dt, .worth .note, .worth .trial, .why { color: var(--noah-theme-muted, #66616c); font-size: 13px; }
+.range dd { margin: 4px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.why { margin: 8px 0; padding-inline-start: 16px; }
+.worth summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; }
+.worth summary::after { content: '▾'; margin-inline-start: auto; }
+.worth details[open] summary::after { content: '▴'; }
+.record { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 13px; font-variant-numeric: tabular-nums; }
+.record li { display: grid; grid-template-columns: 64px minmax(0, 1fr) minmax(96px, auto); align-items: center; gap: 8px; }
+.record strong { text-align: end; }
+.record i { block-size: 8px; border-radius: 8px; background: var(--noah-theme-raised, #f2f2f7); overflow: hidden; }
+.record b { display: block; block-size: 100%; border-radius: 8px; background: #2e5cff; }
+.record b[data-minus] { background: #df0c10; }

@@ -12,7 +12,7 @@ import { skyToolCommissionMinor } from '@/lib/sky-marketplace-policy';
 import { NOAH_FEE_RULE_TEXT, NOAH_LEDGER_FEE_BADGE, NOAH_SALE_KIND_TEXT, NOAH_STRIPE_TOOL_ONLY_TEXT } from '@/lib/noah-fee-text';
 import styles from '@/components/sky-commerce.module.css';
 import { NoahText, useNoahLocale } from '@/components/noah-locale';
-import { AkiraReceipt, useAkiraStatus } from '@/components/noah-akira-money';
+import { AkiraPayWith, AkiraReceipt, useAkiraStatus } from '@/components/noah-akira-money';
 
 export type CommerceOffer = {
   packageKey: string;
@@ -206,7 +206,7 @@ export function MarketplacePurchase({ offer, mode, provider, identity, compatibl
     {offer.saleKind && <p className={styles.subtle}><NoahText text={NOAH_SALE_KIND_TEXT.buyer[offer.saleKind]} /></p>}
     <a href={offer.termsUrl} target="_blank" rel="noreferrer" className={styles.textLink}>利用・販売条件 <ExternalLink size={13} /></a>
     <p className={styles.refundPolicy}>返金条件：{offer.refundPolicy}</p>
-    {akira?.open === true && <AkiraFinalCheck akira={akira} amount={commerceAmount(offer.amountMinor, offer.currency)} refundPolicy={offer.refundPolicy} t={t} />}
+    {akira?.open === true && <AkiraFinalCheck akira={akira} amountMinor={offer.amountMinor} amount={commerceAmount(offer.amountMinor, offer.currency)} refundPolicy={offer.refundPolicy} t={t} />}
     <p className={styles.subtle}>{identity === 'esim' ? 'Nöah用eSIMの利用権で購入を確認し、Agentへの自動接続が成功するとテスト決済が確定します。' : provider === 'akira' ? 'Agentへの自動接続が成功すると、テスト決済が確定します。' : '支払い画面で金額を確認し、購入履歴から接続情報を確認できます。'}</p>
     {akira?.open === true && akira.realm === 'live' && !akira.merchant ? <p className={styles.notice}>{t('準備中です。')}</p> : compatible ? <button type="button" className={styles.primary} disabled={pending} onClick={() => void checkout()}><CreditCard size={17} />{pending ? '決済を準備中…' : 'アキラ決済で購入する'}</button> : <p className={styles.notice}>この端末に対応した環境から購入してください。</p>}
     <ErrorNotice error={error} returnTo={`/noah?package=${encodeURIComponent(offer.packageKey)}`} />
@@ -214,8 +214,8 @@ export function MarketplacePurchase({ offer, mode, provider, identity, compatibl
 }
 
 /** 買う前の最後の確かめ（task 215 の手順 5）。アキラ決済が開いている時だけ。数は出さず、入口と注文の実数だけ。 */
-function AkiraFinalCheck({ akira, amount, refundPolicy, t }: {
-  akira: NonNullable<ReturnType<typeof useAkiraStatus>>; amount: string; refundPolicy: string; t: (text: string) => string;
+function AkiraFinalCheck({ akira, amount, amountMinor, refundPolicy, t }: {
+  akira: NonNullable<ReturnType<typeof useAkiraStatus>>; amount: string; amountMinor: number; refundPolicy: string; t: (text: string) => string;
 }) {
   const test = akira.realm !== 'live';
   const seller = akira.merchant ?? (test ? t('テスト取引') : '');
@@ -223,7 +223,7 @@ function AkiraFinalCheck({ akira, amount, refundPolicy, t }: {
     <div><dt>{t('売り手')}</dt><dd>{seller}</dd></div>
     <div><dt>{t('払う額')}</dt><dd>{amount}</dd></div>
     <div><dt>{t('払う時')}</dt><dd>{t('Agent へつながった時に確定します。つながらない時は、取り消します。')}</dd></div>
-    {test && <div><dt>{t('払い方')}</dt><dd>{t('テスト取引（お金は動きません）')}</dd></div>}
+    {test && <div><dt>{t('払い方')}</dt><dd><AkiraPayWith akira={akira} amountMinor={amountMinor} /></dd></div>}
     <div><dt>{t('返金')}</dt><dd>{refundPolicy}</dd></div>
   </dl>;
 }

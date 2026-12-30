@@ -37,13 +37,13 @@ export async function loadNoahShareAgent(value: unknown, deps: {
 }
 
 /** card は、新しいカード（作業票 400）の設定が開いている時か、URL で型を選んだ時だけ渡す。無い時のタグは、今までと同じ。 */
-export function noahAgentShareMetadata(agent: NoahShareAgent | null, card: NoahAgentCardTags | null = null): Metadata {
+export function noahAgentShareMetadata(agent: NoahShareAgent | null, card: NoahAgentCardTags | null = null, pr = false): Metadata {
   if (!agent) return { title: 'Agent の詳細 — Noah', description: 'Noahで公開されているAgentを探せます。', robots: { index: false, follow: false } };
   const title = card?.title ?? `${agent.name} — Noah`;
   const description = card?.description ?? (agent.summary || `${agent.provider}が提供するAgent。Noahで詳細を確認できます。`);
   const url = noahAgentShareUrl(agent.id);
   // v は絵の中身が変わった時に上げる（SNS が古い絵を持ち続けないように）。2: 説明を日本語の 1 行に（2026-11-28）。
-  const image = { url: `${NOAH_PUBLIC_ORIGIN}/api/noah/share-image?${new URLSearchParams(card?.image ?? { id: agent.id, v: '2' })}`, width: 1200, height: 630, alt: card?.alt ?? `${agent.name} — ${description}` };
+  const image = { url: `${NOAH_PUBLIC_ORIGIN}/api/noah/share-image?${new URLSearchParams({ ...(card?.image ?? { id: agent.id, v: '2' }), ...(pr ? { pr: '1' } : {}) })}`, width: 1200, height: 630, alt: card?.alt ?? `${agent.name} — ${description}` };
   return {
     title, description, metadataBase: new URL(NOAH_PUBLIC_ORIGIN), alternates: { canonical: url },
     openGraph: { type: 'website', locale: 'ja_JP', siteName: 'Noah', title, description, url, images: [{ ...image, type: 'image/png' }] },

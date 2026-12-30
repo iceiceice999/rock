@@ -2,7 +2,7 @@ import { type CommerceOrder, type skyCommerceStore } from './sky-commerce-store.
 import { SkyPaymentError } from './sky-payment-error.ts';
 
 export const AKIRA_SANDBOX_MODE = 'akira_test';
-const HOLD_MS = 30 * 60 * 1000;
+export const HOLD_MS = 30 * 60 * 1000;
 
 export function readAkiraSandbox(env: Record<string, unknown>) {
   if (env.SKY_PAYMENTS_PROVIDER !== 'akira') return null;
