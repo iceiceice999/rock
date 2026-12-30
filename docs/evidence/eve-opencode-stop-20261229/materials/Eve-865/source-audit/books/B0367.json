@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "id": "B0367",
+  "title": "現場で本当に効く実践サイバーセキュリティ対策 : もし今日、AIで侵入されたら",
+  "isbn": "978-4-8399-9127-2",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I035074957",
+  "checkedAt": "2026-12-29T14:10:49.532Z",
+  "status": "書誌・紹介確認・本文入手未確認",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I035074957",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I035074957",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "現場で本当に効く実践サイバーセキュリティ対策 : もし今日、AIで侵入されたら | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "Database Linker 書店で探す 出版書誌データベース から購入できる書店を探す 『Books』は各出版社から提供された情報による出版業界のデータベースです。 現在"
+      ],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://book.mynavi.jp/ec/products/detail/id=153321",
+      "url": "https://book.mynavi.jp/ec/products/detail/id=153321",
+      "http": 200,
+      "contentType": "text/html; charset=utf-8",
+      "title": "現場で本当に効く 実践サイバーセキュリティ対策 | マイナビブックス",
+      "accessNotes": [
+        "レート グッズ・雑貨 映像・音楽 マイページ こんにちは、ゲスト 様 ログイン 、もしくは 会員登録 お気に入り一覧 カート 点 円 ショッピングトップ &gt; 検索結果 &g",
+        "資産） 付録13：取引先からのセキュリティ確認書への回答の型 電子版の購入は姉妹サイト「IT書籍ストア Manatee」がオススメ！ 充実のラインナップに加え、割引セールも定",
+        "マット 価格 備考 書籍 3,190 円 PDF 3,190 円 ※ご購入後、「マイページ」からファイルをダウンロードしてください。 ※ご購入された電子書籍には、購入者情報、",
+        "および暗号化したコードが埋め込まれております。 ※購入者の個人的な利用目的以外での電子書籍の複製を禁じております。無断で複製・掲載および販売を行った場合、",
+        "pt-ad-1495605901695-3'); }); 他のサイトで購入 書籍を購入する 最近チェックした商品 &nbsp; &nbsp; ショッピング 関連サイト 編集部"
+      ],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://www.books.or.jp/book-details/9784839991272",
+      "url": "https://www.books.or.jp/book-details/9784839991272",
+      "http": 429,
+      "contentType": "text/html; charset=iso-8859-1",
+      "title": "429 Too Many Requests",
+      "accessNotes": [],
+      "candidates": []
+    }
+  ],
+  "probes": [],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

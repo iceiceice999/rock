@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "id": "B0228",
+  "title": "WOWHoneypotの遊びかた : \"おもてなし\"機能でサイバー攻撃を観察する! (Next Publishing. 技術書典SERIES)",
+  "isbn": "978-4-8443-9839-4",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I029174148",
+  "checkedAt": "2026-12-29T14:10:40.917Z",
+  "status": "書誌・紹介確認・本文入手未確認",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I029174148",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I029174148",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "WOWHoneypotの遊びかた : \"おもてなし\"機能でサイバー攻撃を観察する! (Next Publishing. 技術書典SERIES) | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "Database Linker 書店で探す 出版書誌データベース から購入できる書店を探す 『Books』は各出版社から提供された情報による出版業界のデータベースです。 現在",
+        "DoS攻撃\",{\"v\":1858},\"第6節 ルータに対するSSH不正ログイン攻撃\",{\"v\":1860},\"あとがき\",{\"v\":1862},\"■付録\",{\"v\":1864},"
+      ],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://www.books.or.jp/book-details/84439839110000000006",
+      "url": "https://www.books.or.jp/book-details/84439839110000000006",
+      "http": 200,
+      "contentType": "text/html; charset=UTF-8",
+      "title": "WOWHoneypotの遊びかた | 本の総合カタログBooks 出版書誌データベース",
+      "accessNotes": [],
+      "candidates": []
+    }
+  ],
+  "probes": [],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

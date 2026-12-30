@@ -49,7 +49,7 @@ void test("sync を 2 回続けても 2 回目は何も変わらない", () => {
   const twice = buildOutputs(normalizeData(d), once["README.md"]);
   assert.deepEqual(twice, once);
   assert.ok(once["README.md"].startsWith(readme));
-  assert.equal(replaceSection(once["README.md"], "X"), `${readme}\nX\n`.replace("\n\nX\n", "\n\nX\n"));
+  assert.equal(replaceSection(once["README.md"], "X"), `${readme}\nX\n`);
 });
 
 void test("題に | や < が入っても出力が壊れない", () => {
@@ -87,6 +87,17 @@ void test("コードありの点は使える範囲を省略でき、4 種類だ�
   for (const status of ["docs", "none", "unchecked", "replaced"]) {
     assert.match(validate({ status, use: "open" }).join("\n"), /use は status が code の点だけ/);
   }
+});
+
+void test("説明に「設定は閉」とあるのに印が無い点は落ちる。印があれば通る。関係の無い「閉」は落とさない", () => {
+  const point = sample().points.find((p) => p.status === "code");
+  const validate = (extra) => validateData({ version: 1, points: [{ ...point, ...extra }] }).join("\n");
+  for (const detail of ["コードはある。設定 NOAH_X は閉。", "設定は既定で閉。", "NOAH_TRUST は閉じたまま。", "設定は閉じている。"]) {
+    assert.match(validate({ detail }), /use がありません/, detail);
+    for (const use of ["gated", "open"]) assert.equal(validate({ detail, use }), "");
+    assert.equal(validate({ detail, status: "docs" }), "");
+  }
+  for (const detail of ["画面を閉じても続く。", "設定は開いた。閉じても続く。", ""]) assert.equal(validate({ detail }), "", detail);
 });
 
 void test("README と分野に利用条件を出し、入口は省略時と本番検証の読み方を示す", () => {

@@ -46,7 +46,10 @@ async function prepare(install: boolean) {
   worker.postMessage({ ready: true });
 }
 
-worker.onmessage = async ({ data }) => {
+worker.onmessage = async event => {
+  // Dedicated workers normally receive an empty origin from their creator.
+  if (event.origin !== '' && event.origin !== self.location.origin) return;
+  const { data } = event;
   try {
     if ('install' in data) { await prepare(data.install); return; }
     if (!transcribe) throw Error('unprepared');

@@ -10,6 +10,7 @@ import type { NoahStep } from '@/lib/noah-steps';
 import {
   COWAGENT_ID,
   COWAGENT_TUTORIAL,
+  noahCommunityTabHref,
 } from '@/lib/noah-community';
 import NoahDetailTemplate from './noah-detail-template';
 import NoahAppIcon from './noah-app-icon';
@@ -306,7 +307,7 @@ export default function NoahCommunityAgentDetail({
       listingInfo={<Metadata entry={entry} />}
       breadcrumb={
         <>
-          <Link href="/noah/community/projects">Projects</Link>
+          <Link href={noahCommunityTabHref('projects')}>Projects</Link>
           <span> / {entry.name}</span>
         </>
       }

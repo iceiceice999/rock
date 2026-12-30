@@ -17,12 +17,12 @@ export const NOAH_STORE_GUIDES = [
   {
     id: 'claude-mcp', title: 'ClaudeからNoah MCPを使う',
     summary: 'ClaudeからNoahを使うための接続手順。',
-    href: '/noah/guides/claude-mcp', video: null, captions: null,
+    href: '/noah/learn?guide=claude-mcp', video: null, captions: null,
   },
   {
     id: 'agent-gif', title: '自分のエージェントのGIF動画を作る',
     summary: '自分のAgentの動く表紙を作って確認する。',
-    href: '/noah/guides/agent-gif', video: `${NOAH_STORE_GUIDE_ROOT}/agent-gif.mp4`,
+    href: '/noah/learn?guide=agent-gif', video: `${NOAH_STORE_GUIDE_ROOT}/agent-gif.mp4`,
     captions: `${NOAH_STORE_GUIDE_ROOT}/agent-gif.vtt`,
   },
   {
@@ -55,6 +55,7 @@ export function noahStoreFilterHref(filter: NoahProblemFilter, search: string | 
   const params = new URLSearchParams(typeof search === 'string' ? search : search.toString());
   params.delete('collectionSource');
   params.delete('collectionTopic');
+  params.delete('guide');
   if (filter.source) params.set('collectionSource', filter.source);
   if (filter.topic) params.set('collectionTopic', filter.topic);
   return `/noah${params.size ? `?${params}` : ''}#noah-collection`;

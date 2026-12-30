@@ -1,0 +1,817 @@
+{
+  "scope": "2026-12-29 Eve local prototype: source-only archive; no raw chat, training corpus, model weights, runtime binaries, or private documents",
+  "packages": [
+    {
+      "archive": "Eva-Design-Ready.zip",
+      "bytes": 101851424,
+      "sha256": "09ebd58460e90e75751858b97ebd94f5b49e4d6216126020c794c69f3d5b786c",
+      "files": [
+        {
+          "original": "Eva-Design-Ready/CHECK.cmd",
+          "sha256": "fa11482148fa261c79576b3d3d9c25bd42797c46980eeb3ab9b425e8111afc83",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eva-Design-Ready/CHECK.cmd"
+        },
+        {
+          "original": "Eva-Design-Ready/CPU.cmd",
+          "sha256": "6951fde5ba437c76de28fcffc1a5c09ca6e3716a0a93c3384656c3f8513604a8",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eva-Design-Ready/CPU.cmd"
+        },
+        {
+          "original": "Eva-Design-Ready/LITE.cmd",
+          "sha256": "217f0e714df22c8929ce0f90bd53dbbf17302ddbfb61f1e49d0c083e1cd8e818",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eva-Design-Ready/LITE.cmd"
+        },
+        {
+          "original": "Eva-Design-Ready/Linux.sh",
+          "sha256": "6c218200524f70c6be6dd4085d8981dd817700ef6982b29fab8b7d808d1953f8",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eva-Design-Ready/Linux.sh"
+        },
+        {
+          "original": "Eva-Design-Ready/Mac.command",
+          "sha256": "fdb03d563c83f4484e4b3f19ba320c67f5b8e1ee000a4c69143c51e2af0c03c0",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eva-Design-Ready/Mac.command"
+        },
+        {
+          "original": "Eva-Design-Ready/START.cmd",
+          "sha256": "1d18bdecfe383db4d943744fc980814f0cc9f00c2e0012175a85b68cb40c0448",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eva-Design-Ready/START.cmd"
+        },
+        {
+          "original": "Eva-Design-Ready/TEAM.cmd",
+          "sha256": "f5b00c31939b39663cba36aaf62c71d3db4875067798b35d103f105a85305b35",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eva-Design-Ready/TEAM.cmd"
+        },
+        {
+          "original": "Eva-Design-Ready/runtime/launch.cmd",
+          "sha256": "84ddd79504b32821d96d308d35795d78aa7575fa3673eba428bea0d0ea74f9fa",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eva-Design-Ready/runtime/launch.cmd"
+        },
+        {
+          "original": "Eva-Design-Ready/validate_team.py",
+          "sha256": "c916bbe70068b1c6d6b82474ac0a64d85b1494c94f298c9a43258c5d46496597",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eva-Design-Ready/validate_team.py"
+        }
+      ]
+    },
+    {
+      "archive": "Eva-Design-USB.zip",
+      "bytes": 7376,
+      "sha256": "c12e1588abb59582c0c8621296ada427e02a77464cec471d1c065c08174681e3",
+      "files": [
+        {
+          "original": "Eva-Design/LITE.cmd",
+          "sha256": "0d3120964bffc4bf08e4b9c0504d0f619c82374b0aab640d6b87cbbfbaa78694",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eva-Design-USB/LITE.cmd"
+        },
+        {
+          "original": "Eva-Design/Mac.command",
+          "sha256": "f19473ff3ff378dc51408592bc10a7354324af3821a97b97255c51de547a0e67",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eva-Design-USB/Mac.command"
+        },
+        {
+          "original": "Eva-Design/START.cmd",
+          "sha256": "b37a8eb94dcdd200b1b1974bb35843e86850330ac2a69491e20df862a75586ed",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eva-Design-USB/START.cmd"
+        }
+      ]
+    },
+    {
+      "archive": "Eve-4B-JA-136.zip",
+      "bytes": 1868383,
+      "sha256": "3a60a1d50e23a0df44458de61e8d3d4c4f5faa2edd10fb582a50af4023d963cb",
+      "files": [
+        {
+          "original": "Eve-4B-JA-136/corpus.py",
+          "sha256": "741f00b3d45dab2414f21ada201837cfaaa4ef1645a9f59899955b15753016d1",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-4B-JA-136/corpus.py"
+        },
+        {
+          "original": "Eve-4B-JA-136/evaluate_loss.py",
+          "sha256": "0c2563489aa161324b74361898c735ca2ae2b77c62f3af023a9d19080b074a6a",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-4B-JA-136/evaluate_loss.py"
+        },
+        {
+          "original": "Eve-4B-JA-136/evaluate_samples.py",
+          "sha256": "d0c096203ec6cedaf6795f3c819bae87d8d239a77a43cfe1bc64adc7afb6a96e",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-4B-JA-136/evaluate_samples.py"
+        },
+        {
+          "original": "Eve-4B-JA-136/eve.py",
+          "sha256": "e3cd5bba75e40844641ec8fd7f0ec3dfb2a1005d1edf301aa1e3e60d8884a57e",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-4B-JA-136/eve.py"
+        },
+        {
+          "original": "Eve-4B-JA-136/verify_release.py",
+          "sha256": "1e816ea9800a9ae0011d253583faf3984aa6a3258c56ae18ec4327c4d358b4b5",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-4B-JA-136/verify_release.py"
+        }
+      ]
+    },
+    {
+      "archive": "Eve-4B-RTX5080.zip",
+      "bytes": 1881447,
+      "sha256": "bd546c8f8ccecf5341be23d6124b992ac19c1a1326fb3eed6f1ab39a741ecfc4",
+      "files": [
+        {
+          "original": "Eve-4B-RTX5080/RTX5080.cmd",
+          "sha256": "d57d84acb2e879e98f816c367c044265e6ee1b90d68b7b180ef984d370bd350a",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-4B-RTX5080/RTX5080.cmd"
+        },
+        {
+          "original": "Eve-4B-RTX5080/gpu_entry.py",
+          "sha256": "946ca184431a652ed093347dcc768f09b50c031a3085319c285327f39172ea0f",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-4B-RTX5080/gpu_entry.py"
+        },
+        {
+          "original": "Eve-4B-RTX5080/qlora.py",
+          "sha256": "7e746d590497142e076af429ecaa34077e7c177fc13d943a9514fa66d6d5d73b",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-4B-RTX5080/qlora.py"
+        },
+        {
+          "original": "Eve-4B-RTX5080/evaluate_gpu.py",
+          "sha256": "7149a117259647e014baaffbf5101de3015e2edbdeba76fa82c7388d1d47556b",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-4B-RTX5080/evaluate_gpu.py"
+        },
+        {
+          "original": "Eve-4B-RTX5080/evaluate_samples.py",
+          "sha256": "12930184cdc9c8a02695c6a082026d28ed5024e7429db3ed7426e0456212538b",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-4B-RTX5080/evaluate_samples.py"
+        },
+        {
+          "original": "Eve-4B-RTX5080/eve.py",
+          "sha256": "e25050bf56c767416c5be58b4ad203aa0876984307ed9fa3113271299472deb2",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-4B-RTX5080/eve.py"
+        },
+        {
+          "original": "Eve-4B-RTX5080/verify_release.py",
+          "sha256": "1e816ea9800a9ae0011d253583faf3984aa6a3258c56ae18ec4327c4d358b4b5",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-4B-JA-136/verify_release.py"
+        },
+        {
+          "original": "Eve-4B-RTX5080/corpus.py",
+          "sha256": "741f00b3d45dab2414f21ada201837cfaaa4ef1645a9f59899955b15753016d1",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-4B-JA-136/corpus.py"
+        }
+      ]
+    },
+    {
+      "archive": "Eve-5080-Go.zip",
+      "bytes": 234989,
+      "sha256": "d7cb4687d3d6f388d8d1680354199d0a37be1fe9c55f1c932cedaf453f0d34ca",
+      "files": [
+        {
+          "original": "Eve-5080/TRAIN-PC.cmd",
+          "sha256": "3e20ead5ad97773379fc84b8da2737c3fe6b76e720647698282c54e69e0bbd85",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/TRAIN-PC.cmd"
+        },
+        {
+          "original": "Eve-5080/assets.py",
+          "sha256": "74f2b34b4d3a3c914d63574368a599ffaebe4dfc6af9aabafb88963fb5a600b5",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/assets.py"
+        },
+        {
+          "original": "Eve-5080/audit/audit-steps.mjs",
+          "sha256": "f5488c4b6b74dc7ccd33e03393d1629b7d9486e47dbe82dbe6a0ae0e66995118",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/audit/audit-steps.mjs"
+        },
+        {
+          "original": "Eve-5080/bridge/eve_design_bridge.py",
+          "sha256": "92d9352a6226df502ebce59dea4d6142add3aadc22a06116cce49a8e240e4975",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/bridge/eve_design_bridge.py"
+        },
+        {
+          "original": "Eve-5080/bridge/verify_bridge.py",
+          "sha256": "e961f0141ebea941bfded6d329aa63f21cf990c57edd67e5ddbd6e7c646f0c65",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/bridge/verify_bridge.py"
+        },
+        {
+          "original": "Eve-5080/corpus.py",
+          "sha256": "64234dd10326683d556b6d9a8b3b8743001e3c88a68938fc2a9893fc2f04320b",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/corpus.py"
+        },
+        {
+          "original": "Eve-5080/export.py",
+          "sha256": "0f287060f0984601cbbf1810af881dcb8bde96d6aae823db5cf7856a2cc70499",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/export.py"
+        },
+        {
+          "original": "Eve-5080/generation_probe.py",
+          "sha256": "db26c1d80f4c9027a04dd5ff81e4af9d3d59b8ffbaa7d3dd51a9150ee685f4a4",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/generation_probe.py"
+        },
+        {
+          "original": "Eve-5080/judge_compare.py",
+          "sha256": "cdccbf92f1fd8ee019b4f7eecc53415275e7872297ad2f4be447b704adcbc7af",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/judge_compare.py"
+        },
+        {
+          "original": "Eve-5080/pipeline.py",
+          "sha256": "6a5194cb8e3af683e87ef7216b72dcedff598e28de8b62d4d28d3ccd2c713fdb",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/pipeline.py"
+        },
+        {
+          "original": "Eve-5080/takeaway.py",
+          "sha256": "8009c8f96582e282ac68fd160cdc8f61be84a75a8f70b94333a330e8273d2687",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/takeaway.py"
+        },
+        {
+          "original": "Eve-5080/test_generation_probe.py",
+          "sha256": "275032ebf3d1ce46d045a2cb417011204e33e24ea4368538f78f9cea7393177b",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/test_generation_probe.py"
+        },
+        {
+          "original": "Eve-5080/test_gpu_wait.py",
+          "sha256": "cd0c6a29fcea5157eaed422532b50562d0823d7f212a37859bf7e23bd6e17fa5",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/test_gpu_wait.py"
+        },
+        {
+          "original": "Eve-5080/test_pipeline.py",
+          "sha256": "a5f2fe9f08e7398e12414ca43974866393d9c7114766a81a95f8f8e2a88a2caa",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/test_pipeline.py"
+        },
+        {
+          "original": "Eve-5080/tests.py",
+          "sha256": "abb74f3a76ca2303de9ab04db3cbc231f9ed60df75205e1b73986a6675d1b3cb",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/tests.py"
+        },
+        {
+          "original": "Eve-5080/train.py",
+          "sha256": "19a40f48ca617043fd00d23148d3043613ce0222a90fa8b6d7a353822406fa86",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/train.py"
+        }
+      ]
+    },
+    {
+      "archive": "Eve-5080-Ready.zip",
+      "bytes": 233795,
+      "sha256": "91c19742206a66dad76f818058cf12d0e33cf3b7918aa5997c947df800896b7d",
+      "files": [
+        {
+          "original": "Eve-5080/TRAIN-PC.cmd",
+          "sha256": "b7d6c6c347e4a1c843f314b7e29bdc8ce38f39fa31fbc48aacb40c5d4abf28ee",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Ready/TRAIN-PC.cmd"
+        },
+        {
+          "original": "Eve-5080/assets.py",
+          "sha256": "74f2b34b4d3a3c914d63574368a599ffaebe4dfc6af9aabafb88963fb5a600b5",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/assets.py"
+        },
+        {
+          "original": "Eve-5080/audit/audit-steps.mjs",
+          "sha256": "f5488c4b6b74dc7ccd33e03393d1629b7d9486e47dbe82dbe6a0ae0e66995118",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/audit/audit-steps.mjs"
+        },
+        {
+          "original": "Eve-5080/bridge/eve_design_bridge.py",
+          "sha256": "92d9352a6226df502ebce59dea4d6142add3aadc22a06116cce49a8e240e4975",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/bridge/eve_design_bridge.py"
+        },
+        {
+          "original": "Eve-5080/bridge/verify_bridge.py",
+          "sha256": "e961f0141ebea941bfded6d329aa63f21cf990c57edd67e5ddbd6e7c646f0c65",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/bridge/verify_bridge.py"
+        },
+        {
+          "original": "Eve-5080/corpus.py",
+          "sha256": "64234dd10326683d556b6d9a8b3b8743001e3c88a68938fc2a9893fc2f04320b",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/corpus.py"
+        },
+        {
+          "original": "Eve-5080/export.py",
+          "sha256": "0f287060f0984601cbbf1810af881dcb8bde96d6aae823db5cf7856a2cc70499",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/export.py"
+        },
+        {
+          "original": "Eve-5080/generation_probe.py",
+          "sha256": "db26c1d80f4c9027a04dd5ff81e4af9d3d59b8ffbaa7d3dd51a9150ee685f4a4",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/generation_probe.py"
+        },
+        {
+          "original": "Eve-5080/judge_compare.py",
+          "sha256": "cdccbf92f1fd8ee019b4f7eecc53415275e7872297ad2f4be447b704adcbc7af",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/judge_compare.py"
+        },
+        {
+          "original": "Eve-5080/pipeline.py",
+          "sha256": "6a5194cb8e3af683e87ef7216b72dcedff598e28de8b62d4d28d3ccd2c713fdb",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/pipeline.py"
+        },
+        {
+          "original": "Eve-5080/takeaway.py",
+          "sha256": "8009c8f96582e282ac68fd160cdc8f61be84a75a8f70b94333a330e8273d2687",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/takeaway.py"
+        },
+        {
+          "original": "Eve-5080/test_generation_probe.py",
+          "sha256": "275032ebf3d1ce46d045a2cb417011204e33e24ea4368538f78f9cea7393177b",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/test_generation_probe.py"
+        },
+        {
+          "original": "Eve-5080/test_pipeline.py",
+          "sha256": "a5f2fe9f08e7398e12414ca43974866393d9c7114766a81a95f8f8e2a88a2caa",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/test_pipeline.py"
+        },
+        {
+          "original": "Eve-5080/tests.py",
+          "sha256": "abb74f3a76ca2303de9ab04db3cbc231f9ed60df75205e1b73986a6675d1b3cb",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/tests.py"
+        },
+        {
+          "original": "Eve-5080/train.py",
+          "sha256": "9b5391cd1f9cc4ecb2ead82a939ddc91c8831f3ff303d064f4f6f6f6ba7c6f5d",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Ready/train.py"
+        }
+      ]
+    },
+    {
+      "archive": "Eve-Jev-5080.zip",
+      "bytes": 208251,
+      "sha256": "d31410885b32ada5d0e9c8ba58ad6af25ea7ae46fc904a00a675f29030550501",
+      "files": [
+        {
+          "original": "Eve-Jev/TRAIN-PC.cmd",
+          "sha256": "bbc829b91e179ae486a6dcac097353bbb4538162812f3fd551595a2ef983882f",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-Jev-5080/TRAIN-PC.cmd"
+        },
+        {
+          "original": "Eve-Jev/assets.py",
+          "sha256": "3b7d5348c2039f5a0d1bf76e1a6b6da35e8c0ea39aee1994a5b49e20bc638568",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-Jev-5080/assets.py"
+        },
+        {
+          "original": "Eve-Jev/audit/audit-steps.mjs",
+          "sha256": "f5488c4b6b74dc7ccd33e03393d1629b7d9486e47dbe82dbe6a0ae0e66995118",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/audit/audit-steps.mjs"
+        },
+        {
+          "original": "Eve-Jev/corpus.py",
+          "sha256": "64234dd10326683d556b6d9a8b3b8743001e3c88a68938fc2a9893fc2f04320b",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/corpus.py"
+        },
+        {
+          "original": "Eve-Jev/export.py",
+          "sha256": "0a682cdba93f25c1437ca001fe4dd9d125d72cdf2ec167c05a509ba969a023c6",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-Jev-5080/export.py"
+        },
+        {
+          "original": "Eve-Jev/judge_compare.py",
+          "sha256": "cdccbf92f1fd8ee019b4f7eecc53415275e7872297ad2f4be447b704adcbc7af",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/judge_compare.py"
+        },
+        {
+          "original": "Eve-Jev/takeaway.py",
+          "sha256": "f8bdb74d4e7cc2c51e9cad930091305f701b2c349ccd03f7855daebc1f8766e4",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-Jev-5080/takeaway.py"
+        },
+        {
+          "original": "Eve-Jev/tests.py",
+          "sha256": "abb74f3a76ca2303de9ab04db3cbc231f9ed60df75205e1b73986a6675d1b3cb",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/tests.py"
+        },
+        {
+          "original": "Eve-Jev/train.py",
+          "sha256": "1dabd4093877bc9d8893a5b1cb96081b29dcf9db3c805f295e90ffe2f14abbc4",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-Jev-5080/train.py"
+        }
+      ]
+    },
+    {
+      "archive": "Eve-NDL-PC.zip",
+      "bytes": 192713,
+      "sha256": "51ab74f5e26d613ab2831cc2bb34c433d65079b5845ae01f0e18d51da014f03c",
+      "files": [
+        {
+          "original": "Eve-NDL/TRAIN-PC.cmd",
+          "sha256": "81f9d736a73f597d565b0c1c966a9caa1fbb03380675f35b9df72fdd77bf6292",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-NDL-PC/TRAIN-PC.cmd"
+        },
+        {
+          "original": "Eve-NDL/assets.py",
+          "sha256": "0cf11dba289eab82908b85028f59407e5a75f18da4b2b1a3a3e4ad550c7f5267",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-NDL-PC/assets.py"
+        },
+        {
+          "original": "Eve-NDL/corpus.py",
+          "sha256": "64234dd10326683d556b6d9a8b3b8743001e3c88a68938fc2a9893fc2f04320b",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/corpus.py"
+        },
+        {
+          "original": "Eve-NDL/export.py",
+          "sha256": "0a682cdba93f25c1437ca001fe4dd9d125d72cdf2ec167c05a509ba969a023c6",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-Jev-5080/export.py"
+        },
+        {
+          "original": "Eve-NDL/takeaway.py",
+          "sha256": "ed25ec3a45f2f900d325f3d86a18b3d72335fa530c72671e0251ad7d9970f1c9",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-NDL-PC/takeaway.py"
+        },
+        {
+          "original": "Eve-NDL/tests.py",
+          "sha256": "ed0a347fb1f878c5f6a59b53e479e656ab5ae4936f22a72db28b5e3345683d59",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-NDL-PC/tests.py"
+        },
+        {
+          "original": "Eve-NDL/train.py",
+          "sha256": "553813758c633485fb8e3c83aa57bc8ecc5cbbcd475c7c391321de96bc53a0f4",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-NDL-PC/train.py"
+        }
+      ]
+    },
+    {
+      "archive": "Eve-RTX5080.zip",
+      "bytes": 33009,
+      "sha256": "f911a12630bf5efe1f44128a9c6f7d39434721642fe90ed690145032e976385c",
+      "files": [
+        {
+          "original": "Eve-5080/START.cmd",
+          "sha256": "afc7f2d3e392241d20feb50e5255e607a9b6ef92013f06f44964d3cb06d27489",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-RTX5080/START.cmd"
+        },
+        {
+          "original": "Eve-5080/check.test.mjs",
+          "sha256": "911dd49d218a34b33f7a884e0a14d7bb0a7b412d9ddb8efd9b6a7d88028111d1",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-RTX5080/check.test.mjs"
+        },
+        {
+          "original": "Eve-5080/eve.mjs",
+          "sha256": "80718c7e45d29249e38c88b814a75372268f2481340db70fd1b061c05c888cfd",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-RTX5080/eve.mjs"
+        },
+        {
+          "original": "Eve-5080/lib/eve-crew.ts",
+          "sha256": "189737ec771f23d75406fd16612710a500e42f5053761da331075794c0d73eec",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-RTX5080/lib/eve-crew.ts"
+        },
+        {
+          "original": "Eve-5080/lib/eve-language.ts",
+          "sha256": "781cb2277e7c50d7fef890b8d228d4b36619905f2d2844c7616f8889b01a8798",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-RTX5080/lib/eve-language.ts"
+        },
+        {
+          "original": "Eve-5080/lib/eve-team.ts",
+          "sha256": "739ed49d60c6cd4cb0da3247ee1e11ab4ee45464b17864da8585c040109d288a",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-RTX5080/lib/eve-team.ts"
+        },
+        {
+          "original": "Eve-5080/lib/noah-model-catalog.mjs",
+          "sha256": "36eee1d1c415796bf1ed9ff7758580602a92c7ddc6bfb3a5ded84997bef65fc5",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-RTX5080/lib/noah-model-catalog.mjs"
+        },
+        {
+          "original": "Eve-5080/planner.mjs",
+          "sha256": "eb94b68babc6af229c3e26ef486aad75bea745d93d18da18b2733168c3c759db",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-RTX5080/planner.mjs"
+        },
+        {
+          "original": "Eve-5080/runtime.mjs",
+          "sha256": "8ef73f0c8525dee1278f47b4319fb503a2c788ce40893e8ae9c576c824b16760",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-RTX5080/runtime.mjs"
+        },
+        {
+          "original": "Eve-5080/scripts/eve-crew.mjs",
+          "sha256": "146e2a8a138c460adb05f149738459910ff2f474666b26c3bca7fce3d5073714",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-RTX5080/scripts/eve-crew.mjs"
+        },
+        {
+          "original": "Eve-5080/scripts/eve-language-local.mjs",
+          "sha256": "9c6d9ba188fcc33ed07d7b130dac66b5da5bdd005d8f3e7adb204b0019d88686",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-RTX5080/scripts/eve-language-local.mjs"
+        },
+        {
+          "original": "Eve-5080/scripts/eve-team-design.mjs",
+          "sha256": "8f3f7b9c70a302398272bfb31722e658054691b0c807fe6e1482b75746354309",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-RTX5080/scripts/eve-team-design.mjs"
+        }
+      ]
+    },
+    {
+      "archive": "Eve-SSD.zip",
+      "bytes": 36168,
+      "sha256": "17c952de0a7a219446d49cd00411b5a11ba3ca5879f8879eb883310a44ddd86e",
+      "files": [
+        {
+          "original": "Eve-SSD/SAVE-SSD.cmd",
+          "sha256": "e29359d30a5b9fc08f19bbc0f4c015176db437291775f6efbd1f02f74519ab3e",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-SSD/SAVE-SSD.cmd"
+        },
+        {
+          "original": "Eve-SSD/START.cmd",
+          "sha256": "afc7f2d3e392241d20feb50e5255e607a9b6ef92013f06f44964d3cb06d27489",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-RTX5080/START.cmd"
+        },
+        {
+          "original": "Eve-SSD/check.test.mjs",
+          "sha256": "911dd49d218a34b33f7a884e0a14d7bb0a7b412d9ddb8efd9b6a7d88028111d1",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-RTX5080/check.test.mjs"
+        },
+        {
+          "original": "Eve-SSD/eve.mjs",
+          "sha256": "80718c7e45d29249e38c88b814a75372268f2481340db70fd1b061c05c888cfd",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-RTX5080/eve.mjs"
+        },
+        {
+          "original": "Eve-SSD/lib/eve-crew.ts",
+          "sha256": "189737ec771f23d75406fd16612710a500e42f5053761da331075794c0d73eec",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-RTX5080/lib/eve-crew.ts"
+        },
+        {
+          "original": "Eve-SSD/lib/eve-language.ts",
+          "sha256": "781cb2277e7c50d7fef890b8d228d4b36619905f2d2844c7616f8889b01a8798",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-RTX5080/lib/eve-language.ts"
+        },
+        {
+          "original": "Eve-SSD/lib/eve-team.ts",
+          "sha256": "739ed49d60c6cd4cb0da3247ee1e11ab4ee45464b17864da8585c040109d288a",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-RTX5080/lib/eve-team.ts"
+        },
+        {
+          "original": "Eve-SSD/lib/noah-model-catalog.mjs",
+          "sha256": "36eee1d1c415796bf1ed9ff7758580602a92c7ddc6bfb3a5ded84997bef65fc5",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-RTX5080/lib/noah-model-catalog.mjs"
+        },
+        {
+          "original": "Eve-SSD/planner.mjs",
+          "sha256": "eb94b68babc6af229c3e26ef486aad75bea745d93d18da18b2733168c3c759db",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-RTX5080/planner.mjs"
+        },
+        {
+          "original": "Eve-SSD/runtime.mjs",
+          "sha256": "8ef73f0c8525dee1278f47b4319fb503a2c788ce40893e8ae9c576c824b16760",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-RTX5080/runtime.mjs"
+        },
+        {
+          "original": "Eve-SSD/scripts/eve-crew.mjs",
+          "sha256": "146e2a8a138c460adb05f149738459910ff2f474666b26c3bca7fce3d5073714",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-RTX5080/scripts/eve-crew.mjs"
+        },
+        {
+          "original": "Eve-SSD/scripts/eve-language-local.mjs",
+          "sha256": "9c6d9ba188fcc33ed07d7b130dac66b5da5bdd005d8f3e7adb204b0019d88686",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-RTX5080/scripts/eve-language-local.mjs"
+        },
+        {
+          "original": "Eve-SSD/scripts/eve-team-design.mjs",
+          "sha256": "8f3f7b9c70a302398272bfb31722e658054691b0c807fe6e1482b75746354309",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-RTX5080/scripts/eve-team-design.mjs"
+        }
+      ]
+    },
+    {
+      "archive": "Eve-Train-5080.zip",
+      "bytes": 41928,
+      "sha256": "d9ba064c18aeb6163e35e04dff30738708d39cb8d475c351ef617a5831c12347",
+      "files": [
+        {
+          "original": "Eve/TRAIN.cmd",
+          "sha256": "7f3dbdb5102845b16d423d8c992045442197e8a0a340352822ac3c44b8eee5c8",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-Train-5080/TRAIN.cmd"
+        },
+        {
+          "original": "Eve/assets.py",
+          "sha256": "0cf11dba289eab82908b85028f59407e5a75f18da4b2b1a3a3e4ad550c7f5267",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-NDL-PC/assets.py"
+        },
+        {
+          "original": "Eve/corpus.py",
+          "sha256": "64234dd10326683d556b6d9a8b3b8743001e3c88a68938fc2a9893fc2f04320b",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/corpus.py"
+        },
+        {
+          "original": "Eve/export.py",
+          "sha256": "0a682cdba93f25c1437ca001fe4dd9d125d72cdf2ec167c05a509ba969a023c6",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-Jev-5080/export.py"
+        },
+        {
+          "original": "Eve/tests.py",
+          "sha256": "ec51435750632b6bb388d6222c874a9c2d262f9eceb9bde7c97f63235620d876",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-Train-5080/tests.py"
+        },
+        {
+          "original": "Eve/train.py",
+          "sha256": "553813758c633485fb8e3c83aa57bc8ecc5cbbcd475c7c391321de96bc53a0f4",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-NDL-PC/train.py"
+        }
+      ]
+    },
+    {
+      "archive": "Eve-Train-PC.zip",
+      "bytes": 40813,
+      "sha256": "a3915fd12b68705fbe68fe0319ee4548f41649b1b597efe5e430ef7371ef8c2c",
+      "files": [
+        {
+          "original": "Eve-PC/TRAIN-PC.cmd",
+          "sha256": "81f9d736a73f597d565b0c1c966a9caa1fbb03380675f35b9df72fdd77bf6292",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-NDL-PC/TRAIN-PC.cmd"
+        },
+        {
+          "original": "Eve-PC/assets.py",
+          "sha256": "0cf11dba289eab82908b85028f59407e5a75f18da4b2b1a3a3e4ad550c7f5267",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-NDL-PC/assets.py"
+        },
+        {
+          "original": "Eve-PC/corpus.py",
+          "sha256": "64234dd10326683d556b6d9a8b3b8743001e3c88a68938fc2a9893fc2f04320b",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-5080-Go/corpus.py"
+        },
+        {
+          "original": "Eve-PC/export.py",
+          "sha256": "0a682cdba93f25c1437ca001fe4dd9d125d72cdf2ec167c05a509ba969a023c6",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-Jev-5080/export.py"
+        },
+        {
+          "original": "Eve-PC/takeaway.py",
+          "sha256": "ed25ec3a45f2f900d325f3d86a18b3d72335fa530c72671e0251ad7d9970f1c9",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-NDL-PC/takeaway.py"
+        },
+        {
+          "original": "Eve-PC/tests.py",
+          "sha256": "ec51435750632b6bb388d6222c874a9c2d262f9eceb9bde7c97f63235620d876",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-Train-5080/tests.py"
+        },
+        {
+          "original": "Eve-PC/train.py",
+          "sha256": "553813758c633485fb8e3c83aa57bc8ecc5cbbcd475c7c391321de96bc53a0f4",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-NDL-PC/train.py"
+        }
+      ]
+    },
+    {
+      "archive": "Eve-iPhone-Source.zip",
+      "bytes": 12429,
+      "sha256": "7ad01c61fa88d0795a4370412ea0500518b55cdc8e5f10054145961bd7ff6004",
+      "files": [
+        {
+          "original": "iphonekit/prepare.command",
+          "sha256": "6cb668b1b77e94135c5f5a588f591e739c5ad069bfd1ff43d609a7c372da9405",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-iPhone-Source/prepare.command"
+        },
+        {
+          "original": "iphonekit/Sources/EveBridge.cpp",
+          "sha256": "652351fe3b575c56db5f0b56242144852dd820a2bd051daf4aa96a686be8a2dc",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-iPhone-Source/Sources/EveBridge.cpp"
+        },
+        {
+          "original": "iphonekit/Sources/Eve.swift",
+          "sha256": "ca45b662aac2378b1605bb47f644a8fcb7e08acd7e68f4438d181664b03c7a03",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-iPhone-Source/Sources/Eve.swift"
+        },
+        {
+          "original": "iphonekit/Sources/EveBridge.h",
+          "sha256": "9f6ce30b85197e101aff4e950d644e492ccd2b002684c81111a2d7ff39f8a81a",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-iPhone-Source/Sources/EveBridge.h"
+        },
+        {
+          "original": "iphonekit/Eve.xcodeproj/project.pbxproj",
+          "sha256": "24c6cceefbd99c767f2736492de16f5c0df6600610c95fcf809e0c61a41f3017",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-iPhone-Source/Eve.xcodeproj/project.pbxproj"
+        }
+      ]
+    },
+    {
+      "archive": "Eva-4B-Pilot.zip",
+      "bytes": 1838690,
+      "sha256": "444a0b5572861ed8254062dbe3372df5f6b109e5e29cedded922ae148e03adbf",
+      "files": [
+        {
+          "original": "Eva-4B-Pilot/corpus.py",
+          "sha256": "741f00b3d45dab2414f21ada201837cfaaa4ef1645a9f59899955b15753016d1",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-4B-JA-136/corpus.py"
+        },
+        {
+          "original": "Eva-4B-Pilot/get_model.py",
+          "sha256": "195ca3b94181cd0f49ac10045ee834e916871ae56bee133f93de389afa71d492",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eva-4B-Pilot/get_model.py"
+        },
+        {
+          "original": "Eva-4B-Pilot/verify.py",
+          "sha256": "ccb5a293b2c4fffd6f2234d0fd948916010ee8ff70d2938e455edd33da09b19c",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eva-4B-Pilot/verify.py"
+        },
+        {
+          "original": "Eva-4B-Pilot/mac/chat.py",
+          "sha256": "fc758175f2dff9393962de6b02aadc61f5d5225192cf2c8f1ab4c3f60760e981",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eva-4B-Pilot/mac/chat.py"
+        },
+        {
+          "original": "Eva-4B-Pilot/mac/Chat.command",
+          "sha256": "6a9bcdce19d27de1fe76be64d00cdeb6aabcacf7beb352dca2c5fa30ef472c28",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eva-4B-Pilot/mac/Chat.command"
+        }
+      ]
+    },
+    {
+      "archive": "Eva-RTX.zip",
+      "bytes": 47565,
+      "sha256": "533be92479ab57b5f22c6126841cc5d180094a531f7e3ee7c002f6174541d4a0",
+      "files": [
+        {
+          "original": "Eva-RTX/START.cmd",
+          "sha256": "f449b70f31dcb4a9bb0f223b6e0511c33f8cb7e097dd89882b8e4894cfa014cb",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eva-RTX/START.cmd"
+        },
+        {
+          "original": "Eva-RTX/corpus.py",
+          "sha256": "741f00b3d45dab2414f21ada201837cfaaa4ef1645a9f59899955b15753016d1",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eve-4B-JA-136/corpus.py"
+        },
+        {
+          "original": "Eva-RTX/get_model.py",
+          "sha256": "195ca3b94181cd0f49ac10045ee834e916871ae56bee133f93de389afa71d492",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eva-4B-Pilot/get_model.py"
+        },
+        {
+          "original": "Eva-RTX/mac/Chat.command",
+          "sha256": "9d0459ad8e03d9ecb9fe0607ea29921844d2bbc9da9ded556db20d7bb1dde2fd",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eva-RTX/mac/Chat.command"
+        },
+        {
+          "original": "Eva-RTX/mac/chat.py",
+          "sha256": "fc758175f2dff9393962de6b02aadc61f5d5225192cf2c8f1ab4c3f60760e981",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eva-4B-Pilot/mac/chat.py"
+        },
+        {
+          "original": "Eva-RTX/pilot.py",
+          "sha256": "8898c4e683d81c3c27254d75be24309470a5a6ee5dd1c71895375424ce2b8e6b",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eva-RTX/pilot.py"
+        },
+        {
+          "original": "Eva-RTX/tests.py",
+          "sha256": "beec91698ced1091bf996a5e71d22339c608e947c307cb3729df10c442aa1023",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eva-RTX/tests.py"
+        },
+        {
+          "original": "Eva-RTX/train.py",
+          "sha256": "da96146273b3fb2551909eefe50d5f8514d2e5956c45ad483b9a406f64bdca93",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eva-RTX/train.py"
+        },
+        {
+          "original": "Eva-RTX/verify.py",
+          "sha256": "ccb5a293b2c4fffd6f2234d0fd948916010ee8ff70d2938e455edd33da09b19c",
+          "source": "toolkits/eve-model/recovered-20261229/sources/Eva-4B-Pilot/verify.py"
+        }
+      ]
+    }
+  ],
+  "nonzip_artifact_inventory": [
+    {
+      "file": "Eva-Model-Check.md",
+      "bytes": 20808,
+      "sha256": "62b71feb096ca75398ffc799000701f2ba866b7cc410a8c9fd6f8cbe449bf3f0"
+    },
+    {
+      "file": "Eva-PocketPal.json",
+      "bytes": 7609,
+      "sha256": "4e8f3614e360a369b391f357be22b960e5008c306271355ab0b7eda84f2fdac0"
+    },
+    {
+      "file": "Eve-4B-Autonomous-Training.md",
+      "bytes": 6022,
+      "sha256": "0c90c4a24c803b7f79a7d63417edac87c58d7d76d1377a70c767ada212c497ca"
+    },
+    {
+      "file": "Eve-5080-Go-Paste.txt",
+      "bytes": 1823,
+      "sha256": "234475cd13bfd0e88ebf8c9b1c749956abc442986131aeac02c704d0a1f92cf7"
+    },
+    {
+      "file": "Eve-5080-Paste.txt",
+      "bytes": 1921,
+      "sha256": "e2ad0e9af554a05e9989d9d0c1e06068e620a0cd84017a7d86a5fe4d2426c4d2"
+    },
+    {
+      "file": "Eve-Design-Trial-JA.json",
+      "bytes": 5636,
+      "sha256": "cf4ea2630eac997f9a8a236e74347889fcc8c3f84887f79eb6e2f20acb5dd268"
+    },
+    {
+      "file": "Eve-Design.md",
+      "bytes": 13051,
+      "sha256": "55fa8a07a776d93de177bf0c372e62ae20f94ca4f95e9a04f2178e0c17748c6d"
+    },
+    {
+      "file": "Eve-Handoff.txt",
+      "bytes": 5209,
+      "sha256": "8a9ac70a137785d1b7e2b15bd381c990e29bc5d60e888d74fa8583af0c903ab7"
+    },
+    {
+      "file": "Eve-LLM-Design.md",
+      "bytes": 18831,
+      "sha256": "ea74957b1653a56470371cf7c3fd4f730fc0ad48d8058b8658a7e4231151b446"
+    },
+    {
+      "file": "Eve-Start-5080.cmd",
+      "bytes": 137796,
+      "sha256": "9b9f620d845a8ca86d6b47dfd01154c410576c2f790f5a882afb46ae1d2f0f7e"
+    }
+  ],
+  "known_remote_prs": [
+    516,
+    532,
+    534,
+    536,
+    539,
+    540,
+    541
+  ],
+  "web_source_commit": "71e6ba7"
+}

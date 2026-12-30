@@ -97,7 +97,7 @@ export default function NoahResultTimeline({ ownerScope, waiting = false, onResu
         if (signal.aborted) return;
         if (response.status === 401) { drop(); setState('signed-out'); return; }
         if (!response.ok) throw Error();
-        const body = await response.json() as { asks: NoahAskItem[]; ownerScope: string | null };
+        const body = await response.json() as { asks: NoahAskItem[]; ownerScope: string | null; comparisonPending?: boolean };
         if (!readOwnerScope(ownerScope) || body.ownerScope !== ownerScope) throw new TimelineOwnerChanged();
         const jobs = receivedJobs(body.asks);
         const page = await readTimelinePage(jobs.slice(0, 2), owner, signal);
@@ -109,7 +109,8 @@ export default function NoahResultTimeline({ ownerScope, waiting = false, onResu
         // Refresh only while there is work to wait for. Never send an instruction.
         const next = nextTimelinePoll(poll, body.asks);
         poll = next;
-        if (next) timer = setTimeout(() => refresh(true), next.delay);
+        const delay = body.comparisonPending ? 30_000 : next?.delay;
+        if (delay) timer = setTimeout(() => refresh(true), delay);
       })().catch(error => {
         if (signal.aborted) return;
         drop();
@@ -206,7 +207,7 @@ export default function NoahResultTimeline({ ownerScope, waiting = false, onResu
         const panelRun = picture ? noahPanelRunFromAsk(job, null) : null;
         return <li key={job.id}>
           {panelRun && <NoahWorkPanels compact run={panelRun} sign={{ title: excerpt.title, ...(job.result?.truncated ? {} : { count: excerpt.count }), ...(excerpt.title === '届いた画像' ? { images: true as const } : {}) }} />}
-          <Link href={noahWorkHref(job.id) + '?from=results'}>
+          <Link href={job.mode === 'eve-comparison' ? '/noah/engineering#eve-work=' + encodeURIComponent(job.id) : noahWorkHref(job.id) + '?from=results'}>
             <span className={styles.mark}><FileText size={17} aria-hidden="true" /></span>
             <div className={styles.content}>
               <div className={styles.meta}>

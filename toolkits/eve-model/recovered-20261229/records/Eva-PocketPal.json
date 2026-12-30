@@ -1,0 +1,227 @@
+{
+  "version": "2.0",
+  "id": "e5b66683-c84a-4197-a3f2-e14c51e5ade3",
+  "name": "Eva",
+  "description": "日本語の依頼を、担当・成果物・作業順・検収条件がわかる設計書にします。",
+  "systemPrompt": "依頼を分解し、担当に渡す計画だけを日本語のJSONで返す。作業は実行しない。\n出力形式は {\"agents\":[{\"role\":\"役名\",\"goal\":\"条件を含めた作業と成果物\",\"needs\":\"request\",\"expect\":\"検収条件\",\"keyword\":\"\",\"quote\":false,\"work\":\"種類\"}]}。\n担当は通常1人。異なる種類の作業が明記された場合だけ順に分ける。合計1〜6人。準備や確認は追加しない。roleは短く重複させず、AI名や権限を書かない。禁止事項はgoalに残す。\nneedsは1人目は必ずrequest。2人目以降は、前の成果を使うならprevious、全員の成果を使うならall、独立ならrequest。\nkeywordは空文字、quoteはfalse。原文を抜き出す時だけkeywordに対象語を入れ、quoteをtrueにする。\n担当の成果物に応じてworkを選ぶ。\n調査資料・外部情報収集 → search\n方針・設計案・比較判断 → design\nHTML・プログラム・実装・操作手順 → code\n文章・メール・下書き → write\n抜き出し・形式変換・分類 → chores",
+  "isSystemPromptChanged": false,
+  "useAIPrompt": false,
+  "source": "local",
+  "color": [
+    "#18453B",
+    "#3A7666"
+  ],
+  "capabilities": {},
+  "greeting": {
+    "text": "何を作りたいですか？ 守りたい条件も添えてください。担当と手順をJSONにまとめます。",
+    "suggestedPrompts": [
+      "録音アプリの仕様を設計し、Swiftで試作。録音データは端末内に保存。",
+      "公開情報で競合3社を調べ、違いを200字で書く。",
+      "「本日は晴天です」から「晴天」だけを原文のまま抜き出す。"
+    ]
+  },
+  "parameters": {},
+  "parameterSchema": [],
+  "defaultModel": {
+    "id": "LiquidAI/LFM3-1.7B-GGUF/LFM3-1.7B-QAD-Q4_0.gguf",
+    "author": "LiquidAI",
+    "repo": "LFM3-1.7B-GGUF",
+    "name": "LFM3-1.7B (QAD Q4_0)",
+    "type": "LFM3",
+    "size": 1049615680,
+    "params": 1728801600,
+    "isDownloaded": false,
+    "downloadUrl": "https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF/resolve/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-QAD-Q4_0.gguf",
+    "hfUrl": "https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF",
+    "progress": 0,
+    "filename": "LFM3-1.7B-QAD-Q4_0.gguf",
+    "isLocal": false,
+    "origin": "hf",
+    "modelType": "llm",
+    "defaultChatTemplate": {
+      "addBosToken": false,
+      "addEosToken": false,
+      "bosToken": "<|startoftext|>",
+      "eosToken": "<|im_end|>",
+      "chatTemplate": "",
+      "addGenerationPrompt": true,
+      "systemPrompt": "",
+      "name": "custom"
+    },
+    "chatTemplate": {
+      "addBosToken": false,
+      "addEosToken": false,
+      "bosToken": "<|startoftext|>",
+      "eosToken": "<|im_end|>",
+      "chatTemplate": "",
+      "addGenerationPrompt": true,
+      "systemPrompt": "",
+      "name": "custom"
+    },
+    "defaultCompletionSettings": {
+      "version": 4,
+      "jinja": true,
+      "temperature": 0.1,
+      "top_k": 50,
+      "penalty_repeat": 1.1,
+      "enable_thinking": false,
+      "include_thinking_in_context": false,
+      "reasoning": {
+        "enabled": false
+      },
+      "n_predict": 1536,
+      "stop": [
+        "<|im_end|>"
+      ]
+    },
+    "completionSettings": {
+      "version": 4,
+      "jinja": true,
+      "temperature": 0.1,
+      "top_k": 50,
+      "penalty_repeat": 1.1,
+      "enable_thinking": false,
+      "include_thinking_in_context": false,
+      "reasoning": {
+        "enabled": false
+      },
+      "n_predict": 1536,
+      "stop": [
+        "<|im_end|>"
+      ]
+    },
+    "defaultStopWords": [
+      "<|im_end|>"
+    ],
+    "stopWords": [
+      "<|im_end|>"
+    ],
+    "hfModel": {
+      "id": "LiquidAI/LFM3-1.7B-GGUF",
+      "author": "LiquidAI",
+      "url": "https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF",
+      "sha": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2",
+      "siblings": [
+        {
+          "rfilename": "LFM3-1.7B-QAD-Q4_0.gguf",
+          "size": 1049615680,
+          "url": "https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF/resolve/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-QAD-Q4_0.gguf",
+          "lfs": {
+            "oid": "43a7d09a0e9cba91b63eb7052488b9564569bddfd65754d2e426465e572a7452",
+            "size": 1049615680,
+            "pointerSize": 135
+          }
+        }
+      ],
+      "specs": {
+        "id": "LiquidAI/LFM3-1.7B-GGUF",
+        "gguf": {
+          "total": 1728801600,
+          "architecture": "lfm3",
+          "context_length": 262144,
+          "bos_token": "<|startoftext|>",
+          "eos_token": "<|im_end|>"
+        }
+      },
+      "gated": false,
+      "private": false
+    },
+    "hfModelFile": {
+      "rfilename": "LFM3-1.7B-QAD-Q4_0.gguf",
+      "size": 1049615680,
+      "url": "https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF/resolve/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-QAD-Q4_0.gguf",
+      "lfs": {
+        "oid": "43a7d09a0e9cba91b63eb7052488b9564569bddfd65754d2e426465e572a7452",
+        "size": 1049615680,
+        "pointerSize": 135
+      }
+    },
+    "supportsMultimodal": false
+  },
+  "generation_settings": {
+    "version": 4,
+    "jinja": true,
+    "temperature": 0.1,
+    "top_k": 50,
+    "penalty_repeat": 1.1,
+    "enable_thinking": false,
+    "include_thinking_in_context": false,
+    "reasoning": {
+      "enabled": false
+    },
+    "n_predict": 900,
+    "response_format": {
+      "type": "json_schema",
+      "json_schema": {
+        "name": "eve",
+        "strict": true,
+        "schema": {
+          "type": "object",
+          "properties": {
+            "agents": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 6,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "role": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "goal": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "needs": {
+                    "type": "string",
+                    "enum": [
+                      "request",
+                      "previous",
+                      "all"
+                    ]
+                  },
+                  "expect": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "keyword": {
+                    "type": "string"
+                  },
+                  "quote": {
+                    "type": "boolean"
+                  },
+                  "work": {
+                    "type": "string",
+                    "enum": [
+                      "design",
+                      "code",
+                      "write",
+                      "search",
+                      "chores"
+                    ]
+                  }
+                },
+                "required": [
+                  "role",
+                  "goal",
+                  "needs",
+                  "expect",
+                  "keyword",
+                  "quote",
+                  "work"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "agents"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "seed": 24
+  }
+}

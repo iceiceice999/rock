@@ -5,6 +5,11 @@
  */
 import type { CommerceOrder } from './sky-commerce-store.ts';
 import { parseAkiraFlags, parseAkiraRules } from './noah-akira-config.ts';
+import { createNoahAkiraCollect } from './noah-akira-collect.ts';
+import { createNoahAkiraInstant, noahAkiraPurchaseInput } from './noah-akira-instant.ts';
+import { akiraStripe, readAkiraStripeConfig } from './noah-akira-stripe.ts';
+import { NoahAgentError } from './noah-agent-upload.ts';
+import { SkyPaymentError } from './sky-payment-error.ts';
 import { akiraMonthOf } from './noah-akira.ts';
 import { createNoahAkiraStore } from './noah-akira-store.ts';
 
@@ -20,7 +25,20 @@ function reasonOf(error: unknown) {
   return error instanceof Error ? error.name : 'unknown';
 }
 
-export async function noahAkiraPurchaseHook(runtime: Record<string, unknown>, db: Database, now: () => number = Date.now) {
+/** 残高とカードで払う道（task 219）。設定が stripe_card で、決済会社の試験の鍵がある時だけ。それ以外は null（今までの試験の台帳のまま）。 */
+function instantOf(config: Record<string, string | undefined>, rail: string, store: ReturnType<typeof createNoahAkiraStore>, now: () => number, fetcher: typeof fetch) {
+  if (rail !== 'stripe_card') return null;
+  let provider;
+  try { provider = akiraStripe(readAkiraStripeConfig(config, 'test'), fetcher); } catch { return null; }
+  const collect = createNoahAkiraCollect(store, provider, now);
+  return createNoahAkiraInstant({ store, provider, now,
+    // 買い切りの入口は、SkyPaymentError だけを画面の文にする。
+    refundLine: (lineId, actor) => collect.refund(lineId, actor).catch((error: unknown) => {
+      throw error instanceof NoahAgentError ? new SkyPaymentError(error.message, error.status) : error;
+    }) });
+}
+
+export async function noahAkiraPurchaseHook(runtime: Record<string, unknown>, db: Database, now: () => number = Date.now, options: { demo?: boolean; fetcher?: typeof fetch } = {}) {
   const config = runtime as Record<string, string | undefined>;
   const flags = parseAkiraFlags(config);
   const rules = parseAkiraRules(config.NOAH_AKIRA_RULES);
@@ -32,14 +50,15 @@ export async function noahAkiraPurchaseHook(runtime: Record<string, unknown>, db
   } catch {
     return null;
   }
+  // デモ（決まった 1 つの Agent だけ）では、設定が何でも、試験の台帳のまま。
+  const instant = options.demo ? null : instantOf(config, rules.instantRail, store, now, options.fetcher ?? fetch);
   return {
+    instant,
     async paid(order: CommerceOrder) {
       if (order.mode !== 'akira_test' || order.status !== 'paid') return;
       try {
         const result = await store.purchasePaid({
-          orderId: order.id, buyer: order.buyerUserId, seller: order.sellerUserId, amountMinor: order.amountMinor,
-          commissionMinor: order.commissionMinor, label: order.name.slice(0, 120), agentRef: order.packageKey,
-          month: akiraMonthOf(order.updatedAt),
+          ...noahAkiraPurchaseInput(order), month: akiraMonthOf(order.updatedAt),
         });
         if (!result.ok) report(result.reason ?? 'not_paid');
       } catch (error) {
@@ -49,6 +68,11 @@ export async function noahAkiraPurchaseHook(runtime: Record<string, unknown>, db
     async refunded(order: CommerceOrder, actor: string) {
       if (order.mode !== 'akira_test' || order.status !== 'refunded') return;
       try {
+        // カードで払った分は、決済会社で返してから、帳簿に書く。結果が分からない時は書かず、次の読み直しと collect.due が続ける。
+        if (instant) {
+          if (!(await instant.refunded(order, actor))) report('no_line');
+          return;
+        }
         const result = await store.purchaseRefunded({ orderId: order.id, actor });
         if (!result.ok) report(result.reason);
       } catch (error) {

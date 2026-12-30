@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "id": "B0150",
+  "title": "コンピューター犯罪 (法務総合研究所研究部資料 ; 36)",
+  "isbn": "",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I000001558096",
+  "checkedAt": "2026-12-29T14:10:16.211Z",
+  "status": "デジタル資料あり・登録または館内利用条件あり",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I000001558096",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I000001558096",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "コンピューター犯罪 (法務総合研究所研究部資料 ; 36) | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "異なることがあります ヘルプページへのリンク ヘルプページへのリンク 図書館・個人送信サービスを利用する 収録元データベースで確認する 国立国会図書館デジタルコレクション 国立国会図書館",
+        "の登録利用者（本登録）の方を対象とした、個人送信サービスで閲覧可能です。ただし、日本国外に居住している場合は、個人送信サービスを利用できません。 利用者登録",
+        "する &gt; ログインする &gt; コンピューター犯罪 (法務総合研究所研究部資料 ; 36) 国立国会図書館請求記号 ",
+        "障害者向け資料で読む みなサーチ プレーンテキスト みなサーチに登録・ログインで利用できます 書誌情報 この資料の詳細や典拠（同じ主題の資料を指すキーワード、著者名）等を確認でき",
+        "00 記録形式（IMT） image/jp2 オンライン閲覧公開範囲 国立国会図書館内限定公開 デジタル化資料送信 図書館・個人送信対象 遠隔複写可否（NDL） 可 請求記号 A751-38",
+        "v\":1271},\"デジタル\",[1273],{\"v\":1274},\"図書館・個人送信対象\",[1276],{\"v\":1277},\"国立国会図書館内限定公開\",[1279],{\"d\":8"
+      ],
+      "candidates": [
+        {
+          "url": "https://dl.ndl.go.jp/pid/11894503",
+          "label": "https://dl.ndl.go.jp/pid/11894503"
+        }
+      ]
+    },
+    {
+      "requestedUrl": "https://dl.ndl.go.jp/pid/11894503",
+      "url": "https://dl.ndl.go.jp/pid/11894503",
+      "http": 200,
+      "contentType": "text/html",
+      "title": "国立国会図書館デジタルコレクション",
+      "accessNotes": [],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://doi.org/10.11501/11894503",
+      "url": "https://dl.ndl.go.jp/pid/11894503",
+      "http": 200,
+      "contentType": "text/html",
+      "title": "国立国会図書館デジタルコレクション",
+      "accessNotes": [],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://dl.ndl.go.jp/pid/11894503",
+      "url": "https://dl.ndl.go.jp/pid/11894503",
+      "http": 200,
+      "contentType": "text/html",
+      "title": "国立国会図書館デジタルコレクション",
+      "accessNotes": [],
+      "candidates": []
+    }
+  ],
+  "probes": [
+    {
+      "url": "https://dl.ndl.go.jp/pid/11894503",
+      "label": "https://dl.ndl.go.jp/pid/11894503",
+      "http": 200,
+      "finalUrl": "https://dl.ndl.go.jp/pid/11894503",
+      "contentType": "text/html",
+      "error": null,
+      "requiresVisualOrTextVerification": true
+    }
+  ],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

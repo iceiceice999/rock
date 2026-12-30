@@ -87,7 +87,8 @@ const initialChecks: Check[] = [
   { id: 'connector', label: 'PC Connector', detail: '確認中', state: 'checking' },
 ];
 
-export default function SystemMaintenance() {
+export default function SystemMaintenance({ embedded = false }: { embedded?: boolean } = {}) {
+  const DiagnosticTitle = embedded ? 'h3' : 'h1';
   const [checks, setChecks] = useState(initialChecks);
   const [running, setRunning] = useState(true);
   const [message, setMessage] = useState('');
@@ -429,13 +430,13 @@ export default function SystemMaintenance() {
     }
   }
 
-  return (
-    <WorkspaceShell title="システム診断" hideTopActions hideAccountAccess><div className={styles.page}>
+  const panel = (
+    <div className={styles.page} data-embedded={embedded || undefined}>
       <header className={styles.topbar}>
-        <nav className={styles.topbarLinks} aria-label="戻る">
+        {!embedded && <nav className={styles.topbarLinks} aria-label="戻る">
           <Link href="/" aria-label="ホームへ戻る"><House size={19} /></Link>
-          <Link href="/noah/preferences" aria-label="設定へ戻る"><ArrowLeft size={19} /></Link>
-        </nav>
+          <Link href="/noah/preferences?view=account" aria-label="設定へ戻る"><ArrowLeft size={19} /></Link>
+        </nav>}
         <strong>システム</strong>
         <button onClick={() => { if (!running) void runDiagnostics(); }} aria-disabled={running} aria-controls="maintenance-checks" aria-label="再診断">
           <RefreshCw size={18} className={running ? styles.spin : undefined} />
@@ -447,7 +448,7 @@ export default function SystemMaintenance() {
           <span className={styles.overviewIcon}><Activity /></span>
           <div>
             <small>WEB / PWA</small>
-            <h1>{running ? '診断中' : !checks.length ? '診断を準備しています' : blockedCount === 0 ? '診断結果' : '確認が必要です'}</h1>
+            <DiagnosticTitle>{running ? '診断中' : !checks.length ? '診断を準備しています' : blockedCount === 0 ? '診断結果' : '確認が必要です'}</DiagnosticTitle>
             <p>{readyCount} / {checks.length} 項目が利用可能。この端末の実測結果です。</p>
           </div>
         </section>
@@ -527,7 +528,7 @@ export default function SystemMaintenance() {
 
         <output className={styles.notice} hidden={backupMode !== null || !message} aria-atomic="true">{message}</output>
 
-        <details className={styles.release}>
+        {!embedded && <details className={styles.release}>
           <summary>
             <span>公開準備</span>
             <span className={styles.releaseCount}>{readyReleaseCount} / {releaseReadiness.targets.length}</span>
@@ -553,7 +554,7 @@ export default function SystemMaintenance() {
           <p className={styles.boundary}>
             この件数は必要な受入条件を満たした配布方法の数です。Web Developer Previewは一般公開済みです（公開版の最終確認はv{releaseReadiness.currentSiteObservation.version}、source {releaseReadiness.currentSiteObservation.sourceCommit.slice(0, 8)}）。本番本人認証の一周と静的配信のセキュリティヘッダーは未受入です。旧本人限定Webの記録は{ownerWebRelease.text}、QEMU rc2の記録は{qemuRelease.text}で、現在の公開WebやPixel全OSの受入とは別です。Androidの物理対象はPixel 10 GL066／frankelで確定しています。全OSの正式署名・実機flash・復旧の受入は残り、配布判定は{androidRelease.text}です。マイナンバーは取得無効の境界だけ{personalNumberRelease.text}です。一般公開ページの表示を、本番課金・実機OSの合格へ換算しません。
           </p>
-        </details>
+        </details>}
       </div>
 
       <Dialog open={backupMode !== null} onOpenChange={(open) => !open && closeBackup()}>
@@ -605,8 +606,9 @@ export default function SystemMaintenance() {
           <DialogClose className={styles.cancelBackup}>キャンセル</DialogClose>
         </DialogContent>
       </Dialog>
-    </div></WorkspaceShell>
+    </div>
   );
+  return embedded ? panel : <WorkspaceShell title="システム診断" hideTopActions hideAccountAccess>{panel}</WorkspaceShell>;
 }
 
 function StatusIcon({ state }: { state: CheckState }) {

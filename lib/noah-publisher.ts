@@ -9,11 +9,12 @@ import { noahGenePermissions } from './noah-gene-permission.ts';
 import { SkySubmissionError } from './sky-submission.ts';
 import { parseSkyToolPackage, skyToolPackageKey, skyToolPackageSha256 } from './sky-tool-package.ts';
 import { skyToolPackageStore, type SkyToolPackageStatus } from './sky-tool-package-store.ts';
+import { noahLockDay, type NoahTitleLock } from './noah-title-lock.ts';
 import { stageNoahReleaseSource, noahPublicationSourceReference } from './noah-release.ts';
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store, private', 'X-Content-Type-Options': 'nosniff' } });
 const states: SkyToolPackageStatus[] = ['submitted','published_declared','verified','rejected','revoked'];
-export function createNoahPublisherApi(deps: { db: Pick<D1Database,'prepare'> & Partial<Pick<D1Database,'batch'>>; authenticate: (r: Request) => Promise<string>; bucket?: Pick<R2Bucket, 'get' | 'put'>; /** 設定 NOAH_GENE_MERGE。閉じている時は、「親にしてよい」の印を読まず、書かない。 */ geneOpen?: boolean }) {
+export function createNoahPublisherApi(deps: { db: Pick<D1Database,'prepare'> & Partial<Pick<D1Database,'batch'>>; authenticate: (r: Request) => Promise<string>; bucket?: Pick<R2Bucket, 'get' | 'put'>; /** 名義が売り買いで替わった後のロック（作業票 417 の E4）。無い時は、かからない。 */ titleLock?: NoahTitleLock; /** 設定 NOAH_GENE_MERGE。閉じている時は、「親にしてよい」の印を読まず、書かない。 */ geneOpen?: boolean }) {
   const store = skyToolPackageStore(deps.db);
   async function handle(request: Request, mutation: boolean, fn: (owner: string) => Promise<Response>) {
     try {
@@ -119,7 +120,11 @@ export function createNoahPublisherApi(deps: { db: Pick<D1Database,'prepare'> & 
           if (current.manifest.cover) await requireStoredNoahCover(deps.bucket, owner, current.manifest.cover);
           if (current.status!=='submitted' || !await store.publishDeclared(owner,v.packageKey,v.manifestSha256)) throw new SkySubmissionError('状態が変わりました。再読込してください。',409);
         }
-      } else if (current.status!=='revoked' && !await store.withdraw(owner,v.packageKey,v.manifestSha256,v.status as SkyToolPackageStatus)) throw new SkySubmissionError('状態が変わりました。再読込してください。',409);
+      } else if (current.status!=='revoked') {
+        const until=['published_declared','verified'].includes(current.status) ? await deps.titleLock?.(current.manifest.id) : null;
+        if (until) throw new SkySubmissionError(`名義が替わったばかりの Agent は、${noahLockDay(until)} まで公開をやめられません。不具合の直しは、新しい版で出せます。急いで止める必要がある時は、運営へ知らせてください。`,409);
+        if (!await store.withdraw(owner,v.packageKey,v.manifestSha256,v.status as SkyToolPackageStatus)) throw new SkySubmissionError('状態が変わりました。再読込してください。',409);
+      }
       return json({package:await store.getOwner(owner,v.packageKey),ownerScope:await ownerScopeFor(owner)});
     }),
   };

@@ -62,7 +62,7 @@ const KEYS: Record<string, string[]> = {
   forget: ['agentId', 'path'],
   cancelTimer: ['timerId', 'revision'],
   pump: [],
-  earn: ['op', 'sendId', 'timeZone', 'pick', 'optionId', 'revision', 'sheetVersion', 'agreed', 'runId', 'stepId', 'answer', 'runRevision'],
+  earn: ['op', 'sendId', 'timeZone', 'pick', 'optionId', 'revision', 'sheetVersion', 'agreed', 'runId', 'stepId', 'answer', 'runRevision', 'problem', 'quiet', 'key'],
 };
 const revisionOf = (value: unknown) => (Number.isSafeInteger(value) && (value as number) >= 1 ? value as number : fail('版を確認してください。'));
 const agentIdOf = (value: unknown) => (noahCloudId(value) ? value : fail('Agent を確認してください。'));
@@ -328,8 +328,8 @@ export function createNoahStandingApi(deps: NoahStandingApiDeps) {
     }
     if (action === 'earn') {
       // Agent の番号は受け取らない。動かすのは、確かめた本人の「稼ぐ」の Agent だけ。
-      if (['sheetVersion', 'agreed', 'runId', 'stepId', 'answer', 'runRevision'].some((key) => Object.hasOwn(b, key)) &&
-          b.op !== 'button-start' && b.op !== 'button-answer' && b.op !== 'button-revoke') fail('操作を確認してください。');
+      if (['sheetVersion', 'agreed', 'runId', 'stepId', 'answer', 'runRevision', 'problem', 'quiet', 'key'].some((key) => Object.hasOwn(b, key)) &&
+          b.op !== 'button-start' && b.op !== 'button-answer' && b.op !== 'button-revoke' && b.op !== 'button-invent' && b.op !== 'button-invent-next') fail('操作を確認してください。');
       const earn = deps.earn ? await deps.earn(owner, b) : null;
       if (earn === null) fail('操作を確認してください。');
       return { result: { earn } };

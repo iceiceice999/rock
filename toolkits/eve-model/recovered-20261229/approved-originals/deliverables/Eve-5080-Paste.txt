@@ -1,0 +1,27 @@
+& {
+    $ErrorActionPreference = 'Stop'
+    $d = "$env:USERPROFILE\Downloads"
+    foreach ($p in @($d, $env:LOCALAPPDATA, $env:SystemRoot)) {
+        if ($p -notlike 'C:\*') { throw 'Cドライブ以外は使いません。' }
+        $q = 'C:\'
+        foreach ($n in [IO.Path]::GetFullPath($p).Substring(3).Split('\')) {
+            $q = [IO.Path]::Combine($q, $n)
+            if ([IO.File]::GetAttributes($q) -band [IO.FileAttributes]::ReparsePoint) { throw "リンク先は使いません。 $q" }
+        }
+    }
+    $z = Get-ChildItem -LiteralPath $d -File -Filter 'Eve-5080-Ready*.zip' | Where-Object { $_.Name -match '^Eve-5080-Ready( \(\d+\))?\.zip$' -and -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if (!$z) { throw 'Cドライブのダウンロードに対象のZIPがありません。' }
+    $out = Join-Path $env:LOCALAPPDATA ('EveSetup-' + [guid]::NewGuid().ToString('N'))
+    $s = [IO.File]::OpenRead($z.FullName)
+    try {
+        if ((Get-FileHash -InputStream $s -Algorithm SHA256).Hash -ne '91C19742206A66DAD76F818058CF12D0E33CF3B7918AA5997C947DF800896B7D') { throw 'ZIPが指定の版と一致しません。' }
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [IO.Compression.ZipFile]::ExtractToDirectory($z.FullName, $out)
+    } finally { $s.Dispose() }
+    $bat = "$out\Eve-5080\TRAIN-PC.cmd"
+    $t = [IO.File]::ReadAllText($bat).Replace('/C YN /N /M "[Y/N] "', '/C YN /N /T 0 /D Y >nul')
+    $t = $t -replace '(?m)^pause\r?\n','' -replace '(?m)^echo   上の作業場所で[^\r\n]*','echo   チェック完了。自動で開始します。'
+    [IO.File]::WriteAllText($bat, $t, [Text.UTF8Encoding]::new($false))
+    Push-Location -LiteralPath "$out\Eve-5080"
+    try { & "$env:SystemRoot\System32\cmd.exe" /d /c .\TRAIN-PC.cmd } finally { Pop-Location }
+}

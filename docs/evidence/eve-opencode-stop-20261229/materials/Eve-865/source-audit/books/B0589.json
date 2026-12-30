@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "id": "B0589",
+  "title": "情報セキュリティマネジメント完全対策 平成28年度秋期",
+  "isbn": "978-4-86594-042-8",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I027376019",
+  "checkedAt": "2026-12-29T14:13:35.074Z",
+  "status": "書誌・紹介確認・本文入手未確認",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I027376019",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I027376019",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "情報セキュリティマネジメント完全対策 平成28年度秋期 | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "Database Linker 書店で探す 出版書誌データベース から購入できる書店を探す 『Books』は各出版社から提供された情報による出版業界のデータベースです。 現在"
+      ],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://www.books.or.jp/book-details/92474000000000000021",
+      "url": "https://www.books.or.jp/book-details/92474000000000000021",
+      "http": 200,
+      "contentType": "text/html; charset=UTF-8",
+      "title": "平成28年度秋期情報セキュリティマネジメント完全対策 | 本の総合カタログBooks 出版書誌データベース",
+      "accessNotes": [
+        "版社：リックテレコム コンテンツ公開日：2016年09月20日 現在、購入できません 。 ※同一作品の他版、アクセシブルブックにはAIにより推定されたものが含まれる場合があり"
+      ],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://www.books.or.jp/book-details/9784865940428",
+      "url": "https://www.books.or.jp/book-details/9784865940428",
+      "http": 200,
+      "contentType": "text/html; charset=UTF-8",
+      "title": "情報セキュリティマネジメント 完全対策 平成28年度秋期 | 本の総合カタログBooks 出版書誌データベース",
+      "accessNotes": [
+        "クへシェアする はてなブックマークへシェアする ラインへシェアする ご購入はこちら HMV&Booksの購入サイトを開く 紀伊国屋書店の購入サイトを開く 本屋クラブの購入サイ",
+        "トを開く 丸善 ジュンク堂の購入サイトを開く セブンネットの購入サイトを開く イーホンの購入サイトを開く 楽天ブックスの購入サイトを開く アマゾンの購入サイトを開く"
+      ],
+      "candidates": []
+    }
+  ],
+  "probes": [],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

@@ -241,7 +241,7 @@ export default function NoahReady({ shelf, initialQuery = '', onQueryChange, con
       {page.state === 'ready' && page.nextCursor && <div ref={sentinel} className={styles.more}><button type="button" className={styles.secondary} disabled={page.more} onClick={more}>{page.more ? <NoahLoading compact label={t("読み込んでいます…")} /> : t("続きを読む")}</button></div>}
 
       <footer className={styles.source}>
-        <p>{t(NOAH_READY_TEXT.source)}{NOAH_REPORT_CONTACT && <> <Link href="/noah/help#bot">{t(NOAH_READY_TEXT.report)} →</Link></>}</p>
+        <p>{t(NOAH_READY_TEXT.source)}{NOAH_REPORT_CONTACT && <> <Link href="/noah/learn?guide=help#bot">{t(NOAH_READY_TEXT.report)} →</Link></>}</p>
       </footer>
     </>}
   </main>;

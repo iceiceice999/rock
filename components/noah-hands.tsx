@@ -34,7 +34,7 @@ type HandsView = {
   /** 委任状の範囲（仕事の種類・1 件の金額の上限）。範囲の表がある時だけ届く。数字は、サーバーの表から届いた物（候補）。 */
   scope?: { workKinds: { id: string; label: string }[]; priceCapYenDefault: number; priceCapYenMax: number; firstDays: number; firstPerDay: number; widen: boolean };
   mandates: {
-    id: string; agentId: string; hands: string[]; level: Level; destinations: string[]; future: 'ask' | 'auto'; sendsPerDay: number; signupsPerMonth: number; mode: 'auto' | 'confirm'; expiresAt: number; revokedAt: number | null;
+    id: string; agentId: string; hands: string[]; level: Level; destinations: string[]; future: 'ask' | 'auto'; sendsPerDay: number; signupsPerMonth: number; mode: 'auto' | 'confirm'; expiresAt: number; permanent?: boolean; revokedAt: number | null;
     workKinds?: string[]; priceCapYen?: number; renewable?: boolean; reagree?: boolean;
   }[];
   summary?: { day: string; counts: { hand: string; count: number }[] } | null;
@@ -68,7 +68,7 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
   const { t, locale } = useNoahLocale();
   const [view, setView] = useState<HandsView | null>(null), [error, setError] = useState(''), [pending, setPending] = useState(false);
   const [picked, setPicked] = useState<string[] | null>(null), [level, setLevel] = useState<Level>('contact');
-  const [sends, setSends] = useState<number | null>(null), [signups, setSignups] = useState<number | null>(null), [months, setMonths] = useState<number | null>(null);
+  const [sends, setSends] = useState<number | null>(null), [signups, setSignups] = useState<number | null>(null), [months, setMonths] = useState<number | null>(null), [permanent, setPermanent] = useState(false);
   const [mode, setMode] = useState<'auto' | 'confirm'>('auto'), [agreed, setAgreed] = useState(false);
   // 仕事の種類（選ぶ前は全部）と、1 件の金額の上限（選ぶ前は、届いた初めの値）。範囲を選び直す時は、今の委任状があっても、同意の欄を出す。
   const [kinds, setKinds] = useState<string[] | null>(null), [cap, setCap] = useState<number | null>(null), [rescope, setRescope] = useState(false);
@@ -84,12 +84,14 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
 
   /** 同意の欄を、委任状の中身から始める（注意への同意と、委任状への同意は、もう一度入れてもらう）。今は無い手と仕事の種類は、欄に出せないので入れない。 */
   const fill = useCallback((from: HandsView, m: HandsView['mandates'][number]) => {
-    setPicked(m.hands.filter(name => from.agentHands?.includes(name))); setLevel(m.level); setSends(m.sendsPerDay); setSignups(m.signupsPerMonth); setMode(m.mode); setFuture(m.future);
+    setPicked(m.hands.filter(name => from.agentHands?.includes(name))); setLevel(m.level); setSends(m.sendsPerDay); setSignups(m.signupsPerMonth); setMode(m.mode); setFuture(m.future); setPermanent(m.permanent === true);
     setKinds(m.workKinds?.filter(id => from.scope?.workKinds.some(k => k.id === id)) ?? null); setCap(m.priceCapYen ?? null); setAgreed(false); setAcked(false);
   }, []);
   /** 欄を前の範囲から始めた、出し直しの委任状の ID（同じ委任状では 1 回だけ。本人が書きかけた欄を、読み直しで戻さない）。 */
   const filled = useRef('');
+  const shownAgent = useRef(personalAgentId);
   const show = useCallback((next: HandsView | null) => {
+    if (shownAgent.current !== personalAgentId) { shownAgent.current = personalAgentId; setPermanent(false); setAgreed(false); }
     const again = next?.mandates.find(m => needsReagree(m, personalAgentId));
     if (next && again && filled.current !== again.id) { filled.current = again.id; fill(next, again); }
     setView(next);
@@ -153,7 +155,7 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
   const kindsValue = kinds ?? scope?.workKinds.map(k => k.id) ?? [], capValue = cap ?? scope?.priceCapYenDefault ?? 0;
   const scopeReady = !scope || (kindsValue.length > 0 && Number.isInteger(capValue) && capValue >= 1 && capValue <= scope.priceCapYenMax);
   const ready = chosen.length > 0 && agreed && scopeReady && Number.isInteger(sendsValue) && sendsValue >= 0 && sendsValue <= L.sendsPerDayMax
-    && Number.isInteger(signupsValue) && signupsValue >= 0 && signupsValue <= L.signupsPerMonthMax && Number.isInteger(monthsValue) && monthsValue >= 1 && monthsValue <= L.monthsMax;
+    && Number.isInteger(signupsValue) && signupsValue >= 0 && signupsValue <= L.signupsPerMonthMax && (permanent || (Number.isInteger(monthsValue) && monthsValue >= 1 && monthsValue <= L.monthsMax));
   // 期限が切れた委任状（止めていない物）。本人が 1 回押せば、同じ範囲で延びる。
   const lapsed = live ? undefined : view.mandates.find(m => m.agentId === personalAgentId && m.revokedAt === null && m.renewable);
   // 出し直しが要る委任状（止めていない物。期限の内でも、切れた後でも）。
@@ -182,7 +184,7 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
       event.preventDefault();
       if (!ready) return;
       void act({
-        action: 'mandate.agree', agentId: personalAgentId, hands: chosen, level, destinations: view.destinations.map(d => d.id), future, sendsPerDay: sendsValue, signupsPerMonth: signupsValue, months: monthsValue, mode, acks, textVersion: view.mandate.textVersion,
+        action: 'mandate.agree', agentId: personalAgentId, hands: chosen, level, destinations: view.destinations.map(d => d.id), future, sendsPerDay: sendsValue, signupsPerMonth: signupsValue, months: permanent ? L.monthsMax : monthsValue, permanent, mode, acks, textVersion: view.mandate.textVersion,
         ...(scope ? { workKinds: kindsValue, priceCapYen: capValue } : {}),
       }).then(done => { if (done) { setAgreed(false); setAcked(false); setRescope(false); } });
     }}>
@@ -202,7 +204,9 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
       <label>{t('24 時間に送る応募の数')}<input type="number" min={0} max={L.sendsPerDayMax} value={sendsValue} disabled={pending} onChange={event => { setSends(Number(event.target.value)); setAgreed(false); }} /></label>
       {hands.some(name => AFTER_SEND_HANDS.includes(name)) && L.repliesPerDay !== undefined && L.deliveriesPerDay !== undefined && <p className={styles.note} data-hands-after-limits="">{t('返信は 24 時間に {replies} 件まで、納品は {deliveries} 件までです。応募の数には入れません。', { replies: L.repliesPerDay.toLocaleString(locale), deliveries: L.deliveriesPerDay.toLocaleString(locale) })}</p>}
       <label>{t('30 日の新しい登録の数')}<input type="number" min={0} max={L.signupsPerMonthMax} value={signupsValue} disabled={pending} onChange={event => { setSignups(Number(event.target.value)); setAgreed(false); }} /></label>
-      <label>{t('期限（か月）')}<input type="number" min={1} max={L.monthsMax} value={monthsValue} disabled={pending} onChange={event => { setMonths(Number(event.target.value)); setAgreed(false); }} /></label>
+      <label className={styles.check}><input type="checkbox" checked={permanent} disabled={pending} onChange={event => { setPermanent(event.target.checked); setAgreed(false); }} />{t('停止するまで自動で任せる')}</label>
+      {permanent ? <p className={styles.note}>{t('この範囲の委任は解除まで有効です。本人の設定や手の門が確認を求める場合は止まって知らせます。止める時は「委任状を止める」を押してください。')}{' '}{t('この委任状は選んだ手だけが対象です。仮想画面・ブラウザのVMはまだ接続されていません。')}</p>
+        : <label>{t('期限（か月）')}<input type="number" min={1} max={L.monthsMax} value={monthsValue} disabled={pending} onChange={event => { setMonths(Number(event.target.value)); setAgreed(false); }} /></label>}
       {scope && <>
         <fieldset data-eye-lock="consent" className={styles.choices} data-hands-kinds="">
           <legend>{t('任せる仕事の種類')}</legend>
@@ -225,13 +229,13 @@ export default function NoahHands({ personalAgentId }: { personalAgentId: string
       <p data-eye-lock="consent" className={styles.body}>{t(view.mandate.text)}</p>
       <label data-eye-lock="consent" className={styles.check}><input type="checkbox" checked={agreed} disabled={pending} onChange={event => setAgreed(event.target.checked)} />{t('委任状の内容を読んで、同意します。')}</label>
       <div className={styles.actions}>
-        <button data-eye-lock="consent" type="submit" disabled={!ready || pending}>{t('同意する')}</button>
+        <button data-eye-lock="consent" type="submit" disabled={!ready || pending}>{t(permanent ? 'この範囲を解除まで自動で任せる' : '同意する')}</button>
         {live?.reagree && <button type="button" disabled={pending} onClick={() => void act({ action: 'mandate.revoke', agentId: personalAgentId })}>{t('委任状を止める')}</button>}
         {live && rescope && !live.reagree && <button type="button" disabled={pending} onClick={() => setRescope(false)}>{t('やめる')}</button>}
       </div>
     </form> : <div className={styles.status}>
-      <p>{t('委任状: {hands}。{level}。応募は 24 時間に {sends} 件・新しい登録は 30 日に {signups} 件まで。{date} まで。', {
-        hands: live.hands.map(label).join('・'), level: t(LEVEL_LABEL[live.level]), sends: live.sendsPerDay.toLocaleString(locale), signups: live.signupsPerMonth.toLocaleString(locale), date: new Date(live.expiresAt).toLocaleDateString(locale),
+      <p>{t(live.permanent ? '委任状: {hands}。{level}。応募は 24 時間に {sends} 件・新しい登録は 30 日に {signups} 件まで。停止するまで有効。' : '委任状: {hands}。{level}。応募は 24 時間に {sends} 件・新しい登録は 30 日に {signups} 件まで。{date} まで。', {
+        hands: live.hands.map(label).join('・'), level: t(LEVEL_LABEL[live.level]), sends: live.sendsPerDay.toLocaleString(locale), signups: live.signupsPerMonth.toLocaleString(locale), date: live.permanent ? '' : new Date(live.expiresAt).toLocaleDateString(locale),
       })}</p>
       {live.workKinds && live.priceCapYen !== undefined && <p data-eye-lock="consent" className={styles.note}>{t('仕事の種類: {kinds}。1 件 {cap} 円まで。', { kinds: live.workKinds.map(kindLabel).join('・'), cap: live.priceCapYen.toLocaleString(locale) })}</p>}
       {live.renewable && <p className={styles.note}>{t('委任状の期限が近づいています。続ける時は、委任状の「期限を延ばす」を 1 回押してください。')}</p>}

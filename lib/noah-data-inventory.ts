@@ -58,6 +58,10 @@ export const NOAH_DATA_INVENTORY = [
     places: [{ store: 'D1', name: 'noah_referral_codes' }, { store: 'D1', name: 'noah_referral_links' }, { store: 'D1', name: 'noah_referral_rewards' }], expires: '消す日は、まだ決まっていません',
   },
   {
+    id: 'referral-consents', source: '友だちの紹介', item: '紹介リンクの決まりに同意した人・決まりの版・同意した時刻', purpose: '決まりを読んだ人だけが、紹介リンクを作れるようにするため', consent: true,
+    places: [{ store: 'D1', name: 'noah_referral_link_consents' }], expires: '消す日は、まだ決まっていません',
+  },
+  {
     id: 'supporters', source: 'Agent の応援', item: '作った人への要望の文・応援した人が出すと選んだ名前・作った人が開く物', purpose: '応援した人の声を、作った人へ届けるため', consent: true,
     places: [{ store: 'D1', name: 'noah_supporter_requests' }, { store: 'D1', name: 'noah_supporter_names' }, { store: 'D1', name: 'noah_supporter_perks' }], expires: '名前は、本人がやめたら消えます。ほかの消す日は、まだ決まっていません',
   },
@@ -72,6 +76,14 @@ export const NOAH_DATA_INVENTORY = [
   {
     id: 'earn-consents', source: '稼ぐボタン', item: '同意した「任せる事の紙」の中身と版・同意した時刻（登録情報の値は入らない）', purpose: '同意した中身の範囲でだけ動かし、中身が変わったら、もう一度聞くため', consent: true,
     places: [{ store: 'D1', name: 'eve_earn_consents' }], expires: '消す日は、まだ決まっていません（足すだけの記録です）',
+  },
+  {
+    id: 'ark-handovers', source: 'こどもの Ark', item: '18 歳になって受け取った人・年輪の数・受け取った時刻（呼び名・生まれた年月・親の印は入らない）', purpose: '渡した年輪を、受け取った人に見せるため', consent: true,
+    places: [{ store: 'D1', name: 'noah_ark_handovers' }], expires: '消す日は、まだ決まっていません',
+  },
+  {
+    id: 'agent-rentals', source: 'Agent を貸す', item: '貸した人と借りた人の組・条件（月額か割合・期間）・始まりと終わりの時刻', purpose: '期限まで、借りた人だけが使えるようにするため', consent: true,
+    places: [{ store: 'D1', name: 'noah_agent_rentals' }], expires: '消す日は、まだ決まっていません',
   },
 ] as const satisfies readonly NoahDataRow[];
 export type NoahDataId = (typeof NOAH_DATA_INVENTORY)[number]['id'];

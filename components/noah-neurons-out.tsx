@@ -7,7 +7,7 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Hand } from 'lucide-react';
-import { NOAH_CLOUD_OWNER_OUT_TEXT, noahNeuronsOut } from '@/lib/noah-cloud-contract';
+import { NOAH_CLOUD_OWNER_OUT_TEXT, NOAH_FREE_CLOUD_LIMITS, noahNeuronsOut } from '@/lib/noah-cloud-contract';
 import { noahNextUtcDay } from '@/lib/noah-allowance';
 import { noahAllowanceReset, noahAllowanceSummary } from './noah-allowance-view';
 import { useNoahLocale } from './noah-locale';
@@ -32,12 +32,15 @@ export function useNoahNeuronGate() {
     // 残りが増えていたら（ごほうびなど）、次に押した時に送れるようにする。
     surface?.reloadAllowances?.();
   };
-  /** クラウドの 1 件分に足りないと、画面が知っているか。残りを読めていない時・戻る時刻を過ぎた時は false。 */
-  const short = () => !!cloudDay && !cloudDay.canStart && (cloudDay.resetsAt === null || Date.now() < cloudDay.resetsAt);
+  // ニューロンの有料の仕組み（作業票 283）が開いている時だけ付く。eSIM の人は 1 日の枠を使わず、月の分か後払いで動く。無料の人も、たまっている分が 1 件分あれば動く。
+  const neurons = surface?.allowances?.status === 'ready' ? surface.allowances.neurons ?? null : null;
+  const paidLeft = !!neurons && (neurons.plan === 'esim' || neurons.stored.total >= NOAH_FREE_CLOUD_LIMITS.jobNeurons);
+  /** クラウドの 1 件分に足りないと、画面が知っているか。残りを読めていない時・戻る時刻を過ぎた時・有料の仕組みの残りがある時は false（受付が確かめる）。 */
+  const short = () => !paidLeft && !!cloudDay && !cloudDay.canStart && (cloudDay.resetsAt === null || Date.now() < cloudDay.resetsAt);
   return {
     refusal, short,
     /** 今日のクラウドの残り（読めていない時は null）と、それを読んだ時刻。 */
-    day: cloudDay, checkedAt: surface?.allowances?.status === 'ready' ? surface.allowances.checkedAt : null,
+    day: neurons?.plan === 'esim' ? null : cloudDay, checkedAt: surface?.allowances?.status === 'ready' ? surface.allowances.checkedAt : null,
     clear: () => setRefusal(null),
     /** 送る前に呼ぶ。足りないと分かっていれば、跳ね返して true（呼ぶ側は送らない）。残りを読めていない時は false（受付がもう一度確かめる）。 */
     stop(place: string): boolean {

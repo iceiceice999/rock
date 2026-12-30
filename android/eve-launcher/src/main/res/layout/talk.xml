@@ -1,0 +1,9 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/talk" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/panel" android:padding="8dp"
+    android:gravity="center_horizontal" android:contentDescription="Eveに話す">
+    <ImageView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:src="@drawable/eve_mark" android:scaleType="fitCenter"/>
+    <ImageView android:layout_width="42dp" android:layout_height="42dp"
+        android:padding="8dp" android:src="@drawable/mic" android:contentDescription="音声入力"/>
+</LinearLayout>

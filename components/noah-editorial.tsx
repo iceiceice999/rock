@@ -40,14 +40,14 @@ function ArticleCard({ article, community = false }: { article: NoahArticle; com
   </article>;
 }
 
-export function NoahBlogIndex({ creatorStoriesOnly = false }: { creatorStoriesOnly?: boolean }) {
+export function NoahBlogIndex() {
   const { locale } = useNoahLocale();
-  const featured = creatorStoriesOnly ? null : noahFeaturedArticle();
+  const featured = noahFeaturedArticle();
   return <main className={styles.page}>
     <EditorialNav current="blog"/>
     <header className={styles.blogHeroTitle}>
       <p>NOAH EDITORIAL</p>
-      <h1>{creatorStoriesOnly ? (locale === 'ja' ? '作り手が、自分の言葉で話す場所' : 'Stories told by their makers') : (locale === 'ja' ? '見つけて、確かめて、最初の結果まで' : 'FROM DISCOVERY TO A FIRST RESULT')}</h1>
+      <h1>{locale === 'ja' ? '見つけて、確かめて、最初の結果まで' : 'FROM DISCOVERY TO A FIRST RESULT'}</h1>
     </header>
     {featured && <article className={styles.featuredArticle}>
       <Link className={styles.featuredMedia} href={`/noah/blog/${featured.slug}`}><Image unoptimized src={featured.cover} alt="" fill priority sizes="(max-width: 600px) 358px, 760px"/></Link>
@@ -59,14 +59,12 @@ export function NoahBlogIndex({ creatorStoriesOnly = false }: { creatorStoriesOn
         <Link className={styles.readLink} href={`/noah/blog/${featured.slug}`}>{locale === 'ja' ? '記事を読む' : 'Read now'} <ArrowRight size={17}/></Link>
       </div>
     </article>}
-    {(creatorStoriesOnly ? NOAH_EDITORIAL_CATEGORIES.filter(item => item.id === 'creatorstories') : NOAH_EDITORIAL_CATEGORIES).map(category => {
+    {NOAH_EDITORIAL_CATEGORIES.map(category => {
       const rows = noahArticlesInCategory(category.id).filter(article => article.slug !== featured?.slug);
+      if (!rows.length) return null;
       return <section className={styles.categorySection} key={category.id}>
-        <header className={styles.categoryHead}><h2>{noahText(category.label, locale)}</h2>{category.id === 'creatorstories' && <Link href="/noah/community/blogs">Community Blogs</Link>}</header>
-        {rows.length ? <div className={styles.articleRail}>{rows.map(article => <ArticleCard article={article} key={article.slug}/>)}</div> : <div className={styles.emptyCategory}>
-          <p><strong>{locale === 'ja' ? '公開できる記事はまだありません。' : 'No publishable stories yet.'}</strong>{locale === 'ja' ? '作者名、対象Agent、掲載同意、素材と結果を確認した事例だけを掲載します。' : 'Stories appear only after the maker, Agent, consent, media, and result have been verified.'}</p>
-          <Link className={styles.primaryLink} href="/noah/community/creators">{locale === 'ja' ? '作り手を見る' : 'Explore creators'}</Link>
-        </div>}
+        <header className={styles.categoryHead}><h2>{noahText(category.label, locale)}</h2></header>
+        <div className={styles.articleRail}>{rows.map(article => <ArticleCard article={article} key={article.slug}/>)}</div>
       </section>;
     })}
   </main>;

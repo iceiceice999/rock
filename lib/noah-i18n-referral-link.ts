@@ -1,0 +1,18 @@
+/** 紹介リンク（components/noah-referral-arrival.tsx・noah-referral-share.tsx。作業票 402）の文。英・中・韓・西・アラビア語の順。お礼の量や、もうかる言葉は書かない。 */
+export const NOAH_REFERRAL_LINK_MESSAGES: Record<string, readonly [string, string, string, string, string]> = {
+  'このリンクは、紹介リンクです。': ['This is a referral link.', '这是推荐链接。', '이 링크는 추천 링크입니다.', 'Este es un enlace de recomendación.', 'هذا رابط ترشيح.'],
+  'あなたが条件を満たすと、紹介した人とあなたに、お礼のニューロンが出る事があります。': ['If you meet the conditions, you and the person who referred you may receive thank-you neurons.', '如果你满足条件，推荐人和你可能会获得答谢神经元。', '조건을 충족하면 추천한 사람과 당신에게 감사 뉴런이 나올 수 있습니다.', 'Si cumples las condiciones, tú y quien te recomendó podéis recibir neuronas de agradecimiento.', 'إذا استوفيت الشروط، فقد تحصل أنت ومن رشّحك على نيورونات شكر.'],
+  '登録するかは、サインインの後に選べます。登録しなくても、この Agent は同じように使えます。': ['You can choose whether to add it after signing in. This Agent works the same either way.', '登录后可以选择是否登记。不登记也能同样使用此 Agent。', '등록할지는 로그인한 뒤에 고를 수 있습니다. 등록하지 않아도 이 Agent는 똑같이 쓸 수 있습니다.', 'Puedes decidirlo después de iniciar sesión. Este agente funciona igual en ambos casos.', 'يمكنك الاختيار بعد تسجيل الدخول. يعمل هذا الوكيل بالطريقة نفسها في الحالتين.'],
+  '紹介の番号の登録': ['Add a referral code', '登记推荐码', '추천 번호 등록', 'Añadir un código de recomendación', 'إضافة رمز ترشيح'],
+  '紹介の番号 {code} を登録しますか。': ['Add referral code {code}?', '要登记推荐码 {code} 吗？', '추천 번호 {code}를 등록할까요?', '¿Añadir el código de recomendación {code}?', 'هل تريد إضافة رمز الترشيح {code}؟'],
+  しない: ['No', '不登记', '안 함', 'No', 'لا'],
+  '紹介の番号を登録しました。': ['The referral code was added.', '推荐码已登记。', '추천 번호를 등록했습니다.', 'Se añadió el código de recomendación.', 'تمت إضافة رمز الترشيح.'],
+  紹介リンクにする: ['Make it a referral link', '设为推荐链接', '추천 링크로 만들기', 'Convertir en enlace de recomendación', 'اجعله رابط ترشيح'],
+  紹介リンクの決まり: ['Referral link rules', '推荐链接规则', '추천 링크 규칙', 'Reglas del enlace de recomendación', 'قواعد رابط الترشيح'],
+  '紹介リンクを貼る時は、先頭の「PR」を消さないでください。': ['When you post a referral link, do not remove the “#ad” or “PR” at the start.', '发布推荐链接时，请不要删除开头的“PR”。', '추천 링크를 올릴 때 맨 앞의 ‘PR’을 지우지 마세요.', 'Cuando publiques un enlace de recomendación, no borres el «PR» del principio.', 'عند نشر رابط ترشيح، لا تحذف كلمة «PR» من البداية.'],
+  'お礼は、投稿した事には出ません。あなたのリンクから来た人が、条件を満たした時に出ます。': ['There is no reward for posting. It is given only when someone who came from your link meets the conditions.', '发帖本身没有答谢。只有通过你的链接来的人满足条件时才会发放。', '게시한 것에는 감사가 나오지 않습니다. 당신의 링크로 온 사람이 조건을 충족했을 때 나옵니다.', 'Publicar no da ningún agradecimiento. Solo se entrega cuando alguien que llegó por tu enlace cumple las condiciones.', 'لا يوجد شكر على النشر نفسه، بل يُمنح فقط عندما يستوفي من جاء عبر رابطك الشروط.'],
+  '自分で作った別のアカウントや、自分の回線を、紹介に使わないでください。': ['Do not refer your own other accounts or your own lines.', '请不要用自己的其他账号或自己的线路来推荐。', '본인이 만든 다른 계정이나 본인의 회선을 추천에 쓰지 마세요.', 'No uses otras cuentas tuyas ni tus propias líneas para recomendar.', 'لا تستخدم حساباتك الأخرى أو خطوطك الخاصة في الترشيح.'],
+  '使っていない物を、使ったように書かないでください。大げさな事を書かないでください。': ['Do not write as if you used something you have not. Do not exaggerate.', '没用过的东西，请不要写成用过。请不要夸大。', '쓰지 않은 것을 쓴 것처럼 적지 마세요. 과장하지 마세요.', 'No escribas como si hubieras usado algo que no has usado. No exageres.', 'لا تكتب كأنك استخدمت شيئًا لم تستخدمه، ولا تبالغ.'],
+  '守られない時は、番号を止めます。出したお礼を取り消す事があります。': ['If the rules are not followed, we stop the code and may cancel neurons already given.', '如不遵守，我们会停用推荐码，并可能取消已发放的答谢。', '지켜지지 않으면 번호를 정지하고, 이미 나온 감사를 취소할 수 있습니다.', 'Si no se cumplen, detendremos el código y podremos cancelar lo entregado.', 'إذا لم تُحترم القواعد، نوقف الرمز وقد نلغي ما مُنح.'],
+  同意して作る: ['Agree and create', '同意并创建', '동의하고 만들기', 'Aceptar y crear', 'موافقة وإنشاء'],
+};

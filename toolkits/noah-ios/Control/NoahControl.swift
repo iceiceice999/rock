@@ -5,6 +5,7 @@ import AppIntents
 @main
 struct NoahControls: WidgetBundle {
     var body: some Widget {
+        EveTalkWidget()
         ComputeControl()
     }
 }

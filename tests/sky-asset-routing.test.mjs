@@ -13,6 +13,8 @@ const policy = JSON.parse(readFileSync(new URL('../data/web-security-policy.json
 const source = readFileSync(new URL('../services/sky-web/domain-router.mjs', import.meta.url), 'utf8');
 const stager = readFileSync(new URL('../scripts/stage-sky-domain-router.mjs', import.meta.url), 'utf8');
 const js = 'export const fixture = true;\n';
+const researchPath = 'noah-research/0123456789abcdef/00.json';
+const researchText = '{"entries":["調査資料"]}\n';
 
 async function assetFixture(staged) {
   const directory = mkdtempSync(join(tmpdir(), 'rock-assets-security-'));
@@ -24,6 +26,8 @@ async function assetFixture(staged) {
   writeFileSync(join(directory, 'services/sky-web/main-page-policy.mjs'), readFileSync(new URL('../services/sky-web/main-page-policy.mjs', import.meta.url)));
   writeFileSync(join(directory, 'dist/client/_next/static/fixture.js'), js);
   writeFileSync(join(directory, 'dist/client/noah/theater/training.mp4'), Buffer.from([10, 20, 30, 40, 50, 60]));
+  mkdirSync(join(directory, 'dist/client/noah-research/0123456789abcdef'), { recursive: true });
+  writeFileSync(join(directory, 'dist/client', researchPath), researchText);
   writeFileSync(join(directory, 'dist/client/sw.js'), '/* asset-first stale service worker */');
   // Intentionally no _headers file: responses must actually cross the wrapper.
   assert.throws(() => readFileSync(join(directory, 'dist/client/_headers')), /ENOENT/);
@@ -162,6 +166,16 @@ void test('canonical assets retain headers even when hosting forces asset-first 
   assert.equal(clip.headers.get('content-type'), 'video/mp4');
   assert.equal(clip.headers.get('content-range'), 'bytes 2-4/6');
   assert.deepEqual([...new Uint8Array(await clip.arrayBuffer())], [30, 40, 50]);
+  const researchUrl = 'https://avoado.si/' + researchPath;
+  const research = await f.worker.dispatchFetch(researchUrl, { headers: { range: 'bytes=0-3' } });
+  assert.equal(research.status, 200);
+  assert.equal(research.headers.get('content-type'), 'application/json; charset=utf-8');
+  assert.equal(research.headers.get('content-range'), null);
+  assert.equal(await research.text(), researchText);
+  const researchHead = await f.worker.dispatchFetch(researchUrl, { method: 'HEAD' });
+  assert.equal(researchHead.status, 200);
+  assert.equal(await researchHead.text(), '');
+  assert.equal(researchHead.headers.get('etag'), research.headers.get('etag'));
   for (const path of ['/_next/static/fixture.js', '/sw.js']) {
     const response = await f.worker.dispatchFetch('https://avoado.si' + path);
     assert.equal(response.status, 200);

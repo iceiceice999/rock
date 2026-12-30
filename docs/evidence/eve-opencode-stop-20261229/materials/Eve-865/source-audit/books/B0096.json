@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "id": "B0096",
+  "title": "クラッキング防衛大全 : 激化する不正アクセス手法の傾向とその対策 第2版",
+  "isbn": "4-7981-0026-9",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I000003011004",
+  "checkedAt": "2026-12-29T14:10:03.094Z",
+  "status": "書誌・紹介確認・本文入手未確認",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I000003011004",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I000003011004",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "クラッキング防衛大全 : 激化する不正アクセス手法の傾向とその対策 第2版 | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "蔵の個人貸出対象の資料で、以下の資料を除く。 \\r\\n（１）原則として購入可能な資料 （２）借受館の属する都道府県内図書館等が所蔵する資料 （３）館内利用としている資料 （４",
+        "要。\",\"5週間以内。\",\"以下のものを除きます。\\n\\t\\t\\t\\t購入可能な資料もしくは容易に入手可能な資料。\\n\\t\\t 依頼館の属する都道府県内および各地域のブロック",
+        "。\\n・デジタル化された資料でインターネット上で利用可能な場合（ＮＤＬ図書館・個人送信含む）で申し込まれる際は、「現物希望のため」 \\n とお書き添えください。\",\"k-sotai@li"
+      ],
+      "candidates": []
+    }
+  ],
+  "probes": [],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

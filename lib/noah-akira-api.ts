@@ -11,7 +11,7 @@ import { boundedNoahBody } from './noah-bounded-body.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
 import { AKIRA_MAX_AMOUNT_MINOR, type AkiraRules } from './noah-akira-config.ts';
 import { AKIRA_CHARGE_CLOSED, AKIRA_LINE_KINDS, akiraAgentRef, akiraAssertChargeable, akiraMonth, type AkiraLineKind, type AkiraRealm } from './noah-akira.ts';
-import { createNoahAkiraCollect } from './noah-akira-collect.ts';
+import { createNoahAkiraCollect, type NoahAkiraCollect } from './noah-akira-collect.ts';
 import { createNoahAkiraTitle } from './noah-akira-title.ts';
 import { noahLineageCreators } from './noah-lineage-creators.ts';
 import type { AkiraProvider } from './noah-akira-provider.ts';
@@ -21,6 +21,10 @@ import { parseNoahMarketRules, type NoahMarketRules } from './noah-market-config
 import { createNoahTitleMarket, noahHandover, type NoahAgentFactsPort } from './noah-title-market.ts';
 import { createNoahMarketPartyReader } from './noah-market-related-parties.ts';
 import { createNoahTitleCare } from './noah-title-care.ts';
+import { noahTitleLock } from './noah-title-lock.ts';
+import { createNoahAkiraInstant } from './noah-akira-instant.ts';
+import { akiraPayments } from './sky-akira-payments.ts';
+import { skyCommerceStore } from './sky-commerce-store.ts';
 import { noahTitleDoneHook } from './noah-title-control.ts';
 import { createNoahSupportStore } from './noah-support-store.ts';
 import { createNoahSupporterStore } from './noah-supporter-store.ts';
@@ -105,7 +109,15 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
   const care = createNoahTitleCare(store, { db: deps.db, now: () => deps.now(), uuid: deps.uuid, open: careOpen });
   const enabled = () => deps.flags.open && !rules.invalid;
   const isOpen = async () => enabled() && (await store.ready());
-  const collect = deps.stripe ? createNoahAkiraCollect(store, deps.stripe, () => deps.now()) : null;
+  // 途中で止まった買い切りの片付け（task 219 の手順 6）。設定が stripe_card の、試験の帳簿だけ。
+  const instantOpen = rules.instantRail === 'stripe_card' && deps.flags.realm === 'test';
+  const collect: NoahAkiraCollect | null = deps.stripe ? createNoahAkiraCollect(store, deps.stripe, () => deps.now(), {
+    sweepInstant: instantOpen ? (limit) => {
+      const orders = skyCommerceStore(deps.db), provider = deps.stripe as AkiraProvider;
+      return createNoahAkiraInstant({ store, provider, now: () => deps.now(), refundLine: (lineId, actor) => (collect as NoahAkiraCollect).refund(lineId, actor) })
+        .sweep(limit, { read: (id) => orders.order(id), akira: akiraPayments(orders) });
+    } : null,
+  }) : null;
   // 売り場は、titleOpen と marketOpen の両方が真で、設定が正しく、表がある時だけ開く（task 222 の最初の行）。
   const marketConfigured = () => rules.titleOpen && marketRules.marketOpen && !marketRules.invalid;
   let marketSheet: ((agentRef: string) => Promise<Record<string, unknown> | null>) | null = null;
@@ -119,8 +131,11 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
   });
   const market = createNoahTitleMarket(store, title, {
     db: deps.db, now: () => deps.now(), uuid: deps.uuid, facts: deps.agentFacts ?? null, partyReader,
+    lock: noahTitleLock(deps.db, { realm: deps.flags.realm, titleOpen: rules.titleOpen && !rules.invalid, market: marketRules, now: () => deps.now() }),
   });
   marketSheet = async (agentRef) => ((await market.ready()) ? market.sheet(agentRef) : null);
+  // 一般の人に見せる試算の評価額（task 274 の 1.3）。売り場が閉じていても、この設定だけで開く。
+  const worthOpen = async () => rules.titleOpen && marketRules.worthPublic && !marketRules.invalid && (await isOpen()) && (await market.ready());
   const marketOpen = async () => marketConfigured() && (await market.ready());
   const payout = createNoahAkiraPayout(store, { db: deps.db, now: () => deps.now(), uuid: deps.uuid, stripe: deps.stripe ?? null });
   const lines = createNoahAkiraLines(store, { db: deps.db, now: () => deps.now(), teikibin: deps.teikibin ?? null });
@@ -193,6 +208,11 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
       if (query.has('market')) return json(await market.market(query.get('market')));
       return json({ ...(await market.box(query.get('marketBox'), owner)), ownerScope: owner ? await ownerScopeFor(owner) : null });
     }
+    if (query.has('worth')) {
+      const worth = (await worthOpen()) ? await market.worth(query.get('worth')) : null;
+      // 試しの決済の数は、本物の実績に見えないように印を付ける。
+      return worth ? json({ worth, trial: deps.flags.realm !== 'live' }) : json({ error: NOT_FOUND }, 404);
+    }
     if (query.has('support')) {
       if (!(await supportOpen())) return json({ error: NOT_FOUND }, 404);
       return json(await supportSummary(query.get('support'), owner));
@@ -208,6 +228,13 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
       if (collect) await collect.refreshStatement(recordId(query.get('statement'))).catch(() => null);
       const found = await store.userStatement(owner, recordId(query.get('statement')));
       return found ? json(found) : json({ error: NOT_FOUND }, 404);
+    }
+    // 買う前に見せる、払い方の内訳（読むだけ。task 219 の手順 7）。
+    if (query.has('quote')) {
+      const amount = /^\d{1,9}$/u.test(query.get('quote') ?? '') ? Number(query.get('quote')) : 0;
+      if (!open || !instantOpen) return json({ error: NOT_FOUND }, 404);
+      if (amount < 1) throw new NoahAgentError('額を確かめてください。', 400);
+      return json(await store.quote(owner, amount));
     }
     if (query.has('sales')) return json(await store.sales(owner, akiraMonth(query.get('sales'))));
     if (query.has('titleQuote')) {
@@ -229,6 +256,7 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
     }
     return json({
       open, realm: store.realm, merchant: deps.flags.merchant, reviewerPreview: !open,
+      ...(instantOpen ? { instantRail: rules.instantRail } : {}),
       payoutOpen: rules.payoutOpen, portDayOnly: rules.portDayOnly,
       // 次の寄港日。知らせる時（開く 72 時間前）より前は { announced: false } だけで、日を返さない。
       ...(deps.flags.open && rules.portDayOnly ? { portDay: await store.portDay.notice(deps.now()) } : {}),

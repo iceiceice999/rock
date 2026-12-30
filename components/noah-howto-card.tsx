@@ -16,7 +16,7 @@ export const NOAH_HOWTO_COOKIE = 'noah_howto';
 /** cookie が書けない人のための、開いている間だけの印。 */
 export const NOAH_HOWTO_SESSION_KEY = 'noah-howto-v1';
 
-/** 「はじめての流れ」の 4 行。/noah/help（components/sky-service-help.tsx）も、この表をそのまま出す。 */
+/** 「はじめての流れ」の 4 行。/noah/learn?guide=help（components/sky-service-help.tsx）も、この表をそのまま出す。 */
 export const NOAH_FIRST_STEPS = [
   ['見つける', 'ホームのカードから選びます。上の検索に、名前・提供元・やりたい事を入れても探せます。'],
   ['接続する', 'Agentの画面で「接続」を押します。利用権の確認が必要な場合は、Noah用eSIMで接続します。'],
@@ -123,6 +123,6 @@ export default function NoahHowtoCard({ onClose, onShowPlaces }: { onClose: () =
       </li>)}
     </ol>
     {onShowPlaces && <button type="button" className={styles.places} onClick={onShowPlaces}>{t('場所を見る')}</button>}
-    <Link className={styles.more} href="/noah/help" prefetch={false}>{t('使い方を見る')}</Link>
+    <Link className={styles.more} href="/noah/learn?guide=help" prefetch={false}>{t('使い方を見る')}</Link>
   </section>;
 }

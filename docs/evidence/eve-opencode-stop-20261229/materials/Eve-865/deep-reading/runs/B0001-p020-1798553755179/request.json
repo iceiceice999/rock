@@ -1,0 +1,22 @@
+{
+  "model": "qwen35-9b",
+  "temperature": 0.1,
+  "max_tokens": 1800,
+  "stream": false,
+  "response_format": {
+    "type": "json_object"
+  },
+  "chat_template_kwargs": {
+    "enable_thinking": false
+  },
+  "messages": [
+    {
+      "role": "system",
+      "content": "日本語で回答。与えた確認済みページの要点だけを根拠に、Eveへの応用仮説を作る。書籍の他ページ、コード統合、試験成功、学習完了は主張しない。必ずJSONオブジェクトのみ。キーは problem, principle, assumptions, uses, counterexample, testPlan, limitations。problemとprincipleは文字列。assumptionsとlimitationsは文字列配列。usesは {userProblem, eveUse, measure, avoidWhen} の配列。counterexampleは文字列。testPlanは自作の検証案の文字列配列。用途は提案であり実測済みと書かない。"
+    },
+    {
+      "role": "user",
+      "content": "{\"id\":\"B0001-p020\",\"bookId\":\"B0001\",\"printedPage\":20,\"sourceUrl\":\"https://digibook.kohgakusha.co.jp/api/bookimages/0000000075-02.jpg\",\"localImage\":\"source-audit/samples/B0001/sample02.jpg\",\"sha256\":\"c700839fddb644de141341200ac39a2ee73942483190ff260f438886eebc0a42\",\"verifiedBy\":\"Codexによる原画像の目視判読\",\"facts\":[\"図2-3は複数種類のセキュリティソフト市場を積み上げ棒グラフとして示す。\",\"総市場には個人向けのウイルス対策ソフト以外に企業向けやネットワーク対策も含む。\",\"表示された期間は2023年から2028年。本文の主張とグラフの対象範囲を区別する必要がある。\"],\"unknown\":[\"図の元調査と数値は追跡確認していない。\",\"将来の区間を実績と解釈しない。\"],\"task\":\"Eveの進捗表示で、書誌件数、本文を読める件数、精読完了、実装、追加学習の母数を取り違えない仕組みに応用できるか。\",\"reviewRules\":[\"書誌・要約・精読などは同じ本に重複する工程。相互排他的な市場区分と違い足し算や積み上げはできない。\",\"初回モデル案の積み上げ表示は誤適用として却下。各工程の別集計とユニークな本の件数を用い、原典のグラフの形を模倣しない。\"]}"
+    }
+  ]
+}

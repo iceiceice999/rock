@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "id": "B0443",
+  "title": "情報セキュリティマネジメント教科書 令和6年度 (徹底攻略)",
+  "isbn": "978-4-295-01828-5",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I033212019",
+  "checkedAt": "2026-12-29T14:10:52.925Z",
+  "status": "書誌・紹介確認・本文入手未確認",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I033212019",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I033212019",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "情報セキュリティマネジメント教科書 令和6年度 (徹底攻略) | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "Database Linker 書店で探す 出版書誌データベース から購入できる書店を探す 『Books』は各出版社から提供された情報による出版業界のデータベースです。 現在",
+        "には2022年12月に公開されたサンプル問題を解説つきで掲載。さらに、購入者特典の過去問題解説8回分、本書の全文PDF、単語帳Webアプリが合格までを徹底サポートします。※特",
+        "ジメントを理解するために必須の用語を解説した重要用語集PDF付き。新刊購入者特典として「全文PDF」とWebアプリ「でる語句」が付いています（特典の利用には、インプレスの無料",
+        "076,1078],{\"v\":221},{\"v\":955},\"ご利用ご購入前に必ずお読みください\",{\"v\":957},\"はじめに\",{\"v\":959},\"本書の読み方\",{"
+      ],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://www.books.or.jp/book-details/2950182811000000000a",
+      "url": "https://www.books.or.jp/book-details/2950182811000000000a",
+      "http": 429,
+      "contentType": "text/html; charset=iso-8859-1",
+      "title": "429 Too Many Requests",
+      "accessNotes": [],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://www.books.or.jp/book-details/9784295018285",
+      "url": "https://www.books.or.jp/book-details/9784295018285",
+      "http": 429,
+      "contentType": "text/html; charset=iso-8859-1",
+      "title": "429 Too Many Requests",
+      "accessNotes": [],
+      "candidates": []
+    }
+  ],
+  "probes": [],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

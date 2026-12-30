@@ -23,6 +23,7 @@ import { useNoahAutoPage } from './use-noah-auto-page';
 import NoahSwipeCard, { noahHasInlineConnection } from './noah-swipe-card';
 import { NoahAdultNotice, useNoahAdultAllowed } from './noah-adult';
 import { noahAdultCard } from '@/lib/noah-adult';
+import NoahHomeVideoPins from './noah-home-video-pins';
 import { noahCardHref } from '@/lib/noah-project-view';
 import { noahReadyDetailHref } from '@/lib/noah-ready-view';
 import { NOAH_WISH_CAST, noahCastOrder } from '@/lib/noah-wish-cast';
@@ -120,11 +121,11 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   const hasFirstPage = Boolean(current?.page);
   const idle = useNoahIdle();
   // ホームの本物の場所を指す案内（R-noah-home-05）。auto は、使い方のカードが出る人（初めての人）にだけ、1 段目を自動で出す。自動で出すのは 1 回だけ（出した印は components/noah-home-guide.tsx が残す）。
-  // /noah/help からは ?guide=1 で開く（開いたら URL から外し、読み直しで出さない）。
+  // ホームを指す案内の ?guide=1 だけ一度で外す。「学ぶ」の共有リンクは残す。
   const [guide, setGuide] = useState<'auto' | 'open' | 'closed'>(() => showFirstJobs && params.get('guide') === '1' ? 'open' : 'auto');
   useEffect(() => {
     const url = new URL(window.location.href);
-    if (!url.searchParams.has('guide')) return;
+    if (url.searchParams.get('guide') !== '1') return;
     url.searchParams.delete('guide');
     window.history.replaceState(window.history.state, '', url);
   }, []);
@@ -522,6 +523,7 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   {mascotEra !== undefined && <NoahDailyPiece />}
   {showFirstJobs && <NoahHomeSignals />}
   <section id="noah-collection" tabIndex={-1} className={styles.home} data-noah-view={view} data-noah-mobile-home={mobileFeed ? '' : undefined} aria-label={t('Agent一覧')}>
+    {prioritizeVideos && <NoahHomeVideoPins />}
     {purpose}
     <h1 className={styles.feedTitle}>{t(searchQuery ? '検索結果' : 'Agentを見つける')}</h1>
     {!llmTab && searchQuery && current?.page?.near && <NoahSearchNear query={searchQuery} ownerScope={pageScope ?? null} />}

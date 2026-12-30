@@ -23,6 +23,7 @@ type SpeechWindow = Window & {
   SpeechRecognitionPhrase?: new (phrase: string, boost: number) => unknown;
 };
 type Handlers = {
+  level?: (value: number) => void;
   heard(text: string, final: boolean, alternatives?: string[]): void;
   ended(message?: string): void;
   offerInstall?(quality: Quality): void;

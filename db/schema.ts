@@ -4289,6 +4289,44 @@ export const noahArkRings = sqliteTable('noah_ark_rings', {
   month: text('month').notNull(),
 }, (t) => [primaryKey({ columns: [t.childId, t.month] })]);
 
+// 18 歳になった本人へ渡した記録（作業票 417 の E9。drizzle/0149_noah_ark_handovers.sql）。
+export const noahArkHandovers = sqliteTable('noah_ark_handovers', {
+  childId: text('child_id').primaryKey().notNull(),
+  codeSha256: text('code_sha256'),
+  codeUntil: integer('code_until'),
+  receiverOwnerId: text('receiver_owner_id'),
+  rings: integer('rings'),
+  receivedAt: integer('received_at'),
+}, (t) => [uniqueIndex('noah_ark_handovers_code').on(t.codeSha256).where(sql`${t.codeSha256} IS NOT NULL`),
+  index('noah_ark_handovers_receiver').on(t.receiverOwnerId, t.receivedAt).where(sql`${t.receiverOwnerId} IS NOT NULL`)]);
+
+// 期間を決めて Agent を貸した記録（作業票 417 の E5。drizzle/0152_noah_agent_rentals.sql）。お金の動きは無い。
+export const noahAgentRentals = sqliteTable('noah_agent_rentals', {
+  id: text('id').primaryKey().notNull(),
+  toolId: text('tool_id').notNull(),
+  lenderId: text('lender_id').notNull(),
+  borrowerId: text('borrower_id'),
+  pay: text('pay').notNull(),
+  amount: integer('amount').notNull(),
+  days: integer('days').notNull(),
+  codeSha256: text('code_sha256'),
+  codeUntil: integer('code_until'),
+  createdAt: integer('created_at').notNull(),
+  startedAt: integer('started_at'),
+  endsAt: integer('ends_at'),
+  noticeAt: integer('notice_at'),
+  closedAt: integer('closed_at'),
+}, (t) => [uniqueIndex('noah_agent_rentals_code').on(t.codeSha256).where(sql`${t.codeSha256} IS NOT NULL`),
+  index('noah_agent_rentals_tool').on(t.toolId, t.createdAt),
+  index('noah_agent_rentals_borrower').on(t.borrowerId, t.toolId, t.endsAt).where(sql`${t.borrowerId} IS NOT NULL`)]);
+
+// Agent の通し番号の台帳（作業票 417 の E4。drizzle/0150_noah_agent_serials.sql）。足すだけ。消せない・書き換えられない trigger 付き。
+export const noahAgentSerials = sqliteTable('noah_agent_serials', {
+  serial: integer('serial').primaryKey().notNull(),
+  toolId: text('tool_id').notNull(),
+  takenAt: integer('taken_at').notNull(),
+}, (t) => [uniqueIndex('noah_agent_serials_tool').on(t.toolId)]);
+
 // 続けて任せる Agent（作業票 290。drizzle/0083_noah_standing.sql）。本人の文は *_cipher（暗号）の中にだけ置く。
 export const noahStandingAgents = sqliteTable('noah_standing_agents', {
   ownerId: text('owner_id').notNull(),
@@ -5490,6 +5528,23 @@ export const noahRewardLensSets = sqliteTable('noah_reward_lens_sets', {
   check('noah_reward_lens_active_check', sql`${t.active} BETWEEN 0 AND 1`),
 ]);
 
+// 紹介リンク（作業票 402）。DDL は drizzle/0151_noah_referral_link.sql。数える表に、人の ID は無い。
+export const noahReferralLinkStats = sqliteTable('noah_referral_link_stats', {
+  code: text('code').notNull(),
+  day: text('day').notNull(),
+  agentId: text('agent_id').notNull(),
+  kind: text('kind').notNull(),
+  count: integer('count').notNull().default(0),
+}, (t) => [primaryKey({ columns: [t.code, t.day, t.agentId, t.kind] })]);
+export const noahReferralLinkConsents = sqliteTable('noah_referral_link_consents', {
+  ownerId: text('owner_id').primaryKey().notNull(),
+  version: text('version').notNull(),
+  agreedAt: integer('agreed_at').notNull(),
+});
+export const noahReferralCodeStops = sqliteTable('noah_referral_code_stops', {
+  code: text('code').primaryKey().notNull(),
+  stoppedAt: integer('stopped_at').notNull(),
+});
 // 友だちの紹介（W-noah-launch-6）。DDL は drizzle/0104_noah_referrals.sql。
 export const noahReferralCodes = sqliteTable('noah_referral_codes', {
   ownerId: text('owner_id').primaryKey().notNull(),

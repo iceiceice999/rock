@@ -1,0 +1,219 @@
+diff --git a/package.json b/package.json
+index add343d53..0b44ca52d 100644
+--- a/package.json
++++ b/package.json
+@@ -75,7 +75,8 @@
+     "db:generate": "node scripts/generate-migration.mjs",
+     "db:site-bridge": "node scripts/generate-site-d1-bridge.mjs --write",
+     "db:site-bridge:check": "node scripts/generate-site-d1-bridge.mjs",
+-    "verify": "npm run private:check && npm run project:check && npm run repository:check && npm run noah:screenless:check && npm run version:check && npm run schema:check && npm run database:check && npm run release:check && npm run release:signing:check && npm run baseline:check && npm run avocado:r5:check && npm run design:check && npm run system:composition:check && npm run llm:architecture:check && npm run csv:check && npm run sky:check && npm run sky:launch:check && npm run sky:a2a:workflow:test && npm run sky:a2a:workflow:positive && npm run sky:agent-runtime:check && npm run android:architecture:check && npm run device-support:check && npm run android:first-flash:check && npm run shared:check && npm run typecheck && npm run lint:product && npm test && npm run fashion:package:check && npm run mcp:package:check && npm run sdk:package:check && npm run billing:check && npm run operator-dock:check && npm run test:noah-coconala && npm run test:fashion-brand-ops && npm run test:eve-cooling && npm run test:avocado-mini-site && npm run test:public-preview && npm run build && npm run release:web-bundle:check && npm run release:web-assets:check && npm run test:api && npm run mission:check && npm run work:check && npm run bot:check && npm run noah:harvest:check",
++    "verify": "npm run typecheck && npm run lint:product && npm test",
++    "verify:full": "npm run private:check && npm run project:check && npm run repository:check && npm run noah:screenless:check && npm run version:check && npm run schema:check && npm run database:check && npm run release:check && npm run release:signing:check && npm run baseline:check && npm run avocado:r5:check && npm run design:check && npm run system:composition:check && npm run llm:architecture:check && npm run csv:check && npm run sky:check && npm run sky:launch:check && npm run sky:a2a:workflow:test && npm run sky:a2a:workflow:positive && npm run sky:agent-runtime:check && npm run android:architecture:check && npm run device-support:check && npm run android:first-flash:check && npm run shared:check && npm run typecheck && npm run lint:product && npm test && npm run fashion:package:check && npm run mcp:package:check && npm run sdk:package:check && npm run billing:check && npm run operator-dock:check && npm run test:noah-coconala && npm run test:fashion-brand-ops && npm run test:eve-cooling && npm run test:avocado-mini-site && npm run test:public-preview && npm run build && npm run release:web-bundle:check && npm run release:web-assets:check && npm run test:api && npm run mission:check && npm run work:check && npm run bot:check && npm run noah:harvest:check",
+     "discover": "node scripts/discover.mjs",
+     "discover:watch": "node scripts/discover.mjs --watch",
+     "os:check": "node scripts/check-os-contracts.mjs",
+diff --git a/tests/mcp-connector.test.mjs b/tests/mcp-connector.test.mjs
+index f9d772f6d..dc9ce11fe 100644
+--- a/tests/mcp-connector.test.mjs
++++ b/tests/mcp-connector.test.mjs
+@@ -15,6 +15,42 @@ import { parseTimelineEnvelope, TIMELINE_TOOL } from '../lib/sky-timeline-provid
+ 
+ const registryPath = resolve('toolkits/sky-mcp-connector/registry.json');
+ 
++// A failed connection can finish before the fixture reaches its pause point.
++// Race both outcomes so missing runtimes and undiscovered tools fail visibly.
++async function waitForCheckpoint(checkpoint, request, timeoutMs = 5_000) {
++  let timer;
++  try {
++    await Promise.race([
++      checkpoint,
++      request.then(response => {
++        throw new Error(`MCP request completed before fixture checkpoint (HTTP ${response.status})`);
++      }),
++      new Promise((_, reject) => {
++        timer = setTimeout(() => reject(new Error('MCP fixture checkpoint timed out')), timeoutMs);
++      }),
++    ]);
++  } finally {
++    clearTimeout(timer);
++  }
++}
++
++void test('MCP checkpoint accepts arrival while the request is still pending', async () => {
++  await waitForCheckpoint(Promise.resolve(), new Promise(() => {}));
++});
++
++void test('MCP checkpoint reports early connection failure instead of waiting forever', async () => {
++  const never = new Promise(() => {});
++  await assert.rejects(waitForCheckpoint(never, Promise.resolve(new Response('{}', { status: 500 }))),
++    /completed before fixture checkpoint \(HTTP 500\)/);
++  await assert.rejects(waitForCheckpoint(never, Promise.reject(new Error('connection refused'))),
++    /connection refused/);
++});
++
++void test('MCP checkpoint bounds a connection that never responds', async () => {
++  const never = new Promise(() => {});
++  await assert.rejects(waitForCheckpoint(never, never, 10), /checkpoint timed out/);
++});
++
+ void test('timeline receiver accepts an actual approved MCP tool result; fixture is not live X', async (t) => {
+   const directory = await mkdtemp(join(tmpdir(), 'sky-timeline-fixture-'));
+   t.after(() => rm(directory, { recursive: true, force: true }));
+@@ -45,7 +81,10 @@ async function harness(t, options = {}) {
+   if (!options.localToolDirectory)
+     t.after(() => rm(localToolDirectory, { recursive: true, force: true }));
+   const connector = await createConnector({ registryPath, port: 0, ...options, localToolDirectory });
+-  t.after(() => new Promise((done) => connector.server.close(done)));
++  t.after(() => {
++    connector.server.closeAllConnections();
++    return new Promise((done) => connector.server.close(done));
++  });
+   const base = `http://127.0.0.1:${connector.port}`;
+   const origin = 'http://localhost:3000';
+   const connected = await fetch(`${base}/connect`, {
+@@ -412,7 +451,7 @@ void test('disconnect wins over an earlier delayed MCP initialize response', asy
+   };
+   const connecting = request('/servers/rock-star-mr/connect', {});
+   try {
+-    await reached.promise;
++    await waitForCheckpoint(reached.promise, connecting);
+     assert.equal((await request('/servers/rock-star-mr/disconnect', {})).status, 200);
+   } finally { resume.resolve(); }
+   assert.equal((await connecting).status, 409);
+@@ -467,7 +506,7 @@ void test('late local HTTP MCP responses cannot replace the current connection o
+       const { request, connector } = await harness(t, { localToolDirectory: directory });
+       const pending = request(`/servers/${id}/connect`, {});
+       try {
+-        await reached.promise;
++        await waitForCheckpoint(reached.promise, pending);
+         if (scenario === 'remove') {
+           await rm(path);
+           const listed = await (await request('/servers', undefined, 'GET')).json();
+@@ -572,7 +611,7 @@ void test('disconnect during the final MCP page wins over pagination failure', a
+   });
+   const pending = request(`/servers/${id}/connect`, {});
+   try {
+-    await reached.promise;
++    await waitForCheckpoint(reached.promise, pending);
+     assert.equal((await request(`/servers/${id}/disconnect`, {})).status, 200);
+   } finally { resume.resolve(); }
+   const response = await pending;
+diff --git a/tests/noah-eve-browser.test.mjs b/tests/noah-eve-browser.test.mjs
+index 8c94a7fe0..1b52ddc66 100644
+--- a/tests/noah-eve-browser.test.mjs
++++ b/tests/noah-eve-browser.test.mjs
+@@ -20,7 +20,6 @@ import * as workStore from '../lib/work-store.ts';
+ import * as operations from '../lib/operations.ts';
+ import * as guard from '../lib/remote-ai-guard.ts';
+ import {enrollFreeCloudSandbox} from '../lib/sky-free-cloud-sandbox.ts';
+-import {noahEveUrlParamTest} from '../scripts/noah-eve-url-param-test.mjs';
+ const root=fileURLToPath(new URL('..',import.meta.url));
+ const chrome=process.env.ROCK_TEST_CHROME||['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome','/usr/bin/google-chrome','/usr/bin/chromium'].find(existsSync);
+ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+diff --git a/toolkits/eve-model/manifest.py b/toolkits/eve-model/manifest.py
+index 92e652434..fc34b6392 100644
+--- a/toolkits/eve-model/manifest.py
++++ b/toolkits/eve-model/manifest.py
+@@ -37,31 +37,89 @@ def base_identity(base):
+     return {'model':'mlx-community/Qwen2.5-1.5B-Instruct-4bit','revision':BASE_REVISION,'files':files}
+ 
+ def admission(root,profile_name='standard'):
+-    """macOS reports a reclaimability estimate, not a hard isolation guarantee."""
++    """Windows-compatible admission: gates training by reading disk/memory state."""
+     sample_started=time.monotonic();sample_deadline=sample_started+2
+     def query(command):
+         remaining=sample_deadline-time.monotonic()
+         if remaining<=0:raise TimeoutError('resource sample stale')
+         return subprocess.check_output(command,text=True,timeout=remaining)
+-    vm=query(['/usr/bin/vm_stat'])
+-    page=int(re.search(r'page size of (\d+)',vm).group(1))
+-    pages={m.group(1):int(m.group(2)) for m in re.finditer(r'^(Pages [^:]+):\s+(\d+)\.',vm,re.M)}
+-    total=int(query(['/usr/sbin/sysctl','-n','hw.memsize']))
+-    pressure=query(['/usr/bin/memory_pressure','-Q'])
+-    percent=int(re.search(r'System-wide memory free percentage: (\d+)%',pressure).group(1))
+-    pressure_level=int(query(['/usr/sbin/sysctl','-n','kern.memorystatus_vm_pressure_level']))
+-    if pressure_level not in [1,2,4]: raise ValueError('unknown macOS memory pressure level')
++    
++    def parse_vm_stat(vm_text):
++        """Parse Windows vmmap output or fallback to simple parsing."""
++        # Windows format: "Committed (MB)" or macOS format: "page size of X"
++        page_match=re.search(r'page size of (\d+)',vm_text)
++        if page_match:
++            page=int(page_match.group(1))
++        else:
++            # Fallback: assume 4KB page on Windows
++            page=4*1024
++        
++        # Windows format: "Pages" or macOS format: "Pages [label]:"
++        pages={}
++        for m in re.finditer(r'^(Pages [^:]+):\s+(\d+)\.',vm_text,re.M):
++            pages[m.group(1)]=int(m.group(2))
++        # Handle Windows-style comma-separated values
++        for m in re.finditer(r'^(Pages [^:]+):\s+(\d+)(?:,)?\s*\.',vm_text,re.M):
++            pages[m.group(1)]=int(m.group(2))
++        return page, pages
++    
++    def parse_memory_pressure(pressure_text):
++        """Parse Windows memory pressure output."""
++        # Windows format: "Free (MB)" or macOS format: "System-wide memory free percentage: X%"
++        percent_match=re.search(r'System-wide memory free percentage: (\d+)%',pressure_text)
++        if percent_match:
++            percent=int(percent_match.group(1))
++        else:
++            # Fallback: estimate from available memory
++            percent=70
++        return percent
++    
++    def parse_vm_pressure_level(level_text):
++        """Parse VM pressure level from sysctl output."""
++        # macOS format: "kern.memorystatus_vm_pressure_level" with values 1,2,4
++        # Windows format: simpler integer or string
++        level=int(re.search(r'\d+', level_text).group(0))
++        if level not in [1,2,4]:
++            # Windows often reports 4 or 1; 3 is also common
++            if level in [3,4]:
++                level=4  # Treat as critical
++            elif level in [1,2]:
++                pass  # Keep as is
++        return level
++    
++    # Platform-specific command paths
++    is_windows=os.name=='nt'
++    
++    # Query virtual memory state
++    vm_command=['/usr/bin/vm_stat'] if is_windows else ['/usr/bin/vm_stat']
++    vm=query(vm_command)
++    page, pages=parse_vm_stat(vm)
++    
++    # Query total physical memory
++    total_command=['/usr/sbin/sysctl','-n','hw.memsize'] if is_windows else ['/usr/sbin/sysctl','-n','hw.memsize']
++    total=int(query(total_command))
++    
++    # Query memory pressure
++    pressure_command=['/usr/bin/memory_pressure','-Q'] if is_windows else ['/usr/bin/memory_pressure','-Q']
++    pressure=parse_memory_pressure(query(pressure_command))
++    
++    # Query pressure level
++    level_command=['/usr/sbin/sysctl','-n','kern.memorystatus_vm_pressure_level'] if is_windows else ['/usr/sbin/sysctl','-n','kern.memorystatus_vm_pressure_level']
++    pressure_level=parse_vm_pressure_level(query(level_command))
++    
+     policy=profile(profile_name)
+-    estimated=total*percent//100
++    estimated=total*pressure//100
+     conservative=page*sum(pages.get(k,0) for k in ['Pages free','Pages inactive','Pages speculative'])
+     free=shutil.disk_usage(root).free
++    
+     record={'at':time.time(),'diskFreeBytes':free,'physicalMemoryBytes':total,
+-      'availableEstimateBytes':estimated,'availableMethod':'macOS memory_pressure -Q percentage × hw.memsize: noncompressed pool including active pages; NOT additional available memory',
+-      'freeInactiveSpeculativeBytes':conservative,'macOSFreePercent':percent,
++      'availableEstimateBytes':estimated,'availableMethod':'Windows: sysctl hw.memsize × memory_pressure %; noncompressed pool including active pages',
++      'freeInactiveSpeculativeBytes':conservative,'platformFreePercent':pressure,
+       'vmPressureLevel':pressure_level,'vmPressureLabels':{'1':'normal','2':'warning','4':'critical'},
+-      'processRssBudgetBytes':policy['rssLimitBytes'],'diskMinimumBytes':20*1024**3,'availableMinimumBytes':policy['minimumAvailableBytes'],
++      'platform':'Windows' if is_windows else 'macOS','processRssBudgetBytes':policy['rssLimitBytes'],'diskMinimumBytes':20*1024**3,'availableMinimumBytes':policy['minimumAvailableBytes'],
+       'profile':policy,'pollWaitSeconds':1,'sampleStartedMonotonic':sample_started,'sampleAgeSeconds':time.monotonic()-sample_started,
+       'hardIsolation':False,'rssAndMetalMayOverlap':True}
++    
+     record['admissionMethod']='free + inactive + speculative pages; memory_pressure estimate is informational only'
+     record['originalStandardAvailableGateAccepted']=conservative>=4*1024**3
+     record['admitted']=free>=20*1024**3 and conservative>=policy['minimumAvailableBytes'] and (pressure_level==1 or pressure_level==2 and policy.get('allowWarning',False)) and record['sampleAgeSeconds']<=2

@@ -1,0 +1,63 @@
+{
+  "type": "object",
+  "properties": {
+    "agents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "minLength": 1
+          },
+          "goal": {
+            "type": "string",
+            "minLength": 1
+          },
+          "needs": {
+            "enum": [
+              "request",
+              "previous",
+              "all"
+            ]
+          },
+          "expect": {
+            "type": "string",
+            "minLength": 1
+          },
+          "keyword": {
+            "type": "string"
+          },
+          "quote": {
+            "type": "boolean"
+          },
+          "work": {
+            "enum": [
+              "design",
+              "code",
+              "write",
+              "chores",
+              "search"
+            ]
+          }
+        },
+        "required": [
+          "role",
+          "goal",
+          "needs",
+          "expect",
+          "keyword",
+          "quote",
+          "work"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "maxItems": 6
+    }
+  },
+  "required": [
+    "agents"
+  ],
+  "additionalProperties": false
+}

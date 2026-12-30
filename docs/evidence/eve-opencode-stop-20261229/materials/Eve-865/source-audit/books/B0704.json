@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "id": "B0704",
+  "title": "情報セキュリティ読本 : IT時代の危機管理入門",
+  "isbn": "4-407-30694-7",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I000007514665",
+  "checkedAt": "2026-12-29T14:11:21.948Z",
+  "status": "書誌・紹介確認・本文入手未確認",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I000007514665",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I000007514665",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "情報セキュリティ読本 : IT時代の危機管理入門 | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "Database Linker 書店で探す 出版書誌データベース から購入できる書店を探す 『Books』は各出版社から提供された情報による出版業界のデータベースです。 現在",
+        "蔵の個人貸出対象の資料で、以下の資料を除く。 \\r\\n（１）原則として購入可能な資料 （２）借受館の属する都道府県内図書館等が所蔵する資料 （３）館内利用としている資料 （４",
+        "書館館相互貸借指針」第３条関係）内の他の図書館に所蔵のある資料\\n* 購入等により容易に入手できる資料（発行後概ね1年を経過していない資料）\\n* 複本のない郷土資料\\n* "
+      ],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://www.books.or.jp/book-details/9784407306941",
+      "url": "https://www.books.or.jp/book-details/9784407306941",
+      "http": 200,
+      "contentType": "text/html; charset=UTF-8",
+      "title": "情報セキュリティ読本 | 本の総合カタログBooks 出版書誌データベース",
+      "accessNotes": [
+        "クへシェアする はてなブックマークへシェアする ラインへシェアする ご購入はこちら HMV&Booksの購入サイトを開く 紀伊国屋書店の購入サイトを開く 本屋クラブの購入サイ",
+        "トを開く 丸善 ジュンク堂の購入サイトを開く セブンネットの購入サイトを開く イーホンの購入サイトを開く 楽天ブックスの購入サイトを開く アマゾンの購入サイトを開く"
+      ],
+      "candidates": []
+    }
+  ],
+  "probes": [],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

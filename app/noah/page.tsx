@@ -1,5 +1,6 @@
 import { previewMetadata } from '@/lib/noah-social-preview';
 import { publicPreview } from '@/lib/noah-social-preview-server';
+import PublicStats from './public-stats';
 import NoahHome from '@/components/noah-home';
 import SkyWorkspace from '@/components/sky-workspace';
 import NoahTrialEntry from '@/components/noah-trial-entry';
@@ -95,5 +96,5 @@ export default async function Page({searchParams}:{searchParams:Promise<NoahPage
   const initialHowto = !cookie?.split(';').some(part => part.trim().startsWith('noah_howto='));
   // LLM のタブ（Eve の相談から開いた時だけ出る）に、棚の例題の結果を渡す（測った物が 1 つも無い間は渡さず、一覧を出さない）。台帳そのものは画面へ渡さない。
   const shelf = p.evePick ? await eveShelfCurrent() : null;
-  return <><NoahTrialEntry via={typeof p.via === 'string' ? p.via : ''}/><NoahHome mode="public" initialPage={initialPage ?? undefined} initialHowto={initialHowto} shelfResults={shelf ? eveShelfMeasuredResults(shelf.ledger, shelf.onDate) : undefined} tools={p.tab === 'tools' ? <SkyWorkspace initialQuery={typeof p.q === 'string' ? p.q.slice(0, 200) : ''}/> : undefined}/></>;
+  return <><NoahTrialEntry via={typeof p.via === 'string' ? p.via : ''}/>{p.stats === '1' && <PublicStats />}<NoahHome mode="public" initialPage={initialPage ?? undefined} initialHowto={initialHowto} shelfResults={shelf ? eveShelfMeasuredResults(shelf.ledger, shelf.onDate) : undefined} tools={p.tab === 'tools' ? <SkyWorkspace initialQuery={typeof p.q === 'string' ? p.q.slice(0, 200) : ''}/> : undefined}/></>;
 }

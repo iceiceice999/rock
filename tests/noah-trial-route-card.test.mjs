@@ -454,7 +454,7 @@ void test('the card page (?id=pkg:…) keeps the route tag like the agent detail
     '@/components/noah-trial-entry': { default: Entry }, '@/components/noah-agent-explanation': { NoahPackageExplanation: Explanation },
     '@/components/noah-ready-detail': { default: Detail }, '@/components/noah-shelf-opened': { default: Opened },
     '@/lib/noah-agent-share': { noahAgentShareMetadata: () => ({}) }, '@/lib/noah-agent-share-server': { publicNoahShareAgent: async () => null },
-    '@/lib/noah-pins': { noahPinTopic: () => null },
+    '@/lib/noah-pins': { noahPinTopic: () => null }, '@/lib/noah-referral-link': { readNoahReferralParam: () => null },
     '@/lib/noah-structured-data': { noahJsonLdScript: () => '', noahSoftwareJsonLd: () => null },
     '@/app/api/noah/intake/route': { GET: async () => new Response('{}', { status: 404 }) },
   };

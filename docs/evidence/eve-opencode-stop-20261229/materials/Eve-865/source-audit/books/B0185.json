@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "id": "B0185",
+  "title": "サイバー攻撃の国際法 : タリン・マニュアル2.0の解説 増補版",
+  "isbn": "978-4-7972-6839-3",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I032821580",
+  "checkedAt": "2026-12-29T14:10:25.767Z",
+  "status": "書誌・紹介確認・本文入手未確認",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I032821580",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I032821580",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "サイバー攻撃の国際法 : タリン・マニュアル2.0の解説 増補版 | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "Database Linker 書店で探す 出版書誌データベース から購入できる書店を探す 『Books』は各出版社から提供された情報による出版業界のデータベースです。 現在",
+        "{\"v\":2694},\"2 米国によるデンマークからのヴァージン諸島の購入\",{\"v\":2696},\"3 チリによる日本，米国，英国，ドイツへのイースター島の売却提案\",{\""
+      ],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://www.books.or.jp/book-details/9784797268393",
+      "url": "https://www.books.or.jp/book-details/9784797268393",
+      "http": 200,
+      "contentType": "text/html; charset=UTF-8",
+      "title": "サイバー攻撃の国際法【増補版】 | 本の総合カタログBooks 出版書誌データベース",
+      "accessNotes": [
+        "クへシェアする はてなブックマークへシェアする ラインへシェアする ご購入はこちら HMV&Booksの購入サイトを開く 紀伊国屋書店の購入サイトを開く 本屋クラブの購入サイ",
+        "トを開く 丸善 ジュンク堂の購入サイトを開く セブンネットの購入サイトを開く イーホンの購入サイトを開く 楽天ブックスの購入サイトを開く アマゾンの購入サイトを開く"
+      ],
+      "candidates": []
+    }
+  ],
+  "probes": [],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

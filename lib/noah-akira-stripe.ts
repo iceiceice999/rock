@@ -156,6 +156,7 @@ export function akiraStripe(config: AkiraStripeConfig, fetcher: typeof fetch = f
       status: typeof intent.status === 'string' ? intent.status : 'unknown',
       amountMinor,
       receivedMinor: typeof intent.amount_received === 'number' ? intent.amount_received : 0,
+      capturableMinor: typeof intent.amount_capturable === 'number' ? intent.amount_capturable : 0,
       currency: 'jpy' as const,
       livemode: intent.livemode as boolean,
       statementId: meta.statementId,
@@ -239,7 +240,7 @@ export function akiraStripe(config: AkiraStripeConfig, fetcher: typeof fetch = f
      * 今すぐ払う（Checkout）。bank が真の時は、銀行振込（顧客の残高への振込。task 217 の手順 11）。
      * 振込は、決済会社の顧客が要る。カードの保存はしない。入金は、後から届く（通知と読み直しで決める）。
      */
-    async payCheckout(input: { statementId: string; attempt: number; currency: AkiraCurrency; amountMinor: number; customer: string | null; label: string; save: boolean; returnTo: string; bank?: boolean }) {
+    async payCheckout(input: { statementId: string; attempt: number; currency: AkiraCurrency; amountMinor: number; customer: string | null; label: string; save: boolean; returnTo: string; bank?: boolean; hold?: boolean }) {
       yenOnly(input.currency);
       if (input.bank && !input.customer) throw new SkyPaymentError(CONFIG_ERROR, 503);
       const session = await call('/v1/checkout/sessions', 'POST', {
@@ -252,12 +253,19 @@ export function akiraStripe(config: AkiraStripeConfig, fetcher: typeof fetch = f
         } : {}),
         payment_intent_data: {
           metadata: { akira_statement: input.statementId, akira_realm: config.realm, akira_attempt: String(input.attempt) },
+          ...(input.hold ? { capture_method: 'manual' } : {}),
           ...(input.save && !input.bank ? { setup_future_usage: 'off_session' } : {}),
         },
         success_url: returnUrl(input.returnTo), cancel_url: returnUrl(input.returnTo),
       }, `akira-checkout:${input.statementId}:${input.attempt}`);
       checkLive(session);
       return { sessionRef: idOf(session.id, 'cs_'), url: checkoutUrl(session.url) };
+    },
+
+    /** 仮売上を確定する（買い切り。task 219）。答えは、呼んだ側が readPayment で読み直して決める。 */
+    async capturePayment(input: { paymentRef: string; statementId: string; attempt: number; currency: AkiraCurrency; amountMinor: number }) {
+      yenOnly(input.currency);
+      await call(`/v1/payment_intents/${idOf(input.paymentRef, 'pi_')}/capture`, 'POST', { amount_to_capture: input.amountMinor }, `akira-capture:${input.statementId}:${input.attempt}`);
     },
 
     /** 待っている振込を取り消す（本人の pay.cancel）。答えは、呼んだ側が readPayment で読み直して決める。 */
@@ -282,6 +290,7 @@ export function akiraStripe(config: AkiraStripeConfig, fetcher: typeof fetch = f
         status: typeof session.status === 'string' ? session.status : 'unknown',
         paymentRef: intent ? idOf(intent.id, 'pi_') : optionalId(session.payment_intent, 'pi_'),
         statementId: typeof session.client_reference_id === 'string' ? session.client_reference_id : null,
+        url: session.status === 'open' && typeof session.url === 'string' ? checkoutUrl(session.url) : null,
       };
     },
 

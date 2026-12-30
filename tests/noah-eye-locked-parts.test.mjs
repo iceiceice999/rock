@@ -9,7 +9,7 @@ import { createNoahEyeStore } from '../lib/noah-eye-store.ts';
 import { createNoahEyeService } from '../lib/noah-eye-api.ts';
 import { EYE_KEY_HEADER } from '../lib/eye/flag.ts';
 import { EYE_KEY_TYPES, eyeOpLock, eyePublishInput, eyePublishedFrom } from '../lib/eye/publish.ts';
-import { EYE_LOCK_ATTRIBUTE, EYE_LOCK_KINDS, eyeKeyLock, eyeKeyOf, eyePartLock, eyeTargetLock } from '../lib/eye/noah-parts.ts';
+import { EYE_LOCK_ATTRIBUTE, EYE_LOCK_KINDS, eyeFind, eyeKeyLock, eyeKeyOf, eyePartLock, eyeTargetLock } from '../lib/eye/noah-parts.ts';
 import { startEyePublished } from '../lib/eye/published.ts';
 import { eyeAskChange } from '../lib/eye/ask.ts';
 import { parseEyeOps, serializeEyeOps } from '../lib/eye/ops.ts';
@@ -201,6 +201,32 @@ void test('当てる側: 印の付いた部品・その中・それを含む節�
   assert.equal(plainText.hasAttribute('data-eye-gone'), true); assert.equal(open.textContent, 'New');
   running.stop();
   assert.equal(open.textContent, 'Open');
+});
+
+void test('学ぶに移した計算共有の規約は短い本文・外側のまとまりとも変更できず、隣の説明は編集できる', t => {
+  const page = '/noah/learn';
+  const text = new El('p', {}, ['Intro']);
+  const panel = new El('section', { 'data-learn-guide': 'compute-sharing' }, [text]);
+  const box = new El('div', {}, [panel]);
+  const other = new El('p', {}, ['Basics']);
+  dom(t, box, new El('section', { 'data-learn-guide': 'help' }, [other]));
+  const ops = [];
+  for (const [el, kind] of [[text, 'g:text'], [panel, 'g:section'], [box, 'g:block']]) {
+    const key = eyeKeyOf(el, kind, page, false);
+    const old = key.replace('/noah/terms/compute-sharing|', page + '|');
+    assert.deepEqual(eyeFind(old, page, document), []);
+    for (const type of ['rename', 'hide']) {
+      assert.equal(eyePublishInput(op(key, type, { page }), EYE_KEY_TYPES), 'locked:consent');
+      assert.equal(eyeTargetLock({ root: el, title: [el] }, type, old), 'consent');
+      ops.push(row(old, type));
+    }
+  }
+  ops.push(row(eyeKeyOf(other, 'g:text', page, false), 'rename'));
+  const running = startEyePublished(page, { ops });
+  assert.equal(text.textContent, 'Intro');
+  for (const el of [text, panel, box]) assert.equal(el.hasAttribute('data-eye-gone'), false);
+  assert.equal(other.textContent, 'New');
+  running.stop();
 });
 
 void test('当てる側: 印が無くても、本物の全文に値段や送信先の言葉がある部品には、公開中の行を当てない', t => {

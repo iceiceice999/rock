@@ -1,0 +1,11 @@
+{
+  "id": "B0001-p025",
+  "inputHash": "03b1814323665c8bd8880b2cb59e701206f2d4065192e793c6696a8039342b4a",
+  "sourceHash": "3cc3ae7519fffa1dd217ccb8112c484ef23c06cd560e3e01612447bb015f8e49",
+  "status": "draft_saved",
+  "model": "qwen35-9b",
+  "endpoint": "http://127.0.0.1:52593/v1",
+  "startedAt": "2026-12-29T14:14:14.393Z",
+  "output": "C:\\Users\\Administrator\\Documents\\ChatGPT\\eve\\Eve-865\\deep-reading\\units\\B0001-p025\\draft.json",
+  "completedAt": "2026-12-29T14:14:23.400Z"
+}

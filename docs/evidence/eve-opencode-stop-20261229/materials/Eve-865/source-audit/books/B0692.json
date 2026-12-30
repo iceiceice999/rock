@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "id": "B0692",
+  "title": "コンピュータセキュリティシンポジウム論文集 2004 v.1 of 2 (情報処理学会シンポジウムシリーズ = IPSJ symposium series ; v.2004 no.11)",
+  "isbn": "",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I000007592671",
+  "checkedAt": "2026-12-29T14:11:18.539Z",
+  "status": "書誌・紹介確認・本文入手未確認",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I000007592671",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I000007592671",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "コンピュータセキュリティシンポジウム論文集 2004 v.1 of 2 (情報処理学会シンポジウムシリーズ = IPSJ symposium series ; v.2004 no.11) | NDLサーチ | 国立国会図書館",
+      "accessNotes": [],
+      "candidates": []
+    }
+  ],
+  "probes": [],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

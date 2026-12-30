@@ -405,7 +405,12 @@ export type HandMandate = {
   /** 同意した時の相手の ID の一覧。future は、同意の後に運営が足した相手の扱い。 */
   destinations: string[]; future: 'ask' | 'auto'; sendsPerDay: number; signupsPerMonth: number; mode: 'auto' | 'confirm';
   acks: { destination: string; version: string }[]; textVersion: string; agreedAt: number; expiresAt: number; revokedAt: number | null;
+  /** True when expiresAt uses the durable until-revoked sentinel below. */
+  permanent?: boolean;
 };
+
+/** SQLite-safe timestamp sentinel for an owner-approved mandate that has no automatic expiry. */
+export const NOAH_MANDATE_UNTIL_REVOKED = Number.MAX_SAFE_INTEGER;
 
 /** 登録先の項目から、要る段を決める（lib/noah-profile-contract.ts の group）。値は読まない。 */
 export function registrationFieldLevel(profileField: string | undefined): HandLevel {

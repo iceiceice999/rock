@@ -7,7 +7,7 @@
  * 委任状は、範囲の行（仕事の種類・金額の上限。lib/noah-hand-terms.ts）を付けて返す。どちらの表も、まだ無い時は、前と同じに動く。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
-import { NOAH_HANDS_LIMITS, NOAH_HAND_NAMES, NOAH_HAND_LEDGER, NOAH_INSIDE_HANDS, NOAH_MANDATE_TEXT_VERSION, handArgsDigest, handDayLimit, isHandLevel, isHandName, type HandMandate, type HandName } from './noah-hands.ts';
+import { NOAH_HANDS_LIMITS, NOAH_HAND_NAMES, NOAH_HAND_LEDGER, NOAH_INSIDE_HANDS, NOAH_MANDATE_TEXT_VERSION, NOAH_MANDATE_UNTIL_REVOKED, handArgsDigest, handDayLimit, isHandLevel, isHandName, type HandMandate, type HandName } from './noah-hands.ts';
 import { noahTrustDay, noahTrustDayStart } from './noah-trust.ts';
 import type { HandCallState, HandDecision, HandPostingRecord } from './noah-hand-gate.ts';
 import { applicationClaim, applicationKey, applicationUse, applicationsMissing, type HandApplicationUse } from './noah-hand-applications.ts';
@@ -58,6 +58,7 @@ export function mandateOf(r: Row): HandMandate {
     sendsPerDay: Number(r.sends_per_day), signupsPerMonth: Number(r.signups_per_month), mode: r.mode === 'confirm' ? 'confirm' : 'auto',
     acks: Array.isArray(acks) ? acks.filter((a): a is { destination: string; version: string } => typeof a?.destination === 'string' && typeof a?.version === 'string') : [],
     textVersion: str(r.text_version), agreedAt: Number(r.agreed_at), expiresAt: Number(r.expires_at), revokedAt: numOrNull(r.revoked_at),
+    permanent: Number(r.expires_at) === NOAH_MANDATE_UNTIL_REVOKED,
   };
 }
 export type HandCallRow = {
