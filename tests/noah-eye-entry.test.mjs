@@ -126,7 +126,7 @@ void test('W-14: /eye/operations は、描く前に確かめ、運営者でな�
     'next/headers': { headers: async () => new Headers() },
     'next/navigation': { notFound: () => { throw Error('NOT_FOUND'); } },
     '@/lib/noah-eye-server': { noahEyeOperator: server(account).noahEyeOperator },
-    './panel': { __esModule: true, default: () => 'operator-shelf' }, './link-pages': { __esModule: true, default: () => null }, './amc-ledger': { __esModule: true, default: () => null }, './x-draft': { __esModule: true, default: () => null },
+    './panel': { __esModule: true, default: () => 'operator-shelf' }, './link-pages': { __esModule: true, default: () => null }, './amc-ledger': { __esModule: true, default: () => null }, './x-draft': { __esModule: true, default: () => null }, './referral-stop': { __esModule: true, default: () => null },
     '../eye.module.css': { __esModule: true, default: {} },
   }).default();
   assert.match(renderToStaticMarkup(await open(async () => 'operator-1')), /operator-shelf/);

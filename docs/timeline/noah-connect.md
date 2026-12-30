@@ -62,13 +62,13 @@
 │<br>
 ● 2026-12-13 18:54　**接続枠は無料 6・eSIM 無限。つなげると番号つきの Pass**　— 「無限」。Pass No. は、その Agent に何番目につなげたか。外しても番号は残る。　〔コードあり: `lib/noah-pass.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L308)<br>
 │<br>
-● 2026-12-13 18:26　**手放す Agent の判定の AI は PC の中だけ（Gemma 4）**　— クラウドを選ぶ道を消す。Mac のメモリーで e2b・e4b・12b・26b から選ぶ。　〔コードあり: `toolkits/noah-letting-go/model.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L297)<br>
+● 2026-12-13 18:26　**手放す Agent の判定の AI は PC の中だけ（Gemma 4）**　— クラウドを選ぶ道を消す。Mac のメモリーで e2b・e4b・12b・26b から選ぶ。　〔コードあり（設定で閉じている）: `toolkits/noah-letting-go/model.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L297)<br>
 │<br>
-● 2026-12-13 18:26　**部屋の物を写真で見分ける（主役は PC の中の物）**　— 写真は PC の中の AI だけが見る。1 つ聞いてから分け、手放す物はメモに残す。　〔コードあり: `toolkits/noah-letting-go/things.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L297)<br>
+● 2026-12-13 18:26　**部屋の物を写真で見分ける（主役は PC の中の物）**　— 写真は PC の中の AI だけが見る。1 つ聞いてから分け、手放す物はメモに残す。　〔コードあり（設定で閉じている）: `toolkits/noah-letting-go/things.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L297)<br>
 │<br>
-● 2026-12-13 18:26　**手放す Agent に仏教の考えを入れる**　— 縁起・筏・三つの渇愛・中道・無常・知足・供養を、理由の文・三択・お別れのことばに入れる。　〔コードあり: `toolkits/noah-letting-go/record.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L297)<br>
+● 2026-12-13 18:26　**手放す Agent に仏教の考えを入れる**　— 縁起・筏・三つの渇愛・中道・無常・知足・供養を、理由の文・三択・お別れのことばに入れる。　〔コードあり（設定で閉じている）: `toolkits/noah-letting-go/record.mjs`〕　[出どころ](../structure/07-decisions-from-minutes.md#L297)<br>
 │<br>
-● 2026-12-13　**手放す物を見分ける Agent を作る**　— PC のファイルを今のわたしと 8 つの問いで手放す・迷う・残す・守るに分ける。消さずに候補フォルダへ移すだけ。　〔コードあり: `toolkits/noah-letting-go/`〕　[出どころ](../structure/07-decisions-from-minutes.md#L299)<br>
+● 2026-12-13　**手放す物を見分ける Agent を作る**　— PC のファイルを今のわたしと 8 つの問いで手放す・迷う・残す・守るに分ける。消さずに候補フォルダへ移すだけ。　〔コードあり（設定で閉じている）: `toolkits/noah-letting-go/`〕　[出どころ](../structure/07-decisions-from-minutes.md#L299)<br>
 │<br>
 ◐ 2026-12-11 04:43　**使っている画面の上で不便をその場でAgentにする設計を戻す**　— 12-08 の設計が main に無かったので戻した。作業票 270・271。　〔設計書だけ: `docs/services/noah-agent-in-place.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L352)<br>
 │<br>

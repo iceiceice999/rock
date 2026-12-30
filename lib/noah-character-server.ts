@@ -25,6 +25,12 @@ export function noahCharacterDependencies(open = (env as unknown as Record<strin
     hasEsim: async (owner) => (await esimCloudAccessStore(database(), env).listActive(owner)).length > 0,
     // かぶりのニューロン。トラのゲームのごほうびと同じ、無料クラウドの月の上限の中へ足す。使えない時は 0。
     grantNeurons: async (owner, run, coins) => {
+      // 作業票 283: NOAH_NEURON_PAID が開いている時は、計算枠の台帳（grant。運営が出す、もらった分）で渡す。閉じている時は、今のまま。
+      if (config.NOAH_NEURON_PAID === 'on') {
+        const [{ noahNeuronMeter }, { NOAH_COIN_NEURONS }, { ownerScopeFor }] = await Promise.all([import('./noah-neuron-server'), import('./noah-character-api'), import('./owner-intent')]);
+        const meter = noahNeuronMeter();
+        if (meter) return { granted: await meter.grantCharacter(await ownerScopeFor(owner), run, coins * NOAH_COIN_NEURONS, Date.now()) };
+      }
       const { NOAH_CLOUD_MODE, NOAH_CLOUD_URL, NOAH_CLOUD_KEY } = config;
       if (NOAH_CLOUD_MODE !== 'free') return { granted: 0 };
       const response = await noahCloudRuntime({ url: NOAH_CLOUD_URL, key: NOAH_CLOUD_KEY })({

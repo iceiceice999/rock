@@ -31,7 +31,7 @@ void test('R-noah-payments-06: with no environment settings, the Akira, support,
   assert.deepEqual(parseAkiraFlags({}), { open: false, realm: 'test', merchant: null });
   assert.equal(AKIRA_DECIDED.instantRail, 'akira_test');
   assert.equal(parseNoahSupportFlag({}), false);
-  assert.deepEqual(parseNoahMarketRules(undefined), { marketOpen: false, careOpen: false, invalid: false });
+  assert.deepEqual(parseNoahMarketRules(undefined), { marketOpen: false, careOpen: false, worthPublic: false, lockOpen: false, lockDays: 90, invalid: false });
   assert.equal(parseNoahTeikibinFlags({}).open, false);
   // 決済の会社とつなぐ設定が無い時は、部品を作れない。
   for (const realm of ['test', 'live']) assert.throws(() => readAkiraStripeConfig({}, realm), closed503, realm);

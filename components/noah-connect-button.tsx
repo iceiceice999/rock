@@ -53,13 +53,15 @@ export function useNoahConnectShare(): NoahConnectShare {
   return { busy, setBusy, error, setError, notice, setNotice, lockRef, operationRef, confirmation, setConfirmation, capacityAt, setCapacityAt, retryWaitRef };
 }
 
-export default function NoahConnectButton({ agentId, listed, signedIn, ownerScope, connection, onChange, resume = false, askAs = 'link', packageId = null, initialTool = null, onboarding, inline, connectLabel, share, second = false }: {
+export default function NoahConnectButton({ agentId, listed, signedIn, ownerScope, connection, onChange, resume = false, askAs = 'link', packageId = null, initialTool = null, referral = null, onboarding, inline, connectLabel, share, second = false }: {
   /** 系列の ID。 */
   agentId: string;
   /** 棚のカードから来た時、そのカードの ID（つなげる数を、カードで数えるため）。 */
   packageId?: string | null;
   /** サインイン後も、選んでいた仕事の入力へ戻す。入力値はURLへ入れない。 */
   initialTool?: string | null;
+  /** 紹介リンクで来た番号（作業票 402）。サインインの戻り先の住所に残して運ぶ（Cookie を付けない国のため）。 */
+  referral?: string | null;
   /** 一覧に載せているか。載せていない物は、つなげない。 */
   listed: boolean;
   signedIn: boolean;
@@ -118,7 +120,7 @@ export default function NoahConnectButton({ agentId, listed, signedIn, ownerScop
   }
   function openEsimGuide(id: string) {
     try { writeNoahConnectHandoff(window.sessionStorage, { agentId, id, at: Date.now() }); } catch { /* 保存できないブラウザでも、元の詳細に戻れる。 */ }
-    window.location.assign(noahReadyEsimHref(detail));
+    window.location.assign(noahReadyEsimHref(referral ? `${detail}&${new URLSearchParams({ r: referral })}` : detail));
   }
   /** 応答を、画面へ映す。つながった時は、動く所を 3 秒だけ出す。 */
   function settle(reply: { status: number; body: Reply }, id: string | null) {

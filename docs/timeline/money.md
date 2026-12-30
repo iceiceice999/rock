@@ -32,7 +32,7 @@
 │<br>
 ✕ 2026-12-13 18:54　**寄港日: お金の出し入れは月に 1 回、満月の日だけ**　— 月 1 回の条件は継続。満月という日付の決め方だけが 12 月 25 日の決定で置き換わった。　〔置き換え済み: `lib/noah-port-day.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L312)<br>
 │<br>
-● 2026-12-13 18:54　**こどもも最初から Ark に入れる（18 歳までは年輪を記録）**　— 「子供」。親の eSIM に登録。こどもの分の定期便は今、家に届く。お金は預からない。 設定 NOAH\_ARK\_CHILDREN は閉。　〔コードあり（設定で閉じている）: `lib/noah-ark.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L322)<br>
+● 2026-12-13 18:54　**こどもも最初から Ark に入れる（18 歳までは年輪を記録）**　— 「子供」。親の eSIM に登録。こどもの分の定期便は今、家に届く。お金は預からない。 18 歳になった本人へ年輪を渡す記録は 2026-12-29 にコードを作った。 設定 NOAH\_ARK\_CHILDREN は閉。　〔コードあり（設定で閉じている）: `lib/noah-ark.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L322)<br>
 │<br>
 ● 2026-12-13 18:54　**決済の実費は、取り分 0% の売上なら受け取る側が持つ**　— 「説明した上で私を待たずに好きに実装して」。3,000 円なら 2,892 円が届く。　〔コードあり: `lib/noah-akira-config.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L314)<br>
 │<br>
@@ -76,11 +76,11 @@
 │<br>
 ◐ 2026-11-27　**予算は参加型計算の記録から。定期便は中身おまかせ**　— 6の差し引きはeSIMに置換。初回体験を超える人はeSIM登録が要り月800円。　〔設計書だけ: `docs/noah/spec-124-teikibin-ledger.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L622)<br>
 │<br>
-● 2026-11-27　**定期便は中身おまかせ・今は生活必需品・基本は物**　— 渡すのは基本は物。残る事は予算の配り方（等分に計算の寄与を足すか）と「月30万」の意味。　〔コードあり: `db/schema.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1196)<br>
+● 2026-11-27　**定期便は中身おまかせ・今は生活必需品・基本は物**　— 渡すのは基本は物。残る事は予算の配り方（等分に計算の寄与を足すか）と「月30万」の意味。　〔コードあり（設定で閉じている）: `db/schema.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1196)<br>
 │<br>
-● 2026-11-27　**定期便の物は受取人が払わない。従量は予算から引く**　— 初回の体験を超えて使う人は eSIM 月 800 円。800 円を予算から引くかカードかは未決。　〔コードあり: `components/noah-storefront.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1197)<br>
+● 2026-11-27　**定期便の物は受取人が払わない。従量は予算から引く**　— 初回の体験を超えて使う人は eSIM 月 800 円。800 円を予算から引くかカードかは未決。　〔コードあり（設定で閉じている）: `components/noah-storefront.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1197)<br>
 │<br>
-● 2026-11-25　**余剰の 75% を配り、会社に残るのは 25%**　— 会社の利益を月 8 億にするには余剰が月 32 億要る。11-27 も未回答。　〔コードあり: `components/noah-teikibin-operator.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1199)<br>
+● 2026-11-25　**余剰の 75% を配り、会社に残るのは 25%**　— 会社の利益を月 8 億にするには余剰が月 32 億要る。11-27 も未回答。　〔コードあり（設定で閉じている）: `components/noah-teikibin-operator.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1199)<br>
 │<br>
 ◐ 2026-11-25　**定期便は予算内で買い物。受け取る人は払わない**　— 中身は食材・生活必需品。厚い紙や万年筆は伝統工芸品の案。回答待ち。　〔設計書だけ: `docs/noah/spec-124-teikibin-ledger.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L674)<br>
 │<br>
@@ -98,7 +98,7 @@
 │<br>
 ○ 2026-11-22　**農家検索を廃止し、仕入れは運営のDockで扱う**　— 利用者は指定された物資の内容を確認して受け取る。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1253)<br>
 │<br>
-● 2026-11-22　**配給制にする。画面の呼び名は「定期便」**　— Agentの利益の本人の分を、ゆくゆく物で渡す。最初は現金。割合は未定。1人1回線はゆくゆくeSIM。　〔コードあり: `db/schema.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L768)<br>
+● 2026-11-22　**配給制にする。画面の呼び名は「定期便」**　— Agentの利益の本人の分を、ゆくゆく物で渡す。最初は現金。割合は未定。1人1回線はゆくゆくeSIM。　〔コードあり（設定で閉じている）: `db/schema.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L768)<br>
 │<br>
 ○ 2026-11-22　**配給の受取人が専用回線で配送先を登録する**　— 運営Dockは入荷済み在庫を割り当て、発送先・負担額・通知・受取時刻を照合。　〔まだ無い〕　[出どころ](../structure/07-decisions-from-minutes.md#L1255)<br>
 │<br>

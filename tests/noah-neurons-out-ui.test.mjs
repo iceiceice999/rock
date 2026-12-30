@@ -16,13 +16,13 @@ const now = Date.UTC(2026, 11, 25, 3), resetsAt = Date.UTC(2026, 11, 26);
 const day = (used, patch = {}) => ({ kind: 'cloud-day', used, limit: 2400, canStart: used + 1200 <= 2400, resetsAt, reserve: 1200, ...patch });
 const MESSAGE = '今日のあなたの無料のクラウドの枠を使い切りました。日本時間の朝 9 時に戻ります。';
 
-function open({ allowances, start = () => ({ status: 202, body: { job: {} } }), profile = 'hermes', locale = 'ja', surface = true, clock = now, firstEarning, props = {} } = {}) {
+function open({ allowances, start = () => ({ status: 202, body: { job: {} } }), profile = 'hermes', locale = 'ja', surface = true, clock = now, firstEarning, neurons, props = {} } = {}) {
   let reloads = 0;
   const ui = screen({
     locale, now: clock,
     modules: {
       '@/lib/noah-cloud-contract': cloud, './noah-ready-detail': { default: () => null }, './noah-workspace-panel': { default: () => null },
-      '@/components/noah-surface-context': { useNoahSurface: () => surface ? { allowances: allowances === undefined ? null : { status: 'ready', allowances, checkedAt: clock, partial: false }, reloadAllowances: () => { reloads++; } } : null },
+      '@/components/noah-surface-context': { useNoahSurface: () => surface ? { allowances: allowances === undefined ? null : { status: 'ready', allowances, checkedAt: clock, partial: false, ...(neurons ? { neurons } : {}) }, reloadAllowances: () => { reloads++; } } : null },
     },
     fetch: (request) => request.method === 'POST' ? start(request) : { body: { ownerScope: 'owner', connection: { id: 'c-1', state: 'connected' }, jobs: [], ...(firstEarning ? { firstEarning } : {}) } },
   });
@@ -264,4 +264,17 @@ void test('the one-tap flow stops before sending with the same hand and reason, 
   await w.page.flush();
   w.bounced('続きから作る');
   assert.deepEqual(w.posts(), []);
+});
+
+void test('作業票 283: 1 日の無料の分が無くても、eSIM の人と、たまっている分が 1 件分ある人は止めない。足りない人は今までどおり止める', async () => {
+  const free = (total) => ({ plan: 'free', month: null, stored: { total, earliestExpiresAt: null }, postpay: null });
+  const esim = { plan: 'esim', month: { left: 0, included: 100_000 }, stored: { total: 0, earliestExpiresAt: null }, postpay: null };
+  for (const [neurons, sent] of [[free(1199), 0], [free(1200), 1], [esim, 1]]) {
+    const w = open({ allowances: [day(2400)], neurons });
+    await w.page.tick(0);
+    // 月の分で動く人には、「今日の残り 0」の行を出さない（使わない枠なので）。
+    assert.equal(w.page.nodes().some((node) => node.props['data-noah-neurons-left'] !== undefined), neurons.plan !== 'esim');
+    await w.ask();
+    assert.deepEqual([w.posts().length, w.hand().length], [sent, 1 - sent], JSON.stringify(neurons));
+  }
 });

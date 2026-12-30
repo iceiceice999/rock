@@ -49,6 +49,7 @@ import * as linkPaste from '../../../lib/noah-link-paste.ts';
 import * as detailShare from '../../../lib/noah-detail-share.ts';
 import * as featuredCards from '../../../lib/noah-featured-cards.ts';
 import * as publicOrigin from '../../../lib/noah-public-origin.ts';
+import * as referralShare from '../../../lib/noah-referral-share.ts';
 import * as agentShare from '../../../lib/noah-agent-share.ts';
 import { existsSync, readFileSync } from 'node:fs';
 import * as theaterFilms from '../../../lib/noah-theater-films.ts';
@@ -418,6 +419,7 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-featured-cards') return featuredCards;
       if (id === '@/lib/noah-public-origin') return publicOrigin;
       if (id === '@/lib/noah-agent-share') return agentShare;
+      if (id === '@/lib/noah-referral-share') return referralShare;
       if (id === '@/lib/noah-wish') return wishReading;
       if (id === '@/lib/noah-wish-cast') return wishCast;
       if (id === '@/lib/noah-wish-instant') return wishInstant;

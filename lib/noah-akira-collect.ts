@@ -16,7 +16,10 @@ const MONEY_PAGE = '/noah/manage/cloud?view=money';
 /** 不審請求の知らせを、帳簿に書けなかった。collectDue は不審請求を読み直さないので、入口が 5xx を返して、決済の会社に送り直させる。 */
 class AkiraDisputeNotWritten extends Error {}
 
-export function createNoahAkiraCollect(store: NoahAkiraStore, provider: AkiraProvider, now: () => number) {
+export function createNoahAkiraCollect(store: NoahAkiraStore, provider: AkiraProvider, now: () => number, options: {
+  /** 途中で止まった買い切りの片付け（task 219 の手順 6）。無い時は、何もしない。 */
+  sweepInstant?: ((limit: number) => Promise<{ done: number; failed: string[] }>) | null;
+} = {}) {
   const rules = store.rules;
   const dayMs = 86_400_000;
 
@@ -75,6 +78,11 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, provider: AkiraPro
     if (payment.status === 'succeeded') {
       if (payment.feeMinor === null) return store.settleCollection(collection.id, { outcome: 'unknown', providerRef: payment.id });
       return store.settleCollection(collection.id, { outcome: 'succeeded', feeMinor: payment.feeMinor, providerRef: payment.id, amountMinor: payment.amountMinor });
+    }
+    // 買い切りの仮売上（task 219）。確定は、接続の後に買い切りの側がする。ここでは、番号だけを残して待つ。
+    if (payment.status === 'requires_capture') {
+      if (payment.id !== collection.provider_ref) await store.setCollectionRefs(collection.id, { providerRef: payment.id });
+      return { collection: (await store.collectionById(collection.id)) ?? collection, statement, duplicate: true };
     }
     if (payment.failure) {
       return store.settleCollection(collection.id, { outcome: 'failed', failure: payment.failure, providerRef: payment.id });
@@ -256,11 +264,13 @@ export function createNoahAkiraCollect(store: NoahAkiraStore, provider: AkiraPro
 
   async function collectDue() {
     const limit = AKIRA_COLLECT_LIMITS.duePerRun;
+    // 先に、買う人が戻らなかった買い切りを片付ける（後払いの期限切れとして扱わないため）。
+    const instant = options.sweepInstant ? await options.sweepInstant(limit) : null;
     // 後払いの請求・失敗した請求のやり直し・利用を止める事は、寄港日にだけする（設計 5.1・W-noah-port-day-7）。
     // 寄港日の外では、結果の分からない集金を読み直すだけ（送り直さない）。
     const port = rules.portDayOnly ? await store.portDay.today(now()) : null;
     const work = await store.dueWork(limit, { charge: !rules.portDayOnly || port !== null, since: port?.opensAt ?? null });
-    const result = { reread: 0, collected: 0, retried: 0, restricted: 0, needsConsent: work.waitingConsent, failed: [] as { statement: string; step: string; reason: string }[] };
+    const result = { ...(instant ? { instant: { done: instant.done, failed: instant.failed.length } } : {}), reread: 0, collected: 0, retried: 0, restricted: 0, needsConsent: work.waitingConsent, failed: [] as { statement: string; step: string; reason: string }[] };
     let budget = limit;
     /** 1 つの明細の失敗で、ほかの人の集金を止めない。理由を記録して次へ進む。明細はそのまま残るので、次の回でやり直せる。 */
     const each = async (step: string, statement: string, work: () => Promise<void>) => {

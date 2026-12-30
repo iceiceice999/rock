@@ -19,7 +19,7 @@ export type MarketRelated = { agentRef: string; name: string; yes: number; no: n
 export type MarketPrizeLine = { month: string; provisional: boolean; rank: number | null; first: { neurons: number; eggTickets: number } };
 /** 予測の賞の上位（GET ?prizes=YYYY-MM の top。持ち主の印は無い）。 */
 export type MarketPrizeTop = { rank: number; gainMilli: number; neurons: number; eggTickets: number };
-export type MarketView = { ownerScope: string | null; canTrade: boolean; availableMilli: number | null; markets: MarketItem[]; related?: MarketRelated[]; prizes?: MarketPrizeLine };
+export type MarketView = { ownerScope: string | null; canTrade: boolean; availableMilli: number | null; markets: MarketItem[]; related?: MarketRelated[]; prizes?: MarketPrizeLine; /** 試算の評価額を出してよい時だけ true（作業票 274 の 1.3）。 */ worth?: true };
 
 /** 1 口は、当たると 1,000 ミリポイント（lib/noah-point-market-api.ts の balance の式）。注文は 1 回に 100 口まで（parseTrade）。 */
 export const MARKET_UNIT_MILLI = 1000;

@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers';
 import { database, requestUser } from './fund-store';
 import { readPoolConfig } from './noah-compute-pool-config';
 import { createPointsLedger } from './noah-compute-points';
+import { createNoahReferralLink } from './noah-referral-link';
 import { createNoahReferralApi, createNoahReferralStore } from './noah-referral';
 
 /**
@@ -13,11 +14,15 @@ export function noahReferralPool(config: Record<string, string | undefined>) {
   if (config.NOAH_REFERRAL !== 'on') return null;
   return readPoolConfig(config);
 }
+/** 紹介リンク（作業票 402）。NOAH_REFERRAL_LINK=on で、紹介そのものも開いている時だけ。既定は閉。開けるのは本人。 */
+export const noahReferralLinkOpen = (config: Record<string, string | undefined>) => config.NOAH_REFERRAL_LINK === 'on' && noahReferralPool(config) !== null;
+export const noahReferralLinkStore = () =>
+  noahReferralLinkOpen(env as unknown as Record<string, string | undefined>) ? createNoahReferralLink(database()) : null;
 function store() {
   const pool = noahReferralPool(env as unknown as Record<string, string | undefined>);
   return pool ? createNoahReferralStore(database(), createPointsLedger(database(), pool)) : null;
 }
-export const noahReferralApi = () => createNoahReferralApi({ store: store(), authenticate: requestUser });
+export const noahReferralApi = () => createNoahReferralApi({ store: store(), authenticate: requestUser, link: noahReferralLinkStore() });
 export const noahReferralService = () => ({
   async tick() {
     const open = store();

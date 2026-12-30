@@ -4,12 +4,13 @@
  * - 開くのは NOAH_ARK_CHILDREN=on の時だけ。閉じている時、GET は { open: false }、POST は 404（DB に触らない）。
  * - GET: 本人の Ark（1 口）・こどもの一覧・年輪の数。開いた時に、卒業と、足りない年輪をまとめて足す。
  * - POST の action: child.add（呼び名・生まれた年と月・requestId）、child.remove（childId）。
+ *   child.handover（18 歳になった子を本人へ渡す合言葉を作る。答えに 1 回だけ出す）、handover.receive（合言葉で受け取る。本人のアカウントで、eSIM は要らない）。
  * - 登録できるのは eSIM の人（親）だけ。こども本人のアカウントは作らない。こどもは何も操作しない。
  * - 書き込みの検査は、定期便の入口と同じ（同じ Origin・本人の印・JSON・本文 4 KiB まで）。
  * - 呼び名は、記録（ログ）に書かない。この入口は console に何も出さない。
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
-import { NOAH_ARK_LIMITS, noahArkAge, noahArkBirthMonth, noahArkLabel } from './noah-ark.ts';
+import { NOAH_ARK_LIMITS, noahArkAge, noahArkBirthMonth, noahArkCanHandOver, noahArkLabel } from './noah-ark.ts';
 import { createNoahArkStore, type NoahArkChildRow } from './noah-ark-store.ts';
 import { boundedNoahBody } from './noah-bounded-body.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from './owner-intent.ts';
@@ -22,6 +23,8 @@ export type NoahArkDependencies = {
   authenticate: (request: Request) => Promise<string>;
   /** eSIM の利用権があるか（lib/esim-cloud-access.ts の listActive）。読めない時は false として扱う。 */
   hasEsim: (owner: string) => Promise<boolean>;
+  /** 合言葉のもと（16 バイト）。試験で差し替える。 */
+  random?: () => Uint8Array;
 };
 
 const HEADERS = { 'Cache-Control': 'no-store, private', Vary: 'Cookie, Authorization', 'X-Content-Type-Options': 'nosniff' };
@@ -36,10 +39,33 @@ async function childId(owner: string, requestId: string) {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
+/** 合言葉。128 ビットの乱数を、まぎらわしい字（I・L・O・U）の無い 26 字にする。当てずっぽうでは当たらない長さ。 */
+const CODE_LETTERS = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+function handoverCode(bytes: Uint8Array) {
+  let bits = 0, held = 0, text = '';
+  for (const byte of bytes) {
+    held = (held << 8) | byte; bits += 8;
+    while (bits >= 5) { bits -= 5; text += CODE_LETTERS[(held >> bits) & 31]; }
+    held &= (1 << bits) - 1;
+  }
+  return text + CODE_LETTERS[(held << (5 - bits)) & 31];
+}
+/** 打った合言葉をそろえる（小文字・空白・横棒・まぎらわしい字）。形が違えば null。 */
+function readHandoverCode(value: unknown) {
+  if (typeof value !== 'string' || value.length > 80) return null;
+  const text = value.normalize('NFKC').toUpperCase().replace(/[\s\-‐‑–—ー]/gu, '').replace(/[IL]/gu, '1').replace(/O/gu, '0');
+  return /^[0-9A-HJKMNP-TV-Z]{26}$/u.test(text) ? text : null;
+}
+async function handoverDigest(code: string) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`noah-ark-handover\u0000${code}`));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
 function childView(row: NoahArkChildRow, now: number) {
   return {
     id: row.id, label: row.label, birthMonth: row.birth_month, age: noahArkAge(row.birth_month, now),
     rings: Number(row.rings), graduated: row.state === 'graduated',
+    canHandOver: row.state === 'graduated' && noahArkCanHandOver(row.birth_month, now),
   };
 }
 
@@ -51,7 +77,9 @@ export function createNoahArkApi(deps: NoahArkDependencies) {
   }
 
   async function view(owner: string, ownerScope: string, now: number, rows?: NoahArkChildRow[]) {
-    const [list, esim] = await Promise.all([rows ? Promise.resolve(rows) : store.sync(owner, now), canRegister(owner)]);
+    const [list, esim, received] = await Promise.all([rows ? Promise.resolve(rows) : store.sync(owner, now), canRegister(owner),
+      // 受け取った記録が読めなくても、こどもの一覧は止めない。
+      store.received(owner).catch(() => [])]);
     const children = list.map((row) => childView(row, now));
     const active = children.filter((child) => !child.graduated).length;
     return {
@@ -62,6 +90,7 @@ export function createNoahArkApi(deps: NoahArkDependencies) {
       esim,
       limit: NOAH_ARK_LIMITS.children,
       children,
+      received: received.map((row) => ({ rings: Number(row.rings), receivedAt: Number(row.received_at) })),
     };
   }
 
@@ -108,6 +137,22 @@ export function createNoahArkApi(deps: NoahArkDependencies) {
           const removed = await store.remove(owner, body.childId, at);
           // 2 回目（もう消してある）と、本人のこどもでない時は、何も変えずに今の一覧を返す。
           return json({ ...(await view(owner, ownerScope, at, await store.children(owner))), removed });
+        }
+        case 'child.handover': {
+          if (typeof body.childId !== 'string' || !CHILD_ID.test(body.childId)) return json({ error: '入力形式を確認してください。' }, 400);
+          const rows = await store.sync(owner, at), row = rows.find((item) => item.id === body.childId);
+          if (!row || row.state !== 'graduated' || !noahArkCanHandOver(row.birth_month, at)) return json({ error: '渡せるのは、18 歳の誕生月の次の月からです。' }, 409);
+          const code = handoverCode(deps.random ? deps.random() : crypto.getRandomValues(new Uint8Array(16)));
+          const until = at + NOAH_ARK_LIMITS.handoverDays * 24 * 60 * 60 * 1000;
+          if (!(await store.offer(owner, row.id, await handoverDigest(code), until))) return json({ error: 'Ark を確認できません。少し待ってから再試行してください。' }, 409);
+          return json({ ...(await view(owner, ownerScope, at, rows)), handover: { childId: row.id, code: code.match(/.{1,5}/gu)!.join('-'), until } });
+        }
+        case 'handover.receive': {
+          const code = readHandoverCode(body.code);
+          // 形が違う・期限切れ・使った後・自分のこどもは、どれも同じ答え（どれかを教えない）。
+          const rings = code && await store.receive(owner, await handoverDigest(code), at);
+          if (rings === null) return json({ error: 'この合言葉では受け取れません。合言葉と期限を、渡す人に確かめてください。' }, 409);
+          return json({ ...(await view(owner, ownerScope, at)), receivedRings: rings });
         }
         default:
           return json({ error: '対応しない操作です。' }, 400);

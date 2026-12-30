@@ -1243,3 +1243,23 @@ void test('fees-2: when the note of the decided rate cannot be written, the orde
   assert.deepEqual(note, { orderId: bought.data.orderId, kind: 'tool', bps: 1_000, basis: 'no_noah_record' });
   assert.equal(typeof reason, 'string');
 });
+
+void test('417 E4: 名義が売り買いで替わった後は、期限まで、替わる前の値段でだけ売れる。止める保存は通る', async (t) => {
+  const f = await setup(t);
+  await f.sell();
+  const toolId = f.saved.manifest.id;
+  f.db.sqlite.exec('CREATE TABLE IF NOT EXISTS noah_akira_titles (id TEXT PRIMARY KEY, realm TEXT, agent_ref TEXT, owner_id TEXT, cause TEXT, trade_id TEXT, effective_at INTEGER, recorded_by TEXT, created_at INTEGER)');
+  f.db.prepare("INSERT INTO noah_akira_titles (id,realm,agent_ref,owner_id,cause,trade_id,effective_at,recorded_by,created_at) VALUES ('t','test',?,'seller','trade','trade-1',?,'akira',1)").bind(toolId, Date.now()).run();
+  // 前の持ち主が、前の版に付けた値段。
+  f.db.prepare(`INSERT INTO sky_commerce_offers (package_key,seller_user_id,mode,manifest_sha256,amount_minor,currency,revision,active,terms_url,refund_policy,updated_at)
+    VALUES (?,'before','test',?,10000,'jpy',1,0,'https://seller.example/terms','返金の決まり',1)`).bind(`${toolId}@0.0.1`, 'a'.repeat(64)).run();
+  const open = { ...runtime, NOAH_AKIRA_RULES: '{"titleOpen":true}', NOAH_MARKET_RULES: '{"lockOpen":true}' };
+  const save = (input, use) => f.call('offers', { ...f.offerInput, ...input }, { user: 'seller', runtime: use });
+  const refused = await save({ expectedRevision: 1, amountMinor: 12_000 }, open);
+  assert.equal(refused.status, 409);
+  assert.match(refused.data.error, /まで値段を変えられません/);
+  assert.equal((await save({ expectedRevision: 1 }, open)).status, 200, '同じ値段');
+  assert.equal((await save({ expectedRevision: 2, amountMinor: 12_000, active: false }, open)).status, 200, '止める保存');
+  assert.equal((await save({ expectedRevision: 3, amountMinor: 12_000 }, open)).status, 409, '止めた行に書いた別の値段では、売り始められない');
+  assert.equal((await save({ expectedRevision: 3, amountMinor: 13_000 }, runtime)).status, 200, '設定が閉の時は、今までどおり');
+});

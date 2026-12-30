@@ -153,7 +153,7 @@
 <circle cx="852.9" cy="194" r="5.1" fill="#1D9E75"><title>トークン（ニューロン・計算枠） 2026-12-05: 2 点</title></circle>
 <circle cx="857.6" cy="194" r="5.1" fill="#1D9E75"><title>トークン（ニューロン・計算枠） 2026-12-06: 2 点</title></circle>
 <circle cx="881.2" cy="194" r="5.1" fill="#1D9E75"><title>トークン（ニューロン・計算枠） 2026-12-11: 2 点</title></circle>
-<circle cx="890.6" cy="194" r="5.6" fill="#EF9F27"><title>トークン（ニューロン・計算枠） 2026-12-13: 3 点</title></circle>
+<circle cx="890.6" cy="194" r="5.6" fill="#1D9E75"><title>トークン（ニューロン・計算枠） 2026-12-13: 3 点</title></circle>
 <circle cx="947.1" cy="194" r="5.1" fill="#1D9E75"><title>トークン（ニューロン・計算枠） 2026-12-25: 2 点</title></circle>
 <text x="250" y="226" text-anchor="end" fill="#878787" textLength="240" lengthAdjust="spacingAndGlyphs">マーケットプレイス（売り買い・評価額・予測）</text>
 <line x1="805.9" y1="222" x2="947.1" y2="222" stroke="#878787" stroke-width="1"/>
@@ -162,7 +162,7 @@
 <circle cx="815.3" cy="222" r="4.5" fill="#E24B4A"><title>マーケットプレイス（売り買い・評価額・予測） 2026-11-27: 1 点</title></circle>
 <circle cx="848.2" cy="222" r="4.5" fill="#1D9E75"><title>マーケットプレイス（売り買い・評価額・予測） 2026-12-04: 1 点</title></circle>
 <circle cx="857.6" cy="222" r="4.5" fill="none" stroke="#878787" stroke-width="1.5"><title>マーケットプレイス（売り買い・評価額・予測） 2026-12-06: 1 点</title></circle>
-<circle cx="881.2" cy="222" r="8.2" fill="#EF9F27"><title>マーケットプレイス（売り買い・評価額・予測） 2026-12-11: 12 点</title></circle>
+<circle cx="881.2" cy="222" r="8.2" fill="#1D9E75"><title>マーケットプレイス（売り買い・評価額・予測） 2026-12-11: 12 点</title></circle>
 <circle cx="885.9" cy="222" r="4.5" fill="#1D9E75"><title>マーケットプレイス（売り買い・評価額・予測） 2026-12-12: 1 点</title></circle>
 <circle cx="890.6" cy="222" r="6.4" fill="#1D9E75"><title>マーケットプレイス（売り買い・評価額・予測） 2026-12-13: 5 点</title></circle>
 <circle cx="895.3" cy="222" r="4.5" fill="#1D9E75"><title>マーケットプレイス（売り買い・評価額・予測） 2026-12-14: 1 点</title></circle>

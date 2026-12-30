@@ -7,6 +7,7 @@
  */
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { boundedNoahBody } from './noah-bounded-body.ts';
+import { NOAH_REFERRAL_COOKIE_CLEAR, type NoahReferralLink, type NoahReferralLinkView } from './noah-referral-link.ts';
 import { jstMonthKey } from './noah-compute-pool-config.ts';
 import type { PointsLedger } from './noah-compute-points.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent.ts';
@@ -133,16 +134,19 @@ export function createNoahReferralStore(db: Database, ledger: Pick<PointsLedger,
 export type NoahReferralStore = ReturnType<typeof createNoahReferralStore>;
 export type NoahReferralView =
   | { open: false }
-  | ({ open: true; ownerScope: string; terms: { points: number; monthlyPeople: number; validDays: number } } & Awaited<ReturnType<NoahReferralStore['view']>>);
+  | ({ open: true; ownerScope: string; terms: { points: number; monthlyPeople: number; validDays: number }; /** 紹介リンク（作業票 402）。閉じている時は、鍵ごと無い。 */ link?: NoahReferralLinkView } & Awaited<ReturnType<NoahReferralStore['view']>>);
 
-const json = (value: unknown, status = 200) => Response.json(value, { status, headers: {
-  'Cache-Control': 'private, no-store', Vary: 'Cookie, Authorization', 'X-Content-Type-Options': 'nosniff' } });
+const json = (value: unknown, status = 200, cookie: string | null = null) => Response.json(value, { status, headers: {
+  ...(cookie ? { 'Set-Cookie': cookie } : {}), 'Cache-Control': 'private, no-store', Vary: 'Cookie, Authorization', 'X-Content-Type-Options': 'nosniff' } });
 
-/** GET: 自分の番号と人数（人の名前や番号は返さない）。POST { action: 'issue' } と { action: 'claim', code }。閉じている時は { open: false }。 */
-export function createNoahReferralApi(deps: { store: NoahReferralStore | null; authenticate: (request: Request) => Promise<string>; clock?: () => number }) {
+/** GET: 自分の番号と人数（人の名前や番号は返さない）。POST { action: 'issue' } と { action: 'claim', code }。
+ * 紹介リンク（作業票 402）が開いている時だけ、{ action: 'consent' }（決まりの紙に同意して、番号を作る）と { action: 'dismiss' }（「しない」）も受ける。閉じている時は { open: false }。 */
+export function createNoahReferralApi(deps: { store: NoahReferralStore | null; authenticate: (request: Request) => Promise<string>; link?: NoahReferralLink | null; clock?: () => number }) {
   const now = deps.clock ?? Date.now;
   return async (request: Request) => {
-    const { store } = deps;
+    const { store, link } = deps;
+    // 「登録する」は、成功しても失敗しても、覚えた番号を消す。「しない」も消す。
+    let cookie: string | null = null;
     if (!store) return request.method === 'GET' ? json({ open: false }) : json({ error: '友だちの紹介は、まだ始まっていません。' }, 404);
     if (request.method !== 'GET' && request.method !== 'POST') return json({ error: '操作を確かめてください。' }, 405);
     try {
@@ -153,13 +157,25 @@ export function createNoahReferralApi(deps: { store: NoahReferralStore | null; a
         if (!request.headers.get('content-type')?.startsWith('application/json')) throw new NoahAgentError('JSONで操作してください。', 415);
         const body = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await boundedNoahBody(request, 1024))) as Record<string, unknown> | null;
         if (body?.action === 'issue') await store.issue(owner, now());
-        else if (body?.action === 'claim') await store.claim(owner, body.code, now());
+        else if (body?.action === 'claim') {
+          if (link) {
+            cookie = NOAH_REFERRAL_COOKIE_CLEAR;
+            const code = readNoahReferralCode(body.code);
+            if (code && await link.stopped(code)) throw new NoahAgentError('この紹介の番号は、今は使えません。', 409);
+          }
+          await store.claim(owner, body.code, now());
+        } else if (link && body?.action === 'consent') {
+          await store.issue(owner, now());
+          await link.consent(owner);
+        } else if (link && body?.action === 'dismiss') cookie = NOAH_REFERRAL_COOKIE_CLEAR;
         else throw new NoahAgentError('操作を確かめてください。');
       }
       const { points, monthlyPeople, validDays } = NOAH_REFERRAL_TERMS;
-      return json({ open: true, ownerScope, terms: { points, monthlyPeople, validDays }, ...await store.view(owner) } satisfies NoahReferralView);
+      const view = await store.view(owner), linkView = link ? await link.view(owner, view.code, request) : null;
+      // 消した番号は、この返事でも出さない。
+      return json({ open: true, ownerScope, terms: { points, monthlyPeople, validDays }, ...view, ...(linkView ? { link: cookie ? { ...linkView, pending: null } : linkView } : {}) } satisfies NoahReferralView, 200, cookie);
     } catch (error) {
-      if (error instanceof NoahAgentError) return json({ error: error.message }, error.status);
+      if (error instanceof NoahAgentError) return json({ error: error.message }, error.status, cookie);
       if (error instanceof SyntaxError || error instanceof TypeError) return json({ error: '操作を確かめてください。' }, 400);
       if (error instanceof Error && error.message === 'UNAUTHORIZED') return json({ error: 'サインインしてください。' }, 401);
       return json({ error: '紹介を確かめられません。もう一度お試しください。' }, 503);
