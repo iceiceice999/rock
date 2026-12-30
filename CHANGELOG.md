@@ -24,6 +24,7 @@
 - Eveの相談欄に共有とSNS用の小窓、返信案・推敲・要約の下書き操作を追加（[PR #535](https://github.com/iceiceice999/rock/pull/535)）。
 - Eve の相談画面を再構成。端末内の Whisper で録音中の音量を表示し、入力マイクの選択と小さな声の音量調整に対応。
 - Web 版の Eve の通常相談で、本人がこのタブに連携した候補から作業に合わせて一つを選ぶ。PC のログインと OpenRouter の無料モデルに対応（PR #534）。
+- [PR #531](https://github.com/iceiceice999/rock/pull/531) の中国語ルールブックを作業開始時に読むよう、AGENTS.md に明記。
 - Eve の相談・Agent 作成の入力欄を統一。音声設定と録音の残り時間を入力欄に表示。
 - [作業票 418](codex/tasks/418-eve-chat-home.md)。相談画面と Agent 一覧の「ėṿė」に専用書体を使い、小さく表示しても点と文字を見分けやすくした（[PR #533](https://github.com/iceiceice999/rock/pull/533)）。
 - [作業票 420](codex/tasks/420-eve-inline-support.md)。Eve の独立画面17件を整理し、旧リンクから学ぶ・コミュニティ・設定・Agent 一覧・Eye の該当箇所へ移動。通信断の復帰案内はブラウザー内で表示。[PR #536](https://github.com/iceiceice999/rock/pull/536)
