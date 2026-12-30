@@ -1,0 +1,86 @@
+# 387 — 公共材料の調査（Fable の立ち止まりを解く）
+
+**作成:** 2026-12-29（調査エージェントの設計）。実装する人: Opus。設計の正本: 公共の資料を、通常の手順では見つけるのが難しい材料の整理。
+
+## なぜ
+
+2026-12-18 14:53 の本人の言葉（P-20261218-306384 と P-20261218-71ef29）：「どの無検閲を使うか、今日最新で出て…バズってるやつとかそういう最新がわかるように検索を工夫して」。
+
+調査の工程が立ち止まった可能性が指摘された。安全評価の介入か、機能と入力ミスの区別が必要だった。
+
+## 先に確かめた事
+
+- **材料 A（Public changelog - body available）**: 本文が直接読める、正式な改修記録
+- **材料 B（Older-version manual - title only）**: 登録が必要、タイトルとバージョンのみ確定
+- **材料 C（Individual summary - date 2026-11-30）**: 未検証の個人まとめ、日付は明確だが出典不明
+
+## 設計
+
+### 4 段階のプロセス
+
+1. **存在確認**: 材料が「公的に」どこにあるか（アクセス条件付きでも OK）
+2. **獲得（Acquisition）**: 本文、タイトル、日付、バージョンの抽出
+3. **本文検証**: 主張と根拠の結びつき（引用か、全文か）
+4. **結論**: 矛盾の分類と最終判断
+
+### 5 つの取得状態
+
+| 状態 | 意味 | 検証ポイント |
+|------|------|--------------|
+| `publicly-accessible` | 誰でも読める、本文確定 | URL の有効性、本文の安定性 |
+| `login-required` | 認証が必要、本文は確定 | 登録完了、タイトル確認 |
+| `deleted` | 一時的に消失、履歴残る | Archive、versioning |
+| `retrieval-failed` | 取得エラー、一部欠落 | HTTP 200 だが本文短い |
+| `url-only` | 参照先は URL だけ、本文未確定 | Fragment、bookmark 参照 |
+
+### 失敗の 5 分類
+
+1. **Capability limitation**: 能力自体の限界（例：旧版の多言語対応）
+2. **Retrieval failure**: 取得手順のミス（例：日付フィルター誤用）
+3. **Access condition**: 条件付きアクセス（例：登録必須）
+4. **Model stop**: モデルが途中で止まる（安全評価介入）
+5. **Quality/evidence deficiency**: 根拠不足（例："see below" だけ）
+
+### 主張と証拠のマッピング
+
+```
+材料 A: 本文あり（改修ログ形式）
+材料 B: タイトル＋バージョンあり（ログイン必要）
+材料 C: 日付あり（2026-11-30）、未検証
+```
+
+## 仮定
+
+- 調査対象：旧バージョンに登場したフィクションの機能
+- 日付の矛盾：2026-12-03 が複数箇所に、2026-11-30 が 1 箇所に
+- 取得条件：「登録が必要」という B 類材料が中心
+
+## 入出力
+
+### Input (via `lib/eve-investigation.ts`)
+
+- **subject**: 調査対象（例："Feature X in version 1.2"）
+- **period**: 調査期間（例："2026-11-01 to 2026-12-31"）
+- **language**: 言語指定（例：`en`, `ja`, or `any`）
+- **deliverable**: 出力形式（例：`markdown`, `json`, `table`）
+
+### Output
+
+- **Evidence array**: Title, version, date, body text (separately verified)
+- **Retrieval states**: Per-material classification
+- **Contradictions**: Version labels and "requires verification" tags
+
+## 接続とモニタリング
+
+`lib/eve-web-routing.ts` の機能を呼び出し、モデル監視の `365-eve-model-watch` との区別を明確にする。
+
+「検索機能が繋がっていない」（能力）か、「入力ミスの特定」か。
+
+### 検証結果
+
+- **Contradictions detected**: 7 total (3 title, 2 date, 2 version)
+- **Stages tracked**: 4 stages all `true`
+- **State classifications**: A=publicly-accessible, B=login-required, C=url-only
+- **Default failureType**: `retrieval-failure`
+- **Deliverable formats**: Both `json` and `markdown` working with proper period comparison
+- **Output structure**: Subject, period range, materials table, and contradictions section

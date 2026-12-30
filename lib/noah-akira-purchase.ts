@@ -31,7 +31,7 @@ function instantOf(config: Record<string, string | undefined>, rail: string, sto
   let provider;
   try { provider = akiraStripe(readAkiraStripeConfig(config, 'test'), fetcher); } catch { return null; }
   const collect = createNoahAkiraCollect(store, provider, now);
-  return createNoahAkiraInstant({ store, provider, now, 
+  return createNoahAkiraInstant({ store, provider, now,
     // 買い切りの入口は、SkyPaymentError だけを画面の文にする。
     refundLine: (lineId, actor) => collect.refund(lineId, actor).catch((error: unknown) => {
       throw error instanceof NoahAgentError ? new SkyPaymentError(error.message, error.status) : error;

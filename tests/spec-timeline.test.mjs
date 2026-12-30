@@ -49,7 +49,7 @@ void test("sync を 2 回続けても 2 回目は何も変わらない", () => {
   const twice = buildOutputs(normalizeData(d), once["README.md"]);
   assert.deepEqual(twice, once);
   assert.ok(once["README.md"].startsWith(readme));
-  assert.equal(replaceSection(once["README.md"], "X"), `${readme}\nX\n`.replace("\n\nX\n", "\n\nX\n"));
+  assert.equal(replaceSection(once["README.md"], "X"), `${readme}\nX\n`);
 });
 
 void test("題に | や < が入っても出力が壊れない", () => {

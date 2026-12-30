@@ -77,7 +77,7 @@ export function createNoahArkApi(deps: NoahArkDependencies) {
   }
 
   async function view(owner: string, ownerScope: string, now: number, rows?: NoahArkChildRow[]) {
-    const [list, esim, received] = await Promise.all([rows ? Promise.resolve(rows) : store.sync(owner, now), canRegister(owner), 
+    const [list, esim, received] = await Promise.all([rows ? Promise.resolve(rows) : store.sync(owner, now), canRegister(owner),
       // 受け取った記録が読めなくても、こどもの一覧は止めない。
       store.received(owner).catch(() => [])]);
     const children = list.map((row) => childView(row, now));

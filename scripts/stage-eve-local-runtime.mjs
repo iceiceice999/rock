@@ -1,9 +1,11 @@
 /** Stage the pinned browser runtime only; model weights are never downloaded here. */
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { build } from 'esbuild';
 import { WLLAMA, WLLAMA_COMPAT, checkPackage } from '../toolkits/noah-llm-trial/build.mjs';
 
@@ -34,7 +36,7 @@ export function checkRuntimeManifest(outDir = join(ROOT, 'public/eve-local')) {
   return manifest;
 }
 
-async function fetchArchive(part, file) {
+async function fetchArchive(part) {
   const url = archiveUrl(part);
   const response = await fetch(url, {redirect: 'error', signal: AbortSignal.timeout(180_000)});
   if (!response.ok || !response.body) throw Error(`Cannot retrieve ${part.name}: HTTP ${response.status}`);
@@ -47,29 +49,17 @@ async function fetchArchive(part, file) {
     if (size > MAX_ARCHIVE) throw Error(`Archive exceeds the size limit: ${part.name}`);
     chunks.push(Buffer.from(chunk));
   }
-  const bytes = Buffer.concat(chunks);
-  checkPackage(bytes, part);
-  writeFileSync(file, bytes, {flag: 'wx'});
+  return Buffer.concat(chunks);
 }
 
+// Only unpack the exact bytes we checked. Never persist a downloaded archive,
+// or reopen a supplied file between checking its digest and extracting it.
 async function getArchive(part, cacheDir, supplied) {
-  if (supplied) {
-    const file = resolve(supplied);
-    checkPackage(readFileSync(file), part);
-    return file;
-  }
-  const file = join(cacheDir, `${part.name.split('/').at(-1)}-${part.version}.tgz`);
-  if (!existsSync(file)) {
-    const partial = `${file}.part-${process.pid}`;
-    try {
-      await fetchArchive(part, partial);
-      renameSync(partial, file);
-    } finally {
-      if (existsSync(partial)) rmSync(partial);
-    }
-  }
-  checkPackage(readFileSync(file), part);
-  return file;
+  const file = supplied ? resolve(supplied) : join(cacheDir, `${part.name.split('/').at(-1)}-${part.version}.tgz`);
+  const bytes = supplied || existsSync(file) ? readFileSync(file) : await fetchArchive(part);
+  if (bytes.length > MAX_ARCHIVE) throw Error(`Archive exceeds the size limit: ${part.name}`);
+  checkPackage(bytes, part);
+  return bytes;
 }
 
 function safeMember(name, entry) {
@@ -83,11 +73,11 @@ function safeMember(name, entry) {
 }
 
 const PYTHON_EXTRACT = String.raw`
-import pathlib, sys, tarfile
+import io, sys, tarfile
 if sys.version_info < (3, 12):
     raise RuntimeError('EVE_BUILD_PYTHON must be Python 3.12 or later')
-archive, dest = sys.argv[1:]
-with tarfile.open(archive, 'r:gz') as package:
+dest = sys.argv[1]
+with tarfile.open(fileobj=io.BytesIO(sys.stdin.buffer.read()), mode='r:gz') as package:
     for member in package.getmembers():
         name = member.name.replace(chr(92), '/')
         parts = [part for part in name.split('/') if part]
@@ -106,11 +96,11 @@ async function extractArchive(archive, destination) {
     if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error;
   }
   if (tar) {
-    await Promise.resolve(tar({file: archive, cwd: destination, strict: true, preservePaths: false, filter: safeMember}));
+    await pipeline(Readable.from([archive]), tar({cwd: destination, strict: true, preservePaths: false, filter: safeMember}));
   } else {
     const python = process.env.EVE_BUILD_PYTHON;
     if (!python || !isAbsolute(python)) throw Error('Install the repository dependencies or set EVE_BUILD_PYTHON to an absolute Python 3.12+ executable path.');
-    execFileSync(python, ['-I', '-c', PYTHON_EXTRACT, archive, destination], {stdio: 'inherit', windowsHide: true});
+    execFileSync(python, ['-I', '-c', PYTHON_EXTRACT, destination], {input: archive, stdio: ['pipe', 'inherit', 'inherit'], windowsHide: true});
   }
   return join(destination, 'package');
 }

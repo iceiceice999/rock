@@ -7,7 +7,7 @@ import styles from './eve-offline.module.css';
 
 /** 通信が切れている時に開くエヴァ。端末に届いた頭脳だけで答える。会話は、この画面を閉じると消える。 */
 export function EveOffline() {
-  const { t } = useNoahLocale(), [make, setMake] = useState(false), [draft, setDraft] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
+  const { t, locale } = useNoahLocale(), [make, setMake] = useState(false), [draft, setDraft] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const [talk, setTalk] = useState<(EveChatMessage & { plan?: EveChatPlan | null })[]>([]), eve = useRef<EveInBrowser | null>(null), stop = useRef<AbortController | null>(null);
   useEffect(() => () => { stop.current?.abort(); void eve.current?.close(); }, []);
   async function send() {
@@ -16,7 +16,7 @@ export function EveOffline() {
     setTalk(next); setDraft(''); setError(''); setBusy(true);
     try {
       eve.current ??= new EveInBrowser();
-      const result = make ? await eve.current.design(words, mine.signal) : await eve.current.talk(next.slice(-10).map(({ role, content }) => ({ role, content })), { signal: mine.signal });
+      const result = make ? await eve.current.design(words, mine.signal, locale) : await eve.current.talk(next.slice(-10).map(({ role, content }) => ({ role, content })), { signal: mine.signal });
       setTalk([...next, { role: 'assistant', content: result.reply, plan: result.plan }]);
     } catch (reason) { setTalk(talk); setDraft(words); if (!mine.signal.aborted) setError(reason instanceof Error ? reason.message : '返答を受け取れませんでした。もう一度送信できます。'); }
     finally { stop.current = null; setBusy(false); }

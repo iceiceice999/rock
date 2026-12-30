@@ -1,3 +1,16 @@
+## 2026-12-30
+- #580・#581 で照合した製品の差分を分離。Eve は検証済みのバイト列から直接展開し、試験用の応答に内部例外を返さない。Eye の表示名はコードに埋め込まず引数で渡す。下書き3件を再検証。
+- #556 と先行する7件、#343、#555、#538 を統合。委任の再同意で仕事と期限を別に検査し、音声処理で別の送信元からの準備要求を拒否する。課金・送信の本番設定は変更していない。
+- avoado.si の保存ソースと一致する #575 までの製品変更を復元し、#328・#477・#572・#574・#576・#579 の差分を統合。作業票 387 は中断時の控えを維持し、保存した 4 ファイルの照合値を確認した。
+- 端末内エヴァの組み分けを5点直した（モデルと学習用の文は変えない）。別の仕事の後に同じ仕事が戻れば次の担当、「しないで」だけの依頼は聞き返す、独立と書いた工程は依頼だけを材料にする、仕事の文の中の禁止は全担当に付ける、かなの無い日本語は画面の言葉で決める。元は PR #562 の Astra の設計 `docs/services/eve-design-architecture-20261229.md` §2.2。ブランチ `claude/eve-extract-screen-20261230`（未マージ・未公開）。
+
+## 2026-12-29
+- Record the local RTX 5080 OpenCode compaction repair, early-compaction settings, successful recovery evidence and launcher patch ([record](codex/tasks/records/20261229-opencode-compaction.md)).
+- PR #574: Eve のWindows学習 admission を未対応として即時停止し、未計測の資源値を使わない回帰試験を追加。macOS経路は維持。
+- PR #563続行：最新mainを統合し、共通土台の2つのLoRAを依頼ごとに片方だけ使うCPUブラウザ試験と、iPhone Safariの操作手順を追加。仮の抜き出し枠は設計用と同じ重み。学習・GPU・D:の変更・公開・mainへのマージは行わない。
+- [作業票422](codex/tasks/422-eve-in-page-local.md)。端末内の Eve で、クラウドが利用できなくても既存画面から相談と設計を送り、会話を端末に保存できるようにした。
+- [PR #573](https://github.com/iceiceice999/rock/tree/171f013f505af98d99114bd553f46531bacd099d/docs/evidence/eve-opencode-stop-20261229) の枝に Eve OpenCode 2作業の中断記録・会話全件・書籍資料・途中変更を保全。元のコード変更はスナップショットとして保全し、製品へ適用しない。
+
 ## 2026-12-29
 - Eve の音声入力を自動判定にした後、文脈補正が一度も動かなくなっていたのを直した。聞いた文の文字から言葉を決めて、候補を選ぶ。main の検査が落ちていた物（音声の試験の古い入口、調査の索引の控え）と、Windows 式の改行に変わっていた 8 ファイルも直した。
 - Eveの相談欄で公開ページの月額を比較。本人のWorkに出典とCSVを残し、Noahの成果一覧から開く。[作業票421](codex/tasks/421-eve-cloud-work.md)（[PR #557](https://github.com/iceiceice999/rock/pull/557)）。

@@ -78,7 +78,6 @@ import * as wishStore from '../../../lib/noah-wish-store.ts';
 import * as wishVoice from '../../../lib/noah-wish-voice.ts';
 import * as eveSoniox from '../../../lib/eve-soniox.ts';
 import * as eveDictation from '../../../lib/eve-dictation.ts';
-import * as eveSttProvider from '../../../lib/eve-stt-provider.ts';
 import * as eveWhisper from '../../../lib/eve-whisper.ts';
 import * as eveVoiceLanguage from '../../../lib/eve-voice-language.ts';
 import * as eveVoiceContext from '../../../lib/eve-voice-context.ts';
@@ -337,6 +336,7 @@ export function screen(options = {}) {
       if (id === '@/lib/eve-pc') return evePc;
       if (id === '@/lib/eve-chat-local') return eveLocalChat;
       if (id === '@/lib/eve-in-browser') return eveBrowser;
+      if (id === '@/lib/eve-phone') return load('lib/eve-phone.ts');
       if (id === '@/lib/noah-hands') return noahHands;
       if (id === '@/lib/noah-profile-unlocks') return profileUnlocks;
       if (id === '@/lib/noah-earning-venues') return earningVenues;
@@ -456,11 +456,9 @@ export function screen(options = {}) {
       if (id === './eve-dictation.ts') return options.modules?.['@/lib/eve-dictation'] ?? eveDictation;
       if (id === './eve-soniox.ts') return eveSoniox;
       if (id === '@/lib/eve-dictation') return eveDictation;
-      if (id === '@/lib/eve-stt-provider') return eveSttProvider;
       if (id === '@/lib/eve-whisper') return eveWhisper;
       if (id === '@/lib/eve-voice-language') return eveVoiceLanguage;
       if (id === '@/lib/eve-voice-context') return eveVoiceContext;
-      if (id === '@/lib/eve-stt-provider') return eveSttProvider;
       if (id === '@/lib/noah-character') return characterFaces;
       if (id === '@/lib/noah-home-signals') return homeSignals;
       if (id === '@/lib/noah-engineering-eve') return engineeringEve;

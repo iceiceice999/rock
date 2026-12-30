@@ -7,6 +7,9 @@ import { gzipSync } from 'node:zlib';
 // Only the browser instantiates these ONNX runtimes. Vinext also emits a second
 // copy in the SSR bundle when rendering components that reference a worker.
 const browserRuntime = /^_next\/static\/ort-wasm-simd-threaded(?:\.jsep)?-[\w-]+\.wasm$/;
+// Compress the detail shards, which are served through the canonical asset handler.
+// The aggregate research index is read directly from ASSETS and stays uncompressed.
+const researchDetail = /^noah-research\/[a-f0-9]{16}\/[a-f0-9]{2}\.json$/;
 
 export async function stageSecureAssets(root) {
   const client = join(root, 'dist/client'), server = join(root, 'dist/server');
@@ -23,7 +26,8 @@ export async function stageSecureAssets(root) {
       const bytes = await readFile(file);
       const gzipWasm = browserRuntime.test(relative) || /^eve-local\/wllama(?:-compat)?\.wasm$/.test(relative);
       const gzipFont = /^fonts\/noah-noto-sans-jp-(?:regular|black)\.ttf$/.test(relative);
-      const compressed = gzipWasm || gzipFont;
+      const gzipJson = researchDetail.test(relative);
+      const compressed = gzipWasm || gzipFont || gzipJson;
       const stored = compressed ? gzipSync(bytes, { level: 9 }) : bytes;
       const hash = createHash('sha256').update(stored).digest('hex');
       const path = '/' + relative;
@@ -38,7 +42,7 @@ export async function stageSecureAssets(root) {
         await mkdir(dirname(join(client, storage)), { recursive: true });
         if (compressed) {
           await writeFile(join(client, storage), stored);
-          entries[path] = gzipFont ? { storage, gzipFont: true } : { storage, gzipWasm: true };
+          entries[path] = gzipJson ? { storage, gzipJson: true } : gzipFont ? { storage, gzipFont: true } : { storage, gzipWasm: true };
           await unlink(file);
           const duplicate = join(server, 'ssr', relative);
           try {
