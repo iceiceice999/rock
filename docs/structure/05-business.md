@@ -1,5 +1,7 @@
 # 05 収益候補と検証の順序
 
+2026-12-30 自社売上の直接振込は[本人Macの請求台帳](../wallet-direct.md)で扱う。米国内USDのACHから始める。作者の払い出しと利用権は変更しない。
+
 現在の製品優先順位は[00 全体像](00-overview.md#1-一言で)を正本とする。主商品miiへ進む最小構成として、本人MacのNoahを先に受け入れる。
 
 会社の説明の文（2026-12-11 本人決定。R-company-role-01）：「Eve は Agent をビルドする道具。Noah は Agent の名義と取引を記録する場」。画面は `lib/noah-storefront.ts` の `NOAH_COMPANY_ROLE` から同じ文を読む。
