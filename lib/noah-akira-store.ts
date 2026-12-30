@@ -3,6 +3,7 @@
  * 表は docs/contracts/noah-akira-v1.sql（下書き。移行には入れていない）。率・額・日数は rules から読む（R7）。
  * ここで数字として持つのは、1 頁の数・1 回の人数などの上限だけ（AKIRA_LIMITS）。
  */
+import { AKIRA_LEDGER_CURRENCY } from './noah-akira-provider.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
 import { NOAH_PARTY_CURRENT_LINE } from './noah-market-related-parties.ts';
 import { createNoahPortDay, noahPortDayLatestOpen } from './noah-port-day.ts';
@@ -15,6 +16,32 @@ import {
   akiraAgentRef, akiraDisputeLostMoves, akiraDisputeOpenMoves, akiraDisputeWonMoves, akiraPaidMoves, akiraPlanStatement, akiraReference, akiraReceipt, akiraRefundMoves, akiraSplit, akiraTestFee, akiraVoidMoves,
   type AkiraEntryKind, type AkiraLineKind, type AkiraMove, type AkiraRealm, type AkiraSplit, type AkiraSplitLine,
 } from './noah-akira.ts';
+
+/** 決済時点の自社売上の内訳。送金命令ではない。返金・異議は後続仕訳で扱う。 */
+export function akiraMerchantRoute(
+  realm: AkiraRealm, lines: readonly AkiraSplitLine[], split: AkiraSplit, lineageMinor: number,
+) {
+  const amounts = { product_price: 0, esim_fee: 0, title_sale_fee: 0 };
+  if (lines.length !== split.rows.length) throw new RangeError('Akira route line count');
+  lines.forEach((line, i) => {
+    const row = split.rows[i];
+    if (line.id !== row.id) throw new RangeError('Akira route line order');
+    const kind = AKIRA_LINE_REVENUE[line.kind];
+    // 作者への支払、応援の実費上乗せ、相殺は銀行への入金原資にしない。
+    if (line.creatorOwnerId !== null || line.surcharge || !kind) return;
+    amounts[kind] += row.cardPartMinor - row.feePartMinor;
+  });
+  if (!Number.isSafeInteger(lineageMinor) || lineageMinor < 0) throw new RangeError('Akira route lineage');
+  const externalNet = amounts.product_price + amounts.esim_fee + amounts.title_sale_fee - lineageMinor;
+  const amountMinor = Math.max(0, Math.min(externalNet, split.companyNetMinor - lineageMinor, split.collectMinor - split.feeMinor));
+  if (!amountMinor) return null;
+  return {
+    v: 1, target: realm === 'live' ? 'avokado_us_bank' : 'test_only',
+    currency: AKIRA_LEDGER_CURRENCY, amountMinor,
+    // 口座と通貨の組合せを決済先で確認できるまでは、着金にも送金可能額にもしない。
+    status: 'unconnected',
+  } as const;
+}
 
 export const AKIRA_LIMITS = Object.freeze({
   /** 一覧の 1 頁の行の数。 */
@@ -816,15 +843,18 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
   async function markPaid(statement: AkiraStatementRow, rail: 'akira_test' | 'stripe_card' | 'stripe_bank', feeMinor: number, after: ReturnType<typeof stmt>[]) {
     const lines = await statementLines(statement.id);
     if (lines.length !== statement.line_count) throw new Error('Akira statement lines do not match');
-    const split = akiraSplit({ lines: splitLines(lines), offsetMinor: statement.offset_minor, collectMinor: statement.collect_minor, feeMinor });
+    const allocation = splitLines(lines);
+    const split = akiraSplit({ lines: allocation, offsetMinor: statement.offset_minor, collectMinor: statement.collect_minor, feeMinor });
     const moveLines = [];
     for (const line of lines) moveLines.push(await titleDestination(line));
     const paid = akiraPaidMoves({ realm, payer: statement.owner_id, rail, statementId: statement.id, lines: moveLines, split });
     // 名義の手数料の、遺伝子の作者の分（task 290）。手数料が会社に入った同じ取引の中で、会社から作者の口へ渡す（半分だけ書かれる事が無い）。
     const lineage = lineageMoves(lines, paid.moves.length);
+    const route = akiraMerchantRoute(realm, allocation, split, lineage.totalMinor);
     await post({
       kind: 'statement_paid', reference: `statement:${statement.id}`, moves: [...paid.moves, ...lineage.moves],
       totalMinor: paid.totalMinor + lineage.totalMinor, actor: 'akira',
+      note: route ? JSON.stringify(route) : '',
     });
     const at = now();
     await db.batch([
@@ -1684,6 +1714,28 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     return { items, next: more && items.length ? key(items[items.length - 1]) : null };
   }
 
+  /** 運営の既存明細に決済時の受取予定を添える。未完了の仕訳と旧明細からは推定しない。 */
+  async function originalMerchantRoutes(rows: readonly AkiraStatementRow[]) {
+    const routes = new Map<string, NonNullable<ReturnType<typeof akiraMerchantRoute>>>();
+    for (const refs of chunks(rows.filter(s => s.state === 'paid' && s.realm === realm).map(s => 'statement:' + s.id), AKIRA_LIMITS.idsPerStatement)) {
+      const entries = await all<{reference: string; note: string}>(
+        `SELECT reference, note FROM noah_akira_entries WHERE realm=? AND kind='statement_paid' AND state='posted'
+          AND reference IN (${refs.map(() => '?').join(',')}) AND note<>''`, realm, ...refs,
+      );
+      for (const entry of entries) {
+        let value;
+        try { value = JSON.parse(entry.note); } catch { continue; }
+        const target = realm === 'live' ? 'avokado_us_bank' : 'test_only';
+        if (value?.v !== 1 || value.target !== target || value.status !== 'unconnected' ||
+            value.currency !== AKIRA_LEDGER_CURRENCY || !Number.isSafeInteger(value.amountMinor) || value.amountMinor <= 0) continue;
+        routes.set(entry.reference.slice('statement:'.length), {
+          v: 1, target, currency: AKIRA_LEDGER_CURRENCY, amountMinor: value.amountMinor, status: 'unconnected',
+        });
+      }
+    }
+    return routes;
+  }
+
   async function listStatements(input: { ownerId?: string; month?: string; after?: string }) {
     const filters = ['realm=?'];
     const args: unknown[] = [realm];
@@ -1826,7 +1878,7 @@ export function createNoahAkiraStore(deps: AkiraStoreDependencies) {
     setPayer, setMethod, clearMethod, agreePayer, agreePayout, disagreePayout, restrict, setCollectionRefs, markPastDue, anchorDue, chargedSince, runningCollection, dueWork, contractWork,
     refundLine, refundPlan, disputeOpened, disputeClosed,
     titleOwner, titleFirst, titleRecord, tradeById, tradeFeePaid, tradeFinish, tradeCancel, holdBalance, lineByReference,
-    listStatements, listLines, listMoves, statementById, collectionById, statementLines, statementSplit,
+    originalMerchantRoutes, listStatements, listLines, listMoves, statementById, collectionById, statementLines, statementSplit,
     userStatement, sales, userView,
   };
 }

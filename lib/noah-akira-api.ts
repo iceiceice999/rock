@@ -199,7 +199,10 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
       if (query.has('marketWatch')) return (await market.ready()) ? json(await market.watch()) : json({ drops: [], shifts: [], overlaps: [] });
       const month = akiraMonth(query.get('statements'));
       const result = await store.listStatements({ month, after: cursor(query.get('after')) });
-      return json({ month, statements: result.items.map(row => ({ ...store.statementView(row), ownerId: row.owner_id })), next: result.next });
+      const routes = await store.originalMerchantRoutes(result.items);
+      return json({ month, statements: result.items.map(row => ({
+        ...store.statementView(row), ownerId: row.owner_id, originalMerchantRoute: routes.get(row.id) ?? null,
+      })), next: result.next });
     }
     const open = await isOpen();
     // 売り場（task 222）。一覧と箱は、サインインしていない人も読める。閉の時は 404。

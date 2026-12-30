@@ -255,7 +255,6 @@
         "app/api/earnings/**",
         "app/api/billing/**",
         "app/api/revenue/**",
-        "scripts/wallet-direct*",
         "tests/wallet-*",
         "tests/billing-*",
         "tests/remote-*",
