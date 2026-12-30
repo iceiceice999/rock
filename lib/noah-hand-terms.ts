@@ -64,7 +64,7 @@ export function mandateCoversProposal(mandate: ScopedMandate, proposal: { offer:
 
 /** 延ばせる時か（止めていない・範囲の行がある・期限の知らせが出る幅に入っている）。切れた後も、本人が 1 回押せば延びる。 */
 export function mandateRenewable(mandate: ScopedMandate, now: number): boolean {
-  return !!mandate.scope && mandate.revokedAt === null && mandate.expiresAt - now <= mandateNoticeWindowMs();
+  return !!mandate.scope && mandate.permanent !== true && mandate.revokedAt === null && mandate.expiresAt - now <= mandateNoticeWindowMs();
 }
 
 /**

@@ -437,6 +437,21 @@
     {
       "date": "2026-12-29",
       "time": null,
+      "area": "noah-connect",
+      "title": "Agent の継続実行はサーバー側で行い、委任は解除まで有効",
+      "detail": "本人が選んだ Noah Hands の範囲を一度の同意で revoke まで有効にする。継続実行は Noah Standing の既存サーバースケジュールを使い、画面操作を占有しない。closedRuns と利用条件、手の門、上限、再同意は維持。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 本人指示。Eve で作った Agent は画面"
+      },
+      "status": "code",
+      "use": "gated",
+      "evidence": "lib/noah-hands-api.ts",
+      "id": "2026-12-29-noah-connect-01ffa0"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
       "area": "noah-detail",
       "title": "avoado.si 4 ページの公開を終了する",
       "detail": "旧URLは410にし、計算共有規約本文は /noah/terms#compute-sharing に残す。設定導線は /noah/preferences に集約し、Proのアカウント取り込み先を閉じる。",
@@ -447,6 +462,20 @@
       "status": "code",
       "evidence": "",
       "id": "2026-12-29-noah-detail-71c19f"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "other",
+      "title": "Eve で作った Agent は、ユーザーの画面を使わず、Agent 専用の仮想",
+      "detail": "仮の点（自動）。行を読んで、題・分野・状態を直す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 本人指示。Eve で作った Agent は、ユーザーの画面"
+      },
+      "status": "unchecked",
+      "evidence": "",
+      "id": "2026-12-29-other-377f91"
     },
     {
       "date": "2026-12-28",
