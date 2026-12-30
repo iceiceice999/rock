@@ -58,6 +58,8 @@ void test('独立とはっきり書いてある工程だけ、依頼だけを材
   assert.deepEqual(needs('Research the price. Separately, draw a logo.'), ['request', 'request']);
   assert.deepEqual(needs('Research the price. Draw a logo independently.'), ['request', 'request']);
   assert.deepEqual(needs('请查价格。另外单独画一个标志。'), ['request', 'request']);
+  assert.deepEqual(needs('请查价格。另外 ， 请 单独画一个标志。'), ['request', 'request']);
+  assert.deepEqual(needs('请查价格。请 ' + '也 '.repeat(100) + '画一个标志。'), ['request', 'previous']);
   assert.deepEqual(needs('请查价格。请画独立游戏的标志。'), ['request', 'previous']);
   // 同じ言葉が文の中身として出る時は、数えない。
   assert.deepEqual(needs('市場を調べて。会社から独立して働く人向けの絵を描いて。'), ['request', 'previous']);

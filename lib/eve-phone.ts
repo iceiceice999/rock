@@ -76,7 +76,8 @@ export const phoneLang = (text: string, screen?: string): Lang => /[\p{Script=Hi
 const ALONE: Record<Lang, RegExp> = {
   ja: /(?:^|[、，,])\s*(?:(?:また|そして|あと|それから|それと|さらに|なお|次に)[、，,]?\s*)?(?:独立して|別に)|(?:それ|これ)とは別に/u,
   en: /(?:^|[,:])\s*(?:(?:and|also|then|but|please)\s+)*(?:separately|independently)\b|(?<!sold |live |living )\b(?:separately|independently)(?=\s*[.!?]*$)/iu,
-  zh: /(?:^|[，,、：:])\s*(?:(?:另外|此外|同时|并且?|再|也|请)\s*[，,]?\s*)*(?:单独|独立(?!游戏|音乐|电影|董事|日|宣言|战争|运动|团|性))/u,
+  // A comma starts a new clause above the repeated words. Consume each space only once.
+  zh: /(?:^|[，,、：:])\s*(?:(?:另外|此外|同时|并且?|再|也|请)\s*)*(?:单独|独立(?!游戏|音乐|电影|董事|日|宣言|战争|运动|团|性))/u,
 };
 // 仕事の文の中で、読点などで分かれた、はっきりした禁止の一句。「忘れないで」「気にしないで」や、「客が来ないで」のような様子の話は数えない。
 const BAN: Record<Lang, RegExp> = {
