@@ -76,6 +76,35 @@
   ],
   "points": [
     {
+      "date": "2026-12-30",
+      "time": null,
+      "area": "money",
+      "title": "通常の決済で自社分の受取先を決める",
+      "detail": "別画面や購入者の振込操作を設けず、自社分を確定時に記録。銀行精算は未接続。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-30 本人訂正。購入手続きの中で自社の取り分を判定"
+      },
+      "status": "code",
+      "use": "gated",
+      "evidence": "lib/noah-akira-store.ts",
+      "id": "2026-12-30-money-0977d6"
+    },
+    {
+      "date": "2026-12-30",
+      "time": null,
+      "area": "money",
+      "title": "自社売上を銀行で直接受け取る",
+      "detail": "本人Macで米国内ACHの請求案内を作り、銀行明細と手動照合する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-30 本人指示。avokadoの自社売上"
+      },
+      "status": "replaced",
+      "evidence": "docs/wallet-revenue-routing.md",
+      "id": "2026-12-30-money-fb8042"
+    },
+    {
       "date": "2026-12-29",
       "time": "16:26",
       "area": "eve",

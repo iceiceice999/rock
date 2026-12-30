@@ -2,8 +2,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { akiraFixture, SAMPLE_RULES, NOW } from './fixtures/noah/akira.mjs';
+import { akiraFixture, SAMPLE_RULES, NOW, REVIEWER } from './fixtures/noah/akira.mjs';
 import { AKIRA_DECIDED } from '../lib/noah-akira-config.ts';
+import { akiraMerchantRoute } from '../lib/noah-akira-store.ts';
+import { akiraSplit } from '../lib/noah-akira.ts';
 
 const MONTH = '2026-12';
 const PASS = { J1: 0, J2: 0, J3: 0, J4: 0, J5: 0, J6: 0, J7: 0, J8: 0, J9: 0, J10: 0, J11: 0, J12: null, J13: null, J14: null, J15: null, J16: null, J17: null };
@@ -270,4 +272,43 @@ void test('pspBearerZeroTake: 0% take with a creator -> the creator bears it; ta
   assert.deepEqual({ ...(await bearerOf({ takeBps: 1_000 }, 'maker')) }, { psp_bearer: 'company', take_bps: 1_000 });
   assert.deepEqual({ ...(await bearerOf({ takeBps: 0 }, null)) }, { psp_bearer: 'company', take_bps: 10_000 });
   assert.equal((await bearerOf({ takeBps: 0, pspBearerZeroTake: 'company' }, 'maker')).psp_bearer, 'company');
+});
+
+void test('自社売上の受取予定は決済確定に一度だけ付く。試験と本人の画面から実口座には進まない', async t => {
+  const f = akiraFixture(t, { rules: SAMPLE_RULES });
+  await payer(f);
+  const { statement } = await f.store.addLine({
+    ownerId: 'payer', kind: 'plan', amountMinor: 1500, reference: 'plan-route', label: '月額', month: MONTH,
+  });
+  assert.equal((await f.store.originalMerchantRoutes([statement])).size, 0);
+  const result = await f.store.simulateCollection(statement.id);
+  const repeated = await f.store.settleCollection(result.collection.id, { outcome: 'succeeded', feeMinor: result.collection.fee_minor });
+  assert.equal(repeated.duplicate, true);
+  const routes = await f.store.originalMerchantRoutes([result.statement]);
+  assert.deepEqual(routes.get(statement.id), {
+    v: 1, target: 'test_only', currency: 'jpy', amountMinor: 1500 - result.collection.fee_minor, status: 'unconnected',
+  });
+  assert.equal(f.sql.prepare("SELECT count(*) n FROM noah_akira_entries WHERE kind='statement_paid'").get().n, 1);
+  const operator = await f.call(REVIEWER, 'GET', '?statements=' + MONTH);
+  assert.equal(operator.status, 200);
+  assert.deepEqual(operator.body.statements[0].originalMerchantRoute, routes.get(statement.id));
+  assert.equal((await f.call('payer', 'GET', '?statements=' + MONTH)).status, 404);
+  assert.equal(JSON.stringify(await f.store.userStatement('payer', statement.id)).includes('test_only'), false);
+  assert.deepEqual(await f.store.audit(), PASS);
+});
+
+void test('自社商品と月額と仲介料だけを指定口座へ分類し、作者分・実費・相殺を外す', () => {
+  const route = (parts, offsetMinor = 0, feeMinor = 0, lineage = 0) => {
+    const lines = parts.map(([kind, amountMinor, creatorOwnerId = null, surcharge], i) => ({
+      id: String(i), kind, creatorOwnerId, amountMinor, takeBps: 0, pspBearer: 'creator', surcharge,
+    }));
+    const collectMinor = lines.reduce((sum, line) => sum + line.amountMinor, 0) - offsetMinor;
+    return akiraMerchantRoute('live', lines, akiraSplit({ lines, offsetMinor, collectMinor, feeMinor }), lineage);
+  };
+  assert.deepEqual(route([['purchase', 1000], ['plan', 1000], ['broker_fee', 1000], ['agent_usage', 1000, 'creator']], 400, 100, 100),
+    { v: 1, target: 'avokado_us_bank', currency: 'jpy', amountMinor: 2525, status: 'unconnected' });
+  assert.equal(route([['purchase', 100, 'author'], ['agent_usage', 200, 'author'], ['cloud_usage', 100]]), null);
+  assert.equal(route([['purchase', 200]], 200), null);
+  assert.equal(route([['broker_fee', 200]], 100, 0, 150), null);
+  assert.equal(route([['purchase', 100, 'author', 'base'], ['purchase', 10, null, 'fee']], 0, 10), null);
 });
