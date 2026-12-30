@@ -13,7 +13,7 @@ import { noahCloudId } from './noah-cloud-contract.ts';
 import type { HandRuleVerdict } from './noah-hand-gate.ts';
 import {
   HAND_DESTINATION, NOAH_AFTER_DAY_LIMITS, NOAH_HANDS_LIMITS as L, NOAH_HAND_LEDGER, NOAH_HAND_NAMES, NOAH_HAND_SOURCES, NOAH_MANDATE_ACK_TEXT, NOAH_MANDATE_ACK_VERSION,
-  NOAH_MANDATE_TEXT, NOAH_MANDATE_TEXT_VERSION, designHands, handDesignDigest, handMonthsLater, handWindows, sha256, isHandLevel, isHandName, noahVenue, type HandConnected, type HandLevel, type HandName,
+  NOAH_MANDATE_TEXT, NOAH_MANDATE_TEXT_VERSION, NOAH_MANDATE_UNTIL_REVOKED, designHands, handDesignDigest, handMonthsLater, handWindows, sha256, isHandLevel, isHandName, noahVenue, type HandConnected, type HandLevel, type HandName,
 } from './noah-hands.ts';
 import { NOAH_HAND_DISPATCH_LIMITS, newHandDeviceKey, openOwnerProposals, type HandDispatchRef, type NoahHandDispatchStore } from './noah-hands-dispatch.ts';
 import type { HandRegistration } from './noah-hands-registration.ts';
@@ -78,6 +78,7 @@ const KEYS: Record<string, string[]> = {
 };
 /** 範囲の表がある時だけ受ける鍵。その時は、2 つとも要る（省いた同意は 409。表を当てる前に開いた画面から来るので、読み直してもらう）。 */
 const SCOPE_KEYS: Record<string, string[]> = { 'mandate.agree': ['workKinds', 'priceCapYen'] };
+const OPTIONAL_KEYS: Record<string, string[]> = { 'mandate.agree': ['permanent'] };
 /** 範囲の表がある時だけ在る操作。 */
 const SCOPE_ACTIONS = ['mandate.extend'];
 /** 採点の設定が開いている時だけ在る操作。 */
@@ -101,7 +102,7 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
   /** reagree: 出し直しが要る（文の版・設計・範囲の行のどれかが今と合わない）。その時は、延ばせるとは言わない。 */
   const mandateView = (m: ScopedMandate, scoped: boolean, reagree: boolean) => ({
     id: m.id, agentId: m.agentId, hands: m.hands, level: m.level, destinations: m.destinations, sendsPerDay: m.sendsPerDay, signupsPerMonth: m.signupsPerMonth,
-    mode: m.mode, future: m.future, acks: m.acks.map((a) => a.destination), agreedAt: m.agreedAt, expiresAt: m.expiresAt, revokedAt: m.revokedAt,
+    mode: m.mode, future: m.future, acks: m.acks.map((a) => a.destination), agreedAt: m.agreedAt, expiresAt: m.expiresAt, permanent: m.permanent === true, revokedAt: m.revokedAt,
     // 範囲の行がある委任状だけ: 仕事の種類・1 件の金額の上限・何期目か・今 1 回押して延ばせるか。
     ...(scoped && m.scope ? { workKinds: m.scope.workKinds, priceCapYen: m.scope.priceCapYen, term: m.scope.term, renewable: !reagree && mandateRenewable(m, now()) } : {}),
     ...(reagree ? { reagree } : {}),
@@ -201,6 +202,8 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
     const sendsPerDay = int(b.sendsPerDay, 0, L.sendsPerDayMax, `24 時間の数は 0〜${L.sendsPerDayMax} にしてください。`);
     const signupsPerMonth = int(b.signupsPerMonth, 0, L.signupsPerMonthMax, `30 日の登録の数は 0〜${L.signupsPerMonthMax} にしてください。`);
     const months = int(b.months, 1, L.monthsMax, `期限は 1〜${L.monthsMax} か月にしてください。`);
+    if (b.permanent !== undefined && typeof b.permanent !== 'boolean') fail('期限を確認してください。');
+    const permanent = b.permanent === true;
     if (b.mode !== 'auto' && b.mode !== 'confirm') fail('進め方を確認してください。');
     if (b.textVersion !== NOAH_MANDATE_TEXT_VERSION) fail('委任状の文が更新されました。読み直して同意してください。', 409);
     // acks に入れられるのは、決まりが「何も書いていない」（silent）相手だけ。禁じる相手は入れられない。
@@ -216,7 +219,7 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
     await deps.store.agree({
       id, ownerId: owner, agentId, designDigest: await handDesignDigest(record!.plan), hands, level: b.level as HandLevel, destinations, future: b.future as 'ask' | 'auto',
       sendsPerDay, signupsPerMonth, mode: b.mode as 'auto' | 'confirm', acks: (b.acks as string[]).map((destination) => ({ destination, version: NOAH_MANDATE_ACK_VERSION })),
-      textVersion: NOAH_MANDATE_TEXT_VERSION, agreedAt: at, expiresAt: handMonthsLater(at, months),
+      textVersion: NOAH_MANDATE_TEXT_VERSION, agreedAt: at, expiresAt: permanent ? NOAH_MANDATE_UNTIL_REVOKED : handMonthsLater(at, months), permanent,
     }, scope && deps.terms ? [deps.terms.scopeStatement({ mandateId: id, scope, months, now: at })] : []);
     return agentId;
   }
@@ -243,7 +246,7 @@ export function createNoahHandsApi(deps: NoahHandsApiDeps) {
       // 範囲の表が無い時の延ばす操作と、採点が閉じている時の 2 つの操作は、無い操作と同じに答える。
       const absent = (!scoped && SCOPE_ACTIONS.includes(action)) || (!deps.scoring && SCORING_ACTIONS.includes(action));
       const keys = absent ? undefined : KEYS[action];
-      const optional = scoped ? SCOPE_KEYS[action] ?? [] : [];
+      const optional = [...(scoped ? SCOPE_KEYS[action] ?? [] : []), ...(OPTIONAL_KEYS[action] ?? [])];
       if (!keys || Object.keys(b).some((k) => k !== 'action' && !keys.includes(k) && !optional.includes(k)) || keys.some((k) => !Object.hasOwn(b, k))) fail('操作を確認してください。');
       if (action === 'mandate.agree') return json(await show(await agree(owner, b, scoped)));
       if (action === 'mandate.revoke') {

@@ -35,10 +35,10 @@ void test('同意の欄: scope が届いた時だけ、仕事の種類と 1 件�
   assert.match(page.text(), /1 件の金額の上限（円）/);
   assert.match(page.text(), /応募は、1 つの売り場で、始めの 7 日は 24 時間に 1 件までです。/);
   assert.equal(page.find('fieldset').filter((node) => 'data-hands-kinds' in node.props).length, 1);
-  // 印の並び: 任せる手 2 つ・後から足した相手・仕事の種類 2 つ・同意。
+  // 印の並び: 任せる手 2 つ・後から足した相手・期限なし・仕事の種類 2 つ・同意。
   const checks = () => page.find('input').filter((node) => node.props.type === 'checkbox');
-  assert.equal(checks().length, 6);
-  const boxes = () => checks().slice(3, 5);
+  assert.equal(checks().length, 7);
+  const boxes = () => checks().slice(4, 6);
   assert.deepEqual(boxes().map((node) => node.props.checked), [true, true]);
   const cap = () => page.find('input').find((node) => 'data-hands-cap' in node.props);
   assert.equal(cap().props.value, 100_000);
@@ -64,7 +64,7 @@ void test('同意の欄: scope が届いた時だけ、仕事の種類と 1 件�
   const post = ui.calls.find((call) => call.method === 'POST');
   assert.deepEqual(post.body, {
     action: 'mandate.agree', agentId, hands: ['earn.sources.read', 'earn.proposal.send'], level: 'contact', destinations: ['coconala-requests'], future: 'auto',
-    sendsPerDay: 10, signupsPerMonth: 5, months: 12, mode: 'auto', acks: [], textVersion: NOAH_MANDATE_TEXT_VERSION, workKinds: ['csv-cleanup'], priceCapYen: 8000,
+    sendsPerDay: 10, signupsPerMonth: 5, months: 12, permanent: false, mode: 'auto', acks: [], textVersion: NOAH_MANDATE_TEXT_VERSION, workKinds: ['csv-cleanup'], priceCapYen: 8000,
   });
   await page.tick(0);
   assert.match(page.text(), /仕事の種類: CSVの整形・検査。1 件 8,000 円まで。/);
@@ -164,8 +164,8 @@ void test('出し直しの同意の欄は、前の範囲から始まる（種類
     await page.tick(0);
     const checks = () => page.find('input').filter((node) => node.props.type === 'checkbox');
     const cap = () => page.find('input').find((node) => 'data-hands-cap' in node.props);
-    // 印の並び: 任せる手 2 つ・後から足した相手・仕事の種類 2 つ・同意。同意の印は、入っていない。
-    assert.deepEqual(checks().map((node) => node.props.checked), [false, true, false, false, true, false]);
+    // 印の並び: 任せる手 2 つ・後から足した相手・期限なし・仕事の種類 2 つ・同意。同意の印は、入っていない。
+    assert.deepEqual(checks().map((node) => node.props.checked), [false, true, false, false, false, true, false]);
     assert.equal(cap().props.value, 5000);
     // 金額を書き変えた後に、ほかの操作（送らない）で返事を読み直しても、書いた値のまま。
     cap().props.onChange({ target: { value: '7000' } }); page.render();
@@ -175,7 +175,7 @@ void test('出し直しの同意の欄は、前の範囲から始まる（種類
     await page.submit(page.find('form')[0]);
     assert.deepEqual(ui.calls.filter((call) => call.method === 'POST').at(-1).body, {
       action: 'mandate.agree', agentId, hands: ['earn.proposal.send'], level: 'none', destinations: ['coconala-requests'], future: 'ask',
-      sendsPerDay: 3, signupsPerMonth: 2, months: 12, mode: 'confirm', acks: [], textVersion: NOAH_MANDATE_TEXT_VERSION, workKinds: ['csv-cleanup'], priceCapYen: 7000,
+      sendsPerDay: 3, signupsPerMonth: 2, months: 12, permanent: false, mode: 'confirm', acks: [], textVersion: NOAH_MANDATE_TEXT_VERSION, workKinds: ['csv-cleanup'], priceCapYen: 7000,
     });
   }
   // 範囲の行が無い委任状は、前の種類と金額が無いので、届いた初めの値から。止めた委任状・別の Agent の委任状からは始めない。
@@ -183,7 +183,7 @@ void test('出し直しの同意の欄は、前の範囲から始まる（種類
     const page = screen({ now: NOW, fetch: () => ({ body: view({ mandates: [live(mandate)] }) }) }).mount('components/noah-hands.tsx', { personalAgentId: agentId });
     await page.tick(0);
     assert.equal(page.find('input').find((node) => 'data-hands-cap' in node.props).props.value, 100_000);
-    assert.deepEqual(page.find('input').filter((node) => node.props.type === 'checkbox').slice(3, 5).map((node) => node.props.checked), [true, true]);
+    assert.deepEqual(page.find('input').filter((node) => node.props.type === 'checkbox').slice(4, 6).map((node) => node.props.checked), [true, true]);
   }
 });
 
@@ -198,7 +198,7 @@ void test('範囲の外が続いた時: 案を 1 つ出す。「範囲を選び�
   assert.ok(button(page, '同意する'));
   // 欄は、今の委任状の中身から始まる（種類は CSV だけ・金額は 8,000 円）。やめると、元の表示に戻る。
   const checks = () => page.find('input').filter((node) => node.props.type === 'checkbox');
-  assert.deepEqual(checks().slice(3, 5).map((node) => node.props.checked), [false, true]);
+  assert.deepEqual(checks().slice(4, 6).map((node) => node.props.checked), [false, true]);
   assert.equal(page.find('input').find((node) => 'data-hands-cap' in node.props).props.value, 8000);
   button(page, 'やめる').props.onClick(); page.render();
   assert.equal(button(page, '同意する'), undefined);

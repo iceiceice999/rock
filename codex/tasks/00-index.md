@@ -6,6 +6,7 @@
 - [421 Eveのクラウド作業環境と月額比較](421-eve-cloud-work.md)（2026-12-29。月額比較の実装 ✅ [PR #557](https://github.com/iceiceice999/rock/pull/557)。専用ブラウザと隔離Linuxは別配備）
 - 検証中 [422 いつもの Eve で端末内の相談と設計](422-eve-in-page-local.md)（2026-12-29。実機確認と本番公開は未完了）
 - ✅ [420 エヴァの独立ページ17件を既存画面にまとめる](420-eve-inline-support.md)（2026-12-29。[PR #536](https://github.com/iceiceice999/rock/pull/536)）
+- 実装中 [421 Eve の Agent を隔離VMで継続実行し、委任を解除まで有効にする](421-eve-background-approval.md)（2026-12-29。永久委任UI/APIは追加済み。個人Agentから専用VMへの実行配線は未実装・未検証・未配備。先に作業票91）
 
 - [419 Eve と Noah の8ページを既存画面にまとめる](419-eve-inline.md)（2026-12-29。[PR #523](https://github.com/iceiceice999/rock/pull/523)）
 - 実装中 [421 avoado.si の4ページを廃止し、Eveの相談見出しを戻す](421-avoado-si-page-retirement.md)（2026-12-29。[PR #552](https://github.com/iceiceice999/rock/pull/552)。公開一覧・旧URL・規約本文・設定導線・Pro書き出し案内を整理）
@@ -279,7 +280,7 @@
 | 3 | — | 93 | [93-noah-library-lifecycle.md](93-noah-library-lifecycle.md) | 入れ替える（更新・戻す・切る・移す） | |
 | 4 | — | 95 | [95-noah-on-mii-contract.md](95-noah-on-mii-contract.md) | mii で使うための契約（Linux の host で同じ受入、声と表示の模擬） | |
 | 並行 | — | 75 | [75-noah-own-device-cloud.md](75-noah-own-device-cloud.md) | Noahのクラウド実行。Macを閉じた後の仕事・停止・従量の照合 | 設計整理済み。一般Agentの実行・有料受入は未完了 |
-| 並行 | — | 91 | [91-noah-device-browser.md](91-noah-device-browser.md) | 専用の端末の中のブラウザと画面、のぞく | ✅ [PR #393](https://github.com/k999ln/rock/pull/393) ココナラの本人Mac経路・合成取引で実機確認。クラウド汎用ブラウザは継続。✅ [PR #11](https://github.com/iceiceice999/rock/pull/11) Daisukeの公開案件探索・提案下書き・停止  / ✅ 全体検査・差分統合 [PR #12](https://github.com/iceiceice999/rock/pull/12) |
+| 並行 | — | 91 | [91-noah-device-browser.md](91-noah-device-browser.md) | 専用VMのブラウザと仮想画面、Eve Agent連携 | ✅ [PR #393](https://github.com/k999ln/rock/pull/393) ココナラの本人Mac経路・合成取引で実機確認。✅ [PR #11](https://github.com/iceiceice999/rock/pull/11) Daisukeの公開案件探索・提案下書き・停止 / ✅ 全体検査・差分統合 [PR #12](https://github.com/iceiceice999/rock/pull/12)。汎用クラウドブラウザとEve個人Agent/Noah Standing接続は未完了。既存VMは network none、eSIM固定パッケージ経路。|
 | 並行 | — | 79 | [79-noah-mobile-variant.md](79-noah-mobile-variant.md) | スマホ内版（宣言型への圧縮と実機の確認） | |
 | 並行 | — | 80 | [80-eve-to-noah.md](80-eve-to-noah.md) | 担当を載せる、Eve で改良、0 クリック | |
 | 並行 | — | 82 | [82-noah-provider-place.md](82-noah-provider-place.md) | 提供者サーバー型（利用権の受け渡し、A2A、許可の再利用） | |
