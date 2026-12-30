@@ -205,12 +205,14 @@ void test('範囲の外が続いた時: 案を 1 つ出す。「範囲を選び�
   assert.equal(ui.calls.filter((call) => call.method === 'POST').length, 0);
   button(page, '範囲を選び直す').props.onClick(); page.render();
   // 種類を 1 つ足して、金額の上限を上げる。
-  checks()[3].props.onChange({ target: { checked: true } }); page.render();
+  const [sheet] = checks().slice(4, 6);
+  sheet.props.onChange({ target: { checked: true } }); page.render();
   page.find('input').find((node) => 'data-hands-cap' in node.props).props.onChange({ target: { value: '100000' } }); page.render();
   page.find('input').filter((node) => node.props.type === 'checkbox').at(-1).props.onChange({ target: { checked: true } }); page.render();
   await page.submit(page.find('form')[0]); await page.tick(0);
   assert.equal(button(page, '同意する'), undefined);
   assert.doesNotMatch(page.text(), /範囲の外の仕事が続きました/);
+  assert.equal(ui.calls.find(call => call.method === 'POST').body.permanent, false);
   assert.deepEqual([state.mandates[0].workKinds.toSorted(order), state.mandates[0].priceCapYen], [['csv-cleanup', 'sheet-automation'], 100_000]);
   assert.match(page.text(), /1 件 100,000 円まで。/);
 });

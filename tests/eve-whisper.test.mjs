@@ -97,6 +97,7 @@ void test('Whisper sends each chosen language to the cached model and keeps tran
   const requests = [], decoded = [], heard = [];
   let revision;
   const worker = {
+    location: { origin: 'https://avoado.si' },
     async pipeline(task, model, options) {
       assert.equal(task, 'automatic-speech-recognition');
       // 最初の 1 回は、マイクを押した時に準備する（docs/eve-voice-system-design.md）。
@@ -121,12 +122,14 @@ void test('Whisper sends each chosen language to the cached model and keeps tran
   } });
   t.after(() => hooks.deregister());
   await import('../lib/eve-whisper-worker.ts');
+  await worker.onmessage({ origin: 'https://other.invalid', data: { install: true } });
+  assert.equal(revision, undefined, 'a foreign origin cannot trigger model setup');
   replace('Worker', class {
     constructor() { worker.postMessage = data => this.onmessage({ data }); }
     postMessage(input, transfer) {
       requests.push(input.language ?? input.install);
       if (input.samples) assert.deepEqual(transfer, [input.samples.buffer]);
-      void worker.onmessage({ data: input });
+      void worker.onmessage({ origin: input.install ? worker.location.origin : '', data: input });
     }
     terminate() {}
   });
