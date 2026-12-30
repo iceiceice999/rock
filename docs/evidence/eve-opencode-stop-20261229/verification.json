@@ -4,7 +4,7 @@
   "messagesVerified": 466,
   "sessionCount": 4,
   "sourceChangedAfterCopy": [
-    "materials/Eve-865/Audit-BookSources.mjs",
+    "materials/Eve-865/Audit-BookSources.mjs.txt",
     "materials/Eve-865/deep-reading/verified-progress.json",
     "materials/Eve-865/deep-reading/worker-status.json",
     "materials/Eve-865/source-audit/progress.json",

@@ -1,7 +1,7 @@
 [
   {
     "source": "C:\\Users\\Administrator\\Documents\\ChatGPT\\eve\\Eve-865\\Audit-BookSources.mjs",
-    "path": "materials/Eve-865/Audit-BookSources.mjs",
+    "path": "materials/Eve-865/Audit-BookSources.mjs.txt",
     "bytes": 7120,
     "sha256": "3c3a28af7ecad36d54d030a0f9345f6b6d879a6c1f88d5c757db18b0d26f5bc5"
   },
@@ -499,7 +499,7 @@
   },
   {
     "source": "C:\\Users\\Administrator\\Documents\\ChatGPT\\eve\\Eve-865\\Resume-EveReading.mjs",
-    "path": "materials/Eve-865/Resume-EveReading.mjs",
+    "path": "materials/Eve-865/Resume-EveReading.mjs.txt",
     "bytes": 5699,
     "sha256": "32c9761ce741e7064717b842b78f599f4ae271caddb4b2e98ee071e22c0545a2"
   },
@@ -5827,7 +5827,7 @@
   },
   {
     "source": "C:/Users/Administrator/source/rock/tests/noah-eve-browser.test.mjs",
-    "path": "repository/working-files/tests/noah-eve-browser.test.mjs",
+    "path": "repository/working-files/tests/noah-eve-browser.test.mjs.txt",
     "bytes": 11821,
     "sha256": "e7ce8f82d37734d445f0024505643f27495d3db689c5f51ff7bcbaed38332bb6"
   },

@@ -15,7 +15,7 @@
     "sha256": "3c3cb924fb59b7f6380c0fad209788adb0ef0ab7715200de00c8aebeb7f2c7ec"
   },
   {
-    "path": "materials/Eve-865/Audit-BookSources.mjs",
+    "path": "materials/Eve-865/Audit-BookSources.mjs.txt",
     "bytes": 7120,
     "sha256": "3c3a28af7ecad36d54d030a0f9345f6b6d879a6c1f88d5c757db18b0d26f5bc5"
   },
@@ -430,7 +430,7 @@
     "sha256": "8a65fe1b9c674cdd30ae3caad73a46ccccf7c152db1bfa79b89f877510d590ea"
   },
   {
-    "path": "materials/Eve-865/Resume-EveReading.mjs",
+    "path": "materials/Eve-865/Resume-EveReading.mjs.txt",
     "bytes": 5699,
     "sha256": "32c9761ce741e7064717b842b78f599f4ae271caddb4b2e98ee071e22c0545a2"
   },
@@ -4915,7 +4915,7 @@
     "sha256": "a9637d343424cffa77072e67f87f21435c8257701998c289b98fc183e1a0131d"
   },
   {
-    "path": "repository/working-files/tests/noah-eve-browser.test.mjs",
+    "path": "repository/working-files/tests/noah-eve-browser.test.mjs.txt",
     "bytes": 11821,
     "sha256": "e7ce8f82d37734d445f0024505643f27495d3db689c5f51ff7bcbaed38332bb6"
   },
@@ -4981,12 +4981,12 @@
   },
   {
     "path": "source-file-inventory.json",
-    "bytes": 275923,
-    "sha256": "5f67f88fbb68e52678642a577dbcae0571beaba718b9005014a7dea82bedd9e7"
+    "bytes": 275935,
+    "sha256": "3549da7d389af13e94b37cc27814ac2ee7f06c4048689e053d22ddcfe750ce55"
   },
   {
     "path": "verification.json",
-    "bytes": 753,
-    "sha256": "7f1aa38cbccc565b764546326dff1dfa649cb09068d57d2c961ec6f9cd804fb1"
+    "bytes": 757,
+    "sha256": "709bf57b3fcad893804ce80cb5eebc627895cf1a3e872d075e8d603c01330093"
   }
 ]
