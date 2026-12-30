@@ -67,7 +67,7 @@
 - ✅（2026-12-25、PR #431）[365 新着モデルの見張り（公式の口だけで候補の表）](365-eve-model-watch.md)。試験 28 件。本物の口で確かめ済み。
 - ✅（2026-12-25、PR #433）[370 エンジンの振り分けの実装](370-eve-engine-router.md)。純粋関数と試験 12 件。既存の eve-engine-router.test.mjs も通ったまま。 Web の手順ごとのモデルと理由を一部実装（[PR #451](https://github.com/iceiceice999/rock/pull/451)。棚から選ぶ設定は閉じたまま）。2026-12-29 端末の単発工程でログイン済みの候補を選び、Web の手順づくりで既存の接続を選ぶ（[PR #524](https://github.com/iceiceice999/rock/pull/524)）。
 - 一部実装 [369 稼ぐボタン（会話なし・最初の 1 回の同意だけ。発案）](369-eve-earn-button.md)（先に要る物: 293・350・351。紙の確認まで。Dove の保存で停止） 稼ぐ Agent を一部実装（[PR #453](https://github.com/iceiceice999/rock/pull/453)。設定は閉じたまま）。
-- 一部実施 [380 本番公開と稼ぐボタン](380-publish-all-and-earn-button-live.md)（文書 PR #440・部分実装 PR #446。開始は保留。束 A の公開は、作業票 411（PR #472）で進めている）。
+- 一部実施 [380 本番公開と稼ぐボタン](380-publish-all-and-earn-button-live.md)（文書 PR #440・部分実装 PR #446。束 A は作業票 411（PR #472）で v434 を公開。束 B は手付き Dove の保存と Upwork の公式接続で停止、束 C の 5 設定は未設定）。
 - 未着手 [368 携帯で動かす（先に通常版でブラウザを測る。発案）](368-eve-phone-local-model.md)（本人の携帯での実測待ち）
 - 未着手 [367 無検閲でも止める物の検査（発案）](367-unfiltered-stop-check.md)（本人の答え待ち）
 - 未着手 [366 手元の席（Mac のモデルを席に座らせて比べる。発案）](366-eve-local-seat.md)（先に要る物: 362。本人の Mac と同意待ち）
