@@ -1,3 +1,6 @@
+## 2026-12-30
+- avoado.si の保存ソースと一致する #575 までの履歴を復元し、#328・#477・#572・#574・#576・#579 の差分を統合。作業票 387 は中断時の控えを維持し、保存した 4 ファイルの照合値を確認した。
+
 ## 2026-12-29
 - Record the local RTX 5080 OpenCode compaction repair, early-compaction settings, successful recovery evidence and launcher patch ([record](codex/tasks/records/20261229-opencode-compaction.md)).
 - PR #574: Eve のWindows学習 admission を未対応として即時停止し、未計測の資源値を使わない回帰試験を追加。macOS経路は維持。
