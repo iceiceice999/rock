@@ -1,5 +1,6 @@
 ## 2026-12-29
 - Record the local RTX 5080 OpenCode compaction repair, early-compaction settings, successful recovery evidence and launcher patch ([record](codex/tasks/records/20261229-opencode-compaction.md)).
+- PR #574: Eve のWindows学習 admission を未対応として即時停止し、未計測の資源値を使わない回帰試験を追加。macOS経路は維持。
 - PR #563続行：最新mainを統合し、共通土台の2つのLoRAを依頼ごとに片方だけ使うCPUブラウザ試験と、iPhone Safariの操作手順を追加。仮の抜き出し枠は設計用と同じ重み。学習・GPU・D:の変更・公開・mainへのマージは行わない。
 - [作業票422](codex/tasks/422-eve-in-page-local.md)。端末内の Eve で、クラウドが利用できなくても既存画面から相談と設計を送り、会話を端末に保存できるようにした。
 - PR #573: Eve OpenCode 2作業の中断記録・会話全件・書籍資料・途中変更を docs/evidence/eve-opencode-stop-20261229 に保存。元のコード変更はスナップショットとして保全し、製品へ適用しない。

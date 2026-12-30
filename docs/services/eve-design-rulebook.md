@@ -357,8 +357,19 @@ main 995e3e9 に #561 #533 #548 #551 #539 #558 #534 #557 #563 #536 を統合。�
 ローカル製品ビルドで、開いた直後とアニメーション終了後を交互に4回試し、すべて閉じたままになることを確認。390pxと1280pxで7項目・音声設定・下書き保持を確認。
 
 ## 2026-12-29 — Local OpenCode compaction recovery
-+- User request: prevent repeated summary output-limit interruptions and use the local RTX 5080 for summaries with earlier compaction.
-+- Observed: the affected summaries already used local/qwen35-9b with recorded cost 0; client limits 8192/2048 did not match the active 32768-token llama.cpp server, and failed summaries ended after 1228 output tokens.
-+- Applied locally: synchronized context/input to 32768, output to 6144, automatic compaction with buffer 12288 and retained tail 2048, bounded local summary instructions, smaller tool outputs/edits, and matching launcher templates. Preserved histories and other workers' changes.
-+- Verification: both previously failed sessions completed local manual compaction (1130 and 1183 output tokens); effective service configuration and model limits were read back. The record and exact launcher patch are in codex/tasks/records/20261229-opencode-compaction.md and 20261229-opencode-launcher.patch.
-+- Boundary: this is a local runtime repair and its reproducible record, not a product model-routing change or evidence of completed Windows training. The unused port-4096 service was not authenticated/reloaded. Repository-wide CI and merge remain separate.
+- User request: prevent repeated summary output-limit interruptions and use the local RTX 5080 for summaries with earlier compaction.
+- Observed: the affected summaries already used local/qwen35-9b with recorded cost 0; client limits 8192/2048 did not match the active 32768-token llama.cpp server, and failed summaries ended after 1228 output tokens.
+- Applied locally: synchronized context/input to 32768, output to 6144, automatic compaction with buffer 12288 and retained tail 2048, bounded local summary instructions, smaller tool outputs/edits, and matching launcher templates. Preserved histories and other workers' changes.
+- Verification: both previously failed sessions completed local manual compaction (1130 and 1183 output tokens); effective service configuration and model limits were read back. The record and exact launcher patch are in codex/tasks/records/20261229-opencode-compaction.md and 20261229-opencode-launcher.patch.
+- Boundary: this is a local runtime repair and its reproducible record, not a product model-routing change or evidence of completed Windows training. The unused port-4096 service was not authenticated/reloaded. Repository-wide CI and merge remain separate.
+
+## 2026-12-29 — Windows admission を未対応として停止
+
+- 本人の依頼：「アクセス拒否とツールが止まってるところを直して、続きが動くようにして」。対象は、Eve-865 の精読・保存・再開と、Eve の端末内学習判定に関係する作業。
+- 参照版: `origin/main` 171f013f505af98d99114bd553f46531bacd099d。`toolkits/eve-model/manifest.py` の元macOS実装、`profiles.py` の `runtime_problem` 契約、`test_profiles.py` を参照。
+- 適用条項: 本書 §3 の未検証値を実測値として扱わない原則、§9 の失敗条件と再開位置の記録、`AGENTS.md` §7 と §8。
+- 再利用・変更: `manifest.py` のmacOS `vm_stat`・`sysctl`・`memory_pressure` による既存取得と結果契約は維持。Windowsではサンプル開始前に `RuntimeError` で停止し、`profiles.py` は変更しない。Windows学習対応は実装・検証済みと記録しない。
+- 失敗と理由: 以前のWindows分岐には実測根拠のない `Pages free=100`、`percent=70`、`pressure_level=1` が入り、`admitted` を誤って真にできる状態だったため採用しない。該当する学習・メモリ測定は行っていない。
+- 検証: `manifest.py` のWindows guard が `time.monotonic` と外部サンプルより前にあること、元macOS契約が残っていることをNodeで確認し、`git diff --check` は成功。Python実行環境が見つからず、ローカルの `test_manifest.py` と `test_profiles.py` は未実行。`test_manifest.py` はEve toolkitのCIテストからPython 3で実行する。PRの必須CIは別途確認してからマージする。
+- モデル・速度設定: このチャットから作業モデルの選択UI/APIを確認できず、本人用のLuna Max/Fast指定は適用済みと主張しない。製品内モデル設定や学習は変更していない。
+- 次の確認: PR #574の必須検査結果とmain統合。Windows対応を再評価するには、実際のメモリ測定と学習プロセス側の対応を別途設計・検証する。
