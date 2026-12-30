@@ -201,7 +201,7 @@ export function createNoahAkiraApi(deps: AkiraApiDependencies) {
       const result = await store.listStatements({ month, after: cursor(query.get('after')) });
       const routes = await store.originalMerchantRoutes(result.items);
       return json({ month, statements: result.items.map(row => ({
-        ...store.statementView(row), ownerId: row.owner_id, originalMerchantRoute: routes.get(row.id) ?? null,
+        ...store.statementView(row), ownerId: row.owner_id, originalMerchantRoute: routes.get(row.id),
       })), next: result.next });
     }
     const open = await isOpen();
