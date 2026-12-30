@@ -29,7 +29,7 @@ const server=createServer(async(req,res)=>{try{
   const file=files.get(pathname);if(!file){res.writeHead(404);return res.end();}
   const size=(await stat(file)).size;res.setHeader('content-length',size);
   res.setHeader('content-type',pathname.endsWith('.js')?'text/javascript':pathname.endsWith('.wasm')?'application/wasm':pathname.endsWith('.html')||pathname==='/noah/engineering'?'text/html':'application/octet-stream');createReadStream(file).pipe(res);
-}catch(error){res.writeHead(500);res.end(String(error));}});
+}catch{res.writeHead(500);res.end('Unable to serve the local test asset.');}});
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const origin='http://127.0.0.1:'+server.address().port;
 const profile=join(out,'chrome-profile');
