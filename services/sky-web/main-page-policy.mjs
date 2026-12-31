@@ -60,7 +60,7 @@ export const MAIN_PAGE_PATHS = [
   '/noah/mac/connect', '/noah/purchases', '/noah/marketplace', '/noah/sell',
   '/noah/add', '/noah/add/data', '/noah/inbox', '/noah/outbox', '/noah/my/cloud-results',
   '/noah/revenue-pack', '/noah/first-earning', '/noah/pain', '/noah/clips',
-  '/noah/sns', '/noah/league', '/noah/market',
+  '/noah/sns', '/noah/league', '/noah/market', '/noah/benefits',
   ...NOAH_PUBLIC_EDITORIAL_PATHS,
   '/noah/review', '/noah/review/intake', '/noah/review/business',
   '/noah/review/stats/internal',

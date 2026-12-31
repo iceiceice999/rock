@@ -44,6 +44,18 @@ void test('current workflows, retained detail records, API writes and shared ass
   assert.equal(assetPath, '/_next/static/fixture.js');
 });
 
+void test('the benefits page reaches its own feature gate without opening subpaths or adding it to discovery', async () => {
+  const app = withMiniSite({ fetch: () => new Response('benefits page') }, () => assert.fail('unexpected Mini route'));
+  for (const host of ['avoado.si', 'fixture.chatgpt.site']) {
+    const url = 'https://' + host + '/noah/benefits';
+    const response = await app.fetch(new Request(url));
+    assert.equal(response.status, 200, host);
+    assert.equal(await response.text(), 'benefits page');
+    assert.equal((await app.fetch(new Request(url + '/answers'))).status, 404);
+  }
+  assert.ok(!MAIN_DISCOVERY_PATHS.includes('/noah/benefits'));
+});
+
 void test('retired public pages are not forwarded or included in discovery', async () => {
   const app = withMiniSite({ fetch: () => new Response('Noah') }, () => assert.fail('retired page reached Mini'));
   for (const path of ['/princeton', '/princeton/', '/noah/terms/compute-sharing', '/account/import/pro', '/settings']) {
