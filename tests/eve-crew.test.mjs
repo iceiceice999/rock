@@ -37,8 +37,10 @@ void test('役割表はQwenとほかの端末内モデルで組み、Claudeは�
   assert.equal(readCrew('huihui').seats.design, 'huihui');
   assert.equal(readCrew('huihui').seats.code, 'qwen');
   assert.equal(readCrew('qwen+code=ollama/qwen2.5-coder:7b').seats.code, 'ollama/qwen2.5-coder:7b');
+  // 無検閲モデルの名前を読める。選択時に許可した版を照合する。
+  assert.equal(readCrew('qwen+design=ollama/some-abliterated:4b').seats.design, 'ollama/some-abliterated:4b');
   for (const bad of ['claude','qwen+code=opus','qwen+code=claude','qwen+code','qwen+shell=qwen','qwen+code=http://x','constructor',
-    'qwen+code=ollama/gpt-oss:120b-cloud','qwen+code=ollama/some-abliterated:4b','qwen+code=ollama/no-tag'])
+    'qwen+code=ollama/gpt-oss:120b-cloud','qwen+code=ollama/no-tag'])
     assert.throws(() => readCrew(bad), bad);
 });
 

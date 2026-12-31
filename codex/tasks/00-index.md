@@ -10,6 +10,8 @@
 - ✅ [420 エヴァの独立ページ17件を既存画面にまとめる](420-eve-inline-support.md)（2026-12-29。[PR #536](https://github.com/iceiceice999/rock/pull/536)）
 - 実装中 [421 Eve の Agent を隔離VMで継続実行し、委任を解除まで有効にする](421-eve-background-approval.md)（2026-12-29。永久委任UI/APIは追加済み。個人Agentから専用VMへの実行配線は未実装・未検証・未配備。先に作業票91）
 
+- 実装中 [424 エヴァを、全部ローカル・全部無検閲・オフラインで使えるようにする](424-eve-offline-unfiltered.md)（2026-12-31。PR #541 の許可範囲を反映。会話の画面・起動・受け入れが残り）
+- 実装中 [423 エヴァを、携帯の中だけで動かす（iPhone 8 から）](423-eve-phone-model.md)（2026-12-29。[PR #541](https://github.com/iceiceice999/rock/pull/541)。付録 A〜G を追加、CI待ち。iPhone実機・GPU未確認）
 - [419 Eve と Noah の8ページを既存画面にまとめる](419-eve-inline.md)（2026-12-29。[PR #523](https://github.com/iceiceice999/rock/pull/523)）
 - 実装中 [421 avoado.si の4ページを廃止し、Eveの相談見出しを戻す](421-avoado-si-page-retirement.md)（2026-12-29。[PR #552](https://github.com/iceiceice999/rock/pull/552)。公開一覧・旧URL・規約本文・設定導線・Pro書き出し案内を整理）
 - [421 Eve のアボカドロゴから主要画面を開く](421-eve-avocado-navigation.md)（2026-12-29。[PR #548](https://github.com/iceiceice999/rock/pull/548)）

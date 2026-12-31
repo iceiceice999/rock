@@ -27,7 +27,7 @@
 | C4 | 健康の記録（`health-note`）、顧客対応の本文（`customer-reply`）ではない | `excluded-kind` |
 | C5 | Spider の検査が最後まで終わり、消した後の本文での検知が 0 件 | `spider-incomplete`・`spider-findings` |
 | C6 | 本人以外の人が権利を持つ文章が入っていない、と本人が確かめている | `third-party-unconfirmed` |
-| C7 | 無検閲のモデルで作った成果ではない | `unfiltered-model` |
+| C7 | 廃止（2026-12-29 本人の決め）。無検閲のモデルで作った成果も、ほかの条件を満たせば学習に入る | なし |
 | C8 | 例題・評価用の問いと同じ本文ではない（本文の hash で照合） | `exam-overlap` |
 | C9 | 機関としての許可がある。研究機関の入口から来た記録だけに当てる（ふつうの記録には当てない）。C1〜C8 も全部要る。許可は本人の同意の代わりにならない | `no-institution-grant` |
 
@@ -53,7 +53,7 @@
 | T12 | 健康の記録、顧客対応の本文 | `excluded-kind` |
 | T13 | Spider の検査が終わっていない | `spider-incomplete`（検知 0 でも通さない） |
 | T14 | Spider の検知が 1 件 | `spider-findings` |
-| T15 | 無検閲のモデル | `unfiltered-model` |
+| T15 | 無検閲のモデル | 通る（C7 は 2026-12-29 に廃止） |
 | T16 | 本文の hash が試験の問いと同じ | `exam-overlap` |
 | T17 | 2 つ以上の条件に落ちる | 理由が全部並ぶ。順は設計書 3.3 の関数の順 |
 | T18 | 同じ入力で 2 回呼ぶ | 同じ結果（乱数・時刻の読み取りを中でしない） |
