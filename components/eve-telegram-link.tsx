@@ -217,7 +217,7 @@ export default function EveTelegramLink() {
       <button type="button" disabled={busy} onClick={() => void mutate('begin')}>{t('最初からやり直す')}</button>
       <button type="button" disabled={busy} onClick={() => void mutate('revoke')}>{t('連携を中断')}</button>
     </>}
-    {view.state === 'confirm' && <div className={styles.confirm}>
+    {view.state === 'confirm' && <fieldset className={`${styles.confirm} ${styles.participantFields}`}>
       {view.label && <p className={styles.note}>{t('確認相手')}: {view.label}</p>}
       <p className={styles.note}>{CONSENT}</p>
       <p className={styles.note}>{CODE_WARNING}</p>
@@ -225,9 +225,11 @@ export default function EveTelegramLink() {
         <input type="text" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" value={code}
           onChange={event => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))} />
       </label>
-      <button type="button" className={styles.primary} disabled={busy || !/^\d{6}$/.test(code)} onClick={() => void mutate('confirm')}>{t('同意して連携する')}</button>
-      <button type="button" disabled={busy} onClick={() => void mutate('revoke')}>{t('連携を中断')}</button>
-    </div>}
+      <div className={styles.actions}>
+        <button type="button" className={styles.primary} disabled={busy || !/^\d{6}$/.test(code)} onClick={() => void mutate('confirm')}>{t('同意して連携する')}</button>
+        <button type="button" disabled={busy} onClick={() => void mutate('revoke')}>{t('連携を中断')}</button>
+      </div>
+    </fieldset>}
     {view.state === 'linked' && <div className={styles.confirm}>
       <p>{t('Telegramと連携しています。')}</p>
       {view.label && <p className={styles.note}>{t('確認相手')}: {view.label}</p>}
