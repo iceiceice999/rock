@@ -15,7 +15,7 @@ void test('validate model proposals, omit missing data and reject arbitrary dest
   assert.deepEqual(plan.keys,[key]);
   assert.equal(index.localIndex('日本の穀物の収量').keys[0],key);
   const row=await observe(key,Date.UTC(2026,0,1),async url=>{
-    assert.match(url,/^https:\/\/api.worldbank.org\/v2\/country\/JPN\/indicator\/AG.YLD.CREL.KG\?/u);
+    assert.equal(url,'https://api.worldbank.org/v2/country/JPN/indicator/AG.YLD.CREL.KG?format=json&date=2007:2026&per_page=20');
     return Response.json([{},[null,70,10,90].map((value,i)=>({indicator:{id:key.slice(7),value:'Yield'},countryiso3code:'JPN',date:String(2026-i),value}))]);
   });
   assert.equal(row.score,75);
