@@ -21,7 +21,7 @@ import { noahReferralService } from '@/lib/noah-referral-server';
 import { eveNeedBuilderTick, type EveNeedBuilderConfig } from '@/lib/eve-need-builder';
 import { noahCloudDependencies } from '@/lib/noah-cloud-server';
 export async function POST(request: Request) {
-  const config = env as unknown as { NOAH_AUTOMATION_WAKE_KEY?: string };
+  const config = env as unknown as { NOAH_AUTOMATION_WAKE_KEY?: string; EVE_TELEGRAM_KEY?: string };
   if (
     !(await automationWakeAuthorized(request, config.NOAH_AUTOMATION_WAKE_KEY))
   )
@@ -67,7 +67,9 @@ export async function POST(request: Request) {
   // 投函口の箱の期限の知らせと掃除（W-noah-registration-agent-1 の (e)）。公開鍵が無い間は D1 に触らない。
   await Promise.resolve().then(async () => { await noahIdentitySealKeeper().tick(); }).catch(() => null);
   // 個人DMの期限切れを消し、応答待ちのまま中断した仕事を回収する。
-  await Promise.resolve().then(async () => (await import('@/lib/eve-telegram-server')).eveTelegramServer().sweep()).catch(failed('eve-telegram'));
+  if (config.EVE_TELEGRAM_KEY) {
+    await Promise.resolve().then(async () => (await import('@/lib/eve-telegram-server')).eveTelegramServer().sweep()).catch(failed('eve-telegram'));
+  }
   return Response.json(
     { schedules, notifications, sns, xLikes, standing },
     { headers: { 'Cache-Control': 'no-store' } },

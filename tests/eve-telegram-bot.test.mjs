@@ -136,6 +136,8 @@ void test('rejects zero/negative message IDs and text or callback data over the 
   });
   await assert.rejects(bot.send('0', 'ok'), /invalid/);
   await assert.rejects(bot.send('-42', 'ok'), /invalid/);
+  await assert.rejects(bot.send('@channel', 'ok'), /invalid/);
+  await assert.rejects(bot.edit('@channel', 55, 'ok'), /invalid/);
   await assert.rejects(bot.send('42', 'ok', undefined, 0), /invalid/);
   await assert.rejects(bot.send('42', 'x'.repeat(4097)), /invalid|limit/);
   await assert.rejects(bot.send('42', 'ok', [[{ text: 'x', data: 'あ'.repeat(22) }]]), /invalid/);

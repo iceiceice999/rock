@@ -169,8 +169,9 @@ function plainText(value: string): string {
 }
 
 function chatId(value: string): string {
-  if (typeof value !== 'string' || value.trim() === '') throw new Error('Telegram chat is invalid');
-  if (/^-?\d+$/.test(value.trim()) && !sameId(value, value)) throw new Error('Telegram chat is invalid');
+  if (typeof value !== 'string' || !/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value))) {
+    throw new Error('Telegram chat is invalid');
+  }
   return value;
 }
 
@@ -215,7 +216,7 @@ function failure(): Error {
 async function request(
   token: string,
   fetcher: typeof fetch,
-  method: string,
+  method: 'sendMessage' | 'editMessageText' | 'answerCallbackQuery',
   body: UnknownRecord,
   allowNotModified = false,
 ): Promise<UnknownRecord> {
