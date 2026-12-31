@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import type { NoahLocale } from '../lib/noah-i18n-core';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, Compass, Download, ExternalLink, FolderOpen, Gamepad2, Layers, LockKeyhole, Puzzle, RotateCcw, Crosshair, Timer, X } from 'lucide-react';
 import { destinations, games, genreKeys, inspectProject, projectPlan, targetKeys, type Source, type Genre, type Target } from '../lib/eve-game-project';
@@ -256,7 +257,13 @@ export function EveGameStudio({ access, local = false, close, append }: StudioPr
   </div>;
 }
 
-export function EveGameEntry({ access, local, disabled, append }: StudioProps & { disabled: boolean }) {
+// The studio currently speaks Japanese. Keep its deep link independent of the host UI language.
+const entryLabels: Record<NoahLocale, string> = {
+  ja: 'ゲームを作る', en: 'Make a game (Japanese)', 'zh-CN': '制作游戏（日语）',
+  ko: '게임 만들기 (일본어)', es: 'Crear un juego (japonés)', ar: 'صنع لعبة (باليابانية)',
+};
+
+export function EveGameEntry({ access, local, disabled, append, locale = 'ja' }: StudioProps & { disabled: boolean; locale?: NoahLocale }) {
   const [show, setShow] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -271,7 +278,7 @@ export function EveGameEntry({ access, local, disabled, append }: StudioProps & 
   }, []);
   useEffect(() => { if (show && dialog.current && !dialog.current.open) dialog.current.showModal(); }, [show]);
   return <>
-    <button type="button" disabled={disabled} onClick={() => setShow(true)}><Gamepad2 size={17} aria-hidden="true"/>ゲームを作る</button>
+    <button type="button" disabled={disabled} onClick={() => setShow(true)}><Gamepad2 size={17} aria-hidden="true"/>{entryLabels[locale]}</button>
     {show && createPortal(<dialog ref={dialog} aria-label="Eveのゲーム開発" className={css.dialog} onClose={() => setShow(false)}>
       <EveGameStudio access={access} local={local} append={append} close={() => dialog.current?.close()}/>
     </dialog>, document.body)}

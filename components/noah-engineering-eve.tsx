@@ -1475,7 +1475,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     }
   }
   const buildLanding = buildHome && !chat?.messages.length;
-  const gameEntry = locale === 'ja' && <EveGameEntry local={browserBlocksCloud || !!chat?.pcModel}
+  const gameEntry = <EveGameEntry locale={locale} local={browserBlocksCloud || !!chat?.pcModel}
     access={chat && ready && !chat.pcModel && !browserBlocksCloud ? {
       owner: chat.owner, cloudReady: ready,
       allowed: () => mounted.current && !!current.current && current.current.owner === chat.owner &&

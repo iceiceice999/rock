@@ -258,3 +258,17 @@ void test('Eveのゲーム開発は既存の入力欄に工程別の候補を渡
   assert.match(draft, /工程別のモデル候補/);
   assert.equal(ui.calls.filter(call => call.method === 'POST').length, 0);
 });
+
+void test('English Eve exposes the Japanese game studio without changing the host language', async () => {
+  const ui = screen({ locale: 'en', modules: {
+    '@/lib/eve-chat': chat, '@/lib/eve-chat-local': local, '@/lib/noah-engineering-eve': guidance,
+    '@/lib/eve-engineering-navigation': navigation, '@/lib/noah-cloud-contract': cloud,
+    '@/lib/owner-intent': intent, './noah-ready-detail': { default: () => null },
+  } });
+  const page = ui.mount('components/noah-engineering-eve.tsx', { emptyDraft: true, buildHome: true });
+  await page.click('Make a game (Japanese)');
+  assert.equal(page.find('dialog').length, 1);
+  assert.match(page.text(), /Steam/);
+  assert.match(page.text(), /Roblox/);
+  assert.equal(ui.calls.filter(call => call.method === 'POST').length, 0);
+});
