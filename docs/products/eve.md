@@ -4,6 +4,21 @@
 
 Eveの相談、Agent Engineering、工程と検収、開発資金の画面の説明と、確認の記録を置く場所です。READMEには、入口の説明と画像だけを置きます。
 
+## ゲームを配信先別にビルドする（2027-01-01）
+
+[制作画面](https://avoado.si/noah/engineering?lang=ja&eveStart=new&game=1)の「PCでビルド・テスト・自動修正を使う」を開き、接続プログラムを保存する。開発用PCの保存先で Node.js 22 以降を使って `node eve-game-runner.mjs` を実行し、そのPCのブラウザで接続コードを入力する。接続後に配信先を選ぶと、工程ごとに選んだモデルで仕様を作ってブラウザで確かめ、PCでビルドとテストを始める。制作後からの接続もできる。
+
+| 配信先 | PCで用意するもの | 生成物と検査範囲 |
+| --- | --- | --- |
+| Steam | Godot 4（`EVE_GODOT` で実行ファイル指定可） | PCKをGodotで読み込み、進行・クリア・再開を検査。Steamworks・配布用実行ファイルは別途必要 |
+| Roblox | PATH上の `luau` と `luau-compile` | Studio用の場所ファイル、Luauバイトコード。画面部品を代用してLocalScriptを2周検査。Studio内は未確認 |
+| YouTube Playables | Chrome（`EVE_CHROME` で指定可） | ZIPの中身と操作を検証。公式SDKの起動通知の成否を区別。掲載審査は対象外 |
+| iOS | Mac、Xcode、iOS Simulator | シミュレータ用.app。専用の一時端末で起動とゲーム進行を確認。実機・配布署名は対象外 |
+| Android | JDK 17、Kotlin、Android SDK（`ANDROID_HOME` に platforms と build-tools）。Windowsは `KOTLIN_HOME` も指定 | 未署名APK。起動設定とDEXの照合、画面部品を代用したJVM上の入力・クリア・再開。端末での起動は未確認 |
+| Nintendo Switch | 任天堂とUnityの承認・対応モジュールがそろったPCのみ。Unityの実行ファイルの絶対パスを `EVE_UNITY`、使用許可を `EVE_SWITCH_APPROVED=1` に設定 | UnityでSwitch向けビルド後にEditorでシーンと進行を検査する経路。承認環境・開発機での実証は未実施 |
+
+保存先は実行したフォルダの `Eve-Builds`。毎回別のフォルダに各試行のソース、成果物、失敗時の診断と最終結果を残す。ゲームとコードのZIPにはブラウザの記録と、PC処理が終わっていれば `pc-build.json` が入る。保存済みの新規制作ZIPを展開して `node eve-game-runner.mjs --build /path/to/eve-game.json` でも実行できる。移植元や任意のコードは実行しない。公開操作や署名、SDK・利用契約の同意は行わない。
+
 ## できているかの表（2026-12-25。変わった日に直す）
 
 出来上がりは、4 つの段に分けて言います。「コードが main にある」は、実装と試験が main に入っている事です。「設定が開いている」は、機能の設定が開いていて、要る表が本番にある事です。「本番で最後まで通した」は、本番で本人と同じ操作を最後まで通した事です。「本人が見た」は、本人がその結果を見た事です。3 つ目まで済んだ物だけを「使える」、4 つ目まで済んだ物だけを「できた」と言います。「できた？」と聞かれた時は、この 4 つを分けて答え、1 つでも欠ける時は「できた」とだけ言いません。本番の設定と本番の DB は、この表を書く時に見ていません。

@@ -5,6 +5,7 @@ import type { NoahLocale } from '../lib/noah-i18n-core';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, Compass, Download, ExternalLink, FolderOpen, Gamepad2, Layers, LockKeyhole, Puzzle, RotateCcw, Crosshair, Timer, X } from 'lucide-react';
 import { destinations, games, genreKeys, inspectProject, projectPlan, targetKeys, type Source, type Genre, type Target } from '../lib/eve-game-project';
+import { GameBuildPanel, useGameBuilder } from './eve-game-builder';
 import { canWrap, projectFiles, projectZip } from '../lib/eve-game-package';
 import { ConfirmGame, runGame, stages, type GameAccess, type GameSpec, type GameCheckpoint } from '../lib/eve-game-engine';
 import { previewGame } from '../lib/eve-game-preview';
@@ -23,6 +24,7 @@ function save(blob: Blob, name: string) {
 }
 
 export function EveGameStudio({ access, local = false, close, append }: StudioProps) {
+  const builder = useGameBuilder(access?.owner);
   const [screen, setScreen] = useState<Screen>('targets');
   const [target, setTarget] = useState<Target>('steam');
   const [genre, setGenre] = useState<Genre>();
@@ -54,6 +56,7 @@ export function EveGameStudio({ access, local = false, close, append }: StudioPr
 
   useEffect(() => () => controller.current?.abort(), [access?.owner]);
   function cancel() {
+    builder.clear();
     controller.current?.abort();
     controller.current = null;
     setDone([]); setWorking(false); setConfirm(false); setFailed(false); setStatus(''); setBuilt(undefined);
@@ -101,6 +104,7 @@ export function EveGameStudio({ access, local = false, close, append }: StudioPr
       if (job.signal.aborted) return;
       if (!access.allowed()) throw Error('利用者または接続設定が変わったため停止しました。');
       setBuilt(spec);
+      if (!source) void builder.start({ target:destination, genre:kind, spec });
       setStatus('ブラウザ版のテストに合格しました。起動・操作・クリア・再開を確認済みです。');
     } catch (error) {
       if (job.signal.aborted) return;
@@ -150,7 +154,16 @@ export function EveGameStudio({ access, local = false, close, append }: StudioPr
     setMessage(''); setBusy(true);
     try {
       const markup = wrap ? await html.text() : undefined;
-      save(projectZip(projectFiles(project, markup, built)), 'Eve-' + target + '-' + selected + '.zip');
+      const files = projectFiles(project, markup, built);
+      if (built && !source && builder.report && !builder.pending) {
+        files['pc-build.json'] = JSON.stringify(builder.report, null, 2);
+        const playtest = JSON.parse(files['playtest.json']);
+        playtest.pcBuildReport = 'pc-build.json';
+        if (builder.report.phase === 'done') playtest.nativeBuild = target === 'youtube' ? 'web-package' : 'artifact-built';
+        files['playtest.json'] = JSON.stringify(playtest, null, 2);
+        files['README.md'] += '\n\n## PCでの検査\n' + builder.report.detail + '\n詳細はpc-build.json、ビルドに使ったソースと生成物はPCのEve-Buildsに保存しています。';
+      }
+      save(projectZip(files), 'Eve-' + target + '-' + selected + '.zip');
       setMessage('ZIPを作成しました。展開してREADME.mdを開いてください。');
     } catch { setMessage('ZIPを作成できません。元のファイルを選び直してください。'); }
     finally { setBusy(false); }
@@ -184,6 +197,7 @@ export function EveGameStudio({ access, local = false, close, append }: StudioPr
             <button type="button" onClick={() => open('genre')}><Layers size={18}/>{genre ? 'ゲームの種類を変える' : 'ゲームの種類から選ぶ'}<ChevronRight size={16}/></button>
             {!source && <button type="button" onClick={() => open('import')}><FolderOpen size={18}/>既存ゲームを移植する<ChevronRight size={16}/></button>}
           </div>
+          {access && !source && <GameBuildPanel builder={builder}/>}
         </>}
         {screen === 'genre' && <>
           <h2 ref={title} tabIndex={-1}>どんなゲームを作りますか？</h2>
@@ -215,13 +229,14 @@ export function EveGameStudio({ access, local = false, close, append }: StudioPr
             <button type="button" onClick={reset} disabled={busy}>最初に戻る</button></div>
           <div className={css.heading}><PlatformMark target={target}/><div>
             <h2 ref={title} tabIndex={-1}>{current.name}向けの{source ? '移植' : '試作'}</h2>
-            <p>{project.engine} · {project.language}{target === 'switch' && ' · PC試作のみ'}</p></div>
+            <p>{project.engine} · {project.language}{target === 'switch' && ' · 専用ビルドには承認が必要'}</p></div>
           </div>
           {status && <div className={css.progress}>
             <output>{status}</output>
             {working && <button type="button" onClick={cancel}>中止</button>}
             {failed && <button type="button" onClick={() => void build(target,selected,true,confirm)}>{confirm ? '3工程の送信を許可して続ける' : 'この工程から再開'}</button>}
           </div>}
+          {access && !source && built && <GameBuildPanel builder={builder} game={{target,genre:selected,spec:built}}/>}
           <div className={css.playbar}><label>種類<select aria-label="ゲームの種類" value={selected} disabled={busy || working} onChange={e => { const next = e.target.value as Genre; setGenre(next); setMessage(''); void build(target,next); }}>
             {genreKeys.map(id => <option key={id} value={id}>{games[id].name}</option>)}
           </select></label><button type="button" aria-label="試遊をやり直す" onClick={() => setReplay(i => i+1)}><RotateCcw size={16}/>{built ? 'もう一度遊ぶ' : '操作見本'}</button></div>
@@ -230,10 +245,10 @@ export function EveGameStudio({ access, local = false, close, append }: StudioPr
           {working && <div className={css.building}><EveScene/><p>Eveがゲームを作っています</p></div>}
           {!built && !working && access && !failed && <button type="button" className={css.secondary} onClick={() => void build(target,selected)}>ゲームを作ってテストする</button>}
           {source && <p className={css.note}>{source.title && '「' + source.title + '」'}{wrap ? '選んだHTMLと端末用コードをZIPのportに入れます。上の見本は元のゲームとは別です。' : project.transfer + ' ZIPには移植手順と独立した見本が入ります。'}</p>}
-          {target === 'youtube' && <p className={css.note}>Web試作です。公開には参加枠の確認とPlayables SDKの接続が必要です。</p>}
+          {target === 'youtube' && <p className={css.note}>PCで生成するPlayables ZIPには公式SDKを組み込みます。掲載には参加枠と審査の確認が必要です。</p>}
           {target === 'switch' && <p className={css.note}>Switch専用SDKと実機での開発には任天堂の承認が必要です。</p>}
           <div className={css.actions}>
-            <button type="button" className={css.primary} disabled={busy || working} onClick={() => void download()}><Download size={18}/>{wrap ? '移植用コードを保存' : built ? 'ゲームとコードを保存' : '見本を保存'}（ZIP）</button>
+            <button type="button" className={css.primary} disabled={busy || working || builder.pending} onClick={() => void download()}><Download size={18}/>{builder.pending ? 'PCで検査中…' : wrap ? '移植用コードを保存' : built ? 'ゲームとコードを保存' : '見本を保存'}（ZIP）</button>
             {append && <button type="button" className={css.secondary} disabled={busy || working} onClick={() => {
               if (append(built ? [built.title, current.name, project.engine, project.language, ...built.models.map((m,i)=>stages[i]+' '+m),status].join('\n') : project.summary)) close?.(); else setMessage('相談欄の文字数を超えます。今の下書きを短くしてください。');
             }}>Eveの下書きに追加<ArrowRight size={16}/></button>}
@@ -280,7 +295,7 @@ export function EveGameEntry({ access, local, disabled, append, locale = 'ja' }:
   return <>
     <button type="button" disabled={disabled} onClick={() => setShow(true)}><Gamepad2 size={17} aria-hidden="true"/>{entryLabels[locale]}</button>
     {show && createPortal(<dialog ref={dialog} aria-label="Eveのゲーム開発" className={css.dialog} onClose={() => setShow(false)}>
-      <EveGameStudio access={access} local={local} append={append} close={() => dialog.current?.close()}/>
+      <EveGameStudio key={access?.owner} access={access} local={local} append={append} close={() => dialog.current?.close()}/>
     </dialog>, document.body)}
   </>;
 }

@@ -136,3 +136,24 @@
   .targets button { min-height: 104px; }
   .links { margin-top: 12px; }
 }
+
+.pcBuild {
+  margin: 12px 0; padding: 12px 16px; border: 1px solid #333;
+  border-radius: 20px; background: #141414; min-width: 0;
+  font-size: 15px; color: #f1f1f1; overflow-wrap: anywhere; text-align: start;
+}
+.pcBuild summary { cursor: pointer; padding: 4px 0; font-weight: 600; }
+.pcBuild p { color: #cacaca; margin: 8px 0; font-size: 13px; }
+.pcBuild a { color: #a7d4ff; text-underline-offset: 3px; }
+.pcBuild code {
+  display: block; padding: 8px 12px; margin: 8px 0; background: #050505;
+  color: #cce8d3; font: 13px/1.5 ui-monospace, monospace; border-radius: 8px; user-select: all;
+}
+.pcRow { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.pcBuild input {
+  min-width: 0; max-width: 100%; flex: 1 1 155px; min-height: 44px;
+  border-radius: 12px; border: 1px solid #505050; padding: 8px 12px; background: #080808; color: white; font-size: 17px;
+}
+.pcBuild button { min-height: 44px; background: #303030; border-radius: 12px; padding: 8px 16px; font-size: 15px; }
+.pcBuild button:hover { background: #404040; }
+.pcBuild [role=alert] { color: #ffc7b4; }

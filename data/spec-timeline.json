@@ -76,6 +76,20 @@
   ],
   "points": [
     {
+      "date": "2027-01-01",
+      "time": null,
+      "area": "eve",
+      "title": "Eveで配信先向けにビルドし、修正して再テストする",
+      "detail": "接続したPCで新規ゲームをビルドし、生成物と動作を検査する。診断に応じて最大2回修正し、再試行の結果と未確認範囲を表示する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2027-01-01 本人指示。Eveで配信先向けに実際にビルド"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-game/core.mjs",
+      "id": "2027-01-01-eve-96d4ce"
+    },
+    {
       "date": "2026-12-31",
       "time": "20:26",
       "area": "eve",

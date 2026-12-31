@@ -24,7 +24,7 @@ export const destinations = {
   },
   youtube: {
     name: 'YouTube Playables', engine: 'HTML5 / DOM', language: 'JavaScript', genre: 'puzzle', source: 'Web',
-    develop: '外部通信のないWeb版を作ります。参加枠の確認後、Playables SDKの起動・一時停止・保存処理を接続します。',
+    develop: '試遊版は外部通信なしで動きます。PCで作るPlayables ZIPには公式SDKの起動通知を加えます。一時停止・保存と掲載条件は別途確認します。',
     release: '招待やチャンネル登録などの参加条件を確認してください。SDK対応、年齢区分、権利確認、審査が必要です。',
     check: 'オフライン起動、画面回転、一時停止からの復帰を確認する', url: 'https://developers.google.com/youtube/gaming/playables/developer_portal',
   },
@@ -42,7 +42,7 @@ export const destinations = {
   },
   switch: {
     name: 'Nintendo Switch', engine: 'Unity', language: 'C#', genre: 'action', source: 'Unity',
-    develop: '今作れるのはUnityのPC向け試作です。Switch専用SDKと実機は、任天堂への登録と機種別の利用承認後に扱います。',
+    develop: 'UnityのPC向け試作から始めます。Switch専用ビルドは、機種別の承認と対応モジュールがある環境で実行します。実機での確認は別途必要です。',
     release: '開発環境の利用資格とエンジンの利用条件を確認し、販売契約、年齢区分、任天堂の審査を経て配信します。',
     check: 'PCで操作を確認し、承認後に実機の携帯・TVモードで再検証する', url: 'https://developer.nintendo.com/ja/the-process',
   },
