@@ -32,6 +32,7 @@ import { announceNoahSearch } from './noah-live-search';
 import NoahEveDevelopment from './noah-eve-development';
 import NoahGlobalSearch, { requestNoahGlobalSearch } from './noah-global-search';
 import { useNoahIdle } from './use-noah-idle';
+import EveSupportStudio from './eve-support-studio';
 
 const orangeMark = '/brand/noah-icon-v2.png';
 const EVE_WORDMARK = 'ėṿė';
@@ -53,6 +54,8 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   const [returnChat, setReturnChat] = useState<string | null>(null);
   const [eveNavigationOpen, setEveNavigationOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [supportOwner, setSupportOwner] = useState<string>();
+  const [hasSupport, setHasSupport] = useState(false);
   const eveNavigationPopover = useRef<HTMLDivElement>(null);
   const openedByHover = useRef(false);
   const eveNavigationCloseTimer = useRef<number | null>(null);
@@ -147,6 +150,19 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
     { href: '/noah/community', label: 'コミュニティ', Icon: Users, current: pathname.startsWith('/noah/community') },
     { href: '/noah/blog', label: 'ブログ', Icon: Newspaper, current: pathname.startsWith('/noah/blog') },
   ];
+  const supportOpen = hash === '#eve-support';
+  const supportLink = <a href="#eve-support" className={eveNavigationStyles.support}
+    data-unread={hasSupport || undefined} onClick={() => eveNavigationPopover.current?.hidePopover()}>
+    <span>Support Studio</span>
+    {hasSupport && <small>{locale === 'ja' ? '新着' : 'New'}</small>}
+  </a>;
+  function closeSupport() {
+    const location = new URL(window.location.href);
+    location.hash = '';
+    window.history.replaceState(window.history.state, '', location.href);
+    setHash('');
+    document.querySelector<HTMLButtonElement>('[aria-controls="eve-navigation"]')?.focus({ preventScroll: true });
+  }
   const settingsHref = `${base}/preferences`;
   const legacyMenuItems = publicStore ? [
     { href: '/noah/engineering', label: 'Agentエンジニアリング', Icon: SquareTerminal },
@@ -162,6 +178,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
     parentPopover={eveChatPage ? eveNavigationPopover : undefined}
     profileCurrent={pathname === '/noah/manage/cloud' && selectedView === 'profile'}
     usageCurrent={pathname === '/noah/manage/cloud' && (!selectedView || selectedView === 'usage')}>
+        {eveChatPage && accountOpen && supportLink}
         {groupedMenu && accountEditorialNavigation.map(({ href, label, Icon, current }) =>
           <Link key={href} href={href} aria-current={current ? 'page' : undefined}>
             <Icon size={19} aria-hidden="true" />{t(label)}
@@ -219,7 +236,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
     window.scrollTo({ top: 0, behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
 
-  return <NoahDetailNavigation.Provider value={(href, card) => setOpening({ href, card })}><NoahSurfaceContext.Provider value={{ mode: effectiveMode, base, hash, usageMeter, allowances: allowances.state, reloadAllowances: allowances.reload }}>
+  return <NoahDetailNavigation.Provider value={(href, card) => setOpening({ href, card })}><NoahSurfaceContext.Provider value={{ mode: effectiveMode, base, hash, usageMeter, allowances: allowances.state, reloadAllowances: allowances.reload, setSupportOwner: eveChatPage ? setSupportOwner : undefined }}>
     <div className={styles.shell} data-theme={appearance} data-era={era} data-noah-surface={effectiveMode} data-noah-standalone>
       <a href="#noah-content" className={styles.skip}>{t('メインコンテンツへ')}</a>
       {era === 'showa' && <NoahEraBanner />}
@@ -239,7 +256,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
         {publicStore && gridHome && !preview && <button type="button" className={styles.feedControlsButton}
           popoverTarget="noah-mobile-feed-controls" aria-label={t('一覧の表示設定')}><SlidersHorizontal size={22} aria-hidden="true"/></button>}
         {eveChatPage ? <div className={eveNavigationStyles.control}>
-          <button type="button" className={eveNavigationStyles.trigger} popoverTarget="eve-navigation"
+          <button type="button" className={eveNavigationStyles.trigger} data-support={hasSupport || undefined} popoverTarget="eve-navigation"
             aria-controls="eve-navigation" aria-expanded={eveNavigationOpen} aria-haspopup="true"
             aria-label={t('メインメニュー')} title={remaining ?? t('メインメニュー')}
             onClick={event => {
@@ -268,6 +285,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
                 aria-current={item.current ? 'page' : undefined} onClick={rememberEveChat}>
                 <span>{t(item.label)}</span><small>{item.detail}</small>
               </Link>)}
+              {!accountOpen && supportLink}
               <button type="button" aria-expanded={accountOpen} aria-controls="eve-account"
                 onClick={() => setAccountOpen(open => !open)}>
                 {accountOpen ? <ArrowLeft size={18} aria-hidden="true" /> : <UserRound size={18} aria-hidden="true" />}
@@ -285,6 +303,8 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
         <button type="button" onClick={() => requestNoahGlobalSearch()}><Search size={21} aria-hidden="true"/><span>{t('検索')}</span></button>
         <Link href={noahManagementHref('cloud', 'saved', { tab: 'boards' })}><Bookmark size={21} aria-hidden="true"/><span>{t('保存')}</span></Link>
       </nav>}
+      {eveChatPage && <EveSupportStudio key={supportOwner ?? 'session'} owner={supportOwner}
+        locale={locale} open={supportOpen} onClose={closeSupport} onUnread={setHasSupport} />}
       <NoahNavigationFeel path={pathname} search={searchParams.toString()} content={content} previewing={!!opening} />
     </div>
   </NoahSurfaceContext.Provider></NoahDetailNavigation.Provider>;

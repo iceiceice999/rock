@@ -58,6 +58,15 @@ export type EveLocalSummary = Pick<EveLocalChat, 'id' | 'owner' | 'updatedAt' | 
 export type EveLocalDesignSummary = { chatId: string; id: string; name: string; updatedAt: number };
 export const newEveChat = (owner: string): EveLocalChat => ({ id: crypto.randomUUID(), owner, revision: 0, updatedAt: Date.now(), title: '新しい相談', draft: '', messages: [] });
 export const EVE_LOCAL_CONFLICT = '別のタブでこの会話が更新されました。入力を書き出してから画面を読み直してください。';
+export const EVE_SUPPORT_CHANGED = 'eve-support-changed';
+
+function supportActivityParts(chat: EveLocalChat | undefined) {
+  return chat?.messages.flatMap(message => {
+    if (message.role === 'user' && message.content.trim()) return [`user:${message.content}`];
+    if (message.role === 'assistant' && message.plan?.name?.trim()) return [`plan:${message.plan.name}`];
+    return [];
+  }) ?? [];
+}
 /** No network transport or cloud fallback is permitted in this store. */
 export function eveLocalStore(factory: IDBFactory = indexedDB) {
   const open = () => new Promise<IDBDatabase>((resolve, reject) => {
@@ -84,6 +93,7 @@ export function eveLocalStore(factory: IDBFactory = indexedDB) {
     }); } finally { db.close(); }
   }
   return {
+    listOwner,
     async list(owner: string): Promise<EveLocalSummary[]> {
       const summaries = await listOwner(owner, ({ id, owner: scope, title, updatedAt }) => [{ id, owner: scope, title, updatedAt }]);
       return summaries.sort((a, b) => b.updatedAt - a.updatedAt);
@@ -126,13 +136,18 @@ export function eveLocalStore(factory: IDBFactory = indexedDB) {
         const request = store.get([chat.owner, chat.id]);
         let next: EveLocalChat;
         let conflict = false;
+        let supportChanged = false;
         request.onsuccess = () => {
           const stored = request.result as EveLocalChat | undefined;
           if ((stored?.revision ?? 0) !== chat.revision) { conflict = true; tx.abort(); return; }
           next = { ...chatWithSavedDesigns(chat, stored), revision: chat.revision + 1, updatedAt: Date.now() };
+          supportChanged = JSON.stringify(supportActivityParts(next)) !== JSON.stringify(supportActivityParts(stored));
           store.put(next);
         };
-        tx.oncomplete = () => resolve(next);
+        tx.oncomplete = () => {
+          if (supportChanged && typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') window.dispatchEvent(new Event(EVE_SUPPORT_CHANGED));
+          resolve(next);
+        };
         tx.onabort = () => reject(new Error(conflict ? EVE_LOCAL_CONFLICT : '会話を端末へ保存できませんでした。書き出して保管してください。'));
       }); } finally { db.close(); }
     },
