@@ -189,6 +189,20 @@
       "date": "2026-12-31",
       "time": null,
       "area": "eve",
+      "title": "Eveのゲーム制作を配信先から始める",
+      "detail": "配信先6種とゲーム4種に対応。Eveが設計・ルール・テストごとにモデルを選び、生成したブラウザ版でクリアと再開を確かめて開発用ZIPを渡す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-31 本人指示。既存のEve入口「ゲームを作る」"
+      },
+      "status": "code",
+      "evidence": "components/eve-game.tsx",
+      "id": "2026-12-31-eve-38aa8f"
+    },
+    {
+      "date": "2026-12-31",
+      "time": null,
+      "area": "eve",
       "title": "Eve の相談画面を中央の1列に戻す",
       "detail": "新しい相談や最近の会話を「履歴と設定」にまとめ、音声入力・料金比較・SNS・共有・Agent 作成を保つ。",
       "source": {

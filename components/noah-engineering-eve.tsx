@@ -1,5 +1,6 @@
 'use client';
 /* oxlint-disable next/no-html-link-for-pages -- Draft navigation keeps the editor's native lifecycle. */
+import { EveGameEntry } from './eve-game';
 import { PcDialog } from './eve-pc';
 import { askPc, pcAutoChoice, pcContext, pcName, PcDisconnected, resumeAutoPc, type PcAutoChoice, type PcLink } from '@/lib/eve-pc';
 import { eveBrowserSelected } from '@/lib/eve-in-browser';
@@ -1474,6 +1475,22 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     }
   }
   const buildLanding = buildHome && !chat?.messages.length;
+  const gameEntry = locale === 'ja' && <EveGameEntry local={browserBlocksCloud || !!chat?.pcModel}
+    access={chat && ready && !chat.pcModel && !browserBlocksCloud ? {
+      owner: chat.owner, cloudReady: ready,
+      allowed: () => mounted.current && !!current.current && current.current.owner === chat.owner &&
+        current.current.id === chat.id && !current.current.pcModel && inside.allowsCloud() && !eveBrowserSelected(),
+      remaining: () => !neurons.stop('send'),
+      refused: reason => { neurons.refused('send', reason); },
+    } : undefined}
+    disabled={busy || trialBusy || voiceState !== 'idle' || !!storageError || madeElsewhere}
+    append={text => {
+      const next = draft.trim() ? draft + '\n' + text : text;
+      if (next.length > 3000) return false;
+      editDraft(next);
+      requestAnimationFrame(() => question.current?.focus());
+      return true;
+    }} />;
   // Keep the recognized text editable while the on-device model checks the new span.
   async function reviewVoice(text: string, start: number, end: number, original: string, language: string, alternatives: string[]) {
     const controller = reviewing.current = new AbortController();
@@ -1971,14 +1988,16 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       {!browserBlocksCloud && <NoahNeuronsLeft gate={neurons} />}
       <NoahNeuronsOutText refusal={composerRefusal} place="send" />
       {buildLanding && !draft.trim() && !voiceOptions && !chat?.assist && <ul className={`${wish.chips} ${styles.buildExamples}`} aria-label={t('相談の例')}>
+        {gameEntry && <li>{gameEntry}</li>}
         {examples.map((example, index) => {
           const Icon = starterIcons[index];
           return <li key={example}><button type="button" title={t(example)} disabled={busy || voiceState !== 'idle'} onClick={() => { editDraft(t(example)); question.current?.focus(); }}><Icon size={17} aria-hidden="true" />{locale === "ja" ? starterTitles[index] : t(example)}</button></li>; })}
       </ul>}
     </form>}
     {buildLanding && agentTools}
+    {(!buildLanding && !!chat?.messages.length || !!chat?.assist || (buildLanding && !!draft.trim())) && !importOpen && !voiceOptions && <div className={styles.examples}>{gameEntry}</div>}
     {buildLanding && !importOpen && <div className={styles.buildUtilities}>{utilities}</div>}
-    {!buildLanding && !chat?.assist && !chat?.messages.length && <div className={styles.examples}>{examples.map(example => <button key={example} type="button" disabled={busy} onClick={() => editDraft(t(example))}>{t(example)}</button>)}</div>}
+    {!buildLanding && !chat?.assist && !chat?.messages.length && <div className={styles.examples}>{gameEntry}{examples.map(example => <button key={example} type="button" disabled={busy} onClick={() => editDraft(t(example))}>{t(example)}</button>)}</div>}
     {(chat?.messages.length ?? 0) >= 100 && <output>{t('この会話は長くなりました。書き出して、新しい相談を始めてください。')}</output>}
     {!buildLanding && (!coaching || !chat?.assist) ? roleTable : null}
     <EveInBrowserSwitch inside={inside} disabled={busy || trialBusy || confirmation || voiceState !== 'idle'} />

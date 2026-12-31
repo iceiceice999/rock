@@ -239,3 +239,22 @@ void test('the former registration landing opens the author connection step', as
     'https://avoado.si/noah/engineering?lang=ja&step=connect#engineering-work');
   assert.equal(noahPageRedirect('/noah/registration'), null);
 });
+
+void test('Eveのゲーム開発は既存の入力欄に工程別の候補を渡し、送信しない', async () => {
+  const ui = screen({ locale: 'ja', modules: {
+    '@/lib/eve-chat': chat, '@/lib/eve-chat-local': local, '@/lib/noah-engineering-eve': guidance,
+    '@/lib/eve-engineering-navigation': navigation, '@/lib/noah-cloud-contract': cloud,
+    '@/lib/owner-intent': intent, './noah-ready-detail': { default: () => null },
+  } });
+  const page = ui.mount('components/noah-engineering-eve.tsx', { emptyDraft: true, buildHome: true });
+  await page.click('ゲームを作る');
+  assert.equal(page.find('dialog').length, 1);
+  await page.click('Steam');
+  assert.equal(page.find('iframe')[0].props.sandbox, 'allow-scripts');
+  await page.click('Eveの下書きに追加');
+  const draft = page.find('textarea').find(node => node.props.id === 'eve-question').props.value;
+  assert.match(draft, /Steam/);
+  assert.match(draft, /Godot 4/);
+  assert.match(draft, /工程別のモデル候補/);
+  assert.equal(ui.calls.filter(call => call.method === 'POST').length, 0);
+});

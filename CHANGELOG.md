@@ -1,5 +1,6 @@
 ## 2026-12-31
-- [PR #590](https://github.com/iceiceice999/rock/pull/590) のEve専用Botを本人のDMで連携・実機確認。履歴があると解除の通知が届かない問題を修正し、下書きボタンでは問い合わせ本文だけを求めるように変更。
+- [PR #602](https://github.com/iceiceice999/rock/pull/602) でEve専用Botの本人DM連携を実機確認。履歴があると解除の通知が届かない問題を修正し、下書きボタンでは問い合わせ本文だけを求めるように変更。
+- [PR #601](https://github.com/iceiceice999/rock/pull/601) で、Eveの相談画面に「ゲームを作る」を追加。配信先に合わせてゲームを生成し、ブラウザで操作・クリア・再開を自動で確かめてから開発用ZIPを渡す。
 - 端末内Eveで新②設計と⑤抜き出しを切り替え、根拠行のある表とCSVに対応。[作業票422](codex/tasks/422-eve-in-page-local.md)・実装 1ed32fd8e。
 - PR #598（作業票426）。採用した130件を既存の Noah の検索・準備・文章処理と Eve の相談・設計に反映。
 - [PR #597](https://github.com/iceiceice999/rock/pull/597) で、公開サイトから給付検索の案内に届くようにルーターへ /noah/benefits を追加。検索の公開設定は維持。
