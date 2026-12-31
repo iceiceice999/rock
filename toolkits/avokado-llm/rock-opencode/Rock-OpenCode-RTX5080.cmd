@@ -40,7 +40,7 @@ $tar = (Get-Command tar.exe -CommandType Application).Source
 
 $nvidia = Get-Command nvidia-smi.exe -CommandType Application -ErrorAction SilentlyContinue
 if (-not $nvidia) { throw 'Install the NVIDIA driver for the RTX 5080 first. nvidia-smi was not found.' }
-$gpus = @(& $nvidia.Source --query-gpu=uuid,name --format=csv,noheader)
+$gpus = @(& $nvidia.Source '--query-gpu=uuid,name' '--format=csv,noheader')
 $gpuIds = @($gpus | Where-Object { $_ -match ',\s*NVIDIA GeForce RTX 5080\s*$' } |
     ForEach-Object { ($_ -split ',', 2)[0].Trim() })
 if ($LASTEXITCODE -ne 0 -or -not $gpuIds.Count) {
@@ -74,7 +74,7 @@ function Get-VerifiedDownload($Url, $Destination, $Sha256) {
         return
     }
     Write-Host "Downloading $(Split-Path -Leaf $Destination) ..."
-    & $curl --fail --location --retry 2 --continue-at - --output $partial $Url
+    & $curl --fail --location --retry 2 --continue-at '-' --output $partial $Url
     if ($LASTEXITCODE -ne 0) { throw "Download interrupted. Rerun this script to resume: $partial" }
     if ((Get-Sha256 $partial) -ne $Sha256) {
         throw "Checksum mismatch. Move the invalid partial file aside before retrying: $partial"
@@ -238,13 +238,13 @@ if ($listener) {
         throw 'A different llama-server is already running. Close it before starting another model.'
     }
     $gpuId = $gpuIds[0]
-    $freeMiB = (& $nvidia.Source --id=$gpuId --query-gpu=memory.free --format=csv,noheader,nounits | Out-String).Trim()
+    $freeMiB = (& $nvidia.Source "--id=$gpuId" '--query-gpu=memory.free' '--format=csv,noheader,nounits' | Out-String).Trim()
     if ($LASTEXITCODE -ne 0 -or $freeMiB -notmatch '^\d+$') { throw 'Could not check available RTX 5080 VRAM.' }
     while ([int] $freeMiB -lt 10240) {
         $message = "The RTX 5080 has $freeMiB MiB free. Qwen needs approximately 10 GiB free."
         Write-Host "$message Waiting for GPU work to finish ..."
         Start-Sleep -Seconds 20
-        $freeMiB = (& $nvidia.Source --id=$gpuId --query-gpu=memory.free --format=csv,noheader,nounits | Out-String).Trim()
+        $freeMiB = (& $nvidia.Source "--id=$gpuId" '--query-gpu=memory.free' '--format=csv,noheader,nounits' | Out-String).Trim()
         if ($LASTEXITCODE -ne 0 -or $freeMiB -notmatch '^\d+$') { throw 'Could not check available RTX 5080 VRAM.' }
     }
     $server = Start-Process -FilePath $llama -ArgumentList $serverArgs -WorkingDirectory $llamaHome `
@@ -265,7 +265,7 @@ if ($modelId -cne $modelAlias) {
 }
 $processId = if ($server) { $server.Id } else { $owner.Id }
 Assert-LocalServer $processId
-$gpuProcesses = @(& $nvidia.Source --query-compute-apps=gpu_uuid,pid --format=csv,noheader)
+$gpuProcesses = @(& $nvidia.Source '--query-compute-apps=gpu_uuid,pid' '--format=csv,noheader')
 $isOn5080 = $gpuProcesses | Where-Object {
     $parts = $_ -split ',\s*', 2
     $parts[0] -in $gpuIds -and $parts[1] -eq [string] $processId
