@@ -107,3 +107,31 @@ void test('rejects incomplete or contradictory checkpoints including a fabricate
     assert.equal(inspectNoahPackage(run, evidence).passed, false, String(change));
   }
 });
+
+void test('同じ課題の初回・一度以上・毎回の合格を分け、工程内の再試行を独立した試験に数えない', async () => {
+  const { evaluateNoahPackageTrials: evaluate } = await import('../lib/jev-noah-package.ts');
+  const trial = (id, text = '結論') => {
+    const { run, evidence } = fixture(text);
+    run.criteria = ['結論'];
+    run.input = id[1] === '1' ? { sample: id[0], n: 1 } : { n: 1, sample: id[0] };
+    for (const step of run.steps) {
+      for (const attempt of step.attempts) attempt.askId = id + attempt.askId;
+      if (step.output) step.output.askId = id + step.output.askId;
+    }
+    for (const record of evidence) record.askId = id + record.askId;
+    return { run, evidence };
+  };
+  const changed = trial('c1'), failed = trial('c2');
+  changed.evidence[0].text = '変更済み';
+  failed.run.state = 'failed';
+  assert.deepEqual(evaluate([[trial('a1', '未達'), trial('a2')], [trial('b1'), trial('b2')], [changed, failed]]), {
+    cases: 3, k: 2, first: 1 / 3, atLeastOnce: 2 / 3, everyTime: 1 / 3, retried: 6,
+    failures: { execution: 1, evidence: 1, criteria: 1 },
+  });
+  assert.throws(() => evaluate([]), /empty_trials/);
+  assert.throws(() => evaluate([[trial('a1'), trial('a1')]]), /reused_attempt/);
+  assert.throws(() => evaluate([[trial('a1'), trial('b1')]]), /different_task/);
+  assert.throws(() => evaluate([[trial('a1')], []]), /unequal_trial_counts/);
+  failed.run.state = 'waiting';
+  assert.throws(() => evaluate([[failed]]), /unfinished_trial/);
+});

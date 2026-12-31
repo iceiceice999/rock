@@ -11,3 +11,9 @@
 再現は `node --test tests/{eve-cloud-work,sky300-find,noah-package-run,jev-noah-package}.test.mjs` と `npm run sky:check`。隔離環境の再配備、実際の通信断、公開版の受入は未確認。
 
 次に比較する対象は工程ごとの失敗と再試行の集計、使い切り環境間の残存データ、無料枠の単位・地域・期限、接続取消と空応答の再現。端末の通信・温度・消費電力は模擬結果と実測を分ける。外部モデルやデータは提供元、版、利用条件の照合まで有効にしない。
+
+## PR #588 の追加検査
+
+Jev の手元評価は同じ課題を同じ回数だけ実行した記録を対象に、初回・一度以上・毎回の合格割合を分けて集計する。工程内で再試行した実行の件数と、実行・証跡・完了条件の失敗件数は別に数える。合否や権限は書き換えず、本文や依頼IDは返さない。評価用の記録は呼出側が課題別に順番をそろえる。
+
+`node --test tests/{dependency-security,eve-cloud-work,sky300-find,noah-package-run,jev-*}.test.mjs` は97件通過。全体検査で停止した `npm run sky:a2a:workflow:test` は単独再実行で通過。D1、ブラウザ、HTTP実行の一括検査は未合格。公開は保留。
