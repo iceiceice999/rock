@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
 import { pcModels, pcServer, pcRegistration } from '../public/eve-pc.mjs';
-import { askPc, pcContext, pairPc, pcRequest, rememberPc, resumePc } from '../lib/eve-pc.ts';
+import { askPc, pcAutoChoice, pcContext, pairPc, pcRequest, rememberPc, resumeAutoPc, resumePc, setPcAutoModel } from '../lib/eve-pc.ts';
 
 const messages = [{ role: 'system', content: 'Reply.' }, { role: 'user', content: 'sample' }];
 const signal = () => AbortSignal.timeout(5000);
@@ -129,11 +129,20 @@ void test('remembered PC survives disconnect and restart with a new tab key, not
     }
     return send(path, options);
   };
-  const store = async (who, change) => { assert.equal(who, owner); saved = structuredClone(change(saved)); return saved; };
+  const store = async (who, change) => { assert.equal(who, owner); if (change) saved = structuredClone(change(saved)); return saved; };
   const onceCode = code;
   const link = await rememberPc(await pairPc(owner, code), 'codex', store);
   assert.equal(saved.key.extractable, false);
   assert.equal(saved.model, 'codex');
+  assert.equal(saved.autoModel, undefined);
+  assert.equal(await pcAutoChoice(owner, store), undefined);
+  await setPcAutoModel(link, 'studio/example', store);
+  const choice = await pcAutoChoice(owner, store);
+  assert.deepEqual(choice, { owner, id: link.registrationId, model: 'studio/example' });
+  assert.equal(await resumeAutoPc({ ...choice, id: 'stale' }, signal(), store), undefined);
+  assert.equal(await resumeAutoPc({ ...choice, model: 'codex' }, signal(), store), undefined);
+  await assert.rejects(resumeAutoPc(choice, AbortSignal.abort(), store));
+  assert.equal(lastResume, undefined);
   assert.notDeepEqual(readFileSync(join(dir, 'pairing-v2')), Buffer.from(onceCode, 'base64url'));
   assert.equal((await send('/eve/v1/resume', {}, 'https://elsewhere.invalid')).status, 403);
   await pcRequest(link, 'disconnect');
@@ -160,14 +169,50 @@ void test('remembered PC survives disconnect and restart with a new tab key, not
   models = ['studio/example'];
   assert.equal((await send('/eve/v1/resume', replay)).status, 403);
   await assert.rejects(ask(second));
-  const next = await resumePc(owner, saved);
+  const next = await resumeAutoPc(choice, signal(), store);
   assert.deepEqual(next.models, models);
+  assert.equal(attempts, 1);
   await assert.rejects(ask(next));
-  await pcRequest(next, 'forget');
+  models = ['ollama/local'];
+  assert.equal(await resumeAutoPc(choice, signal(), store), undefined);
+  const last = await resumePc(owner, saved);
+  await setPcAutoModel(last, undefined, store);
+  assert.equal(await resumeAutoPc(choice, signal(), store), undefined);
+  await pcRequest(last, 'forget');
   assert.equal(pcRegistration(dir).read(), undefined);
   await assert.rejects(resumePc(owner, saved));
   assert.equal(attempts, 1);
   const replacement = await pairPc(owner, code);
   await assert.rejects(rememberPc(replacement, 'codex', async () => { throw Error(); }), /登録を保存/);
   assert.equal(pcRegistration(dir).read(), undefined);
+});
+
+void test('automatic model is opt-in, independent of manual selection, and limited to the current PC registration', async t => {
+  const link = { owner: 'alice', registrationId: 'current', models: ['ollama/local', 'studio/example'] };
+  let active = link.owner;
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, '/api/noah/eve-chat');
+    assert.equal(options.body, undefined);
+    return Response.json({ ownerScope: active });
+  });
+  let saved = { owner: link.owner, id: link.registrationId, model: link.models[0] };
+  const store = async (owner, change) => {
+    assert.equal(owner, saved.owner);
+    if (change) saved = change(saved);
+    return saved;
+  };
+  assert.equal((await setPcAutoModel(link, link.models[0], store)).autoModel, link.models[0]);
+  await store(link.owner, row => ({ ...row, model: link.models[1] }));
+  assert.equal(saved.autoModel, link.models[0]);
+  await assert.rejects(setPcAutoModel(link, 'ollama/missing', store));
+  await assert.rejects(setPcAutoModel({ ...link, registrationId: undefined }, link.models[1], store));
+  await assert.rejects(setPcAutoModel({ ...link, registrationId: 'old' }, undefined, store));
+  active = 'bob';
+  await assert.rejects(setPcAutoModel(link, link.models[1], store));
+  assert.equal(saved.autoModel, link.models[0]);
+  active = link.owner;
+  assert.equal((await setPcAutoModel(link, link.models[1], store)).autoModel, link.models[1]);
+  await setPcAutoModel({ ...link, models: [] }, undefined, store);
+  assert.equal(saved.autoModel, undefined);
+  assert.equal(saved.model, link.models[1]);
 });

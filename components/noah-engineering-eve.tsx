@@ -1,7 +1,8 @@
 'use client';
 /* oxlint-disable next/no-html-link-for-pages -- Draft navigation keeps the editor's native lifecycle. */
 import { PcDialog } from './eve-pc';
-import { askPc, pcContext, pcName, PcDisconnected, type PcLink } from '@/lib/eve-pc';
+import { askPc, pcAutoChoice, pcContext, pcName, PcDisconnected, resumeAutoPc, type PcAutoChoice, type PcLink } from '@/lib/eve-pc';
+import { eveBrowserSelected } from '@/lib/eve-in-browser';
 import EveSocialActions from './eve-social-actions';
 import { NOAH_DISCOVER_HREF } from '@/lib/noah-page-routes';
 import { EVE_VOICE_HREF, EVE_VOICE_LAUNCH_KEY, eveVoiceLaunch } from '@/lib/eve-home-href';
@@ -321,6 +322,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const urlChat = eveChatFromSearch(useSearchParams().toString());
   const [chat, setChat] = useState<EveLocalChat | null>(null);
   const [connection, setConnection] = useState<PcLink>();
+  const [startupPc, setStartupPc] = useState<(PcAutoChoice & { chatId: string })>();
   const pc = connection?.owner === chat?.owner ? connection : undefined;
   const [pcWindow, setPcWindow] = useState<{ id: string; intent?: 'resume' | 'send'; review?: ReturnType<typeof pcContext> }>();
   const [pcWaiting, setPcWaiting] = useState(false);
@@ -584,10 +586,22 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       if (controller.signal.aborted) return;
       // An explicit starter opens a separate conversation, or resumes its own local edits.
       const resume = !wish && recent && !editedWhileOpening.current && (!starter || recent.starter === starter) ? recent : null;
-      const initial = found ?? (wanted ? null : resume) ?? {
+      let initial: EveLocalChat = found ?? (wanted ? null : resume) ?? {
         ...newEveChat(status.ownerScope), ...(wanted ? { id: wanted } : {}), starter,
         ...(starter === 'work-planner' ? { assist: true } : {}),
       };
+      const ordinary = !wish && !starter && !improve && !ticket && !initial.assist &&
+        !marks.has('eveSelection') && !marks.has('eveVoice') && !eveBrowserSelected();
+      const choice = ordinary ? await pcAutoChoice(status.ownerScope).catch(() => {
+        if (!controller.signal.aborted && !initial.pcModel) {
+          setStorageError('PCの接続先を確認できません。ブラウザの保存設定を確認して画面を読み直してください。');
+        }
+        return undefined;
+      }) : undefined;
+      if (controller.signal.aborted) return;
+      // Keep the PC as the destination even when it is offline. Sending still needs a review.
+      if (choice) initial = { ...initial, pcModel: choice.model };
+      setStartupPc(choice && { ...choice, chatId: initial.id });
       current.current = initial; setChat(initial); setChats(saved);
       revisions.current.set(initial.id, initial.revision);
       if (!editedWhileOpening.current && (found || (!wanted && resume))) setDraft(initial.draft);
@@ -665,6 +679,28 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     })().catch(() => { if (!controller.signal.aborted) { if (early) setTap(null); setError('Eveに接続できません。接続を確認して画面を読み直してください。'); } });
     return () => { mounted.current = false; controller.abort(); };
   }, [starter, loadDirectory, oneTap.open, oneTap.extensionId]);
+  useEffect(() => {
+    if (!startupPc || inside.state === 'checking') return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const finish = () => { if (!signal.aborted) setStartupPc(undefined); };
+    const stillSelected = () => current.current?.id === startupPc.chatId && current.current.owner === startupPc.owner &&
+      current.current.pcModel === startupPc.model && !current.current.assist;
+    const start = () => {
+      if (document.hidden || signal.aborted) return;
+      document.removeEventListener('visibilitychange', start);
+      void resumeAutoPc(startupPc, signal).then(link => {
+        if (link && !signal.aborted && stillSelected()) setConnection(link);
+      }).catch(() => { /* Leave the manual reconnect button available. */ }).finally(finish);
+    };
+    if (pc || pcWindow || inside.state !== 'off' || busy || tap || tapBack || !stillSelected()) void Promise.resolve().then(finish);
+    else if (document.hidden) document.addEventListener('visibilitychange', start);
+    else start();
+    return () => {
+      controller.abort();
+      document.removeEventListener('visibilitychange', start);
+    };
+  }, [startupPc, chat?.id, chat?.owner, chat?.pcModel, chat?.assist, inside.state, pc, pcWindow, busy, tap, tapBack]);
   const resumedDesign = useRef('');
   useEffect(() => {
     const hash = window.location.hash;
