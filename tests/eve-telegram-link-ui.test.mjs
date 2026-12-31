@@ -66,3 +66,20 @@ void test('a linked Telegram account remains revocable when availability is fals
   await hidden.flush();
   assert.equal(hidden.text(), '');
 });
+
+void test('a stale confirmation refreshes immediately and discards the old code', async () => {
+  const methods = [];
+  const ui = screen({ fetch: async request => {
+    methods.push(request.method);
+    if (request.method === 'POST') return { status: 409, body: {} };
+    return { body: { available: true, ownerScope: scope, state: 'confirm', version: 'v' + methods.length } };
+  } });
+  const page = ui.mount('components/eve-telegram-link.tsx');
+  await page.flush();
+  await page.type('123456');
+  await page.click('同意して連携する');
+  await page.flush();
+  assert.deepEqual(methods, ['GET', 'POST', 'GET']);
+  assert.equal(page.find('button', '同意して連携する')[0].props.disabled, true);
+  assert.match(page.text(), /最新の状態/);
+});

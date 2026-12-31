@@ -1,5 +1,5 @@
 // 端末の Eve から文章だけを依頼する。ログイン済みの候補を探すことと、外へ送る許可を分ける。
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { tmpdir, totalmem } from 'node:os';
@@ -127,6 +127,17 @@ export async function outsideReady(provider, signal, { state = signInState, onli
   return await online(OUTSIDE_HOSTS[provider], signal) === false ? 'offline' : null;
 }
 
+// GPU に載るモデルは、PC のメモリが少なくても動く。NVIDIA が無い端末では 0。
+let graphics;
+export function graphicsBytes(run = execFileSync) {
+  try {
+    const sizes = String(run('nvidia-smi', ['--query-gpu=memory.total', '--format=csv,noheader,nounits'],
+      { timeout:3000, windowsHide:true, stdio:['ignore', 'pipe', 'ignore'] })).split('\n').map(line => Number(line.trim() || NaN));
+    const largest = Math.max(0, ...sizes.filter(mib => Number.isFinite(mib) && mib > 0));
+    return Math.floor(largest * 1024 * 1024 * 0.9);
+  } catch { return 0; }
+}
+
 export async function inventory(policy, signal) {
   const [tags, codex, claude] = await Promise.all([
     ollama('tags', signal).catch(() => null),
@@ -139,7 +150,7 @@ export async function inventory(policy, signal) {
     const ready = await preparedHuihui(root, installed);
     if (ready) installed.push(ready);
   }
-  return { installed, maxModelBytes: Math.floor(totalmem() / 4), codex, claude };
+  return { installed, maxModelBytes: Math.max(Math.floor(totalmem() / 4), graphics ??= graphicsBytes()), codex, claude };
 }
 
 // search: only the owner's own question from Eve's normal mode. Every other caller stays without the web.

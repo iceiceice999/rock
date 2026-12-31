@@ -272,7 +272,7 @@ export const designsPictures = (crew, picture) => !!crew && !!picture && crewEng
 
 const help = [
   'node scripts/eve-amc.mjs rules',
-  'node scripts/eve-amc.mjs crew [qwen | huihui][+code=ollama/MODEL:TAG ...]',
+  'node scripts/eve-amc.mjs crew [qwen | huihui | unfiltered][+code=ollama/MODEL:TAG ...]',
   'node scripts/eve-amc.mjs goal DIR "GOAL" [--model MODEL | --crew CREW] [--company NAME]',
   'node scripts/eve-amc.mjs init DIR TEAM.eve [--model MODEL | --crew CREW | --replay ANSWERS.json] [--company NAME]',
   'node scripts/eve-amc.mjs init DIR FILE.eve INPUT.json [--model MODEL | --replay ANSWERS.json]',

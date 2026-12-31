@@ -41,7 +41,7 @@ function readTelegramUrl(value: unknown): string {
   const candidate = raw.startsWith('t.me/') ? `https://${raw}` : raw;
   try {
     const url = new URL(candidate);
-    if (url.protocol !== 'https:' || url.hostname !== 't.me' || url.pathname === '/') return '';
+    if (url.origin !== 'https://t.me' || url.username || url.password || !/^\/[A-Za-z][A-Za-z0-9_]*bot$/i.test(url.pathname) || !url.searchParams.get('start')) return '';
     return url.href;
   } catch {
     return '';
@@ -65,13 +65,14 @@ export default function EveTelegramLink() {
   const mounted = useRef(true);
   const hiddenRef = useRef(false);
   const busyRef = useRef(false);
+  const readId = useRef(0);
   const refreshRef = useRef<() => Promise<void>>(() => Promise.resolve());
 
   const applyView = useCallback((next: LinkView, suppliedUrl = '', clearCode = false) => {
     const previous = viewRef.current;
     viewRef.current = next;
     setView(next);
-    if (clearCode || previous?.state !== next.state) setCode('');
+    if (clearCode || previous?.state !== next.state || previous?.version !== next.version) setCode('');
     const sameWaitingVersion = previous?.state === 'waiting' && next.state === 'waiting' && previous.version === next.version;
     if (suppliedUrl) {
       setTelegramUrl(suppliedUrl);
@@ -80,12 +81,13 @@ export default function EveTelegramLink() {
     }
   }, []);
 
-  const refresh = useCallback(async () => {
-    if (!mounted.current || hiddenRef.current || busyRef.current) return;
+  const refresh = useCallback(async (afterConflict = false) => {
+    if (!mounted.current || hiddenRef.current || (busyRef.current && !afterConflict)) return;
+    const currentRead = ++readId.current;
     try {
       const response = await fetch(ENDPOINT, { cache: 'no-store' });
       const data = await response.json().catch(() => ({}));
-      if (!mounted.current) return;
+      if (!mounted.current || readId.current !== currentRead) return;
       if (response.status === 401) {
         hiddenRef.current = true;
         setHidden(true);
@@ -101,10 +103,17 @@ export default function EveTelegramLink() {
         setHidden(true);
         return;
       }
-      applyView(next, readTelegramUrl(next.url), true);
-      setError('');
+      if (viewRef.current && next.ownerScope !== viewRef.current.ownerScope) {
+        setCode('');
+        setTelegramUrl('');
+        setHidden(true);
+        hiddenRef.current = true;
+        return;
+      }
+      applyView(next, readTelegramUrl(next.url), afterConflict);
+      setError(afterConflict ? t('状態が変わりました。最新の状態を表示しました。') : '');
     } catch {
-      if (mounted.current) setError(t('Telegram連携の状態を取得できませんでした。'));
+      if (mounted.current && readId.current === currentRead) setError(t('Telegram連携の状態を取得できませんでした。'));
     }
   }, [applyView, t]);
   useEffect(() => {
@@ -129,6 +138,7 @@ export default function EveTelegramLink() {
   }, []);
 
   const mutate = useCallback(async (action: 'begin' | 'confirm' | 'revoke') => {
+    if (busyRef.current || hiddenRef.current) return;
     const current = viewRef.current;
     const ownerScope = current?.ownerScope;
     const payload: Record<string, string> = { action };
@@ -153,6 +163,7 @@ export default function EveTelegramLink() {
       void refresh();
       return;
     }
+    readId.current += 1;
     busyRef.current = true;
     setBusy(true);
     setError('');
@@ -172,8 +183,7 @@ export default function EveTelegramLink() {
       }
       if (!response.ok) {
         if (response.status === 409) {
-          await refresh();
-          if (mounted.current) setError(t('状態が変わりました。最新の状態を表示しました。'));
+          await refresh(true);
         } else setError(errorMessage(data, t('Telegram連携を更新できませんでした。')));
         return;
       }

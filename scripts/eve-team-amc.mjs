@@ -7,7 +7,8 @@ import { localCompletion, localJson, selectedModel, selectEngine } from './eve-l
 import {
   engineMatches, liveCrewChat, lookUp, paintPicture, PICTURE_MAX_BYTES, pictureReady, pngSize, SEARCH_HOST, seatEngine,
 } from './eve-crew.mjs';
-import { checkCrew, crewEngine } from '../lib/eve-crew.ts';
+import { readLibrary } from './eve-library.mjs';
+import { checkCrew, crewEngine, isOfflineCrew } from '../lib/eve-crew.ts';
 import { usualSearchHosts, validSearchHosts } from '../lib/eve-search-places.ts';
 import { OPERATION_WORK } from '../lib/eve-operation-model.ts';
 import { PLAN_SCHEMA } from './amc-backward-plan.mjs';
@@ -68,7 +69,7 @@ export async function pinTeam(request,options) {
     else if (request.crew) {
       const engine = {operation,...await seatEngine(request.crew,crewWork(child),options)};
       // Only a choice other than the usual place is written down. The owner sees it before approving.
-      const places = engine.work === 'search' && options?.places;
+      const places = engine.work === 'search' && !isOfflineCrew(request.crew) && options?.places;
       if (isPicture(child)) engines.push({...engine,draw:{...draw}});
       else engines.push(places && !usualSearchHosts(places) ? {...engine,places:[...places]} : engine);
     }
@@ -113,7 +114,7 @@ export function teamContract(request) {
     if (engine?.operation !== workload(c)) return true;
     if (isPicture(c) ? !isDraw(engine.draw) || engine.provider === 'huihui' : Object.hasOwn(engine,'draw')) return true;
     const placed = Object.hasOwn(engine,'places');
-    if (placed && !(engine.work === 'search' && validSearchHosts(engine.places) && !usualSearchHosts(engine.places))) return true;
+    if (placed && !(engine.work === 'search' && !isOfflineCrew(crew) && validSearchHosts(engine.places) && !usualSearchHosts(engine.places))) return true;
     if (c.scheme !== 'think' || replay !== undefined || carried(request,c)) return placed || engine.model !== null;
     if (placed && !crew) return true;
     if (crew) return !engineMatches(crew,crewWork(c),engine);
@@ -127,7 +128,7 @@ export function teamContract(request) {
     scope:(carried(request,c) ? '前の計画の成果を引き継ぐ。' : (crewEngine(request.engines[i].seat)?.external
       ? '文章作成。依頼と前の担当の成果を ' + request.engines[i].model + ' に送る。' : '端末内の文章作成。') +
       (request.engines[i].fallback ? '返事が無い時は、端末内の ' + request.engines[i].fallback.model + ' で続ける。' : '') +
-      (request.engines[i].work === 'search' ? '検索の言葉を ' + (request.engines[i].places ?? [SEARCH_HOST]).join('・') + ' に送る。' : '')) +
+      (request.engines[i].work === 'search' ? isOfflineCrew(crew) ? '端末の資料のフォルダだけを読む。' : '検索の言葉を ' + (request.engines[i].places ?? [SEARCH_HOST]).join('・') + ' に送る。' : '')) +
       (isPicture(c) ? '指示文を、この端末の絵のモデル ' + request.engines[i].draw.model +
         '（127.0.0.1:' + request.engines[i].draw.port + '）へ渡し、絵を作る。' : '') +
       c.name + ' は最大' + c.tries + '回。外部操作なし。',
@@ -307,7 +308,7 @@ async function drawPicture(engine, child, inputs, feedback, signal, chat, paint,
   return pictureNote({file:name,size:engine.draw.size,sha256:digest(bytes),prompt});
 }
 
-async function generate(engine, child, inputs, feedback, signal, chat, look, onSwitch) {
+async function generate(engine, child, inputs, feedback, signal, chat, look, library, onSwitch, offline) {
   const model = engine.model;
   const crewed = engine.seat && chat(engine,{signal,onSwitch});
   // Select a source span by number. A model never has to retype an exact quote.
@@ -344,7 +345,8 @@ async function generate(engine, child, inputs, feedback, signal, chat, look, onS
     search:'「調べた資料」に書いてある事実だけを、短い箇条書きにまとめる。資料にない事は「資料にない」と書く。',
   }[engine.work] ?? '4500文字以内で書く。同じ文を繰り返さない。');
   const complete = crewed || await localCompletion(model,{signal});
-  const pages = engine.work === 'search' ? await look(crewed,child,inputs,signal,undefined,engine.places) : [];
+  const pages = engine.work === 'search' ? offline
+    ? await library(crewed,child,inputs,signal) : await look(crewed,child,inputs,signal,undefined,engine.places) : [];
   if (crewed) messages[1].content = crewText(child,inputs,pages,feedback,
     'ほかの担当の仕事はしない。見出しや条件を書き写さず、成果の本文だけを書く。');
   const reply = await complete(messages);
@@ -375,7 +377,7 @@ export function emptyWork(answer, asked, { repeats = true, before = '', long = f
   return (again + copied) >= total * 0.4 ? '同じ文を繰り返しています。1回ずつ書いてください。' : null;
 }
 
-export function teamAdapters(request,p,{chat = liveCrewChat, look = lookUp, paint = paintPicture} = {}) {
+export function teamAdapters(request,p,{chat = liveCrewChat, look = lookUp, library = readLibrary, paint = paintPicture} = {}) {
   function context(repo,spec) {
     const index = p.children.findIndex((_,i)=>taskId(i)===spec.id);
     const child = p.children[index];
@@ -401,7 +403,7 @@ export function teamAdapters(request,p,{chat = liveCrewChat, look = lookUp, pain
           try {
             answer = isPicture(child)
               ? await drawPicture(engine,child,inputs,feedback,signal,chat,paint,onSwitch,repo,pictureName(index))
-              : await generate(engine,child,inputs,feedback,signal,chat,look,onSwitch);
+              : await generate(engine,child,inputs,feedback,signal,chat,look,library,onSwitch,isOfflineCrew(request.crew));
           }
           catch (error) {
             // A cut-off answer is an ordinary failed attempt: the same engine may try again.
