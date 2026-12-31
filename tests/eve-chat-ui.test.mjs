@@ -203,6 +203,34 @@ void test('build home opens with the wish composer and examples, then returns to
   assert.equal(page.find('button', 'この設計で自分用Agentを作る').length, 1);
 });
 
+void test('相談例の下の履歴から会話を再開でき、設計の読み込み中も履歴は一つだけ', async () => {
+  const saved = { ...local.newEveChat(scope), title: '週報の整理', draft: '先週の分も追加',
+    messages: [{ id: 'first', role: 'user', content: '週報をまとめたい' }] };
+  const { page, ui } = setup({ buildHome: true, search: '?eveStart=new', saved: [saved] });
+  await page.flush();
+  assert.equal(page.find('summary', '履歴と設定').length, 1);
+  const [history] = page.find('details', '履歴と設定');
+  const nodes = page.nodes();
+  const example = page.find('button', '会議を整理')[0];
+  assert.ok(example && nodes.indexOf(example) < nodes.indexOf(history));
+  const controls = page.nodes(history);
+  assert.ok(controls.includes(page.find('button', '新しい相談')[0]));
+  assert.ok(controls.some(node => node.props.href === '/noah?view=discover'));
+  assert.ok(controls.some(node => node.props.href === '/noah/saved?tab=results'));
+  assert.ok(controls.includes(page.find('select', saved.title)[0]));
+  await page.click('設計を読み込む');
+  assert.ok(page.find('form').some(node => node.props.id === 'eve-design-import'));
+  assert.equal(page.find('summary', '履歴と設定').length, 1);
+  assert.equal(page.find('button', '設計を読み込む').length, 1);
+  await page.click('設計を読み込む');
+  await page.click(saved.title);
+  assert.equal(page.find('summary', '履歴と設定').length, 1);
+  assert.equal(page.find('textarea')[0].props.value, saved.draft);
+  await page.click('新しい相談');
+  assert.equal(page.find('textarea')[0].props.value, '');
+  assert.ok(ui.calls.every(call => call.method === 'GET'));
+});
+
 void test('設定のない相談では端末のWhisperが選ばれ、マイクはまだ開始しない', async () => {
   const { page, ui } = setup({ buildHome: true });
   await page.flush();

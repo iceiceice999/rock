@@ -90,11 +90,4 @@
 
 /* 棚は、相談が始まる前だけ（作業票 418）。始まったら、チャットだけにする。 */
 .page:not(:has([data-eve-build-home])) .shelf { display: none; }
-
-.page:has([data-workspace]) { max-width: 1440px; padding-block: 0 32px; }
-.page:has([data-workspace]) .resources, .page:has([data-workspace]) .shelf { font-size: 15px; color: var(--noah-theme-muted); margin: 0; }
-.page:has([data-workspace]) .resources > a, .page:has([data-workspace]) .resources > details > summary { color: inherit; font-size: inherit; text-decoration: none; }
-.page:has([data-workspace]) .shelf > summary { padding-block: 12px; cursor: pointer; border-top: 1px solid var(--line); }
-@media (min-width: 920px) {
-  .page:has([data-workspace]) .resources, .page:has([data-workspace]) .shelf { margin-inline-start: 288px; }
-}
+.shelf > summary { min-height: 44px; padding-block: 12px; cursor: pointer; border-top: 1px solid var(--line); }
