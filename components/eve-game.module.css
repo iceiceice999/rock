@@ -63,7 +63,7 @@
 .heading { gap: 16px; margin: 16px 0; }
 .heading h2 { font-size: 28px; text-align: start; }
 .heading p { font-size: 15px; margin-top: 4px; }
-.playbar { margin-bottom: 8px; }
+.playbar { margin-bottom: 8px; flex-wrap: wrap; }
 .playbar label, .playbar button { color: #b6b6c0; font-size: 13px; }
 .playbar select { color: #f4f4f5; font-size: 15px; padding: 4px 8px; background: #171719; }
 .preview { display: block; width: 100%; height: clamp(264px, 36vh, 368px); border: 1px solid #3b3b41; border-radius: 20px; }
@@ -157,3 +157,6 @@
 .pcBuild button { min-height: 44px; background: #303030; border-radius: 12px; padding: 8px 16px; font-size: 15px; }
 .pcBuild button:hover { background: #404040; }
 .pcBuild [role=alert] { color: #ffc7b4; }
+
+.worldPreview { display:block; width:100%; height:clamp(405px,56dvh,570px); border:1px solid #3b3b41; border-radius:20px; background:#0b1a2a; }
+@media(max-width:540px){.worldPreview { height:clamp(410px,61dvh,510px); }}

@@ -1,5 +1,8 @@
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { basename, isAbsolute, join, relative, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { isWorld } from '../../lib/eve-game-world.ts';
+import { worldSteps } from './world-check.mjs';
 
 const SOURCE_NAME = 'EveGameApp.swift';
 const BUNDLE_ID = 'com.noelle.evegame.localtest';
@@ -39,7 +42,7 @@ function assertContext(ctx) {
   if (typeof ctx.dir !== 'string' || !isAbsolute(ctx.dir)) stop(ctx, 'iOSビルドの作業ディレクトリが絶対パスではありません。');
   if (typeof ctx.run !== 'function') stop(ctx, 'iOSビルドの実行adapterがありません。');
   if (typeof ctx.progress !== 'function') stop(ctx, 'iOSビルドの進捗通知adapterがありません。');
-  if (typeof ctx.genre !== 'string' || !GENRES.has(ctx.genre)) stop(ctx, 'iOSゲーム種類が不正です。');
+  if (!GENRES.has(ctx.genre) && !isWorld(ctx.genre)) stop(ctx, 'iOSゲーム種類が不正です。');
   if (!ctx.spec || typeof ctx.spec !== 'object') stop(ctx, 'iOSゲーム仕様がありません。');
   if (ctx.spec.test !== 'restart' && ctx.spec.test !== 'boundary') stop(ctx, 'iOS検査方法が不正です。');
   return ctx;
@@ -111,18 +114,22 @@ function sourceRuleChecks(source, genre) {
   for (const pattern of forbidden) {
     if (pattern.test(source)) throw new Error(`ios_source_policy_failed:${pattern}`);
   }
-  const common = ['import SwiftUI', 'struct EveGameApp: App', 'struct GameView: View', '.onAppear { reset() }', 'private func clearGame()'];
+  const common = ['import SwiftUI', 'struct EveGameApp: App', 'struct GameView: View'];
   const byGenre = {
     action: ['private func actionTap', 'gameGoal'],
     puzzle: ['private func chooseCard', 'matched.allSatisfy'],
     adventure: ['private func chooseAdventure', 'adventureStep >= 3'],
     rhythm: ['private func stopRhythm', 'TimelineView'],
   };
-  const missing = [...common, ...byGenre[genre]].filter(fragment => !source.includes(fragment));
+  const handlers = isWorld(genre)
+    ? ['private func chooseWorld', 'private func saveWorld', 'private func restoreWorld']
+    : ['.onAppear { reset() }', 'private func clearGame()', ...byGenre[genre]];
+  const missing = [...common, ...handlers].filter(fragment => !source.includes(fragment));
   if (missing.length) throw new Error(`ios_rule_source_check_failed:${missing.join(',')}`);
 }
 
 function operationDescription(genre) {
+  if (isWorld(genre)) return '選択肢による進行、ゴール、やり直しとしおりからの再開を確認';
   const checks = {
     action: '星を目標回数タップしてクリア条件を確認',
     puzzle: '6枚のカードで3組をそろえる条件を確認',
@@ -132,14 +139,50 @@ function operationDescription(genre) {
   return checks[genre];
 }
 
+function worldTestSource(source, genre, spec) {
+  const mode = 'private let eveTestMode = CommandLine.arguments.contains("-eve-test")\n';
+  const viewEnd = '.preferredColorScheme(.dark)';
+  const anchor = '    private func chooseWorld';
+  if (!source.includes(viewEnd) || !source.includes(anchor) || !source.includes('private let gameTitle =')) {
+    throw new Error('ios_world_test_source_template_mismatch');
+  }
+  const steps = worldSteps(genre, spec).map(([button, index]) => `(${button}, ${index})`).join(', ');
+  const test = `    private func runEveTest() {
+        let steps = [${steps}]
+        var verified = worldIndex == 0 && bookmark == nil
+        for (index, step) in steps.enumerated() {
+            chooseWorld(step.0)
+            verified = verified && worldIndex == step.1 && !node.text.isEmpty && !node.art.isEmpty
+            if index == 0 {
+                saveWorld()
+                verified = verified && bookmark == worldIndex
+            }
+        }
+        verified = verified && node.win && node.actions == ["もう一度"]
+        chooseWorld(0)
+        verified = verified && worldIndex == 0
+        restoreWorld()
+        verified = verified && worldIndex == steps[0].1
+        let result = verified ? "EVE_TEST_COMPLETE" : "EVE_TEST_FAILED"
+        let document = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("${TEST_MARKER}")
+        try? Data(result.utf8).write(to: document, options: .atomic)
+    }
+
+`;
+  return source.replace('private let gameTitle =', mode + 'private let gameTitle =')
+    .replace(viewEnd, viewEnd + '\n        .onAppear { if eveTestMode { runEveTest() } }')
+    .replace(anchor, test + anchor);
+}
+
 function testSource(source) {
   const mode = 'private let eveTestMode = CommandLine.arguments.contains("-eve-test")\n';
   let generated = source.replace('private let gameTitle =', mode + 'private let gameTitle =');
   generated = generated.replace('.onAppear { reset() }', '.onAppear {\n            reset()\n            if eveTestMode { runEveTest() }\n        }');
-  generated = generated.replace('stoppedMarker = marker(at: Date())', 'stoppedMarker = marker(at: eveTestMode ? Date(timeIntervalSinceReferenceDate: 0) : Date())');
   const anchor = '    private func clearGame() {';
   if (!generated.includes(mode.trim()) || !generated.includes(anchor)) throw new Error('ios_test_source_template_mismatch');
   const test = `    private func runEveTest() {
+        var behaviorVerified = true
         switch genre {
         case .action:
             let size = CGSize(width: 320, height: 320)
@@ -155,16 +198,44 @@ function testSource(source) {
                 }
             }
         case .adventure:
-            chooseAdventure(adventureChoices[0])
-            chooseAdventure(adventureChoices[2])
-            chooseAdventure(adventureChoices[4])
+            for route in 0..<8 {
+                behaviorVerified = behaviorVerified && adventureCorrect == 0 && path.isEmpty
+                for scene in 0..<3 {
+                    let side = (route >> scene) & 1
+                    chooseAdventure(side)
+                    behaviorVerified = behaviorVerified && adventureStep == scene + 1 && path.last == adventureChoices[2 * scene + side]
+                }
+                let won = [0, 1, 2, 4].contains(route ^ Int(gameSeed % 8))
+                behaviorVerified = behaviorVerified && cleared && status == (won ? gamePrize + "を見つけた！" : "雲の港に到着")
+                if route < 7 { reset() }
+            }
         case .rhythm:
-            for _ in 0..<gameGoal { stopRhythm() }
+            let entry = (gamePaceMilliseconds + 4) / 5
+            let exit = 3 * gamePaceMilliseconds / 10
+            for (elapsed, expected) in [(entry - 1, 0), (entry, 1), (exit, 1), (exit + 1, 0)] {
+                reset()
+                stopRhythm(at: rhythmStarted + elapsed)
+                behaviorVerified = behaviorVerified && rhythmHits == expected
+            }
+            reset()
+            behaviorVerified = behaviorVerified && rhythmLastHit == -1 && rhythmSample(at: rhythmStarted).position == 0
+            let turn = rhythmSample(at: rhythmStarted + (gamePaceMilliseconds + 1) / 2).position
+            let returned = rhythmSample(at: rhythmStarted + gamePaceMilliseconds).position
+            behaviorVerified = behaviorVerified && turn >= gamePaceMilliseconds - 1 && returned == 0
+            for index in 0..<gameGoal {
+                let tick = rhythmStarted + (2 * index + 1) * gamePaceMilliseconds / 4
+                stopRhythm(at: tick)
+                behaviorVerified = behaviorVerified && rhythmHits == index + 1
+                if !cleared {
+                    stopRhythm(at: tick + 1)
+                    behaviorVerified = behaviorVerified && rhythmHits == index + 1
+                }
+            }
         }
         let clearedByRule = cleared
         reset()
-        let resetByRule = !cleared && taps == 0 && adventureStep == 0 && rhythmHits == 0
-        let result = clearedByRule && resetByRule ? "EVE_TEST_COMPLETE" : "EVE_TEST_FAILED"
+        let resetByRule = !cleared && taps == 0 && adventureStep == 0 && adventureCorrect == 0 && path.isEmpty && status.isEmpty && rhythmHits == 0 && rhythmLastHit == -1 && stoppedMarker == 0
+        let result = behaviorVerified && clearedByRule && resetByRule ? "EVE_TEST_COMPLETE" : "EVE_TEST_FAILED"
         let document = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("${TEST_MARKER}")
         try? Data(result.utf8).write(to: document, options: .atomic)
@@ -216,6 +287,7 @@ export async function ios(ctx) {
   const screenshotPath = requireAbsoluteChild(ctx.dir, SCREENSHOT_NAME);
   const normalScreenshotPath = requireAbsoluteChild(ctx.dir, NORMAL_SCREENSHOT_NAME);
   let device;
+  let installRoot;
 
   const source = await readFile(sourcePath, 'utf8').catch(error => {
     throw new Error(`EveGameApp.swiftを読めません: ${errorText(error)}`);
@@ -266,7 +338,8 @@ export async function ios(ctx) {
 
   await rm(testBuildRoot, { recursive: true, force: true });
   await mkdir(testAppPath, { recursive: true });
-  await writeFile(testSourcePath, testSource(source), 'utf8');
+  const withTest = isWorld(ctx.genre) ? worldTestSource(source, ctx.genre, ctx.spec) : testSource(source);
+  await writeFile(testSourcePath, withTest, 'utf8');
   await writeFile(join(testAppPath, 'Info.plist'), infoPlist(), 'utf8');
   try {
     await runCommand(ctx, '/usr/bin/xcrun', [
@@ -283,11 +356,19 @@ export async function ios(ctx) {
 
   try {
     ctx.progress('test');
+    // CoreSimulator's install service may not be able to read protected Documents paths.
+    installRoot = await mkdtemp(join(tmpdir(), 'eve-ios-install-'));
+    const stagedApp = join(installRoot, 'normal', 'EveGame.app');
+    const stagedTestApp = join(installRoot, 'test', 'EveGame.app');
+    await mkdir(join(installRoot, 'normal'));
+    await mkdir(join(installRoot, 'test'));
+    await cp(appPath, stagedApp, { recursive: true });
+    await cp(testAppPath, stagedTestApp, { recursive: true });
     const name = `EveGame-iOS-${process.pid}-${Date.now()}`;
     device = uuid(commandOutput(await runCommand(ctx, '/usr/bin/xcrun', ['simctl', 'create', name, deviceType.id, runtime.id], { timeout: 60_000 })));
     await runCommand(ctx, '/usr/bin/xcrun', ['simctl', 'boot', device], { timeout: 60_000 });
     await runCommand(ctx, '/usr/bin/xcrun', ['simctl', 'bootstatus', device, '-b'], { timeout: 300_000 });
-    await runCommand(ctx, '/usr/bin/xcrun', ['simctl', 'install', device, appPath], { timeout: 240_000 });
+    await runCommand(ctx, '/usr/bin/xcrun', ['simctl', 'install', device, stagedApp], { timeout: 240_000 });
     const normalLaunch = commandOutput(await runCommand(ctx, '/usr/bin/xcrun', ['simctl', 'launch', device, BUNDLE_ID], { timeout: 420_000 }));
     if (!normalLaunch || /failed|error/i.test(normalLaunch)) throw new Error(`通常版simctl launchの応答が不正です: ${normalLaunch.slice(0, 500)}`);
     await new Promise(resolveDelay => setTimeout(resolveDelay, 1800));
@@ -297,7 +378,7 @@ export async function ios(ctx) {
       throw new Error('通常版のiOS起動画面をPNGで取得できません。');
     }
     try { await runCommand(ctx, '/usr/bin/xcrun', ['simctl', 'terminate', device, BUNDLE_ID], { timeout: 30_000 }); } catch { /* test版を同じbundle idで起動する */ }
-    await runCommand(ctx, '/usr/bin/xcrun', ['simctl', 'install', device, testAppPath], { timeout: 240_000 });
+    await runCommand(ctx, '/usr/bin/xcrun', ['simctl', 'install', device, stagedTestApp], { timeout: 240_000 });
     const launch = commandOutput(await runCommand(ctx, '/usr/bin/xcrun', ['simctl', 'launch', device, BUNDLE_ID, '-eve-test'], { timeout: 420_000 }));
     if (!launch || /failed|error/i.test(launch)) throw new Error(`simctl launchの応答が不正です: ${launch.slice(0, 500)}`);
     await readTestMarker(ctx, device);
@@ -310,12 +391,13 @@ export async function ios(ctx) {
     return {
       artifact: relative(ctx.dir, appPath),
       level: 'simulator',
-      detail: `iOS ${runtime.version} のシミュレータで通常版を起動。自己テスト版で${operationDescription(ctx.genre)}し、再開を検査しました。実機・配布署名は未確認です。`,
+      detail: `iOS ${runtime.version} のシミュレータで通常版を起動。自己テスト版で${operationDescription(ctx.genre)}${isWorld(ctx.genre) ? 'しました' : 'し、再開を検査しました'}。実機・配布署名は未確認です。`,
     };
   } catch (error) {
     throw new Error(`iOSシミュレータ検証に失敗しました: ${errorText(error)}`);
   } finally {
     await cleanupSimulator(ctx, device);
+    if (installRoot) await rm(installRoot, { recursive: true, force: true }).catch(() => {});
     await rm(screenshotPath, { force: true }).catch(() => {});
     await rm(normalScreenshotPath, { force: true }).catch(() => {});
     await rm(testBuildRoot, { recursive: true, force: true }).catch(() => {});

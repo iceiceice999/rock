@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, writeFile, readFile, lstat, readdir } from 'node:fs/promises';
 import { delimiter, join, resolve, sep } from 'node:path';
+import { isWorld } from '../../lib/eve-game-world.ts';
 import { gameStarter } from '../../lib/eve-game-starters.ts';
 import { guardedStart, playablesPage, sdkStart } from './youtube.mjs';
 
@@ -16,7 +17,7 @@ const keys = (obj,allowed) => obj && typeof obj==='object' && !Array.isArray(obj
 // Never accept source, target paths, SDK flags, log filters or executable names from the page.
 export function validateJob(input) {
   if (!keys(input,['target','genre','spec']) || typeof input.target!=='string' || !Object.hasOwn(entries,input.target) ||
-    !['action','puzzle','adventure','rhythm'].includes(input.genre)) throw Error('invalid target');
+    (!['action','puzzle','adventure','rhythm'].includes(input.genre) && !isWorld(input.genre))) throw Error('invalid target');
   const {target,genre,spec}=input;
   if(!keys(spec,['title','hero','prize','palette','goal','pace','seed','choices','test']) ||
     ![1,2,3,4].includes(spec.palette) || !['restart','boundary'].includes(spec.test) ||
@@ -70,9 +71,11 @@ export function repair(target,files,log) {
     ['android',/EVE_PROGRESS/,'taps += 2','taps += 1','タップごとの得点を1点に修正'],
     ['android',/unresolved reference.*abs/i,/(?<!\.)\babs\(/g,'kotlin.math.abs(','Kotlinの数値関数を明示'],
     ['android',/unresolved reference.*sin/i,/(?<!\.)\bsin\(/g,'kotlin.math.sin(','Kotlinの三角関数を明示'],
+    ['roblox',/EVE_ENDING\b/,'if adventureCorrect >= 0 then PRIZE','if adventureCorrect >= 2 then PRIZE','宝物の判定を3問中2問の正解に修正'],
+    ['roblox',/EVE_RHYTHM_DUPLICATE\b/,'if halfIndex < rhythmLastHit then return end','if halfIndex == rhythmLastHit then return end','同じ往路・復路での二重加点を防止'],
     ['roblox',/EVE_SCORE|EVE_WIN/,'taps += 2','taps += 1','タップごとの得点を1点に修正'],
     ['roblox',/expected.*expression|unexpected.*[+=]/i,/(\b\w+) \+= (\d+)/g,'$1 = $1 + $2','Luauの加算を互換表記に変換'],
-    ['roblox',/EVE_REPLAY/i,'local function reset()\n','local function reset()\n    cleared = false\n    taps = 0\n    rhythmHits = 0\n    adventureStep = 0\n    matched = {}\n','再開時に進行状態を初期化'],
+    ['roblox',/EVE_REPLAY/i,'local function reset()\n','local function reset()\n    cleared = false\n    taps = 0\n    rhythmHits = 0\n    adventureStep = 0\n    adventureCorrect = 0\n    rhythmLastHit = -1\n    matched = {}\n','再開時に進行状態を初期化'],
     ['youtube',/EVE_SDK_INIT|(?:ReferenceError|TypeError):[^\n]*ytgame[^\n]*(?:undefined|function|not defined)/i,sdkStart,guardedStart,'SDK初期化の例外をゲーム操作から分離'],
     ['switch',/CS0104.*Random/i,/(?<!System\.)\bRandom rng;/g,'System.Random rng;','乱数型の宣言を修正'],
     ['switch',/CS0104.*Random/i,/new Random\(/g,'new System.Random(','乱数型を完全修飾'],
@@ -108,6 +111,7 @@ export async function executeGame(input,{outputRoot,adapters,onUpdate=()=>{},sig
     const dir=join(root,'attempt-'+n);
     await mkdir(dir,{mode:0o700});
     for(const [file,content] of Object.entries(files))await writeFile(join(dir,file),content);
+    const started=Date.now();
     const attempt={number:n,source:digest(files[name]),stage:'build'};
     history.push(attempt);
     send('build',target+' のビルド中');
@@ -122,13 +126,19 @@ export async function executeGame(input,{outputRoot,adapters,onUpdate=()=>{},sig
       const meta=await lstat(artifact);
       if(meta.isDirectory()?!(await readdir(artifact)).length:(!meta.isFile()||!meta.size))throw Error('missing artifact');
       if(await readFile(join(dir,name),'utf8')!==files[name])throw Error('source changed');
+      attempt.elapsedMs=Date.now()-started;
       attempt.stage='done';
       return finish('done',result.detail,{level:result.level||'runtime',artifact:'attempt-'+n+'/'+result.artifact});
     } catch(error) {
       if(signal?.aborted)return finish('cancelled','停止しました。');
+      attempt.elapsedMs=Date.now()-started;
       const log=[error.message,error.stderr,error.stdout].filter(Boolean).join('\n').slice(-32000);
       await writeFile(join(dir,'diagnostic.txt'),log,{mode:0o600});
       attempt.diagnostic='attempt-'+n+'/diagnostic.txt';
+      const evidence={version:2,target,genre,seed:spec.seed,pace:spec.pace,check:spec.test,
+        step:attempt.stage,source:attempt.source,input:'../eve-game.json',
+        failure:log.match(/EVE_[A-Z0-9_]+[^\n]{0,140}/)?.[0]||'see diagnostic.txt'};
+      await writeFile(join(dir,'failure.json'),JSON.stringify(evidence,null,2),{mode:0o600});
       if(error instanceof Setup)return finish('blocked',error.message);
       if(error.code==='ENOENT'||error.code==='EACCES'||/license agreement|license.*not accepted|no such SDK|unable to find utility/i.test(log))
         return finish('blocked',missing[target]+' の導入と実行権限を確認してください。');

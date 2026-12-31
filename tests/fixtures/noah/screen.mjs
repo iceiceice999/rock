@@ -6,6 +6,9 @@ import * as toolCatalog from '../../../lib/catalog.ts';
 import * as workspace from '../../../lib/noah-workspace.ts';
 import * as eveParticipant from '../../../lib/noah-eve-participant.ts';
 import * as evePc from '../../../lib/eve-pc.ts';
+import * as eveGameWorld from '../../../lib/eve-game-world.ts';
+import * as eveGameWorldView from '../../../lib/eve-game-world-view.ts';
+import * as eveGameTrials from '../../../lib/eve-game-trials.ts';
 import * as eveGameProject from '../../../lib/eve-game-project.ts';
 import * as eveGamePackage from '../../../lib/eve-game-package.ts';
 import * as eveGamePreview from '../../../lib/eve-game-preview.ts';
@@ -365,6 +368,9 @@ export function screen(options = {}) {
       // 工程ごとのモデルと理由・使った計算の式（W-eve-engine-router-4・6・7）。通信も保存もしないので、本物をそのまま渡す。
       if (id === '@/lib/eve-engine-reason') return eveEngineReason;
       if (id === '@/lib/eve-step-engine') return eveStepEngine;
+      if (id === '../lib/eve-game-world') return eveGameWorld;
+      if (id === '../lib/eve-game-world-view') return eveGameWorldView;
+      if (id === '../lib/eve-game-trials') return eveGameTrials;
       if (id === '../lib/eve-game-project') return eveGameProject;
       if (id === '../lib/eve-game-package') return eveGamePackage;
       if (id === '../lib/eve-game-preview') return eveGamePreview;

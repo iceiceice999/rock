@@ -6,6 +6,9 @@ export const games = {
   action: { name: 'アクション', title: '星あつめ', rule: '動く星を5つ集めよう', targets: ['steam','roblox','switch'] },
   puzzle: { name: 'パズル', title: '星のペア', rule: '6枚のカードから同じ絵を3組探そう', targets: ['youtube','ios','android'] },
   adventure: { name: 'アドベンチャー', title: '月への小道', rule: '3つの分かれ道を進んで月を目指そう', targets: ['steam','switch','roblox'] },
+  chain: { name: '落下・連鎖パズル', title: '星降る荷物庫', rule: '荷物を回して落とし、同じ印を3つつなげて2連鎖しよう', targets: ['youtube','ios','android'] },
+  jump: { name: '足場ジャンプ', title: '空の渡り鳥', rule: '跳ぶ強さを選び、雲の上まで登ろう', targets: ['android','ios','steam'] },
+  rpg: { name: '探索RPG', title: '風待ちの郵便屋', rule: '港で手紙を受け取り、島を巡って灯台に届けよう', targets: ['steam','roblox','switch'] },
   rhythm: { name: 'リズム', title: '月のリズム', rule: '光が中央に来たら5回タップしよう', targets: ['ios','android','youtube'] },
 } as const;
 export type Genre = keyof typeof games;
@@ -56,8 +59,8 @@ export function inspectProject(names: string[], manifest?: string): Source {
   if (manifest && manifest.length <= 16384) {
     try {
       const data = JSON.parse(manifest);
-      if (data?.format === 'eve-game/1' && genreKeys.includes(data.genre) && typeof data.title === 'string' && data.title.trim()) {
-        return { kind: 'Eve', count: names.length, genre: data.genre, title: data.title.trim().slice(0, 48) };
+      if (data?.format === 'eve-game/1' && genreKeys.includes(data.genre) && typeof (data.title??data.spec?.title) === 'string' && (data.title??data.spec?.title).trim()) {
+        return { kind: 'Eve', count: names.length, genre: data.genre, title: (data.title??data.spec?.title).trim().slice(0, 48) };
       }
     } catch { /* Treat an unreadable file as unknown. */ }
   }
