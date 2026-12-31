@@ -42,3 +42,13 @@ void test('existing model bytes and the server identity are checked even with a 
     'Assert-LocalServer $owner.Id', 'if ($modelId -cne $modelAlias)',
     'Assert-LocalServer $processId', 'Assert-LocalServer $processId', '& $openCode --standalone');
 });
+
+void test('cleanup covers startup failures and normal exit, and never takes ownership of an existing listener', () => {
+  ordered('$server = $null\ntry {', 'if ($listener)', 'Assert-LocalServer $owner.Id', '} else {',
+    '$server = Start-Process -FilePath $llama', '-PassThru', '$deadline =', 'Assert-LocalServer $processId',
+    '& $openCode --standalone', 'Pop-Location', '\n} finally {', 'if ($null -ne $server)',
+    'if (-not $server.HasExited)', '$server.Kill()', '$server.WaitForExit(10000)', '$server.Dispose()');
+  assert.deepEqual(cmd.match(/\$server\s*=\s*[^\s]+/gu), ['$server = $null', '$server = Start-Process']);
+  assert.doesNotMatch(cmd, /Stop-Process|taskkill|\$owner\.Kill/u);
+  assert.ok(guide.includes('起動前から動いていたサーバーは停止しません'));
+});

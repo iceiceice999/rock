@@ -229,50 +229,51 @@ function Assert-LocalServer([int] $ExpectedPid) {
 }
 
 $server = $null
-$listener = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
-if ($listener) {
-    $owner = Get-Process -Id ($listener | Select-Object -First 1 -ExpandProperty OwningProcess)
-    Assert-LocalServer $owner.Id
-} else {
-    if (Get-Process -Name 'llama-server' -ErrorAction SilentlyContinue) {
-        throw 'A different llama-server is already running. Close it before starting another model.'
-    }
-    $gpuId = $gpuIds[0]
-    $freeMiB = (& $nvidia.Source "--id=$gpuId" '--query-gpu=memory.free' '--format=csv,noheader,nounits' | Out-String).Trim()
-    if ($LASTEXITCODE -ne 0 -or $freeMiB -notmatch '^\d+$') { throw 'Could not check available RTX 5080 VRAM.' }
-    while ([int] $freeMiB -lt 10240) {
-        $message = "The RTX 5080 has $freeMiB MiB free. Qwen needs approximately 10 GiB free."
-        Write-Host "$message Waiting for GPU work to finish ..."
-        Start-Sleep -Seconds 20
+try {
+    $listener = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
+    if ($listener) {
+        $owner = Get-Process -Id ($listener | Select-Object -First 1 -ExpandProperty OwningProcess)
+        Assert-LocalServer $owner.Id
+    } else {
+        if (Get-Process -Name 'llama-server' -ErrorAction SilentlyContinue) {
+            throw 'A different llama-server is already running. Close it before starting another model.'
+        }
+        $gpuId = $gpuIds[0]
         $freeMiB = (& $nvidia.Source "--id=$gpuId" '--query-gpu=memory.free' '--format=csv,noheader,nounits' | Out-String).Trim()
         if ($LASTEXITCODE -ne 0 -or $freeMiB -notmatch '^\d+$') { throw 'Could not check available RTX 5080 VRAM.' }
+        while ([int] $freeMiB -lt 10240) {
+            $message = "The RTX 5080 has $freeMiB MiB free. Qwen needs approximately 10 GiB free."
+            Write-Host "$message Waiting for GPU work to finish ..."
+            Start-Sleep -Seconds 20
+            $freeMiB = (& $nvidia.Source "--id=$gpuId" '--query-gpu=memory.free' '--format=csv,noheader,nounits' | Out-String).Trim()
+            if ($LASTEXITCODE -ne 0 -or $freeMiB -notmatch '^\d+$') { throw 'Could not check available RTX 5080 VRAM.' }
+        }
+        $server = Start-Process -FilePath $llama -ArgumentList $serverArgs -WorkingDirectory $llamaHome `
+            -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $root 'llama.log') `
+            -RedirectStandardError (Join-Path $root 'llama-error.log')
     }
-    $server = Start-Process -FilePath $llama -ArgumentList $serverArgs -WorkingDirectory $llamaHome `
-        -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $root 'llama.log') `
-        -RedirectStandardError (Join-Path $root 'llama-error.log')
-}
 
-$deadline = (Get-Date).AddMinutes(8)
-$modelId = Get-LocalModelId
-if (-not $modelId) { Write-Host 'Waiting for Qwen to load on the RTX 5080 ...' }
-while (-not $modelId -and (Get-Date) -lt $deadline -and (-not $server -or -not $server.HasExited)) {
-    Start-Sleep -Seconds 2
+    $deadline = (Get-Date).AddMinutes(8)
     $modelId = Get-LocalModelId
-}
-if (-not $modelId) { throw "The local model did not start. Check $(Join-Path $root 'llama-error.log')." }
-if ($modelId -cne $modelAlias) {
-    throw "The existing local server is serving a different model: $modelId"
-}
-$processId = if ($server) { $server.Id } else { $owner.Id }
-Assert-LocalServer $processId
-$gpuProcesses = @(& $nvidia.Source '--query-compute-apps=gpu_uuid,pid' '--format=csv,noheader')
-$isOn5080 = $gpuProcesses | Where-Object {
-    $parts = $_ -split ',\s*', 2
-    $parts[0] -in $gpuIds -and $parts[1] -eq [string] $processId
-}
-if (-not $isOn5080) { throw "llama-server (PID $processId) was not visible on the RTX 5080." }
+    if (-not $modelId) { Write-Host 'Waiting for Qwen to load on the RTX 5080 ...' }
+    while (-not $modelId -and (Get-Date) -lt $deadline -and (-not $server -or -not $server.HasExited)) {
+        Start-Sleep -Seconds 2
+        $modelId = Get-LocalModelId
+    }
+    if (-not $modelId) { throw "The local model did not start. Check $(Join-Path $root 'llama-error.log')." }
+    if ($modelId -cne $modelAlias) {
+        throw "The existing local server is serving a different model: $modelId"
+    }
+    $processId = if ($server) { $server.Id } else { $owner.Id }
+    Assert-LocalServer $processId
+    $gpuProcesses = @(& $nvidia.Source '--query-compute-apps=gpu_uuid,pid' '--format=csv,noheader')
+    $isOn5080 = $gpuProcesses | Where-Object {
+        $parts = $_ -split ',\s*', 2
+        $parts[0] -in $gpuIds -and $parts[1] -eq [string] $processId
+    }
+    if (-not $isOn5080) { throw "llama-server (PID $processId) was not visible on the RTX 5080." }
 
-$json = @'
+    $json = @'
 {
   "model": "local/qwen35-9b",
   "default_agent": "local-build",
@@ -324,39 +325,58 @@ $json = @'
   ]
 }
 '@
-$config = $json | ConvertFrom-Json
-$config.providers.local.models.'qwen35-9b'.modelID = $modelId
-[IO.File]::WriteAllText((Join-Path $configHome 'opencode.json'), ($config | ConvertTo-Json -Depth 15), $utf8)
+    $config = $json | ConvertFrom-Json
+    $config.providers.local.models.'qwen35-9b'.modelID = $modelId
+    [IO.File]::WriteAllText((Join-Path $configHome 'opencode.json'), ($config | ConvertTo-Json -Depth 15), $utf8)
 
-$env:OPENCODE_CONFIG_DIR = $configHome
-$env:OPENCODE_DISABLE_PROJECT_CONFIG = '1'
-$env:OPENCODE_DISABLE_FREE_MODELS = '1'
-$env:OPENCODE_DISABLE_MODELS_FETCH = '1'
-Push-Location -LiteralPath $project
-try {
-    $models = @(& $openCode models --standalone | Where-Object { $_ -match '\S' })
-    if ($LASTEXITCODE -ne 0 -or $models.Count -ne 1 -or $models[0].Trim() -ne 'local/qwen35-9b') {
-        throw 'OpenCode did not load the local-only model configuration.'
-    }
-    Write-Host "Ready: local/qwen35-9b at $endpoint, project $project"
+    $env:OPENCODE_CONFIG_DIR = $configHome
+    $env:OPENCODE_DISABLE_PROJECT_CONFIG = '1'
+    $env:OPENCODE_DISABLE_FREE_MODELS = '1'
+    $env:OPENCODE_DISABLE_MODELS_FETCH = '1'
+    Push-Location -LiteralPath $project
+    try {
+        $models = @(& $openCode models --standalone | Where-Object { $_ -match '\S' })
+        if ($LASTEXITCODE -ne 0 -or $models.Count -ne 1 -or $models[0].Trim() -ne 'local/qwen35-9b') {
+            throw 'OpenCode did not load the local-only model configuration.'
+        }
+        Write-Host "Ready: local/qwen35-9b at $endpoint, project $project"
 
-    $installedLauncher = Join-Path $root 'Rock-OpenCode-RTX5080.cmd'
-    if ($env:ROCK_SETUP_FILE -and $env:ROCK_SETUP_FILE -ne $installedLauncher) {
-        Copy-Item -LiteralPath $env:ROCK_SETUP_FILE -Destination $installedLauncher -Force
+        $installedLauncher = Join-Path $root 'Rock-OpenCode-RTX5080.cmd'
+        if ($env:ROCK_SETUP_FILE -and $env:ROCK_SETUP_FILE -ne $installedLauncher) {
+            Copy-Item -LiteralPath $env:ROCK_SETUP_FILE -Destination $installedLauncher -Force
+        }
+        $desktop = [Environment]::GetFolderPath('DesktopDirectory')
+        if ($desktop -and (Test-Path -LiteralPath $installedLauncher)) {
+            $shell = New-Object -ComObject WScript.Shell
+            $shortcut = $shell.CreateShortcut((Join-Path $desktop 'Rock OpenCode RTX 5080.lnk'))
+            $shortcut.TargetPath = $installedLauncher
+            $shortcut.Arguments = '"' + $project + '"'
+            $shortcut.WorkingDirectory = $project
+            $shortcut.IconLocation = "$openCode,0"
+            $shortcut.Save()
+        }
+        Assert-LocalServer $processId
+        & $openCode --standalone
+        if ($LASTEXITCODE -ne 0) { throw "OpenCode exited with code $LASTEXITCODE." }
+    } finally {
+        Pop-Location
     }
-    $desktop = [Environment]::GetFolderPath('DesktopDirectory')
-    if ($desktop -and (Test-Path -LiteralPath $installedLauncher)) {
-        $shell = New-Object -ComObject WScript.Shell
-        $shortcut = $shell.CreateShortcut((Join-Path $desktop 'Rock OpenCode RTX 5080.lnk'))
-        $shortcut.TargetPath = $installedLauncher
-        $shortcut.Arguments = '"' + $project + '"'
-        $shortcut.WorkingDirectory = $project
-        $shortcut.IconLocation = "$openCode,0"
-        $shortcut.Save()
-    }
-    Assert-LocalServer $processId
-    & $openCode --standalone
-    if ($LASTEXITCODE -ne 0) { throw "OpenCode exited with code $LASTEXITCODE." }
 } finally {
-    Pop-Location
+    # Use only the process handle returned by our own Start-Process.
+    # A previously running server belongs to its original session.
+    if ($null -ne $server) {
+        try {
+            if (-not $server.HasExited) {
+                try { $server.Kill() }
+                catch [System.InvalidOperationException] {
+                    if (-not $server.HasExited) { throw }
+                }
+                if (-not $server.WaitForExit(10000)) {
+                    throw 'The model process did not stop within 10 seconds.'
+                }
+            }
+        } finally {
+            $server.Dispose()
+        }
+    }
 }
