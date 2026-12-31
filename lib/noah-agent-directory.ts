@@ -4,6 +4,7 @@ import { noahPinShape, noahPinTopic } from './noah-pins.ts';
 import type { NoahAgentCard, NoahAgentSource } from './noah-agent-cards.ts';
 import type { NoahCloudProfile } from './noah-cloud-contract.ts';
 import type { IntakeDb } from './noah-intake-db.ts';
+import { noahSkillCardMatches, noahNamedSkill } from './noah-skill-fit.ts';
 import { noahSearchTerms } from './noah-search-terms.ts';
 import { noahSearchScore } from './noah-search-score.ts';
 import { parseStoredNoahPin } from './noah-pin-storage.ts';
@@ -224,6 +225,15 @@ export function searchNoahDirectory(entries: DirectoryEntry[], source: string, q
   const partial = scored.filter(item => item.score.matched > 0)
     .sort((a, b) => b.score.matched - a.score.matched || b.score.score - a.score.score || a.index - b.index || a.entry.card.id.localeCompare(b.entry.card.id))
     .slice(0, 60).sort(byPeople);
+  // Keep literal/partial matches and all the existing listing filters. A
+  // fallback is always labelled "near" and never creates an executable card.
+  if (!partial.length) {
+    const fit = noahNamedSkill(query);
+    if (fit) {
+      const related = baseline.filter(entry => noahSkillCardMatches(fit, entry.card, entry.searchWords));
+      return { entries: related.slice(0, 60), near: related.length > 0 };
+    }
+  }
   return { entries: partial.map(item => item.entry), near: partial.length > 0 };
 }
 

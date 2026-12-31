@@ -7,7 +7,8 @@
 import { createSha256 } from './noah-model-fetch.mjs';
 import { browserModelStore } from '../toolkits/noah-llm-trial/store.mjs';
 import { parseEveChatReply, type EveChatMessage, type EveChatPlan, type EveChatReply } from './eve-chat.ts';
-import { buildPhonePlan, phoneGrammar, phoneLang, phonePrompt, phoneRequest, readPhoneLabels } from './eve-phone.ts';
+import { eveSkillDecisions, eveSkillHints, eveSkillReference } from './eve-skill-decision.ts';
+import { buildPhonePlan, phoneGrammar, phoneLang, phoneLines, phonePrompt, phoneRequest, readPhoneLabels } from './eve-phone.ts';
 
 import { extractGrammar, extractPrompt, readExtract, type ExtractAsk } from './eve-extract.ts';
 import { checkedExtractInput } from './eve-extract-ui.ts';
@@ -153,7 +154,30 @@ export function eveBrowserDesign(raw: string, answer: string, screen?: string): 
     acceptance: cut([...new Set(buildPhonePlan(raw, labels, screen, Infinity).agents.map(agent => agent.expect))].join(' '), 300),
     steps: steps.map(step => ({ ...step, role: cut(step.role, 180), output: cut(step.output, 180) })),
   };
-  const reply = parseEveChatReply({ reply: head.reply, plan }, []);
+  // Keep LoRA's trained classification prompt intact. Do not turn negative lines into new jobs.
+  const requested = phoneLines(raw).filter((_, i) => Array.isArray(labels[i])).join(' ');
+  const suggestions = eveSkillDecisions(requested).slice(0, 3);
+  let summary = head.reply;
+  if (suggestions.length && head === HEAD.ja) {
+    const checks = suggestions.map(({ fit }) => fit.check).join('、');
+    const condition = plan.acceptance + ' 確認案は「' + checks + '」。';
+    if (condition.length <= 300) plan.acceptance = condition;
+    summary += '\n未検証の候補です。接続や実行はしていません。';
+    for (const { fit, decision } of suggestions) {
+      summary += '\n' + eveSkillReference(fit, decision);
+    }
+  }
+  if (suggestions.length && head !== HEAD.ja) {
+    // Catalog prose is Japanese. In other locales retain only recognizable names,
+    // and keep the localized acceptance conditions from the phone planner intact.
+    const names = suggestions.flatMap(({ fit }) =>
+      [fit.name, ...fit.aliases].filter(word => /^[a-z]/iu.test(word) &&
+        requested.toLowerCase().includes(word.toLowerCase())).slice(0, 1));
+    if (names.length) summary += head === HEAD.zh
+      ? '\n请先核对现有候选项是否符合要求（' + names.join('、') + '）。尚未连接、执行或验收。'
+      : '\nCheck existing options for ' + names.join(', ') + ' first. No connection, execution or validation has been made.';
+  }
+  const reply = parseEveChatReply({ reply: summary, plan }, []);
   if (!reply) throw Error('設計案の形にできませんでした。');
   return reply;
 }
@@ -227,7 +251,10 @@ export class EveInBrowser {
       const kept = [...messages];
       while (kept.length > 1 && (await engine.tokenize(kept.map(item => item.content).join('\n'))).length > CONTEXT - 700) kept.shift();
       if ((await engine.tokenize(kept[0].content)).length > CONTEXT - 700) throw Error('文が長すぎます。短く分けてください。');
-      const stream = await engine.createChatCompletion({ messages: [{ role: 'system', content: TALK }, ...kept], stream: true, temperature: 0.4, max_tokens: 500,
+      const last = kept.at(-1)!;
+      const hints = last.role === 'user' ? eveSkillHints(last.content) : '';
+      const include = hints && (await engine.tokenize([TALK + hints, ...kept.map(m => m.content)].join('\n'))).length <= CONTEXT - 700;
+      const stream = await engine.createChatCompletion({ messages: [{ role: 'system', content: include ? TALK + hints : TALK }, ...kept], stream: true, temperature: 0.4, max_tokens: 500,
         lora: eveBrowserAdapterSelection('talk'), chat_template_kwargs: { enable_thinking: false }, abortSignal: options.signal });
       let text = '';
       for await (const part of stream) { options.signal?.throwIfAborted(); text += part.choices?.[0]?.delta?.content ?? ''; options.onText?.(text); }

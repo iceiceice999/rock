@@ -16,6 +16,7 @@
  * 学習も乱数も使わない。同じ言葉と同じ時刻なら、同じ並びを返す（Noah の並びの決まりと同じ）。
  */
 
+import { noahChecklistSkill, noahNamedSkill } from './noah-skill-fit.ts';
 import { noahInstant, type NoahInstantId } from './noah-wish-instant.ts';
 import { noahFindNumber, noahWishChoices } from './noah-wish-text.ts';
 
@@ -324,7 +325,15 @@ export function noahReadWish(raw: string, now: Date, options: { earn?: 'ready' |
   // 稼ぎ方の部品を出す時は、ほかの型の言葉（「何からやれば」）が混ざっていても earn として読む。Eve の相談と同じ条件（noahIsEarnPhrase）にそろえる。
   const earn = noahIsEarnPhrase(text) ? options.earn : undefined;
   const top = earn ? NEEDS.find((need) => need.id === 'earn') : scored[0]?.need;
+  const checklist = noahChecklistSkill(text);
+  if (checklist && !earn && !scored.some(({ need }) => ['crisis', 'calm', 'sick', 'money', 'keep'].includes(need.id))) {
+    return { text, need: 'list', shelf: 'work', say: '仕事の準備と確認項目をまとめます。', unmet: false, keep: false,
+      helpers: [{ kind: 'instant', id: 'list' }, { kind: 'shelf', query: checklist.name }, { kind: 'eve' }] };
+  }
   if (!top) {
+    const fit = noahNamedSkill(text);
+    if (fit) return { text, need: null, shelf: 'work', say: '関連する Agent を探します。', unmet: true, keep: false,
+      helpers: [{ kind: 'shelf', query: fit.name }, { kind: 'eve' }] };
     // どの型にも当たらない。調べる入口と、棚と、Eve を出す。まだ係がいないので、「作ってほしい物」に入れる。
     return { text, need: null, shelf: null, say: 'まだ、この願いの係はいません。', unmet: true, keep: false,
       helpers: [{ kind: 'shelf', query: context.object || text }, door('search', text), { kind: 'eve' }] };

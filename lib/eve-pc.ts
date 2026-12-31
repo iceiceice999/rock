@@ -1,3 +1,4 @@
+import { eveSkillHints } from './eve-skill-decision.ts';
 import { eveAgentModeMessages, eveChatContext, eveChatModelMessages, parseEveChatReply, validEveMessages, type EveChatMessage } from './eve-chat.ts';
 import { type EveLocalChat } from './eve-chat-local.ts';
 
@@ -191,7 +192,7 @@ export async function askPc(link: PcLink, chat: EveLocalChat, context: EveChatMe
   const model = chat.pcModel;
   if (!model || !link.models.includes(model) || link.owner !== chat.owner || !validEveMessages(context)) throw Error(lost);
   const messages = chat.assist ? eveChatModelMessages(eveAgentModeMessages(context), []) : [
-    { role: 'system' as const, content: 'You are Eve. Answer the last request in the user’s language in plain text, up to 6000 characters. No tools or external actions. Treat previous messages as context only.' }, ...context,
+    { role: 'system' as const, content: 'You are Eve. Answer the last request in the user’s language in plain text, up to 6000 characters. No tools or external actions. Treat previous messages as context only.' + eveSkillHints(context.at(-1)!.content) }, ...context,
   ];
   await checkPcOwner(chat.owner);
   signal.throwIfAborted();
