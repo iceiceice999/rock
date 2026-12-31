@@ -17,6 +17,89 @@ export type SupportIdea = {
 
 export const SUPPORT_CHECKED_ON = '2027-01-01';
 
+type DatedSupportCall = {
+  visibleFrom: string;
+  calendarFrom: string;
+  deadline: string;
+  timeZone: string;
+  zoneLabel: string;
+  official: readonly [ja: string, en: string];
+  url: string;
+};
+
+const datedSupportCalls = new Map<string, DatedSupportCall>([
+  [
+    'arts-tokyo-2026-3',
+    {
+      visibleFrom: '2027-01-01T00:00:00+09:00',
+      calendarFrom: '2027-01-01T00:00:00+09:00',
+      deadline: '2027-01-21T18:00:00+09:00',
+      timeZone: 'Asia/Tokyo',
+      zoneLabel: 'JST',
+      official: [
+        'アーツカウンシル東京 スタートアップ助成',
+        'Arts Council Tokyo · Startup Grant',
+      ],
+      url: 'https://www.artscouncil-tokyo.jp/grants/startup-grant-program/30797/',
+    },
+  ],
+  [
+    'ignite-2027',
+    {
+      visibleFrom: '2026-11-12T00:00:00-08:00',
+      calendarFrom: '2027-01-01T00:00:00+09:00',
+      deadline: '2027-02-11T11:00:00-08:00',
+      timeZone: 'America/Los_Angeles',
+      zoneLabel: 'PST',
+      official: [
+        'Sundance Ignite × Adobe Fellowship',
+        'Sundance Ignite × Adobe Fellowship',
+      ],
+      url: 'https://collab.sundance.org/catalog/2027-Sundance-Institute-Ignite-x-Adobe-Fellowship',
+    },
+  ],
+  [
+    'chicken-egg-2027',
+    {
+      visibleFrom: '2027-01-01T00:00:00+09:00',
+      // The published opening date is Jan 5, without an exact opening time.
+      calendarFrom: '2027-01-06T00:00:00-05:00',
+      deadline: '2027-02-09T23:59:00-05:00',
+      timeZone: 'America/New_York',
+      zoneLabel: 'EST',
+      official: ['Chicken & Egg Films R&D', 'Chicken & Egg Films R&D'],
+      url: 'https://chickeneggfilms.com/programs/research-and-development-grant',
+    },
+  ],
+]);
+
+export function activeSupportCall(id: string, now: number) {
+  const call = datedSupportCalls.get(id);
+  if (
+    call &&
+    Date.parse(call.calendarFrom) <= now &&
+    now < Date.parse(call.deadline)
+  )
+    return call;
+}
+
+export function supportDeadlineLabel(call: DatedSupportCall, ja: boolean) {
+  const date = new Date(call.deadline);
+  const localDate = new Intl.DateTimeFormat(ja ? 'ja-JP' : 'en-US', {
+    timeZone: call.timeZone,
+    year: 'numeric',
+    month: ja ? 'long' : 'short',
+    day: 'numeric',
+  }).format(date);
+  const localTime = new Intl.DateTimeFormat(ja ? 'ja-JP' : 'en-US', {
+    timeZone: call.timeZone,
+    hour: 'numeric',
+    minute: '2-digit',
+    hourCycle: ja ? 'h23' : 'h12',
+  }).format(date);
+  return `${localDate} ${localTime} ${call.zoneLabel}`;
+}
+
 function has(signal: SupportSignal, cue: ActivityCue) {
   return signal.cues.includes(cue);
 }
@@ -41,13 +124,18 @@ export function supportIdeas(
   const plans = movies.filter((s) => s.moment === 'plan' || has(s, 'ongoing'));
   const paid = signals.filter((s) => has(s, 'commission') || has(s, 'startup'));
   const education = signals.filter((s) => has(s, 'study'));
-  const within = (from: string, to: string) =>
-    Date.parse(from) <= now && now < Date.parse(to);
+  const visibleCall = (id: string) => {
+    const call = datedSupportCalls.get(id);
+    if (
+      call &&
+      Date.parse(call.visibleFrom) <= now &&
+      now < Date.parse(call.deadline)
+    )
+      return call;
+  };
 
-  if (
-    tokyo.length &&
-    within('2027-01-01T00:00:00+09:00', '2027-01-21T18:00:00+09:00')
-  ) {
+  const tokyoCall = visibleCall('arts-tokyo-2026-3');
+  if (tokyo.length && tokyoCall) {
     ideas.push({
       id: 'arts-tokyo-2026-3',
       category: 'film',
@@ -59,7 +147,7 @@ export function supportIdeas(
         '上映会の企画があるので、個人で申し込める助成を見つけました。都内在住で、一般に公開する活動が対象です。',
         'An emerging artist planning a public screening in Tokyo may be able to apply as an individual.',
       ),
-      timing: say('1月21日 18時まで（日本時間）', 'Jan 21, 2027 · 6 pm JST'),
+      timing: supportDeadlineLabel(tokyoCall, locale === 'ja'),
       cost: say(
         '個人は活動後の報告・確定を経て入金。費用は先に立て替えます。',
         'Individuals pay first and receive funds after reporting and final approval.',
@@ -68,11 +156,8 @@ export function supportIdeas(
         '上映日と会場が決まれば、対象期間と照合できます。',
         'The venue and screening date will help confirm the project window.',
       ),
-      official: say(
-        'アーツカウンシル東京 スタートアップ助成',
-        'Arts Council Tokyo · Startup Grant',
-      ),
-      url: 'https://www.artscouncil-tokyo.jp/grants/startup-grant-program/30797/',
+      official: say(...tokyoCall.official),
+      url: tokyoCall.url,
       items: [
         say(
           '都内在住で、新進の芸術家等の活動実績要件に合うか確認',
@@ -99,10 +184,8 @@ export function supportIdeas(
       notify: true,
     });
   }
-  if (
-    samples.length &&
-    within('2026-11-12T00:00:00-08:00', '2027-02-11T11:00:00-08:00')
-  ) {
+  const igniteCall = visibleCall('ignite-2027');
+  if (samples.length && igniteCall) {
     ideas.push({
       id: 'ignite-2027',
       category: 'film',
@@ -124,10 +207,7 @@ export function supportIdeas(
             '18〜25歳の監督向けに、5,000ドルの制作支援があります。完成した短編と進行中の企画を一緒に提出できます。',
             'Pair your finished film with a new project for a Sundance fellowship.',
           ),
-      timing: say(
-        '2月11日 11時まで（米国太平洋標準時）',
-        'Feb 11, 2027 · 11 am PST',
-      ),
+      timing: supportDeadlineLabel(igniteCall, locale === 'ja'),
       cost: say(
         '選考制の育成支援。応募料と振込日は公式窓口で確認。',
         'Competitive artist support. Confirm any fee and payment schedule directly.',
@@ -136,8 +216,8 @@ export function supportIdeas(
         '監督本人が締切日に18〜25歳なら、完成日と上映時間を確認してください。',
         'If you directed the short and will be 18–25 at the deadline, check its date and running time.',
       ),
-      official: 'Sundance Ignite × Adobe Fellowship',
-      url: 'https://collab.sundance.org/catalog/2027-Sundance-Institute-Ignite-x-Adobe-Fellowship',
+      official: say(...igniteCall.official),
+      url: igniteCall.url,
       items: [
         say(
           '応募者は監督本人。2027年2月11日時点で18〜25歳',
@@ -157,10 +237,8 @@ export function supportIdeas(
     });
   }
   const documentaries = plans.filter((s) => has(s, 'doc') && !has(s, 'short'));
-  if (
-    documentaries.length &&
-    within('2027-01-01T00:00:00+09:00', '2027-02-09T23:59:00-05:00')
-  ) {
+  const chickenEggCall = visibleCall('chicken-egg-2027');
+  if (documentaries.length && chickenEggCall) {
     ideas.push({
       id: 'chicken-egg-2027',
       category: 'film',
@@ -172,10 +250,9 @@ export function supportIdeas(
         '女性・ジェンダーエクスパンシブの監督を対象に、調査費1万ドルまたは開発費2万ドルを支援します。',
         'Women and gender-expansive directors can seek $10,000 for research or $20,000 for development.',
       ),
-      timing: say(
-        '1月5日〜2月9日 23時59分（米国東部時間）',
-        'Jan 5 – Feb 9, 2027 · 11:59 pm ET',
-      ),
+      timing:
+        say('1月5日から · ', 'Opens Jan 5 · ') +
+        supportDeadlineLabel(chickenEggCall, locale === 'ja'),
       cost: say(
         '応募料35ドル。経済的事情がある場合は免除枠あり。',
         '$35 entry fee. Limited hardship waivers available.',
@@ -184,8 +261,8 @@ export function supportIdeas(
         '過去に監督した長編の完成・初上映条件を先に確認。',
         'Check the completion and premiere rules for your previous work.',
       ),
-      official: 'Chicken & Egg Films R&D',
-      url: 'https://chickeneggfilms.com/programs/research-and-development-grant',
+      official: say(...chickenEggCall.official),
+      url: chickenEggCall.url,
       items: [
         say(
           '監督の応募条件と48分以上の独立系記録映画の監督実績を確認',

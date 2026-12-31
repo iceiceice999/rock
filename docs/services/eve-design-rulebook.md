@@ -508,3 +508,11 @@ main 995e3e9 に #561 #533 #548 #551 #539 #558 #534 #557 #563 #536 を統合。�
 - 今回新たに決めた規則・例外：新しい候補が有用になった時だけ弱い多色光を示し、既読後は静止へ戻す。点滅・赤・数字バッジ・理由のない再点灯は不可。多色表現は Support Studio の文言の背後と右上の花の細い外周に限り、暗い表示・明るい表示の両方で読めるようにする。オレンジの花、主操作のオレンジ、`what do u want` は置き換えない。制度条件が未知なら候補を確定扱いしない。本人の明示的な許可を超える資料は読まない。
 - 費用・品質・権利・環境・確認結果：Support Studio はローカル EVE 履歴、本人が選んだテキスト資料、静的な候補・カレンダー条件を使い、公式要項はリンクで開く。追加の課金・個人データの外部送信・新しい権限は設計に含めない。`node --experimental-strip-types --test tests/eve-support-activity.test.mjs tests/eve-support.test.mjs` の10件と `npm run noah:design:check` を通過した。Eve本体は390px と1280pxで、端末内の架空の履歴を使った32件の動作確認に通過した。
 - [PR #605](https://github.com/iceiceice999/rock/pull/605) で確認したこと：所有者の分離、履歴利用の停止、選択した資料の解除、見送りと復元、既読後の静止。実機の受け入れと公開環境の確認は別に記録する。
+
+## 2027-01-01 — Support Studio を一枚の準備シートへ整える
+
+- 本人の追加指示。見た目を磨き、何より使う人に負担をかけない。Eveが既に知っていることを聞き直さない。
+- 参照した資料・版：`iceiceice999/rock` の基点 `e4e6024a17d7b3a905fd85554e015fa959f27b90`、`AGENTS.md`、`DESIGN.md`、[デザインの道具の記録](../noah/design-tools-20261227.md)、[Support Studio の画面構成](../structure/04-eve-noa-amc-sky.md#eve-support-studio)、[決定事項](../structure/07-decisions-from-minutes.md)、`components/eve-support-studio.tsx`、`components/eve-support-studio.module.css`、`components/noah-shell.tsx`、`components/eve-navigation.module.css`、`lib/eve-support.ts`、`lib/eve-support-activity.ts`。制度や機関の事実はこの設計で追加しない。
+- 既存の花、アバター、色、文字の段、戻り方を使う。作品、事業、進学、生活に合わせた小さな挿絵をSVGで描いた。Eveで見つけた支援の上限額、立替や手数料、期限を一度に見せる。制度ごとに用意した問い合わせ文は一度でコピーでき、会話の題名も資料名も入らない。
+- 公式の締切が確定している時だけ予定ファイルを作れる。確認項目や自分用メモは開いた時だけ表示し、見送りは取り消せる。「明日また見る」は翌朝9時から締切まで24時間を超える余裕がある時か、時刻指定がない時に出す。
+- 新しい外部接続や申請送信、追加の費用はない。Node 26で支援のテスト22件とデザイン規則の検査を通した。実機での受入は別に確認する。

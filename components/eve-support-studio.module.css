@@ -65,7 +65,7 @@
 .primary:active {
   transform: scale(0.98);
 }
-.studio :is(button, a):focus-visible,
+.studio :is(button, a, summary):focus-visible,
 .task:focus-within {
   outline: 2px solid var(--noah-theme-link);
   outline-offset: 2px;
@@ -106,51 +106,15 @@
   margin-top: 4px;
 }
 .body {
-  padding: 48px 24px;
-  animation: arrive 240ms ease-out both;
+  padding: 24px;
 }
 .byline,
 .sources > div,
-.related,
 .toggle,
 .sectionTitle {
   display: flex;
   align-items: center;
   gap: 12px;
-}
-.byline {
-  font-size: 15px;
-  font-weight: 600;
-  margin-bottom: 24px;
-}
-.byline small {
-  margin-top: 0;
-}
-.feature > p,
-.brief > p {
-  margin-top: 12px;
-}
-.feature > p:first-of-type,
-.brief > h1 + p {
-  font-size: 17px;
-  font-weight: 400;
-}
-.related {
-  width: fit-content;
-  max-width: 100%;
-  font-size: 13px;
-  margin-top: 24px;
-  gap: 8px;
-  color: var(--noah-theme-muted);
-}
-.related span {
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
-}
-.studio .cost {
-  color: var(--noah-theme-muted);
-  font-size: 15px;
 }
 .studio .primary {
   padding: 12px 24px;
@@ -162,11 +126,8 @@
   font-weight: 600;
   text-align: center;
 }
-.feature > button {
-  margin-top: 24px;
-}
 .more {
-  margin-top: 48px;
+  margin-top: 32px;
 }
 .more h2 {
   margin-bottom: 12px;
@@ -190,10 +151,6 @@
 .bar button:hover {
   color: var(--noah-theme-link);
 }
-.brief > h1 {
-  margin-top: 8px;
-}
-.brief > h2,
 .sectionTitle,
 .settings > h2,
 .toggle {
@@ -218,10 +175,6 @@
 }
 .sources svg {
   color: var(--noah-theme-muted);
-}
-.brief .next {
-  font-size: 15px;
-  color: var(--noah-theme-text);
 }
 .task {
   display: flex;
@@ -268,7 +221,6 @@
 .studio .quiet {
   color: var(--noah-theme-muted);
   margin-top: 16px;
-  font-size: 13px;
 }
 .empty {
   text-align: center;
@@ -333,25 +285,252 @@
     transform: translateY(0);
   }
 }
+.offer {
+  animation: arrive 220ms ease-out both;
+}
+.byline {
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 500;
+}
+.byline span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.lead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 35%;
+  align-items: center;
+  gap: 8px;
+}
+.lead svg {
+  width: 100%;
+  height: auto;
+}
+.lead h1 {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.lead h1 > span:first-child {
+  display: block;
+  margin-bottom: 4px;
+}
+.lead strong {
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  font-weight: 700;
+}
+.amount {
+  font-size: 64px;
+  font-variant-numeric: tabular-nums;
+}
+.title {
+  font-size: 40px;
+}
+.unit {
+  display: inline-block;
+  margin-left: 8px;
+  font-size: 28px;
+  font-weight: 600;
+}
+.studio .cost {
+  margin-top: 8px;
+  font-size: 17px;
+  line-height: 1.6;
+}
+.studio .official {
+  display: inline-flex;
+  min-height: 44px;
+  gap: 4px;
+  align-items: center;
+  font-size: 15px;
+  text-decoration: none;
+  color: var(--noah-theme-link);
+}
+.studio .official:hover {
+  text-decoration: underline;
+}
+.studio .deadline,
+.studio .timing {
+  width: 100%;
+  text-align: start;
+  padding: 12px 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  border-top: 1px solid var(--noah-theme-line);
+  gap: 12px;
+  font-size: 15px;
+  line-height: 1.5;
+  font-weight: 500;
+}
+.deadline small {
+  margin-top: 0;
+}
+.deadline b {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.letter {
+  background: var(--noah-theme-panel);
+  border: 1px solid var(--noah-theme-line);
+  border-radius: 20px;
+  margin-top: 12px;
+  padding: 16px;
+}
+.letter p {
+  margin: 8px 0 16px;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+.letter .primary {
+  width: 100%;
+  min-height: 48px;
+}
+.choices {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+  margin: 8px 0;
+}
+.choices button,
+.studio .quiet {
+  color: var(--noah-theme-muted);
+  font-size: 15px;
+}
+.studio .secondary {
+  padding: 8px 16px;
+  font-size: 15px;
+  font-weight: 500;
+  border: 1px solid var(--noah-theme-line);
+  border-radius: 12px;
+  margin: 16px 0 8px;
+}
+.manual,
+.notice {
+  display: block;
+  font-size: 15px;
+  margin-top: 12px;
+}
+.manual textarea {
+  display: block;
+  margin-top: 8px;
+}
+.proof {
+  border-top: 1px solid var(--noah-theme-line);
+}
+.proof summary {
+  list-style: none;
+  min-height: 56px;
+  cursor: pointer;
+  display: flex;
+  font-size: 15px;
+  font-weight: 600;
+  align-items: center;
+  gap: 8px;
+}
+.proof summary::-webkit-details-marker {
+  display: none;
+}
+.proof summary svg:last-child {
+  margin-left: auto;
+}
+.proof[open] summary svg:last-child {
+  transform: rotate(90deg);
+}
+.proof p {
+  margin-top: 8px;
+}
+.proof small {
+  margin-bottom: 8px;
+}
+.recovery {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--noah-theme-line);
+}
+.recovery button {
+  flex: none;
+  margin-left: auto;
+  color: var(--noah-theme-link);
+}
+.recovery:has(output) {
+  margin-bottom: 16px;
+}
+.choices button:hover,
+.studio .quiet:hover,
+.studio .deadline:hover,
+.proof summary:hover {
+  color: var(--noah-theme-link);
+}
+.empty .primary {
+  margin: 24px 0 8px;
+}
+.empty small {
+  max-width: 26em;
+  margin: 8px auto;
+}
 @media (max-width: 680px) {
   .body {
-    padding: 24px 16px;
+    padding: 16px;
   }
   .studio h1 {
     font-size: 28px;
   }
-  .feature > button {
-    width: 100%;
+  .lead h1 {
+    font-size: 17px;
+  }
+  .lead {
+    margin: 12px 0;
+    grid-template-columns: minmax(0, 1fr) 36%;
+  }
+  .amount {
+    font-size: 48px;
+  }
+  .unit {
+    font-size: 22px;
+    margin-left: 4px;
+  }
+  .title {
+    font-size: 34px;
+  }
+  .studio .cost {
+    font-size: 15px;
   }
   .more {
-    margin-top: 32px;
+    margin-top: 24px;
   }
   .empty h1 {
     font-size: 22px;
   }
 }
+@media (max-width: 380px) {
+  .amount {
+    font-size: 40px;
+  }
+  .unit {
+    font-size: 17px;
+  }
+  .lead {
+    grid-template-columns: minmax(0, 1fr) 32%;
+  }
+  .choices {
+    gap: 16px;
+  }
+  .choices button {
+    font-size: 13px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .body {
+  .offer {
     animation: none;
   }
   .studio button,
