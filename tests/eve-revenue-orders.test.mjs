@@ -212,8 +212,10 @@ await test('応募・仮払い・制作・独立検収・納品・購入者検�
   assert.equal(total.net, payment.bank - payment.direct);
   const base = mkdtempSync(join(tmpdir(), 'order-handoff-'));
   t.after(() => rmSync(base, { recursive: true, force: true }));
-  const { cpSync } = await import('node:fs');
+  const { cpSync, mkdirSync } = await import('node:fs');
   const copy = join(base, 'avokado-orders');
+  // cpSync が作る親フォルダの権限は環境に依存する。試験用の引き渡し先も本人専用にする。
+  mkdirSync(copy, { mode: 0o700 });
   cpSync(options.root, copy, { recursive: true });
   writeFileSync(join(copy, 'keys.json'), JSON.stringify(config), {
     mode: 0o600,
