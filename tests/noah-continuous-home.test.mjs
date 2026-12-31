@@ -31,10 +31,15 @@ void test('scrolling appends once, preserves order, deduplicates and stops at th
 });
 void test('a failed continuation pauses automatic fetches and explicit retry retains the loaded cards',async()=>{
   let tries=0;
-  const t=mount(async({url})=>url.includes('cursor=0')?page(['a'],'20'):++tries===1?{status:503,body:{error:'offline'}}:page(['b']));
+  const t=mount(async({url})=>url.includes('cursor=0')?page(['a'],'20'):++tries<=2?{status:503,body:{error:'offline'}}:page(['b']));
   await t.home.flush();t.enter();await t.home.flush();
   assert.equal(t.watchers.size,0);assert.deepEqual(Array.from(t.cards(),i=>i.id),['a']);
-  t.enter();assert.equal(tries,1);await t.home.click('再試行');
+  assert.equal(tries,2,'one retry after the temporary failure');
+  assert.equal(t.ui.calls[1].url,t.ui.calls[2].url);
+  t.enter();assert.equal(tries,2,'the observer stays paused after both attempts fail');
+  await t.home.click('再試行');
+  assert.equal(tries,3);
+  assert.equal(t.ui.calls[3].url,t.ui.calls[1].url);
   assert.deepEqual(Array.from(t.cards(),i=>i.id),['a','b']);
 });
 void test('late pages from old search conditions cannot enter the replacement collection',async()=>{

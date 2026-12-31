@@ -225,11 +225,14 @@ void test('collection retry immediately recovers from an error without losing so
   const ui = screen({ search: '?collectionSource=huggingface&collectionQuery=agent', modules: { './noah-pin-grid': { default: ({items})=>JSON.stringify(items) }, '@/lib/noah-collection': collection }, fetch: async () => unavailable ? { status: 503 } : { body: { items: [], total: 0, nextCursor: null, configured: true } } });
   const page = ui.mount('components/noah-collection-feed.tsx'); await page.tick(200);
   assert.ok(page.nodes().some(node => node.props.role === 'alert'));
+  assert.equal(ui.calls.length, 2, 'the first read and its one automatic retry failed');
+  assert.equal(ui.calls[0].url, ui.calls[1].url);
   unavailable = false; await page.click('再試行'); await page.tick(200);
   assert.equal(page.nodes().some(node => node.props.role === 'alert'), false);
   const request = new URL(ui.calls.at(-1).url, 'https://avoado.si');
   assert.equal(request.searchParams.get('source'), 'huggingface'); assert.equal(request.searchParams.get('q'), 'agent');
-  assert.equal(ui.calls.length, 2);
+  assert.equal(ui.calls.length, 3, 'explicit retry succeeds without another request');
+  assert.equal(ui.calls[2].url, ui.calls[0].url);
 });
 
 void test('shared catalog search keeps the chosen source, resets pagination and delegates clear', async () => {
