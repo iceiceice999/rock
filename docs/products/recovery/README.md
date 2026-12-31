@@ -53,3 +53,15 @@ RESTORE=yes python3 restore.py /path/to/key conversation.fernet
 ```
 
 出力先の restored/conversation/README.md から開く。復元した平文を Git に追加しない。過去の版は該当コミットから同じ方法で取り出せる。
+
+## 成果物を復元する
+
+[基本分](deliverables.fernet) に97ファイル、追加分に37ファイルを収録した。追加分は [1](supplement-1.fernet) · [2](supplement-2.fernet) · [3](supplement-3.fernet) · [4](supplement-4.fernet) · [5](supplement-5.fernet) · [6](supplement-6.fernet)。各ファイルをダウンロードして同じディレクトリに置き、空の作業場所で一度だけ実行する。
+
+```sh
+RESTORE=yes python3 restore.py /path/to/key *.fernet
+```
+
+基本分の manifest.json は初回選別時の表。追加分の inventory.json で上書きされた収録先と SHA-256 を確認する。大容量の外部資料集4本は照合値と原本の場所のみ。非公開情報を含む資料や見つからなかったファイルも未収録。受領したデータやプログラムは内容を確認してから使用する。
+
+会話はゲーム制作画面の参照先を調べた記録を追加し、Codex 16件・ChatGPT 4件。終了を確認したモデル評価は最終回答を含む。作業中の記録は後続の保存で更新する。
