@@ -9,11 +9,12 @@ const day = 86_400_000;
 const ok = () => new Response(null, { status: 204 });
 type Deps = TelegramLinkDeps & {
   cipher: NoahSnsCipher; bot: ReturnType<typeof telegramBot>; consult: TelegramConsult;
+  usage?: (owner: string) => Promise<{ used: number; limit: number } | null>;
   later: (task: Promise<void>) => void;
 };
 type Turn = {
   seq: number; job: string; link: string; phase: string; thread: string | null;
-  reply_id: number | null; input: string; result: string; expires_ms: number;
+  reply_id: number | null; input: string | null; result: string | null; expires_ms: number;
 };
 function matches(value: string | null, secret: string) {
   if (!value || value.length !== secret.length || secret.length < 32) return false;
@@ -29,7 +30,10 @@ function matches(value: string | null, secret: string) {
 export function eveTelegram(deps: Deps) {
   const { db, bot, botId, now, cipher, consult, allows } = deps;
   const links = telegramLinks(deps);
-  const openResult = (owner: string, turn: Turn) => cipher.open<TelegramResult>(owner, 'result:' + turn.job, turn.result);
+  const openResult = (owner: string, turn: Turn) => {
+    if (!turn.result) throw new Error('result unavailable');
+    return cipher.open<TelegramResult>(owner, 'result:' + turn.job, turn.result);
+  };
   const active = async (id: string) => {
     const row = await db.prepare('SELECT * FROM eve_telegram_links WHERE bot=? AND id=? AND since_ms IS NOT NULL')
       .bind(botId, id).first<TelegramLink>();
@@ -44,10 +48,30 @@ export function eveTelegram(deps: Deps) {
       .bind(event.update, event.callback ? null : event.message, job, now() + day, input, link.id, botId, event.user, event.chat).run();
     return r.meta.changes === 1;
   }
+  async function markImplicitBoundary(owner: string, row: Turn | null) {
+    if (!row?.result || (row.phase !== 'done' && row.phase !== 'lost')) return;
+    const previous = await openResult(owner, row);
+    if (previous.implicit === false) return;
+    const sealed = await cipher.seal(owner, 'result:' + row.job, { ...previous, implicit: false });
+    await db.prepare(`UPDATE eve_telegram_turns SET result=?
+      WHERE seq=? AND phase IN ('done','lost') AND result=?`).bind(sealed, row.seq, row.result).run();
+  }
+  async function latestThread(link: string) {
+    return db.prepare(`SELECT * FROM eve_telegram_turns
+      WHERE link=? AND phase IN ('done','lost') AND thread IS NOT NULL ORDER BY seq DESC LIMIT 1`).bind(link).first<Turn>();
+  }
+  async function currentContext(owner: string, turn: Turn) {
+    const blank = { previous: null, thread: turn.job, expires: turn.expires_ms };
+    const last = await latestThread(turn.link);
+    if (!last || !last.thread || last.phase !== 'done' || last.expires_ms <= now() || !last.result) return blank;
+    const result = await openResult(owner, last);
+    if (result.implicit === false) return blank;
+    const previous: Previous = { seq: last.seq, result };
+    return { previous, thread: last.thread, expires: last.expires_ms };
+  }
   async function context(owner: string, turn: Turn, event: TelegramEvent) {
     const target = event.callback ? event.message : event.replyTo;
     const blank = { previous: null, thread: turn.job, expires: turn.expires_ms };
-    if (!event.forwarded && !event.callback && event.text.trim() === '/new') return blank;
     let thread: string | undefined;
     if (target) {
       const original = await db.prepare(`SELECT thread FROM eve_telegram_turns
@@ -55,13 +79,37 @@ export function eveTelegram(deps: Deps) {
         .bind(turn.link, target, now()).first<{ thread: string }>();
       if (!original) return blank;
       thread = original.thread;
+      const current = await latestThread(turn.link);
+      if (event.callback && (!current || current.thread !== thread || current.reply_id !== target)) return blank;
+      if (!event.callback && current && current.thread !== thread) await markImplicitBoundary(owner, current);
     }
+    if (!thread) return currentContext(owner, turn);
     const last = await db.prepare(`SELECT * FROM eve_telegram_turns
-      WHERE link=? AND phase='done' AND thread IS NOT NULL AND expires_ms>? AND (? IS NULL OR thread=?)
-      ORDER BY seq DESC LIMIT 1`).bind(turn.link, now(), thread ?? null, thread ?? null).first<Turn>();
-    if (!last || !last.thread || (event.callback && last.reply_id !== target)) return blank;
-    const previous: Previous = { seq: last.seq, result: await openResult(owner, last) };
+        WHERE link=? AND phase='done' AND thread=? AND expires_ms>? ORDER BY seq DESC LIMIT 1`)
+      .bind(turn.link, thread, now()).first<Turn>();
+    if (!last || !last.thread || last.phase !== 'done' || last.expires_ms <= now() || !last.result) return blank;
+    const result = await openResult(owner, last);
+    const previous: Previous = { seq: last.seq, result };
     return { previous, thread: last.thread, expires: last.expires_ms };
+  }
+
+  async function claimButton(owner: string, linkId: string, previous: Previous | null, event: TelegramEvent) {
+    if (!event.callback || !previous) return false;
+    const button = previous.result.buttons?.flat().find(item => item.data === event.text);
+    if (!button) return false;
+    const row = await db.prepare(`SELECT * FROM eve_telegram_turns
+      WHERE link=? AND seq=? AND reply_id=? AND phase='done' AND result IS NOT NULL`)
+      .bind(linkId, previous.seq, event.message).first<Turn>();
+    if (!row?.result) return false;
+    const latest = await db.prepare(`SELECT seq FROM eve_telegram_turns
+      WHERE link=? AND phase='done' AND thread IS NOT NULL ORDER BY seq DESC LIMIT 1`).bind(linkId).first<{ seq: number }>();
+    if (!latest || latest.seq !== row.seq) return false;
+    const current = await openResult(owner, row);
+    if (!current.buttons?.flat().some(item => item.data === event.text)) return false;
+    const sealed = await cipher.seal(owner, 'result:' + row.job, { ...current, buttons: [] });
+    const changed = await db.prepare(`UPDATE eve_telegram_turns SET result=?
+      WHERE seq=? AND phase='done' AND result=?`).bind(sealed, row.seq, row.result).run();
+    return changed.meta.changes === 1;
   }
 
   async function deliver(turn: Turn) {
@@ -72,8 +120,45 @@ export function eveTelegram(deps: Deps) {
     await db.prepare("UPDATE eve_telegram_turns SET phase='done', lease_ms=0 WHERE seq=? AND phase=?")
       .bind(turn.seq, turn.phase).run();
   }
+  async function savedAnswer(owner: string, turn: Turn, event: TelegramEvent) {
+    const current = await latestThread(turn.link);
+    const saved = (row: Turn, result: TelegramResult, text: string) => {
+      // A copy must not replace buttons or roll an active conversation back.
+      // Only recover the current lost answer, never a prior saved snapshot.
+      const resume = row.phase === 'lost' && row.seq === current?.seq && result.answer && result.implicit !== false;
+      return {
+        result: { text, buttons: [], ...(resume && result.context ? { context: result.context } : {}) },
+        expires: row.expires_ms,
+        thread: resume ? row.thread : null,
+      };
+    };
+    const target = event.replyTo;
+    if (target) {
+      const row = await db.prepare(`SELECT * FROM eve_telegram_turns
+        WHERE link=? AND reply_id=? AND phase IN ('done','lost') AND result IS NOT NULL AND expires_ms>? LIMIT 1`)
+        .bind(turn.link, target, now()).first<Turn>();
+      if (!row) return null;
+      try {
+        const result = await openResult(owner, row);
+        return result.answer === true && typeof result.text === 'string' && result.text.length > 0
+          ? saved(row, result, result.text)
+          : null;
+      } catch { return null; }
+    }
+    if (!current || !current.thread || !current.result || current.expires_ms <= now()) return null;
+    try {
+      const currentResult = await openResult(owner, current);
+      if (currentResult.implicit === false) return null;
+      if (currentResult.answer === true && typeof currentResult.text === 'string' && currentResult.text.length > 0) {
+        return saved(current, currentResult, currentResult.text);
+      }
+      const history = currentResult.context?.history;
+      const last = history?.findLast(message => message.role === 'assistant');
+      return last?.content ? saved(current, currentResult, last.content) : null;
+    } catch { return null; }
+  }
   async function processTurn(link: TelegramLink, turn: Turn) {
-    const event = await cipher.open<TelegramEvent>(link.owner, 'in:' + turn.job, turn.input);
+    const event = await cipher.open<TelegramEvent>(link.owner, 'in:' + turn.job, turn.input ?? '');
     if (!await active(turn.link)) return;
     let reply: number;
     try {
@@ -85,15 +170,47 @@ export function eveTelegram(deps: Deps) {
     const claim = await db.prepare(`UPDATE eve_telegram_turns SET phase='thinking', reply_id=?, lease_ms=?
       WHERE seq=? AND phase='sending' AND expires_ms>?`).bind(reply, now() + 75_000, turn.seq, now()).run();
     if (!claim.meta.changes) return;
-    const { previous, thread, expires } = await context(link.owner, turn, event);
-    const result = await telegramDialog(event, turn.seq, previous, now(), async (history, sources, question, confirmed) => {
+    const command = !event.forwarded && !event.callback ? event.text.trim().toLowerCase() : '';
+    const isLast = command === '/last';
+    if (isLast) {
+      const saved = await savedAnswer(link.owner, turn, event);
+      const result: TelegramResult = saved?.result ?? { text: 'この相談には再表示できる保存済みの回答がありません。' };
+      const sealed = await cipher.seal(link.owner, 'result:' + turn.job, result);
+      const expires = saved?.expires ?? turn.expires_ms;
+      const pending = await db.prepare(`UPDATE eve_telegram_turns SET phase='editing', input=NULL,
+        result=?, thread=?, expires_ms=?, lease_ms=? WHERE seq=? AND phase='thinking' AND expires_ms>? AND ?>? RETURNING *`)
+        .bind(sealed, saved?.thread ?? null, expires, now() + 30_000, turn.seq, now(), expires, now()).first<Turn>();
+      if (pending) await deliver(pending);
+      return;
+    }
+    // Meter/help reads must not change threads, even if sent as a reply.
+    const detached = ['/new', '/help', '/start', '/usage'].includes(command);
+    const { previous, thread, expires } = detached
+      ? { previous: null, thread: turn.job, expires: turn.expires_ms }
+      : await context(link.owner, turn, event);
+    const claimed = event.callback ? await claimButton(link.owner, turn.link, previous, event) : true;
+    const selected = event.callback && !claimed ? null : previous;
+    const result = await telegramDialog(event, turn.seq, selected, now(), async (history, sources, question, confirmed) => {
       if (expires <= now() || !await active(turn.link)) throw new Error('closed');
       return consult(link.owner, turn.job, history, sources, question, confirmed);
+    }, {
+      expires,
+      ...(deps.usage ? { usage: async () => {
+        const current = await active(turn.link);
+        return current?.owner === link.owner ? deps.usage!(link.owner) : null;
+      } } : {}),
     });
     const sealed = await cipher.seal(link.owner, 'result:' + turn.job, result);
+    // The thread's original expiry is authoritative. A slow model response
+    // must never be committed as a fresh 24-hour turn after that deadline.
+    if (expires <= now()) {
+      await db.prepare("UPDATE eve_telegram_turns SET phase='lost', input=NULL WHERE seq=? AND phase='thinking'")
+        .bind(turn.seq).run();
+      return;
+    }
     const pending = await db.prepare(`UPDATE eve_telegram_turns SET phase='editing', input=NULL,
-      result=?, thread=?, expires_ms=?, lease_ms=? WHERE seq=? AND phase='thinking' AND expires_ms>? RETURNING *`)
-      .bind(sealed, result.context ? thread : null, expires, now() + 30_000, turn.seq, now()).first<Turn>();
+      result=?, thread=?, expires_ms=?, lease_ms=? WHERE seq=? AND phase='thinking' AND expires_ms>? AND ? > ? RETURNING *`)
+      .bind(sealed, result.context ? thread : null, expires, now() + 30_000, turn.seq, now(), expires, now()).first<Turn>();
     if (pending) await deliver(pending);
   }
 
@@ -106,7 +223,7 @@ export function eveTelegram(deps: Deps) {
           phase=CASE phase WHEN 'queued' THEN 'sending' WHEN 'sending' THEN 'lost'
             WHEN 'editing' THEN 'retry' WHEN 'retry' THEN 'last' WHEN 'last' THEN 'lost' ELSE phase END,
           input=CASE WHEN phase='sending' THEN NULL ELSE input END,
-          result=CASE WHEN phase='last' THEN NULL ELSE result END, lease_ms=?
+          lease_ms=?
         WHERE seq=(SELECT seq FROM eve_telegram_turns WHERE link=? AND phase NOT IN ('done','lost')
           AND expires_ms>? ORDER BY seq LIMIT 1) AND lease_ms<=? RETURNING *`)
         .bind(now() + 45_000, id, now(), now()).first<Turn>();

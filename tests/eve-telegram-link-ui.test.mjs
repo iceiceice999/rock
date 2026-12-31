@@ -35,6 +35,7 @@ void test('Telegram confirmation requires the six-digit code and shows the priva
   const page = ui.mount('components/eve-telegram-link.tsx');
   await page.flush();
   assert.match(page.text(), /DM会話をEveのクラウドに送り、続き用に最長24時間記録。外部への送信・購入なし/u);
+  assert.match(page.text(), /Webと同じ無料クラウド枠/u);
   assert.match(page.text(), /Telegram側だけに表示された6桁番号です。他人に教えないでください/u);
   assert.equal(page.find('button', '連携を中断').length, 1);
   assert.equal(page.find('button', '同意して連携する')[0].props.disabled, true);
@@ -46,6 +47,7 @@ void test('Telegram confirmation requires the six-digit code and shows the priva
   assert.deepEqual(posted.body, { action: 'confirm', version: 'v2', code: '123456' });
   assert.equal(posted.headers[OWNER_SCOPE_HEADER], scope);
   assert.match(page.text(), /Telegramと連携しています/u);
+  assert.match(page.text(), /\/batch.*\/usage.*\/last/u);
 });
 
 void test('a linked Telegram account remains revocable when availability is false, while 401 hides the control', async () => {
@@ -58,6 +60,7 @@ void test('a linked Telegram account remains revocable when availability is fals
   const page = ui.mount('components/eve-telegram-link.tsx');
   await page.flush();
   assert.equal(page.find('button', '連携を解除').length, 1);
+  assert.doesNotMatch(page.text(), /\/batch|\/usage/u);
   await page.click('連携を解除');
   assert.deepEqual(posted.body, { action: 'revoke', version: 'v4' });
   assert.equal(page.find('section').length, 0);
