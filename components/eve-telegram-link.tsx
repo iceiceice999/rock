@@ -206,6 +206,7 @@ export default function EveTelegramLink() {
 
   return <section className={styles.composer} data-eve-telegram-link="">
     <h3>{t('TelegramでEveを使う')}</h3>
+    {view.available && <p className={styles.note}>{t('Telegramでの相談もWebと同じ無料クラウド枠を使います。')}</p>}
     {view.state === 'none' && <>
       <p className={styles.note}>{t('Telegramの本人確認済みDMから、Eveとの相談を続けられます。')}</p>
       <button type="button" className={styles.primary} disabled={busy} onClick={() => void mutate('begin')}>{t('Telegramとの連携を始める')}</button>
@@ -233,6 +234,7 @@ export default function EveTelegramLink() {
     {view.state === 'linked' && <div className={styles.confirm}>
       <p>{t('Telegramと連携しています。')}</p>
       {view.label && <p className={styles.note}>{t('確認相手')}: {view.label}</p>}
+      {view.available && <p className={styles.note}>{t('DMで /batch を送ると、何通かまとめて相談できます。利用量は /usage、前の返事は /last で確認できます。')}</p>}
       <button type="button" disabled={busy} onClick={() => void mutate('revoke')}>{t('連携を解除')}</button>
     </div>}
     {error && <p role="alert" className={styles.error}>{error}</p>}

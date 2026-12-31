@@ -74,7 +74,7 @@ function fixture(database) {
     assert.equal(done.state, 'linked');
     return version;
   };
-  return { db, sqlite, bot, deps, service, web, message, reply, callback, ingress, submit, begin, pair, flush, sends, edits, questions, answers,
+  return { db, sqlite, cipher: deps.cipher, bot, deps, service, web, message, reply, callback, ingress, submit, begin, pair, flush, tasks, sends, edits, questions, answers,
     advance: ms => { now += ms; }, disable: () => { allowed = false; } };
 }
 
@@ -282,4 +282,167 @@ void test('ambiguous send is not repeated and messages from before a re-link sta
   await f.pair();
   await f.submit(original);
   assert.equal(f.questions.length, 0);
+});
+
+void test('a button consumed before inference cannot be reused after every edit fails', async () => {
+  const f = fixture();
+  await f.pair();
+  await f.submit(f.message('/add A'));
+  await f.submit(f.message('/add B'));
+  const prompt = f.edits.at(-1);
+  const payload = f.callback(prompt.id, prompt.buttons[0][0].data);
+  f.bot.edit = async () => { throw Error('permanent edit failure'); };
+  await f.submit(payload);
+  assert.equal(f.questions.length, 1);
+  for (let i = 0; i < 3; i++) { f.advance(60_000); await f.service().sweep(); }
+  assert.equal(f.sqlite.prepare('SELECT phase FROM eve_telegram_turns ORDER BY seq DESC LIMIT 1').get().phase, 'lost');
+  await f.submit(f.callback(prompt.id, prompt.buttons[0][0].data));
+  assert.equal(f.questions.length, 1);
+  const original = f.sqlite.prepare('SELECT * FROM eve_telegram_turns WHERE reply_id=?').get(prompt.id);
+  const result = await f.cipher.open('owner-A', 'result:' + original.job, original.result);
+  assert.deepEqual(result.buttons, []);
+});
+
+void test('a slow reply cannot be committed after the original thread expiry', async () => {
+  const f = fixture();
+  await f.pair();
+  await f.submit(f.message('first'));
+  const original = f.edits.at(-1).id;
+  f.advance(86_400_000 - 1);
+  let calls = 0;
+  // Advance the synthetic clock inside the model, after admission and before
+  // commit. No assumptions about how many event-loop ticks decryption takes.
+  f.deps.consult = async () => {
+    calls++;
+    f.advance(2);
+    return 'too late';
+  };
+  const edits = f.edits.length;
+  await f.submit(f.message('late', { reply_to_message: f.reply(original) }));
+  assert.equal(calls, 1);
+  assert.equal(f.edits.length, edits);
+  const turn = f.sqlite.prepare('SELECT * FROM eve_telegram_turns ORDER BY seq DESC LIMIT 1').get();
+  assert.equal(turn.phase, 'lost');
+  assert.equal(turn.result, null);
+});
+
+async function prepareExpiredAWithLiveB() {
+  const f = fixture();
+  await f.pair();
+  await f.submit(f.message('/add OLD-A'));
+  await f.submit(f.message('A question'));
+  const aReply = f.edits.at(-1).id;
+  f.advance(3_600_000);
+  await f.submit(f.message('/new'));
+  await f.submit(f.message('/add NEW-B'));
+  await f.submit(f.message('B question'));
+  f.advance(22 * 3_600_000);
+  await f.submit(f.message('A explicit reply', { reply_to_message: f.reply(aReply) }));
+  f.advance(3_600_000);
+  return f;
+}
+
+void test('an expired explicit A thread never falls through to live B materials before or after sweep', async () => {
+  for (const sweep of [false, true]) {
+    const f = await prepareExpiredAWithLiveB();
+    if (sweep) await f.service().sweep();
+    await f.submit(f.message('それでお願いします'));
+    assert.deepEqual(f.questions.at(-1).sources, []);
+    assert.deepEqual(f.questions.at(-1).history, []);
+  }
+});
+
+void test('/last reads a saved lost answer without consulting and cannot read after revoke or expiry', async () => {
+  const f = fixture();
+  await f.pair();
+  f.bot.edit = async () => { throw Error('edit unavailable'); };
+  await f.submit(f.message('saved answer'));
+  for (let i = 0; i < 3; i++) { f.advance(60_000); await f.service().sweep(); }
+  const lost = f.sqlite.prepare('SELECT * FROM eve_telegram_turns ORDER BY seq DESC LIMIT 1').get();
+  assert.equal(lost.phase, 'lost');
+  f.bot.edit = async (...args) => { f.edits.push(args); };
+  const before = f.questions.length;
+  await f.submit(f.message('/last'));
+  assert.equal(f.questions.length, before);
+  assert.equal(f.edits.at(-1)[2], '回答1');
+  await f.submit(f.message('continue after lost /last'));
+  assert.equal(f.questions.length, before + 1);
+  assert.equal(f.questions.at(-1).history.at(-1).content, '回答1');
+  f.advance(86_400_001);
+  await f.service().sweep();
+  await f.submit(f.message('/last'));
+  assert.equal(f.edits.at(-1)[2], 'この相談には再表示できる保存済みの回答がありません。');
+  const version = (await f.web()).version;
+  assert.equal((await f.web({ action: 'revoke', version })).state, 'none');
+  assert.equal((await f.web()).state, 'none');
+});
+
+void test('read-only commands do not make a reply to another thread an implicit switch', async () => {
+  const f = fixture();
+  await f.pair();
+  await f.submit(f.message('A question'));
+  const aReply = f.edits.at(-1).id;
+  await f.submit(f.message('/new'));
+  await f.submit(f.message('B question'));
+  const before = f.questions.length;
+  await f.submit(f.message('/USAGE', { reply_to_message: f.reply(aReply) }));
+  await f.submit(f.message('B follow-up'));
+  assert.equal(f.questions.length, before + 1);
+  assert.equal(f.questions.at(-1).question, 'B follow-up');
+  assert.equal(f.questions.at(-1).history.at(-1).content, '回答2');
+});
+
+void test('uppercase /NEW invalidates old callbacks while explicit replies still restore the old thread', async () => {
+  const f = fixture();
+  await f.pair();
+  await f.submit(f.message('old question'));
+  const old = f.edits.at(-1);
+  await f.submit(f.message('/NEW', { reply_to_message: f.reply(old.id) }));
+  const before = f.questions.length;
+  await f.submit(f.callback(old.id, old.buttons?.[0]?.[0]?.data ?? '1:compare'));
+  assert.equal(f.questions.length, before);
+  await f.submit(f.message('explicit old follow-up', { reply_to_message: f.reply(old.id) }));
+  assert.equal(f.questions.length, before + 1);
+  assert.equal(f.questions.at(-1).history.at(-1).content, '回答1');
+});
+
+void test('uppercase /LAST replays a saved answer and leaves its context available for continuation', async () => {
+  const f = fixture();
+  await f.pair();
+  await f.submit(f.message('first question'));
+  const before = f.questions.length;
+  await f.submit(f.message('/LAST'));
+  assert.equal(f.questions.length, before);
+  assert.equal(f.edits.at(-1).text ?? f.edits.at(-1)[2], '回答1');
+  await f.submit(f.message('continue after last'));
+  assert.equal(f.questions.length, before + 1);
+  assert.equal(f.questions.at(-1).history.at(-1).content, '回答1');
+});
+
+void test('/last does not replace a live batch state or its buttons', async () => {
+  const f = fixture();
+  await f.pair();
+  await f.submit(f.message('/batch one'));
+  const batch = f.edits.at(-1);
+  await f.submit(f.message('/last'));
+  const last = f.edits.at(-1);
+  assert.equal(last.text, 'この相談には再表示できる保存済みの回答がありません。');
+  const submit = batch.buttons[0][0].data;
+  await f.submit(f.callback(batch.id, submit));
+  assert.equal(f.questions.length, 1);
+  assert.equal(f.questions[0].question, 'one');
+});
+
+void test('reading an existing answer leaves a newer batch and its submit button intact', async () => {
+  const f = fixture();
+  await f.pair();
+  await f.submit(f.message('first question'));
+  await f.submit(f.message('/batch second question'));
+  const batch = f.edits.at(-1);
+  await f.submit(f.message('/last'));
+  assert.equal(f.edits.at(-1).text, '回答1');
+  assert.equal(f.questions.length, 1);
+  await f.submit(f.callback(batch.id, batch.buttons[0][0].data));
+  assert.equal(f.questions.length, 2);
+  assert.equal(f.questions.at(-1).question, 'second question');
 });

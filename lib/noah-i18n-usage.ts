@@ -1,5 +1,19 @@
 // 残りの枠（右上の円と、利用状況の画面の「残りの枠」）の文言（spec-129）。日本語の元の文の後に、英語・中国語・韓国語・スペイン語・アラビア語。
 export const NOAH_USAGE_MESSAGES = {
+  'Telegramでの相談もWebと同じ無料クラウド枠を使います。': [
+    'Telegram and the web share the same free cloud allowance.',
+    'Telegram 咨询和网页版共用免费云端额度。',
+    'Telegram 상담은 웹과 같은 무료 클라우드 한도를 사용합니다.',
+    'Las consultas de Telegram y la web comparten el mismo cupo gratuito en la nube.',
+    'تستخدم محادثات Telegram والويب الحصة السحابية المجانية نفسها.',
+  ],
+  'DMで /batch を送ると、何通かまとめて相談できます。利用量は /usage、前の返事は /last で確認できます。': [
+    'Send /batch in a DM to group messages into one request. Use /usage to check your usage or /last to see the last reply.',
+    '在私聊中发送 /batch 可将多条消息合并为一次咨询。用 /usage 查看用量，用 /last 查看上次回复。',
+    'DM으로 /batch 를 보내면 여러 메시지를 모아서 질문할 수 있습니다. /usage 로 사용량을, /last 로 이전 답변을 확인하세요.',
+    'Envía /batch por mensaje privado para agrupar varios mensajes en una consulta. Usa /usage para ver tu consumo y /last para leer la última respuesta.',
+    'أرسل ‎/batch في محادثة خاصة لجمع رسائلك في طلب واحد. استخدم ‎/usage للاطلاع على الاستهلاك و‎/last لقراءة آخر رد.',
+  ],
   'みんなの計算': ['Shared compute', '共享计算', '공유 컴퓨팅', 'Cómputo compartido', 'الحوسبة المشتركة'],
   'いまは読み込めません。': ['Can’t load this now.', '现在无法加载。', '지금은 불러올 수 없습니다.', 'No se puede cargar ahora.', 'لا يمكن التحميل الآن.'],
   '残りの計算枠': ['Compute credits left', '剩余计算额度', '남은 컴퓨팅 크레딧', 'Créditos de cómputo restantes', 'أرصدة الحوسبة المتبقية'],
