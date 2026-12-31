@@ -1,5 +1,6 @@
 ## 2027-01-01
 - [携帯向け試験版の記録](docs/products/recovery/2027-01-01.md)に取得版と復元手順を追加。記録の統合は開発用PRの統合や実機確認を意味しない。
+- EveのTelegram更新（PR #609）の公開に必要な復元資料を、暗号化したままSitesの1ファイル上限に合わせて分割。復元コマンドは従来どおり。
 - [PR #608](https://github.com/iceiceice999/rock/pull/608) の復元用記録に成果物134ファイルと追加の会話・完了記録を保存。
 - EveのTelegram相談で、複数のメモをまとめて送り、無料枠の確認、保留した質問の再開、保存した返事の再表示ができるようにした（[PR #609](https://github.com/iceiceice999/rock/pull/609)）。
 - [PR #606](https://github.com/iceiceice999/rock/pull/606) の索引に、以前の Eve の成果物への入口、暗号化した会話の復元手順を追加。記録規則を行数上限内に整理。
