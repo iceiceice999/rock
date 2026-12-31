@@ -17,7 +17,8 @@ function route(over = {}, authorized = true) {
   const errors = [], ran = [];
   const service = (name, value) => () => ({ tick: async () => { ran.push(name); return value; } });
   const deps = {
-    'cloudflare:workers': { env: {} },
+    'cloudflare:workers': { env: { EVE_TELEGRAM_KEY: 'synthetic' } },
+    '@/lib/eve-telegram-server': { eveTelegramServer: () => ({ sweep: async () => { ran.push('eve-telegram'); } }) },
     '@/lib/noah-automation-auth': { automationWakeAuthorized: async () => authorized },
     '@/lib/noah-cloud-server': { noahScheduleService: service('schedules', { processed: 1, failed: 0 }) },
     '@/lib/noah-push-server': { noahPushService: service('notifications', { sent: 0 }) },
@@ -47,7 +48,7 @@ function route(over = {}, authorized = true) {
 }
 
 void test('予定・通知の処理が落ちても、standing の答えが返り、後ろの段も動く。記録は段の名前だけ', async () => {
-  const later = ['sns', 'xLikes', 'standing', 'hands', 'scoring', 'mandateTerms', 'handsAfter', 'trust', 'mandateDigest', 'bunshin', 'revenue', 'linkUses', 'portDay', 'referral', 'learning', 'needBuilder', 'sealKeeper'];
+  const later = ['sns', 'xLikes', 'standing', 'hands', 'scoring', 'mandateTerms', 'handsAfter', 'trust', 'mandateDigest', 'bunshin', 'revenue', 'linkUses', 'portDay', 'referral', 'learning', 'needBuilder', 'sealKeeper', 'eve-telegram'];
   const broken = { schedules: ['@/lib/noah-cloud-server', 'noahScheduleService'], notifications: ['@/lib/noah-push-server', 'noahPushService'] };
   const ways = [() => ({ tick: async () => { throw new Error(SECRET); } }), () => { throw new Error(SECRET); }];
   for (const [stage, [module, name]] of Object.entries(broken)) for (const way of ways) {
@@ -68,6 +69,19 @@ void test('全部が動く時は、記録を出さない。合図の鍵が違う
   const refused = route({}, false);
   assert.equal((await refused.post()).status, 401);
   assert.deepEqual(refused.ran, []);
+});
+
+void test('Telegramの鍵が無ければ掃除を呼ばない。失敗時は段の名前だけを残す', async () => {
+  const off = route({ 'cloudflare:workers': { env: {} } });
+  await off.post();
+  assert.ok(!off.ran.includes('eve-telegram'));
+  assert.deepEqual(off.errors, []);
+  const broken = route({ '@/lib/eve-telegram-server': { eveTelegramServer: () => ({ sweep: async () => { throw new Error(SECRET); } }) } });
+  const { status, body } = await broken.post();
+  assert.equal(status, 200);
+  assert.deepEqual(body.standing, { started: 2 });
+  assert.deepEqual(broken.errors.map(([line]) => JSON.parse(line)), [{ event: 'noah-tick', stage: 'eve-telegram', outcome: 'error' }]);
+  assert.ok(!JSON.stringify([broken.errors, body]).includes(SECRET));
 });
 
 /** 時刻が来た予定を n 件持つ、本物の予定の処理。1 件ごとに costMs だけ時計が進む。 */

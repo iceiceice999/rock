@@ -85,6 +85,14 @@ export const NOAH_DATA_INVENTORY = [
     id: 'agent-rentals', source: 'Agent を貸す', item: '貸した人と借りた人の組・条件（月額か割合・期間）・始まりと終わりの時刻', purpose: '期限まで、借りた人だけが使えるようにするため', consent: true,
     places: [{ store: 'D1', name: 'noah_agent_rentals' }], expires: '消す日は、まだ決まっていません',
   },
+  {
+    id: 'eve-telegram-link', source: 'Eve の Telegram 相談', item: '本人と専用Botの個人チャットを結ぶ番号、確認の時刻', purpose: '自分の個人チャットからだけEveに相談できるようにするため', consent: true,
+    places: [{ store: 'D1', name: 'eve_telegram_links' }], expires: '連携を解除するまで。未確認の申請は10分で失効し、次の定期処理で削除します',
+  },
+  {
+    id: 'eve-telegram-turn', source: 'Eve の Telegram 相談', item: '暗号化した相談・転送した資料・返事、処理の状態とメッセージ番号', purpose: '同じ相談を続け、二重の実行や返信を防ぐため', consent: true,
+    places: [{ store: 'D1', name: 'eve_telegram_turns' }], expires: '最長24時間で失効し、次の定期処理で削除します。連携を解除した時にも削除します',
+  },
 ] as const satisfies readonly NoahDataRow[];
 export type NoahDataId = (typeof NOAH_DATA_INVENTORY)[number]['id'];
 
