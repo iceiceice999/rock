@@ -94,6 +94,20 @@
       "date": "2027-01-01",
       "time": null,
       "area": "eve",
+      "title": "ゲームの制作と配信先別の検査を3周で改善",
+      "detail": "連鎖・ジャンプ・探索を追加。配置の全操作、既存作品の再構成、工程別の選択と自動修正を検証する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2027-01-01 本人指示。Eveのゲーム制作を設計の再点検、実装、独立レビ"
+      },
+      "status": "code",
+      "evidence": "components/eve-game.tsx, lib/eve-game-world.ts, tests/eve-game-trials.test.mjs",
+      "id": "2027-01-01-eve-31804a"
+    },
+    {
+      "date": "2027-01-01",
+      "time": null,
+      "area": "eve",
       "title": "Support Studio を一枚の準備シートへ整える",
       "detail": "Eveで見つけた支援の上限額、立替や手数料、期限を一度に見せる。制度ごとに用意した問い合わせ文は一度でコピーでき、会話の題名も資料名も入らない。 期限の保存、見送りの取り消し、翌日の再表示にも対応。",
       "source": {

@@ -1,4 +1,5 @@
 ## 2027-01-01
+- [PR #614](https://github.com/iceiceice999/rock/pull/614) でEveのゲーム制作に連鎖・足場ジャンプ・探索RPGを加え、端末内での生成、Eve作品の設定の移植、工程ごとのモデル選択、配信先別の試験と修正を改善。
 - EveのTelegram更新（PR #609）の公開に必要な復元資料を、暗号化したままSitesの1ファイル上限に合わせて分割。復元コマンドは従来どおり。
 - [PR #608](https://github.com/iceiceice999/rock/pull/608) の復元用記録に成果物134ファイルと追加の会話・完了記録を保存。
 - EveのTelegram相談で、複数のメモをまとめて送り、無料枠の確認、保留した質問の再開、保存した返事の再表示ができるようにした（[PR #609](https://github.com/iceiceice999/rock/pull/609)）。

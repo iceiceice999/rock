@@ -1,4 +1,7 @@
 import type { Target, Genre } from './eve-game-project.ts';
+import { PORT_END, RHYTHM_MAX, RHYTHM_MIN, SCENE_QUESTIONS, TREASURE_END } from './eve-game-rules.ts';
+import { createWorld, isWorld, type WorldKind } from './eve-game-world.ts';
+import { androidRoute, iosRoute, robloxRoute, steamRoute, switchRoute } from './eve-game-route-starters.ts';
 
 export type GameStarterSpec = {
   title: string;
@@ -62,11 +65,16 @@ function starterChoiceLiterals(config: StarterConfig): string {
   return config.choices.map(starterLiteral).join(', ');
 }
 
-const genreLabels: Record<Genre, string> = {
+const adventureQuestions = SCENE_QUESTIONS.map(starterLiteral).join(', ');
+
+const genreLabels: Record<Genre | WorldKind, string> = {
   action: 'アクション：動く星をタップ',
   puzzle: 'パズル：3組6枚のペア探し',
   adventure: 'アドベンチャー：3つの場面で道を選ぶ',
   rhythm: 'リズム：中央で止める',
+  chain: '連鎖パズル：つなげて盤面を変える',
+  jump: 'ジャンプ：足場を選んでゴールへ進む',
+  rpg: 'RPG：調べて道具を使い、目的を果たす',
 };
 
 function assertGenre(value: string): asserts value is Genre {
@@ -82,8 +90,8 @@ function startMarkdown(target: string, genre: Genre, instructions: string, confi
     `作品名: ${config.title}`,
     `主人公: ${config.hero}`,
     `集める物: ${config.prize}`,
-    genre === 'adventure' ? '目標: 3つの場面で2択を選ぶ' : genre === 'puzzle' ? '目標: 3組をそろえる' : `目標回数: ${config.goal}`,
-    ...(genre === 'rhythm' ? [`リズム往復: ${config.pace}ms`] : []),
+    isWorld(genre) ? '目標: 盤面や状況を見て操作を選び、ゴールへ進む' : genre === 'adventure' ? `目標: 3つの場面で道を選び、2回以上の正解で${config.prize}を見つける` : genre === 'puzzle' ? '目標: 3組をそろえる' : `目標回数: ${config.goal}`,
+    ...(genre === 'rhythm' ? [`リズム往復: ${config.pace}ms`, `中央の${RHYTHM_MIN}〜${RHYTHM_MAX}%で止めると、片道につき1回加点されます。`] : []),
     '',
     instructions,
     '',
@@ -93,6 +101,7 @@ function startMarkdown(target: string, genre: Genre, instructions: string, confi
     `- ${genreLabels[genre]}`,
     '',
     'クリア後に「もう一度」を選ぶと同じゲームを再遊できます。',
+    ...(isWorld(genre) ? ['「しおりを挟む」で現在地を記録できます。ゲームを開いている間は「しおりから再開」で戻れます。'] : []),
     '',
   ].join('\n');
 }
@@ -108,6 +117,9 @@ const GOAL := ${config.goal}
 const PACE_MS := ${config.pace}
 const STAGE_SEED := ${config.seed}
 const ADVENTURE_CHOICES: Array[String] = [${starterChoiceLiterals(config)}]
+const ADVENTURE_QUESTIONS: Array[String] = [${adventureQuestions}]
+const RHYTHM_MIN := ${RHYTHM_MIN}
+const RHYTHM_MAX := ${RHYTHM_MAX}
 var cleared := false
 var taps := 0
 var star := Vector2(480, 260)
@@ -116,7 +128,11 @@ var open_cards: Array[int] = []
 var matched: Array[bool] = [false, false, false, false, false, false]
 var adventure_step := 0
 var adventure_path: Array[String] = []
-var rhythm_phase := 0.0
+var adventure_correct := 0
+var adventure_ending := ""
+var rhythm_clock := func() -> int: return Time.get_ticks_msec()
+var rhythm_started_ms := 0
+var rhythm_last_hit := -1
 var rhythm_hits := 0
 var rhythm_message := "中央でクリックまたはタップ"
 
@@ -134,9 +150,12 @@ func reset_game() -> void:
     cards.shuffle()
     adventure_step = 0
     adventure_path.clear()
+    adventure_correct = 0
+    adventure_ending = ""
     rhythm_hits = 0
     rhythm_message = "中央でクリックまたはタップ"
-    rhythm_phase = 0.0
+    rhythm_started_ms = rhythm_clock.call()
+    rhythm_last_hit = -1
     if GENRE == "action":
         move_star()
     queue_redraw()
@@ -144,9 +163,8 @@ func reset_game() -> void:
 func move_star() -> void:
     star = Vector2(randf_range(80.0, 880.0), randf_range(120.0, 500.0))
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
     if GENRE == "rhythm" and not cleared:
-        rhythm_phase += delta * TAU * 1000.0 / PACE_MS
         queue_redraw()
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -220,17 +238,32 @@ func adventure_input(point: Vector2) -> void:
         return
     var index := adventure_step * 2 + side
     adventure_path.append(ADVENTURE_CHOICES[index])
+    if side == ((STAGE_SEED >> adventure_step) & 1):
+        adventure_correct += 1
     adventure_step += 1
     if adventure_step >= 3:
+        adventure_ending = PRIZE + ${starterLiteral(TREASURE_END)} if adventure_correct >= 2 else ${starterLiteral(PORT_END)}
         cleared = true
     queue_redraw()
+
+func rhythm_sample() -> Vector2i:
+    var elapsed: int = rhythm_clock.call() - rhythm_started_ms
+    var doubled := elapsed * 2
+    @warning_ignore("integer_division")
+    var half_index := doubled / PACE_MS
+    var phase := doubled % PACE_MS
+    var position := phase if half_index % 2 == 0 else PACE_MS - phase
+    return Vector2i(half_index, position)
 
 func rhythm_input(point: Vector2) -> void:
     var bar := Rect2(100, 230, 760, 44)
     if not bar.has_point(point):
         return
-    var marker := 0.5 + 0.42 * sin(rhythm_phase)
-    if abs(marker - 0.5) <= 0.08:
+    var sample := rhythm_sample()
+    if sample.x == rhythm_last_hit:
+        return
+    if RHYTHM_MIN * PACE_MS <= sample.y * 100 and sample.y * 100 <= RHYTHM_MAX * PACE_MS:
+        rhythm_last_hit = sample.x
         rhythm_hits += 1
         rhythm_message = "成功！"
         if rhythm_hits >= GOAL:
@@ -244,6 +277,8 @@ func _draw() -> void:
     draw_string(ThemeDB.fallback_font, Vector2(32, 48), TITLE, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color("f4f7ff"))
     if cleared:
         draw_string(ThemeDB.fallback_font, Vector2(32, 92), "クリア！クリックまたはタップで再遊", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("ffd166"))
+        if GENRE == "adventure":
+            draw_string(ThemeDB.fallback_font, Vector2(32, 150), adventure_ending, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color("ffffff"))
         return
     match GENRE:
         "action": draw_action()
@@ -267,7 +302,7 @@ func draw_puzzle() -> void:
 
 func draw_adventure() -> void:
     draw_string(ThemeDB.fallback_font, Vector2(32, 92), "%s の道  %d / 3" % [HERO, adventure_step], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("c8d6ff"))
-    draw_string(ThemeDB.fallback_font, Vector2(32, 150), "%s を探そう。どちらに進む？" % PRIZE, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color("ffffff"))
+    draw_string(ThemeDB.fallback_font, Vector2(32, 150), ADVENTURE_QUESTIONS[adventure_step], HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color("ffffff"))
     for side in range(2):
         var rect := Rect2(80 + side * 440, 230, 360, 150)
         draw_rect(rect, Color("34466e") if side == 0 else Color("4c3f70"), true)
@@ -279,8 +314,8 @@ func draw_rhythm() -> void:
     draw_string(ThemeDB.fallback_font, Vector2(32, 92), "中央で止める  %d / %d  往復 %dms" % [rhythm_hits, GOAL, PACE_MS], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("c8d6ff"))
     var bar := Rect2(100, 230, 760, 44)
     draw_rect(bar, Color("202b47"), true)
-    draw_rect(Rect2(100 + 760 * 0.42, 230, 760 * 0.16, 44), Color("385d52"), true)
-    var x := 100 + 760 * (0.5 + 0.42 * sin(rhythm_phase))
+    draw_rect(Rect2(100 + 760 * RHYTHM_MIN / 100.0, 230, 760 * (RHYTHM_MAX - RHYTHM_MIN) / 100.0, 44), Color("385d52"), true)
+    var x := 100 + 760 * float(rhythm_sample().y) / PACE_MS
     draw_circle(Vector2(x, 252), 24, Color("ffd166"))
     draw_string(ThemeDB.fallback_font, Vector2(100, 330), rhythm_message, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ffffff"))
 `;
@@ -314,7 +349,7 @@ renderer/rendering_method.mobile="gl_compatibility"
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
 `,
-    'main.gd': steamMain(genre, config),
+    'main.gd': isWorld(genre) ? steamRoute({ title: config.title, genre, world: createWorld(genre, config) }) : steamMain(genre, config),
     'START.md': startMarkdown('Steam / Godot 4', genre, 'Godot 4でこのフォルダをプロジェクトとして開き、Main.tscnを実行してください。`main.gd`は選択済みのゲーム種類を描画し、マウスとタッチ入力をローカルで処理します。', config),
   };
 }
@@ -326,8 +361,12 @@ local HERO = ${starterLiteral(config.hero)}
 local PRIZE = ${starterLiteral(config.prize)}
 local GOAL = ${config.goal}
 local PACE_MS = ${config.pace}
+local STAGE_SEED = ${config.seed}
 local ADVENTURE_CHOICES = { ${starterChoiceLiterals(config)} }
-local rng = Random.new(${config.seed})
+local ADVENTURE_QUESTIONS = { ${adventureQuestions} }
+local RHYTHM_MIN = ${RHYTHM_MIN}
+local RHYTHM_MAX = ${RHYTHM_MAX}
+local rng = Random.new(STAGE_SEED)
 local player = game:GetService("Players").LocalPlayer
 local runService = game:GetService("RunService")
 local playerGui = player:WaitForChild("PlayerGui")
@@ -408,8 +447,8 @@ rhythmBar.Position = UDim2.fromScale(0.12, 0.42)
 rhythmBar.BackgroundColor3 = Color3.fromRGB(32, 43, 71)
 rhythmBar.Parent = root
 local rhythmCenter = Instance.new("Frame")
-rhythmCenter.Size = UDim2.fromScale(0.16, 1)
-rhythmCenter.Position = UDim2.fromScale(0.42, 0)
+rhythmCenter.Size = UDim2.fromScale((RHYTHM_MAX - RHYTHM_MIN) / 100, 1)
+rhythmCenter.Position = UDim2.fromScale(RHYTHM_MIN / 100, 0)
 rhythmCenter.BackgroundColor3 = Color3.fromRGB(56, 93, 82)
 rhythmCenter.Parent = rhythmBar
 local rhythmMarker = Instance.new("Frame")
@@ -430,9 +469,15 @@ local puzzleSymbols = { "月", "月", "星", "星", "雲", "雲" }
 local firstCard = nil
 local matched = {}
 local adventureStep = 0
+local adventureCorrect = 0
 local rhythmHits = 0
-local rhythmX = 0.5
-local rhythmStarted = os.clock()
+local rhythmLastHit = -1
+
+local function rhythmMilliseconds()
+    return math.floor(os.clock() * 1000)
+end
+
+local rhythmStarted = rhythmMilliseconds()
 
 local function shuffle(list)
     for index = #list, 2, -1 do
@@ -457,12 +502,17 @@ local function updateChoices()
 end
 
 local function chooseAdventure(index)
-    if cleared or GENRE ~= "adventure" then return end
+    if cleared or GENRE ~= "adventure" or adventureStep >= 3 or (index ~= 1 and index ~= 2) then return end
     table.insert(path, ADVENTURE_CHOICES[adventureStep * 2 + index])
+    if index - 1 == bit32.band(bit32.rshift(STAGE_SEED, adventureStep), 1) then adventureCorrect += 1 end
     adventureStep += 1
     updateChoices()
-    status.Text = TITLE .. "  " .. tostring(adventureStep) .. " / 3  " .. table.concat(path, " → ")
-    if adventureStep >= 3 then clearGame() end
+    if adventureStep >= 3 then
+        clearGame()
+        status.Text = if adventureCorrect >= 2 then PRIZE .. ${starterLiteral(TREASURE_END)} else ${starterLiteral(PORT_END)}
+    else
+        status.Text = ADVENTURE_QUESTIONS[adventureStep + 1] .. "\n" .. table.concat(path, " → ")
+    end
 end
 
 local function reset()
@@ -471,9 +521,12 @@ local function reset()
     firstCard = nil
     matched = {}
     adventureStep = 0
+    adventureCorrect = 0
     path = {}
     rhythmHits = 0
-    rhythmStarted = os.clock()
+    rhythmLastHit = -1
+    rhythmStarted = rhythmMilliseconds()
+    rhythmMarker.Position = UDim2.fromScale(0, 0.5)
     replay.Visible = false
     star.Visible = GENRE == "action"
     grid.Visible = GENRE == "puzzle"
@@ -491,7 +544,7 @@ local function reset()
         end
         status.Text = HERO .. " と " .. PRIZE .. " のペア探し"
     elseif GENRE == "adventure" then
-        status.Text = HERO .. " の道  0 / 3"
+        status.Text = ADVENTURE_QUESTIONS[1]
     else
         status.Text = "中央で止める  0 / " .. tostring(GOAL) .. "  往復 " .. tostring(PACE_MS) .. "ms"
     end
@@ -532,9 +585,20 @@ for index, button in ipairs(choiceButtons) do
     button.Activated:Connect(function() chooseAdventure(choiceIndex) end)
 end
 
+local function rhythmSample()
+    local elapsed = rhythmMilliseconds() - rhythmStarted
+    local doubled = elapsed * 2
+    local halfIndex = math.floor(doubled / PACE_MS)
+    local phase = doubled % PACE_MS
+    return halfIndex, if halfIndex % 2 == 0 then phase else PACE_MS - phase
+end
+
 stopButton.Activated:Connect(function()
     if cleared or GENRE ~= "rhythm" then return end
-    if math.abs(rhythmX - 0.5) <= 0.08 then
+    local halfIndex, position = rhythmSample()
+    if halfIndex == rhythmLastHit then return end
+    if RHYTHM_MIN * PACE_MS <= position * 100 and position * 100 <= RHYTHM_MAX * PACE_MS then
+        rhythmLastHit = halfIndex
         rhythmHits += 1
         status.Text = "成功！中央で止める  " .. tostring(rhythmHits) .. " / " .. tostring(GOAL)
         if rhythmHits >= GOAL then clearGame() end
@@ -547,8 +611,8 @@ replay.Activated:Connect(reset)
 
 runService.RenderStepped:Connect(function()
     if GENRE == "rhythm" and not cleared then
-        rhythmX = 0.5 + 0.42 * math.sin((os.clock() - rhythmStarted) * math.pi * 2 / (PACE_MS / 1000))
-        rhythmMarker.Position = UDim2.fromScale(rhythmX, 0.5)
+        local _, position = rhythmSample()
+        rhythmMarker.Position = UDim2.fromScale(position / PACE_MS, 0.5)
     end
 end)
 
@@ -558,7 +622,7 @@ reset()
 
 function robloxStarter(genre: Genre, config: StarterConfig): Record<string, string> {
   return {
-    'EveGame.client.lua': robloxMain(genre, config),
+    'EveGame.client.lua': isWorld(genre) ? robloxRoute({ title: config.title, genre, world: createWorld(genre, config) }) : robloxMain(genre, config),
     'START.md': startMarkdown('Roblox Studio / Luau', genre, 'Roblox StudioでStarterPlayer > StarterPlayerScriptsにLocalScriptを追加し、`EveGame.client.lua`の内容を貼り付けてPlayを押してください。公開設定や外部サービス接続は行いません。', config),
   };
 }
@@ -571,9 +635,16 @@ private let gameTitle = ${starterLiteral(config.title)}
 private let gameHero = ${starterLiteral(config.hero)}
 private let gamePrize = ${starterLiteral(config.prize)}
 private let gameGoal = ${config.goal}
-private let gamePaceMilliseconds: Double = ${config.pace}
+private let gamePaceMilliseconds = ${config.pace}
 private let gameSeed: UInt64 = ${config.seed}
 private let adventureChoices = [${starterChoiceLiterals(config)}]
+private let adventureQuestions = [${adventureQuestions}]
+private let rhythmMin = ${RHYTHM_MIN}
+private let rhythmMax = ${RHYTHM_MAX}
+
+private func rhythmMilliseconds() -> Int {
+    Int(ProcessInfo.processInfo.systemUptime * 1000)
+}
 
 private enum GameGenre {
     case action
@@ -603,17 +674,19 @@ struct GameView: View {
     @State private var matched = Array(repeating: false, count: 6)
     @State private var firstCard: Int?
     @State private var adventureStep = 0
+    @State private var adventureCorrect = 0
     @State private var path: [String] = []
     @State private var rhythmHits = 0
-    @State private var isMoving = true
-    @State private var stoppedMarker = 0.5
+    @State private var rhythmLastHit = -1
+    @State private var rhythmStarted = rhythmMilliseconds()
+    @State private var stoppedMarker = 0.0
     @State private var randomState: UInt64 = gameSeed
 
     private var title: String {
         switch genre {
         case .action: return "\(gameHero) が \(gamePrize) を集める \(gameGoal)回"
         case .puzzle: return "同じ絵柄を3組そろえる"
-        case .adventure: return "3回の選択で月へ"
+        case .adventure: return "3つの場面で道を選ぶ"
         case .rhythm: return "中央で\(gameGoal)回止める"
         }
     }
@@ -679,12 +752,15 @@ struct GameView: View {
     private var adventureView: some View {
         VStack(spacing: 14) {
             Text("\(gameHero) の道  \(adventureStep) / 3").font(.title3)
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                ForEach(Array(adventureChoices.dropFirst(adventureStep * 2).prefix(2).enumerated()), id: \.offset) { index, choice in
-                    Button(choice) { chooseAdventure(choice) }
-                        .frame(maxWidth: .infinity, minHeight: 76)
-                        .background(index.isMultiple(of: 2) ? Color.indigo.opacity(0.25) : Color.purple.opacity(0.25))
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
+            if adventureStep < adventureQuestions.count {
+                Text(adventureQuestions[adventureStep])
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                    ForEach(Array(adventureChoices.dropFirst(adventureStep * 2).prefix(2).enumerated()), id: \.offset) { index, choice in
+                        Button(choice) { chooseAdventure(index) }
+                            .frame(maxWidth: .infinity, minHeight: 76)
+                            .background(index.isMultiple(of: 2) ? Color.indigo.opacity(0.25) : Color.purple.opacity(0.25))
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
+                    }
                 }
             }
             if !path.isEmpty {
@@ -696,22 +772,22 @@ struct GameView: View {
 
     private var rhythmView: some View {
         VStack(spacing: 14) {
-            TimelineView(.animation(minimumInterval: 0.03)) { timeline in
+            TimelineView(.animation(minimumInterval: 0.03)) { _ in
                 GeometryReader { geometry in
-                    let current = isMoving ? marker(at: timeline.date) : stoppedMarker
+                    let current = cleared ? stoppedMarker : Double(rhythmSample(at: rhythmMilliseconds()).position) / Double(gamePaceMilliseconds)
                     ZStack(alignment: .leading) {
                         Capsule().fill(Color.indigo.opacity(0.25)).frame(height: 44)
                         Capsule().fill(Color.green.opacity(0.35))
-                            .frame(width: geometry.size.width * 0.16, height: 44)
-                            .offset(x: geometry.size.width * 0.42)
+                            .frame(width: geometry.size.width * CGFloat(rhythmMax - rhythmMin) / 100, height: 44)
+                            .offset(x: geometry.size.width * CGFloat(rhythmMin) / 100)
                         Circle().fill(.yellow).frame(width: 30, height: 30)
                             .offset(x: geometry.size.width * CGFloat(current) - 15)
                     }
                 }
             }
             .frame(height: 44)
-            Button("中央で止める") { stopRhythm() }.buttonStyle(.borderedProminent)
-            Text("成功  \(rhythmHits) / \(gameGoal)（往復 \(Int(gamePaceMilliseconds))ms）")
+            Button("中央で止める") { stopRhythm() }.buttonStyle(.borderedProminent).disabled(cleared)
+            Text("成功  \(rhythmHits) / \(gameGoal)（往復 \(gamePaceMilliseconds)ms）")
         }
         .frame(maxWidth: 420)
     }
@@ -726,10 +802,12 @@ struct GameView: View {
         matched = Array(repeating: false, count: 6)
         firstCard = nil
         adventureStep = 0
+        adventureCorrect = 0
         path = []
         rhythmHits = 0
-        isMoving = true
-        stoppedMarker = 0.5
+        rhythmLastHit = -1
+        rhythmStarted = rhythmMilliseconds()
+        stoppedMarker = 0
     }
 
     private func actionTap(in size: CGSize) {
@@ -780,34 +858,43 @@ struct GameView: View {
         }
     }
 
-    private func chooseAdventure(_ choice: String) {
-        guard !cleared else { return }
-        path.append(choice)
+    private func chooseAdventure(_ side: Int) {
+        guard !cleared, adventureStep < adventureQuestions.count, (0...1).contains(side) else { return }
+        path.append(adventureChoices[adventureStep * 2 + side])
+        if UInt64(side) == ((gameSeed >> adventureStep) & 1) { adventureCorrect += 1 }
         adventureStep += 1
-        if adventureStep >= 3 { clearGame() }
+        if adventureStep >= 3 {
+            clearGame()
+            status = adventureCorrect >= 2 ? gamePrize + ${starterLiteral(TREASURE_END)} : ${starterLiteral(PORT_END)}
+        }
     }
 
-    private func marker(at date: Date) -> Double {
-        0.5 + 0.42 * sin(date.timeIntervalSinceReferenceDate * Double.pi * 2.0 / (gamePaceMilliseconds / 1000.0))
+    private func rhythmSample(at now: Int) -> (half: Int, position: Int) {
+        let doubled = (now - rhythmStarted) * 2
+        let half = doubled / gamePaceMilliseconds
+        let phase = doubled % gamePaceMilliseconds
+        return (half, half.isMultiple(of: 2) ? phase : gamePaceMilliseconds - phase)
     }
 
-    private func stopRhythm() {
+    private func stopRhythm(at now: Int = rhythmMilliseconds()) {
         guard !cleared else { return }
-        stoppedMarker = marker(at: Date())
-        isMoving = false
-        if abs(stoppedMarker - 0.5) <= 0.08 {
+        let sample = rhythmSample(at: now)
+        guard sample.half != rhythmLastHit else { return }
+        if rhythmMin * gamePaceMilliseconds <= sample.position * 100 && sample.position * 100 <= rhythmMax * gamePaceMilliseconds {
+            rhythmLastHit = sample.half
             rhythmHits += 1
             status = "成功！"
-            if rhythmHits >= gameGoal { clearGame(); return }
+            if rhythmHits >= gameGoal {
+                stoppedMarker = Double(sample.position) / Double(gamePaceMilliseconds)
+                clearGame()
+            }
         } else {
             status = "もう少し中央"
         }
-        if !cleared { isMoving = true }
     }
 
     private func clearGame() {
         cleared = true
-        isMoving = false
         status = "クリア！"
     }
 }
@@ -816,7 +903,7 @@ struct GameView: View {
 
 function iosStarter(genre: Genre, config: StarterConfig): Record<string, string> {
   return {
-    'EveGameApp.swift': iosMain(genre, config),
+    'EveGameApp.swift': isWorld(genre) ? iosRoute({ title: config.title, genre, world: createWorld(genre, config) }) : iosMain(genre, config),
     'START.md': startMarkdown('iOS / SwiftUI', genre, 'XcodeでiOS Appプロジェクトを作り、生成されたAppファイルを`EveGameApp.swift`で置き換えて実行してください。Appleの配信契約、署名、App Store接続は含みません。', config),
   };
 }
@@ -834,9 +921,7 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
-import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.sin
 
 class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -851,9 +936,12 @@ private class EveGameView(context: Context) : View(context) {
     private val gameHero = ${starterLiteral(config.hero)}
     private val gamePrize = ${starterLiteral(config.prize)}
     private val gameGoal = ${config.goal}
-    private val gamePaceMilliseconds = ${config.pace}f
+    private val gamePaceMilliseconds = ${config.pace}L
     private val gameSeed = ${config.seed}L
     private val adventureChoices = listOf(${starterChoiceLiterals(config)})
+    private val adventureQuestions = listOf(${adventureQuestions})
+    private val rhythmMin = ${RHYTHM_MIN}
+    private val rhythmMax = ${RHYTHM_MAX}
     private var randomState = gameSeed
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var cleared = false
@@ -865,8 +953,11 @@ private class EveGameView(context: Context) : View(context) {
     private val matched = BooleanArray(6)
     private var firstCard = -1
     private var adventureStep = 0
+    private var adventureCorrect = 0
+    private var adventureEnding = ""
     private val adventurePath = mutableListOf<String>()
     private var rhythmHits = 0
+    private var rhythmLastHit = -1L
     private var rhythmStart = SystemClock.uptimeMillis()
     private var message = ""
 
@@ -886,6 +977,7 @@ private class EveGameView(context: Context) : View(context) {
         drawText(canvas, gameTitle, 32f, 48f, 28f, Color.WHITE)
         if (cleared) {
             drawText(canvas, "クリア！ 画面をタップして再遊", 32f, 94f, 24f, Color.rgb(255, 209, 102))
+            if (genre == "adventure") drawText(canvas, adventureEnding, 32f, 140f, 28f, Color.WHITE)
             return
         }
         when (genre) {
@@ -919,6 +1011,7 @@ private class EveGameView(context: Context) : View(context) {
 
     private fun drawAdventure(canvas: Canvas) {
         drawText(canvas, "$gameHero の道  $adventureStep / 3", 32f, 94f, 22f, Color.rgb(200, 214, 255))
+        drawText(canvas, adventureQuestions[adventureStep], 32f, 140f, 24f, Color.WHITE)
         for (side in 0..1) {
             val left = if (side == 0) 60f else width / 2f + 12f
             val right = if (side == 0) width / 2f - 12f else width - 60f
@@ -932,8 +1025,8 @@ private class EveGameView(context: Context) : View(context) {
         paint.color = Color.rgb(32, 43, 71)
         canvas.drawRoundRect(bar, 20f, 20f, paint)
         paint.color = Color.rgb(56, 93, 82)
-        canvas.drawRect(bar.left + bar.width() * 0.42f, bar.top, bar.left + bar.width() * 0.58f, bar.bottom, paint)
-        val position = rhythmPosition()
+        canvas.drawRect(bar.left + bar.width() * rhythmMin / 100f, bar.top, bar.left + bar.width() * rhythmMax / 100f, bar.bottom, paint)
+        val position = rhythmSample().second.toFloat() / gamePaceMilliseconds
         paint.color = Color.rgb(255, 209, 102)
         canvas.drawCircle(bar.left + bar.width() * position, bar.centerY(), 20f, paint)
         drawText(canvas, "中央で止める  $rhythmHits / $gameGoal  往復 ${config.pace}ms", 32f, 94f, 22f, Color.rgb(200, 214, 255))
@@ -990,21 +1083,26 @@ private class EveGameView(context: Context) : View(context) {
         if (adventureStep >= 3 || y < 180f || y > 360f || x < 60f || x > width - 60f || abs(x - width / 2f) < 12f) return
         val side = if (x < width / 2f) 0 else 1
         adventurePath.add(adventureChoices[adventureStep * 2 + side])
+        if (side.toLong() == ((gameSeed shr adventureStep) and 1L)) adventureCorrect += 1
         adventureStep += 1
-        if (adventureStep >= 3) cleared = true
+        if (adventureStep >= 3) {
+            adventureEnding = if (adventureCorrect >= 2) gamePrize + ${starterLiteral(TREASURE_END)} else ${starterLiteral(PORT_END)}
+            cleared = true
+        }
     }
 
     private fun rhythmInput(x: Float, y: Float) {
-        if (y < 200f || y > 290f) return
-        val position = rhythmPosition()
-        if (abs(position - 0.5f) <= 0.08f) {
+        if (x < 60f || x > width - 60f || y < 200f || y > 290f) return
+        val (half, position) = rhythmSample()
+        if (half == rhythmLastHit) return
+        if (rhythmMin * gamePaceMilliseconds <= position * 100 && position * 100 <= rhythmMax * gamePaceMilliseconds) {
+            rhythmLastHit = half
             rhythmHits += 1
             message = "成功！"
             if (rhythmHits >= gameGoal) cleared = true
         } else {
             message = "もう少し中央"
         }
-        rhythmStart = SystemClock.uptimeMillis()
     }
 
     private fun resetGame() {
@@ -1022,8 +1120,11 @@ private class EveGameView(context: Context) : View(context) {
         faceUp.fill(false)
         matched.fill(false)
         adventureStep = 0
+        adventureCorrect = 0
+        adventureEnding = ""
         adventurePath.clear()
         rhythmHits = 0
+        rhythmLastHit = -1L
         rhythmStart = SystemClock.uptimeMillis()
         message = ""
         if (genre == "action") moveStar()
@@ -1039,9 +1140,11 @@ private class EveGameView(context: Context) : View(context) {
         return randomState.toFloat() / 4294967296f
     }
 
-    private fun rhythmPosition(): Float {
-        val elapsed = (SystemClock.uptimeMillis() - rhythmStart).toFloat() / gamePaceMilliseconds
-        return (0.5f + 0.42f * sin(elapsed * 2f * PI.toFloat())).coerceIn(0.08f, 0.92f)
+    private fun rhythmSample(): Pair<Long, Long> {
+        val doubled = (SystemClock.uptimeMillis() - rhythmStart) * 2
+        val half = doubled / gamePaceMilliseconds
+        val phase = doubled % gamePaceMilliseconds
+        return half to if (half % 2 == 0L) phase else gamePaceMilliseconds - phase
     }
 
     private fun cardRect(index: Int, originX: Float, originY: Float): RectF {
@@ -1070,7 +1173,7 @@ private class EveGameView(context: Context) : View(context) {
 
 function androidStarter(genre: Genre, config: StarterConfig): Record<string, string> {
   return {
-    'MainActivity.kt': androidMain(genre, config),
+    'MainActivity.kt': isWorld(genre) ? androidRoute({ title: config.title, genre, world: createWorld(genre, config) }) : androidMain(genre, config),
     'START.md': startMarkdown('Android / Kotlin標準View', genre, 'Android StudioでEmpty Views Activityを作り、`MainActivity.kt`を生成ファイルで置き換えてください。先頭のpackage名はプロジェクトの名前空間に合わせ、実機またはエミュレータでRunします。Google Play設定、課金、公開権限は含みません。', config),
   };
 }
@@ -1087,9 +1190,12 @@ public sealed class EveGamePrototype : MonoBehaviour
     private const string Hero = ${starterLiteral(config.hero)};
     private const string Prize = ${starterLiteral(config.prize)};
     private const int Goal = ${config.goal};
-    private const float PaceMilliseconds = ${config.pace}f;
+    private const int PaceMilliseconds = ${config.pace};
     private const int StageSeed = ${config.seed};
+    private const int RhythmMin = ${RHYTHM_MIN};
+    private const int RhythmMax = ${RHYTHM_MAX};
     private readonly string[] adventureChoices = { ${starterChoiceLiterals(config)} };
+    private readonly string[] adventureQuestions = { ${adventureQuestions} };
     private bool cleared;
     private int taps;
     private Rect starRect;
@@ -1098,10 +1204,12 @@ public sealed class EveGamePrototype : MonoBehaviour
     private readonly bool[] matched = new bool[6];
     private int firstCard = -1;
     private int adventureStep;
+    private int adventureCorrect;
+    private string adventureEnding = "";
     private readonly System.Collections.Generic.List<string> adventurePath = new System.Collections.Generic.List<string>();
     private int rhythmHits;
-    private float rhythmX = 0.5f;
-    private float rhythmStarted;
+    private long rhythmLastHit = -1;
+    private long rhythmStarted;
     private System.Random rng;
 
     private void Start()
@@ -1109,12 +1217,9 @@ public sealed class EveGamePrototype : MonoBehaviour
         ResetGame();
     }
 
-    private void Update()
+    private static long RhythmMilliseconds()
     {
-        if (genre == Genre.Rhythm && !cleared)
-        {
-            rhythmX = 0.5f + 0.42f * Mathf.Sin((Time.time - rhythmStarted) * Mathf.PI * 2f / (PaceMilliseconds / 1000f));
-        }
+        return (long)(Time.realtimeSinceStartupAsDouble * 1000);
     }
 
     private void OnGUI()
@@ -1123,7 +1228,7 @@ public sealed class EveGamePrototype : MonoBehaviour
         GUI.Label(new Rect(32, 24, 500, 44), Title);
         if (cleared)
         {
-            GUI.Label(new Rect(32, 84, 600, 44), "クリア！");
+            GUI.Label(new Rect(32, 84, 600, 44), genre == Genre.Adventure ? adventureEnding : "クリア！");
             if (GUI.Button(new Rect(32, 140, 220, 54), "もう一度")) ResetGame();
             return;
         }
@@ -1163,11 +1268,12 @@ public sealed class EveGamePrototype : MonoBehaviour
     private void DrawAdventure()
     {
         GUI.Label(new Rect(32, 84, 700, 44), Hero + " の道  " + adventureStep + " / 3");
+        GUI.Label(new Rect(32, 132, 700, 44), adventureQuestions[adventureStep]);
         var offset = adventureStep * 2;
         for (var side = 0; side < 2; side++)
         {
             var choice = adventureChoices[offset + side];
-            if (GUI.Button(new Rect(side == 0 ? 70 : 430, 190, 300, 150), choice)) ChooseAdventure(choice);
+            if (GUI.Button(new Rect(side == 0 ? 70 : 430, 190, 300, 150), choice)) ChooseAdventure(side);
         }
         GUI.Label(new Rect(32, 360, 700, 44), "選択: " + string.Join(" → ", adventurePath));
     }
@@ -1176,19 +1282,32 @@ public sealed class EveGamePrototype : MonoBehaviour
     {
         GUI.Label(new Rect(32, 84, 700, 44), "中央で止める  " + rhythmHits + " / " + Goal + "  往復 " + PaceMilliseconds + "ms");
         GUI.Box(new Rect(70, 220, 660, 42), "");
-        GUI.Box(new Rect(70 + 660 * 0.42f, 220, 660 * 0.16f, 42), "");
+        GUI.Box(new Rect(70 + 660 * RhythmMin / 100f, 220, 660 * (RhythmMax - RhythmMin) / 100f, 42), "");
+        var now = RhythmMilliseconds();
+        var rhythmX = RhythmPosition(now, out _) / (float)PaceMilliseconds;
         GUI.Box(new Rect(70 + 660 * rhythmX - 15, 226, 30, 30), "●");
-        if (GUI.Button(new Rect(240, 300, 320, 54), "中央で止める")) StopRhythm();
+        if (GUI.Button(new Rect(240, 300, 320, 54), "中央で止める")) StopRhythm(now);
     }
 
-    private void StopRhythm()
+    private long RhythmPosition(long now, out long half)
     {
-        if (Mathf.Abs(rhythmX - 0.5f) <= 0.08f)
+        var doubled = (now - rhythmStarted) * 2;
+        half = doubled / PaceMilliseconds;
+        var phase = doubled % PaceMilliseconds;
+        return half % 2 == 0 ? phase : PaceMilliseconds - phase;
+    }
+
+    private void StopRhythm(long now)
+    {
+        if (cleared) return;
+        var position = RhythmPosition(now, out var half);
+        if (half == rhythmLastHit) return;
+        if (RhythmMin * PaceMilliseconds <= position * 100 && position * 100 <= RhythmMax * PaceMilliseconds)
         {
+            rhythmLastHit = half;
             rhythmHits++;
             if (rhythmHits >= Goal) cleared = true;
         }
-        rhythmStarted = Time.time;
     }
 
     private void ChooseCard(int index)
@@ -1217,11 +1336,17 @@ public sealed class EveGamePrototype : MonoBehaviour
         }
     }
 
-    private void ChooseAdventure(string choice)
+    private void ChooseAdventure(int side)
     {
-        adventurePath.Add(choice);
+        if (cleared || adventureStep >= adventureQuestions.Length || side < 0 || side > 1) return;
+        adventurePath.Add(adventureChoices[adventureStep * 2 + side]);
+        if (side == ((StageSeed >> adventureStep) & 1)) adventureCorrect++;
         adventureStep++;
-        if (adventureStep >= 3) cleared = true;
+        if (adventureStep >= 3)
+        {
+            adventureEnding = adventureCorrect >= 2 ? Prize + ${starterLiteral(TREASURE_END)} : ${starterLiteral(PORT_END)};
+            cleared = true;
+        }
     }
 
     private void ResetGame()
@@ -1230,9 +1355,12 @@ public sealed class EveGamePrototype : MonoBehaviour
         taps = 0;
         firstCard = -1;
         adventureStep = 0;
+        adventureCorrect = 0;
+        adventureEnding = "";
         adventurePath.Clear();
         rhythmHits = 0;
-        rhythmStarted = Time.time;
+        rhythmLastHit = -1;
+        rhythmStarted = RhythmMilliseconds();
         rng = new System.Random(StageSeed);
         for (var index = 0; index < 6; index++)
         {
@@ -1264,7 +1392,7 @@ public sealed class EveGamePrototype : MonoBehaviour
 
 function switchStarter(genre: Genre, config: StarterConfig): Record<string, string> {
   return {
-    'EveGamePrototype.cs': switchMain(genre, config),
+    'EveGamePrototype.cs': isWorld(genre) ? switchRoute({ title: config.title, genre, world: createWorld(genre, config) }) : switchMain(genre, config),
     'START.md': startMarkdown('Nintendo Switch / Unity PC prototype', genre, 'Unityで3Dまたは2Dの空のプロジェクトを作り、`EveGamePrototype.cs`をAssetsに置いて空のGameObjectへ追加し、PC Play Modeで試してください。Nintendo Switch SDK・機密資料・アクセス申請・公開処理は含みません。', config),
   };
 }

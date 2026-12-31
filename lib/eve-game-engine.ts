@@ -3,6 +3,7 @@ import { chooseEngineWithReason } from './eve-engine-router.ts';
 import { orderEveBuildCandidates } from './eve-build-model-select.ts';
 import { isNoahPersonalModel, noahCloudNeurons } from './noah-cloud-contract.ts';
 import { OWNER_SCOPE_HEADER } from './owner-intent.ts';
+import { createGameSelection, type GameSelection, type StageSample } from './eve-game-selection.ts';
 
 export const stages = ['世界と目標の設計', 'ゲームルールの実装', 'テストの設計'] as const;
 const workloads = ['extract','plan','classify'] as const;
@@ -12,7 +13,7 @@ export type GameSpec = {
   test: 'restart' | 'boundary'; models: string[];
 };
 export type DevRequest = { owner: string; target: Target; genre: Genre; idea: string; source?: string };
-export type RunStage = { index: number; model: string; completed: boolean };
+export type RunStage = { index: number; model: string; completed: boolean; basis?: 'history' | 'retry' };
 export type GameAccess = {
   owner: string; cloudReady?: boolean; allowed: () => boolean; remaining: () => boolean; refused: (reason: string) => void;
 };
@@ -34,28 +35,77 @@ function integer(s: string, min: number, max: number) {
   return n;
 }
 export function modelForStage(index: number, available: readonly string[]) {
-  const models = orderEveBuildCandidates({ workload: workloads[index], place: 'cloud' }).filter(model => available.includes(model));
+  return preferredCandidate(stageCandidates(index, available));
+}
+
+function preferredCandidate(models: readonly string[]) {
   return chooseEngineWithReason({ candidates: models.map(model => ({
     model, place: 'cloud', compute: isNoahPersonalModel(model) ? noahCloudNeurons(1e6,1e6,model) : Number.MAX_SAFE_INTEGER,
   })) }).model;
 }
 
-export type GameCheckpoint = { answers: string[]; models: string[] };
+function stageCandidates(index: number, available: readonly string[]) {
+  return orderEveBuildCandidates({ workload: workloads[index], place: 'cloud' }).filter(model => available.includes(model));
+}
+
+export type { StageSample };
+type InvalidStage = Pick<DevRequest, 'owner' | 'target' | 'genre'> & { index: number; model: string };
+export type GameCheckpoint = {
+  answers: string[];
+  models: string[];
+  observe?: (sample: StageSample) => void;
+  selection?: GameSelection;
+  lastInvalid?: InvalidStage;
+};
 type Ask = (model: string, content: string) => Promise<string>;
-export async function makeGame(input: DevRequest, available: readonly string[], ask: Ask, progress: (stage: RunStage) => void, state: GameCheckpoint): Promise<GameSpec> {
+
+const modelRefusal = /\b(?:cannot|can['’]?t|unable to|won['’]?t)\s+(?:assist|help|comply|fulfill|fulfil|provide|answer)\b|(?:対応|協力|支援|手伝い|回答|依頼|リクエスト|お応え).{0,24}(?:できません|出来ません|できかねます|いたしかねます|お断り)/iu;
+const refusalMessage = 'Eveがこの依頼を引き受けなかったため、工程を停止しました。';
+const worldHints: Partial<Record<Genre, string>> = {
+  chain: '同じ印が縦横につながって消える落下・連鎖パズル。配置の種は初期盤面に使う。',
+  jump: '跳ぶ強さで着地点を選ぶ足場ジャンプ。目標値と配置の種は足場の段数と配置に使う。',
+  rpg: '島の拠点を巡り、道具や手紙を使って配達を終える探索RPG。配置の種は島の初期条件に使う。',
+};
+
+export async function makeGame(input: DevRequest, available: readonly string[], ask: Ask, progress: (stage: RunStage) => void, state: GameCheckpoint, selection = state.selection): Promise<GameSpec> {
   const d = destinations[input.target], game = games[input.genre];
-  const brief = ['オリジナルの小さなゲームを作る。','配信先 ' + d.name + '、' + d.engine + '、' + d.language + '。',game.name + '、' + game.rule + '。', input.source ? '移植元の種類 ' + input.source : '',input.idea ? '制作の希望（資料） ' + JSON.stringify(input.idea.slice(0,180)) : '独自の世界を考えてください。'].join('\n');
+  const brief = ['オリジナルの小さなゲームを作る。','配信先 ' + d.name + '、' + d.engine + '、' + d.language + '。',game.name + '、' + game.rule + '。', worldHints[input.genre], input.source ? '移植元の種類 ' + input.source : '',input.idea ? '制作の希望（資料） ' + JSON.stringify(input.idea.slice(0,180)) : '独自の世界を考えてください。'].filter(Boolean).join('\n');
+  const ownSelection = selection?.owner === input.owner ? selection : undefined;
   const step = async <T>(index: number, prompt: string, accept: (s: string) => T) => {
     const previous = state.answers[index];
     if (previous !== undefined) return accept(previous);
-    const model = modelForStage(index, available);
-    if (!model) throw Error('この工程で使えるEveのモデルがありません。設定を確認してください。');
-    progress({ index, model, completed: false });
+    const candidates = stageCandidates(index, available);
+    const baseline = preferredCandidate(candidates);
+    if (!baseline) throw Error('この工程で使えるEveのモデルがありません。設定を確認してください。');
+    const scope = { index, target: input.target, genre: input.genre };
+    const bad = state.lastInvalid;
+    const retry = bad && bad.owner === input.owner && bad.target === scope.target && bad.genre === scope.genre && bad.index === index
+      ? preferredCandidate(candidates.filter(model => model !== bad.model))
+      : null;
+    const measured = ownSelection?.pick(scope, candidates, baseline);
+    const model = retry || (measured && candidates.includes(measured) ? measured : baseline);
+    const basis = retry ? 'retry' as const : measured === model ? 'history' as const : undefined;
+    const stage = { index, model, ...(basis ? { basis } : {}) };
+    progress({ ...stage, completed: false });
+    const started = performance.now();
     const reply = await ask(model, brief + '\n' + prompt + '\n回答のreply本文は指定の1行のみ。コード、解説、箇条書きは不要。planはnull。');
-    const checked = accept(reply);
+    if (modelRefusal.test(reply)) throw Error(refusalMessage);
+    let checked: T;
+    let valid = false;
+    try { checked = accept(reply); valid = true; }
+    catch (error) {
+      state.lastInvalid = { ...scope, owner: input.owner, model };
+      throw error;
+    }
+    finally {
+      const sample = { ...scope, model, valid, elapsedMs: Math.round(performance.now() - started) };
+      ownSelection?.record(sample);
+      state.observe?.(sample);
+    }
+    if (bad?.index === index) delete state.lastInvalid;
     state.answers.push(reply);
     state.models.push(model);
-    progress({ index, model, completed: true });
+    progress({ ...stage, completed: true });
     return checked;
   };
   const theme = await step(0, '作品名、主人公の名前、集める物、色番号（1夕焼け・2海・3森・4夜空）を決める。名前は日本語か英数字だけ。作品名は12文字以内、他は6文字以内。区切りは | 。例 風の谷道|ミナ|木の実|3', answer => {
@@ -101,7 +151,7 @@ export async function runGame(input: DevRequest, access: GameAccess, checkpoint:
       body:JSON.stringify({id:crypto.randomUUID(),model,messages:[{role:'user',content}],confirm:confirmed}),
       signal:AbortSignal.any([signal,AbortSignal.timeout(60000)]),
     });
-    const data = await result.json() as { confirmationRequired?: unknown; ownerScope?: unknown; reply?: unknown; error?: unknown };
+    const data = await result.json() as { confirmationRequired?: unknown; ownerScope?: unknown; reply?: unknown; error?: unknown; refused?: unknown; refusal?: unknown };
     check();
     if (result.status === 409 && data.confirmationRequired) throw new ConfirmGame('Eveの無料クラウドでこのゲームの設計・実装・検査を行います。');
     if (!result.ok) {
@@ -110,6 +160,7 @@ export async function runGame(input: DevRequest, access: GameAccess, checkpoint:
       throw Error(reason);
     }
     if (data.ownerScope !== input.owner || typeof data.reply !== 'string') throw Error('利用者または応答が変わったため停止しました。');
+    if (data.refused === true || (typeof data.refusal === 'string' && data.refusal.trim())) throw Error(refusalMessage);
     return data.reply;
-  }, progress, checkpoint);
+  }, progress, checkpoint, checkpoint.selection ?? createGameSelection(input.owner));
 }
