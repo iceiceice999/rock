@@ -76,6 +76,21 @@
   ],
   "points": [
     {
+      "date": "2026-12-31",
+      "time": null,
+      "area": "eve",
+      "title": "Eve の相談画面を中央の1列に戻す",
+      "detail": "新しい相談や最近の会話を「履歴と設定」にまとめ、音声入力・料金比較・SNS・共有・Agent 作成を保つ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-31 本人指示。Eve の相談画面を機能を保ったまま以前のデザインに戻す。"
+      },
+      "status": "code",
+      "use": "open",
+      "evidence": "components/noah-engineering-eve.tsx",
+      "id": "2026-12-31-eve-563ca7"
+    },
+    {
       "date": "2026-12-29",
       "time": "16:26",
       "area": "eve",

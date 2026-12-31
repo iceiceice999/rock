@@ -3,13 +3,14 @@
 import { PcDialog } from './eve-pc';
 import { askPc, pcContext, pcName, PcDisconnected, type PcLink } from '@/lib/eve-pc';
 import EveSocialActions from './eve-social-actions';
+import { NOAH_DISCOVER_HREF } from '@/lib/noah-page-routes';
 import { EVE_VOICE_HREF, EVE_VOICE_LAUNCH_KEY, eveVoiceLaunch } from '@/lib/eve-home-href';
 import { useEffect, useRef, useState } from 'react';
 import { useEveWebModels } from './noah-eve-web-models';
 import { webModelName } from '@/lib/eve-browser-session';
 import { hasPersonalMarks } from '@/lib/eve-rules';
 import { useSearchParams } from 'next/navigation';
-import { MessageCircle, FolderOpen, Bot, ChevronRight, ListChecks, Newspaper, FilePenLine, SlidersHorizontal, History, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, Plus, Download, Mic, Square } from 'lucide-react';
+import { MessageCircle, FolderOpen, Bot, ListChecks, Newspaper, FilePenLine, SlidersHorizontal, History, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, Plus, Download, Mic, Square } from 'lucide-react';
 import { engineeringEveDraft, engineeringStarters, type EngineeringStarter } from '@/lib/noah-engineering-eve';
 import { eveChatFromSearch, eveChatHref, eveChatToOpen, noahPushUrl, noahReplaceUrl } from '@/lib/noah-back-navigation';
 import type { NoahEngineeringStep } from '@/lib/noah-engineering';
@@ -296,31 +297,6 @@ function BuildModelPicker({ openTimeline, id, selected, directory, device, cloud
       </button>}
     </div>
   </div>;
-}
-
-/** Layered ridges and a setting sun. No remote image or motion dependency. */
-function EveHorizon() {
-  return <svg className={styles.horizon} viewBox="0 0 840 224" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-    <defs>
-      <linearGradient id="eve-dusk" x1="0" y1="0" x2="1" y2=".6">
-        <stop stopColor="#231e2b" /><stop offset=".5" stopColor="#493343" /><stop offset="1" stopColor="#e3875f" />
-      </linearGradient>
-      <linearGradient id="eve-shade"><stop stopColor="#16151e" /><stop offset="1" stopColor="#16151e" stopOpacity="0"/></linearGradient>
-      <linearGradient id="eve-sun" x2="0" y2="1"><stop stopColor="#fff0c2"/><stop offset="1" stopColor="#ffa354"/></linearGradient>
-    </defs>
-    <path fill="url(#eve-dusk)" d="M0 0h840v224H0z"/>
-    <circle fill="url(#eve-sun)" cx="656" cy="112" r="76"/>
-    <g fill="#fff3d7">
-      {[[412,53],[472,113],[546,33],[761,48],[797,76],[571,81],[508,65],[621,17],[350,91],[741,103],[395,138]].map(([x,y]) => <circle key={x} cx={x} cy={y} r="1.3"/>)}
-      <path d="m526 68 2 7 7 2-7 2-2 7-2-7-7-2 7-2zm222-44 1 5 5 1-5 1-1 5-1-5-5-1 5-1z"/>
-    </g>
-    <path fill="#bf6953" d="M240 146 427 106 470 126 492 122 512 135 582 151 621 141 657 154 735 119 768 121 806 96 840 84V224H240Z"/>
-    <path fill="#834756" d="M200 152 374 104 460 154 521 158 583 135 632 152 703 171 747 154 840 132V224H200Z"/>
-    <path fill="#4b3245" d="M280 165 415 134 514 176 630 181 696 165 724 161 761 135 783 133 840 105V224H280Z"/>
-    <path fill="#272331" d="M0 156 395 162 461 156 527 184 599 191 646 185 667 188 706 174 766 169 840 147V224H0Z"/>
-    <path fill="#171722" d="M0 205 395 176 470 185 511 202 569 211 628 204 680 200 736 189 840 181V224H0Z"/>
-    <path fill="url(#eve-shade)" d="M0 0h610v224H0z"/>
-  </svg>;
 }
 
 function VoiceCountdown() {
@@ -1593,10 +1569,9 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     editDraft(combined);
     question.current?.focus();
   }
-  const freshConversation = <button className={styles.newChat} type="button" disabled={!chat || busy || trialBusy || !!storageError} onClick={() => void choose()}><Plus size={18} />{t('新しい相談')}</button>;
   const toolbar = <div className={styles.toolbar}>
       <span className={styles.eve}>Eve</span>
-      {!buildHome && freshConversation}
+      <button type="button" disabled={!chat || busy || trialBusy || !!storageError} onClick={() => void choose()}><Plus size={16} />{t('新しい相談')}</button>
       <button type="button" disabled={!chat} onClick={download} aria-label={t('会話を書き出す')} title={t('会話を書き出す')}><Download size={17} /></button>
       <button type="button" aria-expanded={importOpen} aria-controls="eve-design-import" disabled={!chat || busy || trialBusy || !!storageError}
         onClick={() => { setImportOpen(!importOpen); setError(''); }}>{t('設計を読み込む')}</button>
@@ -1678,17 +1653,9 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const utilities=<details className={styles.utilities}>
     <summary><History size={16} aria-hidden="true" />{t('履歴と設定')}</summary>
     {toolbar}{agentLinks}
-    {buildLanding && reactions}
-    {buildLanding && !chat?.assist ? roleTable : null}
-    {geneOpen && <NoahGeneMerge />}
-    <a href="/noah/contests">{t('コンテストを見る')}</a>
-    <a href="https://github.com/iceiceice999/rock/blob/main/codex/tasks/322-avokado-adoption.md#使い方" target="_blank" rel="noreferrer" data-eve-workshop>{t('制作・読み上げ・学習・事前確認の開き方（端末の中だけで使えます）')}</a>
-  </details>;
-  return <section id="eve-compose" className={styles.consultation} data-workspace={buildHome || undefined} data-eve-build-home={buildLanding ? '' : undefined} aria-label="Eve">
-    {buildHome && <aside className={styles.rail}>
-      {freshConversation}
-      <nav className={styles.railLinks} aria-label="Noah">
-        <a href="/noah"><Bot size={19} />{t('Agent一覧')}</a>
+    {buildHome && <>
+      <nav className={styles.historyLinks} aria-label="Noah">
+        <a href={NOAH_DISCOVER_HREF}><Bot size={19} />{t('Agent一覧')}</a>
         <a href="/noah/saved?tab=results"><FolderOpen size={19} />{t('届いた物')}</a>
       </nav>
       <section className={styles.recent}>
@@ -1700,13 +1667,18 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           </button>)}
         {!chats.some(item => item.title && item.title !== '新しい相談') && <small>{locale === 'ja' ? '相談の履歴がここに残ります。' : t('履歴はこの端末に保存・返答はクラウドで生成')}</small>}
       </section>
-      {utilities}
-    </aside>}
-    <div className={buildHome ? styles.desk : undefined}>
+    </>}
+    {buildLanding && reactions}
+    {buildLanding && !chat?.assist ? roleTable : null}
+    {geneOpen && <NoahGeneMerge />}
+    <a href="/noah/contests">{t('コンテストを見る')}</a>
+    <a href="https://github.com/iceiceice999/rock/blob/main/codex/tasks/322-avokado-adoption.md#使い方" target="_blank" rel="noreferrer" data-eve-workshop>{t('制作・読み上げ・学習・事前確認の開き方（端末の中だけで使えます）')}</a>
+  </details>;
+  return <section id="eve-compose" className={styles.consultation} data-eve-build-home={buildLanding ? '' : undefined} aria-label="Eve">
     {!buildLanding && <div className={styles.studioBar}>
       <strong>Eve</strong>
       {latest && <button type="button" onClick={()=>document.getElementById('eve-imported-'+latest.id)?.focus()}>{t('最新の設計へ')}</button>}
-      {!buildHome && utilities}
+      {utilities}
     </div>}
     {buildLanding && importOpen && utilities}
     {importOpen && !browserBlocksCloud && <form id="eve-design-import" className={styles.composer + " " + styles.importDesign} onSubmit={event => {
@@ -1726,7 +1698,6 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     </form>}
     {!buildLanding && !latest && reactions}
     {buildLanding && <div className={`${wish.heroHead} ${styles.buildHead}`}>
-      <EveHorizon />
       <span className={styles.eveStage} data-eve-listening={voiceState === 'listening' ? '' : undefined}><NoahEveFigure label="Eve" /><EveThread shape={thread} moving={busy} /><span className={styles.voiceMotion} aria-hidden="true" /></span>
       <h1 aria-live="polite">{voiceState === 'listening' ? t('聞いています') : chat?.assist ? 'どんなAgentを作る？' : 'What do you want?'}</h1>
       <p hidden={voiceState === 'listening'}>{locale === 'ja' ? (chat?.assist ? '任せたい仕事を、いつもの言葉で教えてください。' : '書いても、話しても。Eveに相談してみよう。') : t(chat?.assist ? '作りたい物を書くと、Eveが設計して、一緒に仕上げます。' : '聞けば、その場で答えます。作りたい時は「Agentを作る」を選びます。')}</p>
@@ -1964,11 +1935,11 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       {buildLanding && !draft.trim() && !voiceOptions && !chat?.assist && <ul className={`${wish.chips} ${styles.buildExamples}`} aria-label={t('相談の例')}>
         {examples.map((example, index) => {
           const Icon = starterIcons[index];
-          return <li key={example}><button type="button" title={t(example)} disabled={busy || voiceState !== 'idle'} onClick={() => { editDraft(t(example)); question.current?.focus(); }}><Icon size={20} aria-hidden="true" /><span>{locale === "ja" ? starterTitles[index] : t(example)}</span><ChevronRight size={16} aria-hidden="true" /></button></li>; })}
+          return <li key={example}><button type="button" title={t(example)} disabled={busy || voiceState !== 'idle'} onClick={() => { editDraft(t(example)); question.current?.focus(); }}><Icon size={17} aria-hidden="true" />{locale === "ja" ? starterTitles[index] : t(example)}</button></li>; })}
       </ul>}
     </form>}
     {buildLanding && agentTools}
-
+    {buildLanding && !importOpen && <div className={styles.buildUtilities}>{utilities}</div>}
     {!buildLanding && !chat?.assist && !chat?.messages.length && <div className={styles.examples}>{examples.map(example => <button key={example} type="button" disabled={busy} onClick={() => editDraft(t(example))}>{t(example)}</button>)}</div>}
     {(chat?.messages.length ?? 0) >= 100 && <output>{t('この会話は長くなりました。書き出して、新しい相談を始めてください。')}</output>}
     {!buildLanding && (!coaching || !chat?.assist) ? roleTable : null}
@@ -1981,6 +1952,5 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         <a href="https://developers.cloudflare.com/workers-ai/platform/data-usage/">{t('計算を行う提供元のデータの扱い')}</a>
       </>}
     </details>
-    </div>
   </section>;
 }
