@@ -1,5 +1,6 @@
 # 07 議事録から抽出した決定事項（日付順）
 - 2026-12-31 改良依頼の実装方針。Eveの相談で候補が空なら機能を照合し、学習の入口では仕事の一致を確認。採点は仕事順と禁止、抜き出しは訂正元を確かめる。[設計の記録](../services/eve-design-rulebook.md)
+- 2026-12-31 本人指示。Eve の通常相談の見出しは「what do u want」とする。小文字で、末尾に疑問符を付けない。[画面構成](04-eve-noa-amc-sky.md#frontend-page-composition)
 - 2026-12-31 本人指示。Eve に Telegram の個人チャットからも相談できるようにする。[連携と相談の範囲](04-eve-noa-amc-sky.md#eve-telegram)
 - 2026-12-31 本人指示。Eve の右上は花と人物の2つを並べず、元のオレンジの花1つから横ナビとアカウント操作を開く。[画面構成](04-eve-noa-amc-sky.md#frontend-page-composition)
 - 2026-12-31 本人指示。Noah の初期背景は Eve へ移る前の応答で確認し、給付検索を開放していないときの404を案内と既存の入口に置き換える。[給付検索](../services/noah-benefit-finder.md)

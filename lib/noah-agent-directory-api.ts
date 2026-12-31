@@ -52,10 +52,14 @@ export function createNoahDirectoryApi(deps: PinsApiDependencies & { directory: 
       let owner: string|null=null;
       try {owner=await deps.authenticate(request);} catch(error) {if (!(error instanceof Error && error.message==='UNAUTHORIZED')) throw error;}
       const reviewer = !!owner && (deps.reviewers ?? []).includes(owner);
-      const hidden = new Set(owner ? (await deps.db.prepare('SELECT family_id FROM noah_pin_hidden WHERE owner_id=?').bind(owner).all<{family_id:string}>()).results.map(r=>r.family_id) : []);
+      const [directory, hiddenRows] = await Promise.all([
+        deps.directory(reviewer ? { reviewer: true, showGeneratedPins: true } : undefined),
+        owner ? deps.db.prepare('SELECT family_id FROM noah_pin_hidden WHERE owner_id=?').bind(owner).all<{family_id:string}>() : null,
+      ]);
+      const hidden = new Set(hiddenRows?.results.map(r => r.family_id));
       const isAkiraDemo = ({ card }: DirectoryEntry) => card.marketplace?.key === AKIRA_DEMO_PACKAGE;
       // 購入テストのカードは審査者にだけ出す（仕様書 250 の 2.1）。一覧・検索・分野・firstJobs の全部から外す。`/noah?package=` で直接開く道は別の所にあり、ここでは閉じない。
-      const listed=(await deps.directory(reviewer ? { reviewer: true, showGeneratedPins: true } : undefined))
+      const listed=directory
         .filter(e=>!e.families.some(id=>hidden.has(id)) && (reviewer || !isAkiraDemo(e)));
       // 小さな Agent 12 個は、日本語の時だけ一覧の前に足す（仕様書 251 の 1.2。/noah?helper= の画面は日本語の時だけ開くため）。
       const visible=ja ? [...noahWishCastDirectory(), ...listed] : listed;
@@ -70,12 +74,12 @@ export function createNoahDirectoryApi(deps: PinsApiDependencies & { directory: 
       // 小さな Agent は、おすすめの順（lib/noah-directory-ranking.ts）にかけず、並べた後で置く。
       const instants=chosen.filter(entry=>entry.instant).sort((a,b)=>NOAH_INSTANT_IDS.indexOf(a.instant!)-NOAH_INSTANT_IDS.indexOf(b.instant!));
       const selected=instants.length ? chosen.filter(entry=>!entry.instant) : chosen;
-      const scores = !searching && owner && order === 'hot' && selected.length
-        ? await noahDirectoryRecommendationScores(deps.db, owner, (deps.now ?? Date.now)(), listed, selected)
-        : undefined;
-      const rankedOthers = searching ? selected : order === 'hot'
-        ? await rankNoahDirectory(selected, deps.db, owner ? await store.personal(owner) : [], scores)
-        : selected;
+      const recommend = !searching && order === 'hot' && selected.length > 0;
+      const [scores, personal] = recommend && owner ? await Promise.all([
+        noahDirectoryRecommendationScores(deps.db, owner, (deps.now ?? Date.now)(), listed, selected),
+        store.personal(owner),
+      ]) : [undefined, []];
+      const rankedOthers = recommend ? await rankNoahDirectory(selected, deps.db, personal, scores) : selected;
       const homeDefault = order === 'hot' && !source && !topic && !q;
       // 検索した時と、おすすめ順で絞った時は、小さな Agent を前に。出た順で絞っていない時は、後ろ（今の並びのまま）。ホームの既定は、下の先頭の列が決める。
       const ranked = !instants.length ? rankedOthers
@@ -104,7 +108,12 @@ export function createNoahDirectoryApi(deps: PinsApiDependencies & { directory: 
       // 登録なしの人として数えた印と同じなら、続ける（並びが同じなので、見ていないカードを飛ばさない）。並びが違えば、今のとおり 409。
       if(previous && previous!==fingerprint && !(owner && previous===await fingerprintOf(null)))return json({error:'一覧が更新されました。読み直してください。',restart:true,ownerScope:owner?await ownerScopeFor(owner):null},409);
       const offset=Number(position), page=all.slice(offset,offset+20);
-      const pins=await store.pins(page.flatMap(e=>e.families.slice(0,1)),owner), byId=new Map(pins.map(p=>[p.id,p]));
+      const [pins, firstJobs] = await Promise.all([
+        store.pins(page.flatMap(e=>e.families.slice(0,1)),owner),
+        offset === 0 && params.get('firstJobs') === '1'
+          ? noahFirstJobs(listed, noahAllowed(deps.flags, 'ask', false), deps.now?.()) : undefined,
+      ]);
+      const byId=new Map(pins.map(p=>[p.id,p]));
       const items = page.map(entry => {
         const marked: NoahAgentCard & { homeVideo?: true } = isHomeVideo(entry) ? { ...entry.card, homeVideo: true as const } : entry.card;
         const card = noahIntroduced(entry) ? { ...marked, introduced: true as const } : marked;
@@ -113,9 +122,6 @@ export function createNoahDirectoryApi(deps: PinsApiDependencies & { directory: 
         if (card.marketplace?.kind === 'package') return { ...card, savedIn: pin.savedIn };
         return { ...card, ...pin, topic: card.topic, feedbackId: card.feedbackId, sources: card.sources };
       });
-      const firstJobs = offset === 0 && params.get('firstJobs') === '1'
-        ? await noahFirstJobs(listed, noahAllowed(deps.flags, 'ask', false), deps.now?.())
-        : undefined;
       const rollup=store.rollupIfDue().catch(()=>undefined);
       if(deps.waitUntil)deps.waitUntil(rollup);else await rollup;
       // 「ランキング」の集計（1 日に数回。lib/noah-directory-rank.ts）。応答の後に行い、失敗しても（表がまだ無くても）一覧は返す。

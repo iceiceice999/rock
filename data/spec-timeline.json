@@ -77,6 +77,20 @@
   "points": [
     {
       "date": "2026-12-31",
+      "time": "15:43",
+      "area": "eve",
+      "title": "Eve の通常相談の見出しを「what do u want」に変更",
+      "detail": "小文字で疑問符を付けない。日本語の案内と、音声入力中・Agent 作成時の見出しは維持する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "Eve の通常相談の見出しは「what do u want」とする"
+      },
+      "status": "code",
+      "evidence": "components/noah-engineering-eve.tsx",
+      "id": "2026-12-31-eve-0ff92f"
+    },
+    {
+      "date": "2026-12-31",
       "time": "14:41",
       "area": "brand",
       "title": "Eve の右上を花のボタン1つに統合",
@@ -599,7 +613,7 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-29 本人指示。avoado.si の `/princeton`"
       },
-      "status": "code",
+      "status": "replaced",
       "evidence": "",
       "id": "2026-12-29-eve-e26991"
     },
