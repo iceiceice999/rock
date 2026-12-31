@@ -14,3 +14,16 @@
 .eve button:disabled { opacity: .5; }
 .eve textarea { box-sizing: border-box; width: 100%; border: 0; background: transparent; color: inherit; font: inherit; resize: vertical; }
 .eve [role="alert"] { margin: 0; }
+.eve {
+  --noah-theme-panel: #171719;
+  --noah-theme-line: #3b3b41;
+  --noah-theme-muted: #b6b6c0;
+  --noah-theme-raised: #242427;
+  --noah-theme-warning: #ffc17e;
+  --noah-theme-danger: #ffaaa4;
+}
+.eve > details { min-width: 0; padding: 0 16px; background: #171719; border-radius: 20px; border: 1px solid #3b3b41; }
+.eve > details[open] { padding-bottom: 16px; }
+.eve > details > summary::after { content: '+'; margin-inline-start: auto; }
+.eve > details[open] > summary::after { content: '−'; }
+.eve form textarea { padding: 12px; }

@@ -8,4 +8,27 @@
 .inside [aria-checked="true"] i::after { inset-inline-start: 24px; }
 .inside progress { width: 100%; height: 4px; accent-color: var(--noah-action, #a14206); }
 .inside p { margin: 0; line-height: 1.5; }
+.extract { border: 1px solid var(--noah-theme-line, #e1d8ce); border-radius: 12px; padding: 0 16px 16px; }
+.extract > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+.extractBody { display: grid; gap: 16px; }
+.extractField { display: grid; gap: 8px; }
+.extractField > span { font-size: .8125rem; color: var(--noah-theme-muted, #6b625a); }
+.extractField input, .extractField textarea { width: 100%; min-height: 44px; box-sizing: border-box; padding: 12px; border: 1px solid var(--noah-theme-line, #e1d8ce); border-radius: 8px; background: var(--noah-theme-panel, transparent); color: inherit; font: inherit; }
+.extractField textarea { min-height: 96px; resize: vertical; }
+.extractFields { display: grid; gap: 12px; }
+.extractActions { display: grid; gap: 8px; }
+.extractActions button { width: fit-content; }
+.extractRun { background: var(--noah-action, #a14206) !important; color: var(--noah-on-action, #fff) !important; }
+.extractCancel { background: transparent; }
+.extractError { color: var(--noah-theme-danger, #b42318); }
+.extractResult { display: grid; gap: 12px; border-top: 1px solid var(--noah-theme-line, #e1d8ce); padding-top: 16px; }
+.extractResultHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.extractResultHead h3 { margin: 0; font-size: 1.0625rem; }
+.extractDownload { width: fit-content !important; }
+.extractCheck { color: var(--noah-theme-warning, #80520c); }
+.extractTableWrap { overflow-x: auto; }
+.extractTableWrap table { width: 100%; border-collapse: collapse; font-size: .8125rem; }
+.extractTableWrap th, .extractTableWrap td { padding: 8px; border: 1px solid var(--noah-theme-line, #e1d8ce); text-align: start; vertical-align: top; overflow-wrap: anywhere; }
+.extractTableWrap th { background: var(--noah-theme-raised, transparent); font-weight: 600; }
+@media (min-width: 640px) { .extractFields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { .inside i, .inside i::after { transition: none; } }

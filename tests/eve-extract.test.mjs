@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { extractAnswer, readExtract } from '../lib/eve-extract.ts';
+import { scoreExtract } from '../toolkits/eve-phone/extract-score.mjs';
+
+const samples = JSON.parse(readFileSync(new URL('../toolkits/eve-phone/extract-hand.json', import.meta.url), 'utf8'));
+const ask = { find: '購入品', fields: ['品名', '価格'] };
+
+void test('手書き24問39行の正解をすべて原文から読み直せる', () => {
+  assert.equal(samples.length, 24);
+  let count = 0;
+  for (const [, find, fields, text, want] of samples) {
+    const read = readExtract({ find, fields }, text, extractAnswer(want));
+    assert.deepEqual(read.rows.map(row => row.values), want, text);
+    assert.equal(read.missing, 0);
+    assert.deepEqual(scoreExtract(want, read), { itemsOk: want.length, extra: 0, all: true });
+    count += want.length;
+  }
+  assert.equal(count, 39);
+});
+
+void test('元の24問の数量、搭乗口、金額を1件ずつ変えると、3件のみ不合格', () => {
+  const changes = new Map([['12 months','2 months'], ['12号','2号'], ['298円','98円']]);
+  let all = 0, missing = 0;
+  for (const [, find, fields, text, want] of samples) {
+    const answer = want.map(row => row.map(cell => changes.get(cell) ?? cell));
+    const read = readExtract({ find, fields }, text, extractAnswer(answer));
+    if (scoreExtract(want, read).all) all++;
+    missing += read.missing;
+  }
+  assert.equal(all, 21);
+  assert.equal(missing, 3);
+});
+
+void test('別行の価格は空欄にして品名の行を示す。行順を変えても同じ', () => {
+  for (const text of ['りんご 298円\n牛乳 210円','牛乳 210円\nりんご 298円']) {
+    const read = readExtract(ask, text, extractAnswer([['りんご','210円'],['牛乳','298円']]));
+    assert.deepEqual(read, { missing: 2, rows: [
+      { values: ['りんご',''], line: 'りんご 298円' },
+      { values: ['牛乳',''], line: '牛乳 210円' },
+    ] });
+    assert.equal(scoreExtract([['りんご',''], ['牛乳','']], read).all, false);
+  }
+  assert.deepEqual(readExtract(ask, 'pears 4\napples 1', '[["pears","1"]]'),
+    { missing: 1, rows: [{ values: ['pears',''], line: 'pears 4' }] });
+});
+
+void test('小数、桁区切り、全角、漢数字を途中で切らず、後続の独立した値も調べる', () => {
+  for (const [text,part] of [['1.20','20'], ['1,200円','200円'], ['１５０円','１５'], ['十五块','五块']]) {
+    const read = readExtract(ask, 'a ' + text, extractAnswer([['a',part]]));
+    assert.equal(read.missing, 1);
+    assert.deepEqual(read.rows[0].values, ['a','']);
+  }
+  const read = readExtract(ask, 'a 1300円 → 300円', '[["a","300円"]]');
+  assert.equal(read.missing, 0);
+  assert.equal(read.rows[0].values[1], '300円');
+});
+
+void test('正解と数や単位が違えば原文に両方あっても近似採点しない', () => {
+  const matches = (got, expected) => scoreExtract([[expected]], { missing: 0, rows: [{ values: [got] }] }).all;
+  for (const [got,expected] of [['4','14'], ['300円','1300円'], ['12','1.2'], ['12 months','12 days'], ['十五块','五块'], ['1 2','12']])
+    assert.equal(matches(got, expected), false);
+  assert.equal(matches('the 11th', '11th'), true);
+  assert.equal(matches('２９８円','298円'), true);
+  assert.equal(matches('the battery','battery'), true);
+  assert.equal(scoreExtract([], readExtract(ask, 'none', '[["ghost","99"]]')).all, false);
+});

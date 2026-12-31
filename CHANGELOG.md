@@ -1,4 +1,5 @@
 ## 2026-12-31
+- 端末内Eveで新②設計と⑤抜き出しを切り替え、根拠行のある表とCSVに対応。[作業票422](codex/tasks/422-eve-in-page-local.md)・実装 1ed32fd8e。
 - PR #598（作業票426）。採用した130件を既存の Noah の検索・準備・文章処理と Eve の相談・設計に反映。
 - [PR #597](https://github.com/iceiceice999/rock/pull/597) で、公開サイトから給付検索の案内に届くようにルーターへ /noah/benefits を追加。検索の公開設定は維持。
 - [PR #596](https://github.com/iceiceice999/rock/pull/596) で Noah の一覧の取得と並べ替えを高速化し、通信中断時の再試行と追加読み込みの停止を修正。Eve 通常相談の見出しを「what do u want」に変更。

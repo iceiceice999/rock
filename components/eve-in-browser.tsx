@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { EVE_BROWSER_MB, EveInBrowser, eveBrowserReady, eveBrowserSelected, prepareEveBrowser, rememberEveBrowser } from '@/lib/eve-in-browser';
-import { phoneGrammar, phonePrompt } from '@/lib/eve-phone';
+import { type ExtractRow } from '@/lib/eve-extract';
+import { extractCsv } from '@/lib/eve-extract-ui';
 import { useNoahLocale } from './noah-locale';
 import styles from './eve-in-browser.module.css';
 
@@ -44,25 +45,138 @@ export function useEveInBrowser() {
     eve: () => engine.current ??= new EveInBrowser(),
   };
 }
+
+type ExtractResult = { rows: ExtractRow[]; missing: number };
+
+function localDownload(name: string, value: string) {
+  const url = URL.createObjectURL(new Blob(['\uFEFF', value], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** ⑤の端末内抽出。結果と原文はこの画面の中だけで扱い、送信・保存はしない。 */
+export function EveExtractionPanel({ eve, disabled, onBusy }: {
+  eve: () => EveInBrowser;
+  disabled: boolean;
+  onBusy?: (busy: boolean) => void;
+}) {
+  const { t } = useNoahLocale();
+  const [raw, setRaw] = useState('');
+  const [find, setFind] = useState('');
+  const [fields, setFields] = useState(() => Array.from({ length: 6 }, () => ''));
+  const [result, setResult] = useState<ExtractResult | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const active = useRef<AbortController | null>(null);
+  const requestId = useRef(0);
+  const busyCallback = useRef(onBusy);
+  useEffect(() => { busyCallback.current = onBusy; }, [onBusy]);
+  useEffect(() => () => {
+    active.current?.abort();
+    active.current = null;
+    busyCallback.current?.(false);
+  }, []);
+
+  function setWorking(next: boolean) {
+    setBusy(next);
+    busyCallback.current?.(next);
+  }
+  function discard() {
+    requestId.current += 1;
+    active.current?.abort();
+    active.current = null;
+    setResult(null);
+    setError('');
+    if (busy) setWorking(false);
+  }
+  function changeRaw(value: string) { discard(); setRaw(value); }
+  function changeFind(value: string) { discard(); setFind(value); }
+  function changeField(index: number, value: string) {
+    discard();
+    setFields(current => current.map((field, i) => i === index ? value : field));
+  }
+  function cancel() { discard(); }
+
+  async function run() {
+    if (disabled || busy) return;
+    const source = raw;
+    const target = find.trim();
+    const selected = fields.map(field => field.trim()).filter(Boolean);
+    if (!source.trim()) { setError(t('抜き出す原文を入力してください。')); return; }
+    if (!target) { setError(t('何を探すかを入力してください。')); return; }
+    if (!selected.length) { setError(t('項目を1つ以上入力してください。')); return; }
+    const controller = new AbortController(), id = ++requestId.current;
+    active.current = controller;
+    setError('');
+    setResult(null);
+    setWorking(true);
+    try {
+      const output = await eve().extract({ find: target, fields: selected }, source, controller.signal);
+      if (controller.signal.aborted || id !== requestId.current) return;
+      setResult({ rows: output.rows, missing: output.missing });
+    } catch (reason) {
+      if (controller.signal.aborted || id !== requestId.current) return;
+      setError(reason instanceof Error && reason.message ? reason.message : t('抜き出しを確認できませんでした。'));
+    } finally {
+      if (id === requestId.current) {
+        active.current = null;
+        setWorking(false);
+      }
+    }
+  }
+
+  const selectedFields = fields.map(field => field.trim()).filter(Boolean);
+  return <details className={styles.extract} onToggle={event => { if (!event.currentTarget.open) cancel(); }}>
+    <summary>{t('文章から抜き出す（お試し）')}</summary>
+    <div className={styles.extractBody}>
+      <label className={styles.extractField}>
+        <span>{t('原文')}</span>
+        <textarea value={raw} disabled={disabled} rows={6} onChange={event => changeRaw(event.target.value)} />
+      </label>
+      <label className={styles.extractField}>
+        <span>{t('何を探すか')}</span>
+        <input value={find} disabled={disabled} onChange={event => changeFind(event.target.value)} />
+      </label>
+      <div className={styles.extractFields}>
+        {fields.map((field, index) => <label className={styles.extractField} key={index}>
+          <span>{t('項目')}{index + 1}</span>
+          <input value={field} disabled={disabled} onChange={event => changeField(index, event.target.value)} />
+        </label>)}
+      </div>
+      <div className={styles.extractActions}>
+        {busy ? <button type="button" className={styles.extractCancel} onClick={cancel}>{t('中断')}</button> :
+          <button type="button" className={styles.extractRun} disabled={disabled} onClick={() => void run()}>{t('抜き出す')}</button>}
+        {error && <p className={styles.extractError} role="alert">{t(error)}</p>}
+      </div>
+      {result && <div className={styles.extractResult} aria-live="polite">
+        <div className={styles.extractResultHead}>
+          <h3>{t('結果')}</h3>
+          <button type="button" className={styles.extractDownload} disabled={!result.rows.length}
+            onClick={() => localDownload('eve-extract.csv', extractCsv(selectedFields, result.rows))}>{t('CSVを書き出す')}</button>
+        </div>
+        <p className={styles.extractCheck}>{t('要確認')}{result.missing ? ` · ${t('見つからない欄')} ${result.missing}` : ''}</p>
+        {result.rows.length ? <div className={styles.extractTableWrap}>
+          <table>
+            <thead><tr>{selectedFields.map((field, index) => <th key={index} scope="col">{field}</th>)}<th scope="col">{t('根拠行')}</th></tr></thead>
+            <tbody>{result.rows.map((row, rowIndex) => <tr key={rowIndex}>
+              {row.values.map((value, valueIndex) => <td key={valueIndex}>{value}</td>)}
+              <td>{row.line}</td>
+            </tr>)}</tbody>
+          </table>
+        </div> : <p>{t('見つかりませんでした。')}</p>}
+      </div>}
+    </div>
+  </details>;
+}
+
 export function EveInBrowserSwitch({ inside, disabled }: { inside: ReturnType<typeof useEveInBrowser>; disabled: boolean }) {
   const { t } = useNoahLocale(), { state, progress, error } = inside;
-  const [trial, setTrial] = useState(false), [trying, setTrying] = useState(false), [trialResult, setTrialResult] = useState('');
-  useEffect(() => {
-    let open = true;
-    void Promise.resolve().then(() => { if (open) setTrial(new URLSearchParams(window.location.search).get('eveAdapterTrial') === '1'); });
-    return () => { open = false; };
-  }, []);
-  async function tryAdapter(skill: 'design' | 'extract') {
-    setTrying(true); setTrialResult('確認中…');
-    try {
-      const raw = 'Research tea.';
-      const result = await inside.eve().runSkill(skill, phonePrompt(raw), { grammar: phoneGrammar(raw), maxTokens: 32 });
-      setTrialResult(`${skill === 'design' ? '設計用' : '抜き出し枠'}：${result.text}（同じ重みで切り替え確認。抜き出し精度は未評価）`);
-    } catch (reason) { setTrialResult(reason instanceof Error ? reason.message : '確認できませんでした。'); }
-    finally { setTrying(false); }
-  }
+  const [extracting, setExtracting] = useState(false);
   return <div className={styles.inside}>
-    <button type="button" role="switch" aria-checked={state !== 'off' && state !== 'checking'} disabled={disabled || trying || state === 'checking'} onClick={() => inside.toggle()} data-eve-in-browser={state}>
+    <button type="button" role="switch" aria-checked={state !== 'off' && state !== 'checking'} disabled={disabled || extracting || state === 'checking'} onClick={() => inside.toggle()} data-eve-in-browser={state}>
       <span>{t('この端末の中だけで使う（お試し）')}
         <small>{state === 'on' ? t('ネットなしでも答えます。相談の文は、端末の外へ出ません。')
           : state === 'getting' ? t('裏で準備しています。終わるまでは、クラウドが答えます。') + ` ${Math.floor(progress * 100)}%`
@@ -74,12 +188,6 @@ export function EveInBrowserSwitch({ inside, disabled }: { inside: ReturnType<ty
       <p role="alert">{t(error || 'エヴァの頭脳が、まだこの端末に届いていません。')}</p>
       <button type="button" disabled={disabled} onClick={inside.retry}>{t('もう一度受け取る')}</button>
     </>}
-    {trial && state === 'on' && <details data-eve-adapter-trial>
-      <summary>LoRA切り替えの確認（試験用）</summary>
-      <p>2本目も設計用と同じファイルです。抜き出しの学習成果ではありません。各依頼で片方だけ使います。</p>
-      <button type="button" disabled={disabled || trying} onClick={() => void tryAdapter('design')}>設計用を試す</button>
-      <button type="button" disabled={disabled || trying} onClick={() => void tryAdapter('extract')}>抜き出し枠を試す</button>
-      <output>{trialResult}</output>
-    </details>}
+    {state === 'on' && <EveExtractionPanel eve={inside.eve} disabled={disabled} onBusy={setExtracting} />}
   </div>;
 }
