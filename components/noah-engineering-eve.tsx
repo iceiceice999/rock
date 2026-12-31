@@ -64,6 +64,7 @@ import { EveEarnInChat } from './eve-earn-plan';
 import { noahIsEarnPhrase } from '@/lib/noah-wish';
 import wish from './noah-wish.module.css';
 import { EveInBrowserSwitch, useEveInBrowser } from './eve-in-browser';
+import EveTelegramLink from './eve-telegram-link';
 import styles from './noah-engineering-eve.module.css';
 
 const eventTime = () => Date.now();
@@ -1689,6 +1690,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const utilities=<details className={styles.utilities}>
     <summary><History size={16} aria-hidden="true" />{t('履歴と設定')}</summary>
     {toolbar}{agentLinks}
+    {chat && <EveTelegramLink key={chat.owner} />}
     {buildHome && <>
       <nav className={styles.historyLinks} aria-label="Noah">
         <a href={NOAH_DISCOVER_HREF}><Bot size={19} />{t('Agent一覧')}</a>

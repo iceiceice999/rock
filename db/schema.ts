@@ -5868,3 +5868,42 @@ export const eveEarnEvents = sqliteTable('noah_standing_blueprint_events', {
   check('noah_standing_blueprint_events_revision', sql`${t.revision} >= 1`),
   check('noah_standing_blueprint_events_type', sql`${t.event} IN ('started', 'advanced', 'owner', 'preparing', 'submitted', 'stopped', 'finished')`),
 ]);
+
+// Telegram DM は端末内の会話と別。解除は申請番号単位で、待機中の相談にも及ぶ。
+export const eveTelegramLinks = sqliteTable('eve_telegram_links', {
+  id: text('id').primaryKey().notNull(),
+  owner: text('owner').notNull().unique(),
+  bot: text('bot').notNull(),
+  tokenHash: text('token_hash').unique(),
+  untilMs: integer('until_ms').notNull(),
+  userId: text('user_id'),
+  chatId: text('chat_id'),
+  codeHash: text('code_hash'),
+  attempts: integer('attempts').notNull().default(0),
+  sinceMs: integer('since_ms'),
+}, (t) => [
+  unique().on(t.bot, t.userId),
+  check('eve_telegram_private', sql`${t.userId} IS ${t.chatId}`),
+  check('eve_telegram_bound', sql`${t.sinceMs} IS NULL OR (${t.userId} IS NOT NULL AND ${t.tokenHash} IS NULL AND ${t.codeHash} IS NULL)`),
+]);
+
+export const eveTelegramTurns = sqliteTable('eve_telegram_turns', {
+  seq: integer('seq').primaryKey({ autoIncrement: true }),
+  link: text('link').notNull().references(() => eveTelegramLinks.id, { onDelete: 'cascade' }),
+  bot: text('bot').notNull(),
+  updateId: integer('update_id').notNull(),
+  messageId: integer('message_id'),
+  replyId: integer('reply_id'),
+  thread: text('thread'),
+  job: text('job').notNull(),
+  phase: text('phase').notNull(),
+  leaseMs: integer('lease_ms').notNull().default(0),
+  expiresMs: integer('expires_ms').notNull(),
+  input: text('input'),
+  result: text('result'),
+}, (t) => [
+  unique().on(t.bot, t.updateId), unique().on(t.link, t.messageId), unique().on(t.link, t.replyId),
+  index('eve_telegram_pending').on(t.phase, t.leaseMs, t.seq),
+  index('eve_telegram_thread').on(t.link, t.thread, t.seq),
+  index('eve_telegram_retention').on(t.expiresMs),
+]);
