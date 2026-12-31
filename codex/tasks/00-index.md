@@ -3,6 +3,7 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
+- ✅ [Eve とノアの端末内試験版の実装と成果物100問の比較](../../toolkits/eve-local-noah/README.md)（2027-01-01、[PR #612](https://github.com/iceiceice999/rock/pull/612)、B-D実重み・実機は未確認）
 - [426 Noah と Eve に採用した130件を統合](426-noah-eve-skill-fit.md)（2026-12-31、✅ PR #598）
 - ✅ [325 給付検索の案内](325-noah-benefit-finder.md)を本番のルーターに追加（2026-12-31、[PR #597](https://github.com/iceiceice999/rock/pull/597)）
 - ✅ [Eve の右上を花1つに統合](421-eve-avocado-navigation.md)、Noah の初期背景検査と[給付検索の案内](325-noah-benefit-finder.md)を修正（2026-12-31、[PR #591](https://github.com/iceiceice999/rock/pull/591)）
