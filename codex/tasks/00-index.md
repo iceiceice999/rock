@@ -3,7 +3,7 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
-- 検証中 [Eveの担当候補と学習記録の照合](eve-candidate-learning-checks.md)（2026-12-31。携帯用の採点も確認。追加学習・実機・公開は含まない）
+- 検証中 [PR #592](https://github.com/iceiceice999/rock/pull/592) [Eveの担当候補と学習記録の照合](eve-candidate-learning-checks.md)（2026-12-31。携帯用の採点も確認。追加学習・実機・公開は含まない）
 
 - ✅ [Eve の相談画面を中央の1列に戻し、ヘッダーの花をオレンジ1つに統一](../../docs/structure/04-eve-noa-amc-sky.md#frontend-page-composition)（2026-12-31、[PR #587](https://github.com/iceiceice999/rock/pull/587)）
 

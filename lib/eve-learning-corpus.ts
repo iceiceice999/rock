@@ -186,7 +186,9 @@ export function createEveLearningCorpus({ db, bucket, now }: EveLearningCorpusDe
     let job: unknown;
     try { job = JSON.parse(work.payload); } catch { return 'unmatched'; }
     if (!matchesCompletedLearningWork(job, row.work_id)) return 'unmatched';
-    const inspected = await inspectLearningText(learningTextFromWork(job));
+    const text = learningTextFromWork(job);
+    if (text === null) return 'unmatched';
+    const inspected = await inspectLearningText(text);
     if (!inspected.spiderComplete || inspected.spiderFindings !== 0 || inspected.text === null || inspected.textSha256 !== row.text_sha256) return 'unmatched';
 
     // 置く直前に、同意をもう一度読む。
