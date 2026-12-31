@@ -118,6 +118,26 @@ export function noahFirstPaintDark(html) {
   return [...String(html).matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].some(([, css]) => /background:#080808/.test(css.replace(/\s+/g, '')));
 }
 
+// /noah はすぐ Eve へ移るため、移動後の response.text() では元の本文を読めない。
+// 最初のナビゲーションだけ、同じ応答をブラウザに渡す前に読む。転送先の色では判定しない。
+export async function noahOpeningResponse(page, url) {
+  let html, failure;
+  await page.route(url, async (route) => {
+    try {
+      const response = await route.fetch({ maxRedirects: 0, timeout: 45_000 });
+      html = await response.text();
+      await route.fulfill({ response });
+    } catch (error) {
+      failure = error;
+      await route.abort();
+    }
+  }, { times: 1 });
+  const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45_000 })
+    .catch((error) => { throw failure ?? error; });
+  if (html === undefined) throw new Error('/noah の初期 HTML を取得できませんでした');
+  return { response, html };
+}
+
 function playwright() {
   try { return createRequire(import.meta.url)('playwright'); }
   catch { console.error('Playwright が見つかりません。npx playwright を使える環境で動かしてください。'); process.exit(2); }
@@ -161,10 +181,11 @@ async function pages() {
             page.on('pageerror', (error) => errors.push(String(error).slice(0, 200)));
             let status = null, firstPaint;
             try {
-              const response = await page.goto(origin + path, { waitUntil: 'domcontentloaded', timeout: 45_000 });
+              const { response, html } = path === '/noah'
+                ? await noahOpeningResponse(page, origin + path)
+                : { response: await page.goto(origin + path, { waitUntil: 'domcontentloaded', timeout: 45_000 }) };
               status = response?.status() ?? null;
-              // /noah は、最初の応答の HTML の時点で暗い背景になっている事（JavaScript が動く前）。
-              if (path === '/noah') firstPaint = noahFirstPaintDark(await response?.text().catch(() => '') ?? '');
+              if (path === '/noah') firstPaint = noahFirstPaintDark(html);
               await settle(page);
               if (path === NOAH_PUBLIC_STATS_PATH) {
                 await page.getByRole('table', { name: '分野ごとの、出ている数・つなげる数・使われた数・使った人数' })
@@ -172,8 +193,9 @@ async function pages() {
               }
               const found = await page.evaluate(measureNoahPage);
               const landed = found.path;
-              const same = seen.get(landed);
-              if (!same) seen.set(landed, path);
+              // Eve と同じ場所へ着いても、/noah の初期 HTML の判定は省かない。
+              const same = firstPaint === undefined ? seen.get(landed) : undefined;
+              if (!seen.has(landed)) seen.set(landed, path);
               const wording = noahScreenWording(found);
               if (firstPaint === false) wording.push('最初の HTML に暗い背景（background:#080808）が無い');
               run.pages.push({ path, status, landed, ...(same ? { sameAs: same } : { overflow: found.overflow, small: found.small, dead: noahDeadPresses(found.idle), wording }), failedApi: [...new Set(failed)], errors });

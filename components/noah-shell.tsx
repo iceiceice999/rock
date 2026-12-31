@@ -14,7 +14,8 @@ import styles from './noah-service-shell.module.css';
 import eveNavigationStyles from './eve-navigation.module.css';
 import { useNoahAllowances } from './use-noah-usage-meter';
 import { useNoahBrowserReady } from './noah-browser-ready';
-import { noahCloudDayMeter } from './noah-allowance-view';
+import { noahAllowanceSummary, noahCloudDayMeter, noahPrimaryAllowance } from './noah-allowance-view';
+import { NoahAllowanceDial } from './noah-usage-ring';
 import { NoahAccountMenu } from './noah-account-menu';
 import { NoahRevenuePackMenuItem } from './noah-revenue-pack';
 import { NoahSurfaceContext } from './noah-surface-context';
@@ -51,6 +52,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   const searchParams = useSearchParams();
   const [returnChat, setReturnChat] = useState<string | null>(null);
   const [eveNavigationOpen, setEveNavigationOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const eveNavigationPopover = useRef<HTMLDivElement>(null);
   const eveNavigationCloseTimer = useRef<number | null>(null);
   useEffect(() => {
@@ -95,7 +97,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
     root.dataset.noahEra = era;
     return () => { delete root.dataset.noahEra; };
   }, [era]);
-  const { t } = useNoahLocale();
+  const { t, locale } = useNoahLocale();
   const preview = pathname.startsWith('/noah/public');
   const effectiveMode = preview ? 'public' : mode, base = preview ? '/noah/public' : '/noah';
   // 残りの枠は殻の 1 か所で読み、右上の円・利用状況の画面・プロフィールが同じ数を使う（spec-129）。
@@ -136,6 +138,9 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   const showEveDevelopment = groupedMenu && (pathname === '/noah/engineering' || pathname.startsWith('/noah/engineering/'));
   const eveChatPage = groupedMenu && pathname === EVE_HOME_HREF &&
     !['step', 'mode', 'personal', 'manage', 'mii'].some(key => searchParams.has(key));
+  const primary = eveChatPage && allowances.state?.status === 'ready' ? noahPrimaryAllowance(allowances.state.allowances) : null;
+  const remaining = primary && allowances.state?.status === 'ready'
+    ? noahAllowanceSummary(primary, t, locale, { now: allowances.state.checkedAt }) : null;
   const showGlobalSearch = groupedMenu && !profilePage && !showEveDevelopment;
   const accountEditorialNavigation = [
     { href: '/noah/community', label: 'コミュニティ', Icon: Users, current: pathname.startsWith('/noah/community') },
@@ -153,7 +158,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
     { href: `${base}/engineering`, label: 'Agentエンジニアリング', Icon: SquareTerminal },
   ];
   const menu = <NoahAccountMenu profileHref={profileHref} pathname={pathname}
-    fallbackIcon={eveChatPage ? <UserRound size={20} aria-hidden="true" /> : undefined}
+    embedded={eveChatPage}
     profileCurrent={pathname === '/noah/manage/cloud' && selectedView === 'profile'}
     usageCurrent={pathname === '/noah/manage/cloud' && (!selectedView || selectedView === 'usage')}>
         {groupedMenu && accountEditorialNavigation.map(({ href, label, Icon, current }) =>
@@ -229,31 +234,40 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
         {showGlobalSearch && <NoahGlobalSearch />}
         {publicStore && gridHome && !preview && <button type="button" className={styles.feedControlsButton}
           popoverTarget="noah-mobile-feed-controls" aria-label={t('一覧の表示設定')}><SlidersHorizontal size={22} aria-hidden="true"/></button>}
-        {eveChatPage && <div className={eveNavigationStyles.control}>
+        {eveChatPage ? <div className={eveNavigationStyles.control}>
           <button type="button" className={eveNavigationStyles.trigger} popoverTarget="eve-navigation"
             aria-controls="eve-navigation" aria-expanded={eveNavigationOpen} aria-haspopup="true"
-            aria-label={t('メインメニュー')} title={t('メインメニュー')}
+            aria-label={t('メインメニュー')} title={remaining ?? t('メインメニュー')}
             onPointerMove={event => { if (event.pointerType !== 'touch') openEveNavigation(); }}
             onPointerLeave={event => { if (event.pointerType !== 'touch') scheduleEveNavigationClose(); }}>
+            {primary && <NoahAllowanceDial allowance={primary} showDot={false} />}
             <span className={eveNavigationStyles.mark} aria-hidden="true"><Image src={orangeMark} width={40} height={40} alt="" unoptimized /></span>
             <span className={eveNavigationStyles.letter} aria-hidden="true">K</span>
           </button>
           <div ref={eveNavigationPopover} id="eve-navigation" popover="auto" className={eveNavigationStyles.menu}
-            aria-label={t('メインメニュー')} onToggle={event => setEveNavigationOpen(event.currentTarget.matches(':popover-open'))}
+            aria-label={t('メインメニュー')} onToggle={event => {
+              const open = event.currentTarget.matches(':popover-open');
+              setEveNavigationOpen(open);
+              if (!open) setAccountOpen(false);
+            }} onClick={event => {
+              if (event.target instanceof Element && event.target.closest('a[href]')) eveNavigationPopover.current?.hidePopover();
+            }}
             onPointerEnter={event => { if (event.pointerType !== 'touch') clearEveNavigationClose(); }}
             onPointerLeave={event => { if (event.pointerType !== 'touch') scheduleEveNavigationClose(); }}>
-            <nav className={eveNavigationStyles.links} aria-label={t('メインメニュー')}>
+            <nav className={eveNavigationStyles.links} data-account-open={accountOpen || undefined} aria-label={t('メインメニュー')}>
               {eveNavigationItems.map(item => <Link key={item.label} href={item.href} prefetch={false}
-                aria-current={item.current ? 'page' : undefined} onClick={() => {
-                  rememberEveChat();
-                  eveNavigationPopover.current?.hidePopover();
-                }}>
+                aria-current={item.current ? 'page' : undefined} onClick={rememberEveChat}>
                 <span>{t(item.label)}</span><small>{item.detail}</small>
               </Link>)}
+              <button type="button" aria-expanded={accountOpen} aria-controls="eve-account"
+                onClick={() => setAccountOpen(open => !open)}>
+                {accountOpen ? <ArrowLeft size={18} aria-hidden="true" /> : <UserRound size={18} aria-hidden="true" />}
+                {accountOpen ? t('戻る') : t('アカウント')}
+              </button>
             </nav>
+            <div id="eve-account" className={eveNavigationStyles.account} hidden={!accountOpen}>{menu}</div>
           </div>
-        </div>}
-        {menu}
+        </div> : menu}
       </header>
       <div className={gridHome ? styles.gridBody : styles.content} data-public-editorial={publicEditorialPage || undefined} id="noah-content" ref={content} tabIndex={-1}>{navigating && opening ? <NoahDetailPending href={opening.href} card={opening.card} /> : children}</div>
       {publicStore && gridHome && !preview && <nav className={styles.mobileHomeNav} aria-label={t('ホーム')}>

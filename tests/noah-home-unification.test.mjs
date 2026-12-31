@@ -163,12 +163,16 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     assert.equal(shell.find('aside').length, 0, pathname);
     assert.equal(shell.find('header').length, 1, pathname);
     assert.ok(!shell.nodes().some(node=>['rail','desktopNav','bottomNav'].includes(node.props.className)), pathname);
-    const [trigger] = shell.find('button').filter(node=>node.props['aria-label']==='メニュー');
+    const resolvedPath = noahShortPageDestination(pathname)?.split('?')[0] ?? pathname;
+    const eveDevelopment = mode === 'public' && resolvedPath === '/noah/engineering';
+    const triggers = shell.find('button').filter(node => ['メニュー', 'メインメニュー'].includes(node.props['aria-label']));
+    assert.equal(triggers.length, 1, pathname);
+    const [trigger] = triggers;
+    assert.equal(trigger.props['aria-label'], eveDevelopment ? 'メインメニュー' : 'メニュー');
     assert.ok(trigger, pathname);
     const panel = shell.find('div').find(node=>node.props.id===trigger.props.popoverTarget && node.props.popover==='auto');
     assert.ok(panel && shell.nodes(shell.find('header')[0]).includes(panel), pathname);
     const base = pathname.startsWith('/noah/public') ? '/noah/public' : '/noah';
-    const resolvedPath = noahShortPageDestination(pathname)?.split('?')[0] ?? pathname;
     const grouped = mode === 'public' && base === '/noah';
     const ownerProfile = resolvedPath === '/noah/manage/cloud' && search === '?view=profile';
     const editorial = ['/noah/community', '/noah/blog'];
@@ -177,11 +181,13 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
       : mode === 'public'
         ? [...editorial, '/noah/engineering?eveStart=new', '/noah/learn?guide=help', `${base}/preferences`]
         : [`${base}/activity`, `${base}/saved`, `${base}/engineering`, '/noah/learn?guide=help', `${base}/preferences`];
-    const menuLinks = shell.nodes(panel).filter(node => node.type === 'a');
+    const account = eveDevelopment ? shell.nodes(panel).find(node => node.props.id === 'eve-account') : panel;
+    assert.ok(account, pathname);
+    const menuLinks = shell.nodes(account).filter(node => node.type === 'a');
     const usageLinks = menuLinks.filter(link => link.props.href === '/noah/manage/cloud?view=usage#noah-allowances');
     assert.equal(usageLinks.length, 1, pathname + search);
     assert.equal(usageLinks[0].props['aria-current'], resolvedPath === '/noah/manage/cloud' && ['', '?view=usage'].includes(search) ? 'page' : undefined, pathname + search);
-    const navLinks = shell.nodes(shell.nodes(panel).find(node => node.type === 'nav')).filter(node => node.type === 'a');
+    const navLinks = shell.nodes(shell.nodes(account).find(node => node.type === 'nav')).filter(node => node.type === 'a');
     assert.equal(navLinks.filter(link => link.props.href === base).length, 0, pathname);
     if (grouped) {
       assert.deepEqual(navLinks.map(link => link.props.href), destinations, pathname + search);
@@ -193,7 +199,6 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     }
     const mobileHome = mode === 'public' && (pathname === '/noah' || NOAH_SHORT_PAGES.some(([short, target]) => short === pathname && target === '/noah'));
     const primary = shell.find('nav').filter(node => node.props['aria-label'] === 'ストアナビゲーション');
-    const eveDevelopment = grouped && resolvedPath === '/noah/engineering';
     assert.equal(shell.find('summary', '開発中のAgent').length, Number(eveDevelopment), pathname);
     const headerSearch = shell.nodes(shell.find('header')[0]).filter(node => node.type === 'button' && node.props['aria-label'] === '検索');
     const hasHeaderSearch = grouped && resolvedPath !== '/noah/profile' && !ownerProfile && !pathname.startsWith('/noah/u/') && !eveDevelopment;
@@ -222,6 +227,7 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     const brandHref = eveDevelopment ? '/noah?view=discover' : base;
     assert.equal(shell.find('a').filter(node => node.props.href === brandHref &&
       node.props['aria-label'] === (eveDevelopment ? 'Agent一覧' : brandName)).length, 1, pathname);
+    if (eveDevelopment) onMenuClick = panel.props.onClick;
     assert.equal(typeof onMenuClick, 'function', pathname);
     onMenuClick({ target: new MenuTarget(null) });
     assert.equal(closed, 0, pathname);

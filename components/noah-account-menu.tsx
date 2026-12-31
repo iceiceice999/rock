@@ -21,12 +21,12 @@ const NEURON_DOT_COUNT = 33;
 /** 今ある月の上限の画面（lib/noah-neuron-meter.ts の NOAH_NEURON_CAP_HREF と同じ。tests/noah-neuron-ui.test.mjs が確かめる）。 */
 const NEURON_CAP_HREF = '/noah/manage/cloud?view=money';
 
-export function NoahAccountMenu({ profileHref, pathname, profileCurrent, usageCurrent, fallbackIcon, children }: {
+export function NoahAccountMenu({ profileHref, pathname, profileCurrent, usageCurrent, embedded = false, children }: {
   profileHref: string;
   pathname: string;
   profileCurrent?: boolean;
   usageCurrent?: boolean;
-  fallbackIcon?: ReactNode;
+  embedded?: boolean;
   children: ReactNode;
 }) {
   const { t, locale } = useNoahLocale();
@@ -93,21 +93,21 @@ export function NoahAccountMenu({ profileHref, pathname, profileCurrent, usageCu
   const summary = primary && when ? noahAllowanceSummary(primary, t, locale, when) : null;
   useEffect(() => {
     const menu = panel.current;
-    if (!menu) return;
+    if (!menu || embedded) return;
     const closeOnLink = (event: MouseEvent) => {
       if (event.target instanceof Element && event.target.closest('a[href]')) menu.hidePopover();
     };
     menu.addEventListener('click', closeOnLink);
     return () => menu.removeEventListener('click', closeOnLink);
-  }, []);
+  }, [embedded]);
 
   return <>
-    <button type="button" className={styles.accountTrigger} popoverTarget={menuId}
+    {!embedded && <button type="button" className={styles.accountTrigger} popoverTarget={menuId}
       aria-label={t('メニュー')} title={summary ?? t('アカウントメニュー')}>
       {primary && <NoahAllowanceDial allowance={primary} showDot={false} />}
-      {image === noahIcon && fallbackIcon ? fallbackIcon : <AccountPhoto src={image} companion={isCompanion} />}
-    </button>
-    <div ref={panel} id={menuId} popover="auto" className={styles.gridMenuPanel}
+      <AccountPhoto src={image} companion={isCompanion} />
+    </button>}
+    <div ref={panel} id={menuId} popover={embedded ? undefined : 'auto'} className={styles.gridMenuPanel}
       aria-label={t('アカウントメニュー')}>
       <Link href={profileHref} prefetch={false} className={styles.accountIdentity} aria-current={profileCurrent ? 'page' : undefined}>
         <AccountPhoto src={image} companion={isCompanion} />
@@ -169,7 +169,7 @@ export function NoahAccountMenu({ profileHref, pathname, profileCurrent, usageCu
           <span className={styles.creditsActionCta}>{t('実績を見る')}</span>
         </Link>
       </section>
-      <nav aria-label={t('メインメニュー')}>{children}</nav>
+      <nav aria-label={t(embedded ? 'アカウントメニュー' : 'メインメニュー')}>{children}</nav>
       {/* Noah の機能の入口（SNS の自動の返事。task 231）。メインメニューの並びとは分ける。 */}
       <div>
         <Link href="/noah/sns" prefetch={false} aria-current={pathname.startsWith('/noah/sns') ? 'page' : undefined}><MessageSquareReply size={19} aria-hidden="true" />{t('SNS の自動の返事')}</Link>

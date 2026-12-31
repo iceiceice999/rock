@@ -1,4 +1,6 @@
 # 07 議事録から抽出した決定事項（日付順）
+- 2026-12-31 本人指示。Eve の右上は花と人物の2つを並べず、元のオレンジの花1つから横ナビとアカウント操作を開く。[画面構成](04-eve-noa-amc-sky.md#frontend-page-composition)
+- 2026-12-31 本人指示。Noah の初期背景は Eve へ移る前の応答で確認し、給付検索を開放していないときの404を案内と既存の入口に置き換える。[給付検索](../services/noah-benefit-finder.md)
 - 2026-12-31 本人指示。Eve のヘッダーに並んだ2つのロゴを元のオレンジの花1つに統一する。[画面構成](04-eve-noa-amc-sky.md#frontend-page-composition)
 - 2026-12-31 本人指示。Eve の相談画面を機能を保ったまま以前のデザインに戻す。夕景と左の履歴欄を入れる前の中央寄せを使う。[画面構成](04-eve-noa-amc-sky.md#frontend-page-composition)
 - 2026-12-31 本人決定。Noah の紹介文は PR #515 の88件に修正案18件を反映して採用する。カードの公開設定は変えない。[作業票401](../../codex/tasks/401-noah-card-lines.md)
