@@ -120,3 +120,39 @@ void test('1,000 concurrent authenticated lookups return only the independent re
   }));
   assert.equal(replies.length, 1000);
 });
+
+void test('根拠がない候補と実在しない確認日は新しい確認に数えない', async () => {
+  const { default: ledger } = await import('../toolkits/sky-mcp-connector/sky300/catalog.json', { with: { type: 'json' } });
+  const row = ledger.find(item => item.id === 32);
+  const candidate = patch => sky300Find({ query: '32', mode: 'review' }, Date.parse('2027-03-05'),
+    [{ ...row, ...patch }]).candidates[0];
+  assert.equal(candidate({ checked: '2027-02-29' }).recheck, true);
+  assert.equal(candidate({ checked: '2027-02-28' }).recheck, false);
+  assert.equal(candidate({ sources: [] }).recheck, true);
+  const mixed = candidate({ sources: ['bad', 'http://example.org/', 'https://example.org/'] });
+  assert.equal(mixed.recheck, true);
+  assert.deepEqual(mixed.sources, ['https://example.org/']);
+});
+
+void test('完全一致を先頭にし、根拠を失った操作候補をPCとクラウドの両方で除外する', async () => {
+  const { default: ledger } = await import('../toolkits/sky-mcp-connector/sky300/catalog.json', { with: { type: 'json' } });
+  const { withExample } = await import('../toolkits/sky-mcp-connector/sky300/tools.mjs');
+  const row = ledger.find(item => item.id === 32);
+  const rows = ['a', 'b', 'c', ''].map((prefix, i) => ({ ...row, id: i + 1, name: prefix + 'sample.org' }));
+  const find = items => sky300Find({ query: 'sample.org', mode: 'local' }, Date.parse(row.checked), items);
+  assert.deepEqual(find(rows).candidates.map(r => r.id), [4, 1, 2]);
+  for (const sources of [null, [], ['https://user:pass@example.org'], ['https://in valid'], ['http://example.org']]) {
+    const broken = { ...rows[3], sources };
+    assert.deepEqual(find([broken]).candidates, []);
+    assert.deepEqual(withExample(broken).tools, []);
+    assert.equal(withExample(broken).local, undefined);
+  }
+});
+
+void test('PCも古い確認日と未来の確認日を要再確認にする', async () => {
+  const { withExample } = await import('../toolkits/sky-mcp-connector/sky300/tools.mjs');
+  const row = pc('sky300_find', { query: '32' }).candidates[0];
+  for (const checked of ['2000-01-01', '2999-01-01']) {
+    assert.equal(withExample({ ...row, checked }).notice, '要再確認');
+  }
+});

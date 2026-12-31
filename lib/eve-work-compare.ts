@@ -93,6 +93,7 @@ type Observation = Pick<Comparison, 'current' | 'evidence' | 'reason'>;
 const missing = (reason: string): Observation => ({ current: null, evidence: '', reason });
 const monthly = /月額|月々|月払|毎月|\/\s*月|月あたり|per month|\/\s*month|monthly/i;
 const conditionalPrice = /年額|年間|年契約|年払|年ごと|年単位|一括|年割|12\s*[かヶカ]?月(?:分|契約)|annual|year|初月|初回|初年度|期間限定|キャンペーン|割引|お試し|無料期間|trial|promotion/i;
+const introductoryPrice = /最初の|期間終了後|無料体験|トライアル|体験版|初期クレジット|無料クレジット|利用開始から|前払い|先払い|毎年|年次|年更新|半年|一[回度]限り|最低利用期間(?!なし)|契約期間(?:は|が|の)?\s*\d+|(?:日|週|月|か月|ヶ月|カ月)(?:間)?(?:のみ|限定|特価|無料)|first\s+(?:\d+|month|week)|introductory|prepaid|one[- ]time|free credits?|limited[- ]time|billed every|\d+[- ]*months?[- ]*(?:only|commitment)/i;
 const included = /税込|内税|tax included/i;
 const excluded = /税抜|税別|外税|税金別|tax excluded/i;
 const amount = /(?:(?:¥|JPY)\s*[\d,]+(?:\s*円)?|[\d,]+\s*(?:円|JPY))/gi;
@@ -129,7 +130,7 @@ function observe(row: Row, page: Page): Observation {
     const { details, evidence, end } = priceDetails(lines, i, prefix);
     // 見出しや直後の注記が年契約・特別料金なら、月払いの通常料金とは断定しない。
     const context = [lines[i - 1], evidence, lines[end + 1]].join(' ');
-    if (conditionalPrice.test(context) || !monthly.test(details)) {
+    if (conditionalPrice.test(context) || introductoryPrice.test(context) || !monthly.test(details)) {
       reason = '月払いの通常料金を確認できません。';
       continue;
     }

@@ -36,7 +36,9 @@ export async function sweepNoahPackages(deps: NoahPackageRunDependencies, isRevi
       const service = createNoahPackageRunService({ ...deps, workerLease: lease });
       await service.drive(owner, reviewer, id, now() + 10_000);
       const latest = await jobs.get(owner, id);
-      if (!isNoahPackageRun(latest) || latest.noahPackageRun.queue?.lease !== lease) return;
+      // A late worker must not release or postpone a claim after its lease expires.
+      if (!isNoahPackageRun(latest) || latest.noahPackageRun.queue?.lease !== lease
+        || (latest.noahPackageRun.queue.expires ?? 0) <= now()) return;
       const pending = latest.noahPackageRun.queue;
       await jobs.update(owner, { ...latest, revision: latest.revision + 1, updatedAt: new Date(now()).toISOString(),
         noahPackageRun: { ...latest.noahPackageRun, queue: { claims: pending.claims, due: Math.max(pending.due, now() + 10_000) } } }, latest.revision);

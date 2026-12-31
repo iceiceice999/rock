@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { flashcard, flow, palette, report } from './formats.mjs';
-import { callable, eveInput, LEDGER_MODES, LEDGER_PAGE, matchLedger, normalize } from './search.mjs';
+import { callable, ledgerEvidence, eveInput, LEDGER_MODES, LEDGER_PAGE, matchLedger, normalize } from './search.mjs';
 
 const read = name => JSON.parse(readFileSync(new URL(name + '.json', import.meta.url), 'utf8'));
 export const catalog = read('catalog');
@@ -27,6 +27,9 @@ const examples = {
 };
 
 export function withExample(row) {
+  const evidence = ledgerEvidence(row);
+  if (!evidence.valid) return { ...row, sources:evidence.sources, tools:[], recheck:true, notice:'要再確認' };
+  if (evidence.recheck) row = { ...row, recheck:true, notice:'要再確認' };
   if (!callable(row)) return row;
   const tool=tools.find(t=>t.name===row.tools[0]);
   return { ...row, local:{ ...common, name:tool.name, scope:tool.description, example:examples[row.id] } };

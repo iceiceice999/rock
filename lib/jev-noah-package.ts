@@ -1,3 +1,4 @@
+import { canonicalJson } from './noah-connect-requirements.ts';
 import { noahRunCriteriaValid, noahRunCriterionTerms, noahRunExcerpt, type NoahPackageRun } from './noah-package-run.ts';
 
 type Evidence = { askId: string; state: string; text: string; textSha256?: string };
@@ -86,4 +87,41 @@ export function inspectNoahPackage(run: NoahPackageRun, evidence: Evidence[]): {
     }
   }
   return { passed: reasons.size === 0, reasons: [...reasons] };
+}
+
+/** 手元で同じ課題を同じ回数試した記録の集計。外部操作も検収記録の更新もしない。 */
+export function evaluateNoahPackageTrials(cases: readonly (readonly { run: NoahPackageRun; evidence: Evidence[] }[])[]) {
+  const k = cases[0]?.length;
+  if (!k) throw new Error('empty_trials');
+  const seen = new Set<string>();
+  const failures = { execution: 0, evidence: 0, criteria: 0 };
+  let any = 0, all = 0, first = 0, retried = 0;
+  for (const trials of cases) {
+    if (trials.length !== k) throw new Error('unequal_trial_counts');
+    const baseline = trials[0].run;
+    let passes = 0;
+    for (const [index, { run, evidence }] of trials.entries()) {
+      if (run.packageId !== baseline.packageId || run.packageRevision !== baseline.packageRevision
+        || JSON.stringify(run.criteria) !== JSON.stringify(baseline.criteria)
+        || canonicalJson(run.input) !== canonicalJson(baseline.input)) throw new Error('different_task');
+      if (run.state === 'running' || run.state === 'waiting') throw new Error('unfinished_trial');
+      if (run.steps.some(step => step.attempts.length > 1)) retried++;
+      for (const step of run.steps) for (const attempt of step.attempts) {
+        if (!attempt.askId) continue;
+        if (seen.has(attempt.askId)) throw new Error('reused_attempt');
+        seen.add(attempt.askId);
+      }
+      const result = inspectNoahPackage(run, evidence);
+      if (result.passed) {
+        passes++;
+        if (index === 0) first++;
+      } else if (result.reasons.includes('incomplete_run')) failures.execution++;
+      else if (result.reasons.every(reason => reason === 'criteria_not_met')) failures.criteria++;
+      else failures.evidence++;
+    }
+    if (passes) any++;
+    if (passes === k) all++;
+  }
+  return { cases: cases.length, k, first: first / cases.length, atLeastOnce: any / cases.length,
+    everyTime: all / cases.length, retried, failures };
 }

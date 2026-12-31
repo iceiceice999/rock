@@ -886,3 +886,40 @@ void test('画面: 押した直後、返事が来る前に「始めた」のコ�
   await page.tick(2_500);
   assert.deepEqual(drawn(again), drawn(page));
 });
+
+void test('期限ちょうどで失効した担当が次の巡回を遅らせない', async t => {
+  const { sweepNoahPackages } = await import('../lib/noah-package-worker.ts');
+  const { w } = await setup(t);
+  await connectUser(w, 1, 2);
+  const id = uuid(862);
+  const deps = { ...w.as(USER).deps, shelfFlags: parseNoahShelfFlags(CHAINS_OPEN) };
+  const { createNoahPackageRunService } = await import('../lib/noah-package-run-api.ts');
+  const started = await createNoahPackageRunService(deps).start(USER, false, {
+    id, packageId: TYPE.id, connectionId: uuid(11), tool: 'lookup', toolSha256: await shaOf(lookup),
+    input: { query: '資料' }, criteria: ['本文'], confirm: false, screen: null,
+  });
+  await started.run();
+  assert.equal((await sweepNoahPackages(deps)).claimed, 0);
+  w.f.advance(65_000);
+  const at = deps.now();
+  let claimed = false;
+  const delayed = { ...deps, now: () => claimed ? at + 90_000 : at };
+  // Suspend after the claim is persisted and before drive reads it.
+  const { workStore } = await import('../lib/work-store.ts');
+  const jobs = workStore(deps.db);
+  const original = deps.db.prepare.bind(deps.db);
+  t.mock.method(deps.db, 'prepare', sql => {
+    const statement = original(sql);
+    if (/UPDATE work_jobs/i.test(sql)) claimed = true;
+    return statement;
+  });
+  const result = await sweepNoahPackages(delayed);
+  assert.equal(result.claimed, 1);
+  assert.equal(result.errors, 0);
+  const pending = (await jobs.get(USER, id)).noahPackageRun.queue;
+  assert.equal(pending.expires, at + 90_000);
+  assert.ok(pending.due <= at);
+  w.f.advance(90_000);
+  assert.equal((await sweepNoahPackages(deps)).claimed, 1);
+  assert.equal(calls(w, 1).length, 1);
+});
