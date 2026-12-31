@@ -9,6 +9,7 @@ import {
   fstatSync,
   fsyncSync,
   linkSync,
+  lstatSync,
   mkdirSync,
   openSync,
   readSync,
@@ -24,7 +25,20 @@ const owned = new Set();
 const MAX_BYTES = 5_000_000;
 const directoryOf = (directory) => realpathSync(resolve(directory));
 
-function readJson(file) {
+// Windows has no O_NOFOLLOW. Refuse a link first, then require that the opened file is the one that was checked.
+export function openStateWindows(file, { lstat = lstatSync, open = openSync, fstat = fstatSync, close = closeSync } = {}) {
+  const before = lstat(file, { bigint: true });
+  if (!before.isFile()) throw new Error('Unsafe or oversized autonomy state file');
+  const fd = open(file, constants.O_RDONLY);
+  const after = fstat(fd, { bigint: true });
+  if (after.isFile() && after.ino === before.ino && after.dev === before.dev) return fd;
+  close(fd);
+  throw new Error('Unsafe or oversized autonomy state file');
+}
+
+/** 状態のファイルを、リンクをたどらずに開く。Windows は openStateWindows を使う。 */
+export function openState(file) {
+  if (process.platform === 'win32') return openStateWindows(file);
   if (
     !Number.isInteger(constants.O_NOFOLLOW) ||
     constants.O_NOFOLLOW === 0 ||
@@ -34,12 +48,16 @@ function readJson(file) {
     throw new Error(
       'Secure autonomy state reads are unsupported on this platform',
     );
-  // Validate and read one inode. A pathname replacement must not select a
-  // different file after validation, and a FIFO must not block at open.
-  const fd = openSync(
+  return openSync(
     file,
     constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
   );
+}
+
+function readJson(file) {
+  // Validate and read one inode. A pathname replacement must not select a
+  // different file after validation, and a FIFO must not block at open.
+  const fd = openState(file);
   try {
     const info = fstatSync(fd);
     if (!info.isFile() || info.size > MAX_BYTES)
@@ -87,6 +105,8 @@ function durableWrite(file, value, flag = 'wx') {
 }
 
 function syncDirectory(directory) {
+  // Windows cannot flush a directory. The file itself is already flushed.
+  if (process.platform === 'win32') return;
   const fd = openSync(directory, 'r');
   try {
     fsyncSync(fd);

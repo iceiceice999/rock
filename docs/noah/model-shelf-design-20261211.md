@@ -255,7 +255,7 @@ Eve が工程にモデルを当てる時の順は、次の 4 段です。
 | C4 | 棚が「暮らし」の健康の記録ではない。顧客対応の問い合わせの本文ではない | 仕事の種類 |
 | C5 | Spider の検査で、氏名・連絡先・住所・鍵らしい文字列が 0 件（消した後の本文で） | Spider の報告 |
 | C6 | 入力に、本人以外の人が権利を持つ文章が入っていない、と本人が確かめている | 同意の時の確認の欄 |
-| C7 | 無検閲のモデルで作った成果ではない | 実行したモデルの記録 |
+| C7 | 廃止（2026-12-29 本人の決め）。前は「無検閲のモデルで作った成果ではない」 | 実行したモデルの記録 |
 | C8 | その工程の例題・評価用の問いと同じ本文ではない（試験の問いが学習に混ざるのを防ぐ） | 本文の hash の照合 |
 
 「バナナはおやつに入りますか」のような問いは、仕事の成果にならないので C2 で外れます。雑な依頼は手直しが増えるので C3 で外れます。人を締め出す仕組みは要りません。
@@ -331,7 +331,7 @@ export function decideLearning(
   if (EVE_LEARNING_EXCLUDED_KINDS.includes(record.kind)) reasons.push('excluded-kind');
   if (!record.spiderComplete) reasons.push('spider-incomplete');
   else if (record.spiderFindings > 0) reasons.push('spider-findings');
-  if (record.modelUnfiltered) reasons.push('unfiltered-model');
+  // C7（unfiltered-model）は 2026-12-29 に廃止。
   if (examHashes.has(record.textSha256)) reasons.push('exam-overlap');
   return reasons.length === 0 && covering
     ? { eligible: true, gate: EVE_LEARNING_GATE_VERSION, consentId: covering.id }
@@ -441,7 +441,7 @@ CREATE TABLE IF NOT EXISTS eve_learning_batches (
 | T12 | 健康の記録、顧客対応の本文 | `excluded-kind` |
 | T13 | Spider の検査が終わっていない | `spider-incomplete`（検知 0 でも通さない） |
 | T14 | Spider の検知が 1 件 | `spider-findings` |
-| T15 | 無検閲のモデル | `unfiltered-model` |
+| T15 | 無検閲のモデル | 通る（C7 は 2026-12-29 に廃止） |
 | T16 | 本文の hash が試験の問いと同じ | `exam-overlap` |
 | T17 | 2 つ以上の条件に落ちる | 理由が全部並ぶ。順は 3.3 の関数の順 |
 | T18 | 同じ入力で 2 回呼ぶ | 同じ結果（乱数・時刻の読み取りを中でしない） |
