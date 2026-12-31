@@ -1,7 +1,5 @@
 # AGENTS.md — Codex と Claude の作業規則（2026-12-11 改訂、120 行以内）
-
 旧版（15KB）は `archive/root-snapshot-20261029/AGENTS.md`。削除せず置き換えた。細則が要るときだけ読む。 本人の無検閲・Rock開発は、開始時に最新mainの本書と [本人用モデル運用](codex/personal-model-routing.md) を読み、[開始スキル](.codex/skills/rock-project-start/SKILL.md) に従う。初回設計はAstra、設計済みの続行はLuna Max、必要時のみSol Mediumへ相談し、難しい判断はAstraへ戻す。速度はLunaだけFast（1.5倍速）、SolとAstraは必ずStandard（1倍速）。モデル切替時は速度も戻す。製品内のモデル設定へ適用を広げない。 Eve・関連するRockの設計や参考リポジトリを使う変更では [Eve 開発・設計ルールブック](docs/services/eve-design-rulebook.md) を読み、本人の指示ごとに判断・参照版・再利用・変更・検証結果を日付付きで同じMDへ追記する。既存の規則・権限・作業範囲は守る。
-
 ## 1. 読む順（地図 → 話題 → ファイル → 行の範囲）
 
 このリポジトリは 8,000 ファイルを超える。全体を読まない。全体を検索しない。次の順で、要る所だけ開く。
