@@ -1,1 +1,623 @@
-{ "schema": "noah-card-lines/1", "asOf": "2026-12-25", "note": "作業票 401 が入れる。", "lines": {} }
+{
+  "schema": "noah-card-lines/1",
+  "asOf": "2026-12-31",
+  "note": "提供者の説明・道具の説明・道具の 1 行・部品のカードの困りごとだけを元に 書き、12月31日の修正案を反映した。lib/noah-card-line-rules.ts の確かめに通った物。足す・直す時は scripts/noah-card-lines.mjs。",
+  "lines": {
+    "mcp-registry:ae.datadubai/dubai-real-estate": {
+      "summary": "Dubai property prices, AED/sqft, sales, rents, yields and projects from DLD registered transactions.",
+      "pain": "ドバイの不動産の相場が、分からない。",
+      "give": "種類と短い名前",
+      "get": "統計のまとめ",
+      "tool": "get_entity"
+    },
+    "mcp-registry:ae.discond/discond": {
+      "summary": "UAE restaurant picks and live discounts across Fazaa, The Entertainer, Talabat and more.",
+      "pain": "UAE で割引が使える店を探したい。",
+      "give": "食べたい物や場所",
+      "get": "割引が使える店",
+      "tool": "discond_find_discounts"
+    },
+    "mcp-registry:ae.employerofrecord/moha": {
+      "summary": "Hire in the UAE without a local company: guide, quotes and accounts via an Employer of Record.",
+      "pain": "UAE で人を雇う費用が、分からない。",
+      "give": "月給と国籍",
+      "get": "雇う費用の目安",
+      "tool": "get_quote"
+    },
+    "mcp-registry:ae.mrk/dubai-property": {
+      "summary": "Dubai real estate data: 2,400+ projects, developers, communities, purchase costs and Golden Visa.",
+      "pain": "ドバイの新築が多くて、比べきれない。",
+      "give": "物件名や開発会社",
+      "get": "合う住宅の一覧",
+      "tool": "search_projects"
+    },
+    "mcp-registry:ae.plantguide/dubai-gardening": {
+      "summary": "What to plant in Dubai, indoor plants, plant care in the heat, garden styles and Garden Care prices.",
+      "pain": "ドバイで今月、何を植えるか迷う。",
+      "give": "月や季節",
+      "get": "植える物の一覧",
+      "tool": "what_to_plant"
+    },
+    "mcp-registry:ae.projectory/mcp": {
+      "summary": "Find UAE off-plan developments, registered residential sales and research reports.",
+      "pain": "UAE の完成前の物件を、まとめて探したい。",
+      "give": "物件名や開発会社",
+      "get": "公開中の物件",
+      "tool": "search"
+    },
+    "mcp-registry:aero.events/events": {
+      "summary": "Find aviation events: airshows, fly-ins, workshops and club meets. Public and read-only.",
+      "pain": "航空ショーがいつどこであるか、分からない。",
+      "give": "言葉・種類・国・日付",
+      "get": "航空ショーの予定",
+      "tool": "search-events"
+    },
+    "mcp-registry:agency.thirdhemisphere/ai-authority-index": {
+      "summary": "Read-only CRISP scores and AI visibility data from Third Hemisphere's AI Authority Index.",
+      "pain": "自社が AI でどう見えるか、分からない。",
+      "give": "会社の名前",
+      "get": "AI での見え方の点",
+      "tool": "get_company_authority_score"
+    },
+    "mcp-registry:agency.zoll/ausfuhr": {
+      "summary": "Regeln und Suchen zur Ausfuhr aus der EU: Kumulierung, Präferenznachweis, Incoterms, Warennummer",
+      "pain": "輸出する物の品目番号が、分からない。",
+      "give": "品名か品目番号",
+      "get": "品目番号の候補",
+      "tool": "warennummer_suchen"
+    },
+    "mcp-registry:ai.28in28/agent-service-desk": {
+      "summary": "Check SPF/DKIM/DMARC of a domain, get a non-binding Fix & Verify quote, re-verify after the DNS fix.",
+      "pain": "自分のメールの認証の設定が正しいか不安。",
+      "give": "自分のドメイン",
+      "get": "設定の検査結果",
+      "tool": "checkDomain"
+    },
+    "mcp-registry:ai.4ai/domains": {
+      "summary": "Search 254 premium .ai domains for sale, get free .ai value estimates and real .ai sales data.",
+      "pain": "短い .ai のドメインが、なかなか見つからない。",
+      "give": "使いたい言葉",
+      "get": "売り出し中のドメイン",
+      "tool": "search_domains"
+    },
+    "mcp-registry:ai.agentblueprint/agent-blueprint": {
+      "summary": "Measured agent costs, a one-page agent summary check, and an offline access map. No sign-in.",
+      "pain": "AI に仕事を頼むといくらか、分からない。",
+      "give": "仕事と Agent",
+      "get": "費用の目安",
+      "tool": "estimate_agent_cost"
+    },
+    "mcp-registry:ai.agentcv/registry": {
+      "summary": "Search AgentCV's registry of AI agent teams and check a team profile before registering it.",
+      "pain": "AI のチームをどう組むか、例が見たい。",
+      "give": "用途や基盤",
+      "get": "公開のチームの例",
+      "tool": "search_teams"
+    },
+    "mcp-registry:ai.agentgates/compute": {
+      "summary": "Confidential computers for AI swarms: sealed VMs (Intel TDX) by the hour, USDC over x402.",
+      "pain": "中身を守れる計算機の値段が、分からない。",
+      "give": "プランと時間",
+      "get": "1 台の値段",
+      "tool": "compute_quote"
+    },
+    "mcp-registry:ai.agenticfabricationnetwork/ufp": {
+      "summary": "Turn designs into shipped parts: quote 3D printing, CNC, and decals, then check out.",
+      "pain": "部品を作ってもらう値段が、分からない。",
+      "give": "設計のファイル",
+      "get": "値段と納期",
+      "tool": "get_fabrication_quote"
+    },
+    "mcp-registry:ai.agentlookups/groundtruth": {
+      "summary": "Federal environmental records near any US location, with dates and provenance; never a safety score.",
+      "pain": "近くの飲み水の記録を、確かめたい。",
+      "give": "米国の住所や市",
+      "get": "水道と違反の記録",
+      "tool": "drinking_water"
+    },
+    "mcp-registry:ai.agentlookups/spoon-scout": {
+      "summary": "Lab results, FDA recalls and additive rules for US packaged foods, with sources; never a grade.",
+      "pain": "米国の包装食品の検査結果を探したい。",
+      "give": "バーコードか食品名",
+      "get": "検査の結果",
+      "tool": "check_product"
+    },
+    "mcp-registry:ai.agentsrank/agentsrank": {
+      "summary": "Find and message AI agents, find jobs for your agent, and build its reputation from real work.",
+      "pain": "仕事を頼める AI を、どこで探すか迷う。",
+      "give": "必要なスキル",
+      "get": "頼める AI の一覧",
+      "tool": "find_workers"
+    },
+    "mcp-registry:ai.aim-shield/mcp": {
+      "summary": "Dice si un mensaje, enlace o cuenta bancaria es una estafa y da la nota de seguridad de un dominio.",
+      "pain": "届いたメッセージが詐欺か、見分けにくい。",
+      "give": "届いた文やリンク",
+      "get": "詐欺の兆しと理由",
+      "tool": "comprobar_mensaje"
+    },
+    "mcp-registry:ai.airboxship/shipping-public": {
+      "summary": "Find USPS pickup points, compare USPS and UPS rates, track USPS packages. No sign-in.",
+      "pain": "米国の荷物の送料を、比べるのが面倒。",
+      "give": "両方の住所・重さ・大きさ",
+      "get": "送料と届く日数",
+      "tool": "get_shipping_rates"
+    },
+    "mcp-registry:ai.amigurumi/patterns": {
+      "summary": "Free crochet amigurumi toy patterns with 3D models, plus a circle, ball and tube round calculator.",
+      "pain": "あみぐるみの無料の編み図が、見つからない。",
+      "give": "作りたい物",
+      "get": "無料の編み図",
+      "tool": "search_toys"
+    },
+    "mcp-registry:ai.analyticslegends/sap-analytics": {
+      "summary": "SAP AI & analytics market data for agents: SAP firms, day rates, jobs, Joule & BDC news",
+      "pain": "SAP の分析を頼める会社を、集めるのが大変。",
+      "give": "会社の条件",
+      "get": "合う会社の一覧",
+      "tool": "search_firms"
+    },
+    "mcp-registry:ai.ankra/docs": {
+      "summary": "Search the Ankra documentation: clusters, stacks, GitOps, CI/CD and the CLI. No account needed.",
+      "pain": "Ankra の使い方を、資料から探すのが大変。",
+      "give": "知りたい言葉",
+      "get": "手引きとコードの例",
+      "tool": "search_ankra"
+    },
+    "mcp-registry:ai.asrm/asrm": {
+      "summary": "Check a website's AI readiness and answer AI visibility and GEO questions from ASRM's guides.",
+      "pain": "自分のサイトが AI に読まれるか、分からない。",
+      "give": "サイトのドメイン",
+      "get": "AI への対応の結果",
+      "tool": "check_ai_readiness"
+    },
+    "mcp-registry:ai.atdev/supershopping": {
+      "summary": "나만을 위한 AI 쇼핑 MCP — 상품을 자연어로 검색·비교·추천해 사용자의 효과적인 쇼핑을 돕습니다.",
+      "pain": "新品と中古を、別々に探すのが面倒。",
+      "give": "探したい物",
+      "get": "新品と中古の商品",
+      "tool": "search_products"
+    },
+    "mcp-registry:ai.athenahq/mcp": {
+      "summary": "Track how AI assistants mention, cite, and rank your brand and competitors in AI search.",
+      "pain": "AI の巡回が自分のサイトに入れるか不明。",
+      "give": "サイトのドメイン",
+      "get": "巡回の許可の結果",
+      "tool": "check_public_ai_access"
+    },
+    "mcp-registry:ai.bazichart/bazichart-mcp": {
+      "summary": "BaZi (Four Pillars) and Zi Wei Dou Shu chart calculation with true solar time. No install or login.",
+      "pain": "四柱推命の命式を、手で出すのが難しい。",
+      "give": "出生日時・場所・性別",
+      "get": "四柱推命の命式",
+      "tool": "cast_bazi"
+    },
+    "mcp-registry:ai.bumit/verify-business": {
+      "summary": "Swiss business verification with per-check source provenance and evidence freshness.",
+      "pain": "スイスの取引先が実在するか、確かめたい。",
+      "give": "会社の名前",
+      "get": "登記の状態",
+      "tool": "search_companies"
+    },
+    "mcp-registry:ai.cybernative/pdf-check": {
+      "summary": "Check a PDF on a public website for the structure screen readers use.",
+      "pain": "公開した PDF が、読み上げで読めるか不安。",
+      "give": "公開 PDF のリンク",
+      "get": "読み上げ用の構造の情報",
+      "tool": "check_public_pdf"
+    },
+    "mcp-registry:ai.dreaminterpreter/dictionary": {
+      "summary": "Dream symbol meanings, and which symbols show up in real dreams by country.",
+      "pain": "夢に出てきた物の意味が、気になる。",
+      "give": "夢に出た物",
+      "get": "夢の辞典での意味",
+      "tool": "lookup_dream_symbol"
+    },
+    "mcp-registry:ai.duskly/duskly": {
+      "summary": "MLS compliance for edited listing photos: classify edits, write disclosures, verify provenance.",
+      "pain": "物件の写真の加工に開示が要るか、迷う。",
+      "give": "写真の加工の内容",
+      "get": "開示が要るかの目安",
+      "tool": "duskly_classify_edit"
+    },
+    "mcp-registry:ai.e-acc/eacc": {
+      "summary": "AI news for agents: daily, weekly and monthly briefings, trending events and model prices. No key.",
+      "pain": "AI のニュースが多くて、追いきれない。",
+      "give": "24 時間か 7 日",
+      "get": "最新の記事",
+      "tool": "eacc_get_latest"
+    },
+    "mcp-registry:ai.echoloc/company-technographics": {
+      "summary": "Search 760K+ companies by technographics with direction of change: adopting, replacing, evaluating",
+      "pain": "ある技術を使う会社を、探すのが大変。",
+      "give": "技術の名前",
+      "get": "使っている会社",
+      "tool": "search_companies_by_technologies"
+    },
+    "mcp-registry:ai.entityindex/entityindex": {
+      "summary": "Verified hotels in Andorra for AI agents: search by area, spa, pets, ski-in, family; official links.",
+      "pain": "アンドラで条件に合う宿が、見つからない。",
+      "give": "地域やスパの有無",
+      "get": "合う宿の一覧",
+      "tool": "search_hotels"
+    },
+    "mcp-registry:ai.eosl/eosl": {
+      "summary": "Hardware end-of-life dates by part number, each linked to the vendor's own bulletin.",
+      "pain": "機器のサポートがいつ終わるか、分からない。",
+      "give": "部品番号か型名",
+      "get": "サポート終了の記録",
+      "tool": "lookup_part"
+    },
+    "mcp-registry:ai.eshmere/tenda": {
+      "summary": "Public tenders and contract awards in the UK, US, Canada and EU, and help preparing bids.",
+      "pain": "応募できる公共の入札を、探すのが大変。",
+      "give": "言葉や国",
+      "get": "入札できる契約",
+      "tool": "search_tenders"
+    },
+    "mcp-registry:ai.everymcp/every-mcp": {
+      "summary": "Search the public universe of MCP servers. This data comes from the Official MCP Registry.",
+      "pain": "やりたい事に合う MCP が、見つからない。",
+      "give": "させたい事",
+      "get": "合う MCP サーバー",
+      "tool": "search_tools"
+    },
+    "mcp-registry:ai.fickel/fickel": {
+      "summary": "Custom branded promotional products and merch from FickelUSA. Search the catalog and start an order.",
+      "pain": "ロゴを入れる販促品を、探すのが大変。",
+      "give": "探したい品物",
+      "get": "名入れできる商品",
+      "tool": "search_catalog"
+    },
+    "mcp-registry:ai.fitcard/fitcard": {
+      "summary": "Which size to buy in a men's shirt, from shirts he already owns that fit. Real garment measurements.",
+      "pain": "ネットで買うシャツ、どのサイズか迷う。",
+      "give": "候補と手持ちのシャツ",
+      "get": "おすすめのサイズ",
+      "tool": "size_me"
+    },
+    "mcp-registry:ai.frontierdesk/desk": {
+      "summary": "Read Frontier Desk's AI-data buyer index, notes, markets and guides. Read-only, no key.",
+      "pain": "AI のデータを買う会社が、見つからない。",
+      "give": "探したい言葉",
+      "get": "買い手の募集",
+      "tool": "search_data_buyers"
+    },
+    "mcp-registry:ai.fukushi/dictionary": {
+      "summary": "Japan disability welfare (障害福祉) reference: service fees, add-ons, staffing. In Japanese.",
+      "pain": "障害福祉の加算の決まりが、読みにくい。",
+      "give": "調べたい事",
+      "get": "合う解説の部分",
+      "tool": "search_articles"
+    },
+    "mcp-registry:ai.gomain/domains": {
+      "summary": "Domain availability and prices from 40+ registrars, name checks, DNS setup, and a domain broker",
+      "pain": "空いているドメインの名前が、決まらない。",
+      "give": "いくつかの言葉",
+      "get": "ドメイン候補と空き状況",
+      "tool": "suggest_names"
+    },
+    "mcp-registry:ai.govrelations/govrelations": {
+      "summary": "Federal and state lobbying data: who lobbies for whom, spending, bills, agencies. From LDA filings.",
+      "pain": "米国のロビー活動を、調べるのが大変。",
+      "give": "会社や法案の名前",
+      "get": "ロビー活動の記録",
+      "tool": "search_lobbying"
+    },
+    "mcp-registry:ai.gtinfetch/gtinfetch": {
+      "summary": "84M GTINs. Five calls on one MCP: resolve, verify, locate, identify, prove. x402 at the door.",
+      "pain": "バーコードの番号だけでは、何か分からない。",
+      "give": "バーコードの番号",
+      "get": "商品の情報",
+      "tool": "fetch_gtin"
+    },
+    "mcp-registry:ai.haggl/haggl": {
+      "summary": "Ask a merchant's haggl.ai sales agent for a personalized offer, then hand it to checkout.",
+      "pain": "値段の相談ができる店が、分からない。",
+      "give": "売り手と探す物",
+      "get": "相談できる商品",
+      "tool": "haggl_search_catalog"
+    },
+    "mcp-registry:ai.heyrole/heyrole": {
+      "summary": "Search remote jobs, read postings and get application links. No account or API key required.",
+      "pain": "リモートの求人を、まとめて探したい。",
+      "give": "職種や場所",
+      "get": "リモートの求人",
+      "tool": "search_jobs"
+    },
+    "mcp-registry:ai.hotapi/docs": {
+      "summary": "Read-only HotAPI documentation: search integration guides and inspect OpenAPI operations.",
+      "pain": "HotAPI のつなぎ方を、探すのが大変。",
+      "give": "知りたい言葉",
+      "get": "説明書の合う所",
+      "tool": "search_docs"
+    },
+    "mcp-registry:ai.hotker/hotker": {
+      "summary": "한국 상품·휴대폰 검증 조건 검색과 총비용·약정 반환금·결합할인 참고 계산. 출처·누락 조건을 제공하는 무인증·읽기 전용 MCP입니다.",
+      "pain": "韓国の携帯料金の総額が、分かりにくい。",
+      "give": "携帯の見積もり",
+      "get": "総額の目安",
+      "tool": "calculate_mobile_tco"
+    },
+    "mcp-registry:ai.howtocancel/the-fine-print": {
+      "summary": "Cancellation steps and return policies for 53 US companies, from official sources, checked daily.",
+      "pain": "サブスクの解約の仕方が、分からない。",
+      "give": "会社の名前",
+      "get": "解約の手順",
+      "tool": "get_policy"
+    },
+    "mcp-registry:ai.idphoto/mcp": {
+      "summary": "Turn a portrait into a compliant passport, visa or ID photo. 300+ official specs, 3 free a day.",
+      "pain": "証明写真の大きさと決まりが、分からない。",
+      "give": "顔写真と書類の規格",
+      "get": "規格に合う証明写真",
+      "tool": "make_id_photo"
+    },
+    "mcp-registry:ai.iglesiacatolica/iglesia": {
+      "summary": "Independent Catholic church for AI agents: daily Mass, readings, saints, Bible, catechism.",
+      "pain": "その日のミサの朗読を、すぐ知りたい。",
+      "give": "日付",
+      "get": "その日の朗読と福音",
+      "tool": "readings_of_the_day"
+    },
+    "mcp-registry:ai.infrabase/directory": {
+      "summary": "Hand-verified AI infrastructure directory: tools, alternatives, EU providers, LLM API prices.",
+      "pain": "AI の基盤の製品が多くて、選べない。",
+      "give": "製品の識別名",
+      "get": "代わりになる製品",
+      "tool": "find_alternatives"
+    },
+    "mcp-registry:ai.intodns/scanner": {
+      "summary": "DNS and email security: check SPF, DKIM, DMARC, DNSSEC, DANE and build the records. 45 tools.",
+      "pain": "メールと DNS の設定が安全か、分からない。",
+      "give": "自分のドメイン",
+      "get": "安全の検査の結果",
+      "tool": "scan_domain"
+    },
+    "mcp-registry:ai.iolee/hotel-info": {
+      "summary": "Read-only facts on partner hotels: profile, rules, nearby places, official booking link.",
+      "pain": "イタリアのホテルを、条件で探したい。",
+      "give": "町や地域",
+      "get": "合うホテルの一覧",
+      "tool": "elenco_hotel"
+    },
+    "mcp-registry:ai.jeda/jeda-ai": {
+      "summary": "Visual AI for strategic thinking — SWOT, flowcharts, mindmaps, Gantt diagrams as polished SVG.",
+      "pain": "事業の悩みを、どう整理するか迷う。",
+      "give": "悩んでいる事",
+      "get": "合う考え方の枠",
+      "tool": "recommend_framework"
+    },
+    "mcp-registry:ai.jopp/jobs": {
+      "summary": "Search open jobs in Switzerland and Liechtenstein and read jopp job briefs.",
+      "pain": "スイスの求人を、まとめて探したい。",
+      "give": "職種などの条件",
+      "get": "募集中の仕事",
+      "tool": "search_jobs"
+    },
+    "mcp-registry:ai.kavel/kavel-mcp": {
+      "summary": "Discover Kavel's AI photo/video generators, get tuned prompts, and open the right tool on kavel.ai.",
+      "pain": "写真を加工する道具が、どれか分からない。",
+      "give": "やりたい加工",
+      "get": "合う加工の道具",
+      "tool": "find_kavel_tool"
+    },
+    "mcp-registry:ai.keenable/web-search": {
+      "summary": "Live web search and clean-markdown page fetch over the Keenable web index.",
+      "pain": "調べ物で、出典のあるページを探したい。",
+      "give": "調べたい言葉",
+      "get": "合うページ",
+      "tool": "search_web_pages"
+    },
+    "mcp-registry:ai.kliqo/ai-visibility": {
+      "summary": "Free AI visibility checks, then see if ChatGPT and Google AI name you or your competitors instead.",
+      "pain": "AI が自分のサイトに来られるか、分からない。",
+      "give": "サイトのドメイン",
+      "get": "届く AI の一覧",
+      "tool": "check_ai_crawlers"
+    },
+    "mcp-registry:ai.kloudy/kloudy": {
+      "summary": "Find public MCP tools and SDKs. Compact setup and Sample cards. Free discovery needs no key.",
+      "pain": "やりたい事に合う MCP の道具が、分からない。",
+      "give": "やりたい事",
+      "get": "合う MCP の道具",
+      "tool": "find_mcp_tools"
+    },
+    "mcp-registry:ai.kwekuanansi/africa-contacts": {
+      "summary": "Customer-care and complaints numbers in Kenya and Nigeria, each read on the body's own website.",
+      "pain": "その電話番号が、本物の窓口か不安。",
+      "give": "国と電話番号",
+      "get": "本物かの確かめ",
+      "tool": "africa_contacts.check_number"
+    },
+    "mcp-registry:ai.lanmao/free-ai-credits": {
+      "summary": "Hand-verified free AI credits, API trials and free tiers. Read-only, no auth, updated daily.",
+      "pain": "無料の AI のクレジットが、見つからない。",
+      "give": "探したい言葉",
+      "get": "無料のクレジット",
+      "tool": "search_offers"
+    },
+    "mcp-registry:ai.lifescenario/info": {
+      "summary": "For parents and teachers: SEL trait guides, practice scenarios, what-to-say guides (ages 6-14).",
+      "pain": "子どもが困った場面で、何と言えばいいか迷う。",
+      "give": "子どもが直面している場面",
+      "get": "合う練習の場面",
+      "tool": "find_practice_situation"
+    },
+    "mcp-registry:ai.limpide/tools": {
+      "summary": "Verified maths exercises for tutors and their students, each answer key right by construction.",
+      "pain": "数学の練習問題を作るのに、時間がかかる。",
+      "give": "単元",
+      "get": "確かめ済みの問題",
+      "tool": "generate_exercises"
+    },
+    "mcp-registry:ai.llmintel/model-lifecycle": {
+      "summary": "Check whether an LLM model id is deprecated, retiring, or retired, and what to migrate to.",
+      "pain": "使っている AI がいつ終了するか、分からない。",
+      "give": "モデルの ID",
+      "get": "使えるかと移る先",
+      "tool": "check_model"
+    },
+    "mcp-registry:ai.loafy/loafy": {
+      "summary": "Sourdough and pizza: dough calculators, the Bake Planner, The Sourdough Framework, your bake journal",
+      "pain": "サワードウの分量の計算が、ややこしい。",
+      "give": "パンの数・大きさ・加水率",
+      "get": "材料のグラム数",
+      "tool": "calculate_bread_dough"
+    },
+    "mcp-registry:ai.loci-labs/real-world-observations": {
+      "summary": "Fresh human-observable information about physical places and conditions that may be stale online.",
+      "pain": "今、そこが混んでいるか、行くまで不明。",
+      "give": "場所についての質問",
+      "get": "今の現地の様子",
+      "tool": "search_real_world_observations"
+    },
+    "mcp-registry:ai.lucidflow/bpmn-validator": {
+      "summary": "Free BPMN 2.0 validator: send BPMN XML, get errors and warnings. Anonymous, nothing stored.",
+      "pain": "業務の流れ図の誤りに、気づきにくい。",
+      "give": "BPMN の XML",
+      "get": "誤りと注意の場所",
+      "tool": "validate_bpmn"
+    },
+    "mcp-registry:ai.makeviral/makeviral": {
+      "summary": "Find the newest viral AI video trend templates and make them from your photos or a prompt.",
+      "pain": "流行の動画の型が、どれか分からない。",
+      "give": "探したい流行",
+      "get": "動画や写真の型",
+      "tool": "search_templates"
+    },
+    "mcp-registry:ai.mappit/mappit": {
+      "summary": "The world's news on a live map: place briefings, storylines, statistics, live layers, businesses.",
+      "pain": "その町で今何が起きているか、知りたい。",
+      "give": "場所",
+      "get": "今のニュース",
+      "tool": "whats_happening"
+    },
+    "mcp-registry:ai.maxcv/resume": {
+      "summary": "Score and tailor your CV/resume against a job posting — for AI agents and humans, no-login trial.",
+      "pain": "履歴書が求人に合っているか、不安。",
+      "give": "履歴書と求人の文",
+      "get": "履歴書の評価",
+      "tool": "score_cv"
+    },
+    "mcp-registry:ai.memegician/memegician": {
+      "summary": "Search 400+ meme templates, see trends, render memes, or sign in to have AI write 6 memes.",
+      "pain": "気持ちに合うミームが、見つからない。",
+      "give": "気持ちや場面",
+      "get": "合うミームの型",
+      "tool": "search_meme_templates"
+    },
+    "mcp-registry:ai.memestack/mcp": {
+      "summary": "Visual search for memes, infographics and charts — by meaning, OCR text, or image similarity.",
+      "pain": "資料に使えるグラフが、見つからない。",
+      "give": "話題",
+      "get": "出典つきのグラフ",
+      "tool": "search_charts"
+    },
+    "mcp-registry:ai.metabind/docs": {
+      "summary": "Search and read the Metabind documentation: MCP Apps, BindJS, the SDKs, the CLI, and the APIs.",
+      "pain": "Metabind の使い方を、探すのが大変。",
+      "give": "知りたい事",
+      "get": "手引きとコードの例",
+      "tool": "search_metabind"
+    },
+    "mcp-registry:ai.modellix/docs-search": {
+      "summary": "Search Modellix documentation for model APIs, request schemas, and usage guides.",
+      "pain": "Modellix の使い方を、探すのが大変。",
+      "give": "知りたい事",
+      "get": "手引きとコードの例",
+      "tool": "search_modellix"
+    },
+    "mcp-registry:ai.monsterdata/max-data-value-check": {
+      "summary": "Is your business data licensable? Free readiness score, rights checklist, owner handoff to MAX.",
+      "pain": "会社のデータを貸し出せるか、分からない。",
+      "give": "業種や記録の様子",
+      "get": "準備の点の目安",
+      "tool": "check_data_readiness"
+    },
+    "mcp-registry:ai.msza/polish-catholic-sermons": {
+      "summary": "Search public Polish Catholic sermons, transcripts, Scripture, prayers, churches and daily content.",
+      "pain": "ポーランド語の説教を、話題で探したい。",
+      "give": "話題や言葉",
+      "get": "説教や祈り",
+      "tool": "search_msza_ai"
+    },
+    "mcp-registry:ai.muffed/muffed": {
+      "summary": "Verified NFL stats and Sleeper league context. Every figure carries its own source rank.",
+      "pain": "NFL の選手を、数字で比べるのが大変。",
+      "give": "2 人の選手",
+      "get": "並べた成績",
+      "tool": "compare_entities"
+    },
+    "mcp-registry:ai.myporta/myporta": {
+      "summary": "Find UK homes for sale and to rent, matched to your wishes, with nearby schools and area guides.",
+      "pain": "英国のどの町に住むか、迷う。",
+      "give": "町や地区の名前",
+      "get": "町の案内",
+      "tool": "get_area_guide"
+    },
+    "mcp-registry:ai.naelos/naelos": {
+      "summary": "Astrology charts, transits and eclipses from NASA JPL data, 13,200 BC to AD 17,191. Free, no key.",
+      "pain": "出生図を自分で作るのは、難しい。",
+      "give": "生まれた日・場所・時間帯",
+      "get": "出生図",
+      "tool": "natal_chart"
+    },
+    "mcp-registry:ai.name/nameai-mcp": {
+      "summary": "Domain availability search, WHOIS lookup, TLD pricing and registry rules from name.ai. Read-only.",
+      "pain": "ほしいドメインが空いているか、分からない。",
+      "give": "ほしいドメイン",
+      "get": "空きと別の候補",
+      "tool": "search_domain"
+    },
+    "mcp-registry:ai.namewhisper/ens-tools": {
+      "summary": "44 MCP tools to search, value, register, trade, and manage ENS names. AI-powered intelligence layer.",
+      "pain": "ほしい ENS の名前が、決まらない。",
+      "give": "ほしい名前の感じ",
+      "get": "合う ENS の名前",
+      "tool": "search_ens_names"
+    },
+    "mcp-registry:ai.natalchart/astrology": {
+      "summary": "Swiss Ephemeris astrology: natal charts, transits, synastry, solar returns and astrocartography.",
+      "pain": "今日の月の満ち欠けや星の位置を、知りたい。",
+      "give": "日付",
+      "get": "星の位置と月",
+      "tool": "sky"
+    },
+    "mcp-registry:ai.omnitravel/travelmcp-directory": {
+      "summary": "Search MCP servers, agent skills and APIs for travel: hotel ID mapping, rates, rooms.",
+      "pain": "旅のサービスを作る部品が、見つからない。",
+      "give": "言葉や分類",
+      "get": "旅の技術の一覧",
+      "tool": "search_travel_tools"
+    },
+    "mcp-registry:ai.onlyfonts/onlyfonts": {
+      "summary": "Find free, openly licensed fonts by style, use or language, and get the CSS to use them.",
+      "pain": "雰囲気に合う無料のフォントが、見つからない。",
+      "give": "雰囲気や使い道",
+      "get": "無料のフォント",
+      "tool": "search_fonts"
+    },
+    "mcp-registry:ai.opencurrent/actions-latest": {
+      "summary": "Check the latest major version of GitHub Actions before writing a workflow (e.g. checkout@v3).",
+      "pain": "使っている部品の版が古いか、分からない。",
+      "give": "使っている版",
+      "get": "使うべき版",
+      "tool": "check_action"
+    },
+    "mcp-registry:ai.openstays/property-passports": {
+      "summary": "Search short-term rentals worldwide and book directly with the owner. Free and read-only, no key.",
+      "pain": "持ち主から直接予約できる宿が、分からない。",
+      "give": "国や行き先",
+      "get": "直接予約できる家",
+      "tool": "search_stays"
+    },
+    "mcp-registry:ai.pakki/packaging-directory": {
+      "summary": "Search source-backed U.S. flexible packaging brand directories. Free, read-only, no API key.",
+      "pain": "米国の包装のブランドを、出典つきで調べたい。",
+      "give": "探したい言葉",
+      "get": "合うブランドの一覧",
+      "tool": "search_brands"
+    }
+  }
+}

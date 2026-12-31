@@ -109,6 +109,20 @@
       "id": "2026-12-31-eve-563ca7"
     },
     {
+      "date": "2026-12-31",
+      "time": null,
+      "area": "noah-detail",
+      "title": "Noah の紹介文88件の修正案を採用",
+      "detail": "入力・対象地域・結果など18件を直し、30件を再抽出。設定は維持。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-31 本人決定。Noah の紹介文"
+      },
+      "status": "code",
+      "evidence": "data/noah-card-lines.json",
+      "id": "2026-12-31-noah-detail-992e01"
+    },
+    {
       "date": "2026-12-29",
       "time": "16:26",
       "area": "eve",
@@ -1201,8 +1215,8 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-25 本人指示（18:19・困りごとの 1 行"
       },
-      "status": "docs",
-      "evidence": "docs/noah/agent-card-and-referral-20261225.md",
+      "status": "code",
+      "evidence": "lib/noah-card-lines.ts",
       "id": "2026-12-25-noah-detail-557583"
     },
     {
