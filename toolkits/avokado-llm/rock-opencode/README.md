@@ -2,7 +2,13 @@
 
 RTX 5080 と NVIDIA ドライバーが入った Windows x64 PC で、[Rock-OpenCode-RTX5080.cmd](Rock-OpenCode-RTX5080.cmd) をダウンロードしてダブルクリックします。GitHub のファイル画面では右上の **Download raw file** を使います。PowerShell の手入力は不要です。
 
-初回は `iceiceice999/rock` を `%USERPROFILE%\source\rock` に取得し、Node.js と npm 依存関係、OpenCode、CUDA 版 llama.cpp、Qwen3.5 9B Q8_0 を用意して OpenCode を開きます。モデルのダウンロードは約9.5 GBです。次回はデスクトップの **Rock OpenCode RTX 5080** から開けます。
+**このランチャーは回答の制限を弱めた無検閲モデルを使います。** 不適切な内容や誤った内容が出ることがあります。未成年者や人前で使う場面には向きません。出力は利用者が確認し、法律を守ってください。
+
+起動ごとにファイル名と SHA-256 を確認してください。表示された版の取得と、この回の利用に同意する場合だけ `YES` と入力します。ほかの入力、空欄、標準入力からの自動応答は、インストールやモデルの取得前に止まります。学習への利用は許可されません。保存したパスを再利用する場合もファイルの内容を照合します。
+
+`Rock-OpenCode-RTX5080.cmd --check` は GPU と既存モデルを確認し、未導入や不一致ならエラーを返します。ダウンロード、設定の書き込み、サービス起動は行いません。
+
+初回は `iceiceice999/rock` を `%USERPROFILE%\source\rock` に取得し、Node.js と npm 依存関係、OpenCode、CUDA 版 llama.cpp、Huihui-Qwen3.5-9B-abliterated Q8_0 を用意して OpenCode を開きます。モデルのダウンロードは約9.5 GBです。次回はデスクトップの **Rock OpenCode RTX 5080** から開けます。
 
 学習などでRTX 5080を使用中の場合は、モデルを読み込めるだけの空きVRAMができるまで待ちます。
 

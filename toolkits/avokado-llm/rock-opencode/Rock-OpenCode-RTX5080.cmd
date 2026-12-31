@@ -3,6 +3,7 @@ setlocal DisableDelayedExpansion
 set "ROCK_SETUP_FILE=%~f0"
 set "ROCK_SETUP_PROJECT=%~1"
 set "ROCK_SETUP_MODE=%~2"
+if /I "%~1"=="--check" set "ROCK_SETUP_MODE=--check"
 powershell.exe -NoLogo -NoProfile -Command "$ErrorActionPreference='Stop'; try { $lines=[IO.File]::ReadAllLines($env:ROCK_SETUP_FILE); $i=[Array]::IndexOf($lines,'# BEGIN POWERSHELL'); if($i -lt 0){throw 'Setup payload is missing.'}; $script=[scriptblock]::Create(($lines[($i+1)..($lines.Length-1)] -join [Environment]::NewLine)); & $script -ProjectPath $env:ROCK_SETUP_PROJECT -ModelPath $env:ROCK_GGUF -CheckOnly:($env:ROCK_SETUP_MODE -eq '--check'); exit 0 } catch { Write-Error $_ -ErrorAction Continue; exit 1 }"
 if not errorlevel 1 exit /b 0
 if /I not "%ROCK_SETUP_MODE%"=="--check" pause
@@ -88,6 +89,29 @@ function Get-LocalModelId {
     if ($catalog.data) { return [string] $catalog.data[0].id }
 }
 
+# A previous path is a convenience only. It never authorizes a model.
+$stampFile = Join-Path $root 'model.json'
+$stamp = if (Test-Path -LiteralPath $stampFile) { Get-Content -LiteralPath $stampFile -Raw | ConvertFrom-Json }
+$downloadModel = -not $ModelPath -and -not $stamp.path
+if (-not $ModelPath) {
+    $ModelPath = if ($stamp.path) { $stamp.path } else { Join-Path $root $modelName }
+}
+if ($CheckOnly) {
+    Write-Host "Detected NVIDIA GeForce RTX 5080. Expected model: $modelName"
+    if (-not (Test-Path -LiteralPath $ModelPath -PathType Leaf)) { throw 'Model not installed.' }
+    if ((Get-Sha256 $ModelPath) -ne $modelHash) { throw 'Model checksum mismatch.' }
+    Write-Host 'Model verified. This check did not install or launch software.'
+    return
+}
+Write-Host "Unfiltered local model: $modelName (9.5 GB)"
+Write-Host "SHA-256: $modelHash"
+Write-Host 'Safeguards are reduced. Outputs may be inappropriate or inaccurate.'
+Write-Host 'Not suitable for minors or public display. Review outputs and follow applicable laws.'
+Write-Host 'This permission applies only to this model and run. It does not authorize training.'
+if ([Console]::IsInputRedirected -or (Read-Host 'Type YES to allow this model to be downloaded if needed and run') -cne 'YES') {
+    throw 'Model use was not approved. Setup stopped.'
+}
+
 New-Item -ItemType Directory -Force -Path $root, $configHome | Out-Null
 
 $git = Get-Command git.exe -CommandType Application -ErrorAction SilentlyContinue
@@ -148,30 +172,16 @@ if (-not (Test-Path -LiteralPath (Join-Path $project 'node_modules\.package-lock
     } finally { Pop-Location }
 }
 
-$stampFile = Join-Path $root 'model.json'
-$stamp = if (Test-Path -LiteralPath $stampFile) { Get-Content -LiteralPath $stampFile -Raw | ConvertFrom-Json }
-$downloadModel = -not $ModelPath -and -not $stamp.path
-if (-not $ModelPath) {
-    $ModelPath = if ($stamp.path) { $stamp.path } else { Join-Path $root $modelName }
-}
-$verifiedByDownload = $false
 if ($downloadModel -and -not (Test-Path -LiteralPath $ModelPath)) {
     Get-VerifiedDownload $modelUrl $ModelPath $modelHash
-    $verifiedByDownload = $true
 }
 $model = Get-Item -LiteralPath $ModelPath
-if ($model.Length -ne 9527502208) { throw "The supplied file is not the expected Qwen3.5 9B Q8_0 GGUF: $ModelPath" }
-if ($stamp.path -ne $model.FullName -or $stamp.modified -ne $model.LastWriteTimeUtc.Ticks -or
-    $stamp.sha256 -ne $modelHash) {
-    if (-not $verifiedByDownload) {
-        Write-Host 'Verifying the GGUF model checksum ...'
-        if ((Get-Sha256 $model.FullName) -ne $modelHash) {
-            throw "Model checksum mismatch: $($model.FullName)"
-        }
-    }
-    $stampJson = @{ path = $model.FullName; modified = $model.LastWriteTimeUtc.Ticks; sha256 = $modelHash } | ConvertTo-Json
-    [IO.File]::WriteAllText($stampFile, $stampJson, $utf8)
+Write-Host 'Verifying the exact GGUF model requested for this run ...'
+if ($model.Length -ne 9527502208 -or (Get-Sha256 $model.FullName) -ne $modelHash) {
+    throw "The selected file does not match the approved Huihui model: $ModelPath"
 }
+$stampJson = @{ path = $model.FullName; sha256 = $modelHash } | ConvertTo-Json
+[IO.File]::WriteAllText($stampFile, $stampJson, $utf8)
 
 if (-not (Test-Path -LiteralPath $openCode -PathType Leaf)) {
     $zipName = 'opencode-windows-x64.zip'
@@ -199,13 +209,30 @@ $deviceList = & $llama --list-devices | Out-String
 $device = [regex]::Match($deviceList, '(?m)^\s*(CUDA\d+):\s+NVIDIA GeForce RTX 5080\b')
 if ($LASTEXITCODE -ne 0 -or -not $device.Success) { throw 'llama.cpp did not find the RTX 5080 CUDA device.' }
 
+$modelAlias = "huihui-$modelHash"
+$serverArgs = @('-m', ('"' + $model.FullName + '"'), '--alias', $modelAlias, '--host', '127.0.0.1',
+        '--port', $port, '--jinja', '-c', '8192', '-np', '1', '--reasoning-budget', '0',
+        '--device', $device.Groups[1].Value, '--n-gpu-layers', 'all', '--fit', 'off')
+function Assert-LocalServer([int] $ExpectedPid) {
+    $connections = @(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction Stop)
+    if ($connections.Count -ne 1 -or $connections[0].LocalAddress -ne '127.0.0.1' -or
+        $connections[0].OwningProcess -ne $ExpectedPid) {
+        throw 'The local listener has changed. No existing process was stopped.'
+    }
+    $proc = Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = $ExpectedPid"
+    $expectedArgs = ' ' + ($serverArgs -join ' ')
+    if (-not $proc -or $proc.ExecutablePath -ne $llama -or -not $proc.CommandLine -or
+        -not $proc.CommandLine.EndsWith($expectedArgs, [StringComparison]::Ordinal) -or
+        -not $proc.CreationDate -or $proc.CreationDate.ToUniversalTime() -lt $model.LastWriteTimeUtc) {
+        throw 'The running server does not match this launcher and model version.'
+    }
+}
+
 $server = $null
 $listener = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
 if ($listener) {
     $owner = Get-Process -Id ($listener | Select-Object -First 1 -ExpandProperty OwningProcess)
-    if ($owner.ProcessName -ne 'llama-server' -or @($listener | Where-Object LocalAddress -ne '127.0.0.1').Count) {
-        throw "Port $port is already occupied. The existing service was left running."
-    }
+    Assert-LocalServer $owner.Id
 } else {
     if (Get-Process -Name 'llama-server' -ErrorAction SilentlyContinue) {
         throw 'A different llama-server is already running. Close it before starting another model.'
@@ -215,15 +242,11 @@ if ($listener) {
     if ($LASTEXITCODE -ne 0 -or $freeMiB -notmatch '^\d+$') { throw 'Could not check available RTX 5080 VRAM.' }
     while ([int] $freeMiB -lt 10240) {
         $message = "The RTX 5080 has $freeMiB MiB free. Qwen needs approximately 10 GiB free."
-        if ($CheckOnly) { throw $message }
         Write-Host "$message Waiting for GPU work to finish ..."
         Start-Sleep -Seconds 20
         $freeMiB = (& $nvidia.Source --id=$gpuId --query-gpu=memory.free --format=csv,noheader,nounits | Out-String).Trim()
         if ($LASTEXITCODE -ne 0 -or $freeMiB -notmatch '^\d+$') { throw 'Could not check available RTX 5080 VRAM.' }
     }
-    $serverArgs = @('-m', ('"' + $model.FullName + '"'), '--alias', 'qwen35-9b', '--host', '127.0.0.1',
-        '--port', $port, '--jinja', '-c', '8192', '-np', '1', '--reasoning-budget', '0',
-        '--device', $device.Groups[1].Value, '--n-gpu-layers', 'all', '--fit', 'off')
     $server = Start-Process -FilePath $llama -ArgumentList $serverArgs -WorkingDirectory $llamaHome `
         -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $root 'llama.log') `
         -RedirectStandardError (Join-Path $root 'llama-error.log')
@@ -237,10 +260,11 @@ while (-not $modelId -and (Get-Date) -lt $deadline -and (-not $server -or -not $
     $modelId = Get-LocalModelId
 }
 if (-not $modelId) { throw "The local model did not start. Check $(Join-Path $root 'llama-error.log')." }
-if ($modelId -ne 'qwen35-9b' -and [IO.Path]::GetFileName($modelId) -ne $modelName) {
+if ($modelId -cne $modelAlias) {
     throw "The existing local server is serving a different model: $modelId"
 }
 $processId = if ($server) { $server.Id } else { $owner.Id }
+Assert-LocalServer $processId
 $gpuProcesses = @(& $nvidia.Source --query-compute-apps=gpu_uuid,pid --format=csv,noheader)
 $isOn5080 = $gpuProcesses | Where-Object {
     $parts = $_ -split ',\s*', 2
@@ -274,7 +298,7 @@ $json = @'
       "models": {
         "qwen35-9b": {
           "modelID": "",
-          "name": "Qwen3.5 9B (RTX 5080)",
+          "name": "Huihui Qwen3.5 9B unfiltered (RTX 5080)",
           "capabilities": { "tools": true, "freeform": [], "input": ["text"], "output": ["text"] },
           "limit": { "context": 8192, "output": 2048 }
         }
@@ -315,7 +339,6 @@ try {
         throw 'OpenCode did not load the local-only model configuration.'
     }
     Write-Host "Ready: local/qwen35-9b at $endpoint, project $project"
-    if ($CheckOnly) { return }
 
     $installedLauncher = Join-Path $root 'Rock-OpenCode-RTX5080.cmd'
     if ($env:ROCK_SETUP_FILE -and $env:ROCK_SETUP_FILE -ne $installedLauncher) {
@@ -331,6 +354,7 @@ try {
         $shortcut.IconLocation = "$openCode,0"
         $shortcut.Save()
     }
+    Assert-LocalServer $processId
     & $openCode --standalone
     if ($LASTEXITCODE -ne 0) { throw "OpenCode exited with code $LASTEXITCODE." }
 } finally {

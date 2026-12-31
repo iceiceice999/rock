@@ -1,3 +1,6 @@
+## 2026-12-31
+- PR #559 の Windows ランチャーは起動のたびに無検閲モデルの名前と照合値を表示し、同意してから取得する。確認専用モードはインストールしない。RTX 5080 実機テストは未完了。
+
 ## 2026-12-29
 - Windows の RTX 5080 向けに [Rock のローカル開発ランチャー](toolkits/avokado-llm/rock-opencode/README.md) を追加。ダブルクリックで GitHub の作業コピー、依存関係、OpenCode とローカルモデルを用意する。
 - 本人の開発作業のモデル運用を [MD](codex/personal-model-routing.md) に保存。初回設計はAstra、通常作業・設計済みの再開はLuna Max、相談はSol Medium。速度はLunaだけFast、SolとAstraは必ずStandard。AGENTS.mdと開始スキルから参照する。製品のモデル設定は変更しない（[PR #540](https://github.com/iceiceice999/rock/pull/540)）。
