@@ -102,7 +102,7 @@ export function projectFiles(p: Project, ownedHtml?: string, spec?: GameSpec) {
   const files: Record<string, string> = {
     'eve-game.json': JSON.stringify(details, null, 2),
     'README.md': ['# ' + d.name + ' / Eve', details.summary, '## 配信前の確認', d.release, d.url,
-      '## 試す', 'preview.htmlは操作見本です。移植元の実行やネイティブ版の実機確認は行っていません。',
+      '## 試す', spec ? 'game.htmlで試遊できます。PCでのビルド結果は同梱時のみpc-build.jsonに記録します。' : 'preview.htmlは操作見本です。移植元の実行やネイティブ版の実機確認は行っていません。',
       p.source ? 'portフォルダがあれば、元の単一HTMLを入れた移植用コードです。starterは独立した見本で、元のゲームの変換結果を含みません。' : 'starterに開発用コードがあります。',
     ].join('\n\n'),
     'preview.html': preview,

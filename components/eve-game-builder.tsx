@@ -132,7 +132,7 @@ export function GameBuildPanel({builder,game}:{builder:ReturnType<typeof useGame
       {game&&!pending&&<button type="button" className={css.secondary} onClick={()=>void builder.start(game)}>
         {current?'もう一度ビルドしてテスト':'PCでビルドしてテスト'}
       </button>}
-      {!game&&<p>新規制作のブラウザ検査後、接続したPCで自動実行します。</p>}
+      {!game&&<p>新規作品とEve形式の移植は、ブラウザ検査後に接続したPCで自動実行します。</p>}
     </>:<details>
       <summary>PCでビルド・テスト・自動修正を使う</summary>
       <p>最初に開発用PCで接続します。配信先の開発ツールとNode.js 22以降が必要です。</p>
@@ -143,7 +143,7 @@ export function GameBuildPanel({builder,game}:{builder:ReturnType<typeof useGame
         <input ref={code} type="password" autoComplete="off" maxLength={64} aria-label="PCの接続コード" placeholder="PCの接続コード"/>
         <button type="button" disabled={pending} onClick={()=>{const value=code.current?.value||'';if(code.current)code.current.value='';void builder.pair(value,game)}}>{pending?'接続中…':game?'接続してビルド':'接続する'}</button>
       </div>
-      <p>接続中は新規ゲームの設定だけを同じPCに送り、診断に対応した修正を最大2回試します。移植元は実行しません。YouTube向け検査では公式SDKを読み込みます。接続は30分間有効です。</p>
+      <p>新規作品とEve形式の移植では、検証した設定だけを同じPCに渡し、診断に応じて最大2回修正します。移植元のコードは実行しません。接続は30分間有効です。Playables ZIPに公式SDKの参照を追加し、PCでは代替処理で起動通知の順序を確認します。公式SDKとの接続とYouTube内の動作は未確認です。</p>
       <details><summary>必要な開発環境</summary>
         <p>Steam は Godot 4、Roblox は Luau CLI、Playables は Chrome、iOS は Xcode と iOS Simulator、Android は Android SDK と Kotlin・JDK、Switch は承認済みのUnity開発環境が必要です。</p>
         <p>Switchは承認済みのPCで EVE_UNITY にUnity実行ファイルの絶対パスを設定し、EVE_SWITCH_APPROVED=1 を指定して起動します。開発機での確認は別途必要です。</p>
