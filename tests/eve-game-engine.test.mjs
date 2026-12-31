@@ -50,7 +50,7 @@ function accessHarness({ owner = OWNER, allowed = () => true, remaining = () => 
   return { access: { owner, allowed, remaining, refused: reason => refused.push(reason) }, refused };
 }
 
-test('runtime API chooses 20B -> 120B -> 20B and keeps handoff schema', async () => {
+void test('runtime API chooses 20B -> 120B -> 20B and keeps handoff schema', async () => {
   const { calls, request } = requestHarness();
   const { access } = accessHarness();
   const progress = [];
@@ -81,7 +81,7 @@ test('runtime API chooses 20B -> 120B -> 20B and keeps handoff schema', async ()
   ]);
 });
 
-test('partial checkpoint resumes after the saved first stage without repeating it', async () => {
+void test('partial checkpoint resumes after the saved first stage without repeating it', async () => {
   const { calls, request } = requestHarness({ replies: REPLIES.slice(1) });
   const { access } = accessHarness();
   const checkpoint = { answers: [REPLIES[0]], models: [MODEL_20B] };
@@ -94,7 +94,7 @@ test('partial checkpoint resumes after the saved first stage without repeating i
     'saved stage reply must not be sent to the model again');
 });
 
-test('full checkpoint is replayable with only the existing model-list read', async () => {
+void test('full checkpoint is replayable with only the existing model-list read', async () => {
   const { calls, request } = requestHarness();
   const { access } = accessHarness();
   const checkpoint = { answers: [...REPLIES], models: [MODEL_20B, MODEL_120B, MODEL_20B] };
@@ -105,7 +105,7 @@ test('full checkpoint is replayable with only the existing model-list read', asy
   assert.equal(calls[0].url, '/api/noah/eve-chat?view=models');
 });
 
-test('owner, consent, and owner-scope boundaries stop before an unsafe handoff', async () => {
+void test('owner, consent, and owner-scope boundaries stop before an unsafe handoff', async () => {
   {
     const { calls, request } = requestHarness();
     const { access } = accessHarness({ owner: 'other-owner' });
@@ -129,7 +129,7 @@ test('owner, consent, and owner-scope boundaries stop before an unsafe handoff',
   }
 });
 
-test('a stop or a depleted allowance is not rerouted to another model', async () => {
+void test('a stop or a depleted allowance is not rerouted to another model', async () => {
   {
     let allowed = true;
     const { calls, request } = requestHarness({ onPost: async () => { allowed = false; } });
@@ -148,7 +148,7 @@ test('a stop or a depleted allowance is not rerouted to another model', async ()
   }
 });
 
-test('unavailable, malformed, provider error, and rate-limit responses fail closed', async () => {
+void test('unavailable, malformed, provider error, and rate-limit responses fail closed', async () => {
   {
     const { calls, request } = requestHarness({ models: [] });
     const { access } = accessHarness();
@@ -188,7 +188,7 @@ test('unavailable, malformed, provider error, and rate-limit responses fail clos
   }
 });
 
-test('dangerous code or URL text from a model is rejected by the line schema', async () => {
+void test('dangerous code or URL text from a model is rejected by the line schema', async () => {
   const state = { answers: [], models: [] };
   const calls = [];
   await assert.rejects(makeGame(INPUT, [MODEL_20B, MODEL_120B], async (model) => {
@@ -200,7 +200,7 @@ test('dangerous code or URL text from a model is rejected by the line schema', a
   assert.deepEqual(state.models, []);
 });
 
-test('malformed reply and owner-scope changes after a call are rejected', async () => {
+void test('malformed reply and owner-scope changes after a call are rejected', async () => {
   {
     const { calls, request } = requestHarness({ post: [{ reply: 42 }] });
     const { access } = accessHarness();
@@ -230,7 +230,7 @@ test('malformed reply and owner-scope changes after a call are rejected', async 
   }
 });
 
-test('abort before or during a request propagates and sends no later stages', async () => {
+void test('abort before or during a request propagates and sends no later stages', async () => {
   {
     const controller = new AbortController();
     controller.abort();

@@ -6,7 +6,7 @@ import { previewGame } from '../lib/eve-game-preview.ts';
 
 const code = { steam: 'project.godot', roblox: 'EveGame.client.lua', youtube: 'index.html', ios: 'EveGameApp.swift', android: 'MainActivity.kt', switch: 'EveGamePrototype.cs' };
 for (const target of targetKeys) for (const genre of genreKeys) {
-  test('Eve / ' + target + ' / ' + genre, async () => {
+  void test('Eve / ' + target + ' / ' + genre, async () => {
     const plan = projectPlan(target, genre);
     const files = projectFiles(plan);
     assert.equal(plan.title, games[genre].title);
@@ -24,7 +24,7 @@ for (const target of targetKeys) for (const genre of genreKeys) {
     assert.equal(new DataView(zip).getUint16(zip.byteLength - 12, true), Object.keys(files).length);
   });
 }
-test('selection uses the existing candidate order without inventing benchmark results', () => {
+void test('selection uses the existing candidate order without inventing benchmark results', () => {
   for (const local of [true,false]) {
     const phases = workModels(false,local);
     assert.equal(phases.length, 4);
@@ -33,12 +33,12 @@ test('selection uses the existing candidate order without inventing benchmark re
     assert.equal(phases.every(p => p.model.includes('@cf')), !local);
   }
 });
-test('unknown, mixed or invalid manifests cannot become trusted projects', () => {
+void test('unknown, mixed or invalid manifests cannot become trusted projects', () => {
   for (const names of [['a.zip'], ['foo.gd','a.swift'], ['x.html.exe'], ['eve-game.json']]) assert.equal(inspectProject(names, '{').kind, '不明');
   assert.equal(inspectProject(['eve-game.json'], '{"format":"eve-game/1","genre":"constructor","title":"x"}').kind, '不明');
   assert.equal(inspectProject(['folder/PROJECT.GODOT']).kind, 'Godot');
 });
-test('only a supplied mobile port gets an owner copy and source never enters a preview', () => {
+void test('only a supplied mobile port gets an owner copy and source never enters a preview', () => {
   const raw = '<script>throw Error("not a preview")</script>';
   for (const id of targetKeys) {
     const p = projectPlan(id, 'action', { ...inspectProject(['index.html']), singleHtml: true });
