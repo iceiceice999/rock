@@ -284,38 +284,96 @@ export type NoahPinCandidate = { id: string; provider: string; topic: NoahPinTop
 export type NoahPinSources = { personal: NoahPinCandidate[]; popular: NoahPinCandidate[]; ran: NoahPinCandidate[]; fresh: NoahPinCandidate[] };
 /** 席の順。5 枚目ごとに fresh（お試し）。本人へのおすすめがあれば、3 枚目ごとに混ぜる。 */
 const PATTERN: (keyof NoahPinSources)[] = ['personal', 'popular', 'ran', 'popular', 'fresh'];
+const PIN_ORDERS = PATTERN.map(want => [...new Set([want, ...PATTERN])]);
+
+/** 分野ごとに、各提供者の先頭の位置を最小ヒープで持つ。位置は元の出所の中での順番。
+ * 同じ分野や提供者が何千枚続いても、毎回その全部を調べず、出せる物のうち元の位置が最も早い物を選ぶ。 */
+function indexPinSource(items: NoahPinCandidate[], used: ReadonlySet<string>, exclude: ReadonlySet<string>) {
+  const topics = new Map<NoahPinTopic, { heads: number[]; last: Map<string, number> }>();
+  const next: number[] = [];
+  items.forEach(({ id, provider, topic }, index) => {
+    if (exclude.has(id)) return;
+    let group = topics.get(topic);
+    if (!group) {
+      group = { heads: [], last: new Map() };
+      topics.set(topic, group);
+    }
+    const previous = group.last.get(provider);
+    if (previous === undefined) group.heads.push(index); // 昇順で追加するので、初めからヒープの順。
+    else next[previous] = index;
+    group.last.set(provider, index);
+  });
+
+  function first(heads: number[], root: number, best: number, recent?: ReadonlyMap<string, number>): number {
+    // 子の位置は親より後ろ。親が既に見つけた最良の位置以降なら、その枝は調べない。
+    while (root < heads.length && heads[root] < best) {
+      const item = items[heads[root]];
+      if (!used.has(item.id)) {
+        if (!recent || (recent.get(item.provider) ?? 0) < NOAH_PIN_RANK.sameProviderMax) return heads[root];
+        // 直近の提供者だけを今回は飛ばす。後の席では再び候補になる。
+        const left = first(heads, root * 2 + 1, best, recent);
+        return first(heads, root * 2 + 2, left, recent);
+      }
+      // 他の出所で既に選ばれた物もここで外す。同じ提供者の次の位置を下へ移す。
+      const replacement = next[heads[root]] ?? items.length;
+      let at = root;
+      while (at * 2 + 1 < heads.length) {
+        const left = at * 2 + 1;
+        const child = left + 1 < heads.length && heads[left + 1] < heads[left] ? left + 1 : left;
+        if (heads[child] >= replacement) break;
+        heads[at] = heads[child];
+        at = child;
+      }
+      heads[at] = replacement;
+    }
+    return best;
+  }
+
+  return (recent?: ReadonlyMap<string, number>, blocked?: NoahPinTopic) => {
+    let best = items.length;
+    for (const [topic, group] of topics) {
+      if (topic !== blocked) best = first(group.heads, 0, best, recent);
+    }
+    return best < items.length ? items[best] : undefined;
+  };
+}
 
 /**
  * 出所を決まった順に混ぜ、同じ Agent を 2 回出さず、同じ提供者が近くに続かないように、同じ分野が sameTopicRun 枚より続かないように並べる。
  * 決まりを守れる候補が無い時は、決まりを緩めて、出所の順に出す（空きを作らない）。size 枚まで。exclude（前の頁で出した物）は出さない。
  */
 export function noahComposePins(sources: NoahPinSources, size: number, exclude: ReadonlySet<string> = new Set(), personalSlots = Infinity): NoahPinCandidate[] {
-  const queues = Object.fromEntries((Object.keys(sources) as (keyof NoahPinSources)[]).map((key) => [key, sources[key].filter((item) => !exclude.has(item.id))])) as NoahPinSources;
   const used = new Set<string>(), out: NoahPinCandidate[] = [];
-  const fits = (item: NoahPinCandidate) => {
-    if (used.has(item.id)) return false;
-    const recent = out.slice(-NOAH_PIN_RANK.sameProviderWithin);
-    if (recent.filter((other) => other.provider === item.provider).length >= NOAH_PIN_RANK.sameProviderMax) return false;
-    const tail = out.slice(-NOAH_PIN_RANK.sameTopicRun);
-    return !(tail.length === NOAH_PIN_RANK.sameTopicRun && tail.every((other) => other.topic === item.topic));
+  const queues = {
+    personal: indexPinSource(sources.personal, used, exclude),
+    popular: indexPinSource(sources.popular, used, exclude),
+    ran: indexPinSource(sources.ran, used, exclude),
+    fresh: indexPinSource(sources.fresh, used, exclude),
   };
-  const take = (key: keyof NoahPinSources, strict: boolean) => {
-    const queue = queues[key];
-    const index = queue.findIndex((item) => !used.has(item.id) && (!strict || fits(item)));
-    if (index < 0) return null;
-    const [item] = queue.splice(index, 1);
-    return item;
-  };
+  const recent = new Map<string, number>();
+  let run = 0;
   for (let slot = 0; out.length < size; slot++) {
-    if (slot >= personalSlots) queues.personal = [];
-    const want = PATTERN[slot % PATTERN.length];
-    const order: (keyof NoahPinSources)[] = [want, ...PATTERN.filter((key) => key !== want)];
-    let item: NoahPinCandidate | null = null;
+    const order = PIN_ORDERS[slot % PIN_ORDERS.length];
+    const lastTopic = out.at(-1)?.topic;
+    const blocked = run >= NOAH_PIN_RANK.sameTopicRun ? lastTopic : undefined;
+    let item: NoahPinCandidate | undefined;
     for (const strict of [true, false]) {
-      for (const key of order) { item = take(key, strict); if (item) break; }
+      for (const key of order) {
+        if (key === 'personal' && slot >= personalSlots) continue;
+        item = strict ? queues[key](recent, blocked) : queues[key]();
+        if (item) break;
+      }
       if (item) break;
     }
     if (!item) break;
+    const expired = out[slot - NOAH_PIN_RANK.sameProviderWithin];
+    if (expired) {
+      const count = recent.get(expired.provider)!;
+      if (count === 1) recent.delete(expired.provider);
+      else recent.set(expired.provider, count - 1);
+    }
+    recent.set(item.provider, (recent.get(item.provider) ?? 0) + 1);
+    run = item.topic === lastTopic ? run + 1 : 1;
     used.add(item.id); out.push(item);
   }
   return out;
