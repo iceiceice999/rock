@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#faf8f2">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob:; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<link rel="icon" href="data:,"><title>Eve ｜ この端末で作る</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="stylesheet" href="./ui.css">
+</head>
+<body>
+<header><div class="mark">eve<span>✳</span></div><div class="dot">端末内だけで作業</div></header>
+<main>
+<p class="kicker">EVE ／ NOAH</p>
+<h1>何を仕上げよう？</h1>
+<p class="lede">この端末で依頼を読み、選んだ資料のコピーを使って作業します。原本は変更しません。</p>
+<details id="setup" open>
+<summary>端末の準備 <span id="amount">0 / 4</span></summary>
+<div class="inside">
+<p>初回は4個のGGUFファイルを選択します。合計約545 MiBです。B-Dがない場合は、共通モデルと②・⑤で新規依頼と手動での作業変更を扱えます。次回は保存したモデルを読み込みます。</p>
+<div id="parts"></div>
+<label class="file">モデルを選ぶ<input id="models" type="file" multiple accept=".gguf"></label>
+<button class="quiet" id="clearModels">保存したモデルを消す</button>
+</div></details>
+<section id="compose">
+<label for="request">依頼</label>
+<textarea id="request" rows="4" placeholder="例　このPDFをファイル名順に結合して。"></textarea>
+<details id="materials">
+<summary>資料やファイルを追加</summary>
+<div class="inside">
+<label for="context">資料の本文</label>
+<textarea id="context" rows="5" placeholder="参照したい文章やメモ"></textarea>
+<label for="fields">⑤で抜き出す項目（最大6個）</label>
+<input id="fields" placeholder="品名、数量、金額">
+<label for="files">端末から追加（最大32個、合計40 MiB）</label>
+<input type="file" multiple id="files">
+<p id="names"></p>
+<label for="data">補足データ（任意のJSONオブジェクト）</label>
+<textarea id="data" rows="2" placeholder='{"list":["電池"]}'></textarea>
+<label for="api">プログラムの入出力仕様（任意）</label>
+<textarea id="api" rows="2"></textarea>
+</div></details>
+<button id="plan">担当と作業を確認する</button>
+</section>
+<section id="preview" hidden>
+<h2>実行する内容</h2>
+<p class="note" id="manualNote"></p><ol id="lines"></ol>
+<p id="roles"></p>
+<label for="update">取り消す・戻す・保留する</label>
+<input id="update" placeholder="例　2番だけ取り消して">
+<button class="light" id="change">変更を反映する</button>
+<p id="changeResult"></p>
+<p class="note">メールやSNSへの送信、実際の予約・通知、クラウドの更新は行いません。画面を開いたままお待ちください。</p>
+<button id="run">この端末で実行する</button>
+<button class="quiet" id="back">依頼を編集する</button>
+</section>
+<div id="status" role="status" aria-live="polite"></div>
+<button id="stop" hidden class="light">処理を止める</button>
+<section id="result" hidden><h2>保存したファイル</h2><p id="summary"></p>
+<div id="downloads"></div><pre id="answer"></pre>
+<button class="light" id="again">新しい依頼</button></section>
+<details id="history"><summary>端末の保存履歴</summary><div id="jobs" class="inside"></div></details>
+<footer>原文・生成物は外部送信しません。プログラムは内容を確認してから使用してください。ブラウザのデータ消去で保存内容は失われます。</footer>
+</main>
+<script type="module" src="./app.js"></script>
+</body></html>

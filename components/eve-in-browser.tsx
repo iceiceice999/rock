@@ -34,7 +34,7 @@ export function useEveInBrowser() {
   }, []);
   return {
     state, progress, error,
-    allowsCloud: () => mode.current === 'off' || mode.current === 'getting',
+    allowsCloud: () => mode.current === 'off',
     retry: () => { if (mode.current === 'missing') void start(); },
     toggle() {
       if (mode.current === 'checking') return;
@@ -179,7 +179,7 @@ export function EveInBrowserSwitch({ inside, disabled }: { inside: ReturnType<ty
     <button type="button" role="switch" aria-checked={state !== 'off' && state !== 'checking'} disabled={disabled || extracting || state === 'checking'} onClick={() => inside.toggle()} data-eve-in-browser={state}>
       <span>{t('この端末の中だけで使う（お試し）')}
         <small>{state === 'on' ? t('ネットなしでも答えます。相談の文は、端末の外へ出ません。')
-          : state === 'getting' ? t('裏で準備しています。終わるまでは、クラウドが答えます。') + ` ${Math.floor(progress * 100)}%`
+          : state === 'getting' ? t('端末で準備中です。依頼は送信されません。') + ` ${Math.floor(progress * 100)}%`
           : t('最初の1回だけ受け取ります。Wi-Fiがおすすめです。') + ` ${EVE_BROWSER_MB}MB · ` + t('無検閲')}</small></span>
       <i aria-hidden="true" />
     </button>
