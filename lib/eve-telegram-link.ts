@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { boundedNoahBody } from './noah-bounded-body.ts';
 import { noahCloudDigest } from './noah-cloud-contract.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent.ts';
@@ -88,7 +89,7 @@ export function telegramLinks({ db, botId, username, secret, now, allows }: Tele
     const link = await db.prepare('SELECT * FROM eve_telegram_links WHERE bot=? AND token_hash=? AND until_ms>?')
       .bind(botId, hash, now()).first<TelegramLink>();
     if (!link || !await allows(link.owner)) return null;
-    const number = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, '0');
+    const number = String(randomInt(1_000_000)).padStart(6, '0');
     await db.prepare('DELETE FROM eve_telegram_links WHERE bot=? AND user_id=? AND since_ms IS NULL AND until_ms<=?')
       .bind(botId, event.user, now()).run();
     const taken = await db.prepare(`UPDATE OR IGNORE eve_telegram_links SET token_hash=NULL, user_id=?, chat_id=?, code_hash=?
