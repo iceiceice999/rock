@@ -76,6 +76,55 @@ void test('compose: personal, popular, ran and fresh are mixed in a fixed patter
   assert.ok(!noahComposePins(sources, 10, new Set(['h1'])).some((item) => item.id === 'h1'));
 });
 
+void test('compose preserves the first eligible item across pools, duplicates, exclusions and expiring personal slots', () => {
+  // 仕様をそのまま使う小さな照合用の並べ方。席ごとに、各出所を先頭から走査する。
+  const pattern = ['personal', 'popular', 'ran', 'popular', 'fresh'];
+  function scan(sources, size, exclude, personalSlots) {
+    const result = [], used = new Set(exclude);
+    for (let slot = 0; slot < size; slot++) {
+      const recent = result.slice(-NOAH_PIN_RANK.sameProviderWithin);
+      const tail = result.slice(-NOAH_PIN_RANK.sameTopicRun);
+      const order = [pattern[slot % pattern.length], ...pattern].filter(key => key !== 'personal' || slot < personalSlots);
+      const candidates = order.flatMap(key => sources[key]).filter(item => !used.has(item.id));
+      const next = candidates.find(item =>
+        recent.filter(other => other.provider === item.provider).length < NOAH_PIN_RANK.sameProviderMax &&
+        (tail.length < NOAH_PIN_RANK.sameTopicRun || tail.some(other => other.topic !== item.topic))) ?? candidates[0];
+      if (!next) break;
+      used.add(next.id);
+      result.push(next);
+    }
+    return result;
+  }
+  let seed = 115;
+  const pick = n => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return Math.floor(seed / 2 ** 32 * n);
+  };
+  for (let trial = 0; trial < 120; trial++) {
+    const topics = ['other', 'dev', 'life', 'media'].slice(0, 1 + pick(4));
+    const providers = 1 + pick(14);
+    const pool = () => Array.from({length: pick(32)}, () => ({
+      id: String(pick(48)), topic: topics[pick(topics.length)], provider: String(pick(providers)),
+    }));
+    const sources = { personal: pool(), popular: pool(), ran: pool(), fresh: pool() };
+    const args = [sources, pick(56), new Set(['4', '6', '17']), [0, 1, 20, Infinity][pick(4)]];
+    const expected = scan(...args);
+    assert.deepEqual(noahComposePins(...args), expected, `trial ${trial}`);
+  }
+});
+
+void test('compose does not rescan a long blocked prefix for every slot', () => {
+  // 実行時間は測らず、同じ提供者・同じ分野に偏ったときの候補の参照回数を数える。
+  let reads = 0;
+  const fresh = Array.from({length: 5_678}, (_, index) => ({
+    id: String(index), topic: 'other', get provider() { reads++; return 'same'; },
+  }));
+  const result = noahComposePins({ personal: [], popular: [], ran: [], fresh }, fresh.length);
+  assert.equal(result.length, fresh.length);
+  assert.ok(result.every((item, i) => item === fresh[i]));
+  assert.ok(reads < fresh.length * 12, `read the provider ${reads} times`);
+});
+
 void test('the page cursor round-trips and rejects anything malformed', () => {
   const cursor = { popular: [12.5, 'mcp-registry:a/b'], ran: null, fresh: [99, 'mcp-registry:c/d'], done: ['ran'], shown: ['mcp-registry:e/f'] };
   assert.deepEqual(noahPinCursorDecode(noahPinCursorEncode(cursor)), cursor);

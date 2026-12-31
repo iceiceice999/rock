@@ -1,14 +1,13 @@
 import type { NoahPinHomePage } from '@/components/noah-pin-home';
 import { noahHomePageKey } from './noah-home-first-page-key.ts';
 
-export type NoahHomeFirstPageRequest = { cookie: string | null; url: string };
+export type NoahHomeFirstPageRequest = { cookie: string | null; url: string; discover?: boolean };
 export type NoahHomeFirstPageDependencies = {
   api?: (request: Request) => Promise<Response>;
   now?: () => number;
   hasCookie?: (cookie: string | null) => boolean;
 };
 
-let publicApi: Promise<(request: Request) => Promise<Response>> | undefined;
 type FirstPage = { key: string; page: NoahPinHomePage };
 type AnonymousRead = { cached?: { at: number; result: FirstPage }; pending?: Promise<FirstPage | null> };
 const anonymousByApi = new WeakMap<NonNullable<NoahHomeFirstPageDependencies['api']>, Map<string, AnonymousRead>>();
@@ -16,18 +15,15 @@ const PAGE_KEY = noahHomePageKey({ lang: 'ja', firstJobs: true, homeVideos: true
 const CACHE_MS = 60_000;
 const TIMEOUT_MS = 1_200;
 
-async function productionApi(): Promise<(request: Request) => Promise<Response>> {
-  publicApi ??= Promise.all([
-    import('./noah-agent-directory-api'),
-    import('./noah-pins-server'),
-    import('./noah-agent-directory-server'),
-  ]).then(([directoryApi, pins, directory]) =>
-    directoryApi.createNoahDirectoryApi({ ...pins.noahPinsDependencies(), directory: directory.noahAgentDirectory }),
-  ).catch(error => {
-    publicApi = undefined;
-    throw error;
-  });
-  return publicApi;
+// Give the explicit list route time to finish the same read while the
+// loading shell streams. Keep the short deadline for other entry points.
+const DISCOVER_TIMEOUT_MS = 5_000;
+
+async function productionApi(request: Request): Promise<Response> {
+  // The module is cached, but the route creates fresh reviewer and DB
+  // dependencies per request. Do not keep request-local state in a worker.
+  const { GET } = await import('../app/api/noah/discover/route');
+  return GET(request);
 }
 
 function defaultHasCookie(cookie: string | null): boolean {
@@ -42,7 +38,7 @@ function requestFor(input: NoahHomeFirstPageRequest): Request {
   return new Request(url, { headers: input.cookie ? { cookie: input.cookie } : undefined });
 }
 
-async function readPage(api: (request: Request) => Promise<Response>, request: Request): Promise<NoahPinHomePage | null> {
+async function readPage(api: (request: Request) => Promise<Response>, request: Request, timeout: number): Promise<NoahPinHomePage | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
@@ -53,7 +49,7 @@ async function readPage(api: (request: Request) => Promise<Response>, request: R
           typeof body.nextCursor !== 'string' && body.nextCursor !== null) return null;
         return { items: body.items, total: body.total, ownerScope: body.ownerScope, nextCursor: body.nextCursor, ...(Array.isArray(body.firstJobs) ? { firstJobs: body.firstJobs } : {}) };
       }),
-      new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), TIMEOUT_MS); }),
+      new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), timeout); }),
     ]);
   } catch {
     return null;
@@ -66,11 +62,11 @@ async function readPage(api: (request: Request) => Promise<Response>, request: R
 export async function noahHomeFirstPage(input: NoahHomeFirstPageRequest, deps: NoahHomeFirstPageDependencies = {}): Promise<{ key: string; page: NoahPinHomePage } | null> {
   const now = deps.now ?? Date.now;
   const hasCookie = deps.hasCookie ?? defaultHasCookie;
-  const api = deps.api ?? await productionApi().catch(() => null);
-  if (!api) return null;
+  const api = deps.api ?? productionApi;
+  const timeout = input.discover ? DISCOVER_TIMEOUT_MS : TIMEOUT_MS;
   const request = requestFor(input);
   if (hasCookie(input.cookie) || request.headers.has('cookie')) {
-    const page = await readPage(api, request);
+    const page = await readPage(api, request, timeout);
     return page ? { key: PAGE_KEY, page } : null;
   }
 
@@ -79,16 +75,18 @@ export async function noahHomeFirstPage(input: NoahHomeFirstPageRequest, deps: N
     byUrl = new Map();
     anonymousByApi.set(api, byUrl);
   }
-  let entry = byUrl.get(request.url);
+  // A short landing request must not cut off an explicit list read, or vice versa.
+  const cacheKey = `${timeout}:${request.url}`;
+  let entry = byUrl.get(cacheKey);
   if (!entry) {
     entry = {};
-    byUrl.set(request.url, entry);
+    byUrl.set(cacheKey, entry);
   }
   if (entry.cached && now() - entry.cached.at < CACHE_MS) return entry.cached.result;
   if (entry.pending) return entry.pending;
 
   const read = entry;
-  read.pending = readPage(api, request).then(page => {
+  read.pending = readPage(api, request, timeout).then(page => {
     if (!page || page.ownerScope !== null) return null;
     const result = { key: PAGE_KEY, page };
     read.cached = { at: now(), result };

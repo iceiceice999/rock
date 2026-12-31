@@ -52,14 +52,22 @@ export async function rankNoahDirectory(entries: DirectoryEntry[], db: IntakeDb,
   type Fact = { id: string; votes: number; hot: number; level: number; ran: number; fresh: number };
   const facts = new Map<string, Fact>();
   const ids = [...new Set(entries.flatMap(entry => entry.families))];
-  for (let offset = 0; offset < ids.length; offset += 80) {
-    const part = ids.slice(offset, offset + 80);
-    const rows = await db.prepare(`SELECT f.id, COALESCE(s.votes,0) AS votes, COALESCE(s.hot,0) AS hot,
+  // Bind the IDs as data. One D1 round trip covers up to 8,192 families
+  // without a placeholder per ID or a query for every 80 cards.
+  const statements = [];
+  const chunk = 512;
+  for (let offset = 0; offset < ids.length; offset += chunk) {
+    const part = ids.slice(offset, offset + chunk);
+    statements.push(db.prepare(`SELECT f.id, COALESCE(s.votes,0) AS votes, COALESCE(s.hot,0) AS hot,
       f.level, COALESCE(f.l2_at,0) AS ran, COALESCE(k.l1_at,f.updated_at) + f.one_tap * ${NOAH_PIN_RANK.freshOneTapMs} AS fresh
       FROM noah_intake_families f LEFT JOIN noah_pin_stats s ON s.family_id=f.id
       LEFT JOIN noah_intake_checks k ON k.candidate_id=f.representative_id
-      WHERE f.id IN (${part.map(() => '?').join(',')}) AND f.listed=1 AND f.withdrawn_at IS NULL AND f.hidden_at IS NULL`).bind(...part).all<Fact>();
-    for (const row of rows.results) facts.set(row.id, row);
+      WHERE f.id IN (SELECT value FROM json_each(?)) AND f.listed=1 AND f.withdrawn_at IS NULL AND f.hidden_at IS NULL`).bind(JSON.stringify(part)));
+  }
+  for (let offset = 0; offset < statements.length; offset += 16) {
+    const group = statements.slice(offset, offset + 16);
+    const batches = group.length === 1 ? [await group[0].all<Fact>()] : await db.batch<Fact>(group);
+    for (const rows of batches) for (const row of rows.results) facts.set(row.id, row);
   }
   const key = (entry: DirectoryEntry) => entry.card.feedbackId ?? entry.card.id;
   const candidate = (entry: DirectoryEntry): NoahPinCandidate => ({id:key(entry),provider:entry.card.provider,topic:entry.card.topic});

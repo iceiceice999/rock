@@ -95,3 +95,25 @@ void test('a timed-out anonymous response body does not stay in front of the nex
   assert.equal((await read())?.page.ownerScope, null);
   assert.equal(calls, 2);
 });
+
+void test('an explicit list request uses a slow first page once, with a hard deadline and a separate short landing path', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let calls = 0;
+  const api = async () => {
+    calls++;
+    await new Promise(resolve => setTimeout(resolve, 2100));
+    return Response.json(pageFor(null));
+  };
+  const input = { cookie:null, url:'https://avoado.si/noah', discover:true };
+  const discovery = noahHomeFirstPage(input, { api });
+  const landing = noahHomeFirstPage({ ...input, discover:false }, { api });
+  t.mock.timers.tick(1200);
+  assert.equal(await landing, null);
+  t.mock.timers.tick(900);
+  assert.equal((await discovery).page.items[0].id, 'anonymous');
+  assert.equal((await noahHomeFirstPage(input, { api })).page.total, 1);
+  assert.equal(calls, 2);
+  const hanging = noahHomeFirstPage(input, { api: async () => new Response(new ReadableStream()) });
+  t.mock.timers.tick(5000);
+  assert.equal(await hanging, null);
+});

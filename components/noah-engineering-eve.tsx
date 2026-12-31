@@ -1701,7 +1701,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     {!buildLanding && !latest && reactions}
     {buildLanding && <div className={`${wish.heroHead} ${styles.buildHead}`}>
       <span className={styles.eveStage} data-eve-listening={voiceState === 'listening' ? '' : undefined}><NoahEveFigure label="Eve" /><EveThread shape={thread} moving={busy} /><span className={styles.voiceMotion} aria-hidden="true" /></span>
-      <h1 aria-live="polite">{voiceState === 'listening' ? t('聞いています') : chat?.assist ? 'どんなAgentを作る？' : 'What do you want?'}</h1>
+      <h1 aria-live="polite">{voiceState === 'listening' ? t('聞いています') : chat?.assist ? 'どんなAgentを作る？' : 'what do u want'}</h1>
       <p hidden={voiceState === 'listening'}>{locale === 'ja' ? (chat?.assist ? '任せたい仕事を、いつもの言葉で教えてください。' : '書いても、話しても。Eveに相談してみよう。') : t(chat?.assist ? '作りたい物を書くと、Eveが設計して、一緒に仕上げます。' : '聞けば、その場で答えます。作りたい時は「Agentを作る」を選びます。')}</p>
     </div>}
     {!buildLanding && !chat?.messages.length && <div className={styles.intro}>

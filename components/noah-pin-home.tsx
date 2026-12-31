@@ -67,6 +67,32 @@ function featuredCard(id: string, name: string, summary: string, href: string): 
 
 export type NoahPinHomePage={items:NoahPinView[];nextCursor:string|null;ownerScope:string|null;total:number;firstJobs?:NoahFirstJob[];near?:boolean};
 type Page = NoahPinHomePage;
+
+// Only retry list GETs. A rejected fetch, a truncated response or a temporary
+// gateway failure gets one more try. Do not repeat a stale cursor or a 4xx.
+async function readList(params: string, signal: AbortSignal) {
+  for (let attempt = 0; ; attempt++) {
+    if (signal.aborted) throw Error('一覧を読み込めませんでした。');
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    signal.addEventListener('abort', cancel, { once: true });
+    const timer = setTimeout(cancel, 10_000);
+    let retry = true;
+    try {
+      const r = await fetch(`/api/noah/discover?${params}`, { cache: 'no-store', signal: controller.signal });
+      retry = r.ok || [500, 502, 503, 504].includes(r.status);
+      const page = await r.json() as Page & {error?: string; restart?: boolean};
+      if (!attempt && retry && !r.ok) continue;
+      return { r, page };
+    } catch {
+      if (attempt || !retry || signal.aborted) throw Error('一覧を読み込めませんでした。再試行してください。');
+    } finally {
+      signal.removeEventListener('abort', cancel);
+      clearTimeout(timer);
+    }
+  }
+}
+
 export default function NoahPinHome({fallback,searchQuery='',initialSource='',onClearQuery,showFirstJobs=false,mobileHome=false,learn=false,view,companion,packages,packagesPage,initialHowto,initialPage,mascotEra,activity,shelfResults}:{activity?:ReactNode;shelfResults?:EveShelfResult[];fallback?:ReactNode;searchQuery?:string;initialSource?:string;onClearQuery?:()=>void;showFirstJobs?:boolean;mobileHome?:boolean;learn?:boolean;view?:'discover';companion?:ReactNode;
   /** パッケージの列（task 126 の 3.2）。PC の正規ホームでは単発 Agent 一覧の直前に置く。 */
   packages?:ReactNode;
@@ -140,6 +166,8 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   // 文字の入口「シルバ: 銘柄情報」が、2 体の部品の銘柄情報を開くための口（R-noah-home-11）。
   const silvaSheet = useRef<(() => void) | null>(null);
   const generation=useRef(0), inFlight=useRef<string|null>(null);
+  const listRequest=useRef<AbortController | null>(null);
+  const previousInitial=useRef(initialPage);
   // 保存先（docs/noah/spec-251-first-result.md の 2.4）。一覧は、保存先を待たずに読む（登録なしの一覧が返る）。
   // 保存先ができた後で、今の頁に本人の印（ownerScope）が無ければ、?scope=1 で印だけを読んで入れる（カードは読み直さない）。
   const scopeRequest=useRef<Promise<string|null>|null>(null), scopeAsked=useRef('');
@@ -147,15 +175,21 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
   function ownerScopeNow():Promise<string|null>{
     const requestKey=key;
     // 門の外（ready の既定は true）では、保存先を待たない（門が無いので、待ちを解く人がいない）。
-    scopeRequest.current??=(browserReady?Promise.resolve():noahBrowserStarted()).then(async()=>{
+    if (scopeRequest.current) return scopeRequest.current;
+    const request: Promise<string|null> = (browserReady?Promise.resolve():noahBrowserStarted()).then(async()=>{
       const r=await fetch('/api/noah/discover?scope=1',{cache:'no-store'});
       const body=await r.json() as {ownerScope?:string|null};
-      if(!r.ok)throw Error('scope');
+      if(!r.ok || scopeRequest.current !== request)throw Error('scope');
       const scope=typeof body.ownerScope==='string'?body.ownerScope:null;
       if(scope)setState(old=>old?.page && old.page.ownerScope===null?{...old,page:{...old.page,ownerScope:scope}}:old);
       return scope;
-    }).finally(()=>{scopeRequest.current=null;setScopeSettled(requestKey);});
-    return scopeRequest.current;
+    }).finally(()=>{
+      if (scopeRequest.current !== request) return;
+      scopeRequest.current=null;
+      setScopeSettled(requestKey);
+    });
+    scopeRequest.current = request;
+    return request;
   }
   const pageScope=current?.page?current.page.ownerScope:undefined, early=Boolean(current?.early);
   useEffect(()=>{
@@ -227,11 +261,22 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
     window.addEventListener('popstate',restore);return()=>window.removeEventListener('popstate',restore);
   },[initialSource]);
   useEffect(()=>{
-    if (initialPage?.key === key && current?.page && attempt === 0) return;
     const version=++generation.current,controller=new AbortController(),early=!browserReady;
+    listRequest.current=controller;
     inFlight.current=null;
-    void fetch(`/api/noah/discover?${key}`,{cache:'no-store',signal:controller.signal}).then(async r=>{
-      const page=await r.json() as Page & {error?:string;restart?:boolean};
+    const replaced = previousInitial.current !== initialPage;
+    previousInitial.current = initialPage;
+    if (initialPage?.key === key && replaced) {
+      // A new server page may have the same query but a different viewer.
+      // Release the old continuation and never append its result to this page.
+      scopeRequest.current = null;
+      scopeAsked.current = '';
+      setScopeSettled('');
+      setState({ key, page:initialPage.page, early });
+      return () => controller.abort();
+    }
+    if (initialPage?.key === key && current?.page && attempt === 0) return () => controller.abort();
+    void readList(key,controller.signal).then(({r,page})=>{
       if(!r.ok || !Array.isArray(page.items))throw Error(page.error??'一覧を読み込めませんでした。');
       if(version===generation.current)setState({key,page,early});
     }).catch(e=>{if(!controller.signal.aborted && version===generation.current)setState({key,error:e.message});});
@@ -261,13 +306,13 @@ export default function NoahPinHome({fallback,searchQuery='',initialSource='',on
     noahSearchSettled(searchQuery, searchTotal);
   }, [key, searchQuery, searchTotal]);
   async function more(){
-    if(!current?.page?.nextCursor || current.more || inFlight.current)return;
+    if(!current?.page?.nextCursor || current.more || inFlight.current || !listRequest.current)return;
     const cursor=current.page.nextCursor,version=generation.current, requestKey=`${key}:${version}:${cursor}`;
     inFlight.current=requestKey;
     setState({...current,more:true,error:undefined});
     try{
       const params=new URLSearchParams(key);params.set('cursor',cursor);params.delete('firstJobs');
-      const r=await fetch(`/api/noah/discover?${params}`,{cache:'no-store'}),page=await r.json() as Page & {error?:string;restart?:boolean};
+      const {r,page}=await readList(params.toString(),listRequest.current.signal);
       if(r.status===409 && page.restart){
         if(version!==generation.current)return;
         if(page.ownerScope!==current.page.ownerScope){setState(undefined);setAttempt(n=>n+1);return;}
