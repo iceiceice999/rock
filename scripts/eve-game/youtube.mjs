@@ -23,7 +23,8 @@ export function playablesPage(genre,spec,guard=false) {
 export async function youtube({dir,spec,genre,run,progress}) {
   const html = await readFile(join(dir,'index.html'),'utf8');
   // Only the two exact pages built by this version may enter the package or browser.
-  if(html!==playablesPage(genre,spec)&&html!==playablesPage(genre,spec,true))throw Error('Unexpected Playables page');
+  const guarded=html===playablesPage(genre,spec,true);
+  if(!guarded&&html!==playablesPage(genre,spec))throw Error('Unexpected Playables page');
   const zip = new Uint8Array(await projectZip({'index.html':html}).arrayBuffer());
   await writeFile(join(dir,'Playables.zip'),zip);
   progress('test');
@@ -41,11 +42,13 @@ export async function youtube({dir,spec,genre,run,progress}) {
   // The distributable keeps the SDK URL. This probe stays offline and checks
   // just the two integration calls, in order, against a local test double.
   const stub='<script>const calls=[];const ytgame={game:{firstFrameReady:()=>calls.push(1),gameReady:()=>calls.push(2)}}</script>';
-  const offline=html.replace('<script src="'+sdk+'"></script>',stub)
-    .replace("script-src 'unsafe-inline' " + sdk,"script-src 'unsafe-inline'")
-    .replace('<title>',observe+'<title>').replace('</html>',listener+
+  // Construct a network-free document from the canonical source. The parsed
+  // archive member above is byte-for-byte identical to the matching export.
+  const offline=previewGame(genre,spec)
+    .replace('/*EVE_READY*/',guarded?guardedStart:sdkStart)
+    .replace('<title>',stub+observe+'<title>').replace('</html>',listener+
       '<script>if(calls.join(",")==="1,2")document.documentElement.dataset.eveNotifications="ordered"</script></html>');
-  if(offline.includes(sdk)||offline.includes('<script src='))throw Error('EVE_SDK_INIT');
+  if(/<script\b[^>]*\bsrc\s*=/iu.test(offline)||!offline.includes("script-src 'unsafe-inline'"))throw Error('EVE_SDK_INIT');
   await writeFile(driver,offline);
   const chrome = process.env.EVE_CHROME || (process.platform==='darwin'
     ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
