@@ -56,6 +56,8 @@ RESTORE=yes python3 restore.py /path/to/key conversation.fernet
 
 ## 成果物を復元する
 
+Sites のソースには1ファイル32 MiBまで保存できる。超える場合は暗号化したまま先頭24 MiBを元の名前に、残りを同じ名前に `.part2` を足したファイルに保存する。どちらも32 MiB以内に収める。基本分を単独で取る場合は [前半](deliverables.fernet) と [後半](deliverables.fernet.part2) を同じ場所に置く。コマンドには前半だけを渡す。`restore.py` が結合してから従来と同じ方法で検証する。過去の分割していない版にも同じコマンドを使える。
+
 [基本分](deliverables.fernet) に97ファイル、追加分に37ファイルを収録した。追加分は [1](supplement-1.fernet) · [2](supplement-2.fernet) · [3](supplement-3.fernet) · [4](supplement-4.fernet) · [5](supplement-5.fernet) · [6](supplement-6.fernet)。各ファイルをダウンロードして同じディレクトリに置き、空の作業場所で一度だけ実行する。
 
 ```sh
