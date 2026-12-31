@@ -159,7 +159,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
     { href: `${base}/engineering`, label: 'Agentエンジニアリング', Icon: SquareTerminal },
   ];
   const menu = <NoahAccountMenu profileHref={profileHref} pathname={pathname}
-    embedded={eveChatPage}
+    parentPopover={eveChatPage ? eveNavigationPopover : undefined}
     profileCurrent={pathname === '/noah/manage/cloud' && selectedView === 'profile'}
     usageCurrent={pathname === '/noah/manage/cloud' && (!selectedView || selectedView === 'usage')}>
         {groupedMenu && accountEditorialNavigation.map(({ href, label, Icon, current }) =>
@@ -261,9 +261,6 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
               }
             }}
             onToggle={event => setEveNavigationOpen(event.currentTarget.matches(':popover-open'))}
-            onClick={event => {
-              if (event.target instanceof Element && event.target.closest('a[href]')) eveNavigationPopover.current?.hidePopover();
-            }}
             onPointerEnter={event => { if (event.pointerType !== 'touch') clearEveNavigationClose(); }}
             onPointerLeave={event => { if (event.pointerType !== 'touch') scheduleEveNavigationClose(); }}>
             <nav className={eveNavigationStyles.links} data-account-open={accountOpen || undefined} aria-label={t('メインメニュー')}>

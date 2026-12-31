@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import Link from 'next/link';
 import { ChevronRight, CircleHelp, Database, Inbox, Languages, MessageSquareReply, RadioTower } from 'lucide-react';
 import {
@@ -21,15 +21,16 @@ const NEURON_DOT_COUNT = 33;
 /** 今ある月の上限の画面（lib/noah-neuron-meter.ts の NOAH_NEURON_CAP_HREF と同じ。tests/noah-neuron-ui.test.mjs が確かめる）。 */
 const NEURON_CAP_HREF = '/noah/manage/cloud?view=money';
 
-export function NoahAccountMenu({ profileHref, pathname, profileCurrent, usageCurrent, embedded = false, children }: {
+export function NoahAccountMenu({ profileHref, pathname, profileCurrent, usageCurrent, parentPopover, children }: {
   profileHref: string;
   pathname: string;
   profileCurrent?: boolean;
   usageCurrent?: boolean;
-  embedded?: boolean;
+  parentPopover?: RefObject<HTMLDivElement | null>;
   children: ReactNode;
 }) {
   const { t, locale } = useNoahLocale();
+  const embedded = !!parentPopover;
   const menuId = useId();
   const panel = useRef<HTMLDivElement>(null);
   const [profile, setProfile] = useState<NoahHeaderProfile | null>(null);
@@ -92,14 +93,15 @@ export function NoahAccountMenu({ profileHref, pathname, profileCurrent, usageCu
   const when = state?.status === 'ready' ? { now: state.checkedAt } : undefined;
   const summary = primary && when ? noahAllowanceSummary(primary, t, locale, when) : null;
   useEffect(() => {
-    const menu = panel.current;
-    if (!menu || embedded) return;
+    // Eve では横ナビ全体が同じポップオーバー。リンクを選んだら、どちらの欄からでも閉じる。
+    const menu = parentPopover ? parentPopover.current : panel.current;
+    if (!menu) return;
     const closeOnLink = (event: MouseEvent) => {
       if (event.target instanceof Element && event.target.closest('a[href]')) menu.hidePopover();
     };
     menu.addEventListener('click', closeOnLink);
     return () => menu.removeEventListener('click', closeOnLink);
-  }, [embedded]);
+  }, [parentPopover]);
 
   return <>
     {!embedded && <button type="button" className={styles.accountTrigger} popoverTarget={menuId}
