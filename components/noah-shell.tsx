@@ -54,6 +54,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   const [eveNavigationOpen, setEveNavigationOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const eveNavigationPopover = useRef<HTMLDivElement>(null);
+  const openedByHover = useRef(false);
   const eveNavigationCloseTimer = useRef<number | null>(null);
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
@@ -197,7 +198,10 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   function openEveNavigation() {
     clearEveNavigationClose();
     const popover = eveNavigationPopover.current;
-    if (popover && !popover.matches(':popover-open')) popover.showPopover();
+    if (popover && !popover.matches(':popover-open')) {
+      popover.showPopover();
+      openedByHover.current = true;
+    }
   }
   function scheduleEveNavigationClose() {
     clearEveNavigationClose();
@@ -238,6 +242,11 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
           <button type="button" className={eveNavigationStyles.trigger} popoverTarget="eve-navigation"
             aria-controls="eve-navigation" aria-expanded={eveNavigationOpen} aria-haspopup="true"
             aria-label={t('メインメニュー')} title={remaining ?? t('メインメニュー')}
+            onClick={event => {
+              // ポインターを重ねて開いた直後のクリックで閉じない。再クリックとタップは通常の切替。
+              if (openedByHover.current && event.detail > 0) event.preventDefault();
+              openedByHover.current = false;
+            }}
             onPointerMove={event => { if (event.pointerType !== 'touch') openEveNavigation(); }}
             onPointerLeave={event => { if (event.pointerType !== 'touch') scheduleEveNavigationClose(); }}>
             {primary && <NoahAllowanceDial allowance={primary} showDot={false} />}
@@ -245,11 +254,14 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
             <span className={eveNavigationStyles.letter} aria-hidden="true">K</span>
           </button>
           <div ref={eveNavigationPopover} id="eve-navigation" popover="auto" className={eveNavigationStyles.menu}
-            aria-label={t('メインメニュー')} onToggle={event => {
-              const open = event.currentTarget.matches(':popover-open');
-              setEveNavigationOpen(open);
-              if (!open) setAccountOpen(false);
-            }} onClick={event => {
+            aria-label={t('メインメニュー')} onBeforeToggle={event => {
+              if (event.newState === 'closed') {
+                openedByHover.current = false;
+                setAccountOpen(false);
+              }
+            }}
+            onToggle={event => setEveNavigationOpen(event.currentTarget.matches(':popover-open'))}
+            onClick={event => {
               if (event.target instanceof Element && event.target.closest('a[href]')) eveNavigationPopover.current?.hidePopover();
             }}
             onPointerEnter={event => { if (event.pointerType !== 'touch') clearEveNavigationClose(); }}
