@@ -101,11 +101,11 @@ void test('evaluateRows supports deterministic offline mocks and explicit denomi
 void test('採点前に全問を検査し、手元のモデルからの転送を許さない', async t => {
   const fs = await import('node:fs');
   const { tmpdir } = await import('node:os');
-  const { join } = await import('node:path');
+  const paths = await import('node:path');
   const { runCli } = await import('../toolkits/eve-phone/eval.mjs');
-  const dir = fs.mkdtempSync(join(tmpdir(), 'phone-eval-'));
+  const dir = fs.mkdtempSync(paths.join(tmpdir(), 'phone-eval-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const path = join(dir, 'data.json');
+  const path = paths.join(dir, 'data.json');
   const evaluate = (rows, port = '8099') => {
     fs.writeFileSync(path, JSON.stringify(rows));
     return runCli(['--port=' + port, '--data=' + path]);
