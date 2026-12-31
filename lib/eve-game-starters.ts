@@ -10,16 +10,7 @@ export type GameStarterSpec = {
   choices: string[];
 };
 
-type StarterConfig = {
-  title: string;
-  hero: string;
-  prize: string;
-  goal: number;
-  pace: number;
-  seed: number;
-  choices: string[];
-  adventureCount: 2 | 6;
-};
+type StarterConfig = GameStarterSpec;
 
 const starterTextPattern = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}A-Za-z0-9ー ]{1,24}$/u;
 
@@ -47,7 +38,6 @@ function normalizeStarterSpec(spec?: GameStarterSpec): StarterConfig {
       pace: 2100,
       seed: 1,
       choices: ['左の道', '右の道', '左の道', '右の道', '左の道', '右の道'],
-      adventureCount: 2,
     };
   }
   if (typeof spec !== 'object' || spec === null || !Array.isArray(spec.choices) || spec.choices.length !== 6) {
@@ -61,7 +51,6 @@ function normalizeStarterSpec(spec?: GameStarterSpec): StarterConfig {
     pace: validateStarterInteger(spec.pace, 'pace', 900, 2400),
     seed: validateStarterInteger(spec.seed, 'seed', 1, 9999),
     choices: spec.choices.map((choice) => validateStarterText(choice, 'choices')),
-    adventureCount: 6,
   };
 }
 
@@ -74,10 +63,10 @@ function starterChoiceLiterals(config: StarterConfig): string {
 }
 
 const genreLabels: Record<Genre, string> = {
-  action: 'アクション：動く星を5回タップ',
+  action: 'アクション：動く星をタップ',
   puzzle: 'パズル：3組6枚のペア探し',
-  adventure: 'アドベンチャー：3回の2択で月へ',
-  rhythm: 'リズム：中央で5回止める',
+  adventure: 'アドベンチャー：3つの場面で道を選ぶ',
+  rhythm: 'リズム：中央で止める',
 };
 
 function assertGenre(value: string): asserts value is Genre {
@@ -93,8 +82,8 @@ function startMarkdown(target: string, genre: Genre, instructions: string, confi
     `作品名: ${config.title}`,
     `主人公: ${config.hero}`,
     `集める物: ${config.prize}`,
-    `目標回数: ${config.goal}`,
-    `リズム往復: ${config.pace}ms`,
+    genre === 'adventure' ? '目標: 3つの場面で2択を選ぶ' : genre === 'puzzle' ? '目標: 3組をそろえる' : `目標回数: ${config.goal}`,
+    ...(genre === 'rhythm' ? [`リズム往復: ${config.pace}ms`] : []),
     '',
     instructions,
     '',
@@ -118,7 +107,6 @@ const PRIZE := ${starterLiteral(config.prize)}
 const GOAL := ${config.goal}
 const PACE_MS := ${config.pace}
 const STAGE_SEED := ${config.seed}
-const ADVENTURE_COUNT := ${config.adventureCount}
 const ADVENTURE_CHOICES: Array[String] = [${starterChoiceLiterals(config)}]
 var cleared := false
 var taps := 0
@@ -158,7 +146,7 @@ func move_star() -> void:
 
 func _process(delta: float) -> void:
     if GENRE == "rhythm" and not cleared:
-        rhythm_phase += delta * 3.0
+        rhythm_phase += delta * TAU * 1000.0 / PACE_MS
         queue_redraw()
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -223,19 +211,14 @@ func puzzle_index(point: Vector2) -> int:
     return -1
 
 func adventure_input(point: Vector2) -> void:
-    var index := -1
-    if ADVENTURE_COUNT == 2:
-        if point.y < 230.0 or point.y > 380.0:
-            return
-        index = 0 if point.x < 480.0 else 1
-    else:
-        if point.x < 80.0 or point.x > 880.0 or point.y < 180.0 or point.y > 540.0:
-            return
-        var column := clampi(int((point.x - 80.0) / 400.0), 0, 1)
-        var row := clampi(int((point.y - 180.0) / 105.0), 0, 2)
-        index = row * 2 + column
-    if index < 0 or index >= ADVENTURE_CHOICES.size():
+    var side := -1
+    if Rect2(80, 230, 360, 150).has_point(point):
+        side = 0
+    elif Rect2(520, 230, 360, 150).has_point(point):
+        side = 1
+    if side < 0 or adventure_step >= 3:
         return
+    var index := adventure_step * 2 + side
     adventure_path.append(ADVENTURE_CHOICES[index])
     adventure_step += 1
     if adventure_step >= 3:
@@ -257,7 +240,7 @@ func rhythm_input(point: Vector2) -> void:
     queue_redraw()
 
 func _draw() -> void:
-    draw_rect(Rect2(Vector2.ZERO, size), Color("10172a"))
+    draw_rect(Rect2(Vector2.ZERO, get_viewport_rect().size), Color("10172a"))
     draw_string(ThemeDB.fallback_font, Vector2(32, 48), TITLE, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color("f4f7ff"))
     if cleared:
         draw_string(ThemeDB.fallback_font, Vector2(32, 92), "クリア！クリックまたはタップで再遊", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("ffd166"))
@@ -284,19 +267,11 @@ func draw_puzzle() -> void:
 
 func draw_adventure() -> void:
     draw_string(ThemeDB.fallback_font, Vector2(32, 92), "%s の道  %d / 3" % [HERO, adventure_step], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("c8d6ff"))
-    draw_string(ThemeDB.fallback_font, Vector2(32, 150), "選択肢から %s を選んでください" % PRIZE, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color("ffffff"))
-    if ADVENTURE_COUNT == 2:
-        draw_rect(Rect2(80, 230, 360, 150), Color("34466e"), true)
-        draw_rect(Rect2(520, 230, 360, 150), Color("4c3f70"), true)
-        draw_string(ThemeDB.fallback_font, Vector2(230, 318), ADVENTURE_CHOICES[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color("ffffff"))
-        draw_string(ThemeDB.fallback_font, Vector2(670, 318), ADVENTURE_CHOICES[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color("ffffff"))
-    else:
-        for index in range(6):
-            var column := index % 2
-            var row := index / 2
-            var rect := Rect2(80 + column * 400, 180 + row * 105, 360, 84)
-            draw_rect(rect, Color("34466e") if column == 0 else Color("4c3f70"), true)
-            draw_string(ThemeDB.fallback_font, rect.position + Vector2(24, 52), ADVENTURE_CHOICES[index], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("ffffff"))
+    draw_string(ThemeDB.fallback_font, Vector2(32, 150), "%s を探そう。どちらに進む？" % PRIZE, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color("ffffff"))
+    for side in range(2):
+        var rect := Rect2(80 + side * 440, 230, 360, 150)
+        draw_rect(rect, Color("34466e") if side == 0 else Color("4c3f70"), true)
+        draw_string(ThemeDB.fallback_font, rect.position + Vector2(12, 82), ADVENTURE_CHOICES[adventure_step * 2 + side], HORIZONTAL_ALIGNMENT_CENTER, 336, 22, Color("ffffff"))
     if adventure_path.size() > 0:
         draw_string(ThemeDB.fallback_font, Vector2(32, 450), "選択: " + str(adventure_path), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("b9c7ee"))
 
@@ -351,7 +326,6 @@ local HERO = ${starterLiteral(config.hero)}
 local PRIZE = ${starterLiteral(config.prize)}
 local GOAL = ${config.goal}
 local PACE_MS = ${config.pace}
-local ADVENTURE_COUNT = ${config.adventureCount}
 local ADVENTURE_CHOICES = { ${starterChoiceLiterals(config)} }
 local rng = Random.new(${config.seed})
 local player = game:GetService("Players").LocalPlayer
@@ -424,10 +398,8 @@ for index = 1, 6 do
 end
 
 local choiceButtons = {}
-for index, choiceText in ipairs(ADVENTURE_CHOICES) do
-    local column = (index - 1) % 2
-    local row = math.floor((index - 1) / 2)
-    choiceButtons[index] = makeButton(choiceText, UDim2.fromScale(0.08 + column * 0.46, 0.30 + row * 0.18), UDim2.fromScale(0.38, 0.14), root)
+for index = 1, 2 do
+    choiceButtons[index] = makeButton("", UDim2.fromScale(0.08 + (index - 1) * 0.46, 0.4), UDim2.fromScale(0.38, 0.18), root)
 end
 
 local rhythmBar = Instance.new("Frame")
@@ -477,10 +449,18 @@ local function clearGame()
     replay.Visible = true
 end
 
+local function updateChoices()
+    for index, button in ipairs(choiceButtons) do
+        button.Visible = GENRE == "adventure" and adventureStep < 3
+        if button.Visible then button.Text = ADVENTURE_CHOICES[adventureStep * 2 + index] end
+    end
+end
+
 local function chooseAdventure(index)
-    if cleared or GENRE ~= "adventure" or index > ADVENTURE_COUNT then return end
-    table.insert(path, ADVENTURE_CHOICES[index])
+    if cleared or GENRE ~= "adventure" then return end
+    table.insert(path, ADVENTURE_CHOICES[adventureStep * 2 + index])
     adventureStep += 1
+    updateChoices()
     status.Text = TITLE .. "  " .. tostring(adventureStep) .. " / 3  " .. table.concat(path, " → ")
     if adventureStep >= 3 then clearGame() end
 end
@@ -497,9 +477,7 @@ local function reset()
     replay.Visible = false
     star.Visible = GENRE == "action"
     grid.Visible = GENRE == "puzzle"
-    for index, button in ipairs(choiceButtons) do
-        button.Visible = GENRE == "adventure" and (ADVENTURE_COUNT == 6 or index <= 2)
-    end
+    updateChoices()
     rhythmBar.Visible = GENRE == "rhythm"
     stopButton.Visible = GENRE == "rhythm"
     if GENRE == "action" then
@@ -558,10 +536,10 @@ stopButton.Activated:Connect(function()
     if cleared or GENRE ~= "rhythm" then return end
     if math.abs(rhythmX - 0.5) <= 0.08 then
         rhythmHits += 1
-        status.Text = "成功！中央で止める  " .. tostring(rhythmHits) .. " / 5"
+        status.Text = "成功！中央で止める  " .. tostring(rhythmHits) .. " / " .. tostring(GOAL)
         if rhythmHits >= GOAL then clearGame() end
     else
-        status.Text = "もう少し中央で止める  " .. tostring(rhythmHits) .. " / 5"
+        status.Text = "もう少し中央で止める  " .. tostring(rhythmHits) .. " / " .. tostring(GOAL)
     end
 end)
 
@@ -596,7 +574,6 @@ private let gameGoal = ${config.goal}
 private let gamePaceMilliseconds: Double = ${config.pace}
 private let gameSeed: UInt64 = ${config.seed}
 private let adventureChoices = [${starterChoiceLiterals(config)}]
-private let adventureCount = ${config.adventureCount}
 
 private enum GameGenre {
     case action
@@ -703,7 +680,7 @@ struct GameView: View {
         VStack(spacing: 14) {
             Text("\(gameHero) の道  \(adventureStep) / 3").font(.title3)
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                ForEach(Array(adventureChoices.prefix(adventureCount).enumerated()), id: \.offset) { index, choice in
+                ForEach(Array(adventureChoices.dropFirst(adventureStep * 2).prefix(2).enumerated()), id: \.offset) { index, choice in
                     Button(choice) { chooseAdventure(choice) }
                         .frame(maxWidth: .infinity, minHeight: 76)
                         .background(index.isMultiple(of: 2) ? Color.indigo.opacity(0.25) : Color.purple.opacity(0.25))
@@ -877,7 +854,6 @@ private class EveGameView(context: Context) : View(context) {
     private val gamePaceMilliseconds = ${config.pace}f
     private val gameSeed = ${config.seed}L
     private val adventureChoices = listOf(${starterChoiceLiterals(config)})
-    private val adventureCount = ${config.adventureCount}
     private var randomState = gameSeed
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var cleared = false
@@ -943,13 +919,10 @@ private class EveGameView(context: Context) : View(context) {
 
     private fun drawAdventure(canvas: Canvas) {
         drawText(canvas, "$gameHero の道  $adventureStep / 3", 32f, 94f, 22f, Color.rgb(200, 214, 255))
-        for (index in 0 until adventureCount) {
-            val column = index % 2
-            val row = index / 2
-            val left = if (column == 0) 60f else width / 2f + 12f
-            val right = if (column == 0) width / 2f - 12f else width - 60f
-            val top = if (adventureCount == 2) 180f else 150f + row * 100f
-            drawCenteredText(canvas, adventureChoices[index], RectF(left, top, right, top + if (adventureCount == 2) 180f else 84f), 24f, Color.WHITE)
+        for (side in 0..1) {
+            val left = if (side == 0) 60f else width / 2f + 12f
+            val right = if (side == 0) width / 2f - 12f else width - 60f
+            drawCenteredText(canvas, adventureChoices[adventureStep * 2 + side], RectF(left, 180f, right, 360f), 24f, Color.WHITE)
         }
         if (adventurePath.isNotEmpty()) drawText(canvas, "選択: " + adventurePath.joinToString(" → "), 32f, 420f, 20f, Color.WHITE)
     }
@@ -1014,17 +987,9 @@ private class EveGameView(context: Context) : View(context) {
     }
 
     private fun adventureInput(x: Float, y: Float) {
-        val index = if (adventureCount == 2) {
-            if (y < 180f || y > 360f) return
-            if (x < width / 2f) 0 else 1
-        } else {
-            if (y < 150f || y > 150f + 3 * 100f || x < 60f || x > width - 60f) return
-            val column = if (x < width / 2f) 0 else 1
-            val row = ((y - 150f) / 100f).toInt().coerceIn(0, 2)
-            row * 2 + column
-        }
-        if (index !in 0 until adventureCount) return
-        adventurePath.add(adventureChoices[index])
+        if (adventureStep >= 3 || y < 180f || y > 360f || x < 60f || x > width - 60f || abs(x - width / 2f) < 12f) return
+        val side = if (x < width / 2f) 0 else 1
+        adventurePath.add(adventureChoices[adventureStep * 2 + side])
         adventureStep += 1
         if (adventureStep >= 3) cleared = true
     }
@@ -1124,7 +1089,6 @@ public sealed class EveGamePrototype : MonoBehaviour
     private const int Goal = ${config.goal};
     private const float PaceMilliseconds = ${config.pace}f;
     private const int StageSeed = ${config.seed};
-    private const int AdventureCount = ${config.adventureCount};
     private readonly string[] adventureChoices = { ${starterChoiceLiterals(config)} };
     private bool cleared;
     private int taps;
@@ -1197,13 +1161,11 @@ public sealed class EveGamePrototype : MonoBehaviour
     private void DrawAdventure()
     {
         GUI.Label(new Rect(32, 84, 700, 44), Hero + " の道  " + adventureStep + " / 3");
-        for (var index = 0; index < AdventureCount; index++)
+        var offset = adventureStep * 2;
+        for (var side = 0; side < 2; side++)
         {
-            var column = index % 2;
-            var row = index / 2;
-            var top = AdventureCount == 2 ? 190 : 150 + row * 100;
-            var height = AdventureCount == 2 ? 150 : 84;
-            if (GUI.Button(new Rect(column == 0 ? 70 : 430, top, 300, height), adventureChoices[index])) ChooseAdventure(adventureChoices[index]);
+            var choice = adventureChoices[offset + side];
+            if (GUI.Button(new Rect(side == 0 ? 70 : 430, 190, 300, 150), choice)) ChooseAdventure(choice);
         }
         GUI.Label(new Rect(32, 360, 700, 44), "選択: " + string.Join(" → ", adventurePath));
     }
