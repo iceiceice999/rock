@@ -15,6 +15,42 @@ import { parseTimelineEnvelope, TIMELINE_TOOL } from '../lib/sky-timeline-provid
 
 const registryPath = resolve('toolkits/sky-mcp-connector/registry.json');
 
+// A failed connection can finish before the fixture reaches its pause point.
+// Race both outcomes so missing runtimes and undiscovered tools fail visibly.
+async function waitForCheckpoint(checkpoint, request, timeoutMs = 5_000) {
+  let timer;
+  try {
+    await Promise.race([
+      checkpoint,
+      request.then(response => {
+        throw new Error(`MCP request completed before fixture checkpoint (HTTP ${response.status})`);
+      }),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('MCP fixture checkpoint timed out')), timeoutMs);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+void test('MCP checkpoint accepts arrival while the request is still pending', async () => {
+  await waitForCheckpoint(Promise.resolve(), new Promise(() => {}));
+});
+
+void test('MCP checkpoint reports early connection failure instead of waiting forever', async () => {
+  const never = new Promise(() => {});
+  await assert.rejects(waitForCheckpoint(never, Promise.resolve(new Response('{}', { status: 500 }))),
+    /completed before fixture checkpoint \(HTTP 500\)/);
+  await assert.rejects(waitForCheckpoint(never, Promise.reject(new Error('connection refused'))),
+    /connection refused/);
+});
+
+void test('MCP checkpoint bounds a connection that never responds', async () => {
+  const never = new Promise(() => {});
+  await assert.rejects(waitForCheckpoint(never, never, 10), /checkpoint timed out/);
+});
+
 void test('timeline receiver accepts an actual approved MCP tool result; fixture is not live X', async (t) => {
   const directory = await mkdtemp(join(tmpdir(), 'sky-timeline-fixture-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
@@ -45,7 +81,10 @@ async function harness(t, options = {}) {
   if (!options.localToolDirectory)
     t.after(() => rm(localToolDirectory, { recursive: true, force: true }));
   const connector = await createConnector({ registryPath, port: 0, ...options, localToolDirectory });
-  t.after(() => new Promise((done) => connector.server.close(done)));
+  t.after(() => {
+    connector.server.closeAllConnections();
+    return new Promise((done) => connector.server.close(done));
+  });
   const base = `http://127.0.0.1:${connector.port}`;
   const origin = 'http://localhost:3000';
   const connected = await fetch(`${base}/connect`, {
@@ -412,7 +451,7 @@ void test('disconnect wins over an earlier delayed MCP initialize response', asy
   };
   const connecting = request('/servers/rock-star-mr/connect', {});
   try {
-    await reached.promise;
+    await waitForCheckpoint(reached.promise, connecting);
     assert.equal((await request('/servers/rock-star-mr/disconnect', {})).status, 200);
   } finally { resume.resolve(); }
   assert.equal((await connecting).status, 409);
@@ -467,7 +506,7 @@ void test('late local HTTP MCP responses cannot replace the current connection o
       const { request, connector } = await harness(t, { localToolDirectory: directory });
       const pending = request(`/servers/${id}/connect`, {});
       try {
-        await reached.promise;
+        await waitForCheckpoint(reached.promise, pending);
         if (scenario === 'remove') {
           await rm(path);
           const listed = await (await request('/servers', undefined, 'GET')).json();
@@ -572,7 +611,7 @@ void test('disconnect during the final MCP page wins over pagination failure', a
   });
   const pending = request(`/servers/${id}/connect`, {});
   try {
-    await reached.promise;
+    await waitForCheckpoint(reached.promise, pending);
     assert.equal((await request(`/servers/${id}/disconnect`, {})).status, 200);
   } finally { resume.resolve(); }
   const response = await pending;

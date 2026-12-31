@@ -1,3 +1,7 @@
+## 2026-12-31
+- PR #515 の Noah 紹介文88件に、本人が採用した修正案18件を反映した。PR #571 の MCP 競合試験は、接続失敗時も5秒以内に待機を終了する。
+- PR #577 の Eve 再開資料9点を保存。診断差分は製品に適用していない。
+
 ## 2026-12-30
 - [PR #581](https://github.com/iceiceice999/rock/pull/581) の main `68b984d82a2fd5a549f3fca03ffb22b7d6945932` を avoado.si v455 に公開（21:08:54 JST）。追加分は `0149_noah_ark_handovers.sql`、`0150_noah_agent_serials.sql`、`0151_noah_referral_link.sql`、`0152_noah_agent_rentals.sql`。全116本の梱包を照合。手元の再適用で差分0、既存1,298定義の変更0。本番は配備成功と前後の表名50件の一致を確認。Sites の一覧の上限により新規6表と全定義は未照合。
 - PR #581 で #580 と #582 の変更を統合。本人の許可で #573 の保存資料3点を .txt に改名し、保存台帳を更新。元の3点はバイト単位で同一で、コピー台帳978件と照合表998件が一致した。
@@ -6,6 +10,8 @@
 - #556 と先行する7件、#343、#555、#538 を統合。委任の再同意で仕事と期限を別に検査し、音声処理で別の送信元からの準備要求を拒否する。課金・送信の本番設定は変更していない。
 - avoado.si の保存ソースと一致する #575 までの履歴を復元し、#328・#477・#572・#574・#576・#579 の差分を統合。作業票 387 は中断時の控えを維持し、保存した 4 ファイルの照合値を確認した。
 - 端末内エヴァの組み分けを5点直した（モデルと学習用の文は変えない）。別の仕事の後に同じ仕事が戻れば次の担当、「しないで」だけの依頼は聞き返す、独立と書いた工程は依頼だけを材料にする、仕事の文の中の禁止は全担当に付ける、かなの無い日本語は画面の言葉で決める。元は PR #562 の Astra の設計 `docs/services/eve-design-architecture-20261229.md` §2.2。ブランチ `claude/eve-extract-screen-20261230`（未マージ・未公開）。
+## 2026-12-30
+- OpenCode の3会話と PowerShell の途中成果、設定の保存先、再開手順を[引き継ぎ記録](codex/tasks/records/20261230-eve-resume/README.md)に保存（PR #577）。
 
 ## 2026-12-29
 - Record the local RTX 5080 OpenCode compaction repair, early-compaction settings, successful recovery evidence and launcher patch ([record](codex/tasks/records/20261229-opencode-compaction.md)).
@@ -15,6 +21,7 @@
 - PR #573: Eve OpenCode 2作業の中断記録・会話全件・書籍資料・途中変更を docs/evidence/eve-opencode-stop-20261229 に保存。元のコード変更はスナップショットとして保全し、製品へ適用しない。
 
 ## 2026-12-29
+- MCP接続の競合テストで、接続失敗後も成功の合図を待ち続けていた処理を修正。応答・エラー・5秒の期限を監視し、後始末でHTTP接続を閉じる（`codex/fix-mcp-checkpoint-wait-20261229`）。
 - Eve の音声入力を自動判定にした後、文脈補正が一度も動かなくなっていたのを直した。聞いた文の文字から言葉を決めて、候補を選ぶ。main の検査が落ちていた物（音声の試験の古い入口、調査の索引の控え）と、Windows 式の改行に変わっていた 8 ファイルも直した。
 - Eveの相談欄で公開ページの月額を比較。本人のWorkに出典とCSVを残し、Noahの成果一覧から開く。[作業票421](codex/tasks/421-eve-cloud-work.md)（[PR #557](https://github.com/iceiceice999/rock/pull/557)）。
 - [作業票422](codex/tasks/422-eve-in-page-local.md)。端末内の Eve で、クラウドが利用できなくても既存画面から相談と設計を送り、会話を端末に保存できるようにした。
@@ -47,6 +54,7 @@
 - 仕様の年表の 54 点に、「設定で閉じている」「使える」の印を付けた。説明に「設定は閉」とあるのに印が無い点は、`npm run timeline:check` で落ちる。年表の README に、使える・閉じている・途中・未確認の数が出る（[作業票 417](codex/tasks/417-finish-everything-left.md) の F3）。
 - Agent の詳細の口コミ・評価の欄に「成長」を足した。レベル・次までの回数・たしかさ・つづく力・王冠を付けた人・飾りの名前が、Noah で使われた記録だけで増える。使った人が 5 人から出る（[作業票 202](codex/tasks/202-noah-agent-growth.md) のうち、絵を使わない所。[作業票 417](codex/tasks/417-finish-everything-left.md) の E2）。公開はまだ。
 - 運営の画面 `/eye/operations` に「公式の X の、今日の下書き」を足した。毎日 1 本、Agent の困りごと・名前・リンクの文と、貼った時の絵が出る。自動では投稿しない（[作業票 403](codex/tasks/403-noah-x-agent-card-posts.md) のうち、X の鍵が要らない所。[作業票 417](codex/tasks/417-finish-everything-left.md) の C3）。公開はまだ。
+- カードに出す「困りごとの 1 行・入れる物・返る物」を、88 の Agent に書いた（[作業票 401](codex/tasks/401-noah-card-lines.md)）。元の文に無い数・約束・あおる言葉は、決まった規則が止める。お金・健康・法律に近い 35 は、人が見るまで書かない。設定は閉じたまま。公開はまだ。
 - Agent のリンクを X などに貼ると出るカードを、4 つの型で作った（[作業票 400](codex/tasks/400-noah-agent-card.md)。既定は型 b「図」）。困りごと・動き方の図・数・「接続」を 1 枚に出す。設定 `NOAH_AGENT_CARD` は閉じたままで、URL に `card=a|b|c|d` を付けた時だけ出る。設定を開けると、共有の子画面に「ひとこと」の欄、押した先の一番上に同じ困りごとの 1 行も出る。公開はまだ。
 - 稼ぐ運転の出品の番で、題・説明・添えるファイル・確かめる事・広告の案を、1 つの一式で渡す。仕事の出品では、出品の画像も受け取れる。値段・出品・広告の予算と配信は本人（[作業票 417](codex/tasks/417-finish-everything-left.md) の B2）。設定は閉じたまま。公開はまだ。
 - [作業票 418](codex/tasks/418-eve-chat-home.md)。エヴァのロゴを、先頭も小文字の「ėṿė」にそろえた（[PR #527](https://github.com/iceiceice999/rock/pull/527)）。
