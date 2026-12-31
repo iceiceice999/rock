@@ -3,7 +3,7 @@ import { eveAgentModeMessages, eveChatContext, eveChatModelMessages, parseEveCha
 import { type EveLocalChat } from './eve-chat-local.ts';
 
 export type PcLink = { owner: string; client: string; key: CryptoKey; models: string[]; canRemember?: boolean; registrationId?: string };
-export type PcRegistration = { owner: string; id: string; key: CryptoKey; model?: string };
+export type PcRegistration = { owner: string; id: string; key: CryptoKey; model?: string; autoModel?: string };
 export const pcName = (id: string) => id === 'codex' ? 'Codex' : id === 'claude' ? 'Claude Code'
   : id.startsWith('ollama/') ? 'Ollama · ' + id.slice(7) : 'LM Studio · ' + id.slice(7);
 const lost = 'PCに接続できません。接続プログラムの起動と、ブラウザのローカルネットワーク許可を確認してください。';
@@ -68,10 +68,12 @@ export async function pairPc(owner: string, source: string | PcLink) {
   return listModels(link, 'list');
 }
 
-async function listModels(link: PcLink, action: 'list' | 'resume') {
-  const { models, canRemember } = await pcRequest(link, action);
-  if (!Array.isArray(models) || models.length > 100 || !models.every(id => typeof id === 'string' &&
-    /^(?:codex|claude|(?:ollama|studio)\/[\w][\w./:+-]{0,159})$/.test(id))) throw Error(lost);
+const validModel = (id: unknown): id is string => typeof id === 'string' &&
+  /^(?:codex|claude|(?:ollama|studio)\/[\w][\w./:+-]{0,159})$/.test(id);
+async function listModels(link: PcLink, action: 'list' | 'resume', signal?: AbortSignal) {
+  signal?.throwIfAborted();
+  const { models, canRemember } = await pcRequest(link, action, undefined, signal);
+  if (!Array.isArray(models) || models.length > 100 || !models.every(validModel)) throw Error(lost);
   await checkPcOwner(link.owner);
   return { ...link, models: models as string[], canRemember: canRemember === true };
 }
@@ -121,17 +123,64 @@ export async function rememberPc(link: PcLink, model?: string, store = pcRegistr
   }
 }
 
-export async function resumePc(owner: string, saved: PcRegistration) {
+export async function setPcAutoModel(link: PcLink, model: string | undefined, store = pcRegistration): Promise<PcRegistration> {
+  if (!link.registrationId || (model !== undefined && (!model || !link.models.includes(model)))) {
+    throw Error('登録済みのPCで使えるモデルを選んでください。');
+  }
+  await checkPcOwner(link.owner);
+  let updated = false;
+  const saved = await store(link.owner, row => {
+    if (!row || row.owner !== link.owner || row.id !== link.registrationId) return row;
+    updated = true;
+    const next = { ...row };
+    if (model === undefined) delete next.autoModel;
+    else next.autoModel = model;
+    return next;
+  });
+  if (!updated || !saved) throw Error('PCの登録が変わりました。もう一度接続してください。');
+  return saved;
+}
+
+export async function resumePc(owner: string, saved: PcRegistration, signal?: AbortSignal) {
   if (owner !== saved.owner) throw Error(changed);
   await checkPcOwner(owner);
-  const response = await fetch(local + '/resume', { ...options, signal: AbortSignal.timeout(5000) })
+  signal?.throwIfAborted();
+  const timeout = AbortSignal.timeout(5000);
+  const response = await fetch(local + '/resume', { ...options, signal: signal ? AbortSignal.any([signal, timeout]) : timeout })
     .catch(() => { throw new PcDisconnected(); });
   if (!response.ok) throw new PcDisconnected();
   const salt = await response.arrayBuffer();
   if (salt.byteLength !== 32) throw new PcDisconnected();
   const key = await crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt, info: new TextEncoder().encode('Eve PC resume v2') },
     saved.key, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-  return listModels({ owner, key, registrationId: saved.id, client: crypto.randomUUID(), models: [] }, 'resume');
+  return listModels({ owner, key, registrationId: saved.id, client: crypto.randomUUID(), models: [] }, 'resume', signal);
+}
+
+// Only a deliberate choice on this registration can start a connection. Never send a chat or pair here.
+export async function pcAutoChoice(owner: string, store = pcRegistration) {
+  const row = await store(owner);
+  if (row?.owner === owner && row.id && validModel(row.autoModel)) return { owner, id: row.id, model: row.autoModel };
+}
+
+export type PcAutoChoice = NonNullable<Awaited<ReturnType<typeof pcAutoChoice>>>;
+export async function resumeAutoPc(choice: PcAutoChoice, signal: AbortSignal, store = pcRegistration) {
+  const { owner, id, model } = choice;
+  const matches = (row?: PcRegistration) => !!row && row.owner === owner && row.id === id && row.autoModel === model;
+  // The login service may still be starting when the browser restores a tab.
+  for (const delay of [0, 500, 1500, 4000]) {
+    if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+    signal.throwIfAborted();
+    const row = await store(owner);
+    if (!row || !matches(row) || !validModel(model)) return;
+    signal.throwIfAborted();
+    try {
+      const link = await resumePc(owner, row, signal);
+      if (!signal.aborted && link.models.includes(model) && matches(await store(owner))) return link;
+      return;
+    } catch (error) {
+      if (signal.aborted || !(error instanceof PcDisconnected)) throw error;
+    }
+  }
 }
 
 export function pcContext(chat: EveLocalChat, draft: string) {

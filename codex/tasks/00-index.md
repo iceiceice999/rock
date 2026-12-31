@@ -11,6 +11,7 @@
 
 - [422 いつもの Eve で端末内の相談と設計](422-eve-in-page-local.md)（2026-12-30。✅ Web で試験公開 v455、[PR #581](https://github.com/iceiceice999/rock/pull/581)。iPhone 実機は未確認）
 - [421 Eveのクラウド作業環境と月額比較](421-eve-cloud-work.md)（2026-12-29。月額比較の実装 ✅ [PR #557](https://github.com/iceiceice999/rock/pull/557)。専用ブラウザと隔離Linuxは別配備）
+- ✅ [420 Eve の相談を開いた時に指定した PC のモデルに再接続](420-eve-pc.md)（2026-12-31、[PR #595](https://github.com/iceiceice999/rock/pull/595)）
 - ✅ [420 エヴァの独立ページ17件を既存画面にまとめる](420-eve-inline-support.md)（2026-12-29。[PR #536](https://github.com/iceiceice999/rock/pull/536)）
 - 実装中 [421 Eve の Agent を隔離VMで継続実行し、委任を解除まで有効にする](421-eve-background-approval.md)（2026-12-29。永久委任UI/APIは追加済み。個人Agentから専用VMへの実行配線は未実装・未検証・未配備。先に作業票91）
 

@@ -1,8 +1,12 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { pairPc, pcName, pcRequest, pcRegistration, rememberPc, resumePc, PcDisconnected, type PcLink } from '@/lib/eve-pc';
+import { pairPc, pcName, pcRequest, pcRegistration, rememberPc, resumePc, setPcAutoModel, PcDisconnected, type PcLink, type PcRegistration } from '@/lib/eve-pc';
 import type { EveChatMessage } from '@/lib/eve-chat';
 import styles from './noah-engineering-eve.module.css';
+
+function savedSettings({ id, model, autoModel }: PcRegistration) {
+  return { id, model, autoModel };
+}
 
 export function PcDialog({ owner, link, selected, choose, connect, close, review, submit, ready }: {
   owner: string; link?: PcLink; selected?: string; choose: (model?: string) => void;
@@ -13,27 +17,31 @@ export function PcDialog({ owner, link, selected, choose, connect, close, review
   const code = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [saved, setSaved] = useState<{ id: string; model?: string }>();
+  const [saved, setSaved] = useState<Pick<PcRegistration, 'id' | 'model' | 'autoModel'>>();
   const [loading, setLoading] = useState(!link && !review);
   const [remember, setRemember] = useState(true);
   const [manual, setManual] = useState(false);
   const [notice, setNotice] = useState('');
   const windows = typeof navigator !== 'undefined' && /Windows NT/i.test(navigator.userAgent);
   const previous = selected || saved?.model;
-  const [initial] = useState({ owner, selected, ready, connect });
+  const registered = link?.owner === owner && link.registrationId && link.registrationId === saved?.id && !review;
+  // Only resume on opening the dialog. Disconnect and forget must leave the PC disconnected.
+  const [initial] = useState({ owner, selected, ready, connect, linked: !!link, registrationId: link?.registrationId });
   useEffect(() => {
     const el = dialog.current;
     el?.showModal();
     let disposed = false;
-    if (link) {
-      return () => { el?.close(); };
-    }
     if (!review) void (async () => {
       try {
+        if (initial.linked && !initial.registrationId) return;
         const row = await pcRegistration(initial.owner);
         if (disposed) return;
+        if (initial.linked) {
+          if (row?.owner === initial.owner && row.id === initial.registrationId) setSaved(savedSettings(row));
+          return;
+        }
         if (row) {
-          setSaved({ id: row.id, model: row.model });
+          setSaved(savedSettings(row));
           const next = await resumePc(initial.owner, row);
           if (disposed) { void pcRequest(next, 'disconnect').catch(() => {}); return; }
           const model = initial.selected ? next.models.includes(initial.selected) ? initial.selected : undefined
@@ -67,7 +75,7 @@ export function PcDialog({ owner, link, selected, choose, connect, close, review
       } finally { if (!disposed) setLoading(false); }
     })();
     return () => { disposed = true; el?.close(); };
-  }, [initial, review, link]);
+  }, [initial, review]);
   async function update(action: 'pair' | 'resume' | 'refresh' | 'disconnect' | 'forget' | 'remember') {
     if (busy) return;
     setBusy(true);
@@ -99,6 +107,7 @@ export function PcDialog({ owner, link, selected, choose, connect, close, review
           throw Error('登録が変わりました。接続画面を開き直してください。');
         }
         next = await resumePc(owner, row);
+        setSaved(savedSettings(row));
       } else {
         const input = link ?? (manual ? code.current?.value.trim() ?? '' : 'auto');
         if (code.current) code.current.value = '';
@@ -125,6 +134,17 @@ export function PcDialog({ owner, link, selected, choose, connect, close, review
       setError(e instanceof Error ? e.message : '接続できません。');
     }
     finally { setBusy(false); }
+  }
+  async function changeAutoModel(model?: string) {
+    if (busy || !registered || !link) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      setSaved(savedSettings(await setPcAutoModel(link, model)));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '自動接続の設定を保存できませんでした。');
+    } finally { setBusy(false); }
   }
   async function select(model: string) {
     if (link?.registrationId) {
@@ -181,6 +201,13 @@ export function PcDialog({ owner, link, selected, choose, connect, close, review
         {link.models.length === 0 && <p>使えるモデルが見つかりません。下の準備を確認してください。</p>}
         {link.models.map(model => <button type="button" key={model} disabled={busy} aria-pressed={model === selected}
           onClick={() => void select(model)}>{pcName(model)}{model === selected && '（選択中）'}</button>)}
+        {registered && selected && link.models.includes(selected) &&
+          <label className={styles.pcRemember}><input type="checkbox" disabled={busy} checked={saved?.autoModel === selected}
+            onChange={e => void changeAutoModel(e.target.checked ? selected : undefined)} />
+            <span>Eveを開いたらこのモデルに接続（{pcName(selected)}）</span></label>}
+        {registered && saved?.autoModel && (saved.autoModel !== selected || !link.models.includes(saved.autoModel)) &&
+          <div className={styles.pcControls}><small>自動接続先は{pcName(saved.autoModel)}です。</small>
+            <button type="button" disabled={busy} onClick={() => void changeAutoModel()}>自動接続をオフにする</button></div>}
         {link.canRemember && !link.registrationId && <button type="button" disabled={busy} onClick={() => void update('remember')}>このブラウザに接続を記憶する</button>}
         <div className={styles.pcControls}><button type="button" disabled={busy} onClick={() => void update('refresh')}>一覧を更新</button>
           <button type="button" disabled={busy} onClick={() => void update('disconnect')}>接続を切る</button></div>
