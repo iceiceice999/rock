@@ -1,0 +1,70 @@
+// 文章から、頼まれた項目を抜き出す。項目は、使う人がその場で決める（例: 品物・個数・値段）。通信・保存・時計・乱数は使わない純粋な関数だけ。
+// モデルは、文章にある言葉をそのまま写すだけ。写した言葉が文章に無ければ、コードが捨てる。根拠の行は、コードが見つける。
+export type ExtractAsk = { find: string; fields: string[] };
+export type ExtractRow = { values: string[]; line: string };
+export const EXTRACT_SYSTEM = 'Fill in the fields from the text. Copy words exactly from the text. Write one list per item, in the order of the fields. Write "" when the text does not say. If a value was corrected, use the corrected one. Leave out what was cancelled. If there is nothing, answer [].';
+export const EXTRACT_MAX = 12;
+
+export const extractText = (raw: string) => raw.replace(/\r\n?/gu, '\n').replace(/[^\P{Cc}\n]/gu, ' ').replace(/[ \t]+/gu, ' ').trim();
+const word = (raw: string) => extractText(raw).replace(/\s+/gu, ' ').replace(/<\|/gu, '< |');
+/** モデルへ渡す文。学習の時と1文字も変えない。 */
+export function extractPrompt(ask: ExtractAsk, raw: string): string {
+  if (!ask.fields.length || ask.fields.length > 6 || ask.fields.some(field => !word(field))) throw Error('抜き出す項目を、1〜6個で入れてください。');
+  return `<|im_start|>system\n${EXTRACT_SYSTEM}<|im_end|>\n<|im_start|>user\nFind: ${word(ask.find)}\nFields: ${ask.fields.map(word).join(' | ')}\nText:\n${extractText(raw).replace(/<\|/gu, '< |')}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n`;
+}
+/** 項目の数と同じ数の言葉しか書けない（GBNF）。 */
+export const extractGrammar = (ask: ExtractAsk) => [
+  `root ::= "[" (row ("," row){0,${EXTRACT_MAX - 1}})? "]"`,
+  `row ::= "[" ${ask.fields.map(() => 'text').join(' "," ')} "]"`,
+  'text ::= "\\"" char{0,120} "\\""',
+  'char ::= [^"\\\\\\x00-\\x1F]',
+].join('\n');
+export const extractAnswer = (rows: string[][]) => JSON.stringify(rows);
+
+// 数字や小数点・桁区切りの途中を切り取った値は根拠にしない。
+const digit = /[\p{N}〇一二三四五六七八九十百千万萬億亿两兩]/u;
+const separator = /[.,．，]/u;
+function containsValue(line: string, part: string): boolean {
+  if (!part) return false;
+  for (let i = line.indexOf(part); i !== -1; i = line.indexOf(part, i + 1)) {
+    const end = i + part.length;
+    const left = line[i - 1] ?? '', right = line[end] ?? '';
+    if (digit.test(part[0]) && (digit.test(left) ||
+        (separator.test(left) && digit.test(line[i - 2] ?? '')))) continue;
+    if (digit.test(part[part.length - 1]) && (digit.test(right) ||
+        (separator.test(right) && digit.test(line[end + 1] ?? '')))) continue;
+    return true;
+  }
+  return false;
+}
+
+/** 同じ原文行で裏付けられない値を空にし、missing に数える。全部が空の行と、同じ行は捨てる。 */
+export function readExtract(ask: ExtractAsk, raw: string, answer: string): { rows: ExtractRow[]; missing: number } {
+  let value: unknown;
+  try { value = JSON.parse(answer); } catch { throw Error('抜き出しを読めませんでした。'); }
+  if (!Array.isArray(value) || value.length > EXTRACT_MAX) throw Error('抜き出しを読めませんでした。');
+  const lines = extractText(raw).split('\n'), rows: ExtractRow[] = [], seen = new Set<string>();
+  let missing = 0;
+  for (const row of value) {
+    if (!Array.isArray(row) || row.length !== ask.fields.length || !row.every(part => typeof part === 'string')) throw Error('抜き出しを読めませんでした。');
+    const parts = (row as string[]).map(part => part.trim());
+    // 先に指定された項目（品名など）を含む行の中で、一致する項目が最も多い行を選ぶ。
+    // 行の並び順にかかわらず、別の品物の価格を根拠として表示しない。
+    let best = { hit: 0, first: parts.length, line: '' };
+    for (const line of lines) {
+      const matches = parts.map(part => containsValue(line, part));
+      const hit = matches.filter(Boolean).length, first = matches.indexOf(true);
+      if (hit && (first < best.first || (first === best.first && hit > best.hit))) best = { hit, first, line };
+    }
+    const values = parts.map(part => {
+      if (!part || containsValue(best.line, part)) return part;
+      missing++;
+      return '';
+    });
+    const key = JSON.stringify(values);
+    if (!best.hit || seen.has(key)) continue;
+    seen.add(key);
+    rows.push({ values, line: best.line.trim() });
+  }
+  return { rows, missing };
+}
