@@ -13,7 +13,7 @@ const plan = { name: '作業', summary: '資料を確認', input: '資料', outc
 const card = (id, name, summary = '') => ({ card: { id, name, summary, provider: 'sample' }, families: [id], observedAt: 1 });
 const byId = id => skillFits.find(fit => fit.id === id);
 
-test('Noah reuses the same list helper and saved text workflow across all 116 eligible references', () => {
+void test('Noah reuses the same list helper and saved text workflow across all 116 eligible references', () => {
   const eligible = skillFits.filter(fit => fit.owner !== 'eve');
   assert.equal(eligible.length, 116);
   for (const fit of eligible) {
@@ -34,7 +34,7 @@ test('Noah reuses the same list helper and saved text workflow across all 116 el
   }
 });
 
-test('only a named request invokes preparation, and private or urgent requests retain precedence', () => {
+void test('only a named request invokes preparation, and private or urgent requests retain precedence', () => {
   assert.match(noahInstant('list', '翻訳の確認リスト', at).copy, /通貨・数量・変数/);
   assert.match(noahInstant('list', 'Ollamaの段取り', at).copy, /分担案/);
   assert.equal(noahReadWish('翻訳の確認リストを覚えておいて', at).keep, true);
@@ -44,7 +44,7 @@ test('only a named request invokes preparation, and private or urgent requests r
   assert.deepEqual(noahReadWish('T28', at).helpers,[{kind:'shelf',query:'Ollama'},{kind:'eve'}]);
 });
 
-test('near search reuses only visible entries and cannot grant execution or relax extra terms', () => {
+void test('near search reuses only visible entries and cannot grant execution or relax extra terms', () => {
   const one = card('a', 'review', 'translation and localization');
   const before = structuredClone(one);
   const absent = { ...card('b', '訳文'), families: [] };
@@ -58,7 +58,7 @@ test('near search reuses only visible entries and cannot grant execution or rela
   assert.equal(noahSkillCardMatches(byId('T34'), {name:'make new notes'}), false);
 });
 
-test('the saved design selects optional references, not the material; explicit tools and existing checks win', () => {
+void test('the saved design selects optional references, not the material; explicit tools and existing checks win', () => {
   assert.equal(personalWorkPrompt(plan, '翻訳 Shopify'), personalWorkPrompt(plan, '翻訳 Shopify', ''));
   const fit = byId('T28');
   const merged = {...plan, outcome:'ローカルLLM', name:'Ollama', acceptance:fit.check};

@@ -1,5 +1,6 @@
 # 07 議事録から抽出した決定事項（日付順）
 - 2026-12-31 本人指示。採用した130件を既存の Noah Agent と Eve si に重複なく取り入れる。保留32件と見送り1件を除く。[作業票426](../../codex/tasks/426-noah-eve-skill-fit.md)
+- 2026-12-31 本人指示。Eve に Telegram の個人チャットからも相談できるようにする。[連携と相談の範囲](04-eve-noa-amc-sky.md#eve-telegram)
 - 2026-12-31 本人指示。Eve の右上は花と人物の2つを並べず、元のオレンジの花1つから横ナビとアカウント操作を開く。[画面構成](04-eve-noa-amc-sky.md#frontend-page-composition)
 - 2026-12-31 本人指示。Noah の初期背景は Eve へ移る前の応答で確認し、給付検索を開放していないときの404を案内と既存の入口に置き換える。[給付検索](../services/noah-benefit-finder.md)
 - 2026-12-31 本人指示。新しい能力は候補ごとに Noah の Agent 案と Eve の si 案を別々に分析し、比較理由を記録する。[作業票425](../../codex/tasks/425-noah-eve-placement.md)

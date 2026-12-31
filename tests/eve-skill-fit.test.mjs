@@ -10,7 +10,7 @@ const omitted = new Set('S05 S19 S21 S30 S36 S41 S46 S58 S60 S63 S68 T08 T10 T14
 const ids = s => matchSkillFits(s).map(x => x.id);
 const sample = JSON.parse(readFileSync(new URL('../examples/eve-agent-engineering/meeting-actions.json', import.meta.url)));
 
-test('426: closed set from 425; every reference has one owner, a real part to check and a distinct method', () => {
+void test('426: closed set from 425; every reference has one owner, a real part to check and a distinct method', () => {
   const parts = Object.values({...EVE_PART_FILES, ...EVE_DRAFT_FILES}).map(x => x.capability);
   for(const [kind, size, counts] of [['S',76,[50,8,7]], ['T',87,[55,6,4]]]) {
     const actual = skillFits.filter(f => f.id.startsWith(kind));
@@ -29,7 +29,7 @@ test('426: closed set from 425; every reference has one owner, a real part to ch
   }
 });
 
-test('aliases collapse by task; literal tool names are bounded and omitted parents cannot supply instructions', () => {
+void test('aliases collapse by task; literal tool names are bounded and omitted parents cannot supply instructions', () => {
   assert.deepEqual(ids('ＭＣＰとMCPとZapier'),['T33']);
   assert.deepEqual(ids('v0 by Vercel'),['T07']);
   assert.deepEqual(ids('OllamaとローカルLLMと翻訳と訳文'),['T28','S73']);
@@ -46,7 +46,7 @@ test('aliases collapse by task; literal tool names are bounded and omitted paren
   }
 });
 
-test('the existing builder uses the same procedure for comparison and delivery without changing the model, grants or author rules', async () => {
+void test('the existing builder uses the same procedure for comparison and delivery without changing the model, grants or author rules', async () => {
   const rules={...sample, name:'訳文を点検',purpose:'翻訳の確認',input:'原文と訳文',output:'差分表',rules:'行番号は残す'};
   const fit=matchSkillFits('翻訳')[0];
   const before=structuredClone(rules);
@@ -60,7 +60,7 @@ test('the existing builder uses the same procedure for comparison and delivery w
   assert.equal(engineeringInstructions({...rules,examples:[{prompt:'Ollama',includes:['Ollama'],excludes:[]}]}),engineeringInstructions(rules));
 });
 
-test('a prohibition or quotation cannot win over the requested alternative', () => {
+void test('a prohibition or quotation cannot win over the requested alternative', () => {
   for(const text of ['Zapierと連携せずMakeで作る','Zapierは利用せずMakeで作る','Zapierは使わずMakeで作って','『Zapier』は使いません。Makeで作って','Zapierの使用は禁止。Makeで作って']) {
     assert.deepEqual(ids(text),['T34'],text);
   }
@@ -70,7 +70,7 @@ test('a prohibition or quotation cannot win over the requested alternative', () 
   assert.deepEqual(ids('Ollamaは未起動です'),['T28']);
 });
 
-test('separate work in the same family survives in either order', () => {
+void test('separate work in the same family survives in either order', () => {
   assert.deepEqual(ids('LangGraphで中断してZapierで転記'),['T36','T33']);
   assert.deepEqual(ids('Zapierで転記してLangGraphで再開'),['T33','T36']);
   assert.deepEqual(ids('DifyのテンプレートとMakeの分岐を別々に確認'),['T35','T34']);
