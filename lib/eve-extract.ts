@@ -21,21 +21,49 @@ export const extractGrammar = (ask: ExtractAsk) => [
 ].join('\n');
 export const extractAnswer = (rows: string[][]) => JSON.stringify(rows);
 
-/** 答えを読む。文章に無い言葉は空にし、missing に数える。全部が空の行と、同じ行は捨てる。 */
+// 数字や小数点・桁区切りの途中を切り取った値は根拠にしない。
+const digit = /[\p{N}〇一二三四五六七八九十百千万萬億亿两兩]/u;
+const separator = /[.,．，]/u;
+function containsValue(line: string, part: string): boolean {
+  if (!part) return false;
+  for (let i = line.indexOf(part); i !== -1; i = line.indexOf(part, i + 1)) {
+    const end = i + part.length;
+    const left = line[i - 1] ?? '', right = line[end] ?? '';
+    if (digit.test(part[0]) && (digit.test(left) ||
+        (separator.test(left) && digit.test(line[i - 2] ?? '')))) continue;
+    if (digit.test(part[part.length - 1]) && (digit.test(right) ||
+        (separator.test(right) && digit.test(line[end + 1] ?? '')))) continue;
+    return true;
+  }
+  return false;
+}
+
+/** 同じ原文行で裏付けられない値を空にし、missing に数える。全部が空の行と、同じ行は捨てる。 */
 export function readExtract(ask: ExtractAsk, raw: string, answer: string): { rows: ExtractRow[]; missing: number } {
   let value: unknown;
   try { value = JSON.parse(answer); } catch { throw Error('抜き出しを読めませんでした。'); }
   if (!Array.isArray(value) || value.length > EXTRACT_MAX) throw Error('抜き出しを読めませんでした。');
-  const text = extractText(raw), lines = text.split('\n'), rows: ExtractRow[] = [], seen = new Set<string>();
+  const lines = extractText(raw).split('\n'), rows: ExtractRow[] = [], seen = new Set<string>();
   let missing = 0;
   for (const row of value) {
     if (!Array.isArray(row) || row.length !== ask.fields.length || !row.every(part => typeof part === 'string')) throw Error('抜き出しを読めませんでした。');
-    const values = (row as string[]).map(part => { const clean = part.trim(); if (!clean || text.includes(clean)) return clean; missing++; return ''; });
-    const key = JSON.stringify(values), first = values.find(Boolean);
-    if (!first || seen.has(key)) continue;
+    const parts = (row as string[]).map(part => part.trim());
+    // 先に指定された項目（品名など）を含む行の中で、一致する項目が最も多い行を選ぶ。
+    // 行の並び順にかかわらず、別の品物の価格を根拠として表示しない。
+    let best = { hit: 0, first: parts.length, line: '' };
+    for (const line of lines) {
+      const matches = parts.map(part => containsValue(line, part));
+      const hit = matches.filter(Boolean).length, first = matches.indexOf(true);
+      if (hit && (first < best.first || (first === best.first && hit > best.hit))) best = { hit, first, line };
+    }
+    const values = parts.map(part => {
+      if (!part || containsValue(best.line, part)) return part;
+      missing++;
+      return '';
+    });
+    const key = JSON.stringify(values);
+    if (!best.hit || seen.has(key)) continue;
     seen.add(key);
-    // 一番多くの言葉が入っている行を、根拠として見せる。
-    const best = lines.reduce((top, line) => { const hit = values.filter(part => part && line.includes(part)).length; return hit > top.hit ? { hit, line } : top; }, { hit: 0, line: '' });
     rows.push({ values, line: best.line.trim() });
   }
   return { rows, missing };
