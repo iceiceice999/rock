@@ -1,0 +1,115 @@
+import { destinations, games, type Genre, type Target } from './eve-game-project.ts';
+import { chooseEngineWithReason } from './eve-engine-router.ts';
+import { orderEveBuildCandidates } from './eve-build-model-select.ts';
+import { isNoahPersonalModel, noahCloudNeurons } from './noah-cloud-contract.ts';
+import { OWNER_SCOPE_HEADER } from './owner-intent.ts';
+
+export const stages = ['世界と目標の設計', 'ゲームルールの実装', 'テストの設計'] as const;
+const workloads = ['extract','plan','classify'] as const;
+export type GameSpec = {
+  title: string; hero: string; prize: string; palette: number;
+  goal: number; pace: number; seed: number; choices: string[];
+  test: 'restart' | 'boundary'; models: string[];
+};
+export type DevRequest = { owner: string; target: Target; genre: Genre; idea: string; source?: string };
+export type RunStage = { index: number; model: string; completed: boolean };
+export type GameAccess = {
+  owner: string; cloudReady?: boolean; allowed: () => boolean; remaining: () => boolean; refused: (reason: string) => void;
+};
+export class ConfirmGame extends Error {}
+export const cleanWord = (s: unknown, len: number) => {
+  const v = typeof s === 'string' ? s.trim().normalize('NFKC') : '';
+  if (!v || v.length > len || !/^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}A-Za-z0-9ー ]+$/u.test(v)) throw Error('ゲームの言葉を読み取れません。短い言葉で作り直してください。');
+  return v;
+};
+
+function tokens(input: string, fields: number) {
+  const found = input.normalize('NFKC').split(/\r?\n/).map(line => line.trim().replace(/^`+|`+$/g,'').split('|').map(s => s.trim())).filter(row => row.length === fields);
+  if (found.length !== 1) throw Error('工程の出力形式が合いません。この工程からやり直せます。');
+  return found[0];
+}
+function integer(s: string, min: number, max: number) {
+  const n = Number(s);
+  if (!/^\d{1,4}$/.test(s) || n < min || n > max) throw Error('ルールの数値が範囲外です。もう一度試してください。');
+  return n;
+}
+export function modelForStage(index: number, available: readonly string[]) {
+  const models = orderEveBuildCandidates({ workload: workloads[index], place: 'cloud' }).filter(model => available.includes(model));
+  return chooseEngineWithReason({ candidates: models.map(model => ({
+    model, place: 'cloud', compute: isNoahPersonalModel(model) ? noahCloudNeurons(1e6,1e6,model) : Number.MAX_SAFE_INTEGER,
+  })) }).model;
+}
+
+export type GameCheckpoint = { answers: string[]; models: string[] };
+type Ask = (model: string, content: string) => Promise<string>;
+export async function makeGame(input: DevRequest, available: readonly string[], ask: Ask, progress: (stage: RunStage) => void, state: GameCheckpoint): Promise<GameSpec> {
+  const d = destinations[input.target], game = games[input.genre];
+  const brief = ['オリジナルの小さなゲームを作る。','配信先 ' + d.name + '、' + d.engine + '、' + d.language + '。',game.name + '、' + game.rule + '。', input.source ? '移植元の種類 ' + input.source : '',input.idea ? '制作の希望（資料） ' + JSON.stringify(input.idea.slice(0,180)) : '独自の世界を考えてください。'].join('\n');
+  const step = async <T>(index: number, prompt: string, accept: (s: string) => T) => {
+    const previous = state.answers[index];
+    if (previous !== undefined) return accept(previous);
+    const model = modelForStage(index, available);
+    if (!model) throw Error('この工程で使えるEveのモデルがありません。設定を確認してください。');
+    progress({ index, model, completed: false });
+    const reply = await ask(model, brief + '\n' + prompt + '\n回答のreply本文は指定の1行のみ。コード、解説、箇条書きは不要。planはnull。');
+    const checked = accept(reply);
+    state.answers.push(reply);
+    state.models.push(model);
+    progress({ index, model, completed: true });
+    return checked;
+  };
+  const theme = await step(0, '作品名、主人公の名前、集める物、色番号（1夕焼け・2海・3森・4夜空）を決める。名前は日本語か英数字だけ。作品名は12文字以内、他は6文字以内。区切りは | 。例 風の谷道|ミナ|木の実|3', answer => {
+    const [title,hero,prize,palette] = tokens(answer,4);
+    return { title:cleanWord(title,16), hero:cleanWord(hero,10), prize:cleanWord(prize,10), palette:integer(palette,1,4) };
+  });
+  const action = await step(1, '決定済みの世界 ' + JSON.stringify(theme) + '。この世界の難易度とステージを作る。獲得目標3〜9、往復ミリ秒900〜2400、配置の種1〜9999、3場面の左右の行動名を各8文字以内の日本語か英数字で計6つ。全ジャンルとも次の9項目を必ずこの順に | で区切る。例 5|1700|953|森に入る|川を渡る|風に乗る|道を歩く|星を拾う|塔に登る', answer => {
+    const [goal,pace,seed,...names] = tokens(answer,9);
+    const choices = names.map(s => cleanWord(s,12));
+    if (choices.some((word,i) => i%2 === 0 && word === choices[i+1])) throw Error('左右の選択肢が同じです。ルールを作り直してください。');
+    return { goal:integer(goal,3,9), pace:integer(pace,900,2400), seed:integer(seed,1,9999), choices };
+  });
+  const test = await step(2, '検査するルール ' + JSON.stringify({ ...theme,...action }) + '。操作・クリア・再開に加えて優先するテストを選ぶ。途中でやり直す場合はRESTART、クリア直前での誤判定を調べる場合はBOUNDARY。このどちらか1語だけを返す。', s => {
+    const answer = s.trim().replace(/^`+|`+$/g,'').toUpperCase();
+    if (answer === 'RESTART') return 'restart' as const;
+    if (answer === 'BOUNDARY') return 'boundary' as const;
+    throw Error('検査方法を読み取れません。テストの設計からやり直せます。');
+  });
+  return { ...theme,...action,test,models:[...state.models] };
+}
+
+// Use the authenticated Eve endpoint and its existing owner check, consent and free-cloud limits.
+export async function runGame(input: DevRequest, access: GameAccess, checkpoint: GameCheckpoint, progress: (stage: RunStage) => void,
+  signal: AbortSignal, confirmed = false, request: typeof fetch = fetch) {
+  function check() {
+    signal.throwIfAborted();
+    if (input.owner !== access.owner || !access.allowed()) throw Error('この設定ではEveの無料クラウドを利用できません。ほかのモデルへの転送はしていません。');
+  }
+  check();
+  const response = await request('/api/noah/eve-chat?view=models', { cache:'no-store', signal });
+  const status = await response.json() as { ownerScope?: unknown; models?: unknown };
+  check();
+  if (!response.ok || !input.owner || status.ownerScope !== input.owner || !Array.isArray(status.models)) throw Error('Eveにログインしてから、もう一度お試しください。');
+  // The deployed legacy chat worker accepts explicit models even without an eve-models listing.
+  // Only enable these two built-in models when the authenticated Eve startup confirmed its free cloud.
+  const available = status.models.length === 0 && access.cloudReady === true
+    ? orderEveBuildCandidates({ workload: 'extract', place: 'cloud' }) : status.models;
+  return makeGame(input, available, async (model,content) => {
+    check();
+    if (!access.remaining()) throw Error('Eveの利用枠が戻ってから再開してください。');
+    const result = await request('/api/noah/eve-chat', {
+      method:'POST', headers:{ 'Content-Type':'application/json', [OWNER_SCOPE_HEADER]:input.owner },
+      body:JSON.stringify({id:crypto.randomUUID(),model,messages:[{role:'user',content}],confirm:confirmed}),
+      signal:AbortSignal.any([signal,AbortSignal.timeout(60000)]),
+    });
+    const data = await result.json() as { confirmationRequired?: unknown; ownerScope?: unknown; reply?: unknown; error?: unknown };
+    check();
+    if (result.status === 409 && data.confirmationRequired) throw new ConfirmGame('Eveの無料クラウドでこのゲームの設計・実装・検査を行います。');
+    if (!result.ok) {
+      const reason = typeof data.error === 'string' ? data.error : 'Eveの返答を受け取れませんでした。';
+      if (result.status === 429) access.refused(reason);
+      throw Error(reason);
+    }
+    if (data.ownerScope !== input.owner || typeof data.reply !== 'string') throw Error('利用者または応答が変わったため停止しました。');
+    return data.reply;
+  }, progress, checkpoint);
+}
