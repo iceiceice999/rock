@@ -23,15 +23,15 @@ export const noahPinWritingInstructions = (examples: readonly unknown[]) =>
 
 const modelSkips = NOAH_PIN_SKIP_REASONS.filter((reason) => reason !== 'invalid');
 
-const numbers = (text: string) => text.normalize('NFKC').match(/\p{Nd}+(?:[.,]\p{Nd}+)*|[〇零一二三四五六七八九十百千万億]+(?=[年月日時分秒件人回円個])/gu) ?? [];
+export const noahPinNumbers = (text: string): string[] => text.normalize('NFKC').match(/\p{Nd}+(?:[.,]\p{Nd}+)*|[〇零一二三四五六七八九十百千万億]+(?=[年月日時分秒件人回円個])/gu) ?? [];
 
 export function validateNoahPinGrounding(pin: NoahPin, source: NoahPinSource): string | null {
   const original = [source.summary, source.summary_ja ?? '', ...source.tools.flatMap((tool) => [tool.name, tool.description])];
   const allowed = [...original, pin.title, pin.give, pin.get];
-  const originalNumbers = new Set(original.flatMap(numbers));
+  const originalNumbers = new Set(original.flatMap(noahPinNumbers));
   for (const [i, label] of pin.scene.labels.entries()) {
     if (!allowed.some((text) => text.includes(label))) return `札 ${i + 1} の言葉が元の文にありません。`;
-    if (numbers(label).some((number) => !originalNumbers.has(number))) return `札 ${i + 1} の数や日付が元の文にありません。`;
+    if (noahPinNumbers(label).some((number) => !originalNumbers.has(number))) return `札 ${i + 1} の数や日付が元の文にありません。`;
   }
   return null;
 }
