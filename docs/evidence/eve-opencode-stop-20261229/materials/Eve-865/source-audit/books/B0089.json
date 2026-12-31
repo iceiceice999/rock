@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "id": "B0089",
+  "title": "不正アクセス禁止法の円滑な施行の為の情報収集 : 平成13年度社会安全研究財団委託調査研究報告書",
+  "isbn": "",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I000004197450",
+  "checkedAt": "2026-12-29T14:09:48.541Z",
+  "status": "書誌・紹介確認・本文入手未確認",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I000004197450",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I000004197450",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "不正アクセス禁止法の円滑な施行の為の情報収集 : 平成13年度社会安全研究財団委託調査研究報告書 | NDLサーチ | 国立国会図書館",
+      "accessNotes": [],
+      "candidates": []
+    }
+  ],
+  "probes": [],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

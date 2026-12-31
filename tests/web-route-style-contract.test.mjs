@@ -65,7 +65,13 @@ void test('module-styled home, Campus and settings keep their stylesheet binding
   assert.match(campus, /from '\.\/campus-workspace\.module\.css'/);
   assert.match(campus, /Avocado Campus is not an official university system/);
   assert.match(settings, /from '\.\/system-settings\.module\.css'/);
-  assert.match(settings, /<WorkspaceShell title="設定" hideTopActions>/);
+  assert.doesNotMatch(settings, /<WorkspaceShell|<main|<h1>/);
+  assert.match(settings, /<section className=\{styles.page\} aria-label="アカウントと復旧">/);
+  const preferences = readFileSync(resolve(root, 'app/noah/preferences/page.tsx'), 'utf8');
+  assert.match(preferences, /account: <SystemSettings importPro=\{query.get\('import'\) === 'pro'\}/);
+  assert.match(settings, /href="\/noah\/preferences\?view=account&import=pro"/);
+  assert.match(settings, /importPro && <section[\s\S]*?<ProAccountImport \/>/);
+  assert.match(settings, /maintenanceOpen && <Maintenance embedded \/>/);
 });
 
 void test('primary apps share the current OS tokens and preserve reduced motion', () => {
@@ -121,7 +127,7 @@ void test('OS home keeps Work and CSV inside Sky without fake device telemetry',
     'utf8',
   );
   const navigation = readFileSync(resolve(root, 'lib/os-navigation.ts'), 'utf8');
-  for (const route of ['/#timeline', '/#sky', '/chat', '/#communities', '/campus', '/wallet', '/market', '/settings']) {
+  for (const route of ['/#timeline', '/#sky', '/chat', '/#communities', '/campus', '/wallet', '/market', '/noah/preferences']) {
     assert.ok((home + navigation).includes("'" + route + "'"), `${route} is missing from the shared frame`);
   }
   assert.doesNotMatch(home, /href: '\/work'/);
@@ -282,7 +288,7 @@ void test('routes inside the OS keep a direct OS home affordance', () => {
     [
       'settings',
       'components/system-settings.tsx',
-      /<WorkspaceShell title="設定" hideTopActions>/,
+      /href="\/"[\s\S]*?title="ホームを開く"/,
     ],
     [
       'system maintenance',

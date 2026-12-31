@@ -1,6 +1,7 @@
 'use client';
 import { noahEsimAccessHref } from '@/lib/noah-navigation';
 import { useNoahLocale } from './noah-locale';
+import NoahAgentGrowth from './noah-agent-growth';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -307,6 +308,7 @@ export default function NoahAgentFeedback({ id, embedded = false, onPage }: { id
                 id,
                 data: {
                   ...d,
+                  growth: s.data.growth,
                   comments: [
                     ...s.data.comments,
                     ...d.comments.filter(
@@ -334,6 +336,7 @@ export default function NoahAgentFeedback({ id, embedded = false, onPage }: { id
         onRetry={() => setAttempt(n => n + 1)}
         onChange={summary => setSnapshot(s => s?.id === id ? { id, data: { ...s.data, summary } } : s)}
         detailHref={`/noah/feedback/${id}#feedback`} />
+      <NoahAgentGrowth growth={data?.growth} />
       {review ? <p className={styles.reviewPreview}><strong>{review.author}</strong> {review.content}</p>
         : <p className={styles.reviewPreview}>{t(error ? '評価を取得できませんでした。' : data ? 'まだコメントはありません。' : 'コメントを読み込んでいます…')}</p>}
     </section>;
@@ -361,6 +364,7 @@ export default function NoahAgentFeedback({ id, embedded = false, onPage }: { id
         }
         detailHref={`/noah/feedback/${id}#feedback`}
       />
+      <NoahAgentGrowth growth={data?.growth} />
       <p className={styles.caption}>
         {t("利用人数はNoahで実行完了を確認できたアカウント数。王冠は1アカウント1票で、取り消せます。")}</p>
       {!data && !error && <output>{t("コメントを読み込んでいます…")}</output>}

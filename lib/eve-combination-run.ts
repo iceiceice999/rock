@@ -18,6 +18,7 @@ import type { EveAgentCaller } from './eve-combination-paper.ts';
 import { eveStableJson, runEveGlue } from './eve-glue.ts';
 import { eveCheckedProductFiles } from './eve-earn-product-check.ts';
 import { eveAffiliateUrl } from './eve-part-host.ts';
+import { EVE_INVENT_RESULTS, eveInventAsksResult, eveInventResult } from './eve-invent-result.ts';
 
 export type EveRunState = 'done' | 'owner' | 'waiting' | 'failed' | 'refused';
 export type EveRunStep = {
@@ -98,6 +99,7 @@ function ownerGive(step: EveStep): string {
   const outs = step.flow?.outputs ?? [];
   if (outs.includes('提携承認または申請結果')) return '{"affiliateUrl":"https://…（ASP の画面の広告リンク）"}';
   if (outs.includes('成果の CSV')) return '{"csv":"…（ASP の画面から書き出した CSV の中身）"}';
+  if (eveInventAsksResult(step)) return `{"result":"${Object.keys(EVE_INVENT_RESULTS).join('|')}"}`;
   if (eveNeedsPageUrl(step)) return '{"url":"https://…（出したページの URL）"}';
   return '{"note":"…（済んだ事を 1 行で。パスワードや口座の番号は書かない）"}';
 }
@@ -122,6 +124,9 @@ export async function eveSubmitOwner(c: EveCombination, run: EveRun, stepId: str
   else if (outs.includes('成果の CSV')) {
     if (typeof value.csv !== 'string' || !value.csv.trim()) throw new Error('CSV の中身（csv）がありません。');
     output = value.csv;
+  } else if (eveInventAsksResult(step)) {
+    if (!eveInventResult(value.result)) throw new Error('結果（result）を、決まった中から選んでください。');
+    output = { result: value.result };
   } else if (eveNeedsPageUrl(step)) {
     let url: URL;
     try {

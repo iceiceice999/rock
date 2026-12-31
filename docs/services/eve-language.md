@@ -102,7 +102,7 @@ node scripts/eve-amc.mjs run ./my-tool
 
 ### 全部無検閲・全部端末の中で動かす（2026-12-29）
 
-役割表 `unfiltered` は、端末にある無検閲のモデルだけを使い、仕事の種類で自動で切り替える。ネットを切っても、設計・実行・検査まで動く。
+役割表 `unfiltered` は、本人が端末内で利用を許可した無検閲モデルだけを対象に、仕事の種類で切り替える。利用前に[作業票424の許可手順](../../codex/tasks/424-eve-offline-unfiltered.md)に沿って、モデル名・版の照合値・同意版を `EVE_APPROVED_UNFILTERED_MODELS` に指定する。学習の同意は別に確認する。
 
 ```sh
 ollama pull huihui_ai/qwen3.5-abliterated:9b            # 設計・文章・調べ物。6.6 GB
@@ -122,8 +122,8 @@ node --experimental-strip-types scripts/eve-amc.mjs run ./job
 | 雑用 | 1.5 GB より大きい中で、一番軽い物 |
 | 設計・文章・調べ物 | 端末に入る中で、一番大きい物 |
 
-- 無検閲のモデルを Ollama に足すと、次の計画から候補に入る。設定は要らない。決め打ちしたい仕事は、`unfiltered+code=ollama/モデル名:版` と書く。
-- 見分けは名前（abliterated・uncensored・heretic など）でする。名前に印が無い無検閲のモデルは、`ollama/モデル名:版` で書く。
+- 許可した名前と版に一致するものだけが候補に入る。候補がなければ停止する。決め打ちしたい仕事は、`unfiltered+code=ollama/モデル名:版` と書く。
+- 見分けは名前（abliterated・uncensored・heretic など）でする。名前による判定だけではモデルの性質を保証できない。無検閲の役割表には判定できないモデルを使わない。
 - 端末に入る大きさは、PC のメモリの 4 分の 1 と、NVIDIA の GPU のメモリの 9 割の、大きい方。16 GB の GPU なら約 15.4 GB まで。
 - 調べ物は、資料のフォルダにある `.txt` と `.md` だけを読む。場所は、[決まりのファイル](eve-rules.md)と同じフォルダの中の `library`（Windows と Linux は `~/.config/noah/library`）。`EVE_LIBRARY` で変えられる。合う文書が無ければ、作り話をせずに止まる。
 - 選ぶ順は、大きさと名前で決めた物。どれが一番うまいかは測っていない。

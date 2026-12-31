@@ -34,7 +34,7 @@ void test('results selection follows the actual fragment without changing the co
  assert.equal(items[1].props['aria-current'],'page');assert.equal(items[0].props.href,'#eve-compose');
 });
 void test('connection and settings have deterministic return paths and current state',()=>{
- for(const [path,index] of [['/connect/service',2],['/connect/device',2],['/sky/network',2],['/os/sky/network',2],['/settings',3],['/settings/system',3]]){
+ for(const [path,index] of [['/connect/service',2],['/connect/device',2],['/sky/network',2],['/os/sky/network',2],['/noah/preferences',3]]){
   const items=navigation(path);assert.equal(items[index].props['aria-current'],'page');
   assert.equal(items[0].props.href,'/os/eve');assert.equal(items[1].props.href,'/os/eve#eve-work-results');
  }

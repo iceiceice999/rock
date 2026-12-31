@@ -1,0 +1,38 @@
+diff --git a/scripts/amc-autonomy-store.mjs b/scripts/amc-autonomy-store.mjs
+index 2b156ae8a..e41c59114 100644
+--- a/scripts/amc-autonomy-store.mjs
++++ b/scripts/amc-autonomy-store.mjs
+@@ -25,20 +25,27 @@ const MAX_BYTES = 5_000_000;
+ const directoryOf = (directory) => realpathSync(resolve(directory));
+ 
+ function readJson(file) {
++  const noFollow = constants.O_NOFOLLOW;
++  const nonBlock = constants.O_NONBLOCK;
++  console.error('readJson file:', file);
++  console.error('O_NOFOLLOW:', noFollow, 'type:', typeof noFollow, 'isInteger:', Number.isInteger(noFollow));
++  console.error('O_NONBLOCK:', nonBlock, 'type:', typeof nonBlock, 'isInteger:', Number.isInteger(nonBlock));
++  
+   if (
+-    !Number.isInteger(constants.O_NOFOLLOW) ||
+-    constants.O_NOFOLLOW === 0 ||
+-    !Number.isInteger(constants.O_NONBLOCK) ||
+-    constants.O_NONBLOCK === 0
+-  )
++    (!Number.isInteger(noFollow) || noFollow === 0) ||
++    (!Number.isInteger(nonBlock) || nonBlock === 0)
++  ) {
++    console.error('First pair result:', !Number.isInteger(noFollow) || noFollow === 0);
++    console.error('Second pair result:', !Number.isInteger(nonBlock) || nonBlock === 0);
+     throw new Error(
+       'Secure autonomy state reads are unsupported on this platform',
+     );
++  }
+   // Validate and read one inode. A pathname replacement must not select a
+   // different file after validation, and a FIFO must not block at open.
+   const fd = openSync(
+     file,
+-    constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
++    constants.O_RDONLY | noFollow | nonBlock,
+   );
+   try {
+     const info = fstatSync(fd);

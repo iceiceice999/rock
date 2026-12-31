@@ -669,7 +669,7 @@ void test('範囲の表が無い時（migration を当てる前）: 延ばす操
   assert.equal((await a.post(agreeBody({ workKinds: ['csv-cleanup'] }))).status, 400);
   const agreed = await a.post(agreeBody());
   assert.equal(agreed.status, 200);
-  assert.deepEqual(Object.keys(agreed.body.mandates[0]), ['id', 'agentId', 'hands', 'level', 'destinations', 'sendsPerDay', 'signupsPerMonth', 'mode', 'future', 'acks', 'agreedAt', 'expiresAt', 'revokedAt']);
+  assert.deepEqual(Object.keys(agreed.body.mandates[0]), ['id', 'agentId', 'hands', 'level', 'destinations', 'sendsPerDay', 'signupsPerMonth', 'mode', 'future', 'acks', 'agreedAt', 'expiresAt', 'permanent', 'revokedAt']);
   assert.deepEqual(await a.post({ action: 'mandate.extend', agentId: AGENT, mandateId: agreed.body.mandates[0].id }), { status: 400, body: { error: '操作を確認してください。' } });
   assert.equal(await f.terms.extend({ ownerId: OWNER, agentId: AGENT, mandateId: agreed.body.mandates[0].id, newId: f.uuid(), textVersion: NOAH_MANDATE_TEXT_VERSION, designDigest: 'd'.repeat(64), now: f.time() }), 'none');
   assert.equal(await f.sweep(), 0);

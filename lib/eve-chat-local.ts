@@ -3,10 +3,10 @@ import { isEveCloudBuildModel, isEveLocalBuildModel, type EveCloudBuildModel, ty
 import { isNoahUnfilteredModelName } from './noah-model-catalog.mjs';
 import type { EngineeringStarter } from './noah-engineering-eve.ts';
 import type { EveUsageRow } from './eve-design-usage.ts';
-export type EveLocalMessage = EveChatMessage & { id: string; participantRequestId?: string; plan?: EveChatPlan | null; candidates?: EveChatCandidate[]; /** 設計に入れなかった、まだつながっていない手（画面に「予定」と出す）。 */ plannedHands?: string[]; /** この返事までに使った計算の記録（数だけ。W-eve-engine-router-6）。クラウドへは送らない。 */ usage?: EveUsageRow[]; /** この設計案で、自動のビルドを 1 回でも送った印。失敗しても残る。見込みとの差を出さない（lib/eve-design-usage.ts）。クラウドへは送らない。 */ probed?: true };
+export type EveLocalMessage = EveChatMessage & { id: string; /** 連携した相談の送信先。ほかのモデルの文脈に加えない。 */ pcModel?: string; webModel?: string; participantRequestId?: string; plan?: EveChatPlan | null; candidates?: EveChatCandidate[]; /** 設計に入れなかった、まだつながっていない手（画面に「予定」と出す）。 */ plannedHands?: string[]; /** この返事までに使った計算の記録（数だけ。W-eve-engine-router-6）。クラウドへは送らない。 */ usage?: EveUsageRow[]; /** この設計案で、自動のビルドを 1 回でも送った印。失敗しても残る。見込みとの差を出さない（lib/eve-design-usage.ts）。クラウドへは送らない。 */ probed?: true };
 /** 仕事ごとに本人が選んだモデル。無い仕事は、今までの選び方のまま。 */
 export type EveRoleModels = { design?: EveCloudBuildModel; build?: EveCloudBuildModel; run?: EveCloudBuildModel };
-export type EveLocalChat = { id: string; owner: string; revision: number; updatedAt: number; title: string; draft: string; assist?: boolean; starter?: EngineeringStarter; models?: EveRoleModels; /** 設計案ごとに本人が選んだビルド用のモデル（鍵は設計案の番号。W-eve-engine-router-4）。読み直しても、設計案ごとの選択が残る。 */ designModels?: Record<string, string>; messages: EveLocalMessage[] };
+export type EveLocalChat = { id: string; owner: string; pcModel?: string; revision: number; updatedAt: number; title: string; draft: string; assist?: boolean; starter?: EngineeringStarter; models?: EveRoleModels; /** 設計案ごとに本人が選んだビルド用のモデル（鍵は設計案の番号。W-eve-engine-router-4）。読み直しても、設計案ごとの選択が残る。 */ designModels?: Record<string, string>; messages: EveLocalMessage[] };
 /** 1 つの会話で覚える、設計案ごとの選択の数の上限（候補。会話の発言の上限と同じ）。超えたら、古い順に落とす。 */
 export const EVE_DESIGN_MODELS_MAX = 100;
 /**

@@ -46,7 +46,10 @@ async function prepare(install: boolean) {
   worker.postMessage({ ready: true });
 }
 
-worker.onmessage = async ({ data }) => {
+worker.onmessage = async event => {
+  // Dedicated workers normally receive an empty origin from their creator.
+  if (event.origin !== '' && event.origin !== self.location.origin) return;
+  const { data } = event;
   try {
     if ('install' in data) { await prepare(data.install); return; }
     if (!transcribe) throw Error('unprepared');
@@ -59,7 +62,7 @@ worker.onmessage = async ({ data }) => {
       catch { /* Missing optional observation support must not prevent transcription. */ }
     }
     const output = await transcribe(samples, {
-      language, task: 'transcribe', chunk_length_s: 30, stride_length_s: 5,
+      ...(language !== 'auto' && { language }), task: 'transcribe', chunk_length_s: 30, stride_length_s: 5,
       do_sample: false, return_timestamps: false,
       ...(observed && { logits_processor: observed.list }),
     });

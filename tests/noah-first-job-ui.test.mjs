@@ -72,8 +72,8 @@ void test('the public home has one collection and available task links inside th
   assert.equal(home.find('section').filter(node => node.props.id === 'noah-collection').length,1);
   const card=home.find('li').find(node=>node.props['data-agent-pin-id']==='family-memory');
   for(const job of choices.slice(1)) {
-    const link=home.find('a',job.title)[0];
-    assert.equal(link.props.href,job.href); assert.ok(home.nodes(card).includes(link));
+    const link=home.find('a',job.title).find(node => home.nodes(card).includes(node));
+    assert.equal(link?.props.href,job.href);
   }
   assert.equal(home.find('a',choices[0].title).length,0);
   for (const label of ['購入履歴', 'ストアに載せる', 'eSIM専用クラウド（準備中）', '接続状況を確認']) {

@@ -13,6 +13,8 @@ import { EveOneTapProvider } from '@/components/eve-one-tap';
 import { eveOneTapConfigFor } from '@/lib/eve-one-tap-server';
 import NoahStandingPump from '@/components/noah-standing-pump';
 import { headers } from 'next/headers';
+import { eveHomeOpenFor } from '@/lib/eve-home-server';
+import { NoahEntryGate } from '@/components/os-home-gate';
 import EyeGate from '@/components/eye-gate';
 import { noahEyePublishOpen } from '@/lib/noah-eye-server';
 // Noah の最初の見た目は暗い色。ブラウザの上の帯も同じ色にする（明るい表示を選んだ人は noah-shell が切り替える）。
@@ -36,8 +38,9 @@ async function NoahEraRoot({ splitOpen, children }: { splitOpen: boolean; childr
 }
 // 1 回押しで作る流れ（EVE_MAKE_ONE_TAP）。人を限っている時だけ、要求の見出しから本人を読む。
 async function EveOneTapRoot({ children }: { children: React.ReactNode }) {
-  const value = await eveOneTapConfigFor(async () => new Request('https://avoado.si/noah', { headers: await headers() }));
-  return <EveOneTapProvider value={value}>{children}</EveOneTapProvider>;
+  const request = new Request('https://avoado.si/noah', { headers: await headers() });
+  const [value, eveHome] = await Promise.all([eveOneTapConfigFor(async () => request), eveHomeOpenFor(request)]);
+  return <EveOneTapProvider value={value}>{eveHome ? <NoahEntryGate>{children}</NoahEntryGate> : children}</EveOneTapProvider>;
 }
 // 棚が誰にでも開いている時だけ、ホームの最初の列（パッケージ）を出す（task 126 の 3.2。閉じている間は、ホームが棚を読みに行かない）。
 // 続けて任せる Agent を開いている間だけ進める部品（作業票 290）は、殻の外のすぐ隣に置く。殻は scripts/web-security-evidence.mjs の測定の入力なので、触らない。

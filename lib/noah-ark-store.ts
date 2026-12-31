@@ -6,6 +6,8 @@
  * - 年輪は、親が画面を開いた時に、足りない月の分をまとめて足す（定時の処理は作らない）。主キー（child_id, month）で、同じ月は 2 回入らない。
  * - 消す時は、親・呼び名・生まれた年月を空にして、年輪の行だけを残す。消した登録の年輪は、新しい登録に移らない（ID が違う）。
  * - 呼び名は、記録（ログ）に書かない。
+ * - 18 歳になった本人へ渡す時（表は drizzle/0149_noah_ark_handovers.sql）は、受け取った記録を書くのと、親の側の登録を消すのを、1 回の batch で行う。
+ *   どちらかだけが残る事は無い。渡した後は、年輪の数だけが、受け取った人に見える。
  */
 import { NOAH_ARK_LIMITS, noahArkGraduationMonth, noahArkRingsDue, type NoahArkState } from './noah-ark.ts';
 import { teikibinMonthOf } from './noah-teikibin.ts';
@@ -80,6 +82,44 @@ export function createNoahArkStore(db: Db) {
         now, id, owner,
       ).run()).meta.changes ?? 0;
       return changes === 1;
+    },
+
+    /** 渡すための合言葉を置く（指紋だけ）。卒業した本人のこどもだけ。まだ渡していない間は、新しい合言葉で古い物が使えなくなる。 */
+    async offer(owner: string, id: string, codeSha256: string, until: number) {
+      return ((await sql(
+        `INSERT INTO noah_ark_handovers(child_id, code_sha256, code_until)
+           SELECT id, ?, ? FROM noah_ark_children WHERE id=? AND parent_owner_id=? AND state='graduated'
+           ON CONFLICT(child_id) DO UPDATE SET code_sha256=excluded.code_sha256, code_until=excluded.code_until WHERE received_at IS NULL`,
+        codeSha256, until, id, owner,
+      ).run()).meta.changes ?? 0) === 1;
+    },
+
+    /** 受け取る。合言葉が期限の内で、親ではない人だけ。1 つの合言葉は 1 回だけ効く。渡した年輪の数を返す（受け取れない時は null）。 */
+    async receive(receiver: string, codeSha256: string, now: number) {
+      const found = await sql('SELECT child_id FROM noah_ark_handovers WHERE code_sha256=?', codeSha256).first<{ child_id: string }>();
+      if (!found) return null;
+      const id = found.child_id;
+      const [taken] = await db.batch([
+        sql(
+          `UPDATE noah_ark_handovers SET receiver_owner_id=?, received_at=?, rings=(SELECT COUNT(*) FROM noah_ark_rings WHERE child_id=?), code_sha256=NULL, code_until=NULL
+            WHERE child_id=? AND code_sha256=? AND code_until>? AND received_at IS NULL
+              AND EXISTS (SELECT 1 FROM noah_ark_children WHERE id=? AND state='graduated' AND parent_owner_id<>?)`,
+          receiver, now, id, id, codeSha256, now, id, receiver,
+        ),
+        sql(
+          `UPDATE noah_ark_children SET state='removed', removed_at=?, parent_owner_id=NULL, label=NULL, birth_month=NULL
+            WHERE id=? AND state='graduated' AND EXISTS (SELECT 1 FROM noah_ark_handovers WHERE child_id=? AND received_at IS NOT NULL)`,
+          now, id, id,
+        ),
+      ]);
+      if ((taken.meta.changes ?? 0) !== 1) return null;
+      return Number((await sql('SELECT rings FROM noah_ark_handovers WHERE child_id=?', id).first<{ rings: number }>())?.rings ?? 0);
+    },
+
+    /** 自分が受け取った記録（新しい順）。だれから受け取ったかは持っていない。 */
+    async received(owner: string) {
+      return (await sql('SELECT rings, received_at FROM noah_ark_handovers WHERE receiver_owner_id=? ORDER BY received_at DESC, child_id LIMIT 20', owner)
+        .all<{ rings: number; received_at: number }>()).results ?? [];
     },
   };
 }

@@ -14,7 +14,7 @@
 2. 困り事を書くと、エヴァが Agent の設計書を作る。
 3. 設計書を担当に分け、仕事ごとに別の無検閲モデルへ自動で切り替えて、文章・コード・整理をする。
 4. 資料のフォルダの文書を読んで、調べ物に答える。
-5. 無検閲のモデルを足すと、次から自動で候補に入る。
+5. 本人が許可した名前と版だけが候補に入る。新しく入れただけのモデルは使わない。
 
 **できない（この票だけでは）**
 
@@ -30,7 +30,7 @@
 | 言葉（2026-12-29） | 読み取った事 |
 | --- | --- |
 | 「自動切り替えのやつもさ、全部ローカルで動くようにしたい」（13:26） | 切り替える先も、全部端末の中 |
-| 「どの無検閲の LLM 使っても、叱るべく切り替えができつつ」（13:26） | モデルの名前を決め打ちしない。入れてある無検閲から、仕事に合う物を選ぶ |
+| 「どの無検閲の LLM 使っても、叱るべく切り替えができつつ」（13:26） | モデルの名前を決め打ちしない。本人が許可した端末内の無検閲モデルから、仕事に合う物を選ぶ |
 | 「切り替えた後もオフラインでもできるように」（13:26） | ネットを切って確かめるまで、合格にしない |
 | 「てか全部無検閲」（12:37） | オフラインの役割表には、通常版を混ぜない |
 | 「それだけ開発したら、もうイブ、ローカルで、オフラインで使えるように」（13:46） | 部品だけでなく、画面・起動・モデルの入れ方まで入れる |
@@ -81,18 +81,30 @@
 7. 今の Eve（Codex を使える形）は残す。オフラインの形は、起動の時に `--offline` で選ぶ。1 つの起動の中で混ぜない。
 8. 新しいページは作らない。今ある画面を使う。
 
+### 端末上で利用を許可する手順（2026-12-31 本人決定 A）
+
+自動で選ぶ場合も、本人がモデル名を指定する場合も、許可した名前と版だけを使う。外部送信、成果の学習利用、個々の仕事の実行に関する同意は別に扱う。Noah の管理する `huihui` は、Noah のモデル管理で注意書きに同意し、本人用の別名と版の照合を終えた物だけを使う。
+
+ほかの Ollama の無検閲モデルは、[利用前の注意書き](../../lib/noah-model-catalog.mjs) の `NOAH_UNFILTERED_NOTICE` を読み、端末の `http://127.0.0.1:11434/api/tags` にあるモデル名と完全な digest を確かめる。本人が許可する物だけを選び、次の書式の JSON 配列を Eve を起動する端末の環境変数 `EVE_APPROVED_UNFILTERED_MODELS` に設定する。短縮した digest は使えない。
+
+```json
+[{"name":"モデル名:版","digest":"小文字の16進64桁","consent":"noah-unfiltered-consent/1"}]
+```
+
+許可を取り消す場合は、起動中の Eve を停止し、対象の項目を削除して起動し直す。保存した計画の再開時と、応答の前後にも許可を確認する。同意版が変わったときは注意書きを読み直す。設定がない、名前が重複する、版が変わった、外部のモデルであるなどのとき、その候補は使わない。ほかに利用可能な候補がなければ停止する。
+
 ## 5. 束
 
 順番: 1 → 2 → 3 → 4 → 5 → 6 → 7。束ごとにコミットする。
 
 ### 束 1 — 書いてあるコードを入れて、確かめる
 
-1. 最新の `origin/main` から、ブランチ `codex/eve-offline` を切る。[PR #541](https://github.com/iceiceice999/rock/pull/541) が main に入っていれば、付録 A・B はもう入っている。入っていなければ、#541 を土台にするか、付録 A の差分を当てる。
-2. 付録 B の 2 つのファイルを置く。
+1. 最新の `origin/main` で [PR #541](https://github.com/iceiceice999/rock/pull/541) に対する本人の許可条件が実装されているか確かめる。
+2. 付録 A・B は方針が変わる前の記録として保存する。差分を再適用しない。
 3. 流す。
 
 ```sh
-node --experimental-strip-types --test tests/eve-offline-unfiltered.test.mjs tests/eve-crew.test.mjs tests/eve-rules.test.mjs tests/eve-team*.test.mjs tests/eve-local-llm-safeguards.test.mjs tests/amc-goal-cycle*.test.mjs
+node --experimental-strip-types --test tests/eve-offline-unfiltered.test.mjs tests/eve-crew.test.mjs tests/eve-rules.test.mjs tests/eve-language-team.test.mjs tests/eve-mac-team.test.mjs tests/eve-operation-model.test.mjs tests/eve-local-llm-safeguards.test.mjs tests/amc-goal-cycle*.test.mjs
 ```
 
 4. モデルを入れて（6 章）、命令で 1 周させる。
@@ -121,14 +133,14 @@ node --experimental-strip-types scripts/eve-amc.mjs status ./job1
 const live = await available(policy, signal);
 let target;
 if (policy.unfiltered) {
-  const picked = pickUnfiltered(OPERATION_WORK[operation], live.installed, live.maxModelBytes);
+  const picked = pickUnfiltered(OPERATION_WORK[operation], live.installed, live.maxModelBytes, grants());
   if (!picked) throw Object.assign(Error('無検閲のモデルがありません。Ollamaで先に入れてください。'), { held:true });
   target = { operation, provider:'local', model:picked.model, digest:picked.digest.replace(/^sha256:/u, ''),
     candidates:[picked.model], basis:'preference', reason:picked.reason };
 } else target = chooseOperationModel(operation, policy, live, await shelf(Date.now()));
 ```
 
-- `pickUnfiltered` と `OPERATION_WORK` は `lib/eve-crew.ts` から読む。
+- `pickUnfiltered` と `OPERATION_WORK` は `lib/eve-crew.ts` から読む。`grants()` は `scripts/eve-crew.mjs` の端末内の本人設定と同じ読み方を使い、実行の前後にも許可を確かめる。
 - `policy.unfiltered` は、`localOnly: true` と一緒の時だけ受ける。片方だけなら投げる。
 - 呼ぶ所（`draft`）は、名前と digest を照らして Ollama を呼ぶ今の作りのまま使える。
 
@@ -169,7 +181,7 @@ if (policy.unfiltered) {
 | 決まりのファイル | `unfiltered` を土台にし、決まりの役割表のうち `ollama/` で始まる席だけを `+仕事=…` で重ねる。重ねる席が無ければ `unfiltered` のまま |
 | Codex | 「オフラインでは、Codex を使えません。」と出して断る |
 
-- `models()` は、オフラインの時、`isLocalUnfiltered(名前)` に合い、大きさが入る物だけを返す。`codex` は、調べずに `false`。
+- `models()` は、オフラインの時、本人の許可した版で、`isLocalUnfiltered(名前)` に合い、大きさが入る物だけを返す。`codex` は、調べずに `false`。
 - `outside(engine)` は、オフラインの時、いつも空の文を返す。
 - `unfiltered` の役割表に外のモデルを混ぜると、`checkCrew` が投げる（付録 A に入っている）。
 
@@ -356,7 +368,7 @@ ollama\ollama.exe run inkling-2-mini-uncensored:iq3s "Say hello in Chinese."
 | 8 | 始める | 最後まで進み、成果が読める。`ollama ps` で、途中でモデルが切り替わったのが見える |
 | 9 | 7・8 を、違う目標で 5 回 | 5 回のうち 4 回以上が、最後まで進む |
 | 10 | 動いている途中で「止める」 | 10 秒以内に止まる。次の依頼が動く |
-| 11 | 無検閲のモデルを 1 つ足して、開き直す | 選ぶ所に出る。設定は触らない |
+| 11 | 無検閲のモデルを 1 つ足して、開き直す | 許可するまでは候補に出ない。許可した版だけが選べる |
 | 12 | 無検閲のモデルを全部外した置き場で開く | 通常版を使わず、入れ方が出る |
 | 13 | 全部終わるまで、PC の通信を記録する | `127.0.0.1` のほかへ、つなごうとした数が 0 |
 
@@ -373,7 +385,7 @@ ollama\ollama.exe run inkling-2-mini-uncensored:iq3s "Say hello in Chinese."
 | Safari で動く形（会話と設計） | [PR #532](https://github.com/iceiceice999/rock/pull/532) | 作った物がある。iPhone の実機は未確認。今は通常版のモデル |
 | アプリ（設計書だけ。iPhone 8 から） | [作業票 423](423-eve-phone-model.md) | 学習とアプリが要る |
 
-**#532 を無検閲にする直し。** `lib/eve-browser-model.ts` の `EVE_PUBLIC_MODEL` を、次に替える。ほかの所で、名前・大きさ・ハッシュを固定している試験も、同じ値に直す。
+**#532 の旧比較案（未適用）。** 下記は検証用の候補。公開モデル、試験の固定値、端末内の許可範囲を変更しない。
 
 ```ts
 name: 'Huihui-Qwen3.5-0.8B-abliterated.Q4_K_M.gguf', bytes: 527503840,
@@ -394,7 +406,7 @@ license: 'Apache-2.0', source: 'https://huggingface.co/huihui-ai/Huihui-Qwen3.5-
 | 答えが途中で切れる | `scripts/eve-crew.mjs` の `num_predict` は 3,000。目標を小さく分ける |
 | とても遅い | `ollama ps` で、GPU に載った割合が 100% か。CPU にはみ出していれば、小さいモデルにする |
 | 資料が見つからない | `.txt` か `.md` か。UTF-8 か。2MB より小さいか。聞いた言葉が、文書の中にそのままあるか |
-| Windows で「Secure …」と出て止まる | 付録 A が入っていない |
+| Windows で「Secure …」と出て止まる | Windows の本人用保存領域と読み取り条件を確認する |
 
 ## 10. やらない事
 
@@ -414,8 +426,8 @@ license: 'Apache-2.0', source: 'https://huggingface.co/huihui-ai/Huihui-Qwen3.5-
 ## 12. Codex に渡す文（このまま貼る）
 
 ```
-この設計書（421）を、最初から最後まで読んでください。これだけを正本にして、束 1 から束 7 まで順に、実装と検証を最後までやってください。
-付録のコードは、もう書いてある物です。まず入れて、試験を流してください。動かない所は、理由を調べて直してください。
+この設計書（424）を、最初から最後まで読んでください。これだけを正本にして、束 1 から束 7 まで順に、実装と検証を最後までやってください。
+12月31日の本人設定を維持し、付録の旧差分は再適用せずに試験を流してください。動かない所は、理由を調べて直してください。
 各束の「合格」を満たしてから、次へ進んでください。途中で「続けますか」と聞かずに進めてください。
 数字は、実際に測った物だけを書き、測っていない物は「未測定」と書いてください。
 束 5 は、本当にネットを切って確かめてください。切れない時は、何が必要かを私に 1 行で伝えてください。
@@ -430,7 +442,7 @@ license: 'Apache-2.0', source: 'https://huggingface.co/huihui-ai/Huihui-Qwen3.5-
 - モデルの大きさと digest: Ollama の公式の置き場（2026-12-29 に読んだ）。Node のハッシュ: nodejs.org の `SHASUMS256.txt`。
 - 前の決め: [役割表](../../docs/services/eve-language.md#crew)、[設計して渡す Eve](../../docs/noah/eve-design-and-handoff-20261225.md)。
 
-## 付録 A — 書いてあるコード（`e1ae7f79b` からの差分。`git apply` で当たる）
+## 付録 A — 本人決定前のコード（記録用。再適用しない）
 
 ~~~diff
 diff --git a/lib/eve-crew.ts b/lib/eve-crew.ts
@@ -476,7 +488,7 @@ index 38b41f061..9ec55fa17 100644
 +  const why = work === 'code' && coders.length ? 'コード用の無検閲' : work === 'chores' ? '軽い無検閲' : '入る中で一番大きい無検閲';
 +  return { model: model.name, digest: model.digest, reason: why + '（例題では測っていない）' };
  }
- 
+
  export type Crew = { name: string; seats: Record<CrewWork, string> };
 @@ -81,11 +104,16 @@ const all = (seat: string) => Object.fromEntries(CREW_WORK.map(work => [work, se
  export const CREWS: Readonly<Record<string, Crew['seats']>> = Object.freeze({
@@ -485,10 +497,10 @@ index 38b41f061..9ec55fa17 100644
 +  // 全部無検閲・全部端末の中（2026-12-29 本人の決め）。
 +  unfiltered: all('unfiltered'),
  });
- 
+
  export const isCrewWork = (value: unknown): value is CrewWork =>
    typeof value === 'string' && (CREW_WORK as readonly string[]).includes(value);
- 
+
 +/** 全部を端末の中で動かす役割表か。`unfiltered+code=ollama/…` のように、1つだけ替えた物も含む。 */
 +export const isOfflineCrew = (crew: Crew | undefined | null): boolean => crew?.name.split('+')[0] === 'unfiltered';
 +
@@ -503,7 +515,7 @@ index 38b41f061..9ec55fa17 100644
 +    throw Error('役割表 unfiltered では、端末の外のモデルを使えません。');
    return crew;
  }
- 
+
 diff --git a/scripts/amc-autonomy-store.mjs b/scripts/amc-autonomy-store.mjs
 index 2b156ae8a..16291d809 100644
 --- a/scripts/amc-autonomy-store.mjs
@@ -519,7 +531,7 @@ index 2b156ae8a..16291d809 100644
 @@ -24,7 +25,20 @@ const owned = new Set();
  const MAX_BYTES = 5_000_000;
  const directoryOf = (directory) => realpathSync(resolve(directory));
- 
+
 -function readJson(file) {
 +// Windows has no O_NOFOLLOW. Refuse a link first, then require that the opened file is the one that was checked.
 +export function openStateWindows(file, { lstat = lstatSync, open = openSync, fstat = fstatSync, close = closeSync } = {}) {
@@ -560,7 +572,7 @@ index 2b156ae8a..16291d809 100644
      if (!info.isFile() || info.size > MAX_BYTES)
 @@ -87,6 +105,8 @@ function durableWrite(file, value, flag = 'wx') {
  }
- 
+
  function syncDirectory(directory) {
 +  // Windows cannot flush a directory. The file itself is already flushed.
 +  if (process.platform === 'win32') return;
@@ -588,7 +600,7 @@ index cea18fbe0..77ce8644b 100644
    readAutonomyControl,
    recoverLocalSupervisorLock,
 @@ -93,14 +93,7 @@ const PHASES = [
- 
+
  // Bounded FD reads reject symlinks, devices and FIFOs without blocking.
  function readBytes(file, limit = MAX_BYTES) {
 -  ensure(
@@ -617,7 +629,7 @@ index 3c79fa330..66177867e 100644
 --- a/scripts/eve-amc.mjs
 +++ b/scripts/eve-amc.mjs
 @@ -272,7 +272,7 @@ export const designsPictures = (crew, picture) => !!crew && !!picture && crewEng
- 
+
  const help = [
    'node scripts/eve-amc.mjs rules',
 -  'node scripts/eve-amc.mjs crew [qwen | huihui][+code=ollama/MODEL:TAG ...]',
@@ -680,7 +692,7 @@ index a333e1e80..adb0a0072 100644
 @@ -127,6 +127,17 @@ export async function outsideReady(provider, signal, { state = signInState, onli
    return await online(OUTSIDE_HOSTS[provider], signal) === false ? 'offline' : null;
  }
- 
+
 +// GPU に載るモデルは、PC のメモリが少なくても動く。NVIDIA が無い端末では 0。
 +let graphics;
 +export function graphicsBytes(run = execFileSync) {
@@ -702,7 +714,7 @@ index a333e1e80..adb0a0072 100644
 -  return { installed, maxModelBytes: Math.floor(totalmem() / 4), codex, claude };
 +  return { installed, maxModelBytes: Math.max(Math.floor(totalmem() / 4), graphics ??= graphicsBytes()), codex, claude };
  }
- 
+
  // search: only the owner's own question from Eve's normal mode. Every other caller stays without the web.
 diff --git a/scripts/eve-team-amc.mjs b/scripts/eve-team-amc.mjs
 index 1f8063551..47f6dd27c 100644
@@ -748,7 +760,7 @@ index 1f8063551..47f6dd27c 100644
 @@ -307,7 +308,7 @@ async function drawPicture(engine, child, inputs, feedback, signal, chat, paint,
    return pictureNote({file:name,size:engine.draw.size,sha256:digest(bytes),prompt});
  }
- 
+
 -async function generate(engine, child, inputs, feedback, signal, chat, look, onSwitch) {
 +async function generate(engine, child, inputs, feedback, signal, chat, look, library, onSwitch, offline) {
    const model = engine.model;
@@ -767,7 +779,7 @@ index 1f8063551..47f6dd27c 100644
 @@ -375,7 +377,7 @@ export function emptyWork(answer, asked, { repeats = true, before = '', long = f
    return (again + copied) >= total * 0.4 ? '同じ文を繰り返しています。1回ずつ書いてください。' : null;
  }
- 
+
 -export function teamAdapters(request,p,{chat = liveCrewChat, look = lookUp, paint = paintPicture} = {}) {
 +export function teamAdapters(request,p,{chat = liveCrewChat, look = lookUp, library = readLibrary, paint = paintPicture} = {}) {
    function context(repo,spec) {
@@ -797,7 +809,7 @@ index b0c028bcb..90f0df13d 100644
 +    'qwen+code=ollama/gpt-oss:120b-cloud','qwen+code=ollama/no-tag'])
      assert.throws(() => readCrew(bad), bad);
  });
- 
+
 diff --git a/tests/eve-local-llm-safeguards.test.mjs b/tests/eve-local-llm-safeguards.test.mjs
 index ae6b80caa..f9626c7bc 100644
 --- a/tests/eve-local-llm-safeguards.test.mjs
@@ -812,7 +824,7 @@ index ae6b80caa..f9626c7bc 100644
 +  for (const name of ['any-uncensored:7b', 'x-abliterated:4b'])
 +    assert.deepEqual(crewEngine('ollama/' + name), { provider:'local', model:name, external:false });
  });
- 
+
  async function runCrew(answer) {
 diff --git a/tests/eve-rules.test.mjs b/tests/eve-rules.test.mjs
 index 0cb9d6855..639e34a7e 100644

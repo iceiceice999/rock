@@ -29,6 +29,7 @@ jobs:
             toolkits/noah-ios
             public/brand
             public/noah/assigned-clips
+            public/noah/mascots
       - name: Xcode and Swift
         run: |
           xcodebuild -version

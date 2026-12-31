@@ -47,7 +47,8 @@ async function menu(audience, readiness, operator = async () => true) {
     'react/jsx-runtime': jsx,
     'next/link': { __esModule: true, default: ({ prefetch: _prefetch, ...props }) => jsx.jsx('a', props) },
     'next/headers': { headers: async () => new Headers() },
-    './preview/page': { __esModule: true, default: () => 'preview' },
+    '../noah/layout': { __esModule: true, default: ({ children }) => children },
+    '../noah/page': { __esModule: true, default: () => 'preview' },
     './eye.module.css': { __esModule: true, default: {} },
     '@/lib/eye/operator-pages': { eyeEntryMenu },
     '@/lib/eye/readiness': { eyeReadinessNote },
@@ -105,7 +106,7 @@ void test('W-14: /eye?for=avokado の返事に運営の画面の名前が出る�
     assert.equal(await noahEyeOperator(new Request('https://avoado.si/eye')), expected, who);
     const { html, asked, checked } = await menu('avokado', { setting: false, tables: 'missing' }, noahEyeOperator);
     assert.equal(checked, 1, who);
-    assert.match(html, /href="\/eye\/preview\?for=avokado"/, who);
+    assert.match(html, /href="\/eye\?preview=1&amp;for=avokado"/, who);
     if (expected) { for (const page of EYE_OPERATOR_PAGES) assert.ok(html.includes(page.ja), page.ja); continue; }
     noOperatorNames(html, who);
     assert.doesNotMatch(html, /\/noah\/review|\/eye\/operations|運転|運営|管理者|反映されません/, who);
@@ -125,7 +126,7 @@ void test('W-14: /eye/operations は、描く前に確かめ、運営者でな�
     'next/headers': { headers: async () => new Headers() },
     'next/navigation': { notFound: () => { throw Error('NOT_FOUND'); } },
     '@/lib/noah-eye-server': { noahEyeOperator: server(account).noahEyeOperator },
-    './panel': { __esModule: true, default: () => 'operator-shelf' }, './link-pages': { __esModule: true, default: () => null }, './amc-ledger': { __esModule: true, default: () => null },
+    './panel': { __esModule: true, default: () => 'operator-shelf' }, './link-pages': { __esModule: true, default: () => null }, './amc-ledger': { __esModule: true, default: () => null }, './x-draft': { __esModule: true, default: () => null }, './referral-stop': { __esModule: true, default: () => null },
     '../eye.module.css': { __esModule: true, default: {} },
   }).default();
   assert.match(renderToStaticMarkup(await open(async () => 'operator-1')), /operator-shelf/);

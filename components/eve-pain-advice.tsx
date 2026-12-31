@@ -13,13 +13,14 @@ const WAIT_MS = 2_000;
  * 設計ができた時（作る前）に、負の台帳を 1 回引く（W-noah-data-commons-5）。
  * ask は、2 秒以内に必ず終わり、失敗しない。同じ設計・同じ型では、2 回引かない。
  */
-export function useEvePainAdvice(messages: readonly EveLocalMessage[] | undefined) {
+export function useEvePainAdvice(messages: readonly EveLocalMessage[] | undefined, canSearch: () => boolean) {
   const { locale } = useNoahLocale();
   const [found, setFound] = useState<{ design: string; route: EvePainRouteView } | null>(null);
   const byDesign = useRef(new Map<string, Promise<void>>());
   const byWant = useRef(new Map<string, Promise<EvePainRouteView | null>>());
   async function look(texts: string[]) {
     const lib = await import('@/lib/eve-pain-advice');
+    if (!canSearch()) return null;
     const want = lib.evePainWant(texts, locale);
     if (!want) return null;
     const known = byWant.current.get(want) ?? lib.evePainAdvice(want, { fetch: (url, init) => fetch(url, init) }).then(advice => lib.evePainRouteView(advice));

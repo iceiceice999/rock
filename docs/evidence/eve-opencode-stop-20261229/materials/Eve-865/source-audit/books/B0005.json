@@ -1,0 +1,173 @@
+{
+  "schema": 1,
+  "id": "B0005",
+  "title": "「インターネットの敵」とは誰か? : サイバー犯罪の40年史と倫理なきウェブの未来",
+  "isbn": "978-4-575-31803-6",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I032869137",
+  "checkedAt": "2026-12-29T14:08:57.720Z",
+  "status": "書誌・紹介確認・本文入手未確認",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I032869137",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I032869137",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "「インターネットの敵」とは誰か? : サイバー犯罪の40年史と倫理なきウェブの未来 | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "Database Linker 書店で探す 出版書誌データベース から購入できる書店を探す 『Books』は各出版社から提供された情報による出版業界のデータベースです。 現在",
+        "蔵の個人貸出対象の資料で、以下の資料を除く。 \\r\\n（１）原則として購入可能な資料 （２）借受館の属する都道府県内図書館等が所蔵する資料 （３）館内利用としている資料 （４",
+        "要。\",\"5週間以内。\",\"以下のものを除きます。\\n\\t\\t\\t\\t購入可能な資料もしくは容易に入手可能な資料。\\n\\t\\t 依頼館の属する都道府県内および各地域のブロック",
+        "書館館相互貸借指針」第３条関係）内の他の図書館に所蔵のある資料\\n* 購入等により容易に入手できる資料（発行後概ね1年を経過していない資料）\\n* 複本のない郷土資料\\n* "
+      ],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://www.maruzenjunkudo.co.jp/products/9784575318036",
+      "url": "https://www.maruzenjunkudo.co.jp/products/9784575318036",
+      "http": 200,
+      "contentType": "text/html; charset=utf-8",
+      "title": "「インターネットの敵」とは誰か？ サイバー犯罪の40年史と倫理なきウェブの未来 &ndash; 丸善ジュンク堂書店ネットストア",
+      "accessNotes": [
+        "地図・旅行 雑誌 すべてのカテゴリを見る こんにちは、 ゲスト さん ログイン | 会員登録 マイページ My本棚 ほしいもの 0 --> カート × &times; こんにちは",
+        "、 ゲスト さん ログイン 会員登録 商品検索 すべて 和書 和書・雑誌 雑誌 輸入雑貨 文具・雑貨 検索 詳細検索 カテゴリ",
+        "); } } // 400/401/403 はパラメータ違いではなく未ログイン・会員 ID の不一致なので、総当たりをやめる var STOP = false; // フェッチ（",
+        "ync function boot(){ // 会員 ID が無い（未ログイン）なら API を呼ばない if (UID === 'guest'){ render(0); ret",
+        "CountRobust(); if (n === null){ // ログインが切れた古いページなど。件数は出さず、キャッシュも捨てる try{ localStorage.rem",
+        " 読み込み中... My店舗在庫 My店舗在庫 ほかの店舗在庫を見る ログインするとMy店舗登録で店頭在庫と 店舗お受け取り可否が確認できます。 新規会員登録 hontoIDで会"
+      ],
+      "candidates": [
+        {
+          "url": "https://www.maruzenjunkudo.co.jp/pages/shoplist?product=9784575318036",
+          "label": "全店舗の在庫一覧 商品説明 「スマートならば脆弱である」。あなたの携帯電話も、この社会も。30年以上にわたって最前線でサイバー犯罪と戦い続ける世界的研究者、ミッコ・ヒッポネンの初の日本語訳書。我々の個人情報やプライバシー、趣味嗜好や思想信条は無料の利便性と引き換えにすっかりGoogleやfacebookに吸い上げられ、"
+        },
+        {
+          "url": "https://www.maruzenjunkudo.co.jp/pages/tameshiyomi",
+          "label": "ためし読み一覧"
+        }
+      ]
+    },
+    {
+      "requestedUrl": "https://www.books.or.jp/book-details/9784575318036",
+      "url": "https://www.books.or.jp/book-details/9784575318036",
+      "http": 200,
+      "contentType": "text/html; charset=UTF-8",
+      "title": "「インターネットの敵」とは誰か？ サイバー犯罪の40年史と倫理なきウェブの未来 | 本の総合カタログBooks 出版書誌データベース",
+      "accessNotes": [
+        "クへシェアする はてなブックマークへシェアする ラインへシェアする ご購入はこちら HMV&Booksの購入サイトを開く 紀伊国屋書店の購入サイトを開く 本屋クラブの購入サイ",
+        "トを開く 丸善 ジュンク堂の購入サイトを開く セブンネットの購入サイトを開く イーホンの購入サイトを開く 楽天ブックスの購入サイトを開く アマゾンの購入サイトを開く"
+      ],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://www.maruzenjunkudo.co.jp/pages/shoplist?product=9784575318036",
+      "url": "https://www.maruzenjunkudo.co.jp/pages/shoplist?product=9784575318036",
+      "http": 200,
+      "contentType": "text/html; charset=utf-8",
+      "title": "店舗一覧 &ndash; 丸善ジュンク堂書店ネットストア",
+      "accessNotes": [
+        "地図・旅行 雑誌 すべてのカテゴリを見る こんにちは、 ゲスト さん ログイン | 会員登録 マイページ My本棚 ほしいもの 0 --> カート × &times; こんにちは",
+        "、 ゲスト さん ログイン 会員登録 商品検索 すべて 和書 和書・雑誌 雑誌 輸入雑貨 文具・雑貨 検索 詳細検索 カテゴリ",
+        "); } } // 400/401/403 はパラメータ違いではなく未ログイン・会員 ID の不一致なので、総当たりをやめる var STOP = false; // フェッチ（",
+        "ync function boot(){ // 会員 ID が無い（未ログイン）なら API を呼ばない if (UID === 'guest'){ render(0); ret",
+        "CountRobust(); if (n === null){ // ログインが切れた古いページなど。件数は出さず、キャッシュも捨てる try{ localStorage.rem",
+        "f (dispatchPossibleDate === \"発送可能日:購入できません\" || dispatchPossibleDate === \"要確認\" || !dispa"
+      ],
+      "candidates": [
+        {
+          "url": "https://www.maruzenjunkudo.co.jp/pages/tameshiyomi",
+          "label": "ためし読み一覧"
+        }
+      ]
+    },
+    {
+      "requestedUrl": "https://www.maruzenjunkudo.co.jp/pages/tameshiyomi",
+      "url": "https://www.maruzenjunkudo.co.jp/pages/tameshiyomi",
+      "http": 200,
+      "contentType": "text/html; charset=utf-8",
+      "title": "最新の試し読み一覧 - 丸善ジュンク堂書店ネットストア",
+      "accessNotes": [
+        ", \"description\": \"ためし読みできる商品をオンラインで購入。お取り寄せ・お取り置き・通販に対応。幼児・小学学習参考書の新作から人気商品まで、本・雑誌・関連雑貨",
+        "地図・旅行 雑誌 すべてのカテゴリを見る こんにちは、 ゲスト さん ログイン | 会員登録 マイページ My本棚 ほしいもの 0 --> カート × &times; こんにちは",
+        "、 ゲスト さん ログイン 会員登録 商品検索 すべて 和書 和書・雑誌 雑誌 輸入雑貨 文具・雑貨 検索 詳細検索 カテゴリ",
+        "); } } // 400/401/403 はパラメータ違いではなく未ログイン・会員 ID の不一致なので、総当たりをやめる var STOP = false; // フェッチ（",
+        "ync function boot(){ // 会員 ID が無い（未ログイン）なら API を呼ばない if (UID === 'guest'){ render(0); ret",
+        "CountRobust(); if (n === null){ // ログインが切れた古いページなど。件数は出さず、キャッシュも捨てる try{ localStorage.rem"
+      ],
+      "candidates": [
+        {
+          "url": "https://www.maruzenjunkudo.co.jp/pages/tameshiyomi?date=2026-12-29",
+          "label": "12月29日のためし読み一覧"
+        },
+        {
+          "url": "https://www.maruzenjunkudo.co.jp/pages/tameshiyomi?date=2026-12-28",
+          "label": "12月28日のためし読み一覧"
+        },
+        {
+          "url": "https://www.maruzenjunkudo.co.jp/pages/tameshiyomi?date=2026-12-27",
+          "label": "12月27日のためし読み一覧"
+        },
+        {
+          "url": "https://www.maruzenjunkudo.co.jp/pages/tameshiyomi?date=2026-12-26",
+          "label": "12月26日のためし読み一覧"
+        },
+        {
+          "url": "https://www.maruzenjunkudo.co.jp/pages/tameshiyomi?date=2026-12-25",
+          "label": "12月25日のためし読み一覧"
+        },
+        {
+          "url": "https://www.maruzenjunkudo.co.jp/pages/tameshiyomi?date=2026-12-24",
+          "label": "12月24日のためし読み一覧"
+        },
+        {
+          "url": "https://www.maruzenjunkudo.co.jp/pages/tameshiyomi?date=2026-12-23",
+          "label": "12月23日のためし読み一覧"
+        },
+        {
+          "url": "https://www.maruzenjunkudo.co.jp/tools/faq#preview",
+          "label": "class=\"tameshiyomi-heading__help\" aria-label=\"よくある質問を見る\""
+        },
+        {
+          "url": "https://www.maruzenjunkudo.co.jp/pages/$%7BpreviewUrl%7D",
+          "label": "ためし読み"
+        },
+        {
+          "url": "https://www.maruzenjunkudo.co.jp/pages/$%7BsafeUrl%7D",
+          "label": "ためし読み"
+        },
+        {
+          "url": "https://www.maruzenjunkudo.co.jp/pages/tameshiyomi",
+          "label": "ためし読み一覧"
+        }
+      ]
+    }
+  ],
+  "probes": [
+    {
+      "url": "https://www.maruzenjunkudo.co.jp/pages/shoplist?product=9784575318036",
+      "label": "全店舗の在庫一覧 商品説明 「スマートならば脆弱である」。あなたの携帯電話も、この社会も。30年以上にわたって最前線でサイバー犯罪と戦い続ける世界的研究者、ミッコ・ヒッポネンの初の日本語訳書。我々の個人情報やプライバシー、趣味嗜好や思想信条は無料の利便性と引き換えにすっかりGoogleやfacebookに吸い上げられ、",
+      "http": 200,
+      "finalUrl": "https://www.maruzenjunkudo.co.jp/pages/shoplist?product=9784575318036",
+      "contentType": "text/html; charset=utf-8",
+      "error": null,
+      "requiresVisualOrTextVerification": true
+    },
+    {
+      "url": "https://www.maruzenjunkudo.co.jp/pages/tameshiyomi",
+      "label": "ためし読み一覧",
+      "http": 200,
+      "finalUrl": "https://www.maruzenjunkudo.co.jp/pages/tameshiyomi",
+      "contentType": "text/html; charset=utf-8",
+      "error": null,
+      "requiresVisualOrTextVerification": true
+    }
+  ],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

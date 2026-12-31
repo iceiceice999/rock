@@ -32,7 +32,7 @@ void test('台帳: 全部の行に 7 つの項目があり、最初の 4 つの�
     for (const place of item.places) assert.ok(['R2', 'D1'].includes(place.store) && place.name);
   }
   assert.equal(new Set(NOAH_DATA_INVENTORY.map(item => item.id)).size, NOAH_DATA_INVENTORY.length);
-  assert.deepEqual([...new Set(NOAH_DATA_INVENTORY.map(item => item.source))], ['ホームの数', '収益 Agent', '困りごとの台帳', '集めた Agent の一覧', 'Eve が頼みを作る列', '友だちの紹介', 'Agent の応援', '仕事を作る', 'SNS の予約投稿', '稼ぐボタン']);
+  assert.deepEqual([...new Set(NOAH_DATA_INVENTORY.map(item => item.source))], ['ホームの数', '収益 Agent', '困りごとの台帳', '集めた Agent の一覧', 'Eve が頼みを作る列', '友だちの紹介', 'Agent の応援', '仕事を作る', 'SNS の予約投稿', '稼ぐボタン', 'こどもの Ark', 'Agent を貸す']);
 });
 
 void test('出す形: 5 より少ない件数・人数は「少ない」。数えていない物は null。余計な項目は写さない', () => {
@@ -162,7 +162,7 @@ for (const name of `
   noah_identity_seal_notices noah_link_page_uses noah_owner_key_wraps noah_proposal_ledger noah_proposal_scorings noah_trust_digests
   noah_agent_births noah_agent_census noah_gene_births noah_gene_permissions noah_rank_counts noah_rank_rollups
   noah_teikibin_sent_marks noah_teikibin_sent_returns noah_teikibin_send_claims noah_teikibin_send_claim_ends
-  noah_hand_applications noah_hand_mandate_notices noah_hand_mandate_scopes noah_hand_after_items noah_hand_payments
+  noah_hand_applications noah_hand_mandate_notices noah_hand_mandate_scopes noah_hand_after_items noah_hand_payments noah_agent_serials noah_referral_link_stats noah_referral_code_stops
 `.trim().split(/\s+/u)) BEFORE_D1.add(name);
 /** コードにある R2 の鍵の頭（「noah…/名前/」「eve…/名前/」で始まる文字。鍵の版などは、その後ろ）。 */
 const r2Places = text => [...text.matchAll(/['"`]((?:noah|eve)[a-z-]*\/[a-z0-9-]+\/)([^'"`$\s]*)/gu)].map(([, head, rest]) => ({ store: 'R2', name: head + rest }));

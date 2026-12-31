@@ -1,12 +1,12 @@
 # AGENTS.md — Codex と Claude の作業規則（2026-12-11 改訂、120 行以内）
 
-旧版（15KB）は `archive/root-snapshot-20261029/AGENTS.md`。削除せず置き換えた。細則が要るときだけ読む。
+旧版（15KB）は `archive/root-snapshot-20261029/AGENTS.md`。削除せず置き換えた。細則が要るときだけ読む。 本人の無検閲・Rock開発は、開始時に最新mainの本書と [本人用モデル運用](codex/personal-model-routing.md) を読み、[開始スキル](.codex/skills/rock-project-start/SKILL.md) に従う。初回設計はAstra、設計済みの続行はLuna Max、必要時のみSol Mediumへ相談し、難しい判断はAstraへ戻す。速度はLunaだけFast（1.5倍速）、SolとAstraは必ずStandard（1倍速）。モデル切替時は速度も戻す。製品内のモデル設定へ適用を広げない。 Eve・関連するRockの設計や参考リポジトリを使う変更では [Eve 開発・設計ルールブック](docs/services/eve-design-rulebook.md) を読み、本人の指示ごとに判断・参照版・再利用・変更・検証結果を日付付きで同じMDへ追記する。既存の規則・権限・作業範囲は守る。
 
 ## 1. 読む順（地図 → 話題 → ファイル → 行の範囲）
 
 このリポジトリは 8,000 ファイルを超える。全体を読まない。全体を検索しない。次の順で、要る所だけ開く。
 
-1. 渡された task（`codex/tasks/NN-*.md`）があれば、その 1 枚を読む。
+1. 作業開始時に [中国語ルールブック](codex/中国語ルールブック.md) を読み、調査から実装、公開、表示確認まで適用する。渡された task（`codex/tasks/NN-*.md`）があれば、その 1 枚を読む。
 2. 下の表から役割を 1 つ選び、`node scripts/map.mjs <役割>` を実行する。設計の正本・話題・検証コマンドが出る。
 3. 話題がある役割は `node scripts/map.mjs <役割> <話題>`（例: `noah teikibin`）。その話題のファイルが、行数と 1 行の説明つきで出る。仕組みだけ考える時は末尾に `--docs`、コードだけは `--code`、試験だけは `--tests`。
 4. 開くファイルを決める。40KB を超える文書と 600 行を超えるコードは、先に `node scripts/map.mjs outline <file>` で見出しと関数の行範囲を見て、その範囲だけ読む。
@@ -95,7 +95,7 @@
 消す・意味を変える migration は、上の「やってはいけないこと」のままで、実行の前に本人へ確かめる。migration を当てても、機能の設定（`NOAH_*`・`EVE_*`）は開かない。開くのは本人。
 
 ## 7. 境界（変えない前提）
-- Eve言語では指示からAgentを設計し、設計・実行とも本人が選んだ端末内LLM（無検閲モデルを含む）を使えるようにする。AMCは全成果を照合し、許可と予算の範囲で再計画を続ける。独立した仕事を止めず、権限や検収は別に保つ。[規則](docs/structure/04-eve-noa-amc-sky.md#eve-local-agents)
+- Eve言語では指示からAgentを設計し、設計・実行とも本人が選んだ端末内LLM（同意済みの無検閲モデルを含む）を使えるようにする。AMCは全成果を照合し、許可と予算の範囲で再計画を続ける。独立した仕事を止めず、権限や検収は別に保つ。[規則](docs/structure/04-eve-noa-amc-sky.md#eve-local-agents)
 - RockstarOS は一つ。ハード差は hardware profile（02-rockstaros.md）。account が正本、端末は cache。
 - eSIM は RockstarOS の鍵付き回線。GB を売らない。OS 本体を eSIM に入れない（03-esim.md）。
 - mii は Spatial Core（4 Tower + Hub）＋ 差し替え可能な表示層。Tower に OS を 4 コピー入れない（01-mii.md）。

@@ -27,7 +27,7 @@ export default function RockstarAddons() {
       {optionalAddons.map(addon => <section key={addon.id} className={styles.card}><span className={styles.badge}>{t(enabled === null ? (error ? '保存を確認できません' : '確認中') : enabled.includes(addon.id) ? 'ホームに追加済み' : '追加できる機能')}</span><h2>{t(addon.name)}</h2><p>{t(addon.description)}</p><button className={styles.primary} disabled={enabled === null} onClick={() => toggle(addon.id)}>{t(enabled?.includes(addon.id) ? 'ホームから外す' : 'ホームに追加')}</button>{enabled?.includes(addon.id) && <Link href={addon.href}>{t('{name}を開く →', { name: t(addon.name) })}</Link>}</section>)}
     </div>
     {error && <p role="alert">{t(error)}</p>}
-    <section className={styles.panel}><h2>{t('端末を変えても、同じ入口から')}</h2><p>{t('対応ブラウザーで開いて使えます。アプリのように開きたい場合は、端末のホーム画面に追加してください。')}</p><div className={styles.links}><Link href="/settings/system">{t('ホーム画面への追加方法')}</Link><Link href="/connect">{t('SIM/eSIM・サービス利用権')}</Link><Link href="/settings">{t('設定と復旧')}</Link></div></section>
+    <section className={styles.panel}><h2>{t('端末を変えても、同じ入口から')}</h2><p>{t('対応ブラウザーで開いて使えます。アプリのように開きたい場合は、端末のホーム画面に追加してください。')}</p><div className={styles.links}><Link href="/connect">{t('SIM/eSIM・サービス利用権')}</Link><Link href="/noah/preferences">{t('設定と復旧')}</Link></div></section>
     <p className={styles.hint}>{t('LLMは接続先と利用条件の確認が必要です。クラウド実行は見積り・上限の承認後に進みます。端末内モデルの導入は、対応アプリ／端末で行います。')}</p>
   </main>;
 }

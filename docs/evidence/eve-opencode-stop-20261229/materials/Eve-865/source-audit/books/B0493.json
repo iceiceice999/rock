@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "id": "B0493",
+  "title": "サイバーセキュリティ 2020 (2019年度年次報告・2020年度年次計画)",
+  "isbn": "",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I031290545",
+  "checkedAt": "2026-12-29T14:10:55.809Z",
+  "status": "書誌・紹介確認・本文入手未確認",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I031290545",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I031290545",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "サイバーセキュリティ 2020 (2019年度年次報告・2020年度年次計画) | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "b\\u002F031290545\",[566],{\"v\":567},\"インターネット公開\",[569],{\"d\":89,\"s\":570,\"v\":90},\"dl-online\",[572],"
+      ],
+      "candidates": []
+    }
+  ],
+  "probes": [],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

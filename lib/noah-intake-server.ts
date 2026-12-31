@@ -8,6 +8,8 @@ import { createNoahAvailabilityStore } from './noah-agent-availability';
 import { noahProfileStore } from './noah-profile-server';
 import { noahRegistrationRuntime } from './noah-registration-runtime-server';
 import { env, waitUntil } from 'cloudflare:workers';
+import { noahAgentShareCardOf, type NoahAgentCardSource } from './noah-agent-card';
+import { noahAgentCardOf, noahAgentCardOpen } from './noah-agent-card-server';
 import { database, requestUser } from './fund-store';
 import { parseNoahFlags } from './noah-flags';
 import { noahPublicOrigin } from './noah-public-origin';
@@ -19,6 +21,9 @@ import { readNoahAgentExplanation } from './noah-explanation-source';
 import { noahGeneratedPinsPublic } from './noah-pin-review';
 import { eveCatalogLineageCast, eveCatalogLineageView } from './eve-agent-lineage-catalog';
 import { noahPinTopic } from './noah-pins';
+import { noahReferralLinkAllowed } from './noah-referral-link';
+import { noahReferralLinkOpen } from './noah-referral-server';
+import { noahRentalOpen } from './noah-rental';
 import { readPoolConfig } from './noah-compute-pool-config';
 import { noahMarketPhase } from './noah-market-phase';
 import { noahDetailExportOpen } from './noah-detail-export';
@@ -37,11 +42,15 @@ export function noahIntakeDependencies() {
     flags: parseNoahFlags(config), wakeKey: config.NOAH_PATROL_WAKE_KEY,
     // Cabin の箱（task 285）。開いている時だけ、詳細の返事に cabins: true を足す。
     cabinsOpen: config.NOAH_CABINS === 'on' && readPoolConfig(config) !== null,
+    // 貸し借りの箱（作業票 417 の E5）。既定は閉。
+    rentalOpen: noahRentalOpen(config.NOAH_AGENT_RENTAL),
     // 売り買いの段階（作業票 297。lib/noah-market-phase.ts）。'2' の時だけ 2。詳細の返事に marketPhase を足す。
     marketPhase: noahMarketPhase(config.NOAH_MARKET_PHASE),
     // 詳細の「この Agent のデータを取りますか」（W-noah-detail-4）。'on' の時だけ開く。既定は閉。
     detailExportOpen: noahDetailExportOpen(config.NOAH_DETAIL_EXPORT),
     // 詳細の「この Agent のデータ」（W-noah-data-commons-11）。集計の入口と同じ設定・同じ判定。既定は閉。
+    ...(noahAgentCardOpen() ? { shareCard: (detail: NoahAgentCardSource) => noahAgentShareCardOf(noahAgentCardOf(detail)) } : {}),
+    ...(noahReferralLinkOpen(config) ? { referralLink: (detail: NoahAgentCardSource) => noahReferralLinkAllowed({ ...detail, topic: noahPinTopic(detail.name, detail.summary) }) } : {}),
     openDataOpen: noahOpenDataEnabled({ NOAH_OPEN_DATA: config.NOAH_OPEN_DATA }),
     // 生まれの記録の台帳（作業票 201）。'on' の時だけ開く。既定は閉。開ける前に、migration 0123・0124 と、前からいる個体の写しを済ませる。
     births: noahAgentBirthsOpen(config.NOAH_AGENT_BIRTHS),

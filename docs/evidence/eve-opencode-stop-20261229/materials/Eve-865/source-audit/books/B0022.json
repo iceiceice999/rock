@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "id": "B0022",
+  "title": "不正アクセス行為対策等の実態調査及びアクセス制御機能に関する技術の研究開発の状況等に関する調査調査報告書",
+  "isbn": "",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I028803006",
+  "checkedAt": "2026-12-29T14:09:04.645Z",
+  "status": "デジタル資料あり・登録または館内利用条件あり",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I028803006",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I028803006",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "不正アクセス行為対策等の実態調査及びアクセス制御機能に関する技術の研究開発の状況等に関する調査調査報告書 | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "803006\",\"028803006\",[86],{\"v\":87},\"インターネット公開\",[89],{\"d\":90,\"s\":91,\"v\":92},\"jps\",\"dl-online\",\"c",
+        "v\":2121},\"incr\",[2123],{\"v\":2124},\"国立国会図書館内限定公開\",[2126,2129,2132,2135],{\"d\":2127,\"v\":2128},\"収録時"
+      ],
+      "candidates": []
+    }
+  ],
+  "probes": [],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

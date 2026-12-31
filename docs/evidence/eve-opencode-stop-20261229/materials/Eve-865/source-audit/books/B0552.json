@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "id": "B0552",
+  "title": "サイバーセキュリティに関する金融機関の取り組みと改善に向けたポイント : アンケート (2017年4月) 調査結果 (BOJ reports & research papers. 金融システムレポート別冊シリーズ)",
+  "isbn": "",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I028581006",
+  "checkedAt": "2026-12-29T14:10:58.862Z",
+  "status": "デジタル資料あり・登録または館内利用条件あり",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I028581006",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I028581006",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "サイバーセキュリティに関する金融機関の取り組みと改善に向けたポイント : アンケート (2017年4月) 調査結果 (BOJ reports & research papers. 金融システムレポート別冊シリーズ) | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "b\\u002F028581006\",[377],{\"v\":378},\"図書館・個人送信対象外\",[380],{\"v\":381},\"国立国会図書館内限定公開\",[383],{\"d\":86,"
+      ],
+      "candidates": []
+    }
+  ],
+  "probes": [],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

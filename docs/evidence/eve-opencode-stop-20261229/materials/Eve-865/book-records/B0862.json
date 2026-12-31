@@ -1,0 +1,20 @@
+{
+  "id": "B0862",
+  "title": "Javaセキュアコーディングスタンダード : CERT/Oracle版",
+  "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I023344069",
+  "isbn": "978-4-04-886070-3",
+  "status": "公開紹介の要約済み",
+  "source": "https://www.kadokawa.co.jp/product/201108000226/",
+  "summary": "Javaで安全なコードを書くための規則集。実装やレビュー時に、危険な書き方を避け、入力処理や例外処理などを点検するための参照資料。",
+  "evidence": "公開紹介・目次など",
+  "checkedAt": "2026-12-29T11:54:20.645Z",
+  "readingStatus": "本文精読未確認",
+  "trainingStatus": "追加学習未確認",
+  "fullTextVerified": false,
+  "correction": {
+    "at": "2026-12-29T23:10:41.1615634+09:00",
+    "reason": "公開紹介の要約を本文精読と区別。未確認の章抜粋・学習済みの主張を撤回",
+    "backup": "C:\\Users\\Administrator\\Documents\\ChatGPT\\eve\\Eve-865\\record-backups\\20261229-231041",
+    "invalidJsonRepaired": false
+  }
+}

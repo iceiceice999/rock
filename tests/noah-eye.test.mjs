@@ -285,7 +285,7 @@ void test('eye mode off costs nothing: the gate renders nothing, imports only th
   // 門は住所だけで決めるので、普通の住所では何もしない（下の none の確かめ）。Eye の本体（eye-host）は殻に入れない。
   assert.match(layout, /<NoahStandingPump \/><EyeGate \/>/);
   assert.doesNotMatch(layout, /eye-host/);
-  assert.match(readFileSync(new URL('../app/eye/preview/page.tsx', import.meta.url), 'utf8'), /<EyeGate/);
+  assert.match(readFileSync(new URL('../app/eye/page.tsx', import.meta.url), 'utf8'), /<NoahLayout><NoahHome/);
   for (const path of ['/noah','/noah/activity','/eye','/eye/operations','/gemini']) {
     assert.deepEqual(eyeDecision(path,new URLSearchParams('for=avokado'),{audience:'avokado',since:1}), {kind:'none'});
   }
@@ -303,7 +303,7 @@ void test('Eye is separate from Noah and public short pages', async () => {
   assert.deepEqual(seen, ['/eye?for=guest']);
   const config = readFileSync(new URL('../next.config.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(config, /NOAH_EYE_PAGE/);
-  for (const path of ['/eye/operations','/eye/preview']) {
+  for (const path of ['/eye/operations','/eye?preview=1']) {
     assert.equal((await app.fetch(new Request('https://avoado.si'+path), {}, {})).status, 200);
     assert.equal(seen.at(-1),path);
   }

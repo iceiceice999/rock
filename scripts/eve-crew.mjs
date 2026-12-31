@@ -1,6 +1,7 @@
 // 役割表のモデルを1つ呼ぶ。断られた時と理由の分からない失敗では、別のモデルへ回さない。
 // 外のモデル（codex）から返事が無い時だけ、計画に書いた端末内の通常版で、同じ工程を1回続ける。
-import { CREW_WORK, CREW_WORK_LABEL, crewEngine, isLocalUnfiltered, pickUnfiltered } from '../lib/eve-crew.ts';
+import { CREW_WORK, CREW_WORK_LABEL, approvedUnfiltered, checkCrew, crewEngine, isLocalUnfiltered, pickUnfiltered } from '../lib/eve-crew.ts';
+import { isNoahUnfilteredModelName, NOAH_UNFILTERED_CONSENT } from '../lib/noah-model-catalog.mjs';
 import { WORK_OPERATION } from '../lib/eve-operation-model.ts';
 import { EVE_HANDOFF_TIMEOUTS, handoffChars, handoffStep, handoffTimeoutMs, SILENT_CAUSES } from '../lib/eve-handoff.ts';
 import { DEFAULT_SEARCH_HOSTS, SEARCH_PLACES, usualSearchHosts, validSearchHosts } from '../lib/eve-search-places.ts';
@@ -15,8 +16,17 @@ const LIMIT = 590000;
 export const CREW_HANDOFF_TIMEOUTS = { ...EVE_HANDOFF_TIMEOUTS, code:300000 };
 const bare = digest => String(digest).replace(/^sha256:/u, '');
 
+// Only local owner settings grant use. A saved plan, a model response or a server inventory cannot grant it.
+function grants() {
+  try { return JSON.parse(process.env.EVE_APPROVED_UNFILTERED_MODELS ?? '[]'); }
+  catch { return []; }
+}
+const permitted = (name, digest) => approvedUnfiltered(name, digest, grants());
+const consentedHuihui = item => item?.consent === NOAH_UNFILTERED_CONSENT && typeof item.alias === 'string' && !!item.alias;
+const uniqueName = (installed, name) => installed.filter(m => m.name === name).length === 1;
+
 export async function seatEngine(crew, work, options = {}) {
-  const seat = crew.seats[work];
+  const seat = checkCrew(crew).seats[work];
   const { provider, model } = crewEngine(seat);
   const row = { work, seat, provider, basis:'crew', reason:'本人の役割表 ' + crew.name };
   const { list = inventory, signal = AbortSignal.timeout(15000) } = options;
@@ -34,13 +44,15 @@ export async function seatEngine(crew, work, options = {}) {
   }
   const live = await list({ localOnly:true, huihui:provider === 'huihui' }, signal);
   if (model === 'unfiltered') {
-    const picked = pickUnfiltered(work, live.installed, live.maxModelBytes);
-    if (!picked) throw Error('この端末に、使える無検閲のモデルがありません。Ollamaで先に入れてください。');
+    const picked = pickUnfiltered(work, live.installed, live.maxModelBytes, grants());
+    if (!picked) throw Error('この端末に、本人が許可した無検閲のモデルがありません。モデル名と版の許可を確認してください。');
     return { ...row, model:picked.model, digest:bare(picked.digest), reason:row.reason + '。' + picked.reason };
   }
   const pinned = seat.startsWith('ollama/') ? null : selectedModel(model);
   const item = live.installed.find(m => m.name === (pinned?.id ?? model) && (!pinned || bare(m.digest) === pinned.digest));
-  if (provider === 'huihui' && !(item?.consent && item.alias))
+  if (isLocalUnfiltered(model) && (!permitted(model, item?.digest) || !uniqueName(live.installed, model)))
+    throw Error('この無検閲モデルの名前と版に対する本人の許可がありません。');
+  if (provider === 'huihui' && !consentedHuihui(item))
     throw Error('無検閲モデルの準備と同意がありません。Noahのモデル管理で先に済ませてください。');
   if (!item) throw Error(model + ' がこの端末にありません。Ollamaで先に入れてください。');
   if (!((pinned?.bytes ?? item.size) <= live.maxModelBytes)) throw Error(model + ' はこの端末のメモリには大きすぎます。');
@@ -54,7 +66,9 @@ export function engineMatches(crew, work, engine) {
   if (known.provider === 'codex') return engine.digest === null && engine.model === 'codex' &&
     (engine.fallback == null || (engine.fallback.model !== 'huihui' &&
       engine.fallback.digest === selectedModel(engine.fallback.model).digest));
-  if (known.model === 'unfiltered') return isLocalUnfiltered(engine.model) && /^[0-9a-f]{64}$/u.test(engine.digest);
+  if (known.model === 'unfiltered' || isLocalUnfiltered(known.model))
+    return (known.model === 'unfiltered' || known.model === engine.model) &&
+      /^[0-9a-f]{64}$/u.test(engine.digest) && permitted(engine.model, engine.digest);
   if (known.model === 'auto' ? engine.model === 'huihui' : engine.model !== known.model) return false;
   return engine.seat.startsWith('ollama/') ? /^[0-9a-f]{64}$/u.test(engine.digest)
     : engine.digest === selectedModel(engine.model).digest;
@@ -76,8 +90,13 @@ async function localReply(engine, messages, schema, signal, { list = inventory, 
     const live = await list({ localOnly:true, huihui:engine.provider === 'huihui' }, signal);
     const id = engine.provider === 'huihui' ? selectedModel('huihui').id : engine.model;
     const item = live.installed.find(m => m.name === id && bare(m.digest) === engine.digest);
-    if (!item || (engine.provider === 'huihui' && !(item.consent && item.alias))) throw Error('計画と違う版です。');
-    return item.alias ?? item.name;
+    if (!item || (engine.provider === 'huihui' && (!consentedHuihui(item) || engine.digest !== selectedModel('huihui').digest)))
+      throw Error('計画と違う版です。');
+    if (engine.provider === 'huihui') return item.alias;
+    if (engine.seat === 'unfiltered' || isNoahUnfilteredModelName(id)) {
+      if (!permitted(id, engine.digest) || !uniqueName(live.installed, id)) throw Error('この無検閲モデルの利用許可がありません。');
+    }
+    return item.name;
   }
   const model = await handle();
   const thinks = engine.model === 'qwen3:4b';
@@ -118,7 +137,7 @@ async function localReply(engine, messages, schema, signal, { list = inventory, 
   }
   take(rest + decoder.decode());
   if (done !== 'stop') throw Object.assign(Error('途中で終わりました。'), { cut:done === 'length' });
-  await handle();
+  if (await handle() !== model) throw Error('計画と違う版です。');
   if (quick) {
     const reply = parseEveJson(text)?.回答;
     if (typeof reply !== 'string') throw Error('応答なし');
@@ -134,6 +153,12 @@ export function crewChat(engine, { signal: parent, invoke = commandWithin(LIMIT)
   return async (messages, schema) => {
     const signal = AbortSignal.any([AbortSignal.timeout(LIMIT), ...(parent ? [parent] : [])]);
     let reply;
+    // Verify the seat too, including a plan restored after the owner revoked a grant.
+    const expected = crewEngine(active.seat)?.model;
+    if (expected === 'unfiltered' || isLocalUnfiltered(expected) || isNoahUnfilteredModelName(active.model)) {
+      if (active.provider !== 'local' || (expected !== 'unfiltered' && expected !== active.model) ||
+          !permitted(active.model, active.digest)) throw Error('この無検閲モデルの利用許可がありません。');
+    }
     if (active.provider === 'codex') {
       const shape = schema ?? { type:'object', properties:{ 回答:{ type:'string' } }, required:['回答'], additionalProperties:false };
       const { fallback } = engine;

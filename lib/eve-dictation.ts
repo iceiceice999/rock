@@ -1,7 +1,7 @@
 /** Eve の相談欄。音声は端末内でのみ認識し、言語データの取得は本人の操作に限る。 */
 import type { LocalSpeech } from './mini-local-speech.ts';
 import { NOAH_VOICE_TEXT } from './noah-wish-voice.ts';
-import { eveVoiceTag } from './eve-voice-language.ts';
+import { EVE_AUTO_LANGUAGE, eveVoiceTag } from './eve-voice-language.ts';
 
 type Quality = 'dictation' | 'command';
 type Engine = LocalSpeech & {
@@ -23,6 +23,7 @@ type SpeechWindow = Window & {
   SpeechRecognitionPhrase?: new (phrase: string, boost: number) => unknown;
 };
 type Handlers = {
+  level?: (value: number) => void;
   heard(text: string, final: boolean, alternatives?: string[]): void;
   ended(message?: string): void;
   offerInstall?(quality: Quality): void;
@@ -44,6 +45,7 @@ function recognition(browser: SpeechWindow) {
 
 /** 取得後もマイクは始めない。 */
 export async function installEveDictation(browser: Window, quality: Quality, language = 'ja'): Promise<boolean> {
+  if (language === EVE_AUTO_LANGUAGE) return false;
   try { return await recognition(browser)?.install?.(options(quality, eveVoiceTag(language))) === true; }
   catch { return false; }
 }
@@ -127,6 +129,7 @@ function addHints(engine: Engine, Phrase: SpeechWindow['SpeechRecognitionPhrase'
 
 export async function startEveDictation(browser: Window, signal: AbortSignal, handlers: Handlers, limitMs = 30_000, language = 'ja', context = ''): Promise<() => void> {
   signal.throwIfAborted();
+  if (language === EVE_AUTO_LANGUAGE) throw Error('自動判定はオンライン音声入力で利用できます。認識方法をオンラインに切り替えてください。');
   const Recognizer = recognition(browser);
   if (!Recognizer?.available) throw Error(NOAH_VOICE_TEXT.unsupported);
   const tag = eveVoiceTag(language);

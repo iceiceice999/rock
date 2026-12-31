@@ -27,5 +27,5 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts"
   ],
-  "exclude": ["node_modules", "work"]
+  "exclude": ["node_modules", "work", "toolkits/eve-model/recovered-20261229"]
 }

@@ -1,0 +1,34 @@
+& {
+    $ErrorActionPreference = 'Stop'
+    $d = "$env:USERPROFILE\Downloads"
+    foreach ($p in @($d,$env:LOCALAPPDATA,$env:SystemRoot)) {
+        if ($p -notlike 'C:\*') { throw 'Cドライブ以外は使いません' }
+        $q = 'C:\'
+        foreach ($n in [IO.Path]::GetFullPath($p).Substring(3).Split('\')) {
+            $q = [IO.Path]::Combine($q,$n)
+            if ([IO.File]::GetAttributes($q) -band [IO.FileAttributes]::ReparsePoint) { throw "リンク先は使いません $q" }
+        }
+    }
+    $hash = 'D7CB4687D3D6F388D8D1680354199D0A37BE1FE9C55F1C932CEDAF453F0D34CA'
+    $out = Join-Path $env:LOCALAPPDATA ("EveSetup-" + [guid]::NewGuid().ToString('N'))
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    for ($i=0; $i -lt 150; $i++) {
+        foreach ($z in (Get-ChildItem -LiteralPath $d -File -Filter '*.zip')) {
+            if ($z.Length -ne 234989 -or ($z.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
+            try { $s = [IO.File]::OpenRead($z.FullName) } catch { continue }
+            try {
+                if ((Get-FileHash -InputStream $s -Algorithm SHA256).Hash -ne $hash) { continue }
+                [IO.Compression.ZipFile]::ExtractToDirectory($z.FullName,$out)
+            } finally { $s.Dispose() }
+            Push-Location -LiteralPath "$out\Eve-5080"
+            try { & "$env:SystemRoot\System32\cmd.exe" /d /c .\TRAIN-PC.cmd start } finally { Pop-Location }
+            return
+        }
+        if ($i -eq 0) {
+            Write-Host "新しいZIPを開いたフォルダーにコピーしてください。5分間待ちます。 $d"
+            & "$env:SystemRoot\explorer.exe" $d
+        }
+        Start-Sleep -Seconds 2
+    }
+    throw '新版ZIPが見つかりません。ブラウザの Ctrl+J で保存先を確認してください。'
+}

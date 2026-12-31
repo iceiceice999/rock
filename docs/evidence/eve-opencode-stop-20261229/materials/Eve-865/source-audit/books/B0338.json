@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "id": "B0338",
+  "title": "オトナのハッカー読本 : 世界暗黒電脳列伝",
+  "isbn": "4-88321-303-X",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I000002594664",
+  "checkedAt": "2026-12-29T14:10:46.282Z",
+  "status": "デジタル資料あり・登録または館内利用条件あり",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I000002594664",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I000002594664",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "オトナのハッカー読本 : 世界暗黒電脳列伝 | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "異なることがあります ヘルプページへのリンク ヘルプページへのリンク 図書館・個人送信サービスを利用する 収録元データベースで確認する 国立国会図書館デジタルコレクション 国立国会図書館",
+        "の登録利用者（本登録）の方を対象とした、個人送信サービスで閲覧可能です。ただし、日本国外に居住している場合は、個人送信サービスを利用できません。 利用者登録",
+        "する &gt; ログインする &gt; オトナのハッカー読本 : 世界暗黒電脳列伝 国立国会図書館請求記号 A751-G51",
+        "mage/jp2 入手条件・定価 1500円 オンライン閲覧公開範囲 国立国会図書館内限定公開 デジタル化資料送信 図書館・個人送信対象 遠隔複写可否（NDL） 可 請求記号 A751-G5",
+        ",{\"v\":324},\"デジタル\",[326],{\"v\":327},\"図書館・個人送信対象\",[329],{\"v\":330},\"国立国会図書館内限定公開\",[332],{\"d\":247,",
+        "2404],{\"v\":324},[2406],{\"v\":2407},\"図書館・個人送信対象外\",[2409],{\"v\":330},[2411],{\"d\":247,\"s\":333,\"v\":"
+      ],
+      "candidates": [
+        {
+          "url": "https://dl.ndl.go.jp/pid/13972643",
+          "label": "https://dl.ndl.go.jp/pid/13972643"
+        }
+      ]
+    },
+    {
+      "requestedUrl": "https://dl.ndl.go.jp/pid/13972643",
+      "url": "https://dl.ndl.go.jp/pid/13972643",
+      "http": 200,
+      "contentType": "text/html",
+      "title": "国立国会図書館デジタルコレクション",
+      "accessNotes": [],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://doi.org/10.11501/13972643",
+      "url": "https://dl.ndl.go.jp/pid/13972643",
+      "http": 200,
+      "contentType": "text/html",
+      "title": "国立国会図書館デジタルコレクション",
+      "accessNotes": [],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://dl.ndl.go.jp/pid/13972643",
+      "url": "https://dl.ndl.go.jp/pid/13972643",
+      "http": 200,
+      "contentType": "text/html",
+      "title": "国立国会図書館デジタルコレクション",
+      "accessNotes": [],
+      "candidates": []
+    }
+  ],
+  "probes": [
+    {
+      "url": "https://dl.ndl.go.jp/pid/13972643",
+      "label": "https://dl.ndl.go.jp/pid/13972643",
+      "http": 200,
+      "finalUrl": "https://dl.ndl.go.jp/pid/13972643",
+      "contentType": "text/html",
+      "error": null,
+      "requiresVisualOrTextVerification": true
+    }
+  ],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

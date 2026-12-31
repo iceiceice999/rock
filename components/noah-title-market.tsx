@@ -21,6 +21,8 @@ type Handover = { work: string; keys: string; weak: string; reason: string };
 type Box = {
   agentRef: string; state: 'none' | 'below' | 'ready' | 'open' | 'ask' | 'trading'; mine?: boolean; checks?: Check[];
   askMinor?: number | null; depositMinor?: number | null; handover?: Handover | null; wants?: Want[]; myWant?: MyWant; tradeId?: string;
+  /** 通し番号と、名義が替わった後のロックの終わりの日（日本の日付。作業票 417 の E4）。無い時は、鍵ごと無い。 */
+  serial?: number; lockedUntil?: string;
   ownerScope?: string | null;
 };
 type Card = {
@@ -165,13 +167,15 @@ export function NoahTitleBox({ agentRef, lazy = true, inlineTrade = false }: { a
     return t(check.text);
   }
 
-  if (!box || (box.state === 'none' && !box.myWant)) return <div ref={anchor} data-noah-title-anchor="" />;
+  if (!box || (box.state === 'none' && !box.myWant && !box.serial && !box.lockedUntil)) return <div ref={anchor} data-noah-title-anchor="" />;
   const signedIn = !!box.ownerScope;
   const tradeLink = (id: string) => inlineTrade
     ? <button type="button" className={styles.secondary} onClick={() => openTrade(id)}>{t('売り買いの画面を開く')}</button>
     : <Link className={styles.secondary} href={`${MONEY}&trade=${encodeURIComponent(id)}`}>{t('売り買いの画面を開く')}</Link>;
   return <section data-eye-lock="money" className={styles.box} aria-label={t('この Agent の名義')} data-noah-title-box={box.state}>
     <h2>{t('この Agent の名義')}</h2>
+    {box.serial && <p className={styles.muted}>{t('通し番号')}: No. {box.serial}</p>}
+    {box.lockedUntil && <p>{t('持ち主が替わったので、{day} まで、値段の変更と公開の取りやめはできません。', { day: box.lockedUntil })}</p>}
     {activeTrade && box.ownerScope && <div>
       <button type="button" className={styles.secondary} onClick={() => setActiveTrade(null)}>{t('閉じる')}</button>
       <NoahAkiraTitle key={activeTrade} ownerScope={box.ownerScope} tradeId={activeTrade} embedded />

@@ -5,7 +5,9 @@ import * as noahform from '../../../lib/noah-form.ts';
 import * as toolCatalog from '../../../lib/catalog.ts';
 import * as workspace from '../../../lib/noah-workspace.ts';
 import * as eveParticipant from '../../../lib/noah-eve-participant.ts';
+import * as evePc from '../../../lib/eve-pc.ts';
 import * as eveLocalChat from '../../../lib/eve-chat-local.ts';
+import * as eveBrowser from '../../../lib/eve-in-browser.ts';
 import * as noahHands from '../../../lib/noah-hands.ts';
 import * as registrationContract from '../../../lib/noah-registration-contract.ts';
 import * as identityPermit from '../../../lib/noah-identity-permit.ts';
@@ -15,6 +17,9 @@ import * as earningVenues from '../../../lib/noah-earning-venues.ts';
 import * as noahAllowance from '../../../lib/noah-allowance.ts';
 import * as modelCatalog from '../../../lib/noah-model-catalog.mjs';
 import * as eveModelSource from '../../../lib/eve-model-source.ts';
+import * as eveWebRouting from '../../../lib/eve-web-routing.ts';
+import * as eveBrowserSession from '../../../lib/eve-browser-session.ts';
+import { hasPersonalMarks } from '../../../lib/eve-rules.ts';
 import * as evePersonalBuild from '../../../lib/eve-personal-build.ts';
 import * as eveCrew from '../../../lib/eve-crew.ts';
 import * as eveEngineReason from '../../../lib/eve-engine-reason.ts';
@@ -35,6 +40,7 @@ import * as workPanelsLib from '../../../lib/noah-work-panels.ts';
 import * as panelExportLib from '../../../lib/noah-panel-export.ts';
 import * as pinVideo from '../../../lib/noah-pin-video.ts';
 import * as pinScene from '../../../lib/noah-pin-scene.ts';
+import * as homeVideoPins from '../../../lib/noah-home-video-pins.ts';
 import * as shelfScenes from '../../../lib/noah-pin-scenes-shelf.ts';
 import * as readyView from '../../../lib/noah-ready-view.ts';
 import * as navigation from '../../../lib/noah-navigation.ts';
@@ -43,6 +49,7 @@ import * as linkPaste from '../../../lib/noah-link-paste.ts';
 import * as detailShare from '../../../lib/noah-detail-share.ts';
 import * as featuredCards from '../../../lib/noah-featured-cards.ts';
 import * as publicOrigin from '../../../lib/noah-public-origin.ts';
+import * as referralShare from '../../../lib/noah-referral-share.ts';
 import * as agentShare from '../../../lib/noah-agent-share.ts';
 import { existsSync, readFileSync } from 'node:fs';
 import * as theaterFilms from '../../../lib/noah-theater-films.ts';
@@ -69,6 +76,7 @@ import * as wishCast from '../../../lib/noah-wish-cast.ts';
 import * as wishInstant from '../../../lib/noah-wish-instant.ts';
 import * as wishStore from '../../../lib/noah-wish-store.ts';
 import * as wishVoice from '../../../lib/noah-wish-voice.ts';
+import * as eveSoniox from '../../../lib/eve-soniox.ts';
 import * as eveDictation from '../../../lib/eve-dictation.ts';
 import * as eveWhisper from '../../../lib/eve-whisper.ts';
 import * as eveVoiceLanguage from '../../../lib/eve-voice-language.ts';
@@ -176,7 +184,7 @@ export function screen(options = {}) {
     FormData: class {constructor(form){this.form=form;}get(key){return this.form.values?.[key]??null;}},
     console, queueMicrotask, Event, Element: options.Element, File, Blob, Uint8Array, atob, btoa, TextEncoder, TextDecoder, navigator: options.navigator ?? {}, URL, URLSearchParams, JSON, Math, Array, Object, Number, String, Boolean, Error, Promise, Symbol, Map, Set, RegExp, Reflect, Proxy, Intl, AbortController, AbortSignal,
     Date: class extends Date { constructor(...args) { if (args.length) super(...args); else super(clock); } static now() { return clock; } },
-    performance: { now: () => clock - startTime },
+    performance: { getEntriesByType: () => [{ type: options.navigationType ?? "navigate" }], now: () => clock - startTime },
     // 番号は、既定では画面ごとに同じ並び。2 つの画面を比べる試験は、options.randomUUID に、毎回違う番号を渡す。
     crypto: { randomUUID: options.randomUUID ?? (() => `00000000-0000-4000-8000-${String(++uuid).padStart(12, '0')}`), getRandomValues: (array) => globalThis.crypto.getRandomValues(array) },
     fetch: async (url, init = {}) => {
@@ -210,7 +218,7 @@ export function screen(options = {}) {
   context.window = {
     localStorage: options.localStorage,
     sessionStorage: { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => { storage.set(key, String(value)); }, removeItem: (key) => { storage.delete(key); } },
-    location: { hostname: options.hostname ?? 'noah.test', assign: (href) => { visits.push(String(href)); }, replace: (href) => { visits.push(String(href)); }, href: `https://noah.test/noah${options.search??''}`, hash: '', search: options.search ?? '', origin: 'https://noah.test' },
+    location: { hostname: options.hostname ?? 'noah.test', assign: (href) => { visits.push(String(href)); }, replace: (href) => { visits.push(String(href)); }, href: `https://noah.test${options.pathname ?? "/noah"}${options.search??''}`, hash: '', search: options.search ?? '', origin: 'https://noah.test' },
     history: {state:null,pushState(...args){ context.window.history.replaceState(...args); },replaceState(_state,_title,href){ const url=new URL(href,'https://noah.test'); context.window.location.href=url.href;context.window.location.search=url.search;}},
     addEventListener: windowEvents.addEventListener.bind(windowEvents),
     removeEventListener: windowEvents.removeEventListener.bind(windowEvents),
@@ -247,6 +255,7 @@ export function screen(options = {}) {
       if (id === './noah-page-routes.ts' || id === '@/lib/noah-page-routes') return load('lib/noah-page-routes.ts');
       if (id === './noah-marketplace-view.ts') return load('lib/noah-marketplace-view.ts');
       if (id === 'next/image') return { default: 'img' };
+      if (id === '@/lib/web-brand') return load('lib/web-brand.ts');
       if (id === '@/data/noah-business-capabilities.json') return { default: JSON.parse(readFileSync(new URL('../../../data/noah-business-capabilities.json', import.meta.url), 'utf8')) };
       if (id === '@/data/noah-part-cards.json') return { default: noahNeedCards };
       if (id === '@/data/noah-part-card-vectors.json') return { default: noahNeedVectors };
@@ -303,6 +312,7 @@ export function screen(options = {}) {
       // 通信も保存もしない、決まった式だけの lib（ピンタレスト風の一覧の分野・形。task 115）は、本物をそのまま渡す。
       if (id === '@/lib/noah-pins') return pins;
       if (id === '@/lib/noah-pin-video') return pinVideo;
+      if (id === '@/lib/noah-home-video-pins') return homeVideoPins;
       // ピンの図解の形と、棚の 17 枚の図解（spec-115 の 9 章）。決まった表だけの式なので、本物をそのまま渡す。
       if (id === '@/lib/noah-pin-scene') return pinScene;
       if (id === '@/lib/noah-pin-scenes-shelf') return shelfScenes;
@@ -323,7 +333,10 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-detail-guide') return load('lib/noah-detail-guide.ts');
       if (id === '@/lib/noah-detail-starter') return load('lib/noah-detail-starter.ts');
       if (id === '@/lib/noah-eve-participant') return eveParticipant;
+      if (id === '@/lib/eve-pc') return evePc;
       if (id === '@/lib/eve-chat-local') return eveLocalChat;
+      if (id === '@/lib/eve-in-browser') return eveBrowser;
+      if (id === '@/lib/eve-phone') return load('lib/eve-phone.ts');
       if (id === '@/lib/noah-hands') return noahHands;
       if (id === '@/lib/noah-profile-unlocks') return profileUnlocks;
       if (id === '@/lib/noah-earning-venues') return earningVenues;
@@ -336,6 +349,9 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-bot-notice') return noahbotnotice;
       if (id === '@/lib/noah-model-catalog.mjs') return modelCatalog;
       if (id === '@/lib/eve-model-source') return { ...eveModelSource, modelDirectory: () => eveModelSource.modelDirectory(context.fetch) };
+      if (id === '@/lib/eve-browser-session') return { ...eveBrowserSession, browserModels: owner => eveBrowserSession.browserModels(owner, context.fetch) };
+      if (id === '@/lib/eve-web-routing') return eveWebRouting;
+      if (id === '@/lib/eve-rules') return { hasPersonalMarks };
       // 作る時の ID は crypto.subtle（別の thread）で計算する。通信と同じく、終わるまで flush が待つ仕事として数える。
       if (id === '@/lib/eve-crew') return eveCrew;
       // 工程ごとのモデルと理由・使った計算の式（W-eve-engine-router-4・6・7）。通信も保存もしないので、本物をそのまま渡す。
@@ -402,6 +418,7 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-featured-cards') return featuredCards;
       if (id === '@/lib/noah-public-origin') return publicOrigin;
       if (id === '@/lib/noah-agent-share') return agentShare;
+      if (id === '@/lib/noah-referral-share') return referralShare;
       if (id === '@/lib/noah-wish') return wishReading;
       if (id === '@/lib/noah-wish-cast') return wishCast;
       if (id === '@/lib/noah-wish-instant') return wishInstant;
@@ -413,10 +430,16 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-in-place-make') return load('lib/noah-in-place-make.ts');
       if (id === '@/lib/eve-one-tap') return load('lib/eve-one-tap.ts');
       if (id === '@/lib/eve-invent') return load('lib/eve-invent.ts');
+      if (id === '@/lib/eve-case') return load('lib/eve-case.ts');
+      if (id === './sky-gig-desk.ts') return load('lib/sky-gig-desk.ts');
+      if (id === './sky-company-order.ts') return load('lib/sky-company-order.ts');
+      if (id === './sky-recipe-planner.ts') return load('lib/sky-recipe-planner.ts');
+      if (id === '@/lib/eve-invent-result') return load('lib/eve-invent-result.ts');
       if (id === '@/lib/eve-thread') return load('lib/eve-thread.ts');
       if (id === '@/lib/noah-agent-character') return agentCharacter;
       if (id === '@/lib/noah-result-tables') return load('lib/noah-result-tables.ts');
       if (id === '@/lib/noah-deposit-match') return load('lib/noah-deposit-match.ts');
+      if (id === '@/lib/noah-order-todo') return load('lib/noah-order-todo.ts');
       if (id === './eve-part-results.ts') return load('lib/eve-part-results.ts');
       if (id === '@/lib/jev-trial' || id === './jev-trial.ts') return load('lib/jev-trial.ts');
       // 後からもう一度試す流れの式（W-eve-search-to-build-12）。通信は、台の fetch を通る。
@@ -429,6 +452,9 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-link-paste') return linkPaste;
       if (id === '@/lib/noah-x-likes') return xLikes;
       if (id === '@/lib/noah-wish-voice') return wishVoice;
+      if (id === '@/lib/eve-stt-provider') return load('lib/eve-stt-provider.ts');
+      if (id === './eve-dictation.ts') return options.modules?.['@/lib/eve-dictation'] ?? eveDictation;
+      if (id === './eve-soniox.ts') return eveSoniox;
       if (id === '@/lib/eve-dictation') return eveDictation;
       if (id === '@/lib/eve-whisper') return eveWhisper;
       if (id === '@/lib/eve-voice-language') return eveVoiceLanguage;

@@ -13,17 +13,17 @@ const agent = {
 };
 const person = { kind: 'person', role: null, label: '本人の作業', pick: null, candidates: [] };
 
-function fixture() {
-  const evidence = ['最初だけの語', '🍏'.repeat(601) + '最終版の結論'].map((text, i) =>
+function fixture(finalText = '🍏'.repeat(601) + '最終版の結論') {
+  const evidence = ['最初だけの語', finalText].map((text, i) =>
     ({ askId: 'id' + i, state: 'succeeded', text, textSha256: digest(text) }));
   let run = noahPackageRun({
     packageId: 'package', packageRevision: 1, title: '件名', input: {}, steps: [agent, agent, person],
   }, 1);
   let at = 2;
   const ask = askId => noahRunAsked(run, at++, { askId, readOnly: true, sent: '' });
-  run = noahRunAfterAttempt(ask('retry'), at++, { state: 'failed', error: 'timeout' });
+  run = noahRunAfterAttempt(ask('retry'), at++, { askId: 'retry', state: 'failed', error: 'timeout' });
   for (const item of evidence) {
-    run = noahRunAfterAttempt(ask(item.askId), at++, { state: 'succeeded', ...noahRunExcerpt(item.text) });
+    run = noahRunAfterAttempt(ask(item.askId), at++, { askId: item.askId, state: 'succeeded', ...noahRunExcerpt(item.text) });
     run.steps[run.current - 1].output.textSha256 = item.textSha256;
   }
   run = noahRunPersonDone(noahRunWait(run, { reason: 'person' }), at);
@@ -47,6 +47,25 @@ void test('explicit criteria apply only to the full last Agent result and never 
   for (const criteria of [['最初だけの語'], ['結論', '非公開'], ['  '], [1], '結論']) {
     assert.deepEqual(inspectNoahPackage({ ...run, criteria }, evidence), { passed: false, reasons: ['criteria_not_met'] });
   }
+});
+
+void test('row criteria bind every required term to one distinct saved result row', () => {
+  const check = (text, criteria) => {
+    const { run, evidence } = fixture(text);
+    run.criteria = criteria;
+    run.steps[1].output = { askId: evidence[1].askId, ...noahRunExcerpt(text), textSha256: digest(text) };
+    evidence[1].textSha256 = digest(text);
+    return inspectNoahPackage(run, evidence);
+  };
+  const criteria = ['見積|佐藤|4月5日', '発注|鈴木|4月6日'];
+  assert.equal(check('見積 佐藤 4月5日\n発注 鈴木 4月6日', criteria).passed, true);
+  assert.equal(check('見積 鈴木 4月5日\n発注 佐藤 4月6日', criteria).passed, false);
+  assert.equal(check('見積 佐藤 4月5日', criteria).passed, false);
+  assert.equal(check('見積 佐藤 4月5日', ['見積|佐藤|4月5日', '見積|佐藤|4月5日']).passed, false);
+  assert.equal(check('見積 佐藤 4月5日', ['見積 || 佐藤']).passed, false);
+  assert.equal(check('共通', Array.from({ length: 13 }, (_, i) => `条件${i}`)).passed, false);
+  const crowded = Array.from({ length: 11 }, () => `${Array.from({ length: 12 }, (_, i) => `語${i}`).join(' ')} 共通`).join('\n');
+  assert.equal(check(crowded, Array.from({ length: 12 }, (_, i) => `語${i}|共通`)).passed, false);
 });
 
 void test('requires original evidence once for every successful Agent and validates the full digest when available', () => {

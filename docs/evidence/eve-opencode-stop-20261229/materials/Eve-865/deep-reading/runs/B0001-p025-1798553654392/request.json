@@ -1,0 +1,22 @@
+{
+  "model": "qwen35-9b",
+  "temperature": 0.1,
+  "max_tokens": 1800,
+  "stream": false,
+  "response_format": {
+    "type": "json_object"
+  },
+  "chat_template_kwargs": {
+    "enable_thinking": false
+  },
+  "messages": [
+    {
+      "role": "system",
+      "content": "日本語で回答。与えた確認済みページの要点だけを根拠に、Eveへの応用仮説を作る。書籍の他ページ、コード統合、試験成功、学習完了は主張しない。必ずJSONオブジェクトのみ。キーは problem, principle, assumptions, uses, counterexample, testPlan, limitations。problemとprincipleは文字列。assumptionsとlimitationsは文字列配列。usesは {userProblem, eveUse, measure, avoidWhen} の配列。counterexampleは文字列。testPlanは自作の検証案の文字列配列。用途は提案であり実測済みと書かない。"
+    },
+    {
+      "role": "user",
+      "content": "{\"id\":\"B0001-p025\",\"bookId\":\"B0001\",\"printedPage\":25,\"sourceUrl\":\"https://digibook.kohgakusha.co.jp/api/bookimages/0000000075-03.jpg\",\"localImage\":\"source-audit/samples/B0001/sample03.jpg\",\"sha256\":\"3cc3ae7519fffa1dd217ccb8112c484ef23c06cd560e3e01612447bb015f8e49\",\"verifiedBy\":\"Codexによる原画像の目視判読\",\"facts\":[\"セキュリティ製品を実使用に近い環境で評価する第三者機関を紹介する。\",\"製品公式の評価情報と評価機関を確認することを勧める。\",\"評価点の小さな差だけで製品の良し悪しを即断しない。\"],\"unknown\":[\"紹介される製品や評価機関の現在のランキングは未確認。\",\"前後のページは今回の読解対象に含めない。\"],\"task\":\"同じ原理をEveの担当LLM選定に応用できるか。比較条件の一致、実際の利用場面、点数の小差への過剰反応を検討する。\"}"
+    }
+  ]
+}

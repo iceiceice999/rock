@@ -89,7 +89,7 @@ void test('public account menu omits home and separate discovery or timeline des
     ['ブログ','/noah/blog'],
     ['Eve','/noah/engineering?eveStart=new'],
     // 「使い方」は、操作の設定のすぐ上（spec-250 の 4.3）。
-    ['使い方','/noah/help'],
+    ['使い方','/noah/learn?guide=help'],
     ['操作の設定','/noah/preferences'],
   ]);
   assert.equal(new Set(links.map(link=>link.props.href)).size, links.length);
@@ -173,10 +173,10 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     const ownerProfile = resolvedPath === '/noah/manage/cloud' && search === '?view=profile';
     const editorial = ['/noah/community', '/noah/blog'];
     const destinations = base === '/noah/public'
-      ? ['/noah/engineering', '/leo', `${base}/activity`, `${base}/saved?tab=results`, '/noah/help', `${base}/preferences`]
+      ? ['/noah/engineering', '/leo', `${base}/activity`, `${base}/saved?tab=results`, '/noah/learn?guide=help', `${base}/preferences`]
       : mode === 'public'
-        ? [...editorial, '/noah/engineering?eveStart=new', '/noah/help', `${base}/preferences`]
-        : [`${base}/activity`, `${base}/saved`, `${base}/engineering`, '/noah/help', `${base}/preferences`];
+        ? [...editorial, '/noah/engineering?eveStart=new', '/noah/learn?guide=help', `${base}/preferences`]
+        : [`${base}/activity`, `${base}/saved`, `${base}/engineering`, '/noah/learn?guide=help', `${base}/preferences`];
     const menuLinks = shell.nodes(panel).filter(node => node.type === 'a');
     const usageLinks = menuLinks.filter(link => link.props.href === '/noah/manage/cloud?view=usage#noah-allowances');
     assert.equal(usageLinks.length, 1, pathname + search);
@@ -199,13 +199,13 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     const hasHeaderSearch = grouped && resolvedPath !== '/noah/profile' && !ownerProfile && !pathname.startsWith('/noah/u/') && !eveDevelopment;
     assert.equal(headerSearch.length, Number(hasHeaderSearch), pathname);
     assert.equal(primary.length, 1, pathname);
-    const expected = eveDevelopment ? [['Agent一覧', '/noah']] : [
+    const expected = eveDevelopment ? [['Agent一覧', '/noah?view=discover']] : [
       ...(mobileHome ? [['エヴァ', '/noah/engineering']] : []),
       ['学ぶ', '/noah/learn'],
     ];
     assert.deepEqual(shell.nodes(primary[0]).filter(node => node.type === 'a').map(node => [node.props['aria-label'] ?? shell.text(node), node.props.href]), expected, pathname);
     if (eveDevelopment) assert.equal(shell.nodes(primary[0]).filter(node => node.props['aria-current'] === 'page' && shell.text(node).includes('ėṿė')).length, 1);
-    assert.equal(shell.find('nav').length, 2 + Number(mobileHome), pathname);
+    assert.equal(shell.find('nav').length, 2 + Number(mobileHome) + Number(eveDevelopment), pathname);
     if (mobileHome) {
       const quickNav = shell.find('nav').find(node => node.props['aria-label'] === 'ホーム');
       const actions = shell.nodes(quickNav).filter(node => node.type === 'a' || node.type === 'button');
@@ -218,8 +218,10 @@ void test('all Noah pages keep the common menu, with quick navigation on the mob
     }
     const profileHref = mode === 'public' && base === '/noah' ? '/noah/manage/cloud?view=profile' : `${base}/profile`;
     const brandName = 'Nöah';
-    assert.equal(shell.find('a').filter(node=>node.props.href===profileHref).length,1,pathname);
-    assert.equal(shell.find('a').filter(node=>node.props.href===base && (eveDevelopment ? node.props['aria-label'] === 'Agent一覧' : node.props['aria-label']===brandName)).length,1,pathname);
+    assert.equal(shell.find('a').filter(node=>node.props.href===profileHref).length,eveDevelopment ? 2 : 1,pathname);
+    const brandHref = eveDevelopment ? '/noah?view=discover' : base;
+    assert.equal(shell.find('a').filter(node => node.props.href === brandHref &&
+      node.props['aria-label'] === (eveDevelopment ? 'Agent一覧' : brandName)).length, 1, pathname);
     assert.equal(typeof onMenuClick, 'function', pathname);
     onMenuClick({ target: new MenuTarget(null) });
     assert.equal(closed, 0, pathname);

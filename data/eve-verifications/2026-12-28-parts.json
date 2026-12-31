@@ -787,6 +787,219 @@
           }
         }
       ]
+    },
+    {
+      "at": "2026-12-30T11:14:33.915Z",
+      "model": null,
+      "parts": [
+        {
+          "draftOnly": true,
+          "capability": "gig.apply",
+          "ref": "eve-part:gig-application",
+          "version": "8953391831ea59c1676f5020de5c648516386829f0b195ea1da7f5e448de65ab",
+          "files": [
+            "lib/eve-part-gig.ts",
+            "lib/noah-hands.ts",
+            "lib/noah-hand-gate.ts",
+            "lib/noah-hand-terms.ts",
+            "lib/noah-hand-caps.ts",
+            "lib/noah-hands-registration.ts",
+            "lib/sky-gig-desk.ts",
+            "lib/sky-gig-offers.ts",
+            "lib/sky-company-order.ts",
+            "lib/sky-recipe-planner.ts",
+            "lib/jev-trial.ts"
+          ],
+          "model": null,
+          "ms": 30,
+          "verification": {
+            "capability": "gig.apply",
+            "ref": "eve-part:gig-application",
+            "version": "8953391831ea59c1676f5020de5c648516386829f0b195ea1da7f5e448de65ab",
+            "ok": true,
+            "reason": "形が合っています。",
+            "inputHash": "f32fb291105bfafd64f330cb2098be0c6e4eb4f5b46cb9f2bdd02128baf5ac43",
+            "outputHash": "cc4c3f504f4abdae4dcbd381dd5d658b8897e861f69179e0967d18150ddcb126",
+            "at": "2026-12-30T11:14:33.919Z"
+          },
+          "sample": {
+            "status": "prepared",
+            "text": "制作担当です。下記の募集を拝見しました。\n件名: 手順書・マニュアル\n\n■ 納品するもの\n手順書、確認リスト、引継ぎ時の注意点。\n■ 金額\n15,000円\n■ 納品日\n2027年01月05日\n■ 進め方\n制作にはAIを使い、納品前に当社の担当者が内容を確認します。AIの使用を望まれない場合はお知らせください。\n■ お預かりする資料\n当社の管理する環境で扱います。読みやすさの確認を社外の確認者に頼む場合は、見せる範囲を先にお伝えし、承諾をいただいた分だけ見せます。\n■ 先に確認したいこと\n・完成の判断基準（何ができていれば完了か）\n・お渡しいただける資料の形式\n■ 納品後\n納品から7日以内のご指摘は、合意した範囲の中で直します。",
+            "ownerRequired": true,
+            "hand": "earn.proposal.send",
+            "sent": false,
+            "instructions": [
+              "応募の内容を本人が確かめてください。応募しただけでは受注になりません。"
+            ]
+          }
+        },
+        {
+          "draftOnly": true,
+          "capability": "gig.deliver",
+          "ref": "eve-part:gig-delivery",
+          "version": "8953391831ea59c1676f5020de5c648516386829f0b195ea1da7f5e448de65ab",
+          "files": [
+            "lib/eve-part-gig.ts",
+            "lib/noah-hands.ts",
+            "lib/noah-hand-gate.ts",
+            "lib/noah-hand-terms.ts",
+            "lib/noah-hand-caps.ts",
+            "lib/noah-hands-registration.ts",
+            "lib/sky-gig-desk.ts",
+            "lib/sky-gig-offers.ts",
+            "lib/sky-company-order.ts",
+            "lib/sky-recipe-planner.ts",
+            "lib/jev-trial.ts"
+          ],
+          "model": null,
+          "ms": 15,
+          "verification": {
+            "capability": "gig.deliver",
+            "ref": "eve-part:gig-delivery",
+            "version": "8953391831ea59c1676f5020de5c648516386829f0b195ea1da7f5e448de65ab",
+            "ok": true,
+            "reason": "形が合っています。",
+            "inputHash": "73cd943e80c41b9c912126f2ff4a7eb5a02a444196aac9b4c12cb4c11109225e",
+            "outputHash": "783ce87c2eec23fdf2fce6c2a5ff2ec9a65bce584f26703aff9f16a1450bcf0a",
+            "at": "2026-12-30T11:14:33.948Z"
+          },
+          "sample": {
+            "status": "prepared",
+            "text": "手順書\n1. 集計表を開きます。\n2. 日付の欄を記入します。\n\n確認リスト\n□ 空欄を調べます。\n□ 集計表を保存します。\n\n引き継ぎの注意点\n次の担当者には保存した日付を伝えます。",
+            "hand": "earn.delivery.submit",
+            "checked": true,
+            "ownerRequired": true,
+            "sent": false
+          }
+        },
+        {
+          "draftOnly": true,
+          "capability": "support.reply",
+          "ref": "eve-part:support-reply",
+          "version": "822063ac9694ea0480b54fc00f2ff1876fca8d7baa706a3d3d5763192185f7af",
+          "files": [
+            "lib/eve-part-reply.ts",
+            "lib/noah-sns-core.ts",
+            "lib/noah-sns-broker.ts",
+            "lib/noah-sns-instagram-limits.ts",
+            "lib/owner-intent.ts",
+            "lib/noah-hands.ts",
+            "lib/noah-hands-after.ts",
+            "lib/noah-business.ts",
+            "lib/noah-agent-upload.ts",
+            "lib/noah-connect-requirements.ts",
+            "lib/noah-sns-x-policy.ts",
+            "lib/noah-sns-text-weight.ts",
+            "lib/decision/policy.ts",
+            "lib/sky-gig-desk.ts"
+          ],
+          "model": null,
+          "ms": 24,
+          "verification": {
+            "capability": "support.reply",
+            "ref": "eve-part:support-reply",
+            "version": "822063ac9694ea0480b54fc00f2ff1876fca8d7baa706a3d3d5763192185f7af",
+            "ok": true,
+            "reason": "形が合っています。",
+            "inputHash": "ff348e3fddbfe2dd1d2e4a023ab181c4f42cfae85f5c782e8f4eb7806fab7cc5",
+            "outputHash": "c9c3d01b8b1d5f858abe30bd8e04bac3ec632fc715f1fcf99814791c9e930277",
+            "at": "2026-12-30T11:14:33.965Z"
+          },
+          "sample": {
+            "status": "prepared",
+            "text": "ありがとうございます。",
+            "route": "sns.reply",
+            "ownerRequired": true,
+            "sent": false
+          }
+        }
+      ]
+    },
+    {
+      "at": "2026-12-31T04:54:47.316Z",
+      "model": null,
+      "parts": [
+        {
+          "draftOnly": true,
+          "capability": "gig.apply",
+          "ref": "eve-part:gig-application",
+          "version": "188b02dcc9961de9d28a525c3cbb4aeb4434e9610c7e3538b31e77b3958e8e00",
+          "files": [
+            "lib/eve-part-gig.ts",
+            "lib/noah-hands.ts",
+            "lib/noah-hand-gate.ts",
+            "lib/noah-hand-terms.ts",
+            "lib/noah-hand-caps.ts",
+            "lib/noah-hands-registration.ts",
+            "lib/sky-gig-desk.ts",
+            "lib/sky-gig-offers.ts",
+            "lib/sky-company-order.ts",
+            "lib/sky-recipe-planner.ts",
+            "lib/jev-trial.ts"
+          ],
+          "model": null,
+          "ms": 95,
+          "verification": {
+            "capability": "gig.apply",
+            "ref": "eve-part:gig-application",
+            "version": "188b02dcc9961de9d28a525c3cbb4aeb4434e9610c7e3538b31e77b3958e8e00",
+            "ok": true,
+            "reason": "形が合っています。",
+            "inputHash": "f32fb291105bfafd64f330cb2098be0c6e4eb4f5b46cb9f2bdd02128baf5ac43",
+            "outputHash": "cc4c3f504f4abdae4dcbd381dd5d658b8897e861f69179e0967d18150ddcb126",
+            "at": "2026-12-31T04:54:47.324Z"
+          },
+          "sample": {
+            "status": "prepared",
+            "text": "制作担当です。下記の募集を拝見しました。\n件名: 手順書・マニュアル\n\n■ 納品するもの\n手順書、確認リスト、引継ぎ時の注意点。\n■ 金額\n15,000円\n■ 納品日\n2027年01月05日\n■ 進め方\n制作にはAIを使い、納品前に当社の担当者が内容を確認します。AIの使用を望まれない場合はお知らせください。\n■ お預かりする資料\n当社の管理する環境で扱います。読みやすさの確認を社外の確認者に頼む場合は、見せる範囲を先にお伝えし、承諾をいただいた分だけ見せます。\n■ 先に確認したいこと\n・完成の判断基準（何ができていれば完了か）\n・お渡しいただける資料の形式\n■ 納品後\n納品から7日以内のご指摘は、合意した範囲の中で直します。",
+            "ownerRequired": true,
+            "hand": "earn.proposal.send",
+            "sent": false,
+            "instructions": [
+              "応募の内容を本人が確かめてください。応募しただけでは受注になりません。"
+            ]
+          }
+        },
+        {
+          "draftOnly": true,
+          "capability": "gig.deliver",
+          "ref": "eve-part:gig-delivery",
+          "version": "188b02dcc9961de9d28a525c3cbb4aeb4434e9610c7e3538b31e77b3958e8e00",
+          "files": [
+            "lib/eve-part-gig.ts",
+            "lib/noah-hands.ts",
+            "lib/noah-hand-gate.ts",
+            "lib/noah-hand-terms.ts",
+            "lib/noah-hand-caps.ts",
+            "lib/noah-hands-registration.ts",
+            "lib/sky-gig-desk.ts",
+            "lib/sky-gig-offers.ts",
+            "lib/sky-company-order.ts",
+            "lib/sky-recipe-planner.ts",
+            "lib/jev-trial.ts"
+          ],
+          "model": null,
+          "ms": 41,
+          "verification": {
+            "capability": "gig.deliver",
+            "ref": "eve-part:gig-delivery",
+            "version": "188b02dcc9961de9d28a525c3cbb4aeb4434e9610c7e3538b31e77b3958e8e00",
+            "ok": true,
+            "reason": "形が合っています。",
+            "inputHash": "73cd943e80c41b9c912126f2ff4a7eb5a02a444196aac9b4c12cb4c11109225e",
+            "outputHash": "783ce87c2eec23fdf2fce6c2a5ff2ec9a65bce584f26703aff9f16a1450bcf0a",
+            "at": "2026-12-31T04:54:47.418Z"
+          },
+          "sample": {
+            "status": "prepared",
+            "text": "手順書\n1. 集計表を開きます。\n2. 日付の欄を記入します。\n\n確認リスト\n□ 空欄を調べます。\n□ 集計表を保存します。\n\n引き継ぎの注意点\n次の担当者には保存した日付を伝えます。",
+            "hand": "earn.delivery.submit",
+            "checked": true,
+            "ownerRequired": true,
+            "sent": false
+          }
+        }
+      ]
     }
   ]
 }

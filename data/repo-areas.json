@@ -1,6 +1,6 @@
 {
   "schema": "rock-repo-areas/1",
-  "updatedAt": "2026-12-27",
+  "updatedAt": "2026-12-29",
   "note": "リポジトリの地図の定義。scripts/map.mjs が読む。上から順に当てて、最初に当たった所がそのファイルの持ち場。直したら npm run map:sync と npm run map:check。説明は docs/structure/09-repo-layout.md。",
   "maxUnmappedPercent": 3,
   "skip": [
@@ -60,7 +60,6 @@
       "name": "本人の許可なしに触らない物（AGENTS.md §6: Pro・Princeton）",
       "search": true,
       "paths": [
-        "app/princeton/**",
         "codex/tasks/145-princeton-noah-eve.md",
         "lib/pro-account-import*",
         "components/pro-account-import.tsx",
@@ -348,10 +347,13 @@
       "ownerRole": "DEV06",
       "name": "Eve（相談して Agent を組み立てる si）",
       "summary": "相談、LLM の選び方、Agent の組み立て（旧 Noa・旧 Smith）、工程と検収、小さな道具。",
-      "design": ["docs/structure/04-eve-noa-amc-sky.md", "docs/products/eve.md", "docs/services/eve-si.md"],
+      "design": ["docs/structure/04-eve-noa-amc-sky.md", "docs/products/eve.md", "docs/services/eve-si.md", "docs/services/eve-design-rulebook.md"],
       "paths": [
         "docs/products/eve.md",
         "docs/services/eve-*.md",
+        "docs/services/Eve-Cloud-Workspace.*",
+        "services/eve-work-browser/**",
+        "services/eve-work-compute/**",
         "docs/services/agent-engineering-rules.md",
         "docs/services/local-uncensored-model.md",
         "docs/eve-*.md",
@@ -410,7 +412,8 @@
           ],
           "design": [
             "docs/services/eve-agent-build.md", "docs/services/eve-si.md", "docs/services/eve-si-design.md",
-            "docs/services/agent-engineering-rules.md", "docs/services/eve-build-record.md"
+            "docs/services/agent-engineering-rules.md", "docs/services/eve-build-record.md",
+            "docs/services/eve-design-rulebook.md", "docs/services/eve-design-architecture-20261229.md", "docs/services/eve-design-rulebook-execution-prompt-20261229.md"
           ],
           "also": ["エージェント", "ビルド", "部品", "精度", "Eve の穴"]
         },
@@ -1434,7 +1437,7 @@
       "name": "全体像・決定・事業・README",
       "summary": "製品全体の構造、本人の決定の記録、事業、名前の決まり、README と製品ごとの記録。",
       "design": [
-        "docs/structure/00-overview.md", "docs/structure/05-business.md", "docs/structure/06-naming.md",
+        "docs/structure/00-overview.md", "docs/structure/05-business.md", "docs/strategy/ec-product-agent-market.md", "docs/structure/06-naming.md",
         "docs/structure/07-decisions-from-minutes.md", "docs/product-baseline.md", "docs/README.md"
       ],
       "paths": [
@@ -1461,7 +1464,8 @@
         "docs/*.md",
         "docs/*.txt",
         "docs/*.pdf",
-        "data/**"
+        "data/**",
+        "docs/strategy/**"
       ],
       "verify": ["npm run baseline:check", "npm run design:check"],
       "notes": [

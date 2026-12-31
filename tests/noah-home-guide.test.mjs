@@ -175,7 +175,7 @@ void test('/noah/help から開く入口は ?guide=1。開いたら URL から�
   assert.equal(NOAH_HOME_GUIDE_HREF, '/noah?guide=1');
   const entry = screen().mount('components/noah-home-guide.tsx#NoahHomeGuideEntry');
   assert.equal(entry.find('a')[0].props.href, NOAH_HOME_GUIDE_HREF);
-  assert.match(source('app/noah/help/page.tsx'), /<NoahHomeGuideEntry \/>/);
+  assert.match(source('app/noah/learn/help.tsx'), /<NoahHomeGuideEntry \/>/);
   const { ui, guide, settle } = home({ search: '?guide=1' });
   await settle();
   assert.equal(guide(), 'genre');
@@ -184,6 +184,13 @@ void test('/noah/help から開く入口は ?guide=1。開いたら URL から�
   await searching.settle();
   assert.equal(searching.guide(), undefined);
   assert.equal(searching.page.find('button', '場所を見る').length, 0);
+});
+
+void test('学ぶで選んだガイドは自動案内と違い、読み直し用に URL に残す', async () => {
+  const learn = home({ search: '?guide=help', props: { learn: true, showFirstJobs: false } });
+  await learn.settle();
+  assert.equal(learn.ui.location().search, '?guide=help');
+  assert.equal(learn.guide(), undefined);
 });
 
 void test('普通のホームに、管理者画面 Eye のコードを読み込まない。画面をおおわない。押す所は 44px', () => {
