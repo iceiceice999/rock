@@ -56,7 +56,7 @@ void test('委任状: 同意の印を入れるまで押せない。送る body �
   const post = ui.calls.find((call) => call.method === 'POST');
   assert.deepEqual(post.body, {
     action: 'mandate.agree', agentId, hands: ['earn.sources.read', 'earn.proposal.send'], level: 'contact', destinations: ['coconala-requests'], future: 'auto',
-    sendsPerDay: 10, signupsPerMonth: 5, months: 12, mode: 'auto', acks: [], textVersion: NOAH_MANDATE_TEXT_VERSION,
+    sendsPerDay: 10, signupsPerMonth: 5, months: 12, permanent: false, mode: 'auto', acks: [], textVersion: NOAH_MANDATE_TEXT_VERSION,
   });
   await page.tick(0);
   assert.match(page.text(), /手の記録/);

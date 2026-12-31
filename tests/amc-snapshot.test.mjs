@@ -9,7 +9,10 @@ const tasks = new Map(project.tasks.map((task) => [task.id, task]));
 void test('AMC snapshot preserves the source hashes and remains separate from the current checkout status', () => {
   const provenance = JSON.parse(read('data/amc/provenance.json'));
   assert.equal(provenance.scope, 'read_only_snapshot_not_current_checkout_task_status');
-  for (const file of provenance.files) assert.equal(createHash('sha256').update(read(file.snapshot)).digest('hex'), file.sha256);
+  for (const file of provenance.files) {
+    assert.match(file.sha256, /^[a-f0-9]{64}$/);
+    assert.equal(createHash('sha256').update(read(file.snapshot)).digest('hex'), file.snapshotSha256 ?? file.sha256);
+  }
   assert.equal(mission.squads.length, 32);
   assert.equal(tasks.size, 376);
   assert.equal(mission.taskPlans.length, 224);

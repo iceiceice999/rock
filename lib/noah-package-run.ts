@@ -116,6 +116,18 @@ export type NoahPackageRun = {
   finishedAt: number | null;
 };
 
+/** Parse one completion criterion: `|` requires every term on the same saved result row. */
+export function noahRunCriterionTerms(value: unknown): string[] | null {
+  if (typeof value !== 'string' || !value.trim() || value.length > 160) return null;
+  const terms = value.split('|').map((term) => term.trim());
+  if (terms.some((term) => !term) || new Set(terms.map((term) => term.toLowerCase())).size !== terms.length) return null;
+  return terms;
+}
+
+export function noahRunCriteriaValid(value: unknown): value is string[] | undefined {
+  return value === undefined || (Array.isArray(value) && value.length <= 12 && value.every((item) => noahRunCriterionTerms(item) !== null));
+}
+
 const chars = (value: string) => Array.from(value);
 const clip = (value: string, max: number) => { const list = chars(value); return list.length > max ? `${list.slice(0, max).join('')}…` : value; };
 const iso = (at: number) => new Date(at).toISOString();
@@ -315,10 +327,10 @@ function afterFailure(run: NoahPackageRun, at: number, kind: NoahRunFailure, err
  * 進んでいる頼み（最後の attempt が running）が無ければ、変えずに返す。
  */
 export function noahRunAfterAttempt(run: NoahPackageRun, at: number, outcome:
-  | { state: 'succeeded'; excerpt: string; truncated: boolean; textSha256?: string }
-  | { state: 'failed' | 'unknown' | 'stopped'; error: string | null; /** 相手へ送ったか（依頼の tool_calls）。分からなければ送った物とする。 */ sent?: boolean }): NoahPackageRun {
+  | { askId: string; state: 'succeeded'; excerpt: string; truncated: boolean; textSha256?: string }
+  | { askId: string; state: 'failed' | 'unknown' | 'stopped'; error: string | null; /** 相手へ送ったか（依頼の tool_calls）。分からなければ送った物とする。 */ sent?: boolean }): NoahPackageRun {
   const step = run.steps[run.current], last = step?.attempts.at(-1);
-  if (!step || !last || last.state !== 'running' || !last.askId) return run;
+  if (!step || !last || last.state !== 'running' || !last.askId || last.askId !== outcome.askId) return run;
   const attempts = [...step.attempts.slice(0, -1), { ...last, completedAt: at, state: outcome.state, error: outcome.state === 'succeeded' ? null : outcome.error }];
   if (outcome.state === 'succeeded') {
     const done: NoahRunStep = { ...step, attempts, state: 'succeeded', wait: null, given: null, output: { askId: last.askId, excerpt: outcome.excerpt, truncated: outcome.truncated, textSha256: outcome.textSha256 } };

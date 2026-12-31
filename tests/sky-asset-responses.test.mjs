@@ -157,3 +157,18 @@ void test('the fallback only slices a small unencoded MP4 with a known size', as
   assert.equal(large.status, 200);
   assert.equal(await large.text(), 'untouched');
 });
+
+void test('compressed offline HTML returns the original document and supports cache validation', async () => {
+  const html = '<!doctype html><title>端末の中だけで使う</title>';
+  const url = 'https://avoado.si/noah-offline.html';
+  const worker = withAssetResponses({ fetch: () => assert.fail('unexpected fallback') }, {
+    '/noah-offline.html': { body: gzipSync(html).toString('base64'), gzipBody: true, type: 'text/html; charset=utf-8', etag: '"offline"' },
+  });
+  const page = await worker.fetch(new Request(url));
+  assert.equal(await page.text(), html);
+  assert.equal(page.headers.get('content-type'), 'text/html; charset=utf-8');
+  const cached = await worker.fetch(new Request(url, { headers: { 'if-none-match': '"offline"' } }));
+  assert.equal(cached.status, 304);
+  assert.equal(cached.body, null);
+  assert.equal((await worker.fetch(new Request(url, { method: 'HEAD' }))).body, null);
+});

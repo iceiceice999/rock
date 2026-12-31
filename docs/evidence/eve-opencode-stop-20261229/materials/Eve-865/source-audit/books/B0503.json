@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "id": "B0503",
+  "title": "情報セキュリティマネジメント合格教本 令和03年",
+  "isbn": "978-4-297-11724-5",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I030776231",
+  "checkedAt": "2026-12-29T14:10:56.334Z",
+  "status": "書誌・紹介確認・本文入手未確認",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I030776231",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I030776231",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "情報セキュリティマネジメント合格教本 令和03年 | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "Database Linker 書店で探す 出版書誌データベース から購入できる書店を探す 『Books』は各出版社から提供された情報による出版業界のデータベースです。 現在",
+        "キーワード」で合格力がUPします。【充実の3大付録でお得に学習】本書を購入していただいた方は、スマホで読める用語集「要点整理book」に加えて、紙面に掲載しきれなかった問題を",
+        "プリ\\\"DEKIDAS-WEB\\\"でPC・スマホでも学習可能！★書籍を購入いただいた方は、パソコン・スマートフォン・タブレットから使えるオリジナルのWebアプリ「DEKIDA"
+      ],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://www.books.or.jp/book-details/9784297117245",
+      "url": "https://www.books.or.jp/book-details/9784297117245",
+      "http": 429,
+      "contentType": "text/html; charset=iso-8859-1",
+      "title": "429 Too Many Requests",
+      "accessNotes": [],
+      "candidates": []
+    }
+  ],
+  "probes": [],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

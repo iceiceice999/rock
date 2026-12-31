@@ -1,0 +1,22 @@
+{
+  "model": "qwen35-9b",
+  "temperature": 0.1,
+  "max_tokens": 1800,
+  "stream": false,
+  "response_format": {
+    "type": "json_object"
+  },
+  "chat_template_kwargs": {
+    "enable_thinking": false
+  },
+  "messages": [
+    {
+      "role": "system",
+      "content": "日本語で回答。与えた確認済みページの要点だけを根拠に、Eveへの応用仮説を作る。書籍の他ページ、コード統合、試験成功、学習完了は主張しない。必ずJSONオブジェクトのみ。キーは problem, principle, assumptions, uses, counterexample, testPlan, limitations。problemとprincipleは文字列。assumptionsとlimitationsは文字列配列。usesは {userProblem, eveUse, measure, avoidWhen} の配列。counterexampleは文字列。testPlanは自作の検証案の文字列配列。用途は提案であり実測済みと書かない。"
+    },
+    {
+      "role": "user",
+      "content": "{\"id\":\"B0380-p068-paragraph1\",\"bookId\":\"B0380\",\"printedPage\":68,\"pdfPage\":8,\"verifiedRange\":\"4.1節の冒頭段落のみ\",\"sourceUrl\":\"https://www.juse-p.co.jp/filemanager/source/Trial_Reading/2025/trial9784817197832.pdf\",\"localImage\":\"source-audit/samples/B0380/publisher-sample.pdf\",\"sha256\":\"0772ccd1911d3e33eaf48483ae9c58846dc7782f705f835646554ffb98185bc0\",\"verifiedBy\":\"公開PDFのテキスト抽出結果と紙面ページの対応を確認\",\"facts\":[\"冒頭段落では、アプリケーションの弱点としてプログラムのバグだけでなく、設定、変数、想定利用者への配慮不足を挙げる。\"],\"unknown\":[\"同ページの残りの段落とランキングの現在の正確性は今回の単元の対象外。\",\"試し読みは18PDFページだが紙面は非連続。全巻の本文ではない。\"],\"task\":\"今回の作業停止を題材に、コードの不具合、実行設定、依存環境、利用者への表示を別々に診断する方法を提案する。攻撃や脆弱性の探索はしない。未検証の原因を断定しない。\"}"
+    }
+  ]
+}

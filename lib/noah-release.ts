@@ -37,7 +37,9 @@ export async function stageNoahReleaseSource(deps: { db: Pick<D1Database, 'prepa
   return artifact;
 }
 
-export type NoahReleaseDependencies = { db: Database; mode?: CommerceMode; serviceOfferProfiles?: string };
+export type NoahReleaseDependencies = { db: Database; mode?: CommerceMode; serviceOfferProfiles?: string;
+  /** 今、その人がその Agent を借りているか（作業票 417 の E5）。設定が閉じている時は、無い。 */
+  renting?: (owner: string, toolId: string) => Promise<boolean> };
 export async function authorizedNoahRelease(deps: NoahReleaseDependencies, owner: string, packageKey: string, expected: string, execution = false) {
   if (!isReleasePackageKey(packageKey) || !/^[a-f0-9]{64}$/.test(expected)) throw new NoahAgentError('取得する配布版を確認してください。');
   const store = skyCommerceStore(deps.db);
@@ -48,7 +50,8 @@ export async function authorizedNoahRelease(deps: NoahReleaseDependencies, owner
   const artifact = manifest.source.artifact;
   if (!artifact) throw new NoahAgentError('この版には配布ファイルがありません。', 404);
   if ((execution || pkg.userId !== owner) && !pkg.installable) throw new NoahAgentError('この版の配布が停止しているか、審査の確認が必要です。', 409);
-  if (pkg.userId !== owner && manifest.pricing.model !== 'free' && !await includedSkyPackage(deps.db, owner, packageKey, deps.serviceOfferProfiles, expected)) {
+  if (pkg.userId !== owner && manifest.pricing.model !== 'free' && !await includedSkyPackage(deps.db, owner, packageKey, deps.serviceOfferProfiles, expected)
+    && !await deps.renting?.(owner, manifest.id)) {
     if (!deps.mode) throw new NoahAgentError('利用権の確認先が未設定です。', 503);
     const order = await store.activeOrder(owner, packageKey, deps.mode);
     if (!order || order.buyerUserId !== owner || order.manifestSha256 !== expected || !await store.access(order)) throw new NoahAgentError('この配布版の有効な購入利用権が必要です。', 403);

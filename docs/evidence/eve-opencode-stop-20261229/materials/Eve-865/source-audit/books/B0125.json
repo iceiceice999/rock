@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "id": "B0125",
+  "title": "コンピュータ不正アクセス対策基準解説書",
+  "isbn": "4-89078-009-2",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I000002599730",
+  "checkedAt": "2026-12-29T14:10:11.601Z",
+  "status": "デジタル資料あり・登録または館内利用条件あり",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I000002599730",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I000002599730",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "コンピュータ不正アクセス対策基準解説書 | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "異なることがあります ヘルプページへのリンク ヘルプページへのリンク 図書館・個人送信サービスを利用する 収録元データベースで確認する 国立国会図書館デジタルコレクション 国立国会図書館",
+        "の登録利用者（本登録）の方を対象とした、個人送信サービスで閲覧可能です。ただし、日本国外に居住している場合は、個人送信サービスを利用できません。 利用者登録",
+        "する &gt; ログインする &gt; コンピュータ不正アクセス対策基準解説書 国立国会図書館請求記号 M154-G582 ",
+        "mage/jp2 入手条件・定価 2913円 オンライン閲覧公開範囲 国立国会図書館内限定公開 デジタル化資料送信 図書館・個人送信対象 遠隔複写可否（NDL） 可 請求記号 M154-G5",
+        ",{\"v\":574},\"デジタル\",[576],{\"v\":577},\"図書館・個人送信対象\",[579],{\"v\":580},\"国立国会図書館内限定公開\",[582],{\"d\":116,",
+        "},[906],{\"v\":574},[908],{\"v\":909},\"図書館・個人送信対象外\",[911],{\"v\":580},[913],{\"d\":116,\"s\":583,\"v\":49"
+      ],
+      "candidates": [
+        {
+          "url": "https://dl.ndl.go.jp/pid/14143080",
+          "label": "https://dl.ndl.go.jp/pid/14143080"
+        }
+      ]
+    },
+    {
+      "requestedUrl": "https://dl.ndl.go.jp/pid/14143080",
+      "url": "https://dl.ndl.go.jp/pid/14143080",
+      "http": 200,
+      "contentType": "text/html",
+      "title": "国立国会図書館デジタルコレクション",
+      "accessNotes": [],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://doi.org/10.11501/14143080",
+      "url": "https://dl.ndl.go.jp/pid/14143080",
+      "http": 200,
+      "contentType": "text/html",
+      "title": "国立国会図書館デジタルコレクション",
+      "accessNotes": [],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://dl.ndl.go.jp/pid/14143080",
+      "url": "https://dl.ndl.go.jp/pid/14143080",
+      "http": 200,
+      "contentType": "text/html",
+      "title": "国立国会図書館デジタルコレクション",
+      "accessNotes": [],
+      "candidates": []
+    }
+  ],
+  "probes": [
+    {
+      "url": "https://dl.ndl.go.jp/pid/14143080",
+      "label": "https://dl.ndl.go.jp/pid/14143080",
+      "http": 200,
+      "finalUrl": "https://dl.ndl.go.jp/pid/14143080",
+      "contentType": "text/html",
+      "error": null,
+      "requiresVisualOrTextVerification": true
+    }
+  ],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

@@ -5,6 +5,10 @@ import { eveCheckedProductFiles } from './eve-earn-product-check.ts';
 import type { EveStep } from './eve-combination.ts';
 import type { EarnHistory } from './eve-earn-selection.ts';
 import { EVE_EARN_VERIFIED_PARTS } from './eve-earn-parts.ts';
+import { eveInvents } from './eve-earn-invent.ts';
+
+/** 商品のファイルを作る設計図。売り場に出す物と、考えた商売の見本。 */
+export const eveMakesProduct = (id?: string | null) => !!id && (id.startsWith('digital:') || eveInvents(id));
 
 export function eveEarnDigitalSteps(steps: readonly EveStep[]): EveStep[] {
   const cover = steps.find((s) => s.id === 'cover')!;
@@ -49,7 +53,7 @@ export async function eveDigitalFiles(history?: EarnHistory): Promise<EarnDownlo
 
 /** 出品と紹介に同じ表紙を使う。両方の工程の版、結果全体、同梱した PNG の中身まで照合する。 */
 export async function eveBoundDigitalFiles(history: EarnHistory): Promise<EarnDownload[]> {
-  if (history.row.blueprintId !== history.combination.blueprint || !history.row.blueprintId.startsWith('digital:')) return [];
+  if (history.row.blueprintId !== history.combination.blueprint || !eveMakesProduct(history.row.blueprintId)) return [];
   const cover = history.run.steps.cover;
   const image = history.combination.steps.find((s) => s.id === 'cover' && s.capability === 'content.image');
   const version = EVE_EARN_VERIFIED_PARTS.find((p) => p.ref === 'eve-part:eyecatch-image');

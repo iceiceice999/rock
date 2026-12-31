@@ -1,0 +1,9 @@
+ M package.json
+ M tests/mcp-connector.test.mjs
+ M tests/noah-eve-browser.test.mjs
+ M toolkits/eve-model/manifest.py
+?? data/scripts/convert-eve.ps1
+?? scripts/noah-eve-url-param-test.mjs
+?? temp-eve-debug.mjs
+?? temp-eve-debug2.mjs
+?? temp-eve-test.mjs

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { eveSpokenLanguage } from '../lib/eve-voice-language.ts';
 import { eveVoiceContext, voicePassage } from '../lib/eve-voice-context.ts';
 import { selectVoiceCandidate, tokenLogLikelihood } from '../lib/eve-voice-score.ts';
 
@@ -49,4 +50,11 @@ void test('Preparing Qwen never includes text, and an unlisted reply cannot repl
   assert.equal(closed, 2);
   await eveVoiceContext(signal, voicePassage('いいですね。', '', 0, 0, 'ja'));
   assert.equal(closed, 2);
+});
+
+void test('自動判定で聞いた文は、文字から言葉を決めて文脈補正に渡す', () => {
+  for (const [text, locale, code] of [
+    ['先生に合う予定です。', 'en', 'ja'], ['오늘 회의', 'ja', 'ko'], ['اجتماع اليوم', 'ja', 'ar'],
+    ['今天开会', 'zh-CN', 'zh'], ['会議', 'ja', 'ja'], ['Meet the team', 'ja', 'en'], ['Reunión de hoy', 'es', 'es'], ['12:30', 'ja', 'en'],
+  ]) assert.equal(eveSpokenLanguage(text, locale), code, text);
 });

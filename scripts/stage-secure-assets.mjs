@@ -7,6 +7,9 @@ import { gzipSync } from 'node:zlib';
 // Only the browser instantiates these ONNX runtimes. Vinext also emits a second
 // copy in the SSR bundle when rendering components that reference a worker.
 const browserRuntime = /^_next\/static\/ort-wasm-simd-threaded(?:\.jsep)?-[\w-]+\.wasm$/;
+// Compress the detail shards, which are served through the canonical asset handler.
+// The aggregate research index is read directly from ASSETS and stays uncompressed.
+const researchDetail = /^noah-research\/[a-f0-9]{16}\/[a-f0-9]{2}\.json$/;
 
 export async function stageSecureAssets(root) {
   const client = join(root, 'dist/client'), server = join(root, 'dist/server');
@@ -21,20 +24,25 @@ export async function stageSecureAssets(root) {
       if (item.isDirectory()) { await visit(file, relative + '/'); continue; }
       if (!item.isFile()) throw new Error('Unexpected asset type: ' + relative);
       const bytes = await readFile(file);
-      const gzipWasm = browserRuntime.test(relative);
-      const stored = gzipWasm ? gzipSync(bytes, { level: 9 }) : bytes;
+      const gzipWasm = browserRuntime.test(relative) || /^eve-local\/wllama(?:-compat)?\.wasm$/.test(relative);
+      const gzipFont = /^fonts\/noah-noto-sans-jp-(?:regular|black)\.ttf$/.test(relative);
+      const gzipJson = researchDetail.test(relative);
+      const compressed = gzipWasm || gzipFont || gzipJson;
+      const stored = compressed ? gzipSync(bytes, { level: 9 }) : bytes;
       const hash = createHash('sha256').update(stored).digest('hex');
       const path = '/' + relative;
       if (['.html', '.svg'].includes(extname(file)) || path === '/sw.js') {
         const types = { '.html': 'text/html; charset=utf-8', '.svg': 'image/svg+xml', '.js': 'application/javascript; charset=utf-8' };
-        entries[path] = { body: bytes.toString('base64'), type: types[extname(file)], etag: '"' + hash + '"' };
+        const gzipBody = path === '/noah-offline.html';
+        const inline = gzipBody ? gzipSync(bytes, { level: 9 }) : bytes;
+        entries[path] = { ...(gzipBody ? { gzipBody: true } : {}), body: inline.toString('base64'), type: types[extname(file)], etag: '"' + hash + '"' };
         await unlink(file);
       } else {
-        const storage = '/_site-assets/' + hash + '/' + relative + (gzipWasm ? '.bin' : '');
+        const storage = '/_site-assets/' + hash + '/' + relative + (compressed ? '.bin' : '');
         await mkdir(dirname(join(client, storage)), { recursive: true });
-        if (gzipWasm) {
+        if (compressed) {
           await writeFile(join(client, storage), stored);
-          entries[path] = { storage, gzipWasm: true };
+          entries[path] = gzipJson ? { storage, gzipJson: true } : gzipFont ? { storage, gzipFont: true } : { storage, gzipWasm: true };
           await unlink(file);
           const duplicate = join(server, 'ssr', relative);
           try {

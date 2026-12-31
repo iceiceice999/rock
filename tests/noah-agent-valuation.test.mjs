@@ -224,10 +224,15 @@ void test('一般の画面と API の返事には、評価額の数も「評価�
   const allowed = new Set(['lib/noah-agent-worth.ts', 'lib/noah-agent-valuation.ts', 'lib/eve-fund-api.ts', 'components/noah-fund-review.tsx',
     'lib/noah-title-income.ts', 'lib/noah-title-eligible.ts', 'lib/noah-forecast-league.ts',
     // 作業票 201 の 3.8: 珍しさの式（noahCensus・noahRarity など。通信しない関数）だけを使う。評価額は読まない。
-    'lib/noah-agent-birth-rarity.ts']);
+    'lib/noah-agent-birth-rarity.ts',
+    // 作業票 202: レベル・能力値・飾りの式だけを使う。評価額は読まない（すぐ下で確かめる）。
+    'lib/noah-agent-growth.ts']);
+  assert.doesNotMatch(readFileSync(new URL('lib/noah-agent-growth.ts', root), 'utf8'), /noahValuation|noahWorth\b|noahDeal|Yen/u);
   const importers = files.filter((path) => /from ['"][^'"]*noah-agent-(worth|valuation)(\.ts)?['"]/u.test(readFileSync(new URL(path, root), 'utf8')));
   assert.deepEqual(importers.filter((path) => !allowed.has(path)), []);
   const words = files.filter((path) => !path.startsWith('lib/') && !path.startsWith('app/noah/review/') && path !== 'components/noah-fund-review.tsx'
+    // 作業票 274 の 1.3（本人の決定）: 設定 worthPublic が真の時だけ出る箱。閉の時に何も出ない事は tests/noah-public-worth.test.mjs が確かめる。
+    && path !== 'components/noah-public-worth.tsx'
     && readFileSync(new URL(path, root), 'utf8').includes('評価額'));
   assert.deepEqual(words, []);
   // 審査者だけの入口を動かす（型ではなく値を読む）のは、運営の route だけ。

@@ -49,17 +49,20 @@ export function withAssetResponses(worker, entries, upstreamFetch = fetch) {
       const url = new URL(request.url);
       const entry = Object.hasOwn(entries, url.pathname) ? entries[url.pathname] : null;
       if (!entry || !['GET', 'HEAD'].includes(request.method)) return worker.fetch(request, env, context);
+      const gzipType = entry.gzipJson ? 'application/json; charset=utf-8' : entry.gzipFont ? 'font/ttf' : entry.gzipWasm ? 'application/wasm' : undefined;
       let response;
       if (entry.body !== undefined) {
         const notModified = url.pathname !== '/sw.js' && request.headers.get('if-none-match') === entry.etag;
-        response = new Response(notModified || request.method === 'HEAD' ? null : Uint8Array.from(atob(entry.body), c => c.charCodeAt(0)), {
+        const bytes = notModified || request.method === 'HEAD' ? null : Uint8Array.from(atob(entry.body), c => c.charCodeAt(0));
+        const inline = bytes && entry.gzipBody ? new Response(bytes).body.pipeThrough(new DecompressionStream('gzip')) : bytes;
+        response = new Response(inline, {
           status: notModified ? 304 : 200,
           headers: { 'content-type': entry.type, etag: entry.etag },
         });
       } else {
         const headers = new Headers();
         for (const name of FORWARDED_HEADERS) {
-          if (entry.gzipWasm && (name === 'range' || name === 'if-range')) continue;
+          if (gzipType && (name === 'range' || name === 'if-range')) continue;
           if (request.headers.has(name)) headers.set(name, request.headers.get(name));
         }
         // The destination comes exclusively from the generated map. No client
@@ -74,8 +77,8 @@ export function withAssetResponses(worker, entries, upstreamFetch = fetch) {
       // Compression is internal to storage. The browser sees the original bytes
       // and MIME type at the original hashed URL. A range of compressed bytes
       // cannot be decoded independently, so these requests get the full entity.
-      if (entry.gzipWasm && (response.status === 200 || response.status === 304)) {
-        headers.set('content-type', 'application/wasm');
+      if (gzipType && (response.status === 200 || response.status === 304)) {
+        headers.set('content-type', gzipType);
         for (const key of ['content-length', 'content-encoding', 'content-range', 'accept-ranges']) headers.delete(key);
         body = request.method === 'GET' && response.status === 200 && body
           ? body.pipeThrough(new DecompressionStream('gzip')) : null;

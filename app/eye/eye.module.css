@@ -120,3 +120,35 @@
   margin: 14px 0 0;
   font-size: 13px;
 }
+
+.xDraft blockquote {
+  margin: 0;
+  padding: 16px;
+  border: 1px solid #38383c;
+  border-radius: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.xDraft img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 12px;
+  border-radius: 12px;
+}
+.xDraft div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+.xDraft div > * {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid #38383c;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}

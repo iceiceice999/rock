@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "id": "B0386",
+  "title": "中堅・中小企業のためのサイバーセキュリティ対策の新常識 : 経営者が知っておくべき最新知識",
+  "isbn": "978-4-492-58124-7",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I034069163",
+  "checkedAt": "2026-12-29T14:10:50.915Z",
+  "status": "出版社公開試し読み候補・ページ判読待ち",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I034069163",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I034069163",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "中堅・中小企業のためのサイバーセキュリティ対策の新常識 : 経営者が知っておくべき最新知識 | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "Database Linker 書店で探す 出版書誌データベース から購入できる書店を探す 『Books』は各出版社から提供された情報による出版業界のデータベースです。 現在",
+        "蔵の個人貸出対象の資料で、以下の資料を除く。 \\r\\n（１）原則として購入可能な資料 （２）借受館の属する都道府県内図書館等が所蔵する資料 （３）館内利用としている資料 （４"
+      ],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://str.toyokeizai.net/books/9784492581247/",
+      "url": "https://str.toyokeizai.net/books/9784492581247/",
+      "http": 200,
+      "contentType": "text/html; charset=utf-8",
+      "title": "中堅・中小企業のための サイバーセキュリティ対策の新常識 | 東洋経済STORE",
+      "accessNotes": [
+        ".0セキュリティ／退職社員の情報漏洩／EDR／UTM etc. 商品を購入する 紙版 電子版 概要 急増するサイバー攻撃にどう対応すべきか。中堅・中小企業が取るべき対策と行動"
+      ],
+      "candidates": [
+        {
+          "url": "https://toyokeizai.tameshiyo.me/9784492581247?preview=48621ab4d6bd9879139b6e6f82999937&logging=no",
+          "label": "試し読み"
+        }
+      ]
+    },
+    {
+      "requestedUrl": "https://www.books.or.jp/book-details/4925812401001100000F",
+      "url": "https://www.books.or.jp/book-details/4925812401001100000F",
+      "http": 429,
+      "contentType": "text/html; charset=iso-8859-1",
+      "title": "429 Too Many Requests",
+      "accessNotes": [],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://www.books.or.jp/book-details/9784492581247",
+      "url": "https://www.books.or.jp/book-details/9784492581247",
+      "http": 429,
+      "contentType": "text/html; charset=iso-8859-1",
+      "title": "429 Too Many Requests",
+      "accessNotes": [],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://toyokeizai.tameshiyo.me/9784492581247?preview=48621ab4d6bd9879139b6e6f82999937&logging=no",
+      "url": "https://toyokeizai.tameshiyo.me/9784492581247?preview=48621ab4d6bd9879139b6e6f82999937&logging=no",
+      "http": 200,
+      "contentType": "text/html; charset=UTF-8",
+      "title": "[PreviewモードのためSNS機能は使えません] 中堅・中小企業のための サイバーセキュリティ対策の新常識",
+      "accessNotes": [],
+      "candidates": [
+        {
+          "url": "https://toyokeizai.tameshiyo.me/9784492581247?preview=48621ab4d6bd9879139b6e6f82999937&logging=no#",
+          "label": ""
+        }
+      ]
+    }
+  ],
+  "probes": [
+    {
+      "url": "https://toyokeizai.tameshiyo.me/9784492581247?preview=48621ab4d6bd9879139b6e6f82999937&logging=no",
+      "label": "試し読み",
+      "http": 200,
+      "finalUrl": "https://toyokeizai.tameshiyo.me/9784492581247?preview=48621ab4d6bd9879139b6e6f82999937&logging=no",
+      "contentType": "text/html; charset=UTF-8",
+      "error": null,
+      "requiresVisualOrTextVerification": true
+    }
+  ],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

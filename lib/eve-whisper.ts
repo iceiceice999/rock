@@ -5,7 +5,7 @@ import { eveVoiceLanguage } from './eve-voice-language.ts';
 
 export const EVE_WHISPER_KEY = 'eve:whisper-large-v3-turbo:q8';
 export type EveWhisperRequest = { install: boolean } | { samples: Float32Array; language: string; context?: boolean };
-const unavailable = 'Whisperを準備できませんでした。空き容量と通信を確認するか、標準の音声入力を使ってください。';
+const unavailable = '音声モデルを準備できませんでした。通信と端末の空き容量を確認して、もう一度マイクを押してください。';
 
 export function voiceEdit(draft: string, start: number, end: number, words: string) {
   const capacity = 3000 - draft.length + (end - start);
@@ -28,6 +28,48 @@ export function hasVoice(samples: Float32Array) {
   return false;
 }
 
+// 16 kHz mono. Keep a short margin around the words and lift quiet recordings
+// without amplifying the noise floor of silent clips.
+export function prepareDictationAudio(input: Float32Array) {
+  if (!hasVoice(input)) return null;
+  let first = input.length, last = 0, peak = 0;
+  for (let i = 0; i < input.length; i++) {
+    const amplitude = Math.abs(input[i]);
+    if (amplitude > 0.003) { first = Math.min(first, i); last = i; }
+    peak = Math.max(peak, amplitude);
+  }
+  const clip = input.subarray(Math.max(0, first - 2400), last + 2401);
+  const gain = Math.min(8, 0.85 / peak);
+  const margin = Math.max(0, Math.min(16000, 30 * 16000 - clip.length));
+  const offset = Math.floor(margin * 0.45);
+  const padded = new Float32Array(clip.length + margin);
+  for (let i = 0; i < clip.length; i++) padded[i + offset] = clip[i] * gain;
+  return padded;
+}
+
+// Reuse the recorder stream. Never open a second microphone just to draw a meter.
+function monitorInput(stream: MediaStream, report?: (level: number) => void) {
+  if (!report || typeof AudioContext === 'undefined') return;
+  let audio: AudioContext | undefined;
+  try {
+    audio = new AudioContext();
+    const analyser = audio.createAnalyser();
+    analyser.fftSize = 1024;
+    audio.createMediaStreamSource(stream).connect(analyser);
+    const frame = new Float32Array(analyser.fftSize);
+    void audio.resume().catch(() => {});
+    const timer = setInterval(() => {
+      if (audio?.state !== 'running') return;
+      analyser.getFloatTimeDomainData(frame);
+      let energy = 0;
+      for (const sample of frame) energy += sample * sample;
+      const rms = Math.sqrt(energy / frame.length);
+      report(rms < 0.003 ? 0 : Math.min(1, Math.sqrt(rms * 6)));
+    }, 80);
+    return () => { clearInterval(timer); void audio?.close().catch(() => {}); };
+  } catch { void audio?.close().catch(() => {}); return; }
+}
+
 export class EveWhisper {
   private worker?: Worker;
   private idle?: ReturnType<typeof setTimeout>;
@@ -46,7 +88,8 @@ export class EveWhisper {
     try {
       return await new Promise<{ text: string; alternatives?: string[] }>((resolve, reject) => {
         function fail() { cleanup(); reject(Error(inference ? NOAH_VOICE_TEXT.failed : unavailable)); }
-        const timer = setTimeout(fail, inference ? 120_000 : 600_000);
+        const setup = 'install' in input && input.install;
+        const timer = setTimeout(fail, inference ? 120_000 : setup ? 1_800_000 : 600_000);
         const cleanup = () => {
           clearTimeout(timer);
           signal.removeEventListener('abort', abort);
@@ -72,20 +115,28 @@ export class EveWhisper {
   }
 
   async prepare(signal: AbortSignal, install: boolean, progress?: (percent: number) => void) {
-    if (this.worker) return;
+    if (this.worker) { progress?.(100); return; }
     await this.request(signal, { install }, progress);
+    progress?.(100);
   }
 
-  async listen(signal: AbortSignal, handlers: Parameters<typeof startEveDictation>[2], limitMs = 30_000, language = 'ja', context = false) {
+  async listen(signal: AbortSignal, handlers: Parameters<typeof startEveDictation>[2], limitMs = 30_000, language = 'auto', context = false, progress?: (percent: number) => void, deviceId = '') {
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined' || typeof OfflineAudioContext === 'undefined')
       throw Error(NOAH_VOICE_TEXT.unsupported);
-    await this.prepare(signal, false);
     signal.throwIfAborted();
     // 通話用の補正で短い音が変わらないよう、書き取りでは元の音に近い入力を求める。
     const stream = await navigator.mediaDevices.getUserMedia({ audio: {
+      ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
       channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false,
     } }).catch(() => { throw Error('マイクの使用許可と接続を確認してください。'); });
-    const release = () => stream.getTracks().forEach(track => track.stop());
+    let unmeter: (() => void) | undefined;
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      unmeter?.();
+      stream.getTracks().forEach(track => track.stop());
+    };
     const chunks: Blob[] = [];
     let timer: ReturnType<typeof setTimeout>;
     let recorder: MediaRecorder;
@@ -117,6 +168,7 @@ export class EveWhisper {
         recorder = new MediaRecorder(stream);
       }
       signal.addEventListener('abort', cancel, { once: true });
+      const ready = this.prepare(signal, true, progress).then(() => true, () => false);
       recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
       recorder.onerror = () => { cancel(); handlers.ended(NOAH_VOICE_TEXT.failed); };
       recorder.onstop = async () => {
@@ -126,8 +178,11 @@ export class EveWhisper {
         try {
           const decoder = new OfflineAudioContext(1, 1, 16_000);
           const decoded = await decoder.decodeAudioData(await audio.arrayBuffer());
-          const samples = decoded.getChannelData(0).slice();
-          if (!hasVoice(samples)) throw Error();
+          const samples = prepareDictationAudio(decoded.getChannelData(0));
+          if (signal.aborted) return;
+          if (!samples) { handlers.ended('音声が小さすぎます。マイクのミュートと入力先を確認してください。'); return; }
+          if (!(await ready)) { if (!signal.aborted) handlers.ended(unavailable); return; }
+          signal.throwIfAborted();
           const { text, alternatives } = await this.request(signal, { samples, language: eveVoiceLanguage(language), context });
           if (signal.aborted) return;
           if (text && context) handlers.heard(text, true, alternatives ?? []);
@@ -136,6 +191,7 @@ export class EveWhisper {
         } catch { if (!signal.aborted) handlers.ended(NOAH_VOICE_TEXT.failed); }
       };
       recorder.start();
+      unmeter = monitorInput(stream, handlers.level);
       timer = setTimeout(stop, limitMs);
       return stop;
     } catch {

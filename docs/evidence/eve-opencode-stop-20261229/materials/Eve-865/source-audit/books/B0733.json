@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "id": "B0733",
+  "title": "よくわかる最新ネットワークセキュリティの基本と仕組み (図解入門)",
+  "isbn": "4-7980-0237-2",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I000003065199",
+  "checkedAt": "2026-12-29T14:11:25.848Z",
+  "status": "書誌・紹介確認・本文入手未確認",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I000003065199",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I000003065199",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "よくわかる最新ネットワークセキュリティの基本と仕組み (図解入門) | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "要。\",\"5週間以内。\",\"以下のものを除きます。\\n\\t\\t\\t\\t購入可能な資料もしくは容易に入手可能な資料。\\n\\t\\t 依頼館の属する都道府県内および各地域のブロック",
+        "書館館相互貸借指針」第３条関係）内の他の図書館に所蔵のある資料\\n* 購入等により容易に入手できる資料（発行後概ね1年を経過していない資料）\\n* 複本のない郷土資料\\n* "
+      ],
+      "candidates": []
+    }
+  ],
+  "probes": [],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

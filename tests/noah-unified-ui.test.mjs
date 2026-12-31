@@ -134,7 +134,7 @@ void test('management categories render their selected content with navigation o
   /** @type {[string, string, string[]][]} */
   const groups = [
     ['cloud', 'status', ['usage', 'settings', 'esim', 'status']],
-    ['connections', 'mac', ['devices', 'network', 'pair', 'mac', 'registration', 'profile-data']],
+    ['connections', 'mac', ['devices', 'network', 'pair', 'mac', 'registration', 'profile-data', 'account']],
   ];
   for (const [groupId, view, items] of groups) {
     const page = ui.mount('components/noah-management-page.tsx', { groupId, view, children: 'Selected panel' });

@@ -1,5 +1,8 @@
 /** Fixed UI for the public Agent marketplace and discover/detail screens. */
 export const NOAH_DISCOVER_MARKET_MESSAGES = {
+  // 通し番号と、名義が替わった後のロック（components/noah-title-market.tsx。作業票 417 の E4）
+  '通し番号': ['Serial number', '序列号', '일련번호', 'Número de serie', 'الرقم التسلسلي'],
+  '持ち主が替わったので、{day} まで、値段の変更と公開の取りやめはできません。': ['Ownership has changed, so the price cannot be changed and the listing cannot be withdrawn until {day}.', '所有者已变更，在 {day} 之前不能更改价格，也不能停止公开。', '소유자가 바뀌었으므로 {day}까지 가격 변경과 공개 중단을 할 수 없습니다.', 'El titular ha cambiado, así que hasta el {day} no se puede cambiar el precio ni retirar la publicación.', 'تغيّر المالك، لذلك لا يمكن تغيير السعر أو إلغاء النشر حتى {day}.'],
   'Noahで接続を確認': ['Check the Noah connection', '确认 Noah 连接', 'Noah 연결 확인', 'Comprobar la conexión de Noah', 'تحقّق من اتصال Noah'],
   すぐ試せる: ['Ready to try', '可立即试用', '바로 시도 가능', 'Listo para probar', 'جاهز للتجربة'],
   スマホで今すぐ: ['Use now on a phone', '在手机上立即使用', '스마트폰에서 지금 사용', 'Usar ahora en el móvil', 'استخدم الآن على الهاتف'],

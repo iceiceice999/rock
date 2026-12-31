@@ -13,6 +13,7 @@ void test('public web manifest uses Eve and the transparent current icon', () =>
   assert.equal(value.name, 'Eve');
   assert.equal(value.short_name, 'Eve');
   assert.equal(value.start_url, '/noah/engineering');
+  assert.equal(value.shortcuts[0].url, '/noah/engineering?eveVoice=1');
   assert.equal(value.id, '/');
   assert.equal(value.icons[0].src, '/brand/noah-icon-v2.png');
   assert.equal(readFileSync(resolve(root, 'public/brand/noah-icon-v2.png'))[25], 6);

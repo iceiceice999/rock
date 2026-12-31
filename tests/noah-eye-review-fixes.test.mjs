@@ -46,7 +46,8 @@ void test('鍵の住所: どの見る人の住所も Eye に入れて、鍵を�
   assert.equal(EYE_AUDIENCES.length, 3);
   for (const audience of EYE_AUDIENCES) {
     const made = await w.makeKey(audience), url = new URL(made.link, ORIGIN);
-    assert.equal(url.pathname, audience === 'guest' ? '/eye' : '/eye/preview');
+    assert.equal(url.pathname, '/eye');
+    assert.equal(url.searchParams.get('preview'), audience === 'guest' ? null : '1');
     assert.deepEqual(eyeDecision(url.pathname, url.searchParams, null), { kind: 'enter', audience });
     assert.equal(eyeKeyFromSearch(url.searchParams), made.key);
   }

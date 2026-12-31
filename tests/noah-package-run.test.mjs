@@ -111,6 +111,7 @@ async function settle(w, api, id, rounds = 8) {
 }
 const startBody = async (id, connectionId, query = '保育園 申し込み', packageId = TYPE.id) => ({ id, packageId, connectionId, form: { tool: 'lookup', toolSha256: await shaOf(lookup), input: { query } } });
 const calls = (w, n) => w.servers[hostOf(n)].log.filter((request) => request.rpc === 'tools/call').map((request) => request.body.params);
+const afterAttempt = (run, at, outcome) => noahRunAfterAttempt(run, at, { askId: run.steps[run.current].attempts.at(-1)?.askId, ...outcome });
 const askIdOf = (href) => decodeURIComponent(href.split('/').pop());
 async function connectUser(w, ...agents) {
   const user = w.as(USER);
@@ -353,22 +354,33 @@ void test('失敗の後の決まり: 同じ Agent は 2 回まで → 次の候�
     { kind: 'agent', role: null, label: null, pick: null, candidates: [{ familyId: 'f:1', tool: 't', name: 'One' }, ...Array.from({ length: alternates }, (_, i) => ({ familyId: `f:${i + 2}`, tool: 't', name: `Alt ${i + 2}` }))] },
   ] }, at);
   const tryOnce = (run, n, readOnly = true) => noahRunAsked(run, at, { askId: `ask-${n}`, readOnly, sent: '' });
-  let run = noahRunAfterAttempt(tryOnce(base(), 1), at, { state: 'failed', error: '道具がだめでした' });
+  let run = afterAttempt(tryOnce(base(), 1), at, { state: 'failed', error: '道具がだめでした' });
   assert.deepEqual([run.state, run.steps[0].state, run.steps[0].candidate], ['running', 'pending', 0], '1 回目: もう 1 回');
-  run = noahRunAfterAttempt(tryOnce(run, 2), at, { state: 'failed', error: '道具がだめでした' });
+  run = afterAttempt(tryOnce(run, 2), at, { state: 'failed', error: '道具がだめでした' });
   assert.deepEqual([run.state, run.steps[0].candidate], ['running', 1], '2 回目: 次の候補');
-  run = noahRunAfterAttempt(tryOnce(run, 3), at, { state: 'failed', error: '相手のサーバーが、この依頼を断りました。' });
+  run = afterAttempt(tryOnce(run, 3), at, { state: 'failed', error: '相手のサーバーが、この依頼を断りました。' });
   assert.deepEqual([run.state, run.error], ['failed', '相手のサーバーが、この依頼を断りました。（ここまでの成果は残してあります。）'], '断られた: 同じ Agent では試さず、候補も無ければ終える');
   // 分からない結果: 読み取りだけなら自動でもう 1 回、そうでなければ本人に聞く。
-  assert.equal(noahRunAfterAttempt(tryOnce(base(), 1, true), at, { state: 'unknown', error: '結果を確かめられませんでした。' }).steps[0].state, 'pending');
-  const asked = noahRunAfterAttempt(tryOnce(base(), 1, false), at, { state: 'unknown', error: '結果を確かめられませんでした。' });
+  assert.equal(afterAttempt(tryOnce(base(), 1, true), at, { state: 'unknown', error: '結果を確かめられませんでした。' }).steps[0].state, 'pending');
+  const asked = afterAttempt(tryOnce(base(), 1, false), at, { state: 'unknown', error: '結果を確かめられませんでした。' });
   assert.deepEqual([asked.state, asked.steps[0].wait.reason], ['waiting', 'retry']);
   // 最初の工程で、相手が本人の入力を受け付けなかった: 本人が直す。
-  const input = noahRunAfterAttempt(tryOnce(base(), 1), at, { state: 'failed', error: '相手のサーバーが、この入力を受け付けませんでした。 bad url' });
+  const input = afterAttempt(tryOnce(base(), 1), at, { state: 'failed', error: '相手のサーバーが、この入力を受け付けませんでした。 bad url' });
   assert.deepEqual([input.state, input.steps[0].wait.reason], ['waiting', 'input']);
   assert.deepEqual(['transient', 'agent', 'input', 'person', 'stopped'], [
     noahRunFailure('failed', '相手のサーバーが混んでいます。', true), noahRunFailure('failed', 'この Agent は、呼ぶたびの支払いが要るようになりました。まだ対応していません。', true),
     noahRunFailure('failed', '入力の形が、道具の定義と合いません。', true), noahRunFailure('unknown', null, false), noahRunFailure('stopped', '止めました。', true)]);
+});
+
+void test('古い頼みの返事は、再試行中の現在の工程を書き換えない', () => {
+  const at = 1_000;
+  const base = noahPackageRun({ packageId: 'pkg:a', packageRevision: 1, title: 'A', input: {}, steps: [
+    { kind: 'agent', role: null, label: null, pick: null, candidates: [{ familyId: 'f:1', tool: 't', name: 'One' }] },
+  ] }, at);
+  const first = noahRunAsked(base, at, { askId: 'ask-1', readOnly: true, sent: '' });
+  const retry = afterAttempt(first, at + 1, { state: 'failed', error: 'timeout' });
+  const second = noahRunAsked(retry, at + 2, { askId: 'ask-2', readOnly: true, sent: '' });
+  assert.deepEqual(noahRunAfterAttempt(second, at + 3, { askId: 'ask-1', state: 'succeeded', excerpt: 'old', truncated: false }), second);
 });
 
 void test('次の候補: カードの工程に 1〜2 個。別の Agent で、相手のサーバーの道具の工程だけ。Eve は、替えて同じ仕事ができる物だけを書く', () => {
@@ -550,11 +562,11 @@ void test('失敗の後の決まり: 読み取りだけでない道具は、相�
     { kind: 'agent', role: null, label: null, pick: null, candidates: [{ familyId: 'f:1', tool: 't', name: 'One' }, { familyId: 'f:2', tool: 't', name: 'Two' }] },
   ] }, at);
   const asked = (readOnly) => noahRunAsked(run, at, { askId: 'ask-1', readOnly, sent: '' });
-  const sentFailed = noahRunAfterAttempt(asked(false), at, { state: 'failed', error: '保存できませんでした。', sent: true });
+  const sentFailed = afterAttempt(asked(false), at, { state: 'failed', error: '保存できませんでした。', sent: true });
   assert.deepEqual([sentFailed.state, sentFailed.steps[0].state, sentFailed.steps[0].wait.reason, sentFailed.steps[0].candidate], ['waiting', 'waiting', 'retry', 0]);
-  const notSent = noahRunAfterAttempt(asked(false), at, { state: 'failed', error: '握手できませんでした。', sent: false });
+  const notSent = afterAttempt(asked(false), at, { state: 'failed', error: '握手できませんでした。', sent: false });
   assert.deepEqual([notSent.state, notSent.steps[0].state], ['running', 'pending'], '送っていない: もう 1 回');
-  const readOnly = noahRunAfterAttempt(asked(true), at, { state: 'failed', error: '読めませんでした。', sent: true });
+  const readOnly = afterAttempt(asked(true), at, { state: 'failed', error: '読めませんでした。', sent: true });
   assert.deepEqual([readOnly.state, readOnly.steps[0].state], ['running', 'pending'], '読み取りだけ: もう 1 回');
   assert.deepEqual([noahRunFailure('failed', '保存できませんでした。', false), noahRunFailure('failed', '保存できませんでした。', false, false),
     noahRunFailure('failed', '相手のサーバーが、この依頼を断りました。', false, false),
@@ -615,6 +627,7 @@ void test('道具の成功と本人の完了条件の不一致を分け、成果
   const id = uuid(862), api = runs(w, USER);
   const body = await startBody(id, uuid(11));
   assert.equal((await api.start({ ...body, criteria: [' '] })).status, 400);
+  assert.equal((await api.start({ ...body, criteria: ['見積 || 佐藤'] })).status, 400);
   await api.start({ ...body, criteria: ['必要な引用がありません'] });
   const result = await settle(w, api, id);
   assert.equal(result.state, 'failed');
@@ -723,7 +736,7 @@ void test('受領済み原本の再利用には本人・版・確認済みの本
   const { w } = await setup(t);
   await connectUser(w, 1, 2);
   const id = uuid(870), api = runs(w, USER);
-  const first = (await api.start(await startBody(id, uuid(11)))).body;
+  const first = (await api.start({ ...await startBody(id, uuid(11)), criteria: ['本文'] })).body;
   assert.equal(first.inspection.passed, true);
   assert.equal(first.accepted, false);
   assert.deepEqual((await api.memory(TYPE.id)).body.memory, []);
@@ -731,8 +744,9 @@ void test('受領済み原本の再利用には本人・版・確認済みの本
   assert.equal(accepted.body.accepted, true);
   assert.deepEqual((await runs(w, 'user-b').memory(TYPE.id)).body.memory, []);
   const [entry] = (await api.memory(TYPE.id)).body.memory;
+  assert.deepEqual(entry.criteria, ['本文']);
   const memory = { id, digest: entry.digest, field: 'query', revision: entry.revision };
-  const next = { ...await startBody(uuid(871), uuid(11), entry.text), memory };
+  const next = { ...await startBody(uuid(871), uuid(11), entry.text), memory, criteria: entry.criteria };
   assert.equal((await api.start({ ...next, packageId: 'pkg:other-package' })).status, 409);
   assert.equal((await api.start({ ...next, memory: { ...memory, revision: 1 } })).status, 409);
   assert.equal((await runs(w, 'user-b').start(next)).status, 409);
@@ -746,6 +760,27 @@ void test('受領済み原本の再利用には本人・版・確認済みの本
   const ask = w.work(id).noahPackageRun.steps[1].output.askId;
   w.f.sql.prepare("UPDATE work_jobs SET payload=json_set(payload,'$.noahRemote.result.text','差替') WHERE id=(SELECT work_id FROM noah_asks WHERE id=?)").run(ask);
   assert.deepEqual((await api.memory(TYPE.id)).body.memory, []);
+});
+
+void test('再利用元が実行中に変更されたら、次の工程へ進まず記憶参照を失効する', async t => {
+  const { w, behavior } = await setup(t);
+  await connectUser(w, 1, 2);
+  const id = uuid(880), api = runs(w, USER);
+  const first = (await api.start({ ...await startBody(id, uuid(11)), criteria: ['本文'] })).body;
+  await api.act(id, { action: 'accept', revision: first.revision });
+  const [entry] = (await api.memory(TYPE.id)).body.memory;
+  const sourceAsk = w.work(id).noahPackageRun.steps[1].output.askId;
+  const previousCalls = calls(w, 2).length;
+  behavior.one = () => {
+    w.f.sql.prepare("UPDATE work_jobs SET payload=json_set(payload,'$.noahRemote.result.text','編集された原本') WHERE id=(SELECT work_id FROM noah_asks WHERE id=?)").run(sourceAsk);
+    return { content: [{ type: 'text', text: FOUND }] };
+  };
+  w.f.advance(65_000);
+  const body = { ...await startBody(uuid(881), uuid(11), entry.text), memory: { id, revision: entry.revision, digest: entry.digest, field: 'query' }, criteria: entry.criteria };
+  const result = await api.start(body);
+  assert.equal(result.body.state, 'failed');
+  assert.match(result.body.error, /再利用元が変更または削除/u);
+  assert.equal(calls(w, 2).length, previousCalls);
 });
 
 void test('画面で条件と上限を設定し、受領した成果を再入力しても再送は手動', async t => {
@@ -766,6 +801,7 @@ void test('画面で条件と上限を設定し、受領した成果を再入力
   await page.click('もう一度始める');
   await page.click('受領した成果を選ぶ');
   await page.click('本文');
+  assert.equal(page.find('input')[0].props.value, '本文');
   assert.equal(page.find('textarea')[0].props.value, '# https://example.org/a\n本文');
   assert.equal(calls(w, 1).length, 1);
 });

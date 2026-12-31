@@ -3469,7 +3469,8 @@
       "lib/pro-account-import.server.ts",
       "app/api/account/pro-import/route.ts",
       "components/pro-account-import.tsx",
-      "app/account/import/pro/page.tsx"
+      "components/system-settings.tsx",
+      "app/noah/preferences/page.tsx"
     ],
     "tests": [
       "tests/pro-account-import.test.mjs"

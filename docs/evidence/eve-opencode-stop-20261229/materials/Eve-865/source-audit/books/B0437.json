@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "id": "B0437",
+  "title": "基本情報技術者の科目B実践対策〈プログラミング・アルゴリズム・情報セキュリティ〉 (徹底攻略)",
+  "isbn": "978-4-295-01673-1",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I032864744",
+  "checkedAt": "2026-12-29T14:10:52.660Z",
+  "status": "書誌・紹介確認・本文入手未確認",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I032864744",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I032864744",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "基本情報技術者の科目B実践対策〈プログラミング・アルゴリズム・情報セキュリティ〉 (徹底攻略) | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "Database Linker 書店で探す 出版書誌データベース から購入できる書店を探す 『Books』は各出版社から提供された情報による出版業界のデータベースです。 現在",
+        "リズムや擬似言語もバッチリ対策。素早く回答を導き出す力が身に付きます。購入者特典として全文PDF、単語帳Webアプリ付き。※特典の利用については、インプレスの無料読者会員シス"
+      ],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://www.books.or.jp/book-details/2950167311000000000k",
+      "url": "https://www.books.or.jp/book-details/2950167311000000000k",
+      "http": 429,
+      "contentType": "text/html; charset=iso-8859-1",
+      "title": "429 Too Many Requests",
+      "accessNotes": [],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://www.books.or.jp/book-details/9784295016731",
+      "url": "https://www.books.or.jp/book-details/9784295016731",
+      "http": 429,
+      "contentType": "text/html; charset=iso-8859-1",
+      "title": "429 Too Many Requests",
+      "accessNotes": [],
+      "candidates": []
+    }
+  ],
+  "probes": [],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

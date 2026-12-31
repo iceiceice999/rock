@@ -9,20 +9,16 @@ import {
   Cloud,
   Download,
   HardDrive,
-  LockKeyhole,
   Palette,
   RefreshCw,
   Router,
-  ShieldCheck,
-  Smartphone,
   UserRound,
   Wifi,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { DeviceConnection } from '@/components/device-connection';
-import WorkspaceShell from '@/components/workspace-shell';
-import { PRODUCT_PREVIEW_NAME } from '@/lib/product-identity';
+import dynamic from 'next/dynamic';
 import {
   Dialog,
   DialogContent,
@@ -34,7 +30,11 @@ import styles from './system-settings.module.css';
 
 type AccountState = 'checking' | 'signed-in' | 'signed-out' | 'unavailable';
 
-export default function SystemSettings() {
+const ProAccountImport = dynamic(() => import('./pro-account-import'));
+const Maintenance = dynamic(() => import('./system-maintenance'));
+
+export default function SystemSettings({ importPro }: { importPro: boolean }) {
+  const [maintenanceOpen, setMaintenanceOpen] = useState(false);
   const [online, setOnline] = useState(true);
   const [connector, setConnector] = useState(false);
   const [standalone, setStandalone] = useState(false);
@@ -87,166 +87,147 @@ export default function SystemSettings() {
           : '状態を確認できません';
 
   return (
-    <WorkspaceShell title="設定" hideTopActions>
-      <div className={styles.page}>
-        <div className={styles.content}>
-          <section className={styles.hero}>
-            <span>
-              <ShieldCheck size={27} />
-            </span>
-            <div>
-              <small>RockstarOS</small>
-              <h1>設定</h1>
-              <p>アカウント、接続、保存と復旧。必要な項目から確認できます。</p>
-            </div>
-          </section>
+    <section className={styles.page} aria-label="アカウントと復旧">
+      {importPro && <section className={styles.archive} aria-labelledby="pro-import-title">
+        <h3 id="pro-import-title">Proの原本を取り込む</h3>
+        <div lang="en"><ProAccountImport /></div>
+      </section>}
+      <div className={styles.content}>
+        <section className={styles.health} aria-label="システム状態">
+          <HealthItem
+            icon={<Wifi />}
+            label="ブラウザ接続"
+            value={online ? 'オンライン' : 'オフライン'}
+            state={online ? 'ok' : 'warn'}
+          />
+          <HealthItem
+            icon={<Cable />}
+            label="PC Connector"
+            value={connector ? '接続済み' : '未接続'}
+            state={connector ? 'ok' : 'idle'}
+          />
+          <HealthItem
+            icon={<UserRound />}
+            label="利用者"
+            value={accountLabel}
+            state={account === 'signed-in' ? 'ok' : 'idle'}
+          />
+        </section>
 
-          <section className={styles.health} aria-label="システム状態">
-            <HealthItem
-              icon={<Wifi />}
-              label="ブラウザ接続"
-              value={online ? 'オンライン' : 'オフライン'}
-              state={online ? 'ok' : 'warn'}
-            />
-            <HealthItem
-              icon={<Cable />}
-              label="PC Connector"
-              value={connector ? '接続済み' : '未接続'}
-              state={connector ? 'ok' : 'idle'}
-            />
-            <HealthItem
+        <SettingsGroup title="アカウントとデータ">
+          {account === 'signed-out' ? (
+            <SettingAnchor
+              href="/signin-with-chatgpt?return_to=%2Fnoah%2Fpreferences%3Fview%3Daccount"
               icon={<UserRound />}
-              label="利用者"
-              value={accountLabel}
-              state={account === 'signed-in' ? 'ok' : 'idle'}
+              tone="orange"
+              title="サインイン"
+              detail="自分の実行履歴を開く"
             />
-          </section>
-
-          <SettingsGroup title="自分のOS">
+          ) : (
             <SettingLink
-              href="/"
-              icon={<Palette />}
-              tone="purple"
-              title="ホームを開く"
-              detail="依頼・仕事と成果・能力の入口"
+              href="/noah/manage/cloud?view=profile"
+              icon={<UserRound />}
+              tone="orange"
+              title="アカウントを確認"
+              detail={accountLabel}
             />
-            <SettingButton
-              icon={<Download />}
-              tone="blue"
-              title="ホーム画面に追加"
-              detail={
-                standalone ? 'アプリとして起動中' : 'iPhone / PCへ追加する手順'
-              }
-              expanded={installOpen}
-              onClick={() => setInstallOpen((open) => !open)}
-            />
-            {installOpen && (
-              <div className={styles.inlineHelp}>
-                iPhoneはSafariの共有から「ホーム画面に追加」、PCはブラウザのインストールを選びます。これはWeb版の追加で、端末OSの書換えではありません。
-              </div>
-            )}
-          </SettingsGroup>
+          )}
+          <SettingRow
+            icon={<HardDrive />}
+            tone="gray"
+            title="保存"
+            detail="外観は端末内、実行記録は本人アカウント"
+          />
+          {!importPro && <SettingLink
+            href="/noah/preferences?view=account&import=pro"
+            icon={<HardDrive />}
+            tone="gray"
+            title="Proの原本を取り込む"
+            detail="書き出したファイルを確認して本人のアカウントに保存"
+          />}
+        </SettingsGroup>
 
-          <SettingsGroup title="接続とアプリ">
-            <SettingButton
-              icon={<Cable />}
-              tone="green"
-              title="このPCとMCP"
-              detail={connector ? 'Connector接続済み' : '接続アプリを準備する'}
-              onClick={() => setDeviceOpen(true)}
-            />
-            <SettingLink
-              href="/os/sky/network"
-              icon={<Router />}
-              tone="cyan"
-              title="アプリごとの接続・権限"
-              detail="MCP、実行場所、許可を確認"
-            />
-            <SettingLink
-              href="/#sky-manage"
-              icon={<Cloud />}
-              tone="sky"
-              title="追加した能力を管理"
-              detail="Agent・モデル・Toolの設定"
-            />
-          </SettingsGroup>
+        <SettingsGroup title="接続とアプリ">
+          <SettingButton
+            icon={<Cable />}
+            tone="green"
+            title="このPCとMCP"
+            detail={connector ? 'Connector接続済み' : '接続アプリを準備する'}
+            onClick={() => setDeviceOpen(true)}
+          />
+          <SettingLink
+            href="/noah/preferences?view=network"
+            icon={<Router />}
+            tone="cyan"
+            title="アプリごとの接続・権限"
+            detail="MCP、実行場所、許可を確認"
+          />
+          <SettingLink
+            href="/noah/preferences?view=devices"
+            icon={<Cloud />}
+            tone="sky"
+            title="端末と実行先"
+            detail="Agent・モデル・Toolの設定"
+          />
+        </SettingsGroup>
 
-          <SettingsGroup title="アカウントとデータ">
-            {account === 'signed-out' ? (
-              <SettingAnchor
-                href="/signin-with-chatgpt?return_to=%2Fsettings"
-                icon={<UserRound />}
-                tone="orange"
-                title="サインイン"
-                detail="自分の実行履歴を開く"
-              />
-            ) : (
-              <SettingLink
-                href="/account?returnTo=%2Fsettings"
-                icon={<UserRound />}
-                tone="orange"
-                title="アカウントを確認"
-                detail={accountLabel}
-              />
-            )}
-            <SettingRow
-              icon={<HardDrive />}
-              tone="gray"
-              title="保存"
-              detail="外観は端末内、実行記録は本人アカウント"
-            />
-            <SettingLink
-              href="/os/sky/network"
-              icon={<LockKeyhole />}
-              tone="red"
-              title="プライバシーと許可"
-              detail="ツール別に送信先と実行範囲を確認"
-            />
-          </SettingsGroup>
+        <SettingsGroup title="ホーム">
+          <SettingLink
+            href="/"
+            icon={<Palette />}
+            tone="purple"
+            title="ホームを開く"
+            detail="依頼・仕事と成果・能力の入口"
+          />
+          <SettingButton
+            icon={<Download />}
+            tone="blue"
+            title="ホーム画面に追加"
+            detail={
+              standalone ? 'アプリとして起動中' : 'iPhone / PCへ追加する手順'
+            }
+            expanded={installOpen}
+            onClick={() => setInstallOpen((open) => !open)}
+          />
+          {installOpen && (
+            <div className={styles.inlineHelp}>
+              iPhoneはSafariの共有から「ホーム画面に追加」、PCはブラウザのインストールを選びます。これはWeb版の追加で、端末OSの書換えではありません。
+            </div>
+          )}
+        </SettingsGroup>
 
-          <SettingsGroup title="更新と復旧">
-            <SettingLink
-              href="/settings/system"
-              icon={<Activity />}
-              tone="green"
-              title="システム診断と保全"
-              detail="診断・暗号化バックアップ・復元・更新"
-            />
-            <SettingButton
-              icon={<RefreshCw />}
-              tone="blue"
-              title="Web UIを更新"
-              detail="公開中の最新版を読み直す"
-              onClick={() => window.location.reload()}
-            />
-            <SettingLink
-              href="/rockstaros/guide#recovery"
-              icon={<Smartphone />}
-              tone="gray"
-              title="OS導入・バックアップ・復旧"
-              detail="Developer Previewの手順と制限"
-            />
-          </SettingsGroup>
-
-          <p className={styles.boundary}>
-            {PRODUCT_PREVIEW_NAME}
-            。Web画面、QEMU版、物理端末版は別々に管理されています。設定画面だけで端末を書き換えたり、実資金を動かしたりしません。
-          </p>
-        </div>
-
-        <Dialog open={deviceOpen} onOpenChange={setDeviceOpen}>
-          <DialogContent className="rock-tool-dialog">
-            <DialogTitle className="rock-dialog-title">
-              このPCを接続
-            </DialogTitle>
-            <DialogDescription>
-              接続アプリを起動すると、smisからこのPCのMCPを使えます。
-            </DialogDescription>
-            <DeviceConnection />
-          </DialogContent>
-        </Dialog>
+        <SettingsGroup title="更新と復旧">
+          <SettingButton
+            expanded={maintenanceOpen}
+            onClick={() => setMaintenanceOpen(open => !open)}
+            icon={<Activity />}
+            tone="green"
+            title="システム診断と保全"
+            detail="診断・暗号化バックアップ・復元・更新"
+          />
+          <SettingButton
+            icon={<RefreshCw />}
+            tone="blue"
+            title="Web UIを更新"
+            detail="公開中の最新版を読み直す"
+            onClick={() => window.location.reload()}
+          />
+        </SettingsGroup>
       </div>
-    </WorkspaceShell>
+      {maintenanceOpen && <Maintenance embedded />}
+
+      <Dialog open={deviceOpen} onOpenChange={setDeviceOpen}>
+        <DialogContent className="rock-tool-dialog">
+          <DialogTitle className="rock-dialog-title">
+            このPCを接続
+          </DialogTitle>
+          <DialogDescription>
+            接続アプリを起動すると、エヴァからこのPCのMCPを使えます。
+          </DialogDescription>
+          <DeviceConnection />
+        </DialogContent>
+      </Dialog>
+    </section>
   );
 }
 
@@ -279,7 +260,7 @@ function SettingsGroup({
 }) {
   return (
     <section className={styles.group}>
-      <h2>{title}</h2>
+      <h3>{title}</h3>
       <div>{children}</div>
     </section>
   );

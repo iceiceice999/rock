@@ -11,6 +11,8 @@ export type EveSttRequest = {
   limitMs: number;
   contextEnabled: boolean;
   contextText: string;
+  deviceId?: string;
+  setupProgress?: (percent: number) => void;
 };
 
 /** Common lifecycle contract for local and online speech recognition. */
@@ -33,8 +35,8 @@ export function eveWhisperSttProvider(engine: EveWhisper): EveSttProvider {
   return {
     id: 'whisper',
     sendsAudioOnline: false,
-    listen: ({ signal, handlers, language, limitMs, contextEnabled }) =>
-      engine.listen(signal, handlers, limitMs, language, contextEnabled),
+    listen: ({ signal, handlers, language, limitMs, contextEnabled, setupProgress, deviceId }) =>
+      engine.listen(signal, handlers, limitMs, language, contextEnabled, setupProgress, deviceId),
   };
 }
 

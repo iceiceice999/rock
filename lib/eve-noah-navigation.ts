@@ -11,11 +11,12 @@ export function accountReturnNavigation(query: string) {
   if (value && /^\/(?!\/)/.test(value) && !/[\\\r\n]/.test(value) && value.length < 2048) {
     const url = new URL(value, 'https://navigation.invalid');
     if (url.origin === 'https://navigation.invalid' && !url.pathname.startsWith('/account')) {
+      if (url.pathname === '/settings' || url.pathname === '/settings/') url.pathname = '/noah/preferences';
       href = url.pathname + url.search + url.hash;
     }
   }
   const target = new URL(href, 'https://navigation.invalid');
-  const label = target.pathname === '/settings' ? '設定へ戻る'
+  const label = target.pathname === '/noah/preferences' ? '設定へ戻る'
     : target.pathname.startsWith('/connect') ? '接続に戻る'
     : target.pathname === '/os/eve' ? target.hash === '#eve-work-results' ? 'Eveの仕事と成果へ戻る' : 'Eveへ戻る'
     : href === '/#timeline' ? 'Noahへ進む'

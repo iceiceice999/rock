@@ -17,13 +17,11 @@ const app = withMiniSite({
 
 void test('the standalone guides and every fixed community, blog and contest route dispatch on the public host', async () => {
   assert.deepEqual(NOAH_PUBLIC_GUIDE_PATHS, [
-    '/noah/guides/claude-mcp',
-    '/noah/guides/agent-gif',
     '/noah/guides/how-to-use-noah',
   ]);
   assert.ok(NOAH_PUBLIC_COMMUNITY_PATHS.includes('/noah/community/rooms'));
   assert.ok(NOAH_PUBLIC_EDITORIAL_PATHS.includes('/noah/learn'));
-  assert.ok(NOAH_PUBLIC_EDITORIAL_PATHS.includes('/noah/blog/creatorstories'));
+  assert.ok(!NOAH_PUBLIC_EDITORIAL_PATHS.includes('/noah/blog/creatorstories'));
   for (const path of NOAH_PUBLIC_EDITORIAL_PATHS) {
     assert.equal(mainPageStatus(path), 200, path);
     assert.equal(existsSync(new URL(`../app${path}/page.tsx`, import.meta.url)), true, `${path} needs a real Next page`);

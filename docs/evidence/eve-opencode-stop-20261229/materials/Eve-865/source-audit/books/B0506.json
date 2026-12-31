@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "id": "B0506",
+  "title": "戦略的イノベーション創造プログラム (SIP) 課題評価 (課題名:重要インフラ等におけるサイバーセキュリティの確保) 最終報告書 : 5年間を振り返っての最終評価 令和元年度",
+  "isbn": "",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I030382788",
+  "checkedAt": "2026-12-29T14:10:56.424Z",
+  "status": "書誌・紹介確認・本文入手未確認",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I030382788",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I030382788",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "戦略的イノベーション創造プログラム (SIP) 課題評価 (課題名:重要インフラ等におけるサイバーセキュリティの確保) 最終報告書 : 5年間を振り返っての最終評価 令和元年度 | NDLサーチ | 国立国会図書館",
+      "accessNotes": [],
+      "candidates": []
+    }
+  ],
+  "probes": [],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

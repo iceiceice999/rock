@@ -11,6 +11,7 @@ import { NOAH_REFERRAL_MESSAGES } from '../lib/noah-i18n-referral.ts';
 import { NOAH_REFERRAL_TERMS, createNoahReferralApi, createNoahReferralStore, readNoahReferralCode } from '../lib/noah-referral.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from '../lib/owner-intent.ts';
 import * as referral from '../lib/noah-referral.ts';
+import * as referralLink from '../lib/noah-referral-link.ts';
 import { screen } from './fixtures/noah/screen.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -339,7 +340,7 @@ function serverWith(env) {
   const untouched = () => { throw Error('must not run'); };
   const modules = {
     'cloudflare:workers': { env }, './fund-store': { database: untouched, requestUser: untouched },
-    './noah-compute-pool-config': { readPoolConfig }, './noah-compute-points': { createPointsLedger }, './noah-referral': referral,
+    './noah-compute-pool-config': { readPoolConfig }, './noah-compute-points': { createPointsLedger }, './noah-referral': referral, './noah-referral-link': referralLink,
   };
   const code = ts.transpileModule(read('lib/noah-referral-server.ts'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
   const exports = {};

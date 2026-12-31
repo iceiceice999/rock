@@ -32,6 +32,8 @@ type Limits = {
 } & AkiraTitleLimits;
 export type AkiraView = {
   open: boolean; realm?: 'test' | 'live'; merchant?: string | null; payoutOpen?: boolean; portDayOnly?: boolean; portDay?: NoahPortDayNotice; limits?: Limits; ownerScope?: string;
+  /** 買い切りを、残高とカードで払う道（task 219）が開いている時だけある。 */
+  instantRail?: 'stripe_card';
   me?: {
     /** 登録の時の同意が、今の文の版か（支払い方法がある人だけ）。 */ payerAgreed?: boolean;
     /** 後払いの上限に届いている（新しい後払いを止めている）。 */ capReached?: boolean;
@@ -77,6 +79,28 @@ export function useAkiraStatus() {
     return () => { live = false; };
   }, []);
   return view;
+}
+
+/** 買う前の「払い方」の行（task 219 の手順 7）。残高とカードの内訳。その道が閉じている時は、今までの文。 */
+export function AkiraPayWith({ akira, amountMinor }: { akira: AkiraView; amountMinor: number }) {
+  const { t } = useNoahLocale();
+  const yen = useYen();
+  const on = akira.instantRail === 'stripe_card';
+  const [quote, setQuote] = useState<{ offsetMinor: number; collectMinor: number } | null>(null);
+  useEffect(() => {
+    if (!on) return undefined;
+    let live = true;
+    fetch(`/api/noah/akira?quote=${amountMinor}`, { cache: 'no-store' })
+      .then(async (response) => (response.ok ? (await response.json()) as { offsetMinor: number; collectMinor: number } : null))
+      .then((body) => { if (live) setQuote(body); })
+      .catch(() => { if (live) setQuote(null); });
+    return () => { live = false; };
+  }, [on, amountMinor]);
+  if (!on || !quote) return <>{t('テスト取引（お金は動きません）')}</>;
+  return <>
+    {t('残高から {offset}・カードから {card}', { offset: yen(quote.offsetMinor), card: yen(quote.collectMinor) })}
+    <br /><small>{t('実際の内訳は、買うボタンを押した時の残高で決まります。')} {t('テスト取引（お金は動きません）')}</small>
+  </>;
 }
 
 /** 分け前レシート（購入履歴・明細の中・売上の 3 か所で同じ見え方）。 */

@@ -33,6 +33,8 @@ export async function renderEsimComponent(file, { locale = 'ja', available = fal
     if (id.endsWith('.module.css')) return { __esModule: true, default: css };
     if (id === 'next/navigation') return { usePathname: () => '/noah/esim' };
     if (id === 'next/link') return { __esModule: true, default: 'a' };
+    // The eSIM offer is independent of the optional, lazy Learn panel.
+    if (id === 'next/dynamic') return { __esModule: true, default: () => () => { throw new Error('Unexpected lazy guide in the eSIM offer'); } };
     if (id === 'next/image') return { __esModule: true, default: () => null };
     if (id.endsWith('/noah-locale')) return { useNoahLocale: () => ({ locale, t: (text, values) => noahTranslate(locale, text, values) }) };
     if (id.endsWith('/use-esim-cancellation')) return { useEsimCancellationAvailable: () => available };

@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "id": "B0123",
+  "title": "国内におけるコンピュータウイルス及びコンピュータ不正アクセス被害状況調査報告書 平成8年度",
+  "isbn": "",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I000002607140",
+  "checkedAt": "2026-12-29T14:10:11.508Z",
+  "status": "デジタル資料あり・登録または館内利用条件あり",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I000002607140",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I000002607140",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "国内におけるコンピュータウイルス及びコンピュータ不正アクセス被害状況調査報告書 平成8年度 | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "異なることがあります ヘルプページへのリンク ヘルプページへのリンク 図書館・個人送信サービスを利用する 収録元データベースで確認する 国立国会図書館デジタルコレクション 国立国会図書館",
+        "の登録利用者（本登録）の方を対象とした、個人送信サービスで閲覧可能です。ただし、日本国外に居住している場合は、個人送信サービスを利用できません。 利用者登録",
+        "する &gt; ログインする &gt; 国内におけるコンピュータウイルス及びコンピュータ不正アクセス被害状況調査報告書. 平",
+        "jp2 入手条件・定価 1300円 (税込) オンライン閲覧公開範囲 国立国会図書館内限定公開 デジタル化資料送信 図書館・個人送信対象 遠隔複写可否（NDL） 可 請求記号 M154-G4",
+        ",{\"v\":169},\"デジタル\",[171],{\"v\":172},\"図書館・個人送信対象\",[174],{\"v\":175},\"国立国会図書館内限定公開\",[177],{\"d\":89,\"",
+        "。\\n・デジタル化された資料でインターネット上で利用可能な場合（ＮＤＬ図書館・個人送信含む）で申し込まれる際は、「現物希望のため」 \\n とお書き添えください。\",\"k-sotai@li"
+      ],
+      "candidates": [
+        {
+          "url": "https://dl.ndl.go.jp/pid/14143117",
+          "label": "https://dl.ndl.go.jp/pid/14143117"
+        }
+      ]
+    },
+    {
+      "requestedUrl": "https://dl.ndl.go.jp/pid/14143117",
+      "url": "https://dl.ndl.go.jp/pid/14143117",
+      "http": 200,
+      "contentType": "text/html",
+      "title": "国立国会図書館デジタルコレクション",
+      "accessNotes": [],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://doi.org/10.11501/14143117",
+      "url": "https://dl.ndl.go.jp/pid/14143117",
+      "http": 200,
+      "contentType": "text/html",
+      "title": "国立国会図書館デジタルコレクション",
+      "accessNotes": [],
+      "candidates": []
+    },
+    {
+      "requestedUrl": "https://dl.ndl.go.jp/pid/14143117",
+      "url": "https://dl.ndl.go.jp/pid/14143117",
+      "http": 200,
+      "contentType": "text/html",
+      "title": "国立国会図書館デジタルコレクション",
+      "accessNotes": [],
+      "candidates": []
+    }
+  ],
+  "probes": [
+    {
+      "url": "https://dl.ndl.go.jp/pid/14143117",
+      "label": "https://dl.ndl.go.jp/pid/14143117",
+      "http": 200,
+      "finalUrl": "https://dl.ndl.go.jp/pid/14143117",
+      "contentType": "text/html",
+      "error": null,
+      "requiresVisualOrTextVerification": true
+    }
+  ],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

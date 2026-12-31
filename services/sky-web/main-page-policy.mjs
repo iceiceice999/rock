@@ -20,21 +20,17 @@ export function isEveVoiceDocument(url, response) {
 }
 
 export const NOAH_PUBLIC_GUIDE_PATHS = [
-  '/noah/guides/claude-mcp',
-  '/noah/guides/agent-gif',
   '/noah/guides/how-to-use-noah',
 ];
 
 export const NOAH_PUBLIC_COMMUNITY_PATHS = [
-  '/noah/community', '/noah/community/feed', '/noah/community/projects',
-  '/noah/community/shots', '/noah/community/creators', '/noah/community/rooms',
-  '/noah/community/blogs', '/noah/community/originals',
+  '/noah/community', '/noah/community/rooms', '/noah/community/blogs',
 ];
 
 export const NOAH_PUBLIC_EDITORIAL_PATHS = [
   '/noah/learn',
   ...NOAH_PUBLIC_COMMUNITY_PATHS,
-  '/noah/blog', '/noah/blog/creatorstories', '/noah/contests',
+  '/noah/blog', '/noah/contests',
   ...NOAH_PUBLIC_GUIDE_PATHS,
 ];
 
@@ -50,11 +46,11 @@ export const NOAH_PUBLIC_ARTICLE_PATHS = [
   '/noah/blog/results-stay-with-the-same-owner',
 ];
 
-export const NOAH_PUBLIC_STATS_PATH = '/noah/review/stats';
+export const NOAH_PUBLIC_STATS_PATH = '/noah?stats=1';
 
 export const MAIN_PAGE_PATHS = [
-  '/', '/princeton', '/noah', '/noah/activity', '/noah/saved',
-  '/noah/profile', '/noah/preferences', '/noah/help', '/noah/terms', '/noah/terms/compute-sharing', '/noah/usage',
+  '/', '/noah', '/noah/activity', '/noah/saved',
+  '/noah/profile', '/noah/preferences', '/noah/usage',
   '/noah/manage/work', '/noah/manage/store', '/noah/manage/cloud', '/noah/manage/connections', '/noah/manage/share',
   '/noah/engineering', '/noah/combinations',
   '/noah/agents/verified', '/noah/ready/agent',
@@ -67,10 +63,9 @@ export const MAIN_PAGE_PATHS = [
   '/noah/sns', '/noah/league', '/noah/market',
   ...NOAH_PUBLIC_EDITORIAL_PATHS,
   '/noah/review', '/noah/review/intake', '/noah/review/business',
-  NOAH_PUBLIC_STATS_PATH, '/noah/review/stats/internal',
+  '/noah/review/stats/internal',
   '/noah/review/teikibin', '/noah/review/pins', '/noah/review/fund', '/noah/review/support',
-  '/os/eve/combinations', '/account/import/pro',
-  '/settings',
+  '/os/eve/combinations',
   '/signin-with-chatgpt',
 ];
 
@@ -83,13 +78,13 @@ export const RETIRED_MAIN_PAGE_ROOTS = [
 ];
 
 export const MAIN_DISCOVERY_PATHS = [
-  '/', '/princeton', '/noah', '/noah/help', '/noah/engineering',
+  '/', '/noah', '/noah/engineering',
   '/noah/learn', '/noah/community', '/noah/blog', '/noah/contests', ...NOAH_PUBLIC_GUIDE_PATHS,
   ...NOAH_PUBLIC_ARTICLE_PATHS,
 ];
 
 export const RETIRED_MAIN_EXACT_PATHS = [
-  '/privacy', '/rockstaros/guide', '/settings/system',
+  '/privacy', '/princeton', '/noah/terms/compute-sharing', '/account/import/pro', '/settings', '/rockstaros/guide', '/settings/system',
   '/legal', '/connect/service', '/connect/done',
   '/connect', '/account', '/noah/account', '/noah/account/login',
   '/noah/guides/cowagent-mac', '/noah/goals/health', '/noah/coconala/agent',
@@ -116,12 +111,12 @@ export function normalizedMainPath(path) {
 export function mainPageStatus(pathname) {
   const path = normalizedMainPath(pathname);
   if (!path) return 404;
-  if (['/eye','/eye/preview','/eye/operations'].includes(path)) return 200;
+  if (['/eye','/eye/operations'].includes(path)) return 200;
   const handlePath = /^\/u\/([^/]+)$/.exec(path);
   const publicHandle = handlePath && /^[a-z][a-z0-9_]{2,29}$/i.test(handlePath[1].trim());
   if (retiredExact.has(path) || RETIRED_MAIN_PAGE_ROOTS.some(root => below(path, root))) return 410;
   // Reserved legacy names must never fall through to dynamic Agent IDs.
-  if (path === '/noah/agents/new') return 404;
+  if (path === '/noah/agents/new' || path === '/noah/blog/creatorstories') return 404;
   if (exact.has(path) || dynamic.test(path) || publicRoom.test(path) || publicEditorialRecord.test(path) || /^\/(?:noah\/engineering|os\/eve)\/combinations\/[^/]+$/.test(path) ||
       /^\/noah\/u\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(path) ||
       /^\/noah\/sns\/events\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(path) ||
@@ -134,7 +129,7 @@ export function mainPageStatus(pathname) {
   // authorization, streaming, callbacks, static assets and other products.
   if (below(path, '/api') || below(path, '/_next') || below(path, '/.well-known') ||
       path.startsWith('/MATOU') || ['/pro', '/mini', '/create', '/avocado-mini'].includes(path) ||
-      path === '/offline.html' || /\.(?:js|mjs|css|map|json|xml|txt|vtt|webmanifest|wasm|png|jpg|jpeg|gif|svg|webp|avif|ico|woff2?|ttf|otf|mp4|webm|mp3|wav|pdf|zip|sha256)$/.test(path)) return null;
+      /\.(?:js|mjs|css|map|json|xml|txt|vtt|webmanifest|wasm|png|jpg|jpeg|gif|svg|webp|avif|ico|woff2?|ttf|otf|mp4|webm|mp3|wav|pdf|zip|sha256)$/.test(path)) return null;
   return 404;
 }
 

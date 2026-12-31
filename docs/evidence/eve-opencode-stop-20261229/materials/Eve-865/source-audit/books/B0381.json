@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "id": "B0381",
+  "title": "サイバーセキュリティ戦略",
+  "isbn": "",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I034473917",
+  "checkedAt": "2026-12-29T14:10:49.264Z",
+  "status": "書誌・紹介確認・本文入手未確認",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I034473917",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I034473917",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "サイバーセキュリティ戦略 | NDLサーチ | 国立国会図書館",
+      "accessNotes": [],
+      "candidates": [
+        {
+          "url": "https://warp.ndl.go.jp/web/20260831000000/www.cyber.go.jp/pdf/policy/kihon-s/cs_strategy2025.pdf",
+          "label": "「サイバーセキュリティ戦略 」と同タイトルのファイル"
+        }
+      ]
+    },
+    {
+      "requestedUrl": "https://warp.ndl.go.jp/web/20260831000000/www.cyber.go.jp/pdf/policy/kihon-s/cs_strategy2025.pdf",
+      "url": "https://warp.ndl.go.jp/web/20260831000000/www.cyber.go.jp/pdf/policy/kihon-s/cs_strategy2025.pdf",
+      "http": 200,
+      "contentType": "text/html;charset=UTF-8",
+      "title": "国立国会図書館インターネット資料収集保存事業（WARP）",
+      "accessNotes": [],
+      "candidates": [
+        {
+          "url": "https://warp.ndl.go.jp/web/20260831000000/www.cyber.go.jp/pdf/policy/kihon-s/calendar.event[date].link",
+          "label": "class=\"flex h-full w-full items-center justify-center hover:no-underline\" :id=\"'date-link-' + month + '-' + date\" : x-text=\"date\" data-year=\"2026\" data-tyear=\"年"
+        }
+      ]
+    }
+  ],
+  "probes": [
+    {
+      "url": "https://warp.ndl.go.jp/web/20260831000000/www.cyber.go.jp/pdf/policy/kihon-s/cs_strategy2025.pdf",
+      "label": "「サイバーセキュリティ戦略 」と同タイトルのファイル",
+      "http": 200,
+      "finalUrl": "https://warp.ndl.go.jp/web/20260831000000/www.cyber.go.jp/pdf/policy/kihon-s/cs_strategy2025.pdf",
+      "contentType": "text/html;charset=UTF-8",
+      "error": null,
+      "requiresVisualOrTextVerification": true
+    }
+  ],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

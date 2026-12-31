@@ -1,0 +1,558 @@
+commit b1c1c55479f30cded6916912fe84598d99218802
+Merge: 42e5b0f37 885475aa5
+Author:     Eve <eve@rock.865>
+AuthorDate: Tue Dec 29 22:28:18 2026 +0900
+Commit:     Eve <eve@rock.865>
+CommitDate: Tue Dec 29 22:28:18 2026 +0900
+
+    Merge main into Eve 422 security survey: bring web UI context into Eve design
+
+commit 42e5b0f37c8577a2a764e52304a78929901df3bf
+Author:     Eve <eve@rock.865>
+AuthorDate: Tue Dec 29 22:20:13 2026 +0900
+Commit:     Eve <eve@rock.865>
+CommitDate: Tue Dec 29 22:20:13 2026 +0900
+
+    Eve 422 セキュリティ調査設計案と言語定義改変
+
+ lib/eve-language.ts                          |   8 +-
+ scripts/eve-amc.mjs                          |  24 +++++
+ tests/eve-sdk-delegation-d1-browser.test.mjs |   4 +
+ tests/eve-sdk-delegation-d1-simple.test.mjs  | 132 +++++++++++++++++++++++++++
+ tests/noah-eve-browser.test.mjs              |   1 +
+ 5 files changed, 165 insertions(+), 4 deletions(-)
+
+commit c128f74ffcaef034c86b8be567dd65ed4e8b8391
+Author:     Eve <eve@rock.865>
+AuthorDate: Tue Dec 29 22:08:45 2026 +0900
+Commit:     Eve <eve@rock.865>
+CommitDate: Tue Dec 29 22:08:45 2026 +0900
+
+    Eve B0001: 1st deep-reading unit (Net danger)
+
+ deep-reading/B0001/coverage.json | 19 +++++++++++++++++++
+ 1 file changed, 19 insertions(+)
+
+commit 885475aa551871d4730d99f11f42fe6374678841
+Merge: 995e3e9d8 0aca75f31
+Author:     kaiya <smash@avoado.si>
+AuthorDate: Tue Dec 29 20:46:21 2026 +0900
+Commit:     GitHub <noreply@github.com>
+CommitDate: Tue Dec 29 20:46:21 2026 +0900
+
+    Merge pull request #568 from iceiceice999/codex/eve-web-only
+    
+    Eve Web版｜相談・音声・横ナビ・カード・端末内相談を統合
+
+commit 0aca75f31f524d39d2a5553a757893e939ab53b1
+Author:     Codex <codex@users.noreply.github.com>
+AuthorDate: Tue Dec 29 20:28:10 2026 +0900
+Commit:     Codex <codex@users.noreply.github.com>
+CommitDate: Tue Dec 29 20:28:10 2026 +0900
+
+    Keep one-tap progress visible while local mode resolves and preserve the indexed README
+
+ README.md                               | 18 ++++--------------
+ components/noah-engineering-eve.tsx     |  2 +-
+ tests/eve-chat-ui-one-tap-away.test.mjs |  2 +-
+ 3 files changed, 6 insertions(+), 16 deletions(-)
+
+commit 03036b0495cb9e08f59dfb28dbadeda175c2f6c2
+Author:     Codex <codex@users.noreply.github.com>
+AuthorDate: Tue Dec 29 20:23:54 2026 +0900
+Commit:     Codex <codex@users.noreply.github.com>
+CommitDate: Tue Dec 29 20:23:54 2026 +0900
+
+    Release Eve web UI from #566 and #567 independently of native widgets
+
+ .env.example                                       |   3 +
+ .gitattributes                                     |   4 +
+ .gitignore                                         |   1 +
+ CHANGELOG.md                                       |  21 ++
+ README.md                                          | 102 +++---
+ app/api/noah/eve/work/route.ts                     |  22 ++
+ app/api/noah/share-image/route.tsx                 |  43 ++-
+ app/eye/eye.module.css                             |  32 ++
+ app/eye/operations/page.tsx                        |   2 +
+ app/eye/operations/x-draft.tsx                     |  41 +++
+ app/eye/page.tsx                                   |  15 +-
+ app/eye/preview/page.tsx                           |  22 --
+ app/llms.txt/route.ts                              |   8 +-
+ app/noah/blog/creatorstories/page.tsx              |  10 -
+ app/noah/community/creators/page.tsx               |   5 -
+ app/noah/community/feed/page.tsx                   |   5 -
+ app/noah/community/originals/page.tsx              |   5 -
+ app/noah/community/projects/page.tsx               |   5 -
+ app/noah/community/shots/page.tsx                  |   5 -
+ app/noah/guides/agent-gif/page.tsx                 |   9 -
+ app/noah/guides/claude-mcp/page.tsx                |   9 -
+ app/noah/{help/page.tsx => learn/help.tsx}         |  12 +-
+ app/noah/page.tsx                                  |   3 +-
+ app/noah/preferences/page.tsx                      |   6 +-
+ .../review/stats/page.tsx => public-stats.tsx}     |  13 +-
+ app/noah/ready/agent/page.tsx                      |  12 +-
+ app/noah/terms/compute-sharing/faq.tsx             |   2 +-
+ app/noah/terms/page.tsx                            |  11 -
+ app/noah/terms/terms-page.tsx                      |  30 --
+ app/noah/terms/terms.module.css                    |  65 +---
+ app/princeton/guide.tsx                            |  32 ++
+ app/princeton/page.module.css                      |  10 +-
+ app/web-app-manifests.ts                           |   5 +-
+ codex/tasks/00-index.md                            |  13 +-
+ codex/tasks/137-noah-pin-videos.md                 |   1 +
+ codex/tasks/202-noah-agent-growth.md               |   9 +
+ codex/tasks/400-noah-agent-card.md                 |   9 +
+ codex/tasks/403-noah-x-agent-card-posts.md         |   8 +
+ codex/tasks/416-publish-and-open-for-owner.md      |   2 +-
+ codex/tasks/417-finish-everything-left.md          |  34 +-
+ codex/tasks/418-eve-chat-home.md                   |   2 +
+ codex/tasks/420-eve-inline-support.md              |  31 ++
+ codex/tasks/420-eve-pc.md                          |  16 +-
+ codex/tasks/421-eve-avocado-navigation.md          |  19 +
+ codex/tasks/421-eve-cloud-work.md                  |  25 ++
+ codex/tasks/422-eve-in-page-local.md               |   9 +
+ components/eve-case.module.css                     |  13 +
+ components/eve-case.tsx                            |  66 ++++
+ components/eve-cloud-work-entry.tsx                |  65 ++++
+ components/eve-cloud-work.module.css               |  62 ++++
+ components/eve-cloud-work.tsx                      | 279 +++++++++++++++
+ components/eve-earn-plan.module.css                |   5 +
+ components/eve-earn-plan.tsx                       |  23 +-
+ components/eve-in-browser.module.css               |  11 +
+ components/eve-in-browser.tsx                      |  62 ++++
+ components/eve-invent.tsx                          |  14 +-
+ components/eve-navigation.module.css               | 207 +++++++++++
+ components/eve-offline.module.css                  |  16 +
+ components/eve-offline.tsx                         |  39 ++
+ components/eve-pain-advice.tsx                     |   3 +-
+ components/eve-pc.tsx                              |  78 ++--
+ components/eve-social-actions.tsx                  |   6 +-
+ components/eye-gate.tsx                            |   2 +-
+ components/noah-agent-feedback.tsx                 |   4 +
+ components/noah-agent-growth.module.css            |  12 +
+ components/noah-agent-growth.tsx                   |  35 ++
+ components/noah-agent-pin.module.css               |   9 +
+ components/noah-agent-share.module.css             |  20 ++
+ components/noah-agent-share.tsx                    |  16 +-
+ components/noah-community-agent-detail.tsx         |   3 +-
+ components/noah-community.tsx                      |  92 +++--
+ components/noah-compute-pool.tsx                   |   2 +-
+ components/noah-detail-template.tsx                |   4 +-
+ components/noah-detail-top.tsx                     |  13 +-
+ components/noah-editorial.module.css               |   2 -
+ components/noah-editorial.tsx                      |  16 +-
+ components/noah-engineering-eve.module.css         | 132 +++++++
+ components/noah-engineering-eve.tsx                | 344 +++++++++++++++---
+ components/noah-engineering.module.css             |   8 +
+ components/noah-engineering.tsx                    |   2 +-
+ components/noah-eve-web-models.tsx                 | 105 ++++++
+ components/noah-first-earning.tsx                  |   3 +-
+ components/noah-home-video-pins.tsx                |  23 ++
+ components/noah-howto-card.tsx                     |   4 +-
+ components/noah-learn-guide.tsx                    |  42 +++
+ components/noah-management-groups.ts               |   1 +
+ components/noah-order-todo.tsx                     |  68 ++++
+ components/noah-package-run.tsx                    |  17 +-
+ components/noah-pin-home.tsx                       |   6 +-
+ components/noah-pins.module.css                    |  20 ++
+ components/noah-ready-detail.tsx                   |  13 +-
+ components/noah-ready.tsx                          |   2 +-
+ components/noah-result-timeline.tsx                |   7 +-
+ components/noah-service-shell.module.css           |  20 +-
+ components/noah-shell.tsx                          |  64 +++-
+ components/noah-stats.module.css                   |   4 +-
+ components/noah-store-guide.module.css             |   1 +
+ components/noah-store-guide.tsx                    |  13 +-
+ components/noah-storefront.module.css              |   6 +
+ components/noah-storefront.tsx                     |   6 +
+ components/pro-account-import.tsx                  |   4 +-
+ components/sky-service-help.tsx                    |  17 +-
+ components/system-maintenance.module.css           |  16 +
+ components/system-maintenance.tsx                  |  22 +-
+ components/system-settings.module.css              | 130 ++++---
+ components/system-settings.tsx                     | 297 ++++++++--------
+ components/workspace-shell.tsx                     |   2 +-
+ data/design-document-index.json                    |   4 +-
+ data/noah-card-lines.json                          |   1 +
+ data/project-status.json                           |   1 +
+ data/repo-areas.json                               |   5 +-
+ data/spec-timeline.json                            | 332 ++++++++++++++++-
+ data/web-security-response-current.json            |  20 +-
+ docs/README.md                                     |   1 +
+ docs/assets/readme/2026-12/eve-desk.png            | Bin 0 -> 140887 bytes
+ docs/assets/spec-timeline.svg                      |  13 +-
+ docs/noah/agent-genome.md                          |   2 +-
+ docs/noah/spec-110-shelf.md                        |  10 +-
+ docs/noah/spec-115-pin-grid.md                     |   2 +
+ docs/products/eve.md                               |  11 +
+ docs/products/noah.md                              |   3 +
+ docs/services/Eve-Cloud-Workspace.md               | 147 ++++++++
+ docs/services/Eve-Cloud-Workspace.pdf              | Bin 0 -> 328527 bytes
+ docs/services/eve-case.md                          |  31 ++
+ docs/services/eve-design-rulebook.md               |   8 +
+ docs/services/eve-invent.md                        |  16 +-
+ docs/structure/04-eve-noa-amc-sky.md               |   9 +
+ docs/structure/07-decisions-from-minutes.md        |  13 +
+ docs/structure/09-repo-layout.md                   |   4 +-
+ docs/timeline/README.md                            |  11 +-
+ docs/timeline/brand.md                             | 188 +++++-----
+ docs/timeline/character.md                         |  72 ++--
+ docs/timeline/chat.md                              |  50 +--
+ docs/timeline/compute.md                           |  68 ++--
+ docs/timeline/device.md                            | 194 +++++-----
+ docs/timeline/earn.md                              | 226 ++++++------
+ docs/timeline/esim.md                              |  82 ++---
+ docs/timeline/eve.md                               | 334 +++++++++--------
+ docs/timeline/external.md                          | 112 +++---
+ docs/timeline/market.md                            |  62 ++--
+ docs/timeline/money.md                             | 126 +++----
+ docs/timeline/noah-connect.md                      | 208 +++++------
+ docs/timeline/noah-detail.md                       | 136 +++----
+ docs/timeline/noah-find.md                         | 208 +++++------
+ docs/timeline/ops.md                               | 286 +++++++--------
+ docs/timeline/other.md                             |  60 ++--
+ docs/timeline/safety.md                            | 130 +++----
+ docs/timeline/token.md                             |  64 ++--
+ lib/eve-browser-session.ts                         | 147 ++++++++
+ lib/eve-case.ts                                    | 236 +++++++++++++
+ lib/eve-chat-local.ts                              |   2 +-
+ lib/eve-combination-run.ts                         |   5 +
+ lib/eve-dictation.ts                               |   1 +
+ lib/eve-earn-button-flow.ts                        |  44 ++-
+ lib/eve-earn-digital.ts                            |   6 +-
+ lib/eve-earn-engine.ts                             |  25 +-
+ lib/eve-earn-files.ts                              |  11 +-
+ lib/eve-earn-invent.ts                             |  86 +++++
+ lib/eve-earn-listing.ts                            |  52 +++
+ lib/eve-earn-server.ts                             |   5 +
+ lib/eve-earn-store.ts                              |  11 +-
+ lib/eve-home-href.ts                               |   7 +
+ lib/eve-in-browser.ts                              | 202 +++++++++++
+ lib/eve-invent-result.ts                           |  22 ++
+ lib/eve-invent.ts                                  |  20 +-
+ lib/eve-pc.ts                                      |  23 +-
+ lib/eve-phone.ts                                   |  95 +++++
+ lib/eve-stt-provider.ts                            |   5 +-
+ lib/eve-web-routing.ts                             |  97 +++++
+ lib/eve-whisper.ts                                 |  64 +++-
+ lib/eve-work-api.ts                                | 393 +++++++++++++++++++++
+ lib/eve-work-compare.ts                            | 207 +++++++++++
+ lib/eve-work-reader.ts                             | 142 ++++++++
+ lib/eve-work-store.ts                              | 219 ++++++++++++
+ lib/eve-work-types.ts                              |  41 +++
+ lib/eye/flag.ts                                    |  15 +-
+ lib/eye/kit.ts                                     |   3 +-
+ lib/eye/noah-parts.ts                              |  15 +-
+ lib/jev-noah-package.ts                            |  27 +-
+ lib/noah-agent-card-public.ts                      |  16 +
+ lib/noah-agent-card-server.ts                      |  13 +
+ lib/noah-agent-card-view.ts                        | 269 ++++++++++++++
+ lib/noah-agent-card.ts                             | 180 ++++++++++
+ lib/noah-agent-growth.ts                           |  55 +++
+ lib/noah-agent-share.ts                            |  10 +-
+ lib/noah-ask.ts                                    |  15 +-
+ lib/noah-community.ts                              |  33 +-
+ lib/noah-detail-share.ts                           |  25 +-
+ lib/noah-eye-api.ts                                |   8 +-
+ lib/noah-feedback-server.ts                        |  13 +
+ lib/noah-feedback.ts                               |   6 +
+ lib/noah-home-video-pins.ts                        |  58 +++
+ lib/noah-i18n-earn.ts                              |  22 ++
+ lib/noah-i18n-engineering-eve.ts                   |  13 +-
+ lib/noah-i18n-eve-voice.ts                         |   6 +
+ lib/noah-i18n-first-earning.ts                     |  18 +
+ lib/noah-i18n-growth.ts                            |  20 ++
+ lib/noah-i18n.ts                                   |   3 +
+ lib/noah-intake-api.ts                             |   8 +-
+ lib/noah-intake-server.ts                          |   3 +
+ lib/noah-open-pages.ts                             |   2 +-
+ lib/noah-operator-desk-server.ts                   |  11 +
+ lib/noah-operator-desk.ts                          |   5 +
+ lib/noah-order-todo.ts                             | 108 ++++++
+ lib/noah-package-memory.ts                         |   5 +-
+ lib/noah-package-run-api.ts                        |  16 +-
+ lib/noah-package-run.ts                            |  18 +-
+ lib/noah-phrase.ts                                 |  27 ++
+ lib/noah-standing-api.ts                           |   6 +-
+ lib/noah-storefront.ts                             |   5 +-
+ lib/noah-x-agent-post.ts                           |  90 +++++
+ lib/workflow.ts                                    |   7 +-
+ package.json                                       |   4 +-
+ project.md                                         |   2 +-
+ public/eve-pc.mjs                                  |  21 +-
+ public/fonts/README.md                             |   8 +
+ public/fonts/eve-wordmark-v1.woff2                 | Bin 0 -> 656 bytes
+ public/fonts/noah-noto-sans-jp-black.ttf           | Bin 0 -> 5721292 bytes
+ public/noah-downloads/Eve-PC-Windows.zip           | Bin 0 -> 7192 bytes
+ public/noah-downloads/Eve-PC-Windows.zip.sha256    |   1 +
+ .../02a12bfa6c6993794060aefd7a244e98.jpg           | Bin 0 -> 13932 bytes
+ .../02a12bfa6c6993794060aefd7a244e98.mp4           | Bin 0 -> 342688 bytes
+ .../08f8837e27528c0a41035f0cf1d512a1.jpg           | Bin 0 -> 17611 bytes
+ .../08f8837e27528c0a41035f0cf1d512a1.mp4           | Bin 0 -> 171440 bytes
+ .../3ef49c32c50e0338a86a9a50ce54f669.jpg           | Bin 0 -> 12157 bytes
+ .../3ef49c32c50e0338a86a9a50ce54f669.mp4           | Bin 0 -> 185567 bytes
+ .../46f0c144819d1e195ea35ddab5b29c1c.jpg           | Bin 0 -> 12289 bytes
+ .../46f0c144819d1e195ea35ddab5b29c1c.mp4           | Bin 0 -> 324073 bytes
+ .../721f4f99b2ffa09af762125f14e9d855.jpg           | Bin 0 -> 16452 bytes
+ .../721f4f99b2ffa09af762125f14e9d855.mp4           | Bin 0 -> 273734 bytes
+ .../78e16a14ddd636ff2e5557337c7a5453.jpg           | Bin 0 -> 11229 bytes
+ .../78e16a14ddd636ff2e5557337c7a5453.mp4           | Bin 0 -> 212405 bytes
+ .../793f9f0cdc680d3edcde0aa4a4eb078d.jpg           | Bin 0 -> 12437 bytes
+ .../793f9f0cdc680d3edcde0aa4a4eb078d.mp4           | Bin 0 -> 248261 bytes
+ .../8debe316c8cce8eeb5ef48ab5e97d072.jpg           | Bin 0 -> 12432 bytes
+ .../8debe316c8cce8eeb5ef48ab5e97d072.mp4           | Bin 0 -> 340435 bytes
+ .../8f82e74f6f68733a9c9e4e38b38560f8.jpg           | Bin 0 -> 9552 bytes
+ .../8f82e74f6f68733a9c9e4e38b38560f8.mp4           | Bin 0 -> 154285 bytes
+ .../8fd2b62a03c4ee2f44f016ac93e0d4a0.jpg           | Bin 0 -> 14692 bytes
+ .../8fd2b62a03c4ee2f44f016ac93e0d4a0.mp4           | Bin 0 -> 180671 bytes
+ .../d9f75bd4c13a1d272fcb47b810713ea6.jpg           | Bin 0 -> 9668 bytes
+ .../d9f75bd4c13a1d272fcb47b810713ea6.mp4           | Bin 0 -> 221081 bytes
+ .../f019f784e16eb9290aa320f4d6b9fcd5.jpg           | Bin 0 -> 10204 bytes
+ .../f019f784e16eb9290aa320f4d6b9fcd5.mp4           | Bin 0 -> 100289 bytes
+ .../fd7182f9778b01339761ef2cadfcbb8a.jpg           | Bin 0 -> 10596 bytes
+ .../fd7182f9778b01339761ef2cadfcbb8a.mp4           | Bin 0 -> 211178 bytes
+ public/offline.html                                |  28 --
+ public/sw.js                                       |  44 ++-
+ scripts/build-eve-wordmark.py                      |  75 ++++
+ scripts/check-web-asset-closure.mjs                |   2 +-
+ scripts/eve-browser-companion.mjs                  | 257 ++++++++++++++
+ scripts/noah-eye-check.mjs                         |  16 +-
+ scripts/noah-offline-entry.tsx                     |  11 +-
+ scripts/noah-prod-check.mjs                        |   4 +-
+ scripts/noah-public-walk.mjs                       |   2 +-
+ scripts/spec-timeline.mjs                          |  10 +
+ scripts/stage-eve-local-runtime.mjs                | 213 +++++++++++
+ scripts/stage-secure-assets.mjs                    |  16 +-
+ services/eve-work-browser/.gitignore               |   4 +
+ services/eve-work-browser/README.md                |  18 +
+ services/eve-work-browser/package-lock.json        | 100 ++++++
+ services/eve-work-browser/package.json             |  12 +
+ services/eve-work-browser/worker.mjs               |  59 ++++
+ services/eve-work-browser/wrangler.jsonc           |  10 +
+ services/eve-work-compute/.gitignore               |   3 +
+ services/eve-work-compute/README.md                |  38 ++
+ services/eve-work-compute/build.mjs                |  14 +
+ services/eve-work-compute/compare.mjs              |  10 +
+ services/eve-work-compute/container/.dockerignore  |   2 +
+ services/eve-work-compute/container/Dockerfile     |   6 +
+ services/eve-work-compute/worker.mjs               | 103 ++++++
+ services/eve-work-compute/wrangler.jsonc           |  18 +
+ services/sky-web/asset-responses.mjs               |  10 +-
+ services/sky-web/main-page-policy.mjs              |  22 +-
+ services/sky-web/noah-page-routes.mjs              |  20 +-
+ tests/amc-owners.test.mjs                          |   5 +-
+ tests/eve-browser-companion.test.mjs               | 199 +++++++++++
+ tests/eve-browser-session.test.mjs                 | 225 ++++++++++++
+ tests/eve-case.test.mjs                            | 141 ++++++++
+ tests/eve-chat-ui.test.mjs                         |  76 +++-
+ tests/eve-cloud-work.test.mjs                      |  56 +++
+ tests/eve-earn-invent.test.mjs                     | 199 +++++++++++
+ tests/eve-earn-listing.test.mjs                    |  59 ++++
+ tests/eve-in-browser.test.mjs                      |  76 ++++
+ tests/eve-web-routing.test.mjs                     |  89 +++++
+ tests/eve-whisper.test.mjs                         |  40 ++-
+ tests/fixtures/noah/esim-markup.mjs                |   2 +
+ tests/fixtures/noah/screen.mjs                     |  25 +-
+ tests/fixtures/noah/unlisted-detail-276.html       |   2 +-
+ tests/jev-noah-package.test.mjs                    |  27 +-
+ tests/noah-agent-card.test.mjs                     | 119 +++++++
+ tests/noah-agent-growth.test.mjs                   | 133 +++++++
+ tests/noah-agent-valuation.test.mjs                |   5 +-
+ tests/noah-community-panels.test.mjs               |  52 +++
+ tests/noah-compute-sharing-terms-content.test.mjs  |  11 +-
+ tests/noah-detail-share.test.mjs                   |  30 +-
+ tests/noah-detail-top-ui.test.mjs                  |  13 +
+ tests/noah-engineering-eve.test.mjs                |  51 +++
+ tests/noah-eye-acceptance.test.mjs                 |   5 +-
+ tests/noah-eye-entry.test.mjs                      |   7 +-
+ tests/noah-eye-locked-parts.test.mjs               |  28 +-
+ tests/noah-eye-publish.test.mjs                    |   7 +-
+ tests/noah-eye-review-fixes.test.mjs               |   3 +-
+ tests/noah-eye.test.mjs                            |   4 +-
+ tests/noah-first-job-ui.test.mjs                   |   4 +-
+ tests/noah-help-tap.test.mjs                       |  52 +++
+ tests/noah-home-guide.test.mjs                     |   9 +-
+ tests/noah-home-unification.test.mjs               |  12 +-
+ tests/noah-howto-card.test.mjs                     |  14 +-
+ tests/noah-open-pages.test.mjs                     |   4 +-
+ tests/noah-order-todo.test.mjs                     |  61 ++++
+ tests/noah-package-run.test.mjs                    |  58 ++-
+ tests/noah-pin-video.test.mjs                      |  22 ++
+ tests/noah-prod-check.test.mjs                     |   7 +-
+ tests/noah-public-editorial-routes.test.mjs        |   4 +-
+ tests/noah-ready-ui.test.mjs                       |   8 +-
+ tests/noah-route-unification.test.mjs              |   6 +-
+ tests/noah-sns-trust.test.mjs                      |  12 +
+ tests/noah-stats.test.mjs                          |   7 +-
+ tests/noah-storefront.test.mjs                     |   5 +-
+ tests/noah-summary-ja.test.mjs                     |   2 +-
+ tests/noah-unified-ui.test.mjs                     |   2 +-
+ tests/noah-x-agent-post.test.mjs                   | 135 +++++++
+ tests/pwa-installability.test.mjs                  |   1 +
+ tests/pwa-offline.test.mjs                         |  11 +-
+ tests/sky-asset-responses.test.mjs                 |  15 +
+ tests/spec-timeline.test.mjs                       |  11 +
+ tests/system-maintenance-release.test.mjs          |   8 +
+ tests/web-route-style-contract.test.mjs            |  10 +-
+ vendor/budoux/LICENSE                              | 176 +++++++++
+ vendor/budoux/README.md                            |   3 +
+ vendor/budoux/ja.json                              |   1 +
+ 332 files changed, 11100 insertions(+), 2310 deletions(-)
+
+commit 995e3e9d8973a801d017ba1f184e5fc1429b2b5b
+Merge: f8d15185b c8f8574f7
+Author:     kaiya <smash@avoado.si>
+AuthorDate: Tue Dec 29 19:23:21 2026 +0900
+Commit:     GitHub <noreply@github.com>
+CommitDate: Tue Dec 29 19:23:21 2026 +0900
+
+    Merge pull request #562 from iceiceice999/codex/eve-design-rulebook-20261229
+    
+    docs(eve): 設計思想・全文設計・継続ルールブック・実行プロンプトを保全
+
+commit f8d15185b58aa38d477f8a6bebaf7f4f8221fb43
+Merge: fbeab71af a6acdaef9
+Author:     kaiya <smash@avoado.si>
+AuthorDate: Tue Dec 29 19:22:59 2026 +0900
+Commit:     GitHub <noreply@github.com>
+CommitDate: Tue Dec 29 19:22:59 2026 +0900
+
+    Merge pull request #543 from iceiceice999/codex/eve-source-preservation-20261229
+    
+    Eveのローカル試作ソースと成果物台帳を保全（2026-12-29）
+
+commit fbeab71af07900bd1e6aeab4f2785c6ac90f38b4
+Merge: 7180765ec 83c4ab0df
+Author:     kaiya <smash@avoado.si>
+AuthorDate: Tue Dec 29 19:22:35 2026 +0900
+Commit:     GitHub <noreply@github.com>
+CommitDate: Tue Dec 29 19:22:35 2026 +0900
+
+    Merge pull request #564 from iceiceice999/codex/eve-recovery-gitleaks-fixtures-20261229
+    
+    Review exact public Eve recovery values for Spider scan
+
+commit 7180765ec27ad1bf71af4d48b0444dc006129873
+Merge: 3a38d50f2 2035eb789
+Author:     kaiya <smash@avoado.si>
+AuthorDate: Tue Dec 29 19:22:12 2026 +0900
+Commit:     GitHub <noreply@github.com>
+CommitDate: Tue Dec 29 19:22:12 2026 +0900
+
+    Merge pull request #560 from iceiceice999/claude/fix-main-checks-20261229
+    
+    main の検査を直す（文脈補正が動かない不具合・音声の試験・索引の控え・改行）
+
+commit da20444985025a0817c93fd46be9ea41addd71b4
+Author:     kaiya <smash@avoado.si>
+AuthorDate: Tue Dec 29 19:12:58 2026 +0900
+Commit:     kaiya <smash@avoado.si>
+CommitDate: Tue Dec 29 19:12:58 2026 +0900
+
+    docs: record Eve security research proposal
+
+ CHANGELOG.md            | 1 +
+ codex/tasks/00-index.md | 2 +-
+ 2 files changed, 2 insertions(+), 1 deletion(-)
+
+commit fb10a6000767b759a23bee12cdb04135fa4d08f9
+Author:     kaiya <smash@avoado.si>
+AuthorDate: Tue Dec 29 19:09:53 2026 +0900
+Commit:     kaiya <smash@avoado.si>
+CommitDate: Tue Dec 29 19:09:53 2026 +0900
+
+    docs: outline safe Eve security research agents
+
+ codex/tasks/00-index.md                         |  1 +
+ codex/tasks/422-eve-security-research-design.md | 37 +++++++++++++++++++++++
+ docs/prompt-hacking-ai.md                       | 40 +++++++++++++++++++++++++
+ docs/prompt-playbook.md                         |  7 +++++
+ docs/services/eve-agent-build.md                | 11 +++++++
+ docs/services/eve-language.md                   | 20 +++++++++++++
+ 6 files changed, 116 insertions(+)
+
+commit a6acdaef950610f8804d80138cefe2e62c15ca1b
+Author:     kaiya <smash@avoado.si>
+AuthorDate: Tue Dec 29 18:57:39 2026 +0900
+Commit:     kaiya <smash@avoado.si>
+CommitDate: Tue Dec 29 18:57:39 2026 +0900
+
+    Exclude preserved Eve source snapshot from product test coverage
+
+ tests/verify-coverage.test.mjs | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+commit c2a2aa74f92a6c459a158f77ed2271dc73ba6b43
+Merge: a55898a9a 83c4ab0df
+Author:     kaiya <smash@avoado.si>
+AuthorDate: Tue Dec 29 18:36:14 2026 +0900
+Commit:     kaiya <smash@avoado.si>
+CommitDate: Tue Dec 29 18:36:14 2026 +0900
+
+    Merge final reviewed scanner policy into Eve preservation
+
+commit a55898a9aed54d8b34f7cf6caba1fbafc4f1b0f9
+Author:     kaiya <smash@avoado.si>
+AuthorDate: Tue Dec 29 18:35:44 2026 +0900
+Commit:     kaiya <smash@avoado.si>
+CommitDate: Tue Dec 29 18:35:44 2026 +0900
+
+    Use reviewed scanner control for Eve source history
+
+ .github/workflows/spider.yml | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 06212be533e6912e2e0a9a0d6f49310a7b26c911
+Author:     kaiya <smash@avoado.si>
+AuthorDate: Tue Dec 29 18:35:39 2026 +0900
+Commit:     kaiya <smash@avoado.si>
+CommitDate: Tue Dec 29 18:35:39 2026 +0900
+
+    Preserve reviewed Qwen3 import exception with archive
+
+ .github/spider/gitleaks.toml | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+commit 83c4ab0dfdcbb223649dc47a6d192b5d0f3683fb
+Author:     kaiya <smash@avoado.si>
+AuthorDate: Tue Dec 29 18:35:24 2026 +0900
+Commit:     kaiya <smash@avoado.si>
+CommitDate: Tue Dec 29 18:35:24 2026 +0900
+
+    Pin scanner to complete reviewed Eve policy
+
+ .github/workflows/spider.yml | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 5086ac0abc47d29e8c8d983885f2d5ac07f306d1
+Author:     kaiya <smash@avoado.si>
+AuthorDate: Tue Dec 29 18:35:16 2026 +0900
+Commit:     kaiya <smash@avoado.si>
+CommitDate: Tue Dec 29 18:35:16 2026 +0900
+
+    Count reviewed Eve import in scanner policy tests
+
+ tests/test_spider_gitleaks_policy.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 9010ef8f5a63009ebc79ec33a2f14fbd78963ca9
+Author:     kaiya <smash@avoado.si>
+AuthorDate: Tue Dec 29 18:35:08 2026 +0900
+Commit:     kaiya <smash@avoado.si>
+CommitDate: Tue Dec 29 18:35:08 2026 +0900
+
+    Document public Qwen3 import provenance
+
+ .github/spider/public-value-provenance.json | 18 ++++++++++++++++--
+ 1 file changed, 16 insertions(+), 2 deletions(-)
+
+commit fcf6717676d9dc6b3bf0e97f51c346ab77a3954e
+Author:     kaiya <smash@avoado.si>
+AuthorDate: Tue Dec 29 18:34:55 2026 +0900
+Commit:     kaiya <smash@avoado.si>
+CommitDate: Tue Dec 29 18:34:55 2026 +0900
+
+    Review exact Qwen3 class name in archived source
+
+ .github/spider/gitleaks.toml | 7 +++++++
+ 1 file changed, 7 insertions(+)

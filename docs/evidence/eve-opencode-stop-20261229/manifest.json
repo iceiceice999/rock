@@ -1,0 +1,139 @@
+{
+  "capturedAt": "2026-12-29T14:18:57.602Z",
+  "sourceRepository": "C:/Users/Administrator/source/rock",
+  "sourceBranch": "codex/eve-security-agent-design-20261229",
+  "sourceHead": "b1c1c55479f30cded6916912fe84598d99218802",
+  "originMain": "894eb39368ec97bc4a6925c5ffe308c36f6300bc",
+  "archiveBranch": "codex/archive-eve-opencode-20261229",
+  "sessions": [
+    {
+      "id": "ses_d3e23d266ffe0vDWVhjEgfR7Ut",
+      "title": "Eve 精読と応用の再開",
+      "primary": false,
+      "messages": 1,
+      "counts": {
+        "user": 1
+      },
+      "time": {
+        "created": 1798548762053,
+        "updated": 1798548814213,
+        "busy": 1798548762266
+      },
+      "model": {
+        "id": "qwen35-9b",
+        "providerID": "local",
+        "variant": "default"
+      }
+    },
+    {
+      "id": "ses_d3e21a1bcffeLgTkm3AvhWN2MQ",
+      "title": "Eve 精読と応用の再開",
+      "primary": false,
+      "messages": 11,
+      "counts": {
+        "user": 1,
+        "assistant": 10
+      },
+      "time": {
+        "created": 1798548905546,
+        "updated": 1798549046817,
+        "busy": 1798548905942
+      },
+      "model": {
+        "id": "qwen35-9b",
+        "providerID": "local",
+        "variant": "default"
+      }
+    },
+    {
+      "id": "ses_d3e1ef7e6ffegvNIZVt5gSWYRO",
+      "title": "Eve 精読と応用の再開",
+      "primary": true,
+      "messages": 135,
+      "counts": {
+        "user": 5,
+        "assistant": 102,
+        "compaction": 21,
+        "idle": 5,
+        "system": 2
+      },
+      "time": {
+        "created": 1798549080095,
+        "updated": 1798553903268,
+        "busy": 1798553789537,
+        "idle": 1798553903272,
+        "viewed": 1798553903272
+      },
+      "model": {
+        "id": "qwen35-9b",
+        "providerID": "local",
+        "variant": "default"
+      }
+    },
+    {
+      "id": "ses_d3dfc6723ffe3ofKgrycRsyXr0",
+      "title": "Eve workflow refusal handling",
+      "primary": true,
+      "messages": 319,
+      "counts": {
+        "user": 5,
+        "assistant": 222,
+        "compaction": 86,
+        "idle": 6
+      },
+      "time": {
+        "created": 1798551345378,
+        "updated": 1798553903414,
+        "busy": 1798553789784,
+        "idle": 1798553903416,
+        "viewed": 1798553903416
+      },
+      "model": {
+        "id": "qwen35-9b",
+        "providerID": "local",
+        "variant": "default"
+      }
+    }
+  ],
+  "rawTableCounts": {
+    "artifact": 0,
+    "automation": 0,
+    "blob_v2": 0,
+    "codemode_repl_blob_ref": 0,
+    "codemode_repl_session": 0,
+    "job": 0,
+    "blob_ref_v2": 0,
+    "instruction_entry": 0,
+    "instruction_state": 4,
+    "blob_ref": 0,
+    "session_asset": 0,
+    "session_inbox": 0,
+    "session_message": 467,
+    "session_part": 580,
+    "session_v2": 4,
+    "event": 0,
+    "event_sequence": 4
+  },
+  "changed": [
+    "package.json",
+    "tests/mcp-connector.test.mjs",
+    "tests/noah-eve-browser.test.mjs",
+    "toolkits/eve-model/manifest.py"
+  ],
+  "untracked": [
+    "data/scripts/convert-eve.ps1",
+    "scripts/noah-eve-url-param-test.mjs",
+    "temp-eve-debug.mjs",
+    "temp-eve-debug2.mjs",
+    "temp-eve-test.mjs"
+  ],
+  "copiedFiles": 978,
+  "missing": [],
+  "operatorModel": "GPT-6; this session provides no model/effort/speed switching API; requested Luna Max/Fast not applied",
+  "notes": [
+    "Snapshot only. Original worktree files are not modified.",
+    "Both primary sessions explicitly interrupted before final capture. Service interrupt returned interrupted=true for both at 2026-12-29 23:18 local; earlier interrupts returned false while already idle. Later resumed execution was stopped before final capture.",
+    "Historical summaries and claims are preserved as records, not verified achievements.",
+    "Credential/account/config tables and unrelated sessions are intentionally outside the archive scope."
+  ]
+}

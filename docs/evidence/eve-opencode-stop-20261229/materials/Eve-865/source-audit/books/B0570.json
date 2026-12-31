@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "id": "B0570",
+  "title": "ITの進歩がもたらす金融サービスの新たな可能性とサイバーセキュリティ (金融システムレポート別冊シリーズ)",
+  "isbn": "",
+  "primary": "https://ndlsearch.ndl.go.jp/books/R100000002-I027152559",
+  "checkedAt": "2026-12-29T14:10:59.819Z",
+  "status": "デジタル資料あり・登録または館内利用条件あり",
+  "fullBookVerified": false,
+  "readingCompleted": false,
+  "documents": [
+    {
+      "requestedUrl": "https://ndlsearch.ndl.go.jp/books/R100000002-I027152559",
+      "url": "https://ndlsearch.ndl.go.jp/books/R100000002-I027152559",
+      "http": 200,
+      "contentType": "text/html;charset=utf-8",
+      "title": "ITの進歩がもたらす金融サービスの新たな可能性とサイバーセキュリティ (金融システムレポート別冊シリーズ) | NDLサーチ | 国立国会図書館",
+      "accessNotes": [
+        "b\\u002F027152559\",[374],{\"v\":375},\"図書館・個人送信対象外\",[377],{\"v\":378},\"国立国会図書館内限定公開\",[380],{\"d\":86,"
+      ],
+      "candidates": []
+    }
+  ],
+  "probes": [],
+  "unvisitedCandidates": [],
+  "retryNeeded": false,
+  "notes": [
+    "HTTP 200は本文を読めた証拠ではない。画像、PDF、ビューアはページと本文の判読が別途必要。",
+    "探索したリンクと未確認リンクを分けて保存。記載のない経路からの全文入手は未確認。"
+  ],
+  "followupRequired": false
+}

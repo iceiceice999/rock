@@ -14,6 +14,7 @@ import { includedSkyPackage } from './sky-package-entitlement.ts';
 import { skyPurchaseConnection, connectSkyPurchaseAgent } from './sky-purchase-connection.ts';
 import { noahAkiraPurchaseHook, type NoahAkiraPurchaseHook } from './noah-akira-purchase.ts';
 import { parseAkiraRules, type AkiraRules } from './noah-akira-config.ts';
+import { noahLockDay, noahLockedPriceSame, noahTitleLockFrom, type NoahTitleLock } from './noah-title-lock.ts';
 import { akiraCommissionMinor } from './noah-akira.ts';
 
 type Database = Pick<D1Database, 'prepare' | 'batch'>;
@@ -72,6 +73,8 @@ export function skyCommerce(
   ledger?: NoahAkiraPurchaseHook | null,
   // アキラ決済の決まり（NOAH_AKIRA_RULES）。テスト台帳の注文の会社の取り分を、帳簿と同じ率で作る（作業票 220 の手順 3）。
   akiraRules: AkiraRules = parseAkiraRules(undefined),
+  // 名義が売り買いで替わった後のロック（作業票 417 の E4）。無ければ、かからない。
+  titleLock?: NoahTitleLock,
 ) {
   const store = skyCommerceStore(db);
   const local = 'provider' in config;
@@ -186,6 +189,8 @@ export function skyCommerce(
     return stripe().capturePaymentIntent(intent.id, order.id, order.amountMinor);
   }
   async function sync(order: CommerceOrder, eventId = `check:${crypto.randomUUID()}`, providedSession?: StripeCheckoutSession) {
+    // 残高とカードで払う道（task 219）。設定 instantRail が stripe_card の時だけ。
+    if (local && ledger?.instant) return ledger.instant.sync(order, { akira, connectOrder });
     if (local) {
       const settled = await akira.settle(order, connectOrder);
       if (ledger) await ledger.paid(settled); // 確定した注文だけを書く。失敗しても、注文の結果は変えない。
@@ -301,6 +306,10 @@ export function skyCommerce(
       if (typeof input.active !== 'boolean' || !Number.isSafeInteger(input.amountMinor) ||
         (input.amountMinor as number) < 50 || (input.amountMinor as number) > 99_999_999 || input.currency !== 'jpy')
         throw new SkyPaymentError('価格は50〜99,999,999円で入力してください。', 400);
+      // 名義が替わった後の期間は、替わる前の値段でだけ売れる。止める保存は、いつでも通す。
+      const lockedUntil = input.active ? await titleLock?.(item.definition.id) : null;
+      if (lockedUntil && !await noahLockedPriceSame(db, { toolId: item.definition.id, ownerId: userId, mode, amountMinor: input.amountMinor as number, currency: 'jpy' }))
+        throw new SkyPaymentError(`名義が替わったばかりの Agent は、${noahLockDay(lockedUntil)} まで値段を変えられません。前と同じ値段なら、売れます。`, 409);
       // Stripe の道で、売り始める保存だけを確かめる。止める保存（active=false）は、いつでも通す。
       if (!local && input.active) await stripeSaleTake(item.manifest, true);
       const termsUrl = secureUrl(input.termsUrl);
@@ -330,7 +339,7 @@ export function skyCommerce(
       if (!seller?.accountId || !await sellerReady(seller))
         throw new SkyPaymentError('提供者の決済準備がまだ完了していません。', 409);
       let order = await store.activeOrder(userId, packageKey, mode);
-      if (order?.sessionId || (local && order?.paymentIntentId)) order = await sync(order);
+      if (order?.sessionId || (local && (order?.paymentIntentId || (order && ledger?.instant)))) order = await sync(order);
       if (order && ['expired','failed','refunded'].includes(order.status)) order = null;
       if (!order) {
         // 新しい注文だけを確かめる。この変更の前に作った未払いの注文は、注文に写した額のまま払える（W-noah-fees-2 の条件 3）。
@@ -358,6 +367,11 @@ export function skyCommerce(
       if (order.offerRevision !== offer.revision || order.accountId !== seller.accountId)
         throw new SkyPaymentError('以前の支払いが残っています。購入履歴から状況を確認してください。', 409);
       if (local) {
+        if (ledger?.instant) {
+          const started = await ledger.instant.start(order);
+          // カードの画面へ。戻った後は、購入履歴の読み直しが続きを進める。
+          if (started.url) return { url: started.url, orderId: order.id };
+        }
         const authorized = await akira.authorize(order);
         if (authorized.status === 'paid') return { owned: true, orderId: authorized.id };
         if (authorized.status !== 'pending') throw new SkyPaymentError('テスト注文の状態を確認してください。', 409);
@@ -501,8 +515,9 @@ export async function handleSkyCommerce(request: Request, action: string, db: Da
         ? runtime.ROCKSTAR_SERVICE_OFFER_PROFILES
         : undefined,
       connection,
-      await noahAkiraPurchaseHook(runtime, db),
+      await noahAkiraPurchaseHook(runtime, db, Date.now, { demo: Boolean(hosted), fetcher }),
       parseAkiraRules(runtime.NOAH_AKIRA_RULES),
+      noahTitleLockFrom(db, runtime as Record<string, string | undefined>),
     );
     if (action === 'webhook' && request.method === 'POST') {
       const raw = await request.text();

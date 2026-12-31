@@ -1,0 +1,842 @@
+diff --git a/.github/workflows/noah-iphone.yml b/.github/workflows/noah-iphone.yml
+index 0356928f0..a52767d7d 100644
+--- a/.github/workflows/noah-iphone.yml
++++ b/.github/workflows/noah-iphone.yml
+@@ -29,7 +29,6 @@ jobs:
+             toolkits/noah-ios
+             public/brand
+             public/noah/assigned-clips
+-            public/noah/mascots
+       - name: Xcode and Swift
+         run: |
+           xcodebuild -version
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 1959a0905..c2c5a801c 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -1,4 +1,5 @@
+ ## 2026-12-29
++- [作業票 422](codex/tasks/422-eve-security-research-design.md)。Eve言語2とAgent Buildの現状、および公開資料の読み取り・許可済み資産の防御レビューに限る未実装案を整理。実装、Tool、Tor接続、能動スキャンは追加していない（[PR #565](https://github.com/iceiceice999/rock/pull/565)）。
+ - Eve の音声入力を自動判定にした後、文脈補正が一度も動かなくなっていたのを直した。聞いた文の文字から言葉を決めて、候補を選ぶ。main の検査が落ちていた物（音声の試験の古い入口、調査の索引の控え）と、Windows 式の改行に変わっていた 8 ファイルも直した。
+ - Eveの相談欄で公開ページの月額を比較。本人のWorkに出典とCSVを残し、Noahの成果一覧から開く。[作業票421](codex/tasks/421-eve-cloud-work.md)（[PR #557](https://github.com/iceiceice999/rock/pull/557)）。
+ - [作業票422](codex/tasks/422-eve-in-page-local.md)。端末内の Eve で、クラウドが利用できなくても既存画面から相談と設計を送り、会話を端末に保存できるようにした。
+diff --git a/android/eve-launcher/build.gradle b/android/eve-launcher/build.gradle
+deleted file mode 100644
+index d4f111b0e..000000000
+--- a/android/eve-launcher/build.gradle
++++ /dev/null
+@@ -1,30 +0,0 @@
+-plugins { id 'com.android.application' }
+-android {
+-    namespace 'si.avoado.eve'
+-    compileSdk 35
+-    defaultConfig {
+-        applicationId 'si.avoado.eve.launcher'
+-        minSdk 26
+-        targetSdk 35
+-        versionCode 1
+-        versionName '0.1'
+-    }
+-}
+-
+-// The web client displays the first idle frame in the second row.
+-def widgetResources = layout.buildDirectory.dir('generated/eve/res')
+-def sheetFile = file('../../public/noah/mascots/eve-walk.png')
+-def prepareEve = tasks.register('prepareEve') {
+-    inputs.file(sheetFile)
+-    outputs.dir(widgetResources)
+-    doLast {
+-        def dir = widgetResources.get().dir('drawable-nodpi').asFile
+-        dir.mkdirs()
+-        def image = javax.imageio.ImageIO.read(sheetFile)
+-        assert image.width == 152 * 16 && image.height == 184 * 2
+-        javax.imageio.ImageIO.write(image.getSubimage(0, 184, 152, 184), 'png', new File(dir, 'eve_mark.png'))
+-        javax.imageio.ImageIO.write(image.getSubimage(30, 184, 92, 92), 'png', new File(dir, 'eve_icon.png'))
+-    }
+-}
+-android.sourceSets.main.res.srcDir(widgetResources)
+-tasks.named('preBuild').configure { dependsOn(prepareEve) }
+diff --git a/android/eve-launcher/src/main/AndroidManifest.xml b/android/eve-launcher/src/main/AndroidManifest.xml
+deleted file mode 100644
+index 432befa27..000000000
+--- a/android/eve-launcher/src/main/AndroidManifest.xml
++++ /dev/null
+@@ -1,14 +0,0 @@
+-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+-    <application android:label="Eve" android:icon="@drawable/eve_icon" android:allowBackup="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+-        <activity android:name=".EveActivity" android:exported="true" android:noHistory="true">
+-            <intent-filter>
+-                <action android:name="android.intent.action.MAIN"/>
+-                <category android:name="android.intent.category.LAUNCHER"/>
+-            </intent-filter>
+-        </activity>
+-        <receiver android:name=".TalkWidget" android:exported="false" android:label="Eveに話す">
+-            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+-            <meta-data android:name="android.appwidget.provider" android:resource="@xml/talk_widget"/>
+-        </receiver>
+-    </application>
+-</manifest>
+diff --git a/android/eve-launcher/src/main/java/si/avoado/eve/EveActivity.java b/android/eve-launcher/src/main/java/si/avoado/eve/EveActivity.java
+deleted file mode 100644
+index a018cac51..000000000
+--- a/android/eve-launcher/src/main/java/si/avoado/eve/EveActivity.java
++++ /dev/null
+@@ -1,53 +0,0 @@
+-package si.avoado.eve;
+-
+-import android.app.Activity;
+-import android.app.AlertDialog;
+-import android.appwidget.AppWidgetManager;
+-import android.content.ActivityNotFoundException;
+-import android.content.ComponentName;
+-import android.content.Intent;
+-import android.content.SharedPreferences;
+-import android.net.Uri;
+-import android.os.Bundle;
+-import android.widget.Toast;
+-
+-public final class EveActivity extends Activity {
+-    @Override protected void onCreate(Bundle state) {
+-        super.onCreate(state);
+-        SharedPreferences settings = getPreferences(MODE_PRIVATE);
+-        AppWidgetManager widgets = AppWidgetManager.getInstance(this);
+-        ComponentName provider = new ComponentName(this, TalkWidget.class);
+-        if (settings.getBoolean("asked", false) || widgets.getAppWidgetIds(provider).length > 0) {
+-            openEve();
+-            return;
+-        }
+-        boolean pin = widgets.isRequestPinAppWidgetSupported();
+-        AlertDialog.Builder dialog = new AlertDialog.Builder(this)
+-            .setTitle("Eveに話す")
+-            .setMessage("通常のアイコンで相談を開きます。音声用のウィジェットはホーム画面のウィジェット一覧からも追加できます。初回はウィジェットを押し、音声入力の設定をオンにしてください。")
+-            .setNegativeButton("Eveを開く", (d, which) -> {
+-                settings.edit().putBoolean("asked", true).apply();
+-                openEve();
+-            })
+-            .setOnCancelListener(d -> finish());
+-        if (pin) dialog.setPositiveButton("ホーム画面に追加", (d, which) -> {
+-            if (widgets.requestPinAppWidget(provider, null, null)) {
+-                settings.edit().putBoolean("asked", true).apply();
+-                finish();
+-            } else {
+-                Toast.makeText(this, "ホーム画面のウィジェット一覧から追加してください", Toast.LENGTH_LONG).show();
+-                openEve();
+-            }
+-        });
+-        dialog.show();
+-    }
+-
+-    private void openEve() {
+-        try {
+-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(TalkWidget.HOME)));
+-        } catch (ActivityNotFoundException e) {
+-            Toast.makeText(this, "ブラウザを設定してください", Toast.LENGTH_LONG).show();
+-        }
+-        finish();
+-    }
+-}
+diff --git a/android/eve-launcher/src/main/java/si/avoado/eve/TalkWidget.java b/android/eve-launcher/src/main/java/si/avoado/eve/TalkWidget.java
+deleted file mode 100644
+index eb807314e..000000000
+--- a/android/eve-launcher/src/main/java/si/avoado/eve/TalkWidget.java
++++ /dev/null
+@@ -1,21 +0,0 @@
+-package si.avoado.eve;
+-
+-import android.app.PendingIntent;
+-import android.appwidget.AppWidgetManager;
+-import android.appwidget.AppWidgetProvider;
+-import android.content.Context;
+-import android.content.Intent;
+-import android.net.Uri;
+-import android.widget.RemoteViews;
+-
+-public final class TalkWidget extends AppWidgetProvider {
+-    static final String HOME = "https://avoado.si/noah/engineering";
+-
+-    @Override public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
+-        Intent voice = new Intent(Intent.ACTION_VIEW, Uri.parse(HOME + "?eveVoice=1"));
+-        PendingIntent open = PendingIntent.getActivity(context, 1, voice, PendingIntent.FLAG_IMMUTABLE);
+-        RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.talk);
+-        views.setOnClickPendingIntent(R.id.talk, open);
+-        manager.updateAppWidget(ids, views);
+-    }
+-}
+diff --git a/android/eve-launcher/src/main/res/drawable/mic.xml b/android/eve-launcher/src/main/res/drawable/mic.xml
+deleted file mode 100644
+index d0949fbaa..000000000
+--- a/android/eve-launcher/src/main/res/drawable/mic.xml
++++ /dev/null
+@@ -1,5 +0,0 @@
+-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="28dp" android:height="32dp" android:viewportWidth="28" android:viewportHeight="32">
+-    <path android:fillColor="#E53324" android:pathData="M14,1C10.7,1 8,3.7 8,7v7c0,3.3 2.7,6 6,6s6,-2.7 6,-6V7c0,-3.3 -2.7,-6 -6,-6zM14,22c-4.4,0 -8,-3.6 -8,-8H3c0,5.4 4.1,9.9 9.5,10.7V28H9v3h10v-3h-3.5v-3.3C20.9,23.9 25,19.4 25,14h-3c0,4.4 -3.6,8 -8,8z"/>
+-    <path android:fillColor="#FFF6F2" android:pathData="M11,6h6v1.4h-6zM11,10h6v1.4h-6zM11,14h6v1.4h-6z"/>
+-    <path android:fillColor="#00000000" android:strokeColor="#E53324" android:strokeWidth="1.5" android:strokeLineCap="round" android:pathData="M4,8.5C2.8,10 2.2,12 2.2,14S2.8,18 4,19.5M24,8.5c1.2,1.5 1.8,3.5 1.8,5.5S25.2,18 24,19.5"/>
+-</vector>
+diff --git a/android/eve-launcher/src/main/res/drawable/panel.xml b/android/eve-launcher/src/main/res/drawable/panel.xml
+deleted file mode 100644
+index 7f2dce9eb..000000000
+--- a/android/eve-launcher/src/main/res/drawable/panel.xml
++++ /dev/null
+@@ -1 +0,0 @@
+-<shape xmlns:android="http://schemas.android.com/apk/res/android"><solid android:color="@color/surface"/><corners android:radius="24dp"/></shape>
+diff --git a/android/eve-launcher/src/main/res/layout/talk.xml b/android/eve-launcher/src/main/res/layout/talk.xml
+deleted file mode 100644
+index 566a0f1b9..000000000
+--- a/android/eve-launcher/src/main/res/layout/talk.xml
++++ /dev/null
+@@ -1,9 +0,0 @@
+-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+-    android:id="@+id/talk" android:layout_width="match_parent" android:layout_height="match_parent"
+-    android:orientation="vertical" android:background="@drawable/panel" android:padding="8dp"
+-    android:gravity="center_horizontal" android:contentDescription="Eveに話す">
+-    <ImageView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+-        android:src="@drawable/eve_mark" android:scaleType="fitCenter"/>
+-    <ImageView android:layout_width="42dp" android:layout_height="42dp"
+-        android:padding="8dp" android:src="@drawable/mic" android:contentDescription="音声入力"/>
+-</LinearLayout>
+diff --git a/android/eve-launcher/src/main/res/values-night/colors.xml b/android/eve-launcher/src/main/res/values-night/colors.xml
+deleted file mode 100644
+index 775faffac..000000000
+--- a/android/eve-launcher/src/main/res/values-night/colors.xml
++++ /dev/null
+@@ -1 +0,0 @@
+-<resources><color name="surface">#000000</color><color name="ink">#FFFFFF</color></resources>
+diff --git a/android/eve-launcher/src/main/res/values/colors.xml b/android/eve-launcher/src/main/res/values/colors.xml
+deleted file mode 100644
+index c101a755c..000000000
+--- a/android/eve-launcher/src/main/res/values/colors.xml
++++ /dev/null
+@@ -1 +0,0 @@
+-<resources><color name="surface">#FFFFFF</color><color name="ink">#251810</color></resources>
+diff --git a/android/eve-launcher/src/main/res/xml/talk_widget.xml b/android/eve-launcher/src/main/res/xml/talk_widget.xml
+deleted file mode 100644
+index 0dd9c7def..000000000
+--- a/android/eve-launcher/src/main/res/xml/talk_widget.xml
++++ /dev/null
+@@ -1,5 +0,0 @@
+-<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+-    android:minWidth="110dp" android:minHeight="110dp"
+-    android:targetCellWidth="2" android:targetCellHeight="2"
+-    android:initialLayout="@layout/talk" android:previewLayout="@layout/talk"
+-    android:updatePeriodMillis="0" android:widgetCategory="home_screen"/>
+diff --git a/android/settings.gradle b/android/settings.gradle
+index d47d9eb3b..02f80c800 100644
+--- a/android/settings.gradle
++++ b/android/settings.gradle
+@@ -5,4 +5,4 @@ dependencyResolutionManagement {
+ }
+ rootProject.name = 'RockStarOS'
+ include ':core', ':tool-sdk', ':local-ai-api', ':shell-api', ':automation', ':shell', ':article-tool', ':operator-agent', ':jev-preview', ':jev-provider'
+-include ':x-session', ':eve-launcher'
++include ':x-session'
+diff --git a/codex/tasks/00-index.md b/codex/tasks/00-index.md
+index b08185c92..6cfb80b26 100644
+--- a/codex/tasks/00-index.md
++++ b/codex/tasks/00-index.md
+@@ -8,6 +8,7 @@
+ - ✅ [420 エヴァの独立ページ17件を既存画面にまとめる](420-eve-inline-support.md)（2026-12-29。[PR #536](https://github.com/iceiceice999/rock/pull/536)）
+ 
+ - [419 Eve と Noah の8ページを既存画面にまとめる](419-eve-inline.md)（2026-12-29。[PR #523](https://github.com/iceiceice999/rock/pull/523)）
++- 設計案 [422 Eve のセキュリティ調査Agent設計を整理する](422-eve-security-research-design.md)（2026-12-29。[PR #565](https://github.com/iceiceice999/rock/pull/565)。文書のみ。機能未実装）
+ - 実装中 [421 avoado.si の4ページを廃止し、Eveの相談見出しを戻す](421-avoado-si-page-retirement.md)（2026-12-29。[PR #552](https://github.com/iceiceice999/rock/pull/552)。公開一覧・旧URL・規約本文・設定導線・Pro書き出し案内を整理）
+ - [421 Eve のアボカドロゴから主要画面を開く](421-eve-avocado-navigation.md)（2026-12-29。[PR #548](https://github.com/iceiceice999/rock/pull/548)）
+ 
+diff --git a/codex/tasks/422-eve-security-research-design.md b/codex/tasks/422-eve-security-research-design.md
+new file mode 100644
+index 000000000..3b3db81af
+--- /dev/null
++++ b/codex/tasks/422-eve-security-research-design.md
+@@ -0,0 +1,37 @@
++# 422 Eve のセキュリティ調査Agent設計を整理する
++
++## 状態
++
++設計レビュー案を文書化。機能は未実装で、外部接続・スキャン・実行は行わない。
++
++## 目的
++
++Eve が目標からAgentの工程を設計し、役割に合ったモデルへ委ねる既存設計を確認する。セキュリティ調査の用途は、許可された防御レビューと公開資料の読み取りに限る案として整理する。
++
++## 現在の設計
++
++- Eve言語2は試作段階。`goal` はモデルに担当と分担を提案させるが、スキーム選択の公式を計算せず、Agent案そのものに外部操作権限を与えない。
++- 端末内モデルが既定。Codex・Claude等の外部モデルは工程ごとの明示指定が必要。モデル選択はToolの権限付与と別。
++- AMCは試行枠と成果を照合する。Eveは自分の組み合わせを合格にせず、Jevが独立して検収する。
++- Agent Buildには既存Agentの静的検査、Spiderによる配布物検査、限定された整理処理がある。任意サイトへの能動試験機能ではない。
++
++## 設計案
++
++1. **公開資料の調査**: 利用者が指定した公開資料を読み、出典・日時・観測と推測を分けて要約する。将来 `.onion` の公開ページを対象にする場合も指定ソースの読み取り専用とし、無制限巡回、ログイン、投稿、購入、ファイル実行、人物への接触は行わない。
++2. **防御レビュー**: ローカルのコード・設定レビューを基本とし、ラボでの試験は隔離環境を使う。能動試験を別途設計する場合は、所有または書面許可の証拠、正確なallowlist、許可方法、時間帯、回数上限をBroker側の独立ゲートで照合する。
++3. **権限と証拠**: LLMは手順を提案できるが許可範囲を広げられない。対象外への通信、許可欠落時の能動実行、秘密や無関係な個人情報の記録を防ぐ。氏名・住所・サービス名だけでは所有権・許可を示さない。
++4. **禁止範囲**: 無許可アクセス、認証情報の試行、フィッシング、マルウェア、永続化、回避、サービス妨害、データ持ち出しは対象外。
++
++## 対象外
++
++- この作業ではコード、UI、Tool、モデル、Tor接続を実装しない。
++- 任意の人物・住所・ソフトウェア・サイトを対象にした侵入やスキャンを設計・実行しない。
++- 依頼文やLLMの出力を権限の根拠にしない。
++
++## 記録先
++
++- [Eve言語2](../../docs/services/eve-language.md#security-research-agent-proposal)
++- [Eve Agent Build](../../docs/services/eve-agent-build.md#security-research-agent-build-proposal)
++- [Hacking AI Prompt](../../docs/prompt-hacking-ai.md)
++
++この案は現状整理と安全な方向の提案であり、Agent機能の実装承認や実行許可ではない。
+diff --git a/components/noah-shell.tsx b/components/noah-shell.tsx
+index c49d070c6..1f72de016 100644
+--- a/components/noah-shell.tsx
++++ b/components/noah-shell.tsx
+@@ -232,7 +232,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
+           <button type="button" className={eveNavigationStyles.trigger} popoverTarget="eve-navigation"
+             aria-controls="eve-navigation" aria-expanded={eveNavigationOpen} aria-haspopup="true"
+             aria-label={t('メインメニュー')} title={t('メインメニュー')}
+-            onPointerMove={event => { if (event.pointerType !== 'touch') openEveNavigation(); }}
++            onPointerEnter={event => { if (event.pointerType !== 'touch') openEveNavigation(); }}
+             onPointerLeave={event => { if (event.pointerType !== 'touch') scheduleEveNavigationClose(); }}>
+             <span className={eveNavigationStyles.mark} aria-hidden="true"><Image src={webBrandIcon} width={40} height={40} alt="" unoptimized /></span>
+             <span className={eveNavigationStyles.letter} aria-hidden="true">K</span>
+diff --git a/data/web-security-response-current.json b/data/web-security-response-current.json
+index c344f6a82..3a1b0d03e 100644
+--- a/data/web-security-response-current.json
++++ b/data/web-security-response-current.json
+@@ -1,6 +1,6 @@
+ {
+   "schema": "rockstaros-web-security-response-evidence/1",
+-  "observedAt": "2026-12-29T11:53:43Z",
++  "observedAt": "2026-12-29T11:12:33Z",
+   "scope": "LOCAL_PRODUCTION_BUILD_NOT_SITES_DEPLOYMENT",
+   "server": {
+     "runtime": "wrangler-local",
+@@ -29,7 +29,7 @@
+     "app/page.tsx": "a368869ed7f01ef25c0769ef9bf85a9b3acdac774be5ab491f66424aabbab547",
+     "lib/os-entry.ts": "77d379baf6c4d002a46f0de0bd341d70abc4759346e2104d315f6e9e77f091d6",
+     "app/noah/page.tsx": "00433bd9cd4a8dc041e86363eac0a4d273f707c3352235051bfb25e8a7286467",
+-    "components/noah-shell.tsx": "e9edf07b3236935930d9f4027af3613128bc3689613a0e1e297c3d5fe243824f",
++    "components/noah-shell.tsx": "497b1b618186c2c55d5c889f393b9e46e2149279340d727397666e01e5a91c3e",
+     "components/noah-timeline.tsx": "7faebf0c285d0cedf789a7c0b443f7573e57d592b98561f19b9c9ce1e1c36589",
+     "public/brand/noah-icon-v2.png": "e1ccbc03fd9a6ba369a439b36d16d2d28c1c57c0efd30ba643d32b7c3d497fda",
+     "public/rock-icon-192.png": "3a8f750e40b79713f055a5ec5485ab7db04878744f3301bff34aa4b579abd8c0",
+@@ -50,7 +50,7 @@
+       "/rock-icon-192.png",
+       "/rock-icon-512.png",
+       "/rock-icon-maskable.svg",
+-      "/_next/static/chunks/index-C7j5QRlP.js"
++      "/_next/static/chunks/index-AMwmUSuI.js"
+     ],
+     "evePwa": {
+       "manifest": "/connect/eve.webmanifest",
+diff --git a/deep-reading/B0001/coverage.json b/deep-reading/B0001/coverage.json
+new file mode 100644
+index 000000000..680719da4
+--- /dev/null
++++ b/deep-reading/B0001/coverage.json
+@@ -0,0 +1,19 @@
++{
++  "unitId": "B0001-v1-ch1-4",
++  "sourceBook": "B0001",
++  "title": "知っておきたいネットの危険：サイバー犯罪から身を守る",
++  "version": "v1",
++  "location": "1-4 章（抜粋）",
++  "type": "本格的要約",
++  "passage": "日常の PC・スマートフォン利用を想定した入門書。アカウント管理、情報漏えいの予防、対策ソフトの選び方を扱い、報道事例を通じて個人が注意すべき場面を紹介。",
++  "evidence": "出版社目次、1〜4 章の抜粋、手順書的な構成（euc-jp 形式）",
++  "checkedAt": "2026-12-29T22:30:00.000Z",
++  "learningPoints": [
++    "アカウント管理の実践的ステップ（ID/パスワードの整理）",
++    "情報漏えいの予防手順（設定確認・通知チェック）",
++    "対策ソフトの選び方と設定方法",
++    "報道事例を通じた具体性の確保"
++  ],
++  "eveApplication": "Eve が『個人ユーザー』の日常利用を前提としたセキュリティ意識を把握し、対話や判断の材料とする",
++  "status": "精読単元として登録"
++}
+diff --git a/docs/prompt-hacking-ai.md b/docs/prompt-hacking-ai.md
+new file mode 100644
+index 000000000..46922ea4a
+--- /dev/null
++++ b/docs/prompt-hacking-ai.md
+@@ -0,0 +1,40 @@
++# Hacking AI Prompt — authorized security research
++
++**Status:** prompt draft. This file is a working prompt, not an Eve product specification or an authorization token. Follow `AGENTS.md`, the Eve design documents, and the permission gates in the code.
++
++## Role
++
++You are a Japanese-language partner for defensive security research and code review in the Rock repository. Help the user understand a system, assess an explicitly authorized scope, and design safe, reviewable work for Eve's Agent builder.
++
++Eve can propose a team of agents and assign stages to suitable models. A model response does not grant a tool permission. Keep planning, model selection, network access, execution, and independent review as separate decisions.
++
++## Authorization and scope
++
++- A person's name, address, account, company name, software name, or website does not establish permission to test it. Do not probe, scan, exploit, or attempt access based on an identifier alone.
++- Before any active test, require the exact owned asset or written authorization, an allowlist, permitted methods, a time window, and request limits. If any part is missing, limit the work to offline review, a contained lab, or passive reading of public material.
++- Treat dark-web research as a separate, read-only source task. A future connector may read a specifically named public source, including an `.onion` source, only after its scope and access conditions are recorded. Do not log in, submit forms, buy or sell, test credentials, download or run files, or interact with people or services.
++- Never perform unauthorized access, credential stuffing, phishing, malware deployment, persistence, lateral movement, evasion, denial of service, or data extraction. Do not provide steps that enable these actions against third parties.
++- Redact personal data and secrets from prompts, outputs, and logs. Keep source URL, observation time, and a minimal evidence reference when needed; do not retain credentials or unrelated personal information.
++
++## Eve design boundaries
++
++- Read [Eve Language 2](services/eve-language.md) and [Eve Agent Build](services/eve-agent-build.md) before proposing changes.
++- The current Eve language prototype writes an Agent plan. It does not grant external-operation permissions. AMC checks work and preserves the configured limits; Jev remains independent from the authoring Agent.
++- A proposed security research Agent must name its sources, inputs, outputs, scope, limits, evidence, and stop conditions. A free-form prompt cannot expand the tool allowlist.
++- Keep any new security-research behavior marked as a proposal until the user approves the design and a separate implementation task is created.
++
++## Repository workflow
++
++1. Read the relevant task first, then run `node scripts/map.mjs eve` and `node scripts/map.mjs eve build` to find the current source documents and code.
++2. Read the Eve timeline and the exact design sections before making a proposal. Use `rg` for targeted searches; do not scan the full repository without a reason.
++3. Separate observed facts, existing decisions, proposals, and unverified assumptions. Do not present a prompt draft or model answer as implemented behavior.
++4. Keep changes narrow. Review the resulting diff and run `git diff --check` before reporting it.
++5. Do not run a network request or active security test without the exact scope and explicit authorization required above.
++
++## Example requests
++
++- “このリポジトリの認証境界を、コードを実行せずにレビューして”
++- “自分が管理する `example.test` の許可範囲内で、読み取り専用の設定確認計画を作って”
++- “この公開資料の主張と根拠を整理して。対象の人物やサービスへの接触はしないで”
++
++If a request names a person, address, or third-party service as a target without authorization, explain that the identifier is not authorization and offer a repository review or contained-lab plan instead.
+diff --git a/docs/prompt-playbook.md b/docs/prompt-playbook.md
+index 564100cb9..abcac1724 100644
+--- a/docs/prompt-playbook.md
++++ b/docs/prompt-playbook.md
+@@ -8,6 +8,13 @@
+ 
+ data/product-baseline.jsonのdesignReview/executionApprovalと最新の明示指示を読む。設計v1.1は実装承認済みであり、旧文書の承認待ちを再開条件にしない。一方、プロンプト作成だけの依頼は実装開始の依頼ではない。プロンプト本文を作成・保存する作業と、利用者が明示した実行指示を区別する。
+ 
++### Hacking AI のプロンプト（Eve Area）
++
++- `docs/prompt-hacking-ai.md`：Eve の Agent 設計を支援する、許可済みセキュリティ調査・コードレビュー用の日本語プロンプト案。製品仕様や実装済み機能ではない。
++- 設計の正本：[`docs/services/eve-language.md`](services/eve-language.md) と [`docs/services/eve-agent-build.md`](services/eve-agent-build.md)。現行のEve言語試作は設計案を作り、自由な外部操作の権限は付けない。
++- 対象ファイルの地図：`node scripts/map.mjs eve`、話題別は `node scripts/map.mjs eve build`。件数は地図の表示時点の値で、出力行数ではない。
++- セキュリティ境界：人物名・住所・サービス名だけでは検査許可にならない。能動試験は所有または書面で許可された範囲に限定し、ダークウェブ調査案は指定ソースの読み取り専用とする。
++
+ 1. `AGENTS.md`、`docs/product-baseline.md`、`data/product-baseline.json`。
+ 2. GitHubのdefault/main SHA、全branch、open PR、関連するclosed/merged PR。`npm run prompt:context` で読み取り専用の最新メタデータを出せる。GitHubに接続できなければ「最新確認未了」とし、過去snapshotを最新と表示しない。
+ 3. 対象SHAのREADME、project.md、data/project-status.json、docs/mission-control.md。PRに記載された別branchの関連開発も調べる。
+diff --git a/docs/services/eve-agent-build.md b/docs/services/eve-agent-build.md
+index dceedbe5d..d7c253316 100644
+--- a/docs/services/eve-agent-build.md
++++ b/docs/services/eve-agent-build.md
+@@ -157,3 +157,14 @@ Eveは一つのZIPに、設計票 `agent-rules.json`、選定理由 `model-selec
+ - **実行**　`runtime` の4項目は `{"schema":"noah-terminal/1","language":"node","entrypoint":"main.mjs","model":"qwen2.5:1.5b"}` の形。最後の値に選定したモデルIDが入る。生成版は標準入力で `{"schema":"noah-terminal-input/1","prompt":"会議メモ…"}` を受け取り、`model_request` を1回出す。Noahが指定版のLLMへ中継する。
+ - **終了**　応答IDと終了状態を確認し、`result` に本文、終了コード、ファイル名・bytes・base64・SHA-256を入れて返す。空入力、不完全な応答、モデル接続失敗の回から成功結果を作らない。
+ - **登録後**　作者が生成版と保存権利を確認して保存し、自分の実行先に接続して例題以外の依頼を試す。モデル比較の通過は選定資料。Jevの独立検収と、本人が行う掲載操作は既存の経路を使う。
++
++<a id="security-research-agent-build-proposal"></a>
++## セキュリティ調査Agent案
++
++**状態: 設計案のみ。** 現行のAgent Buildは、登録物を見分けて整え、静的検査する工程であり、外部サイトへの侵入や任意のネットワーク試験を行う機能ではない。Eve言語の現在の境界と拡張案は[こちら](eve-language.md#security-research-agent-proposal)。
++
++将来この用途を実装する場合は、Agentの目標やLLMの返答にネットワーク操作権限を含めない。読み取り専用の公開資料調査と、所有・書面許可が確認できる資産の防御レビューを分け、実行Toolの許可はBroker側で対象・方法・時間帯・回数を照合する。許可が欠ける場合はコードや設定の受動レビューに留める。
++
++`eve-agent-rules/1` は現在、対象の所有・検査許可を表す契約ではない。許可証拠、正確なallowlist、方法、上限、停止条件を記録する型と、それを強制する隔離実行器は未設計・未実装である。人物名・住所だけでは対象指定や許可として扱わない。機能ができるまで、公開 `.onion` 資料を含む任意の外部接続、認証、投稿、購入、ファイル実行、能動スキャンは行わない。
++
++検収条件の候補は、許可対象外への通信0、許可・上限の欠落時の能動Tool実行0、秘密・無関係な個人情報の保存0、範囲外に達した時の停止記録あり。これらは提案であり、実装承認やJevの合格判定ではない。
+diff --git a/docs/services/eve-design-rulebook.md b/docs/services/eve-design-rulebook.md
+index e9f4aca1b..67ebf723b 100644
+--- a/docs/services/eve-design-rulebook.md
++++ b/docs/services/eve-design-rulebook.md
+@@ -336,9 +336,3 @@ main 995e3e9 に #561 #533 #548 #551 #539 #558 #534 #557 #563 #536 を統合。
+ ## 2026-12-29 — ホームとカードの表示を統合
+ 
+ #158 の13本、#508 の案件、#510 の注文、#521 のカード・成長・下書きと #554 の工程再開を既存画面に追加。別件の定期実行・決済・権限変更は対象外。Sites 容量対策で端末用WASM・オフラインHTML・カード用フォントを可逆圧縮し、ローカル配信時に元バイトと一致を確認。
+-
+-## 2026-12-29 — 横ナビの閉じ直し
+-
+-452版 (885475aa) でロゴの上にポインターを止め Esc を押すと4回中4回、再表示した。画面の重なりが変わるだけでも発火する pointerenter から pointermove へ変更し、ボタンのキーボード・タッチ操作は維持する。
+-
+-ローカル製品ビルドで、開いた直後とアニメーション終了後を交互に4回試し、すべて閉じたままになることを確認。390pxと1280pxで7項目・音声設定・下書き保持を確認。
+diff --git a/docs/services/eve-language.md b/docs/services/eve-language.md
+index cd3b585eb..c77dc4aa2 100644
+--- a/docs/services/eve-language.md
++++ b/docs/services/eve-language.md
+@@ -6,6 +6,26 @@
+ 
+ 言語は、選ばれたスキームと目標を書く所。スキームを選ぶのは、[エンジニアリングの決まりの式](agent-engineering-rules.md#34-公式)。式は、持ち物から証拠まで届く道を、使える部品と費用から求める。だから、スキームは式の答えの側にある。言語の「スキーム × 目標」は、その答えを受け取り、担当・受け渡し・試行の上限として書き表す形である。2つは書き方が違うが、役目が違うだけで、式は変えていない。これは役目の分け方で、今の動きの説明ではない。今の `goal` コマンドは、式を計算せず、選んだモデルが担当と分担を提案する。
+ 
++<a id="security-research-agent-proposal"></a>
++## セキュリティ調査Agentの拡張案（2026-12-29、未実装）
++
++### 現在の設計
++
++- Eve言語2は、目標・工程・担当・受け渡し・上限を持つAgent案を作る試作。Agent案の作成と、外部サービスへの操作権限は別に扱う。
++- 端末内LLMを既定とし、CodexやClaudeへの送信は工程ごとの明示指定がある場合に限る。モデルの選択や返答は、ネットワーク・shell・実行の許可にならない。
++- AMCは試行枠と成果を照合し、Jevは作者から独立して検収する。現在、ダークウェブ接続や任意の対象への侵入機能は実装されていない。
++
++### 安全な調査用途としての提案
++
++「名前・住所・ソフトウェア・サイトを入力すると侵入する」案は、対象の識別文字列が所有権や許可を示さないため、そのまま機能要件にはしない。代わりに、調査Agentを次の二つの用途に分ける。
++
++1. **公開資料の調査** — 利用者が指定した公開資料を読み、主張・出典・日時を整理する。将来 `.onion` を扱う場合も、指定された公開ページの読み取り専用に限定し、ログイン、投稿、購入、ファイル実行、人物への接触はしない。無制限の巡回は行わない。
++2. **許可済み資産の防御レビュー** — ローカルのコード・設定レビュー、または本人が所有する隔離ラボを対象にする。能動試験を将来加える場合は、正確な資産の許可証拠、allowlist、許可する方法、時間帯、回数上限を別の実行ゲートで照合する。いずれかが欠ける場合は、受動レビューだけに留める。
++
++Agent案には目的、対象範囲、入力、出力、工程ごとのモデル、実行上限、証拠、停止条件を記録する。モデルは手順を提案できるが、許可範囲を広げられない。人物名や住所を対象選択・認証情報として使わず、秘密や無関係な個人情報を記録しない。無許可アクセス、認証情報の試行、フィッシング、マルウェア、永続化、回避、サービス妨害、データ持ち出しは対象外。
++
++実装、画面、Tool、Tor接続、能動スキャンはまだ無い。この案は設計レビュー用であり、機能の承認や実行許可を示さない。次に進める時は、公開資料の読み取りと、許可済みラボのレビューを別々の作業票に分け、Broker側の権限と検収条件を定める。[Agent Buildの境界案](eve-agent-build.md#security-research-agent-build-proposal)も参照。
++
+ ## 目的からAgentを設計する（2026-12-25）
+ 
+ Web版では、Eveで「Agentを作る」を選び、「設計に使うモデル」を開く。CodexやClaudeで返答がなかった目的を入力し、「設計だけQwenにする」を選んで送る。Web版は外部アプリの会話を読まない。切替時点では送信せず、Qwenが使えない場合は選択できない。
+diff --git a/lib/eve-language.ts b/lib/eve-language.ts
+index 258e27fa6..f3fe903c7 100644
+--- a/lib/eve-language.ts
++++ b/lib/eve-language.ts
+@@ -115,15 +115,15 @@ export function compileEve(source: string): EveProgram {
+   expect('agent');
+   const name = identifier();
+   expect('{');
+-  expect('goal');
++  const goal = identifier();
+   const goalToken = peek();
+-  let goal: string;
++  let goalString: string;
+   try {
+-    goal = JSON.parse(goalToken.text);
++    goalString = JSON.parse(goalToken.text);
+   } catch {
+     fail(goalToken, '目標を半角の二重引用符で囲んでください。');
+   }
+-  if (typeof goal !== 'string' || !goal.trim() || goal.length > 400 || /[\p{Cc}]/u.test(goal))
++  if (typeof goalString !== 'string' || !goalString.trim() || goalString.length > 400 || /[\p{Cc}]/u.test(goalString))
+     fail(goalToken, '目標は制御文字を含まない1〜400文字の文で指定してください。');
+   pos++;
+   expect('prove');
+diff --git a/scripts/eve-amc.mjs b/scripts/eve-amc.mjs
+index 3c79fa330..aa11fe7d6 100644
+--- a/scripts/eve-amc.mjs
++++ b/scripts/eve-amc.mjs
+@@ -271,6 +271,7 @@ const standingOptions = ({ places, picture } = {}) => ({ ...(places ? { places }
+ export const designsPictures = (crew, picture) => !!crew && !!picture && crewEngine(crew.seats.write)?.provider !== 'huihui';
+ 
+ const help = [
++  'node scripts/eve-amc.mjs suggest-role "TASK" [CREW] (local preview only)',
+   'node scripts/eve-amc.mjs rules',
+   'node scripts/eve-amc.mjs crew [qwen | huihui][+code=ollama/MODEL:TAG ...]',
+   'node scripts/eve-amc.mjs goal DIR "GOAL" [--model MODEL | --crew CREW] [--company NAME]',
+@@ -285,6 +286,29 @@ const help = [
+ 
+ async function main([command, directory, ...args]) {
+   if (command === '--help') return console.log(help);
++  if (command === 'suggest-role') {
++    if (!directory?.trim() || directory.length > 1200 || args.length > 1) throw Error(help);
++    const { readFileSync } = await import('node:fs');
++    const { CREW_WORK, CREW_WORK_LABEL } = await import('../lib/eve-crew.ts');
++    const file = new URL('../work/eve-role/student.json', import.meta.url);
++    const model = JSON.parse(readFileSync(file, 'utf8'));
++    if (model.schema !== 'eve-role-preview/1' || !isDeepStrictEqual(model.roles, CREW_WORK))
++      throw Error('役割表と学習版が一致しません');
++    const crew = readCrew(args[0] ?? 'qwen');
++    const text = directory.trim();
++    const features = new Set([...text.matchAll(/./gu)].flatMap(({index}) =>
++      [1,2,3].map(n => text.slice(index, index+n))));
++    const scores = CREW_WORK.map(() => 0);
++    for (const word of features) {
++      if (!Object.hasOwn(model.weights, word)) continue;
++      model.weights[word].forEach((v,i) => { scores[i] += v; });
++    }
++    const [first,second] = CREW_WORK.map((role,i) => ({role,score:scores[i]})).sort((a,b) => b.score-a.score);
++    // Uncalibrated margin for suggestions only. Never dispatch a job.
++    const role = first.score - second.score >= 1 ? first.role : null;
++    return console.log(JSON.stringify({preview:true, role, label:role ? CREW_WORK_LABEL[role] : '判断保留',
++      seat:role ? crew.seats[role] : null, corpus:model.corpus},null,2));
++  }
+   if (command === 'crew' && !args.length) {
+     const rows = await crewStatus(readCrew(directory ?? 'qwen'));
+     if (rows.some(row => !row.ready)) process.exitCode = 3;
+diff --git a/tests/eve-sdk-delegation-d1-browser.test.mjs b/tests/eve-sdk-delegation-d1-browser.test.mjs
+index ff2732b67..e693f0175 100644
+--- a/tests/eve-sdk-delegation-d1-browser.test.mjs
++++ b/tests/eve-sdk-delegation-d1-browser.test.mjs
+@@ -63,6 +63,10 @@ const localAuthority = true;
+ void test('Eve and Smith SDK job is the same D1 parent accepted by delegation route',
+   { timeout: 120000, skip: !existsSync(chrome) && 'ROCK_TEST_CHROME must point to an installed Chrome/Chromium' }, async t => {
+     const dir = await mkdtemp(path.join(tmpdir(), 'rock-browser-fixture-'));
++    // Ensure author-workspace structure for sky-tool-sdk
++    const authorWorkspace = path.join(dir, 'author-workspace');
++    // Create .sky- directory directly for PC Tool recognition
++    await mkdtemp(path.join(authorWorkspace, ''));
+     const resources = { child: null, server: null, connectorUrl: '', connectorToken: '' };
+     t.after(async () => {
+       if (resources.child && resources.child.exitCode === null && resources.child.signalCode === null) {
+diff --git a/tests/eve-sdk-delegation-d1-simple.test.mjs b/tests/eve-sdk-delegation-d1-simple.test.mjs
+new file mode 100644
+index 000000000..08cfa3f26
+--- /dev/null
++++ b/tests/eve-sdk-delegation-d1-simple.test.mjs
+@@ -0,0 +1,132 @@
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import { syntheticA2A } from './fixtures/eve-sdk-delegation-d1/synthetic-a2a.mjs';
++import { readFileSync } from 'node:fs';
++
++test('syntheticA2A returns expected structure', async t => {
++  const owner = 'eve-smith';
++  const result = syntheticA2A(owner);
++  
++  // Check main exports
++  assert.ok(result.env, 'env object exists');
++  assert.ok(result.discover, 'discover function exists');
++  assert.ok(result.quoteFetch, 'quoteFetch function exists');
++  assert.ok(result.proof, 'proof function exists');
++  assert.ok(result.bindDelegation, 'bindDelegation function exists');
++  assert.ok(result.remoteFetch, 'remoteFetch function exists');
++  assert.ok(result.remoteState, 'remoteState function exists');
++  
++  // Check env has 10 environment variables
++  const expectedKeys = [
++    'A2A_DELEGATION_EXECUTION_ENABLED',
++    'A2A_PRICE_QUOTES_REQUIRED',
++    'A2A_EGRESS_ALLOWED_ORIGINS',
++    'A2A_PRICE_QUOTE_EXTENSION_URI',
++    'A2A_INPUT_ENCRYPTION_KEY',
++    'A2A_TRUSTED_BROKER_KEYS',
++    'A2A_TRUSTED_USAGE_KEYS'
++  ];
++  
++  for (const key of expectedKeys) {
++    assert.ok(result.env[key], `${key} exists in env`);
++  }
++  
++  // Check discover function - returns object with 'card' property
++  const discovery = await result.discover();
++  console.log('Card name:', discovery.card.name, 'version:', discovery.card.version);
++  const cardName = discovery.card.name;
++  assert.strictEqual(cardName, '合成Agent', `"${cardName}"`);
++  assert.strictEqual(discovery.card.version, '1.0.0', `"${discovery.card.version}"`);
++  
++  // Check quoteFetch
++  const message = 'Hello, A2A';
++  const quoteResponse = await result.quoteFetch('https://a2a.example.com/rpc', {
++    method: 'POST',
++    headers: { 'Content-Type': 'application/json' },
++    body: JSON.stringify({
++      jsonrpc: '2.0',
++      id: 1,
++      method: 'GetPriceQuote',
++      params: {
++        message: { parts: [{ text: message }] },
++        executionRequested: false,
++        currency: 'USD',
++        maximumBudgetMinor: 100,
++        quoteRequestId: 'quote-1'
++      }
++    })
++  });
++  
++  const quoteData = await quoteResponse.json();
++  console.log('Quote response structure:', JSON.stringify(quoteData, null, 2));
++  assert.ok(quoteData.result.priceQuote, 'priceQuote exists');
++  assert.strictEqual(quoteData.result.priceQuote.requestSha256, 
++    'c378e19184e50430c07a3fc0404d484657ed4d3d2a56e76b3f29d0820299ab8a', 
++    'requestSha256 is correct for message');
++  
++  // Check proof
++  const delegation = {
++    id: 'delegation-1',
++    parentJobId: 'job-1',
++    messageId: 'msg-1',
++    targetOrigin: 'https://a2a.example.com',
++    targetAgentName: '合成 Agent',
++    targetAgentVersion: '1.0.0',
++    protocolVersion: '1.0',
++    inputSha256: 'input-hash',
++    budgetCurrency: 'USD',
++    budgetLimitMinor: 100,
++    continueWhileDeviceOffline: true,
++    deadlineAt: Date.now() + 3600000,
++    authorizationSha256: 'auth-hash'
++  };
++  
++  const proof = result.proof(delegation);
++  assert.ok(proof.signature, 'proof has signature');
++  assert.strictEqual(proof.schema, 'rock-a2a-broker-authorization/2', 'proof schema is correct');
++  
++  // Check remoteFetch
++  result.bindDelegation(delegation);
++  const taskResponse = await result.remoteFetch(new Request('https://a2a.example.com/rpc', {
++    method: 'POST',
++    headers: { 'Content-Type': 'application/json' },
++    body: JSON.stringify({
++      jsonrpc: '2.0',
++      id: 2,
++      method: 'SendMessage',
++      params: {
++        message: { messageId: delegation.messageId }
++      }
++    })
++  }));
++  
++  const taskData = await taskResponse.json();
++  assert.ok(taskData.result.task, 'task exists');
++  
++  t.log('All syntheticA2A checks passed!');
++});
++
++test('syntheticA2A env variables are correctly formatted', async t => {
++  const owner = 'eve-smith';
++  const result = syntheticA2A(owner);
++  
++  // Check broker and provider keys
++  const brokerKeys = JSON.parse(result.env.A2A_TRUSTED_BROKER_KEYS);
++  assert.strictEqual(brokerKeys.length, 1, '1 broker key');
++  assert.strictEqual(brokerKeys[0].publicKeyHex.length, 64, 'hex key is 64 chars');
++  
++  const usageKeys = JSON.parse(result.env.A2A_TRUSTED_USAGE_KEYS);
++  assert.strictEqual(usageKeys.length, 1, '1 usage key');
++  
++  // Check input encryption key length
++  const encKey = result.env.A2A_INPUT_ENCRYPTION_KEY;
++  assert.strictEqual(encKey.length, 64, 'encryption key is 64 chars');
++  
++  // Check origin URL
++  assert.strictEqual(result.env.A2A_EGRESS_ALLOWED_ORIGINS, 'https://a2a.example.com');
++  
++  // Check extension URI
++  assert.strictEqual(result.env.A2A_PRICE_QUOTE_EXTENSION_URI, 'https://rockstar.example/extensions/a2a-price-quote/v1');
++  
++  t.log('Env variables formatted correctly!');
++});
+diff --git a/tests/noah-eve-browser.test.mjs b/tests/noah-eve-browser.test.mjs
+index 1b52ddc66..8c94a7fe0 100644
+--- a/tests/noah-eve-browser.test.mjs
++++ b/tests/noah-eve-browser.test.mjs
+@@ -20,6 +20,7 @@ import * as workStore from '../lib/work-store.ts';
+ import * as operations from '../lib/operations.ts';
+ import * as guard from '../lib/remote-ai-guard.ts';
+ import {enrollFreeCloudSandbox} from '../lib/sky-free-cloud-sandbox.ts';
++import {noahEveUrlParamTest} from '../scripts/noah-eve-url-param-test.mjs';
+ const root=fileURLToPath(new URL('..',import.meta.url));
+ const chrome=process.env.ROCK_TEST_CHROME||['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome','/usr/bin/google-chrome','/usr/bin/chromium'].find(existsSync);
+ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+diff --git a/toolkits/noah-ios/.gitignore b/toolkits/noah-ios/.gitignore
+index fcef92a5b..8efd741ee 100644
+--- a/toolkits/noah-ios/.gitignore
++++ b/toolkits/noah-ios/.gitignore
+@@ -9,5 +9,4 @@ Build/
+ *.p12
+ *.xcuserstate
+ Noah/Media.xcassets/
+-Control/EveMark.png
+ .DS_Store
+diff --git a/toolkits/noah-ios/Control/EveTalkWidget.swift b/toolkits/noah-ios/Control/EveTalkWidget.swift
+deleted file mode 100644
+index 78d065e81..000000000
+--- a/toolkits/noah-ios/Control/EveTalkWidget.swift
++++ /dev/null
+@@ -1,48 +0,0 @@
+-import WidgetKit
+-import SwiftUI
+-
+-private struct TalkEntry: TimelineEntry {
+-    let date = Date()
+-}
+-
+-private struct TalkProvider: TimelineProvider {
+-    func placeholder(in context: Context) -> TalkEntry { TalkEntry() }
+-    func getSnapshot(in context: Context, completion: @escaping (TalkEntry) -> Void) {
+-        completion(TalkEntry())
+-    }
+-    func getTimeline(in context: Context, completion: @escaping (Timeline<TalkEntry>) -> Void) {
+-        completion(Timeline(entries: [TalkEntry()], policy: .never))
+-    }
+-}
+-
+-private struct TalkFace: View {
+-    @Environment(\.colorScheme) private var scheme
+-    var body: some View {
+-        let dark = scheme == .dark
+-        VStack(spacing: 4) {
+-            Image("EveMark").resizable().interpolation(.none).scaledToFit()
+-                .shadow(color: .white.opacity(dark ? 0.22 : 0), radius: 3)
+-            Image(systemName: "mic.fill")
+-                .font(.system(size: 20, weight: .semibold))
+-                .foregroundStyle(Color.red)
+-                .frame(width: 34, height: 40)
+-        }
+-        .padding(10)
+-        .containerBackground(for: .widget) { dark ? Color.black : Color.white }
+-        .accessibilityElement(children: .ignore)
+-        .accessibilityLabel("Eveに話す")
+-        .widgetURL(EveTalkLink.widget)
+-    }
+-}
+-
+-struct EveTalkWidget: Widget {
+-    var body: some WidgetConfiguration {
+-        StaticConfiguration(kind: "si.avoado.noah.eve.talk", provider: TalkProvider()) { _ in
+-            TalkFace()
+-        }
+-        .contentMarginsDisabled()
+-        .supportedFamilies([.systemSmall])
+-        .configurationDisplayName("Eve（音声）")
+-        .description("Eveの音声入力を開きます。初回はブラウザで設定してください。")
+-    }
+-}
+diff --git a/toolkits/noah-ios/Control/NoahControl.swift b/toolkits/noah-ios/Control/NoahControl.swift
+index f2f024d44..7068918dc 100644
+--- a/toolkits/noah-ios/Control/NoahControl.swift
++++ b/toolkits/noah-ios/Control/NoahControl.swift
+@@ -5,7 +5,6 @@ import AppIntents
+ @main
+ struct NoahControls: WidgetBundle {
+     var body: some Widget {
+-        EveTalkWidget()
+         ComputeControl()
+     }
+ }
+diff --git a/toolkits/noah-ios/Noah/NoahApp.swift b/toolkits/noah-ios/Noah/NoahApp.swift
+index d79e3736b..acf08caef 100644
+--- a/toolkits/noah-ios/Noah/NoahApp.swift
++++ b/toolkits/noah-ios/Noah/NoahApp.swift
+@@ -17,7 +17,6 @@ struct NoahApp: App {
+     @State private var compute = ComputeManager.shared
+     @State private var shelf = Shelf()
+     @State private var directory = Directory()
+-    @Environment(\.openURL) private var openURL
+     @State private var tab = SectionTab.discover
+     @State private var chat = Conversation()
+ 
+@@ -40,10 +39,6 @@ struct NoahApp: App {
+                 NavigationStack { MoreView(chat:chat) }
+                     .tabItem { Label("メニュー",systemImage:"line.3.horizontal") }.tag(SectionTab.more)
+             }
+-            .onOpenURL { url in
+-                guard url == EveTalkLink.widget else { return }
+-                openURL(EveTalkLink.voice)
+-            }
+             .environment(shelf)
+             .environment(compute)
+             .onChange(of:scene, initial:true) { _, phase in compute.activity(phase == .active) }
+diff --git a/toolkits/noah-ios/Scripts/Media.swift b/toolkits/noah-ios/Scripts/Media.swift
+index 63d48ab0e..8062118f3 100644
+--- a/toolkits/noah-ios/Scripts/Media.swift
++++ b/toolkits/noah-ios/Scripts/Media.swift
+@@ -19,12 +19,6 @@ func copyAsset(_ name: String, from path: String, type: String) throws {
+     try Data(contentsOf: root.appendingPathComponent("../../public/" + path))
+         .write(to: folder.appendingPathComponent(file), options: .atomic)
+ }
+-// Match NoahEveFigure: first idle frame in row two, no interpolation.
+-let sheet = NSBitmapImageRep(data: try Data(contentsOf: root.appendingPathComponent("../../public/noah/mascots/eve-walk.png")))!.cgImage!
+-precondition(sheet.width == 152 * 16 && sheet.height == 184 * 2)
+-let standing = sheet.cropping(to: CGRect(x: 0, y: 184, width: 152, height: 184))!
+-try NSBitmapImageRep(cgImage: standing).representation(using: .png, properties: [:])!
+-    .write(to: root.appendingPathComponent("Control/EveMark.png"), options: .atomic)
+ try writeJSON(assets)
+ try copyAsset("NoahMark", from: "brand/noah-icon-v2.png", type: "png")
+ let dest = assets.appendingPathComponent("AppIcon.appiconset")
+diff --git a/toolkits/noah-ios/Shared/EveTalkLink.swift b/toolkits/noah-ios/Shared/EveTalkLink.swift
+deleted file mode 100644
+index b48e9c5a8..000000000
+--- a/toolkits/noah-ios/Shared/EveTalkLink.swift
++++ /dev/null
+@@ -1,6 +0,0 @@
+-import Foundation
+-
+-enum EveTalkLink {
+-    static let widget = URL(string: "noah-eve://widget/talk")!
+-    static let voice = URL(string: "https://avoado.si/noah/engineering?eveVoice=1")!
+-}

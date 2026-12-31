@@ -60,7 +60,17 @@ for (const [width, height, name, mobile] of WIDTHS.filter(() => only.includes('b
     await press(card, { x: Math.min(40, (box?.width ?? 80) / 2), y: Math.min(60, (box?.height ?? 120) / 2) });
     await page.waitForTimeout(500);
   };
-  const row = async text => { const ok = await sh(`(()=>{const r=[...s.querySelectorAll('#rows .row')].find(r=>r.textContent.includes(${JSON.stringify(text)})); if(r){r.click();return true}return false})()`); await page.waitForTimeout(500); return ok; };
+  const row = async text => {
+    const ok = await page.evaluate(text => {
+      const root = document.getElementById('eye-host')?.shadowRoot;
+      if (!root) throw new Error('Eye の帯がありません');
+      const target = [...root.querySelectorAll('#rows .row')].find(r => r.textContent.includes(text));
+      target?.click();
+      return !!target;
+    }, text);
+    await page.waitForTimeout(500);
+    return ok;
+  };
   /** Agent の詳細へのリンクを持つカードの順番（n 番目）。/noah?project= を先にする（手元の確かめでは、公開の一覧と同じ所から詳細を読める）。 */
   const detailCard = n => page.evaluate(([sel, n]) => {
     const href = li => li.querySelector('a[href]')?.getAttribute('href') ?? '';
@@ -77,7 +87,7 @@ for (const [width, height, name, mobile] of WIDTHS.filter(() => only.includes('b
     const off = await page.evaluate(() => ({ host: !!document.getElementById('eye-host'), style: !!document.getElementById('eye-page-css'), attrs: document.querySelectorAll('[data-eye-k],[data-eye-o],[data-eye-gone]').length, root: document.documentElement.hasAttribute('data-eye') }));
     check('offNoEffect', !off.host && !off.style && !off.attrs && !off.root && !requests.some(eyeRequest), JSON.stringify(off));
     // 1. /eye: 扉 → 押して入る → 最初の案内 → 飛ばす → 帯のあるホーム。
-    await page.goto(origin + '/eye/preview?for=avokado', { waitUntil: 'domcontentloaded', timeout: 120_000 });
+    await page.goto(origin + '/eye?preview=1&for=avokado', { waitUntil: 'domcontentloaded', timeout: 120_000 });
     await page.waitForFunction(`!!${SH}?.querySelector('.khd-black')`, null, { timeout: 60_000 });
     await page.waitForTimeout(2200); await shot('1-door');
     if (mobile) await page.touchscreen.tap(width / 2, height * 0.8); else await page.mouse.click(width / 2, height * 0.8);
@@ -115,7 +125,7 @@ for (const [width, height, name, mobile] of WIDTHS.filter(() => only.includes('b
     const after = await page.locator(CARD).count();
     check('renameSurvivesPaging', (await cardName(id)) === 'Eye 試験の名前', `cards ${before} -> ${after}`);
     results.cardsLoaded = `${before} -> ${after}`;
-    // 5. 普通の住所（/noah）には、同じタブでも Eye も変えた物も出ない（2026-12-14 15:05 の本人指示）。/eye/preview を開き直すと、扉なしで帯が出て、名前は残る。
+    // 5. 普通の住所（/noah）には、同じタブでも Eye も変えた物も出ない（2026-12-14 15:05 の本人指示）。/eye?preview=1 を開き直すと、扉なしで帯が出て、名前は残る。
     const clean = () => page.evaluate(() => !document.getElementById('eye-host') && !document.documentElement.hasAttribute('data-eye'));
     requests.length = 0;
     await page.goto(origin + '/noah', { waitUntil: 'domcontentloaded' }); await waitCards(); await page.waitForTimeout(1500);
@@ -125,7 +135,7 @@ for (const [width, height, name, mobile] of WIDTHS.filter(() => only.includes('b
       await sh("(s.querySelector('#dskip')?.click(), !s.querySelector('#tip')?.hidden && s.querySelector('#tSkip')?.click())");
       await page.waitForTimeout(300);
     };
-    await page.goto(origin + '/eye/preview?for=avokado', { waitUntil: 'domcontentloaded' }); await waitCards();
+    await page.goto(origin + '/eye?preview=1&for=avokado', { waitUntil: 'domcontentloaded' }); await waitCards();
     await page.waitForFunction(`!!${SH}?.querySelector('#strip')`, null, { timeout: 30_000 });
     check('reloadKeepsEyeNoDoor', !(await sh("!!s.querySelector('.khd-black')")));
     await page.waitForTimeout(500);
@@ -217,11 +227,11 @@ for (const [width, height, name, mobile] of WIDTHS.filter(() => only.includes('b
     await page.getByRole('button', { name: /Master key.*click to enter/i }).click({ timeout: 30_000 });
     await page.getByRole('heading', { name: 'This is Noah.', exact: true }).waitFor({ timeout: 15_000 });
     check('defaultEnglishGuest', await sh("!s.querySelector('[data-tab=ops]') && !s.querySelector('#bTicket')"));
-    await page.goto(origin + '/eye/preview?for=guest', { waitUntil: 'domcontentloaded' });
+    await page.goto(origin + '/eye?preview=1&for=guest', { waitUntil: 'domcontentloaded' });
     // 同じタブで扉はもう見たので、扉なしで帯が出る（扉は 1 タブで 1 回）。
     await page.waitForFunction(`!!${SH}?.querySelector('#strip')`, null, { timeout: 60_000 });
     check('guestIsEnglish', (await page.evaluate(() => document.getElementById('eye-host').getAttribute('lang'))) === 'en' && (await sh("s.querySelector('.loc').textContent")) === 'This browser only');
-    await page.goto(origin + '/eye/preview?off=1', { waitUntil: 'domcontentloaded' });
+    await page.goto(origin + '/eye?preview=1&off=1', { waitUntil: 'domcontentloaded' });
     await page.waitForURL(url => new URL(url).pathname === '/noah', { timeout: 30_000 }).catch(() => undefined);
     await page.waitForTimeout(800);
     check('offParamTurnsOff', !(await page.evaluate(() => !!document.getElementById('eye-host') || !!localStorage.getItem('noah.eye.on'))));
@@ -254,6 +264,12 @@ async function movePhase(width, height, name, mobile, audience) {
   const sh = js => page.evaluate(`(()=>{const s=${SH}; if (!s) return null; return ${js};})()`);
   const tap = async (x, y) => { if (mobile) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y); };
   const pressEl = async (locator, pause = 700) => { await locator.scrollIntoViewIfNeeded(); await page.waitForTimeout(400); const b = await locator.boundingBox(); await tap(b.x + Math.min(24, b.width / 2), b.y + Math.min(24, b.height / 2)); await page.waitForTimeout(pause); return b; };
+  const clickRow = text => page.evaluate(text => {
+    const root = document.getElementById('eye-host')?.shadowRoot;
+    const target = [...(root?.querySelectorAll('#rows .row') ?? [])].find(r => r.textContent.trim().startsWith(text));
+    if (!target) throw new Error('Eye の操作がありません');
+    target.click();
+  }, text);
   const rows = () => sh("[...s.querySelectorAll('#rows .row')].map(r=>r.textContent.trim())");
   const barOpen = () => sh("!s.querySelector('#cmd').hidden");
   const kind = () => sh("s.querySelector('#cmd').hidden?null:s.querySelector('#mk').textContent");
@@ -277,7 +293,7 @@ async function movePhase(width, height, name, mobile, audience) {
     await page.waitForFunction(`!!${SH}?.querySelector('#strip')`, null, { timeout: 60_000 }); await page.waitForTimeout(800);
     check('eyeInnerPathShowsStripNoDoor', !(await door()) && new URL(page.url()).pathname === '/eye/noah/help');
     await page.evaluate(() => sessionStorage.removeItem('noah.eye.door'));
-    await page.goto(origin + '/eye/preview?for=' + audience, { waitUntil: 'domcontentloaded', timeout: 120_000 });
+    await page.goto(origin + '/eye?preview=1&for=' + audience, { waitUntil: 'domcontentloaded', timeout: 120_000 });
     await page.waitForFunction(`!!${SH}?.querySelector('.khd-black')`, null, { timeout: 60_000 });
     await page.waitForTimeout(1800);
     await tap(width / 2, height * 0.8);
@@ -323,7 +339,7 @@ async function movePhase(width, height, name, mobile, audience) {
     // 5. 戻る: 扉は出ない。帯がある。/eye を読み込み直しても、このタブでは扉は出ない。
     await page.goBack(); await page.waitForTimeout(2500);
     check('backNoDoor', await strip() && !(await door()), page.url());
-    await page.goto(origin + '/eye/preview?for=' + audience, { waitUntil: 'domcontentloaded' });
+    await page.goto(origin + '/eye?preview=1&for=' + audience, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(`!!${SH}?.querySelector('#strip')`, null, { timeout: 30_000 }); await page.waitForTimeout(2500);
     check('reloadEyeNoDoor', !(await door()));
     await sh("s.querySelector('#tip').hidden || s.querySelector('#tSkip').click()"); await page.waitForTimeout(300);
@@ -394,7 +410,7 @@ async function movePhase(width, height, name, mobile, audience) {
         outcome.kind = await kind();
         const canRename = (await rows())?.some(r => r.startsWith(W.rename));
         if (canRename) {
-          await sh(`[...s.querySelectorAll('#rows .row')].find(r=>r.textContent.trim().startsWith(${JSON.stringify(W.rename)})).click()`);
+          await clickRow(W.rename);
           await page.locator('#eye-host >> #ci').fill('Eye ' + path.split('/').pop()); await page.locator('#eye-host >> #ci').press('Enter'); await page.waitForTimeout(600);
           outcome.renamed = (await heading.textContent()).trim() === 'Eye ' + path.split('/').pop();
         }
@@ -405,7 +421,7 @@ async function movePhase(width, height, name, mobile, audience) {
           await tapPoint(otherPoint);
           outcome.otherKind = await kind(); outcome.other = otherPoint.text;
           const hid = (await rows())?.some(r => r.startsWith(W.hide));
-          if (hid) { await sh(`[...s.querySelectorAll('#rows .row')].find(r=>r.textContent.trim().startsWith(${JSON.stringify(W.hide)})).click()`); await page.waitForTimeout(500); outcome.hidden = await page.evaluate(() => document.querySelectorAll('[data-eye-gone]').length > 0); }
+          if (hid) { await clickRow(W.hide); await page.waitForTimeout(500); outcome.hidden = await page.evaluate(() => document.querySelectorAll('[data-eye-gone]').length > 0); }
         }
         await shot('6-page-' + path.split('/').pop());
         while (await sh("s.querySelector('#bUndo') && !s.querySelector('#bUndo').disabled")) { await sh("s.querySelector('#bUndo').click()"); await page.waitForTimeout(250); }
@@ -447,7 +463,7 @@ async function publishPhase() {
     const roleNow = await op.evaluate(async () => (await (await fetch('/api/noah/eye?who=1')).json()).role);
     if (roleNow !== 'owner') await op.evaluate(async password => { await fetch('/api/os/access', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'password', mode: 'login', handle: 'eyecheckowner', password }) }); }, process.env.EYE_CHECK_OWNER_PASSWORD ?? '');
     check('ownerSignedIn', (await op.evaluate(async () => (await (await fetch('/api/noah/eye?who=1')).json()).role)) === 'owner');
-    await op.goto(origin + '/eye/preview?for=avokado', { waitUntil: 'domcontentloaded' });
+    await op.goto(origin + '/eye?preview=1&for=avokado', { waitUntil: 'domcontentloaded' });
     await op.waitForFunction(`!!${SH}?.querySelector('#strip')`, null, { timeout: 60_000 });
     await sh(op, "s.querySelector('#dskip')?.click()"); await op.waitForTimeout(800);
     await sh(op, "s.querySelector('#tSkip') && !s.querySelector('#tip').hidden && s.querySelector('#tSkip').click()");

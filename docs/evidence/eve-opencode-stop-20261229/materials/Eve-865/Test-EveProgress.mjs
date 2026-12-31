@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {summarize} from './Summarize-EveProgress.mjs';
+let passed=0;
+const check=(name,fn)=>{fn();passed++;console.log('PASS '+name);};
+check('紹介の要約を本文や学習に数えない',()=>{const r=summarize([{id:'A',status:'公開紹介の要約済み'}],[]);assert.equal(r.introductionSummaries,1);assert.equal(r.booksWithVerifiedExcerpts,0);assert.equal(r.modelTrainingConfirmed,0);});
+check('同じ本の二箇所を二冊に数えない',()=>{const r=summarize([{id:'A'}],[{id:'A-p1',bookId:'A'},{id:'A-p2',bookId:'A'}]);assert.equal(r.booksWithVerifiedExcerpts,1);assert.equal(r.verifiedExcerptUnits,2);assert.equal(r.fullBookReadingConfirmed,0);});
+check('重複書誌を拒否',()=>assert.throws(()=>summarize([{id:'A'},{id:'A'}],[])));
+check('重複単元を拒否',()=>assert.throws(()=>summarize([{id:'A'}],[{id:'u',bookId:'A'},{id:'u',bookId:'A'}])));
+check('未登録の本を拒否',()=>assert.throws(()=>summarize([{id:'A'}],[{id:'u',bookId:'B'}])));
+console.log(JSON.stringify({passed,failed:0}));

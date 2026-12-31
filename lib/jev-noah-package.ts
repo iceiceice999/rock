@@ -1,4 +1,4 @@
-import { noahRunExcerpt, type NoahPackageRun } from './noah-package-run.ts';
+import { noahRunCriteriaValid, noahRunCriterionTerms, noahRunExcerpt, type NoahPackageRun } from './noah-package-run.ts';
 
 type Evidence = { askId: string; state: string; text: string; textSha256?: string };
 
@@ -62,7 +62,28 @@ export function inspectNoahPackage(run: NoahPackageRun, evidence: Evidence[]): {
 
   if (remaining.size) reasons.add('unexpected_evidence');
   if (!finalText) reasons.add('missing_final_result');
-  if (run.criteria !== undefined && (!Array.isArray(run.criteria) || run.criteria.some(term =>
-    typeof term !== 'string' || !term.trim() || !finalText.includes(term)))) reasons.add('criteria_not_met');
+  if (run.criteria !== undefined) {
+    if (!noahRunCriteriaValid(run.criteria) || !Array.isArray(run.criteria)) reasons.add('criteria_not_met');
+    else {
+      const groups = run.criteria.map(noahRunCriterionTerms);
+      const rows = finalText.split(/\r?\n/u);
+      const grouped = groups.filter((terms): terms is string[] => terms !== null && terms.length > 1);
+      const malformed = groups.some((terms) => terms === null);
+      const singleMissing = groups.some((terms) => terms?.length === 1 && !finalText.includes(terms[0]));
+      const matches = grouped.map((terms) => rows.map((row, index) => terms.every((term) => row.includes(term)) ? index : -1).filter((index) => index >= 0));
+      const ownerByRow = new Map<number, number>();
+      const assign = (group: number, seen: Set<number>): boolean => {
+        for (const row of matches[group]) {
+          if (seen.has(row)) continue;
+          seen.add(row);
+          const owner = ownerByRow.get(row);
+          if (owner === undefined || assign(owner, seen)) { ownerByRow.set(row, group); return true; }
+        }
+        return false;
+      };
+      const distinct = matches.every((_, group) => assign(group, new Set()));
+      if (malformed || singleMissing || matches.some((rowsForGroup) => rowsForGroup.length === 0) || !distinct) reasons.add('criteria_not_met');
+    }
+  }
   return { passed: reasons.size === 0, reasons: [...reasons] };
 }

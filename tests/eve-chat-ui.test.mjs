@@ -10,15 +10,19 @@ import { NOAH_HAND_LEDGER } from '../lib/noah-hands.ts';
 import { NOAH_LOCALES, noahTranslate } from '../lib/noah-i18n.ts';
 const scope = await intent.ownerScopeFor('eve-test');
 const plan = { name: '議事録', summary: '担当者のタスクを整理', input: 'メモ', outcome: 'タスク', acceptance: '担当者がある', steps: [{ agentId: null, role: '整理', output: '一覧' }] };
-function setup({ search, session, mcp, inventory, saved = [], failedSave = false, failedReply = false, confirm = false, replyPlan = plan, starter, locale, buildHome, startEveDictation, eveVoiceContext } = {}) {
+function setup({ web, launch, search, session, mcp, inventory, saved = [], failedSave = false, failedReply = false, confirm = false, replyPlan = plan, starter, locale, buildHome, startEveDictation, eveVoiceContext } = {}) {
   const storage = new Map(saved.map(c => [c.id, c]));
   const ui = screen({ now: Date.now(), search, storage: session, locale, hostname: inventory ? 'localhost' : undefined,
-    localStorage: eveVoiceContext && { getItem: key => session?.[key] ?? null },
+    pathname: launch && "/noah/engineering", navigationType: launch?.type, document: launch?.document,
+    hostElement: launch && (tag => tag === "textarea" ? { selectionStart: 0, selectionEnd: 0 } : null),
+    matchMedia: launch && (() => ({ matches: !!launch.installed })),
+    localStorage: (launch || eveVoiceContext) && { getItem: key => session?.[key] ?? null },
     modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
+    ...(web && { '@/components/noah-eve-web-models': { useEveWebModels: () => web } }),
     ...(startEveDictation && { '@/lib/eve-stt-provider': {
-      eveBrowserSttProvider: browser => ({ id: 'browser', sendsAudioOnline: false,
+      eveWhisperSttProvider: engine => ({ id: 'whisper', sendsAudioOnline: false,
         listen: ({ signal, handlers, limitMs, language, contextText }) =>
-          startEveDictation(browser, signal, handlers, limitMs, language, contextText) }),
+          startEveDictation(engine, signal, handlers, limitMs, language, contextText) }),
     } }),
     ...(eveVoiceContext && { '@/lib/eve-voice-context': { ...voiceContext, eveVoiceContext } }),
     '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({ list: async owner => [...storage.values()].filter(c => c.owner === owner), get: async (owner, id) => storage.get(id)?.owner === owner ? storage.get(id) : null, save: async chat => { if (failedSave) throw Error('保存できません'); const next = { ...chat, revision: chat.revision + 1 }; storage.set(chat.id, structuredClone(next)); return next; } }) },
@@ -171,7 +175,7 @@ void test('the English Eve composer localizes controls, placeholder and examples
 void test('build home opens with the wish composer and examples, then returns to the conversation layout', async () => {
   const { ui, page, storage } = setup({ buildHome: true });
   await page.flush();
-  assert.equal(page.find('h1', '今日は何をしよう？').length, 1);
+  assert.equal(page.find('h1', 'What do you want?').length, 1);
   assert.equal(page.find('button').filter(node => node.props['aria-label'] === '声で言う').length, 1);
   const example = '会議メモから担当者別のタスクを作りたい';
   await page.click('会議を整理');
@@ -182,7 +186,7 @@ void test('build home opens with the wish composer and examples, then returns to
   assert.ok(page.text().includes('ビルド用LLM · GPT-OSS 120B'));
   await page.submit(page.find('form')[0]);
   await page.flush();
-  assert.equal(page.find('h1', '今日は何をしよう？').length, 0);
+  assert.equal(page.find('h1', 'What do you want?').length, 0);
   const picker = page.find('button').find(node => node.props.popoverTarget?.startsWith('eve-build-model-'));
   assert.ok(picker);
   assert.equal(page.find('button', '例題に通った最小のモデルを使う')[0].props['aria-pressed'], false);
@@ -199,9 +203,18 @@ void test('build home opens with the wish composer and examples, then returns to
   assert.equal(page.find('button', 'この設計で自分用Agentを作る').length, 1);
 });
 
+void test('設定のない相談では端末のWhisperが選ばれ、マイクはまだ開始しない', async () => {
+  const { page, ui } = setup({ buildHome: true });
+  await page.flush();
+  await page.press(page.find('button').find(node => node.props['aria-label'] === '音声入力の設定'));
+  await page.flush();
+  assert.match(page.text(), /Whisperが言語を自動判定して端末内で行います/u);
+  assert.ok(ui.calls.every(call => call.method === 'GET'));
+});
+
 async function speakingEve(draft, options = {}) {
   let voice, stops = 0;
-  const { page, ui } = setup({ buildHome: true, ...options, async startEveDictation(_browser, signal, handlers) {
+  const { page, ui } = setup({ buildHome: true, ...options, async startEveDictation(_engine, signal, handlers) {
     voice = { signal, ...handlers };
     return () => { stops++; };
   } });
@@ -664,4 +677,63 @@ void test('相談の返答（設計案の無い物）は、渡した資料の出
   assert.match(page.text(), /甲の話の短い文。[\s\S]*出どころ: 甲の話／example\.org https:\/\/example\.org\/a/u);
   assert.match(page.text(), /渡した資料に無い URL を 1 件/u);
   assert.ok(ui.calls.every((call) => call.method === 'GET'));
+});
+
+void test('Eve starts local dictation once for opted-in home launches only', async () => {
+  for (const [launch, search, enabled, expected] of [
+    [{ installed: true }, '', true, 0],
+    [{ installed: true }, '?eveVoice=1', true, 1],
+    [{}, '?eveVoice=1', true, 1],
+    [{}, '?eveVoice=1', false, 0],
+    [{}, '', true, 0],
+    [{ draft: '相談中' }, '?eveVoice=1', true, 0],
+    [{ provider: 'soniox' }, '?eveVoice=1', true, 0],
+    [{ installed: true }, '?starter=club-agenda', true, 0],
+    [{ type: 'reload' }, '?eveVoice=1', true, 0],
+    [{ type: 'back_forward' }, '?eveVoice=1', true, 0],
+    [{ document: { hidden: true } }, '?eveVoice=1', true, 0],
+    [{ document: { referrer: 'https://example.com/' } }, '?eveVoice=1', true, 0],
+  ]) {
+    let starts = 0;
+    const { page, ui } = setup({ launch, search, buildHome: true,
+      saved: launch.draft ? [{ ...local.newEveChat(scope), draft: launch.draft }] : [],
+      session: { 'eve.voice.launch.v1': enabled ? 'on' : 'off', 'eve:voice-provider': launch.provider },
+      async startEveDictation() { starts++; return () => {}; },
+    });
+    await page.flush();
+    await page.flush();
+    assert.equal(starts, expected, JSON.stringify({ launch, search, enabled }));
+    assert.equal(ui.calls.some(call => call.method === 'POST'), false);
+  }
+});
+void test('authorized browser consult chooses once, saves the reply and keeps those turns out of cloud design', async () => {
+  const sent = [];
+  const web = { providers:['codex'], select(text) {
+    if (text.includes('Agent')) return null;
+    return { name:'Codex', ask:async valid => {
+      assert.equal(valid(),true); sent.push(text); return {reply:'done',model:'Codex'};
+    }};
+  }};
+  const { ui, page, storage } = setup({web}); await page.flush();
+  await page.change(page.find('textarea')[0],'write a function');
+  await page.submit(page.find('form')[0]); await page.flush();
+  assert.deepEqual(sent,['write a function']);
+  assert.equal(ui.calls.some(call=>call.method==='POST'),false);
+  assert.equal([...storage.values()][0].messages[1].webModel,'Codex');
+  await page.change(page.find('textarea')[0],'Agent を作る');
+  await page.submit(page.find('form')[0]); await page.flush();
+  const posts=ui.calls.filter(call=>call.method==='POST');
+  assert.equal(posts.length,1);
+  assert.equal(posts[0].body.messages.length,1);
+  assert.equal(posts[0].body.messages[0].content,'Agent を作る');
+});
+void test('no replay to cloud on a failed browser consult',async()=>{
+  const web={providers:['codex'],select:()=>({name:'Codex',ask:async()=>{throw Error('private error');}})};
+  const {ui,page}=setup({web}); await page.flush();
+  await page.change(page.find('textarea')[0],'write a function');
+  await page.submit(page.find('form')[0]);await page.flush();
+  assert.equal(ui.calls.some(call=>call.method==='POST'),false);
+  assert.match(page.text(),/再送していません/);
+  assert.doesNotMatch(page.text(),/private error/);
+  assert.equal(page.find('textarea')[0].props.value,'write a function');
 });

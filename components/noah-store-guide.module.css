@@ -60,3 +60,4 @@
 }
 
 .guideBody { display: contents; }
+article.guide { padding: 16px 0; }

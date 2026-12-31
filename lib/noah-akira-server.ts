@@ -37,6 +37,13 @@ function akiraProviderFor(config: Record<string, string | undefined>, realm: Aki
   }
 }
 
+/** 一般の人に見せる試算の評価額（task 274 の 1.3）が開いているか。詳細の画面が、閉じている時に入口を呼ばないために使う。表があるかは、入口が見る。 */
+export function noahWorthPublicOpen(): boolean {
+  const config = env as unknown as Record<string, string | undefined>;
+  const flags = parseAkiraFlags(config), rules = parseAkiraRules(config.NOAH_AKIRA_RULES), market = parseNoahMarketRules(config.NOAH_MARKET_RULES);
+  return flags.open && !rules.invalid && rules.titleOpen && market.worthPublic && !market.invalid;
+}
+
 /**
  * アキラ決済の入口の依存（task 211）。環境変数を読むのは、この file だけ。
  * 開くのは NOAH_AKIRA=on の時だけ。live は、さらに SKY_PAYMENTS_MODE=live と NOAH_AKIRA_LIVE=approved の時だけ（R27）。
