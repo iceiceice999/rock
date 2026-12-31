@@ -13,7 +13,7 @@ type Choice = [string, string];
 const help = 'そのまま話しかけるか、短い案内を2件転送してください。貼り付けるときは「/add 本文」。別の相談は /new、前の相談の続きはその返事に返信してください。/stop で連携を解除し、Eve側のDMの記録を消します。';
 const expired = { text: 'この操作は期限切れです。最新の返事からやり直してください。' };
 const compare = 'この2件の違いを、時間・場所・費用・参加条件・持ち物に沿って比べて。記載がなければ不明とし、選択は私に残して。';
-const draft = (n: number) => `資料${n}の相手に条件を確かめる短い問い合わせの下書きを作って。これまでに伝えた希望を反映して。宛先への送信や申込みはしないで。`;
+const draft = (n: number) => `資料${n}の相手にそのまま送れる問い合わせの下書き。前置きなしで、本文だけを2文で書いて。これまでに伝えた希望を反映し、資料に沿って条件を具体的に質問して。送信や申込みはしないで。`;
 const drafts: Choice[][] = [[['1件目の下書き', 'one'], ['2件目の下書き', 'two']]];
 const compareButton: Choice[][] = [[['2件を比べて', 'compare']]];
 function reply(seq: number, context: Context, text: string, choices: Choice[][] = []): TelegramResult {
