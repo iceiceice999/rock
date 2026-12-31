@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
+import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import { d1 } from './fixtures/noah/sns.mjs';
 import { noahSnsCipher } from '../lib/noah-sns-accounts.ts';
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from '../lib/owner-intent.ts';
@@ -12,10 +13,10 @@ import { TelegramConsultError } from '../lib/eve-telegram-consult.ts';
 const sql = readFileSync(new URL('../drizzle/0153_eve_telegram.sql', import.meta.url), 'utf8');
 const origin = 'https://example.test', botId = '600001', user = 90807060;
 const secret = 'a'.repeat(48);
-function fixture() {
-  const sqlite = new DatabaseSync(':memory:');
-  sqlite.exec('PRAGMA foreign_keys=ON; ' + sql);
-  const { db } = d1(sqlite);
+function fixture(database) {
+  const sqlite = database ? null : new DatabaseSync(':memory:');
+  sqlite?.exec('PRAGMA foreign_keys=ON; ' + sql);
+  const db = database ?? d1(sqlite).db;
   const sends = [], edits = [], questions = [], answers = [], tasks = [];
   let update = 10, now = 1_800_000_000_000, allowed = true;
   const bot = {
@@ -76,6 +77,7 @@ function fixture() {
   return { db, sqlite, bot, deps, service, web, message, reply, callback, ingress, submit, begin, pair, flush, sends, edits, questions, answers,
     advance: ms => { now += ms; }, disable: () => { allowed = false; } };
 }
+
 void test('additive D1 migration is identical in both lineages and idempotent', () => {
   assert.equal(sql, readFileSync(new URL('../drizzle-main/0153_eve_telegram.sql', import.meta.url), 'utf8'));
   const { sqlite } = fixture();
@@ -136,10 +138,41 @@ void test('two forwards → compare → changed conditions → a draft. No actio
   const result = f.edits.at(-1);
   await f.submit(f.callback(result.id, result.buttons[0][1].data));
   assert.match(f.questions[2].question, /資料2.*下書き/);
+  assert.match(f.questions[2].question, /前置きなし/);
+  assert.match(f.questions[2].question, /本文だけを2文/);
+  assert.match(f.questions[2].question, /具体的に質問/);
   assert.ok(f.sends.every(s => s.chat === String(user)));
   assert.equal(f.questions[2].history.at(-2).content, '手ぶらで行きたい');
   assert.doesNotMatch(JSON.stringify(f.sqlite.prepare('SELECT * FROM eve_telegram_turns').all()), /集まり|手ぶら|貸出|回答1/);
 });
+void test('D1 counts cascaded turns but acknowledges only the removed link, once', async t => {
+  const worker = new Miniflare(convertV4MiniflareOptions({
+    host: '127.0.0.1', port: 0, compatibilityDate: '2026-08-18', modules: true,
+    script: 'export default {fetch(){return new Response("ok")}}', d1Databases: ['DB'],
+  }));
+  t.after(() => worker.dispose());
+  const db = await worker.getD1Database('DB');
+  await db.batch(sql.split('--> statement-breakpoint').map(s => db.prepare(s.trim())));
+  const turns = async () => (await db.prepare('SELECT count(*) AS n FROM eve_telegram_turns').first()).n;
+  const f = fixture(db);
+  const version = await f.pair();
+  await f.submit(f.message('one'));
+  await f.submit(f.message('two'));
+  assert.equal(await turns(), 2);
+  const stop = f.message('/stop');
+  await Promise.all([f.submit(stop), f.submit(stop)]);
+  assert.equal(f.sends.filter(m => m.text.includes('連携を解除し、')).length, 1);
+  assert.equal(await turns(), 0);
+  assert.equal((await f.web()).state, 'none');
+
+  const next = await f.pair();
+  await f.submit(f.message('new conversation'));
+  assert.equal((await f.web({ action: 'revoke', version })).status, 409);
+  assert.equal(await turns(), 1);
+  assert.equal((await f.web({ action: 'revoke', version: next })).state, 'none');
+  assert.equal(await turns(), 0);
+});
+
 void test('reply routing, stale binding, policy switch, TTL and revocation', async () => {
   const f = fixture();
   const version = await f.pair();

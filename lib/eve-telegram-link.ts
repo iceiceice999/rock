@@ -29,8 +29,10 @@ const codeHash = (secret: string, id: string, code: string) => noahCloudDigest([
 export function telegramLinks({ db, botId, username, secret, now, allows }: TelegramLinkDeps) {
   const current = (owner: string) => db.prepare('SELECT * FROM eve_telegram_links WHERE owner=?').bind(owner).first<TelegramLink>();
   const remove = async (id: string, owner: string) => {
-    const r = await db.prepare('DELETE FROM eve_telegram_links WHERE owner=? AND id=?').bind(owner, id).run();
-    return r.meta.changes === 1;
+    // D1 counts cascaded turns too. Only the deleted link identifies a successful revoke.
+    const deleted = await db.prepare('DELETE FROM eve_telegram_links WHERE owner=? AND id=? RETURNING id')
+      .bind(owner, id).first<{ id: string }>();
+    return deleted?.id === id;
   };
   const linked = (e: TelegramEvent) => db.prepare(`SELECT * FROM eve_telegram_links
     WHERE bot=? AND user_id=? AND chat_id=? AND since_ms IS NOT NULL AND since_ms<?`)
