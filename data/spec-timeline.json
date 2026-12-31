@@ -78,6 +78,34 @@
     {
       "date": "2026-12-31",
       "time": null,
+      "area": "eve",
+      "title": "許可した版だけを端末内で自動選択",
+      "detail": "本人が許可した端末内の無検閲モデルだけを仕事ごとに使う。学習には別の同意が必要。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-31 本人決定。Eve の端末内の無検閲モデル"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-crew.mjs",
+      "id": "2026-12-31-eve-ba70af"
+    },
+    {
+      "date": "2026-12-31",
+      "time": null,
+      "area": "eve",
+      "title": "設計用・抜き出し用の新しい部品は検証を継続",
+      "detail": "採点と端末での動作を確認する。新しい学習済み部品は非公開。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-31 本人決定。設計と抜き出しの新しい学習済み部品"
+      },
+      "status": "docs",
+      "evidence": "docs/services/eve-design-rulebook.md",
+      "id": "2026-12-31-eve-c5a094"
+    },
+    {
+      "date": "2026-12-31",
+      "time": null,
       "area": "noah-detail",
       "title": "Noah の紹介文88件の修正案を採用",
       "detail": "入力・対象地域・結果など18件を直し、30件を再抽出。設定は維持。",
@@ -102,6 +130,48 @@
       "status": "docs",
       "evidence": "codex/tasks/422-eve-in-page-local.md",
       "id": "2026-12-29-eve-d22be4"
+    },
+    {
+      "date": "2026-12-29",
+      "time": "13:26",
+      "area": "eve",
+      "title": "切り替えを、全部ローカルの無検閲モデルで、オフラインでもする",
+      "detail": "役割表 unfiltered と資料のフォルダのコードあり。会話の画面・Windows の起動・受け入れは作業票 424。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 13:26 本人指示。エヴァの自動の切り替えを、全部ローカ"
+      },
+      "status": "code",
+      "evidence": "lib/eve-crew.ts",
+      "id": "2026-12-29-eve-16edff"
+    },
+    {
+      "date": "2026-12-29",
+      "time": "12:37",
+      "area": "eve",
+      "title": "エヴァの携帯のモデルは、土台も先生も全部無検閲にする",
+      "detail": "無検閲で作った成果を学習に入れない決まり（C7）を廃止。役割表で、無検閲のモデルを名前で選べる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 12:37 本人指示。エヴァの携帯のモデルは、土台も先生も"
+      },
+      "status": "code",
+      "evidence": "lib/eve-learning-gate.ts",
+      "id": "2026-12-29-eve-c2feb8"
+    },
+    {
+      "date": "2026-12-29",
+      "time": "10:34",
+      "area": "eve",
+      "title": "エヴァを iPhone 8 の中だけで動かす",
+      "detail": "0.8B のモデルが文ごとに札を付け、設計書はコードが組み立てる。実機は未測定。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 10:34 本人指示。エヴァの完成品は、RTX 5080 "
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/423-eve-phone-model.md",
+      "id": "2026-12-29-eve-d95ca5"
     },
     {
       "date": "2026-12-29",

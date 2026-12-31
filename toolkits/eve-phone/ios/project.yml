@@ -1,0 +1,36 @@
+name: EvePhone
+options:
+  deploymentTarget:
+    iOS: "16.4"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CURRENT_PROJECT_VERSION: 1
+    MARKETING_VERSION: 0.1.0
+    TARGETED_DEVICE_FAMILY: "1"
+targets:
+  EvePhone:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - path: .generated/EvePhonePlan.js
+        buildPhase: resources
+      - path: model.json
+        buildPhase: resources
+    dependencies:
+      - framework: .generated/llama.xcframework
+        embed: true
+    info:
+      path: .generated/App-Info.plist
+      properties:
+        CFBundleDisplayName: "ėṿė"
+        CFBundleDevelopmentRegion: ja
+        UILaunchScreen: {}
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: si.avoado.eve.phone

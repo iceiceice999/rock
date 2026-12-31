@@ -3,7 +3,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import {
   closeSync,
-  constants,
   existsSync,
   fstatSync,
   fsyncSync,
@@ -17,6 +16,7 @@ import {
 } from 'node:fs';
 import { join, resolve, relative, isAbsolute } from 'node:path';
 import {
+  openState,
   withAutonomyLock,
   readAutonomyControl,
   recoverLocalSupervisorLock,
@@ -93,14 +93,7 @@ const PHASES = [
 
 // Bounded FD reads reject symlinks, devices and FIFOs without blocking.
 function readBytes(file, limit = MAX_BYTES) {
-  ensure(
-    constants.O_NOFOLLOW && constants.O_NONBLOCK,
-    'Secure local file reads unsupported',
-  );
-  const fd = openSync(
-    file,
-    constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
-  );
+  const fd = openState(file);
   try {
     ensure(fstatSync(fd).isFile(), 'Regular file required');
     const chunks = [],
@@ -138,6 +131,8 @@ export function writeCycleJson(file, value) {
   }
 }
 function syncDirectory(dir) {
+  // Windows cannot flush a directory. The file itself is already flushed.
+  if (process.platform === 'win32') return;
   const fd = openSync(dir, 'r');
   try {
     fsyncSync(fd);
