@@ -30,6 +30,11 @@
   transition: opacity 160ms ease, transform 220ms ease;
 }
 
+.trigger > svg {
+  width: 44px;
+  height: 44px;
+}
+
 .mark img {
   display: block;
   width: 40px;
@@ -45,14 +50,12 @@
   line-height: 1;
 }
 
-.trigger:hover .mark,
 .trigger:focus-visible .mark,
 .trigger[aria-expanded='true'] .mark {
   opacity: 0;
   transform: scale(.72) rotate(-12deg);
 }
 
-.trigger:hover .letter,
 .trigger:focus-visible .letter,
 .trigger[aria-expanded='true'] .letter {
   opacity: 1;
@@ -68,7 +71,7 @@
   position: fixed;
   inset: auto;
   top: 12px;
-  right: 64px;
+  right: calc(max(16px, (100vw - 1152px) / 2) + 48px);
   width: max-content;
   max-width: calc(100vw - 80px);
   max-height: calc(100dvh - 24px);
@@ -98,7 +101,17 @@
   background: var(--noah-theme-panel, #fff);
 }
 
-.links a {
+.links button {
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.links a,
+.links button {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -114,6 +127,9 @@
   transition: color 160ms ease, border-color 160ms ease;
 }
 
+.links button:hover,
+.links button:focus-visible,
+.links button[aria-expanded='true'],
 .links a:hover,
 .links a:focus-visible,
 .links a[aria-current='page'] {
@@ -121,6 +137,7 @@
   color: var(--noah-theme-link, #ffb779);
 }
 
+.links button:focus-visible,
 .links a:focus-visible {
   outline: 2px solid var(--noah-theme-link, #ffb779);
   outline-offset: 2px;
@@ -136,6 +153,18 @@
 .links a:nth-child(5) { animation-delay: 96ms; }
 .links a:nth-child(6) { animation-delay: 120ms; }
 .links a:nth-child(7) { animation-delay: 144ms; }
+
+.account {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  padding-top: 8px;
+}
+
+.account > div {
+  box-sizing: border-box;
+  max-height: calc(100svh - 80px);
+}
 
 @keyframes slideIn {
   from { opacity: 0; transform: translateX(12px); }
@@ -170,17 +199,30 @@
     box-shadow: 0 10px 32px #20202424;
   }
 
+  .links[data-account-open] a {
+    display: none;
+  }
+
+  .account {
+    position: static;
+  }
+
+  .account > div {
+    width: 100%;
+    max-height: none;
+  }
+
+  .links button,
   .links a {
-    justify-content: space-between;
     width: 100%;
     min-height: 48px;
     padding-inline: 12px;
-    border-bottom: 1px solid var(--noah-theme-line, #e8e5ee);
     animation-name: linkInMobile;
   }
 
-  .links a:last-child {
-    border-bottom: 0;
+  .links a {
+    justify-content: space-between;
+    border-bottom: 1px solid var(--noah-theme-line, #e8e5ee);
   }
 
   .links small {
@@ -200,6 +242,7 @@
   .mark,
   .letter,
   .menu:popover-open,
+  .links button,
   .links a {
     animation: none;
     transition: none;

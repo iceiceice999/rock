@@ -76,12 +76,26 @@ void test('Eve から Noah の一覧へ、一覧から新規相談を作らず E
       assert.equal(shell.text(reading), 'エヴァ');
       const buttons = shell.nodes(header).filter(node => node.type === 'button');
       const navigation = buttons.find(button => button.props.popoverTarget === 'eve-navigation');
-      const account = buttons.find(button => button.props['aria-label'] === 'メニュー');
-      assert.ok(navigation && account);
+      const panels = shell.nodes(header).filter(node => node.props.popover === 'auto');
+      const panel = panels.find(node => node.props.id === 'eve-navigation');
+      assert.ok(navigation && panel);
+      assert.equal(panels.filter(node => node.props['aria-label'] === 'アカウントメニュー').length, 0);
       assert.deepEqual(shell.nodes(navigation).filter(node => node.type === 'img').map(node => node.props.src), ['/brand/noah-icon-v2.png']);
-      assert.ok(shell.nodes(account).some(node => node.type === 'UserRound'));
-      assert.ok(!shell.nodes(account).some(node => node.type === 'img'));
-      assert.ok(shell.nodes(header).some(node => node.props.id === account.props.popoverTarget && node.props.popover === 'auto'));
+      assert.ok(!buttons.some(node => node.props['aria-label'] === 'メニュー'));
+      const account = () => shell.find('button').find(node => node.props['aria-controls'] === 'eve-account');
+      const content = () => shell.find('div').find(node => node.props.id === 'eve-account');
+      assert.ok(shell.nodes(panel).includes(account()));
+      assert.equal(content().props.hidden, true);
+      await shell.press(account());
+      assert.equal(account().props['aria-expanded'], true);
+      assert.equal(content().props.hidden, false);
+      const entries = shell.nodes(content());
+      for (const href of ['/noah/preferences', '/noah/manage/cloud?view=profile', '/noah/sns', '/noah/engineering?eveStart=new']) {
+        assert.ok(entries.some(node => node.props.href === href), href);
+      }
+      assert.ok(entries.some(node => node.type === 'select' && node.props['aria-label'] === '言語'));
+      await shell.press(account());
+      assert.equal(content().props.hidden, true);
     }
     assert.equal(ui.visits.length, 0);
   }
