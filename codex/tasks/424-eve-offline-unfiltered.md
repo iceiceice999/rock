@@ -104,7 +104,7 @@
 3. 流す。
 
 ```sh
-node --experimental-strip-types --test tests/eve-offline-unfiltered.test.mjs tests/eve-crew.test.mjs tests/eve-rules.test.mjs tests/eve-team*.test.mjs tests/eve-local-llm-safeguards.test.mjs tests/amc-goal-cycle*.test.mjs
+node --experimental-strip-types --test tests/eve-offline-unfiltered.test.mjs tests/eve-crew.test.mjs tests/eve-rules.test.mjs tests/eve-language-team.test.mjs tests/eve-mac-team.test.mjs tests/eve-operation-model.test.mjs tests/eve-local-llm-safeguards.test.mjs tests/amc-goal-cycle*.test.mjs
 ```
 
 4. モデルを入れて（6 章）、命令で 1 周させる。
