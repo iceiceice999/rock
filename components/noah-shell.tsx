@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { ArrowLeft, Bot, CircleHelp, Home, RefreshCw, Settings, Bookmark, Search, SlidersHorizontal, SquareTerminal, Users, Newspaper } from 'lucide-react';
+import { ArrowLeft, Bot, CircleHelp, Home, RefreshCw, Settings, Bookmark, Search, SlidersHorizontal, SquareTerminal, UserRound, Users, Newspaper } from 'lucide-react';
 import { EVE_HOME_HREF } from '@/lib/eve-home-href';
 import { NOAH_DISCOVER_HREF, noahHomeView, noahSelectedProject } from '@/lib/noah-page-routes';
 import { noahLegacyHref, type NoahSurfaceMode } from '@/lib/noah-surface';
@@ -12,7 +12,6 @@ import { noahShortPageDestination } from '../services/sky-web/noah-page-routes.m
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-service-shell.module.css';
 import eveNavigationStyles from './eve-navigation.module.css';
-import { webBrandIcon } from '@/lib/web-brand';
 import { useNoahAllowances } from './use-noah-usage-meter';
 import { useNoahBrowserReady } from './noah-browser-ready';
 import { noahCloudDayMeter } from './noah-allowance-view';
@@ -33,6 +32,7 @@ import NoahEveDevelopment from './noah-eve-development';
 import NoahGlobalSearch, { requestNoahGlobalSearch } from './noah-global-search';
 import { useNoahIdle } from './use-noah-idle';
 
+const orangeMark = '/brand/noah-icon-v2.png';
 const EVE_WORDMARK = 'ėṿė';
 
 // Noah へ移ったタブだけで、直前の相談へ戻れるようにする。本文やほかの引き継ぎ条件は保存しない。
@@ -153,6 +153,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
     { href: `${base}/engineering`, label: 'Agentエンジニアリング', Icon: SquareTerminal },
   ];
   const menu = <NoahAccountMenu profileHref={profileHref} pathname={pathname}
+    fallbackIcon={eveChatPage ? <UserRound size={20} aria-hidden="true" /> : undefined}
     profileCurrent={pathname === '/noah/manage/cloud' && selectedView === 'profile'}
     usageCurrent={pathname === '/noah/manage/cloud' && (!selectedView || selectedView === 'usage')}>
         {groupedMenu && accountEditorialNavigation.map(({ href, label, Icon, current }) =>
@@ -218,7 +219,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
           <span aria-current="page"><bdi aria-hidden="true">{EVE_WORDMARK}</bdi><b className="sr-only" lang="ja">エヴァ</b></span>
           <Link href={NOAH_DISCOVER_HREF} prefetch={false} onClick={rememberEveChat} aria-label={t('Agent一覧')} title={t('Agent一覧')}><Bot size={20} aria-hidden="true" /></Link>
         </nav> : <Link href={base} className={styles.gridBrand} aria-label={projectOpen ? t('Agent一覧') : 'Nöah'} onClick={goHome}>
-          {projectOpen ? <ArrowLeft size={22} aria-hidden="true" /> : <Image className={styles.mark} src="/brand/noah-icon-v2.png" width={40} height={40} alt="" unoptimized/>}
+          {projectOpen ? <ArrowLeft size={22} aria-hidden="true" /> : <Image className={styles.mark} src={orangeMark} width={40} height={40} alt="" unoptimized/>}
           <strong>Nöah</strong>
         </Link>}
         {showEveDevelopment ? <NoahEveDevelopment /> : <nav className={styles.publicPrimaryNav} aria-label={t('ストアナビゲーション')}>
@@ -234,7 +235,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
             aria-label={t('メインメニュー')} title={t('メインメニュー')}
             onPointerMove={event => { if (event.pointerType !== 'touch') openEveNavigation(); }}
             onPointerLeave={event => { if (event.pointerType !== 'touch') scheduleEveNavigationClose(); }}>
-            <span className={eveNavigationStyles.mark} aria-hidden="true"><Image src={webBrandIcon} width={40} height={40} alt="" unoptimized /></span>
+            <span className={eveNavigationStyles.mark} aria-hidden="true"><Image src={orangeMark} width={40} height={40} alt="" unoptimized /></span>
             <span className={eveNavigationStyles.letter} aria-hidden="true">K</span>
           </button>
           <div ref={eveNavigationPopover} id="eve-navigation" popover="auto" className={eveNavigationStyles.menu}

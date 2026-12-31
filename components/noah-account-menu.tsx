@@ -21,11 +21,12 @@ const NEURON_DOT_COUNT = 33;
 /** 今ある月の上限の画面（lib/noah-neuron-meter.ts の NOAH_NEURON_CAP_HREF と同じ。tests/noah-neuron-ui.test.mjs が確かめる）。 */
 const NEURON_CAP_HREF = '/noah/manage/cloud?view=money';
 
-export function NoahAccountMenu({ profileHref, pathname, profileCurrent, usageCurrent, children }: {
+export function NoahAccountMenu({ profileHref, pathname, profileCurrent, usageCurrent, fallbackIcon, children }: {
   profileHref: string;
   pathname: string;
   profileCurrent?: boolean;
   usageCurrent?: boolean;
+  fallbackIcon?: ReactNode;
   children: ReactNode;
 }) {
   const { t, locale } = useNoahLocale();
@@ -104,7 +105,7 @@ export function NoahAccountMenu({ profileHref, pathname, profileCurrent, usageCu
     <button type="button" className={styles.accountTrigger} popoverTarget={menuId}
       aria-label={t('メニュー')} title={summary ?? t('アカウントメニュー')}>
       {primary && <NoahAllowanceDial allowance={primary} showDot={false} />}
-      <AccountPhoto src={image} companion={isCompanion} />
+      {image === noahIcon && fallbackIcon ? fallbackIcon : <AccountPhoto src={image} companion={isCompanion} />}
     </button>
     <div ref={panel} id={menuId} popover="auto" className={styles.gridMenuPanel}
       aria-label={t('アカウントメニュー')}>
