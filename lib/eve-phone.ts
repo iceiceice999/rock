@@ -90,19 +90,130 @@ const bans = (line: string, lang: Lang) => {
   return clauses.length > 1 ? clauses.filter(clause => BAN[lang].test(clause)) : [];
 };
 
+// 取り消す仕事を文全体で指定した場合だけ扱う。引用、対象を限定した禁止
+// （「住所を書かないで」など）や「忘れないで」で別の仕事を消さない。
+type Cancellation = PhoneWork | 'all' | 'last';
+function cancelledWork(line: string, lang: Lang): Cancellation | undefined {
+  const s = line.trim().replace(/[。.!！?？;；]+$/u, '').trim();
+  if (lang === 'ja') {
+    // 文頭の言い直しと、末尾の取消表現を外し、残った対象を完全一致で判定する。
+    const body = s.replace(/^(?:(?:やっぱり|やはり|やっぱ|でも|いや|ごめん|訂正|今回は|もう)[、,：:\s]*)+/u, '');
+    const end = /(?:取り消し(?:ます)?|取り消して|取消し?|取り下げ(?:ます|て)?|中止|キャンセル|やめて|止めて|やめる|しないで|しなくて(?:いい|大丈夫)|しない|なし|無し|不要|いらない|要らない|禁止)(?:で|です|して)?(?:ください|下さい|ほしい|ね|よ)?$/u;
+    if (end.test(body)) {
+      const target = body.replace(end, '').replace(/(?:だけ|を|は|も|で)$/u, '');
+      const scope = target.replace(/(?:全件|全員|全部|全て|すべて)$/u, '').replace(/(?:だけ|を|は|も)$/u, '');
+      const task = scope.replace(/^(?:今回の|先ほどの|さっきの|今の|これまでの|ここまでの|その)/u, '');
+      if (/^(?:依頼全体|全作業|(?:全部|全て|すべて|全員|全件)(?:の?(?:仕事|作業|担当|依頼|指示))?)$/u.test(target) ||
+          /^(?:依頼|作業|担当|指示|仕事|お願い)$/u.test(task) && (target !== scope || /^(?:これまでの|ここまでの)/u.test(scope))) return 'all';
+      if (/^(?:それ|直前の依頼|直前の作業|最後の依頼|最後の作業|依頼|指示|お願い|の)?$/u.test(task) &&
+          /(?:取り消|取消|取り下げ|中止|キャンセル|やめて|止めて)/u.test(body)) return 'last';
+      const action = task.replace(/(?:の?(?:担当|作業|仕事|依頼|件)|の)$/u, '');
+      if (/^(?:(?:ネット|ウェブ|Web|外部|オンライン)(?:での|で)?|追加の?)?(?:検索|調査|リサーチ|調べ物|調べる|調べること)$/iu.test(action)) return 'search';
+      if (/^(?:(?:画像|イラスト|絵|図)(?:の?(?:生成|作成|制作)|を(?:描く|作る))?|描画|描く)$/u.test(action)) return 'image';
+      if (/^(?:コーディング|実装|(?:コード|プログラム)(?:の?(?:作成|生成)|を書く)?)$/u.test(action)) return 'code';
+      if (/^(?:執筆|作文|要約|(?:文章|下書き|記事|原稿|文)(?:の?作成|を書く)?)$/u.test(action)) return 'write';
+      if (/^(?:整理|並べ替え|抽出|集計|表作成|表の作成|抜き出し|分類|整理する)$/u.test(action)) return 'chores';
+    }
+    const verb = body.replace(/(?:ないで|なくていい)(?:ください|ね|です)?$/u, '');
+    if (verb !== body) {
+      if (/^(?:(?:ネット|ウェブ|Web|外部)で)?調べ$/iu.test(verb)) return 'search';
+      if (/^(?:(?:絵|イラスト|画像|図)(?:は|を)?)?描か$/u.test(verb)) return 'image';
+      if (/^(?:コード|プログラム)(?:は|を)?書か$/u.test(verb)) return 'code';
+      if (/^(?:(?:文章|記事|原稿|下書き)(?:は|を)?)?書か$/u.test(verb)) return 'write';
+    }
+  } else if (lang === 'en') {
+    const body = s.toLowerCase().replace(/^(?:(?:actually|instead|on second thought|please|but|and|then)[, ]+)+/u, '');
+    if (/^(?:cancel|stop|skip|drop|never mind|forget|scratch) (?:it all|everything|all(?: tasks| steps)?|the whole (?:request|plan))$/u.test(body)) return 'all';
+    if (/^(?:(?:cancel|skip|drop|scratch|forget) (?:it|that|the (?:last|previous) (?:task|step))|never mind)$/u.test(body)) return 'last';
+    const action = body.match(/^(?:do not|don['’]t|never|no|cancel|stop|skip|drop|omit) (?:the |any )?(.+?)\s*(?:please)?$/u)?.[1];
+    if (/^(?:search(?: the (?:internet|web)| online|ing)?|research(?: it|ing)?|web search|look(?:ing)? (?:it|anything) up|(?:browse|browsing)(?: the web)?)$/u.test(action ?? '')) return 'search';
+    if (/^(?:code|coding|write (?:any |the )?code|programming|implementation)$/u.test(action ?? '')) return 'code';
+    if (/^(?:write|writing|draft|write (?:it|the draft|the article))$/u.test(action ?? '')) return 'write';
+    if (/^(?:draw(?:ing)?(?: it)?|illustration|illustrating|image(?: generation)?|generate (?:an |the |any )?images?)$/u.test(action ?? '')) return 'image';
+    if (/^(?:sort(?:ing)?|organi[sz](?:e|ing)|extract(?:ing|ion)?)$/u.test(action ?? '')) return 'chores';
+  } else {
+    const body = s.replace(/^(?:(?:还是|算了|改主意了|请|但是|不过)[，, ]*)+/u, '');
+    if (/^(?:全部取消|取消全部|取消所有(?:任务|工作)|都不要做了)$/u.test(body)) return 'all';
+    if (/^(?:取消刚才的(?:任务|请求)|取消上一步|取消这个|取消吧)$/u.test(body)) return 'last';
+    const action = body.match(/^(?:别再|不要再|不要|取消|别|停止|不用|无需|禁止)(.+?)(?:了|吧)?$/u)?.[1];
+    if (/^(?:上网)?(?:查|查找|搜索|查询|检索|查资料|调查|联网搜索)$/u.test(action ?? '')) return 'search';
+    if (/^(?:画|画画|画图|生成图片|绘图)$/u.test(action ?? '')) return 'image';
+    if (/^(?:写代码|编程|写程序)$/u.test(action ?? '')) return 'code';
+    if (/^(?:写|写作|写文章|撰写|写文案)$/u.test(action ?? '')) return 'write';
+    if (/^(?:整理|提取|排序|分类)$/u.test(action ?? '')) return 'chores';
+  }
+  return undefined;
+}
+
+/** 前の端末内設計に対する取消だけの発言。別の会話、通常相談、クラウドの設計にはつながない。 */
+export function phoneCancellationUpdate(raw: string, screen?: string) {
+  const lines = phoneLines(raw), lang = phoneLang(raw, screen);
+  return lines.length > 0 && lines.every(line => !!cancelledWork(line, lang));
+}
+
+// 元の札と入力は訓練・評価用に保つ。担当を束ねる前に取り消しを適用し、
+// 残った文だけから工程・依存関係・回数・合格条件を組み直す。
+function resolveWork(lines: string[], labels: PhoneLabel[], lang: Lang) {
+  const active = new Map<number, PhoneWork[]>();
+  const blocked = new Set<PhoneWork>();
+  const rules: string[] = [], no: string[] = [];
+  let cancelled = false, conflict = false;
+  labels.forEach((label, i) => {
+    const line = lines[i];
+    const lineLang = phoneLang(line, lang);
+    const whole = cancelledWork(line, lineLang);
+    const clauses = line.split(/[、，,]/u).map(c => c.trim()).filter(Boolean);
+    const stops = whole ? [[line, whole] as const] : clauses.length > 1
+      ? clauses.flatMap(c => { const work = cancelledWork(c, phoneLang(c, lineLang)); return work ? [[c, work] as const] : []; }) : [];
+    const pending = Array.isArray(label) && !whole ? [...label] : [];
+    if (label === 'no' || whole) no.push(line);
+    else {
+      if (label === 'rule' && !stops.length) rules.push(line);
+      no.push(...new Set([...bans(line, lang), ...stops.map(([c]) => c)]));
+    }
+    if (pending.length) active.set(i, pending);
+    for (const [, work] of stops) {
+      cancelled = true;
+      if (work === 'all') active.clear();
+      else if (work === 'last') {
+        const last = [...active.keys()].at(-1);
+        if (last !== undefined) active.delete(last);
+      } else {
+        blocked.add(work);
+        for (const [index, jobs] of active) {
+          const keep = jobs.filter(w => w !== work);
+          if (keep.length) active.set(index, keep);
+          else active.delete(index);
+        }
+      }
+    }
+    if (active.get(i)?.some(work => blocked.has(work))) conflict = true;
+  });
+  return { active, rules, no, cancelled, conflict };
+}
+
 /** 札から担当を作る。担当は依頼の順。同じ仕事が続く間は1人で、別の仕事の後に戻ったら次の担当。max を超えた分は、最後の担当にまとめる。 */
-export function buildPhonePlan(raw: string, labels: PhoneLabel[], screen?: string, max: number = PHONE_WORKS.length): { agents: PhoneAgent[] } {
+export function buildPhonePlan(raw: string, labels: PhoneLabel[], screen?: string, max: number = PHONE_WORKS.length, limit = 600): { agents: PhoneAgent[]; hold?: boolean; title?: string } {
   const lines = phoneLines(raw), lang = phoneLang(raw, screen), words = WORDS[lang];
-  // 「しないで」だけの依頼には、担当を作らない。
-  if (labels.length && labels.every(label => label === 'no')) return { agents: [] };
+  const { active, rules, no, cancelled, conflict } = resolveWork(lines, labels, lang);
+  if (conflict) return { agents: [], hold: true };
+  if (!active.size && (cancelled || labels.every(label => label === 'no'))) return { agents: [] };
+  // 文字数は画面の制限を含めて一度だけ計算。入り切らない禁止文は切らずに聞き返す。
+  const banText = no.join(' ');
+  let suffix = no.length ? ' ' + words.no + banText : '';
+  if (lang === 'en' && suffix.length + 8 > limit) suffix = ' No: ' + banText;
+  if (suffix.length + 2 > limit) return { agents: [], hold: true };
   type Step = { work: PhoneWork; lines: string[]; alone: boolean };
   const steps: Step[] = [];
   let before: { key: string; steps: Step[] } | undefined;
-  labels.forEach((label, i) => {
-    if (!Array.isArray(label)) return;
-    const key = label.join(), same = before?.key === key ? before.steps : undefined;
+  let previousLine = -1;
+  active.forEach((label, i) => {
+    // 取り消した工程の前後は別の仕事として依頼された。勝手に1回にまとめない。
+    const separate = cancelled && labels.slice(previousLine + 1, i).some(Array.isArray);
+    previousLine = i;
+    const key = label.join(), same = !separate && before?.key === key ? before.steps : undefined;
     before = { key, steps: label.map((work, at) => {
-      const open = same?.[at] ?? (steps.at(-1)?.work === work ? steps.at(-1) : undefined);
+      const open = same?.[at] ?? (!separate && steps.at(-1)?.work === work ? steps.at(-1) : undefined);
       // 依頼だけでよいのは、その担当の文が全部そう書いてある時だけ。
       if (open) { open.lines.push(lines[i]); open.alone &&= ALONE[lang].test(lines[i]); return open; }
       // 同じ文の2つ目の仕事は、1つ目の結果を使う。
@@ -113,8 +224,6 @@ export function buildPhonePlan(raw: string, labels: PhoneLabel[], screen?: strin
   });
   // 仕事が1つも無い時は、文章の担当が全部を受け持つ。
   if (!steps.length) steps.push({ work: 'write', lines, alone: false });
-  const rules = lines.filter((_, i) => labels[i] === 'rule');
-  const no = lines.flatMap((line, i) => labels[i] === 'no' ? [line] : Array.isArray(labels[i]) ? bans(line, lang) : []);
   const rounds = new Map<PhoneWork, number>();
   const named = steps.map(step => {
     const round = (rounds.get(step.work) ?? 0) + 1;
@@ -125,14 +234,17 @@ export function buildPhonePlan(raw: string, labels: PhoneLabel[], screen?: strin
   const agents = groups.map((group, i): PhoneAgent => {
     const parts = group.map(step => words.part[step.work] + step.lines.join(' '));
     if (rules.length) parts.push(words.keep + rules.join(' '));
-    if (no.length) parts.push(words.no + no.join(' '));
-    let goal = parts.join(' ');
-    // 600文字を超える時は切り、原文を読むように書く。原文は、いつも担当に渡る。
-    if (goal.length > 600) goal = goal.slice(0, 540).replace(/[\uD800-\uDBFF]$/u, '') + '… ' + words.more;
+    const room = limit - suffix.length;
+    // 禁止文が長い場合、役割名は別の欄にあるので、定型の前置きより依頼の本文を優先する。
+    const text = suffix && room <= words.part[group[0].work].length + 20
+      ? group.flatMap(step => step.lines).join(' ') : parts.join(' ');
+    const more = limit === 600 && room >= 60 ? '… ' + words.more : '…';
+    const goal = (text.length <= room ? text
+      : text.slice(0, room - more.length).replace(/[\uD800-\uDBFF]$/u, '') + more) + suffix;
     return { role: group.map(step => step.role).join(' + '), goal, needs: i === 0 || group.every(step => step.alone) ? 'request' : i === 1 ? 'previous' : 'all',
       expect: [...new Set(group.map(step => words.expect[step.work]))].join(' '), keyword: '', quote: false, work: group[0].work };
   });
-  return { agents };
+  return cancelled ? { agents, title: [...active.keys()].map(i => lines[i]).join(' ') } : { agents };
 }
 
 /** 人が読む設計書。画面と「コピー」で使う。 */

@@ -112,3 +112,32 @@ void test('abort releases the request lock; close waits for a running completion
   finish(); await running; await closing; await eve.close();
   assert.equal(exited,1);
 });
+
+void test('端末内の直前の設計を次の発言で部分取消・全取消。元の設計と禁止を保ち再推論しない', async () => {
+  const { retireBrowserPlan } = await import('../lib/eve-in-browser.ts');
+  const eve = new EveInBrowser();
+  let calls = 0;
+  eve.runSkill = async () => {
+    calls++;
+    return { text: '[["search"],["write"],"no"]' };
+  };
+  const first = await eve.designTurn('相場を調べて。短い案内を書いて。送信しないで。');
+  const previous = { role: 'assistant', content: first.reply, plan: first.plan, browserSource: first.browserSource };
+  const revised = await eve.designTurn('やっぱり検索しないで。', previous);
+  assert.equal(revised.replace, true);
+  assert.deepEqual(revised.plan.steps.map(s => s.role), ['文章の担当']);
+  assert.match(revised.plan.steps[0].output, /禁止: 送信しないで。 やっぱり検索しないで。/u);
+  const en = await eve.designTurn('Cancel the search.', previous);
+  assert.deepEqual(en.plan.steps.map(s => s.role), ['文章の担当']);
+  assert.match(en.plan.steps[0].output, /Cancel the search\./u);
+  const history = retireBrowserPlan([previous], revised.replace);
+  assert.equal(history[0].plan, null);
+  assert.deepEqual(history[0].retiredPlan, first.plan);
+  assert.equal(previous.plan.steps.length, 2);
+  const last = await eve.designTurn('全部やめて。', { ...previous, plan: revised.plan, browserSource: revised.browserSource });
+  assert.equal(last.plan, null);
+  assert.equal(last.replace, true);
+  assert.equal(calls, 1);
+  eve.runSkill = async () => ({ text: '["no"]' });
+  assert.equal((await eve.designTurn('全部やめて。', { ...previous, browserSource: undefined })).replace, false);
+});

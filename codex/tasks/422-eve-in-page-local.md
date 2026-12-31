@@ -12,3 +12,5 @@
 - 配布ファイル。承認された LoRA は `/eve-local/eve-design-lora.gguf`、14,564,736 バイト、SHA-256 `665ed6a5f1de2a234f225f4c2cb25d50a9c638ec813562e5d16ec8f9066d4fda`。サイトの公開用成果物に配置する。モデル重みは Git 管理の外に置く。
 - 本番前に残る作業。iPhone 8・8 Plus・X 世代を優先して、受け取り・相談・設計・機内モードで再起動の4項目を測定し、新しい世代も確認する。無検閲モデルの公開条件と同意の記録は [作業票368](368-eve-phone-local-model.md) に従う。翻訳を挟む案は別作業として、同じ30件で原文・英語経由・中国語経由を比較する。
 - 2026-12-30 組み分け（`lib/eve-phone.ts` の `buildPhonePlan`）を直した。元は PR #562 の Astra の設計 `docs/services/eve-design-architecture-20261229.md` §2.2 の表の1〜5番。6番（21文目からを1つにまとめる `phoneLines`）は、学習の時の入力を変えないため直していない。試験は `tests/eve-phone-plan.test.mjs`。
+
+- 2026-12-31 端末内の設計を組み直す。禁止文を含む指示を二重に切らない。禁止文が収まらない場合と、明示的に取り消した工程を再び要求された場合は保留。直前の端末内の設計を次の発言で取り消したときは、元の案を操作の対象から外し、残った担当だけを並べる。古い版の履歴、別の会話やクラウドの設計、実行中の外部の仕事は対象外。手順は node --test tests/eve-in-browser.test.mjs tests/eve-phone-plan.test.mjs。モデルと同意の条件は維持する。

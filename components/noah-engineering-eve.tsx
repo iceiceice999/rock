@@ -62,6 +62,7 @@ import { neuronsOutError, NoahNeuronSlap, NoahNeuronsLeft, NoahNeuronsOutText, u
 import { EveEarnInChat } from './eve-earn-plan';
 import { noahIsEarnPhrase } from '@/lib/noah-wish';
 import wish from './noah-wish.module.css';
+import { retireBrowserPlan } from '@/lib/eve-in-browser';
 import { EveInBrowserSwitch, useEveInBrowser } from './eve-in-browser';
 import styles from './noah-engineering-eve.module.css';
 
@@ -1124,10 +1125,12 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       const asked = [...start.messages, { id: crypto.randomUUID(), role: 'user' as const, content: words }];
       if (!await persist({ ...start, title: start.messages.length ? start.title : words.slice(0, 40), draft: '', messages: asked })) return;
       putDraft('');
-      const result = start.assist ? await inside.eve().design(words, controller.signal, locale)
-        : await inside.eve().talk(eveChatContext(asked.map(item => ({ role: item.role, content: item.content }))), { signal: controller.signal });
+      const result = start.assist ? await inside.eve().designTurn(words, start.messages.at(-1), controller.signal, locale)
+        : { ...await inside.eve().talk(eveChatContext(asked.map(item => ({ role: item.role, content: item.content }))), { signal: controller.signal }), replace: false, browserSource: undefined };
       if (!mounted.current || current.current?.id !== start.id || current.current.owner !== start.owner) return;
-      await persist({ ...current.current, messages: [...current.current.messages, { id: crypto.randomUUID(), role: 'assistant', content: result.reply, plan: result.plan, candidates: [] }] });
+      const history = current.current.messages;
+      const past = retireBrowserPlan(history.slice(0, -1), result.replace);
+      await persist({ ...current.current, messages: [...past, history.at(-1)!, { id: crypto.randomUUID(), role: 'assistant', content: result.reply, plan: result.plan, candidates: [], browserSource: result.browserSource }] });
     } catch (err) {
       if (mounted.current && !controller.signal.aborted) setError(err instanceof Error ? err.message : '返答を受け取れませんでした。もう一度送信できます。');
       if (mounted.current && !draftNow.current) putDraft(words);
