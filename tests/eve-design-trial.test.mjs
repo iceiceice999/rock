@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, w
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { NOAH_MODELS } from '../lib/noah-model-catalog.mjs';
+import { NOAH_MODELS, NOAH_UNFILTERED_CONSENT } from '../lib/noah-model-catalog.mjs';
 import {
   TRIAL_CRITERIA, aggregateTrial, blindDesigns, checkDesign, readTrialCrews, readTrialGoals, readTrialSheet, trialReason, trialSummary,
 } from '../lib/eve-design-trial.ts';
@@ -25,7 +25,7 @@ const inventory = consent => async () => ({ maxModelBytes:1e11, codex:false,
   installed:models.map(m => ({ name:m.id, digest:m.digest, size:m.bytes, ...(/huihui/iu.test(m.id) ? { consent, alias:'noah-huihui' } : {}) })) });
 const fake = reply => {
   const asked = [];
-  return { asked, list:inventory(true), shelf:async () => null, warn:() => {},
+  return { asked, list:inventory(NOAH_UNFILTERED_CONSENT), shelf:async () => null, warn:() => {},
     chat:engine => async messages => { asked.push({ seat:engine.seat, messages }); return reply(engine, asked); } };
 };
 const count = (asked, seat) => asked.filter(row => row.seat === seat).length;
@@ -111,7 +111,7 @@ void test('1回で通った・やり直した・断った・作れなかった�
 
 void test('準備のない役割表だけを飛ばし、続きでは準備のない行だけを試す', () => folder(async ({ goals, read, run }) => {
   const first = fake(() => good);
-  await run({ ...first, list:inventory(false) });
+  await run({ ...first, list:inventory(null) });
   assert.deepEqual(read('run.json').rows.map(row => [row.goal, row.crew, row.state]), [
     ['first','qwen','designed'],['first','huihui','not-ready'],['second','qwen','designed'],['second','huihui','not-ready']]);
   assert.match(read('run.json').rows[1].reason, /同意/);

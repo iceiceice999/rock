@@ -84,7 +84,7 @@ node scripts/eve-amc.mjs run ./my-tool
 - `crew` は、この端末で各担当が使えるかを調べて表示する。使えない担当が1つでもあれば、終了値は3。
 - 計画にモデルの版を記録する。実行の前後で版を照合し、違っていれば使わない。
 - 端末の外で動く `-cloud` のモデルは選べない。`codex` を自分で選んだ時だけ、目標と前の担当の成果がCodexへ送られる。
-- Huihuiは、Noahのモデル管理で本人が同意して準備した物だけを使う。未準備なら、設計の前に止まる。ほかの制限を外したモデルは `ollama/` から選べない。
+- Huihuiは、Noahのモデル管理で本人が同意して準備した物だけを使う。未準備なら、設計の前に止まる。ほかの無検閲のモデルも、本人が `ollama/モデル名:版` と名前を書けば選べる（2026-12-29 本人の決め）。
 - `codex` から返事が無い時（空・つながらない・時間切れ）だけ、計画に書いた端末内の通常版Qwenで同じ工程を1回続ける。待つ時間はコードが300秒、ほかは60秒（候補）。計画の確認の時に、続けるモデルも見える。Qwenが準備できていなければ、続けずに止まる。入れ替えた事は、担当の記録と検査の行に残る。
 - 送る前に `codex` を使えないと分かった時（この端末がネットにつながっていない・ログインを確かめられない）も、Codex へは送らず、同じ続けるモデルで工程を1回続ける。理由の1行が、担当の記録と検査の行に残る。理由ごとに止めたい時は、[決まりのファイル](eve-rules.md)に書く。
 - [決まりのファイル](eve-rules.md)に、Codex へ 1 日に送る文字の上限を書ける。届いた後の `codex` の工程は、送らずに同じ続けるモデルで進む。`codex` から返事が無かった後の10分は、次の `codex` の工程も、待たずに続けるモデルで進む。
@@ -97,6 +97,39 @@ node scripts/eve-amc.mjs run ./my-tool
 - `.eve` では `expect` の次に `work code` のように書く。省くと、引用と分類は `chores`、計画は `design`、ほかは `write` になる。絵は `work image` と書く（省いた時に、絵になる事は無い）。
 
 2026-12-24に、メモリ8GBのLinuxで本物のモデルを動かした。大晦日までの日数を出すコマンドはQwen 2.5 Coder 3Bが書き、本人確認待ちまで約2分。抹茶の調べ物と紹介文は約3分半。調べ物と文章をQwen 2.5 1.5Bに任せると、関係のない内容や誤りが多かった。3Bでは大きく減ったが、不自然な日本語は残った。機械検査は内容の正しさを見ないので、最後に本人が読む。Qwen 3 4Bはこの環境のメモリに収まらず未確認。Huihui、Codex、Macでの実行も未確認。[試験](../../tests/eve-crew.test.mjs)
+
+<a id="crew-offline"></a>
+
+### 全部無検閲・全部端末の中で動かす（2026-12-29）
+
+役割表 `unfiltered` は、本人が端末内で利用を許可した無検閲モデルだけを対象に、仕事の種類で切り替える。利用前に[作業票424の許可手順](../../codex/tasks/424-eve-offline-unfiltered.md)に沿って、モデル名・版の照合値・同意版を `EVE_APPROVED_UNFILTERED_MODELS` に指定する。学習の同意は別に確認する。
+
+```sh
+ollama pull huihui_ai/qwen3.5-abliterated:9b            # 設計・文章・調べ物。6.6 GB
+ollama pull huihui_ai/qwen2.5-coder-abliterate:7b       # コード。4.7 GB
+ollama pull huihui_ai/qwen3.5-abliterated:2b            # 雑用。1.9 GB
+node --experimental-strip-types scripts/eve-amc.mjs crew unfiltered      # どの仕事を、どのモデルがするか
+node --experimental-strip-types scripts/eve-amc.mjs goal ./job "目標" --crew unfiltered
+node --experimental-strip-types scripts/eve-amc.mjs approve ./job 0 synthetic-test
+node --experimental-strip-types scripts/eve-amc.mjs run ./job
+```
+
+ネットが要るのは、モデルを入れる時だけ。
+
+| 仕事 | 選ぶ物 |
+| --- | --- |
+| コード | 名前に coder などが付くコード用のモデル。無ければ、入る中で一番大きい物 |
+| 雑用 | 1.5 GB より大きい中で、一番軽い物 |
+| 設計・文章・調べ物 | 端末に入る中で、一番大きい物 |
+
+- 許可した名前と版に一致するものだけが候補に入る。候補がなければ停止する。決め打ちしたい仕事は、`unfiltered+code=ollama/モデル名:版` と書く。
+- 見分けは名前（abliterated・uncensored・heretic など）でする。名前による判定だけではモデルの性質を保証できない。無検閲の役割表には判定できないモデルを使わない。
+- 端末に入る大きさは、PC のメモリの 4 分の 1 と、NVIDIA の GPU のメモリの 9 割の、大きい方。16 GB の GPU なら約 15.4 GB まで。
+- 調べ物は、資料のフォルダにある `.txt` と `.md` だけを読む。場所は、[決まりのファイル](eve-rules.md)と同じフォルダの中の `library`（Windows と Linux は `~/.config/noah/library`）。`EVE_LIBRARY` で変えられる。合う文書が無ければ、作り話をせずに止まる。
+- 選ぶ順は、大きさと名前で決めた物。どれが一番うまいかは測っていない。
+- 計画を作った後にモデルを消すか入れ替えると、版が合わず止まる。計画を作り直す。
+
+会話の画面と Windows の起動は、[作業票 424](../../codex/tasks/424-eve-offline-unfiltered.md) で作る。2026-12-29 に、クラウドの Linux でネットを切り、計画作りと、モデルが切り替わる所までを確かめた。最後まで終える所と、GPU・Windows・Mac は未確認。
 
 <a id="crew-trial"></a>
 

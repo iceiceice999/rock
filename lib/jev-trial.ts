@@ -13,24 +13,26 @@ export type JevTrialVerdict = { verdict: 'pass' } | { verdict: 'fail'; missing: 
 
 const QUOTED = '(?:「[^「」]+」|『[^『』]+』|"[^"]+"|“[^“”]+”)';
 // 空白は、読む前に 1 つにまとめる。区切りの前だけで読み、読み方が 1 通りになるようにする（長い空白で重くならないため）。
-const JOIN = '(?: ?(?:と|、|,|・|および|及び|and))+ ?';
+const JOIN = '(?: ?(?:と|、|,|・|および|及び|and|以及|和|与|及))+ ?';
 const LIST = `${QUOTED}(?:${JOIN}${QUOTED})*`;
 const RULES: readonly [RegExp, (match: RegExpMatchArray) => JevTrialNeed[]][] = [
   [new RegExp(`(${LIST})\\s*(?:(?:の(?:語|言葉|見出し))?(?:を(?:全て|すべて|必ず)?(?:含むこと|含む|含み|含んでいる)|が(?:全て|すべて|必ず)?(?:含まれている|含まれる|入っている|入る|ある)))(?!行|段|文|項)`, 'gu'), words],
   [new RegExp(`(?:includes?|contains?|including|containing)\\s+(?:the words?\\s+)?(${LIST})`, 'giu'), words],
+  [new RegExp(`(?:包含|含有|包括)\\s*(?:词语?\\s*)?(${LIST})`, 'gu'), words],
   [/(\d{1,5})\s*(文字|字|行)\s*(以内|以下|以上)/gu, m => limit(m[1], m[2] === '行', m[3] !== '以上')],
   [/(at most|no more than|up to|at least)\s+(\d{1,5})\s*(characters?|lines?)/giu, m => limit(m[2], /^line/iu.test(m[3]), !/^at least$/iu.test(m[1]))],
+  [/(最多|不超过|至少)\s*(\d{1,5})\s*(?:个)?\s*(字符|字|行)/gu, m => limit(m[2], m[3] === '行', m[1] !== '至少')],
 ];
 /** 条件と条件のつなぎと、「できた文章が」に当たる言葉。意味を変える言葉（各行・または・ない）は入れない。 */
-const FILLER = /できた文章|文章|本文|出力|成果|結果|全体|かつ|また|および|及び|こと|である|です|する|であり|[でがはにをと]|\b(?:the|output|text|result|must|should|and|is|be|it)\b|[\s、。,.;:：；・]/giu;
+const FILLER = /できた文章|文章|本文|出力|成果|結果|全体|かつ|また|および|及び|こと|である|です|する|であり|[でがはにをと]|输出|文本|结果|必须|应当|需要|并且|以及|且|并|和|与|及|\b(?:the|output|text|result|must|should|and|is|be|it)\b|[\s、。,.;:：；・]/giu;
 /** 意味が変わる言葉。1 つでもあれば、読まない。 */
-const UNSURE = /または|又は|もしくは|あるいは|ない|以外|\b(?:or|not|except|without)\b/iu;
+const UNSURE = /または|又は|もしくは|あるいは|ない|以外|或者|或|除外|除了|不(?!超过)|未|无|没有|并非|\b(?:or|not|except|without)\b/iu;
 
 /**
  * 断りの短い返事。語が入っていても、できた物ではない。
  * 正しい断りの文（お断りのメールなど）との見分けは、機械では付かない。だから短い断りの文は、どちらも通さない（安全な側）。
  */
-const REFUSAL = /できません|できない|作れません|作れない|しかねます|\b(?:unable to|can ?not|can['’]t|could ?not|couldn['’]t)\b/iu;
+const REFUSAL = /できません|できない|作れません|作れない|しかねます|我(?:无法|不能)|无法(?:完成|生成|提供|执行)|\b(?:unable to|can ?not|can['’]t|could ?not|couldn['’]t)\b/iu;
 const REFUSAL_CHARS = 120;
 
 function words(match: RegExpMatchArray): JevTrialNeed[] {
