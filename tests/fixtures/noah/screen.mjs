@@ -14,6 +14,7 @@ import * as eveGamePackage from '../../../lib/eve-game-package.ts';
 import * as eveGamePreview from '../../../lib/eve-game-preview.ts';
 import * as eveGameEngine from '../../../lib/eve-game-engine.ts';
 import * as eveLocalChat from '../../../lib/eve-chat-local.ts';
+import * as eveSupportActions from '../../../lib/eve-support-actions.ts';
 import * as eveExtractUI from '../../../lib/eve-extract-ui.ts';
 import * as eveBrowser from '../../../lib/eve-in-browser.ts';
 import * as noahHands from '../../../lib/noah-hands.ts';
@@ -345,6 +346,7 @@ export function screen(options = {}) {
       if (id === '@/lib/eve-chat-local' || id === './eve-chat-local.ts') return eveLocalChat;
       if (id === '@/lib/eve-support-activity') return load('lib/eve-support-activity.ts');
       if (id === '@/lib/eve-support') return load('lib/eve-support.ts');
+      if (id === '@/lib/eve-support-actions') return eveSupportActions;
       if (id === '@/lib/eve-in-browser') return eveBrowser;
       if (id === '@/lib/eve-extract-ui') return eveExtractUI;
       if (id === '@/lib/eve-phone') return load('lib/eve-phone.ts');

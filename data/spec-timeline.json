@@ -108,6 +108,20 @@
       "date": "2027-01-01",
       "time": null,
       "area": "eve",
+      "title": "Support Studio を一枚の準備シートへ整える",
+      "detail": "Eveで見つけた支援の上限額、立替や手数料、期限を一度に見せる。制度ごとに用意した問い合わせ文は一度でコピーでき、会話の題名も資料名も入らない。 期限の保存、見送りの取り消し、翌日の再表示にも対応。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2027-01-01 本人指示。Support Studio をもっとかっこよく、何より便利にし、使う人の労力を減らす。"
+      },
+      "status": "code",
+      "evidence": "components/eve-support-studio.tsx, components/eve-support-print.tsx, lib/eve-support-actions.ts",
+      "id": "2027-01-01-eve-499f3d"
+    },
+    {
+      "date": "2027-01-01",
+      "time": null,
+      "area": "eve",
       "title": "Support Studio を既存の EVE メニューに統合",
       "detail": "許可した記録だけで支援候補を見つけ、候補の変化だけを文言の背後と右上の花の細い外周に弱い多色の光で示す。暗い表示・明るい表示の両方で使い、独立検索、赤、件数の煽り、個人の支払い・状態編集・外部接続は対象外。",
       "source": {
