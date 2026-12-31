@@ -40,7 +40,7 @@ export type LearningRecord = {
   reRequestCount: number;        // C3: 同じ依頼の再依頼の回数
   spiderFindings: number;        // C5: 消した後の本文での検知の数
   spiderComplete: boolean;       // C5: 検査が最後まで終わった
-  modelUnfiltered: boolean;      // C7
+  modelUnfiltered: boolean;      // 記録だけ。判定には使わない（C7 は廃止）
   textSha256: string;            // C8: 消した後の本文の hash
   completedAt: number;
 };
@@ -50,7 +50,7 @@ export type LearningDecision =
   | { eligible: false; gate: typeof EVE_LEARNING_GATE_VERSION; reasons: readonly LearningReason[] };
 
 /**
- * 'owner-mismatch' は型に残すが、今の decideLearning は返さない（task 246 の 3 章）。
+ * 'owner-mismatch' は型に残すが、今の decideLearning は返さない（task 246 の 3 章）。'unfiltered-model' も同じ（前の判定を読むために残す）。
  * 他人の同意は「無い物」として扱い、'no-consent' を返す（設計書 3.7 の T7）。
  */
 export type LearningReason =
@@ -96,7 +96,7 @@ export function decideLearning(
   if (EVE_LEARNING_EXCLUDED_KINDS.includes(record.kind)) reasons.push('excluded-kind');
   if (!record.spiderComplete) reasons.push('spider-incomplete');
   else if (record.spiderFindings > 0) reasons.push('spider-findings');
-  if (record.modelUnfiltered) reasons.push('unfiltered-model');
+  // C7 は 2026-12-29 の本人の決めで廃止。無検閲のモデルで作った成果も、ほかの条件を満たせば通す。
   if (examHashes.has(record.textSha256)) reasons.push('exam-overlap');
   // C9。C1〜C8 に足す条件なので、理由も最後に並べる（今ある並びを変えない）。許可は本人の同意の代わりにならない。
   // 渡されたが読めない時は、許可が無い物として落とす。

@@ -38,7 +38,8 @@ void test('役割表は、書いた仕事だけを替え、使えないモデル
   assert.deepEqual(readEveRules('## 役割表').crew, { name:'EVE.md', seats:all('qwen') });
   for (const name of ['claude', 'Claude', 'CLAUDE'])
     fails('## 役割表\n- コード: ' + name, '2 行目: Claude は役割表に入れられません（2026-12-24 の決め）。');
-  for (const seat of ['gpt-9', 'constructor', 'ollama/gpt-oss:120b-cloud', 'ollama/some-abliterated:4b', 'ollama/no-tag'])
+  assert.equal(readEveRules('## 役割表\n- コード: ollama/some-abliterated:4b').crew.seats.code, 'ollama/some-abliterated:4b');
+  for (const seat of ['gpt-9', 'constructor', 'ollama/gpt-oss:120b-cloud', 'ollama/no-tag'])
     fails('\n## 役割表\n- コード: ' + seat,
       '3 行目: モデルは qwen / qwen2.5:1.5b / qwen3:4b / huihui / codex / ollama/モデル名:版 から選んでください。');
   // 設計は採用の前に動くため、外のモデルを書けない。

@@ -104,7 +104,7 @@
         "key": "2026-12-31 本人指示。新しい能力は候補ごとに"
       },
       "status": "docs",
-      "evidence": "codex/tasks/423-noah-eve-placement.md",
+      "evidence": "codex/tasks/425-noah-eve-placement.md",
       "also": [
         "noah-find"
       ],
@@ -124,6 +124,34 @@
       "use": "open",
       "evidence": "components/noah-engineering-eve.tsx",
       "id": "2026-12-31-eve-563ca7"
+    },
+    {
+      "date": "2026-12-31",
+      "time": null,
+      "area": "eve",
+      "title": "許可した版だけを端末内で自動選択",
+      "detail": "本人が許可した端末内の無検閲モデルだけを仕事ごとに使う。学習には別の同意が必要。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-31 本人決定。Eve の端末内の無検閲モデル"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-crew.mjs",
+      "id": "2026-12-31-eve-ba70af"
+    },
+    {
+      "date": "2026-12-31",
+      "time": null,
+      "area": "eve",
+      "title": "設計用・抜き出し用の新しい部品は検証を継続",
+      "detail": "採点と端末での動作を確認する。新しい学習済み部品は非公開。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-31 本人決定。設計と抜き出しの新しい学習済み部品"
+      },
+      "status": "docs",
+      "evidence": "docs/services/eve-design-rulebook.md",
+      "id": "2026-12-31-eve-c5a094"
     },
     {
       "date": "2026-12-31",
@@ -152,6 +180,48 @@
       "status": "docs",
       "evidence": "codex/tasks/422-eve-in-page-local.md",
       "id": "2026-12-29-eve-d22be4"
+    },
+    {
+      "date": "2026-12-29",
+      "time": "13:26",
+      "area": "eve",
+      "title": "切り替えを、全部ローカルの無検閲モデルで、オフラインでもする",
+      "detail": "役割表 unfiltered と資料のフォルダのコードあり。会話の画面・Windows の起動・受け入れは作業票 424。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 13:26 本人指示。エヴァの自動の切り替えを、全部ローカ"
+      },
+      "status": "code",
+      "evidence": "lib/eve-crew.ts",
+      "id": "2026-12-29-eve-16edff"
+    },
+    {
+      "date": "2026-12-29",
+      "time": "12:37",
+      "area": "eve",
+      "title": "エヴァの携帯のモデルは、土台も先生も全部無検閲にする",
+      "detail": "無検閲で作った成果を学習に入れない決まり（C7）を廃止。役割表で、無検閲のモデルを名前で選べる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 12:37 本人指示。エヴァの携帯のモデルは、土台も先生も"
+      },
+      "status": "code",
+      "evidence": "lib/eve-learning-gate.ts",
+      "id": "2026-12-29-eve-c2feb8"
+    },
+    {
+      "date": "2026-12-29",
+      "time": "10:34",
+      "area": "eve",
+      "title": "エヴァを iPhone 8 の中だけで動かす",
+      "detail": "0.8B のモデルが文ごとに札を付け、設計書はコードが組み立てる。実機は未測定。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-29 10:34 本人指示。エヴァの完成品は、RTX 5080 "
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/423-eve-phone-model.md",
+      "id": "2026-12-29-eve-d95ca5"
     },
     {
       "date": "2026-12-29",
@@ -423,6 +493,24 @@
       "status": "code",
       "evidence": "lib/eve-dictation.ts",
       "id": "2026-12-29-eve-cdae38"
+    },
+    {
+      "date": "2026-12-29",
+      "time": null,
+      "area": "eve",
+      "title": "Eve の追加学習を止め、公開モデルを端末内で先に測る",
+      "detail": "英語・中国語の公開モデルを Eve 本体に組み込み、ホストの候補選択から AMC の文章工程、Jev の検査まで接続する。デスクトップの実ブラウザで設計・生成を実行したが、中国語の条件漏れと同じモデルの誤った合格を観測。モデルの意味の評価が肯定でも要確認とする。iPhone 13 mini を先に実機検証し、iPhone 8 は軽量化の目標。追加学習は停止中。本番・実機合格は未確認。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "Eve の追加学習は一旦止め"
+      },
+      "status": "code",
+      "use": "partial",
+      "evidence": "components/eve-local-workbench.tsx, tests/eve-on-device-integration.test.mjs",
+      "also": [
+        "compute"
+      ],
+      "id": "2026-12-29-eve-ce924e"
     },
     {
       "date": "2026-12-29",

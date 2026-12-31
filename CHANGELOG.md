@@ -1,5 +1,9 @@
 ## 2026-12-31
-- PR #589（作業票423）。新しい能力ごとに Noah の Agent 案と Eve の si 案の両方を分析する手順を設計書04に追加。
+- PR #589（作業票425）。新しい能力ごとに Noah の Agent 案と Eve の si 案の両方を分析する手順を設計書04に追加。
+- PR #559 の Windows ランチャーは起動のたびに無検閲モデルの名前と照合値を表示し、同意してから取得する。確認専用モードはインストールしない。終了時と起動失敗時に、自分が起動したモデルのサーバーだけを停止する。RTX 5080 実機テストは未完了。
+- PR #586 で端末内試用の同意テストに現行の同意版を指定し、Jev 更新後の応募・納品の下書き見本2件を再検証した。登録、外部送信なし。
+- PR #532 の英語・中国語の端末内試用版を専用のローカル出力先に分離した。本番の画面、起動時の設定、配布用ランタイムは変更していない。
+- PR #541 のローカル役割表は本人が許可したモデルと版だけを選ぶ。利用の許可と学習の同意は別に維持。PR #578 の新しい部品は検証のみ。
 - [PR #587](https://github.com/iceiceice999/rock/pull/587) で Eve の相談画面を中央の1列に戻し、ヘッダーの花を元のオレンジ1つに統一。現在の操作と履歴を維持。
 - PR #515 の Noah 紹介文88件に、本人が採用した修正案18件を反映した。PR #571 の MCP 競合試験は、接続失敗時も5秒以内に待機を終了する。
 - PR #577 の Eve 再開資料9点を保存。診断差分は製品に適用していない。
@@ -16,6 +20,7 @@
 - OpenCode の3会話と PowerShell の途中成果、設定の保存先、再開手順を[引き継ぎ記録](codex/tasks/records/20261230-eve-resume/README.md)に保存（PR #577）。
 
 ## 2026-12-29
+- Windows の RTX 5080 向けに [Rock のローカル開発ランチャー](toolkits/avokado-llm/rock-opencode/README.md) を追加。ダブルクリックで GitHub の作業コピー、依存関係、OpenCode とローカルモデルを用意する。
 - Record the local RTX 5080 OpenCode compaction repair, early-compaction settings, successful recovery evidence and launcher patch ([record](codex/tasks/records/20261229-opencode-compaction.md)).
 - PR #574: Eve のWindows学習 admission を未対応として即時停止し、未計測の資源値を使わない回帰試験を追加。macOS経路は維持。
 - PR #563続行：最新mainを統合し、共通土台の2つのLoRAを依頼ごとに片方だけ使うCPUブラウザ試験と、iPhone Safariの操作手順を追加。仮の抜き出し枠は設計用と同じ重み。学習・GPU・D:の変更・公開・mainへのマージは行わない。
@@ -35,6 +40,13 @@
 - Noah パッケージの完了条件を強化し、記憶した結果の再利用時に元データを再検証。工程再開時の古い応答も破棄する。リポジトリ地図の生成物を同期し、研究索引の指紋をWindows/Linuxで一致させ、Eveの画面テスト台に新しい音声モジュールを追加（[PR #554](https://github.com/iceiceice999/rock/pull/554)）。
 - Noah Hands に、Agent ごとの委任範囲を一度の同意で解除まで有効にする選択肢を追加（未検証・未配備）。Eve の個人 Agent から専用仮想画面を使う経路は、現行の継続実行に未接続で、作業票 91 の範囲として記録した。[作業票 421](codex/tasks/421-eve-background-approval.md)・[作業票 91](codex/tasks/91-noah-device-browser.md)
 - 本人の開発作業のモデル運用を [MD](codex/personal-model-routing.md) に保存。初回設計はAstra、通常作業・設計済みの再開はLuna Max、相談はSol Medium。速度はLunaだけFast、SolとAstraは必ずStandard。AGENTS.mdと開始スキルから参照する。製品のモデル設定は変更しない（[PR #540](https://github.com/iceiceice999/rock/pull/540)）。
+- 作業票 423 の 0.8B を、本人の RTX 5080 で 1,500 歩まで学習し、Q4_K_M にした（PR #541）。使ったのは valid が一番低い 950 歩目（0.0544）。初めて見る 24 問は 20 問（英 10/12、中 10/12）で、合格の線の 22 問に届いていない。学習に使っていない文の札は 2,321/2,387。iPhone では未確認。
+- 作業票 423 の学習が、本人の RTX 5080 で始まる所で止まったのを直した（PR #541）。transformers が GPU の時だけネットから足す部品（`kernels-community/fla`）を、オフラインの設定が止めていた。`USE_HUB_KERNELS=NO` で使わない。お手本と学習の途中を、別のドライブの `Eve-backup` へ自動で写し、そこから戻せるようにした。
+- `one-paste.ps1` の先生を、Inkling から Huihui-Qwen3.5-9B に替えた（PR #541）。本人の RTX 5080 の PC で動かしたら、道具の準備は通り、Inkling は答えの前に `<|message_` を付けて、お手本が 0 文だった。返事の中の JSON だけを読むようにし、書けない先生は 6 回で見切る。
+- 作業票 423 の学習を、PowerShell に 1 行貼るだけで最後まで進める台本 [`one-paste.ps1`](toolkits/eve-phone/one-paste.ps1) を足した（PR #541）。質問と途中の承認は無い。切れても同じ 1 行で続きから進む。Windows と RTX 5080 ではまだ動かしていない。
+- [作業票 424](codex/tasks/424-eve-offline-unfiltered.md)。役割表 `unfiltered` を足した。端末にある無検閲のモデルを、仕事の種類で自動で選び、調べ物は資料のフォルダだけを読む。会話の画面と Windows の起動は設計まで。最後まで動かす確かめはまだ。
+- 作業票 423 の文ごとの札付け・学習・採点・iOS呼び出し部品を追加。重みは含めず、CI・iPhone実機・GPUは未確認（[PR #541](https://github.com/iceiceice999/rock/pull/541)）。
+- [作業票 423](codex/tasks/423-eve-phone-model.md)。エヴァを iPhone 8 の中だけで動かす設計書を足した。文ごとに札を付ける 0.8B の無検閲モデルを、クラウドの CPU で 160 歩だけ学習させ、別に書いた 24 問の正解が 1 から 17 になった。iPhone の実機は未測定。無検閲のモデルが作った物を学習に入れない決まり（C7）を廃止し、役割表で無検閲のモデルを名前で選べるようにした。
 - Eveの相談欄に共有とSNS用の小窓、返信案・推敲・要約の下書き操作を追加（[PR #535](https://github.com/iceiceice999/rock/pull/535)）。
 - Eve の相談画面を再構成。端末内の Whisper で録音中の音量を表示し、入力マイクの選択と小さな声の音量調整に対応。
 - Web 版の Eve の通常相談で、本人がこのタブに連携した候補から作業に合わせて一つを選ぶ。PC のログインと OpenRouter の無料モデルに対応（PR #534）。
@@ -59,6 +71,7 @@
 - カードに出す「困りごとの 1 行・入れる物・返る物」を、88 の Agent に書いた（[作業票 401](codex/tasks/401-noah-card-lines.md)）。元の文に無い数・約束・あおる言葉は、決まった規則が止める。お金・健康・法律に近い 35 は、人が見るまで書かない。設定は閉じたまま。公開はまだ。
 - Agent のリンクを X などに貼ると出るカードを、4 つの型で作った（[作業票 400](codex/tasks/400-noah-agent-card.md)。既定は型 b「図」）。困りごと・動き方の図・数・「接続」を 1 枚に出す。設定 `NOAH_AGENT_CARD` は閉じたままで、URL に `card=a|b|c|d` を付けた時だけ出る。設定を開けると、共有の子画面に「ひとこと」の欄、押した先の一番上に同じ困りごとの 1 行も出る。公開はまだ。
 - 稼ぐ運転の出品の番で、題・説明・添えるファイル・確かめる事・広告の案を、1 つの一式で渡す。仕事の出品では、出品の画像も受け取れる。値段・出品・広告の予算と配信は本人（[作業票 417](codex/tasks/417-finish-everything-left.md) の B2）。設定は閉じたまま。公開はまだ。
+- Eve 本体の英語・中国語の端末内モードを、[非公開の既存 EVE 試用版 v2](https://eve-08b-local-nr.noellesugar1.chatgpt.site/eve-local/index.html)へ配備。公開モデルの取得・照合から AMC の文章工程、Jev の検査・保存までを接続した（[使い方・確認範囲](toolkits/eve-on-device/README.md)、PR 準備中）。実ブラウザ UI 7/7 件、オフライン再起動・WASM 再実行を確認。一般的な並べ替えは両言語でなお誤り、モデルの肯定だけで自動合格にせず要確認にする。追加学習は停止中。一般公開の本番は変更せず、iPhone 13 mini・iPhone 8 の実機合格は未確認。
 - [作業票 418](codex/tasks/418-eve-chat-home.md)。エヴァのロゴを、先頭も小文字の「ėṿė」にそろえた（[PR #527](https://github.com/iceiceice999/rock/pull/527)）。
 - [PR #524](https://github.com/iceiceice999/rock/pull/524)　Eve の対話式の単発工程でログイン済みの Codex と Claude を候補に加えた。Web では手順づくりのモデル一覧から本人の接続を直接選べる。外部送信の確認を維持。
 - Eve の相談で6言語の音声入力に対応。端末内で動く Whisper と、前後の文から聞き取り候補を比べる Qwen3 を個別に選べる。候補は本人が選んだ時だけ反映する（[使い方](docs/products/eve.md)、[PR #520](https://github.com/iceiceice999/rock/pull/520)）。

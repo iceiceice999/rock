@@ -57,6 +57,7 @@ void test('(b) 注意への同意が無いと、準備の確かめも、選ぶ�
     assert.equal(await preparedHuihui(root, [{ name:alias, digest:unfiltered.digest, size:unfiltered.bytes }]), null);
     const without = { ...live, installed:[...rows.filter(m => m.name !== unfiltered.id), { ...ready, consent }] };
     assert.ok(clean(chooseOperationModel('creative', { huihui:true }, without).candidates));
+    await assert.rejects(seatEngine(readCrew('huihui'), 'design', { ...options, list:async () => without }), /同意/u);
   }
   await assert.rejects(seatEngine(readCrew('huihui'), 'design', { ...options, list:async () => ({ ...live, installed:rows }) }), /同意/);
   let calls = 0;
@@ -79,8 +80,9 @@ void test('(c) 役割表の自動の選択は、無検閲のモデルを選ば�
   await assert.rejects(seatEngine(crew, 'write', only), /モデルがありません/);
   // codex の続きを受け持つ物にもならない。
   assert.equal((await seatEngine(readCrew('qwen+code=codex'), 'code', only)).fallback, null);
-  for (const name of ['ollama/' + unfiltered.id, 'ollama/any-uncensored:7b', 'ollama/' + alias.replace('huihui','x-abliterated')])
-    assert.equal(crewEngine(name), null, name);
+  // 名前は読めるが、実行には本人の許可と版の一致が必要。
+  for (const name of ['any-uncensored:7b', 'x-abliterated:4b'])
+    assert.deepEqual(crewEngine('ollama/' + name), { provider:'local', model:name, external:false });
 });
 
 async function runCrew(answer) {
