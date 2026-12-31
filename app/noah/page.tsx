@@ -92,7 +92,7 @@ export default async function Page({searchParams}:{searchParams:Promise<NoahPage
   const listHome = p.tab !== 'tools' && !excluded.some(key => Object.hasOwn(p, key));
   const requestHeaders = await headers();
   const cookie = requestHeaders.get('cookie');
-  const initialPage = listHome ? await noahHomeFirstPage({ cookie, url: 'https://avoado.si/noah' }) : null;
+  const initialPage = listHome ? await noahHomeFirstPage({ cookie, url: 'https://avoado.si/noah', discover: p.view === 'discover' }) : null;
   const initialHowto = !cookie?.split(';').some(part => part.trim().startsWith('noah_howto='));
   // LLM のタブ（Eve の相談から開いた時だけ出る）に、棚の例題の結果を渡す（測った物が 1 つも無い間は渡さず、一覧を出さない）。台帳そのものは画面へ渡さない。
   const shelf = p.evePick ? await eveShelfCurrent() : null;

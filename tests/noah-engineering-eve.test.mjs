@@ -104,7 +104,7 @@ void test('作る画面には Eve の絵が 1 つだけあり、見出しは表�
     assert.equal(page.nodes().filter(node => node.props?.['data-tiger'] !== undefined).length, 0);
     assert.equal(page.nodes().filter(node => node.props?.['data-eve-figure'] !== undefined).length, 1);
     assert.deepEqual(page.nodes().filter(node => node.props?.['data-eve-thread']).map(node => node.props['data-eve-thread']), ['ring']);
-    assert.deepEqual(page.find('h1').map(node => node.props.children), ['What do you want?']);
+    assert.deepEqual(page.find('h1').map(node => node.props.children), ['what do u want']);
   }
 });
 

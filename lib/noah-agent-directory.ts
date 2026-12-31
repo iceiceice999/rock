@@ -56,9 +56,23 @@ export async function readNoahDirectory(deps: DirectoryDependencies, target?: { 
       LEFT JOIN noah_intake_checks k ON k.candidate_id=f.representative_id
       WHERE f.listed=1 AND f.withdrawn_at IS NULL AND f.hidden_at IS NULL ORDER BY f.id`).all<Family>() : Promise.resolve({ results: [] as Family[] }),
     Promise.all(NOAH_COLLECTION_SOURCES.map(async source => {
-      const object = await deps.bucket?.get(`noah/collection/v1/${source}.json`);
-      if (!object) return null;
-      try { return parseCollectionSnapshot(await object.json(), now); } catch { return null; }
+      if (!deps.bucket) return null;
+      const key = `noah/collection/v1/${source}.json`;
+      const bucket = deps.bucket;
+      // Retry the failed read only. Never replace an unavailable directory
+      // with a partial list that changes the cursor or hides a project.
+      const read = async () => {
+        const object = await bucket.get(key);
+        if (!object) return null;
+        try { return await object.json(); }
+        catch (error) {
+          if (error instanceof SyntaxError) return null;
+          throw error;
+        }
+      };
+      const snapshot = await read().catch(read);
+      if (!snapshot) return null;
+      try { return parseCollectionSnapshot(snapshot, now); } catch { return null; }
     })),
   ]);
   const familyPins = new Map<string, NoahPin>();

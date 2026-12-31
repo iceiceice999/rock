@@ -169,3 +169,53 @@ void test('targeted detail matches the full catalog, including aliases, sources 
   assert.deepEqual(next[0].families,[]);assert.equal(next[0].card.run,undefined);
   assert.deepEqual(await readNoahDirectory({...withdrawn,now:()=>NOW+7200000},{id,family:null}),[]);
 });
+
+void test('a temporary collection read failure retries only that object, including a broken body', async () => {
+  for (const phase of ['get', 'body']) {
+    const reads = new Map();
+    const data = bucket({ github:[collected()] });
+    const result = await readNoahDirectory({ db:db([]), listed:true, now:()=>NOW, bucket:{ async get(key) {
+      const count = reads.get(key) ?? 0;
+      reads.set(key, count + 1);
+      if (!count && key.endsWith('/github.json')) {
+        if (phase === 'get') throw Error('temporary');
+        return { json:async () => { throw new TypeError('connection reset'); } };
+      }
+      return data.get(key);
+    } } });
+    assert.equal(result.length, 1);
+    for (const [key, count] of reads) assert.equal(count, key.endsWith('/github.json') ? 2 : 1);
+  }
+  let failed = 0;
+  await assert.rejects(readNoahDirectory({ db:db([]), listed:true, bucket:{ async get(key) {
+    if (!key.endsWith('/github.json')) return null;
+    failed++;
+    throw Error('unavailable');
+  } } }), /unavailable/);
+  assert.equal(failed, 2, 'an outage must not seed a partial list');
+});
+
+void test('batched ranking reads preserve the visibility filters and order across chunk boundaries', async t => {
+  const { rankNoahDirectory } = await import('../lib/noah-directory-ranking.ts');
+  const sql = new DatabaseSync(':memory:');
+  t.after(() => sql.close());
+  sql.exec(`CREATE TABLE noah_intake_families(id TEXT PRIMARY KEY,level INTEGER,l2_at INTEGER,updated_at INTEGER,one_tap INTEGER,
+    representative_id TEXT,listed INTEGER,withdrawn_at INTEGER,hidden_at INTEGER);
+    CREATE TABLE noah_pin_stats(family_id TEXT,votes INTEGER,hot INTEGER);
+    CREATE TABLE noah_intake_checks(candidate_id TEXT,l1_at INTEGER);`);
+  const add = sql.prepare('INSERT INTO noah_intake_families VALUES(?,1,0,?,0,NULL,?,?,?)');
+  const entries = Array.from({ length: 1025 }, (_, i) => {
+    const id = "family-'"+i;
+    add.run(id, i+1, i===1023 ? 0 : 1, i===1022 ? NOW : null, i===1021 ? NOW : null);
+    return { card:{ id, topic:'other', provider:'author' }, families:[id], observedAt:0 };
+  });
+  let batches = 0;
+  const db = {
+    prepare: query => ({ bind: value => ({ all: async () => ({ results:sql.prepare(query).all(value) }) }) }),
+    batch: statements => { batches++; return Promise.all(statements.map(s => s.all())); },
+  };
+  const result = await rankNoahDirectory(entries, db, []);
+  assert.equal(batches, 1);
+  assert.equal(result.length, entries.length);
+  assert.deepEqual(result.slice(0,3), [entries[1024],entries[1020],entries[1019]]);
+});
