@@ -407,7 +407,7 @@
           "ownerRole": "DEV05",
           "name": "Agent の組み立て（部品・組み合わせ・Agent Engineering）",
           "words": [
-            "agent", "part", "parts", "combination", "combinations", "engineering", "build", "glue", "score", "catalog", "smith", "object",
+            "skill", "agent", "part", "parts", "combination", "combinations", "engineering", "build", "glue", "score", "catalog", "smith", "object",
             "adapt", "si", "conversation", "language", "accuracy", "gap"
           ],
           "design": [
@@ -525,7 +525,7 @@
           "id": "home",
           "name": "ホームと入口（願い・探す・おすすめ・ストアの表・ガイド）",
           "words": [
-            "wish", "need", "ask", "make-adopt", "make-catalog", "intent", "recommendations", "recommendation", "search", "home", "feed", "explore", "pain", "goal", "goals",
+            "skill", "wish", "need", "ask", "make-adopt", "make-catalog", "intent", "recommendations", "recommendation", "search", "home", "feed", "explore", "pain", "goal", "goals",
             "first", "discovery", "discover", "directory", "verified", "store", "storefront", "marketplace", "editorial", "features",
             "entrance", "guides", "guide", "blog", "learn", "help"
           ],

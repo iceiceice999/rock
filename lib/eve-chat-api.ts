@@ -1,3 +1,4 @@
+import { noahSkillFits, noahSkillCardMatches } from './noah-skill-fit.ts';
 import { isHandName, type HandConnected, type HandName } from './noah-hands.ts';
 import { boundedNoahBody } from './noah-agent-api.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
@@ -10,7 +11,8 @@ import { isEveParticipantAgent } from './noah-eve-participant.ts';
 import { noahExternalToolId, noahProjectHref } from './noah-page-routes.ts';
 import type { DirectoryEntry } from './noah-agent-directory.ts';
 import type { EveShelfNotice } from './eve-shelf-notice.ts';
-export function eveChatCandidates(entries: DirectoryEntry[], query: string): EveChatCandidate[] {
+export function eveChatCandidates(entries: DirectoryEntry[], query: string, request = query): EveChatCandidate[] {
+  const fits = noahSkillFits(request).slice(0, 3);
   const matchers = noahSearchTerms(query).map(group => noahSearchMatcher([group]));
   const queryText = query.toLowerCase();
   const participantTerms: Record<string, string[]> = {
@@ -18,7 +20,7 @@ export function eveChatCandidates(entries: DirectoryEntry[], query: string): Eve
     'mr-free-article': ['無料版', '無料記事', '紹介記事', 'free article'],
     'rockstar-csv-cleanup': ['csv'],
   };
-  return entries.flatMap(({ card }) => {
+  const ranked = entries.flatMap(({ card, searchWords }) => {
     const id = card.feedbackId ?? card.id;
     const market = card.marketplace;
     const externalTool = card.external && card.provider === 'Mr.' && card.href === noahProjectHref(id) ? noahExternalToolId(id) : null;
@@ -27,9 +29,16 @@ export function eveChatCandidates(entries: DirectoryEntry[], query: string): Eve
     if (!tool && !/^project-[a-f0-9]{64}$/.test(id)) return [];
     const searchable = (card.name + ' ' + card.summary).toLowerCase();
     const score = matchers.reduce((sum, match) => sum + Number(match(searchable)), 0)
+      + Number(fits.some(fit => noahSkillCardMatches(fit, card, searchWords)))
       + (tool && participantTerms[tool]?.some(term => queryText.includes(term)) ? 8 : 0);
     return score > 0 ? [{ score, candidate: { id, name: card.name.slice(0, 100), summary: card.summary.slice(0, 300) } }] : [];
-  }).sort((a, b) => b.score - a.score).slice(0, 6).map(match => match.candidate);
+  }).sort((a, b) => b.score - a.score);
+  const unique = new Map<string, EveChatCandidate>();
+  for (const { candidate } of ranked) {
+    if (!unique.has(candidate.id)) unique.set(candidate.id, candidate);
+    if (unique.size === 6) break;
+  }
+  return [...unique.values()];
 }
 type Dependencies = { authenticate: (request: Request) => Promise<string>; directory: () => Promise<DirectoryEntry[]>; authorize: (owner: string, target: string, action: string, digest: string, confirmed: boolean) => Promise<void>; runtime: (body: Record<string, unknown>) => Promise<Response>; available: boolean; /** 手を持つ設計を出してよいか（作業票 350。NOAH_DOVE）。人ごとに答える（作業票 412）。省くと、手は全部捨てる。 */ hands?: (owner: string) => boolean | Promise<boolean>; /** その手が、今つながっているか（lib/noah-hands-server.ts の noahHandConnected）。つながっていない手は設計に入れず、「予定」（plannedHands）として返す。省くと、全部つながっている物として扱う。 */ handConnected?: HandConnected; /** 「2 つの Agent を合わせる」を出すか（NOAH_GENE_MERGE。W-noah-gene-3）。省くと閉。 */ gene?: boolean; /** 実行のモデルを棚から選ぶ設定が開いている時の知らせ（lib/eve-shelf-notice.ts）。閉じている時は null で、返事は今までと同じ。 */ shelf?: () => EveShelfNotice | null };
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie, Authorization', 'X-Content-Type-Options': 'nosniff' } });
@@ -60,7 +69,7 @@ export function createEveChatApi(deps: Dependencies) {
       if (!validEveMessages(messages)) return json({ error: '相談を短くして送信してください。' }, 400);
       try { await deps.authorize(owner, NOAH_EVE_HERMES_PROJECT, 'run', await noahCloudDigest(JSON.stringify(NOAH_CLOUD_PROFILES.hermes)), body.confirm === true); }
       catch (error) { if (error instanceof NoahAgentError && error.status === 409) return json({ error: error.message, confirmationRequired: true }, 409); throw error; }
-      const candidates = eveChatCandidates(await deps.directory(), body.messages.filter((m: { role: string }) => m.role === 'user').map((m: { content: string }) => m.content).join(' ').slice(-6000));
+      const candidates = eveChatCandidates(await deps.directory(), body.messages.filter((m: { role: string }) => m.role === 'user').map((m: { content: string }) => m.content).join(' ').slice(-6000), body.messages.at(-1)!.content);
       const response = await deps.runtime({ action: 'chat', owner: await noahCloudDigest(owner), id: body.id, messages, candidates, ...(body.model ? { model: body.model } : {}) });
       if (!response.ok) {
         // ニューロンの残りで断られた時は、本当の理由（戻る時刻つき）をそのまま渡す。ほかの理由（同時に動く数など）は、今までの文。

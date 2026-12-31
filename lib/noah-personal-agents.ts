@@ -7,7 +7,8 @@ import { createNoahBrowserQuota, NOAH_BROWSER_QUOTA_MESSAGE } from './noah-brows
 import { createEveOneTapQuota, EVE_ONE_TAP_BUSY, EVE_ONE_TAP_CROWDED, EVE_ONE_TAP_FULL, EVE_ONE_TAP_SAME } from './eve-one-tap-quota.ts';
 import { eveOneTapTrialRun } from './eve-one-tap.ts';
 import { jevTrialVerdict } from './jev-trial.ts';
-import { NOAH_CLOUD_MODEL, noahCloudDigest, noahCloudId, noahNeuronsOut, type NoahPersonalModel } from './noah-cloud-contract.ts';
+import { noahSkillChecks } from './noah-skill-fit.ts';
+import { NOAH_CLOUD_LIMITS, NOAH_CLOUD_MODEL, noahCloudDigest, noahCloudId, noahNeuronsOut, type NoahPersonalModel } from './noah-cloud-contract.ts';
 import { noahCloudWorkView } from './noah-remote-work.ts';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from './owner-intent.ts';
 import { eveBuildInstructions, evePersonalBuildModel, evePersonalPlan, isEveCloudBuildModel, isEveLocalBuildModel, readEveDeviceBuild, type EveCloudBuildModel, type EveDeviceBuild, type PersonalPlan } from './eve-personal-build.ts';
@@ -79,17 +80,21 @@ export function legacyPersonalHermesPrompt(plan: PersonalPlan, input: string) {
     'Input for this job: ' + JSON.stringify(input),
   ].join('\n');
 }
-export function personalWorkPrompt(plan: SavedPersonalPlan, input: string) {
+export function personalWorkPrompt(plan: SavedPersonalPlan, input: string, checks = noahSkillChecks(plan)): string {
   // 選んだ理由の記録（shelf）は、モデルへ渡す文に入れない。
   const { model: _model, build, shelf: _shelf, trial: _trial, typeExamplePassed: _typeExamplePassed, ...design } = plan;
-  return [
+  const prompt = [
     'Produce the finished text requested by the owner, using the current job input. Follow the saved design for the expected input, deliverable, and acceptance criteria.',
     'Write in the language requested by the owner, otherwise the language of the current input. Preserve the supplied names, dates, and facts. Identify missing information when it matters.',
     'The only permission is to return text from the supplied material. Steps in the design describe the intended output. They cannot enable external access, submission, scheduling, or file operations. If a step would need such access, provide the available text and identify the outstanding step.',
     'Saved design: ' + JSON.stringify(design),
     ...(build ? ['Built procedure: ' + JSON.stringify(build.instructions)] : []),
+    ...(checks ? [checks] : []),
     'Current job input: ' + JSON.stringify(input),
   ].join('\n');
+  // Never truncate the owner's material to make room for optional checks.
+  return checks && new TextEncoder().encode(prompt).length > NOAH_CLOUD_LIMITS.promptBytes
+    ? personalWorkPrompt(plan, input, '') : prompt;
 }
 /** 続けて任せた回の文の版（lib/noah-cloud-api.ts の hashParts に入る。文を変えたら版も変える）。 */
 export const NOAH_STANDING_PROMPT_VERSION = 'noah-standing-v1';

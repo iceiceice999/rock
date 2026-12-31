@@ -732,3 +732,21 @@ void test('a text command admitted without evidence before this feature can stil
   assert.equal((await w.request({ ...input, prompt: selectionPrompt })).status, 202);
   assert.equal(w.starts.at(-1).prompt, personalWorkPrompt(sky300SelectionPlan, selectionPrompt));
 });
+
+void test('the admitted Noah text job retains its procedure on retry, including pre-catalog requests', async t => {
+  const w = await world(t,true), personalAgentId=id(427), store=personalAgents(w.f.db);
+  const plan={name:'翻訳',summary:'多言語版の照合',input:'原文と訳文',outcome:'差分',acceptance:'根拠あり',steps:[{role:'点検',output:'差分'}]};
+  await store.create('owner-a',store.record(personalAgentId,plan,plan.name),32);
+  const request={action:'start',connectionId:id(428),jobId:id(429),personalAgentId,prompt:'sample'};
+  assert.equal((await w.request(request)).status,202);
+  const first=w.starts[0].prompt;
+  assert.match(first,/通貨・数量・変数/);
+  assert.equal((await w.request(request)).status,202);
+  assert.equal(w.starts.at(-1).prompt,first);
+  const job=JSON.parse(w.f.sql.prepare('SELECT payload FROM work_jobs WHERE id=?').get(request.jobId).payload);
+  assert.ok(job.noahRemote.cloud.skillChecks);
+  delete job.noahRemote.cloud.skillChecks;
+  w.f.sql.prepare('UPDATE work_jobs SET payload=? WHERE id=?').run(JSON.stringify(job),request.jobId);
+  assert.equal((await w.request(request)).status,202);
+  assert.equal(w.starts.at(-1).prompt,personalWorkPrompt(plan,request.prompt,''));
+});
