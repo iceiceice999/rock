@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, writeFile, readFile, lstat, readdir } from 'node:fs/promises';
 import { delimiter, join, resolve, sep } from 'node:path';
 import { gameStarter } from '../../lib/eve-game-starters.ts';
-import { playablesPage } from './youtube.mjs';
+import { guardedStart, playablesPage, sdkStart } from './youtube.mjs';
 
 const entries = {steam:'main.gd',ios:'EveGameApp.swift',android:'MainActivity.kt',roblox:'EveGame.client.lua',
   youtube:'index.html',switch:'EveGamePrototype.cs'};
@@ -73,14 +73,13 @@ export function repair(target,files,log) {
     ['roblox',/EVE_SCORE|EVE_WIN/,'taps += 2','taps += 1','タップごとの得点を1点に修正'],
     ['roblox',/expected.*expression|unexpected.*[+=]/i,/(\b\w+) \+= (\d+)/g,'$1 = $1 + $2','Luauの加算を互換表記に変換'],
     ['roblox',/EVE_REPLAY/i,'local function reset()\n','local function reset()\n    cleared = false\n    taps = 0\n    rhythmHits = 0\n    adventureStep = 0\n    matched = {}\n','再開時に進行状態を初期化'],
-    ['youtube',/EVE_SDK_INIT|(?:ReferenceError|TypeError):[^\n]*ytgame[^\n]*(?:undefined|function|not defined)/i,'if(typeof ytgame','try { if(typeof ytgame','SDK初期化の例外をゲーム操作から分離'],
+    ['youtube',/EVE_SDK_INIT|(?:ReferenceError|TypeError):[^\n]*ytgame[^\n]*(?:undefined|function|not defined)/i,sdkStart,guardedStart,'SDK初期化の例外をゲーム操作から分離'],
     ['switch',/CS0104.*Random/i,/(?<!System\.)\bRandom rng;/g,'System.Random rng;','乱数型の宣言を修正'],
     ['switch',/CS0104.*Random/i,/new Random\(/g,'new System.Random(','乱数型を完全修飾'],
   ];
   for(const [kind,pattern,from,to,label] of rules) {
     if(target!==kind||!pattern.test(log))continue;
-    let next=code.replaceAll(from,to);
-    if(target==='youtube' && next!==code)next=next.replace('dataset.sdkReady="true";\n}', 'dataset.sdkReady="true";\n} } catch { document.documentElement.dataset.sdkReady="false" }');
+    const next=code.replaceAll(from,to);
     if(next!==code)return {files:{...files,[name]:next},label};
   }
   return null;

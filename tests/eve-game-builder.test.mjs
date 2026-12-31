@@ -6,7 +6,7 @@ import { mkdtemp,readFile,rm,writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { executeGame, inputFromManifest, repair, validateJob } from '../scripts/eve-game/core.mjs';
 import { gameServer } from '../scripts/eve-game/server.mjs';
-import { playablesPage } from '../scripts/eve-game/youtube.mjs';
+import { playablesPage, youtube } from '../scripts/eve-game/youtube.mjs';
 import { switchBuild } from '../scripts/eve-game/switch.mjs';
 
 const spec={title:'月の庭',hero:'ミナ',prize:'星',palette:2,goal:6,pace:1900,seed:111,
@@ -103,9 +103,21 @@ void test('Switch requires an approved local Unity module and Playables register
     assert.equal(out.phase,'blocked');
   }
   const html=playablesPage('puzzle',spec);
-  const urls=Array.from(html.matchAll(/<script\s+src="([^"]+)"><\/script>/g),match=>match[1]);
+  const urls=html.split('<script src="').slice(1).map(part=>part.split('"',1)[0]);
   assert.deepEqual(urls,['https://www.youtube.com/game_api/v1']);
   assert.match(html,/firstFrameReady\(\)[\s\S]*gameReady\(\)/);
+});
+
+void test('only the original or repaired Playables document can reach Chrome',async t=>{
+  const dir=await root(t);
+  const file=join(dir,'index.html');
+  const html=playablesPage('puzzle',spec);
+  const corrected=repair('youtube',{'index.html':html},'EVE_SDK_INIT');
+  assert.equal(corrected.files['index.html'],playablesPage('puzzle',spec,true));
+  for(const invalid of [html.replace('www.youtube.com','other.example'),html+'<script>1</script>',html.replace('</script>', '</script >')]){
+    await writeFile(file,invalid);
+    await assert.rejects(youtube({dir,spec,genre:'puzzle'}),/Unexpected Playables page/);
+  }
 });
 
 void test('loopback checks origin, one-time PIN, expiry, single active game, validation, stop and revocation',async t=>{

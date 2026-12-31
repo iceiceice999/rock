@@ -7,20 +7,23 @@ import { projectZip } from '../../lib/eve-game-package.ts';
 import { previewGame } from '../../lib/eve-game-preview.ts';
 
 const sdk='https://www.youtube.com/game_api/v1';
-export function playablesPage(genre,spec) {
-  return previewGame(genre,spec)
-    .replace("script-src 'unsafe-inline'", "script-src 'unsafe-inline' " + sdk)
-    .replace('<title>', '<script src="'+sdk+'"></script><title>')
-    .replace('}start();',`}start();
-if(typeof ytgame!=='undefined'&&ytgame.game){
+export const sdkStart=`if(typeof ytgame!=='undefined'&&ytgame.game){
   ytgame.game.firstFrameReady();
   ytgame.game.gameReady();
   document.documentElement.dataset.sdkReady="true";
-}`);
+}`;
+export const guardedStart='try { '+sdkStart+' } catch { document.documentElement.dataset.sdkReady="false" }';
+export function playablesPage(genre,spec,guard=false) {
+  return previewGame(genre,spec)
+    .replace("script-src 'unsafe-inline'", "script-src 'unsafe-inline' " + sdk)
+    .replace('<title>', '<script src="'+sdk+'"></script><title>')
+    .replace('}start();','}start();\n'+(guard?guardedStart:sdkStart));
 }
 
 export async function youtube({dir,spec,genre,run,progress}) {
   const html = await readFile(join(dir,'index.html'),'utf8');
+  // Only the two exact pages built by this version may enter the package or browser.
+  if(html!==playablesPage(genre,spec)&&html!==playablesPage(genre,spec,true))throw Error('Unexpected Playables page');
   const zip = new Uint8Array(await projectZip({'index.html':html}).arrayBuffer());
   await writeFile(join(dir,'Playables.zip'),zip);
   progress('test');
@@ -28,8 +31,6 @@ export async function youtube({dir,spec,genre,run,progress}) {
   // Read back the store-mode ZIP member. Exercise that page with the same deterministic controls.
   if (saved.readUInt32LE(0)!==0x04034b50 || saved.readUInt16LE(8)!==0 || saved.subarray(30,40).toString()!=='index.html' ||
     saved.subarray(40,40+saved.readUInt32LE(18)).toString()!==html) throw Error('Playables archive error');
-  const scripts = [...html.matchAll(/<script\s+src="([^"]+)"><\/script>/g)];
-  if(scripts.length!==1||scripts[0][1]!==sdk)throw Error('Unexpected Playables SDK');
   const id = randomUUID();
   const harness = previewGame(genre,spec,id).split('}start();')[1].split('</script>')[0];
   const observe = '<script>window.addEventListener("error",e=>{if(/ytgame/i.test(e.message)) document.documentElement.dataset.sdkError="true"})</script>';
