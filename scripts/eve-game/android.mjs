@@ -208,7 +208,7 @@ export async function android({dir,run,blocked,progress,genre,spec}) {
   const args=['MainActivity.kt','-classpath',androidJar,'-jvm-target','1.8','-include-runtime','-d','game.jar'];
   if(process.env.KOTLIN_HOME) {
     await run('java',['-cp',join(process.env.KOTLIN_HOME,'lib','*'),'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler',
-      '-kotlin-home',process.env.KOTLIN_HOME,...args]);
+      '-kotlin-home',process.env.KOTLIN_HOME,...args],{timeout:240000});
   } else if(win)blocked('KOTLIN_HOME を設定してください。');
   else await run('kotlinc',args,{timeout:240000});
   await run('java',['-cp',d8,'com.android.tools.r8.D8','--min-api','24','--lib',androidJar,'--output','dex','game.jar'],{timeout:300000});

@@ -84,7 +84,7 @@ export function settleBoard(input:string[]) {
       if(group.length>=3)for(const c of group)remove.add(c);
     }
     if(!remove.size)return trace;
-    cols=cols.map((c,x)=>[...c].filter((_,y)=>!remove.has(x*16+y)).join(''));
+    cols=cols.map((c,x)=>Array.from(c).filter((_,y)=>!remove.has(x*16+y)).join(''));
     trace.push(cols);
   }
   throw Error('EVE_CHAIN_LIMIT');
@@ -97,7 +97,7 @@ function chain(spec:WorldSpec){
     ['cad','dda','','db','ab'], ['a','a','bda','adc','c'], ['d','aa','','dda','ab'],
     ['c','cbb','ada','d','dc'], ['cb','d','da','','acd'], ['','baa','adb','a','cdb'],
   ];
-  const cols=layouts[spec.seed%layouts.length].map(col=>[...col].map(v=>[a,b,c,d]['abcd'.indexOf(v)]).join(''));
+  const cols=layouts[spec.seed%layouts.length].map(col=>Array.from(col).map(v=>[a,b,c,d]['abcd'.indexOf(v)]).join(''));
   if(spec.seed%2)cols.reverse();
   const dirs=[[0,1],[1,0],[0,-1],[-1,0]];
   const start=spec.seed%2?0:4;

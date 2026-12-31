@@ -10,7 +10,7 @@ import {previewGame} from '../lib/eve-game-preview.ts';
 import {executeGame,inputFromManifest,repair} from '../scripts/eve-game/core.mjs';
 import {roblox} from '../scripts/eve-game/roblox.mjs';
 
-test('keywords and explicit genre use deterministic local generation; exports do not open the studio bridge',()=>{
+void test('keywords and explicit genre use deterministic local generation; exports do not open the studio bridge',()=>{
   assert.equal(chooseGenre('ios','森の探索'),'rpg');
   assert.equal(chooseGenre('steam','落下パズル'),'chain');
   assert.equal(chooseGenre('steam','足場ジャンプ','rhythm'),'rhythm');
@@ -29,13 +29,13 @@ test('keywords and explicit genre use deterministic local generation; exports do
   }
 });
 
-test('ignore imported model claims and reject executable words or coerced numbers',()=>{
+void test('ignore imported model claims and reject executable words or coerced numbers',()=>{
   const spec=localGame('ios','rpg',''), read=patch=>restoreEveSpec(JSON.stringify({format:'eve-game/1',genre:'rpg',spec:{...spec,...patch}}));
   assert.deepEqual(read({models:['untrusted'],command:'unused'}),spec);
   for(const bad of [{seed:'2'},{hero:'<script>'},{test:'win'},{pace:10},{goal:null},{choices:Array(6).fill('同じ')}])assert.throws(()=>read(bad));
 });
 
-test('reject a bad seed, keep only verified versions, abort immediately, never repair imported rules',async()=>{
+void test('reject a bad seed, keep only verified versions, abort immediately, never repair imported rules',async()=>{
   const spec=localGame('steam','jump','');
   const ac=new AbortController();let calls=0;
   const run=(exact,verify)=>playTrials('jump',spec,exact,ac.signal,verify,()=>{});
@@ -51,14 +51,14 @@ for(const [genre,from,to,code] of [
   ['adventure','if adventureCorrect >= 2 then PRIZE','if adventureCorrect >= 0 then PRIZE','EVE_ENDING'],
   ['rhythm','if halfIndex == rhythmLastHit then return end','if halfIndex < rhythmLastHit then return end','EVE_RHYTHM_DUPLICATE'],
 ]){
-  test(genre+' only a matching diagnostic and source trigger the bounded patch',()=>{
+  void test(genre+' only a matching diagnostic and source trigger the bounded patch',()=>{
     const key='EveGame.client.lua', files={[key]:to};
     assert.equal(repair('roblox',files,'other'),null);
     assert.equal(repair('roblox',files,code).files[key],from);
     assert.equal(repair('roblox',{[key]:from},code),null);
   });
-  if(process.env.EVE_LUAU_PROOF==='1')test(genre+' compiler and VM catch changed source and pass after automatic rebuild',async()=>{
-    const {models,...spec}=localGame('roblox',genre,'');
+  if(process.env.EVE_LUAU_PROOF==='1')void test(genre+' compiler and VM catch changed source and pass after automatic rebuild',async()=>{
+    const {models:_models,...spec}=localGame('roblox',genre,'');
     const outputRoot=await mkdtemp(join(process.env.EVE_PROOF_DIR||tmpdir(),'eve-proof-'));
     let count=0;
     const result=await executeGame({target:'roblox',genre,spec},{outputRoot,adapters:{roblox:async ctx=>{

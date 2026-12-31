@@ -5,7 +5,7 @@ import {createWorld,inspectWorld,settleBoard} from '../lib/eve-game-world.ts';
 const example=seed=>({hero:'ウミ',prize:'灯火',seed,goal:3+seed%7});
 const total=process.env.EVE_WORLD_EXHAUSTIVE==='1'?9999:64;
 
-test('matched groups drop together, adjacent groups wait for gravity and the input stays intact',()=>{
+void test('matched groups drop together, adjacent groups wait for gravity and the input stays intact',()=>{
   const original=['bbb','b','c','aaa','a'];
   assert.deepEqual(settleBoard(original),[original,['','','c','','']]);
   assert.equal(original.join(''),'bbbbcaaaa');
@@ -14,7 +14,7 @@ test('matched groups drop together, adjacent groups wait for gravity and the inp
   assert.equal(settleBoard(['b','ab','cab']).length,1);
 });
 
-test('all playable positions can be left, errors in non-optimal routes cannot hide behind a winning play',()=>{
+void test('all playable positions can be left, errors in non-optimal routes cannot hide behind a winning play',()=>{
   const nodes=createWorld('jump',example(1)).nodes;
   for(const [code,mutate] of [
     ['ACTION',n=>n[0].actions.pop()],['EDGE',n=>n[0].next[0]=-1],
@@ -27,7 +27,7 @@ test('all playable positions can be left, errors in non-optimal routes cannot hi
   for(const seed of [0,10000,NaN,1.2])assert.throws(()=>createWorld('jump',example(seed)));
 });
 
-for(const kind of ['chain','jump','rpg'])test(kind+': replay and independent game constraints over '+total+' seeds',()=>{
+for(const kind of ['chain','jump','rpg'])void test(kind+': replay and independent game constraints over '+total+' seeds',()=>{
   for(let seed=1;seed<=total;seed++){
     const spec=example(seed),{nodes,solution}=createWorld(kind,spec);
     let node=nodes[0];
@@ -78,7 +78,7 @@ for(const kind of ['chain','jump','rpg'])test(kind+': replay and independent gam
         assert.equal(nodes[n.next[n.actions.indexOf('手紙を渡す')]].step,n.step+2);
       }
       const cargo=nodes.find(n=>n.actions[0]==='1列目');
-      assert.deepEqual([...new Set(cargo.next.map(id=>nodes[id].outcome))].sort(),['0','1','2']);
+      assert.deepEqual([...new Set(cargo.next.map(id=>nodes[id].outcome))].sort((a,b)=>Number(a)-Number(b)),['0','1','2']);
     }
   }
 });

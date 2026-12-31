@@ -59,8 +59,9 @@ export function inspectProject(names: string[], manifest?: string): Source {
   if (manifest && manifest.length <= 16384) {
     try {
       const data = JSON.parse(manifest);
-      if (data?.format === 'eve-game/1' && genreKeys.includes(data.genre) && typeof (data.title??data.spec?.title) === 'string' && (data.title??data.spec?.title).trim()) {
-        return { kind: 'Eve', count: names.length, genre: data.genre, title: (data.title??data.spec?.title).trim().slice(0, 48) };
+      const title = data?.title ?? data?.spec?.title;
+      if (data?.format === 'eve-game/1' && genreKeys.includes(data.genre) && typeof title === 'string' && title.trim()) {
+        return { kind: 'Eve', count: names.length, genre: data.genre, title: title.trim().slice(0, 48) };
       }
     } catch { /* Treat an unreadable file as unknown. */ }
   }

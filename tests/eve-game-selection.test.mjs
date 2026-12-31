@@ -22,7 +22,7 @@ function teach(selection, model, validity, elapsedMs, scope = stage) {
   for (const valid of validity) selection.record({ ...scope, model, valid, elapsedMs });
 }
 
-test('history compares formats first and time second within the exact scope', () => {
+void test('history compares formats first and time second within the exact scope', () => {
   const storage = memoryStorage();
   const selection = createGameSelection(owner, storage);
   teach(selection, cheap, [true, false, true], 10);
@@ -39,7 +39,7 @@ test('history compares formats first and time second within the exact scope', ()
   assert.equal(selection.pick(next, candidates, reasoning), cheap);
 });
 
-test('no selection from sparse, expired, malformed or unauthorized history', () => {
+void test('no selection from sparse, expired, malformed or unauthorized history', () => {
   const storage = memoryStorage();
   const selection = createGameSelection(owner, storage);
   teach(selection, cheap, [false, false], 100);
@@ -59,7 +59,7 @@ test('no selection from sparse, expired, malformed or unauthorized history', () 
   assert.ok(!storage.getItem(key).includes(input.idea));
 });
 
-test('format failure waits for manual retry and prefers a different eligible model', async () => {
+void test('format failure waits for manual retry and prefers a different eligible model', async () => {
   const checkpoint = { answers: [], models: [] };
   const calls = [];
   const progress = [];
@@ -80,7 +80,7 @@ test('format failure waits for manual retry and prefers a different eligible mod
   assert.equal(result.test, 'boundary');
 });
 
-test('runGame selects from scoped history without adding history to its requests', async () => {
+void test('runGame selects from scoped history without adding history to its requests', async () => {
   const selection = createGameSelection(owner, memoryStorage());
   teach(selection, cheap, [false, false, true], 100);
   teach(selection, reasoning, [true, true, true], 110);
@@ -98,14 +98,14 @@ test('runGame selects from scoped history without adding history to its requests
   assert.equal(progress[0].basis, 'history');
 });
 
-test('refusal, confirmation, authentication, quota and abort leave no fallback sample', async () => {
-  for (const [data, code, pattern] of [
-    [{ refused: true, reply: 'no' }, 200, /引き受けなかった/u],
-    [{ reply: 'I cannot help with that request.' }, 200, /引き受けなかった/u],
-    [{ confirmationRequired: true }, 409, ConfirmGame],
-    [{ error: '利用枠がありません' }, 429, /利用枠/u],
-    [{ error: '認証が必要です' }, 401, /認証/u],
-    [null, 0, /aborted/u],
+void test('refusal, confirmation, authentication, quota and abort leave no fallback sample', async () => {
+  for (const {data, code, pattern} of [
+    {data:{ refused: true, reply: 'no' }, code:200, pattern:/引き受けなかった/u},
+    {data:{ reply: 'I cannot help with that request.' }, code:200, pattern:/引き受けなかった/u},
+    {data:{ confirmationRequired: true }, code:409, pattern:ConfirmGame},
+    {data:{ error: '利用枠がありません' }, code:429, pattern:/利用枠/u},
+    {data:{ error: '認証が必要です' }, code:401, pattern:/認証/u},
+    {data:null, code:0, pattern:/aborted/u},
   ]) {
     let count = 0;
     const controller = new AbortController();
