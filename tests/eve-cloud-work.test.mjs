@@ -54,3 +54,23 @@ await test('An incomplete dedicated environment is detected before any quota or 
     assert.equal(touched, false);
   }
 });
+
+await test('試用・前払いの注記を含む比較では他社の通常料金だけを採用する', () => {
+  const input = [row, { ...row, company: '別会社', url: 'https://example.org/' }];
+  for (const note of ['2か月限定', '一回限り', '先払い', 'first month only', '3-month commitment', '無料体験', 'トライアル終了後', '最初の3か月間', '12 months commitment', 'One-time free credits', '最低利用期間 6か月']) {
+    for (const text of [note + '\n' + page.text, page.text + '\n' + note]) {
+      const pages = [{ ...page, text }, page];
+      const result = compareRows(input, pages);
+      assert.equal(result.status, 'partial', note);
+      assert.deepEqual(result.rows.map(item => item.current), [null, 1200]);
+      assert.equal(verifyComparison(input, pages, result), true);
+      assert.equal(verifyComparison(input, pages, compareRows(input, [page, page])), false);
+    }
+  }
+});
+
+await test('返金保証と契約期間の縛りなしは価格の有効期間に数えない', () => {
+  for (const note of ['14日間の返金保証', '契約期間の縛りなし']) {
+    assert.equal(compareRows([row], [{ ...page, text: page.text + '\n' + note }]).rows[0].current, 1200);
+  }
+});

@@ -1,10 +1,8 @@
 import catalog from '../toolkits/sky-mcp-connector/sky300/catalog.json' with { type: 'json' };
-import { LEDGER_MODES, LEDGER_PAGE, matchLedger, normalize } from '../toolkits/sky-mcp-connector/sky300/search.mjs';
+import { LEDGER_MODES, LEDGER_PAGE, ledgerEvidence, matchLedger, normalize } from '../toolkits/sky-mcp-connector/sky300/search.mjs';
 
 export const SKY300_FIND = 'sky300_find';
 export const SKY300_UNAVAILABLE = 'Sky300の台帳を確認できません。記憶で補わず、調べられなかったと伝えてください。';
-const MAX_AGE_DAYS = 90;
-const DAY_MS = 86_400_000;
 // Format terms used by the PC examples, without loading the PC action implementations.
 const FORMAT_ALIASES: Readonly<Partial<Record<number, string>>> = {
   91: 'writer', 94: 'pandoc', 208: 'obsidian', 210: 'drawio', 211: 'mermaid',
@@ -47,15 +45,13 @@ export function sky300FindFromPrompt(prompt: string): FindInput | null {
 export function sky300Find(input: FindInput, now = Date.now(), ledger: readonly CatalogRow[] = catalog) {
   if (!Array.isArray(ledger) || ledger.length === 0) throw new Error('SKY300_UNAVAILABLE');
   const searchedOn = new Date(now).toISOString().slice(0, 10);
-  const today = Date.parse(searchedOn);
   const matches = matchCatalog(ledger, input, (row: CatalogRow) => [FORMAT_ALIASES[row.id] ?? '']);
   const candidates = matches.slice(0, LEDGER_PAGE).map(row => {
-    const checkedAt = Date.parse(row.checked);
-    const recheck = !Number.isFinite(checkedAt) || checkedAt > today || today - checkedAt > MAX_AGE_DAYS * DAY_MS;
+    const { sources, recheck } = ledgerEvidence(row, now);
     return {
       id: row.id, name: row.name, url: row.url, category: row.category, purpose: row.purpose,
       api: row.api, commercial: row.commercial, automation: row.automation, conditions: row.conditions,
-      sources: [...row.sources], checked: row.checked, recheck, ...(recheck ? { notice: '要再確認' } : {}),
+      sources, checked: row.checked, recheck, ...(recheck ? { notice: '要再確認' } : {}),
     };
   });
   return {

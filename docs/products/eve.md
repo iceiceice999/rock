@@ -44,6 +44,7 @@ Eveの相談、Agent Engineering、工程と検収、開発資金の画面の説
 
 ## 新しい記録（上が新しい）
 
+- 2026-12-31　試用・前払いの注記がある月額を保留し、他社の比較を続ける。Skyの検索は名前の完全一致を先に表示し、出典や確認日に問題がある候補に再確認を求める。[作業票423](../../codex/tasks/423-eve-evidence.md)で検証中。
 - 2026-12-30　[PR #581](https://github.com/iceiceice999/rock/pull/581) を [avoado.si](https://avoado.si/) の v455 に公開。Chrome で Eve が先に開き、Agent一覧から Noah へ進み、同じ相談に戻れた。端末内の「お試し」は初期オフ。承認済みの設計用 LoRA は 14,564,736 バイトで照合値が一致した。iPhone 実機での受け取りと機内モードでの再起動は未確認。
 - 2026-12-30　端末内の設計案の分け方を直した。「調べる→書く→調べ直す」は3工程のままになり、「送信しないで」だけの依頼は担当を作らずに聞き返す（[作業票422](../../codex/tasks/422-eve-in-page-local.md)。ブランチ `claude/eve-extract-screen-20261230` で、未公開）。
 - 2026-12-29　PR #563で最新mainとの統合と、共通土台に2本のLoRAを読み込んで片方だけ使うCPUブラウザ試験を進めた。2本目は設計用と同じ重みの仮枠で、抽出の完成品ではない。[iPhone Safariの操作手順](../services/eve-in-browser-safari-check-20261229.md)を用意。iPhone実機・公開・mainへのマージは未完了。
