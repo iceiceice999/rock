@@ -286,19 +286,19 @@ export async function ios(ctx) {
     const name = `EveGame-iOS-${process.pid}-${Date.now()}`;
     device = uuid(commandOutput(await runCommand(ctx, '/usr/bin/xcrun', ['simctl', 'create', name, deviceType.id, runtime.id], { timeout: 60_000 })));
     await runCommand(ctx, '/usr/bin/xcrun', ['simctl', 'boot', device], { timeout: 60_000 });
-    await runCommand(ctx, '/usr/bin/xcrun', ['simctl', 'bootstatus', device, '-b'], { timeout: 180_000 });
-    await runCommand(ctx, '/usr/bin/xcrun', ['simctl', 'install', device, appPath], { timeout: 120_000 });
-    const normalLaunch = commandOutput(await runCommand(ctx, '/usr/bin/xcrun', ['simctl', 'launch', device, BUNDLE_ID], { timeout: 180_000 }));
+    await runCommand(ctx, '/usr/bin/xcrun', ['simctl', 'bootstatus', device, '-b'], { timeout: 300_000 });
+    await runCommand(ctx, '/usr/bin/xcrun', ['simctl', 'install', device, appPath], { timeout: 240_000 });
+    const normalLaunch = commandOutput(await runCommand(ctx, '/usr/bin/xcrun', ['simctl', 'launch', device, BUNDLE_ID], { timeout: 420_000 }));
     if (!normalLaunch || /failed|error/i.test(normalLaunch)) throw new Error(`通常版simctl launchの応答が不正です: ${normalLaunch.slice(0, 500)}`);
-    await new Promise(resolveDelay => setTimeout(resolveDelay, 900));
-    await runCommand(ctx, '/usr/bin/xcrun', ['simctl', 'io', device, 'screenshot', normalScreenshotPath], { timeout: 60_000 });
+    await new Promise(resolveDelay => setTimeout(resolveDelay, 1800));
+    await runCommand(ctx, '/usr/bin/xcrun', ['simctl', 'io', device, 'screenshot', normalScreenshotPath], { timeout: 120_000 });
     const normalScreenshot = await readFile(normalScreenshotPath);
     if (normalScreenshot.length < 128 || normalScreenshot[0] !== 0x89 || normalScreenshot[1] !== 0x50 || normalScreenshot[2] !== 0x4e || normalScreenshot[3] !== 0x47) {
       throw new Error('通常版のiOS起動画面をPNGで取得できません。');
     }
     try { await runCommand(ctx, '/usr/bin/xcrun', ['simctl', 'terminate', device, BUNDLE_ID], { timeout: 30_000 }); } catch { /* test版を同じbundle idで起動する */ }
-    await runCommand(ctx, '/usr/bin/xcrun', ['simctl', 'install', device, testAppPath], { timeout: 120_000 });
-    const launch = commandOutput(await runCommand(ctx, '/usr/bin/xcrun', ['simctl', 'launch', device, BUNDLE_ID, '-eve-test'], { timeout: 180_000 }));
+    await runCommand(ctx, '/usr/bin/xcrun', ['simctl', 'install', device, testAppPath], { timeout: 240_000 });
+    const launch = commandOutput(await runCommand(ctx, '/usr/bin/xcrun', ['simctl', 'launch', device, BUNDLE_ID, '-eve-test'], { timeout: 420_000 }));
     if (!launch || /failed|error/i.test(launch)) throw new Error(`simctl launchの応答が不正です: ${launch.slice(0, 500)}`);
     await readTestMarker(ctx, device);
     await new Promise(resolveDelay => setTimeout(resolveDelay, 900));

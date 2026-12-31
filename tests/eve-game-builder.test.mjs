@@ -88,7 +88,8 @@ void test('Switch requires an approved local Unity module and Playables register
     assert.equal(out.phase,'blocked');
   }
   const html=playablesPage('puzzle',spec);
-  assert.match(html,/https:\/\/www.youtube.com\/game_api\/v1/);
+  const urls=Array.from(html.matchAll(/<script\s+src="([^"]+)"><\/script>/g),match=>match[1]);
+  assert.deepEqual(urls,['https://www.youtube.com/game_api/v1']);
   assert.match(html,/firstFrameReady\(\)[\s\S]*gameReady\(\)/);
 });
 

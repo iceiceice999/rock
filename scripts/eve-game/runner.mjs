@@ -1,5 +1,6 @@
 // Eve Game runner. No network listeners except the loopback port. No remote command input.
-import { readFile, stat } from 'node:fs/promises';
+import { open } from 'node:fs/promises';
+import { constants } from 'node:fs';
 import { resolve } from 'node:path';
 import { gameServer } from './server.mjs';
 import { inputFromManifest, executeGame } from './core.mjs';
@@ -12,12 +13,30 @@ import { switchBuild } from './switch.mjs';
 
 const outputRoot=resolve('Eve-Builds');
 const adapters={ios,android,roblox,steam,youtube,switch:switchBuild};
+async function readManifest(file) {
+  const invalid='ゲーム定義を確認してください。';
+  if(!file)throw Error(invalid);
+  const handle=await open(file,constants.O_RDONLY | (constants.O_NONBLOCK??0));
+  try {
+    const meta=await handle.stat();
+    if(!meta.isFile()||meta.size<1||meta.size>65536)throw Error(invalid);
+    const bytes=Buffer.alloc(meta.size+1);
+    let length=0;
+    while(length<bytes.length){
+      const {bytesRead}=await handle.read(bytes,length,bytes.length-length,length);
+      if(!bytesRead)break;
+      length+=bytesRead;
+    }
+    if(length!==meta.size)throw Error(invalid);
+    return inputFromManifest(JSON.parse(bytes.toString('utf8',0,length)));
+  } finally {
+    await handle.close();
+  }
+}
 async function main() {
   if(Number(process.versions.node.split('.')[0])<22)throw Error('Node.js 22以降が必要です。');
   if(process.argv[2]==='--build') {
-    const file=process.argv[3];
-    if(!file||!(await stat(file)).isFile()||(await stat(file)).size>65536)throw Error('ゲーム定義を確認してください。');
-    const input=inputFromManifest(JSON.parse(await readFile(file,'utf8')));
+    const input=await readManifest(process.argv[3]);
     const result=await executeGame(input,{adapters,outputRoot,onUpdate:s=>console.log(s.phase,s.detail)});
     console.log(result.folder,result.artifact||'');
     if(result.phase!=='done')process.exitCode=result.phase==='blocked'?2:1;

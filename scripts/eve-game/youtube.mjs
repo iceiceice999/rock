@@ -27,7 +27,9 @@ export async function youtube({dir,spec,genre,run,progress}) {
   const saved = await readFile(join(dir,'Playables.zip'));
   // Read back the store-mode ZIP member. Exercise that page with the same deterministic controls.
   if (saved.readUInt32LE(0)!==0x04034b50 || saved.readUInt16LE(8)!==0 || saved.subarray(30,40).toString()!=='index.html' ||
-    saved.subarray(40,40+saved.readUInt32LE(18)).toString()!==html || !html.includes(sdk)) throw Error('Playables archive error');
+    saved.subarray(40,40+saved.readUInt32LE(18)).toString()!==html) throw Error('Playables archive error');
+  const scripts = [...html.matchAll(/<script\s+src="([^"]+)"><\/script>/g)];
+  if(scripts.length!==1||scripts[0][1]!==sdk)throw Error('Unexpected Playables SDK');
   const id = randomUUID();
   const harness = previewGame(genre,spec,id).split('}start();')[1].split('</script>')[0];
   const listener = `<script>window.addEventListener("message", e => {
