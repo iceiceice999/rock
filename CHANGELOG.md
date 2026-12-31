@@ -1,4 +1,5 @@
 ## 2026-12-31
+- [PR #590](https://github.com/iceiceice999/rock/pull/590) で Eve の「履歴と設定」に [Telegram の個人DM](docs/services/eve-telegram.md) の連携と解除を追加。2件の比較、条件の変更、下書きまで。設定は既定で閉。移行は `0153_eve_telegram.sql`（2表の追加）。
 - [PR #591](https://github.com/iceiceice999/rock/pull/591) で Eve の右上を花1つにまとめ、Noah の初期背景の測定と、給付検索の未開放時の案内を修正。
 - PR #589（作業票425）。新しい能力ごとに Noah の Agent 案と Eve の si 案の両方を分析する手順を設計書04に追加。
 - PR #559 の Windows ランチャーは起動のたびに無検閲モデルの名前と照合値を表示し、同意してから取得する。確認専用モードはインストールしない。終了時と起動失敗時に、自分が起動したモデルのサーバーだけを停止する。RTX 5080 実機テストは未完了。

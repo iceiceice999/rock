@@ -110,6 +110,21 @@
     },
     {
       "date": "2026-12-31",
+      "time": "14:22",
+      "area": "eve",
+      "title": "Eve に Telegram の個人チャットからも相談する",
+      "detail": "Webの本人が個人DMを確認し、資料2件の比較、条件変更、下書きまで続ける。外部には送らない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "Eve に Telegram の個人チャットからも相談できるようにする"
+      },
+      "status": "code",
+      "use": "gated",
+      "evidence": "lib/eve-telegram.ts",
+      "id": "2026-12-31-eve-589606"
+    },
+    {
+      "date": "2026-12-31",
       "time": "13:20",
       "area": "brand",
       "title": "Eve のヘッダーの花を元のオレンジの1つに統一",
