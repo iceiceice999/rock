@@ -590,7 +590,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         ...newEveChat(status.ownerScope), ...(wanted ? { id: wanted } : {}), starter,
         ...(starter === 'work-planner' ? { assist: true } : {}),
       };
-      const ordinary = !wish && !starter && !improve && !ticket && !initial.assist &&
+      const ordinary = 'indexedDB' in window && !wish && !starter && !improve && !ticket && !initial.assist &&
         !marks.has('eveSelection') && !marks.has('eveVoice') && !eveBrowserSelected();
       const choice = ordinary ? await pcAutoChoice(status.ownerScope).catch(() => {
         if (!controller.signal.aborted && !initial.pcModel) {
