@@ -339,7 +339,9 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-detail-starter') return load('lib/noah-detail-starter.ts');
       if (id === '@/lib/noah-eve-participant') return eveParticipant;
       if (id === '@/lib/eve-pc') return evePc;
-      if (id === '@/lib/eve-chat-local') return eveLocalChat;
+      if (id === '@/lib/eve-chat-local' || id === './eve-chat-local.ts') return eveLocalChat;
+      if (id === '@/lib/eve-support-activity') return load('lib/eve-support-activity.ts');
+      if (id === '@/lib/eve-support') return load('lib/eve-support.ts');
       if (id === '@/lib/eve-in-browser') return eveBrowser;
       if (id === '@/lib/eve-extract-ui') return eveExtractUI;
       if (id === '@/lib/eve-phone') return load('lib/eve-phone.ts');

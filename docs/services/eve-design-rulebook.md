@@ -496,3 +496,15 @@ main 995e3e9 に #561 #533 #548 #551 #539 #558 #534 #557 #563 #536 を統合。�
 - 本人が指定した見出しを小文字・疑問符なしの「what do u want」に変更。通常相談だけを対象にした。画面の日本語の案内、Agent 作成と音声入力中の見出しは維持した。
 - 本人のスクリーンショットで花と人物が並んだ状態を確認。main 3b54f13a311 の PR #591 で統合済みの花とアカウント操作を利用する。見出しとナビゲーションを含む関連220試験が合格。開発環境は GPT-6 系で、開発用モデルと速度の切替は行っていない。
 - main 3cb69d357bd を取り込み、戻る操作の試験で新しい見出しを完全一致で検査。障害時は取得を自動で1回だけやり直し、それでも失敗した場合の手動再試行、検索条件と読み済みカードの維持も確認。関連261試験に合格。
+
+## 2027-01-01 — Support Studio を既存の EVE メニューに統合する
+
+- 本人の指示：Eve の右上にあるオレンジの花から開くメインメニュー（「アカウント」を含む）に Support Studio を置き、本人が進めた仕事・作品・これからしたい事に関係する支援を見つけておく。候補が変わった時だけ弱い多色の光で知らせる。独立した検索サービス、診断CTA、赤い警告、件数の煽り、本人の支払い・状態編集・外部接続は追加しない。
+- 対象と目的：EVE ホームから開く Support Studio。候補の最初の表示で、関係する作業、支援の種類、条件、締切、残りの手間を先に示し、根拠と本人が確認する最小の一歩を続ける。候補の判断は本人の許可した履歴と明示したファイル範囲に限る。
+- 参照した資料・版：`iceiceice999/rock` の `main` `14477ed1374397781dea12e856973d14bdc322a1` と作業ツリー、`AGENTS.md`、`DESIGN.md`、[デザインの道具の記録](../noah/design-tools-20261227.md)（Apple Human Interface Guidelines を主軸に、`impeccable`、`emilkowalski/skills`、`no-slop-ui` 等を整理）、`docs/structure/04-eve-noa-amc-sky.md`、`docs/structure/07-decisions-from-minutes.md`、`design/references/README.md`、`components/noah-engineering-eve.tsx`、`components/noah-shell.tsx`、`components/eve-navigation.module.css`、`components/noah-registration-専用画面.tsx`、`components/noah-detail-top.tsx`。
+- 既存の適用条項：機能ごとにページを増やさず既存画面へ収める。右上のオレンジの花一つと残量の円、「アカウント」を含むメインメニューを再利用する。EVE の相談は中央一列、操作域は44px以上、390px/1280px、reduced motion を確認する。既存の詳細・専用画面 は親状態を保つ。
+- 再利用する物／組み合わせる物／変更する物：EVE のメインメニューとアカウント操作、`NoahEveFigure`、中央一列の余白、native popover/dialog の開閉、`NoahDetailTop` の情報順を再利用する。候補の作業・制度条件・カレンダー条件は `lib/eve-support.ts` の静的カードに組み合わせ、本人の端末の EVE 履歴と選択ファイルは `lib/eve-support-activity.ts` で範囲を絞る。新しい候補の時だけ Support Studio の文言の背後に弱い多色の光を置き、花には細い多色の外周を添える。暗い表示・明るい表示の両方で使うが、オレンジの花、主操作、残量の円は変えない。実装は `components/eve-support-studio.tsx`、`components/eve-support-studio.module.css`、`components/noah-shell.tsx`、`components/noah-surface-context.ts`、`components/eve-navigation.module.css` にある。
+- 探索の停止理由と選んだ方法：現行 main、作業ツリー、`design/references`、[デザインの道具の記録](../noah/design-tools-20261227.md) で、中央一列、静止 Eve、単一花メニュー、専用画面、詳細、Apple HIG を主軸にした余白・操作域・動きの先例 を確認できた。`rock` 本体とこの参照資料を一次参照にする。
+- 今回新たに決めた規則・例外：新しい候補が有用になった時だけ弱い多色光を示し、既読後は静止へ戻す。点滅・赤・数字バッジ・理由のない再点灯は不可。多色表現は Support Studio の文言の背後と右上の花の細い外周に限り、暗い表示・明るい表示の両方で読めるようにする。オレンジの花、主操作のオレンジ、`what do u want` は置き換えない。制度条件が未知なら候補を確定扱いしない。本人の明示的な許可を超える資料は読まない。
+- 費用・品質・権利・環境・確認結果：Support Studio はローカル EVE 履歴、本人が選んだテキスト資料、静的な候補・カレンダー条件を使い、公式要項はリンクで開く。追加の課金・個人データの外部送信・新しい権限は設計に含めない。`node --experimental-strip-types --test tests/eve-support-activity.test.mjs tests/eve-support.test.mjs` の10件と `npm run noah:design:check` を通過した。Eve本体は390px と1280pxで、端末内の架空の履歴を使った32件の動作確認に通過した。
+- [PR #605](https://github.com/iceiceice999/rock/pull/605) で確認したこと：所有者の分離、履歴利用の停止、選択した資料の解除、見送りと復元、既読後の静止。実機の受け入れと公開環境の確認は別に記録する。

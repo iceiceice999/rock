@@ -32,6 +32,7 @@ import { EVE_CONTEXT_KEY, eveVoiceContext, voicePassage } from '@/lib/eve-voice-
 import { NOAH_WISH_EVE_KEY } from '@/lib/noah-wish-store';
 import { noahNeedRemember } from '@/lib/noah-need-store';
 import { useNoahLocale } from './noah-locale';
+import { useNoahSurface } from './noah-surface-context';
 import { McpPicker, type Directory } from './noah-mcp-picker';
 import { McpBuildReview } from './noah-mcp-build';
 import { generationChoices, timelineVisit, timelineVisitKey, modelDirectory, type McpChoice } from '@/lib/eve-model-source';
@@ -433,6 +434,12 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const [deviceError, setDeviceError] = useState('');
   const [preparing, setPreparing] = useState(false);
   const ownerScope = chat?.owner;
+  const setSupportOwner = useNoahSurface()?.setSupportOwner;
+  useEffect(() => {
+    if (!setSupportOwner || !ownerScope) return;
+    setSupportOwner(ownerScope);
+    return () => setSupportOwner(undefined);
+  }, [setSupportOwner, ownerScope]);
   const webModels = useEveWebModels(ownerScope);
   const webChoice = !chat?.pcModel && !chat?.assist && !chat?.models?.design && !latest && webModels.select(draft.trim());
   const [loadDirectory] = useState(() => modelDirectory());

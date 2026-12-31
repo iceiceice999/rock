@@ -1,0 +1,366 @@
+.studio {
+  margin: 0;
+  padding: 0;
+  background: var(--sky-bg);
+  color: var(--noah-theme-text);
+  border: 0;
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  font: inherit;
+}
+.studio::backdrop {
+  background: var(--sky-bg);
+}
+.page {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  outline: none;
+  padding-bottom: max(48px, env(safe-area-inset-bottom));
+}
+.bar,
+.body {
+  width: min(100%, 664px);
+  margin: auto;
+}
+.bar {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  min-height: 64px;
+  padding: max(8px, env(safe-area-inset-top)) 8px 8px;
+  background: var(--sky-bg);
+  color: var(--noah-theme-text);
+  text-align: center;
+  font-size: 17px;
+  font-weight: 600;
+}
+.studio button,
+.primary {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  min-height: 44px;
+  min-width: 44px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    transform 140ms ease-out,
+    opacity 140ms ease-out;
+}
+.studio button:active,
+.primary:active {
+  transform: scale(0.98);
+}
+.studio :is(button, a):focus-visible,
+.task:focus-within {
+  outline: 2px solid var(--noah-theme-link);
+  outline-offset: 2px;
+}
+.studio svg {
+  flex: none;
+}
+.studio :is(h1, h2, p) {
+  margin: 0;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+.studio h1 {
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: normal;
+  text-wrap: balance;
+}
+.studio h2 {
+  font-size: 17px;
+  line-height: 1.5;
+  font-weight: 600;
+}
+.studio p {
+  font-size: 15px;
+  line-height: 1.75;
+}
+.studio small,
+.studio .caption {
+  color: var(--noah-theme-muted);
+  font-size: 13px;
+  line-height: 1.6;
+  font-weight: 400;
+}
+.studio small {
+  display: block;
+  margin-top: 4px;
+}
+.body {
+  padding: 48px 24px;
+  animation: arrive 240ms ease-out both;
+}
+.byline,
+.sources > div,
+.related,
+.toggle,
+.sectionTitle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.byline {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 24px;
+}
+.byline small {
+  margin-top: 0;
+}
+.feature > p,
+.brief > p {
+  margin-top: 12px;
+}
+.feature > p:first-of-type,
+.brief > h1 + p {
+  font-size: 17px;
+  font-weight: 400;
+}
+.related {
+  width: fit-content;
+  max-width: 100%;
+  font-size: 13px;
+  margin-top: 24px;
+  gap: 8px;
+  color: var(--noah-theme-muted);
+}
+.related span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.studio .cost {
+  color: var(--noah-theme-muted);
+  font-size: 15px;
+}
+.studio .primary {
+  padding: 12px 24px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--noah-action, #a14206);
+  color: var(--noah-on-action, white);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+}
+.feature > button {
+  margin-top: 24px;
+}
+.more {
+  margin-top: 48px;
+}
+.more h2 {
+  margin-bottom: 12px;
+}
+.more button {
+  display: grid;
+  grid-template-columns: 24px 1fr 20px;
+  justify-items: start;
+  text-align: start;
+  gap: 16px;
+  padding: 16px 0;
+  width: 100%;
+  border-top: 1px solid var(--noah-theme-line);
+  font-size: 15px;
+  font-weight: 600;
+}
+.more button svg {
+  color: var(--noah-theme-muted);
+}
+.more button:hover span,
+.bar button:hover {
+  color: var(--noah-theme-link);
+}
+.brief > h1 {
+  margin-top: 8px;
+}
+.brief > h2,
+.sectionTitle,
+.settings > h2,
+.toggle {
+  margin-top: 32px;
+}
+.sectionTitle,
+.toggle {
+  justify-content: space-between;
+}
+.sectionTitle span {
+  color: var(--noah-theme-muted);
+  font-size: 13px;
+}
+.sources {
+  margin-top: 12px;
+}
+.sources > div {
+  padding: 12px 0;
+  font-size: 15px;
+  border-top: 1px solid var(--noah-theme-line);
+  overflow-wrap: anywhere;
+}
+.sources svg {
+  color: var(--noah-theme-muted);
+}
+.brief .next {
+  font-size: 15px;
+  color: var(--noah-theme-text);
+}
+.task {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  font-size: 15px;
+  padding: 12px 0;
+  cursor: pointer;
+  min-height: 44px;
+}
+.task + .task {
+  border-top: 1px solid var(--noah-theme-line);
+}
+.task input {
+  margin: 2px 0 0;
+  width: 19px;
+  height: 19px;
+  flex: none;
+  accent-color: var(--noah-action);
+}
+.task:has(:checked) {
+  color: var(--noah-theme-muted);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 24px 0 16px;
+}
+.actions button {
+  padding: 8px 16px;
+  border-radius: 12px;
+  background: var(--noah-theme-raised);
+  font-size: 15px;
+  font-weight: 600;
+}
+.studio textarea {
+  width: 100%;
+  min-height: 160px;
+  font: inherit;
+  color: inherit;
+  background: var(--noah-theme-panel);
+}
+.studio .quiet {
+  color: var(--noah-theme-muted);
+  margin-top: 16px;
+  font-size: 13px;
+}
+.empty {
+  text-align: center;
+  padding-top: 64px;
+}
+.empty h1 {
+  margin-top: 16px;
+  font-size: 22px;
+}
+.empty p {
+  color: var(--noah-theme-muted);
+  max-width: 30em;
+  margin: 12px auto 0;
+}
+.settings p {
+  margin-top: 8px;
+  color: var(--noah-theme-muted);
+}
+.toggle {
+  min-height: 44px;
+  font-size: 17px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.toggle input {
+  position: relative;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  background: var(--noah-theme-muted);
+  width: 48px;
+  height: 28px;
+  margin: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.toggle input:checked {
+  background: var(--noah-brand);
+}
+.toggle input::before {
+  position: absolute;
+  display: block;
+  content: '';
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 150ms ease-out;
+}
+.toggle input:checked::before {
+  transform: translateX(20px);
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (max-width: 680px) {
+  .body {
+    padding: 24px 16px;
+  }
+  .studio h1 {
+    font-size: 28px;
+  }
+  .feature > button {
+    width: 100%;
+  }
+  .more {
+    margin-top: 32px;
+  }
+  .empty h1 {
+    font-size: 22px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .body {
+    animation: none;
+  }
+  .studio button,
+  .primary,
+  .toggle input::before {
+    transition: none;
+  }
+  .studio button:active,
+  .primary:active {
+    transform: none;
+  }
+}

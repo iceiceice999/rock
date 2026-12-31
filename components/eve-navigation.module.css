@@ -176,7 +176,7 @@
   to { opacity: 1; transform: translateX(0); }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1152px) {
   .menu {
     top: 64px;
     right: 16px;
@@ -247,4 +247,71 @@
     animation: none;
     transition: none;
   }
+}
+
+/* Only a new, relevant opportunity brings colour to the existing menu. */
+.trigger[data-support]::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  padding: 2px;
+  background: conic-gradient(from 45deg, #dfaaee, #9bb9fc, #80cfc7, #ebd491, #ffab8d, #e3a2bd, #dfaaee);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: .82;
+  pointer-events: none;
+}
+.support {
+  isolation: isolate;
+  position: relative;
+  justify-content: space-between;
+}
+.support[data-unread]::before {
+  position: absolute;
+  z-index: -1;
+  content: '';
+  inset: 4px 0;
+  border-radius: 12px;
+  background:
+    radial-gradient(ellipse at 10% 80%, #ff8d7375, transparent 52%),
+    radial-gradient(ellipse at 37% 0%, #fcd59262, transparent 52%),
+    radial-gradient(ellipse at 55% 88%, #78d8c465, transparent 49%),
+    radial-gradient(ellipse at 75% 15%, #7aafff78, transparent 49%),
+    radial-gradient(ellipse at 97% 80%, #df94fa73, transparent 44%);
+  opacity: .65;
+  filter: blur(6px);
+  pointer-events: none;
+}
+.support[data-unread] span {
+  color: var(--noah-theme-text);
+  background-image: linear-gradient(100deg, #ffb0a0 0%, #ffdb9f 25%, #a7e8d2 50%, #abc9ff 73%, #e0baff 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+:global([data-theme='light']) .support[data-unread] span {
+  background-image: linear-gradient(100deg, #8d363d, #875513 23%, #17624d 48%, #324d90 76%, #73398f);
+}
+.support[data-unread] small { color: var(--noah-theme-text); }
+@media (min-width: 1153px) {
+  /* The expanded navigation occupies the same line as the development chooser. */
+  header:has(.trigger[aria-expanded='true']) > :nth-child(2) { visibility: hidden; }
+  .links { gap: 4px; }
+  .links .support { padding-inline: 12px; }
+  .support[data-unread] small { display: inline; font-size: 0; }
+  .support[data-unread] small::after {
+    display: inline-block;
+    content: '';
+    margin-inline-start: 8px;
+    height: 6px;
+    width: 6px;
+    border-radius: 50%;
+    vertical-align: middle;
+    background: var(--noah-theme-link);
+  }
+}
+@media (forced-colors: active) {
+  .support[data-unread] span { -webkit-text-fill-color: currentColor; }
 }
