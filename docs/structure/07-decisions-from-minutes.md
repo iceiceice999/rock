@@ -1,4 +1,5 @@
 # 07 議事録から抽出した決定事項（日付順）
+- 2026-12-31 本人指示。Eve の通常相談の見出しは「what do u want」とする。小文字で、末尾に疑問符を付けない。[画面構成](04-eve-noa-amc-sky.md#frontend-page-composition)
 - 2026-12-31 本人指示。Eve の右上は花と人物の2つを並べず、元のオレンジの花1つから横ナビとアカウント操作を開く。[画面構成](04-eve-noa-amc-sky.md#frontend-page-composition)
 - 2026-12-31 本人指示。Noah の初期背景は Eve へ移る前の応答で確認し、給付検索を開放していないときの404を案内と既存の入口に置き換える。[給付検索](../services/noah-benefit-finder.md)
 - 2026-12-31 本人指示。新しい能力は候補ごとに Noah の Agent 案と Eve の si 案を別々に分析し、比較理由を記録する。[作業票425](../../codex/tasks/425-noah-eve-placement.md)

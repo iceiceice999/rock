@@ -159,3 +159,10 @@ void test('サインインした試験の人は、手元のサーバーだけで
     assert.throws(() => noahTestAccount(origin), /手元のサーバー/u, origin);
   }
 });
+
+void test('初回表示は使い方リンクだけで合格にせず、Agent が操作時にも残っていることを確認する', () => {
+  const check = readFileSync(script, 'utf8');
+  assert.match(check, /const FIRST_CARD = '#noah-collection \[data-agent-pin-grid\] article a\[href\]'/);
+  assert.match(check, /path === NOAH_DISCOVER_HREF\) await page\.locator\(FIRST_CARD\)/);
+  assert.match(check, /if \(!await page\.locator\(FIRST_CARD\)\.first\(\)\.isVisible\(\)\) throw/);
+});

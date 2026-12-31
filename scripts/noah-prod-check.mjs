@@ -187,6 +187,7 @@ async function pages() {
               status = response?.status() ?? null;
               if (path === '/noah') firstPaint = noahFirstPaintDark(html);
               await settle(page);
+              if (path === NOAH_DISCOVER_HREF) await page.locator(FIRST_CARD).first().waitFor({ state: 'visible', timeout: 15_000 });
               if (path === NOAH_PUBLIC_STATS_PATH) {
                 await page.getByRole('table', { name: '分野ごとの、出ている数・つなげる数・使われた数・使った人数' })
                   .waitFor({ state: 'visible', timeout: 10_000 });
@@ -240,7 +241,7 @@ export function noahFirstCardVerdict(seconds, limit = NOAH_FIRST_CARD_LIMIT) {
   return { ok: measured.length === seconds.length && measured.length > 0, seconds, median, limit, slow: median !== null && median > limit };
 }
 /** 格子の中の、Agent へのリンク（読み込み中のカードの形の枠には、リンクが無い）。 */
-const FIRST_CARD = '#noah-collection [data-agent-pin-grid] a[href]';
+const FIRST_CARD = '#noah-collection [data-agent-pin-grid] article a[href]';
 
 /** 最初のカードまでの時間。登録なしの新しいブラウザ（Cookie なし）で、スマホ幅で 3 回。 */
 async function firstCard() {
@@ -255,7 +256,12 @@ async function firstCard() {
         await page.goto(origin + NOAH_DISCOVER_HREF, { waitUntil: 'commit', timeout: 45_000 });
         await page.locator(FIRST_CARD).first().waitFor({ state: 'visible', timeout: 30_000 });
         // 頁を開き始めた時（navigation start）からの時間を、ブラウザの時計で測る。
-        seconds.push(Math.round(await page.evaluate(() => performance.now()) / 10) / 100);
+        const shown = Math.round(await page.evaluate(() => performance.now()) / 10) / 100;
+        // 初期 HTML にあっても、操作できる状態になる途中でエラー画面に変われば失敗。
+        await page.waitForLoadState('domcontentloaded');
+        await page.waitForTimeout(1200);
+        if (!await page.locator(FIRST_CARD).first().isVisible()) throw Error('一覧の表示後に Agent が消えました。');
+        seconds.push(shown);
       } catch (error) {
         seconds.push(null);
         errors.push(String(error).slice(0, 200));

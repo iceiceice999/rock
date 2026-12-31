@@ -7,7 +7,7 @@ import { screen } from './fixtures/noah/screen.mjs';
 const item = id => ({ id, name: id, provider: id, summary: '', host: null, topic: 'data', shape: 0, savedIn: [] });
 const page = (ids, cursor = null, ownerScope = null) => ({ body: { items: ids.map(item), nextCursor: cursor, total: 40, ownerScope } });
 
-function mount(fetch) {
+function mount(fetch, props = {}) {
   const state = { ready: false, grid: null, started: null };
   const watchers = new Set();
   let release;
@@ -20,7 +20,7 @@ function mount(fetch) {
   hostElement: (_type, p) => p['data-noah-feed-end'] !== undefined ? {} : null,
   IntersectionObserver: class { constructor(cb) { this.cb = cb; } observe() { watchers.add(this); } disconnect() { watchers.delete(this); } },
   });
-  const home = ui.mount('components/noah-pin-home.tsx', {});
+  const home = ui.mount('components/noah-pin-home.tsx', props);
   return { ui, home, state, start: () => { state.ready = true; release(); home.render(); }, enter: () => { for (const w of watchers) w.cb([{ isIntersecting: true }]); } };
 }
 const scopeCalls = ui => ui.calls.filter(call => call.url.includes('scope=1'));
@@ -97,4 +97,46 @@ void test('the card loading state draws eight card shapes in the home grid inste
   for (const variant of ['default', 'page', 'connection']) {
     assert.equal(ui.mount('components/noah-loading.tsx', { variant }).find('span').filter(node => node.props.className === 'mark').length, 1, variant);
   }
+});
+
+void test('a transient list error retries once, including pagination, but client errors do not retry', async () => {
+  const seen = new Map();
+  const t = mount(async ({ url }) => {
+    if (!url.startsWith('/api/noah/discover?')) return { body:[] };
+    const first = url.includes('cursor=0');
+    seen.set(url, (seen.get(url) ?? 0)+1);
+    if (seen.get(url) === 1) {
+      if (first) throw new TypeError('network');
+      return { status:503 };
+    }
+    return first ? page(['a'], '20.x') : page(['b']);
+  });
+  await t.home.flush();
+  t.enter(); await t.home.flush();
+  assert.deepEqual(Array.from(t.state.grid.items, item => item.id), ['a','b']);
+  assert.deepEqual([...seen.values()], [2, 2]);
+  for (const status of [400, 403, 409, 429, 503]) {
+    const broken = mount(async () => ({ status, body:{error:'failure'} }));
+    await broken.home.flush();
+    assert.equal(broken.ui.calls.filter(call => call.url.includes('cursor=0')).length, status === 503 ? 2 : 1);
+    assert.ok(broken.home.text().includes('再試行'));
+  }
+});
+
+void test('a server page replacing an in-flight continuation releases the old cursor and owner', async () => {
+  const key = 'q=&source=&order=hot&cursor=0&lang=ja';
+  const props = { initialPage:{ key, page:page(['a'], '20.x').body } };
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  const t = mount(async ({url}) => {
+    if (url.includes('cursor=20.x')) { await held; return page(['stale']); }
+    return page(['b'], null, 'owner-new');
+  }, props);
+  await t.home.flush();
+  t.enter(); t.home.render();
+  props.initialPage = { key, page:page(['new'], '20.y', 'owner-new').body };
+  t.home.render(); release(); await t.home.flush();
+  assert.equal(t.state.grid.ownerScope, 'owner-new');
+  t.enter(); await t.home.flush();
+  assert.deepEqual(Array.from(t.state.grid.items, item => item.id), ['new','b']);
 });
