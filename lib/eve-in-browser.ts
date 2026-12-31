@@ -7,7 +7,7 @@
 import { createSha256 } from './noah-model-fetch.mjs';
 import { browserModelStore } from '../toolkits/noah-llm-trial/store.mjs';
 import { parseEveChatReply, type EveChatMessage, type EveChatPlan, type EveChatReply } from './eve-chat.ts';
-import { buildPhonePlan, phoneGrammar, phoneLang, phonePrompt, phoneRequest, readPhoneLabels } from './eve-phone.ts';
+import { buildPhonePlan, phoneCancellationUpdate, phoneLines, phoneGrammar, phoneLang, phonePrompt, phoneRequest, readPhoneLabels } from './eve-phone.ts';
 
 export type EveBrowserPart = { name: string; url: string; bytes: number; digest: string };
 export const EVE_BROWSER_BASE: Readonly<EveBrowserPart> = Object.freeze({
@@ -139,18 +139,32 @@ const HEAD = {
 /** 札から、今の画面がそのまま出せる設計案を作る。担当は4人までで、超えた分は最後の担当にまとめる。 */
 export function eveBrowserDesign(raw: string, answer: string, screen?: string): EveChatReply {
   const labels = readPhoneLabels(raw, answer), head = HEAD[phoneLang(raw, screen)];
-  const { agents } = buildPhonePlan(raw, labels, screen, 4);
+  const { agents, hold, title } = buildPhonePlan(raw, labels, screen, 4, 180);
+  if (hold) return { reply: {
+    ja: '禁止事項をすべて守れるよう、残す仕事と禁止事項を短く分けて教えてください。',
+    en: 'Please restate the remaining tasks and restrictions separately and briefly so I can keep every restriction.',
+    zh: '请简短地分开说明保留的任务和禁止事项，以免遗漏。',
+  }[phoneLang(raw, screen)], plan: null };
   // 「しないで」だけの依頼は、設計案を作らずに聞き返す。
   if (!agents.length) return { reply: head.none, plan: null };
   const steps = agents.map(agent => ({ agentId: null as string | null, role: agent.role, output: agent.goal }));
   const plan: EveChatPlan = {
-    name: cut(phoneRequest(raw), 40), summary: head.summary, input: head.input, outcome: head.outcome,
+    name: cut(title ?? phoneRequest(raw), 40), summary: head.summary, input: head.input, outcome: head.outcome,
     acceptance: cut([...new Set(buildPhonePlan(raw, labels, screen, Infinity).agents.map(agent => agent.expect))].join(' '), 300),
-    steps: steps.map(step => ({ ...step, role: cut(step.role, 180), output: cut(step.output, 180) })),
+    steps: steps.map(step => ({ ...step, role: cut(step.role, 180) })),
   };
   const reply = parseEveChatReply({ reply: head.reply, plan }, []);
   if (!reply) throw Error('設計案の形にできませんでした。');
   return reply;
+}
+
+/** この会話の直前の端末内設計だけを修正できる。取り消した設計は履歴に保ち、操作対象から外す。 */
+export type BrowserDesignSource = { raw: string; answer: string };
+export type BrowserTurn = EveChatMessage & { plan?: EveChatPlan | null; browserSource?: BrowserDesignSource; retiredPlan?: EveChatPlan };
+export function retireBrowserPlan<T extends BrowserTurn>(history: T[], replace: boolean): T[] {
+  if (!replace) return history;
+  return history.map((item, i) => i === history.length - 1 && item.role === 'assistant' && item.plan && item.browserSource
+    ? { ...item, retiredPlan: item.plan, plan: null, browserSource: undefined } : item);
 }
 
 const TALK = 'You are Eve. Answer in the language of the user, briefly and clearly. You run inside this device without the internet: say so when a question needs current facts, and never claim to have searched, sent, or run anything.';
@@ -204,7 +218,30 @@ export class EveInBrowser {
   }
   /** 依頼を、担当に分けた設計案にする。 */
   design(raw: string, signal?: AbortSignal, screen?: string): Promise<EveChatReply> {
-    return this.runSkill('design', phonePrompt(raw), { signal, grammar: phoneGrammar(raw) }).then(result => eveBrowserDesign(raw, result.text, screen));
+    return this.designTurn(raw, undefined, signal, screen).then(({ reply, plan }) => ({ reply, plan }));
+  }
+  /** 取消だけの次の発言には再推論しない。前回と同じ札を使い、残った担当を組み直す。 */
+  async designTurn(raw: string, previous?: BrowserTurn, signal?: AbortSignal, screen?: string) {
+    signal?.throwIfAborted();
+    const prior = previous?.role === 'assistant' && previous.plan ? previous.browserSource : undefined;
+    const replace = !!prior && phoneCancellationUpdate(raw, screen);
+    let source: BrowserDesignSource;
+    if (prior && replace) {
+      const before = readPhoneLabels(prior.raw, prior.answer);
+      const separator = /[。！？!?；;.]\s*$/u.test(prior.raw) ? ' ' : phoneLang(prior.raw, screen) === 'en' ? '. ' : '。';
+      const combined = phoneRequest(prior.raw) + separator + raw;
+      const labels = [...before, ...phoneLines(raw).map(() => 'no')];
+      // 札を追加できない場合は、古い担当を有効なままにしない。
+      if (phoneLines(combined).length !== labels.length) {
+        return { reply: HEAD[phoneLang(raw, screen)].none, plan: null, replace, browserSource: undefined };
+      }
+      source = { raw: combined, answer: JSON.stringify(labels) };
+    } else {
+      const result = await this.runSkill('design', phonePrompt(raw), { signal, grammar: phoneGrammar(raw) });
+      source = { raw, answer: result.text };
+    }
+    const result = eveBrowserDesign(source.raw, source.answer, screen);
+    return { ...result, replace, browserSource: result.plan ? source : undefined };
   }
   /** ふつうの相談。古い発言から落として、入る分だけ渡す。 */
   talk(messages: EveChatMessage[], options: { signal?: AbortSignal; onText?: (text: string) => void } = {}): Promise<EveChatReply> {

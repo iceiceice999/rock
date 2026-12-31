@@ -102,3 +102,66 @@ void test('かなの無い漢字の依頼は、日本語だけの字と画面の
   assert.equal(eveBrowserDesign('料金比較表作成。', '[["write"]]').plan.steps[0].role, '写文章');
   assert.match(phonePlanText('料金比較表作成。', buildPhonePlan('料金比較表作成。', [['write']], 'ja'), 'ja'), /^依頼: /u);
 });
+
+void test('180文字と600文字のどちらでも、複数の禁止は全員に全文を残す', () => {
+  for (const [text, bans, marker] of [
+    ['表に整理して。' + '🪷'.repeat(330) + 'について書いて。', ['公開しないで。', '名前は載せないで。'], '禁止: '],
+    ['Sort this. Write about ' + 'x'.repeat(680) + '. ', ['Do not publish.', 'Do not include names.'], 'Not allowed: '],
+    ['整理表格。请写文章' + '甲'.repeat(680) + '。', ['不要发布。', '禁止发送。'], '禁止：'],
+  ]) {
+    const raw = text + bans.join(' '), labels = [['chores'], ['write'], 'no', 'no'];
+    const agents = plan(raw, labels), steps = eveBrowserDesign(raw, JSON.stringify(labels)).plan.steps;
+    assert.equal(steps.length, 2);
+    for (const [strings, limit] of [[agents.map(a => a.goal), 600], [steps.map(s => s.output), 180]]) {
+      for (const output of strings) {
+        assert.ok(output.length <= limit && output.isWellFormed());
+        assert.ok(output.endsWith(marker + bans.join(' ')), output);
+      }
+    }
+  }
+  const raw = '次の内容で文章を書いて。' + '社外秘の項目'.repeat(110) + 'を公開しないで。';
+  const held = eveBrowserDesign(raw, '[["write"],"no"]');
+  assert.equal(held.plan, null);
+  assert.match(held.reply, /禁止事項/u);
+  assert.deepEqual(plan(raw, [['write'], 'no']), []);
+});
+
+void test('明示的に取り消した担当は合格条件と依存関係にも残らない', () => {
+  const raw = '新しい料金を検索して。やっぱり検索しないで。';
+  for (const label of ['no', 'rule', ['search']]) {
+    const labels = [['search'], label];
+    assert.deepEqual(plan(raw, labels), []);
+    assert.equal(eveBrowserDesign(raw, JSON.stringify(labels)).plan, null);
+  }
+  for (const [request, labels] of [
+    ['検索して。文章を書いて。検索は取り消して。', [['search'], ['write'], 'no']],
+    ['Research it. Write it. Actually, do not search.', [['search'], ['write'], 'no']],
+    ['请查资料。请写文章。取消搜索。', [['search'], ['write'], 'no']],
+  ]) {
+    const agents = plan(request, labels);
+    assert.deepEqual(agents.map(a => [a.work, a.needs]), [['write', 'request']]);
+    const { plan: result } = eveBrowserDesign(request, JSON.stringify(labels));
+    assert.equal(result.steps.length, 1);
+    assert.equal(result.acceptance, agents[0].expect);
+  }
+  assert.equal(eveBrowserDesign('料金を調べて。絵を描いて。やっぱり全部キャンセル。', '[["search"],["image"],"no"]').plan, null);
+  assert.deepEqual(plan('調べて。イラストも描いて。最後の作業はやめて。', [['search'], ['image'], 'no']).map(a => a.work), ['search']);
+  assert.deepEqual(plan('検索して。短く。検索は中止。', [['search'], 'rule', 'no']), []);
+  assert.deepEqual(plan('検索して、やっぱり検索しないで。', [['search']]), []);
+});
+
+void test('部分的な禁止と引用を仕事全体の取消と誤認しない。矛盾する再指示は保留', () => {
+  assert.deepEqual(plan('紹介文を書いて。住所は書かないで。', [['write'], 'no']).map(a => a.work), ['write']);
+  assert.deepEqual(plan('「検索しないで」を検索して。', [['search']]).map(a => a.work), ['search']);
+  assert.deepEqual(plan('調べて。個人名では検索しないで。', [['search'], 'no']).map(a => a.work), ['search']);
+  const rounds = plan('表を整理して。絵も描いて。日付も抽出して。画像作成だけ取り消して。', [['chores'], ['image'], ['chores'], 'no']);
+  assert.deepEqual(rounds.map(a => a.role), ['整理の担当', '整理の担当（2回目）']);
+  assert.equal(eveBrowserDesign('検索しないで。検索して。', '["no",["search"]]').plan, null);
+});
+
+void test('取り消しは各文の言語で判定し、別の仕事を消さない', () => {
+  for (const [work, text] of [['search', 'Cancel looking it up.'], ['image', 'Cancel drawing.'],
+    ['image', 'Stop illustrating.'], ['chores', 'Cancel organizing.'], ['search', '不要查找。']]) {
+    assert.deepEqual(plan('元の仕事。文章を書いて。' + text, [[work], ['write'], 'no']).map(a => a.work), ['write']);
+  }
+});
