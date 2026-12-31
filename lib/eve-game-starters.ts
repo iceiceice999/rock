@@ -1140,11 +1140,13 @@ public sealed class EveGamePrototype : MonoBehaviour
     private void DrawAction()
     {
         GUI.Label(new Rect(32, 84, 700, 44), Hero + " が " + Prize + " を集める  " + taps + " / " + Goal);
-        if (GUI.Button(starRect, "★"))
-        {
-            taps++;
-            if (taps >= Goal) cleared = true; else MoveStar();
-        }
+        if (GUI.Button(starRect, "★")) TapStar();
+    }
+
+    private void TapStar()
+    {
+        taps++;
+        if (taps >= Goal) cleared = true; else MoveStar();
     }
 
     private void DrawPuzzle()
@@ -1176,15 +1178,17 @@ public sealed class EveGamePrototype : MonoBehaviour
         GUI.Box(new Rect(70, 220, 660, 42), "");
         GUI.Box(new Rect(70 + 660 * 0.42f, 220, 660 * 0.16f, 42), "");
         GUI.Box(new Rect(70 + 660 * rhythmX - 15, 226, 30, 30), "●");
-        if (GUI.Button(new Rect(240, 300, 320, 54), "中央で止める"))
+        if (GUI.Button(new Rect(240, 300, 320, 54), "中央で止める")) StopRhythm();
+    }
+
+    private void StopRhythm()
+    {
+        if (Mathf.Abs(rhythmX - 0.5f) <= 0.08f)
         {
-            if (Mathf.Abs(rhythmX - 0.5f) <= 0.08f)
-            {
-                rhythmHits++;
-                if (rhythmHits >= Goal) cleared = true;
-            }
-            rhythmStarted = Time.time;
+            rhythmHits++;
+            if (rhythmHits >= Goal) cleared = true;
         }
+        rhythmStarted = Time.time;
     }
 
     private void ChooseCard(int index)

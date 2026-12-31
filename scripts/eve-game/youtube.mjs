@@ -1,0 +1,50 @@
+import { readFile, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { randomUUID } from 'node:crypto';
+import { projectZip } from '../../lib/eve-game-package.ts';
+import { previewGame } from '../../lib/eve-game-preview.ts';
+
+const sdk='https://www.youtube.com/game_api/v1';
+export function playablesPage(genre,spec) {
+  return previewGame(genre,spec)
+    .replace("script-src 'unsafe-inline'", "script-src 'unsafe-inline' " + sdk)
+    .replace('<title>', '<script src="'+sdk+'"></script><title>')
+    .replace('}start();',`}start();
+if(typeof ytgame!=='undefined'&&ytgame.game){
+  ytgame.game.firstFrameReady();
+  ytgame.game.gameReady();
+  document.documentElement.dataset.sdkReady="true";
+}`);
+}
+
+export async function youtube({dir,spec,genre,run,progress}) {
+  const html = await readFile(join(dir,'index.html'),'utf8');
+  const zip = new Uint8Array(await projectZip({'index.html':html}).arrayBuffer());
+  await writeFile(join(dir,'Playables.zip'),zip);
+  progress('test');
+  const saved = await readFile(join(dir,'Playables.zip'));
+  // Read back the store-mode ZIP member. Exercise that page with the same deterministic controls.
+  if (saved.readUInt32LE(0)!==0x04034b50 || saved.readUInt16LE(8)!==0 || saved.subarray(30,40).toString()!=='index.html' ||
+    saved.subarray(40,40+saved.readUInt32LE(18)).toString()!==html || !html.includes(sdk)) throw Error('Playables archive error');
+  const id = randomUUID();
+  const harness = previewGame(genre,spec,id).split('}start();')[1].split('</script>')[0];
+  const listener = `<script>window.addEventListener("message", e => {
+    if(e.source===window && e.data?.eveTest==="${id}" && e.data.ok)document.documentElement.dataset.evePassed="true"
+  });${harness}</script>`;
+  const driver = join(dir,'playtest.html');
+  await writeFile(driver,html.replace('</html>',listener+'</html>'));
+  const chrome = process.env.EVE_CHROME || (process.platform==='darwin'
+    ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+    : process.platform==='win32' ? join(process.env.ProgramFiles || 'C:\\Program Files','Google','Chrome','Application','chrome.exe')
+      : existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : 'google-chrome');
+  const {stdout} = await run(chrome,['--headless=new','--disable-background-networking','--no-first-run',
+    '--disable-extensions','--disable-sync','--no-default-browser-check','--user-data-dir='+join(dir,'test-profile'),
+    '--virtual-time-budget=3000','--dump-dom',pathToFileURL(driver).href],{timeout:60000});
+  if (!/<html[^>]*data-eve-passed="true"/i.test(stdout)) throw Error('EVE_WEB_PLAYTEST');
+  const ready = /<html[^>]*data-sdk-ready="true"/i.test(stdout);
+  return {artifact:'Playables.zip',level:ready?'sdk':'logic',detail:ready
+    ? 'Playables ZIPを作成し、公式SDKの起動通知、Chromeでのクリアと再開を確認。YouTube内の審査は別です。'
+    : 'ZIP作成・Chromeでのクリアと再開を確認。公式SDKの初期化は未確認です。'};
+}

@@ -1,5 +1,10 @@
 # 04 Eve → AMC → Jev（2026-11-24 に Noa を Eve へ統合）、Sky、そしてサービス挙動の書き方（2026-11-02）
 
+<a id="eve-game-build"></a>
+## Eveの配信先別ゲームビルド（2027-01-01）
+
+[制作画面](../../components/eve-game.tsx) → [PC接続](../../components/eve-game-builder.tsx) → [同じPCの接続プログラム](../../scripts/eve-game/server.mjs) → [ビルド・テスト・修正](../../scripts/eve-game/core.mjs)。Web版の配布時にNode用の単体ファイルを生成する。実行元は `https://avoado.si`、待受は `127.0.0.1:48329` に限定する。1回限りの接続コードは10分、接続は30分で失効。既存のモデル接続とは独立し、PCの診断原文をクラウドに送らない。[配信先別の前提と生成物](../products/eve.md)
+
 <a id="eve-telegram"></a>
 ## Eve を Telegram の個人チャットから使う（2026-12-31）
 

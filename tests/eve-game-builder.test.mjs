@@ -1,0 +1,136 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { tmpdir } from 'node:os';
+import { mkdtemp,readFile,rm,writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { executeGame, inputFromManifest, repair, validateJob } from '../scripts/eve-game/core.mjs';
+import { gameServer } from '../scripts/eve-game/server.mjs';
+import { playablesPage } from '../scripts/eve-game/youtube.mjs';
+import { switchBuild } from '../scripts/eve-game/switch.mjs';
+
+const spec={title:'月の庭',hero:'ミナ',prize:'星',palette:2,goal:6,pace:1900,seed:111,
+  choices:['左','右','星','空','花','森'],test:'boundary'};
+const input={target:'roblox',genre:'action',spec};
+async function root(t) {
+  const dir=await mkdtemp(join(tmpdir(),'eve-build-'));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  return dir;
+}
+
+void test('the build request is a game definition only, including when read from an offline ZIP',()=>{
+  assert.deepEqual(validateJob(input),input);
+  assert.deepEqual(inputFromManifest({...input,format:'eve-game/1',spec:{...spec,models:['draft']}}),input);
+  assert.throws(()=>inputFromManifest({...input,format:'eve-game/1',source:{kind:'Web'}}));
+  for(const data of [{target:'__proto__'},{target:'../android'},{genre:'test'},{source:'file'},{program:'tool'},
+    {spec:{...spec,seed:0}},{spec:{...spec,title:'\nprint(1)'}},{spec:{...spec,choices:['left','left','a','b','c','d']}},
+    {spec:{...spec,cmd:'tool'}},{spec:{...spec,goal:NaN}}])assert.throws(()=>validateJob({...input,...data}));
+});
+
+void test('the diagnostic has to match both target and generated source',()=>{
+  const files={'EveGame.client.lua':'taps += 2'};
+  assert.equal(repair('roblox',files,'EVE_SCORE').files['EveGame.client.lua'],'taps += 1');
+  assert.equal(repair('roblox',files,'EVE_OTHER'),null);
+  assert.equal(repair('roblox',{'EveGame.client.lua':'taps += 1'},'EVE_SCORE'),null);
+  assert.equal(files['EveGame.client.lua'],'taps += 2');
+});
+
+void test('a broken source is repaired into a new directory, rebuilt, and the same check runs again',async t=>{
+  let count=0;
+  const events=[];
+  const outputRoot=await root(t);
+  const adapters={roblox:async({dir,progress})=>{
+    const name=join(dir,'EveGame.client.lua');
+    const src=await readFile(name,'utf8');
+    if(!count++)await writeFile(name,src.replace('taps += 1','taps += 2'));
+    progress('test');
+    if(!(await readFile(name,'utf8')).includes('taps += 1'))throw Error('EVE_SCORE');
+    await writeFile(join(dir,'checked.txt'),'ok');
+    return {artifact:'checked.txt',detail:'passed',level:'logic'};
+  }};
+  const out=await executeGame(input,{outputRoot,adapters,onUpdate:e=>events.push(e.phase)});
+  assert.deepEqual(events,['build','test','repair','build','test','done']);
+  assert.equal(out.artifact,'attempt-2/checked.txt');
+  assert.match(await readFile(join(out.folder,'attempt-1/diagnostic.txt'),'utf8'),/EVE_SCORE/);
+  assert.equal(JSON.parse(await readFile(join(out.folder,'result.json'),'utf8')).history.length,2);
+});
+
+void test('recoverable compiler errors have a strict two-repair limit, and never override a failing check', async t=>{
+  let runs=0;
+  const out=await executeGame(input,{outputRoot:await root(t),adapters:{roblox:async({dir,progress})=>{
+    if(++runs===1)throw Error('expected expression');
+    if(runs===2)await writeFile(join(dir,'EveGame.client.lua'),'');
+    progress('test');
+    throw Error('EVE_REPLAY');
+  }}});
+  assert.equal(runs,3);
+  assert.equal(out.phase,'failed');
+  assert.equal(out.artifact,undefined);
+  assert.match(out.detail,/上限/);
+});
+void test('blocked tools, missing evidence and cancellation never count as success',async t=>{
+  const outputRoot=await root(t);
+  const controller=new AbortController();
+  for(const [expect,roblox] of [
+    ['blocked',({blocked})=>blocked('missing')],
+    ['failed',()=>({artifact:'EveGame.client.lua'})],
+    ['failed',({progress})=>{progress('test');return {artifact:'../outside'};}],
+    ['failed',()=>{throw Error('unknown error');}],
+    ['cancelled',()=>controller.abort()],
+  ]){
+    const out=await executeGame(input,{outputRoot,adapters:{roblox},signal:controller.signal});
+    assert.equal(out.phase,expect);assert.equal(out.history.length,1);
+  }
+});
+void test('Switch requires an approved local Unity module and Playables registers both readiness calls',async t=>{
+  if(process.env.EVE_SWITCH_APPROVED!=='1') {
+    const out=await executeGame({...input,target:'switch'},{outputRoot:await root(t),adapters:{switch:switchBuild}});
+    assert.equal(out.phase,'blocked');
+  }
+  const html=playablesPage('puzzle',spec);
+  assert.match(html,/https:\/\/www.youtube.com\/game_api\/v1/);
+  assert.match(html,/firstFrameReady\(\)[\s\S]*gameReady\(\)/);
+});
+
+void test('loopback checks origin, one-time PIN, expiry, single active game, validation, stop and revocation',async t=>{
+  let code,now=0,started;
+  const ready=new Promise(resolve=>{started=resolve});
+  const server=gameServer({clock:()=>now,outputRoot:await root(t),issue:x=>{code=x},adapters:{
+    roblox:({signal})=>new Promise(resolve=>{signal.addEventListener('abort',()=>resolve({}));started();})
+  }});
+  server.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(()=>{server.closeAllConnections();server.close()});
+  const url='http://127.0.0.1:'+server.address().port+'/eve/game/v1/';
+  const send=(name,body,token='',origin='https://avoado.si')=>fetch(url+name,{
+    method:'POST',headers:{'Content-Type':'application/json',Origin:origin,Authorization:'Bearer '+token},body:JSON.stringify(body)
+  });
+  const first=code;
+  assert.equal((await send('pair',{code},'','https://bad.example')).status,403);
+  assert.equal((await send('start',input)).status,403);
+  assert.equal((await send('pair',{code:'x'.repeat(9000)})).status,413);
+  now+=610000;
+  assert.equal((await send('pair',{code})).status,403);
+  assert.notEqual(code,first);
+  const previous=code;
+  const {access}=await (await send('pair',{code})).json();
+  assert.ok(access);
+  assert.equal((await send('pair',{code:previous})).status,403);
+  assert.equal((await send('start',{...input,dir:'/tmp'},access)).status,400);
+  const {id}=await (await send('start',input,access)).json();
+  await ready;
+  assert.equal((await send('start',input,access)).status,409);
+  assert.equal((await send('status',{id:'different'},access)).status,404);
+  assert.equal((await send('stop',{id},access)).status,200);
+  let state;
+  for(let i=0;i<50;i++){
+    state=await (await send('status',{id},access)).json();
+    if(state.phase==='cancelled')break;
+  }
+  assert.equal(state.phase,'cancelled');assert.doesNotMatch(state.folder,/[/\\]/);
+  assert.equal((await send('disconnect',{},access)).status,200);
+  assert.equal((await send('status',{id},access)).status,403);
+  const next=await (await send('pair',{code})).json();
+  now+=1800001;
+  assert.equal((await send('start',input,next.access)).status,403);
+});
