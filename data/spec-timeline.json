@@ -190,6 +190,20 @@
       "date": "2026-12-31",
       "time": null,
       "area": "eve",
+      "title": "Eve の相談を開いた時に指定したモデルに再接続",
+      "detail": "登録した本人が有効にしたブラウザでのみ再接続する。送信前に内容を確認し、接続できない時もクラウドへ自動で切り替えない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-31 本人指示。Eve の「ふつうに相談」を開いた時、本人が登録"
+      },
+      "status": "code",
+      "evidence": "components/eve-pc.tsx",
+      "id": "2026-12-31-eve-8dfa38"
+    },
+    {
+      "date": "2026-12-31",
+      "time": null,
+      "area": "eve",
       "title": "許可した版だけを端末内で自動選択",
       "detail": "本人が許可した端末内の無検閲モデルだけを仕事ごとに使う。学習には別の同意が必要。",
       "source": {

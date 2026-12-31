@@ -1,6 +1,7 @@
 ## 2026-12-31
 - [PR #597](https://github.com/iceiceice999/rock/pull/597) で、公開サイトから給付検索の案内に届くようにルーターへ /noah/benefits を追加。検索の公開設定は維持。
 - [PR #596](https://github.com/iceiceice999/rock/pull/596) で Noah の一覧の取得と並べ替えを高速化し、通信中断時の再試行と追加読み込みの停止を修正。Eve 通常相談の見出しを「what do u want」に変更。
+- 作業票420（PR #595）。Eve の「このPCで相談」に、登録したブラウザで「ふつうに相談」を開く時の自動接続設定を追加。送信前の確認は維持。
 - [PR #590](https://github.com/iceiceice999/rock/pull/590) で Eve の「履歴と設定」に [Telegram の個人DM](docs/services/eve-telegram.md) の連携と解除を追加。2件の比較、条件の変更、下書きまで。設定は既定で閉。移行は `0153_eve_telegram.sql`（2表の追加）。
 - [PR #590](https://github.com/iceiceice999/rock/pull/590) の main `3cb69d357bd2a5625fec664ca76429330f2cff23` を avoado.si v459 に公開（16:35:40 JST）。追加は `0153_eve_telegram.sql`（2表・3索引）。梱包SQL全117本を照合。手元の再適用で差分0、既存1,002定義の変更0。本番は配備成功と前後の表名50件の一致を確認。Sites の一覧の上限により本番の新規2表と全定義は直接未照合。専用Botは未開放。
 - [PR #591](https://github.com/iceiceice999/rock/pull/591) で Eve の右上を花1つにまとめ、Noah の初期背景の測定と、給付検索の未開放時の案内を修正。
