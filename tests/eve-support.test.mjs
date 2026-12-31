@@ -14,7 +14,7 @@ function match(texts, when = january, locale = 'ja') {
   return supportIdeas(activitySignals(inputs), locale, Date.parse(when));
 }
 
-test('ordinary activity, empty history and a finished screening make no new alert', () => {
+void test('ordinary activity, empty history and a finished screening make no new alert', () => {
   for (const text of [
     '',
     '短編小説を完成した',
@@ -29,7 +29,7 @@ test('ordinary activity, empty history and a finished screening make no new aler
   }
 });
 
-test('a Tokyo screening expires at the Tokyo deadline and portal maintenance is temporary', () => {
+void test('a Tokyo screening expires at the Tokyo deadline and portal maintenance is temporary', () => {
   const history = ['東京で映画を作って上映予定'];
   const [idea] = match(history);
   assert.equal(idea.id, 'arts-tokyo-2026-3');
@@ -43,7 +43,7 @@ test('a Tokyo screening expires at the Tokyo deadline and portal maintenance is 
   assert.equal(match(history, '2027-01-21T09:00:00Z').length, 0);
 });
 
-test('completed sample and next film link across different conversations, without a questionnaire', () => {
+void test('completed sample and next film link across different conversations, without a questionnaire', () => {
   const history = ['I finished my short film', 'Planning my next film.'];
   const [sample] = match(history.slice(0, 1));
   assert.equal(sample.notify, false);
@@ -58,7 +58,7 @@ test('completed sample and next film link across different conversations, withou
   assert.equal(match(history, '2027-02-11T19:00:00Z').length, 0);
 });
 
-test('invoices surface pre-incorporation guidance without startup intent or guessed country', () => {
+void test('invoices surface pre-incorporation guidance without startup intent or guessed country', () => {
   const [tokyo] = match(['東京で店舗の動画制作の依頼を受けた。']);
   assert.equal(tokyo.id, 'tokyo-founder-preparation');
   assert.equal(tokyo.notify, false);
@@ -72,7 +72,7 @@ test('invoices surface pre-incorporation guidance without startup intent or gues
   assert.ok(unlocated.every((i) => !i.notify && i.category === 'business'));
 });
 
-test('documentary support is conditional, does not infer identity and does not apply to a short', () => {
+void test('documentary support is conditional, does not infer identity and does not apply to a short', () => {
   const [idea] = match(['新作は長編ドキュメンタリーを企画中です。']);
   assert.equal(idea.id, 'chicken-egg-2027');
   assert.equal(idea.notify, false);
@@ -84,7 +84,7 @@ test('documentary support is conditional, does not infer identity and does not a
   );
 });
 
-test('personal support only follows specific cost concerns, never looks like an award', () => {
+void test('personal support only follows specific cost concerns, never looks like an award', () => {
   assert.deepEqual(
     match(['東京の家賃の平均はいくら？', 'A grocery list for the US']),
     [],
@@ -98,7 +98,7 @@ test('personal support only follows specific cost concerns, never looks like an 
   assert.deepEqual(match(['MITの研究の紹介']), []);
 });
 
-test('a completed film needs no search or claim about the format, and a known long film stays out', () => {
+void test('a completed film needs no search or claim about the format, and a known long film stays out', () => {
   const [possible] = match(['映画を作った。']);
   assert.equal(possible.id, 'ignite-2027');
   assert.equal(possible.notify, false);
