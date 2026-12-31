@@ -257,11 +257,21 @@ function calendarTimestamp(milliseconds: number) {
   return new Date(milliseconds).toISOString().replace(/[-:]|\.\d{3}/gu, '');
 }
 
-function calendarText(text: string) {
-  return text
-    .replaceAll('\\', '\\\\')
-    .replace(/\r?\n/gu, '\\n')
-    .replace(/[,;]/gu, '\\$&');
+// RFC 5545 TEXT: encode each input character once, treating CRLF as one newline.
+export function calendarText(text: string) {
+  let result = '';
+  let previousCR = false;
+  for (const character of text) {
+    if (character === '\r' || character === '\n') {
+      if (character !== '\n' || !previousCR) result += '\\n';
+    } else {
+      if (character === '\\' || character === ',' || character === ';')
+        result += '\\';
+      result += character;
+    }
+    previousCR = character === '\r';
+  }
+  return result;
 }
 
 function foldCalendarLine(line: string) {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { supportAction } from '../lib/eve-support-actions.ts';
+import { calendarText, supportAction } from '../lib/eve-support-actions.ts';
 import { supportIdeas } from '../lib/eve-support.ts';
 
 const now = Date.parse('2027-01-10T12:00:00Z');
@@ -281,4 +281,12 @@ void test('calendar has a stable UID, safe public-only content, UTF-8 folding an
     supportAction(tokyo, false, at - 999).deadline.remaining,
     'Less than a minute left',
   );
+});
+
+void test('calendar text preserves literal slashes and encodes line breaks exactly once', () => {
+  assert.equal(
+    calendarText('A\\B,C;D\r\nE\rF\nG'),
+    'A\\\\B\\,C\\;D\\nE\\nF\\nG',
+  );
+  assert.equal(calendarText('東京\\n上映\n\n会場'), '東京\\\\n上映\\n\\n会場');
 });
