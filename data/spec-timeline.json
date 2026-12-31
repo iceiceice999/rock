@@ -77,6 +77,24 @@
   "points": [
     {
       "date": "2026-12-31",
+      "time": "13:20",
+      "area": "brand",
+      "title": "Eve のヘッダーの花を元のオレンジの1つに統一",
+      "detail": "花でメインメニューを開く。アカウントは写真か相棒を保ち、未設定のときは人物の印にする。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-31 本人指示。Eve のヘッダーに並んだ2つのロゴ"
+      },
+      "status": "code",
+      "use": "open",
+      "evidence": "components/noah-shell.tsx",
+      "also": [
+        "eve"
+      ],
+      "id": "2026-12-31-brand-cc3fd8"
+    },
+    {
+      "date": "2026-12-31",
       "time": null,
       "area": "eve",
       "title": "Eve の相談画面を中央の1列に戻す",
