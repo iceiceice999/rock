@@ -161,6 +161,24 @@
       "date": "2026-12-31",
       "time": null,
       "area": "eve",
+      "title": "採用した130件を既存の仕事と相談で共用",
+      "detail": "保留と見送りを除いた65スキルと65の道具の用途を、既存の検索・準備・文章処理・設計で参照する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-31 本人指示。採用した130件を既存の"
+      },
+      "status": "code",
+      "use": "open",
+      "evidence": "lib/eve-skill-fit.ts",
+      "also": [
+        "noah-find"
+      ],
+      "id": "2026-12-31-eve-8682f5"
+    },
+    {
+      "date": "2026-12-31",
+      "time": null,
+      "area": "eve",
       "title": "許可した版だけを端末内で自動選択",
       "detail": "本人が許可した端末内の無検閲モデルだけを仕事ごとに使う。学習には別の同意が必要。",
       "source": {

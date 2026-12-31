@@ -1,4 +1,5 @@
-import { NOAH_CLOUD_PROFILES, type NoahCloudFile, type NoahCloudProfile } from './noah-cloud-contract.ts';
+import { eveSkillHints } from './eve-skill-decision.ts';
+import { NOAH_CLOUD_LIMITS, NOAH_CLOUD_PROFILES, type NoahCloudFile, type NoahCloudProfile } from './noah-cloud-contract.ts';
 import { EVE_VERIFIED, eveCombinationFile } from './eve-combination-catalog.ts';
 import type { DirectoryEntry } from './noah-agent-directory.ts';
 import { parseEveAdvice, type EveAdviceScheme } from './noah-eve-advice.ts';
@@ -36,7 +37,7 @@ export function eveProposalBrief(question: string, language: NoahLocale, targets
   const example = /ブログ|記事|\b(?:blog|article)\b/iu.test(question) && eveCombinationFile('affiliate:ai-tools:blog');
   const article = example && example.steps.find(s => s.id === 'article');
   const from = article && article.flow?.dataFrom?.[0];
-  return [
+  const instructions = [
     'Return exactly one JSON object describing a proposed workflow for the author’s goal. No tools, files, markdown, or extra text.',
     'Design JSON: {"input":"starting material","steps":[{"agent":"listed key or JSON null","role":"specific job","output":"artifact"}],"scheme":{"kind":"user_goal or conversion","recipient":"who receives it","outcome":"what they receive","acceptance":"observable success condition","evidence":"record to check"}}. Fill it for the goal below.',
     'Choose 2–4 different agent roles in order. Each receives the preceding output; the last delivers the requested outcome. Use a listed key only where its ability fits, otherwise null.',
@@ -45,8 +46,10 @@ export function eveProposalBrief(question: string, language: NoahLocale, targets
     verified ? 'The proposed combination is untested.' : 'Eve has no verified capability matches. These are suggestions.',
     ...(from ? [`A catalog design example passes "${from.material}" from ${from.from} to ${article.id}. Adapt to the actual goal.`] : []),
     `Write concise values in ${language}, unless the author asks for another language. Each text value should be short. The proposed agents have not run.`,
-    'Author request:',
-  ].join('\n') + '\n';
+  ].join('\n');
+  const end = '\nAuthor request:\n';
+  const guided = instructions + eveSkillHints(question) + end;
+  return new TextEncoder().encode(guided + question).length <= NOAH_CLOUD_LIMITS.promptBytes ? guided : instructions + end;
 }
 
 export function eveAdviceProposal(text: string, targets: EveProposalTargets, requireScheme = true): EveProposal | null {

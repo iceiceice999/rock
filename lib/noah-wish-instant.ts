@@ -9,6 +9,8 @@
  * 言葉から答えを作れない時は `ask`（聞き返す 1 問）だけを返す。聞くのは、答えで結果が変わる時だけ。
  */
 
+import { skillMethod } from './eve-skill-fit.ts';
+import { noahChecklistSkill } from './noah-skill-fit.ts';
 import { noahFindNumber, noahWishChoices, noahWishDay, noahWishFold, noahWishHash } from './noah-wish-text.ts';
 
 export const NOAH_INSTANT_IDS = [
@@ -81,6 +83,16 @@ const LIST_TAIL = /(?:を)?(?:やる事|やること|todo|タスク|リスト|�
 
 const list: Tool = (text) => {
   const normalized = text.normalize('NFKC').trim();
+  const fit = noahChecklistSkill(normalized);
+  if (fit) {
+    const title = fit.name + 'の確認リスト';
+    return done('list', title, title + 'です。作業の実行や外部への送信はしていません。', [
+      { kind: 'text', text: fit.goal },
+      { kind: 'list', items: ['用意するもの　' + fit.input, skillMethod(fit), '確認すること　' + fit.check], check: true },
+      ...(fit.handoff ? [{ kind: 'text' as const, text: '分担案　' + fit.handoff }] : []),
+      { kind: 'text', text: '準備用の一覧です。作業の実行や外部への送信はしていません。' },
+    ]);
+  }
   const led = LIST_LEAD.test(normalized);
   const body = normalized.replace(LIST_LEAD, '').replace(LIST_TAIL, '');
   const tidy = (items: string[]) => [...new Set(items.map((item) => item.trim()
