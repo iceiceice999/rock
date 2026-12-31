@@ -5,6 +5,8 @@ export type SupportMoment = 'past' | 'now' | 'plan';
 export type ActivityCue =
   | 'film'
   | 'short'
+  | 'feature'
+  | 'over15'
   | 'public'
   | 'tokyo'
   | 'ongoing'
@@ -37,12 +39,13 @@ type ActivityItem = {
 const MAX_ACTIVITY_TEXT = 12_000;
 const MAX_LABEL_LENGTH = 64;
 const cueRules: readonly [ActivityCue, RegExp][] = [
-  ['film', /短編映画|映像作品|映画制作|(?:映画|短編)(?:を|が)?(?:作|つく|撮|完成|上映|公開|編集中)|記録映画|脚本|映画祭|ドキュメンタリー|映像制作|撮影計画|自主制作映画|ショートフィルム|\bshort[ -]film\b|\bfilm\b|film festival|film project|documentary|screenplay|post[ -.]production|film budget/i],
+  ['film', /短編映画|映像作品|映画制作|映画製作|自主映画|(?:撮った|作った|つくった|完成した)映画|(?:映画|短編)(?:を|が)?(?:作|つく|撮|完成|上映|公開|編集中)|記録映画|脚本|映画祭|ドキュメンタリー|映像制作|撮影計画|自主制作映画|ショートフィルム|\bshort[ -]film\b|\bfilm\b|\bmovie\b|film festival|film project|documentary|screenplay|post[ -.]production|film budget/i],
   ['short', /短編映画|短編(?:を|が)?(?:撮|上映)|ショートフィルム|\bshort[ -]film\b/i],
-  ['public', /上映|展示会|個展|試写会|劇場公開|映画祭|公開予定|screening|premiere|release|film festival|exhibition/i],
+  ['feature', /長編(?:映画|ドキュメンタリー|記録映画)|feature[ -](?:length|film|documentary)/i],
+  ['public', /上映|展示会|個展|劇場公開|映画祭|一般公開|公開上映|公開予定|screening|premiere|release|film festival|exhibition/i],
   ['tokyo', /東京|渋谷|表参道|新宿|六本木|東京都|\btokyo\b|\bshibuya\b|\bshinjuku\b/i],
   ['ongoing', /準備中|企画中|制作中|編集中|撮影中|次回作|次の作品|新作|企画書|見積|応募する|upcoming|in progress|planning|my next|next (?:film|project)|pitch deck|proposal|will (?:shoot|make)|want to|(?:映画|映像|作品|撮影|制作|上映|公開|展示|事業|出願|研究|機材|企画).{0,15}(?:予定|計画|したい|つもり)/i],
-  ['finished', /(?:映画|短編)(?:を|が)?(?:作った|つくった|撮り終えた|完成)|完成済|完成した|納品済|納品した|公開済|上映済|公開した|完成版|完成作品|final[ _-]?(?:cut|master)|finished|delivered|completed|premiered|released/i],
+  ['finished', /作った映画|撮った映画|I (?:made|directed|shot) (?:my |a )(?:short )?(?:film|movie)|(?:映画|短編)(?:を|が)?(?:作った|つくった|撮り終えた|完成)|完成済|完成した|納品済|納品した|公開済|上映済|公開した|完成版|完成作品|final[ _-]?(?:cut|master)|finished|delivered|completed|premiered|released/i],
   ['commission', /受注|請求書|有償案件|制作依頼|受託制作|仕事を受け|依頼を受け|有料で|売上(?:が|を)|販売実績|取引先|業務委託|納品書|invoice|paid commission|client work|freelance|purchase order/i],
   ['study', /大学院|進学|留学|奨学金|出願料|大学入試|出願準備|大学出願|大学への出願|入学金|授業料|MIT.{0,12}(?:出願|受験)|applying to MIT|apply to MIT|scholarship|tuition|application fee|graduate school|college application/i],
   ['equipment', /機材|カメラレンタル|スタジオ予約|機器購入|equipment|camera rental|gear rental|studio booking/i],
@@ -68,7 +71,9 @@ function compactTail(value: string, max: number) {
 }
 
 function textFor(item: ActivityItem) {
-  return compact(`${item.title} ${item.text}`, MAX_ACTIVITY_TEXT).normalize('NFKC');
+  // Filename separators should behave like spaces. Never decode a media file.
+  const title = item.source === 'device' ? item.title.replace(/[_.-]+/gu, ' ') : item.title;
+  return compact(`${title} ${item.text}`, MAX_ACTIVITY_TEXT).normalize('NFKC');
 }
 
 function momentFor(cues: readonly ActivityCue[]): SupportMoment {
@@ -89,6 +94,13 @@ export function activitySignals(items: ActivityItem[]): SupportSignal[] {
     const label = compact(item.title, MAX_LABEL_LENGTH) || (item.source === 'eve' ? 'Eveの相談' : '端末の活動');
     const text = textFor({ ...item, title: label });
     const cues = cueRules.filter(([, pattern]) => pattern.test(text)).map(([cue]) => cue);
+    // Only a running time tied to the work counts. A meeting length or a timestamp is not a film length.
+    const duration = /(?:^|[^0-9])(\d{1,3})\s*(?:分(?:間)?の(?:短編)?映画|[- ]?min(?:ute)?s?[- ]+(?:short )?(?:film|movie)\b)/iu.exec(text);
+    if (duration && cues.includes('film')) {
+      const minutes = Number(duration[1]);
+      if (minutes > 15) cues.push('over15');
+      else if (minutes > 0 && !cues.includes('short')) cues.push('short');
+    }
     if (!cues.length) continue;
     const key = `${item.source}:${item.id}`;
     const old = byKey.get(key);

@@ -33,7 +33,11 @@ export function supportIdeas(
   const tokyo = movies.filter(
     (s) => has(s, 'tokyo') && has(s, 'public') && s.moment !== 'past',
   );
-  const samples = movies.filter((s) => has(s, 'short') && has(s, 'finished'));
+  const completed = movies.filter(
+    (s) => has(s, 'finished') && !has(s, 'feature') && !has(s, 'over15'),
+  );
+  const shorts = completed.filter((s) => has(s, 'short'));
+  const samples = shorts.length ? shorts : completed;
   const plans = movies.filter((s) => s.moment === 'plan' || has(s, 'ongoing'));
   const paid = signals.filter((s) => has(s, 'commission') || has(s, 'startup'));
   const education = signals.filter((s) => has(s, 'study'));
@@ -102,14 +106,24 @@ export function supportIdeas(
     ideas.push({
       id: 'ignite-2027',
       category: 'film',
-      headline: say(
-        '完成した短編を、次の作品の資金に',
-        'Your completed short could open a $5,000 fellowship',
-      ),
-      summary: say(
-        '18〜25歳の監督向けに、5,000ドルの制作支援があります。完成した短編と進行中の企画を一緒に提出できます。',
-        'Pair your finished film with a new project for a Sundance fellowship.',
-      ),
+      headline: !shorts.length
+        ? say(
+            '完成した映画が15分以内なら、次の作品の支援に',
+            'Could your film qualify for an emerging director fellowship?',
+          )
+        : say(
+            '完成した短編を、次の作品の資金に',
+            'Your completed short could open a $5,000 fellowship',
+          ),
+      summary: !shorts.length
+        ? say(
+            '完成した作品の長さはまだ分かりません。1〜15分の短編と進行中の新作があれば、18〜25歳の監督向けの5,000ドルの制作支援を検討できます。',
+            'The running time is unknown. Directors aged 18–25 can pair a completed 1–15 minute short with an active project for a $5,000 fellowship.',
+          )
+        : say(
+            '18〜25歳の監督向けに、5,000ドルの制作支援があります。完成した短編と進行中の企画を一緒に提出できます。',
+            'Pair your finished film with a new project for a Sundance fellowship.',
+          ),
       timing: say(
         '2月11日 11時まで（米国太平洋標準時）',
         'Feb 11, 2027 · 11 am PST',
@@ -139,7 +153,7 @@ export function supportIdeas(
         ),
       ],
       sources: [...new Set([samples[0], ...plans, ...samples])],
-      notify: plans.length > 0,
+      notify: shorts.length > 0 && plans.length > 0,
     });
   }
   const documentaries = plans.filter((s) => has(s, 'doc') && !has(s, 'short'));
@@ -187,7 +201,8 @@ export function supportIdeas(
         ),
       ],
       sources: documentaries,
-      notify: now >= Date.parse('2027-01-06T00:00:00-05:00'),
+      // The opening hour and the director's prior credits have not been established.
+      notify: false,
     });
   }
   const tokyoBusiness = paid.filter((s) => has(s, 'tokyo'));

@@ -97,3 +97,25 @@ test('personal support only follows specific cost concerns, never looks like an 
   assert.equal(new URL(mit.url).host, 'mitadmissions.org');
   assert.deepEqual(match(['MITの研究の紹介']), []);
 });
+
+test('a completed film needs no search or claim about the format, and a known long film stays out', () => {
+  const [possible] = match(['映画を作った。']);
+  assert.equal(possible.id, 'ignite-2027');
+  assert.equal(possible.notify, false);
+  assert.match(possible.summary, /長さはまだ分かりません/);
+  assert.deepEqual(match(['完成した長編映画']), []);
+  assert.deepEqual(match(['I finished a 23 minute short film.']), []);
+  const [short] = match(['12分の映画を作った。', '新作の脚本を準備中。']);
+  assert.equal(short.notify, true);
+  const fromFile = activitySignals([
+    {
+      id: 'clip',
+      source: 'device',
+      title: 'Short_film-final_cut.mov',
+      text: '',
+    },
+  ]);
+  assert.ok(
+    fromFile[0].cues.includes('finished') && fromFile[0].cues.includes('short'),
+  );
+});

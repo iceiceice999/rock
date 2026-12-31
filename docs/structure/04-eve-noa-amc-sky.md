@@ -9,7 +9,7 @@ Eve の右上にあるオレンジの花から開くメインメニュー（「�
 
 候補の詳細は親画面の状態を保つ sheet/dialog で開き、次の最小の一歩として本人が確認する一点だけを尋ねる。過去作、現在の作業、予定は別々の根拠として扱う。法人化の要否、開業前利用、自己負担、準備・報告、支払い時期、融資の区別は、静的に定義した候補ルールとカレンダー条件の範囲だけを表示し、分からない条件を推測しない。本人の決定・申請・支払い・ステータス編集・外部接続は行わない。実装は `components/eve-support-studio.tsx`、`components/eve-support-studio.module.css`、`lib/eve-support-activity.ts`、`lib/eve-support.ts` と既存の `components/noah-shell.tsx`、`components/noah-surface-context.ts`、`components/eve-navigation.module.css` に統合し、独立ページを増やさない。
 
-受入では 390px と 1280px で、オレンジの花からメインメニューを開く操作、「アカウント」内の既存操作、Support Studio への到達、候補の根拠、許可範囲の表示と撤回、元の会話への復帰、候補の変化時だけの光、既読後の静止、`prefers-reduced-motion` を確認する。対象の単体試験9件とデザイン検査を通過。画面見本では両幅でメニューと詳細・復帰を確認した。
+受入では 390px と 1280px で、オレンジの花からメインメニューを開く操作、「アカウント」内の既存操作、Support Studio への到達、候補の根拠、許可範囲の表示と撤回、元の会話への復帰、候補の変化時だけの光、既読後の静止、`prefers-reduced-motion` を確認する。対象の単体試験10件とデザイン検査を通過。画面見本では両幅でメニューと詳細・復帰を確認した。
 
 <a id="eve-game-build"></a>
 ## Eveの配信先別ゲームビルド（2027-01-01）
