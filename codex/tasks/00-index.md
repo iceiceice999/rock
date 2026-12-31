@@ -4,6 +4,8 @@
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
 - [423 Noah の Agent 案と Eve の si 案を比較](423-noah-eve-placement.md)（2026-12-31、✅ 設計 [PR #589](https://github.com/iceiceice999/rock/pull/589)）
+- ✅ [Eve の相談画面を中央の1列に戻し、ヘッダーの花をオレンジ1つに統一](../../docs/structure/04-eve-noa-amc-sky.md#frontend-page-composition)（2026-12-31、[PR #587](https://github.com/iceiceice999/rock/pull/587)）
+
 - [422 いつもの Eve で端末内の相談と設計](422-eve-in-page-local.md)（2026-12-30。✅ Web で試験公開 v455、[PR #581](https://github.com/iceiceice999/rock/pull/581)。iPhone 実機は未確認）
 - [421 Eveのクラウド作業環境と月額比較](421-eve-cloud-work.md)（2026-12-29。月額比較の実装 ✅ [PR #557](https://github.com/iceiceice999/rock/pull/557)。専用ブラウザと隔離Linuxは別配備）
 - ✅ [420 エヴァの独立ページ17件を既存画面にまとめる](420-eve-inline-support.md)（2026-12-29。[PR #536](https://github.com/iceiceice999/rock/pull/536)）

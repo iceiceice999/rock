@@ -74,6 +74,14 @@ void test('Eve から Noah の一覧へ、一覧から新規相談を作らず E
       const reading = shell.nodes(current).find(node => node.props.className === 'sr-only');
       assert.equal(shell.text(logo), 'ėṿė');
       assert.equal(shell.text(reading), 'エヴァ');
+      const buttons = shell.nodes(header).filter(node => node.type === 'button');
+      const navigation = buttons.find(button => button.props.popoverTarget === 'eve-navigation');
+      const account = buttons.find(button => button.props['aria-label'] === 'メニュー');
+      assert.ok(navigation && account);
+      assert.deepEqual(shell.nodes(navigation).filter(node => node.type === 'img').map(node => node.props.src), ['/brand/noah-icon-v2.png']);
+      assert.ok(shell.nodes(account).some(node => node.type === 'UserRound'));
+      assert.ok(!shell.nodes(account).some(node => node.type === 'img'));
+      assert.ok(shell.nodes(header).some(node => node.props.id === account.props.popoverTarget && node.props.popover === 'auto'));
     }
     assert.equal(ui.visits.length, 0);
   }

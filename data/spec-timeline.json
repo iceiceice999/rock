@@ -77,6 +77,39 @@
   "points": [
     {
       "date": "2026-12-31",
+      "time": "13:20",
+      "area": "brand",
+      "title": "Eve のヘッダーの花を元のオレンジの1つに統一",
+      "detail": "花でメインメニューを開く。アカウントは写真か相棒を保ち、未設定のときは人物の印にする。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-31 本人指示。Eve のヘッダーに並んだ2つのロゴ"
+      },
+      "status": "code",
+      "use": "open",
+      "evidence": "components/noah-shell.tsx",
+      "also": [
+        "eve"
+      ],
+      "id": "2026-12-31-brand-cc3fd8"
+    },
+    {
+      "date": "2026-12-31",
+      "time": null,
+      "area": "eve",
+      "title": "Eve の相談画面を中央の1列に戻す",
+      "detail": "新しい相談や最近の会話を「履歴と設定」にまとめ、音声入力・料金比較・SNS・共有・Agent 作成を保つ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-31 本人指示。Eve の相談画面を機能を保ったまま以前のデザインに戻す。"
+      },
+      "status": "code",
+      "use": "open",
+      "evidence": "components/noah-engineering-eve.tsx",
+      "id": "2026-12-31-eve-563ca7"
+    },
+    {
+      "date": "2026-12-31",
       "time": null,
       "area": "eve",
       "title": "能力ごとに Noah の Agent 案と Eve の si 案を比較",
