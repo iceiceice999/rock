@@ -129,6 +129,23 @@
       "date": "2026-12-31",
       "time": null,
       "area": "eve",
+      "title": "能力ごとに Noah の Agent 案と Eve の si 案を比較",
+      "detail": "両案を独立に分析し、同じ成果と合格条件で判断理由を記録する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-31 本人指示。新しい能力は候補ごとに"
+      },
+      "status": "docs",
+      "evidence": "codex/tasks/425-noah-eve-placement.md",
+      "also": [
+        "noah-find"
+      ],
+      "id": "2026-12-31-eve-048a14"
+    },
+    {
+      "date": "2026-12-31",
+      "time": null,
+      "area": "eve",
       "title": "Eve の相談画面を中央の1列に戻す",
       "detail": "新しい相談や最近の会話を「履歴と設定」にまとめ、音声入力・料金比較・SNS・共有・Agent 作成を保つ。",
       "source": {
