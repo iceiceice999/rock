@@ -3,11 +3,10 @@ import { requestUser } from './request-auth';
 import { noahSnsCipher } from './noah-sns-accounts';
 import { noahProfileStore } from './noah-profile-server';
 import { noahCloudRuntime } from './noah-cloud-api';
-import { noahAgentDirectory } from './noah-agent-directory-server';
 import { noahSettingAllows, readNoahSetting } from './noah-setting-scope';
 import { noahIsOperator, type NoahOperatorConfig } from './noah-operator';
 import { telegramLinks } from './eve-telegram-link';
-import { createTelegramConsult } from './eve-telegram-consult';
+import { createTelegramConsult, telegramUsage } from './eve-telegram-consult';
 import { telegramBot } from './eve-telegram-bot';
 import { eveTelegram } from './eve-telegram';
 
@@ -29,6 +28,7 @@ export function eveTelegramServer() {
     config.NOAH_CLOUD_MODE === 'free' && /^https:\/\/noah-free-cloud-agents\.[a-z0-9-]+\.workers\.dev$/.test(config.NOAH_CLOUD_URL ?? '')
     && (config.NOAH_CLOUD_KEY?.length ?? 0) >= 32;
   const allows = async (owner: string) => !!enabled && noahSettingAllows(setting, owner, who => noahIsOperator(who, config));
+  const runtime = noahCloudRuntime({ url: config.NOAH_CLOUD_URL, key: config.NOAH_CLOUD_KEY, timeoutMs: 19_000 });
   const shared = { db: db!, botId, username, secret, now: Date.now, allows };
   function link(request: Request) {
     if (!db || (!token && !setting && !config.EVE_TELEGRAM_KEY)) return Response.json({ available: false, state: 'none' },
@@ -38,9 +38,10 @@ export function eveTelegramServer() {
   }
   const service = configured && cipher ? eveTelegram({
     ...shared, cipher, bot: telegramBot(token), later: waitUntil,
+    usage: owner => telegramUsage(owner, runtime),
     consult: createTelegramConsult({
-      directory: noahAgentDirectory, authorize: noahProfileStore().authorize,
-      runtime: noahCloudRuntime({ url: config.NOAH_CLOUD_URL, key: config.NOAH_CLOUD_KEY, timeoutMs: 19_000 }),
+      authorize: noahProfileStore().authorize,
+      runtime,
     }),
   }) : null;
   return {

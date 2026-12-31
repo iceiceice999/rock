@@ -1,0 +1,67 @@
+# Eve・Noah・Rock の成果物と調査
+
+[保存のタイミングと復元手順](policy.md)
+
+[製品別の記録](../README.md) · [Eve](../eve.md) · [Noah](../noah.md) · [開発と検証](../development.md)
+
+2026年12月29日から2027年1月1日までの復元用索引。基準は [main の取得版](https://github.com/iceiceice999/rock/tree/e4e6024a17d7b3a905fd85554e015fa959f27b90)。まず製品ごとの記録で現在の使い方と未確認事項を読み、該当日の変更から差分と以前の版を開く。
+
+## 作業を再開する
+
+- ゲーム制作は [Eve の配信先別ビルド](../eve.md) と [制作画面の追加](https://github.com/iceiceice999/rock/pull/601) を照合する。生成、ブラウザ試験、接続PCでの試験、配信を別々に確認する。
+- Support Studio は [設計](../../structure/04-eve-noa-amc-sky.md#eve-support-studio) と [実装と試験](https://github.com/iceiceice999/rock/pull/605) を読む。公開環境の確認は別に行う。
+- Noah の検索と Eve の設計に使う調査は [採用した130件の反映](https://github.com/iceiceice999/rock/pull/598) と下の調査資料から辿る。
+- [未統合の作業を確認する](pending.md)。後続の変更と取り消しは [変更履歴](../../../CHANGELOG.md) と [決定録](../../structure/07-decisions-from-minutes.md) で確認する。
+
+## 日別の変更（日本時間）
+
+- [2027-01-01 · 9件](2027-01-01.md)
+- [2026-12-31 · 88件](2026-12-31.md)
+- [2026-12-30 · 40件](2026-12-30.md)
+- [2026-12-29 · 339件](2026-12-29.md)
+
+## ファイルを開く
+
+期間中の非マージコミットで変更され、取得版に残るファイル。削除や変更前の内容は日別の差分を参照。会話全文、端末だけの成果物、外部サービスの現状はこの一覧からは確認できない。
+
+- [調査と判断 · 1–250](files-1.md)
+- [調査と判断 · 251–500](files-2.md)
+- [調査と判断 · 501–750](files-3.md)
+- [調査と判断 · 751–1000](files-4.md)
+- [調査と判断 · 1001–1126](files-5.md)
+- [実装 · 1–250](files-6.md)
+- [実装 · 251–438](files-7.md)
+- [資料と生成物 · 1–199](files-8.md)
+- [検証 · 1–175](files-9.md)
+
+## 以前の Eve の成果物を辿る
+
+- [組み合わせ](../../../data/eve-combinations/) → [検証記録](../../../data/eve-verifications/) → [実行記録](../../../data/eve-runs/)
+- 例として [記事](../../../data/eve-runs/a8-20261125/article.md)、[見出し画像](../../../data/eve-runs/a8-20261125/eyecatch.png)、[紹介ページの原型](../../../data/eve-runs/a8-20261125/lp-template.html) を同じ回の記録から開ける。
+- [学習済みモデル関連の復元索引](../../../toolkits/eve-model/recovered-20261229/approved-originals/artifact-index.json) で原本の名前・サイズ・照合値を確認する。ソース保存だけでは実機での動作を証明できない。
+
+## 復元用の詳細版
+
+[会話の暗号化ファイル](conversation.fernet) は 1月1日に取得できた質問、回答、訂正と経過を会話別の Markdown にまとめたもの。初回は Codex 15件、ChatGPT 4件。進行中の会話は取得時点まで。個人情報や認証関連の省略、添付・別端末・未取得の会話があるため全文の網羅性は保証しない。
+
+### 復元方法
+
+手元の Python 3 に cryptography を用意し、このフォルダで次を実行する。鍵は別保管。鍵を紛失すると GitHub からは再発行できない。ファイルの中身を照合するだけなら RESTORE=yes を外す。
+
+```sh
+RESTORE=yes python3 restore.py /path/to/key conversation.fernet
+```
+
+出力先の restored/conversation/README.md から開く。復元した平文を Git に追加しない。過去の版は該当コミットから同じ方法で取り出せる。
+
+## 成果物を復元する
+
+[基本分](deliverables.fernet) に97ファイル、追加分に37ファイルを収録した。追加分は [1](supplement-1.fernet) · [2](supplement-2.fernet) · [3](supplement-3.fernet) · [4](supplement-4.fernet) · [5](supplement-5.fernet) · [6](supplement-6.fernet)。各ファイルをダウンロードして同じディレクトリに置き、空の作業場所で一度だけ実行する。
+
+```sh
+RESTORE=yes python3 restore.py /path/to/key *.fernet
+```
+
+基本分の manifest.json は初回選別時の表。追加分の inventory.json で上書きされた収録先と SHA-256 を確認する。大容量の外部資料集4本は照合値と原本の場所のみ。非公開情報を含む資料や見つからなかったファイルも未収録。受領したデータやプログラムは内容を確認してから使用する。
+
+会話はゲーム制作画面の参照先を調べた記録を追加し、Codex 16件・ChatGPT 4件。終了を確認したモデル評価は最終回答を含む。作業中の記録は後続の保存で更新する。

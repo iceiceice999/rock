@@ -77,6 +77,21 @@
   "points": [
     {
       "date": "2027-01-01",
+      "time": "04:39",
+      "area": "eve",
+      "title": "Telegramの相談をまとめ、枠不足や配信失敗から再開する",
+      "detail": "本人が書き終えてから一度だけ相談する。利用量の確認と保存した返答の読み直しではAIを呼ばない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "EveのTelegram相談で、複数の発言を一度に相談し"
+      },
+      "status": "code",
+      "use": "gated",
+      "evidence": "lib/eve-telegram-dialog.ts",
+      "id": "2027-01-01-eve-124250"
+    },
+    {
+      "date": "2027-01-01",
       "time": null,
       "area": "eve",
       "title": "ゲームの制作と配信先別の検査を3周で改善",
