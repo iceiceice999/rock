@@ -255,3 +255,35 @@ void test('合図の口: 寄港日の知らせの後で呼び、失敗しても�
   assert.ok(route.indexOf(line) < route.indexOf('return Response.json(\n    { schedules'));
   assert.match(route, /\{ schedules, notifications, sns, xLikes, standing \}/);
 });
+
+void test('行と本文の仕事番号が違う時は検査にも判定にも渡さない', { skip }, async t => {
+  let inspected = 0;
+  const f = fixture(t, { inspect: async text => { inspected++; return inspectLearningText(text); } });
+  await f.consent(); f.pass();
+  const job = markedJob();
+  f.add(job, 'me', JSON.stringify({ ...job, id: randomUUID() }));
+  const result = await f.run.tick();
+  assert.deepEqual([result.read, result.unreadable, result.records, inspected], [1, 1, 0, 0]);
+  assert.deepEqual(f.rows(), []);
+});
+
+void test('クラウド単独・端末と混在・モデル不明は本文検査の前で止め、理由の件数だけを返す', { skip }, async t => {
+  let inspected = 0;
+  const f = fixture(t, { inspect: async text => { inspected++; return inspectLearningText(text); } });
+  await f.consent(); f.pass();
+  const noahRemote = { state: 'returned', result: { text: 'クラウドの架空の本文' } };
+  const mixed = f.add(markedJob({ noahRemote }));
+  f.add(markedJob({ noahRemote, noahExecution: undefined }));
+  const missingModel = markedJob();
+  f.add({ ...missingModel, eveLearning: { ...missingModel.eveLearning, modelId: 'unregistered-test-model' } });
+  f.add(markedJob({ without: ['kind'] }));
+  f.add(markedJob({ text: '  ' }));
+  const good = f.add(markedJob());
+  const result = await f.run.tick();
+  assert.equal(learningTextFromWork(mixed), null);
+  assert.equal(inspected, 1);
+  assert.equal(result.unreadable, 5);
+  assert.deepEqual(result.unreadableReasons, { cloudOnly: 1, mixedExecutions: 1, modelUnknown: 1, missingFields: 1, missingText: 1 });
+  assert.deepEqual(f.rows().map(row => row.work_id), [good.id]);
+  for (const secret of [mixed.id, good.id, noahRemote.result.text, 'unregistered-test-model']) assert.ok(!JSON.stringify(result).includes(secret));
+});

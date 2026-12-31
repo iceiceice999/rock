@@ -16,7 +16,7 @@
  */
 import { EVE_LEARNING_GATE_VERSION, type LearningRecord } from './eve-learning-gate.ts';
 import { inspectLearningText } from './eve-learning-inspect.ts';
-import { learningRecordFromWork, learningTextFromWork, type LearningField, type LearningInspection } from './eve-learning-record.ts';
+import { learningRecordFromWork, learningTextFromWork, matchesCompletedLearningWork, unsupportedLearningSource, type LearningField, type LearningInspection } from './eve-learning-record.ts';
 import type { createEveLearningStore } from './eve-learning-store.ts';
 import { readLearningMarks } from './eve-learning-work.ts';
 import { ownerScopeFor, readOwnerScope } from './owner-intent.ts';
@@ -42,6 +42,8 @@ export type EveLearningRunDependencies = {
   inspect?: (text: string) => Promise<LearningInspection>;
   limit?: number;
 };
+// 該当する最初の理由だけを数える。識別子・本文・モデル名を返さない。
+type UnreadableReason = 'workMismatch' | 'cloudOnly' | 'mixedExecutions' | 'modelUnknown' | 'missingFields' | 'missingText' | 'inspection';
 export type EveLearningTick =
   | { state: 'preparing' }
   | { state: 'no-exam-sets' } // 評価用の問いの集まりが 1 つも無い。どの工程も保存できないので、D1 に問い合わせず、何も読んでいない
@@ -50,6 +52,7 @@ export type EveLearningTick =
     read: number;        // payload を読んだ仕事
     records: number;     // 記録になった仕事
     unreadable: number;  // 欄が足りず、記録にならなかった仕事
+    unreadableReasons?: Partial<Record<UnreadableReason, number>>;
     failed: number;      // 例外で止まった仕事
     timedOut: boolean;   // 時間の上限で、残りを次へ回した
     decisions: Saved;
@@ -79,19 +82,24 @@ const CANDIDATES = `SELECT id FROM (
   LIMIT ?`;
 
 export function createEveLearningRun({ db, now, store, examHashes, inspect = inspectLearningText, limit = EVE_LEARNING_TICK_LIMIT }: EveLearningRunDependencies) {
-  async function recordOf(row: { user_id: string; payload: string }): Promise<LearningRecord | 'unreadable' | 'noExamSet'> {
+  async function recordOf(row: { id: string; user_id: string; payload: string }): Promise<LearningRecord | UnreadableReason | 'noExamSet'> {
     const job: unknown = JSON.parse(row.payload);
+    if (!matchesCompletedLearningWork(job, row.id)) return 'workMismatch';
+    const unsupported = unsupportedLearningSource(job);
+    if (unsupported) return unsupported;
     const ownerScope = readOwnerScope(await ownerScopeFor(row.user_id));
     if (!ownerScope) throw new Error('owner-scope');
     // 検査は重いので、先に、検査のほかの欄がそろっているか・その工程の問いの集まりがあるかを見る。
     const before = learningRecordFromWork(job, ownerScope);
-    if (before.state !== 'unreadable' || !before.missing.every(field => INSPECTED.includes(field))) return 'unreadable';
+    if (before.state !== 'unreadable') return 'missingFields';
+    if (before.missing.includes('modelUnfiltered')) return 'modelUnknown';
+    if (!before.missing.every(field => INSPECTED.includes(field))) return 'missingFields';
     const { stepRef } = readLearningMarks(job);
     if (stepRef === undefined || !examHashes.has(stepRef)) return 'noExamSet';
     const text = learningTextFromWork(job);
-    if (text === null) return 'unreadable';
+    if (text === null) return 'missingText';
     const built = learningRecordFromWork(job, ownerScope, await inspect(text));
-    return built.state === 'record' ? built.record : 'unreadable';
+    return built.state === 'record' ? built.record : 'inspection';
   }
 
   async function tick(): Promise<EveLearningTick> {
@@ -99,6 +107,7 @@ export function createEveLearningRun({ db, now, store, examHashes, inspect = ins
     const startedAt = now(), start = eveLearningScanStart(startedAt);
     const late = () => now() - startedAt >= EVE_LEARNING_TICK_MS;
     const decisions: Saved = { saved: 0, kept: 0, unreadable: 0, noExamSet: 0, unreadableConsents: 0 };
+    const reasons: Partial<Record<UnreadableReason, number>> = {};
     const result = { state: 'done' as const, read: 0, records: 0, unreadable: 0, failed: 0, timedOut: false, decisions };
     try {
       const found = await db.prepare(CANDIDATES).bind(start, start, EVE_LEARNING_GATE_VERSION, Math.min(limit, EVE_LEARNING_TICK_LIMIT)).all<{ id: string }>();
@@ -108,16 +117,18 @@ export function createEveLearningRun({ db, now, store, examHashes, inspect = ins
         const part = ids.slice(at, at + CHUNK);
         const records = [];
         try {
-          const rows = await db.prepare(`SELECT user_id, payload FROM work_jobs WHERE id IN (${part.map(() => '?').join(',')})`)
-            .bind(...part).all<{ user_id: string; payload: string }>();
+          const rows = await db.prepare(`SELECT id, user_id, payload FROM work_jobs WHERE id IN (${part.map(() => '?').join(',')})`)
+            .bind(...part).all<{ id: string; user_id: string; payload: string }>();
           for (const row of rows.results) {
             if (late()) { result.timedOut = true; break; }
             result.read++;
             try {
               const record = await recordOf(row);
-              if (record === 'unreadable') result.unreadable++;
-              else if (record === 'noExamSet') decisions.noExamSet++;
-              else records.push(record);
+              if (record === 'noExamSet') decisions.noExamSet++;
+              else if (typeof record === 'string') {
+                result.unreadable++;
+                reasons[record] = (reasons[record] ?? 0) + 1;
+              } else records.push(record);
             } catch { result.failed++; }
           }
         } catch (error) {
@@ -133,7 +144,7 @@ export function createEveLearningRun({ db, now, store, examHashes, inspect = ins
           for (const key of Object.keys(decisions) as (keyof Saved)[]) decisions[key] += saved[key];
         } catch { result.failed += records.length; } // 行が残らなかった仕事は、後の合図でもう一度候補になる。
       }
-      return result;
+      return result.unreadable ? { ...result, unreadableReasons: reasons } : result;
     } catch (error) {
       if (missingTable(error)) return { state: 'preparing' };
       throw error;

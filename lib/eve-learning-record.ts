@@ -50,6 +50,17 @@ export type LearningRecordFromWork =
   | { state: 'not-finished' };
 
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
+/** 判定時と本文を置く直前に、表の行と同じ仕事で、検収済みのままかを確かめる。 */
+export function matchesCompletedLearningWork(job: unknown, workId: string): boolean {
+  return object(job) && job.id === workId && job.status === 'completed';
+}
+
+// クラウドの検収と端末の本文を混ぜない。両方を含む仕事も保留する。
+export function unsupportedLearningSource(job: unknown): 'cloudOnly' | 'mixedExecutions' | null {
+  if (!object(job) || job.noahRemote == null) return null;
+  return job.noahExecution == null ? 'cloudOnly' : 'mixedExecutions';
+}
+
 const FIELDS = Object.keys(EVE_LEARNING_FIELD_SOURCES) as LearningField[];
 
 /**
@@ -59,7 +70,7 @@ const FIELDS = Object.keys(EVE_LEARNING_FIELD_SOURCES) as LearningField[];
  */
 export function learningRecordFromWork(job: unknown, ownerScope: string, inspection?: LearningInspection | null): LearningRecordFromWork {
   if (!object(job) || job.status !== 'completed') return { state: 'not-finished' };
-  const execution = object(job.noahExecution) ? job.noahExecution : null;
+  const execution = !unsupportedLearningSource(job) && object(job.noahExecution) ? job.noahExecution : null;
   const marks = readLearningMarks(job);
   const model = marks.modelId === undefined ? undefined : noahModel(marks.modelId);
   const values: Partial<Record<LearningField, unknown>> = {
@@ -97,7 +108,7 @@ export const EVE_LEARNING_TEXT_RESULT = '\n\n【成果】\n';
  * completedAt と同じ実行だけを読む。正常に終わっていない・どちらかの文が無い時は null。成果のファイルの中身は入れない。
  */
 export function learningTextFromWork(job: unknown): string | null {
-  const execution = object(job) && object(job.noahExecution) ? job.noahExecution : null;
+  const execution = object(job) && !unsupportedLearningSource(job) && object(job.noahExecution) ? job.noahExecution : null;
   const result = execution?.state === 'returned' && object(execution.result) && execution.result.exitCode === 0 ? execution.result : null;
   if (!execution || !result || typeof execution.prompt !== 'string' || typeof result.text !== 'string') return null;
   if (!execution.prompt.trim() || !result.text.trim()) return null;

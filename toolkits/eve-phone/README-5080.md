@@ -82,3 +82,9 @@ If CUDA reports an out-of-memory error, keep the run folder and log. Follow task
 ## What has not been verified here
 
 This Linux work environment does not expose the Windows workstation, its RTX 5080, the local teacher server, or the workstation's existing processes. It cannot run this training job. No GPU job or model download was started from this environment. The actual 5080 run and final held-out evaluation remain pending on the Windows machine.
+
+## 2026-12-31　設計の正解の読み方
+
+仕事の種類しか付いていない手書きの問題では、仕事の集合を比べる。各文の正解が付いたJSONLでは、同じ文に並んだ仕事の順番、条件、禁止を区別する。過去の仕事の集合の集計と、全ての文が合った依頼の数を混ぜない。
+
+集計の `works / worksTotal` は仕事の種類、`strict / strictTotal` はラベル付き依頼の完全一致、`strictLines / strictLinesTotal` は文の一致を表す。回答が空、または決めた形で読めない場合も、ラベル付きの問題を後者二つの分母から除かない。通信エラー時は途中の結果を最終成績にしない。

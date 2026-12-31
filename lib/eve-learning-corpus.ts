@@ -11,7 +11,7 @@ import { NoahAgentError } from './noah-agent-upload.ts';
 import { EVE_LEARNING_STEPS } from './eve-learning-contract.ts';
 import { EVE_LEARNING_GATE_VERSION, learningBatchDigest } from './eve-learning-gate.ts';
 import { inspectLearningText } from './eve-learning-inspect.ts';
-import { learningTextFromWork } from './eve-learning-record.ts';
+import { learningTextFromWork, matchesCompletedLearningWork } from './eve-learning-record.ts';
 import { EVE_LEARNING_SCAN_LIMIT, EVE_LEARNING_TICK_MS, eveLearningScanStart } from './eve-learning-run.ts';
 import { ownerScopeFor } from './owner-intent.ts';
 
@@ -185,6 +185,7 @@ export function createEveLearningCorpus({ db, bucket, now }: EveLearningCorpusDe
     if (!work || await ownerScopeFor(work.user_id) !== row.owner_scope) return 'unmatched';
     let job: unknown;
     try { job = JSON.parse(work.payload); } catch { return 'unmatched'; }
+    if (!matchesCompletedLearningWork(job, row.work_id)) return 'unmatched';
     const inspected = await inspectLearningText(learningTextFromWork(job));
     if (!inspected.spiderComplete || inspected.spiderFindings !== 0 || inspected.text === null || inspected.textSha256 !== row.text_sha256) return 'unmatched';
 

@@ -452,3 +452,15 @@ void test('学習の下の数: 足りない間は false', () => {
   for (const n of [0, 400, 1999, -1, NaN, Infinity, 2000.5]) assert.equal(learningTrainingReady(n), false);
   assert.equal(learningTrainingReady(2000), true);
 });
+
+void test('同意・本文の一致だけでは、仕事番号が違う成果や検収中に戻った成果を置かない', { skip }, async t => {
+  const f = fixture(t); await f.consent('u');
+  const first = await f.record('u', 'different-id');
+  const second = await f.record('u', 'under-review');
+  f.sql.prepare("UPDATE work_jobs SET payload=json_set(payload,'$.id',?) WHERE id=?").run(id('other-work'), first.workId);
+  f.sql.prepare("UPDATE work_jobs SET payload=json_set(payload,'$.status','review') WHERE id=?").run(second.workId);
+  const result = await f.corpus.place();
+  assert.equal(result.unmatched, 2);
+  assert.equal(result.placed, 0);
+  assert.equal(f.files.size, 0);
+});

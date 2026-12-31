@@ -93,6 +93,35 @@ void test('Eve finds actual Noah tools from natural article and CSV requests, ke
   assert.match(evePlanDraft(design, csv, id).manifest.guideMarkdown, /\/noah\/tools\/rockstar-csv-cleanup/);
 });
 
+void test('Eve fallback matches only explicit formula capability, never a negative or format-only card', () => {
+  const projectId = (digit) => 'project-' + digit.repeat(64);
+  const entries = [
+    { card: { id: projectId('1'), name: 'csv', summary: 'CSVの列を並べ替える。数式は作れない。' } },
+    { card: { id: projectId('2'), name: 'sheet', summary: '表の式を作る。ファイルは変更しない。' } },
+    { card: { id: projectId('3'), name: 'format', summary: 'CSVの形式を書き出す。' } },
+  ];
+  assert.deepEqual(eveChatCandidates(entries, 'この列の合計式を表に入れて').map(candidate => candidate.name), ['sheet']);
+  for (const query of ['数式は書かないで', '式を作らないで', '数式に対応していません', '式は作成不可', 'CSVの形式を書き出して']) {
+    assert.deepEqual(eveChatCandidates(entries, query), [], query);
+  }
+});
+
+void test('Eve fallback understands attached evidence pages and Chinese-to-Japanese translation intents', () => {
+  const projectId = (digit) => 'project-' + digit.repeat(64);
+  const entries = [
+    { card: { id: projectId('4'), name: 'web', summary: '公式サイトを検索して出典URLを返す。' } },
+    { card: { id: projectId('5'), name: 'cite', summary: '添付資料の該当ページと引用範囲を探す。' } },
+    { card: { id: projectId('6'), name: 'writer', summary: '案内文を作成する。送信や検索はできない。' } },
+    { card: { id: projectId('7'), name: 'translate-en', summary: '原文の指定箇所を英語に翻訳する。' } },
+    { card: { id: projectId('8'), name: 'translate-ja', summary: '原文の指定箇所を日本語に翻訳する。' } },
+  ];
+  assert.deepEqual(eveChatCandidates(entries, '添付ファイルの根拠ページを示して').map(candidate => candidate.name), ['cite']);
+  assert.deepEqual(eveChatCandidates(entries, '请把这段文字翻译成日语').map(candidate => candidate.name), ['translate-ja']);
+  assert.deepEqual(eveChatCandidates(entries, '请把这段文字翻译成英文').map(candidate => candidate.name), ['translate-en']);
+  assert.deepEqual(eveChatCandidates(entries, '请不要把这段翻译成日语'), []);
+  assert.deepEqual(eveChatCandidates(entries, '请翻译'), []);
+});
+
 void test('Eve の手: 仕事を取る頼みに、入金を確かめる語がある時だけ、入金を読み戻す手が付く。予定の手は決して付かない', () => {
   const two = ['earn.sources.read', 'earn.proposal.send'], three = [...two, 'earn.payment.readback'];
   for (const text of ['仕事を取ってくる Agent を作って。入金も読み戻して', '案件を探して応募して、着金を確認して', '仕事を取ってきて。振込があったか確かめて', '仕事を探して。入金を確認し忘れないようにして',
