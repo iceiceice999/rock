@@ -35,6 +35,21 @@ void test('the diagnostic has to match both target and generated source',()=>{
   assert.equal(files['EveGame.client.lua'],'taps += 2');
 });
 
+void test('a Chrome dump is not a diagnostic and a browser crash gets just one clean retry',async t=>{
+  const html=playablesPage('action',spec);
+  assert.equal(repair('youtube',{'index.html':html},html),null);
+  const outputRoot=await root(t);
+  const youtube=({progress})=>{
+    progress('test');
+    throw Object.assign(Error('browser stopped'),{stderr:'Teardown watchdog expired',stdout:html});
+  };
+  const out=await executeGame({...input,target:'youtube'},{outputRoot,adapters:{youtube}});
+  assert.equal(out.phase,'failed');
+  assert.equal(out.history.length,2);
+  assert.match(out.history[0].repair,/Chrome/);
+  assert.equal(out.history[0].source,out.history[1].source);
+});
+
 void test('a broken source is repaired into a new directory, rebuilt, and the same check runs again',async t=>{
   let count=0;
   const events=[];

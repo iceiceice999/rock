@@ -32,11 +32,12 @@ export async function youtube({dir,spec,genre,run,progress}) {
   if(scripts.length!==1||scripts[0][1]!==sdk)throw Error('Unexpected Playables SDK');
   const id = randomUUID();
   const harness = previewGame(genre,spec,id).split('}start();')[1].split('</script>')[0];
+  const observe = '<script>window.addEventListener("error",e=>{if(/ytgame/i.test(e.message)) document.documentElement.dataset.sdkError="true"})</script>';
   const listener = `<script>window.addEventListener("message", e => {
     if(e.source===window && e.data?.eveTest==="${id}" && e.data.ok)document.documentElement.dataset.evePassed="true"
   });${harness}</script>`;
   const driver = join(dir,'playtest.html');
-  await writeFile(driver,html.replace('</html>',listener+'</html>'));
+  await writeFile(driver,html.replace('<title>',observe+'<title>').replace('</html>',listener+'</html>'));
   const chrome = process.env.EVE_CHROME || (process.platform==='darwin'
     ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
     : process.platform==='win32' ? join(process.env.ProgramFiles || 'C:\\Program Files','Google','Chrome','Application','chrome.exe')
@@ -44,7 +45,10 @@ export async function youtube({dir,spec,genre,run,progress}) {
   const {stdout} = await run(chrome,['--headless=new','--disable-background-networking','--no-first-run',
     '--disable-extensions','--disable-sync','--no-default-browser-check','--user-data-dir='+join(dir,'test-profile'),
     '--virtual-time-budget=3000','--dump-dom',pathToFileURL(driver).href],{timeout:60000});
-  if (!/<html[^>]*data-eve-passed="true"/i.test(stdout)) throw Error('EVE_WEB_PLAYTEST');
+  if (!/<html[^>]*data-eve-passed="true"/i.test(stdout)) {
+    if(/<html[^>]*data-sdk-error="true"/i.test(stdout))throw Error('EVE_SDK_INIT');
+    throw Error('EVE_WEB_PLAYTEST');
+  }
   const ready = /<html[^>]*data-sdk-ready="true"/i.test(stdout);
   return {artifact:'Playables.zip',level:ready?'sdk':'logic',detail:ready
     ? 'Playables ZIPを作成し、公式SDKの起動通知、Chromeでのクリアと再開を確認。YouTube内の審査は別です。'

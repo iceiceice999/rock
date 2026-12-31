@@ -73,7 +73,7 @@ export function repair(target,files,log) {
     ['roblox',/EVE_SCORE|EVE_WIN/,'taps += 2','taps += 1','タップごとの得点を1点に修正'],
     ['roblox',/expected.*expression|unexpected.*[+=]/i,/(\b\w+) \+= (\d+)/g,'$1 = $1 + $2','Luauの加算を互換表記に変換'],
     ['roblox',/EVE_REPLAY/i,'local function reset()\n','local function reset()\n    cleared = false\n    taps = 0\n    rhythmHits = 0\n    adventureStep = 0\n    matched = {}\n','再開時に進行状態を初期化'],
-    ['youtube',/EVE_WEB_PLAYTEST|ytgame.*(undefined|function)/i,'if(typeof ytgame','try { if(typeof ytgame','SDK初期化の例外をゲーム操作から分離'],
+    ['youtube',/EVE_SDK_INIT|(?:ReferenceError|TypeError):[^\n]*ytgame[^\n]*(?:undefined|function|not defined)/i,'if(typeof ytgame','try { if(typeof ytgame','SDK初期化の例外をゲーム操作から分離'],
     ['switch',/CS0104.*Random/i,/(?<!System\.)\bRandom rng;/g,'System.Random rng;','乱数型の宣言を修正'],
     ['switch',/CS0104.*Random/i,/new Random\(/g,'new System.Random(','乱数型を完全修飾'],
   ];
@@ -134,7 +134,12 @@ export async function executeGame(input,{outputRoot,adapters,onUpdate=()=>{},sig
       if(error.code==='ENOENT'||error.code==='EACCES'||/license agreement|license.*not accepted|no such SDK|unable to find utility/i.test(log))
         return finish('blocked',missing[target]+' の導入と実行権限を確認してください。');
       const current=await readFile(join(dir,name),'utf8').catch(()=>'');
-      let fix=repair(target,files,log);
+      // Chrome's stdout is a complete HTML snapshot, not a compiler diagnostic.
+      const diagnostic=target==='youtube'?[error.message,error.stderr].filter(Boolean).join('\n'):log;
+      let fix=repair(target,files,diagnostic);
+      if(target==='youtube'&&/Teardown watchdog expired/i.test(diagnostic)){
+        fix={files,label:'Chromeの終了エラーを検出し、新しいプロファイルで再実行'};
+      }
       if(current!==files[name])fix={files,label:'欠落・変更されたソースを検証済みの定義から再生成'};
       if(!fix||used.has(fix.label)||n===3) {
         const stage=attempt.stage==='test'?'テスト':'ビルド';
