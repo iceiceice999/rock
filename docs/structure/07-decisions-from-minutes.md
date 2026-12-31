@@ -1,4 +1,5 @@
 # 07 議事録から抽出した決定事項（日付順）
+- 2026-12-31 本人指示。Eve に Telegram の個人チャットからも相談できるようにする。[連携と相談の範囲](04-eve-noa-amc-sky.md#eve-telegram)
 - 2026-12-31 本人指示。Eve のヘッダーに並んだ2つのロゴを元のオレンジの花1つに統一する。[画面構成](04-eve-noa-amc-sky.md#frontend-page-composition)
 - 2026-12-31 本人指示。Eve の相談画面を機能を保ったまま以前のデザインに戻す。夕景と左の履歴欄を入れる前の中央寄せを使う。[画面構成](04-eve-noa-amc-sky.md#frontend-page-composition)
 - 2026-12-31 本人決定。Noah の紹介文は PR #515 の88件に修正案18件を反映して採用する。カードの公開設定は変えない。[作業票401](../../codex/tasks/401-noah-card-lines.md)

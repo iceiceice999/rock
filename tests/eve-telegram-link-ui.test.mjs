@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { screen } from './fixtures/noah/screen.mjs';
+import { OWNER_SCOPE_HEADER, ownerScopeFor } from '../lib/owner-intent.ts';
+
+const scope = await ownerScopeFor('eve-telegram-ui');
+
+void test('Telegram link starts with the owner scope and keeps the returned t.me URL', async () => {
+  const calls = [];
+  const ui = screen({ fetch: async request => {
+    calls.push(request);
+    if (request.method === 'GET') return { body: { available: true, ownerScope: scope, state: 'none' } };
+    assert.equal(request.headers[OWNER_SCOPE_HEADER], scope);
+    assert.deepEqual(request.body, { action: 'begin' });
+    return { body: { available: true, ownerScope: scope, state: 'waiting', version: 'v1', url: 'https://t.me/eve_bot?start=token' } };
+  } });
+  const page = ui.mount('components/eve-telegram-link.tsx');
+  await page.flush();
+  assert.equal(page.find('button', 'Telegramとの連携を始める').length, 1);
+  await page.click('Telegramとの連携を始める');
+  assert.equal(page.find('a', 'Telegramで開く')[0].props.href, 'https://t.me/eve_bot?start=token');
+  assert.match(page.text(), /Webへ戻ると状態を更新します/u);
+  assert.equal(page.find('button', '最初からやり直す').length, 1);
+  assert.equal(page.find('button', '連携を中断').length, 1);
+  assert.deepEqual(calls.map(call => call.method), ['GET', 'POST']);
+});
+
+void test('Telegram confirmation requires the six-digit code and shows the private consent warning', async () => {
+  let posted;
+  const ui = screen({ fetch: async request => {
+    if (request.method === 'GET') return { body: { available: true, ownerScope: scope, state: 'confirm', version: 'v2', label: 'Telegram ID 末尾 1234' } };
+    posted = request;
+    return { body: { available: true, ownerScope: scope, state: 'linked', version: 'v3', label: 'Telegram ID 末尾 1234' } };
+  } });
+  const page = ui.mount('components/eve-telegram-link.tsx');
+  await page.flush();
+  assert.match(page.text(), /DM会話をEveのクラウドに送り、続き用に最長24時間記録。外部への送信・購入なし/u);
+  assert.match(page.text(), /Telegram側だけに表示された6桁番号です。他人に教えないでください/u);
+  assert.equal(page.find('button', '連携を中断').length, 1);
+  assert.equal(page.find('button', '同意して連携する')[0].props.disabled, true);
+  await page.type('12345');
+  assert.equal(page.find('button', '同意して連携する')[0].props.disabled, true);
+  await page.type('123456');
+  assert.equal(page.find('button', '同意して連携する')[0].props.disabled, false);
+  await page.click('同意して連携する');
+  assert.deepEqual(posted.body, { action: 'confirm', version: 'v2', code: '123456' });
+  assert.equal(posted.headers[OWNER_SCOPE_HEADER], scope);
+  assert.match(page.text(), /Telegramと連携しています/u);
+});
+
+void test('a linked Telegram account remains revocable when availability is false, while 401 hides the control', async () => {
+  let posted;
+  const ui = screen({ fetch: async request => {
+    if (request.method === 'GET') return { body: { available: false, ownerScope: scope, state: 'linked', version: 'v4', label: 'Telegram ID 末尾 4321' } };
+    posted = request;
+    return { body: { available: false, ownerScope: scope, state: 'none' } };
+  } });
+  const page = ui.mount('components/eve-telegram-link.tsx');
+  await page.flush();
+  assert.equal(page.find('button', '連携を解除').length, 1);
+  await page.click('連携を解除');
+  assert.deepEqual(posted.body, { action: 'revoke', version: 'v4' });
+  assert.equal(page.find('section').length, 0);
+
+  const hidden = screen({ fetch: async () => ({ status: 401, body: {} }) }).mount('components/eve-telegram-link.tsx');
+  await hidden.flush();
+  assert.equal(hidden.text(), '');
+});

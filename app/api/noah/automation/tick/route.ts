@@ -66,6 +66,8 @@ export async function POST(request: Request) {
   await Promise.resolve().then(async () => { await eveNeedBuilderTick(env as unknown as EveNeedBuilderConfig, { cloud: () => noahCloudDependencies(), notify: (owner, source) => noahPushService().notifyOwner(owner, source) }); }).catch(() => null);
   // 投函口の箱の期限の知らせと掃除（W-noah-registration-agent-1 の (e)）。公開鍵が無い間は D1 に触らない。
   await Promise.resolve().then(async () => { await noahIdentitySealKeeper().tick(); }).catch(() => null);
+  // 個人DMの期限切れを消し、応答待ちのまま中断した仕事を回収する。
+  await Promise.resolve().then(async () => (await import('@/lib/eve-telegram-server')).eveTelegramServer().sweep()).catch(failed('eve-telegram'));
   return Response.json(
     { schedules, notifications, sns, xLikes, standing },
     { headers: { 'Cache-Control': 'no-store' } },
