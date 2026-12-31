@@ -33,3 +33,23 @@
 - [実装 · 251–438](files-7.md)
 - [資料と生成物 · 1–199](files-8.md)
 - [検証 · 1–175](files-9.md)
+
+## 以前の Eve の成果物を辿る
+
+- [組み合わせ](../../../data/eve-combinations/) → [検証記録](../../../data/eve-verifications/) → [実行記録](../../../data/eve-runs/)
+- 例として [記事](../../../data/eve-runs/a8-20261125/article.md)、[見出し画像](../../../data/eve-runs/a8-20261125/eyecatch.png)、[紹介ページの原型](../../../data/eve-runs/a8-20261125/lp-template.html) を同じ回の記録から開ける。
+- [学習済みモデル関連の復元索引](../../../toolkits/eve-model/recovered-20261229/approved-originals/artifact-index.json) で原本の名前・サイズ・照合値を確認する。ソース保存だけでは実機での動作を証明できない。
+
+## 復元用の詳細版
+
+[会話の暗号化ファイル](conversation.fernet) は 1月1日に取得できた質問、回答、訂正と経過を会話別の Markdown にまとめたもの。初回は Codex 15件、ChatGPT 4件。進行中の会話は取得時点まで。個人情報や認証関連の省略、添付・別端末・未取得の会話があるため全文の網羅性は保証しない。
+
+### 復元方法
+
+手元の Python 3 に cryptography を用意し、このフォルダで次を実行する。鍵は別保管。鍵を紛失すると GitHub からは再発行できない。ファイルの中身を照合するだけなら RESTORE=yes を外す。
+
+```sh
+RESTORE=yes python3 restore.py /path/to/key conversation.fernet
+```
+
+出力先の restored/conversation/README.md から開く。復元した平文を Git に追加しない。過去の版は該当コミットから同じ方法で取り出せる。
