@@ -3,6 +3,7 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
+- ✅ [Eve の右上を花1つに統合](421-eve-avocado-navigation.md)、Noah の初期背景検査と[給付検索の案内](325-noah-benefit-finder.md)を修正（2026-12-31、[PR #591](https://github.com/iceiceice999/rock/pull/591)）
 - [425 Noah の Agent 案と Eve の si 案を比較](425-noah-eve-placement.md)（2026-12-31、✅ 設計 [PR #589](https://github.com/iceiceice999/rock/pull/589)）
 - ✅ [Eve の相談画面を中央の1列に戻し、ヘッダーの花をオレンジ1つに統一](../../docs/structure/04-eve-noa-amc-sky.md#frontend-page-composition)（2026-12-31、[PR #587](https://github.com/iceiceice999/rock/pull/587)）
 

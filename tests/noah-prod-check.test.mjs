@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { NOAH_FIRST_CARD_LIMIT, noahFirstCardVerdict, noahDeadPresses, noahFirstPaintDark, noahPagePaths, noahScreenWording } from '../scripts/noah-prod-check.mjs';
+import { NOAH_FIRST_CARD_LIMIT, noahFirstCardVerdict, noahDeadPresses, noahFirstPaintDark, noahOpeningResponse, noahPagePaths, noahScreenWording } from '../scripts/noah-prod-check.mjs';
 import { measureNoahPage, noahTestAccount } from '../scripts/noah-page-measure.mjs';
 import { NOAH_SHORT_PAGES } from '../services/sky-web/noah-page-routes.mjs';
 
@@ -65,6 +65,44 @@ void test('最初から暗い: /noah の最初の HTML に background:#080808 �
   const layout = readFileSync(new URL('../app/noah/layout.tsx', import.meta.url), 'utf8');
   const css = layout.match(/const NOAH_FIRST_PAINT_STYLE = '([^']+)'/)[1];
   assert.equal(noahFirstPaintDark(`<style>${css}</style>`), true);
+});
+
+void test('Eve へすぐ移っても /noah の最初の本文を判定し、読めない時は検査エラーにする', async () => {
+  const url = 'https://example.invalid/noah';
+  const dark = '<style>html,body{background:#080808}</style>';
+  for (const first of [dark, '<html></html>', new Error('本文の取得失敗')]) {
+    let intercept, forwarded, aborted;
+    const original = { async text() {
+      assert.equal(forwarded, undefined);
+      if (first instanceof Error) throw first;
+      return first;
+    } };
+    const page = {
+      async route(target, handler, options) {
+        assert.equal(target, url);
+        assert.equal(options.times, 1);
+        intercept = handler;
+      },
+      async goto(target) {
+        assert.equal(target, url);
+        await intercept({
+          async fetch(options) { assert.equal(options.maxRedirects, 0); return original; },
+          async fulfill({ response }) { forwarded = response; },
+          async abort() { aborted = true; },
+        });
+        if (aborted) throw new Error('navigation aborted');
+        return { text() { throw new Error('navigated away'); } };
+      },
+    };
+    if (first instanceof Error) {
+      await assert.rejects(noahOpeningResponse(page, url), /本文の取得失敗/);
+      assert.equal(aborted, true);
+    } else {
+      const { html } = await noahOpeningResponse(page, url);
+      assert.equal(forwarded, original);
+      assert.equal(noahFirstPaintDark(html), first === dark);
+    }
+  }
 });
 
 void test('画面を測る関数は、「…戻る」のリンクと見える文字を集め、合否の決まりに渡す（ブラウザの中で動く物は、外の物を使わない）', () => {

@@ -281,7 +281,7 @@ void test('Noah embeds existing workspace once, preserving connection and runnin
   assert.equal(documentEvents.size,0);assert.equal(windowEvents.size,0);
 });
 
-void test('Eve retains its app header while Noah has standalone navigation', () => {
+void test('Eve retains its app header while Noah has standalone navigation', async () => {
   for (const pathname of ['/chat', '/os/eve', '/os/eve/remix']) {
     const Shell = compile('components/workspace-shell.tsx', {
       'next/navigation': { usePathname: () => pathname },
@@ -301,7 +301,16 @@ void test('Eve retains its app header while Noah has standalone navigation', () 
   }
   assert.doesNotMatch(source('components/noah-shell.tsx'), /<ProductAppHeader/);
   assert.match(source('components/noah-shell.tsx'), /<NoahAccountMenu\b/);
-  assert.match(source('components/noah-account-menu.tsx'), /aria-label=\{t\('メインメニュー'\)\}/);
+  const { screen } = await import('./fixtures/noah/screen.mjs');
+  const surface = await import('../lib/noah-surface.ts');
+  for (const pathname of ['/noah', '/noah/engineering']) {
+    const ui = screen({ pathname, modules: { '@/lib/noah-surface': surface } });
+    const shell = ui.mount('components/noah-shell.tsx', { mode: 'public', children: null });
+    const navigation = shell.find('nav');
+    assert.equal(navigation.filter(n => n.props['aria-label'] === 'メインメニュー').length, 1, pathname);
+    const account = navigation.find(n => shell.nodes(n).some(node => node.props.href === '/noah/preferences'));
+    assert.equal(account.props['aria-label'], pathname === '/noah' ? 'メインメニュー' : 'アカウントメニュー');
+  }
   const noahShell = source('components/noah-shell.tsx');
   assert.match(noahShell, /<Link href=\{base\} className=\{styles\.gridBrand\} aria-label=\{projectOpen \? t\('Agent一覧'\) : 'Nöah'\} onClick=\{goHome\}>/);
   assert.match(noahShell, /projectOpen \? <ArrowLeft[^>]*aria-hidden="true" \/> : <Image className=\{styles\.mark\}/);
