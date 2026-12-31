@@ -1,4 +1,5 @@
 ## 2026-12-31
+- PR #559 の Windows ランチャーは起動のたびに無検閲モデルの名前と照合値を表示し、同意してから取得する。確認専用モードはインストールしない。終了時と起動失敗時に、自分が起動したモデルのサーバーだけを停止する。RTX 5080 実機テストは未完了。
 - PR #586 で端末内試用の同意テストに現行の同意版を指定し、Jev 更新後の応募・納品の下書き見本2件を再検証した。登録、外部送信なし。
 - PR #532 の英語・中国語の端末内試用版を専用のローカル出力先に分離した。本番の画面、起動時の設定、配布用ランタイムは変更していない。
 - PR #541 のローカル役割表は本人が許可したモデルと版だけを選ぶ。利用の許可と学習の同意は別に維持。PR #578 の新しい部品は検証のみ。
@@ -18,6 +19,7 @@
 - OpenCode の3会話と PowerShell の途中成果、設定の保存先、再開手順を[引き継ぎ記録](codex/tasks/records/20261230-eve-resume/README.md)に保存（PR #577）。
 
 ## 2026-12-29
+- Windows の RTX 5080 向けに [Rock のローカル開発ランチャー](toolkits/avokado-llm/rock-opencode/README.md) を追加。ダブルクリックで GitHub の作業コピー、依存関係、OpenCode とローカルモデルを用意する。
 - Record the local RTX 5080 OpenCode compaction repair, early-compaction settings, successful recovery evidence and launcher patch ([record](codex/tasks/records/20261229-opencode-compaction.md)).
 - PR #574: Eve のWindows学習 admission を未対応として即時停止し、未計測の資源値を使わない回帰試験を追加。macOS経路は維持。
 - PR #563続行：最新mainを統合し、共通土台の2つのLoRAを依頼ごとに片方だけ使うCPUブラウザ試験と、iPhone Safariの操作手順を追加。仮の抜き出し枠は設計用と同じ重み。学習・GPU・D:の変更・公開・mainへのマージは行わない。
