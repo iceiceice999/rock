@@ -4,7 +4,7 @@
   "scope": "repository source, local schema convergence, and recorded deployment evidence",
   "summary": {
     "boundaryCount": 6,
-    "tableCount": 420,
+    "tableCount": 422,
     "sourceVerifiedCount": 6,
     "currentProductionReadbackCount": 0
   },
@@ -18,7 +18,7 @@
     "nextAction": "掲載Agent別の認証・実行器を整えてWorkで成果を確認する。収益パックと仕事別明細の接続、実入金後の作者分、専用eSIMの実回線、定期便の実配送を個別に検収する。従来の端末・収集・運用の残件はproject.mdを参照。"
   },
   "webSchema": {
-    "tableCount": 343,
+    "tableCount": 345,
     "tables": [
       "a2a_live_usage_snapshots",
       "a2a_price_quote_consent_events",
@@ -73,6 +73,8 @@
       "eve_runtime_presence",
       "eve_step_prices",
       "eve_step_shadow",
+      "eve_telegram_links",
+      "eve_telegram_turns",
       "fund_plans",
       "jennifer_passkey_challenges",
       "jennifer_passkey_credentials",
@@ -370,8 +372,8 @@
       "sky_linux_service_receipts"
     ],
     "sourceOnlyStatus": "local synthetic schema; production tables unverified; no new production migration",
-    "migrationCount": 116,
-    "latestMigration": "0152_noah_agent_rentals.sql",
+    "migrationCount": 117,
+    "latestMigration": "0153_eve_telegram.sql",
     "accidentalDuplicateCount": 0,
     "publishedConvergenceDeclarations": 25,
     "marketplaceRelationGuardCount": 8,
@@ -411,6 +413,8 @@
           "eve_runtime_presence",
           "eve_step_prices",
           "eve_step_shadow",
+          "eve_telegram_links",
+          "eve_telegram_turns",
           "fund_plans",
           "jennifer_passkey_challenges",
           "jennifer_passkey_credentials",
@@ -433,7 +437,7 @@
           "tool_runs",
           "work_jobs"
         ],
-        "tableCount": 44
+        "tableCount": 46
       },
       {
         "id": "sky",
@@ -828,6 +832,8 @@
         "eve_runtime_presence",
         "eve_step_prices",
         "eve_step_shadow",
+        "eve_telegram_links",
+        "eve_telegram_turns",
         "fund_plans",
         "jennifer_passkey_challenges",
         "jennifer_passkey_credentials",
@@ -1119,8 +1125,8 @@
         "tool_runs",
         "work_jobs"
       ],
-      "expectedAppliedThrough": "0152_noah_agent_rentals.sql",
-      "tableCount": 343,
+      "expectedAppliedThrough": "0153_eve_telegram.sql",
+      "tableCount": 345,
       "sourceStatus": "VERIFIED",
       "deployment": {
         "runtime": "Cloudflare D1 / currently owner-only Sites, public access requested",
