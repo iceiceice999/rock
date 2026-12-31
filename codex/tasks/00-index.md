@@ -3,6 +3,8 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
+- 検証中 [423 携帯用エヴァの抜き出しと訂正](423-eve-phone-model.md)（[PR #578](https://github.com/iceiceice999/rock/pull/578) 上の追加検証。モデル再学習・実機・公開を含まない）
+
 - ✅ [Eve の相談画面を中央の1列に戻し、ヘッダーの花をオレンジ1つに統一](../../docs/structure/04-eve-noa-amc-sky.md#frontend-page-composition)（2026-12-31、[PR #587](https://github.com/iceiceice999/rock/pull/587)）
 
 - [422 いつもの Eve で端末内の相談と設計](422-eve-in-page-local.md)（2026-12-30。✅ Web で試験公開 v455、[PR #581](https://github.com/iceiceice999/rock/pull/581)。iPhone 実機は未確認）
