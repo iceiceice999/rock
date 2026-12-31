@@ -288,6 +288,7 @@ const ALLOWED = {
   'esimgo-provider.ts': { writes: 2, why: '運営が回線の会社へ注文する' },
   'llm-providers.ts': { writes: 6, why: 'モデルに文を作らせる' },
   'eve-browser-session.ts': { writes: 3, why: '連携を許可した PC への状態確認・推論、OpenRouter の認証交換と文章生成。人への投稿や配信はしない' },
+  'eve-telegram-bot.ts': { writes: 1, why: '専用Botに届いた本人の個人DMの中で確認・回答する。第三者への送信や公開投稿はしない' },
   'noah-eve.ts': { writes: 1, why: 'モデルに文を作らせる' },
   'noah-registration-native.ts': { writes: 1, why: '登録の実行。手から来る時は registration.start、画面から来る時は本人が押す' },
   'noah-revenue-pack.ts': { writes: 1, why: 'モデルに文を作らせる' },
@@ -319,6 +320,14 @@ void test('Eve のブラウザー連携から書ける先は手元の窓口、�
   assert.ok(source.includes("const PC = 'http://127.0.0.1:49732'"));
   assert.ok(source.includes("const ROUTER = 'https://openrouter.ai/api/v1'"));
   assert.ok(source.includes("path: '/status'|'/ask'"));
+});
+void test('EveのTelegramは専用のBot APIで個人DMへの応答だけを行う', () => {
+  const source = readFileSync(new URL('eve-telegram-bot.ts', LIB), 'utf8');
+  assert.ok(source.includes("const API_ORIGIN = 'https://api.telegram.org'"));
+  assert.ok(unnamedWrites(source)[0].includes('fetcher(`${API_ORIGIN}/bot${token}/${method}`,'));
+  assert.deepEqual([...source.matchAll(/await request\(token, fetcher, ([^,]+),/gu)].map((match) => match[1]),
+    ["'sendMessage'", "'editMessageText'", "'answerCallbackQuery'"]);
+  assert.ok(source.includes("redirect: 'error'"));
 });
 const sources = () => readdirSync(LIB).filter((name) => name.endsWith('.ts') && !name.includes('.generated.')).map((file) => [file, readFileSync(new URL(file, LIB), 'utf8')]);
 
