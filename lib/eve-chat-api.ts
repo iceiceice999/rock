@@ -28,13 +28,15 @@ export function eveChatCandidates(entries: DirectoryEntry[], query: string): Eve
     const searchable = (card.name + ' ' + card.summary).toLowerCase();
     return [{ tool, searchable, candidate: { id, name: card.name.slice(0, 100), summary: card.summary.slice(0, 300) } }];
   });
+  const capability = eveCapabilityIntent(query);
   const exact = eligible.flatMap(({ tool, searchable, candidate }) => {
     const score = matchers.reduce((sum, match) => sum + Number(match(searchable)), 0)
       + (tool && participantTerms[tool]?.some(term => queryText.includes(term)) ? 8 : 0);
-    return score > 0 ? [{ score, candidate }] : [];
+    // 無関係な名前の一致は保ち、依頼と明示的に食い違う機能を除く。
+    return score > 0 && eveCapabilityCandidateMatches(capability, searchable.normalize('NFKC'), true) ? [{ score, candidate }] : [];
   });
   if (exact.length) return exact.sort((a, b) => b.score - a.score).slice(0, 6).map(match => match.candidate);
-  return eveCapabilityFallback(eligible, query);
+  return eveCapabilityFallback(eligible, capability);
 }
 
 // 通常の検索が空の時だけ、依頼と説明が同じ機能を示すかを照合する。
@@ -43,35 +45,84 @@ const FORMULA = /数式|計算式|(?:表の|合計(?:する|の)?)式|(?:^|の|�
 const ATTACHED = /添付|資料|\b(?:attached|attachment|document|file)\b|附件|上传|文件/iu;
 const EVIDENCE = /根拠|出典|引用|証拠|ページ|\b(?:source|citation|evidence|reference|page)\b|出处|来源|证据|页/iu;
 const TRANSLATE = /翻訳|翻译|翻譯|翻成|译成|譯成|\btranslat(?:e|es|ion|ing)\b/iu;
-const NEGATIVE = /不要|いらない|要らない|必要ない|できな|できません|未対応|不可|作れな|書けな|探せな|示せな|扱えな|しない|作らな|書かな|示さな|探さな|訳さな|していな|していません|ません|不(?:要|需|能|会|會|支持)|\b(?:no|not|without|cannot|can't|doesn't|unavailable|unable)\b/iu;
+const NEGATIVE = /不要|いらない|要らない|必要ない|でき(?:ない|なく|なかった|ません(?!か))|未対応|不可|作れな|書けな|探せな|示せな|扱えな|しない|作らな|書かな|示さな|探さな|訳さな|していません(?!か)|ません(?!か)|不(?:要|需|能|会|會|支持)|\b(?:no|not|without|cannot|can't|doesn't|unavailable|unable)\b/iu;
+const FORMULA_ACTION = /作成|作る|作れる|作り|書く|書ける|書き|入力|記入|生成|create|write|make|build|generate|add|put|写|创建|编写|添加/iu;
+const EVIDENCE_ACTION = /探|見つけ|特定|確認|調べ|引用|示|提示|抽出|抜き|find|show|provide|locate|where|which|查|找|显示|指出|页码/iu;
 const TARGETS = [
   /日本語|日文|日语|日語|japanese/iu,
   /英語|英文|英语|english/iu,
   /中国語|中文|汉语|漢語|chinese/iu,
   /韓国語|韩语|韓語|korean/iu,
   /スペイン語|西班牙语|spanish/iu,
-].map(language => new RegExp(`(?:成|为|為|到|→|\\b(?:in)?to\\s+)\\s*(?:${language.source})|(?:${language.source})(?:に|へ|訳)`, 'iu'));
+].map(language => new RegExp(
+  `(?:成|为|為|到|→|\\b(?:in|into|to)\\s+)\\s*(?:${language.source})`
+    + `|(?:${language.source})(?:に|へ)(?:の)?(?:翻訳|翻译|翻譯|訳|译|する|して|変換)`
+    + `|(?:${language.source})(?:翻訳|翻译|翻譯|訳|译)`,
+  'iu',
+));
 
 const positiveMention = (text: string, word: RegExp) => {
   const parts = text.split(/[。.!?;；\n]/u).filter(part => word.test(part));
   return parts.length > 0 && !parts.some(part => NEGATIVE.test(part));
 };
 
-function eveCapabilityFallback(eligible: { searchable: string; candidate: EveChatCandidate }[], query: string): EveChatCandidate[] {
+type EveCapabilityIntent = {
+  formula: boolean;
+  evidence: boolean;
+  translation: boolean;
+  targets: RegExp[];
+  blockedFormula: boolean;
+  blockedEvidence: boolean;
+  blockedTranslation: boolean;
+};
+
+const hasNegativeMention = (text: string, word: RegExp) => text.split(/[。.!?;；\n]/u).some(part => word.test(part) && NEGATIVE.test(part));
+
+function eveCapabilityIntent(query: string): EveCapabilityIntent {
   const text = query.normalize('NFKC');
   const formula = positiveMention(text, FORMULA) && /書|作|入|生成|create|write|make|build|generate|add|put|写|创建|编写|添加/iu.test(text);
-  const evidence = positiveMention(text, ATTACHED) && positiveMention(text, EVIDENCE)
-    && /示|探|見|調べ|確認|find|show|provide|locate|where|which|查|找|显示|指出|哪一页|页码/iu.test(text);
-  const translation = positiveMention(text, TRANSLATE) && /通知|行|段|句|文|内容|text|sentence|paragraph|line|英語|日本語|日语|英语|\b(?:in)?to\s/iu.test(text);
-  if ([formula, evidence, translation].filter(Boolean).length !== 1) return [];
-  const targets = translation ? TARGETS.filter(target => target.test(text)) : [];
-  if (targets.length > 1) return [];
+  const evidence = positiveMention(text, ATTACHED) && positiveMention(text, EVIDENCE) && EVIDENCE_ACTION.test(text);
+  const translation = positiveMention(text, TRANSLATE)
+    && /通知|行|段|句|文|内容|text|sentence|paragraph|line|英語|日本語|日语|英语|翻訳(?:し|す)|翻译(?:成|为)|\b(?:in|into|to)\s/iu.test(text);
+  const blockedFormula = !formula && hasNegativeMention(text, FORMULA);
+  const blockedEvidence = !evidence && hasNegativeMention(text, ATTACHED) && hasNegativeMention(text, EVIDENCE);
+  const blockedTranslation = !translation && hasNegativeMention(text, TRANSLATE);
+  return {
+    formula,
+    evidence,
+    translation,
+    targets: translation ? TARGETS.filter(target => target.test(text)) : [],
+    blockedFormula,
+    blockedEvidence,
+    blockedTranslation,
+  };
+}
+
+function positiveCapabilityMention(text: string, word: RegExp, action: RegExp): boolean {
+  return text.split(/[。.!?;；\n]/u).some(part => word.test(part) && action.test(part) && !NEGATIVE.test(part));
+}
+
+function eveCapabilityCandidateMatches(intent: EveCapabilityIntent, searchable: string, preserveUnrelated = false): boolean {
+  if (intent.blockedFormula && (!preserveUnrelated || FORMULA.test(searchable))) return false;
+  if (intent.blockedEvidence && (!preserveUnrelated || (ATTACHED.test(searchable) && EVIDENCE.test(searchable)))) return false;
+  if (intent.blockedTranslation && (!preserveUnrelated || TRANSLATE.test(searchable))) return false;
+  if (intent.formula && (!preserveUnrelated || FORMULA.test(searchable))
+    && !positiveCapabilityMention(searchable, FORMULA, FORMULA_ACTION)) return false;
+  if (intent.evidence && (!preserveUnrelated || (ATTACHED.test(searchable) && EVIDENCE.test(searchable)))
+    && !(positiveMention(searchable, ATTACHED) && positiveMention(searchable, EVIDENCE)
+      && positiveMention(searchable, EVIDENCE_ACTION))) return false;
+  if (intent.translation && (!preserveUnrelated || TRANSLATE.test(searchable))
+    && (!positiveMention(searchable, TRANSLATE)
+      || (intent.targets.length && !intent.targets.some(target => target.test(searchable))))) return false;
+  return true;
+}
+
+function eveCapabilityFallback(eligible: { searchable: string; candidate: EveChatCandidate }[], intent: EveCapabilityIntent): EveChatCandidate[] {
+  const { formula, evidence, translation, targets } = intent;
+  if ([formula, evidence, translation].filter(Boolean).length !== 1 || targets.length > 1) return [];
   const matches: EveChatCandidate[] = [];
   for (const { searchable, candidate } of eligible) {
-    const description = searchable.normalize('NFKC');
-    if (formula && !positiveMention(description, FORMULA)) continue;
-    if (evidence && !(positiveMention(description, ATTACHED) && positiveMention(description, EVIDENCE))) continue;
-    if (translation && (!positiveMention(description, TRANSLATE) || (targets.length && !targets[0].test(description)))) continue;
+    if (!eveCapabilityCandidateMatches(intent, searchable.normalize('NFKC'))) continue;
     matches.push(candidate);
     if (matches.length === 6) break;
   }

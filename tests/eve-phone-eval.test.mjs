@@ -97,3 +97,33 @@ void test('evaluateRows supports deterministic offline mocks and explicit denomi
   assert.ok(result.wrong.some(row => row.errors.some(error => error.kind === 'no-mismatch')));
   assert.ok(result.wrong.some(row => row.errors.some(error => error.kind === 'malformed')));
 });
+
+void test('採点前に全問を検査し、手元のモデルからの転送を許さない', async t => {
+  const fs = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { runCli } = await import('../toolkits/eve-phone/eval.mjs');
+  const dir = fs.mkdtempSync(join(tmpdir(), 'phone-eval-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'data.json');
+  const evaluate = (rows, port = '8099') => {
+    fs.writeFileSync(path, JSON.stringify(rows));
+    return runCli(['--port=' + port, '--data=' + path]);
+  };
+  const post = t.mock.method(globalThis, 'fetch', (url, options) => {
+    assert.equal(url, 'http://127.0.0.1:8099/completion');
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.method, 'POST');
+    assert.ok(options.signal instanceof AbortSignal);
+    return Promise.resolve(Response.json({ content: '[["write"]]' }));
+  });
+  const ok = ['ja', '案内文を書いて。', ['write']];
+  for (const port of ['0', '65536', '80/path', '1e3']) await assert.rejects(evaluate([ok], port), /ポート/u);
+  for (const bad of [['__proto__', 'x', []], ['ja', 'a'.repeat(1201), []], ['zh', ' ', []], ['en', 'hello', ['bad']]]) {
+    await assert.rejects(evaluate([ok, bad]), /確認/u);
+  }
+  await assert.rejects(evaluate([]), /ありません/u);
+  assert.equal(post.mock.callCount(), 0);
+  assert.equal((await evaluate([ok])).sum.ja.works, 1);
+  assert.equal(post.mock.callCount(), 1);
+});

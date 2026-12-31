@@ -88,3 +88,21 @@ This Linux work environment does not expose the Windows workstation, its RTX 508
 仕事の種類しか付いていない手書きの問題では、仕事の集合を比べる。各文の正解が付いたJSONLでは、同じ文に並んだ仕事の順番、条件、禁止を区別する。過去の仕事の集合の集計と、全ての文が合った依頼の数を混ぜない。
 
 集計の `works / worksTotal` は仕事の種類、`strict / strictTotal` はラベル付き依頼の完全一致、`strictLines / strictLinesTotal` は文の一致を表す。回答が空、または決めた形で読めない場合も、ラベル付きの問題を後者二つの分母から除かない。通信エラー時は途中の結果を最終成績にしない。
+
+## 自作の依頼を使った学習前の比較（2026-12-31、#592）
+
+ここだけは GPU、ネット接続、既存の学習データを使わない。Node でリポジトリのルートから実行する。出力先には Git の外の、新しいディレクトリを指定する。書き出したファイルを 5080 の自動処理に混ぜない。
+
+```sh
+node --experimental-strip-types toolkits/eve-phone/prepare-reviewed.mjs original.jsonl held-out.json /tmp/eve-local-trial
+node toolkits/eve-phone/rank-probe.mjs /tmp/eve-local-trial
+node --experimental-strip-types --test tests/eve-phone-reviewed.test.mjs
+```
+
+- `original.jsonl` は1行1件。作者が根拠と札を確認した自作の合成例に限る。`reviewed` は入力者の申告であり、本人同意や第三者の検収を証明しない。書籍の本文・利用履歴・外部サイトのスクレイピング結果を入れない。
+- 共通の欄は `id`、`origin: "original_synthetic"`、`reviewed: true`、`why`、`family`、`lang`（ja / zh / en）、`request`、`split`（train / valid）、`task`。同じ出所の翻訳・言い換え・逆方向の対に同じ family を指定し、単位ごとに分ける。例は [試験](../../tests/eve-phone-reviewed.test.mjs) を参照。
+- `task: "phone"` に文順の `labels` を付ける。正解の形は本体の readPhoneLabels で検査し、本体の phonePrompt で `phone/{train,valid}.jsonl` を作る。train.py の prompt と answer に対応する。言語モデルのトークン数上限の検査は学習器側。数式やプログラムの生成能力を学習する形式ではない。
+- `task: "rank"` は `action` と `candidates: [{text,verdict}]` を付ける。propose のとき match と mismatch だけを [FlagEmbedding](https://github.com/FlagOpen/FlagEmbedding/blob/897baa67c0ffddbfccf4e6776ff55310d67809d4/scripts/hn_mine.py#L148-L200) で使われる query / pos / neg 形式にする。正解が複数なら全て残す。unknown と unavailable を誤候補にしない。ask と no_fit は台帳だけに残す。検索順位やクリックから正解を自動決定しない。
+- `held-out.json` は試験の入力文を並べた空でない JSON 配列。組み込みの hand.json、設計試験 goals.json と合わせて除外する。正規化・数字置換後の全文と各文、題材、候補の使い回しを調べる。別の言葉で同じ意味になる例の発見には出所の確認も必要。manifest.json に件数、各入力の照合値、分割、除外理由、出力の照合値を残す。
+- rank-probe は文字と2文字の組を使い、正例と誤候補の点差を学ぶ小さな実験。検証例では最高の正例と最高の誤候補を比較し、同点は別に数える。依頼を空にした成績と、同じ候補で依頼を反転した両方に正解できた組数も見る。モデルは保存しない。権限、実行、聞き返しの判定は担当しない。
+- eval.mjs の CLI は読み込んだ依頼を指定ポートの手元のモデルへ送る。全問の形式と長さを送信前に確認し、127.0.0.1 からのリダイレクトは拒否する。出力に誤答の本文を含むため、評価専用の例を使う。
