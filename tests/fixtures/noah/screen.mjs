@@ -7,6 +7,7 @@ import * as workspace from '../../../lib/noah-workspace.ts';
 import * as eveParticipant from '../../../lib/noah-eve-participant.ts';
 import * as evePc from '../../../lib/eve-pc.ts';
 import * as eveLocalChat from '../../../lib/eve-chat-local.ts';
+import * as eveExtractUI from '../../../lib/eve-extract-ui.ts';
 import * as eveBrowser from '../../../lib/eve-in-browser.ts';
 import * as noahHands from '../../../lib/noah-hands.ts';
 import * as registrationContract from '../../../lib/noah-registration-contract.ts';
@@ -336,6 +337,7 @@ export function screen(options = {}) {
       if (id === '@/lib/eve-pc') return evePc;
       if (id === '@/lib/eve-chat-local') return eveLocalChat;
       if (id === '@/lib/eve-in-browser') return eveBrowser;
+      if (id === '@/lib/eve-extract-ui') return eveExtractUI;
       if (id === '@/lib/eve-phone') return load('lib/eve-phone.ts');
       if (id === '@/lib/noah-hands') return noahHands;
       if (id === '@/lib/noah-profile-unlocks') return profileUnlocks;

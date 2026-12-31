@@ -77,6 +77,20 @@
   "points": [
     {
       "date": "2026-12-31",
+      "time": "20:26",
+      "area": "eve",
+      "title": "新しい設計と文章の抜き出しを端末内で使い分ける",
+      "detail": "新②と⑤の一般公開を承認。通常の相談では両方を外し、設計と抜き出しでは各1本だけを使う。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-31 20:26 本人決定。端末内Eveの新②設計と⑤抜き出し"
+      },
+      "status": "code",
+      "evidence": "lib/eve-in-browser.ts",
+      "id": "2026-12-31-eve-515532"
+    },
+    {
+      "date": "2026-12-31",
       "time": "15:43",
       "area": "eve",
       "title": "Eve の通常相談の見出しを「what do u want」に変更",
