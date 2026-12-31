@@ -1,3 +1,6 @@
+## 2026-12-31
+- [PR #587](https://github.com/iceiceice999/rock/pull/587) で Eve の相談画面を中央の1列に戻し、ヘッダーの花を元のオレンジ1つに統一。現在の操作と履歴を維持。
+
 ## 2026-12-30
 - [PR #581](https://github.com/iceiceice999/rock/pull/581) の main `68b984d82a2fd5a549f3fca03ffb22b7d6945932` を avoado.si v455 に公開（21:08:54 JST）。追加分は `0149_noah_ark_handovers.sql`、`0150_noah_agent_serials.sql`、`0151_noah_referral_link.sql`、`0152_noah_agent_rentals.sql`。全116本の梱包を照合。手元の再適用で差分0、既存1,298定義の変更0。本番は配備成功と前後の表名50件の一致を確認。Sites の一覧の上限により新規6表と全定義は未照合。
 - PR #581 で #580 と #582 の変更を統合。本人の許可で #573 の保存資料3点を .txt に改名し、保存台帳を更新。元の3点はバイト単位で同一で、コピー台帳978件と照合表998件が一致した。
