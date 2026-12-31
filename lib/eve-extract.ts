@@ -31,7 +31,7 @@ function containsValue(line: string, part: string): boolean {
     const left = line[i - 1] ?? '', right = line[end] ?? '';
     if (digit.test(part[0]) && (digit.test(left) ||
         (separator.test(left) && digit.test(line[i - 2] ?? '')))) continue;
-    if (/[0-9０-９]時$/u.test(part) && (digit.test(right) || right === '半')) continue;
+    if (/[0-9０-９]時$/u.test(part) && (digit.test(right) || right === '半' || right === '間')) continue;
     if (digit.test(part[part.length - 1]) && (digit.test(right) ||
         (separator.test(right) && digit.test(line[end + 1] ?? '')))) continue;
     return true;
@@ -42,7 +42,7 @@ function containsValue(line: string, part: string): boolean {
 // 「南館は10時。北館は11時。」は、一行でも二つの根拠。モデルの答えに
 // 北館が含まれなくても取り違えを検出できるよう、先に原文だけで区切る。
 type Evidence = { line: string; text: string };
-const clock = /^([^。、，；;\s]{1,40}?)は\s*([0-9０-９]{1,2}時(?:半|[0-9０-９]{1,2}分)?)(?:から|開始)?[。、，；;]?$/u;
+const clock = /^([^。、，；;\s]{1,40}?)(?:は|\s)\s*([0-9０-９]{1,2}時(?:半|[0-9０-９]{1,2}分)?)(?:から|開始)?[。、，；;]?$/u;
 const price = /^[^。、，；;\s]{1,40}?(?:は|\s+)\s*[0-9０-９][0-9０-９,]*円[。、，；;]?$/u;
 const correction = /^訂正(?:です)?[。、，:：]\s*(?:開始(?:時刻|時間)?|時刻|時間)は\s*([0-9０-９]{1,2}時(?:半|[0-9０-９]{1,2}分)?)。?$/u;
 
@@ -50,7 +50,7 @@ function extractEvidence(raw: string): Evidence[] {
   const lines = extractText(raw).split('\n'), sources: Evidence[] = [];
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i], text = line.trim();
-    const clauses = text.split(/(?<=[。、，；;])/u).map(s => s.trim()).filter(Boolean);
+    const clauses = text.split(/(?<=[。、，；;])|(?<=[時半分円])\s+(?=[\p{L}\p{N}])/u).map(s => s.trim()).filter(Boolean);
     const first = clock.exec(clauses[0] ?? '');
     // 前の一文が単独の予約で、その直後に開始時刻だけを訂正した時に限る。
     // 連続した訂正や他の対象への指定から、どの予約かを推測しない。

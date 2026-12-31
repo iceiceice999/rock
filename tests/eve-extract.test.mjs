@@ -71,7 +71,7 @@ const schedule = { find: '予約', fields: ['会場', '開始時刻'] };
 const at = (text, time = '11時') => readExtract(schedule, text, extractAnswer([['南館', time]]));
 
 void test('同じ行の別の会場と時刻を結ばない。正しい組は行内の順序に関係なく残る', () => {
-  for (const text of ['南館は10時。北館は11時。', '北館は11時、南館は10時。', '南館は10時。北館は11時。備考は後日。']) {
+  for (const text of ['南館は10時。北館は11時。', '南館 10時 北館 11時', '北館は11時、南館は10時。', '南館は10時。北館は11時。備考は後日。']) {
     assert.equal(at(text).missing, 1);
     assert.deepEqual(at(text).rows[0].values, ['南館', '']);
     const both = readExtract(schedule, text, extractAnswer([['南館','10時'],['北館','11時']]));
@@ -104,4 +104,10 @@ void test('独立した売価は同じ行でも別の根拠にする。桁区切
   assert.deepEqual(readExtract(ask,text,'[["大箱","1,250円"]]').rows[0].values, ['大箱','']);
   assert.deepEqual(readExtract(ask,text,'[["小箱","1,250円"]]').rows[0].values, ['小箱','1,250円']);
   assert.equal(at('北館は12時。\n南館は10時。\n訂正です。開始は11時。').missing, 1);
+});
+
+void test('経過時間から時刻を作らない。空白で区切った売価は混ぜない', () => {
+  assert.equal(at('南館は10時間。', '10時').missing, 1);
+  assert.equal(at('南館は１０時間。', '１０時').missing, 1);
+  assert.equal(readExtract(ask, '小箱 298円 大箱 500円', '[["小箱","500円"]]').missing, 1);
 });
