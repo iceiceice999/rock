@@ -309,17 +309,18 @@ void test('a slow reply cannot be committed after the original thread expiry', a
   await f.submit(f.message('first'));
   const original = f.edits.at(-1).id;
   f.advance(86_400_000 - 1);
-  let release;
-  let started = false;
-  const waiting = new Promise(resolve => { release = resolve; });
-  f.deps.consult = async () => { started = true; await waiting; return 'too late'; };
-  const payload = f.message('late', { reply_to_message: f.reply(original) });
-  await f.ingress(payload);
-  for (let i = 0; i < 20 && !started; i++) await new Promise(resolve => setImmediate(resolve));
-  assert.equal(started, true);
-  f.advance(2);
-  release();
-  await f.tasks.at(-1);
+  let calls = 0;
+  // Advance the synthetic clock inside the model, after admission and before
+  // commit. No assumptions about how many event-loop ticks decryption takes.
+  f.deps.consult = async () => {
+    calls++;
+    f.advance(2);
+    return 'too late';
+  };
+  const edits = f.edits.length;
+  await f.submit(f.message('late', { reply_to_message: f.reply(original) }));
+  assert.equal(calls, 1);
+  assert.equal(f.edits.length, edits);
   const turn = f.sqlite.prepare('SELECT * FROM eve_telegram_turns ORDER BY seq DESC LIMIT 1').get();
   assert.equal(turn.phase, 'lost');
   assert.equal(turn.result, null);
@@ -364,6 +365,9 @@ void test('/last reads a saved lost answer without consulting and cannot read af
   await f.submit(f.message('/last'));
   assert.equal(f.questions.length, before);
   assert.equal(f.edits.at(-1)[2], '回答1');
+  await f.submit(f.message('continue after lost /last'));
+  assert.equal(f.questions.length, before + 1);
+  assert.equal(f.questions.at(-1).history.at(-1).content, '回答1');
   f.advance(86_400_001);
   await f.service().sweep();
   await f.submit(f.message('/last'));
@@ -413,4 +417,32 @@ void test('uppercase /LAST replays a saved answer and leaves its context availab
   await f.submit(f.message('continue after last'));
   assert.equal(f.questions.length, before + 1);
   assert.equal(f.questions.at(-1).history.at(-1).content, '回答1');
+});
+
+void test('/last does not replace a live batch state or its buttons', async () => {
+  const f = fixture();
+  await f.pair();
+  await f.submit(f.message('/batch one'));
+  const batch = f.edits.at(-1);
+  await f.submit(f.message('/last'));
+  const last = f.edits.at(-1);
+  assert.equal(last.text, 'この相談には再表示できる保存済みの回答がありません。');
+  const submit = batch.buttons[0][0].data;
+  await f.submit(f.callback(batch.id, submit));
+  assert.equal(f.questions.length, 1);
+  assert.equal(f.questions[0].question, 'one');
+});
+
+void test('reading an existing answer leaves a newer batch and its submit button intact', async () => {
+  const f = fixture();
+  await f.pair();
+  await f.submit(f.message('first question'));
+  await f.submit(f.message('/batch second question'));
+  const batch = f.edits.at(-1);
+  await f.submit(f.message('/last'));
+  assert.equal(f.edits.at(-1).text, '回答1');
+  assert.equal(f.questions.length, 1);
+  await f.submit(f.callback(batch.id, batch.buttons[0][0].data));
+  assert.equal(f.questions.length, 2);
+  assert.equal(f.questions.at(-1).question, 'second question');
 });
