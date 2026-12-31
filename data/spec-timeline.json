@@ -77,6 +77,39 @@
   "points": [
     {
       "date": "2026-12-31",
+      "time": "14:41",
+      "area": "brand",
+      "title": "Eve の右上を花のボタン1つに統合",
+      "detail": "花から横ナビを開き、アカウントで写真、利用状況、設定と言語を確認する。残量の円は花に重ねる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-31 本人指示。Eve の右上は花と人物の2つ"
+      },
+      "status": "code",
+      "use": "open",
+      "evidence": "components/noah-shell.tsx",
+      "also": [
+        "eve"
+      ],
+      "id": "2026-12-31-brand-7bdb54"
+    },
+    {
+      "date": "2026-12-31",
+      "time": "14:41",
+      "area": "noah-find",
+      "title": "給付検索の準備中は案内と戻り先を表示",
+      "detail": "検索の設定が閉じているときは、回答を読み書きせず、自治体での探し方と Agent 一覧、Eve への入口を出す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2026-12-31 本人指示。Noah の初期背景"
+      },
+      "status": "code",
+      "use": "open",
+      "evidence": "app/noah/benefits/page.tsx",
+      "id": "2026-12-31-noah-find-de82dd"
+    },
+    {
+      "date": "2026-12-31",
       "time": "13:20",
       "area": "brand",
       "title": "Eve のヘッダーの花を元のオレンジの1つに統一",
@@ -85,8 +118,7 @@
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2026-12-31 本人指示。Eve のヘッダーに並んだ2つのロゴ"
       },
-      "status": "code",
-      "use": "open",
+      "status": "replaced",
       "evidence": "components/noah-shell.tsx",
       "also": [
         "eve"

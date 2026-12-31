@@ -12,29 +12,42 @@ const keepLabel = 'この端末に答えと記録を残す';
 const forbidden = /もらえます|受け取れます|必ず|確実/u;
 
 function browser(flag, { stored = new Map(), refuse = () => false } = {}) {
+  const reads = [];
   const ui = screen({
     now: Date.UTC(2026, 11, 24),
     modules: {
       '@/lib/noah-benefit-finder': benefit,
       '@/components/noah-benefit-finder': { default: () => 'benefits open' },
       'cloudflare:workers': { env: { NOAH_BENEFIT_FINDER: flag } },
-      'next/navigation': { notFound() { throw Error('404'); } },
       '@/data/noah-benefits/jp-national.json': { default: catalogData },
       '@/data/noah-benefits/jp-local-pilot.json': { default: { ...catalogData, items: [] } },
     },
     localStorage: {
-      getItem: key => stored.get(key) ?? null,
+      getItem: key => { reads.push(key); return stored.get(key) ?? null; },
       setItem: (key, value) => { if (refuse(key)) throw Error('QuotaExceededError'); stored.set(key, value); },
       removeItem: key => stored.delete(key),
     },
   });
-  return { ui, stored };
+  return { ui, stored, reads };
 }
 
-void test('325: closed route returns notFound and only the exact on flag opens it', () => {
+void test('325: the closed route offers help and navigation without opening the finder or accessing answers', () => {
   for (const flag of [undefined, '', 'off', 'ON', 'true']) {
-    assert.throws(() => browser(flag).ui.mount(pageFile), /404/u);
+    const { ui, stored, reads } = browser(flag);
+    const page = ui.mount(pageFile);
+    assert.match(page.text(), /給付の検索は現在ご利用いただけません/u);
+    assert.match(page.text(), /市区町村の公式サイト/u);
+    assert.doesNotMatch(page.text(), /benefits open|はじめる/u);
+    assert.doesNotMatch(page.text(), forbidden);
+    assert.deepEqual(page.find('a').map(link => link.props.href), ['/noah?view=discover', '/noah/engineering']);
+    assert.equal(page.find('input').length + page.find('button').length, 0);
+    assert.deepEqual(reads, []);
+    assert.equal(stored.size, 0);
+    assert.equal(ui.calls.length, 0);
   }
+});
+
+void test('325: only the exact on flag opens the finder', () => {
   assert.match(browser('on').ui.mount(pageFile).text(), /benefits open/u);
 });
 
