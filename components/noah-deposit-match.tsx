@@ -52,7 +52,7 @@ export default function NoahDepositMatch() {
   }, [loaded]);
   const unreadable = [...result.sales?.unreadable ?? [], ...result.bank?.unreadable ?? []];
 
-  const line = (row: NoahDepositRow) => [row.date, row.text || row.id, money.format(row.amountYen)].filter(Boolean).join(' · ');
+  const line = (row: NoahDepositRow) => [row.date, row.text, row.id, money.format(row.amountYen)].filter(Boolean).join(' · ');
   const list = (title: string, rows: { key: string; text: string }[], open = false) => !!rows.length && <details open={open}>
     <summary>{t(title)}（{rows.length}）</summary>
     <ul>{rows.map((row) => <li key={row.key}>{row.text}</li>)}</ul>
@@ -60,7 +60,7 @@ export default function NoahDepositMatch() {
 
   return <section className={styles.task} data-noah-deposit-match="">
     <h2>{t('入金の照合')}</h2>
-    <p>{t('売り場と銀行から書き出した CSV を選ぶと、どの売上が口座に入ったかを照らします。ファイルはこの端末の中だけで読み、送りも保存もしません。')}</p>
+    <p>{t('売り場と銀行の CSV から、金額と日付で入金の候補を探します。元の明細で振込名義と取引番号を確かめてください。ファイルはこの端末の中だけで読み、送りも保存もしません。')}</p>
     <div className={form.form}>{(['sales', 'bank'] as const).map((kind) => {
       const { files, columns, error } = loaded[kind];
       return <div key={kind} className={form.form}>
@@ -80,9 +80,9 @@ export default function NoahDepositMatch() {
       </div>;
     })}</div>
     {result.match && <div aria-live="polite">
-      <h3>{t('口座に入ったと確かめられた額 {amount}', { amount: money.format(result.match.matchedYen) })}</h3>
+      <h3>{t('入金候補の合計 {amount}', { amount: money.format(result.match.matchedYen) })}</h3>
       <p className={styles.meta}>{t('額が同じで、振込の日から 7 日以内の入金が 1 つに決まる物だけを数えています。')}</p>
-      {list('合った物', result.match.matched.map(({ sale, deposit }) => ({ key: sale.key, text: `${line(sale)} → ${deposit.date}` })), true)}
+      {list('入金の候補', result.match.matched.map(({ sale, deposit }) => ({ key: sale.key, text: `${line(sale)} → ${line(deposit)}` })), true)}
       {list('額が違う入金', result.match.different.map(({ sale, deposit, differenceYen }) => ({ key: sale.key, text: `${line(sale)} → ${line(deposit)}（${t('差 {amount}', { amount: money.format(differenceYen) })}）` })), true)}
       {list('同じ額がいくつもあり、決められない物', result.match.unclear.map((row) => ({ key: row.key, text: line(row) })), true)}
       {list('まだ入金が見つからない物', result.match.missing.map((row) => ({ key: row.key, text: line(row) })), true)}

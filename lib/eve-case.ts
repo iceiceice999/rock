@@ -68,9 +68,12 @@ function languagesOf(text: string) {
 
 /** 数。「3 本」「10枚」のように、形に合う数え方の時だけ読む。違う数が 2 つ以上あれば、決めない。 */
 function countOf(text: string, forms: readonly EveCaseForm[]) {
-  const units = unique(forms.map((form) => FORMS[form].unit)).join('|');
-  if (!units) return null;
-  const found = unique([...text.matchAll(new RegExp(`(\\d{1,4})\\s*(?:${units})(?!目|以上|以内|程度|あたり|ごと|につき|\\s*[\\d,]+\\s*(?:文字|字|円|分|秒))`, 'gu'))].map((m) => Number(m[1])).filter((n) => n > 0));
+  const units = unique<string>(forms.map((form) => FORMS[form].unit));
+  if (!units.length) return null;
+  if (forms.includes('article')) units.push('記事');
+  // 「1記事あたり」「1記事 3,000円」は単価。「記事数 1記事」の次の行には別の条件が来る。
+  const count = new RegExp(String.raw`(?<![\d,.])(\d{1,4})[ \t]*(?:${units.join('|')})(?![ \t]*(?:目|以上|以下|以内|程度|あたり|当たり?|ごと|につき|単価|[:=で]?[ \t]*[¥￥]?[\d,.]+[ \t]*(?:文字|字|万円|円|分|秒)))`, 'gu');
+  const found = unique([...text.matchAll(count)].map((m) => Number(m[1])).filter((n) => n > 0));
   return found.length === 1 ? found[0] : null;
 }
 /** 長さ。「2,000 文字以上」のように、上か下かが書いてある物だけ。同じ向きの違う数があれば、決めない。 */
@@ -105,6 +108,18 @@ export function eveCasePasted(raw: string): GigPosting | null {
     closesOn: dateAfter(text, '締切|募集期限|応募期限'), deliveryOn: dateAfter(text, '納期|納品日|納品希望日|納品期限'), applicants: null, clientRequiresNda: /機密保持契約|秘密保持|NDA/iu.test(text) };
 }
 
+/** 案件の担当が全文を作ってよいかを読む。従来の禁止判定もすべて尊重する。 */
+function articlePermission(text: string, prior: EveCase['rules']['ai']): EveCase['rules']['ai'] {
+  if (prior === 'not_allowed') return prior;
+  // 製品名を挙げただけでは許可にならない。題と本文が食い違えば禁止を優先し、用途限定は確認に回す。
+  const clauses = text.replace(/[^\S\n]+/gu, '').split(/[。!\n]/u).filter((s) => /AI|ChatGPT|Claude|Gemini/iu.test(s));
+  const aiForbidden = clauses.some((s) => /(?:AI|ChatGPT|Claude|Gemini).{0,28}(?:不可|禁止|\bNG\b|NG(?:です|と|$)|お断り|ご遠慮|認めません|許可しません|使わない|使えません|使わず|(?:利用|使用|活用)しない|できません|では(?:ない|ありません)|じゃない|ダメ)/iu.test(s));
+  const limited = clauses.some((s) => /のみ|だけ|限定|限り|に限|事前(?:承認|許可|相談)|要相談|要確認|条件付き|可否|未定|ですか|\?/u.test(s));
+  const aiWelcome = !aiForbidden && !limited && clauses.some((s) =>
+    /(?:AI(?:ツール)?|ChatGPT|Claude|Gemini)(?:の|を)?(?:(?:使用|利用|活用)(?:は|も|が)?|(?:使っ|使用し|利用し|活用し)て(?:も|いただいても?)?|は|も)?:?(?:OK|歓迎|可能|可|構いません|かまいません|問題ありません)(?=$|[、,・.】()「」✨]|です|である|とします)/iu.test(s));
+  return aiForbidden ? 'not_allowed' : aiWelcome ? 'allowed' : 'unconfirmed';
+}
+
 /** 募集 1 件を、12 項目の案件にする。venue は、確かめた売り場の表の行（分からない時は null）。 */
 export function eveCaseFrom(posting: GigPosting, venue: Pick<NoahVenue, 'id' | 'terms' | 'personOnly'> | null, readAt: number): EveCase {
   const title = posting.title.normalize('NFKC'), body = posting.body.normalize('NFKC'), text = `${title}\n${body}`;
@@ -127,7 +142,7 @@ export function eveCaseFrom(posting: GigPosting, venue: Pick<NoahVenue, 'id' | '
     acceptance: { words: wordsOf(text), revisions: revisions.length === 1 ? revisions[0] : null, by: /検収|こちらで(?:確認|チェック)|弊社で(?:確認|チェック)/u.test(text) ? 'client' : null },
     money: { kind: hourly ? 'hourly' : posting.budgetMinYen !== null || posting.budgetMaxYen !== null ? 'fixed' : null, minYen: posting.budgetMinYen, maxYen: posting.budgetMaxYen,
       feeKnown: /(?:システム)?手数料[^\n。]{0,12}\d/u.test(text), payoutKnown: /検収後|仮払い|納品後[^\n。]{0,8}(?:支払|お支払)|支払(?:い)?条件/u.test(text) },
-    rules: { ai: constraints.aiUse, apply: venue?.terms.state ?? 'unknown', secret: constraints.containsPersonalOrSecretData, rights: toMaker ? 'maker' : toClient ? 'client' : null },
+    rules: { ai: articlePermission(text, constraints.aiUse), apply: venue?.terms.state ?? 'unknown', secret: constraints.containsPersonalOrSecretData, rights: toMaker ? 'maker' : toClient ? 'client' : null },
     person: personNeed(posting),
     ownerSteps: [...(venue?.personOnly ?? []).map((step) => PERSON_STEPS[step]), '条件への同意', '応募・納品を送る'],
     capabilities: unique(forms.flatMap((form) => [...FORMS[form].capabilities])),
