@@ -113,3 +113,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eve検収の更新版と再現実験](eve-verifier-20270101-1638.fernet)を復元して確認する。
 
 [Eveゲームの模擬障害からの復旧記録](eve-game-recovery-20270101-1645.fernet)と[Eve検収の補足実装](eve-verifier-tools-20270101-1645.fernet)を追加。
+
+[潮待ち用に生成した音声の元データ](shiomachi-audio-source-20270101-1655.fernet)と[Eve検収の確認記録](eve-review-20270101-1655.fernet)を追加。
