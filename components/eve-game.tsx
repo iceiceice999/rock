@@ -15,7 +15,7 @@ import { previewGame } from '../lib/eve-game-preview';
 import { EveScene, PlatformMark } from './eve-game-art';
 import css from './eve-game.module.css';
 
-type StudioProps = { ownerScope?:string; access?: GameAccess; local?: boolean; close?: () => void; append?: (text: string) => boolean };
+type StudioProps = { pending?: boolean; ownerScope?:string; access?: GameAccess; local?: boolean; close?: () => void; append?: (text: string) => boolean };
 type Screen = 'targets' | 'genre' | 'import' | 'project';
 const genreIcon = { action: Crosshair, puzzle: Puzzle, rhythm: Timer, adventure: Compass, chain: PackageOpen, jump: Mountain, rpg: MapIcon };
 
@@ -26,7 +26,7 @@ function save(blob: Blob, name: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
-export function EveGameStudio({ ownerScope, access, local = false, close, append }: StudioProps) {
+export function EveGameStudio({ pending = false, ownerScope, access, local = false, close, append }: StudioProps) {
   const builder = useGameBuilder(access?.owner);
   const [screen, setScreen] = useState<Screen>('targets');
   const [target, setTarget] = useState<Target>('steam');
@@ -132,7 +132,7 @@ export function EveGameStudio({ ownerScope, access, local = false, close, append
     });
   }
   async function build(destination: Target, kind: Genre, resume = false, permission = false) {
-    if (busy || (source && (!original || !agreed))) return;
+    if (pending || busy || (source && (!original || !agreed))) return;
     if (!resume) cancel();
     const job = new AbortController();
     controller.current = job;
@@ -237,12 +237,13 @@ export function EveGameStudio({ ownerScope, access, local = false, close, append
   return <div className={css.studio} ref={root} lang="ja" dir="ltr">
     <div className={css.top}>
       <div className={css.word}><Gamepad2 size={24} aria-hidden="true"/><strong>Eve</strong><span>ゲーム開発</span></div>
-      <div className={css.end}><small><LockKeyhole size={14}/>{access ? 'Eve 無料クラウド' : 'この端末のみ'}</small>{close && <button type="button" className={css.icon} aria-label="ゲーム開発を閉じる" onClick={close}><X size={20}/></button>}</div>
+      <div className={css.end}><small role="status"><LockKeyhole size={14}/>{pending ? '実行先を確認中' : access ? 'Eve 無料クラウド' : 'この端末のみ'}</small>{close && <button type="button" className={css.icon} aria-label="ゲーム開発を閉じる" onClick={close}><X size={20}/></button>}</div>
     </div>
     <div className={css.center}>
       <div className={css.body}>
         {!projectPage && <EveScene/>}
-        {screen === 'targets' && <>
+        {pending && <h2>ゲーム制作の準備中です</h2>}
+        {!pending && screen === 'targets' && <>
           <h2 ref={title} tabIndex={-1}><span>どこ向けのゲームを</span><wbr/><span>作りますか？</span></h2>
           {(genre || source) && <div className={css.context}>
             {source && <button type="button" onClick={() => open('import')}><FolderOpen size={16}/>{source.kind}から移植</button>}
@@ -264,7 +265,7 @@ export function EveGameStudio({ ownerScope, access, local = false, close, append
           </div>
           {access && (!source || original) && <GameBuildPanel builder={builder}/>}
         </>}
-        {screen === 'genre' && <>
+        {!pending && screen === 'genre' && <>
           <h2 ref={title} tabIndex={-1}>どんなゲームを作りますか？</h2>
           <div className={css.genres}>{genreKeys.map(id => {
             const Icon = genreIcon[id];
@@ -274,7 +275,7 @@ export function EveGameStudio({ ownerScope, access, local = false, close, append
           })}</div>
           <div className={css.links}><button type="button" onClick={back}><ArrowLeft size={18}/>配信先に戻る</button></div>
         </>}
-        {screen === 'import' && <>
+        {!pending && screen === 'import' && <>
           <h2 ref={title} tabIndex={-1}>どのゲームを移植しますか？</h2>
           <div className={css.importBox}>
             <label className={css.file}><FolderOpen size={22}/>{source ? 'ファイルを選び直す' : 'プロジェクトのファイルを選ぶ'}
@@ -289,7 +290,7 @@ export function EveGameStudio({ ownerScope, access, local = false, close, append
           </div>
           <div className={css.links}><button type="button" disabled={busy} onClick={reset}><ArrowLeft size={18}/>新規制作に戻る</button></div>
         </>}
-        {projectPage && <>
+        {!pending && projectPage && <>
           <div className={css.breadcrumb}><button type="button" disabled={busy} onClick={back}><ArrowLeft size={17}/>配信先を変える</button>
             <button type="button" onClick={reset} disabled={busy}>最初に戻る</button></div>
           <div className={css.heading}><PlatformMark target={target}/><div>
@@ -350,7 +351,7 @@ const entryLabels: Record<NoahLocale, string> = {
   ko: '게임 만들기 (일본어)', es: 'Crear un juego (japonés)', ar: 'صنع لعبة (باليابانية)',
 };
 
-export function EveGameEntry({ ownerScope, access, local, disabled, append, locale = 'ja' }: StudioProps & { disabled: boolean; locale?: NoahLocale }) {
+export function EveGameEntry({ pending, ownerScope, access, local, disabled, append, locale = 'ja' }: StudioProps & { disabled: boolean; locale?: NoahLocale }) {
   const [show, setShow] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -367,7 +368,7 @@ export function EveGameEntry({ ownerScope, access, local, disabled, append, loca
   return <>
     <button type="button" disabled={disabled} onClick={() => setShow(true)}><Gamepad2 size={17} aria-hidden="true"/>{entryLabels[locale]}</button>
     {show && createPortal(<dialog ref={dialog} aria-label="Eveのゲーム開発" className={css.dialog} onClose={() => setShow(false)}>
-      <EveGameStudio key={JSON.stringify([ownerScope,access?.owner])} ownerScope={ownerScope} access={access} local={local} append={append} close={() => dialog.current?.close()}/>
+      <EveGameStudio pending={pending} key={JSON.stringify([ownerScope,access?.owner,pending])} ownerScope={ownerScope} access={access} local={local} append={append} close={() => dialog.current?.close()}/>
     </dialog>, document.body)}
   </>;
 }

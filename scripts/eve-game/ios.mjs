@@ -249,6 +249,13 @@ async function runCommand(ctx, program, args, options = {}) {
   return ctx.run(program, args, { cwd: ctx.dir, timeout: COMMAND_TIMEOUT, ...options });
 }
 
+// bootstatus -b starts this job's simulator if needed. A cold boot can spend
+// most of the combined six-minute budget before the device reports booting.
+export async function installOnFreshSimulator(ctx, device, stagedApp) {
+  await runCommand(ctx, '/usr/bin/xcrun', ['simctl', 'bootstatus', device, '-b'], { timeout: 360_000 });
+  await runCommand(ctx, '/usr/bin/xcrun', ['simctl', 'install', device, stagedApp], { timeout: 240_000 });
+}
+
 async function cleanupSimulator(ctx, device) {
   if (!device) return;
   try { await runCommand(ctx, '/usr/bin/xcrun', ['simctl', 'shutdown', device], { timeout: 30_000, cleanup: true }); } catch { /* best effort */ }
@@ -366,9 +373,7 @@ export async function ios(ctx) {
     await cp(testAppPath, stagedTestApp, { recursive: true });
     const name = `EveGame-iOS-${process.pid}-${Date.now()}`;
     device = uuid(commandOutput(await runCommand(ctx, '/usr/bin/xcrun', ['simctl', 'create', name, deviceType.id, runtime.id], { timeout: 60_000 })));
-    await runCommand(ctx, '/usr/bin/xcrun', ['simctl', 'boot', device], { timeout: 60_000 });
-    await runCommand(ctx, '/usr/bin/xcrun', ['simctl', 'bootstatus', device, '-b'], { timeout: 300_000 });
-    await runCommand(ctx, '/usr/bin/xcrun', ['simctl', 'install', device, stagedApp], { timeout: 240_000 });
+    await installOnFreshSimulator(ctx, device, stagedApp);
     const normalLaunch = commandOutput(await runCommand(ctx, '/usr/bin/xcrun', ['simctl', 'launch', device, BUNDLE_ID], { timeout: 420_000 }));
     if (!normalLaunch || /failed|error/i.test(normalLaunch)) throw new Error(`通常版simctl launchの応答が不正です: ${normalLaunch.slice(0, 500)}`);
     await new Promise(resolveDelay => setTimeout(resolveDelay, 1800));
