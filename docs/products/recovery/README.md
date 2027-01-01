@@ -105,3 +105,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [潮待ちの試遊・研究資料](shiomachi-20270101-1550.fernet)と .fernet.part2 を同じフォルダに置いて復元する。
 
 [追加回収したEveの資料と検収設計](eve-supplement-20270101-1555.fernet)を復元して確認する。
+
+[潮待ちの広告と模擬決済資料](shiomachi-commerce-20270101-1618.fernet)と[Eveの検収資料](eve-verifier-20270101-1618.fernet)を追加。
