@@ -162,6 +162,9 @@ void test('the latest design alone is tried, other conversation continues, and o
   assert.equal(h.trialCalls[1].who.personalAgentId, agentTwo);
   assert.equal(h.trialCalls[1].prompt, 'この表を整理して');
 
+  await h.speak('やっぱり表にして');
+  assert.equal(h.page.find('textarea')[0].props.value,'この表を整理して\n\n変更点　表にして');
+  assert.equal(h.trialCalls.length,2);
   await h.speak('もう一つ別件の相談です');
   assert.deepEqual(h.asks.at(-1), { text: 'もう一つ別件の相談です', design: false });
   assert.equal(h.trialCalls.length, 2, 'another turn does not replace active work');

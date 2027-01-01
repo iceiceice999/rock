@@ -50,11 +50,13 @@ export function useVoiceJobs(owner: string, chatId: string, local: boolean) {
   useEffect(() => () => work.dispose(), [work]);
   const working = jobs.some(voiceJobActive);
   const [amendText, setAmendText] = useState<string | null>(null);
+  const [keepOriginal,setKeepOriginal] = useState(false);
   const [amendTargetId, setAmendTargetId] = useState<string | null>(null);
   const [amendNotice, setAmendNotice] = useState('');
   const eligible = jobs.filter(job => job.state === 'running' && (job.agent.kind === 'local' || !!job.jobId));
-  const reviewTargetId = amendTargetId ?? (eligible.length === 1 ? eligible[0].id : null);
-  const amend = (next: string) => {
+  const reviewTargetId = amendTargetId;
+  const amend = (next: string, incremental=false) => {
+    setKeepOriginal(incremental);
     const request = next.trim();
     if (!request || request.length > 3000) {
       setAmendText(null);
@@ -73,7 +75,7 @@ export function useVoiceJobs(owner: string, chatId: string, local: boolean) {
     setAmendTargetId(current => current && eligible.some(job => job.id === current)
       ? current : eligible.length === 1 ? eligible[0].id : null);
   };
-  const clearAmendment = () => { setAmendText(null); setAmendTargetId(null); setAmendNotice(''); };
+  const clearAmendment = () => { setKeepOriginal(false); setAmendText(null); setAmendTargetId(null); setAmendNotice(''); };
   const board = (!!jobs.length || !!amendNotice) && <section className={css.jobs} aria-label="Agentの仕事">
     {jobs.map(job => <div key={job.id} className={css.job}>
       <div><strong>{job.agent.name}</strong><output>{voiceJobLabels[job.state]}</output>
@@ -82,7 +84,7 @@ export function useVoiceJobs(owner: string, chatId: string, local: boolean) {
         {amendText !== null && job.state === 'running' && (job.agent.kind === 'local' || !!job.jobId) &&
           <button type="button" aria-pressed={reviewTargetId === job.id} onClick={() => setAmendTargetId(job.id)}>この仕事を変更</button>}
         {amendText === null && job.state === 'running' && (job.agent.kind === 'local' || !!job.jobId) && job.request &&
-          <button type="button" onClick={() => { setAmendText(job.request!); setAmendTargetId(job.id); setAmendNotice(''); }}>指示を変更</button>}
+          <button type="button" onClick={() => { setKeepOriginal(false); setAmendText(job.request!); setAmendTargetId(job.id); setAmendNotice(''); }}>指示を変更</button>}
       </div>
       {job.error && <p role="alert">{job.error}</p>}
       {job.text && <details><summary>結果を見る</summary><p dir="auto">{job.text}</p></details>}
@@ -97,8 +99,9 @@ export function useVoiceJobs(owner: string, chatId: string, local: boolean) {
           <button type="button" onClick={clearAmendment}>戻る</button>
         </div>
       </div>;
-      return <VoiceWorkReview key={`amend-${selected.id}`} owner={owner} local={local} request={amendText}
-        onlyAgent={selected.agent} onTextChange={setAmendText}
+      const combined = keepOriginal && selected.request ? selected.request+'\n\n変更点　'+amendText : amendText;
+      return <VoiceWorkReview key={`amend-${selected.id}`} owner={owner} local={local} request={combined}
+        onlyAgent={selected.agent} onTextChange={value=>{setKeepOriginal(false);setAmendText(value);}}
         start={(_agents, text) => {
           if (!work.replace(selected.id, text)) {
             setAmendNotice('仕事の状態を確認できないため、変更後の依頼を送りませんでした。状況を確認してください。');
@@ -159,6 +162,7 @@ export function VoiceWorkReview({owner, local, request, start, close, onTextChan
   };
   return <section className={css.review} aria-label="Agentへの依頼を確認">
     <strong>{onlyAgent?'指示を変更する':'Agentに任せる'}</strong>
+    {text.length>3000 && <p role="alert">変更後の文を3000文字以内に短くしてください。</p>}
     {onlyAgent && <small>元の仕事を停止できたら、下の全文で同じ担当に依頼し直します。</small>}
     <label>渡す内容<textarea ref={field} rows={3} maxLength={3000} value={text} onChange={e=>changeText(e.target.value)} /></label>
     <small>{cloudCount ? 'クラウドの担当には上の文を送信し、利用枠を使います。' : '端末内で該当する文を抜き出します。'}</small>

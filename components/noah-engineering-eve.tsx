@@ -1151,11 +1151,15 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     voiceCursor.current = null;
     setVoiceState('idle'); setVoiceNotice(''); setVoiceProgress(null); setVoiceOptions(false); setVoiceReload(false);
   }
-  async function sendToPc(review: ReturnType<typeof pcContext>) {
+  async function sendToPc(review: ReturnType<typeof pcContext>, spoken?: { chat: EveLocalChat; text: string }) {
     setPcWindow(undefined);
     const start = current.current;
-    if (!start?.pcModel || !pc || sending.current || busy || !draft.trim() || start.id !== pcWindow?.id ||
-        JSON.stringify(pcContext(start, draft)) !== JSON.stringify(review)) return;
+    const text = (spoken?.text ?? draft).trim();
+    if (!start?.pcModel || !pc || pc.owner !== start.owner || !pc.models.includes(start.pcModel) ||
+        sending.current || busy || !text || start.id !== (spoken?.chat.id ?? pcWindow?.id) ||
+        JSON.stringify(pcContext(start, text)) !== JSON.stringify(review)) return;
+    if (spoken && (spoken.chat.owner !== start.owner || spoken.chat.pcModel !== start.pcModel ||
+        !inside.allowsCloud() || eveBrowserSelected() || liveDisabled || confirmation)) return;
     sending.current = true;
     const controller = new AbortController();
     pcStop.current = controller;
@@ -1164,14 +1168,18 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     setError('');
     try {
       if (!await persist({ ...start, draft })) return;
+      const stillSelected = () => !controller.signal.aborted && mounted.current && current.current?.id === start.id &&
+        current.current.owner === start.owner && current.current.pcModel === start.pcModel &&
+        (!spoken || (inside.allowsCloud() && !eveBrowserSelected()));
+      if (!stillSelected()) return;
       const result = await askPc(pc, start, review, controller.signal);
-      if (controller.signal.aborted || !mounted.current || current.current?.id !== start.id || current.current.owner !== start.owner) return;
-      const saved = await persist({ ...current.current, draft: '', title: start.messages.length ? start.title : draft.trim().slice(0, 40),
+      if (!stillSelected() || !current.current) return;
+      const saved = await persist({ ...current.current, draft: spoken ? draft : '', title: start.messages.length ? start.title : text.slice(0, 40),
         messages: [...start.messages,
-          { id: crypto.randomUUID(), role: 'user', content: draft.trim() },
+          { id: crypto.randomUUID(), role: 'user', content: text },
           { id: crypto.randomUUID(), role: 'assistant', pcModel: start.pcModel, content: result.reply, plan: result.plan, candidates: [] },
         ] });
-      if (saved) putDraft('');
+      if (saved && !spoken) putDraft('');
     } catch (err) {
       if (err instanceof PcDisconnected) setConnection(undefined);
       if (mounted.current) setError(err instanceof Error ? err.message : 'PCの応答を確認できません。');
@@ -1513,8 +1521,8 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const buildLanding = buildHome && !chat?.messages.length;
   const liveKey = chat && JSON.stringify([chat.owner, chat.id, inside.state, chat.pcModel]);
   const liveBlocked = !chat || !!storageError || localBlocked || trialBusy || !!tap || importOpen ||
-    voiceState !== 'idle' || (!browserLocal && (browserBlocksCloud || !!chat.pcModel)) || chat.messages.length >= 100;
-  const liveDisabled = liveBlocked || (!browserLocal && !ready);
+    voiceState !== 'idle' || (!browserLocal && browserBlocksCloud) || chat.messages.length >= 100;
+  const liveDisabled = liveBlocked || (!browserLocal && !chat?.pcModel && !ready);
   if (liveChat && liveChat !== liveKey) setLiveChat('');
   const storyEntry = <EveStoryEntry locale={locale} disabled={busy || trialBusy || voiceState !== 'idle' || !!storageError || madeElsewhere} />;
   const gameEntry = <EveGameEntry locale={locale} pending={inside.state === 'checking' || (cloudAvailable === undefined && !browserBlocksCloud)} ownerScope={chat?.owner} local={!ready || browserBlocksCloud || !!chat?.pcModel}
@@ -1932,6 +1940,12 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     {webModels.notice && <p role="alert" className={styles.error}>{t(webModels.notice)}</p>}
     {chat && liveKey && <EveVoiceConversation key={liveKey} chat={chat} local={browserLocal}
       open={liveChat === liveKey} close={()=>setLiveChat('')} busy={busy} disabled={liveDisabled}
+      pc={!browserLocal && chat.pcModel ? {
+        model: chat.pcModel, connected: !!pc?.models.includes(chat.pcModel),
+        reconnect: () => setPcWindow({ id: chat.id, intent: 'resume' }),
+        send: (review, text) => sendToPc(review, { chat, text }),
+        cancel: pcWaiting ? () => pcStop.current?.abort() : undefined,
+      } : undefined}
       confirmation={confirmation} confirm={async ()=>(await send(true))?.message} edit={editAgain} error={storageError || error}
       buildChoice={id=>{
         const model=modelForDesign(id), runModel=runModelFor(id);
@@ -1942,7 +1956,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       ask={async (text,design) => {
         if (liveDisabled || busy || chat.id !== current.current?.id || chat.owner !== current.current.owner) return;
         if (browserLocal) return sendInside(text,design);
-        if (inside.allowsCloud()) {
+        if (!chat.pcModel && !current.current.pcModel && inside.allowsCloud()) {
           const reply = await send(false, undefined, text, design);
           return reply?.confirm ? 'confirm' : reply?.message;
         }
