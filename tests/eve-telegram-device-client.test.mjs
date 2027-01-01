@@ -57,8 +57,9 @@ void test('claims one owner-scoped job, sends only the reply body, and finishes 
   });
   await settle();
   client.stop();
+  assert.match(calls[0].body.receipt, /^[a-f0-9-]{36}$/u);
   assert.deepEqual(calls, [
-    { url: EVE_TELEGRAM_DEVICE_ENDPOINT, headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: scope }, body: { action: 'claim', version } },
+    { url: EVE_TELEGRAM_DEVICE_ENDPOINT, headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: scope }, body: { action: 'claim', version, receipt: calls[0].body.receipt } },
     { url: EVE_TELEGRAM_DEVICE_ENDPOINT, headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: scope }, body: { action: 'finish', version, ticket: 'ticket-1', reply: '端末内の返答' } },
   ]);
   assert.equal(time.timers.length, 1);
@@ -144,4 +145,29 @@ void test('accepts only a null job or a bounded valid job response', () => {
   assert.equal(readEveTelegramDeviceResponse({ job: { ticket: '', messages } }), null);
   assert.equal(readEveTelegramDeviceResponse({ job: { ticket: 't', messages: [{ role: 'assistant', content: '最後が質問ではない' }] } }), null);
   assert.equal(readEveTelegramDeviceResponse({}), null);
+});
+
+void test('a dropped claim response reuses the receipt on the next poll before one local inference', async () => {
+  const time = clock(), receipts = [];
+  let talks = 0;
+  const client = createEveTelegramDeviceClient({
+    ownerScope: scope, version, setTimeout: time.setTimeout, clearTimeout: time.clearTimeout,
+    fetch: async (_url, init) => {
+      const body = JSON.parse(init.body);
+      if (body.action !== 'claim') return response({ ok: true });
+      receipts.push(body.receipt);
+      if (receipts.length === 1) throw Error('lost');
+      return response({ job: receipts.length === 2 ? { ticket: 't', messages } : null });
+    },
+    talk: async () => { talks++; return { reply: '一度だけ' }; },
+  });
+  await settle();
+  time.timers.shift()();
+  await settle();
+  time.timers.shift()();
+  await settle();
+  client.stop();
+  assert.equal(talks, 1);
+  assert.equal(receipts[0], receipts[1]);
+  assert.notEqual(receipts[2], receipts[1]);
 });

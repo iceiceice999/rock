@@ -17,7 +17,7 @@ export type TelegramConsult = ReturnType<typeof createTelegramConsult>;
 type Batch = { items: string[] };
 type Pending = { question: string; until: number };
 type DeviceJob =
-  | { kind: 'local'; question: string; until: number; ticket?: string }
+  | { kind: 'local'; question: string; until: number; ticket?: string; receipt?: string }
   | { kind: 'csv' | 'cite'; source: string; requestId: string; ticket: string; until: number; submitted: boolean };
 type Context = {
   local?: true;

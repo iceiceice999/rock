@@ -10,6 +10,8 @@ export const EVE_POOL_WORKLOAD = 'eve-agent-chain-v1';
 export const CSV_POOL_AGENT = 'market:tool:rockstar-csv-cleanup';
 export const CITE_POOL_AGENT = 'market:tool:mr-citations';
 export const POOL_REPLY_LIMIT = 4_000;
+export const POOL_SUBMISSION_UNKNOWN =
+  '提出結果を確認できません。共有計算がすでに処理を始めている可能性があります。再提出はしません。「状態をもう一度確認」で同じ依頼番号を照合してください。Telegramで /cancel を送ると、結果の受け取りだけを止められ、共有計算そのものは止まりません。';
 
 const REQUEST_TIMEOUT_MS = 15_000;
 const TEXT_LIMIT_BYTES = 4_096;
@@ -66,9 +68,14 @@ export type PoolEstimate = {
 };
 export type PoolResult =
   | { state: 'pending'; status: string }
+  | { state: 'unconfirmed'; reason: string }
   | { state: 'done'; reply: string }
   | { state: 'failed'; reason: string }
   | { state: 'unavailable'; reason: string };
+export type PoolSubmissionReconciliation =
+  | { state: 'accepted'; result: PoolResult }
+  | { state: 'rejected'; reason: string }
+  | { state: 'unknown'; reason: string };
 
 export class EveTelegramPoolError extends Error {
   readonly status?: number;
@@ -170,6 +177,18 @@ function errorText(data: unknown, fallback: string) {
   return typeof input?.error === 'string' && input.error.length <= 500
     ? input.error
     : fallback;
+}
+
+function responseStatus(error: unknown): number | null {
+  const input = record(error);
+  return typeof input?.status === 'number' && Number.isInteger(input.status)
+    ? input.status
+    : null;
+}
+
+function definitiveSubmissionRejection(error: unknown) {
+  const status = responseStatus(error);
+  return status !== null && status >= 400 && status < 500 && status !== 408;
 }
 
 async function jsonResponse(
@@ -473,7 +492,11 @@ export async function readTelegramPoolResult(
       reason: 'みんなの計算は現在利用できません。',
     };
   const job = readJob(data, id);
-  if (!job) return { state: 'pending', status: '未確認' };
+  if (!job)
+    return {
+      state: 'unconfirmed',
+      reason: '同じ依頼番号の共有計算を確認できませんでした。',
+    };
   if (job.status === 'done') {
     const reply = readReply(data);
     return reply === null
@@ -490,6 +513,34 @@ export async function readTelegramPoolResult(
       reason: '共有計算の依頼が完了できませんでした。',
     };
   return { state: 'pending', status: job.status ?? '計算中' };
+}
+
+/** Reconcile a failed submit by requestId. This never submits again. */
+export async function reconcileTelegramPoolSubmission(
+  ownerScope: string,
+  job: TelegramPoolJob,
+  submissionError: unknown,
+  signal?: AbortSignal,
+): Promise<PoolSubmissionReconciliation> {
+  try {
+    const result = await readTelegramPoolResult(
+      ownerScope,
+      job.requestId,
+      signal,
+    );
+    if (result.state === 'unconfirmed')
+      return definitiveSubmissionRejection(submissionError)
+        ? {
+            state: 'rejected',
+            reason: '共有計算には受理されませんでした。',
+          }
+        : { state: 'unknown', reason: POOL_SUBMISSION_UNKNOWN };
+    if (result.state === 'unavailable')
+      return { state: 'unknown', reason: POOL_SUBMISSION_UNKNOWN };
+    return { state: 'accepted', result };
+  } catch {
+    return { state: 'unknown', reason: POOL_SUBMISSION_UNKNOWN };
+  }
 }
 
 /* eslint-enable no-control-regex */

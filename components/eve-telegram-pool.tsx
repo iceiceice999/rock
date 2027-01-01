@@ -10,9 +10,11 @@ import {
   readSharedPool,
   readTelegramPool,
   readTelegramPoolResult,
+  reconcileTelegramPoolSubmission,
   runTelegramPoolLocally,
   startTelegramPool,
   submitTelegramPool,
+  POOL_SUBMISSION_UNKNOWN,
   type PoolEstimate,
   type PoolResult,
   type SharedPoolBoard,
@@ -31,6 +33,7 @@ type Phase =
   | 'closed'
   | 'insufficient'
   | 'starting'
+  | 'reconciling'
   | 'waiting'
   | 'done'
   | 'declined'
@@ -70,6 +73,7 @@ function statusLabel(result: PoolResult) {
     return result.status === 'open'
       ? '参加端末で計算中です。'
       : '計算の状態を確認しています。';
+  if (result.state === 'unconfirmed') return result.reason;
   if (result.state === 'unavailable') return result.reason;
   return result.state === 'failed'
     ? result.reason
@@ -88,6 +92,7 @@ export default function EveTelegramPool({
   const [publicConsent, setPublicConsent] = useState(false);
   const [localConsent, setLocalConsent] = useState(false);
   const [localAvailable, setLocalAvailable] = useState(false);
+  const [needsRecheck, setNeedsRecheck] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -134,6 +139,7 @@ export default function EveTelegramPool({
       setPublicConsent(false);
       setLocalConsent(false);
       setLocalAvailable(false);
+      setNeedsRecheck(false);
       setBusy(false);
       setNotice('');
       setError('');
@@ -216,6 +222,51 @@ export default function EveTelegramPool({
     [ownerScope, version],
   );
 
+  const observeResult = useCallback(
+    async (
+      current: TelegramPoolJob,
+      controller: AbortController,
+      token: number,
+      result: PoolResult,
+    ) => {
+      if (!mountedRef.current || operationRef.current !== token) return;
+      if (result.state === 'done') {
+        setNeedsRecheck(false);
+        await finish(current, controller, token, result.reply);
+        return;
+      }
+      if (result.state === 'failed') {
+        setNeedsRecheck(false);
+        await fail(current, controller, token, result.reason);
+        return;
+      }
+      if (result.state === 'unconfirmed') {
+        setNeedsRecheck(true);
+        setPhase('error');
+        setBusy(false);
+        setNotice(result.reason);
+        setError(POOL_SUBMISSION_UNKNOWN);
+        return;
+      }
+      if (result.state === 'unavailable') {
+        setNeedsRecheck(true);
+        setPhase('error');
+        setBusy(false);
+        setNotice(statusLabel(result));
+        setError(POOL_SUBMISSION_UNKNOWN);
+        return;
+      }
+      setNeedsRecheck(false);
+      setPhase('waiting');
+      setBusy(false);
+      timerRef.current = window.setTimeout(
+        () => void pollRef.current(current, controller, token),
+        POLL_MS,
+      );
+    },
+    [fail, finish],
+  );
+
   const poll = useCallback(
     async (
       current: TelegramPoolJob,
@@ -230,44 +281,60 @@ export default function EveTelegramPool({
           controller.signal,
         );
         if (!mountedRef.current || operationRef.current !== token) return;
-        if (result.state === 'done') {
-          await finish(current, controller, token, result.reply);
-          return;
-        }
-        if (result.state === 'failed') {
-          await fail(current, controller, token, result.reason);
-          return;
-        }
-        if (result.state === 'unavailable') {
-          setPhase('error');
-          setBusy(false);
-          setError(statusLabel(result));
-          return;
-        }
-        setPhase('waiting');
-        setBusy(false);
-        timerRef.current = window.setTimeout(
-          () => void pollRef.current(current, controller, token),
-          POLL_MS,
-        );
+        await observeResult(current, controller, token, result);
       } catch (failure) {
         if (
           !controller.signal.aborted &&
           mountedRef.current &&
           operationRef.current === token
         ) {
+          setNeedsRecheck(true);
           setPhase('error');
           setBusy(false);
-          setError(messageOf(failure));
+          setNotice(messageOf(failure));
+          setError(POOL_SUBMISSION_UNKNOWN);
         }
       }
     },
-    [fail, finish, ownerScope],
+    [observeResult, ownerScope],
   );
 
   useEffect(() => {
     pollRef.current = poll;
   }, [poll]);
+
+  const recheck = useCallback(async () => {
+    if (busy || !job || !job.submitted) return;
+    stop();
+    const controller = new AbortController();
+    const token = operationRef.current;
+    controllerRef.current = controller;
+    setBusy(true);
+    setPhase('reconciling');
+    setNeedsRecheck(false);
+    setError('');
+    setNotice('同じ依頼番号の状態を再確認しています…');
+    try {
+      const result = await readTelegramPoolResult(
+        ownerScope,
+        job.requestId,
+        controller.signal,
+      );
+      if (!mountedRef.current || operationRef.current !== token) return;
+      await observeResult(job, controller, token, result);
+    } catch {
+      if (
+        !controller.signal.aborted &&
+        mountedRef.current &&
+        operationRef.current === token
+      ) {
+        setNeedsRecheck(true);
+        setPhase('error');
+        setBusy(false);
+        setError(POOL_SUBMISSION_UNKNOWN);
+      }
+    }
+  }, [busy, job, observeResult, ownerScope, stop]);
 
   const read = useCallback(async () => {
     if (busy) return;
@@ -289,6 +356,7 @@ export default function EveTelegramPool({
     setPublicConsent(false);
     setLocalConsent(false);
     setLocalAvailable(false);
+    setNeedsRecheck(false);
     setNotice('');
     setError('');
     try {
@@ -370,8 +438,10 @@ export default function EveTelegramPool({
     setLocalAvailable(false);
     setBusy(true);
     setPhase('starting');
+    setNeedsRecheck(false);
     setError('');
     setNotice('提出を確認しています。');
+    let started = false;
     try {
       await startTelegramPool(
         ownerScope,
@@ -379,6 +449,7 @@ export default function EveTelegramPool({
         job.ticket,
         controller.signal,
       );
+      started = true;
       await submitTelegramPool(
         ownerScope,
         job,
@@ -388,6 +459,7 @@ export default function EveTelegramPool({
       if (!mountedRef.current || operationRef.current !== token) return;
       const submitted = { ...job, submitted: true };
       setJob(submitted);
+      setNeedsRecheck(false);
       setPhase('waiting');
       setNotice('提出しました。検収済みになるまで状態を確認します。');
       setBusy(false);
@@ -398,14 +470,79 @@ export default function EveTelegramPool({
         mountedRef.current &&
         operationRef.current === token
       ) {
+        if (!started) {
+          setPhase('error');
+          setBusy(false);
+          setError(
+            messageOf(
+              failure,
+              '共有計算を開始できませんでした。状態を読み直してください。',
+            ),
+          );
+          return;
+        }
+        setPhase('reconciling');
+        setBusy(true);
+        setNotice('提出結果を同じ依頼番号で照合しています…');
+        const reconciliation = await reconcileTelegramPoolSubmission(
+          ownerScope,
+          job,
+          failure,
+          controller.signal,
+        );
+        if (!mountedRef.current || operationRef.current !== token) return;
+        if (reconciliation.state === 'accepted') {
+          const submitted = { ...job, submitted: true };
+          setJob(submitted);
+          await observeResult(
+            submitted,
+            controller,
+            token,
+            reconciliation.result,
+          );
+          return;
+        }
+        if (reconciliation.state === 'rejected') {
+          try {
+            await failTelegramPool(
+              ownerScope,
+              version,
+              job.ticket,
+              controller.signal,
+            );
+            if (mountedRef.current && operationRef.current === token) {
+              setJob(null);
+              setQuote(null);
+              setBoard(null);
+              setNeedsRecheck(false);
+              setPhase('failed');
+              setBusy(false);
+              setNotice(
+                '共有計算には受理されなかったため、依頼を解放しました。再依頼はTelegramで /pool から行ってください。',
+              );
+              setError('');
+            }
+          } catch (releaseFailure) {
+            if (mountedRef.current && operationRef.current === token) {
+              setJob({ ...job, submitted: true });
+              setNeedsRecheck(true);
+              setPhase('error');
+              setBusy(false);
+              setError(
+                messageOf(
+                  releaseFailure,
+                  '依頼を解放できませんでした。Telegramで /cancel を送ると結果の受け取りだけを止められます。',
+                ),
+              );
+            }
+          }
+          return;
+        }
+        setJob({ ...job, submitted: true });
+        setNeedsRecheck(true);
         setPhase('error');
         setBusy(false);
-        setError(
-          messageOf(
-            failure,
-            '提出できませんでした。依頼は再送せず、状態を確認してください。',
-          ),
-        );
+        setError(reconciliation.reason);
       }
     }
   }, [
@@ -413,6 +550,7 @@ export default function EveTelegramPool({
     consentVersion,
     job,
     ownerScope,
+    observeResult,
     phase,
     poll,
     publicConsent,
@@ -510,7 +648,7 @@ export default function EveTelegramPool({
     ['review', 'closed', 'insufficient', 'error'].includes(phase) ? (
       <div className={styles.confirm}>
         <p className={styles.note}>
-          参加端末へ送らず、このブラウザ内の固定プログラムだけで処理できます。結果の本文だけをTelegramへ返します。
+          参加端末へ送らず、このブラウザ内の固定プログラムだけで処理できます。共有計算の枠（ポイント）は消費せず、結果の本文だけをTelegramへ返します。
         </p>
         <label className={styles.dispatchConsent}>
           <input
@@ -570,7 +708,10 @@ export default function EveTelegramPool({
               <pre className={base.chainResult}>{job.source}</pre>
               {quote && (
                 <p>
-                  <strong>費用: {cost?.toLocaleString('ja-JP')} 枠</strong>
+                  <strong>
+                    見積り: {cost?.toLocaleString('ja-JP')}{' '}
+                    枠（共有計算ポイント）
+                  </strong>
                   （標準速度）
                 </p>
               )}
@@ -585,7 +726,9 @@ export default function EveTelegramPool({
                         setPublicConsent(event.target.checked)
                       }
                     />
-                    この本文をNoahと第三者の参加端末へ送り、端末の持ち主が読めることを確認しました。
+                    この本文をNoahと第三者の参加端末へ送り、見積りの
+                    {cost?.toLocaleString('ja-JP')}
+                    枠（共有計算ポイント）を預けることを確認しました。端末の持ち主は本文を読めます。
                   </label>
                   <div className={styles.actions}>
                     <button
@@ -633,10 +776,22 @@ export default function EveTelegramPool({
                   {notice || '検収済みになるまで状態を確認します。'}
                 </output>
               )}
+              {job.submitted && needsRecheck && (
+                <button
+                  type="button"
+                  className={common.secondary}
+                  disabled={busy}
+                  onClick={() => void recheck()}
+                >
+                  状態をもう一度確認
+                </button>
+              )}
               {phase === 'done' && <output aria-live="polite">{notice}</output>}
             </div>
           )}
-          {phase === 'declined' && <p className={styles.note}>{notice}</p>}
+          {(phase === 'declined' || phase === 'failed') && (
+            <p className={styles.note}>{notice}</p>
+          )}
           {error && (
             <p role="alert" className={styles.error}>
               {error}

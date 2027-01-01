@@ -39,10 +39,12 @@ export function telegramDeviceApi({ db, botId, now, cipher, active, latestThread
       if (request.headers.get(OWNER_SCOPE_HEADER) !== await ownerScopeFor(owner)) return conflict();
       const data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await boundedNoahBody(request, 24_576)));
       if (!data || !actions.has(data.action) || typeof data.version !== 'string' || data.version.length > 128) return respond({}, 400);
-      const { action, version, ticket, reply } = data;
+      const { action, version, ticket, reply, receipt } = data;
+      if (receipt !== undefined && (action !== 'claim' || typeof receipt !== 'string' ||
+        !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/u.test(receipt))) return respond({}, 400);
       const read = action === 'claim' || action === 'poolRead';
       const finish = action === 'finish' || action === 'poolFinish' || action === 'poolLocalFinish';
-      const keys = ['action', 'version', ...(!read ? ['ticket'] : []), ...(finish ? ['reply'] : [])];
+      const keys = ['action', 'version', 'receipt', ...(!read ? ['ticket'] : []), ...(finish ? ['reply'] : [])];
       if (Object.keys(data).some(key => !keys.includes(key)) || (!read && typeof ticket !== 'string') ||
         (finish && (typeof reply !== 'string' || !reply.trim() || reply.length > (action === 'finish' ? 1600 : 4000) ||
           !reply.isWellFormed() || Array.from(reply as string).some(ch => ch < ' ' && !'\t\r\n'.includes(ch))))) return respond({}, 400);
@@ -68,9 +70,11 @@ export function telegramDeviceApi({ db, botId, now, cipher, active, latestThread
             turn.seq, turn.link, botId, turn.result, at, turn.link, turn.seq).first<TelegramTurn>();
       }
       if (action === 'claim' && job.kind === 'local') {
-        if (job.ticket) return empty();
-        const id = crypto.randomUUID();
-        if (!await change(row, { ...saved, device: { ...job, ticket: id } })) return empty();
+        // Only the tab still waiting for this particular lost HTTP response
+        // may recover the original ticket. Other tabs get no content.
+        if (job.ticket && (!receipt || job.receipt !== receipt)) return empty();
+        const id = job.ticket ?? crypto.randomUUID();
+        if (!await change(row, { ...saved, device: { ...job, ticket: id, receipt } })) return empty();
         return respond({ job: { ticket: id, messages: telegramDeviceMessages(saved.context, job.question) } });
       }
       if (action === 'poolRead' && job.kind !== 'local') {

@@ -481,3 +481,20 @@ void test('an overlapping read-only Telegram command cannot discard the device a
   assert.equal(f.edits.filter(edit => edit.text === '元の回答').length, 1);
   assert.equal(f.questions.length, 0);
 });
+
+void test('only the original receipt can recover a lost claim response, and only until completion', async () => {
+  const f = fixture();
+  const version = await f.pair();
+  await f.submit(f.message('/local 通信テスト'));
+  const claim = { action: 'claim', version, receipt: crypto.randomUUID() };
+  const initial = await f.device(claim);
+  assert.ok(initial.body.job.ticket);
+  assert.equal((await f.device({ ...claim, receipt: crypto.randomUUID() })).body.job, null);
+  assert.equal((await f.device({ action: 'claim', version })).body.job, null);
+  const recovered = await f.device(claim);
+  assert.deepEqual(recovered.body, initial.body);
+  await finishLocal(f, version, recovered.body.job, '端末の返事');
+  assert.equal((await f.device(claim)).body.job, null);
+  assert.equal(f.edits.filter(edit => edit.text === '端末の返事').length, 1);
+  assert.equal(f.questions.length, 0);
+});

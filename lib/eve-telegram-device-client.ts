@@ -70,6 +70,9 @@ export function createEveTelegramDeviceClient(options: EveTelegramDeviceClientOp
   let timer: ReturnType<typeof globalThis.setTimeout> | undefined;
   let active: AbortController | null = null;
   let working = false;
+  // Retain the same one-use receipt only until the claim response arrives.
+  // It must not survive a page reload or be reused after starting inference.
+  let receipt = crypto.randomUUID();
 
   const ready = () => options.isReady?.() !== false;
   const allowed = () => options.canClaim?.() !== false;
@@ -84,6 +87,7 @@ export function createEveTelegramDeviceClient(options: EveTelegramDeviceClientOp
 
   async function post(action: DeviceAction, signal: AbortSignal | undefined, ticket?: string, reply?: string) {
     const body: Record<string, string> = { action, version: options.version };
+    if (action === 'claim') body.receipt = receipt;
     if (ticket !== undefined) body.ticket = ticket;
     if (reply !== undefined) body.reply = reply;
     const response = await fetcher(EVE_TELEGRAM_DEVICE_ENDPOINT, {
@@ -91,7 +95,7 @@ export function createEveTelegramDeviceClient(options: EveTelegramDeviceClientOp
       cache: 'no-store',
       headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: options.ownerScope },
       body: JSON.stringify(body),
-      ...(signal ? { signal } : {}),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20_000)]) : AbortSignal.timeout(20_000),
     });
     const data = await readJson(response);
     if (!response.ok) throw Error('telegram-device-request-failed');
@@ -118,6 +122,7 @@ export function createEveTelegramDeviceClient(options: EveTelegramDeviceClientOp
       const data = await post('claim', controller.signal);
       const job = readJob(data);
       if (job === undefined) throw Error('telegram-device-invalid-claim');
+      receipt = crypto.randomUUID();
       if (!job) return;
       let phase: 'talk' | 'finish' = 'talk';
       working = true;
