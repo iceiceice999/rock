@@ -32,3 +32,6 @@
 .extractTableWrap th { background: var(--noah-theme-raised, transparent); font-weight: 600; }
 @media (min-width: 640px) { .extractFields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { .inside i, .inside i::after { transition: none; } }
+
+.partPicker { display:grid; gap:8px; min-width:0; padding:12px 16px; overflow-wrap:anywhere; }
+.partPicker input { box-sizing:border-box; width:100%; min-width:0; min-height:44px; font:inherit; padding-block:8px; }

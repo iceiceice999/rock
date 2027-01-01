@@ -1,9 +1,11 @@
 /**
- * エヴァを、開いているブラウザの中だけで動かす。アプリも、ファイルを移す事も要らない。
- * 土台（公開の無検閲モデル）は、初めての 1 回だけ自動で届く。エヴァ用に育てた2本は合計約 29MB で、サイトと一緒に届く。
+ * エヴァを、開いているブラウザの中だけで動かす。専用アプリは使わない。
+ * 土台（公開の無検閲モデル）は、初めての 1 回だけ自動で届く。設計・抽出は配信先がないときも、本人の手元から読み込める。
  * 1 つの土台で、通常相談は両方オフ、設計と抜き出しは対応する1本だけを使う。
  * 依頼の文を送る処理は、このファイルに無い。
  */
+import type { LocalTask } from '../toolkits/eve-local-noah/site.mjs';
+import { weights } from '../toolkits/eve-local-noah/weights.mjs';
 import { createSha256 } from './noah-model-fetch.mjs';
 import { browserModelStore } from '../toolkits/noah-llm-trial/store.mjs';
 import { parseEveChatReply, type EveChatMessage, type EveChatPlan, type EveChatReply } from './eve-chat.ts';
@@ -31,8 +33,12 @@ export const EVE_BROWSER_EXTRACTION_SKILL: Readonly<EveBrowserPart> = Object.fre
 export type EveBrowserSkill = 'design' | 'extract';
 const ADAPTERS = [EVE_BROWSER_SKILL, EVE_BROWSER_EXTRACTION_SKILL];
 const PARTS = [...ADAPTERS, EVE_BROWSER_BASE], TOTAL = PARTS.reduce((sum, part) => sum + part.bytes, 0);
-export function eveBrowserAdapterSelection(skill: EveBrowserSkill | 'talk') {
-  return ADAPTERS.map((_, id) => ({ id, scale: skill === (id === 0 ? 'design' : 'extract') ? 1 : 0 }));
+export async function hasEveUpdate() {
+  const store = await browserModelStore(weights.update.sha);
+  return await store.verified() && await store.size() === weights.update.bytes;
+}
+export function eveBrowserAdapterSelection(skill: LocalTask['skill'] | 'talk', withUpdate = false) {
+  return (withUpdate ? ['design', 'extract', 'update'] : ['design', 'extract']).map((role, id) => ({ id, scale: Number(role === skill) }));
 }
 export const EVE_BROWSER_MB = Math.round(TOTAL / 1e6);
 const CHUNK = 4 * 1024 * 1024, CONTEXT = 2048;
@@ -85,6 +91,7 @@ export async function downloadEveBrowserPart(part: EveBrowserPart, store: Awaite
   if (at > part.bytes || at % CHUNK && at !== part.bytes) { await store.reset(); at = 0; }
   if (at < part.bytes) {
     const response = await fetch(part.url, { signal, credentials: 'omit', headers: at ? { Range: `bytes=${at}-` } : {} });
+    if (response.status === 404 && part.url.startsWith('/eve-local/')) throw Error(part.name + 'は未配信です。手元にあるファイルを選んでください。');
     if (!response.ok || !response.body) throw Error('エヴァの頭脳を受け取れませんでした。つながる所で、もう一度押してください。');
     // 途中から送れない置き場所では、最初から受け取る。
     if (response.status === 206 && response.headers.get('content-range') !== `bytes ${at}-${part.bytes - 1}/${part.bytes}`) {
@@ -117,6 +124,10 @@ export async function downloadEveBrowserPart(part: EveBrowserPart, store: Awaite
   }
   if (!await store.markVerified(stamp, part.bytes)) throw Error('別の画面で受け取りが変わりました。もう一度押してください。');
 }
+export async function registerEveOffline() {
+  if (typeof navigator === 'undefined') return;
+  await navigator.serviceWorker?.register('/noah-sw.js', { scope: '/noah', updateViaCache: 'none' }).catch(() => null);
+}
 /** 頭脳を、この端末に届ける。途中で切れても、次は続きから。progress は 0〜1。 */
 export async function prepareEveBrowser(options: { signal?: AbortSignal; progress?: (part: number) => void } = {}) {
   const work = async () => {
@@ -130,7 +141,7 @@ export async function prepareEveBrowser(options: { signal?: AbortSignal; progres
     // 端末の空きが減った時に、ブラウザが勝手に消しにくくする。断られても使える。
     await navigator.storage?.persist?.().catch(() => false);
     // 通信が切れた時に /noah を開くと、端末の中のエヴァが出るようにする。
-    await navigator.serviceWorker?.register('/noah-sw.js', { scope: '/noah', updateViaCache: 'none' }).catch(() => null);
+    await registerEveOffline();
   };
   // 2 つの画面が同時に始めても、受け取りは 1 つにする。
   if (navigator.locks) await navigator.locks.request('eve-browser-parts', { signal: options.signal }, work); else await work();
@@ -184,6 +195,7 @@ export function eveBrowserDesign(raw: string, answer: string, screen?: string): 
 
 const TALK = 'You are Eve. Answer in the language of the user, briefly and clearly. You run inside this device without the internet: say so when a question needs current facts, and never claim to have searched, sent, or run anything.';
 export class EveInBrowser {
+  private withUpdate = false;
   private engine: Engine | null = null;
   private opening: Promise<Engine> | null = null;
   private busy = false;
@@ -195,6 +207,8 @@ export class EveInBrowser {
     this.opening ??= (async () => {
       if (!await eveBrowserReady()) throw Error('エヴァの頭脳が、まだこの端末に届いていません。');
       const [base, ...skills] = await Promise.all([EVE_BROWSER_BASE, ...ADAPTERS].map(async part => (await browserModelStore(part.digest)).blob()));
+      this.withUpdate = await hasEveUpdate();
+      if (this.withUpdate) skills.push(await (await browserModelStore(weights.update.sha)).blob());
       const [script, wasm, compat] = await Promise.all(RUNTIME_FILES.map(async name => URL.createObjectURL(await (await runtimeFile(name)).blob())));
       try {
         const runtime = await import(/* @vite-ignore */ script);
@@ -215,6 +229,20 @@ export class EveInBrowser {
     const running = this.running = (async () => work(await this.open()))();
     try { return await running; } finally { this.busy = false; this.running = null; }
   }
+  /** Use the same worker and inspected bytes as the existing Eve conversation. */
+  localTask(task: LocalTask, signal: AbortSignal): Promise<string> {
+    const {skill, prompt, grammar, n_predict, stop} = task;
+    return this.alone(async engine => {
+      signal.throwIfAborted();
+      if (skill === 'update' && !this.withUpdate) throw Error('B-Dの準備が必要です。');
+      if (!Number.isInteger(n_predict) || n_predict < 1 || n_predict > 800 || (await engine.tokenize(prompt)).length + n_predict + 20 > CONTEXT)
+        throw Error('依頼か資料を短く分けてください。');
+      const answer = await engine.createCompletion({ prompt, grammar, temperature: 0, seed: 1, max_tokens: n_predict, stop,
+        lora: eveBrowserAdapterSelection(skill, this.withUpdate), abortSignal: signal });
+      signal.throwIfAborted();
+      return answer.choices[0]?.text ?? '';
+    });
+  }
   /** 依頼ごとに片方だけ適用する。抜き出しには学習時の文法と指示文を使う。 */
   runSkill(skill: EveBrowserSkill, prompt: string, options: { signal?: AbortSignal; grammar?: string; maxTokens?: number } = {}) {
     if (skill !== 'design' && skill !== 'extract') return Promise.reject(Error('使う担当が正しくありません。'));
@@ -224,7 +252,7 @@ export class EveInBrowser {
       options.signal?.throwIfAborted();
       if ((await engine.tokenize(prompt)).length > CONTEXT - maxTokens - 20) throw Error('依頼が長すぎます。短く分けてください。');
       const result = await engine.createCompletion({ prompt, grammar: options.grammar, temperature: 0, max_tokens: maxTokens,
-        lora: eveBrowserAdapterSelection(skill), abortSignal: options.signal });
+        lora: eveBrowserAdapterSelection(skill, this.withUpdate), abortSignal: options.signal });
       options.signal?.throwIfAborted();
       const text = result.choices[0]?.text ?? '';
       if (!text.trim()) throw Error('答えが空でした。もう一度送ってください。');
@@ -255,7 +283,7 @@ export class EveInBrowser {
       const hints = last.role === 'user' ? eveSkillHints(last.content) : '';
       const include = hints && (await engine.tokenize([TALK + hints, ...kept.map(m => m.content)].join('\n'))).length <= CONTEXT - 700;
       const stream = await engine.createChatCompletion({ messages: [{ role: 'system', content: include ? TALK + hints : TALK }, ...kept], stream: true, temperature: 0.4, max_tokens: 500,
-        lora: eveBrowserAdapterSelection('talk'), chat_template_kwargs: { enable_thinking: false }, abortSignal: options.signal });
+        lora: eveBrowserAdapterSelection('talk', this.withUpdate), chat_template_kwargs: { enable_thinking: false }, abortSignal: options.signal });
       let text = '';
       for await (const part of stream) { options.signal?.throwIfAborted(); text += part.choices?.[0]?.delta?.content ?? ''; options.onText?.(text); }
       options.signal?.throwIfAborted();
