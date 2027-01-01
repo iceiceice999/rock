@@ -165,3 +165,7 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eve v478の公開確認と配信データ照合](eve-v478-verification-20270101-2150.fernet)を復元して確認する。
 
 [Eveの公開試験の検査記録](eve-public-check-20270101-2320.fernet)を追加。
+
+[Eveの公開経路の検証記録](eve-public-check-20270101-2330.fernet)を復元して確認する。
+
+[Eveの公開経路の対処と検査](eve-route-check-20270101-2340.fernet)を追加。
