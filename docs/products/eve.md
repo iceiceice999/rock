@@ -59,6 +59,8 @@ Eveの相談、Agent Engineering、工程と検収、開発資金の画面の説
 
 ## 新しい記録（上が新しい）
 
+- 2027-01-01　[ゲーム制作](https://avoado.si/noah/engineering?lang=ja&eveStart=new&game=1)で実行先を確認中は入力・配信先の操作を待ち、実行先と送る内容がわかってから受け付ける。接続失敗時は端末内で試作できる。iOSシミュレーターの起動と準備待ちを一つの処理にまとめた。
+
 - 2027-01-01　[ゲーム制作](https://avoado.si/noah/engineering?lang=ja&eveStart=new&game=1)で、返答の形式が合わなかった工程だけ別のモデルで1回再試行します。新規制作のZIPにある `inference.json` で、応答した工程ごとの送信先、時間、形式の合否と再試行を確認できます。`workerModel` は実行側がモデルを報告した場合だけ付きます。無料枠が足りない時は作業を止め、その画面から再開できます。
 
 - 2027-01-01　[ゲームを作る](https://avoado.si/noah/engineering?lang=ja&eveStart=new&game=1) で連鎖、足場ジャンプ、探索RPGを含む7種類に対応。端末だけでも試作でき、新しい3種類では検査済みの別の配置も遊べます。EveのZIPにある eve-game.json を選んで権利を確認すると、保存済みのルールと配置を使って別の配信先のコードを作れます。既存のPC用ランナーは制作画面から取り直してください。

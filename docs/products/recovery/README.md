@@ -141,3 +141,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eveの移植・Telegram・11本の更新](eve-port-and-integration-20270101-1930.fernet)を復元して確認する。
 
 [Eveの11本の更新](eve-eleven-release-20270101-1940.fernet)と[Telegramの検証手順](eve-telegram-verification-20270101-1940.fernet)を追加。
+
+[Eveの11本の更新](eve-eleven-release-20270101-1950.fernet)と[TelegramとEve検収の検証記録](eve-telegram-lab-20270101-1950.fernet)を追加。
