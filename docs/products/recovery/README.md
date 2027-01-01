@@ -205,3 +205,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eveガードレールの比較と独立照合](eve-guardrails-verification-20270102-0310.fernet)を復元して確認する。
 
 [Eveガードレールの再発確認と独立検証](eve-guardrails-recurrence-20270102-0320.fernet)を追加。
+
+[Eveガードレールの主要検証と草稿](eve-guardrails-core-20270102-0330.fernet)を復元して確認する。
