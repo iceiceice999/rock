@@ -243,6 +243,24 @@ export function noahFirstCardVerdict(seconds, limit = NOAH_FIRST_CARD_LIMIT) {
 /** 格子の中の、Agent へのリンク（読み込み中のカードの形の枠には、リンクが無い）。 */
 const FIRST_CARD = '#noah-collection [data-agent-pin-grid] article a[href]';
 
+// Only count rendered frames. React can insert cards into a hidden stream
+// container and move them before the user sees them.
+export function watchFirstCard(selector) {
+  const sample = window.noahCardSample = { first: null, lost: null };
+  function frame() {
+    const card = document.querySelector(selector);
+    const visible = card?.checkVisibility({ visibilityProperty: true, opacityProperty: true })
+      && card.getBoundingClientRect().width > 0 && card.getBoundingClientRect().height > 0;
+    if (visible) sample.first ??= performance.now();
+    else if (sample.first !== null) {
+      sample.lost = performance.now();
+      return;
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
 /** 最初のカードまでの時間。登録なしの新しいブラウザ（Cookie なし）で、スマホ幅で 3 回。 */
 async function firstCard() {
   const { chromium } = playwright();
@@ -253,15 +271,17 @@ async function firstCard() {
       const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'ja-JP', userAgent: UA_PHONE });
       const page = await context.newPage();
       try {
+        await page.addInitScript(watchFirstCard, FIRST_CARD);
         await page.goto(origin + NOAH_DISCOVER_HREF, { waitUntil: 'commit', timeout: 45_000 });
         await page.locator(FIRST_CARD).first().waitFor({ state: 'visible', timeout: 30_000 });
-        // 頁を開き始めた時（navigation start）からの時間を、ブラウザの時計で測る。
-        const shown = Math.round(await page.evaluate(() => performance.now()) / 10) / 100;
         // 初期 HTML にあっても、操作できる状態になる途中でエラー画面に変われば失敗。
         await page.waitForLoadState('domcontentloaded');
-        await page.waitForTimeout(1200);
+        await page.waitForTimeout(3000);
+        const { first, lost } = await page.evaluate(() => window.noahCardSample);
+        if (first === null) throw Error('表示された Agent がありません。');
+        if (lost !== null) throw Error(`一覧の表示後に Agent が消えました（${Math.round(first)}ms → ${Math.round(lost)}ms）。`);
         if (!await page.locator(FIRST_CARD).first().isVisible()) throw Error('一覧の表示後に Agent が消えました。');
-        seconds.push(shown);
+        seconds.push(Math.round(first / 10) / 100);
       } catch (error) {
         seconds.push(null);
         errors.push(String(error).slice(0, 200));

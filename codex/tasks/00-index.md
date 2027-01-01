@@ -3,7 +3,7 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
-- ✅ [Eveの仕事メモとゲームの見本を実装](../../docs/products/eve.md)（2027-01-01、[PR #629](https://github.com/iceiceice999/rock/pull/629)）。見本の表示、依頼文のコピー、通常の入力欄にある下書きの保護。公開版 v481 の `/eve/try` 404 は外側ルーターの未登録が原因と特定し、`avoado.si` と `sky-marketplace.noellesugar1.chatgpt.site` の本番相当ビルドで2つの固定キー、不正キー、未登録パスを確認した。本番再配備前の記録であり、公開反映済みとは扱わない。初期化を遅らせても見本を先に表示し、操作可能になるまで編集・コピー・引き継ぎを止めて入力中のメモを上書きしない保護を対象テストで確認した。本番再検査は未実施。
+- ✅ [Eveの仕事メモとゲームの見本を実装](../../docs/products/eve.md)（2027-01-01、[PR #629](https://github.com/iceiceice999/rock/pull/629)、水和時の入力保護は[PR #646](https://github.com/iceiceice999/rock/pull/646)）。見本の表示、依頼文のコピー、通常の入力欄にある下書きの保護。公開版 v481 の `/eve/try` 404 は外側ルーターの未登録が原因と特定し、`avoado.si` と `sky-marketplace.noellesugar1.chatgpt.site` の本番相当ビルドで2つの固定キー、不正キー、未登録パスを確認した。本番再配備前の記録であり、公開反映済みとは扱わない。初期化を遅らせても見本を先に表示し、操作可能になるまで編集・コピー・引き継ぎを止めて入力中のメモを上書きしない保護を対象テストで確認した。本番再検査は未実施。
 - ✅ [422 既存Eveでノアに作業を渡すWeb実装](../../toolkits/eve-local-noah/README.md)（2027-01-01、[PR #625](https://github.com/iceiceice999/rock/pull/625)）。B-D実重みと実機の検査は別。
 - ✅ [Telegramから本人の端末とみんなの計算を選ぶ](../../docs/services/eve-telegram.md)（2027-01-01、[PR #626](https://github.com/iceiceice999/rock/pull/626)）
 - ✅ [Eve ターミナルの宇宙アニメーション](../../docs/services/eve-language.md#space)（2027-01-01、実装 [PR #631](https://github.com/iceiceice999/rock/pull/631)。検証範囲は[作業記録](../../docs/products/recovery/2027-01-01.md#eve-space)）
@@ -515,7 +515,7 @@
 | 249 | [249-eve-shelf-wiring.md](249-eve-shelf-wiring.md) | モデルの棚をつなぐ: 棚の台帳（月ごとに 1 ファイル）・例題の組と測る道具・Eve が「つなげる LLM」を棚から選ぶ所と選んだ理由の表示・月の締め（設定は全部が既定で閉。影の計算の記録は task 247 の物を使う。247 が重なったので 249 に付け替えた） | ✅ PR #286。2026-12-25: 掲載の契約を台帳に入れる手順を文書に追加（枝 `claude/integrate-split-2`）。契約 0 件、棚の行は未測定 |
 
 | 250 | [250-noah-first-look.md](250-noah-first-look.md) | Noah の改善 段 1「見た瞬間を直す」: 表紙の日本語の題名を折り返す、購入テストを審査者にだけ出す、収益と FX のカードを最初の画面から外す、人数は 5 人から、0 件の画面から小さな Agent・Eve・困りごとへ、困りごとの見本と国・言葉、最初から暗い背景、呼び名、「使い方」のメニューとカード、ホームの数 2 つ（本番の D1 はさわらない） | ✅ PR #288 |
-| 251 | [251-noah-first-result.md](251-noah-first-result.md) | Noah の改善 段 2「最初の成果まで」: その場で答える小さな Agent を一覧と検索に、日本語のホームの先頭を手で選んだ列に、動画の表紙の付け替え、保存先の用意で画面を止めない、詳細を人の言葉に（道具 1,612 個の言葉）（本番の D1 はさわらない） | ✅ PR #290、一覧の初回表示・再試行と計測の修正は PR #596 |
+| 251 | [251-noah-first-result.md](251-noah-first-result.md) | Noah の改善 段 2「最初の成果まで」: その場で答える小さな Agent を一覧と検索に、日本語のホームの先頭を手で選んだ列に、動画の表紙の付け替え、保存先の用意で画面を止めない、詳細を人の言葉に（道具 1,612 個の言葉）（本番の D1 はさわらない） | ✅ PR #290、一覧の初回表示・再試行と計測の修正は PR #596。表示の維持・先頭の再利用とフレーム検査は PR #644 |
 | 252 | [252-noah-find-and-be-found.md](252-noah-find-and-be-found.md) | Noah の改善 段 3「探す・見つけてもらう」（設計は [spec-252](../../docs/noah/spec-252-find-and-be-found.md)） | ✅ [PR #301](https://github.com/iceiceice999/rock/pull/301) を main に反映。対象 58 件と本番相当の応答 9 経路を確認。 |
 
 | 261 | [261-noah-deep-bridge-next.md](261-noah-deep-bridge-next.md) | 奥の入口の、申請の後の段 | 上の 261 の行を見る |

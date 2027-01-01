@@ -1,6 +1,7 @@
 ## 2027-01-02
-- Eveの公開見本で初期化を3秒遅らせると操作待ち中のメモが初期値へ戻る問題を再現。見本は先に表示し、水和が終わるまで編集・コピー・引き継ぎを止めて入力中のメモを守る保護を追加し、対象テストで確認した。認証・保存先・D1・製品権限は変更せず、本番の再検査は未実施。
+- Eveの公開見本で初期化を3秒遅らせると操作待ち中のメモが初期値へ戻る問題を再現。見本は先に表示し、水和が終わるまで編集・コピー・引き継ぎを止めて入力中のメモを守る保護を追加し、対象テストで確認した（[PR #646](https://github.com/iceiceice999/rock/pull/646)）。認証・保存先・D1・製品権限は変更せず、本番の再検査は未実施。
 - [Eveの相談画面](docs/products/eve.md)に、雲が動く青い丸で会話しながら複数のAgentに仕事を頼めるボイスモードを追加（[作業票483](codex/tasks/483-eve-voice.md)、[PR #642](https://github.com/iceiceice999/rock/pull/642)）。
+- [Noah](docs/products/noah.md)のAgent一覧で、最初のカードが表示された後の読み込み画面への戻りを修正。公開用の先頭ページを再利用し、本番検査で途中の消失も確認する（作業票251、[PR #644](https://github.com/iceiceice999/rock/pull/644)）。
 - [Eveの相談画面](docs/products/eve.md)に、雲が動く青い丸で会話しながら複数のAgentに仕事を頼めるボイスモードを追加。[PC選択時の対応](https://github.com/iceiceice999/rock/commit/f6c969bf1f1)では1回ずつ内容を確認して送信する（[作業票483](codex/tasks/483-eve-voice.md)、[PR #642](https://github.com/iceiceice999/rock/pull/642)）。
 
 ## 2027-01-01

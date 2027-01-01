@@ -117,3 +117,25 @@ void test('a wide assigned cover presents the full Agent name as a separate capt
   assert.match(page.text(), /Distinct Agent name/);
   assert.match(page.text(), /Short description/);
 });
+
+void test('session success and failure both let the visible list finish hydrating first', async () => {
+  for (const success of [true, false]) {
+    const deferred = [];
+    let ready = false;
+    const ui = screen({ pathname: '/noah', search: '?view=discover', transition: update => deferred.push(update), modules: {
+      '@/lib/noah-browser-start': {
+        startNoahBrowser: async () => { if (!success) throw Error('offline'); },
+        markNoahBrowserStarted() { ready = true; },
+      },
+    } });
+    const page = ui.mount('components/noah-browser-access.tsx', { children: 'Agent list' });
+    await page.flush();
+    assert.equal(ready, success);
+    assert.equal(page.text(), 'Agent list');
+    assert.equal(deferred.length, 1);
+    deferred[0]();
+    await page.tick(0);
+    assert.match(page.text(), /Agent list/);
+    assert.equal(page.text().includes('再試行'), !success);
+  }
+});

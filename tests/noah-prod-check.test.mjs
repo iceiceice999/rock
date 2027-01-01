@@ -1,11 +1,12 @@
 // 本番の確かめの道具（scripts/noah-prod-check.mjs）。本人の頼み（2026-11-27）「本番の確かめの道具を、リポジトリの道具にして毎回使えるようにする」。
 // ここでは通信しない。画面の一覧の作り方と、書き込む命令が --write 無しでは動かない事だけを確かめる（本番で動かした結果は PR 本文に書く）。
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { NOAH_FIRST_CARD_LIMIT, noahFirstCardVerdict, noahDeadPresses, noahFirstPaintDark, noahOpeningResponse, noahPagePaths, noahScreenWording } from '../scripts/noah-prod-check.mjs';
+import { watchFirstCard, NOAH_FIRST_CARD_LIMIT, noahFirstCardVerdict, noahDeadPresses, noahFirstPaintDark, noahOpeningResponse, noahPagePaths, noahScreenWording } from '../scripts/noah-prod-check.mjs';
 import { measureNoahPage, noahTestAccount } from '../scripts/noah-page-measure.mjs';
 import { NOAH_SHORT_PAGES } from '../services/sky-web/noah-page-routes.mjs';
 
@@ -165,4 +166,28 @@ void test('初回表示は使い方リンクだけで合格にせず、Agent が
   assert.match(check, /const FIRST_CARD = '#noah-collection \[data-agent-pin-grid\] article a\[href\]'/);
   assert.match(check, /path === NOAH_DISCOVER_HREF\) await page\.locator\(FIRST_CARD\)/);
   assert.match(check, /if \(!await page\.locator\(FIRST_CARD\)\.first\(\)\.isVisible\(\)\) throw/);
+});
+
+void test('an invisible streaming template is ignored and a single lost frame is reported even after recovery', () => {
+  let next, now, shown;
+  const window = {};
+  const card = {
+    checkVisibility: () => shown,
+    getBoundingClientRect: () => ({ width: 125, height: 165 }),
+  };
+  runInNewContext(`(${watchFirstCard.toString()})('article a')`, {
+    window, document: { querySelector: () => card },
+    requestAnimationFrame: callback => { next = callback; },
+    performance: { now: () => now },
+  });
+  const frame = (time, visible) => { now = time; shown = visible; next(); };
+  frame(300, false);
+  frame(316, false);
+  assert.equal(window.noahCardSample.first, null);
+  frame(580, true);
+  frame(596, true);
+  assert.equal(window.noahCardSample.first, 580);
+  assert.equal(window.noahCardSample.lost, null);
+  frame(612, false);
+  assert.equal(window.noahCardSample.lost, 612);
 });

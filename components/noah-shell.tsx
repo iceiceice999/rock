@@ -1,6 +1,6 @@
 'use client';
 /* oxlint-disable next/no-html-link-for-pages -- Hash destinations work in the local OS as well. */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
@@ -109,7 +109,6 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   const browserReady = useNoahBrowserReady();
   const idle = useNoahIdle();
   const allowances = useNoahAllowances(browserReady && idle && effectiveMode === 'public' && !preview && pathname !== '/noah/account');
-  const usageMeter = allowances.state?.status === 'ready' ? noahCloudDayMeter(allowances.state.allowances) : null;
   const [hash, setHash] = useState('');
   const content = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -126,7 +125,6 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
     window.addEventListener('hashchange', update); window.addEventListener('popstate', update);
     return () => { cancelAnimationFrame(frame); window.removeEventListener('hashchange', update); window.removeEventListener('popstate', update); };
   }, [pathname, effectiveMode, base]);
-  if (pathname === '/noah/account') return <NoahSurfaceContext.Provider value={{ mode: effectiveMode, base, hash }}><div className={styles.shell} data-theme={appearance} data-era={era} data-noah-surface={effectiveMode} data-noah-standalone>{children}</div></NoahSurfaceContext.Provider>;
   const isTimeline = pathname === base || pathname === '/' || pathname === '/os';
   const projectOpen = isTimeline && !!noahSelectedProject(searchParams.getAll('project'));
   const gridHome = isTimeline && !projectOpen;
@@ -142,6 +140,17 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   const showEveDevelopment = groupedMenu && (pathname === '/noah/engineering' || pathname.startsWith('/noah/engineering/'));
   const eveChatPage = groupedMenu && pathname === EVE_HOME_HREF &&
     !['step', 'mode', 'personal', 'manage', 'mii'].some(key => searchParams.has(key));
+  // Theme, idle and return-link updates can arrive before the feed has
+  // hydrated. Only notify its consumers when their actual data changes.
+  const openDetail = useCallback((href: string, card: NoahDetailPreview) => setOpening({ href, card }), []);
+  const surface = useMemo(() => ({
+    mode: effectiveMode, base, hash,
+    usageMeter: allowances.state?.status === 'ready' ? noahCloudDayMeter(allowances.state.allowances) : null,
+    allowances: allowances.state,
+    reloadAllowances: allowances.reload,
+    setSupportOwner: eveChatPage ? setSupportOwner : undefined,
+  }), [effectiveMode, base, hash, allowances.state, allowances.reload, eveChatPage]);
+  if (pathname === '/noah/account') return <NoahSurfaceContext.Provider value={{ mode: effectiveMode, base, hash }}><div className={styles.shell} data-theme={appearance} data-era={era} data-noah-surface={effectiveMode} data-noah-standalone>{children}</div></NoahSurfaceContext.Provider>;
   const primary = eveChatPage && allowances.state?.status === 'ready' ? noahPrimaryAllowance(allowances.state.allowances) : null;
   const remaining = primary && allowances.state?.status === 'ready'
     ? noahAllowanceSummary(primary, t, locale, { now: allowances.state.checkedAt }) : null;
@@ -236,7 +245,7 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
     window.scrollTo({ top: 0, behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
 
-  return <NoahDetailNavigation.Provider value={(href, card) => setOpening({ href, card })}><NoahSurfaceContext.Provider value={{ mode: effectiveMode, base, hash, usageMeter, allowances: allowances.state, reloadAllowances: allowances.reload, setSupportOwner: eveChatPage ? setSupportOwner : undefined }}>
+  return <NoahDetailNavigation.Provider value={openDetail}><NoahSurfaceContext.Provider value={surface}>
     <div className={styles.shell} data-theme={appearance} data-era={era} data-noah-surface={effectiveMode} data-noah-standalone>
       <a href="#noah-content" className={styles.skip}>{t('メインコンテンツへ')}</a>
       {era === 'showa' && <NoahEraBanner />}
