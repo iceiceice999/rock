@@ -215,3 +215,7 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eveガードレールの試験順序と事例](eve-guardrails-order-20270102-0400.fernet)を復元して確認する。
 
 [Noah公開画面の未ログイン確認](noah-signed-out-evidence-20270102-0405.fernet)を復元して確認する。
+
+[Eveの独立採点と評価資料](eve-guardrails-review-20270102-0410.fernet)を復元して確認する。
+
+[Noah公開画面の確認資料追加分](noah-signed-out-evidence-20270102-0410.fernet)を復元して確認する。
