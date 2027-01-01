@@ -1,5 +1,7 @@
 ## 2027-01-01
 - Eveに[仕事メモとゲームの見本](docs/products/eve.md)を追加。条件を切り替え、依頼文を送る前に確認できる（[PR #629](https://github.com/iceiceice999/rock/pull/629)）。
+- [PR #633](https://github.com/iceiceice999/rock/pull/633) で、EveのiOS用ビルド時に起動画面を指定し、シミュレーターの画面の広さに合わせてゲームを表示するようにした。
+- [Eveの相談欄とノアの端末内実行](toolkits/eve-local-noah/README.md)を接続。②⑤の切り替え、変更確認、資料照合、ZIP・PDFなどの保存とオフライン再起動を追加。作業票422、[PR #625](https://github.com/iceiceice999/rock/pull/625)。
 - [EveのTelegram相談](docs/services/eve-telegram.md)を本人の端末で続ける機能と、公開用のCSVや出典を自分のブラウザまたはみんなの計算で整理する機能を追加（[PR #626](https://github.com/iceiceice999/rock/pull/626)）。
 - Eve の[ターミナル](docs/services/eve-language.md#space)で、入力と出力を妨げずに処理時間や件数を6種類の宇宙の絵で表示（[PR #631](https://github.com/iceiceice999/rock/pull/631)）。
 - [PR #624](https://github.com/iceiceice999/rock/pull/624) で、Eve のゲーム制作は起動時に実行先が決まってから制作を受け付けるように変更。iOSの試験はシミュレーターの起動完了を待ってからインストールする。

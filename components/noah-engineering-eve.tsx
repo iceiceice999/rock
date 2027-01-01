@@ -66,6 +66,7 @@ import { neuronsOutError, NoahNeuronSlap, NoahNeuronsLeft, NoahNeuronsOutText, u
 import { EveEarnInChat } from './eve-earn-plan';
 import { noahIsEarnPhrase } from '@/lib/noah-wish';
 import wish from './noah-wish.module.css';
+import { EveBrowserWork } from './eve-browser-work';
 import { EveInBrowserSwitch, useEveInBrowser } from './eve-in-browser';
 import EveTelegramLink from './eve-telegram-link';
 import EvePublicTry from './eve-public-try';
@@ -344,6 +345,9 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const [pcWindow, setPcWindow] = useState<{ id: string; intent?: 'resume' | 'send'; review?: ReturnType<typeof pcContext> }>();
   const [pcWaiting, setPcWaiting] = useState(false);
   const inside = useEveInBrowser();
+  const [localWorkBusy, setLocalWorkBusy] = useState(false);
+  const [localExtracting, setLocalExtracting] = useState(false);
+  const localBlocked = localWorkBusy || localExtracting;
   const browserLocal = inside.state === 'on';
   const browserBlocksCloud = !inside.allowsCloud();
   const pcStop = useRef<AbortController | null>(null);
@@ -525,7 +529,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const [geneOpen, setGeneOpen] = useState(false);
   const [cloudAvailable, setReady] = useState<boolean>(), [confirmation, setConfirmation] = useState(false);
   const ready = cloudAvailable === true;
-  const composerReady = !!chat && (browserLocal || (!browserBlocksCloud && (ready || !!webChoice || !!chat.pcModel)));
+  const composerReady = !localBlocked && !!chat && (browserLocal || (!browserBlocksCloud && (ready || !!webChoice || !!chat.pcModel)));
   const composerRefusal = browserBlocksCloud ? null : neurons.refusal;
   const [pendingTools, setPendingTools] = useState<{ chat: string; design?: string; tools: McpChoice[] }>();
   const editedWhileOpening = useRef(false);
@@ -1176,6 +1180,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   }
   /** この端末の中のエヴァに聞く。会話の文は、どこへも送らない。 */
   async function sendInside() {
+    if (localBlocked) return;
     const start = current.current, words = draft.trim();
     if (!start || sending.current || busy || trialBusy || storageError || !words || draft.length > 3000 || start.messages.length >= 100) return;
     sending.current = true;
@@ -1731,7 +1736,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const utilities=<details className={styles.utilities}>
     <summary><History size={16} aria-hidden="true" />{t('履歴と設定')}</summary>
     {toolbar}{agentLinks}
-    {chat && <EveTelegramLink key={chat.owner} inside={inside} pageBusy={busy} onBusy={setTelegramBusy} />}
+    {chat && <EveTelegramLink key={chat.owner} inside={inside} pageBusy={busy || localBlocked} onBusy={setTelegramBusy} />}
     {buildHome && <>
       <nav className={styles.historyLinks} aria-label="Noah">
         <a href={NOAH_DISCOVER_HREF}><Bot size={19} />{t('Agent一覧')}</a>
@@ -1932,7 +1937,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           </div>
           <button type="button" popoverTarget={'eve-build-model-'+latest.id}>{modelForDesign(latest.id)?choiceLabel(modelForDesign(latest.id)!):t('自動選択')} <ChevronDown size={15}/></button>
         </div>}
-        <textarea ref={question} id="eve-question" rows={2} maxLength={3000} value={draft} disabled={busy || voiceState !== 'idle'}
+        <textarea ref={question} id="eve-question" rows={2} maxLength={3000} value={draft} disabled={localBlocked || busy || voiceState !== 'idle'}
           onKeyDown={event => {
             if ((!buildLanding && !event.metaKey && !event.ctrlKey) || event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
             event.preventDefault();
@@ -2025,13 +2030,16 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           return <li key={example}><button type="button" title={t(example)} disabled={busy || voiceState !== 'idle'} onClick={() => { editDraft(t(example)); question.current?.focus(); }}><Icon size={17} aria-hidden="true" />{locale === "ja" ? starterTitles[index] : t(example)}</button></li>; })}
       </ul>}
     </form>}
+    <EveInBrowserSwitch inside={inside} disabled={localWorkBusy || busy || trialBusy || confirmation || voiceState !== 'idle'} onExtract={setLocalExtracting} />
+    {browserLocal && chat && <EveBrowserWork key={JSON.stringify([chat.owner, chat.id])} scope={JSON.stringify([chat.owner, chat.id])}
+      request={draft} edit={editDraft} eve={inside.eve} reset={inside.reset} onBusy={setLocalWorkBusy}
+      disabled={localExtracting || busy || trialBusy || confirmation || voiceState !== 'idle' || !!storageError} />}
     {buildLanding && agentTools}
     {(!buildLanding && !!chat?.messages.length || !!chat?.assist || (buildLanding && !!draft.trim())) && !importOpen && !voiceOptions && <div className={styles.examples}>{gameEntry}</div>}
     {buildLanding && !importOpen && <div className={styles.buildUtilities}>{utilities}</div>}
     {!buildLanding && !chat?.assist && !chat?.messages.length && <div className={styles.examples}>{gameEntry}{examples.map(example => <button key={example} type="button" disabled={busy} onClick={() => editDraft(t(example))}>{t(example)}</button>)}</div>}
     {(chat?.messages.length ?? 0) >= 100 && <output>{t('この会話は長くなりました。書き出して、新しい相談を始めてください。')}</output>}
     {!buildLanding && (!coaching || !chat?.assist) ? roleTable : null}
-    <EveInBrowserSwitch inside={inside} disabled={busy || trialBusy || confirmation || voiceState !== 'idle'} />
     <details className={styles.privacy}><summary>{browserBlocksCloud ? t('履歴も返答も、この端末の中だけ') : chat?.pcModel ? '履歴はこの端末に保存・相談は選択したPCのモデルへ' : t('履歴はこの端末に保存・返答はクラウドで生成')}</summary>
       <p>{t('会話履歴はこのブラウザーのIndexedDBに保存します。ブラウザーのデータを消すと失われるため、書き出して保管できます。別の端末には同期しません。')}</p>
       {!browserBlocksCloud && <>

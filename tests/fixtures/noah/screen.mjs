@@ -16,6 +16,7 @@ import * as eveGameEngine from '../../../lib/eve-game-engine.ts';
 import * as eveLocalChat from '../../../lib/eve-chat-local.ts';
 import * as eveSupportActions from '../../../lib/eve-support-actions.ts';
 import * as eveExtractUI from '../../../lib/eve-extract-ui.ts';
+import * as eveBrowserWork from '../../../toolkits/eve-local-noah/site.mjs';
 import * as eveBrowser from '../../../lib/eve-in-browser.ts';
 import * as telegramDevice from '../../../lib/eve-telegram-device-client.ts';
 import * as telegramPool from '../../../lib/eve-telegram-pool-client.ts';
@@ -313,6 +314,7 @@ export function screen(options = {}) {
       // 着せた姿を決める式（通信も保存もしない）。本物をそのまま渡す。
       if(id==='@/lib/noah-worn-character')return load('lib/noah-worn-character.ts');
       if(id==='@/lib/noah-era')return load('lib/noah-era.ts');
+      if (id === '../toolkits/eve-local-noah/site.mjs') return eveBrowserWork;
       if (id === '../services/sky-web/noah-page-routes.mjs') return noahPageRoutes;
       if (id === '@/lib/noah-theater-films') return theaterFilms;
       if (id === '@/lib/noah-haptics') return load('lib/noah-haptics.ts');
