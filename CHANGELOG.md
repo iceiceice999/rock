@@ -1,5 +1,6 @@
 ## 2027-01-01
 - [Eveの相談欄とノアの端末内実行](toolkits/eve-local-noah/README.md)を接続。②⑤の切り替え、変更確認、資料照合、ZIP・PDFなどの保存とオフライン再起動を追加。作業票422、[PR #625](https://github.com/iceiceice999/rock/pull/625)。
+- Eve の[ターミナル](docs/services/eve-language.md#space)で、入力と出力を妨げずに処理時間や件数を6種類の宇宙の絵で表示（[PR #631](https://github.com/iceiceice999/rock/pull/631)）。
 - [PR #624](https://github.com/iceiceice999/rock/pull/624) で、Eve のゲーム制作は起動時に実行先が決まってから制作を受け付けるように変更。iOSの試験はシミュレーターの起動完了を待ってからインストールする。
 - Eveのゲーム制作で書式が合わない工程の自動再試行とモデルの応答記録を追加。ゲームの依頼から不要なAgent候補を除外（[PR #621](https://github.com/iceiceice999/rock/pull/621)）。
 - [制作画面とゲームの復元資料](docs/products/recovery/README.md)に取得版6件と会話の進捗を追加。
