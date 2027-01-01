@@ -60,3 +60,40 @@ void test('runtime verification rejects a source version change or a manifest pa
   writeFileSync(join(dir, 'manifest.json'), JSON.stringify(manifest));
   assert.throws(() => checkRuntimeManifest(dir), /does not match the pinned packages/);
 });
+
+void test('a fresh release retains only approved adapters and never replaces an existing file',async t=>{
+  const {stageEveRelease} = await import('../scripts/stage-eve-release.mjs');
+  const {dir} = fixture(t);
+  const output = join(dir,'output');
+  const pins = ['a.gguf','b.gguf','old.gguf'].map(name=>{
+    const bytes = Buffer.from(name);
+    writeFileSync(join(dir,name),bytes);
+    return {name, bytes:bytes.length, sha:createHash('sha256').update(bytes).digest('hex')};
+  });
+  writeFileSync(join(dir,'B-D.gguf'),'not approved');
+  assert.equal(stageEveRelease(output,undefined,pins),0);
+  assert.equal(stageEveRelease(output,dir,pins),3);
+  assert.throws(()=>readFileSync(join(output,'B-D.gguf')),/ENOENT/);
+  for(const {name} of pins) assert.equal(readFileSync(join(output,name),'utf8'),name);
+  assert.equal(stageEveRelease(output,undefined,pins),3);
+  writeFileSync(join(output,'a.gguf'),'X.gguf');
+  assert.throws(()=>stageEveRelease(output,dir,pins),/digest mismatch/);
+  assert.equal(readFileSync(join(output,'a.gguf'),'utf8'),'X.gguf');
+  writeFileSync(join(output,'B-D.gguf'),'not approved');
+  assert.throws(()=>stageEveRelease(output,dir,pins),/Unapproved/);
+});
+
+void test('a missing or altered release file stops the entire copy before the first write', async t=>{
+  const {stageEveRelease} = await import('../scripts/stage-eve-release.mjs');
+  const {dir} = fixture(t);
+  const output = join(dir,'output');
+  const pins = ['a.gguf','b.gguf'].map(name=>({name,bytes:1,sha:createHash('sha256').update('a').digest('hex')}));
+  writeFileSync(join(dir,'a.gguf'),'a');
+  assert.throws(()=>stageEveRelease(output,dir,pins),/ENOENT/);
+  writeFileSync(join(dir,'b.gguf'),'b');
+  assert.throws(()=>stageEveRelease(output,dir,pins),/digest mismatch/);
+  assert.throws(()=>readFileSync(join(output,'a.gguf')),/ENOENT/);
+  mkdirSync(output);
+  writeFileSync(join(output,'a.gguf'),'a');
+  assert.throws(()=>stageEveRelease(output,undefined,pins),/Incomplete/);
+});
