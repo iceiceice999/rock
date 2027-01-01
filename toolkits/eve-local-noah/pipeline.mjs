@@ -65,6 +65,11 @@ export async function produce(draft,input,infer) {
  if(!job.roles.length)throw Error('実行する作業を教えてください。')
  const order=evidence(job,job.extract?await infer(extraction(job)):null)
  const outputs={}
- for (const task of assignments(order,input.api)) outputs[task.role]=await infer(task)
+ // For an explicit table-only request, the grounded rows are the entire
+ // deliverable. A second free-form answer can contradict the verified cells.
+ for (const task of assignments(order,input.api)) {
+   if(input.tableOnly && job.extract && (task.role==='text'||task.role==='action'))continue
+   outputs[task.role]=await infer(task)
+ }
  return {order,outputs}
 }

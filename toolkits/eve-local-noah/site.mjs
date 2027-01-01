@@ -72,7 +72,11 @@ export async function executeLocal(id,draft,input,infer,signal,temporary=false){
   const work=async()=>{
     const data={...details.data}
     if(/リストに.+を追加/u.test(active(draft).join('')))data.list=[]
-    const {order,outputs}=await produce(draft,{...details,data},infer)
+    const lines=active(draft)
+    const tableOnly=details.fields.length>0 && lines.length===1 &&
+      /(?:一覧表|表|CSV)(?:にして|にまとめて|を作って|で出して)[。！!]?$/iu.test(lines[0]) &&
+      !/要約|説明|報告|文章|解説|メール|送信|コード|添付|ZIP|PDF|翻訳|考察|分析|比較|さらに|加えて|それと/iu.test(lines[0])
+    const {order,outputs}=await produce(draft,{...details,data,tableOnly},infer)
     signal.throwIfAborted()
     const value=await deliver({order,outputs,api:details.api,source,signal})
     const messages=[]

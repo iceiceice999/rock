@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EveInBrowser, eveBrowserAdapterSelection } from '../lib/eve-in-browser.ts';
-import { newId, reopenLocal, importUpdate, collectInput, planLocal, editLocal, active, toggleLocal } from '../toolkits/eve-local-noah/site.mjs';
+import { executeLocal, newId, reopenLocal, importUpdate, collectInput, planLocal, editLocal, active, toggleLocal } from '../toolkits/eve-local-noah/site.mjs';
 const signal = new AbortController().signal;
 void test('site: choose one adapter, including optional B-D, and always clear it for generation', async () => {
   const engine = new EveInBrowser(), seen = [];
@@ -48,4 +48,22 @@ void test('site: inputs preserve evidence and reject duplicates, paths, invalid 
   for(const files of [[file,file],[new File(['a'],'../a.txt')],[new File([Uint8Array.of(255)],'a.txt')],[]])
     await assert.rejects(collectInput(files,'','品名','',signal));
   await assert.rejects(collectInput([file],'','品名、品名','',signal));
+});
+void test('site: a table ends at the grounded rows, separate prose is still routed when requested',async()=>{
+  const input=await collectInput([],'ペン 100円','品名、金額','',signal);
+  for(const extra of [false,true]){
+    const called=[];
+    const infer=async task=>{
+      called.push(task.skill);
+      if(task.skill==='design')return extra?'[["search"],["write"]]':'[["search","chores"]]';
+      if(task.skill==='extract')return '[["ペン","100円"]]';
+      return 'ペンは100円です。';
+    };
+    const plan=await planLocal('商品の情報を調べて表にして。'+(extra?'説明も書いて。':''),infer);
+    const result=await executeLocal('local',plan,input,infer,signal,true);
+    assert.equal(result.output.records,1);
+    assert.equal(Boolean(result.artifacts['answer.txt']),extra);
+    assert.deepEqual(called,extra?['design','extract','base']:['design','extract']);
+    assert.match(new TextDecoder().decode(result.artifacts['records.csv']),/ペン 100円/);
+  }
 });
