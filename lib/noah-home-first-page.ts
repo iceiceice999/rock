@@ -5,6 +5,8 @@ export type NoahHomeFirstPageRequest = { cookie: string | null; url: string; dis
 export type NoahHomeFirstPageDependencies = {
   api?: (request: Request) => Promise<Response>;
   now?: () => number;
+  openCache?: () => Promise<Pick<Cache, 'match' | 'put'>>;
+  waitUntil?: (write: Promise<void>) => void;
   hasCookie?: (cookie: string | null) => boolean;
 };
 
@@ -15,8 +17,7 @@ const PAGE_KEY = noahHomePageKey({ lang: 'ja', firstJobs: true, homeVideos: true
 const CACHE_MS = 60_000;
 const TIMEOUT_MS = 1_200;
 
-// Give the explicit list route time to finish the same read while the
-// loading shell streams. Keep the short deadline for other entry points.
+// Leave other entry points on the short landing deadline.
 const DISCOVER_TIMEOUT_MS = 5_000;
 
 async function productionApi(request: Request): Promise<Response> {
@@ -38,16 +39,19 @@ function requestFor(input: NoahHomeFirstPageRequest): Request {
   return new Request(url, { headers: input.cookie ? { cookie: input.cookie } : undefined });
 }
 
+function parsePage(body: Partial<NoahPinHomePage>): NoahPinHomePage | null {
+  if (!Array.isArray(body.items) || typeof body.total !== 'number' || typeof body.ownerScope !== 'string' && body.ownerScope !== null ||
+    typeof body.nextCursor !== 'string' && body.nextCursor !== null) return null;
+  return { items: body.items, total: body.total, ownerScope: body.ownerScope, nextCursor: body.nextCursor, ...(Array.isArray(body.firstJobs) ? { firstJobs: body.firstJobs } : {}) };
+}
+
 async function readPage(api: (request: Request) => Promise<Response>, request: Request, timeout: number): Promise<NoahPinHomePage | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
       api(request).then(async response => {
         if (!response.ok) return null;
-        const body = await response.json() as Partial<NoahPinHomePage>;
-        if (!Array.isArray(body.items) || typeof body.total !== 'number' || typeof body.ownerScope !== 'string' && body.ownerScope !== null ||
-          typeof body.nextCursor !== 'string' && body.nextCursor !== null) return null;
-        return { items: body.items, total: body.total, ownerScope: body.ownerScope, nextCursor: body.nextCursor, ...(Array.isArray(body.firstJobs) ? { firstJobs: body.firstJobs } : {}) };
+        return parsePage(await response.json() as Partial<NoahPinHomePage>);
       }),
       new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), timeout); }),
     ]);
@@ -56,6 +60,50 @@ async function readPage(api: (request: Request) => Promise<Response>, request: R
   } finally {
     if (timer) clearTimeout(timer);
   }
+}
+
+// A named cache keeps this internal snapshot separate from HTTP responses.
+// Use the original timestamp across isolates so the two cache levels together
+// can never extend the one-minute lifetime. Cookie requests bypass both.
+type Snapshot = { at: number; page: NoahPinHomePage };
+async function readSnapshot(open: NonNullable<NoahHomeFirstPageDependencies['openCache']>, key: Request, now: () => number) {
+  const response = await (await open()).match(key);
+  if (!response?.ok) return null;
+  const { at, page } = await response.json() as Snapshot;
+  const age = now() - at;
+  if (!Number.isFinite(at) || age < 0 || age >= CACHE_MS || page?.ownerScope !== null) return null;
+  const parsed = parsePage(page);
+  return parsed?.items.length ? { at, page: parsed } : null;
+}
+
+async function anonymousPage(api: typeof productionApi, request: Request, timeout: number, deps: NoahHomeFirstPageDependencies, now: () => number) {
+  const open = deps.openCache ?? (api === productionApi && typeof caches !== 'undefined'
+    ? () => caches.open('noah-discover-public-v1') : undefined);
+  const shared = timeout === DISCOVER_TIMEOUT_MS && open;
+  if (shared) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const hit = await Promise.race([
+        readSnapshot(shared, request, now).catch(() => null),
+        new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), 100); }),
+      ]);
+      if (hit) return hit;
+    } finally { if (timer) clearTimeout(timer); }
+  }
+  const page = await readPage(api, request, timeout);
+  if (!page || page.ownerScope !== null) return null;
+  const snapshot = { at: now(), page };
+  if (shared && page.items.length) {
+    const write = async () => (await shared()).put(request, Response.json(snapshot, {
+      headers: { 'Cache-Control': 'max-age=' + CACHE_MS / 1000 },
+    }));
+    // Cache failure must never replace a successful directory response.
+    try {
+      const schedule = deps.waitUntil ?? (await import('cloudflare:workers')).waitUntil;
+      schedule(write().catch(() => undefined));
+    } catch { /* Worker storage is optional. */ }
+  }
+  return snapshot;
 }
 
 /** Read the first public home page on the server without making an HTTP hop. */
@@ -86,10 +134,10 @@ export async function noahHomeFirstPage(input: NoahHomeFirstPageRequest, deps: N
   if (entry.pending) return entry.pending;
 
   const read = entry;
-  read.pending = readPage(api, request, timeout).then(page => {
-    if (!page || page.ownerScope !== null) return null;
-    const result = { key: PAGE_KEY, page };
-    read.cached = { at: now(), result };
+  read.pending = anonymousPage(api, request, timeout, deps, now).then(snapshot => {
+    if (!snapshot) return null;
+    const result = { key: PAGE_KEY, page: snapshot.page };
+    read.cached = { at: snapshot.at, result };
     return result;
   }).finally(() => { delete read.pending; });
   return read.pending;

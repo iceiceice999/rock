@@ -76,6 +76,21 @@
   ],
   "points": [
     {
+      "date": "2027-01-02",
+      "time": null,
+      "area": "noah-find",
+      "title": "一覧の最初のカードを維持し、初回表示は中央値2.5秒以内を目標にする",
+      "detail": "390pxで新規ブラウザ3回。前の相談や保存先の準備が済むときにもカードを消さない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2027-01-02 本人指示。Noahの一覧で最初に表示したAgent"
+      },
+      "status": "code",
+      "use": "open",
+      "evidence": "components/noah-shell.tsx",
+      "id": "2027-01-02-noah-find-0ed190"
+    },
+    {
       "date": "2027-01-01",
       "time": "23:53",
       "area": "eve",

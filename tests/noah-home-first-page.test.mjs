@@ -117,3 +117,59 @@ void test('an explicit list request uses a slow first page once, with a hard dea
   t.mock.timers.tick(5000);
   assert.equal(await hanging, null);
 });
+
+void test('the anonymous list survives an isolate change without restarting its one-minute lifetime', async () => {
+  let now = 100, calls = 0, entry, write;
+  const openCache = async () => ({
+    match: async () => entry?.clone(),
+    put: async (request, response) => {
+      assert.equal(request.headers.has('cookie'), false);
+      entry = response;
+    },
+  });
+  const worker = () => {
+    const api = async request => {
+      calls++;
+      return Response.json(pageFor(request.headers.get('cookie')));
+    };
+    return cookie => noahHomeFirstPage({ url:'https://avoado.si/noah', cookie, discover:true },
+      { api, openCache, now: () => now, waitUntil: promise => { write = promise; } });
+  };
+  const first = await worker()(null);
+  await write;
+  assert.equal(entry.headers.get('cache-control'), 'max-age=60');
+  const other = worker();
+  now += 59_000;
+  assert.deepEqual(await other(null), first);
+  assert.equal(calls, 1);
+  assert.equal((await other('account=a')).page.ownerScope, 'account=a');
+  assert.deepEqual(await worker()(null), first);
+  assert.equal(calls, 2);
+  now += 1000;
+  await other(null);
+  assert.equal(calls, 3);
+});
+
+void test('unavailable, corrupt or owner-specific edge data falls back to a fresh read and cannot leak', async () => {
+  let calls = 0, writes = 0;
+  for (const match of [
+    async () => { throw Error('offline'); },
+    async () => new Response('not-json'),
+    async () => Response.json({ at: 10, page: pageFor('private') }),
+    async () => Response.json({ at: 20, page: pageFor(null) }),
+    async () => Response.json({ at: 10, page: { ownerScope:null, items:[] } }),
+  ]) {
+    const pending = [];
+    const input = { cookie:null, url:'https://avoado.si/noah', discover:true };
+    const deps = {
+      openCache: async () => ({ match, put: async () => { writes++; throw Error('offline'); } }),
+      now: () => 10, waitUntil: task => pending.push(task),
+    };
+    const result = await noahHomeFirstPage(input, { ...deps, api: async () => { calls++; return Response.json(pageFor(null)); } });
+    assert.equal(result.page.items[0].id, 'anonymous');
+    assert.equal(await noahHomeFirstPage(input, { ...deps, api: async () => Response.json(pageFor('alice')) }), null);
+    await Promise.all(pending);
+  }
+  assert.equal(calls, 5);
+  assert.equal(writes, 5);
+});
