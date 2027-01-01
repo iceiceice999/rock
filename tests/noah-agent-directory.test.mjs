@@ -68,6 +68,15 @@ void test('reviewed pins survive source aggregation but stay absent while the di
   const visible=await readNoahDirectory({db:db([]),bucket:bucket(records),now:()=>NOW,listed:true,showGeneratedPins:true});
   assert.deepEqual(visible[0].card.pin,pin);
   assert.equal(visible[0].card.sources.length,2);
+  const gate = Promise.withResolvers();
+  let started = false;
+  const pending = readNoahDirectory({
+    db: db([]), bucket: { get: key => { started = true; return bucket(records).get(key); } },
+    now: () => NOW, listed: true, showGeneratedPins: gate.promise,
+  });
+  assert.equal(started, true, 'read the catalog without waiting for the pin decision');
+  gate.resolve(false);
+  assert.equal((await pending)[0].card.pin, undefined, 'a pending decision is not permission');
 });
 void test('directory pagination does not duplicate cards and preserves browser owner scopes',async t=>{
   const w=await world(t,[]),scope=await ownerScopeFor('browser-a');
@@ -218,4 +227,17 @@ void test('batched ranking reads preserve the visibility filters and order acros
   assert.equal(batches, 1);
   assert.equal(result.length, entries.length);
   assert.deepEqual(result.slice(0,3), [entries[1024],entries[1020],entries[1019]]);
+});
+
+void test('ranking reads public facts while waiting for recommendations and fails closed on an owner read error', async () => {
+  const { rankNoahDirectory } = await import('../lib/noah-directory-ranking.ts');
+  const entry = { card: { id: 'a', topic: 'other', provider: 'provider' }, families: ['a'], observedAt: 1 };
+  const owner = Promise.withResolvers();
+  let reads = 0;
+  const database = { prepare: () => ({ bind: () => ({ all: async () => { reads++; return { results: [] }; } }) }) };
+  const pending = rankNoahDirectory([entry], database, owner.promise, Promise.resolve(undefined));
+  assert.equal(reads, 1);
+  owner.resolve(['a']);
+  assert.deepEqual(await pending, [entry]);
+  await assert.rejects(rankNoahDirectory([entry], database, [], Promise.reject(new Error('owner unavailable'))), /owner unavailable/u);
 });
