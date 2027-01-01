@@ -1722,7 +1722,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const utilities=<details className={styles.utilities}>
     <summary><History size={16} aria-hidden="true" />{t('履歴と設定')}</summary>
     {toolbar}{agentLinks}
-    {chat && <EveTelegramLink key={chat.owner} inside={inside} pageBusy={busy} onBusy={setTelegramBusy} />}
+    {chat && <EveTelegramLink key={chat.owner} inside={inside} pageBusy={busy || localBlocked} onBusy={setTelegramBusy} />}
     {buildHome && <>
       <nav className={styles.historyLinks} aria-label="Noah">
         <a href={NOAH_DISCOVER_HREF}><Bot size={19} />{t('Agent一覧')}</a>
