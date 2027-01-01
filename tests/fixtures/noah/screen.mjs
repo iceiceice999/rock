@@ -185,7 +185,7 @@ export function screen(options = {}) {
     // React と同じく、deps が変わらない間は、前の値を返す（deps を渡さない時は、毎回作り直す）。
     useCallback(fn, deps) { return memo(() => fn, deps); },
     useMemo(make, deps) { return memo(make, deps); },
-    useSyncExternalStore: (_subscribe,get)=>get(),
+    useSyncExternalStore: (_subscribe,get,getServerSnapshot)=>options.serverSnapshot ? getServerSnapshot?.() ?? get() : get(),
     useId: () => 'id',
     createContext: (value) => ({ Provider: Fragment, value }),
     useContext: (held) => held.value,
