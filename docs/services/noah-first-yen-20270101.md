@@ -227,7 +227,7 @@ ON CONFLICT (owner_id, ref_kind, ref_venue, ref_id) DO UPDATE SET
 
 | 入口 | 書く所（関数） | 候補 |
 | --- | --- | --- |
-| 手が募集を読んだ時 | `lib/noah-hands-server.ts` の組み立てで、`earn.sources.read` の役を `withEarnFound(executor, earnStore)`（`lib/noah-earn-sync.ts`）で包む。役が返した `postings` のうち、`propose` の物を `earnStore.found` に渡す。`lib/noah-hands-executors.ts` と `lib/noah-hands-runner.ts` は変えない | `posting`・`client-choice`。手取りの見込みは、`floorYen` から売り場の手数料が分かる時だけ |
+| 手が募集を読んだ時 | `lib/noah-hands-server.ts` の組み立てで、`earn.sources.read` の役を `withEarnFound(executor, earnStore)`（`lib/noah-earn-sync.ts`）で包む。役が返した `postings` のうち、`propose` の物を `earnStore.found` に渡す。`lib/noah-hands-executors.ts` と `lib/noah-hands-runner.ts` は変えない | `posting`・`client-choice`。手取りの見込み（`net`）は、売り場の手数料の率が分かる時だけ、役が返した募集の `floorYen` から手数料を引いて入れる（`feeKnown` は真）。今の売り場の表（`NOAH_VENUES`）に、率の欄は無い。だから今は、`net.min`・`net.max` を `null`、`feeKnown` を偽にする。率を、推測で入れない |
 | 応募の文ができた時 | `createProposalDispatchExecutor`（`lib/noah-hands-dispatch.ts`）が箱に入れた後。`lib/noah-hands-server.ts` で組み立てる時に、`withEarnBoxed(executor, earnStore)`（`lib/noah-earn-sync.ts`）で包む。今ある役の印（4 番の `viaBox`）は、そのまま写す | `textAt: 'hands'`。本人が送る箱なら `owner-turn`・`owner-press` |
 | 運営が仕事を受けた時 | `lib/noah-work-share-api.ts` の `accept` の後 | `order`・`buyer-already` |
 | Agent を売りに出した時 | `lib/sky-commerce.ts` の `saveOffer` の後（`mode` が `live` の時だけ） | `listing`・`buyer-choice` |
@@ -617,7 +617,7 @@ export const NOAH_EARN_LIMITS = Object.freeze({
 | 4 番の物 | 4 番の順 | 待つ試験 | 無い間の動き（順 3・4） |
 | --- | ---: | --- | --- |
 | 答えの表 `work_owner_confirmations`（`latestConfirmations`）と、本人の一覧 | 4 | Y24・Y26 | 答えは「無い」と読む。箱から渡した `unknown` は `result-unknown`。件数の 1 行だけを出し、［確かめる］を出さない。「あなたが送れます」とも言わない（もう出ているかもしれないため） |
-| 印を外す関数 `handTargetBase`、上限 `HAND_REISSUE`、設定 `NOAH_HAND_REISSUE` | 5 | Y25・Y27・Y35・Y36（開の側）・Y38 | 印の付いた行は、まだ 1 つも無いので、番号をそのまま使う。設定は閉と読む。箱に行が無い `unknown` は `owner-press`（記録から、出ていないと分かるため。箱の表は今もある） |
+| 印を外す関数 `handTargetBase`、上限 `HAND_REISSUE`、設定 `NOAH_HAND_REISSUE` | 5 | Y25・Y27・Y35・Y36（開の側）・Y38 | 印の付いた行は、まだ 1 つも無いので、番号をそのまま使う。設定は閉と読む。箱に行が無い `unknown` と、渡す前に箱が閉じた `unknown`（`taken_at` が空で、`device_id` がある）は、`owner-press`（記録から、出ていないと分かるため。箱の表は今もある。Y36 の閉の側） |
 
 `syncEarnCandidates` は、この 3 つを引数 `reissue: { base(targetKey): string; answers(owner, callIds): Promise<Map<string, { answer: string; again: boolean; used: boolean }>>; open(owner): Promise<boolean>; max: number } | null` で受ける。順 3 では、いつも `null` を渡す。順 5 が、4 番の関数を渡す。4 番が無い間に、4 番のファイルを読み込む行を書かない。
 

@@ -33,67 +33,67 @@
 
 ## 4. やる事（この順。番号は設計書の 13 章の「順」と同じ）
 
-**1 つずつ main に入れる。どれも、設定 `EVE_RECOMPUTE` を閉じたまま入れる。** PR の前に `npm run verify` を通す。
+**1 つずつ main に入れる。どれも、設定 `EVE_RECOMPUTE` を閉じたまま入れる。** PR の前に `npm run verify` を通す。下の「変えるファイル」「通す試験」「確かめの命令」「終わりの条件」は、設計書の 13 章の表の字を、そのまま写した。
 
 ### 順 1 — 条件の型・検算・表の読み方（3・4・5 章と 4.1〜4.3）
 
-- 変えるファイル: 新しく作る: `lib/jev-recompute.ts`（3・4・5 章）、`lib/eve-table-source.ts`（4.1〜4.3）、`tests/jev-recompute.test.mjs`、`tests/fixtures/jev-recompute/`。
-- 足す型と関数: `lib/jev-recompute.ts` に、3 章の型、5.3 の型と関数（`recomputeVerdict`・`recomputeView`・`readRecomputeRule`・`checkRecomputeRule`・`computeRecompute`・`renderRecompute`・`recomputeFeedback`・`numbersIn`・`readOutput`）、`RECOMPUTE_FILLERS`・`RECOMPUTE_NEGATIONS`・`RECOMPUTE_ORS`・`RECOMPUTE_VIEW_ROWS`。`lib/eve-table-source.ts` に、`half`・`readNumber`・`showNumber`・`readDate`・`columnType`・`splitRequest`・`readTables`。型は下の 5 章。試験の入力のファイルは、10.1 の 5 つ（`sources.json`・`cases.json`・`phrases.json`・`values.json`・`split.json`）。順 1 で使う場面には、`want.rule` を必ず書く。
-- 通す試験: V1〜V22・V25〜V28・V33・V34・V38〜V40・V44・V45・V49〜V51・V55（計算まで）。条件の型は、`want.rule` の物を手で渡す。
-- 確かめの命令: `node --experimental-strip-types --test tests/jev-recompute.test.mjs`、`npm run typecheck`。
-- 終わりの条件: 通信・モデル・今の時刻に頼らない。誤った合格 0。
+- 変えるファイル: 新しく作る: `lib/jev-recompute.ts`（3・4・5 章）、`lib/eve-table-source.ts`（4.1〜4.3）、`tests/jev-recompute.test.mjs`、`tests/fixtures/jev-recompute/`（`phrases.json` のほかの 4 つ）
+- 足す型と関数: `lib/jev-recompute.ts` に、3 章の型、5.3 の型と関数（`recomputeVerdict`・`recomputeView`・`readRecomputeRule`・`checkRecomputeRule`・`computeRecompute`・`renderRecompute`・`recomputeFeedback`・`numbersIn`・`readOutput`）、`RECOMPUTE_FILLERS`・`RECOMPUTE_NEGATIONS`・`RECOMPUTE_ORS`・`RECOMPUTE_VIEW_ROWS`。`lib/eve-table-source.ts` に、`half`・`readNumber`・`showNumber`・`readDate`・`columnType`・`splitRequest`・`readTables`。型はこの票の「5. 守る名前と形」。順 1 で作る試験の入力のファイルは、10.1 の 5 つのうち、`phrases.json` のほかの 4 つ（`sources.json`・`cases.json`・`values.json`・`split.json`）。`phrases.json` は順 4 で作る。順 1 で使う場面には、`want.rule` を必ず書く。
+- 通す試験: V1〜V22・V25〜V28・V33・V34・V38〜V40・V44・V45・V49〜V51・V55。条件の型は、`want.rule` の物を手で渡す（`tests/jev-recompute.test.mjs`）
+- 確かめの命令: `node --experimental-strip-types --test tests/jev-recompute.test.mjs`、`npm run typecheck`
+- 終わりの条件: 通信・モデル・今の時刻に頼らない。誤った合格 0
 
 ### 順 2 — 試みを全部残し、採る成果を決める（6 章）
 
-- 変えるファイル: 変える: `lib/eve-local-run.ts`、`lib/eve-local-saved.ts`（6 章）。試験は `tests/eve-local-run.test.mjs`・`tests/eve-browser-model.test.mjs` に足す。
-- 足す型と関数: `EveLocalTry`、`EveLocalStepState` の `tries` と `adopted`、`chooseTry`、`checkedCount`。今ある `attempts` は、そのまま残す。`lib/eve-local-saved.ts` の保存の形にも `tries` を足す。足さないと、保存の時に落ちる。`restoreEveLocalWork` の読み方は 6.1 の終わりのとおり（`tries` は無くてもよい。`verdict: null`・`checked: 0` にして戻す。`adopted` は `null`。`codeAnswer` は戻さない）。
-- 通す試験: V32・V52 と、V24 の選び方（`chooseTry` に、作った試みを直に渡す）。今ある試験の全部。
-- 確かめの命令: `node --experimental-strip-types --test tests/eve-local-run.test.mjs tests/eve-browser-model.test.mjs`。
-- 終わりの条件: 今ある試験を 1 つも変えていない。
+- 変えるファイル: 変える: `lib/eve-local-run.ts`、`lib/eve-local-saved.ts`、`lib/jev-local-acceptance.ts`（型に `waiting?` を足すだけ）。中身は 6.1 の終わりの表の「順 2」。試験を `tests/eve-local-run.test.mjs`・`tests/eve-browser-model.test.mjs` に足す
+- 足す型と関数: `EveLocalTry`、`EveLocalStepState` の `tries` と `adopted`、`chooseTry`、`checkedCount` の規則の側、`restoreEveLocalWork`、`JevLocalVerdict` の `waiting?`（`lib/jev-local-acceptance.ts` に型だけ）。今ある `attempts` は、そのまま残す。`lib/eve-local-saved.ts` の保存の形にも `tries` を足す。足さないと、保存の時に落ちる。`restoreEveLocalWork` の読み方は 6.1 の終わりのとおり（`tries` は無くてもよい。`verdict: null`・`checked: 0` にして戻す。`adopted` は `null`）。6 章の番号は 1・2・5。
+- 通す試験: V32・V52・V57 と、その 2 つのファイルの今ある試験の全部（V32・V57 は `tests/eve-local-run.test.mjs`、V52 は `tests/eve-browser-model.test.mjs`）
+- 確かめの命令: `node --experimental-strip-types --test tests/eve-local-run.test.mjs tests/eve-browser-model.test.mjs tests/jev-local-acceptance.test.mjs`、`npm run typecheck`
+- 終わりの条件: 今ある試験を 1 つも変えていない
 
 ### 順 3 — 今の判定へのつなぎ（5.1）
 
-- 変えるファイル: 変える: `lib/jev-local-acceptance.ts`（5.1）、`lib/eve-local-run.ts`（6.1 の 2・5・6）。
-- 足す型と関数: `JevLocalRequest` の、あっても無くてもよい `recompute?: { rule: RecomputeRule; table: SourceTable }` と `approved?: boolean`。`EveLocalRunInput` の `recompute`。`basis` の `'recompute'`。`checks` の `recompute?: 'pass' | 'fail' | 'unknown'`。`waiting?: 'material' | 'owner'`、`ignored?: 'acceptance_answer_slot'[]`、`waitingOf(reason)`。`EveLocalRunState` の `codeAnswer`（6 章の 8。V53 がこの順にあるので、コードの答えもここまでに入れる）。
+- 変えるファイル: 変える: `lib/jev-local-acceptance.ts`（5.1・7 章の `waitingOf`）、`lib/eve-local-run.ts`。中身は 6.1 の終わりの表の「順 3」。試験を `tests/eve-local-run.test.mjs`・`tests/jev-local-acceptance.test.mjs` に足す
+- 足す型と関数: `EveLocalRunInput` の `recompute?`、`codeAnswer?`、`checkedCount` の検算の側、`waitingOf(reason)`、5.1 の全部（`recompute?`・`ignored?`・`basis`・`checks` の型も）。`JevLocalRequest` の、あっても無くてもよい `recompute?: { rule: RecomputeRule; table: SourceTable }` と `approved?: boolean`。`basis` の `'recompute'`。`checks` の `recompute?: 'pass' | 'fail' | 'unknown'`。`ignored?: 'acceptance_answer_slot'[]`。`codeAnswer` は、開き直した記録に戻さない。6 章の番号は 3・4・6・7・8。
+- 通す試験: V23・V24・V29・V30・V31・V48・V53 と、その 2 つのファイルの今ある試験の全部（V23・V24・V31・V48・V53 は `tests/eve-local-run.test.mjs`、V29・V30 は `tests/jev-local-acceptance.test.mjs`）
+- 確かめの命令: `node --experimental-strip-types --test tests/eve-local-run.test.mjs tests/eve-browser-model.test.mjs tests/jev-local-acceptance.test.mjs`、`npm run typecheck`
+- 終わりの条件: 順 1・2 の後。`recompute` の欄が無い時の返す物が、1 字も変わらない
 - 道の順（この欄がある仕事だけ。5.1）: 1（成果が空 → 不合格）→ 3（依頼の原文の規則が不合格 → 不合格）→ R（4 章の検査を全部通った時だけ検算。`pass` → 合格、`fail` → 不合格、`unknown` → 理由を残して下へ）→ 2'（合格条件の規則が不合格 → 不合格。ただし文の中の数が指示の文に無い時は、根拠にしない）→ 4（両方が規則で合格 → 合格）→ 9（保留。批評役は呼ばない）。**この欄が無い仕事は、道の順も理由の符号も、1 字も変えない。**
-- 通す試験: V23・V24（実行の全体で）・V29・V30・V31・V48・V53。
-- 確かめの命令: `node --experimental-strip-types --test tests/eve-local-run.test.mjs tests/eve-browser-model.test.mjs tests/jev-local-acceptance.test.mjs`。
-- 終わりの条件: `recompute` の欄が無い時の返す物が、1 字も変わらない。
 
 ### 順 4 — コードだけで読む読み方（4.4・4.6）
 
-- 変えるファイル: 新しく作る: `lib/eve-recompute-rule.ts`（4.4・4.6）、`tests/eve-recompute-rule.test.mjs`。
+- 変えるファイル: 新しく作る: `lib/eve-recompute-rule.ts`（4.4・4.6。`proposeRecomputeRule`・`knownFrom`・`ownerSentence`・`appendOwnerSentence`・`removeOwnerSentence`）、`tests/eve-recompute-rule.test.mjs`、`tests/fixtures/jev-recompute/phrases.json`
 - 足す型と関数: `proposeRecomputeRule`・`appendOwnerSentence`・`removeOwnerSentence`・`knownFrom`・`ownerSentence(column, value, how)`・`OwnerHow`・`TABLE_ASK_CHOICES`。読み方は 4.4 の表の R1〜R22 を、上から順に読む。今は日本語だけを読む。
-- 通す試験: V35〜V37・V41〜V43 と、`phrases.json` の全部。順 1 の試験を、読んだ条件の型でもう一度。
-- 確かめの命令: `node --experimental-strip-types --test tests/eve-recompute-rule.test.mjs`。
-- 終わりの条件: 4.5 の表の全部が、表だけで読める。
+- 通す試験: V35〜V37・V41〜V43 と、`phrases.json` の全部。あわせて、`cases.json` の依頼の文を読んだ条件の型が、`want.rule` と同じ（`tests/eve-recompute-rule.test.mjs`）
+- 確かめの命令: `node --experimental-strip-types --test tests/eve-recompute-rule.test.mjs tests/jev-recompute.test.mjs`、`npm run typecheck`
+- 終わりの条件: 順 1 の後。4.5 の表の全部が、表だけで読める
 
 ### 順 5 — 画面と保存（8 章・11 章・15 章）
 
-- 変えるファイル: 新しく作る: `lib/eve-table-work.ts`、`lib/eve-table-server.ts`、`components/eve-table-open.tsx`、`components/eve-table-work.tsx` とその CSS、`lib/noah-i18n-eve-table.ts`、`tests/eve-table-work.test.mjs`。変える: `components/noah-engineering-eve.tsx`、`components/eve-browser-work.tsx`、`components/eve-offline.tsx`、`components/eve-local-workbench.tsx`、`toolkits/eve-local-noah/site.mjs`・`site.d.mts`、`app/noah/layout.tsx`、`lib/noah-i18n.ts`、`.env.example`、`tests/fixtures/noah/screen.mjs`（新しい `@/lib/…` を一覧に足すだけ。足さないと、今ある画面の試験が落ちる）。
+- 変えるファイル: 新しく作る: `lib/eve-table-work.ts`、`lib/eve-table-server.ts`、`components/eve-table-open.tsx`、`components/eve-table-work.tsx`・`components/eve-table-work.module.css`、`lib/noah-i18n-eve-table.ts`、`tests/eve-table-work.test.mjs`。変える: `components/noah-engineering-eve.tsx`、`components/eve-browser-work.tsx`、`components/eve-offline.tsx`、`components/eve-local-workbench.tsx`（検算の判定の表示も。5.1）、`toolkits/eve-local-noah/site.mjs`・`site.d.mts`、`app/noah/layout.tsx`、`lib/noah-i18n.ts`、`.env.example`、`tests/fixtures/noah/screen.mjs`（新しい `@/lib/…` を一覧に足すだけ。足さないと、今ある画面の試験が落ちる）
 - 足す型と関数: `prepareTable`・`runTable`・`tableHeadline`、`saveTable`（中で `runOnce` を呼ぶ）、`eveTableOpenFor(request)` → `{ recompute, savedSteps }`、`EveTableOpenProvider`・`useEveTableOpen`、`useEveTableWork`（`take(text, source, files): boolean`）・`EveTableWork`・`showExamples`、`NOAH_EVE_TABLE_MESSAGES`。
+- 通す試験: V46・V47・V54・V56・V58・V59 と、8 章の見本が 390 px と 1280 px で出る事（`tests/eve-table-work.test.mjs`）
+- 確かめの命令: `node --experimental-strip-types --test tests/eve-table-work.test.mjs`、`npm run typecheck`、`npm run lint:product`、`npm run noah:design:check`、`npm test`、`npm run test:eve-local-noah`
+- 終わりの条件: 順 3・4 の後。設定を閉じた画面が、今と同じ。押す所は 44 px 以上。はみ出し 0
 - 置き場所とつなぎ方: Eve の相談の画面の入力欄の、すぐ下。`take` を呼ぶのは、`submitDraft` の中の `clearReview()` の行のすぐ後、`if (!inside.allowsCloud())` の前（8.4 の 1）。呼ぶ条件・送信の押す所・表を置いただけの時・長い表を貼った時は、8.4 の 2〜7 のとおり。表の仕事は、クラウドにも、端末のモデルにも送らない。試作の画面（`components/eve-local-workbench.tsx`）は、表示の `step.verdict.basis` の 2 分け（規則／モデル）に、検算を足す（8.3 の 7）。
-- 作る時の決まり: ［これでよい。次も同じやり方で］を押した時に、手順の保存を呼ぶのは 3 番（[作業票 473](473-eve-saved-steps.md)）である。3 番がまだ無い間は、［これでよい］と［違う所がある］だけを出す（17 章）。
-- 通す試験: V46・V47・V54・V55（画面）・V56、V41 の見出しと、8 章の見本が 390 px と 1280 px で出る事。
-- 確かめの命令: `npm run typecheck`、`npm run lint:product`、`npm run noah:design:check`、`npm run test:eve-local-noah`、`npm test`。
-- 終わりの条件: 設定を閉じた画面が、今と同じ。押す所は 44 px 以上。はみ出し 0。
+- 作る時の決まり: ［これでよい。次も同じやり方で］を押した時に、手順の保存を呼ぶのは 3 番（[作業票 473](473-eve-saved-steps.md)）である。3 番がまだ無い間と、`EVE_SAVED_STEPS` が閉の間は、［これでよい］と［違う所がある］の 2 つだけを出す（8 章）。
 - この順の後に、地図を直す（`data/repo-areas.json` の `jev` と `eve`、`npm run map:sync`・`npm run map:check`）。
 
 ### 順 6 — 採点の道具
 
-- 変えるファイル: 新しく作る: `scripts/eve-recompute-score.mjs`（採点の道具。入れるのは `cases.json` の形、出すのは 合格・不合格・材料待ちの保留・判断待ちの保留・誤った合格の数）。
+- 変えるファイル: 新しく作る: `scripts/eve-recompute-score.mjs`（採点の道具。入れるのは `cases.json` の形、出すのは 合格・不合格・材料待ちの保留・判断待ちの保留・誤った合格の数）。変える: `tests/jev-recompute.test.mjs`
 - 足す型と関数: 上の道具だけ。
-- 通す試験: `tests/jev-recompute.test.mjs` に 2 件足す（正しい成果と、わざと間違えた成果で、数が合う）。
-- 確かめの命令: `node --experimental-strip-types scripts/eve-recompute-score.mjs tests/fixtures/jev-recompute/cases.json`。
-- 終わりの条件: 誤った合格 0。引き継ぎ資料の採点の課題 16 件は、本人の機械にある時だけ同じ形に直して足す。無ければ V の場面だけで終える。
+- 通す試験: 採点の道具の試験 2 件（正しい成果と、わざと間違えた成果で、数が合う）
+- 確かめの命令: `node --experimental-strip-types --test tests/jev-recompute.test.mjs`、`node --experimental-strip-types scripts/eve-recompute-score.mjs tests/fixtures/jev-recompute/cases.json`
+- 終わりの条件: 順 1 の後。誤った合格 0。引き継ぎ資料の採点の課題 16 件は、本人の機械にある時だけ同じ形に直して足す。無ければ V の場面だけで終える
 
 ### 順 7 — 読めない時に、端末の中のモデルに語を写させる（4.7）
 
-- 変えるファイル: 変える: `lib/eve-recompute-rule.ts`（4.7）。
+- 変えるファイル: 変える: `lib/eve-recompute-rule.ts`（4.7）、`lib/eve-table-work.ts`・`components/eve-table-work.tsx`（モデルの写しを呼ぶ所）、`tests/eve-recompute-rule.test.mjs`、`tests/fixtures/jev-recompute/phrases.json`
 - 足す型と関数: `EveInBrowser.extract({ find: '行を選ぶ条件', fields: ['列の名前', '比べる語', '値'] }, 指示の文)` を 1 回だけ呼ぶ。R22 で字が残り、「この端末の中だけで使う」が `on` で、本人が［このまま Eve に頼む］を押した時だけ使う。返って来た語が、R8〜R12 の部品として組めて、6 つの検査を通った時だけ使う。モデルは、値の言い換えも、条件の追加もできない。
-- 通す試験: `phrases.json` の、読めない文 20 件（新しく作る）で、モデルの写しから型ができた数と、誤った合格の数。
-- 確かめの命令: `node --experimental-strip-types --test tests/eve-recompute-rule.test.mjs`。
-- 終わりの条件: 誤った合格が 1 つでもあるか、読めるようになった文が 20 件中 3 件（候補）より少なければ、コードを入れずに、結果だけを作業票に書いて終える。
+- 通す試験: `phrases.json` に新しく足す、読めない文 20 件で、モデルの写しから型ができた数と、誤った合格の数
+- 確かめの命令: `node --experimental-strip-types --test tests/eve-recompute-rule.test.mjs tests/eve-table-work.test.mjs`、`npm run typecheck`
+- 終わりの条件: 順 5 の後。誤った合格が 1 つでもあるか、読めるようになった文が 20 件中 3 件（候補）より少なければ、コードを入れずに、結果だけを作業票に書いて終える
 
 ## 5. 守る名前と形
 
@@ -227,6 +227,14 @@ type EveLocalTry = {
 chooseTry(tries: readonly EveLocalTry[]): number        // 2 の決め方。並びの番号を返す
 checkedCount(acceptance: string, input: string, output: string, verdict: JevLocalVerdict): number
 ```
+
+**どちらの順で作るか**（13 章の順 2 と順 3。重ならず、落ちない）:
+
+| | 順 2（条件の型が無くても要る物） | 順 3（`recompute` を受ける物） |
+| --- | --- | --- |
+| 6 章の番号 | 1・2・5 | 3・4・6・7・8 |
+| この節の番号 | 3 のうち `tries` へ足す所、4 | 1・2、3 のうち `recomputeFeedback` を渡す所、5・6・7 |
+| 型と関数 | `EveLocalTry`、`tries`、`adopted`、`chooseTry`、`checkedCount` の規則の側、`restoreEveLocalWork`、`JevLocalVerdict` の `waiting?`（`lib/jev-local-acceptance.ts` に型だけ） | `EveLocalRunInput.recompute?`、`codeAnswer?`、`checkedCount` の検算の側、5.1 の全部（`recompute?`・`ignored?`・`basis`・`checks` の型も）、`waitingOf` |
 
 ### ファイルと関数（14 章）
 
@@ -366,7 +374,7 @@ type TableReceipt = {
 | 確かめた | `確かめました（元の資料 {rows} 行から計算し直して、同じ答えです）。`／`モデルは使っていません。` |
 | 行 | `入れた行:`／`入れなかった行の例`／`{column}が「{value}」`／`{column}が{value}でない`／`{column}が{value}以上でない`（`以下`・`より大きい物`・`より小さい物`・`含む物`も同じ形で 1 つずつ） |
 | 境界 | `読み方で変わる行: {row} 行目の{column}「{value}」（{why}）`／`後ろか前に空白があります。同じと見ました`／`全角と半角が違います。同じと見ました`／`ちょうど線の上です`／`一部が同じですが、別の物と見ました` |
-| 押す所 | `これでよい。次も同じやり方で`／`今回だけ`／`違う所がある`／`入れる行が足りない`／`余分な行が入っている`／`数は合っているが、形が違う`／`どこが違いますか？`／`依頼を直す`／`このまま Eve に頼む`／`このまま受け取る`／`{row} 行目を直す`／`「{value}」のまま`／`数える`／`合計する`／`行を出す`／`写す`／`保存する`／`停止する` |
+| 押す所 | `これでよい。次も同じやり方で`／`これでよい`／`今回だけ`／`違う所がある`／`入れる行が足りない`／`余分な行が入っている`／`数は合っているが、形が違う`／`どこが違いますか？`／`依頼を直す`／`このまま Eve に頼む`／`このまま受け取る`／`{row} 行目を直す`／`「{value}」のまま`／`数える`／`合計する`／`行を出す`／`写す`／`保存する`／`停止する` |
 | 保留 | `合計は出しましたが、確かめられませんでした`／`確かめられませんでした`／`数は確かめました（{summary}）。文の言い回しは、あなたが見て決めてください。`／`{row} 行目を除くと、{summary}です。確かめられていません。`／`条件に合う行は、ありませんでした。`／`計算しています…`／`この端末に残せませんでした。閉じる前に保存してください。` |
 | 1 問 | `どの列の数を使いますか？`／`「{column}」に「{value}」がありません。どれですか？`／`{column}が{value}`／`{column}の合計`／`表の行も、いっしょに送ります。` |
 | 表のファイル | `表のファイルを置く（CSV・JSON・文）`／`表: {name}（{rows} 行・{columns} 列）`／`外す`／`表は、この端末の中だけで読みます。`／`貼った表`／`表が長いので、ファイルで置いてください。` |
@@ -427,7 +435,19 @@ type TableReceipt = {
 
 ## 8. 終わりの条件
 
-- 試験 V1〜V56 の全部が、期待どおりになる（場面と期待の値は、設計書の 10 章の表）。
+- 試験 V1〜V59 の全部が、期待どおりになる（場面と期待の値は、設計書の 10 章の表）。
+- 試験のファイルの分け方は、次の表のとおり。1 つの試験は、1 つのファイルと、1 つの順にだけ入る。今あるファイルへは、足すだけで、今ある試験は変えない。
+
+| ファイル | 試験 | 作る順 |
+| --- | --- | ---: |
+| `tests/jev-recompute.test.mjs`（新） | V1〜V22・V25〜V28・V33・V34・V38〜V40・V44・V45・V49〜V51・V55 | 1 |
+| `tests/eve-local-run.test.mjs`（足す） | V32・V57 | 2 |
+| `tests/eve-browser-model.test.mjs`（足す） | V52 | 2 |
+| `tests/eve-local-run.test.mjs`（足す） | V23・V24・V31・V48・V53 | 3 |
+| `tests/jev-local-acceptance.test.mjs`（足す） | V29・V30 | 3 |
+| `tests/eve-recompute-rule.test.mjs`（新） | V35〜V37・V41〜V43 と、`phrases.json` の全部 | 4 |
+| `tests/eve-table-work.test.mjs`（新） | V46・V47・V54・V56・V58・V59 | 5 |
+
 - 今ある試験が、全部そのまま通る。
 - `npm run verify` が通る。順 5 では `npm run noah:design:check`・`npm run lint:product`・`npm run test:eve-local-noah` も通る。
 - 390 px と 1280 px で、8 章の見本が出る。押す所は 44 px 以上。はみ出し 0。

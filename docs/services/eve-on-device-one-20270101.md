@@ -886,9 +886,10 @@ export function eveCheckText(value: EvePhoneCheck): string;
 
 ### 8.1 失敗の符号と、本人に見せる文
 
+同意が無い時は、符号を投げない。画面の状態 `asking` が、3.3 の注意を出す。`eve()` と `getEve()` は、モデルを使えない時（同意が無い時を含む）に `needs-model` を投げる。
+
 | 符号 | 意味 | 本人に見せる文 | 次の一手 |
 | --- | --- | --- | --- |
-| `consent-needed` | 同意が無い | 3.3 の注意 | 同意する／断る |
 | `no-room` | 空きが足りない | 端末の空きが足りません。1GB以上あけてから、もう一度押してください。 | 空けて押す |
 | `source-gone` | 配布元が応えない | 今は、配布元から受け取れません。…（3.6） | 時間をおいて押す。モデルなしで使う |
 | `part-missing` | avoado.si の部品が 404 | （名前）は未配信です。手元にあるファイルを選んでください。（今ある文） | 2.4 の検査が落ちるので、担当が直す |
@@ -914,7 +915,7 @@ export function eveFault(code: string): Error & { code: string };
 
 | 順 | 足す符号 |
 | ---: | --- |
-| 2（ファイルを作る） | `consent-needed`・`needs-model`・`part-missing`・`part-broken`・`part-cut` |
+| 2（ファイルを作る） | `needs-model`・`part-missing`・`part-broken`・`part-cut` |
 | 3 | `no-room`・`source-gone`・`evicted` |
 | 4 | `too-many-lines` |
 | 5 | `too-slow` |

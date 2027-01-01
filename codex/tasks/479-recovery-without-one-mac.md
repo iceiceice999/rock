@@ -6,7 +6,7 @@
 
 設計書（正本）: [失っても戻せる](../../docs/products/recovery/design-20270101.md)。入口: [穴の地図](../../docs/services/eve-design-gaps-20270101.md)の 9 番。運用の手順なので、04 の書式の 1 枚は作らない。
 
-**設定は閉じたまま作る。開けるのは本人。** この票は、製品の設定（`NOAH_*`・`EVE_*`）、D1 の表、端末の中の保存を、1 つも足さない。環境変数は 2 つだけで、本人の機械の中にだけ置く: `ROCK_RECOVERY_HOME`（鍵と作業の場所）、`ROCK_RECOVERY_REPO`（非公開の置き場の `持ち主/名前`）。
+**設定は閉じたまま作る。開けるのは本人。** この票は、製品の設定（`NOAH_*`・`EVE_*`）、D1 の表、端末の中の保存を、1 つも足さない。環境変数は 2 つだけで、本人の機械の中にだけ置く: `ROCK_RECOVERY_HOME`（鍵と作業の場所）、`ROCK_RECOVERY_REPO`（非公開の置き場の `持ち主/名前`。中身は `<home>/repo` から読む）。
 
 **順 2（非公開の置き場への切り替え）が、いちばん急ぐ。** 終わるまで、新しい控えが公開の側に増え続けるためである。順 1 の前に要る物は無い。順 1 をすぐ始め、そのまま順 2 へ進む。
 
@@ -23,7 +23,7 @@
 1. [AGENTS.md](../../AGENTS.md)、[中国語ルールブック](../中国語ルールブック.md)、[Eve 開発・設計ルールブック](../../docs/services/eve-design-rulebook.md)。
 2. 今の決まり: [復元の手順](../../docs/products/recovery/policy.md)と[成果物と調査](../../docs/products/recovery/README.md)。
 3. 設計書の冒頭（10 項目）→ 0 章（今の状態）→ 1 章（考え方）→ 2 章（2 つの層）→ 10.1（作る順）→ 12 章の頭（動かす順）。
-4. 順 1 は、3.1・4 章・5 章・13.4。順 2 は、12 章の全部と 14 章の 1。順 3 は、3.2 と 14 章の 4。順 4 は、8 章・12.1 の 8・13.1・14 章の 2・3・6。順 5 は、6 章・12.3・13.2〜13.4・14 章の 5。順 6 は、7 章。順 7 は、5.2 と[学習の台帳](../../docs/services/eve-training-ledger-20270101.md)の 11 章の 4。
+4. 順 1 は、3.1・4 章・5 章・13.4。順 2 は、12 章の全部と 14 章の 1。順 3 は、3.2 と 14 章の 4。順 4 は、8 章・7.2（`drillState`）・12.1 の 8・13.1・14 章の 2・3・6。順 5 は、6 章・12.3・13.2〜13.4・14 章の 5。順 6 は、7 章。順 7 は、5.2 と[学習の台帳](../../docs/services/eve-training-ledger-20270101.md)の 11 章の 4。
 5. どの順でも、3.2 の「AI は開かない」の決まりと、10.3（やらない事）。
 
 ## 先に要る物
@@ -50,25 +50,19 @@
 
 ## やる事（設計書 10.1 の順）
 
-| 順 | 中身 | 変えるファイル | 通す試験 | 終わりの条件 |
-| ---: | --- | --- | --- | --- |
-| 1 | 戻す道具、束ねる道具、鍵を作る命令 | `restore.py`、`scripts/recovery/seal.py`・`requirements.txt`・`catalog.mjs`・`private-patterns.json`・`conversations.mjs`・`keys.mjs`（`fingerprint`・`paperText`・`readPaperText`・命令 `new`・`register`）、`recovery.yml` の `tools`、試験 4 つ（目・戻・鍵・状の、この順の分） | R1〜R3・R7〜R10・R16・R17・R19〜R21・R25・R26・R28・R29・R33 | rock の main に入る。[今ある控え](../../docs/products/recovery/README.md)を 1 つ、古い呼び方で戻せる |
-| 2 | 非公開の置き場を作り、行き先を替える（12 章） | 非公開の置き場（`README.md`・`restore.py`・`requirements.txt`・`catalog.json`・`conversations.json`・`missing.md`）、Mac の保存の処理、`docs/products/recovery/.gitignore`・`policy.md`・`README.md` | 14 章の 1 | 新しい控えが 1 つ、`k2` で非公開の置き場に入り、戻せる。公開の側に、新しい `.fernet` が増えない |
-| 3 | 鍵の紙（本人の約 3 分） | `scripts/recovery/keys.mjs`（命令 `sheet`）・`keys-page.mjs`、試験 | R18・R32、14 章の 4 | `k1` と `k2` の、`paperCheckedAt` と `secondCopyAt` が全部入る |
-| 4 | 状態の 1 行と、見張り | `status.mjs`・`watch.mjs`、状態の issue、その後に非公開の置き場の `watch.mjs`・`watch.yml`、試験 | R4（状態）・R11・R15・R24、14 章の 2・3・6 | 予定の見張りが 1 回動き、試しの知らせが GitHub の受信箱に入った記録がある |
-| 5 | 公開の側の軽い検査 | `classify-pr.mjs`・`public-check.mjs`、`recovery-scope.yml`・`recovery.yml` の `records`、`ci.yml`・`spider-regressions.yml`、`policy.md`（12.3 の、この順の分）、試験 | R4（記録）・R5・R6・R14・R22・R23・R27・R30・R31、14 章の 5 | 再開の記録だけの PR が、1 時間より短い時間で全部の検査を終える |
-| 6 | 最初の戻す練習（7.3） | `drills.md`、要る時は記録の直し | R12・R13 | 点が書いてある。紙の鍵で 2 つ戻した |
-| 7 | 残り物の確かめ | 非公開の置き場の `conversations.json`。[学習の台帳](../../docs/services/eve-training-ledger-20270101.md)の 11 章の 4 の物は、**学習の台帳の順 4 が入れる**。ここでは、済んだかを控えの目録で見るだけにする | `npm run map:check` | 「入れた・入れなかった」が全部の会話に付く。`unreadable` の数を、状態の記録に書く。`kind: "training"` の行の有無を書く |
+| 順 | 中身 | 変えるファイル（＋は新しく作る） | 通す試験 | 確かめの命令 | 終わりの条件 |
+| ---: | --- | --- | --- | --- | --- |
+| 1 | 戻す道具、束ねる道具、鍵を作る命令 | `docs/products/recovery/restore.py`、＋`scripts/recovery/seal.py`・`requirements.txt`・`catalog.mjs`・`conversations.mjs`・`keys.mjs`（`fingerprint`・`paperText`・`readPaperText`・命令 `new`・`register`）、まだ無い時だけ ＋`private-patterns.json`、＋`.github/workflows/recovery.yml`（`tools` だけ）、`data/repo-areas.json`、＋`tests/recovery-catalog.test.mjs`・`recovery-keys.test.mjs`・`recovery-status.test.mjs`・`tests/test_recovery_tools.py` | R1〜R3・R7〜R10・R16・R17・R19〜R21・R25・R26・R28・R29・R33 | `node --experimental-strip-types --test tests/recovery-*.test.mjs`、`python3 -m unittest -v tests/test_recovery_tools.py`、`npm run map:check` | rock の main に入る。[今ある控え](../../docs/products/recovery/README.md)を 1 つ、古い呼び方で戻せる |
+| 2 | 非公開の置き場を作り、行き先を替える（12 章） | 非公開の置き場（＋`README.md`・`restore.py`・`requirements.txt`・`catalog.json`・`conversations.json`・`missing.md`）、Mac の保存の処理（行き先・会話の一覧）、`docs/products/recovery/.gitignore`・`policy.md`・`README.md` | 新しい試験は無い。14 章の 1 を確かめる | `node scripts/recovery/catalog.mjs check --store <置き場>`、`npm run repository:check` | 新しい控えが 1 つ、`k2` で非公開の置き場に入り、戻せる。公開の側に、新しい `.fernet` が増えない |
+| 3 | 鍵の紙（本人の約 3 分） | `scripts/recovery/keys.mjs`（命令 `sheet`）、＋`scripts/recovery/keys-page.mjs`、`tests/recovery-keys.test.mjs`（足す） | R18・R32。14 章の 4 も確かめる | `node --experimental-strip-types --test tests/recovery-keys.test.mjs` | `k1` と `k2` の、`paperCheckedAt` と `secondCopyAt` が全部入る |
+| 4 | 状態の 1 行と、見張り | ＋`scripts/recovery/status.mjs`・`watch.mjs`、`tests/recovery-status.test.mjs`（足す）。main に入った後に、状態の issue、**Mac の保存の処理**（うまく終わるたびに `status.mjs write` を動かす所と、見張りが動いているかを見る所。8 章）、その後に非公開の置き場の ＋`watch.mjs`・`watch.yml` | R11・R15・R24・R34・R35。14 章の 2・3・6 も確かめる | `node --experimental-strip-types --test tests/recovery-status.test.mjs` | Mac の保存の処理が 1 回終わり、issue の 2 行目の時刻が進む。予定の見張りが 1 回動き、試しの知らせが GitHub の受信箱に入った記録がある |
+| 5 | 公開の側の軽い検査 | ＋`scripts/recovery/classify-pr.mjs`・`public-check.mjs`、＋`.github/workflows/recovery-scope.yml`、`recovery.yml`（`records` を足す）、`ci.yml`・`spider-regressions.yml`、`docs/products/recovery/policy.md`（12.3 の、この順の分）、＋`tests/recovery-public.test.mjs` | R4〜R6・R14・R22・R23・R27・R30・R31。14 章の 5 も確かめる | `node --experimental-strip-types --test tests/recovery-public.test.mjs tests/verify-coverage.test.mjs tests/spider-codeql-workflow.test.mjs` | 再開の記録だけの PR が、1 時間より短い時間で全部の検査を終える |
+| 6 | 最初の戻す練習（7.3）と、毎月の回（7.2） | ＋`docs/products/recovery/drills.md`、非公開の置き場の ＋`drills/drills.json`、**Mac の保存の処理**（毎回の終わりに `status.mjs drill` を見て、`due` なら次の回を始める所）、要る時は記録の直し | R12・R13 | 7.3 の命令 | 点が書いてある。紙の鍵で 2 つ戻した。`status.mjs drill` が `due: false` を返す |
+| 7 | 残り物の確かめ | 非公開の置き場の `conversations.json` と `drills/checks.md`。[学習の台帳](../../docs/services/eve-training-ledger-20270101.md)の 11 章の 4 の物は、**学習の台帳の順 4 が入れる**。ここでは、済んだかを控えの目録で見るだけにする | 新しい試験は無い | `node scripts/recovery/catalog.mjs check --store <置き場>` | 「入れた・入れなかった」が全部の会話に付く。`drills/checks.md` に、`unreadable` の数と、`kind: "training"` の行の有無が 1 行ずつある。状態の issue には書かない |
 
-確かめの命令（rock の PR ごと）は、次のとおり。下の 2 つは、速く見る時に使う。
+各順の「変えるファイル」「通す試験」「確かめの命令」「終わりの条件」は、上の表の字のままである。表の ＋ は、その順で新しく作る物を表す。
 
-```sh
-npm run verify
-node --experimental-strip-types --test tests/recovery-*.test.mjs
-python3 -m unittest -v tests/test_recovery_tools.py
-```
-
-`.github/` を変えた順 5 は、`npm run verify:design` も動かす。新しいファイルが地図の役割に入らず `map:check` が落ちた時は、`data/repo-areas.json` の `ops` に `scripts/recovery/**` と試験の道を足し、`npm run map:sync` を動かす。
+確かめの命令（rock の PR ごと）は、その順の命令の後に、`npm run verify`。`.github/` を変える順 1 と順 5 も、同じ `npm run verify` でよい。順 1 か順 5 の時に `verify:design` ができていたら、それも動かす（`AGENTS.md` §4 にあるこの命令は、2027-01-02 の `package.json` にはまだ無い。`verify` の中に `design:check` と `repository:check` が入っている）。
 
 試験のファイルは、次の 5 つである。下の表の「場所」の 1 字は、かっこの中の字である: `tests/recovery-catalog.test.mjs`（目）、`tests/recovery-status.test.mjs`（状）、`tests/recovery-public.test.mjs`（公）、`tests/recovery-keys.test.mjs`（鍵）、`tests/test_recovery_tools.py`（戻）。「手」は、Codex が本物で 1 回確かめ、結果を PR の本文に書く。入力は全部架空で、鍵は試験の中で作る。
 
@@ -76,7 +70,6 @@ python3 -m unittest -v tests/test_recovery_tools.py
 
 **変えるファイル**（＋は新しく作る物。関数と命令は「守る名前と形」の表）
 
-- ＋`scripts/recovery/private-patterns.json`（全文は「守る名前と形」。1 字も変えない）
 - `docs/products/recovery/restore.py`（今の呼び方は残す）
 - ＋`scripts/recovery/seal.py`
 - ＋`scripts/recovery/requirements.txt`（`cryptography==50.0.1` と、それが使う部品。版と照合値（`--hash`）を全部書く）
@@ -84,7 +77,9 @@ python3 -m unittest -v tests/test_recovery_tools.py
 - ＋`scripts/recovery/conversations.mjs`（`update`）
 - ＋`scripts/recovery/keys.mjs`（この順では `fingerprint`・`paperText`・`readPaperText` と、命令 `new`・`register`。`sheet` は順 3）
 - ＋`.github/workflows/recovery.yml`（この順では `tools` の job だけ。`records` は順 5。全文は 13.4。`tools` は npm の部品を入れないので、試験と、それが読む道具は、Node の標準の部品だけで動かす）
-- ＋試験 4 つ（目・戻・鍵・状の、この順の分）
+- まだ無い時だけ ＋`scripts/recovery/private-patterns.json`（全文は「守る名前と形」。1 字も変えない）
+- `data/repo-areas.json`（`ops` に `scripts/recovery/**` と、試験の道 `tests/recovery-*`・`tests/test_recovery_*` を足し、`npm run map:sync` を動かす）
+- ＋`tests/recovery-catalog.test.mjs`・`tests/recovery-keys.test.mjs`・`tests/recovery-status.test.mjs`・`tests/test_recovery_tools.py`（どれも、この順の分）
 
 **手順**
 
@@ -187,13 +182,20 @@ python3 restore.py --import-key k2 --keyring <空のフォルダ>
 | R29 | 切り替えの前の控え（`deliverables`・`supplement-1`・`mobile-app-20270101`・`conversation`）を `import-legacy` で入れ、`k2` が使用中の目録で検査する。次に、もう一度入れる | 1 回目は通る。名前は元のファイルのまま（会話だけ `conversation-legacy`）。2 回目は、行が増えず、止まりもしない | 目 |
 | R33 | 見えた会話が 3 つ。1 つは控えの後に動いた。1 つは私的 | `unsavedCount` は 1。一覧に、元の番号と題名は無い | 状 |
 
-**確かめの命令**: 上の 3 つ。
+**確かめの命令**
+
+```sh
+node --experimental-strip-types --test tests/recovery-*.test.mjs
+python3 -m unittest -v tests/test_recovery_tools.py
+npm run map:check
+npm run verify
+```
 
 **終わりの条件**: rock の main に入る。[今ある控え](../../docs/products/recovery/README.md)を 1 つ、古い呼び方（`python3 restore.py <鍵> <ファイル>…`）で戻せる。
 
 ### 順 2 — 非公開の置き場を作り、行き先を替える（いちばん急ぐ）
 
-**変えるファイル**: 非公開の置き場（`README.md`・`restore.py`・`requirements.txt`・`catalog.json`・`conversations.json`・`missing.md`）、Mac の保存の処理、`docs/products/recovery/.gitignore`・`policy.md`・`README.md`
+**変えるファイル**: 非公開の置き場（＋`README.md`・`restore.py`・`requirements.txt`・`catalog.json`・`conversations.json`・`missing.md`）、Mac の保存の処理（行き先・会話の一覧）、`docs/products/recovery/.gitignore`・`policy.md`・`README.md`
 
 **手順は、上の「動かす順」の表の順番で行う。** 下の命令は、設計書の字のままである。
 
@@ -217,7 +219,8 @@ python3 restore.py --import-key k2 --keyring <空のフォルダ>
    gh auth status                                    # 'workflow' の範囲があるかを見る
    export ROCK_RECOVERY_HOME="<home>"
    mkdir -p "$ROCK_RECOVERY_HOME/keys" && chmod 700 "$ROCK_RECOVERY_HOME" "$ROCK_RECOVERY_HOME/keys"
-   export ROCK_RECOVERY_REPO="$LOGIN/rock-recovery"
+   test -s "$ROCK_RECOVERY_HOME/repo" || printf '%s\n' "$LOGIN/rock-recovery" > "$ROCK_RECOVERY_HOME/repo"
+   export ROCK_RECOVERY_REPO="$(cat "$ROCK_RECOVERY_HOME/repo")"
    ```
 
    どちらの名前でもない時は、何も作らず、前の処理も止めない。`<home>` を作り、`<home>/switch.json` に「ログインの名前が違う」と時刻を書く。鍵の紙の回に、本人へ 1 回だけログインを頼む。`workflow` の範囲が無い時も、先へ進む。範囲は、順 4 の `watch.yml` を送る時に要る。足す確認（`gh auth refresh -h github.com -s workflow`）は、鍵の紙と同じ回に頼む。
@@ -248,7 +251,14 @@ python3 restore.py --import-key k2 --keyring <空のフォルダ>
    gh repo create "$ROCK_RECOVERY_REPO" --private --disable-wiki --add-readme --description "復元の資料"
    ```
 
-   もうある時は、作らない。中を見て、この設計の物なら続きから進める。違う物なら、名前を `rock-recovery-store` に替える。
+   もうある時は、作らない。中を見て、この設計の物なら続きから進める。違う物なら、名前を替えて、この 2 をやり直す。
+
+   ```sh
+   printf '%s\n' "$LOGIN/rock-recovery-store" > "$ROCK_RECOVERY_HOME/repo"
+   export ROCK_RECOVERY_REPO="$(cat "$ROCK_RECOVERY_HOME/repo")"
+   ```
+
+   **置き場の名前の正本は、`<home>/repo` の 1 行だけである。** ほかの命令・README・14 章は、全部 `ROCK_RECOVERY_REPO` から読む。名前を直に書かない。
 3. 非公開で、招いた人がいない事を確かめる。
 
    ```sh
@@ -340,21 +350,29 @@ python3 restore.py --import-key k2 --keyring <空のフォルダ>
 
 `docs/products/recovery/.gitignore` は、12.2 の 3 で直す（今は `restored/` と `*.key` の 2 行）。
 
-非公開の置き場の `README.md` の全文は、設計書の 12.6 にある。〈 〉の所だけを実際の値に替える。
+非公開の置き場の `README.md` の全文は、設計書の 12.6 にある。〈 〉の所だけを実際の値に替える。〈置き場〉は、`ROCK_RECOVERY_REPO` の値（`持ち主/名前`）である。
 
-**通す確かめ**: 14 章の 1（この順では「見る」だけ。`watch.yml` を送るのは順 4）
+**通す試験**: 新しい試験は無い。14 章の 1 を確かめる（この順では「見る」だけ。`watch.yml` を送るのは順 4）
 
 | 番号 | 確かめる事 | 確かめ方 | 違った時 |
 | ---: | --- | --- | --- |
 | 1 | 非公開の置き場へ、workflow のファイルを送れる（見るのは順 2、送るのは順 4） | `gh auth status` に `workflow` の範囲がある。`git push` が断られない | 範囲が無ければ、`watch.yml` だけを後に回し、ほかを先に進める。範囲を足す時のブラウザの確認は、鍵の紙と同じ回に頼む。`gh auth status` で要ると分かった時だけ頼む |
 
-**確かめの命令**: rock の PR は `npm run verify`。置き場は `node "<rock>/scripts/recovery/catalog.mjs" check --store "$ROCK_RECOVERY_HOME/store"` と、`restore.py` で新しい控えを戻す事。
+**確かめの命令**
+
+```sh
+node scripts/recovery/catalog.mjs check --store <置き場>
+npm run repository:check
+npm run verify
+```
+
+`<置き場>` は、非公開の置き場の写し（`$ROCK_RECOVERY_HOME/store`）である。続けて、新しい控えを `restore.py` で戻して確かめる。
 
 **終わりの条件**: 新しい控えが 1 つ、`k2` で非公開の置き場に入り、戻せる。公開の側に、新しい `.fernet` が増えない。
 
 ### 順 3 — 鍵の紙（本人の約 3 分）
 
-**変えるファイル**: `scripts/recovery/keys.mjs`（命令 `sheet`）・＋`scripts/recovery/keys-page.mjs`、試験
+**変えるファイル**: `scripts/recovery/keys.mjs`（命令 `sheet`）、＋`scripts/recovery/keys-page.mjs`、`tests/recovery-keys.test.mjs`（足す）
 
 `node scripts/recovery/keys.mjs sheet --ids k1,k2` が、本人の機械の中だけで開く 1 ページを出す。Codex が、この命令を動かす。命令は、その機械のふだんのブラウザを自分で開く。標準出力には「開きました」だけを出す。アドレスも鍵も出さない。通信は、その機械の中（`127.0.0.1`）だけである。アドレスには、1 回だけ使える長い乱数を付ける。
 
@@ -407,7 +425,7 @@ python3 restore.py --import-key k2 --keyring <空のフォルダ>
 
 押す所は 44 px 以上。色・字・余白は [DESIGN.md](../../DESIGN.md) の段だけを使う。この画面は本人の機械の中だけの物で、製品の画面ではない。だから、製品の辞書（`lib/noah-i18n-*.ts`）には足さない。文は `scripts/recovery/keys-page.mjs` に、まとめて持つ。
 
-**通す試験**: R18・R32、14 章の 4
+**通す試験**: R18・R32。14 章の 4 も確かめる
 
 | 番号 | 場面 | 期待する結果 | 場所 |
 | --- | --- | --- | --- |
@@ -432,13 +450,13 @@ npm run verify
 
 ### 順 4 — 状態の 1 行と、見張り
 
-**変えるファイル**: ＋`scripts/recovery/status.mjs`・＋`scripts/recovery/watch.mjs`、状態の issue、その後に非公開の置き場の `watch.mjs`・`.github/workflows/watch.yml`、試験
+**変えるファイル**: ＋`scripts/recovery/status.mjs`・＋`scripts/recovery/watch.mjs`、`tests/recovery-status.test.mjs`（足す）。main に入った後に、状態の issue、**Mac の保存の処理**（うまく終わるたびに `status.mjs write` を動かす所と、見張りが動いているかを見る所。8 章）、その後に非公開の置き場の ＋`watch.mjs`・＋`.github/workflows/watch.yml`
 
 `watch.yml` と `watch.mjs` の全文は、設計書の 13.1 にある。1 字も変えずに写す。
 
 **手順**
 
-1. `status.mjs`（`renderStatus`・`checkStatusBody`・`write`）と `watch.mjs`（`decideWatch`）を書き、試験を通して rock の main に入れる。
+1. `status.mjs`（`renderStatus`・`checkStatusBody`・`drillState`・命令 `write`・`drill`）と `watch.mjs`（`decideWatch`）を書き、試験を通して rock の main に入れる。`drillState(records, now): { due: boolean; overdue: boolean; next: 'eve' | 'noah' | 'rock' }` の型と決まりは、下の順 6 に写した 7.2 のとおりに、この順で作る（R34 がここで動く）。命令 `drill` は、次の練習を JSON で出す。
 2. 切り替えの後の最初の保存が済んでいる事を確かめる。
 3. 状態の issue を作り、**その後に**見張りを置く（12.1 の 8）。
 4. Mac の保存の処理が、うまく終わるたびに `status.mjs write` で状態の本文を書き直し、毎回、見張りが最後に動いた時刻を読むようにする（下の 8 章の決まり）。
@@ -448,7 +466,7 @@ npm run verify
 8. 順 4 で、状態の issue を作り、**その後に**見張りを置く。
 
    ```sh
-   node "<rock>/scripts/recovery/status.mjs" write --print > "$ROCK_RECOVERY_HOME/status.md"
+   node "<rock>/scripts/recovery/status.mjs" write --store . --print > "$ROCK_RECOVERY_HOME/status.md"
    url="$(gh issue create -R "$ROCK_RECOVERY_REPO" -t "保存の状態" -F "$ROCK_RECOVERY_HOME/status.md" -a "@me")"
    gh issue pin "${url##*/}" -R "$ROCK_RECOVERY_REPO"
    gh variable set STATUS_ISSUE -R "$ROCK_RECOVERY_REPO" --body "${url##*/}"
@@ -472,13 +490,14 @@ npm run verify
 | 1 | 保存の処理が、うまく終わるたび | 上の形だけ。数と時刻のほかは固定 |
 | 2 | 同じ。**うまく終わった回だけ**書き直す。保存する物が無かった回も、うまく終わった回である | `lastGoodRunAt: ` と、日本時間の時刻 |
 | 3 | 本人の手が要る時 | 「ありません。」「鍵の紙を印刷して、しまってください（約 3 分）。Codex に『鍵の紙を出して』と言うと、画面が開きます。」の 2 つだけ |
-| 4 | 練習の後 | 「まだしていません。」か、日付と点。後ろに、別の機械で戻したかの 1 文 |
+| 4 | 練習の後と、練習が遅れた時 | 「まだしていません。」か、日付と点。後ろに、別の機械で戻したかの 1 文（「別の機械では、まだ戻していません。」か「別の機械でも戻せました。」）。`overdue` の間だけ、終わりに「次の練習が遅れています。」 |
 
 止まった時に付くコメント:
 
 > **保存が止まっています。** 最後にうまく動いたのは 2027-01-05 07:30（日本時間）です。Mac の電源が入っているかを見てください。
 
-- **書くのは Mac。** `status.mjs write` が、本文を作り、`checkStatusBody` で 4 行の形を確かめてから、`gh issue edit <番号> -R <置き場> --body-file <ファイル>` で書き直す。形に合わない字が 1 つでもあれば、書かずに `st_bad_body` で終わる。会話の題名や中身は、非公開の場所でも書かない。issue の文は、知らせのメールにも載るためである。
+- **書くのは Mac。** `status.mjs write --store <非公開の置き場の写し>` が、置き場の写しの `catalog.json`・`conversations.json`・`drills/drills.json` から本文を作り、`checkStatusBody` で 4 行の形を確かめてから、`gh issue edit <番号> -R <置き場> --body-file <ファイル>` で書き直す。形に合わない字が 1 つでもあれば、書かずに `st_bad_body` で終わる。会話の題名や中身は、非公開の場所でも書かない。issue の文は、知らせのメールにも載るためである。
+- **`drills/drills.json` がまだ無い時**（順 6 の前）は、4 行目を「最後の戻す練習: まだしていません。別の機械では、まだ戻していません。」にする。`write --store <写し> --print` は、issue を書き直さずに、本文だけを標準出力に出す（12.1 の 8 で、最初の本文を作る時に使う）。
 - **失敗した回は、2 行目の時刻を進めない。** だから、Mac が止まった時も、動いているのに保存に失敗し続けた時も、同じ見張りで気づける。
 - **保存していない会話の数** は、`conversations.mjs` の `unsavedCount` が数える。最初の 1 回もまだの時は、1 行目の時刻の所に「まだありません」、2 行目に `lastGoodRunAt: none` を書く。見張りは、これを「読めない」として扱う。だから、issue は、切り替えの後の最初の保存が済んでから作る。
 - **見張るのはクラウド。** 非公開の置き場の workflow（13.1）が、3 時間に 1 回、2 行目の時刻と今の時刻だけを比べる。6 時間（候補）より古ければ、コメントを 1 行足す。
@@ -489,31 +508,39 @@ npm run verify
 - **見張りを、見張る。** Mac の保存の処理は、毎回、見張りが最後に動いた時刻を `gh run list -R <置き場> -w watch.yml -e schedule -L 1 --json createdAt,conclusion` で読む。24 時間より古いか失敗していれば、Codex が見張りを動かし直し、直した事を作業の記録に書く。本人には知らせない。
 - Mac と GitHub が、同時に止まった時は、気づけない。この設計の限りである。
 
-**通す試験**: R4（状態の分）・R11・R15・R24、14 章の 2・3・6
+**通す試験**: R11・R15・R24・R34・R35。14 章の 2・3・6 も確かめる
 
 | 番号 | 場面 | 期待する結果 | 場所 |
 | --- | --- | --- | --- |
-| R4 | 再開の記録に足した行に、メールの宛先 `a@b.co` を入れる。別の時に、`CHANGELOG.md` の前からある行だけに、メールの形がある。状態の本文の 1 行目の後ろに、会話の題名を足す | `pc_email`。前からある行だけなら通る。`st_bad_body`（書き直されない） | 公・状 |
 | R11 | 今は 14:30、2 行目の時刻は 07:30（7 時間前）。見張りが 2 回動く。別の時に、時刻は 1 時間前 | 1 回目は `comment`、2 回目は `already`。1 時間前の時は `fresh` | 状 |
 | R15 | R11 と同じ古さで、今が 23:30。次の日の 10:17 に、まだ古い | 夜は `quiet`。10:17 に `comment` | 状 |
 | R24 | 状態の本文の 2 行目が壊れている。今は 12:30 | `comment`（読めない、の文）。同じ印で 2 回足さない | 状 |
+| R34 | 練習の記録が 0 件。次に、最後が 30 日前・31 日前・38 日前（製品は `eve`） | `due` は、順に 真・偽・真・真。`overdue` は 38 日前だけ真。`next` は、0 件なら `eve`、ほかは `noah`。38 日前の時だけ、4 行目に「次の練習が遅れています。」がある | 状 |
+| R35 | 状態の本文の 1 行目の後ろに、会話の題名を足す | `st_bad_body`（書き直されない） | 状 |
 
 | 番号 | 確かめる事 | 確かめ方 | 違った時 |
 | ---: | --- | --- | --- |
 | 1 | 非公開の置き場へ、workflow のファイルを送れる（見るのは順 2、送るのは順 4） | `gh auth status` に `workflow` の範囲がある。`git push` が断られない | 範囲が無ければ、`watch.yml` だけを後に回し、ほかを先に進める。範囲を足す時のブラウザの確認は、鍵の紙と同じ回に頼む。`gh auth status` で要ると分かった時だけ頼む |
 | 2 | 非公開の置き場で、workflow が動く（順 4） | `gh workflow run watch.yml -R "$ROCK_RECOVERY_REPO"` の後、`gh run list -R "$ROCK_RECOVERY_REPO" -w watch.yml -L 1` が `success`。次の日に、`-e schedule` の回が 1 つ以上ある | 予定の回が 24 時間で 0 なら、rock の workflow（`noah-keepalive.yml`）と、有効かどうかの設定を比べる |
-| 3 | コメントの知らせが、本人の GitHub の受信箱に入る（順 4） | `gh workflow run watch.yml -R "$ROCK_RECOVERY_REPO" -f test_notice=true` の後、`gh api "notifications?all=true&participating=true" --jq '.[] \| select(.repository.name=="rock-recovery") \| .reason'` に `mention` が出る（読めない時は、`gh auth status` に `notifications` か `repo` の範囲があるかを見る）。記録には「受信箱に入った」と書き、「携帯に届いた」とは書かない。試しのコメントは残す | 出なければ、コメントの代わりに、`watch.mjs` が失敗で終わる形にする（予定の workflow の失敗は、GitHub が知らせる）。それも入らなければ、3 行目の「本人がする事」に出す |
+| 3 | コメントの知らせが、本人の GitHub の受信箱に入る（順 4） | `gh workflow run watch.yml -R "$ROCK_RECOVERY_REPO" -f test_notice=true` の後、`gh api "notifications?all=true&participating=true" --jq ".[] \| select(.repository.full_name==\"$ROCK_RECOVERY_REPO\") \| .reason"` に `mention` が出る（読めない時は、`gh auth status` に `notifications` か `repo` の範囲があるかを見る）。記録には「受信箱に入った」と書き、「携帯に届いた」とは書かない。試しのコメントは残す | 出なければ、コメントの代わりに、`watch.mjs` が失敗で終わる形にする（予定の workflow の失敗は、GitHub が知らせる）。それも入らなければ、3 行目の「本人がする事」に出す |
 | 6 | 見張りの費用が、月の無料の分に収まる（順 4） | 1 回 1 分として、1 日 8 回で、月に約 240 分。GitHub の文書では、個人の無料の枠は月 12 ドル分で、Linux は 1 分 0.006 ドルである（約 2,000 分。計算）。1 か月後に、使った分を見る | 間隔を 6 時間にする（`cron`） |
 
 14 章の 1 は、`watch.yml` を送る時（この順）に、もう一度当てる。
 
-**確かめの命令**: `npm run verify`、`node --experimental-strip-types --test tests/recovery-status.test.mjs`、14 章の 2 と 3 の `gh` の命令。
+**確かめの命令**
 
-**終わりの条件**: 予定の見張りが 1 回動き、試しの知らせが GitHub の受信箱に入った記録がある。
+```sh
+node --experimental-strip-types --test tests/recovery-status.test.mjs
+npm run verify
+```
+
+続けて、14 章の 2 と 3 の `gh` の命令を動かす。
+
+**終わりの条件**: Mac の保存の処理が 1 回終わり、issue の 2 行目の時刻が進む。予定の見張りが 1 回動き、試しの知らせが GitHub の受信箱に入った記録がある。
 
 ### 順 5 — 公開の側の軽い検査
 
-**変えるファイル**: ＋`scripts/recovery/classify-pr.mjs`・＋`scripts/recovery/public-check.mjs`、＋`.github/workflows/recovery-scope.yml`、`.github/workflows/recovery.yml` の `records`、`.github/workflows/ci.yml`・`.github/workflows/spider-regressions.yml`、`docs/products/recovery/policy.md`（12.3 の、この順の分）、試験
+**変えるファイル**: ＋`scripts/recovery/classify-pr.mjs`・＋`scripts/recovery/public-check.mjs`、＋`.github/workflows/recovery-scope.yml`、`.github/workflows/recovery.yml`（`records` を足す）、`.github/workflows/ci.yml`・`.github/workflows/spider-regressions.yml`、`docs/products/recovery/policy.md`（12.3 の、この順の分）、＋`tests/recovery-public.test.mjs`
 
 全文は、`recovery-scope.yml` が 13.2、`classify-pr.mjs` が 13.3、`recovery.yml` が 13.4 にある。1 字も変えずに写す。
 
@@ -598,11 +625,11 @@ node scripts/recovery/public-check.mjs --staged --keyring "$ROCK_RECOVERY_HOME/k
 
 > 再開の記録だけの PR は、軽い検査で通る。製品のコードを混ぜない。`verify` が飛ばされた PR を入れる人は、入れる前に、最新の main の `classify-pr.mjs` を、その PR の今のファイルの一覧に当てる。`records_only=true` で、PR の元が main の時だけ入れる。違う時は、`verify` を手で動かし、成功を見てから入れる。AMC が自分で入れる PR は、`verify` が成功した物だけである。
 
-**通す試験**: R4（記録の分）・R5・R6・R14・R22・R23・R27・R30・R31、14 章の 5
+**通す試験**: R4〜R6・R14・R22・R23・R27・R30・R31。14 章の 5 も確かめる
 
 | 番号 | 場面 | 期待する結果 | 場所 |
 | --- | --- | --- | --- |
-| R4 | 再開の記録に足した行に、メールの宛先 `a@b.co` を入れる。別の時に、`CHANGELOG.md` の前からある行だけに、メールの形がある。状態の本文の 1 行目の後ろに、会話の題名を足す | `pc_email`。前からある行だけなら通る。`st_bad_body`（書き直されない） | 公・状 |
+| R4 | 再開の記録に足した行に、メールの宛先 `a@b.co` を入れる。別の時に、`CHANGELOG.md` の前からある行だけに、メールの形がある | `pc_email`。前からある行だけなら通る | 公 |
 | R5 | 再開の記録を 1 つ足し、`CHANGELOG.md` に 1 行足す PR | `classifyPr` が `true`。`verify`・`regression`・`web-security-measurement` は飛ばされ、「待ち」で残らない。`secrets`・CodeQL・`RECOVERY / public records` は動く | 公・手 |
 | R6 | R5 に、`lib/` のファイルを 1 行混ぜる。別の時に、`CHANGELOG.md` の今ある行を 1 行消す。別の時に、`policy.md` を 1 行直す | どれも `false`。全部の検査が動く | 公 |
 | R14 | PR を開いた人が noellesugar99 で、作者の名前が違う commit がある。別の時に、ほかの人が開いた PR | 注意に commit の番号が出て、job は成功。ほかの人の PR では何も出ない | 公 |
@@ -619,19 +646,20 @@ node scripts/recovery/public-check.mjs --staged --keyring "$ROCK_RECOVERY_HOME/k
 **確かめの命令**
 
 ```sh
+node --experimental-strip-types --test tests/recovery-public.test.mjs tests/verify-coverage.test.mjs tests/spider-codeql-workflow.test.mjs
 npm run verify
-npm run verify:design
-node --experimental-strip-types --test tests/recovery-public.test.mjs
 gh pr checks <番号>
 ```
 
+この順の時に `verify:design` ができていたら、それも動かす。
+
 **終わりの条件**: 再開の記録だけの PR が、1 時間より短い時間で全部の検査を終える。
 
-### 順 6 — 最初の戻す練習
+### 順 6 — 最初の戻す練習（7.3）と、毎月の回（7.2）
 
-**変えるファイル**: `docs/products/recovery/drills.md`、要る時は記録の直し
+**変えるファイル**: ＋`docs/products/recovery/drills.md`、非公開の置き場の ＋`drills/drills.json`、**Mac の保存の処理**（毎回の終わりに `status.mjs drill` を見て、`due` なら次の回を始める所）、要る時は記録の直し
 
-毎月の回（下の 7.2）は、Mac の保存の処理が始める。日数は `status.mjs` の `DRILL_EVERY_DAYS`（31。候補）に置く（11 章）。
+毎月の回（下の 7.2）は、Mac の保存の処理が、毎回の終わりに `status.mjs drill` を見て始める。日数は `status.mjs` の `DRILL_EVERY_DAYS`（31）と `DRILL_LATE_DAYS`（7）に置く（どちらも候補。11 章）。
 
 **物差し（7 章）**
 
@@ -658,7 +686,27 @@ gh pr checks <番号>
 
 #### 7.2 毎月の回
 
-前の練習から 31 日（候補）たったら、Mac の保存の処理が、次の回を始める。本人には頼まない。製品は、Eve → Noah → Rock の順に回す。
+前の練習から 31 日（候補）たったら、次の回をする。本人には頼まない。製品は、Eve → Noah → Rock の順に回す。
+
+**だれが・どこで・どう気づくか。** Mac の保存の処理が、毎回の終わりに `node scripts/recovery/status.mjs drill --store <置き場>` を動かす。`due` が真なら、Codex が、新しい作業として、下の 1〜4 を始める。同時に 2 つは始めない（`<home>/drill.lock`）。
+
+```ts
+// 非公開の置き場の drills/drills.json
+type Drills = { schema: 'rock-recovery-drills/1'; items: Drill[] };
+type Drill = {
+  date: string;                      // YYYY-MM-DD（日本時間）
+  product: 'eve' | 'noah' | 'rock';
+  score: number;                     // 最初の点。直した後の点で書き替えない
+  restored: number;                  // 戻して照合値まで合った控えの数
+  otherMachine: boolean;             // この回に、別の機械で戻せたか
+};
+```
+
+- `due`: 記録が 0 件の時と、いちばん新しい `date` から `DRILL_EVERY_DAYS`（31）日たった時に真。記録が 0 件の回は、7.3 の最初の回である。紙の鍵がまだなら、7.3 の 1 のとおりに進める。
+- `overdue`: いちばん新しい `date` から `DRILL_EVERY_DAYS + DRILL_LATE_DAYS`（31 + 7）日たった時に真。
+- `next`: 前の製品の次。記録が 0 件なら `eve`。
+- **期限を過ぎた時の知らせ方。** `overdue` の間、状態の 4 行目の終わりに「次の練習が遅れています。」を足す。コメントは付けない。本人がする事ではないからである。見るのは Codex で、次の保存の回に、止まっている理由を `drills/checks.md` に書き、やり直す。
+- 終わったら、`drills.json` に 1 件足し、公開の側の `drills.md` に 1 行足す（7.3 の 11）。
 
 1. 7.3 の 3〜6（10 の問い）。
 2. いちばん新しい会話の控えと、`layersOn` を持つ控えを、1 つずつ戻す。毎回、空のフォルダと、新しい Python の環境を使う。
@@ -710,7 +758,7 @@ gh pr checks <番号>
    この命令は、2027-01-02 に動かし、14,564,736 バイトと上の照合値を確かめた。
 9. **大きな控えを 1 つ戻す。** 元を消した後に、まだ 1 度も戻していない大きな控えがある。その 1 つを戻し、照合値を確かめる。置き場の名前は、公開の側に書かない。くわしい記録は `<store>/drills/` に書く。
 10. 片付ける。`$D` と `<home>/drill/` を消す。戻した平文と、練習用の鍵を残さない。
-11. 公開の側の `docs/products/recovery/drills.md` に 1 行足す。列は「日付・main の SHA・製品・点・落ちた問いの番号・直した PR・戻した控えの数・使った環境」。中身と名前は書かない。
+11. 非公開の置き場の `drills/drills.json` に 1 件足す。公開の側の `docs/products/recovery/drills.md` に 1 行足す。列は「日付・main の SHA・製品・点・落ちた問いの番号・直した PR・戻した控えの数・使った環境」。中身と名前は書かない。
 
 **通す試験**: R12・R13
 
@@ -719,24 +767,29 @@ gh pr checks <番号>
 | R12 | 紙から読んだ鍵だけを置いたフォルダと、空の環境で戻す | 終わりの番号 0。`checkedOn` は `same-machine-clean`。別の機械でできた時だけ `other-machine` | 手 |
 | R13 | main だけを読んで、10 の問いに答える | 9 点以上。届かない時は、直しの PR がある | 手 |
 
-**確かめの命令**: 上の 7.3 の命令。rock の PR は `npm run verify`。
+**確かめの命令**: 7.3 の命令（上の写し）。rock の PR は、続けて `npm run verify`。
 
-**終わりの条件**: 点が書いてある。紙の鍵で 2 つ戻した。
+**終わりの条件**: 点が書いてある。紙の鍵で 2 つ戻した。`status.mjs drill` が `due: false` を返す。
 
 ### 順 7 — 残り物の確かめ
 
-**変えるファイル**: 非公開の置き場の `conversations.json`
+**変えるファイル**: 非公開の置き場の `conversations.json` と `drills/checks.md`
 
 **手順**
 
 1. [学習の台帳](../../docs/services/eve-training-ledger-20270101.md)の 11 章の 4 の物は、**学習の台帳の順 4 が入れる**。ここでは入れない。済んだかを、控えの目録で見るだけにする。
 2. 全部の会話に「入れた・入れなかった」を付ける。拾い方は、順 2 の「Mac の保存の処理の決まり」の 5 のとおり。
+3. `drills/checks.md` に、`unreadable` の数と、`kind: "training"` の行の有無を、1 行ずつ書く。状態の issue には書かない。
 
-**通す試験**: 番号の付いた試験は無い。
+**通す試験**: 新しい試験は無い
 
-**確かめの命令**: `npm run map:check`
+**確かめの命令**
 
-**終わりの条件**: 「入れた・入れなかった」が全部の会話に付く。`unreadable` の数を、状態の記録に書く。`kind: "training"` の行の有無を書く。
+```sh
+node scripts/recovery/catalog.mjs check --store <置き場>
+```
+
+**終わりの条件**: 「入れた・入れなかった」が全部の会話に付く。`drills/checks.md` に、`unreadable` の数と、`kind: "training"` の行の有無が 1 行ずつある。状態の issue には書かない。
 
 ## 守る名前と形
 
@@ -744,10 +797,11 @@ gh pr checks <番号>
 
 - 設定は、閉じたまま main に入れる。開けるのは本人。
 - migration は、足すだけ。番号は設計書で決めない。PR を出す時の、main の次の番号を付ける。`drizzle/` と `drizzle-main/` の両方に、同じ中身で置く。（この票は migration を足さない。）
-- 型 `KeptLine` と関数 `phoneSentences` は、`lib/eve-phone.ts` に 1 つだけ置く。無ければ、その PR で足す。（この票は使わない。）
+- 型 `KeptLine`（依頼の何文目かと、その文の原文）と、関数 `phoneSentences`（依頼を文に分ける）は、今ある `lib/eve-phone.ts` に 1 つだけ置く。先に入る PR が足し、後の PR は足さずに使う。（この票は使わない。）
 - [質問の表](../../docs/noah/legal-questions.md)に足す問いは、番号を決めない。足す時の、最後の次の番号を付ける。
 - 新しいページは作らない。今ある画面の、使う場所に足す。（この票は製品の画面を足さない。鍵の紙の画面は、本人の機械の中だけの物である。）
-- 画面の文は、その画面が今使っている辞書に置く。（この票は製品の辞書に足さない。鍵の紙の文は `scripts/recovery/keys-page.mjs` にまとめて持つ。）
+- 試験の番号の記号は、設計書ごとに 1 字（E・V・S・C・N・Y・P・T・R・F・M・H）。作る順は、どの設計書も「順 1、順 2…」と呼ぶ。試験は、全部、作る順のどれかに入っている。（この票の記号は R。）
+- 画面の文は、その画面が今使っている辞書に置く（多くは `lib/noah-i18n-*.ts` で、キーは日本語の文そのもの）。置き場所は、各設計書の「文の一覧」に書いてある。（この票は製品の辞書に足さない。鍵の紙の文は `scripts/recovery/keys-page.mjs` にまとめて持つ。）
 
 **2 つの層（2 章）**
 
@@ -825,7 +879,7 @@ gh pr checks <番号>
 | `scripts/recovery/conversations.mjs` | 新しく作る | `updateList(list, seen): ConversationList`、`unsavedCount(list): number`、命令 `update --store <置き場> --seen <一覧の JSON>` |
 | `scripts/recovery/requirements.txt` | 新しく作る | `cryptography==50.0.1` と、それが使う部品。版と照合値（`--hash`）を全部書く |
 | `scripts/recovery/catalog.mjs` | 新しく作る | `checkCatalog(now, before, files): Problem[]`、`importLegacy(rockDir, commit): Row[]`、命令 `check`・`import-legacy` |
-| `scripts/recovery/status.mjs` | 新しく作る | `renderStatus(state): string`、`checkStatusBody(body): Problem[]`、命令 `write` |
+| `scripts/recovery/status.mjs` | 新しく作る | `renderStatus(state): string`、`checkStatusBody(body): Problem[]`、`drillState(records, now): { due: boolean; overdue: boolean; next: 'eve' \| 'noah' \| 'rock' }`（7.2）、命令 `write`・`drill`（次の練習を JSON で出す） |
 | `scripts/recovery/watch.mjs` | 新しく作る | `decideWatch(input)`（全文は 13.1）。同じ物を、非公開の置き場へ写す |
 | `scripts/recovery/keys.mjs`・`keys-page.mjs` | 新しく作る | `fingerprint(raw): string`、`paperText(id, raw): string`、`readPaperText(text): {id, raw}`、命令 `new`・`register`・`sheet`。QR は、今ある部品 `qrcode-generator`（`package.json` にある 2.0.4）で描く。この部品は、`sheet` を動かした時だけ `await import()` で読む。ほかの関数と試験は、Node の標準の部品だけで動く |
 | `scripts/recovery/classify-pr.mjs` | 新しく作る | `classifyPr(files, changedFiles): boolean`、`otherAuthors(opener, commits): string[]`（全文は 13.3） |
@@ -845,7 +899,8 @@ archives/2027/01/*.fernet    暗号の控え（続きは .part2、.part3 …）
 restore.py・requirements.txt  rock の同じ名前のファイルの写し（rock が読めない時のため）
 watch.mjs                    見張りの判断の写し
 missing.md                   集めようとして、見つからなかった物の名前
-drills/                      練習の正解と、置き場の名前が要る細かい記録
+drills/drills.json           練習の記録（7.2）。状態の 4 行目は、これから作る
+drills/*.md                  練習の正解と、置き場の名前が要る細かい記録
 .github/workflows/watch.yml  見張り（13.1）
 ```
 
@@ -972,6 +1027,7 @@ type ConversationItem = {
 | 見張りの間隔 | 3 時間 | `watch.yml` の `cron` |
 | 知らせない時間 | 22 時〜10 時 | `watch.yml` の `QUIET_FROM`・`QUIET_TO` |
 | 練習の間隔 | 31 日 | `status.mjs` の `DRILL_EVERY_DAYS` |
+| 練習が遅れたと書くまでの日数 | 7 日 | `status.mjs` の `DRILL_LATE_DAYS` |
 | 練習の線 | 10 点中 9 点 | 7.1 |
 | 鍵の画面を閉じる時間 | 10 分 | `keys.mjs` の `IDLE_MINUTES` |
 | 切り替えが終わらない時に知らせる時間 | 24 時間 | 12.2 |
@@ -1009,6 +1065,7 @@ type ConversationItem = {
 | 9-15 | 会話の中に認証の情報の形があった時 | 伏せ字にして続ける。止めない |
 | 9-16 | 試しの知らせのコメントを、消すか | 消さない |
 | 9-17 | 切り替えに失敗した時、前の処理へ戻すか | 戻さない。手元に残し、24 時間たったら知らせる |
+| 9-18 | 練習が遅れた時に、本人へ知らせるか | 知らせない。状態の 4 行目に書き、Codex がやり直す |
 
 本人にしかできない事:
 
@@ -1037,13 +1094,13 @@ type ConversationItem = {
 ## 終わりの条件
 
 - 順 1〜順 7 の終わりの条件を、全部満たす。
-- 試験 R1〜R33 の 33 個が、全部、期待どおりになる。
+- 試験 R1〜R35 の 35 個が、全部、期待どおりになる。内訳は、順 1 が R1〜R3・R7〜R10・R16・R17・R19〜R21・R25・R26・R28・R29・R33、順 3 が R18・R32、順 4 が R11・R15・R24・R34・R35、順 5 が R4〜R6・R14・R22・R23・R27・R30・R31、順 6 が R12・R13。順 2 と順 7 に、新しい試験は無い。
 - 14 章の 1〜6 の合否が、全部書いてある。
 - 設計書の冒頭の、次の合格条件を全部満たす。
 
 - Jevの合格条件: 2 か所の控えがそろっていない、使用中の鍵の数 0（最初の 1 回が済んだ後）。控えの目録に無い暗号のファイルの数 0。理由の無いまま、前の版より小さくなった控えの数 0。平文の記録に入った、秘密・メールの宛先・個人のフォルダの名前の数 0。切り替えの後に、公開のリポジトリへ新しく入った暗号のファイルの数 0。再開の記録だけの PR が、関係のない検査で 1 時間より長く止まった数 0。練習をしなかった月の数 0。練習で線に届かなかったのに、直しの記録が無い数 0。
 
-- `npm run verify` が通る。順 5 は `npm run verify:design` も通る。
+- `npm run verify` が通る。順 1 と順 5 の時に `verify:design` ができていたら、それも動かす。
 - 画面の確かめは、順 3 の鍵の紙の画面だけで、使い捨ての鍵で 390px と 1280px を見る。製品の画面は足さない。
 - 製品の設定（`NOAH_*`・`EVE_*`）は 1 つも足さず、開けない。
 - 「できた」と書く時は、証拠の段の名前（`AGENTS.md` §5）で書く。証拠の無い「完了」を書かない。

@@ -6,6 +6,10 @@
 
 状態: **未着手。コードは無い。** 設定は閉じたまま作る。開けるのは本人。数字は全部「候補」で、変えるのは本人。下の「○ 章」と「12.1」のような番号は、設計書の章と節の番号である。
 
+## 本物の文と鍵は、AI に見せない（先に読む。設計書の文のまま）
+
+**本物の文と鍵は、AI に見せない。** 本物の本を預ける・戻す画面を、Codex も Claude も開かない・読まない・写真に撮らない。開くのも、押すのも、本人だけである。確かめは、使い捨ての鍵と架空の文で行う（12.11）。
+
 ## 第 2 歩の門（先に読む。設計書の文のまま）
 
 第 1 歩（順 1〜順 7）は、この設計のまま作ってよい。
@@ -13,7 +17,7 @@
 **第 2 歩の門。** **第 2 歩（順 8〜順 10）のコードは、次の 3 つがそろうまで main に入れない。**
 
 1. 13 章の作り（鍵・分け前・読む許し・取り消し・知らせ・新しい携帯）を、この設計書を書いた担当でも、点検した担当でもない目で、もう 1 回点検した記録。見つかった穴と、直した事を、作業票 481 に書く。
-2. 第 2 歩の試験の全部。悪い案内役の試験（M33〜M37・M42）を含む。コードと試験は、main に入れない作業用のブランチの上で作る。
+2. 第 2 歩の試験の全部（案内役が悪い時の試験を含む）。案内役が悪い時の試験は、M31・M33〜M37・M42 である。コードと試験は、main に入れない作業用のブランチの上で作る。
 3. 15 章の法務の問いの答え。
 
 そろうまで、設定 `NOAH_MEMORY_GUILD` は、本人にも開けない。動かしてよいのは、運営の試しの書庫だけで、手元の環境で、架空の文だけを預ける。本番の D1 に、第 2 歩の表を作らない。
@@ -22,24 +26,24 @@
 
 **何を作るか（3 文）。** 大事な文章を、端末の中で暗号にして、3 つの片に分け、本人の端末 3 台に 1 つずつ置く。どの 1 台をなくしても、残りの 2 台で読み戻せる。その次に、同じ部品を、本人が招いた 5〜8 人の端末へ広げ、預かった 1 人では読めない書庫にする（読める条件と、守れない事は 3.10）。
 
-- **減らす手間**: [6 種](../../docs/services/eve-effort-ledger-20270101.md)のうち「探す」と「手続き」。端末をなくした後に、鍵や文章を探し回る手間と、控えを作る手続きを減らす。測る物は、預ける時に押す回数（候補の線: 3 台で合わせて 5 回まで。**押す回数のほかに、QR を読む 2 回と、4 桁の見比べ 2 回がある**）、戻す時に押す回数（候補の線: 2 回まで。ほかに、QR を読む 1 回）、戻すまでの秒。数え方は 12.9。
+- **減らす手間**: [6 種](../../docs/services/eve-effort-ledger-20270101.md)のうち「探す」と「手続き」。端末をなくした後に、鍵や文章を探し回る手間と、控えを作る手続きを減らす。測る物は、預ける時に押す回数（候補の線: 3 台で合わせて 5 回まで。最初の本だけは、復元の鍵を入れる 2 回が加わり、7 回。**押す回数のほかに、QR を読む 2 回と、4 桁の見比べ 2 回がある**）、戻す時に押す回数（候補の線: 2 回まで。ほかに、QR を読む 1 回）、戻すまでの秒。数え方は 12.9。
 
 ## 先に読む物（この順）
 
 設計書は長いので、順ごとに、要る章だけを読む。
 
-1. 冒頭の 10 項目と「第 2 歩の門」の行。
+1. 冒頭の 10 項目と、「本物の文と鍵は、AI に見せない」「第 2 歩の門」の行。
 2. 0 章（今の状態）、2 章（言葉）、3.1（作る順）、3.10（だれが読めて、だれが読めないか）。
 3. 9 章（作る順と門）、10 章（決めた事）、11 章（やらない事）。
-4. 順 1 の前に 12.1〜12.4。順 2 の前に 5.2・5.6・12.7。順 3 の前に 12.5・12.6・12.9・12.10・14 章。順 4 の前に 3.4・12.8。順 5 の前に 12.11。順 6 の前に 5 章と 15 章。順 8〜順 10 の前に 3.2〜3.9 と 13 章。
+4. 順 1 の前に 12.1〜12.4 と 12.11。順 2 の前に 5.2・5.6・12.7。順 3 の前に 12.5・12.6・12.9・12.10・12.11・14 章。順 4 の前に 3.4・12.8。順 5 の前に 12.11。順 6 の前に 5 章と 15 章。順 8〜順 10 の前に 3.2〜3.9 と 13 章。
 5. 試験は 8 章（番号ごとの場面と、期待する結果）。
 
-## 先に要る物
+## 先に要る物（下の 3 つは、設計書の 9 章の文のまま）
 
-- 順 1〜順 4 と順 7 は、ほかの設計書を待たない。先に要る PR は無い。
-- 順 5 は、[失っても戻せる](../../docs/products/recovery/design-20270101.md)（[作業票 479](479-recovery-without-one-mac.md)）の鍵の紙ができ、本人が `NOAH_MEMORY` を開けた後に行う。
-- 順 8 のブランチは、順 5 の記録がある後に始める。
-- **順 8〜順 10 を main に入れるのは、下の門を通った後だけ。** 順 6 の先行研究の結果は、順 8 を止めない（研究と製品は別）。順 6 で足す法務の問いは、答えが出るまで、順 8〜順 10 を main に入れる事を止める。
+- **ほかの設計書を待つ物は、1 つだけ。** 順 1〜順 6 は、どの設計書も待たない（順 5 は、使い捨ての鍵を自分で作る）。順 7 は、[失っても戻せる](../../docs/products/recovery/design-20270101.md)（9 番）の順 1（束ねる道具）と順 2（非公開の置き場）が済んだ後に行う。置き場が無い間は、入れる所が無いためである。順 7 は、ほかのどの順も止めない。
+- 本人が、本物の鍵で使い始めるのは、順 1〜順 5 と、9 番の順 3（鍵の紙）が済んだ後である（12.11）。
+- 順 8 のブランチは、順 5 の記録がある後に始める。**順 8〜順 10 を main に入れるのは、上の門を通った後だけ。** 順 6 の、先行研究の結果は、順 8 を止めない（研究と製品は別。1 章）。順 6 で足す法務の問いは、答えが出るまで、順 8〜順 10 を main に入れる事を止める。
+
 - [手間の通帳](../../docs/services/eve-effort-ledger-20270101.md)は待たない。`lib/eve-effort.ts` が main に入っていれば、順 3 で使う。
 
 **第 2 歩の門（設計書の文のまま）**
@@ -49,7 +53,7 @@
 **第 2 歩の門。** **第 2 歩（順 8〜順 10）のコードは、次の 3 つがそろうまで main に入れない。**
 
 1. 13 章の作り（鍵・分け前・読む許し・取り消し・知らせ・新しい携帯）を、この設計書を書いた担当でも、点検した担当でもない目で、もう 1 回点検した記録。見つかった穴と、直した事を、作業票 481 に書く。
-2. 第 2 歩の試験の全部。悪い案内役の試験（M33〜M37・M42）を含む。コードと試験は、main に入れない作業用のブランチの上で作る。
+2. 第 2 歩の試験の全部（案内役が悪い時の試験を含む）。案内役が悪い時の試験は、M31・M33〜M37・M42 である。コードと試験は、main に入れない作業用のブランチの上で作る。
 3. 15 章の法務の問いの答え。
 
 そろうまで、設定 `NOAH_MEMORY_GUILD` は、本人にも開けない。動かしてよいのは、運営の試しの書庫だけで、手元の環境で、架空の文だけを預ける。本番の D1 に、第 2 歩の表を作らない。
@@ -60,19 +64,20 @@
 
 ### 順 1. 計算の芯と、本の形
 
-- **変えるファイル**: 新: `lib/noah-memory-rules.ts`・`lib/noah-memory-codec.ts`・`lib/noah-memory-book.ts`・`docs/noah/memory-format.md`・04 の書式の 1 枚（もうある。実装に合わせて直す）
-- **通す試験**: M1・M2・M5・M10・M12・M13・M16〜M20・M45
+- **変えるファイル**: 新: `lib/noah-memory-rules.ts`・`lib/noah-memory-codec.ts`・`lib/noah-memory-book.ts`・`lib/noah-memory-key.ts`（復元の鍵の形。12.11）・`docs/noah/memory-format.md`・04 の書式の 1 枚（もうある。実装に合わせて直す）
+- **通す試験**: M1・M2・M5・M10・M12・M13・M16〜M20（M20 は、リンクの計算の分）・M45・M46
 - **終わりの条件**: 見本の値が 1 字も違わない。画面はまだ無い
 
 **確かめの命令**: `npm run typecheck`・`npm run lint:product`・`node --experimental-strip-types --test tests/noah-memory-codec.test.mjs tests/noah-memory-book.test.mjs`・`npm run verify`
 
-試験のファイル: `tests/noah-memory-codec.test.mjs` に M1・M2・M10・M12・M16。`tests/noah-memory-book.test.mjs` に M5・M13・M17・M18・M19・M20・M45。
+試験のファイル: `tests/noah-memory-codec.test.mjs` に M1・M2・M10・M12・M16。`tests/noah-memory-book.test.mjs` に M5・M13・M17・M18・M19・M20（リンクの計算の分。画面の分は順 3）・M45・M46。鍵の形の試験は、試験の中で作った使い捨ての鍵で行う。**鍵の字を、試験のファイルにも書かない**（その場で組み立てる）。
 
 **足す名前**
 
 - `lib/noah-memory-rules.ts`: `MEMORY_OWN_N`・`MEMORY_OWN_K`・`MEMORY_BOOK_MAX_BYTES`・`MEMORY_CHUNK_BYTES`・`MEMORY_QR_MAX_CHARS`・`MEMORY_TITLE_MAX`・`MEMORY_DRILL_DAYS`、型 `MemoryCode`（14 章の符号）。
 - `lib/noah-memory-codec.ts`: `gfMul`・`gfDiv`・型 `Part`・`makePieces`・`joinPieces`・`splitKey`・`joinKey`・`arriveRate`・`piecesFor`。
 - `lib/noah-memory-book.ts`: 型 `MemoryBook`・`MemoryPieceBox`・`OpenResult`、関数 `sealBook`・`openBook`・`readPieceBox`・`bookDigest`・`bookCode`・`pieceLink`・`readPieceLink`。
+- `lib/noah-memory-key.ts`（復元の鍵の形。通信も保存もしない。記録にも何も書かない）: 型 `RecoveryKeyInfo`、関数 `readRecoveryLines`・`readRecoveryFile`・`recoveryKeys`・`recoveryFile`。形と決まりは、下の「型と関数」の「復元の鍵」（12.11）。
 
 **手順**
 
@@ -84,35 +89,39 @@
 6. `sealBook` に 61 字以上の題が来た時は `too_large`。
 7. M17 は、**設計書の 12.4 の「見本の値」と、1 字ずつ比べる。** 値は、設計書から写す。手で打ち直さない。
 8. `docs/noah/memory-format.md` を新しく書く。12.3 の式、12.4 の形、見本の値を、3 ページ以内で書く。コードを見ずに、別の人が同じ道具を作れる事を目指す。**本物の片と鍵は、1 つも書かない。**
-9. 04 の書式の 1 枚は、[noah-shared-memory.md](../../docs/services/noah-shared-memory.md) にもうある。実装で中身が変わった所を直す。
+9. `lib/noah-memory-key.ts` は、下の「型と関数」の「復元の鍵」のとおりに書く。指紋は、9 番の 3.1 と同じ式で計算し直して比べる。誤りの文にも、記録にも、鍵の字を 1 字も入れない（M46）。
+10. 04 の書式の 1 枚は、[noah-shared-memory.md](../../docs/services/noah-shared-memory.md) にもうある。実装で中身が変わった所を直す。
 
 ### 順 2. 読み出しの道具と、触って分かる図
 
 - **変えるファイル**: 新: `toolkits/noah-memory/build.mjs`・`toolkits/noah-memory/six-pieces.mjs`（5 で割った余りの計算。`readable(rows)` が、選んだ 3 つで読めるかを返す）・`toolkits/noah-memory/six-pieces.html`（それを束ねた 1 枚）・`toolkits/noah-memory/reader.html`・`public/noah-memory-reader.json`（作る物。git に入れない）。変: `package.json`（`predev`・`prebuild`）・`.gitignore`
-- **通す試験**: M8・M11・M23・M30
+- **通す試験**: M8・M11・M23・M30・M48
 - **終わりの条件**: 通信を切った PC で、見本の片 2 つから本文が出る
 
 **確かめの命令**: `npm run typecheck`・`npm run lint:product`・`node --experimental-strip-types --test tests/noah-memory-tools.test.mjs`・`npm run verify`
 
-試験のファイル: `tests/noah-memory-tools.test.mjs` に M8・M11・M23・M30（M29 は、順 4 で同じファイルに足す）。
+試験のファイル: `tests/noah-memory-tools.test.mjs` に M8・M11・M23・M30・M48（M29 は、順 4 で同じファイルに足す）。
 
-**手順**（設計書の 12.7 と 5.6）
+**手順**（設計書の 12.7 を、そのまま写す）
 
-1. `toolkits/noah-memory/build.mjs` は、`lib/noah-memory-codec.ts` と `lib/noah-memory-book.ts` を、今ある `esbuild` で 1 つの HTML に束ねる。`toolkits/noah-memory/reader.html` と、同じ中身を `{"html": "…"}` の形にした `public/noah-memory-reader.json` の 2 つに書く。`--site` は JSON だけを書く。何も付けない時は、`reader.html` だけを書く。
-2. `reader.html` は main に入れる。`public/noah-memory-reader.json` は git に入れない（`.gitignore` に足す）。`package.json` の `predev` と `prebuild` の、`node toolkits/eve-eleven/build.mjs --site` の隣で `node toolkits/noah-memory/build.mjs --site` を動かす。`public` に `.html` を直接置かない（本番の入口が 404 にする）。
-3. HTML に、通信を止める札を付ける: `default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'`。
-4. 道具がする事は 1 つ。片のファイルを 2 つ以上選ぶか、片のリンクを貼ると、本文を出す。保存も通信もしない。インターネットが無い PC でも、ファイルを開けば動く。
-5. `toolkits/noah-memory/six-pieces.mjs` に、5 で割った余りの計算と `readable(rows)` を書く。`six-pieces.html` は、それを束ねた 1 枚で、通信しない。初めは「そのまま写した 6 つ」と「5.2 の 6 つ」を並べ、3 つを押すと、読めるか読めないかと、20 通りのうち何通り読めるか（8 と 20）が出る。図の下に「小さい例です。本物の計算は、別の数の集まりを使います（12.3）」と書く。
+- `toolkits/noah-memory/build.mjs`（新しく作る）が、`lib/noah-memory-codec.ts`・`lib/noah-memory-book.ts`・`lib/noah-memory-key.ts` を、今ある `esbuild` で 1 つの HTML に束ね、`toolkits/noah-memory/reader.html` と、同じ中身を `{"html": "…"}` の形にした `public/noah-memory-reader.json` の 2 つに書く。**`reader.html` は main に入れる。`public/noah-memory-reader.json` は git に入れない。** `.gitignore` に足し、`package.json` の `predev` と `prebuild` の、`node toolkits/eve-eleven/build.mjs --site` の隣で `node toolkits/noah-memory/build.mjs --site` を動かして、毎回作る。`--site` は JSON だけを書く。何も付けない時は、`reader.html` だけを書く。`public` に `.html` を直接置かない。本番の入口（`services/sky-web/main-page-policy.mjs` の `mainPageStatus`）が、一覧に無い `.html` を 404 にするからである（この関数で確かめた。`.json` は通る。`public/eve-eleven.json` と同じやり方。これも git に入っておらず、ビルドが作る）。画面は JSON を読み、`memory-reader.html` という名前のファイルにして渡す。HTML に通信を止める札（`default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'`）を付ける。
+- 道具がする事は 1 つ: 片のファイルを 2 つ以上選ぶか、片のリンクを貼ると、本文を出す。復元の鍵の形の本は、字を出さず、番号と指紋と［鍵のファイルに保存］だけを出す。保存も通信もしない。インターネットが無い PC でも、ファイルを開けば動く。
+- 預ける画面の終わりに、［読み出しの道具も保存する］を置く（任意）。
+- 手順書は `docs/noah/memory-format.md`（新しく作る）。12.3 の式、12.4 の形、見本の値を、3 ページ以内で書く。コードを見ずに、別の人が同じ道具を作れる事を目指す。公開のリポジトリに置くので、**本物の片と鍵は 1 つも書かない。**
+
+**触って分かる図**（設計書の 5.6）
+
+- `toolkits/noah-memory/six-pieces.mjs` に、5 で割った余りの計算と `readable(rows)` を書く。`six-pieces.html` は、それを束ねた 1 枚で、通信しない。初めは「そのまま写した 6 つ」と「5.2 の 6 つ」を並べ、3 つを押すと、読めるか読めないかと、20 通りのうち何通り読めるか（8 と 20）が出る。図の下に「小さい例です。本物の計算は、別の数の集まりを使います（12.3）」と書く。
 
 ### 順 3. 端末の保存と、画面
 
 - **変えるファイル**: 新: `lib/noah-memory-store.ts`・`lib/noah-memory-server.ts`・`lib/noah-i18n-memory.ts`・`components/noah-memory.tsx`・`components/noah-memory.module.css`・`app/api/noah/shared-memory/route.ts`。変: `components/noah-shared-compute.tsx`（タブ）・`app/noah/shared-compute/page.tsx`（`memoryOpen`）・`lib/noah-i18n.ts`・`tests/fixtures/noah/screen.mjs`・`data/repo-areas.json`
-- **通す試験**: M21・M22・M28・M32・M44 と `npm run noah:design:check`・`npm run map:check`
+- **通す試験**: M20 の画面の分・M21・M22・M28・M32・M44・M47・M49 と `npm run noah:design:check`・`npm run map:check`
 - **終わりの条件**: 設定が閉のまま main にある。今ある 4 つのタブの動きが変わらない
 
 **確かめの命令**: `npm run typecheck`・`npm run lint:product`・`node --experimental-strip-types --test tests/noah-memory-ui.test.mjs`・`npm run verify`・`npm run noah:design:check`・`npm run map:check`（`data/repo-areas.json` を直した時は、`AGENTS.md` §1 のとおり、先に `npm run map:sync`）
 
-試験のファイル: `tests/noah-memory-ui.test.mjs` に M21・M22・M28・M32・M44。画面の試験台は `tests/fixtures/noah/screen.mjs`。新しい部品が読むファイルを、この試験台の一覧に足す。IndexedDB は、試験の中の小さい代わりの物で動かす。だから `lib/noah-memory-store.ts` は、DB を開く関数を、引数で受け取れる形にする。
+試験のファイル: `tests/noah-memory-ui.test.mjs` に M20 の画面の分・M21・M22・M28・M32・M44・M47・M49。画面の試験台は `tests/fixtures/noah/screen.mjs`。新しい部品が読むファイルを、この試験台の一覧に足す。IndexedDB は、試験の中の小さい代わりの物で動かす。だから `lib/noah-memory-store.ts` は、DB を開く関数を、引数で受け取れる形にする。
 
 **足す名前**
 
@@ -120,6 +129,8 @@
 - `lib/noah-memory-server.ts`: `readMemoryConfig`。
 - `lib/noah-i18n-memory.ts`: `NOAH_MEMORY_MESSAGES`。形は `lib/noah-i18n-pool.ts` と同じ。**キーは日本語の文そのもの**で、値は英語・簡体字・韓国語・スペイン語・アラビア語の 5 つ。`lib/noah-i18n.ts` の一覧に足す。
 - `components/noah-memory.tsx`: `NoahMemory`。
+
+**復元の鍵を入れる所**（12.11。M47・M49）: ［復元の鍵を入れる］を足す。入れる道は、［写した鍵を入れる］と［鍵のファイルを選ぶ］の 2 つ。**鍵の字は、画面に出さない。** 決まりは、下の「型と関数」の「復元の鍵」を、そのまま守る。画面の見本は、設計書の 12.9。
 
 **画面と口**（12.9・12.10）
 
@@ -136,6 +147,7 @@
 
 1. `/noah/shared-compute?view=memory` を開く。「みんなの計算」の隣のタブである。
 2. 題と本文を入れる（貼る・打つ・文字のファイルを 1 つ選ぶ）。本文は、どこへも送らない。
+   復元の鍵を預ける時は、本文の欄を使わない。［復元の鍵を入れる］から入れる（12.11）。
 3. ［3 つに分ける］を押す。`sealBook` が 3 つの入れ物を作る。**作った直後に、1 と 2、1 と 3、2 と 3 の 3 通りで `openBook` を動かし、元の文と同じかを比べる。** 1 通りでも違えば、何も保存せず `seal_check_failed` を出す。
 4. 1 つめを、この端末に保存する。`persist()` が `false` の時は、［ファイルに保存して置く］を出す。この時だけ、押す回数が 1 回増える。
 5. 2 つめを出す。リンクが 1,200 字以内なら QR、超えたらファイル（名前は `memory-<4 桁>-2.json`）。もう 1 台の携帯のカメラで QR を読むと、その携帯で同じ画面が開く。携帯の画面に 4 桁が出る。4 桁が同じなら、携帯で［この端末に置く］を押す。`persist()` が認められない端末では、［ファイルに保存して置く］に変わる。
@@ -149,7 +161,7 @@
 1. 残った端末の 1 台で、同じ画面を開く。置いてある片が、4 桁と保存した日で並ぶ。
 2. もう 1 台で片を選び、［QR を出す］（大きい本は［ファイルを出す］）を押す。
 3. 初めの 1 台のカメラで QR を読む（または、ファイルを選ぶ）。**同じ本の片がその端末にもあれば、［戻す］を押さなくても、その場で `openBook` を動かす。**
-4. 題と本文を出す。［写す］と［ファイルに保存］を置く。結果を `drills` に 1 行書く。
+4. 題と本文を出す。［写す］と［ファイルに保存］を置く。本文が復元の鍵の形の時は、字を出さず、番号と指紋だけを出す（12.11）。結果を `drills` に 1 行書く。
 
 **届いた片を受け取る時の決まり**
 
@@ -175,39 +187,65 @@
 
 - **変えるファイル**: 新: `toolkits/noah-memory/answer-rate.mjs`
 - **通す試験**: M29
-- **終わりの条件**: 本人の端末 3 台の 7 日分の表が、作業票にある（中身と住所は書かない）
+- **終わりの条件**: Codex が、1 台の PC の 3 つのブラウザの窓で 1 時間動かし、窓を閉じた分が `null` になる。**本人の端末での 7 日は、使い始める時の事で、この順の終わりに入れない**（10 章）
 
 **確かめの命令**: `npm run typecheck`・`npm run lint:product`・`node --experimental-strip-types --test tests/noah-memory-tools.test.mjs`・`npm run verify`
 
 試験のファイル: `tests/noah-memory-tools.test.mjs` に M29。
 
-**手順**（設計書の 12.8。中身は何も預けない）
+**終わりの確かめ**: Codex が、1 台の PC の 3 つのブラウザの窓で 1 時間動かし、閉じた窓の分が `null` になる事を見る。本人の端末での 7 日は、使い始める時の任意の事で、この順の終わりに入れない。
 
-1. `toolkits/noah-memory/answer-rate.mjs` は、Node だけで動く。`node toolkits/noah-memory/answer-rate.mjs --days=7` で動かす。同じ Wi-Fi の中だけで待つ。外の住所では動かない（`toolkits/noah-compute-trial/handout.mjs` の `privateAddress` で確かめる）。
-2. 端末ごとに、中身の無いページの QR を出す（端末は `a`・`b`・`c`）。本人は、それぞれの端末で 1 回開くだけ。
-3. 10 分に 1 回、3 台を呼ぶ。30 秒以内に返事が来たかと、かかったミリ秒だけを、1 行ずつファイルに書く。行の欄は `at`・`device`・`ms` の 3 つだけ。
-4. 7 日の後に `summarize` が表を出す。時間帯（0〜23 時）ごとの応える割合、応えるまでの秒の中央の値、3 台が同時に応えなかった割合、`piecesFor` が出す片の数。定数は、道具の中の `EVERY_MS`（600,000）・`WAIT_MS`（30,000）・`DAYS`（7）。表に「家の Wi-Fi の中だけ」と必ず書く。
-5. `piecesFor` の出した数を、この票の終わりの「順 4 の記録」に書く。定数を変えるかは、本人が決める。それまでは、今の値で進める（設計書の 3.2）。
+**道具の作り**（設計書の 12.8 を、そのまま写す）
 
-### 順 5. 本人の端末 3 台で一周
+置き場所は `toolkits/noah-memory/answer-rate.mjs`（新しく作る。Node だけで動く）。**中身は何も預けない。**
 
-- **変えるファイル**: コードは変えない。本人が `NOAH_MEMORY` を開けた後
-- **通す試験**: M13 を実機で 3 通り
-- **終わりの条件**: 架空の本と、復元鍵の控えが、どの 2 台でも戻せた記録が 1 行ある（12.11）
+**使うのは、本人が使い始めた後で、任意である。** 道具を作る順 4 は、これを待たない。
+
+1. Codex が、本人の PC で `node toolkits/noah-memory/answer-rate.mjs --days=7` を動かす。同じ Wi-Fi の中だけで待つ。外の住所では動かない（`privateAddress` で確かめる）。
+2. 端末ごとに、中身の無いページの QR を出す（端末は `a`・`b`・`c` の 3 つ）。本人は、それぞれの端末で QR を 1 回ずつ読む（合わせて 3 回。約 2 分の見込み）。開いたまま使い続けなくてよい。それが、測りたい実際の姿である。
+3. 道具は 10 分に 1 回、3 台を呼ぶ。30 秒以内に返事が来たかと、かかったミリ秒だけを、1 行ずつファイルに書く。
+4. 7 日の後に、`summarize` が表を出す: 時間帯（0〜23 時）ごとの応える割合、応えるまでの秒の中央の値、3 台が同時に応えなかった割合、`piecesFor` が出す片の数。
+
+```ts
+type AnswerRow = { at: string; device: 'a' | 'b' | 'c'; ms: number | null }   // null は、30 秒以内に返事が無かった
+export function summarize(rows: readonly AnswerRow[]): {
+  byHour: { hour: number; calls: number; answered: number; medianMs: number | null }[]
+  allMissed: number        // 3 台とも応えなかった回の割合（0〜1）
+  worstRate: number        // いちばん悪い時間帯の、応える割合
+  pieces: number           // piecesFor(worstRate, 4, 0.99)
+}
+```
+
+定数は、道具の中の `EVERY_MS`（600,000）・`WAIT_MS`（30,000）・`DAYS`（7）。同じ Wi-Fi の中の数なので、外にいる時の割合は分からない。結果の表に「家の Wi-Fi の中だけ」と必ず書く。
+
+### 順 5. 使い捨ての鍵で、最後まで一周
+
+- **変えるファイル**: コードは変えない。Codex が、手元の環境で `NOAH_MEMORY` を開け、別々の保存場所を持つブラウザ 3 つ（1 つは携帯の幅）で行う
+- **通す試験**: M13 の 3 通りと M47 を、画面で
+- **終わりの条件**: 架空の本と、使い捨ての鍵の本が、どの 2 つでも戻せた記録が、作業票 481 に 1 行ある。これが済んだら、本人が使い始められる（12.11）
 
 **確かめの命令**: コードは変えない。記録を足す PR では `npm run verify`。
 
 **手順**
 
-1. この順は、本人が `NOAH_MEMORY` を開けた後に行う。`NOAH_MEMORY_OWNER_SCOPES` に入れる値は、Codex が用意する。開けるのは本人。
-2. この順は、[失っても戻せる](../../docs/products/recovery/design-20270101.md)の鍵の紙ができた後に行う。
-3. 設計書の 12.11 を、そのまま行う（下に写す）。
+1. Codex が、手元の環境で `NOAH_MEMORY` を開ける。本番の設定は使わない（本番の設定を開けるのは、本人である）。
+2. 別々の保存場所を持つブラウザ 3 つ（1 つは携帯の幅）を使う。本人の端末は使わない。
+3. 使い捨ての鍵は、その場で 32 バイトの乱数から作る。架空の本と、使い捨ての鍵の本で、M13 の 3 通りと M47 を、画面で通す。**本物の鍵と文は、使わない。**
+4. どの 2 つでも戻せた事を、この票の「順 5 の記録」に 1 行書く。
+
+**最初の本の順番**（設計書の 12.11 を、そのまま写す。2 は、本人が使い始める時の事で、この順の作業ではない）
 
 [失っても戻せる](../../docs/products/recovery/design-20270101.md)の鍵の控えは、紙と、パスワードの置き場の 2 つが先である。**第 1 歩は、その 2 つに代わる物ではなく、3 つ目の控えである。** 順番は次のとおり。
 
-1. 架空の本で、M13 の 3 通りを、本人の端末 3 台で 1 回ずつ通す。
-2. 復元鍵を本文にして預ける。Codex が、本人の PC の上で題を「控え」と入れ、本文の欄を開いておく。鍵は、本人の PC の中の小さい命令が、画面にも記録にも出さずに、本文の欄へ入れる。できない時は、本人が 1 回貼る。鍵・片・QR を、記録・チャット・リポジトリ・画面の写真に残さない。
-3. 戻す練習をし、`drills` の 1 行（日付・使った番号・合格）だけを、復元の練習の記録に写す。
+1. **AI がする所まで（順 5）。** Codex が、使い捨ての鍵と架空の本で、同じ画面と手順を最後まで通す。使い捨ての鍵は、その場で 32 バイトの乱数から作る。
+2. **本人がする 1 回（使い始める時）。** 9 番の鍵の紙が済んだ後に、本人が、自分の端末で行う。
+   1. PC でタブを開き、［復元の鍵を入れる］を押す。
+   2. パスワードの置き場の「rock の復元の鍵」から、本人が鍵の 2 行を写す。［写した鍵を入れる］を押す。
+   3. 画面に出た番号と指紋が、紙と同じなら、［3 つに分ける］から先は 12.6 と同じ。
+   4. 続けて、2 台で 1 回戻す。元の PC を使わない 2 台で行うと、いちばん確かである。
+3. 本人が「戻せた」と言った時に、その日付だけを、復元の練習の記録に書く。番号・指紋・片は書かない。本人に記録を頼まない。端末の `drills` には、自動で 1 行残る。
+
+**本物の鍵の画面を、AI は開かない・読まない・写真に撮らない。** 9 番の 3.2 と同じ決まりである。2 の間、Codex も Claude も、ブラウザの道具と画面の写真を使わず、写し取りの領域と鍵のファイルを読まない。片の QR が 2 つあれば鍵が戻るので、QR だけの画面も同じに扱う。本人が AI との会話の中で困った時は、画面に出た理由の文だけを聞く。鍵・片・QR・リンクを、会話・記録・リポジトリに残さない。この決まりは、第 2 歩の紙の控えと、本人の本物の文にも当てる。
 
 ### 順 6. 先行研究との比べ
 
@@ -228,14 +266,15 @@
 
 - **変えるファイル**: コードは変えない
 - **通す試験**: 無い
-- **終わりの条件**: 本人の手元にだけある設計書の本文（朝の版 5 つ、午後の版 6 つ）が、暗号のまま、[復元](../../docs/products/recovery/design-20270101.md)の非公開の置き場にある。Codex が、本人の機械の上で行う。本人の操作は要らない
+- **終わりの条件**: 本人の手元にだけある設計書の本文（朝の版 5 つ、午後の版 6 つ）が、暗号のまま、[復元](../../docs/products/recovery/design-20270101.md)の非公開の置き場にある。Codex が、本人の機械の上で、9 番の `seal.py` を使い、`kind` を `research` にして入れる。本人の操作は要らない
 
 **確かめの命令**: コードは変えない。記録を足す PR では `npm run verify`。
 
 **手順**
 
-1. Codex が、本人の機械の上で行う。本人の操作は要らない。
-2. 本人の手元にだけある設計書の本文（朝の版 5 つ、午後の版 6 つ）を、暗号のまま、[失っても戻せる](../../docs/products/recovery/design-20270101.md)の非公開の置き場に置く。平文は、公開のリポジトリにも、この票にも書かない。
+1. **ほかの設計書を待つのは、この順だけ。** [失っても戻せる](../../docs/products/recovery/design-20270101.md)（9 番。[作業票 479](479-recovery-without-one-mac.md)）の順 1（束ねる道具）と順 2（非公開の置き場）が済んだ後に行う。順 7 は、ほかのどの順も止めない。
+2. Codex が、本人の機械の上で行う。本人の操作は要らない。
+3. 本人の手元にだけある設計書の本文（朝の版 5 つ、午後の版 6 つ）を、9 番の `seal.py` で、`kind` を `research` にして、暗号のまま、非公開の置き場に入れる。平文は、公開のリポジトリにも、この票にも書かない。
 
 ### 順 8. 第 2 歩の計算と、紙の控え
 
@@ -290,11 +329,13 @@
 
 ### 順 10. 第 2 歩の画面
 
-- **変えるファイル**: 変: `components/noah-memory.tsx`・`lib/noah-i18n-memory.ts`
-- **通す試験**: M32（第 2 歩の見本の画面も）と、M3・M14・M24 の文
+- **変えるファイル**: 変: `components/noah-memory.tsx`・`lib/noah-i18n-memory.ts`・`lib/noah-memory-store.ts`（版 2。13.2）
+- **通す試験**: M32（第 2 歩の見本の画面も）・M50 と、M3・M14・M24 の文
 - **終わりの条件**: 架空の 6 人で、預ける・読む・携帯をなくす・やめるの 4 つが、画面だけで通る
 
 **確かめの命令**: `npm run typecheck`・`npm run lint:product`・`node --experimental-strip-types --test tests/noah-memory-ui.test.mjs tests/noah-memory-guild.test.mjs`・`npm run verify`・`npm run noah:design:check`
+
+試験のファイル: M50 は `tests/noah-memory-guild.test.mjs`、M32（第 2 歩の見本の画面も）は `tests/noah-memory-ui.test.mjs`（8 章の「試験のファイル」の分け方）。M3・M14・M24 は `tests/noah-memory-guild.test.mjs` にある。この順では、期待する結果の文が、画面に出る事も確かめる。
 
 **手順**（設計書の 13.7 と 4 章）
 
@@ -303,8 +344,19 @@
 3. 文は `lib/noah-i18n-memory.ts` に足す。キーは、13.7 と 4 章の見本の文。4 章の「8 つの片」と「元気な片 7 / 8」の数は、`8 つ` を `{n} つ`、`元気な片 {m} / {n}` というキーにして、13.4 の数を入れる。本の題は `{title}`、人の名前は `{name}`。
 4. 画面では、「預かると申し込んだ人」「今、片を預かっている人」「今、本を開ける人」を別々に出す。
 5. 390 px と 1280 px で、はみ出し 0、44 px より小さい押す所 0（M32。第 2 歩の見本の画面も）。
+6. 端末の保存を版 2 にする（M50。下は、設計書の 13.2 の文と表のまま）。
 
-- 第 1 歩が終わった、と言うのは順 5 まで済んだ時。第 2 歩が終わった、と言うのは、本人が招いた 5 人以上で、元の端末といつもの案内役を使わずに 1 冊を戻した時。
+- **端末の保存（`lib/noah-memory-store.ts` の DB `noah-memory-v1` を、版 2 にする。順 10）。** 版 1 の `pieces` と `drills` は変えない。置き場を 5 つ足すだけである。
+
+| 置き場 | 鍵 | 中身 |
+| --- | --- | --- |
+| `guildDevice` | `guildId` | 端末の番号、役、合言葉、公開鍵、取り出せない秘密の鍵（`CryptoKey`）、招きの番号と乱数、本人の鍵の分け前（`OwnerKeyShare`。持つ端末だけ） |
+| `guildMembers` | `['guildId', 'deviceId']` | 本人の端末だけ。`Member` と、招きの番号・乱数・`confirmedAt` |
+| `guildHeld` | `['bookId', 'version', 'kind']` | `GuildBook`、預かった `GuildPiece`、`HolderShare` |
+| `guildKnocks` | `['bookId', 'version']` | `Knock`、読む人の公開鍵 |
+| `guildPending` | `id` | 送る前の箱（同じ物を送り直すため）、読む人の使い捨ての鍵の組と期限 |
+
+- 第 1 歩のコードが終わった、と言うのは順 5 まで済んだ時。**第 1 歩が使えた、と言うのは、本人が、本物の鍵を 3 台に預け、2 台で戻せた時。** 第 2 歩が終わった、と言うのは、本人が招いた 5 人以上で、元の端末といつもの案内役を使わずに 1 冊を戻した時。
 
 **戻し方。** 設定を閉じれば、タブと口は消える。端末に置いた片と、案内役の行は残る。置いた片は、設定が閉じていても、読み出しの道具で読める。表は消さない。**戻せない物が 1 つある: 読んだ人の手元の文。**
 
@@ -326,15 +378,17 @@
 
 - 設定は、閉じたまま main に入れる。開けるのは本人。
 - migration は、足すだけ。番号は設計書で決めない。PR を出す時の、main の次の番号を付ける。`drizzle/` と `drizzle-main/` の両方に、同じ中身で置く。
-- 型 `KeptLine`（依頼の何文目かと、その文の原文）は、今ある `lib/eve-phone.ts` に 1 つだけ置く。先に入る PR が足し、後の PR は足さずに使う。
+- 型 `KeptLine`（依頼の何文目かと、その文の原文）と、関数 `phoneSentences`（依頼を文に分ける）は、今ある `lib/eve-phone.ts` に 1 つだけ置く。先に入る PR が足し、後の PR は足さずに使う。
 - [質問の表](../../docs/noah/legal-questions.md)に足す問いは、番号を決めない。足す時の、最後の次の番号を付ける。
 - 新しいページは作らない。今ある画面の、使う場所に足す。
-- 試験の番号の記号は、設計書ごとに 1 字（E・V・S・C・N・Y・P・T・R・F・M・H）。作る順は、どの設計書も「順 1、順 2…」と呼ぶ。試験は、全部、作る順のどれかに入っている（12 本で 458 個）。
+- 試験の番号の記号は、設計書ごとに 1 字（E・V・S・C・N・Y・P・T・R・F・M・H）。作る順は、どの設計書も「順 1、順 2…」と呼ぶ。試験は、全部、作る順のどれかに入っている。
 - 画面の文は、その画面が今使っている辞書に置く（多くは `lib/noah-i18n-*.ts` で、キーは日本語の文そのもの）。置き場所は、各設計書の「文の一覧」に書いてある。
+
+**鍵と本文の決まり**（設計書の 6 章の文のまま）: 預ける本文・鍵・片は、Eve にも、どのモデルにも渡さない。この設計の順には、Eve の側のコードは無い。
 
 ### ファイル
 
-新しく作る: `lib/noah-memory-rules.ts`・`lib/noah-memory-codec.ts`・`lib/noah-memory-book.ts`・`lib/noah-memory-store.ts`・`lib/noah-memory-server.ts`・`lib/noah-i18n-memory.ts`・`lib/noah-memory-guild.ts`・`lib/noah-memory-paper.ts`・`lib/noah-memory-guild-store.ts`・`lib/noah-memory-guild-api.ts`・`components/noah-memory.tsx`・`components/noah-memory.module.css`・`app/api/noah/shared-memory/route.ts`・`toolkits/noah-memory/`（`build.mjs`・`reader.html`・`six-pieces.mjs`・`six-pieces.html`・`answer-rate.mjs`）・`docs/noah/memory-format.md`・`docs/noah/memory-prior-work.md`・migration `<次の番号>_noah_memory.sql`。
+新しく作る: `lib/noah-memory-rules.ts`・`lib/noah-memory-codec.ts`・`lib/noah-memory-book.ts`・`lib/noah-memory-key.ts`・`lib/noah-memory-store.ts`・`lib/noah-memory-server.ts`・`lib/noah-i18n-memory.ts`・`lib/noah-memory-guild.ts`・`lib/noah-memory-paper.ts`・`lib/noah-memory-guild-store.ts`・`lib/noah-memory-guild-api.ts`・`components/noah-memory.tsx`・`components/noah-memory.module.css`・`app/api/noah/shared-memory/route.ts`・`toolkits/noah-memory/`（`build.mjs`・`reader.html`・`six-pieces.mjs`・`six-pieces.html`・`answer-rate.mjs`）・`docs/noah/memory-format.md`・`docs/noah/memory-prior-work.md`・migration `<次の番号>_noah_memory.sql`。
 
 変える: `components/noah-shared-compute.tsx`・`app/noah/shared-compute/page.tsx`・`lib/noah-i18n.ts`・`tests/fixtures/noah/screen.mjs`・`data/repo-areas.json`・`package.json`・`.gitignore`・`docs/noah/legal-questions.md`・`db/schema.ts`・`data/database-status.json`・`drizzle/meta/_journal.json`・`drizzle-main/meta/_journal.json`・`tests/database-status.test.mjs`・`tests/migration-union.test.mjs`。
 
@@ -505,7 +559,30 @@ export async function unwrapWith(privateKey: CryptoKey, publicKey: string, parce
 
 - 関数は `lib/noah-memory-paper.ts` の `paperLines(share: { x: number; bytes: Uint8Array }): Promise<[string, string, string]>` と、`readPaper(lines: readonly string[]): Promise<{ ok: true; x: number; bytes: Uint8Array } | { ok: false; row: 1 | 2 | 3 }>`。
 
-保存と形の名前: IndexedDB `noah-memory-v1`（版 1。store `pieces`・`drills`）。形の名前は `noah-memory/1`・`noah-memory-piece/1`・`noah-memory-book/1`・`noah-memory-guild/1`・`noah-memory-guild-piece/1`・`noah-memory-holder/1`・`noah-memory-owner/1`。片のリンクは `https://avoado.si/noah/shared-compute?view=memory#piece=…`。第 2 歩のリンクは `#invite=`・`#cancel=`・`#return=`。
+#### 復元の鍵（12.11。順 1〜順 3・順 5）
+
+```ts
+// lib/noah-memory-key.ts（新しく作る。通信も保存もしない。記録にも何も書かない）
+export type RecoveryKeyInfo = { id: string; fingerprint: string }      // 画面に出してよいのは、この 2 つだけ
+export async function readRecoveryLines(text: string): Promise<{ text: string; keys: RecoveryKeyInfo[] }>
+  // 1〜3 行。どの行も rock-recovery:<鍵の番号>:<16 進 64 字>:<指紋 8 字>。空の行と前後の空白は捨てる
+  // 番号は k と数字。指紋を計算し直して比べる。同じ番号が 2 つ・違う字が 1 つでもあれば、Error('recovery_key')
+  // 返す text は、そろえた行を改行でつないだ物。これを本文にする
+export async function readRecoveryFile(name: string, raw: string): Promise<{ text: string; keys: RecoveryKeyInfo[] }>
+  // 9 番の鍵のファイル。名前は k<数字>.key、中身は 44 字（32 バイトの base64url と =）。終わりの改行 1 つは許す
+export async function recoveryKeys(text: string): Promise<RecoveryKeyInfo[] | null>   // 戻した本文が鍵の形なら番号と指紋。違えば null
+export async function recoveryFile(text: string, id: string): Promise<{ name: string; body: string }>   // k2.key と、44 字
+```
+
+- **指紋**は、9 番の 3.1 と同じ。`sha256("rock-recovery/1:" ＋ 32 バイト)` の 16 進の、先頭 8 字。
+- **本の題**は `復元の鍵` に決める。本文は、上の `text`。2 つの鍵の本は、JSON が 222 バイト、リンクは約 1,100 字で、QR の上限（1,200 字）に入る（検算）。
+- **入れる道は 2 つ。** ［写した鍵を入れる］は、押した時に `navigator.clipboard.readText()` で 1 回だけ読み、読めたら、写し取りの領域を空にする。断られた時は、貼る枠を出す。枠は入力の欄ではない。貼る操作（`paste`）の中身だけを読み、`preventDefault` で、字を画面に出さない。［鍵のファイルを選ぶ］は、端末の中で読むだけで、送らない。
+- **鍵の字を置く所は、部品のメモリの 1 か所だけ**（`useRef`）。画面の木・属性・入力の欄・`localStorage`・誤りの文・`console` に出さない。分けた後と、［終わる］・画面を離れた時に捨てる。ブラウザのメモリを、確実に 0 で埋める事はできない。
+- **戻した時。** `recoveryKeys` が `null` でなければ、番号と指紋だけを出す。［鍵のファイルに保存］は、鍵ごとに `k2.key` の形で保存する。本人は、9 番の鍵の置き場へ移す。［写す］は、2 行を写し取りの領域へ入れ、60 秒たったら空にする。
+- 本人が、ふつうの本文の欄に鍵を貼った時も、`recoveryKeys` で見つけ、欄を空にして、同じ「鍵を読みました」に替える。
+- **それでも残る弱い所。** 画面を配る側が悪い画面を配れば、鍵は読める（3.10）。写し取りの領域は、その端末のほかのアプリが読めることがある。端末のブラウザに入れた拡張機能も、画面を読める。だから、紙とパスワードの置き場の 2 つを先にする。
+
+保存と形の名前: IndexedDB `noah-memory-v1`（版 1。store `pieces`・`drills`。版 2 は順 10 で、`guildDevice`・`guildMembers`・`guildHeld`・`guildKnocks`・`guildPending` を足す）。形の名前は `noah-memory/1`・`noah-memory-piece/1`・`noah-memory-book/1`・`noah-memory-guild/1`・`noah-memory-guild-piece/1`・`noah-memory-holder/1`・`noah-memory-owner/1`。片のリンクは `https://avoado.si/noah/shared-compute?view=memory#piece=…`。第 2 歩のリンクは `#invite=`・`#cancel=`・`#return=`。
 
 ### 設定
 
@@ -672,6 +749,7 @@ CREATE INDEX IF NOT EXISTS noah_memory_receipts_book ON noah_memory_receipts(boo
 | `invite_changed` | 招きの確かめが合わない | `招かれた端末を確かめられませんでした。リンクを作り直してください。` | 招き直す |
 | `invite_used` | 招きの番号が、もう使われた | `このリンクは、もう使われています。新しいリンクをもらってください。` | 招き直す |
 | `ask_changed` | 読む人の公開鍵か、読む許しが合わない・期限切れ | `読む人の端末を確かめられませんでした。何も渡していません。` | 読む人が、もう一度頼む |
+| `recovery_key` | 復元の鍵として読めない | `復元の鍵として読めませんでした。写した字か、ファイルを確かめてください。` | 写し直す |
 | `return_changed` | 返ってきた本人の鍵の分け前が合わない | `返ってきた鍵の控えが合いません。4 桁を、電話か対面で見比べてください。` | もう一度頼む |
 | `version_used` | 同じ版で、中身が違う本が来た | `この版は、もう預けてあります。新しい版で預け直します。` | 自動で版を 1 上げて、作り直す |
 
@@ -683,6 +761,8 @@ CREATE INDEX IF NOT EXISTS noah_memory_receipts_book ON noah_memory_receipts(boo
 | `大事な文章を、自分の端末 3 台に分けて置く` |
 | `どの 1 台をなくしても、残りの 2 台で読めます。文章と鍵は、どこへも送りません。` |
 | `題`・`本文`・`3 つに分ける`・`3 つめへ`・`終わる`・`やり直す` |
+| `復元の鍵を入れる`・`復元の鍵を預ける`・`鍵の字は、画面に出しません。`・`写した鍵を入れる`・`鍵のファイルを選ぶ`・`ここに貼ってください。字は出ません。` |
+| `鍵を読みました`・`{id}　指紋 {fingerprint}`・`鍵のファイルに保存`・`写す（60 秒で消えます）` |
 | `{n} つめを、この端末に置きました` |
 | `{n} つめ: 別の端末のカメラで、この QR を読んでください。` |
 | `{n} つめ: このファイルを、別の端末へ渡してください。` |
@@ -719,16 +799,23 @@ CREATE INDEX IF NOT EXISTS noah_memory_receipts_book ON noah_memory_receipts(boo
 | 16 | 招いた人の確かめ済みの一覧を、どこに控えるか | 本人の鍵で閉じて、案内役に置く |
 | 17 | 欠けた片の置き先が無い時 | 欠けたままにし、本人の端末が次に開いた時に、新しい版で預け直す |
 | 18 | 端末が 3 台無い人が、預ける時と読ませる時に、本人の鍵をどうそろえるか | 紙の控えの QR を、そのたびに 1 回読む。携帯に鍵をそのまま置かない |
+| 19 | 本物の鍵を本にする画面を、だれが開くか | 本人だけ。Codex も Claude も、開かない・読まない・写真に撮らない。AI は、使い捨ての鍵で、同じ手順を最後まで確かめる |
+| 20 | 鍵の字を、本文の欄に入れるか | 入れない。写し取りの領域か、鍵のファイルから読み、画面には番号と指紋だけを出す。戻した時も、字は出さない |
+| 21 | 順 5 を、本人の端末で行うか | 使い捨ての鍵とブラウザ 3 つで、Codex が行う。本人の 1 回は、使い始める時だけ |
 
-**本人にしかできない事**（第 1 歩では 1 行めだけ。まとめて 1 回）
+**実装を進めるために、本人がする事は無い**（順 1〜順 7）。下の表は、使い始める時と、第 2 歩へ進む時の事である。
 
-| 何を | なぜ本人か | 何分 |
-| --- | --- | --- |
-| 設定 `NOAH_MEMORY` を開け、手元の端末 3 台で預ける（押す 5 回、QR を読む 2 回、4 桁の見比べ 2 回）。`NOAH_MEMORY_OWNER_SCOPES` に入れる値は、Codex が用意する | 端末は本人の手元にある。設定を開けるのは本人 | 約 5 分（見込み。まだ測っていない） |
-| （第 2 歩へ進む時だけ）15 章の 4 つの問いを、専門家へ送る | 外の人への問い合わせ（`AGENTS.md` §6） | 文は用意してある |
+| いつ | 何を | なぜ本人か | 何分（見込み。まだ測っていない） |
+| --- | --- | --- | --- |
+| 使い始める時（順 5 と、9 番の順 3 の後） | 設定 `NOAH_MEMORY` を開ける。入れる値は、Codex が用意する | 設定を開けるのは本人 | 約 1 分 |
+| 同じ時 | 本物の鍵を、自分の端末 3 台に預け、2 台で 1 回戻す。預ける: 押す 7 回（鍵を入れる 2 回を含む）、QR を読む 2 回、4 桁の見比べ 2 回。戻す: 押す 2 回、QR を読む 1 回 | 鍵は、本人だけが見る。端末は、本人の手元にある | 約 5 分 |
+| 使い始めた後に、してもよい（任意） | 応える割合を測るページの QR を、3 台で 1 回ずつ読む（合わせて 3 回。12.8）。しなければ、第 2 歩の数は、候補のまま進む | 端末は、本人の手元にある | 約 2 分 |
+| 第 2 歩へ進む時だけ | 15 章の 4 つの問いを、専門家へ送る | 外の人への問い合わせ（`AGENTS.md` §6） | 文は用意してある |
 
 ## やらない事（設計書の 11 章）
 
+- **本物の鍵や、本物の文を預ける・戻す画面を、Codex も Claude も、ブラウザの道具で開かない・読まない・写真に撮らない。** 鍵のファイルを `cat` などで出さない。写し取りの領域も読まない。`AGENTS.md` §9 の「画面を開いて確かめる」は、本物を扱う間の画面には当てない。見た目の確かめと試験は、使い捨ての鍵と架空の文で行う。
+- 鍵・本文・片を、Eve にも、どのモデルにも渡さない。
 - 設定が閉じている間、参加者の端末に何も保存しない。公開しない。
 - 新しい暗号の部品を自分で作らない。使うのは、ブラウザの道具と、広く知られた式だけで、組み合わせ方だけを研究する。
 - 「新しい」「ブロックチェーン級」を、5.5 の条件を満たす前に書かない。
@@ -741,7 +828,7 @@ CREATE INDEX IF NOT EXISTS noah_memory_receipts_book ON noah_memory_receipts(boo
 ## 終わりの条件
 
 - [ ] 順 1〜順 10 の「終わりの条件」が、全部そろう（順 8〜順 10 は、下の門を通った後に main に入れる）。
-- [ ] 試験 M1〜M45（45 個）が、期待どおりになる。
+- [ ] 試験 M1〜M50（50 個）が、期待どおりになる。
 - [ ] 冒頭の Jev の合格条件を全部満たす: 預かる端末が読めた平文の数 0。案内役のサーバーに残った平文と鍵の数 0。預かりに参加していない人が開けた本の数 0。片が決めた数まで欠けた時に、戻せなかった本の数 0。第 2 歩から後で、同じ群に 2 片以上を置いた本の数 0。本人の鍵が取り消した後に、2 本目の道で開いた本の数 0。取り消した版を開いた数 0。照合値が合わない片を使って本を組み立てた数 0。
 - [ ] `npm run verify` が通る。
 - [ ] 画面は、390 px と 1280 px の幅で、はみ出し 0、44 px より小さい押す所 0、キーが無い文 0（M32。6 言語）。
@@ -754,7 +841,7 @@ CREATE INDEX IF NOT EXISTS noah_memory_receipts_book ON noah_memory_receipts(boo
 **第 2 歩の門。** **第 2 歩（順 8〜順 10）のコードは、次の 3 つがそろうまで main に入れない。**
 
 1. 13 章の作り（鍵・分け前・読む許し・取り消し・知らせ・新しい携帯）を、この設計書を書いた担当でも、点検した担当でもない目で、もう 1 回点検した記録。見つかった穴と、直した事を、作業票 481 に書く。
-2. 第 2 歩の試験の全部。悪い案内役の試験（M33〜M37・M42）を含む。コードと試験は、main に入れない作業用のブランチの上で作る。
+2. 第 2 歩の試験の全部（案内役が悪い時の試験を含む）。案内役が悪い時の試験は、M31・M33〜M37・M42 である。コードと試験は、main に入れない作業用のブランチの上で作る。
 3. 15 章の法務の問いの答え。
 
 そろうまで、設定 `NOAH_MEMORY_GUILD` は、本人にも開けない。動かしてよいのは、運営の試しの書庫だけで、手元の環境で、架空の文だけを預ける。本番の D1 に、第 2 歩の表を作らない。
@@ -765,11 +852,15 @@ CREATE INDEX IF NOT EXISTS noah_memory_receipts_book ON noah_memory_receipts(boo
 - [作業票の一覧](00-index.md)の 481 の行に、✅ と PR 番号（全部の順が終わった時）。
 - [Noah の記録](../../docs/products/noah.md)の「新しい記録」の先頭に、日付付きで 1 件。
 - 決定が動いた時は、`docs/structure/07-decisions-from-minutes.md` の 1 行と、年表の 1 点（`AGENTS.md` §3）。
-- 下の 2 つの節は、この票の中に書く。
+- 下の 3 つの節は、この票の中に書く。
 
-### 順 4 の記録（応える割合の表。家の Wi-Fi の中だけ）
+### 順 4 の記録（Codex の 1 時間の確かめ）
 
-まだ無い。中身と住所は書かない。
+まだ無い。中身と住所は書かない。本人が任意で 7 日測った時の表は、ここに足し、「家の Wi-Fi の中だけ」と必ず書く。
+
+### 順 5 の記録（使い捨ての鍵で、最後まで一周）
+
+まだ無い。鍵・片・QR・リンクは書かない。
 
 ### 第 2 歩の別の目の点検の記録（門の 1）
 

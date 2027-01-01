@@ -20,64 +20,73 @@
 
 1. ルートの `AGENTS.md`。
 2. 設計書の冒頭（04 の書式の 10 項目）、0 章（今の状態。見本から成果までの押す所の表）、1 章（考え方）。
-3. 10 章（受入 F1〜F30 と、作る順）、12 章（決めた事）、13 章（やらない事・戻し方・ほかの設計書との関係）。
+3. 10 章（受入 F1〜F32 と、作る順）、12 章（決めた事）、13 章（やらない事・戻し方・ほかの設計書との関係）。
 4. 順 1 の前に 5 章（到達の印。5.1〜5.4）と 2.1、4.1（一手の取り出し方）。
 5. 順 2 の前に 2 章と 2.2（中国語の文の全部）、2.3（足さない物）。
 6. 順 3 の前に 3 章と 4 章（4.1・4.2）、8 章（置き場所と文の一覧。8.1 の失敗の符号）。
 7. 順 4 の前に 6 章と 7 章（7.1〜7.7）。
 8. 順 5 の前に、[検算](../../docs/services/jev-recompute-20270101.md)の 8 章と[保存した手順](../../docs/services/eve-saved-steps-20270101.md)の 2 章。
-9. 11 章（数字と、変える所）。
+9. 順 6 の前に、3.2 と、[勝手に気づく](../../docs/services/eve-quiet-notice-20270101.md)の 6.3。
+10. 11 章（数字と、変える所）。
 
 ## 3. 先に要る物
 
-- 順 1〜4 は、ほかの設計書を待たない。
-- 順 5 だけは、[作業票 472（検算）](472-jev-recompute.md)と[作業票 473（保存した手順）](473-eve-saved-steps.md)が main に入った後に作る。
+- 順 1〜4 は、ほかの設計書を待たない。順 5 と順 6 だけが待つ。
+- 順 5 は、順 3 と、[作業票 472（検算）](472-jev-recompute.md)の順 5・[作業票 473（保存した手順）](473-eve-saved-steps.md)の順 3 が main に入った後に作る。
+- 順 6 は、順 3 と、[勝手に気づく](../../docs/services/eve-quiet-notice-20270101.md)の 6.3 の道（`source: 'morning'` を受ける所まで）が main に入った後に作る。それまでは、この押す所を作らない。
 - 4.2 の順 1（ゲーム制作の作品を開く）は、[ゲーム制作](../../docs/services/eve-game-heart-20270101.md)（[作業票 482](482-eve-game-heart.md)）も main にある時だけつなぐ。つなぐのは、2 つのうち後から main に入る PR である。
-- F30 の「押す」の方は、知らせの道（[勝手に気づく](../../docs/services/eve-quiet-notice-20270101.md)の 6.3）が main に入った PR で足す。
 
 ## 4. やる事（この順。番号は設計書の 10.2 の「順」と同じ）
 
-**1 つが 1 つの PR である。設定は 2 つとも閉じたまま入れる。** 全部の PR で、入れる前に `npm run verify` を通す。入れた後に、本番で、見本から返事までを 1 回通す（送る文は、固定の見本のまま）。
+**1 つが 1 つの PR である。設定は 2 つとも閉じたまま入れる。** 全部の PR で、入れる前に `npm run verify` を通す。入れた後に、本番で、見本から返事までを 1 回通す（送る文は、固定の見本のまま）。 下の「変えるファイル」「通す試験」「確かめの命令」「終わりの条件」は、設計書の 10.2 の表の字を、そのまま写した。
 
 ### 順 1 — 到達の印（5 章）と、選んだ条件の引き渡し（2.1）
 
-- 変えるファイル（＋は新しく作る）: ＋`lib/eve-first-marks.ts`、`components/eve-public-try.tsx`、`components/noah-engineering-eve.tsx`、`components/eve-browser-work.tsx`、`components/eve-sourced-draft.tsx`、`components/eve-game.tsx`、`tests/fixtures/noah/screen.mjs`。
+- 変えるファイル: ＋`lib/eve-first-marks.ts`、＋`tests/eve-first-marks.test.mjs`、＋`tests/eve-first-try.test.mjs`、`components/eve-public-try.tsx`、`components/noah-engineering-eve.tsx`、`components/eve-browser-work.tsx`、`components/eve-sourced-draft.tsx`、`components/eve-game.tsx`、`tests/fixtures/noah/screen.mjs`（新しい lib を一覧に足すだけ）
 - 足す型と関数: `EveFirstMark`・`EveFirstEntry`・`EveFirstEvent`・`EveFirstRow`・`EveKept`（下の 5 章の型）、`localDay`・`daysBetween`・`nextMarks`・`firstStepOf`・`morningOf`、`eveFirst`・`eveFirstBefore`・`eveFirstChoice`・`eveFirstKeep`・`eveFirstMorning`・`eveFirstClose`・`eveFirstUnsent`・`eveFirstShare`。DB `eve-first-marks-v1`。どこで呼ぶかは、下の「どこで付けるか」の表のとおり（検算と保存した手順の行は順 5）。見本の頁は、印の番号と条件の印だけを端末に残す。通信しない。
-- 通す試験: F1〜F3・F7〜F10・F17・F19・F20。試験のファイルは、F1 が今ある `tests/eve-public-try.test.mjs`（変えない）、F2・F3・F17 が `tests/eve-first-try.test.mjs`（新）、F7〜F10・F19・F20 が `tests/eve-first-marks.test.mjs`（新）。
-- 確かめの命令: `npm run typecheck`、対象の試験。
-- 終わりの条件: 手元のブラウザで、見本から返事まで進み、印 1〜3 が端末の中にある。
+- 通す試験: F1〜F3・F7〜F10・F17・F19・F20（F1 は今ある `tests/eve-public-try.test.mjs`（変えない）、F2・F3・F17 は `tests/eve-first-try.test.mjs`、F7〜F10・F19・F20 は `tests/eve-first-marks.test.mjs`）
+- 確かめの命令: `node --experimental-strip-types --test tests/eve-first-marks.test.mjs tests/eve-first-try.test.mjs tests/eve-public-try.test.mjs`、`npm run typecheck`、`npm run lint:product`、`npm run noah:design:check`、`npm test`
+- 終わりの条件: 手元のブラウザで、見本から返事まで進み、印 1〜3 が端末の中にある
 
 ### 順 2 — 中国語の見本（2.2）
 
-- 変えるファイル: `lib/eve-public-try.ts`、`components/eve-public-try.tsx`、`app/eve/try/page.tsx`。
-- 足す型と関数: `evePublicTrySpec`・`evePublicTryChoice`・`evePublicTryDraft`・`evePublicTryHref` の終わりの引数 `locale: 'ja' | 'zh-CN' = 'ja'`（何も渡さない時の答えは、今と同じ）。`TRY_TEXT: Record<'ja' | 'zh-CN', …>`（日本語は今の文を 1 字も変えずに移す）。`generateMetadata`。中国語の全文は、設計書の 2.2 の 3 つの表を 1 字も変えずに写す。`aria-label` の文も同じ表に入れる。中国語の文は、公開の前に、中国語が読める人か、別の担当が 1 回読んで直す（直したら、設計書の表も直す）。
-- 通す試験: F18 と、今ある `tests/eve-public-try.test.mjs`。F18 のファイルは `tests/eve-first-try.test.mjs`。
-- 確かめの命令: `npm run typecheck`、対象の試験、`npm run noah:design:check`。
-- 終わりの条件: 390px と 1280px で、はみ出し 0。
+- 変えるファイル: `lib/eve-public-try.ts`、`components/eve-public-try.tsx`、`app/eve/try/page.tsx`、`components/noah-engineering-eve.tsx`（見本の枠に `locale` を渡す）、`tests/eve-first-try.test.mjs`
+- 足す型と関数: `evePublicTrySpec`・`evePublicTryChoice`・`evePublicTryDraft`・`evePublicTryHref` の終わりの引数 `locale: 'ja' | 'zh-CN' = 'ja'`（何も渡さない時の答えは、今と同じ）。`TRY_TEXT: Record<'ja' | 'zh-CN', …>`（日本語は今の文を 1 字も変えずに移す）。`generateMetadata`。通常の画面の見本の枠に `locale` を渡す。中国語の全文は、設計書の 2.2 の 3 つの表を 1 字も変えずに写す。`aria-label` の文も同じ表に入れる。中国語の文は、公開の前に、中国語が読める人か、別の担当が 1 回読んで直す（直したら、設計書の表も直す）。
+- 通す試験: F18 と、今ある `tests/eve-public-try.test.mjs` の全部（F18 は `tests/eve-first-try.test.mjs`）
+- 確かめの命令: `node --experimental-strip-types --test tests/eve-first-try.test.mjs tests/eve-public-try.test.mjs`、`npm run typecheck`、`npm run lint:product`、`npm run noah:design:check`、`npm test`
+- 終わりの条件: 順 1 の後。390px と 1280px で、はみ出し 0
 
 ### 順 3 — 返事の下の 2 つと、次の日の 1 枚（3・4 章）
 
-- 変えるファイル: ＋`components/eve-first-result.tsx`、＋`components/eve-morning-card.tsx`（＋同じ名前の `.module.css`）、`components/noah-engineering-eve.tsx`、`components/eve-game.tsx`（`restored`）、`lib/eve-chat-api.ts`、`app/api/noah/eve-chat/route.ts`、`lib/noah-i18n-engineering-eve.ts`、`tests/fixtures/noah/screen.mjs`（一覧に足す物がある時）。
-- 足す型と関数: `EveFirstResult`（返事の下の［写す］［これでよい］。設計案には出さない）、次の日の 1 枚の部品（`NoahEngineeringEve` の、`publicTry` の枠と同じ並びで、その上）、`EveGameEntry` と `EveGameStudio` の、あっても無くてもよい `restored?: { target: Target; genre: Genre; spec: GameSpec }`、`GET /api/noah/eve-chat` の返事の `first: { morning?: true, count?: true }`（開いている時だけ。閉じている時の返事は、今と 1 字も変わらない）。1 枚を出さない時は、4 章の決まりの 1〜10。韓国語・スペイン語・アラビア語の文は、この PR で同じキーに足す。
-- 通す試験: F4〜F6・F14〜F16・F22・F25〜F28・F30（知らせの道がまだ main に無い間は、F30 の「出ない」だけ。「押す」は、道が入った PR で足す）。試験のファイルは、F4〜F6・F14〜F16・F22・F25〜F28・F30 が `tests/eve-morning-card.test.mjs`（新。F4 は今ある試験も）。
-- 確かめの命令: 順 2 と同じ（`npm run typecheck`、対象の試験、`npm run noah:design:check`）。
-- 終わりの条件: 端末の日付を 1 日進めて、1 枚が出る。
+- 変えるファイル: ＋`components/eve-first-result.tsx`、＋`components/eve-first-result.module.css`、＋`components/eve-morning-card.tsx`、＋`components/eve-morning-card.module.css`、＋`tests/eve-morning-card.test.mjs`、`components/noah-engineering-eve.tsx`、`components/eve-game.tsx`（`restored`）、`lib/eve-chat-api.ts`・`app/api/noah/eve-chat/route.ts`（`first.morning`）、`lib/noah-i18n-engineering-eve.ts`、`.env.example`、`tests/fixtures/noah/screen.mjs`（一覧に足す物がある時）
+- 足す型と関数: `EveFirstResult`（返事の下の［写す］［これでよい］。設計案には出さない）、次の日の 1 枚の部品（`NoahEngineeringEve` の、`publicTry` の枠と同じ並びで、その上）、`EveGameEntry` と `EveGameStudio` の、あっても無くてもよい `restored?: { target: Target; genre: Genre; spec: GameSpec }`、`GET /api/noah/eve-chat` の返事の `first: { morning?: true }`（開いている時だけ。閉じている時の返事は、今と 1 字も変わらない）。1 枚を出さない時は、4 章の決まりの 1〜10。韓国語・スペイン語・アラビア語の文は、この PR で同じキーに足す。［あしたの朝に知らせる］は、順 6 まで作らない。
+- 通す試験: F4〜F6・F14〜F16・F22・F25〜F28・F30（`tests/eve-morning-card.test.mjs`）
+- 確かめの命令: `node --experimental-strip-types --test tests/eve-morning-card.test.mjs tests/eve-first-marks.test.mjs tests/eve-chat.test.mjs`、`npm run typecheck`、`npm run lint:product`、`npm run noah:design:check`、`npm test`
+- 終わりの条件: 順 1 の後。端末の日付を 1 日進めて、1 枚が出る
 
 ### 順 4 — 数え方と、運営の画面（6・7 章）
 
-- 変えるファイル: ＋`lib/eve-first-count.ts`、＋`lib/eve-first-count-server.ts`、＋`app/api/noah/eve-first/route.ts`、＋`components/eve-first-share.tsx`、`app/eve/try/page.tsx`、`lib/noah-trial-api.ts`、`lib/noah-trial-server.ts`、`components/noah-trial-review.tsx`、`lib/noah-data-inventory.ts`、`docs/noah/trial-300.md`（7 章に「Eve の数は別」の 1 行）。
-- 足す型と関数: 下の「サーバーの側」の表のとおり。D1 は使わない。migration は無い。韓国語・スペイン語・アラビア語の文は、この PR で同じキーに足す。
-- 通す試験: F11〜F13・F21・F23・F24 と、今ある `tests/noah-trial.test.mjs`・`tests/noah-data-inventory.test.mjs`。F11〜F13・F21・F23・F24 のファイルは `tests/eve-first-count.test.mjs`（新）。
-- 確かめの命令: 順 2 と同じ（`npm run typecheck`、対象の試験、`npm run noah:design:check`）。
-- 終わりの条件: 設定を閉じた本番で、口が 404。
+- 変えるファイル: ＋`lib/eve-first-count.ts`、＋`lib/eve-first-count-server.ts`、＋`app/api/noah/eve-first/route.ts`、＋`components/eve-first-share.tsx`、＋`tests/eve-first-count.test.mjs`、`app/eve/try/page.tsx`、`components/noah-engineering-eve.tsx`（7.5 の 1 行と、「履歴と設定」の切り替え）、`lib/eve-chat-api.ts`・`app/api/noah/eve-chat/route.ts`（`first.count`）、`lib/noah-i18n-engineering-eve.ts`、`lib/noah-trial-api.ts`、`lib/noah-trial-server.ts`、`components/noah-trial-review.tsx`、`lib/noah-data-inventory.ts`、`.env.example`、`docs/noah/trial-300.md`（7 章に「Eve の数は別」の 1 行）、`tests/fixtures/noah/screen.mjs`（一覧に足す物がある時）
+- 足す型と関数: 下の「サーバーの側」の表のとおり。`first.count`、7.5 の 1 行（`components/eve-first-share.tsx`）、「履歴と設定」の切り替え。D1 は使わない。migration は無い。韓国語・スペイン語・アラビア語の文は、この PR で同じキーに足す。
+- 通す試験: F11〜F13・F21・F23・F24・F31 と、今ある `tests/noah-trial.test.mjs`・`tests/noah-data-inventory.test.mjs` の全部（F11〜F13・F21・F23・F24・F31 は `tests/eve-first-count.test.mjs`）
+- 確かめの命令: `node --experimental-strip-types --test tests/eve-first-count.test.mjs tests/noah-trial.test.mjs tests/noah-data-inventory.test.mjs tests/eve-chat.test.mjs`、`npm run typecheck`、`npm run lint:product`、`npm run noah:design:check`、`npm test`
+- 終わりの条件: 順 3 の後。設定を閉じた本番で、口が 404
 
 ### 順 5 — 表の人の 1 枚（4 章の 4 つ目）と、検算の結果の印
 
-- 変えるファイル: `components/eve-morning-card.tsx`、`components/eve-table-work.tsx`。
-- 足す型と関数: `components/eve-table-work.tsx` で、結果が `pass` で `eveFirst('result')`。［これでよい］［今回だけ］で `eveFirst('adopt')`。［これでよい。次も同じやり方で］で、さらに `eveFirstKeep({ kind: 'table', stepsId, … })`。表の人の 1 枚は、`stepsId` の手順が `listSteps` にある時だけ出す。消した手順なら、`eveFirstClose` を呼び、出さない。
-- 通す試験: F29 と、F6 を表で。
-- 確かめの命令: 順 2 と同じ（`npm run typecheck`、対象の試験、`npm run noah:design:check`）。
-- 終わりの条件: [作業票 472](472-jev-recompute.md)と [473](473-eve-saved-steps.md)が main に入った後。
+- 変えるファイル: `components/eve-morning-card.tsx`、`components/noah-engineering-eve.tsx`（［表を置く］で、表を置く所へ移る）、`tests/eve-morning-card.test.mjs`、`components/eve-table-work.tsx`（結果が `pass` で `eveFirst('result')`。［これでよい］［今回だけ］で `eveFirst('adopt')`。［これでよい。次も同じやり方で］で、さらに `eveFirstKeep({ kind: 'table', stepsId, … })`）
+- 足す型と関数: `components/eve-table-work.tsx` で、変えるファイルの括弧のとおりに、`eveFirst` と `eveFirstKeep` を呼ぶ。表の人の 1 枚は、`stepsId` の手順が `listSteps` にある時だけ出す。消した手順なら、`eveFirstClose` を呼び、出さない。［表を置く］で、表を置く所へ移る。
+- 通す試験: F29（`tests/eve-morning-card.test.mjs`）
+- 確かめの命令: `node --experimental-strip-types --test tests/eve-morning-card.test.mjs tests/eve-table-work.test.mjs tests/eve-saved-steps-ui.test.mjs`、`npm run typecheck`、`npm run lint:product`、`npm run noah:design:check`、`npm test`
+- 終わりの条件: 順 3 と、[検算](../../docs/services/jev-recompute-20270101.md)の順 5・[保存した手順](../../docs/services/eve-saved-steps-20270101.md)の順 3 が main に入った後
+
+### 順 6 — ［あしたの朝に知らせる］（3.2）
+
+- 変えるファイル: `components/eve-first-result.tsx`、`lib/eve-first-marks.ts`（定数 `EVE_MORNING_RING_HOUR` を足す）、`tests/eve-morning-card.test.mjs`、`tests/fixtures/noah/screen.mjs`（一覧に足す物がある時）
+- 足す型と関数: ［あしたの朝に知らせる］を、`EveFirstResult` に足す。知らせの道を本人がもう選んでいる時だけ出し、押した時だけ予約する。予約は `source: 'morning'`。鳴らす時刻 `ringAt` は、端末の時刻で次の日の 9:00（`EVE_MORNING_RING_HOUR`）。`expiresAt` は、その 12 時間後。知らせの文（「きのうの続きが、Eve にあります。」）と行き先（`/noah/engineering`）は、[勝手に気づく](../../docs/services/eve-quiet-notice-20270101.md)の 6.3 の表が正である。成果の文は送らない。差し出しの枠には数えない。夜の決まりは守る。
+- 通す試験: F32（`tests/eve-morning-card.test.mjs`）
+- 確かめの命令: `node --experimental-strip-types --test tests/eve-morning-card.test.mjs`、`npm run typecheck`、`npm run lint:product`、`npm run noah:design:check`、`npm test`
+- 終わりの条件: 順 3 と、[勝手に気づく](../../docs/services/eve-quiet-notice-20270101.md)の 6.3 の道（`source: 'morning'` を受ける所まで）が main に入った後。それまでは、この押す所を作らない
 
 ### 全部の順で守る事
 
@@ -283,7 +292,7 @@ export type EveFirstDay = {
 
 ### 画面の文のキー（8 章）
 
-足す先は `lib/noah-i18n-engineering-eve.ts`（キーは日本語。英語・中国語・韓国語・スペイン語・アラビア語の順）。英語と中国語は、次の表のとおりに入れる。運営の画面は日本語だけ。
+足す先は `lib/noah-i18n-engineering-eve.ts`（キーは日本語。英語・中国語・韓国語・スペイン語・アラビア語の順）。英語と中国語は、次の表のとおりに入れる。韓国語・スペイン語・アラビア語は、Codex が順 3 と順 4 の PR の中で、同じキーに足す。`写す`・`閉じる` のように、ほかの辞書にもうあるキーは、足さずに使う。運営の画面は日本語だけ。
 
 | キー（日本語） | 英語 | 中国語 |
 | --- | --- | --- |
@@ -369,7 +378,7 @@ export type EveFirstDay = {
 
 ## 8. 終わりの条件
 
-- 受入 F1〜F30 の全部が、期待どおりになる（場面と期待の値は、設計書の 10.1 の表）。
+- 受入 F1〜F32 の全部が、期待どおりになる（場面と期待の値は、設計書の 10.1 の表）。
 - 今ある試験（`tests/eve-public-try.test.mjs`・`tests/noah-trial.test.mjs`・`tests/noah-data-inventory.test.mjs` を含む）が、変えずに全部通る。
 - `npm run verify`・`npm run typecheck`・`npm run noah:design:check` が通る。
 - 390px と 1280px で、はみ出し 0。押す所は 44px 以上。強い色の押す所は 1 画面に 1 つ。
