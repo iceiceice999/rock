@@ -50,7 +50,7 @@ export default function EveCasePanel({ disabled, onUse }: { disabled?: boolean; 
       if (file.size > 48000 || !/\.(txt|md)$/iu.test(file.name)) throw new Error();
       const raw = await file.text();
       if (request !== version.current) return;
-      if (raw.length > 12000 || /[\uFFFD\u0000]/u.test(raw)) throw new Error();
+      if (raw.length > 12000 || raw.includes('\uFFFD') || raw.includes('\0')) throw new Error();
       setText(raw);
       start(raw);
     } catch {
@@ -84,8 +84,6 @@ export default function EveCasePanel({ disabled, onUse }: { disabled?: boolean; 
         {decision.state !== 'refuse' && assigned && <>
           <p><strong>{assigned.worker.name}</strong><br />使えるのは、この案件の資料だけ。検査は{assigned.review.by === 'jev' ? 'Jevが、条件を数えて確かめる' : assigned.review.by === 'agent' ? `別のAgent（${assigned.review.name}）` : 'あなた'}。</p>
           <button type="button" disabled={disabled} onClick={() => onUse(eveCaseRequest(read.item))}>この案件の担当Agentを作る</button>
-        </>}
-        {decision.state !== 'refuse' && assigned && <>
           {read.item.rules.ai === 'allowed' && read.item.wanted.forms.some(form => form === 'article' || form === 'document') &&
             <EveArticle item={read.item} disabled={disabled} />}
           <EveMarketSearch text={text} />

@@ -7,7 +7,7 @@ import { screen } from './fixtures/noah/screen.mjs';
 const brief = '記事数 1記事\nAIツール使用OK（個人情報・機密情報は渡さない）\n「図書館」を含む。5文字以上、2行以内。';
 const sample = '① 本の絵を押す　｜　「図書館」\n② 施設を選ぶ　｜　開館日';
 
-test('本文だけを測る。見出しにしかない言葉は未達。概数を下限に変えない', () => {
+void test('本文だけを測る。見出しにしかない言葉は未達。概数を下限に変えない', () => {
   const item = eveCaseFrom(eveCasePasted(brief), null, 0);
   assert.equal(item.rules.ai, 'allowed');
   const r = eveArticleReview(item, '# 図書館\n\n一　二 三\n四🟢');
@@ -15,7 +15,7 @@ test('本文だけを測る。見出しにしかない言葉は未達。概数�
   assert.equal(eveArticleReview(item, sample).checks.every(c => c.ok), true);
   assert.deepEqual(eveCaseFrom(eveCasePasted('記事執筆\n約1,500文字〜'), null, 0).wanted.size, []);
 });
-test('手順だけを抜き出す。空欄の見本は取り込まず、本文を印刷物に混ぜない', () => {
+void test('手順だけを抜き出す。空欄の見本は取り込まず、本文を印刷物に混ぜない', () => {
   const article = '載せない部分\n' + sample + '\n①（　）を押す｜（　）が見える';
   assert.equal(eveArticleSteps(article).steps.length, 2);
   const sheet = eveArticleSheet('使い方', article);
@@ -23,7 +23,7 @@ test('手順だけを抜き出す。空欄の見本は取り込まず、本文�
   assert.match(sheet, /「図書館」/u);
   assert.equal(sheet.match(/<section>/gu).length, 2);
 });
-test('題、操作、結果はデータとして扱う。空・欠落・過長・番号飛び・行超過を拒む', () => {
+void test('題、操作、結果はデータとして扱う。空・欠落・過長・番号飛び・行超過を拒む', () => {
   const sheet = eveArticleSheet('</title>', '<script>｜<img onerror=alert(1)>');
   assert.doesNotMatch(sheet, /<script|<img/iu);
   assert.match(sheet, /&lt;script&gt;/u);
@@ -32,7 +32,7 @@ test('題、操作、結果はデータとして扱う。空・欠落・過長�
   }
   assert.equal(eveArticleSheet(' ', sample), null);
 });
-test('許可された記事だけで試作。募集を変えたら原稿を持ち越さず、外部へ送らない', async () => {
+void test('許可された記事だけで試作。募集を変えたら原稿を持ち越さず、外部へ送らない', async () => {
   const stage = screen({}), page = stage.mount('components/eve-case.tsx', { onUse: () => assert.fail() });
   await page.click('案件の担当を決める');
   for (const body of [brief, '記事 1記事\n校正のみAI利用可', '記事 1記事\nAI禁止です。']) {

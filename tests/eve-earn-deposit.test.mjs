@@ -22,7 +22,7 @@ async function setup(locale = 'ja', field = 'result') {
   return { page, ui, posts };
 }
 
-test('同額でも入金は本人が選ぶ。CSV は送らず、照合を閉じると明細が消える', async () => {
+void test('同額でも入金は本人が選ぶ。CSV は送らず、照合を閉じると明細が消える', async () => {
   const { page, ui, posts } = await setup();
   const before = ui.calls.length;
   assert.equal(page.find('input').length, 0);
@@ -54,7 +54,7 @@ test('同額でも入金は本人が選ぶ。CSV は送らず、照合を閉じ�
   assert.doesNotMatch(JSON.stringify(posts), /専用の見本店|private\.csv|別の名義/u);
 });
 
-test('日本語の結果欄以外では照合を開かない', async () => {
+void test('日本語の結果欄以外では照合を開かない', async () => {
   for (const [locale, field] of [['en', 'result'], ['ja', 'csv']]) {
     const { page } = await setup(locale, field);
     assert.equal(page.find('button', show).length, 0);

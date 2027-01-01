@@ -9,7 +9,7 @@ const mountMarket = () => screen({ modules: {
   '@/lib/eve-market-compare': marketCompare,
 } });
 
-test('辞書の検索語だけをリンクにし、表示や入力では外部へ送らない', () => {
+void test('辞書の検索語だけをリンクにし、表示や入力では外部へ送らない', () => {
   const app = mountMarket();
   const view = app.mount('components/eve-market-search.tsx', { text: '田中様の表を整理して翻訳' });
   const links = view.find('a');
@@ -27,7 +27,7 @@ test('辞書の検索語だけをリンクにし、表示や入力では外部�
   assert.equal(app.visits.length, 0);
 });
 
-test('それぞれの利用条件を確認して手取りを比べる。入力を消せば差額も消える', async () => {
+void test('それぞれの利用条件を確認して手取りを比べる。入力を消せば差額も消える', async () => {
   const app = mountMarket();
   const view = app.mount('components/eve-market-search.tsx', { text: '商品説明を書いて' });
   const inputs = (type) => view.find('input').filter((node) => node.props.type === type);

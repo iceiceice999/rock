@@ -9,7 +9,7 @@ const repo = (name, license = null) => ({
 const page = (items = [], extras = {}) => Response.json({ items, total_count: items.length, incomplete_results: false, ...extras });
 const mit = { spdx_id: 'MIT' };
 
-test('先頭2用途だけ。送るのは3言語の固定語で、転送や資格情報を許可しない', async () => {
+void test('先頭2用途だけ。送るのは3言語の固定語で、転送や資格情報を許可しない', async () => {
   const calls = [];
   const r = await eveMarketScout('abc@example.org 宛の商品説明、翻訳と校正。顧客12345', async (url, options) => {
     calls.push({ url, options });
@@ -31,7 +31,7 @@ test('先頭2用途だけ。送るのは3言語の固定語で、転送や資格
   assert.doesNotMatch(JSON.stringify([r, calls]), /example|顧客|12345|校正/u);
 });
 
-test('出典を照合し、大小文字の違いを名寄せ。ライセンス不明と表示ありを区別', async () => {
+void test('出典を照合し、大小文字の違いを名寄せ。ライセンス不明と表示ありを区別', async () => {
   let turn = 0;
   const r = await eveMarketScout('記事', async () => page([
     repo('a/unknown', { spdx_id: 'NOASSERTION' }), repo('b/not-found'),
@@ -46,7 +46,7 @@ test('出典を照合し、大小文字の違いを名寄せ。ライセンス�
   assert.doesNotMatch(JSON.stringify(r), /IGNORE|script|example|private|query\?/u);
 });
 
-test('ライセンスの矛盾や、非公開・除外対象だけの回答を区別', async () => {
+void test('ライセンスの矛盾や、非公開・除外対象だけの回答を区別', async () => {
   let turn = 0;
   const r = await eveMarketScout('記事', async () => page([repo('a/x', turn++ === 0 ? mit : null)]));
   assert.equal(r.candidates[0].license, 'conflict');
@@ -56,7 +56,7 @@ test('ライセンスの矛盾や、非公開・除外対象だけの回答を�
   assert.deepEqual(filtered.candidates, []);
 });
 
-test('対象外は通信なし。失敗・不完全な回答を0件にしない', async () => {
+void test('対象外は通信なし。失敗・不完全な回答を0件にしない', async () => {
   let count = 0;
   const r = await eveMarketScout('こんにちは', async () => { count++; return page(); });
   assert.equal(count, 0);
@@ -74,7 +74,7 @@ test('対象外は通信なし。失敗・不完全な回答を0件にしない'
   assert.ok(large.searches.every(s => s.status === 'invalid_response'));
 });
 
-test('制限到達後の問い合わせを止め、取得できた候補は残す', async () => {
+void test('制限到達後の問い合わせを止め、取得できた候補は残す', async () => {
   let count = 0;
   const r = await eveMarketScout('議事録', async () => ++count === 1 ? page([repo('a/x')]) : new Response('', { status: 429 }));
   assert.equal(count, 2);

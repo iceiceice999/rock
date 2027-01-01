@@ -4,7 +4,7 @@ import type { EveCase } from './eve-case';
 export function eveArticleReview(c: EveCase, source: string) {
   const lines = source.split(/\r\n?|\n/u).map(s => s.trim()).filter(s => s && !/^#{1,6}\s/u.test(s));
   const body = lines.join('\n');
-  const chars = [...body.replace(/\s/gu, '')].length;
+  const chars = Array.from(body.replace(/\s/gu, '')).length;
   const checks = c.wanted.size.map(({ kind, count }) => {
     const length = kind.endsWith('Chars') ? chars : lines.length;
     const min = kind.startsWith('min');
@@ -29,7 +29,7 @@ export function eveArticleSteps(source: string): Sheet {
       return { steps: [], issue: '各行を「操作｜見える言葉」の形で埋めてください。' };
     if (prefix && Number(prefix[1][0].normalize('NFKC')) !== steps.length + 1)
       return { steps: [], issue: '手順の番号は1から順番に並べてください。' };
-    if (steps.length >= 6 || [...action].length > 26 || [...right].length > 26)
+    if (steps.length >= 6 || Array.from(action).length > 26 || Array.from(right).length > 26)
       return { steps: [], issue: '一枚に6手順までです。左右それぞれ26文字以内にまとめてください。' };
     steps.push({ action, result: right });
   }
@@ -39,7 +39,7 @@ const escapeText = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&l
 /** 外部通信・スクリプト・画像なし。印刷時は2枚目を再利用できる記入用紙にする。 */
 export function eveArticleSheet(title: string, source: string): string | null {
   const { steps, issue } = eveArticleSteps(source);
-  if (issue || !title.trim() || [...title].length > 32) return null;
+  if (issue || !title.trim() || Array.from(title).length > 32) return null;
   const heading = escapeText(title.trim());
   const page = (blank: boolean) => `<section><header><b>操作メモ</b><span>${blank ? '記入用' : '確認用'}　／　0${blank ? 2 : 1}</span></header>
 <h1>${blank ? '調べたいこと' : heading}</h1>
