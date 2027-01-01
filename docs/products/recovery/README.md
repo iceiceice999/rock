@@ -67,3 +67,7 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 基本分の manifest.json は初回選別時の表。追加分の inventory.json で上書きされた収録先と SHA-256 を確認する。大容量の外部資料集4本は照合値と原本の場所のみ。非公開情報を含む資料や見つからなかったファイルも未収録。受領したデータやプログラムは内容を確認してから使用する。
 
 会話はゲーム制作画面の参照先を調べた記録を追加し、Codex 16件・ChatGPT 4件。終了を確認したモデル評価は最終回答を含む。作業中の記録は後続の保存で更新する。
+
+## 2027年1月1日　制作画面とゲームの取得版
+
+[復元用ファイル](studio-20270101-0849.fernet)には、[Support Studio](https://github.com/iceiceice999/rock/pull/607) と [7種類のゲーム制作](https://github.com/iceiceice999/rock/pull/614) の画面、見本、実行用ファイルを合わせて6件収録。展開先の inventory.json で個別ファイルの SHA-256 を確認する。各配信先の試験条件は[当日の記録](2027-01-01.md)を参照。取得時点のファイルと本番配信版の一致は未確認。
