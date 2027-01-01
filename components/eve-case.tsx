@@ -1,6 +1,8 @@
 'use client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { EVE_CASE_FORM_LABELS, eveCaseAssign, eveCaseDecide, eveCaseFrom, eveCasePasted, eveCaseRequest, type EveCase } from '@/lib/eve-case';
+import EveArticle from './eve-article';
+import EveMarketSearch from './eve-market-search';
 import styles from './eve-case.module.css';
 
 const UNKNOWN = '書いていない';
@@ -36,8 +38,27 @@ export default function EveCasePanel({ disabled, onUse }: { disabled?: boolean; 
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
   const [read, setRead] = useState<{ item: EveCase; today: string } | null | undefined>();
-  function start() {
-    const now = Date.now(), posting = eveCasePasted(text);
+  const version = useRef(0);
+  const [error, setError] = useState('');
+  async function loadBrief(file?: File) {
+    if (!file) return;
+    const request = ++version.current;
+    setRead(undefined);
+    setText('');
+    setError('');
+    try {
+      if (file.size > 48000 || !/\.(txt|md)$/iu.test(file.name)) throw new Error();
+      const raw = await file.text();
+      if (request !== version.current) return;
+      if (raw.length > 12000 || raw.includes('\uFFFD') || raw.includes('\0')) throw new Error();
+      setText(raw);
+      start(raw);
+    } catch {
+      if (request === version.current) setError('UTF-8のテキストかMarkdownで、12,000文字以内の募集文を選んでください。');
+    }
+  }
+  function start(value: string) {
+    const now = Date.now(), posting = eveCasePasted(value);
     // 締切は日本の日付で比べる。
     setRead(posting ? { item: eveCaseFrom(posting, null, now), today: new Date(now + 9 * 3_600_000).toISOString().slice(0, 10) } : null);
   }
@@ -45,10 +66,15 @@ export default function EveCasePanel({ disabled, onUse }: { disabled?: boolean; 
   return <section className={styles.case} data-eve-case="" aria-label="案件の担当を決める">
     <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>案件の担当を決める</button>
     {open && <>
-      <label htmlFor="eve-case-text">募集の文をそのまま貼ってください</label>
+      <label htmlFor="eve-case-text">公開の募集文を貼るか、ファイルから読み込めます</label>
       <textarea id="eve-case-text" rows={5} maxLength={12_000} value={text} disabled={disabled} placeholder="1行目が題、2行目からが内容"
-        onChange={event => { setText(event.target.value); setRead(undefined); }} />
-      <button type="button" disabled={disabled || !text.trim()} onClick={start}>この案件を読む</button>
+        onChange={event => { version.current++; setError(''); setText(event.target.value); setRead(undefined); }} />
+      <button type="button" disabled={disabled || !text.trim()} onClick={() => start(text)}>この案件を読む</button>
+      <input aria-label="募集文を読み込む" type="file" accept=".txt,.md" disabled={disabled} onChange={event => {
+        void loadBrief(event.target.files?.[0]);
+        event.target.value = '';
+      }} />
+      {error && <output>{error}</output>}
       {read === null && <output>文が短すぎて読めません。募集の文を、題から貼ってください。</output>}
       {read && decision && <>
         <dl>{rows(read.item).map(([name, value]) => <div key={name}><dt>{name}</dt><dd data-unknown={value === UNKNOWN || undefined}>{value}</dd></div>)}</dl>
@@ -58,6 +84,9 @@ export default function EveCasePanel({ disabled, onUse }: { disabled?: boolean; 
         {decision.state !== 'refuse' && assigned && <>
           <p><strong>{assigned.worker.name}</strong><br />使えるのは、この案件の資料だけ。検査は{assigned.review.by === 'jev' ? 'Jevが、条件を数えて確かめる' : assigned.review.by === 'agent' ? `別のAgent（${assigned.review.name}）` : 'あなた'}。</p>
           <button type="button" disabled={disabled} onClick={() => onUse(eveCaseRequest(read.item))}>この案件の担当Agentを作る</button>
+          {read.item.rules.ai === 'allowed' && read.item.wanted.forms.some(form => form === 'article' || form === 'document') &&
+            <EveArticle item={read.item} disabled={disabled} />}
+          <EveMarketSearch text={text} />
         </>}
         <small>この端末の中で読みました。応募も連絡も、まだしていません。</small>
       </>}

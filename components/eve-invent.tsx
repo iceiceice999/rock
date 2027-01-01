@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import capabilities from '@/data/noah-business-capabilities.json';
 import { INVENT_RUN_PROBLEM_MAX, INVENT_TERMS, inventIdeas, inventPick, inventRequest, inventRunnable, type InventIdea } from '@/lib/eve-invent';
+import EveMarketSearch from './eve-market-search';
 import styles from './eve-invent.module.css';
 
 const VERIFIED = capabilities.verified as Parameters<typeof inventIdeas>[1];
@@ -48,6 +49,7 @@ export default function EveInvent({ disabled, onUse, onRun }: Props) {
         <button type="button" disabled={disabled} onClick={() => onRun ? onRun({ problem, quiet, key: idea.key }) : onUse(inventRequest(idea))}>{onRun ? 'この案を始める' : 'この案でAgentを作る'}</button>
       </li>)}</ol>
       <button type="button" disabled={disabled} onClick={() => think(true)}>ほかの案を見る</button>
+      <EveMarketSearch text={problem} />
       <small>案は、この端末の中で作りました。売れるかは、まだ確かめていません。</small>
     </>}
     </>}
