@@ -149,3 +149,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eveの機能監査と検収研究](eve-audit-study-20270101-2010.fernet)を追加。
 
 [Eveの検収研究一式](eve-study-20270101-2020.fernet)を復元して確認する。
+
+[Eveの研究報告と検証パッケージ](eve-paper-20270101-2030.fernet)を追加。
