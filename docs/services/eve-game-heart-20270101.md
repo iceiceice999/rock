@@ -13,7 +13,7 @@
 
 出典の「C＋数字」は、2027-01-01 の引き継ぎ資料のチャット番号と発言番号。「コードで確認」は、main `fa2cf9b63` を読んだ結果。「検算」は、この文書を書く時に、今ある関数を動かして出した数。依頼の録音（C135.001）には、ほかの人の声も入っている。だれの言葉かを分けられないので、この文書は、録音の言葉をそのまま引かず、趣旨だけを書く。
 
-- 本人が言う一言（2026-12-31 19:40 の依頼の録音の趣旨）: 配信先を押したら、そこで遊べるゲームができてほしい。
+- 本人が言う一言（2026-12-31 19:40 の依頼の録音の趣旨。だれの言葉かは分けられない）: 配信先を押したら、そこで遊べるゲームができてほしい。
 - Goal（Eveが作る）: 目的＝配信先のボタンを 1 回押すだけで、その人の絵・言葉・音から、その人にしか作れないゲームを作る。動くだけでなく、もう一度遊びたくなるかを確かめてから「出してよい」と言う / 入力＝配信先、ひとことの案（空でもよい）、本人が選んだ絵・言葉・音（無くてもよい） / 期待成果＝遊べるゲームと、配信先ごとのコード、確かめた範囲の記録 / 予算上限＝0 円（無料の枠の中） / 要る権限＝本人が選んだ素材を読む許可。外へ出す時は、その都度の本人の操作
 - Eveがつなぐもの: 今ある制作の工程（`lib/eve-game-engine.ts`）、ブラウザの中の自動の遊び、PC の橋（`eve-game-runner.mjs`）、[手間の通帳](eve-effort-ledger-20270101.md)、[最初の 1 円](noah-first-yen-20270101.md)（売る道の台帳）。新しい Agent は作らない。入口は今の `/noah/engineering` のまま（本人の依頼 C139.020: Eve の本体に組み込み、配信先を選んで作る。新しいモードを増やさない事は、依頼の録音の趣旨）。
 - AMCの工程: 1. 素材を受け取る（担当: Eve。合格条件: 本人が選んだ物だけを読む）。2. 世界・ルール・試験を決める（今ある 3 工程）。3. 裏で 3 案を作り、4 章の点検で並べる（担当: コード）。4. ブラウザで自動で遊ぶ（今ある検査に、5 章の 2 つを足す）。5. 本人が遊ぶ。6. 試しに遊んでもらう（本人が選んだ 3〜5 人。人数は本人が手で入れる）。7. 配信先ごとにビルドと試験（今ある PC の橋）。
@@ -57,7 +57,7 @@
 だから、この設計の中心は 3 つにする。
 
 1. **その人にしか作れないゲームにする。** 型に名前を入れるのではなく、その人の絵・言葉・音を材料にする。
-2. **苦労は Eve がやり、楽しい決め事は本人に残す。** 本人が楽しみたい所まで奪うと失敗である（C214.021）。
+2. **苦労は Eve がやり、楽しい決め事は本人に残す。** 本人が楽しみたい所まで奪うと失敗である（AI がまとめた、もとの考え。C214.021）。
 3. **「動いた」と「心が動いた」を、別々に確かめる。**
 
 ## 2. その人の素材から作る
@@ -72,7 +72,7 @@
 | 色（1 つ選ぶ） | 世界の色 | 選んだ色から、濃さの違う 3 色を作る（`colorTones`）。白い字が読める明るさまで、自動で下げる。選ばない時は、今の色番号 1〜4 |
 
 - 素材は端末の中だけで使う。モデルへ送るのは、今と同じ短い欄だけ（題名・数・選択肢の言葉）。絵と音は送らない。**PC の橋へも送らない。** 橋は、決まった 9 つの欄のほかを受け取らない作りで（`scripts/eve-game/core.mjs` の `validateJob`）、この決まりは変えない。だから、素材が入るのは、ブラウザで遊ぶ物と `game.html` だけである。画面に「PC で作る配信先ごとの物には、まだ絵・言葉・音は入りません。」と出す。
-- 素材は、仕様（`GameSpec`）とは別の型（`GameOwn`。15.2）で持つ。`eve-game.json` の形は変えない。ZIP には `own/own.json` を 1 つ足す。
+- 素材は、仕様（`GameSpec`）とは別の型（`GameOwn`。15.2）で持つ。`eve-game.json` の形は変えない。ZIP には `own/own.json` を 1 つ足す。ZIP の中で素材が入るのは、`game.html` と `own/own.json` の 2 つだけ（15.3）。
 - **本人の素材から作った言葉は、クラウドへ送らない。** ひとこと・日記・手紙から作った出来事と、最後のひとことは、端末の中で、コードが作品に入れる。次の工程へ送る欄にも入れない。
 - ZIP に素材を入れるかは、保存の時に 1 回だけ選ぶ（既定: 入れる。自分の端末に保存する物なので）。人に渡す版（6 章）は、素材が入っている事を出してから作る。
 - 人の顔が写った写真・ほかの人が作った絵や音は、本人が「自分の物、または使ってよい物」と 1 回確かめた時だけ使う。
@@ -115,7 +115,7 @@
 | 5 章の 2 つの試験 | 通る |
 | 4 章の点検 | 全部の項目に数が出る |
 
-この 6 つの条件は、関数 `genreGate(genre)`（`lib/eve-game-heart.ts`）が機械で確かめる。新しい型を足す人が変えるファイルは、次の 7 つで全部である: `lib/eve-game-project.ts`（名前・決まりの文・向く配信先）、`lib/eve-game-world.ts`（ルールと面）、`lib/eve-game-world-view.ts`（絵）、`lib/eve-game-engine.ts`（`worldHints`）、`lib/eve-game-trials.ts`（案の言葉から選ぶ `hints`）、`lib/eve-game-starters.ts`（配信先ごとのコード）、`components/eve-game.tsx`（印の絵）。**この設計では、新しい型そのものは足さない。** 足す条件と検査だけを作る。最初に足す型は、素材を入れた作品が 20 本（候補）たまった時に、Codex が `choice` と `fresh` の届き方を見て案を出し、本人が選ぶ。
+この 6 つの条件は、関数 `genreGate(probe)`（`lib/eve-game-heart.ts`。型は 15.4）が機械で確かめる。新しい型を足す人が変えるファイルは、次の 7 つで全部である: `lib/eve-game-project.ts`（名前・決まりの文・向く配信先）、`lib/eve-game-world.ts`（ルールと面）、`lib/eve-game-world-view.ts`（絵）、`lib/eve-game-engine.ts`（`worldHints`）、`lib/eve-game-trials.ts`（案の言葉から選ぶ `hints`）、`lib/eve-game-starters.ts`（配信先ごとのコード）、`components/eve-game.tsx`（印の絵）。**この設計では、新しい型そのものは足さない。** 足す条件と検査だけを作る。最初に足す型は、素材を入れた作品が 20 本（候補）たまった時に、Codex が `choice` と `fresh` の届き方を見て案を出し、本人が選ぶ。
 
 中国語の公開コードの索引（500 ファイルと、14 リポジトリの参照資料）は、新しい型の考えの元に使う。コードは丸ごと写さない（今の方針のまま）。参照資料の反映は、main に入れ直す（9 章の 1）。
 
@@ -143,7 +143,7 @@
 ## 5. 足す試験（2 つ）
 
 1. **選ぶと、結果が変わる。** 選ぶ所が 1 つでもある作品は、選び方を全部流して、結末・得点・残る物のどれかが 2 種類以上になる事を確かめる。全部が同じなら不合格（`choice_same`）。型ごとの流し方と、検算した結果は 15.4。動く所は `playTrials` の中で、ブラウザの自動の遊びの前。
-2. **素材を変えると、作品が変わる。** 同じ案で、素材（絵・ひとこと・色）だけを変えて 2 回作り、出来事・最後のひとこと・見た目・音のどれかが変わる事を確かめる。変わらないなら、素材が使われていない。これは作品ごとには動かさない。`materialChanged` を、G5 の試験と `genreGate` で、型ごとに動かす。本人の画面では待たせない。
+2. **素材を変えると、作品が変わる。** 同じ案で、素材（絵・ひとこと・色）だけを変えて 2 回作り、出来事・最後のひとこと・見た目・音のどれかが変わる事を確かめる。変わらないなら、素材が使われていない。これは作品ごとには動かさない。`materialChanged` を、順 5 の試験で、型ごとに動かす。本人の画面では待たせない。
 
 この考え方（入れる物を変えたら、出る物が変わるか）は、ゲーム以外でも使う。[検算](jev-recompute-20270101.md)の試験にも同じ決まりを入れてある。
 
@@ -153,7 +153,7 @@
 
 1. 自動の試験に通った（今の検査＋5 章）。
 2. 作った本人が「見せたい」を押した。
-3. 試しに遊んだ人のうち、決めた数の人が「もう一回」を押した（候補: 5 人中 3 人）。
+3. 試しに遊んだ人のうち、決めた数の人が「もう一回の人」だった（候補: 5 人中 3 人）。数え方は 6.2。
 
 3 つそろうまでの表示は「動く試作」。そろったら「出してよい」。決めるのは関数 `gameState`（15.5）で、置き場所は作品の題の下の 1 行。「出してよい」は、**店の審査や、売れる事の約束ではない。** 表示のそばに、配信先の条件（今ある「SDK・権利・公開条件」）へのリンクを置く。
 
@@ -174,14 +174,16 @@
 ### 6.2 試しに遊んでもらう（本人が選んだ 3〜5 人）
 
 - 「見せたい」を押すと、1 つのファイルで動く版（今の `game.html`）の渡し方を出す。初めに「この中には、あなたの絵・言葉・音が入っています。」と出し、［1 つのファイルで保存］と、使える端末では［渡す相手を選ぶ］（端末の共有の窓。形は `components/noah-agent-share.tsx` の `navigator.canShare`）を置く。［素材を入れずに作る］も押せる。渡す相手と渡し方は、本人が選ぶ。Eve は送らない。
-- 遊んだ人の画面の最後には、今ある［もう一度］と［つぎの面］だけを置く（この文書の「もう一回」は、この 2 つのどちらかを押した事）。
+- 遊んだ人の画面の最後には、今ある［もう一度］と［つぎの面］だけを置く。
+- **「もう一回の人」の決まり**: 1 回遊び終わった後に、［もう一度］か［つぎの面］を自分から押した人、または、もう一回遊びたいと本人に言った人。押した事は、どこへも送られない。本人が、そばで見るか、聞くかして、人数だけを手で入れる。
+- **線の決まり**: 遊んだ人が 3 人以上で、もう一回の人が 3 人以上の時に、そろう。
 - **気持ちを「送る」所は、今回は作らない。** 見本の画面（`game.html`）は、通信を全部止めている（`lib/eve-game-preview.ts` の `default-src 'none'`）。この決まりは変えない。
-- まず、手で数える形だけにする。遊んだ人が本人に直接伝え、本人が人数を手で入れる（［遊んだ人: 5］［もう一回と言った人: 3］。名前は聞かない。いつでも直せる）。
+- 手で数える形だけにする。本人が人数を手で入れる（［遊んだ人: 5］［もう一回の人: 3］。名前は聞かない。いつでも直せる）。
 - 送る口は、作らない（10 章の 4）。
 
 ### 6.3 数え方
 
-作品ごとに、端末の中に次を残す（型は 15.5 の `GameWork`）: 本人が最後まで遊んだ回数、もう一回の回数、次の日に開いたか、「見せたい」、試しに遊んだ人数と「もう一回」の人数。次の日に開けるように、最初の画面（配信先を選ぶ所）の下に、前に作った物を新しい順に 3 つまで置く。これは[手間の通帳](eve-effort-ledger-20270101.md)の「採用」の証拠にもなる（「見せたい」を押した作品は `adopted`、素材を変えてから押した作品は `adopted-after-fix`）。
+作品ごとに、端末の中に次を残す（型は 15.5 の `GameWork`）: 本人が最後まで遊んだ回数、もう一回の回数、次の日に開いたか、「見せたい」、試しに遊んだ人数と「もう一回」の人数。次の日に開けるように、最初の画面（配信先を選ぶ所）の下に、前に作った物を新しい順に 3 つまで置く。これは[手間の通帳](eve-effort-ledger-20270101.md)の「採用」の証拠にもなる。設定 `EVE_GAME_HEART` が閉の時は `download` を、開の時は「見せたい」を押した事を `adopted` とする。素材を変えてから「見せたい」を押した作品は `adopted-after-fix` とする。
 
 ## 7. モデルの証拠と、枠の見通し
 
@@ -228,17 +230,30 @@ ZIP の `inference.json` の工程ごとの記録に、モデルの名前を 4 �
 
 **数の読み方（順に）**
 
-1. `services/noah-cloud-agents/worker.mjs` の `owner-usage` を、`detail: true` が付いた時だけ、`{ used, limit, held, jobs, jobLimit, all: { used, limit, held, jobs, jobLimit }, running, concurrent }` を返す形に広げる。`held` は、動いている仕事の取り置きの合計。`running` は、動いている仕事の数。**`detail` が無い時の返事は、今の `{ used, limit }` のまま**である（今ある 2 つの試験のファイルが、この形を固定している。`tests/noah-neuron-runtime.test.mjs` と `tests/noah-free-cloud-neurons.test.mjs`）。
-2. `lib/eve-chat-api.ts` に `GET ?view=game-left` を足し、15.6 の `GameLeft` に直して返す。ほかの人の使い方が分かる数は返さない（全体は、残りだけ）。
+1. `services/noah-cloud-agents/worker.mjs` の `owner-usage` を、`detail: true` が付いた時だけ、`{ used, limit, held, jobs, jobLimit, all: { used, limit, held, jobs, jobLimit }, running, concurrent }` を返す形に広げる。`held` は、動いている仕事の取り置きの合計。`running` は、動いている仕事の数。入口の `fetch` は、今は `action` と `owner` だけを中へ渡す。`detail: body.detail === true` も渡す。`owner-usage` の処理は、日付の入れ替えと、切れた取り置きを消す処理より前にある。だから、数える時に次の 3 つを守る。(a) `held` と `running` は、`lease.until` が今より後の物だけを数える。(b) 保存の日付が今日でない時は、`used` と `jobs` を 0 とみなす。取り置きは、日をまたいでも数える。(c) 何も保存しない。全体の `limit` は `noahCloudDailyNeurons(env.NOAH_CLOUD_DAILY_NEURONS)`、本人の `limit` は今の `ownerLimit`。本人の `held` からは、今の受付と同じに、`funding` が `ledger` の物を除く。**`detail` が無い時の返事は、今の `{ used, limit }` のまま**である（今ある 2 つの試験のファイルが、この形を固定している。`tests/noah-neuron-runtime.test.mjs` と `tests/noah-free-cloud-neurons.test.mjs`）。
+2. `lib/eve-chat-api.ts` に `GET ?view=game-left` を足し、15.6 の `GameLeft` に直して返す。中継へは `deps.runtime({ action: 'owner-usage', owner: await noahCloudDigest(owner), detail: true })` を送る。持ち主の印は、今の `chat` と同じ物である。ほかの人の使い方が分かる数は返さない（全体は、残りだけ）。
 3. 画面は、`access` があり、`heart` が `true` の時だけ、制作の画面を開いた時と、1 本できた後に読む。
 4. `gamesLeft` が 1 以上なら、いつものとおり。0 なら、`left_none` の文を出し、同じ配信先のボタンで、端末の中だけで作る（`access` を渡さない、今の道）。`busy` なら `left_busy`。数が読めない時（`null`）は、数を出さず、今のとおり始める。
 
 **始めた後に、足りなくなった時。** ほかの人や、ほかの仕事が先に枠を使うと、数えた後でも足りなくなる。その時は止めない。
 
-1. `lib/eve-game-engine.ts` に `class GameShort extends Error` を足し、枠が足りない時の 2 つの `throw`（送る前に分かった時と、429 が返った時）を、これに替える。文は今のまま。
-2. `components/eve-game.tsx` の `build` は、設定が開いていて `GameShort` を受け取ったら、`finishHere(input, checkpoint)`（同じファイルに足す関数）を呼ぶ。済んだ工程の答えは使い、残りは `localGame` の値で埋める。自動の遊びの検査は、いつもどおり通す。
-3. `models` には、本当に答えたモデルだけを書く。ZIP の記録には `finishedOnDevice: [残りの工程の番号]` を書く。画面には `left_short` の文を出す。
+1. `lib/eve-game-engine.ts` に `class GameShort extends Error` を足し、枠が足りない時の 2 つの `throw`（送る前に分かった時と、429 が返った時）を、これに替える。文は今のまま。ほかの仕事が 2 件動いている時の 429 も、同じに扱う。
+2. `components/eve-game.tsx` の `build` は、設定が開いていて `GameShort` を受け取ったら、`finishHere(input, checkpoint)`（同じファイルに足す関数）を呼ぶ。中では、`finishGame(checkpoint.answers, checkpoint.models, localGame(input.target, input.genre, input.idea))`（`lib/eve-game-engine.ts`。下）を呼び、返った `spec` を `playTrials` へ渡す。自動の遊びの検査は、いつもどおり通す。
+3. `models` には、本当に答えたモデルだけを書く。ZIP の記録には `finishedOnDevice: [残りの工程の番号]` を書く（0 から数える）。画面には `left_short` の文を出す。
 4. 設定が閉じている時は、今のとおり止まり、［この工程から再開］を出す。
+
+```ts
+// lib/eve-game-engine.ts に足す。makeGame の中にある「答え → 欄」の 3 つの式を、そのまま外へ出す
+export type GameTheme = Pick<GameSpec, 'title' | 'hero' | 'prize' | 'palette'>
+export type GameAction = Pick<GameSpec, 'goal' | 'pace' | 'seed' | 'choices'>
+export const stageParsers: readonly [(reply: string) => GameTheme, (reply: string) => GameAction, (reply: string) => GameSpec['test']]
+export function finishGame(answers: readonly string[], models: readonly string[], base: GameSpec): { spec: GameSpec; finishedOnDevice: number[] }
+  // 済んだ答えを stageParsers で読み、その欄だけで base を上書きする
+  // 答えが無い工程と、読めない答えの工程は、base の値のまま。その番号を finishedOnDevice に入れる
+  // spec.models は、読めた答えのモデルだけ（工程の順）。この関数は投げない
+```
+
+`makeGame` も `stageParsers` を使う。誤りの文と、受け付ける値の範囲は、1 字も変えない。
 
 - 取り置き 1,200 と、1 日 2,400 の数は変えない（変えるのは本人）。実測が 20 本ぶんたまったら、`usage`・`charged`・取り置きの 3 つを並べた表を、Codex が作業票 482 の終わりの記録に書き、本人に見せる（10 章の 2）。
 
@@ -269,12 +284,12 @@ ZIP の `inference.json` の工程ごとの記録に、モデルの名前を 4 �
 
 | 番号 | 残っている事 | 次の一手 | だれ |
 | --- | --- | --- | --- |
-| 1 | 中国語の参照資料（14 件）の反映が main に無い | 古い作業場の物を、今の main に合わせて入れ直す。コードは取り込まず、出典・ライセンス・リンクの一覧だけを `docs/services/eve-game-references.md` に置く（G7）。Codex が、本人の機械の上で古い作業場を読む。見つからない物は「見つからない」と書く | Codex |
+| 1 | 中国語の参照資料（14 件）の反映が main に無い | 古い作業場の物を、今の main に合わせて入れ直す。コードは取り込まず、出典・ライセンス・リンクの一覧だけを `docs/services/eve-game-references.md` に置く（順 7）。Codex が、本人の機械の上で古い作業場を読む。見つからない物は「見つからない」と書く | Codex |
 | 2 | 本番の実推論で、iOS・Switch の新しい作品を 1 本ずつ作る（Android は済んだ。PR #624） | 枠が戻った後に続ける。iOS は移植からの起動まで済んだ（PR #633）。Switch は「ソースだけ」と書く | Codex |
-| 3 | 中継の報告（`workerModel`）が、本番に反映されたか | **まだ届いていない**（PR #624 の記録）。G2 で中継を配り直した後に、本番で 1 本作り、`inference.json` を見る | Codex |
+| 3 | 中継の報告（`workerModel`）が、本番に反映されたか | **まだ届いていない**（PR #624 の記録）。順 2 で中継を配り直した後に、本番で 1 本作り、`inference.json` を見る | Codex |
 | 4 | 実推論の作品に不具合を入れて直す試験 | **済んだ。** 4 つの作品の複製で合格（PR #624）。わざと入れた、知っている不具合からの復旧である | — |
-| 5 | 検証のために本人が許した、ブラウザのローカルネットワークの許可 | 本人には聞かない。PC の欄に「この許可は、PC でビルドする時だけ要ります。」を出す（10 章の 3） | Codex（G3） |
-| 6 | 進み具合の「1 / 4」 | 工程の数（3）に合わせる。検査の間は番号を出さない（G1。H24） | Codex |
+| 5 | 検証のために本人が許した、ブラウザのローカルネットワークの許可 | 本人には聞かない。PC の欄に「この許可は、PC でビルドする時だけ要ります。」を出す（10 章の 3） | Codex（順 3） |
+| 6 | 進み具合の「1 / 4」 | 工程の数（3）に合わせる。検査の間は番号を出さない（順 1。H24） | Codex |
 | 7 | 実機・各ストアの中での動作 | 「未確認」のまま書く。シミュレータを「実機相当」と書かない | — |
 
 ## 10. 決めた事
@@ -296,6 +311,9 @@ ZIP の `inference.json` の工程ごとの記録に、モデルの名前を 4 �
 | 11 | 今ある作品の名前の一覧を持つか | 持たない。書き方の手がかりだけで見つける | 一覧は終わりが無く、正しさも確かめられない | `likeNames` |
 | 12 | モデルに修正案を出させるか | 今回は出させない | 直せたかを測る実例が無い | 7.3 |
 | 13 | 工程ごとにモデルを動かす部品を、次に何で使うか | 話のメモから、決まった事・担当・期限の表を作る 2 工程 | 合格をコードで確かめられ、外へ何も出ない | 16.3 |
+| 14 | 「もう一回」を、何で数えるか | 自分から押した人か、もう一回遊びたいと本人に言った人。遊んだ人が 3 人以上で、もう一回の人が 3 人以上の時にそろう | 押した事を送らせない。本人が見て、真偽を言える | 6.2、`GAME_HEART_LIMITS.testersMin`・`againMin` |
+| 15 | 素材を、ZIP のどこに入れるか | `game.html` と `own/own.json` だけ。`preview.html` と `starter/` には入れない | 「配信先ごとの物には入らない」という画面の文と合わせる | `projectFiles`（15.3） |
+| 16 | 残したゲームを、どの保存から開くか | この文書の `eve-game-works-v1` に作品があれば、それ。無ければ、10 番の `kept.game` | 素材・面・「見せたい」を戻す。この設定が閉でも、ゲームは開ける | `openKeptGame`（15.5） |
 
 **本人にしかできない事**は、この設計を進める間は無い。使う時に本人がする事は、設定を開ける事と、遊ぶ事と、見せる相手を選ぶ事だけである。配信先に出す時の 1 回は、8 章の表。
 
@@ -312,15 +330,15 @@ ZIP の `inference.json` の工程ごとの記録に、モデルの名前を 4 �
 | 弱点 | 今の制作の仕組みと 2 つになる。素材を Agent に渡す手間が増える | Eve の画面を開かないと使えない |
 | 再利用 | Noah の依頼と受け取りの記録 | `lib/eve-game-engine.ts`、ブラウザの自動の遊び、PC の橋 |
 | 権限とデータ | 素材を Agent に渡す許可が要る | 本人が選んだ素材を、端末の中だけで読む |
-| 費用と時間 | 実行のたびに無料の枠を使う。待ち時間は不明 | 0 円（無料の枠の中）。1 本で 3 回モデルを使う。足す点検は、端末の中で 15 秒まで（今ある自動の遊びの時間切れと同じ）。G4 の PR に、型ごとの実測を書く |
-| 検証方法 | 12 章の H1〜H25 を、Agent からも行う | 12 章の H1〜H25 |
+| 費用と時間 | 実行のたびに無料の枠を使う。待ち時間は不明 | 0 円（無料の枠の中）。1 本で 3 回モデルを使う。足す点検は、端末の中で 15 秒まで（今ある自動の遊びの時間切れと同じ）。順 4 の PR に、型ごとの実測を書く |
+| 検証方法 | 12 章の H1〜H30 を、Agent からも行う | 12 章の H1〜H30 |
 | 根拠と確認日 | 04 の「既存 Agent との重複」の問い。2027-01-02 | 本番で、配信先 4 つの新しい作品が合格した記録（PR #624）と、C139.020。2027-01-02 |
 
 結論: **Eve の si。** 今の制作の仕組みに足す。Noah の Agent 案は、同じ仕組みが 2 つになるので採らない。
 
 ## 12. この設計の受入（架空の素材で確かめる）
 
-見本の仕様（全部の試験で使う。架空）: 題 `風の谷道`、主人公 `ミナ`、集める物 `木の実`、色 3、目標 5、速さ 1700、種 953、選択肢 `森に入る・川を渡る・風に乗る・道を歩く・星を拾う・塔に登る`、試験 `boundary`。H1〜H10 の番号は変えない。
+見本の仕様（全部の試験で使う。架空）: 題 `風の谷道`、主人公 `ミナ`、集める物 `木の実`、色 3、目標 5、速さ 1700、種 953、選択肢 `森に入る・川を渡る・風に乗る・道を歩く・星を拾う・塔に登る`、試験 `boundary`。H1〜H25 の番号は変えない。足した試験は H26〜H30。
 
 | 番号 | 場面 | 期待する結果 |
 | --- | --- | --- |
@@ -329,7 +347,7 @@ ZIP の `inference.json` の工程ごとの記録に、モデルの名前を 4 �
 | H3 | 同じ案で、ひとことだけを変えて 2 回作る（`雨の日に橋で会った` と `海で貝を拾った`） | 出来事か最後のひとことが変わる。`materialChanged` は `true`。素材が同じなら `false` |
 | H4 | どの選択でも同じ結末になる設定を、わざと作る（分かれ道の `threshold` を 0 にした決まりを `pathResults` へ、出口が全部同じ場面に行く手作りの世界を `worldResults` へ渡す） | 5 章の 1 で不合格（`choice_same`）。作品は出さない |
 | H5 | 自動の試験だけ通った作品 | 表示は「動く試作」（`gameState` の `left` は `['show','testers']`） |
-| H6 | 本人が「見せたい」、試しの 5 人中 3 人が「もう一回」 | 表示が「出してよい」に変わる。5 人中 2 人、または「見せたい」が無い時は、変わらない |
+| H6 | 本人が「見せたい」、試しの 5 人中 3 人が「もう一回」 | 表示が「出してよい」に変わる。3 人中 3 人でも変わる。5 人中 2 人、2 人中 2 人、または「見せたい」が無い時は、変わらない |
 | H7 | 提供者がモデルの名前を返さない | `providerModel` は `null`。画面に「動いたモデル」と出ない。「相手は名乗らない」と出る |
 | H8 | 3 つの上限のどれか 1 つで、残りが 1 本ぶんに足りない（量は残っているが、件数が 2 件、も試す） | 始める前に言い、端末の中だけで作る道を出す。モデルへ送った回数 0 |
 | H9 | 案の文に、今ある作品の名前を入れる（架空の例:「『ほしぞらクエスト』みたいな探索」） | 作品の題名・人物に、その名前が入らない。モデルへ送る文にも入らない。型は `rpg` |
@@ -345,12 +363,17 @@ ZIP の `inference.json` の工程ごとの記録に、モデルの名前を 4 �
 | H19 | 作品の保存: 別の本人で開く／同じ作品を 2 つのタブで直す／保存が失敗する | ほかの人の作品が見えない／後の方が `conflict`／作品は遊べて、「この画面を閉じると消えます」と出る |
 | H20 | 素材を入れた作品を、PC の橋へ送る | 送る中身は、今と同じ 9 つの欄だけ（`validateJob` が通る）。素材は入らない。画面に「PC で作る物には、まだ入りません」と出る |
 | H21 | 工程ごとにモデルを動かす部品を、ゲーム以外の 2 工程の仕事で動かす。次に、ゲームを同じ部品で動かす | 2 工程の結果が返る。ゲームは、`tests/eve-game-engine.test.mjs` の全部が、書き換えなしで通る |
-| H22 | 新しい型を 1 つ、わざと欠けた形で足す（解けない面がある／選んでも同じ／点検の数が出ない） | `genreGate` が、欠けている条件の名前を言って落ちる |
+| H22 | 今ある 7 つの型の `genreProbe`。次に、6 つの確かめを 1 つずつ偽にした `GenreProbe` を渡す | 7 つとも `ok` は `true`、`missing` は空。欠けさせた時は `ok` が `false` で、`missing` はその 1 つの名前だけ |
 | H23 | 画面を 390 px と 1280 px で開く。「この端末の中だけ」の時、PC のモデルを選んでいる時、ボイスモードで 2 件が動いている時も | はみ出し 0。44 px より小さい押す所 0。「あと何本」は、モデルを使える時だけ出る。2 件が動いている時は「ほかの仕事が終わると始められます」と出て、送らない |
 | H24 | 進み具合の表示 | 「1 / 3」「2 / 3」「3 / 3」。検査の間は、番号を出さずに「操作とクリアを確認中」 |
 | H25 | 接続していない PC の欄を開く | 「この許可は、PC でビルドする時だけ要ります。」が 1 行出る。質問は 0 |
+| H26 | 世界の型（見本の仕様の `chain`）で、1 つめの面の途中で保存し、［つぎの面］へ進み、2 つめの面をクリアする | `plays` が 1 増える。2 つめの面の知らせは、2 つめの面の場面で読まれる。［続きから］は、2 つめの面に、1 つめの面の場所を出さない。知らない `key` の知らせでは、何も変わらない |
+| H27 | 素材を入れた YouTube 向けの作品を ZIP にする | `game.html` と `own/own.json` に素材が入る。`preview.html` と `starter/index.html` は、素材なしで作った物と 1 字も違わない |
+| H28 | `finishGame`: 答えが 0 個／1 つめだけ／1 つめが読めない字で 2 つめは正しい | `finishedOnDevice` は `[0,1,2]`／`[1,2]`／`[0,2]`。読めた工程の欄だけが変わる。`models` の数は 0／1／1。どれも投げない |
+| H29 | 残したゲームを開く: 設定が開で作品がある／設定が開で作品を消した後／設定が閉 | `eve-game-works-v1` の作品が開き、素材・面・「見せたい」が戻る／`kept.game` から開く／`kept.game` から開く。どれも、モデルを呼ぶ回数 0 |
+| H30 | `memoStages`（16.3 の見本 2 つ） | 16.3 の表のとおり |
 
-試験のファイル: `tests/eve-game-heart.test.mjs`（新。H3・H4・H5・H6・H9・H12・H14・H15・H22）、`tests/eve-game-own.test.mjs`（新。H2・H10・H16・H17・H18・H19・H20）、`tests/eve-game-evidence.test.mjs`（新。H7・H8・H11・H13・H24）、`tests/eve-stage-run.test.mjs`（新。H21）、`tests/eve-game-heart-ui.test.mjs`（新。H1・H23・H25。画面の試験台 `tests/fixtures/noah/screen.mjs` の一覧に、新しい部品が読むファイルを足す）。今ある試験（`tests/eve-game*.test.mjs`・`tests/eve-chat.test.mjs`・`tests/noah-neuron-runtime.test.mjs`・`tests/noah-free-cloud-neurons.test.mjs`）は、書き換えずに全部通す。
+試験のファイル: `tests/eve-game-heart.test.mjs`（新。H3・H4・H5・H6・H9・H12・H14・H15・H22）、`tests/eve-game-own.test.mjs`（新。H2・H10・H16・H17・H18・H19・H20・H27・H29）、`tests/eve-game-evidence.test.mjs`（新。H7・H8・H11・H13・H24・H28）、`tests/eve-stage-run.test.mjs`（新。H21・H30）、`tests/eve-game-heart-ui.test.mjs`（新。H1・H23・H25・H26。画面の試験台 `tests/fixtures/noah/screen.mjs` の一覧に、新しい部品が読むファイルを足す）。今ある試験（`tests/eve-game*.test.mjs`・`tests/eve-chat.test.mjs`・`tests/noah-neuron-runtime.test.mjs`・`tests/noah-free-cloud-neurons.test.mjs`）は、書き換えずに全部通す。
 
 ## 13. 作業票と、やらない事
 
@@ -358,18 +381,18 @@ ZIP の `inference.json` の工程ごとの記録に、モデルの名前を 4 �
 
 | 順 | 作る物 | 変えるファイル | 通す試験 | 終わりの条件 |
 | --- | --- | --- | --- | --- |
-| G1 | 試験 2 つ（5 章）と、進み具合の直し | 新: `lib/eve-game-heart.ts`（`choiceResults`・`choiceOk`・`materialChanged`）・04 の書式の 1 枚。変: `lib/eve-game-trials.ts`（合格の前に `choiceOk` を見る）・`components/eve-game.tsx`（H24） | H4・H14・H24 | 今ある 7 つの型が、全部そのまま通る |
-| G2 | モデルの証拠と、使った量（7.1） | 変: `services/noah-cloud-agents/eve-chat.mjs`・`lib/eve-chat-api.ts`・`lib/eve-game-engine.ts`・`components/eve-game.tsx` | H7・H11 | 古い中継でも、今のとおり動く |
-| G3 | 設定の入口と、あと何本（7.2）、途中で足りない時の仕上げ | 新: `lib/eve-game-left.ts`。変: `services/noah-cloud-agents/worker.mjs`・`lib/eve-chat-api.ts`・`app/api/noah/eve-chat/route.ts`・`components/noah-engineering-eve.tsx`・`components/eve-game.tsx`・`lib/eve-game-engine.ts` | H8・H12・H13・H18 の「あと何本」・H23・H25 | 設定が閉のまま main にある |
-| G4 | 音・次の面・細部の点検（4 章） | 新: `lib/eve-game-sound.ts`。変: `lib/eve-game-heart.ts`・`lib/eve-game-preview.ts`・`lib/eve-game-world-view.ts`・`lib/eve-game-trials.ts`・`lib/eve-game-package.ts`・`components/eve-game.tsx` | H1・H15・H16・H18 | 点検の 8 項目に、全部の型で数が出る |
-| G5 | 素材（2 章） | 新: `lib/eve-game-own.ts`・`components/eve-game-own.tsx`・`components/eve-game-own.module.css`。変: `lib/eve-game-preview.ts`・`lib/eve-game-world-view.ts`・`lib/eve-game-engine.ts`（H9）・`lib/eve-game-package.ts`・`components/eve-game.tsx` | H2・H3・H9・H16・H20 | 素材がモデルと PC へ出た数 0 |
-| G6 | 作品の保存と、「見せたい」「出してよい」（6 章） | 新: `lib/eve-game-works.ts`・`components/eve-game-works.tsx`。変: `components/eve-game.tsx` | H5・H6・H10・H17・H19 | 5 人中 3 人で表示が変わる |
-| G7 | 型を増やす道（3 章）と、参照資料の一覧（9 章の 1） | 新: `docs/services/eve-game-references.md`。変: `lib/eve-game-heart.ts`（`genreGate`） | H22 | 新しい型を足す人が、表だけを見て足せる |
-| G8 | 工程ごとにモデルを動かす部品を、ほかの仕事でも使える形に広げる（16 章） | 新: `lib/eve-stage-run.ts`。変: `lib/eve-game-engine.ts`・`lib/eve-chat-api.ts` | H21 | ゲームの動きが変わらず、2 工程の別の仕事が動く |
+| 順 1 | 試験 2 つ（5 章）と、進み具合の直し | 新: `lib/eve-game-heart.ts`（`choiceResults`・`choiceOk`・`worldResults`・`pathResults`）・04 の書式の 1 枚。変: `lib/eve-game-trials.ts`（合格の前に `choiceOk` を見る）・`components/eve-game.tsx`（H24） | H4・H14・H24 | 今ある 7 つの型が、全部そのまま通る |
+| 順 2 | モデルの証拠と、使った量（7.1） | 変: `services/noah-cloud-agents/eve-chat.mjs`・`lib/eve-chat-api.ts`・`lib/eve-game-engine.ts`・`components/eve-game.tsx` | H7・H11 | 古い中継でも、今のとおり動く |
+| 順 3 | 設定の入口と、あと何本（7.2）、途中で足りない時の仕上げ | 新: `lib/eve-game-left.ts`。変: `lib/eve-game-heart.ts`（`GAME_HEART_LIMITS`・`EVE_GAME_TEXT`）・`services/noah-cloud-agents/worker.mjs`・`lib/eve-chat-api.ts`・`app/api/noah/eve-chat/route.ts`・`components/noah-engineering-eve.tsx`・`components/eve-game.tsx`・`lib/eve-game-engine.ts` | H8・H12・H13・H18 の「あと何本」・H23・H25・H28 | 設定が閉のまま main にある |
+| 順 4 | 音・次の面・細部の点検（4 章） | 新: `lib/eve-game-sound.ts`・`lib/eve-game-own.ts`（型 `Sprite`・`OwnCue`・`GameSound`・`GameOwn` だけ。`GameExtra` が使う）。変: `lib/eve-game-heart.ts`・`lib/eve-game-preview.ts`・`lib/eve-game-world-view.ts`・`lib/eve-game-trials.ts`・`lib/eve-game-package.ts`・`components/eve-game.tsx` | H1・H15・H16 の決まった音・H18・H26 | 点検の 8 項目に、全部の型で数が出る |
+| 順 5 | 素材（2 章） | 新: `components/eve-game-own.tsx`・`components/eve-game-own.module.css`。変: `lib/eve-game-own.ts`（関数を足す）・`lib/eve-game-heart.ts`（`materialChanged`）・`lib/eve-game-preview.ts`・`lib/eve-game-world-view.ts`・`lib/eve-game-engine.ts`（H9）・`lib/eve-game-package.ts`・`components/eve-game.tsx` | H2・H3・H9・H16・H18・H20・H23・H27 | 素材がモデルと PC へ出た数 0 |
+| 順 6 | 作品の保存と、「見せたい」「出してよい」（6 章） | 新: `lib/eve-game-works.ts`・`components/eve-game-works.tsx`。変: `components/eve-game.tsx`・`lib/eve-game-heart.ts`（`gameState`・`setTesters`）・`lib/eve-game-preview.ts` と `lib/eve-game-world-view.ts`（`eveHeart` の知らせ）・`lib/eve-game-package.ts`（素材を入れずに作る） | H5・H6・H10・H17・H18・H19・H23・H29 | 5 人中 3 人で表示が変わる |
+| 順 7 | 型を増やす道（3 章）と、参照資料の一覧（9 章の 1） | 新: `docs/services/eve-game-references.md`。変: `lib/eve-game-heart.ts`（`genreGate`・`genreProbe`） | H22 | 新しい型を足す人が、表だけを見て足せる |
+| 順 8 | 工程ごとにモデルを動かす部品を、ほかの仕事でも使える形に広げる（16 章） | 新: `lib/eve-stage-run.ts`・`lib/eve-stage-memo.ts`。変: `lib/eve-game-engine.ts`・`lib/eve-chat-api.ts` | H21・H30 | ゲームの動きが変わらず、2 工程の別の仕事が動く |
 
-- 先に要る物: 無い。ほかの設計書と並行でよい。[手間の通帳](eve-effort-ledger-20270101.md)の `lib/eve-effort.ts` が main に入っていれば、G5 と G6 で使う。無ければ、その記録だけを省く。
-- G2 と G3 は、中継（`services/noah-cloud-agents/`）の配り直しが要る。Web より先に配っても、後に配っても動く形にする（古い側は、足りない欄を `null` とみなす）。
-- **戻し方。** `EVE_GAME_HEART` を閉じれば、画面は今に戻る。端末に保存した作品は残り、もう一度開ければ見える。G1・G2 と H24 の直しは、設定の外にある（見た目が変わるのは番号だけ）。
+- 先に要る物: 無い。ほかの設計書と並行でよい。[手間の通帳](eve-effort-ledger-20270101.md)の `lib/eve-effort.ts` が main に入っていれば、順 5 と順 6 で使う。無ければ、その記録だけを省く。
+- 順 2 と順 3 は、中継（`services/noah-cloud-agents/`）の配り直しが要る。Web より先に配っても、後に配っても動く形にする（古い側は、足りない欄を `null` とみなす）。
+- **戻し方。** `EVE_GAME_HEART` を閉じれば、画面は今に戻る。端末に保存した作品は残り、もう一度開ければ見える。順 1・順 2 と H24 の直しは、設定の外にある（見た目が変わるのは番号だけ）。
 
 やらない事:
 
@@ -402,7 +425,7 @@ ZIP の `inference.json` の工程ごとの記録に、モデルの名前を 4 �
 
 | 名前 | 値 | 意味 |
 | --- | ---: | --- |
-| `testersMax` / `againMin` | 5 / 3 | 試しに遊ぶ人の上限と、「もう一回」の線 |
+| `testersMax` / `testersMin` / `againMin` | 5 / 3 / 3 | 試しに遊ぶ人の上限と下限、「もう一回の人」の線 |
 | `roundNeurons` / `roundJobs` | 420 / 3 | 1 本ぶんの量と件数の、初めの見込み |
 | `measuredRounds` / `costRows` | 20 / 40 | 見込みを、実際の中央の値に替えるまでの本数と、残しておく本数 |
 | `askAgain` | 3 | ［まだ］の後に、もう一度聞くまでの、遊び直しの回数 |
@@ -466,7 +489,7 @@ export function plainIdea(idea: string): string          // 名前を「ある�
 export type GameStage = { seed: number; pace: number }
 export type GameExtra = { own?: GameOwn; sound: true; stages: GameStage[] }
 export function gameStages(genre: Genre, spec: GameSpec, passing: readonly GameSpec[]): GameStage[]
-  // 世界の 3 つの型: 合格した案の種をそのまま使う（1〜3 個）
+  // 世界の 3 つの型: 今見ている spec.seed を 1 つめにし、残りの合格した案の種を passing の順に続ける（1〜3 個。同じ種は 1 つ）
   // ほか: 種は (spec.seed − 1 ＋ i×2371) % 9999 ＋ 1。リズムは速さも ((pace − 900 ＋ i×400) % 1501) ＋ 900。i は 0〜2
 
 // lib/eve-game-preview.ts と lib/eve-game-world-view.ts（変える）
@@ -475,6 +498,7 @@ export function worldPage(kind, spec?, testId?, studio = false, extra?: GameExtr
 ```
 
 - `extra` が無い時、返す文字は今と 1 字も違わない。PC の橋（`scripts/eve-game/youtube.mjs`）と今ある試験は `extra` を渡さないので、変わらない。
+- **`extra` を渡す所は 3 つだけ**: 作品の枠、隠した枠の自動の遊び、ZIP の `game.html`。`projectFiles` に、最後の引数 `extra?: GameExtra` を足す。今は、1 回作った文字を `preview.html`・`game.html`・YouTube の `starter/index.html` の 3 つに使う。`extra` がある時は、`game.html` だけを `extra` つきで作り、ほかの 2 つは `extra` なしで作る。
 - 通信を止める札（`default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; …`）は、`extra` があっても変えない。絵は SVG の四角、音は Web Audio の数の並びで入れる。どちらも読み込みを起こさない。
 - 本人の言葉は、`textContent` でだけ画面に置く。HTML として組み立てない。埋め込む JSON は、今と同じに `<` を `\u003c` に替える。
 
@@ -490,6 +514,11 @@ export function worldPage(kind, spec?, testId?, studio = false, extra?: GameExtr
 
 - **決まった音**（素材が無い時）: 押した 440 Hz・60 ミリ秒、取った 880 Hz・80 ミリ秒、失敗した 220 Hz・120 ミリ秒、クリア 523 → 784 Hz・240 ミリ秒。大きさは 0.08。置き場所は `lib/eve-game-sound.ts`。鳴らすのは、遊ぶ人が押した後だけ。画面の上に［音を消す］を置く。
 - **次の面**: クリアの後、［もう一度］の隣に［つぎの面］を足す。［もう一度］は、今の言葉と場所のまま、先頭に残す（今ある自動の遊びが見ている）。世界の型では、`<nav>` の外（上の小さいボタンの列）に置く。3 つめの次は、1 つめに戻る。
+- **世界の型で、面を替えた時の、枠と親の画面の合わせ方。** 親の画面（`components/eve-game.tsx`）は、今、1 つの `createWorld` の場面と 1 つの `saveKey` で、枠の中の位置を追っている。面が増えるので、次の形に替える。
+  1. `worldPage` は、`extra.stages` の面ごとに `{ world, key }` を持つ。`key` は `saveKey(kind, { ...spec, seed: 面の seed })`。`spec` が無い時は、今のまま 1 つだけ。
+  2. 面を替えたら、枠の中の位置を 0 に、保存した場所を「無し」に戻し、新しい `key` で `eveWorld: 'ready'` を送る。
+  3. 親の画面は、`key` から場面の並びを引く対応表を、同じ `gameStages` から作る。位置と保存した場所も、`key` ごとに持つ。知らせの `key` で面を選ぶ。表に無い `key` は捨てる。
+  4. 端末の保存の名前（`eve:world/2` の組）は、`key` が面ごとに違うので、そのまま使う。
 
 ### 15.4 点検と、2 つの試験の関数
 
@@ -505,6 +534,17 @@ export type GameCheck = { id: GameCheckId; value: number | null; limit: number; 
 export type GameDetail = { feelMs: number; retryMs: number; cues: string[] }          // ブラウザの自動の遊びが返す
 export function gameChecks(genre: Genre, spec: GameSpec, extra: GameExtra, detail: GameDetail | null): GameCheck[]   // いつも 8 つ
 export function checkScore(checks: readonly GameCheck[]): number                       // ok の数
+export type GenreProbe = {                                                            // 3 章の 6 つの条件。どれも真なら合格
+  rule: () => boolean        // 同じ入力で 2 回流して、同じ結果になる
+  solvable: () => boolean    // 種 1〜9,999 の全部で解ける。種を使わない型は true
+  starter: () => boolean     // 配信先 6 つの全部で、gameStarter か previewGame がコードを返す
+  play: () => boolean        // クリア・失敗・やり直しを、決まった操作で流せる。失敗が無い型は、クリアとやり直し
+  choice: () => boolean      // choiceOk(choiceResults(genre, spec))
+  checks: () => boolean      // gameChecks が 8 つ返り、value が null なのは、選ぶ所が無い型の choice と、語を数えられない端末の words だけ
+}
+export type GenreMissing = keyof GenreProbe
+export function genreProbe(genre: Genre): GenreProbe                                  // 今ある型から作る
+export function genreGate(probe: GenreProbe): { ok: boolean; missing: GenreMissing[] }   // 投げた確かめは、偽とみなす
 ```
 
 **`choiceResults` の決め方。** 結末・得点・残る物を、次の字の組にする。
@@ -512,10 +552,12 @@ export function checkScore(checks: readonly GameCheck[]): number                
 | 型 | 流し方 | 結果の種類（検算。種 1〜9,999 の全部） |
 | --- | --- | ---: |
 | `adventure` | 3 回の左右、8 通りを全部。`gameRules` の道と線から、結末の言葉 | 2 |
-| `chain` | `createWorld` の全部の場面。落とした後の連鎖の数と、クリアの言葉 | 3〜4 |
+| `chain` | `createWorld` の全部の場面。落とした後の連鎖の数と、クリアの言葉 | 3 |
 | `jump` | 同じ。外したか、登り切ったか | 2 |
-| `rpg` | 同じ。クリアの場面に入る前の、船か橋か（`route`）。荷物の連鎖の数 | 5（クリアは 2） |
+| `rpg` | 同じ。クリアの場面に入る前の、船か橋か（`route`）。荷物の連鎖の数 | 5（途中の結果が 3、終わり方が 2） |
 | `action`・`puzzle`・`rhythm` | 選ぶ所が無い | `null` |
+
+**`worldResults` の `key` の作り方。** クリアでない場面 `n` から行ける場面を `m` とする。`m` がクリアなら、`{ kind: 'end', key: 'end:' + m.text + ':' + (m.outcome ?? '') + ':' + (n.route ?? '') }`。クリアでなく `m.outcome` があれば、`{ kind: 'mid', key: 'mid:' + m.outcome }`。同じ `key` は 1 つにする。この式で、種 1〜9,999 の全部（目標 5）を数えた（検算）。
 
 探索の型は、クリアの場面が 1 つしか無い。だから「クリアの言葉」だけで比べると、全部同じに見える。**残る物（船で渡ったか、橋で渡ったか）まで比べる。**
 
@@ -532,8 +574,8 @@ export function checkScore(checks: readonly GameCheck[]): number                
 | `words` | 始めの 1 画面の、決まりの文とボタンの、違う語の数（`Intl.Segmenter`）。使えない端末では `null` | 手元の計算では 7〜21 語 |
 | `choice` | 違う結果の数。選ぶ所が無い型は `null` で `ok` は `true` | 上の表 |
 
-- 正直に書く: 今の言葉のままだと、`words` は `adventure`（18）・`chain`（18）・`jump`（21）・`rpg`（16）の 4 つで、線の 12 を超える。これは「ここはまだ」と出る。線を上げて隠さない。文を短くするのは、G4 の中で、今ある試験が見ている言葉を変えずにできる所だけを直す。
-- `playTrials` に、最後の引数 `score?: (kind, spec) => number` を足す。渡した時だけ、点検の届いた数が多い順に並べ、同じ数なら今の `rank` の順にする。渡さなければ、今の並びのまま。
+- 正直に書く: 今の言葉のままだと、`words` は `adventure`（18）・`chain`（18）・`jump`（21）・`rpg`（16）の 4 つで、線の 12 を超える。これは「ここはまだ」と出る。線を上げて隠さない。文を短くするのは、順 4 の中で、今ある試験が見ている言葉を変えずにできる所だけを直す。
+- `playTrials` に、最後の引数 `score?: (kind, spec) => number` を足す。渡した時だけ、点検の届いた数が多い順に並べ、同じ数なら今の `rank` の順にする。渡さなければ、今の並びのまま。`score` は、`test` が合格した後に呼ぶ。`test` が返す物（`Promise<void>`）は変えない。画面の側の `verify` は、受け取った `detail` を、種（`spec.seed`）ごとの `Map<number, GameDetail>` に入れてから終わる。`score` は、その `Map` を読んで `checkScore(gameChecks(…))` を返す。
 
 ### 15.5 作品の保存
 
@@ -561,11 +603,29 @@ export async function listWorks(owner: string): Promise<GameWork[]>      // 新�
 export async function removeWork(owner: string, id: string): Promise<void>
 // lib/eve-game-heart.ts
 export function gameState(work: GameWork): { state: 'prototype' | 'ready'; left: ('auto' | 'show' | 'testers')[] }
+  // testers がそろうのは、count が testersMin 以上で、again が againMin 以上の時
 export function setTesters(work: GameWork, count: number, again: number): GameWork   // 範囲の外は Error('testers_range')
+// lib/eve-game-works.ts
+export async function readWork(owner: string, id: string): Promise<GameWork | null>
+export type KeptGame = { workId: string | null; game: string | null }   // 10 番の EveKept の 2 つの欄
+export async function openKeptGame(owner: string, kept: KeptGame, heart: boolean): Promise<{ work: GameWork } | { target: Target; genre: Genre; spec: GameSpec } | null>
 ```
 
 - 遊んだ数は、今の画面の中の枠から数える。世界の型は、今ある知らせ（`eveWorld: 'action'`）でクリアが分かる。ほかの 4 つの型は、`studio` が `true` の時だけ、`eveHeart: 'finish'` と `'again'` を親の画面へ知らせる。**保存したファイルには、この知らせを入れない。**
 - 自動では消さない。本人が一覧で［消す］を押した時だけ消す。
+- **初めに保存する時**は、自動の遊びに合格した後（今の `build` の `setBuilt(spec)` の所）。`id` は `crypto.randomUUID()`。その後は、遊んだ数・素材・「見せたい」・人数が変わるたびに、同じ `id` で保存する。別の配置に替えた時は、同じ作品の `spec` と `stages` を替え、「見せたい」と人数を 0 に戻す。
+- **10 番（[初めての 1 回と、次の朝](eve-first-morning-20270101.md)）への渡し方。** 10 番の `lib/eve-first-marks.ts` が main にある時だけ、10 番が決めた時（`download` の成功と、［もう一度遊ぶ］）に、`EveGameStudio` が次を呼ぶ。
+
+```ts
+await eveFirstKeep({
+  owner, id: gameId, kind: 'game', title: spec.title, chatId: null, firstStep: null, stepsId: null,
+  game: JSON.stringify({ format: 'eve-game/1', target, genre, title: spec.title, spec }),
+  workId: heart && saved ? work.id : null,   // saved は、saveWork が 'saved' を返した事
+})   // day・at・shownDays・closed は、10 番の決まりで入れる
+```
+
+  `gameId` は 10 番の「ゲームは作った番号」で、`work` がある時は `work.id` と同じ値にする。素材は渡さない。
+- **残したゲームを開く。** 10 番の［遊ぶ］は、`openKeptGame` を呼ぶ。`heart` が真で、`workId` の作品が `eve-game-works-v1` にあれば、`{ work }` を返す（素材・面・「見せたい」が戻る）。無ければ、`kept.game` を `restoreEveSpec` で読む。読めなければ `null` を返し、10 番の `first-game-broken` の文を出す。モデルは呼ばない。`EveGameStudio` は、受け取った物を 10 番の `restored` で受ける。
 
 ### 15.6 枠の見通しの関数
 
@@ -618,12 +678,12 @@ export function roundCost(rows: readonly { round: string; charged: number | null
 | `own.pc` | `PC で作る配信先ごとの物には、まだ絵・言葉・音は入りません。` |
 | `left.count` | `今日は、あと {n} 本作れます（1 本で 3 回、モデルを使います）。` |
 | `state.prototype`・`state.ready` | `動く試作`・`出してよい` |
-| `state.left` | `あと: {list}`（`自動の試験`・`あなたの「見せたい」`・`試しに遊んだ人の「もう一回」`） |
+| `state.left` | `あと: {list}`（`自動の試験`・`あなたの「見せたい」`・`もう一回の人`） |
 | `checks.title`・`checks.item` | `ここはまだ`・`{name}: 今 {value}、目安 {limit}` |
 | `show.ask`・`show.yes`・`show.later` | `これ、誰かに見せたい？`・`見せたい`・`まだ` |
 | `show.has`・`show.without` | `この中には、あなたの絵・言葉・音が入っています。`・`素材を入れずに作る` |
 | `show.save`・`show.share` | `1 つのファイルで保存`・`渡す相手を選ぶ` |
-| `testers.count`・`testers.again` | `遊んだ人`・`もう一回と言った人` |
+| `testers.count`・`testers.again` | `遊んだ人`・`もう一回の人` |
 | `works.title`・`works.open`・`works.remove` | `前に作った物`・`続きを遊ぶ`・`消す` |
 | `sound.off`・`sound.on`・`stage.next` | `音を消す`・`音を出す`・`つぎの面` |
 | `pc.permission` | `この許可は、PC でビルドする時だけ要ります。` |
@@ -632,7 +692,7 @@ export function roundCost(rows: readonly { round: string; charged: number | null
 
 <a id="stage-run"></a>
 
-[穴の地図](eve-design-gaps-20270101.md)の 7 章の「Web で、工程ごとに別のモデルを動かす実行の仕組み」を、ここで受ける。作る順の最後（G8）である。
+[穴の地図](eve-design-gaps-20270101.md)の 7 章の「Web で、工程ごとに別のモデルを動かす実行の仕組み」を、ここで受ける。作る順の最後（順 8）である。
 
 ### 16.1 今ある部品（コードで確認）
 
@@ -642,7 +702,7 @@ export function roundCost(rows: readonly { round: string; charged: number | null
 | 1 つを選ぶ | `lib/eve-engine-router.ts` の `chooseEngineWithReason` | 使える。この部品は選ぶだけで、動かさない。工程のカルテ（`assignEngine`）もあるが、実行の道にはつながっていない |
 | 工程を順に動かす | `lib/eve-game-engine.ts` の `makeGame` の中の `step` | **使えない。** ゲームの説明文・配信先・型の名前が、中に書いてある |
 | 形式が合わない時だけ、別のモデルで 1 回 | 同じ `step` と `correctableFormat` | 使えない。見分け方が、ゲームの 3 工程の形に固定されている |
-| 断りの見分け | 同じファイルの `modelRefusal` | 外へ出せば使える |
+| 断りの見分け | 同じファイルの `modelRefusal` と、`step` の中の 2 つめの式 | 2 つを 1 つの関数 `isModelRefusal` にして、外へ出せば使える |
 | 実績から選ぶ | `lib/eve-game-selection.ts` の `createGameSelection` | 使えない。鍵が `index`・`target`・`genre` で、保存先の名前もゲーム用 |
 | 送る・枠を見る・送り先を照合する | `lib/eve-game-engine.ts` の `runGame` と、`lib/eve-chat-api.ts` の `game: true` | 使えない。印が `game` だけ |
 
@@ -653,27 +713,38 @@ export function roundCost(rows: readonly { round: string; charged: number | null
 export type StageDef<T = unknown> = {
   id: string                                   // 仕事の中で 1 つの名前
   workload: 'extract' | 'classify' | 'synthesize' | 'plan' | 'reformat'
-  prompt: (done: readonly unknown[]) => string // 前の工程の、検査に通った結果だけを受け取る
-  accept: (reply: string) => T                 // 合わなければ throw。これが工程の合格条件
+  prompt: (done: readonly unknown[], retry: boolean) => string
+    // 送る文の全部。done は、前の工程の、検査に通った結果。retry が真の時の注意の文も、終わりの決まりの文も、ここで入れる
+  accept: (reply: string, done: readonly unknown[]) => T   // 合わなければ throw。これが工程の合格条件
   correctable: (reply: string) => boolean      // 送り直してよい、形だけの間違いか
 }
 export type StageScope = { owner: string; job: string; variant: string }   // 例: { job: 'game', variant: 'steam/rpg' }
-export type StageState = { answers: string[]; models: string[]; attempts: StageAttempt[]; lastInvalid?: { stage: string; model: string; scope: StageScope } }
-export type StageAttempt = { stage: string; model: string; valid: boolean; elapsedMs: number
-  requestId?: string; dispatchedModel?: string; workerModel?: string; providerModel?: string | null; charged?: number | null }
-export type StageAsk = (model: string, content: string) => Promise<string | { reply: string; inference: StageReceipt; meter?: StageMeter }>
+export type StageReceipt = { requestId: string; dispatchedModel: string; workerModel?: string }   // 今の GameResponse の 3 つの欄
+export type StageMeter = { providerModel: string | null; usage: { inputTokens: number; outputTokens: number; neurons: number } | null; charged: number | null }
+export type StageAnswer = string | { reply: string; inference: StageReceipt; meter?: StageMeter | null }
+export type StageAsk = (model: string, content: string) => Promise<StageAnswer>
+export type StageAttempt = { stage: string; index: number; model: string; valid: boolean; elapsedMs: number; receipt?: StageReceipt; meter?: StageMeter | null }
+export type StageStep = { stage: string; index: number; total: number; model: string; completed: boolean; basis?: 'history' | 'retry' }
+export function isModelRefusal(reply: string): boolean
 export async function runStages(input: {
   scope: StageScope
   stages: readonly StageDef[]
   models: readonly string[]                    // 使ってよいモデル
+  answers: readonly string[]                   // 済んだ工程の答え。再開の時に渡す。もう一度 accept で読む
+  invalid?: { stage: string; model: string }   // 前の回に、形が合わずに止まった工程とモデル。その工程では、別のモデルから始め、送り直さない
   ask: StageAsk
-  state: StageState
   pick?: (stage: StageDef, candidates: readonly string[], baseline: string) => string | undefined   // 実績から選ぶ
-  progress?: (event: { stage: string; index: number; total: number; model: string; completed: boolean; basis?: 'history' | 'retry' }) => void
-}): Promise<unknown[]>
+  onInvalid: (value: { stage: string; model: string } | null) => void   // 形が合わなかった時と、それを消す時
+  onAttempt: (attempt: StageAttempt) => void   // 1 回送るたびに 1 回
+  onAccepted: (index: number, reply: string, model: string) => void     // 工程が合格した時
+  progress?: (event: StageStep) => void
+  errors: { noModel: string; refused: string; resume: string }          // 投げる誤りの文。accept の誤りは、そのまま投げる
+}): Promise<unknown[]>                          // 工程の順の、accept の結果
 ```
 
-- `makeGame` は、3 つの `StageDef` を作って `runStages` を呼ぶだけの関数になる。送る文・選ぶ順・誤りの文は、1 字も変えない。`tests/eve-game-engine.test.mjs` が、書き換えなしで全部通る事が、正しく外へ出せた証拠である（H21）。
+- **`runStages` は、送る文に何も足さない。** 今のゲームの文は、説明・工程の文・送り直しの時だけの注意・終わりの決まりの文（1 行で返す）の順で、注意の文が真ん中に入る。終わりの文は、ゲームだけの決まりである。だから、どれも `prompt` の中で作る。
+- **送り直しの決まりは、今と同じ。** `ask` の返事が文字だけの時は、自動では送り直さない。`inference` が付いた返事で、`correctable` が真の時だけ、別のモデルで 1 回。
+- `makeGame` は、3 つの `StageDef` を作って `runStages` を呼ぶ関数になる。送る文・選ぶ順・誤りの文は、1 字も変えない。**`GameCheckpoint` と `GameAttempt` の形も変えない。** `makeGame` が `onAttempt`・`onAccepted`・`onInvalid` を受け取り、そのたびに、今の形（`index`・`target`・`genre` つき）で `state.attempts`・`state.answers`・`state.models`・`state.lastInvalid` に書く。実績の記録と `observe` も、`onAttempt` の中で呼ぶ。`runStages` は `state` を知らない。`tests/eve-game-engine.test.mjs` と `tests/eve-game-selection.test.mjs` が、書き換えなしで全部通る事が、正しく外へ出せた証拠である（H21）。
 - 実績の保存は、ゲームは今の `rock-eve-game-selection-v1` のまま。ほかの仕事は、新しい名前 `rock-eve-stage-selection-v1` に、`job`・`variant`・`stage`・モデル・成否・時間だけを書く。文の中身は書かない。
 - 送る口は、`lib/eve-chat-api.ts` の POST に、`stage: true` を足す。働きは `game: true` と同じ（モデルの指定が要る・Agent の候補を探さない・送り先を返す）。`game: true` は、今のまま残す。両方を同時に付けたら 400。
 - **守る線は、全部の仕事で同じ。** 断られたら止まる（別のモデルへ回さない）。送り直しは 1 工程に 1 回。間違った返事を、次のモデルへ見せない。枠と許しは、1 回ごとに今の口で確かめる。無検閲のモデルは、自動で選ばない（今の `candidateRows` の決まり）。
@@ -683,4 +754,27 @@ export async function runStages(input: {
 
 **話のメモから、「決まった事・だれが・いつまで」の表を作る。** 2 工程にする。1 工程めは抜き出し（`extract`。1 行に `決まった事|担当|期限` を 1 つ。12 行まで）、2 工程めはそろえ直し（`reformat`。同じ行数で、期限を `YYYY-MM-DD` にそろえる。分からない期限は `不明`）。選んだ理由は 3 つある。今の画面の例と見本（`/eve/try?try=work-note`）に、もう同じ頼み方がある。合格をコードで確かめられる（行の数、もとのメモに言葉があるか、日付の形）。間違っても、外へ何も出ない。
 
-G8 で作るのは、`StageDef` 2 つと、その試験までである（置き場所は `lib/eve-stage-memo.ts`）。相談の画面から自動で呼ぶ所は、[保存した手順](eve-saved-steps-20270101.md)の型が main に入った後に、その型の 1 つの手順としてつなぐ。先につなぐと、入口が 2 つになるためである。
+```ts
+// lib/eve-stage-memo.ts（新しく作る。通信しない）
+export type MemoRow = { item: string; who: string; due: string }   // 決まった事・担当・期限
+export function memoStages(memo: string): readonly [StageDef<MemoRow[]>, StageDef<MemoRow[]>]   // メモは 4,000 字まで。超えたら Error('memo_long')
+```
+
+1 工程めの `accept`: 1〜12 行で、どの行も `|` で 3 つに分かれる。`item` と `who` は、NFKC にそろえて空白を除いたメモの中に、そのままある字でなければならない。無い担当と期限は `不明` と書く。`due` も、`不明` でなければ、メモの中にある字。2 工程めの `accept`: 行の数と、`item`・`who` が、1 工程めと同じ。`due` は `YYYY-MM-DD` の本当にある日付か、`不明`。年が 1 工程めの `due` に無い時は、`不明` だけを受け付ける。`correctable` は、どちらも、断りの文でなく、`|` がある返事の時に真。
+
+| 見本のメモ（架空） | 返事 | 期待する結果 |
+| --- | --- | --- |
+| `会場の鍵を返す。担当は田中。期限は 2027 年 2 月 10 日。` | `会場の鍵を返す\|田中\|2027 年 2 月 10 日` → `会場の鍵を返す\|田中\|2027-02-10` | 2 工程とも合格。1 行の表 |
+| `会場の鍵を返す。担当は田中。期限は 2 月 10 日。` | `会場の鍵を返す\|田中\|2 月 10 日` → `会場の鍵を返す\|田中\|2027-02-10` | 2 工程めは不合格（年がメモに無い）。別のモデルの `会場の鍵を返す\|田中\|不明` は合格 |
+| 1 つめと同じ | `会場の鍵を返す\|鈴木\|2027 年 2 月 10 日` | 1 工程めは不合格（`鈴木` がメモに無い） |
+
+順 8 で作るのは、`StageDef` 2 つと、その試験までである（置き場所は `lib/eve-stage-memo.ts`）。相談の画面から自動で呼ぶ所は、[保存した手順](eve-saved-steps-20270101.md)の型が main に入った後に、その型の 1 つの手順としてつなぐ。先につなぐと、入口が 2 つになるためである。
+
+## 17. ほかの設計書との関係
+
+| 設計書 | 渡す物・受け取る物 | 順番 |
+| --- | --- | --- |
+| [1 番 手間の通帳](eve-effort-ledger-20270101.md) | 素材を選ぶ時間と、試しに遊ぶ時間は `chosen`。設定 `EVE_GAME_HEART` が閉の時は `download` を、開の時は「見せたい」を押した事を `adopted` とする | どちらが先でもよい。通帳が無ければ、記録だけを省く |
+| [3 番 保存した手順](eve-saved-steps-20270101.md) | 16 章の部品と、話のメモの 2 工程を、あちらの 1 つの手順としてつなぐ | あちらの型が main に入った後に、つなぐ |
+| [6 番 最初の 1 円](noah-first-yen-20270101.md) | ゲームを、売る道の候補の 1 つとして台帳に入れる（8 章）。稼げる約束は書かない | どちらが先でもよい |
+| [10 番 初めての 1 回と、次の朝](eve-first-morning-20270101.md) | 10 番は、いつも `kept.game` を書く。`EveKept` の `workId` に、この文書の `GameWork` の `id` が入る。この文書がまだ無い時と、`EVE_GAME_HEART` が閉の時は `null`。開く時の決まりは 15.5 | どちらが先でもよい |

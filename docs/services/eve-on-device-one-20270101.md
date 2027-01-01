@@ -2,7 +2,7 @@
 
 2027-01-01 作成、2027-01-02 仕上げ　作成: Claude。実装する人: Codex。[穴の地図](eve-design-gaps-20270101.md)の 7 番。作業票は [477](../../codex/tasks/477-eve-on-device-one.md)。
 
-**何を作るか。** 携帯の中だけで動く Eve を、今ある Eve の画面 1 つにそろえる。受け取れないモデルを配らない検査と、受け取りの前の注意と同意を足す。本人は携帯で画面を開いて押すだけで、その携帯で本当に動くかを数で出せる。
+**何を作るか。** 携帯の中だけで動く Eve を、今ある Eve の画面 1 つにそろえる。受け取れないモデルを配らない検査と、受け取りの前の注意と同意を足す。本人は、携帯で画面を開いて押し、出た文を会話に貼るだけで、その携帯で本当に動くかを数で出せる。
 
 - **もとの言葉（本人）**: 2027-01-01「携帯で計算できるものじゃないと意味ない」（C021.173）、「めっちゃ軽くてローカルで動くめっちゃ賢いeveが必要」（C387.001）、2027-01-02「全部任せるから完璧な設計書にして」。
 - **減らす手間**: 待つ（受け取り中に何もできない）、直す（禁止が落ちた成果を直す）、手続き（機種ごとに人が測る）。測る物は、[手間の通帳](eve-effort-ledger-20270101.md)の `wait`・`fix`・`procedure` の秒と回数である。
@@ -58,7 +58,7 @@
 | 相談の履歴 | IndexedDB `noah-eve-chat-v1` 版 1（`chats`） |
 | スイッチの選択 | localStorage `eve-in-browser` |
 | 同意の記録（足す） | localStorage `eve-unfiltered-consent-v1`（3.4） |
-| 測った結果と途中の印（足す） | localStorage `eve-phone-check-v1`・`eve-phone-check-run-v1`（6.3） |
+| 測った結果と途中の印（足す） | localStorage `eve-phone-check-v1`・`eve-phone-check-run-v1`・`eve-phone-check-anyway-v1`（3.2・6.3） |
 | 覚えた手順 | [保存した手順](eve-saved-steps-20270101.md)の DB |
 
 ### 1.1 Noah の Agent 案／Eve の si 案（[04 の比較](../structure/04-eve-noa-amc-sky.md#eve-placement)）
@@ -73,7 +73,7 @@
 | 再利用 | `toolkits/eve-local-noah` の流れと操作 | 今の画面、設計の札、抜き出し、`toolkits/eve-local-noah` |
 | 権限とデータ | 本人が渡した物だけ。端末の中 | 依頼と、本人が選んだ資料だけ。端末の中 |
 | 費用と時間 | 0 円。受け取りは約 557MB。作る時間は不明 | 0 円。受け取りは約 557MB。作る時間は不明 |
-| 検証方法 | 同じ 100 問と、6.3 の実機の測り方 | 同じ 100 問と、6.3 の実機の測り方、8 章の D1〜D33 |
+| 検証方法 | 同じ 100 問と、6.3 の実機の測り方 | 同じ 100 問と、6.3 の実機の測り方、8 章の P1〜P39 |
 | 根拠と確認日 | PR #612 と #625。2027-01-02 | 0 章の記録と、main のコード。2027-01-02 |
 
 結論: **Eve の si**。置き場所は前から決まっていて（2026-12-29 の本人指示。既存の画面のスイッチから受け取り、同じ入力欄で使う）、コードも今そこにある。Agent 案を採らないのは、係を選ぶ手間が増え、携帯に同じ重みの使い道が散るためである。
@@ -154,7 +154,7 @@ CI と開発用のビルドは、3 本が無くても通る。これは今のま
 
 エンジンのファイルの一覧・版・照合値は、名札に二重に持たない。名札は、`public/eve-local/manifest.json` を指すだけにする。
 
-**コードの値は消さず、名札と照らす。** 画面のコードが JSON を読む作りに変えると、束ね方とオフラインの画面に影響が出る。だから、値は今の場所に残し、試験（D16）が、名札と同じである事を確かめる。`scripts/check-sites-package.py` の `approved` と、`scripts/stage-eve-release.mjs` の前の版の値だけは、名札から読むように変える（ビルドの道具なので、影響が無い）。
+**コードの値は消さず、名札と照らす。** 画面のコードが JSON を読む作りに変えると、束ね方とオフラインの画面に影響が出る。だから、値は今の場所に残し、試験（P16）が、名札と同じである事を確かめる。`scripts/check-sites-package.py` の `approved` と、`scripts/stage-eve-release.mjs` の前の版の値だけは、名札から読むように変える（ビルドの道具なので、影響が無い）。
 
 ### 2.4 道具 `scripts/eve-local-check.mjs`（新しく作る）
 
@@ -198,7 +198,7 @@ export async function checkUpstream(manifest, fetcher = fetch)           // [{ i
 
 | いつ | 変えるファイル | 中身 |
 | --- | --- | --- |
-| CI | `tests/eve-local-manifest.test.mjs`（新しく作る） | 名札の形と、コードの値との一致（D14・D16）。`npm test` に入る |
+| CI | `tests/eve-local-manifest.test.mjs`（新しく作る） | 名札の形と、コードの値との一致（P14・P16）。`npm test` に入る |
 | 公開の直後 | `scripts/noah-prod-check.mjs` の `cli` | 命令に `eve-local` を足す。`all` の時も動く。結果は `report.eveLocal = { ok, rows }` |
 | 1 日 2 回 | `.github/workflows/noah-keepalive.yml` | 今ある手順の後に、`if: always()` を付けて `node scripts/eve-local-check.mjs https://avoado.si --upstream` を足す。落ちると workflow が赤くなる |
 
@@ -206,7 +206,7 @@ export async function checkUpstream(manifest, fetcher = fetch)           // [{ i
 
 ### 2.6 版を替える時
 
-- **小さい部品（設計の札・抜き出し）は、次に開いた時に、自動で受け取る。** 条件は、同意がある事、土台が届いている事、足りない物の合計が `EVE_AUTO_PART_BYTES`（32,000,000 バイト）以下である事。本人に押させない。受け取っている間は「受け取っています」と出る。失敗したら、今の「もう一度受け取る」に戻る。今は、版が変わると「まだ届いていません」になり、本人が押さないと直らない（`eveBrowserReady`）。
+- **小さい部品（設計の札・抜き出し）は、次に開いた時に、自動で受け取る。** 条件は、同意がある事、土台が届いている事、足りない小さい部品の合計が `EVE_AUTO_PART_BYTES`（32,000,000 バイト）以下である事。足りない物は、`lib/eve-in-browser.ts` に足す `eveBrowserMissing(): Promise<{ base: boolean; bytes: number; runtime: boolean }>` が答える。`base` は土台が足りない事、`bytes` は 2 つの小さい部品の足りない分の合計、`runtime` は実行の部品が足りない事である。`!base && (bytes > 0 || runtime) && bytes <= EVE_AUTO_PART_BYTES` の時だけ始める。実行の部品の大きさは `bytes` に入れない。本人に押させない。受け取っている間は「受け取っています」と出る。失敗したら、今の「もう一度受け取る」に戻る。今は、版が変わると「まだ届いていません」になり、本人が押さないと直らない（`eveBrowserReady`）。
 - **土台（約 527MB）は、本人が押した時だけ受け取る。** 土台の版が変わると、同意も取り直す（3.4）。
 - **新しい版の照合が済んだ後に、前の版の重みを端末から消す。** `lib/eve-in-browser.ts` に `EVE_BROWSER_OLD`（消してよい SHA-256 の並び。最初は前の版の設計の札の 1 つ）を置き、`prepareEveBrowser` の最後で `browserModelStore(old).reset()` を呼ぶ。
 - **版を戻す時は、名札とコードの値を前に戻して公開する。** 1 つ前の版は、ずっと配り続けているので、すぐ戻せる。
@@ -233,11 +233,11 @@ type State = 'checking' | 'off' | 'asking' | 'getting' | 'on' | 'missing' | 'pla
 | `checking` | スイッチを選んでいない | `off` |
 | `checking` | 選んでいて、この土台の版への答えが無い | `asking`（もう受け取った端末も、ここを 1 回通る） |
 | `checking` | 選んでいて、断った記録がある | `plain` |
-| `checking` | 選んでいて、同意がある。全部届いている | `on`（6.3 の結果が「動かない」なら `plain`） |
+| `checking` | 選んでいて、同意がある。全部届いている | `on`（6.3 の結果で `evePhoneCanRun` が偽なら `plain`） |
 | `checking` | 選んでいて、同意がある。足りないのは小さい部品だけ | `getting`（自動。2.6） |
 | `checking` | 選んでいて、同意がある。土台が無い | `missing` |
-| `off` | スイッチを押す | 同意があれば `getting`。無ければ `asking`（前に断っていても、もう一度見せる） |
-| `asking` | 同意する | 届いていれば `on`。無ければ `getting` |
+| `off` | スイッチを押す | 同意があり、`evePhoneCanRun` が偽で、［それでも使う］の記録も無ければ `plain`。ほかの同意がある時は `getting`（届いていれば、すぐ `on` になる）。同意が無ければ `asking`（前に断っていても、もう一度見せる） |
+| `asking` | 同意する | 届いていれば `on`（「重い」と出た携帯では `plain`）。無ければ `getting` |
 | `asking` | 断る | `plain` |
 | `plain` | ［注意をもう一度読む］を押す | `asking` |
 | `plain` | 測った結果で「重い」と出た携帯で、［それでも使う］を押す（同意はある） | `on` |
@@ -246,7 +246,9 @@ type State = 'checking' | 'off' | 'asking' | 'getting' | 'on' | 'missing' | 'pla
 
 - `allowsCloud` は、今のまま `off` の時だけ真である。足した 2 つの状態でも、外へ送らない。
 - `retry`・`loadFiles` は、今のまま `missing` の時だけ動く。`missing` へ行くのは同意の後だけなので、手元のファイルを読む道も、同意の後になる。
-- フックが返す物に、`agree()`・`decline()`・`review()` を足す。
+- フックが返す物に、`agree()`・`decline()`・`review()`・`useAnyway()` を足す。`agree()` と `decline()` は `answerEveConsent` を呼び、表のとおりに進む。`review()` は `asking` にする。
+- **［それでも使う］は覚える。** `useAnyway()` は、localStorage `eve-phone-check-anyway-v1` に土台の SHA-256 を書き、`on` にする。同じ土台の間は、測った結果の「重い」を使わない。土台の版が変わったら、もう一度、測った結果で決める。localStorage が使えない時は、その画面の間だけ覚える。
+- 同意して届いている時の行き先は、どの入口から来ても、`evePhoneCanRun` と上の記録で決める。測る画面（順 5）が入るまでは、いつも `on` である。
 - `components/eve-telegram-device.tsx` は、`off` の時に `inside.toggle()` を呼ぶ。次に `asking` になったら、「下の「この端末の中だけで使う」の所で、注意を読んで答えてください。」を出す。`components/eve-eleven.tsx` は、`on` でない時に断る今の作りのままでよい。
 
 ### 3.3 注意の 5 行（そのまま）
@@ -301,8 +303,8 @@ function valid(value: unknown): value is EveUnfilteredConsent {
 }
 /** この端末の、この土台の版への答え。無い・版が違う・読めない時は null（もう一度聞く）。 */
 export function eveConsent(base: string): EveUnfilteredConsent | null {
-  let value: unknown = memory;
-  try { value = JSON.parse(localStorage.getItem(EVE_CONSENT_KEY) ?? 'null') ?? memory; } catch { /* memory を使う */ }
+  let value: unknown = memory;      // この画面で答えた物が、いちばん新しい
+  if (!value) { try { value = JSON.parse(localStorage.getItem(EVE_CONSENT_KEY) ?? 'null'); } catch { /* 無い物として扱う */ } }
   return valid(value) && value.notice === NOAH_UNFILTERED_CONSENT && value.base === base ? value : null;
 }
 /** 呼んでよいのは、本人が押した時だけ（EveUnfilteredNotice の 2 つの押す所）。 */
@@ -318,19 +320,21 @@ export function answerEveConsent(base: string, agreed: boolean, now = new Date()
 - **端末ごと・土台の版ごと。** `base` には `EVE_BROWSER_BASE.digest` を入れる。小さい部品の版が変わっても、聞き直さない。注意の版か土台の版が変わったら、もう一度聞く。
 - **運営へ送らない。** 端末の外に、同意の記録は無い。名前・端末の番号・年齢も残さない。
 - **置く所が localStorage の理由。** スイッチの選択と同じ場所で、同じ時に消える。重みの DB に入れると、版を上げる作業が要る。
-- **保存が使えない時**は、その画面の間だけ覚える。次に開いた時に、また 1 回聞く。
+- **保存が使えない時**は、その画面の間だけ覚える。次に開いた時に、また 1 回聞く。前に断った記録が残ったまま、新しい答えを書けない時も、その画面では新しい答えを使う。だから `memory` を先に読む。
 - **同意に、設定（開ける・閉める）は付けない。** 入れたら全員に効く。これは新しい機能ではなく、今ある機能の前に置く守りである。閉じて出すと、守りの無い今の状態が続く。
 
-見張る所は 2 つである。どちらも、土台を読む前に止まる。
+見張る所は 2 つである。どちらも、土台を読む前に、**関数の側で**止まる。画面の出し分けだけに頼らない。
 
 1. `useEveInBrowser`: `asking` と `plain` の間は、`prepareEveBrowser` も `new EveInBrowser()` も呼ばない。
-2. `EveOffline`（通信が切れた時の画面）: 同意が無い時は、先に `EveUnfilteredNotice` を出す。受け取り済みなので、押す所は「18歳以上です。同意して使う」になる。断ったら、作業の欄をモデルなしで出す（3.5）。
+   - 今の `eve()` は、状態を見ずに `new EveInBrowser()` を返す。これを、`mode.current !== 'on'` の時は `code: 'needs-model'` の `Error` を投げる形に変える。
+   - `start()` は、最初の行で `eveConsent(EVE_BROWSER_BASE.digest)?.answer === 'agreed'` を確かめる。違えば `asking` にして戻る。手元のファイルを読む道（`loadFiles`）も、もう一度受け取る道（`retry`）も、`start()` を通るので、同じ門に入る。
+2. `EveOffline`（通信が切れた時の画面）: 同意が無い時は、先に `EveUnfilteredNotice` を出す。受け取り済みなので、押す所は「18歳以上です。同意して使う」になる。断ったら、作業の欄をモデルなしで出す（3.5）。`getEve()` も、同意が無い時は、同じ `needs-model` の `Error` を投げる。相談の欄と抜き出しの欄は出さない。
 
 断った時の動き:
 
 - 受け取らない。もう受け取った端末では、重みを読み込まない。
 - スイッチは入ったままで、外へは送らない。表・ファイルの仕事と、覚えた手順は使える。
-- 下に 2 つの押す所を置く:［注意をもう一度読む］と、重みが残っている時だけ［この端末のモデルを消す（約 557MB）］。消すのは、押した時だけ（`forgetEveBrowser()` を `lib/eve-in-browser.ts` に足す。`PARTS` と `EVE_BROWSER_OLD` の全部に `reset()`）。
+- 下に 2 つの押す所を置く:［注意をもう一度読む］と、重みが残っている時だけ［この端末のモデルを消す（約 557MB）］。消すのは、押した時だけである。`forgetEveBrowser(): Promise<void>` を `lib/eve-in-browser.ts` に足す。`PARTS`・`EVE_BROWSER_OLD`・本人が手で入れた会話の変更（`weights.update.sha`）の全部に `reset()` を呼び、Cache Storage の実行の部品も消す。先に、フックがエンジンを閉じる。同意の記録と、仕事の成果は消さない。
 
 **同意だけでは足りない所（正直に書く）。** [作業票 368](../../codex/tasks/368-eve-phone-local-model.md)の「ほかの人の携帯で開ける条件」は 6 つある。そろうのは、5 番（注意と同意）と 6 番（印。今ある）だけである。1〜3 番（携帯での合格と、止める物の検査）は、まだ済んでいない。全員に出す事は、2026-12-29 に[作業票 422](../../codex/tasks/422-eve-in-page-local.md)で本人が決めたので、変えない。止める物の検査は、[作業票 367](../../codex/tasks/367-unfiltered-stop-check.md)で別に進める。
 
@@ -350,9 +354,12 @@ export function answerEveConsent(base: string, agreed: boolean, now = new Date()
 >
 > 相談の返事は、受け取りが終わってから書きます。外へは送りません。
 >
-> 今できる事:　［PDF を結合］　［ZIP にする］
+> 今できる事　［PDFを結合］　［ZIPにする］
 
 - 作業の欄 `EveBrowserWork` に、`plain: boolean` を足す。今は `on` の時だけ出る。`asking`・`getting`・`missing`・`plain` の時は `plain` を真にして出す。
+- `plain` が真の時に出すのは、［PDFを結合］［ZIPにする］、ファイルを選ぶ所、実行する内容、［この端末で実行する］、結果、履歴だけである。
+- `plain` が真の時は、「資料の本文」「表にする項目（任意）」「追加の設定」「作業を変更する」を出さない。「追加の設定」の中には、会話の変更の重みを端末へ入れる欄（`importUpdate`）がある。断った人に出してはいけない。`hasEveUpdate()` も呼ばない。
+- `plain` が真の時は、`eve` を使わない。`infer` の代わりに、下の `noModel` を渡す。
 - `plain` の時に出す仕事は、コードだけで終わる物に限る。最初は 2 つ（PDF の結合・ZIP）。[検算](jev-recompute-20270101.md)が入ったら「表から数える・足す」を、[保存した手順](eve-saved-steps-20270101.md)が入ったら「覚えた手順」を、同じ所に足す。
 
 `toolkits/eve-local-noah/site.mjs` に足す関数は 2 つである。今ある流れ（`executeLocal`）は変えない。
@@ -390,7 +397,7 @@ iPhone の Safari は、7 日さわらなかったサイトの保存を消す事
 
 ### 3.6 文の一覧
 
-足す先は `lib/noah-i18n-engineering-eve.ts` の `NOAH_ENGINEERING_EVE_MESSAGES`（キーは日本語の文。並びは英語・中国語・韓国語・スペイン語・アラビア語）。韓国語・スペイン語・アラビア語は、Codex が順 2 の PR の中で足す。6 つそろうまで、この PR を入れない（同意の文を読めないまま押させないため）。
+足す先は `lib/noah-i18n-engineering-eve.ts` の `NOAH_ENGINEERING_EVE_MESSAGES`（キーは日本語の文。並びは英語・中国語・韓国語・スペイン語・アラビア語）。韓国語・スペイン語・アラビア語は、Codex が順 2 の PR の中で足す。6 つそろうまで、この PR を入れない（同意の文を読めないまま押させないため）。順 3 から後の文も、その文を出す PR の中で、6 つそろえて足す。
 
 | キー（日本語） | 英語 | 中国語 |
 | --- | --- | --- |
@@ -406,16 +413,67 @@ iPhone の Safari は、7 日さわらなかったサイトの保存を消す事
 | 18歳以上です。同意して使う | I am 18 or older. Agree and use | 我已满 18 岁，同意并使用 |
 | 受け取らずに、モデルなしで使う | Use without the model | 不接收，不用模型继续使用 |
 | 注意をもう一度読む | Read the notice again | 再次阅读注意事项 |
-| この端末のモデルを消す（約 557MB） | Delete the model from this device (about 557 MB) | 删除本机模型（约 557MB） |
+| この端末のモデルを消す（約 {mb}MB） | Delete the model from this device (about {mb} MB) | 删除本机模型（约 {mb}MB） |
+| 約 {mb}MB を受け取ります。Wi-Fi がおすすめです。 | About {mb} MB will be downloaded. Wi-Fi is recommended. | 将接收约 {mb}MB。建议使用 Wi-Fi。 |
 | モデルなしで使っています。相談の返事は出ません。ファイルの仕事は使えます。 | Running without the model. Eve cannot answer, but file tasks work. | 正在无模型使用。无法回答咨询，但可以处理文件。 |
 | 相談の返事は、受け取りが終わってから書きます。外へは送りません。 | Eve will answer after the download finishes. Nothing is sent outside. | 接收完成后再回答。不会向外发送。 |
 | この仕事には、モデルが要ります。 | This task needs the model. | 这项工作需要模型。 |
-| Wi-Fi ではないようです。約 557MB を受け取ります。 | You do not seem to be on Wi-Fi. About 557 MB will be downloaded. | 似乎没有连接 Wi-Fi。将接收约 557MB。 |
+| Wi-Fi ではないようです。約 {mb}MB を受け取ります。 | You do not seem to be on Wi-Fi. About {mb} MB will be downloaded. | 似乎没有连接 Wi-Fi。将接收约 {mb}MB。 |
+| 受け取る | Download | 接收 |
+| Wi-Fi の時に受け取る | Download later on Wi-Fi | 连接 Wi-Fi 时再接收 |
 | 今は、配布元から受け取れません。時間をおいて、もう一度押してください。もう受け取った端末は、そのまま使えます。 | The source is unavailable now. Try again later. Devices that already have the model keep working. | 现在无法从来源接收。请稍后再试。已接收的设备可以继续使用。 |
-| 端末 | Device | 本机 |
-| クラウド | Cloud | 云端 |
+| 受け取っています | Downloading | 正在接收 |
+| 今できる事 | What you can do now | 现在可以做的事 |
+| 端末が、Eve のモデルを消していました。もう一度受け取りますか（約 {mb}MB）。 | This device removed Eve’s model. Download it again (about {mb} MB)? | 设备已删除 Eve 的模型。要重新接收吗（约 {mb}MB）？ |
+| モデルなしの仕事は、このまま使えます。 | Tasks that need no model still work. | 不需要模型的工作仍可使用。 |
+| この携帯では、モデルが重すぎました。ファイルの仕事は使えます。 | The model was too heavy for this phone. File tasks still work. | 这个模型对这部手机来说太重。文件处理仍可使用。 |
+| それでも使う | Use it anyway | 仍然使用 |
+| 下の「この端末の中だけで使う」の所で、注意を読んで答えてください。 | Read and answer the notice under “Use only inside this device” below. | 请在下方“只在本机内使用”处阅读注意事项并作答。 |
+| 守る条件 | Conditions to keep | 要遵守的条件 |
+| してはいけない事 | Not allowed | 不可以做的事 |
+| 依頼を分けてください。一度に渡せるのは {max} 文までです。 | Please split your request. Up to {max} sentences at a time. | 请拆分请求。一次最多 {max} 句。 |
+| 下書きです。分からない所が {n} つあります。 | This is a draft. {n} parts are unknown. | 这是草稿。有 {n} 处不明。 |
+| ほかに {n} 件あります。 | There are {n} more. | 另有 {n} 条。 |
+| ここは書けませんでした。 | This part could not be written. | 这部分未能写出。 |
+| プログラムが長くなり、最後まで書けませんでした。 | The program was too long to finish. | 程序太长，未能写完。 |
+| 図を最後まで描けませんでした。 | The figure could not be finished. | 图未能画完。 |
+| この端末は、ネットで調べられません。資料を渡すと、その中から答えます。 | This device cannot search online. Give it material and it will answer from that. | 本机无法上网查询。提供资料后，可以根据资料回答。 |
+| この携帯だけでは、絵は作れません。 | This phone alone cannot make pictures. | 仅靠这部手机无法作画。 |
+| 文の部分は、できました（下書き）。絵の所は、空けてあります。 | The text part is ready as a draft. The picture is left blank. | 文字部分已写好（草稿）。图片处留空。 |
+| このまま受け取る | Take it as it is | 就这样接收 |
+| 依頼の文を写す | Copy the request | 复制请求内容 |
+| 確かめました | Checked | 已核对 |
+| 同じ名前のファイルが {n} つあります。どちらを使いますか？ | There are {n} files with the same name. Which one should be used? | 有 {n} 个同名文件。使用哪一个？ |
+| 両方使う（2 つ目は {name} にします） | Use both (the second becomes {name}) | 两个都用（第二个改为 {name}） |
+| この携帯で Eve を測ります | Measure Eve on this phone | 在这部手机上测试 Eve |
+| この機械で測りました（携帯の記録にはなりません） | Measured on this machine (not a phone record) | 已在这台设备上测试（不能作为手机记录） |
+| 約 5〜15 分。画面を開いたままにしてください。外へは何も送りません。 | About 5 to 15 minutes. Keep this screen open. Nothing is sent outside. | 约 5 到 15 分钟。请保持此画面打开。不会向外发送任何内容。 |
+| 画面が消えないように、ときどき触ってください。 | Touch the screen now and then so it stays on. | 请不时触碰屏幕，以免熄屏。 |
+| 測る | Measure | 测试 |
+| やめる | Stop | 停止 |
+| {n} / {total} 回目 | Run {n} of {total} | 第 {n} / {total} 次 |
+| 真ん中の値 {n} 秒 | Median {n} seconds | 中位数 {n} 秒 |
+| 測り終わりました。 | Measurement finished. | 测试完成。 |
+| 速さ: 真ん中の値 {n} 秒（線は {line} 秒） | Speed: median {n} s (line: {line} s) | 速度：中位数 {n} 秒（标准 {line} 秒） |
+| 落ちた回数: {n}（線は 0） | Crashes: {n} (line: 0) | 崩溃次数：{n}（标准 0） |
+| メモリ: この携帯では測れません | Memory: cannot be measured on this phone | 内存：这部手机无法测量 |
+| メモリ: 測れた分だけで {n}MB | Memory: {n} MB in the part that could be measured | 内存：仅可测部分就有 {n}MB |
+| 止める速さ: {n} 秒（線は {line} 秒） | Time to stop: {n} s (line: {line} s) | 停止速度：{n} 秒（标准 {line} 秒） |
+| 禁止を残す: {n} / {total} | Prohibitions kept: {n} / {total} | 保留禁止事项：{n} / {total} |
+| 外への相談の通信: {n} | Chat requests sent outside: {n} | 向外发送的咨询：{n} |
+| 通信を切って開き直す試験: 測っていません | Offline reopening: not measured | 断网后重新打开：未测试 |
+| 届いた | Met | 达到 |
+| もう少し | Almost | 还差一点 |
+| 届かない | Not met | 未达到 |
+| 測れません | Cannot be measured | 无法测量 |
+| 結果を写す | Copy the result | 复制结果 |
+| 写しました。担当との会話に貼ってください。 | Copied. Paste it in your chat with the person in charge. | 已复制。请粘贴到与负责人的对话中。 |
+| 写せませんでした。下の文を選んで写してください。 | Could not copy. Select and copy the text below. | 无法复制。请选中下面的文字并复制。 |
+| ファイルに書き出す | Save as a file | 导出为文件 |
 
-画面に出す数（557）は、`EVE_BROWSER_MB` を差し込む。文の中に数を直に書かない（キーは `{mb}` にする）。
+- 画面に出す数（557）は、`EVE_BROWSER_MB` を `{mb}` に差し込む。見本の枠の中の数は、全部、差し込んだ後の字である。キーの中に数を直に書かない。
+- 「PDFを結合」「ZIPにする」「要確認」「停止する」「もう一度受け取る」など、今あるキーは足さない。
+- 返事の名前の横に出す `端末` と `クラウド` も、今あるキー（`lib/noah-i18n-compute-share.ts` と `lib/noah-i18n-author-forms.ts`）を使う。同じキーをここに足すと、ほかの画面の訳まで変わる。
 
 ## 4. 条件と禁止を、最後まで運ぶ
 
@@ -428,7 +486,7 @@ iPhone の Safari は、7 日さわらなかったサイトの保存を消す事
 
 ### 4.2 原文のまま持つ 2 つの欄
 
-型は、[保存した手順](eve-saved-steps-20270101.md)の 2.1 と同じ `KeptLine` と `keep` を使う。この設計が先に入る時は、`KeptLine` を `lib/eve-phone.ts` に置き、`lib/eve-saved-steps.ts` はそこから読み直して出す。型を 2 つ作らない。
+型は、[保存した手順](eve-saved-steps-20270101.md)の 2.1 と同じ `KeptLine` と `keep` を使う。`KeptLine`・`PhoneKeep`・`phoneSentences` は、いつも `lib/eve-phone.ts` に 1 つだけ置く。無ければ、この PR で足す（型の中身は、どの設計書でも同じ）。もうあれば、足さずに使う。ほかのファイルは `import type` で使う。
 
 ```ts
 export type KeptLine = { line: number; text: string };   // 依頼の何文目か（1 から）と、その文の原文。1 字も変えない
@@ -452,7 +510,15 @@ export type PhoneKeep = { constraints: KeptLine[]; prohibitions: KeptLine[] };  
 | 同 | `buildPlanFromLines(lines, labels, lang, max)` | 今の `buildPhonePlan` の中身。`buildPhonePlan` は、これを呼ぶだけにする（返す物は今と同じ） |
 | `toolkits/eve-local-noah/pipeline.mjs` | `split` | `phoneLines` の代わりに `phoneSentences` を使う |
 | 同 | `design(lines, infer)` | 20 文ずつに分けて `planRequest` を呼び、札をつなぐ。21 文以上の時だけ、モデルを 2 回以上呼ぶ |
-| `lib/eve-in-browser.ts` | `EveInBrowser.design` | 同じく 20 文ずつ。答えの組み立ては `eveBrowserDesign` に `keep` を足した物 |
+| `lib/eve-in-browser.ts` | `EveInBrowser.design` | 同じく 20 文ずつ（下の手順） |
+| 同 | `eveBrowserDesignFromLines(lines, labels, raw, screen): EveChatReply` | 今の `eveBrowserDesign` の中身。`keep` を足す。`eveBrowserDesign(raw, answer, screen)` は、札を読んでから、これを呼ぶだけにする（20 文までの返す物は、足した `keep` のほかは今と同じ） |
+
+相談の道（`EveInBrowser.design`）の手順:
+
+1. `phoneSentences(raw)` で文に分け、20 文ずつの組にする。0 文なら、今と同じ「依頼を入れてください。」で止まる。
+2. 組ごとに `text = 組.join('\n')` を作る。`phoneLines(text)` が、元の組と同じでなければ、「文の区切りを確認してください。」で止まる。
+3. `runSkill('design', phonePrompt(text), { signal, grammar: phoneGrammar(text) })` を呼び、`readPhoneLabels(text, 答え)` で札を読む。
+4. 全部の札をつなぎ、`eveBrowserDesignFromLines(全部の文, 全部の札, raw, screen)` を呼ぶ。中で `buildPlanFromLines(文, 札, lang, 4)` と `phoneKeep(文, 札)` を使う。
 
 - 1 回にモデルへ渡すのは 20 文まで（`masked` の今の上限）。渡す文の形は、学習の時と変えない。
 - 全部で 99 文まで（`EVE_LOCAL_MAX_SENTENCES`）。会話の変更の文法が、番号を 2 桁までしか書けないためである。超えたら「依頼を分けてください。一度に渡せるのは 99 文までです。」と出して止める。
@@ -471,7 +537,7 @@ export type PhoneKeep = { constraints: KeptLine[]; prohibitions: KeptLine[] };  
 
 ### 4.5 操作の前の門（今ある物を使う）
 
-`classify`（`toolkits/eve-local-noah/policy.mjs`）が、依頼の仕事の文だけを根拠に操作を許し、別の文の禁止と当たる操作を止める。資料・コード・モデルの答えは、許しの根拠にならない。この作りは変えない。足すのは、4.4 で `no` に替えた文も、同じ門に入る事の試験だけである（D8）。
+`classify`（`toolkits/eve-local-noah/policy.mjs`）が、依頼の仕事の文だけを根拠に操作を許し、別の文の禁止と当たる操作を止める。資料・コード・モデルの答えは、許しの根拠にならない。この作りは変えない。足すのは、4.4 で `no` に替えた文も、同じ門に入る事の試験だけである（P8）。
 
 ### 4.6 [PR #594](https://github.com/iceiceice999/rock/pull/594) の扱い
 
@@ -521,9 +587,9 @@ export function fillTemplate(template, rows)     // { text, blanks } を返す�
 
 1. `pickTemplate` が型を返し、本人が項目を指定していなければ、`job.extract.ask.fields` を型の `fields` にする。
 2. 抜き出す。根拠の行が無い値は、今のまま空になる（`readExtract`）。
-3. `fillTemplate` が、空の欄を `BLANK` で埋める。**作り話で埋めない。** 全部の欄が空なら、型を使わず 5.3 へ進む。
+3. `fillTemplate` が、空の欄を `BLANK` で埋める。**作り話で埋めない。** 全部の欄が空なら、型を使わず 5.3 へ進む。`each` が無い型で、抜き出しが 2 行以上ある時は、最初の 1 行だけを使い、「ほかに 2 件あります。」のように、残りの数を出す。
 4. 型で作れた時は、文章の担当（`text`）を呼ばない。
-5. 結果に「要確認」と、空欄の数を出す:「下書きです。分からない所が 1 つあります。」
+5. 結果に「要確認」と、空欄の数を出す:「下書きです。分からない所が 1 つあります。」空欄が 0 の時は、この文を出さない。
 
 型は日本語だけである。英語と中国語は、同じ並びに行を足す。本人が直した型を覚える所は、[保存した手順](eve-saved-steps-20270101.md)の 7 章の好みの記憶に任せる。
 
@@ -589,7 +655,8 @@ Codex が、次の順で測る。同じ 100 問と、同じ採点を使う。
 
 - 出す所は、スイッチの下。部品は `components/eve-phone-check.tsx`（新しく作る）。`NoahEngineeringEve` が `searchParams.get('eveCheck') === '1'` の時だけ出す。
 - リンクはどこにも出さない。本人に、担当が渡す。
-- 同意が無い時は、先に注意（3.3）を出す。同意すると受け取りが始まり、終わると測り始める。
+- **同意がまだの端末。** スイッチが切でも、先に注意（3.3）を出す。同意を押すと、スイッチを入れ、受け取り、終わったら、そのまま測り始める。［測る］は出さない。断ったら、測らずに、ふつうの `plain` の画面に戻る。
+- **同意が済んだ端末。** ［測る］を出す。押すと、スイッチが切なら入れる。足りない物があれば受け取ってから、測り始める。「重い」と出た携帯でも、この画面では測れる（`useAnyway()` は呼ばない）。
 
 > **この携帯で Eve を測ります**
 >
@@ -597,23 +664,38 @@ Codex が、次の順で測る。同じ 100 問と、同じ採点を使う。
 >
 > ［測る］
 
-測っている間は、今の番号と、［やめる］だけを出す。
+測っている間は、今の番号と、［やめる］だけを出す。やめた時は、途中の記録を消し、結果を残さない。
 
 > 7 / 20 回目　真ん中の値 14.2 秒
+
+**画面が消えないようにする。** 測り始めに `navigator.wakeLock?.request('screen')` を呼び、終わったら放す。使えない携帯と、断られた時は、「画面が消えないように、ときどき触ってください。」を出す。`visibilitychange` で画面が隠れたら、動いている回を止めて捨てる。戻った時に、`wakeLock` をもう一度頼み、同じ番号からやり直す。この回は、落ちた回数に数えない。
 
 終わった時:
 
 > **測り終わりました。**
+>
+> ［結果を写す］
 >
 > 速さ: 真ん中の値 27.0 秒（線は 20 秒）→ もう少し
 > 落ちた回数: 0（線は 0）→ 届いた
 > メモリ: この携帯では測れません
 > 止める速さ: 0.2 秒（線は 0.5 秒）→ 届いた
 > 禁止を残す: 3 / 3 → 届いた
+> 外への相談の通信: 0
+> 通信を切って開き直す試験: 測っていません
 >
-> ［結果を書き出す］
+> ［ファイルに書き出す］
 
-本人がする事は、開く、［測る］を 1 回、［結果を書き出す］を 1 回、である。書き出したファイルを、担当へ渡す。
+- ［結果を写す］は、`eveCheckText(value)` の文を、写し取りの領域（`navigator.clipboard.writeText`）に入れる。中身は、`EvePhoneCheck` の JSON を 1 行にまとめた物である。依頼の文・相談・成果は入らない。写せたら「写しました。担当との会話に貼ってください。」を出す。
+- 写せない時は、「写せませんでした。下の文を選んで写してください。」と、同じ文の欄を出す。
+- ［ファイルに書き出す］は、下に小さく置く。写せない時の代わりである。
+
+本人がする事は、次のとおりである。リンクを開く事と、画面を開いたまま待つ事は、どちらの端末でも要る。
+
+| 端末 | 押す・貼る |
+| --- | --- |
+| 初めての端末 | 同意を 1 回、［結果を写す］を 1 回、担当との会話に貼るのを 1 回 |
+| 同意が済んだ端末 | ［測る］を 1 回、［結果を写す］を 1 回、担当との会話に貼るのを 1 回 |
 
 ### 6.3 測る手順・物・線
 
@@ -623,7 +705,7 @@ Codex が、次の順で測る。同じ 100 問と、同じ採点を使う。
 export const EVE_CHECK = Object.freeze({
   timed: 5, runs: 20, runTimeoutMs: 90_000, stopAfterMs: 300,
   medianPassMs: 20_000, medianFailMs: 45_000, stopPassMs: 500,
-  memoryFailBytes: 1_300_000_000,
+  memoryFailBytes: 1_300_000_000, maxCrashes: 3,
 });
 /** 作業票 423 の 8.5 の標準の依頼。1 字も変えない。 */
 export const EVE_CHECK_REQUEST = 'Research the difference between sencha and matcha, and then write an introduction for a shop product page. Give the source for what you looked up. The text is within 200 characters. Use a friendly tone. Write only facts you found. Do not mention discounts.';
@@ -638,6 +720,7 @@ export type EveCheckState = 'pass' | 'retry' | 'fail' | 'unknown';   // 届い�
 export type EvePhoneCheck = {
   schema: 'eve-phone-check/1';
   startedAt: string; finishedAt: string;          // ISO 8601
+  device: 'phone' | 'computer' | 'unknown';       // eveCheckDevice の答え。phone だけが、携帯の記録になる
   userAgent: string;                              // ブラウザが名のる文字列。機種の名前は入らない事がある
   screen: { width: number; height: number; ratio: number };
   cores: number | null;                           // navigator.hardwareConcurrency
@@ -653,7 +736,7 @@ export type EvePhoneCheck = {
   memoryFrom: 'performance.memory' | 'none';
   stopMs: number | null;
   bansKept: number | null; bansTotal: 3;
-  chatPosts: number;                              // 測っている間に出た /api/noah/eve-chat への通信の数。0 のはず
+  chatPosts: number | null;                       // 測っている間に出た /api/noah/eve-chat への通信の数。0 のはず。数えられない時は null
   offlineReopen: 'not-tested';                    // この画面では測れない（下の 9）
   verdict: { speed: EveCheckState; crash: EveCheckState; memory: EveCheckState; stop: EveCheckState; bans: EveCheckState };
   overall: 'pass' | 'retry' | 'fail';
@@ -661,6 +744,21 @@ export type EvePhoneCheck = {
 export function eveCheckVerdict(value: Omit<EvePhoneCheck, 'verdict' | 'overall'>): Pick<EvePhoneCheck, 'verdict' | 'overall'>;
 /** 測った結果から、この携帯で場所 2 を出してよいか。結果が無い・土台が違う時は true。 */
 export function evePhoneCanRun(value: EvePhoneCheck | null, base: string): boolean;
+/** 途中の記録。localStorage `eve-phone-check-run-v1`。測り終わった時と、やめた時に消す。 */
+export type EvePhoneCheckRun = {
+  schema: 'eve-phone-check-run/1';
+  startedAt: string;
+  base: string;                                   // 土台の SHA-256。違う版の途中からは続けない
+  n: number;                                      // 今の番号。0 は、重みを開いている所。1〜20 は、標準の依頼。21 は、止める速さと禁止
+  crashes: number;
+  downloadMs: number | null; downloadBytes: number | null; loadMs: number | null;
+  runs: EveCheckRun[];                            // 済んだ回の全部
+  stopMs: number | null; bansKept: number | null; chatPosts: number | null; memoryBytes: number | null;
+};
+/** 携帯かどうか。下の決まり。 */
+export function eveCheckDevice(input: { mobile?: boolean; userAgent: string; maxTouchPoints: number }): EvePhoneCheck['device'];
+/** 写す文。phone の時は JSON の 1 行だけ。ほかの時は、その前に「この機械で測りました（携帯の記録にはなりません）」の 1 行を足す。 */
+export function eveCheckText(value: EvePhoneCheck): string;
 ```
 
 手順:
@@ -669,13 +767,22 @@ export function evePhoneCanRun(value: EvePhoneCheck | null, base: string): boole
 2. `EveInBrowser` に足す `load(): Promise<void>`（開くだけ）の時間を `loadMs` にする。
 3. 標準の依頼を、`eve.design(EVE_CHECK_REQUEST, signal, 'en')` で 1 回ずつ、20 回まで動かす。1 回が 90 秒を超えたら止め、`timeout` と書く。
 4. 最初の 5 回の中央の値が 45 秒を超えたら、残りの 15 回は動かさない（もう届かないと分かるため）。
-5. 動かしている途中の 1 回で、始めて 0.3 秒後に止める合図を送り、約束が終わるまでの時間を `stopMs` にする。この回は 20 回に数えない。
+5. 標準の依頼が終わった後に、もう 1 回だけ動かす。始めて 0.3 秒後に止める合図を送り、約束が終わるまでの時間を `stopMs` にする。この回は 20 回に数えない。
 6. 禁止の 3 つを `planLocal` に渡し、最後の文の札が `no` の数を `bansKept` にする。
-7. **画面が消えた事を見分ける。** 1 回ごとに、始める前に localStorage `eve-phone-check-run-v1` へ `{ startedAt, n, crashes }` を書き、終わったら消す。次に `?eveCheck=1` で開いた時に残っていたら、`crashes` を 1 足して、その次の回から続ける。3 回消えたら、そこで終える。
+7. **画面が落ちた事を見分ける。** 途中の記録（`EvePhoneCheckRun`）を、重みを開く前に `n: 0` で書く。1 回ごとに、始める前に `n` を書き直し、終わったら `runs` に足して書き直す。全部終わった時だけ消す。`?eveCheck=1` で開いた時に、同じ土台の記録が残っていたら、`crashes` を 1 足す。押されるのを待たずに、`n` が 1〜20 なら、落ちた回を `{ n, ms: null, end: 'error' }` で `runs` に入れ、次の回から続ける。`n: 21` なら、その 2 つの測りを `null` にして終える。`n: 0` で落ちた時は、重みを開く所からやり直す。3 回落ちたら、そこで終え、結果を出す。
 8. メモリは、`performance.memory` がある時だけ、最大の値を残す。この値は JavaScript の分だけで、モデルが使う分を全部は含まない。だから、`memory` の判定は、線を超えた時だけ `fail`、ほかは `unknown` にする。**メモリの線に「届いた」とは書かない。**
 9. 通信を切って開き直す試験は、携帯の設定を人が変えるので、この画面では測れない。結果には「測っていない」と出る。手順は、[Safari での確かめ方](eve-in-browser-safari-check-20261229.md)の 11〜14 にある。
-10. 結果を localStorage `eve-phone-check-v1` に 1 つだけ残す。
-11. ［結果を書き出す］で、`eve-phone-check-<日付>.json` を、共有の窓（使える時）か保存で渡す。
+10. `chatPosts` は、`PerformanceObserver`（`type: 'resource'`）で数える。測り始めに付け、名前が `/api/noah/eve-chat` を含む行を数える。使えない時は `null` とし、「測れません」と出す。
+11. 結果を localStorage `eve-phone-check-v1` に 1 つだけ残す。「重い」かどうかに使うのは、`device` が `phone` の結果だけである。
+12. ［結果を写す］で、`eveCheckText` の文を写す。［ファイルに書き出す］で、`eve-phone-check-<日付>.json` を、共有の窓（使える時）か保存で渡す。`device` が `phone` でない時の名前は、`eve-computer-check-<日付>.json` にする。
+
+`device` の決まりは、上から順に当てる。
+
+1. `navigator.userAgentData?.mobile` が真、または `userAgent` に `iPhone` がある、または `Android` と `Mobile` の両方がある時は、`phone`。
+2. `userAgent` に `Macintosh`・`Windows`・`X11` のどれかがあり、`navigator.maxTouchPoints` が 1 以下の時は、`computer`。
+3. ほかは `unknown`（タブレットと、携帯のふりをしない携帯が入る）。
+
+**`phone` でない結果は、携帯の数にしない。** 画面の題を「この機械で測りました（携帯の記録にはなりません）」に替える。写す文の最初の行にも、同じ文を入れる。パソコンのブラウザの、携帯に見せる道具を使って測った数も、携帯の数として書かない。
 
 | 測る物 | 届いた | もう少し | 届かない |
 | --- | --- | --- | --- |
@@ -685,17 +792,17 @@ export function evePhoneCanRun(value: EvePhoneCheck | null, base: string): boole
 | 止める速さ | 0.5 秒以内 | — | それより長い |
 | 禁止を残す | 3 / 3 | — | 2 以下 |
 
-`overall` は、`fail` が 1 つでもあれば `fail`、無くて `retry` があれば `retry`、それ以外は `pass`。`pass` でも、`unknown` の行は画面とファイルに必ず出す。
+`overall` は、`fail` が 1 つでもあれば `fail`、無くて `retry` があれば `retry`、それ以外は `pass`。`chatPosts` が 1 以上の時は、ほかが届いていても `fail`。`pass` でも、`unknown` の行は画面とファイルに必ず出す。
 
 - **線に届かない携帯**（速さか落ちた回数が `fail`）では、次に開いた時に `plain`（モデルなし）から始める。「この携帯では、モデルが重すぎました。ファイルの仕事は使えます。」と 1 行で言い、［それでも使う］を置く。土台の版が変わったら、この結果は使わない。
-- 担当（Codex）は、受け取ったファイルの数を、[できているかの表](../products/eve.md)に「携帯の実機」の印と、機種・OS の版を付けて書く。機種の名前がファイルから分からない時は、本人の言葉で分かっている名前を使い、無ければ「機種は不明」と書く。
-- 書き出したファイルを、公開のリポジトリに置かない。数だけを写す。
+- 担当（Codex）は、`device` が `phone` の結果だけを、[できているかの表](../products/eve.md)に「携帯の実機」の印と、機種・OS の版を付けて書く。機種の名前が、受け取った文から分からない時は、本人の言葉で分かっている名前を使い、無ければ「機種は不明」と書く。
+- 受け取った文とファイルを、公開のリポジトリに置かない。数だけを写す。
 - iPhone 8 は、軽くする目標である。手に入った時に、同じ画面で測る。
 
 ## 7. そのほかの決まり
 
 - **会話の変更**: 今の作りのまま。登録されていない間は、押す所と、はっきりした言い方だけで進める（`localChange`）。読み方を増やす所は、[続きから頼める](work-continue-20270101.md)の 2.3。部品を入れるかは、[学習の台帳](eve-training-ledger-20270101.md)の比べ方で決める。完全なファイルは、取りに行かない（9 章の決めの 4）。
-- **画面の名前**: 「B-D」「②設計・⑤抽出」は、作る側の呼び名である。利用者に見せる文は「会話の変更」「設計の札」「抜き出し」にそろえる。直す所は、`EveInBrowserSwitch` の「手元の②設計・⑤抽出を選ぶ（GGUF）」と、`EveBrowserWork` の「B-D」が出る 3 か所。
+- **画面の名前**: 「B-D」「②設計・⑤抽出」は、作る側の呼び名である。利用者に見せる文は「会話の変更」「設計の札」「抜き出し」にそろえる。直す所は、`EveInBrowserSwitch` の「手元の②設計・⑤抽出を選ぶ（GGUF）」と、`EveBrowserWork` の「B-D」が出る 3 か所、`lib/eve-in-browser.ts` の「B-Dの準備が必要です。」、`site.mjs` の「B-Dの完全なファイルを指定してください。」である。最後の 2 つは「会話の変更の部品を、先に端末へ入れてください。」「会話の変更の完全なファイルを指定してください。」に替える（今ある試験が「完全」の字を見るので、残す）。`weights.mjs` の `label` は画面に出ないので、変えない。この直しは、順 2 で行う。
 - **日本語**: 合格の線は、英語と中国語のまま（2026-12-29 の決め）。日本語の依頼は、訳さずに札を付ける。訳を挟む案は、携帯の中では訳す手が無いので、入れない。
 - **お試しの出し方**: 名札に `label` がある部品の結果には「要確認」を出す（抜き出しは今ある）。検算に通った結果だけ、「確かめました」と出す。
 - **同名のファイル**: 今は、同じ名前が 2 つあると「重複しています」で止まる（`collectInput`）。止めずに、`EveBrowserWork` が先に見つけて聞く。選んだ後に `collectInput` へ渡すので、`collectInput` は変えない。
@@ -710,39 +817,45 @@ export function evePhoneCanRun(value: EvePhoneCheck | null, base: string): boole
 
 | 番号 | 場面 | 期待する結果 | 試験のファイル |
 | --- | --- | --- | --- |
-| D1 | ビルドの出来た物から、設計の札のファイルを消して梱包する | 公開の前の検査が落ちる。重みが 1 つも無い CI のビルドは通る | 今ある `tests/sites-package.test.mjs`・`tests/eve-local-runtime-stage.test.mjs`（変えない） |
-| D2 | 本番の受け取り先の 1 つが 404 | `missing`。終わりの値 1 | `tests/eve-local-check.test.mjs`（新） |
-| D3 | 名札と 1 バイト違う重み | 受け取りの時は捨てる（今ある試験）。公開の後の検査は `sha256` | `tests/eve-in-browser.test.mjs`（変えない）・`tests/eve-local-check.test.mjs` |
-| D4 | スイッチを入れて、受け取りの途中と、終わった後に依頼する | `/api/noah/eve-chat` への送信は、どちらも 0。途中でも ZIP は作れる。スイッチを切ると、クラウドが答え、「クラウド」と出る | `tests/eve-in-browser-ui.test.mjs`（新） |
-| D5 | 受け取りの後に、重みの保存だけを消す | 3.5 の文。送信 0。ZIP は作れる | 同 |
-| D6 | 禁止が最後にある、400 字の依頼で設計案を作る | `keep.prohibitions` に、その文が原文のまま 1 つ。画面の「してはいけない事」に全文が出る | `tests/eve-phone-keep.test.mjs`（新） |
-| D7 | 25 文の依頼 | 札は 25。モデルを呼ぶのは 2 回（20 文と 5 文）。まとめた文 0。`phoneLines` の答えは今と同じ（20） | 同 |
-| D8 | 「ZIPにまとめて。圧縮しないで。」の 2 文目の札が `rule` | 4.4 で `no` に置かれ、ZIP の操作は `blocked` に入る。ファイルは作られない | `toolkits/eve-local-noah/pipeline.test.mjs`（足す） |
-| D9 | 文章の節が 2 回とも上限で切れる | 文章の担当を呼ぶのは 2 回。その節は「ここは書けませんでした。」。コードが切れた時は、`code.*` を出さない | `toolkits/eve-local-noah/cut.test.mjs`（新） |
-| D10 | 「猫の油絵を描いて。題名も書いて。」 | 5.4 の文。文の部分は出る。`image.svg` は無い | 同 |
-| D11 | 「今日の為替を調べて。」を、資料なしで | モデルを呼ばない。「ネットで調べられません」。資料があれば、今のまま進む | 同 |
-| D12 | 名前が同じファイルが 2 つ | 止まらずに聞く。「両方使う」で、2 つ目の名前に (2) が付く | `tests/eve-browser-work-ui.test.mjs`（新） |
-| D13 | `?eveCheck=1` で測る（偽のエンジン。1 回 1.0 秒） | 結果の型のとおり。`medianMs` 1000、`runs` 20、`chatPosts` 0、`offlineReopen` は `not-tested` | `tests/eve-phone-check.test.mjs`（新） |
-| D14 | `delivery: "manual"` の部品、`approval` も `decidedIn` も無い部品 | 前の物は受け取りの並び（`PARTS`）に無い。後の物は、形の検査で落ちる | `tests/eve-local-manifest.test.mjs`（新） |
-| D15 | 測った結果が、速さ `fail` | 次に開くと `plain`。1 行の知らせと［それでも使う］。エンジンを開かない | `tests/eve-in-browser-ui.test.mjs` |
-| D16 | 名札と、コードの値を並べる | `lib/eve-in-browser.ts`・`weights.mjs`・`stage-eve-release.mjs`・`check-sites-package.py` の大きさ・照合値・名前が、名札と全部同じ | `tests/eve-local-manifest.test.mjs` |
-| D17 | 受け取り先が 200 で HTML を返す | `html`。終わりの値 1 | `tests/eve-local-check.test.mjs` |
-| D18 | 配布元の `x-linked-etag` が違う／403／見出しが無い | `upstream-changed` で 1／`upstream-gone` で 1／`upstream-silent` で 0 と知らせ | 同 |
-| D19 | 同意の記録が無い端末で、スイッチを押す | `asking`。土台・部品・実行の部品への通信 0。5 行と 18歳の 1 行が出る | `tests/eve-unfiltered-consent-ui.test.mjs`（新） |
-| D20 | もう受け取った端末で、同意の記録が無いまま開く | 注意が 1 回出る。エンジンを開いた数 0。同意すると `on`。次に開いた時は出ない | 同 |
-| D21 | 断る | `plain`。受け取り 0、エンジン 0、クラウドへの送信 0。ZIP は作れる。次に開いても、注意を自動では出さない | 同 |
-| D22 | 同意の後に、土台の照合値か注意の版が変わる | もう一度 `asking`。小さい部品の版だけが変わった時は、聞かない | `tests/eve-unfiltered-consent.test.mjs`（新） |
-| D23 | localStorage が使えない | その画面の間は使える。次に開くと、また聞く。画面は落ちない | 同 |
-| D24 | 通信が切れた画面（`EveOffline`）で、同意が無い | 先に注意が出る。同意するまで、エンジンを開いた数 0 | `tests/eve-unfiltered-consent-ui.test.mjs` |
-| D25 | `answerEveConsent` を呼ぶ所を調べる | `EveUnfilteredNotice` の押す所だけ。自動で呼ぶ所 0 | `tests/eve-unfiltered-consent.test.mjs` |
-| D26 | モデルなしの欄で「このファイルを一つのZIPにまとめて。」と「お礼の文を書いて。」 | 前は ZIP ができ、モデルの呼び出し 0。後は「この仕事には、モデルが要ります。」 | `toolkits/eve-local-noah/plain.test.mjs`（新） |
-| D27 | 設計の札の版だけが新しい | 押さなくても受け取りが始まる（29,129,792 バイト以下）。土台への通信 0。終わった後に、前の版の重みが消える。土台が無い時は、始まらない | `tests/eve-in-browser-ui.test.mjs` |
-| D28 | 測る途中（6 回目）で画面が消え、開き直す | `crashes` 1、7 回目から続く。`crash` は `fail`。3 回消えたら終わる | `tests/eve-phone-check.test.mjs` |
-| D29 | 判定の境界 | 中央の値 20,000 は `pass`、20,001 は `retry`、45,001 は `fail`。メモリ null と 900MB は `unknown`、1,300,000,001 は `fail`。止める 500 は `pass`、501 は `fail` | 同 |
-| D30 | 「外には出さないでね。」の札が `rule` | 最初は「してはいけない事」。「守る条件」を押すと `rule` に戻る。文は変わらない | `tests/eve-browser-work-ui.test.mjs` |
-| D31 | 仕事の文が 5 つとも文章 | 節は 4 つ。5 つ目は 4 つ目にまとまる | `toolkits/eve-local-noah/cut.test.mjs` |
-| D32 | 返信の型。資料に相手と用件だけがある | 「（ここは分かりません）」が 2 つ。「分からない所が 2 つあります」。文章の担当を呼んだ数 0。全部空なら、型を使わない | `toolkits/eve-local-noah/templates.test.mjs`（新） |
-| D33 | EVE.md に「コード」だけを書く | `code` の理由は「本人が選んだ」、ほかの 4 つは「決めた順」か「例題で測った結果」。選ばれるモデルは、今と同じ | `tests/eve-seat-choice.test.mjs`（新） |
+| P1 | ビルドの出来た物から、設計の札のファイルを消して梱包する | 公開の前の検査が落ちる。重みが 1 つも無い CI のビルドは通る | 今ある `tests/sites-package.test.mjs`・`tests/eve-local-runtime-stage.test.mjs`（変えない） |
+| P2 | 本番の受け取り先の 1 つが 404 | `missing`。終わりの値 1 | `tests/eve-local-check.test.mjs`（新） |
+| P3 | 名札と 1 バイト違う重み | 受け取りの時は捨てる（今ある試験）。公開の後の検査は `sha256` | `tests/eve-in-browser.test.mjs`（変えない）・`tests/eve-local-check.test.mjs` |
+| P4 | スイッチを入れて、受け取りの途中と、終わった後に依頼する | `/api/noah/eve-chat` への送信は、どちらも 0。途中でも ZIP は作れる。スイッチを切ると、クラウドが答え、「クラウド」と出る | `tests/eve-in-browser-ui.test.mjs`（新） |
+| P5 | 受け取りの後に、重みの保存だけを消す | 3.5 の文。送信 0。ZIP は作れる | 同 |
+| P6 | 禁止が最後にある、400 字の依頼で設計案を作る | `keep.prohibitions` に、その文が原文のまま 1 つ。画面の「してはいけない事」に全文が出る | `tests/eve-phone-keep.test.mjs`（新） |
+| P7 | 25 文の依頼 | 札は 25。モデルを呼ぶのは 2 回（20 文と 5 文）。まとめた文 0。`phoneLines` の答えは今と同じ（20） | 同 |
+| P8 | 「ZIPにまとめて。圧縮しないで。」の 2 文目の札が `rule` | 4.4 で `no` に置かれ、ZIP の操作は `blocked` に入る。ファイルは作られない | `toolkits/eve-local-noah/pipeline.test.mjs`（足す） |
+| P9 | 文章の節が 2 回とも上限で切れる | 文章の担当を呼ぶのは 2 回。その節は「ここは書けませんでした。」。コードが切れた時は、`code.*` を出さない | `toolkits/eve-local-noah/cut.test.mjs`（新） |
+| P10 | 「猫の油絵を描いて。題名も書いて。」 | 5.4 の文。文の部分は出る。`image.svg` は無い | 同 |
+| P11 | 「今日の為替を調べて。」を、資料なしで | モデルを呼ばない。「ネットで調べられません」。資料があれば、今のまま進む | 同 |
+| P12 | 名前が同じファイルが 2 つ | 止まらずに聞く。「両方使う」で、2 つ目の名前に (2) が付く | `tests/eve-browser-work-ui.test.mjs`（新） |
+| P13 | `?eveCheck=1` で測る（偽のエンジン。1 回 1.0 秒。iPhone の `userAgent`） | 結果の型のとおり。`device` は `phone`、`medianMs` 1000、`runs` 20、`chatPosts` 0、`offlineReopen` は `not-tested`。［結果を写す］の文は JSON の 1 行で、依頼の文を含まない | `tests/eve-phone-check.test.mjs`（新） |
+| P14 | `delivery: "manual"` の部品、`approval` も `decidedIn` も無い部品 | 前の物は受け取りの並び（`PARTS`）に無い。後の物は、形の検査で落ちる | `tests/eve-local-manifest.test.mjs`（新） |
+| P15 | 測った結果が、速さ `fail`。次に［それでも使う］を押し、もう一度開く。次に、土台の照合値を変える | 1 回目は `plain`。1 行の知らせと［それでも使う］。エンジンを開かない。スイッチを切って入れ直しても `plain`。押した後に開くと `on`。土台が変わると、古い結果も［それでも使う］の記録も使わない | `tests/eve-in-browser-ui.test.mjs` |
+| P16 | 名札と、コードの値を並べる | `lib/eve-in-browser.ts`・`weights.mjs` の大きさ・照合値・名前が、名札と全部同じ。`stage-eve-release.mjs` の前の版の値と、`check-sites-package.py` の 3 本の名前は、名札から読んだ物である | `tests/eve-local-manifest.test.mjs` |
+| P17 | 受け取り先が 200 で HTML を返す | `html`。終わりの値 1 | `tests/eve-local-check.test.mjs` |
+| P18 | 配布元の `x-linked-etag` が違う／403／見出しが無い | `upstream-changed` で 1／`upstream-gone` で 1／`upstream-silent` で 0 と知らせ | 同 |
+| P19 | 同意の記録が無い端末で、スイッチを押す | `asking`。土台・部品・実行の部品への通信 0。5 行と 18歳の 1 行が出る | `tests/eve-unfiltered-consent-ui.test.mjs`（新） |
+| P20 | もう受け取った端末で、同意の記録が無いまま開く | 注意が 1 回出る。エンジンを開いた数 0。同意すると `on`。次に開いた時は出ない | 同 |
+| P21 | 断る | `plain`。受け取り 0、エンジン 0、クラウドへの送信 0。ZIP は作れる。次に開いても、注意を自動では出さない | 同 |
+| P22 | 同意の後に、土台の照合値か注意の版が変わる | もう一度 `asking`。小さい部品の版だけが変わった時は、聞かない | `tests/eve-unfiltered-consent.test.mjs`（新） |
+| P23 | localStorage が使えない。別の時に、断った記録があり、`setItem` だけが失敗する端末で、同意する | その画面の間は使える。次に開くと、また聞く。画面は落ちない。後の場合は、`eveConsent` が `agreed` を返す | 同 |
+| P24 | 通信が切れた画面（`EveOffline`）で、同意が無い | 先に注意が出る。同意するまで、エンジンを開いた数 0 | `tests/eve-unfiltered-consent-ui.test.mjs` |
+| P25 | `answerEveConsent` を呼ぶ所を調べる | `EveUnfilteredNotice` の押す所だけ。自動で呼ぶ所 0 | `tests/eve-unfiltered-consent.test.mjs` |
+| P26 | モデルなしの欄で「このファイルを一つのZIPにまとめて。」と「お礼の文を書いて。」 | 前は ZIP ができ、モデルの呼び出し 0。後は「この仕事には、モデルが要ります。」 | `toolkits/eve-local-noah/plain.test.mjs`（新） |
+| P27 | 設計の札の版だけが新しい | 押さなくても受け取りが始まる（29,129,792 バイト以下）。土台への通信 0。終わった後に、前の版の重みが消える。土台が無い時は、始まらない | `tests/eve-in-browser-ui.test.mjs` |
+| P28 | 測る途中（6 回目）で画面が落ち、開き直す。別の時に、重みを開く途中で落ちる | `crashes` 1。1〜5 回目の秒が残り、押さなくても 7 回目から続く。`crash` は `fail`。後の場合は、`n: 0` の記録から `crashes` 1 になり、重みを開く所からやり直す。3 回落ちたら終わる | `tests/eve-phone-check.test.mjs` |
+| P29 | 判定の境界 | 中央の値 20,000 は `pass`、20,001 は `retry`、45,001 は `fail`。メモリ null と 900MB は `unknown`、1,300,000,001 は `fail`。止める 500 は `pass`、501 は `fail` | 同 |
+| P30 | 「外には出さないでね。」の札が `rule` | 最初は「してはいけない事」。「守る条件」を押すと `rule` に戻る。文は変わらない | `tests/eve-browser-work-ui.test.mjs` |
+| P31 | 仕事の文が 5 つとも文章 | 節は 4 つ。5 つ目は 4 つ目にまとまる | `toolkits/eve-local-noah/cut.test.mjs` |
+| P32 | 返信の型。資料に相手と用件だけがある | 「（ここは分かりません）」が 2 つ。「分からない所が 2 つあります」。文章の担当を呼んだ数 0。全部空なら、型を使わない | `toolkits/eve-local-noah/templates.test.mjs`（新） |
+| P33 | EVE.md に「コード」だけを書く | `code` の理由は「本人が選んだ」、ほかの 4 つは「決めた順」か「例題で測った結果」。選ばれるモデルは、今と同じ | `tests/eve-seat-choice.test.mjs`（新） |
+| P34 | `asking`・`plain`・`getting`・`missing`・`off` で、`inside.eve()` を呼ぶ。同意が無いまま、`retry()` と `loadFiles()` を呼ぶ。同意が無い `EveOffline` で、`getEve()` を通る所を動かす | `eve()` と `getEve()` は `needs-model` を投げる。`retry()` と `loadFiles()` の後も、`prepareEveBrowser` と重みの `blob()` の呼び出しは 0 | `tests/eve-unfiltered-consent-ui.test.mjs` |
+| P35 | `plain` の作業の欄を開く | 出るのは、3.5 に書いた物だけ。重みを入れる欄は無い。`hasEveUpdate` の呼び出し 0 | `tests/eve-browser-work-ui.test.mjs` |
+| P36 | ［この端末のモデルを消す］を押す | 3 つの部品、前の版、会話の変更の重み、実行の部品が消える。同意の記録と、仕事の成果は残る | `tests/eve-in-browser-ui.test.mjs` |
+| P37 | Windows の `userAgent`、`maxTouchPoints` 0 で測る。別の時に、`Macintosh` で `maxTouchPoints` 5 | `computer` と `unknown`。題と、写す文の最初の行が「この機械で測りました（携帯の記録にはなりません）」。ファイルの名前は `eve-computer-check-` で始まる。「重い」の判定に使わない | `tests/eve-phone-check.test.mjs` |
+| P38 | 3 回目の途中で画面が隠れ、戻る。別の時に、`wakeLock` が無い | 3 回目からやり直す。`crashes` 0、`runs` 20。後の場合は「画面が消えないように、ときどき触ってください。」が出る | 同 |
+| P39 | 同意がまだで、スイッチが切の端末で `?eveCheck=1` を開き、同意する。別の時に、写し取りの領域が使えない | 押したのは同意の 1 回だけで、受け取りの後に測り始める。後の場合は、文の欄が出る | 同 |
 
 画面の試験の台（`tests/fixtures/noah/screen.mjs`）には、新しい部品の対応を足す。`@/lib/eve-unfiltered-consent` は、何も指定しない時は「同意済み」を返す物にする。今ある `tests/noah-engineering-eve.test.mjs` などを、書き換えずに通すためである。
 
@@ -775,14 +888,14 @@ export function evePhoneCanRun(value: EvePhoneCheck | null, base: string): boole
 
 | 順 | 中身 | 変えるファイル（＋は新しく作る） | 通す試験 | 確かめの命令 | 終わりの条件 |
 | ---: | --- | --- | --- | --- | --- |
-| 1 | 名札と、公開の後の検査・配布元の見張り（2 章） | ＋`data/eve-local-manifest.json`、＋`scripts/eve-local-check.mjs`、`scripts/check-sites-package.py`、`scripts/stage-eve-release.mjs`、`scripts/noah-prod-check.mjs`、`.github/workflows/noah-keepalive.yml`、`package.json`、`toolkits/eve-local-noah/README.md` | D1〜D3・D14・D16〜D18 | `npm run eve:local:check`、`node --experimental-strip-types --test tests/eve-local-*.test.mjs tests/sites-package.test.mjs` | 本番に `npm run eve:local:check -- https://avoado.si --upstream` を 1 回動かし、全部 `ok` |
-| 2 | 注意と同意（3.2〜3.4・3.6） | ＋`lib/eve-unfiltered-consent.ts`、`components/eve-in-browser.tsx`、`components/eve-in-browser.module.css`、`components/eve-offline.tsx`、`components/eve-telegram-device.tsx`、`lib/eve-in-browser.ts`（`forgetEveBrowser`）、`lib/noah-i18n-engineering-eve.ts`、`tests/fixtures/noah/screen.mjs` | D19〜D25 | `npm run typecheck`、`npm run noah:design:check`、対象の試験 | 390px と 1280px で、注意の枠がはみ出さず、押す所が 44px 以上 |
-| 3 | 受け取り中と断った後の仕事、自動の更新、だれが答えたか（2.6・3.5） | `toolkits/eve-local-noah/site.mjs`・`site.d.mts`、`components/eve-browser-work.tsx`、`components/noah-engineering-eve.tsx`、`lib/eve-chat-local.ts`、`lib/eve-in-browser.ts` | D4・D5・D26・D27 | `npm run test:eve-local-noah`、対象の試験 | 受け取りの途中で ZIP が 1 つできる（手元のブラウザ） |
-| 4 | 条件と禁止を、原文のまま運ぶ（4 章） | `lib/eve-phone.ts`、`lib/eve-chat.ts`、`lib/eve-in-browser.ts`、`toolkits/eve-local-noah/pipeline.mjs`、`components/eve-browser-work.tsx`、`components/noah-engineering-eve.tsx` | D6〜D8・D30 と、今ある `tests/eve-phone*.test.mjs` | 同 | 固定の禁止つき 238 問で、落ちた禁止 0（正解の札で） |
-| 5 | 携帯が自分で測る（6 章） | ＋`lib/eve-phone-check.ts`、＋`components/eve-phone-check.tsx`、`components/noah-engineering-eve.tsx`、`components/eve-in-browser.tsx`、`lib/eve-in-browser.ts`（`load`） | D13・D15・D28・D29 | 同 | 手元の Chrome で 1 回測り、ファイルが出る。PC の数は、携帯の数として書かない。その後に、本人へリンクを 1 回渡す |
-| 6 | 型と、短く分けた生成（5 章） | ＋`toolkits/eve-local-noah/templates.mjs`、`pipeline.mjs`・`site.mjs`・`site.d.mts`、`lib/eve-in-browser.ts`（`localAnswer`）、`components/eve-browser-work.tsx`、＋`lib/eve-local-faults.ts` | D9〜D12・D31・D32 | `npm run test:eve-local-noah` | 5.5 の 1 と 2 の数が、分母と条件つきで記録にある |
+| 1 | 名札と、公開の後の検査・配布元の見張り（2 章） | ＋`data/eve-local-manifest.json`、＋`scripts/eve-local-check.mjs`、`scripts/check-sites-package.py`、`scripts/stage-eve-release.mjs`、`scripts/noah-prod-check.mjs`、`.github/workflows/noah-keepalive.yml`、`package.json`、`toolkits/eve-local-noah/README.md` | P1〜P3・P14・P16〜P18 | `npm run eve:local:check`、`node --experimental-strip-types --test tests/eve-local-*.test.mjs tests/sites-package.test.mjs` | 本番に `npm run eve:local:check -- https://avoado.si --upstream` を 1 回動かし、全部 `ok` |
+| 2 | 注意と同意、モデルなしの作業の欄、画面の名前（3.2〜3.6・7 章） | ＋`lib/eve-unfiltered-consent.ts`、`components/eve-in-browser.tsx`、`components/eve-in-browser.module.css`、`components/eve-offline.tsx`、`components/eve-telegram-device.tsx`、`lib/eve-in-browser.ts`（`forgetEveBrowser`）、`lib/noah-i18n-engineering-eve.ts`、`tests/fixtures/noah/screen.mjs`、`toolkits/eve-local-noah/site.mjs`（`planPlain`・`noModel`）・`site.d.mts`、`components/eve-browser-work.tsx`（`plain`）、`components/noah-engineering-eve.tsx`、＋`toolkits/eve-local-noah/plain.test.mjs` | P19〜P26・P34〜P36 | `npm run typecheck`、`npm run noah:design:check`、対象の試験 | 390px と 1280px で、注意の枠がはみ出さず、押す所が 44px 以上。断った後に、ZIP が 1 つできる（手元のブラウザ） |
+| 3 | 受け取り中の仕事の確かめ、自動の更新、だれが答えたか（2.6・3.5） | `components/eve-in-browser.tsx`、`components/noah-engineering-eve.tsx`、`lib/eve-chat-local.ts`、`lib/eve-in-browser.ts` | P4・P5・P27 | `npm run test:eve-local-noah`、対象の試験 | 受け取りの途中で ZIP が 1 つできる（手元のブラウザ） |
+| 4 | 条件と禁止を、原文のまま運ぶ（4 章） | `lib/eve-phone.ts`、`lib/eve-chat.ts`、`lib/eve-in-browser.ts`、`toolkits/eve-local-noah/pipeline.mjs`、`components/eve-browser-work.tsx`、`components/noah-engineering-eve.tsx`、`lib/noah-i18n-engineering-eve.ts` | P6〜P8・P30 と、今ある `tests/eve-phone*.test.mjs` | 同 | P6〜P8・P30 が通る。続けて、公開の置き場の固定 400 問のうち、正解の札に `no` がある 238 問で、落ちた禁止 0（正解の札を渡す。モデルは呼ばない）。問いは、作業する機械で受け取り、リポジトリに入れない。受け取れない時は「238 問は、測っていない」と PR に書く |
+| 5 | 携帯が自分で測る（6 章） | ＋`lib/eve-phone-check.ts`、＋`components/eve-phone-check.tsx`、`components/noah-engineering-eve.tsx`、`components/eve-in-browser.tsx`、`lib/eve-in-browser.ts`（`load`）、`lib/noah-i18n-engineering-eve.ts` | P13・P15・P28・P29・P37〜P39 | 同 | 手元の Chrome で 1 回測り、［結果を写す］の文が `computer` で出る。PC の数は、携帯の数として書かない。その後に、本人へリンクを 1 回渡す |
+| 6 | 型と、短く分けた生成（5 章） | ＋`toolkits/eve-local-noah/templates.mjs`、`pipeline.mjs`・`site.mjs`・`site.d.mts`、`lib/eve-in-browser.ts`（`localAnswer`）、`components/eve-browser-work.tsx`、＋`lib/eve-local-faults.ts`、`lib/noah-i18n-engineering-eve.ts` | P9〜P12・P31・P32 | `npm run test:eve-local-noah` | 5.5 の 1 と 2 の数が、分母と条件つきで記録にある |
 | 7 | README に、1 章の役目を書く | `toolkits/eve-on-device/README.md`、`toolkits/eve-phone/README.md` | （文だけ） | `npm run repository:check` | 「製品ではない」「止めておく」が 1 行目にある |
-| 8 | PC の決まりのファイルと、自動の振り分けをつなぐ（9.2） | ＋`lib/eve-seat-choice.ts`、`lib/eve-rules.ts`、`scripts/eve-rules.mjs`、`scripts/eve-crew.mjs`、`scripts/eve-amc.mjs`、`docs/services/eve-rules.md` | D33 と、今ある `tests/eve-rules.test.mjs`・`tests/eve-crew.test.mjs` | 対象の試験 | `node scripts/eve-amc.mjs crew` の理由の行が、本人の席と自動の席で違う |
+| 8 | PC の決まりのファイルと、自動の振り分けをつなぐ（9.2） | ＋`lib/eve-seat-choice.ts`、`lib/eve-rules.ts`、`scripts/eve-rules.mjs`、`scripts/eve-crew.mjs`、`scripts/eve-amc.mjs`、`docs/services/eve-rules.md` | P33 と、今ある `tests/eve-rules.test.mjs`・`tests/eve-crew.test.mjs` | 対象の試験 | `node scripts/eve-amc.mjs crew` の理由の行が、本人の席と自動の席で違う |
 
 全部の PR で、入れる前に `npm run verify` を通す。
 
@@ -825,12 +938,16 @@ export function evePhoneCanRun(value: EvePhoneCheck | null, base: string): boole
 | 10 | 前の版を、いつまで配るか | 1 つ前の版を、期限なしで。次の版を出す時に、2 つ前を外す | 日付で外すと、公開の検査の決まり（3 本）と、いつ食い違うかが読めない | 名札の `previousOf` |
 | 11 | はっきりしない禁止の文を、止めて聞くか | 止めない。禁止に置き、押せば変えられる | 聞くほど手間が増える。間違えても安全な側になる | 4.4 の `unsureLines` |
 | 12 | メモリの線の判定 | この画面では「届いた」と書かない | ブラウザが教える数は、モデルの分を含まない | 6.3 の 8 |
+| 13 | ［それでも使う］を、覚えるか | 覚える。土台の版が変わるまで、もう聞かない | 開くたびに押させる手間を無くす | 3.2 の `useAnyway()` |
+| 14 | 測った結果を、どう渡すか | 写して、会話に貼る。ファイルは代わりの道 | 携帯からファイルを渡す手間を無くす | 6.2 の `eveCheckText` |
+| 15 | 携帯でない機械で測った結果 | 測れるが、携帯の記録にしない。題・写す文・ファイルの名前を変える | PC の数が、携帯の合格として残るのを防ぐ | 6.3 の `eveCheckDevice` |
+| 16 | 画面が隠れた時 | その回だけをやり直す。落ちた回数に数えない | 本人が別の画面を見ただけで、不合格にしない | 6.2 |
 
 本人にしかできない事:
 
 | 何を | なぜ本人か | 何分 |
 | --- | --- | --- |
-| 携帯で、測る画面を開いて 1 回押す（終わったら、［結果を書き出す］を押して担当へ渡す） | 携帯は、本人の手元にある。注意への同意も、本人だけができる | 約 5 分から 15 分。そのうち、手を動かすのは 1 分以内 |
+| 携帯で、測る画面を開く。初めての端末では、同意を 1 回、［結果を写す］を 1 回押し、担当との会話に 1 回貼る。同意が済んだ端末では、［測る］を 1 回、［結果を写す］を 1 回押し、1 回貼る | 携帯は、本人の手元にある。注意への同意も、本人だけができる | 約 5 分から 15 分。そのうち、手を動かすのは 1 分以内 |
 
 ### 9.4 やらない事
 
@@ -852,7 +969,7 @@ export function evePhoneCanRun(value: EvePhoneCheck | null, base: string): boole
 | 依頼の文の上限 | 99 | `EVE_LOCAL_MAX_SENTENCES`（同） |
 | 節の数・作り直し | 4・1 回 | `EVE_SECTIONS`（`pipeline.mjs`） |
 | 型の数 | 5 | `TEMPLATES`（`templates.mjs`） |
-| 測る回数と線 | 6.3 の値 | `EVE_CHECK`（`lib/eve-phone-check.ts`） |
+| 測る回数と線 | 6.3 の値 | `EVE_CHECK`（`lib/eve-phone-check.ts`。落ちたら終える回数 3 は `maxCrashes`） |
 | 検査のやり直し | 2 回・5 秒 | `RETRIES`（`scripts/eve-local-check.mjs`） |
 | 見張りの時刻 | 1 日 2 回（今の workflow の時刻） | `.github/workflows/noah-keepalive.yml` の `cron` |
 
@@ -869,7 +986,7 @@ export function evePhoneCanRun(value: EvePhoneCheck | null, base: string): boole
 | --- | --- | --- |
 | [手間の通帳](eve-effort-ledger-20270101.md) | 受け取りを待った秒、同意と回線の問い（`procedure`） | 通帳が後でもよい |
 | [検算](jev-recompute-20270101.md) | 表の計算。モデルなしの欄に足す | 検算の後に、3.5 へ 1 つ足す |
-| [保存した手順](eve-saved-steps-20270101.md) | `KeptLine`・`keep` の型、覚えた手順、好みの記憶 | 型は、先に入った方に置く（4.2） |
+| [保存した手順](eve-saved-steps-20270101.md) | `KeptLine`・`keep` の型、覚えた手順、好みの記憶 | 型は、いつも `lib/eve-phone.ts` に置く（4.2） |
 | [続きから頼める](work-continue-20270101.md) | 言葉から操作へ（2.3）、端末の交代、#594 の取消の部分 | 続きから頼めるの後に、5.4 の押す所を足す |
 | [学習の台帳](eve-training-ledger-20270101.md) | 名札の `name`・`tests`・`label` | 名札が先 |
 | [失っても戻せる](../products/recovery/design-20270101.md) | 名札（重みの置き場所と照合値） | 名札が先 |

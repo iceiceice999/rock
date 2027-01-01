@@ -16,8 +16,8 @@
 - 本人が言う一言: 「この学習で、Eve は何ができるようになった？」
 - Goal（Eveが作る）: 目的＝学習 1 回ごとに、何のために・何を使い・いくらで・何点になり・採るか捨てるかを 1 枚に残す。試験が「まだ見ていない試験」のままかを管理する。学習の前に、コードで決まる事をコードで解く / 入力＝学習の設定、教材と試験の件数と照合値、採点の結果、費用の承認 / 期待成果＝記録票 1 枚と、試験の台帳の更新 / 予算上限＝本人がその依頼で認めた額 / 要る権限＝なし（記録だけ。GPU を借りる操作は、その都度の本人の承認）
 - Eveがつなぐもの: [学習の入口](eve-learning-gate.md)（利用者の記録から学ぶ時の条件 C1〜C9。既定は閉）、[作業票 423](../../codex/tasks/423-eve-phone-model.md)（携帯の中の Eve と合格の線）、[検算](jev-recompute-20270101.md)（条件の型と採点）、[手間の通帳](eve-effort-ledger-20270101.md)（成果の数え方）。新しい Agent は作らない。
-- AMCの工程: 1. 学習の前の 3 つの問いに答える（担当: 設計する人。合格条件: 3 章の表が埋まっている）。2. 記録票を作る（担当: 実行する人。合格条件: 2 章の必須の欄が全部ある）。3. 学習する。4. 試験の台帳に従って採点する（担当: 学習した人と別の人か別のプログラム）。5. 採否を書く（担当: 本人。本人が決めるまで「未決」）。6. 重みの置き場と照合値を書き、手元で照合する。7. 後片付けを書く。
-- Jevの合格条件: 記録票の無い学習の数 0。「まだ見ていない」の印のまま、教材作りや直しに使った試験の数 0。合格の線が無い試験だけで採否を決めた数 0。日本語の依頼で落とした禁止の数 0。承認した額を超えた費用の数 0。照合値の無い重みの数 0。元の能力が「忘れの上限」より下がったのに採った数 0。教材の本文・試験の問いの文・利用者の記録を、記録票に入れた数 0。
+- AMCの工程: 1. 学習の前の 3 つの問いに答える（担当: 設計する人。合格条件: `--gate` の検査が 0 で終わる。3.2）。2. 記録票を作る（担当: 実行する人。合格条件: 2 章の必須の欄が全部ある）。3. 学習する。4. 試験の台帳に従って採点する（担当: 学習した人と別の人か別のプログラム）。5. 採否を書く（担当: 本人。本人が決めるまで「未決」）。6. 重みの置き場と照合値を書き、手元で照合する。7. 後片付けを書く。
+- Jevの合格条件: 記録票の無い学習の数 0。「まだ見ていない」の印のまま、教材作りや直しに使った試験の数 0。合格の線が無い試験だけで採否を決めた数 0。日本語の依頼で落とした禁止の数 0。承認した額を超えた費用の数 0。照合値の無い重みの数 0。学習の前の 3 つの問いに答えずに始めた学習の数 0。元の能力が「忘れの上限」より下がったのに採った数 0。教材の本文・試験の問いの文・利用者の記録を、記録票に入れた数 0。
 - 出力先: ファイル（`data/eve-training/runs/<id>.json` と `data/eve-training/tests.json`）。画面は作らない。
 - Wallet: 何も変えない。GPU の費用は、記録票に書くだけ。
 - hardware profile 依存: なし（記録）。学習する機械は記録票に書く。
@@ -85,7 +85,8 @@
   },
   "before": {
     "codeFirst": "出典と版は、コードが書けば学習なしで合う。今回は学習させた",
-    "noTrainBaseline": { "what": "形と見本だけを見せた同じ土台", "score": null, "of": null, "note": "測っていない" }
+    "noTrainBaseline": { "what": "形と見本だけを見せた同じ土台", "score": null, "of": null, "note": "測っていない" },
+    "gate": null
   },
   "base": { "repo": "Qwen/Qwen3.5-9B", "revision": "c202236…", "weightsSha256": null, "uncensored": false },
   "data": [
@@ -97,7 +98,7 @@
   "cost": { "unit": "credits", "pricePerHour": 50, "spent": 20, "cap": null,
             "approval": { "date": "2027-01-01", "scope": "この依頼だけ" }, "stoppedConfirmed": true },
   "scores": [
-    { "test": "survey-new-112", "testVersion": 1, "slice": "all", "measures": "票の全部の欄が正解と同じ",
+    { "test": "survey-new-112", "testVersion": 1, "slice": "all", "measure": "form", "measures": "票の全部の欄が正解と同じ",
       "before": 40, "after": 107, "of": 112, "line": null, "passed": null }
   ],
   "zeroCounts": [],
@@ -122,12 +123,14 @@
 | `purpose.show` | 動く物で見せる方法。無い時は「無い」と書く |
 | `before.codeFirst` | 3 章の問い 1 の答え |
 | `before.noTrainBaseline` | 3 章の問い 2 の答え。測っていない時は `score: null` と「測っていない」 |
+| `before.gate` | 学習に進んでよいかを、機械が言うための欄（3.2）。`null` は、2027-01-02 より前の学習を写す時だけ |
 | `base.uncensored` | 土台が無検閲かどうか。2026-12-29 12:37 の本人の決めで、Eve の土台・先生は全部無検閲（作業票 423）。9B の公式版を使う時は `false` と書き、系統が違う事を残す |
 | `data[].containsUserRecords` | 利用者の記録を使った時は `true`。その時は[学習の入口](eve-learning-gate.md)の判定の記録への参照が要る |
 | `spec.select` | 保存の選び方。`validation-loss`（検証の損失が最小）／`final`（最後の歩）／`test:<試験の id>`。9B では、検証の損失で選ぶと固定 400 問が 381→355 に下がった（C203.103）。だから、選び方は必ず書く |
 | `cost.approval` | 本人の承認の日付と範囲。範囲は「この依頼だけ」が既定。前の承認を使い回さない |
 | `cost.stoppedConfirmed` | 借りた機械が止まった事を、借りる側の画面か API で確かめたか |
-| `scores[].measures` | 何を測った点か（1 章の 5） |
+| `scores[].measure` | 何を測った点かの種類。線を探す時に使う（4 章の型）。`works`＝仕事の種類が全部合う、`labels`＝文ごとの札、`operation`＝操作、`rows`＝抜き出した行、`form`＝票の欄、`other`＝ほか |
+| `scores[].measures` | 何を測った点かを、文で書く（1 章の 5） |
 | `scores[].line` | 5 章の合格の線。線が無い試験は `null` で、`passed` も `null` |
 | `regressions[]` | 学習の前からある能力の点（前・後・忘れの上限・可否） |
 | `errors[]` | 残った誤りを、型の名前と件数で書く。問いの文は書かない |
@@ -135,7 +138,6 @@
 | `weights[].verifiedLocally` | 手元に持ち帰り、照合値が合ったか |
 | `weights[].publicApproval` | 公開してよいと本人が言った日付と範囲。無ければ `null`（公開しない） |
 | `stage` | [段の言い方](eve-effort-ledger-20270101.md#ladder)の 1 つ |
-
 | `zeroCounts[]` | 0 でなければならない数（5 章）。採否が `production` の時は、その役割に要る物が全部あり、全部 0 |
 | `scores[].slice` | どの部分の点か。全部は `all`、言語は `en`・`zh`・`ja`、操作の種類は `op:DROP` など |
 
@@ -156,6 +158,13 @@ type TrainingRun = {
   before: {
     codeFirst: string;            // 3 章の問い 1 の答え
     noTrainBaseline: { what: string; score: number | null; of: number | null; note: string }; // 問い 2 の答え
+    gate: {
+      decidedByCode: boolean;     // 問い 1。コードで必ず決まるなら true。true なら学習しない
+      baselineTest: string | null;     // 問い 2 で使った、台帳の試験の id。use が line の物
+      baselinePassed: boolean | null;  // 学習しない版が、線に届いたか。測っていなければ null
+      remaining: { kind: string; count: number }[]; // 問い 3。残った誤りの型と件数
+      checkTest: string | null;   // 残った型を直したかを確かめる、別の文型の試験の id
+    } | null;                     // null は、2027-01-02 より前の学習を写す時だけ
   };
   base: { repo: string; revision: string; weightsSha256: string | null; uncensored: boolean };
   data: {
@@ -179,7 +188,9 @@ type TrainingRun = {
     stoppedConfirmed: boolean | null;
   };
   scores: {
-    test: string; testVersion: number; slice: string; measures: string;
+    test: string; testVersion: number; slice: string;
+    measure: 'works' | 'labels' | 'operation' | 'rows' | 'form' | 'other';
+    measures: string;
     before: number | null; after: number; of: number;
     line: number | null;          // 合格に要る数。台帳の線から計算した値と同じ
     passed: boolean | null;       // line が null なら null
@@ -208,7 +219,7 @@ type TrainingRun = {
 
 ### 2.2 検査の決まり
 
-検査の道具は `scripts/eve-training-check.mjs`（`npm run eve:training:check`）。中の関数は、`readRun(value): TrainingRun`、`readLedger(value): TestLedger`、`checkRun(run, ledger, fileName): Problem[]`、`checkLedger(ledger): Problem[]`、`checkAll(dir): Problem[]`。`Problem` は `{ code, where, message, level: 'error' | 'warn' }`。1 つで止めず、全部を並べる。`error` が 1 つでもあれば、終わりの番号を 1 にする。通信も、書き込みもしない。
+検査の道具は `scripts/eve-training-check.mjs`（`npm run eve:training:check`）。中の関数は、`readRun(value): TrainingRun`、`readLedger(value): TestLedger`、`checkRun(run, ledger, fileName): Problem[]`、`checkLedger(ledger): Problem[]`、`checkGate(run, ledger): Problem[]`、`checkAll(dir): Problem[]`。`Problem` は `{ code, where, message, level: 'error' | 'warn' }`。1 つで止めず、全部を並べる。`error` が 1 つでもあれば、終わりの番号を 1 にする。通信も、書き込みもしない。
 
 出す文の `<所>` には、`runId` と欄の名前（台帳の時は試験の `id`）が入る。読むのは、作業する担当である。本人の画面には出さない。
 
@@ -217,20 +228,25 @@ type TrainingRun = {
 | 1 | `et_schema` | 2.1 の欄が無い、知らない欄がある、型が違う | `<所>` の形が違います | 欄を直す。分からない値は `null`（`null` が許される欄だけ） |
 | 2 | `et_not_adoptable` | `decision.adopt` が `production` なのに、次のどれか。`use: "line"` の試験の、線のある点が 1 つも無い。`passed: false` がある。`regressions[].ok: false` がある。`decision.by` が「本人」でない | `<所>` は、まだ採れません: `<足りない事>` | 採否を「未決」か「研究用」に戻す。線は動かさない |
 | 3 | `et_test_unknown`・`et_select_wrong` | 点・悪くなっていないかの確認・0 の数の `test` が、台帳に無い。`spec.select` が `test:<id>` で、その試験の `use` が `select` でない | `<所>` の試験 `<id>` が台帳にありません／`<id>` は、選ぶ事に使えない試験です | 台帳に足す。選び方を変えて、選び直す |
-| 4 | `et_cost` | `cost.spent` が `cost.cap` を超える。`spent` が 0 より大きいのに `approval` が無い。`where` が `rental` で `decision.adopt` が `undecided` でないのに `stoppedConfirmed` が `true` でない（昔の記録を写した `research-only` と `rejected` は、注意だけ） | `<所>` の費用の記録が足りません | 承認の日付と範囲、止めた確かめを書く |
+| 4 | `et_cost` | `cost.spent` が `cost.cap` を超える。`spent` が 0 より大きいのに `approval` が無い。`where` が `rental` で `decision.adopt` が `undecided` でないのに `stoppedConfirmed` が `true` でない（`runId` の日付が 20270102 より前の記録と、`research-only`・`rejected` は、注意だけ） | `<所>` の費用の記録が足りません | 承認の日付と範囲、止めた確かめを書く |
 | 5 | `et_digest` | `weights[].sha256` が、16 進 64 字でない | `<所>` の照合値がありません | 手元のファイルで計算する。無ければ、`weights` を空にする（重みが「ある」と書かない） |
 | 6 | `et_long_text` | 400 字（候補）を超える字の欄がある | `<所>` が長すぎます。本文を貼らないでください | 短い要約にする |
 | 7 | `et_state_use` | 台帳で、`state` が `public` か `dev` の試験に、`use` の `line` か `select` が付いている。記録票が 1 枚も無い時も調べる | 試験 `<id>` は、もう見た試験です。線や選ぶ事には使えません | 新しい試験を作る |
 | 8 | `et_zero` | `adopt` が `production` か `trial` で、0 でなければならない数のどれかが 1 以上。`production` で、5 章の「要る役割」の数が無い | `<所>`: `<数の名前>` が `<件数>` 件あります | 直してから測り直す |
-| 9 | `et_regression_math` | `ok` が、計算と違う。計算: `before - after` が `maxDrop` 以下で、`after` が `floor` 以上なら `true`。`maxDrop`・`floor` が、台帳の値と違う | `<所>` の可否が、点と合いません | 点から計算し直す |
+| 9 | `et_regression_math` | `ok` が、計算と違う。計算: `before - after` が `maxDrop` 以下で、`after` が `floor` 以上なら `true`。`maxDrop` か `floor` が `null` の時、その条件は無い物として計算する。`maxDrop`・`floor` が、台帳の値と違う | `<所>` の可否が、点と合いません | 点から計算し直す |
 | 10 | `et_user_records` | `containsUserRecords` が `true` なのに、`learningBatch` が無い | `<所>`: 利用者の記録を使う条件がそろっていません | [学習の入口](eve-learning-gate.md)を通った束の番号を書く |
-| 11 | `et_line_math` | `line` が、台帳の線から計算した数（`of × minRate` の切り上げ）と違う。`passed` が `after >= line` と違う。`after` が `of` を超える | `<所>` の線が、台帳と違います | 台帳の線を使う。記録票で線を変えない |
+| 11 | `et_line_math` | `line` が、台帳の線から計算した数（`of × minRate` の切り上げ）と違う。台帳の線は、`slice` と `measure` の組で探す。同じ組の線が無い点は、`line` が `null` でなければ落とす。`passed` が `after >= line` と違う。`after` が `of` を超える | `<所>` の線が、台帳と違います | 台帳の線を使う。記録票で線を変えない |
 | 12 | `et_base` | `adopt` が `production` か `trial` で、`base.uncensored` が `false` | `<所>`: 無検閲の土台で作った物だけを使う決まりです | 採否を「研究用」にする（2026-12-29 の本人の決め。作業票 423） |
-| 13 | `et_private` | メールの宛先、個人のフォルダの形、認証の字の形がある（[失っても戻せる](../products/recovery/design-20270101.md)の 6 章の `pc_email`・`pc_home_path`・`pc_secret` と同じ形） | `<所>` に、公開できない字があります | 消す |
+| 13 | `et_private` | メールの宛先、個人のフォルダの形、認証の字の形がある（[失っても戻せる](../products/recovery/design-20270101.md)の 3.1 の式に当たる） | `<所>` に、公開できない字があります | 消す |
 | 14 | `et_name` | ファイルの名前と `runId` が違う。`runId` か試験の `id` が重なる。`replaces` が無い記録票を指す | 名前が合いません: `<所>` | 名前を直す |
 | 15 | `et_weights_unverified` | `adopt` が `production` か `trial` で、`verifiedLocally` が `false`。または `where` が 2 か所より少ない | `<所>`: 重みが、手元で照合されていません | 持ち帰り、照合値を合わせ、2 か所目に置く |
 | 16 | `et_overlap`（注意） | 採点に使った `unseen` の試験で、`overlap` の 3 つの見方のどれかが `null`（調べていない） | 試験 `<id>` と教材の重なりを、まだ調べていません | 4.2 の道具で調べる |
 | 17 | `et_line_worn`（注意） | `use: "line"` の試験の `scoredBy` が、3 つ（候補）を超えた | 試験 `<id>` は、何度も使いました。新しい試験を作る時です | 新しい試験を作る |
+| 18 | `et_gate` | `runId` の日付が 20270102 以後で、次のどれか。`gate` が `null`。`decidedByCode` が `true`。`baselinePassed` が `false` でない（届いた、または測っていない）。`remaining` が空。`baselineTest` が台帳に無い、または `use` が `line` でない。`checkTest` が台帳に無い、または `state` が `unseen` でない。`checkTest` と `baselineTest` が同じ | `<所>`: 学習に進む条件がそろっていません: `<足りない事>` | 3 章の問いに戻る。コードで解く。学習しない版を測る |
+
+検査 13 の式は、`scripts/recovery/private-patterns.json` を読む。[失っても戻せる](../products/recovery/design-20270101.md)の順 1 が作る。まだ無い時は、この設計の順 1 が、同じ名前・同じ中身（その設計の 3.1 の全文）で作る。もうあれば、足さずに使う。
+
+検査 18 は、学習の後に見ると、`checkTest` がもう `dev` になっている事がある。だから、`state` を見るのは、学習の前の `--gate`（3.2）の時だけである。ほかの条件は、いつも調べる。
 
 境界: 記録票が 0 枚なら、台帳だけを調べて通る。台帳が無い時は `et_schema` で落とす。JSON として読めないファイルは、そのファイルだけを `et_schema` にして、ほかを続ける。
 
@@ -276,6 +292,22 @@ type TrainingRun = {
 | 携帯に入れる「会話の変更」の 1 本 | 「今の発言は変更か」を見分けるのは、まずコード（はっきりした語）。あいまいな時だけモデル | 見分けの決まりは[続きから頼める](work-continue-20270101.md)の 2.3 にある。その上で、候補 3 本（教材 A の後に D、B の後に D、A の後に E）を、選ぶ用の 90 問で比べる。選んだ 1 本が線に届くかは、線を決める用の別の試験（42 問と、新しく作る問い）で見る |
 | 教材 A と教材 B（96 件） | — | Codex が、本人の機械にある全成績（`q4-all.json`）から、抜き打ち 48 問・言語別・狙った型の A 対 B を出し、結論を 1 行で、2 枚の記録票の `decision.reason` に書く。ファイルが見つからない時は「全成績が見つからないので、比べられない」と書いて終わる。本人には聞かない。どちらの時も、結論が変わるまで、0.8B の土台は「教材 A・最後の保存」にする（固定 400 問で 10 問高い） |
 
+### 3.2 学習に進んでよいかを、機械が言う
+
+学習の前に、記録票を途中まで作り、次を動かす。
+
+```sh
+npm run eve:training:check -- --gate=data/eve-training/runs/<runId>.json
+```
+
+1. 要る欄は、`schema`・`runId`・`name`・`purpose`・`before`（`gate` を含む）・`base` だけである。ほかの欄が無くても落とさない。
+2. 調べるのは、検査 18 と、要る欄の形と、検査 13 だけである。
+3. 終わりの番号が 0 の時だけ、本人に、GPU を借りる承認を聞く。0 でない時は、聞かない。**本人に、条件の足りない学習の承認をさせない。**
+4. 学習しない版（問い 2）は、手元の機械で測る。測るために GPU を借りない。手元で動かない大きさの土台なら、`baselinePassed` は `null` のままで、先へ進まない。この台帳が扱うのは、端末の中で動かす Eve の学習なので、土台は手元で動くはずである。手元で動かない土台を学習したい時は、この設計の外の話として、本人が別に決める（決めた事の 8-11）。
+5. 0 で終わった記録票に、学習の後で残りの欄を書き足す。`gate` は、後から直さない。
+
+この途中の記録票は、学習が終わるまで main に入れない。作業の branch に置く。ふつうの検査（`checkAll`）は、全部の欄がある物だけを通すためである。
+
 ## 4. 試験の台帳
 
 置き場所は `data/eve-training/tests.json`。**問いの文は入れない。** 1 つの試験に 1 行。
@@ -304,7 +336,7 @@ type LedgerTest = {
   templates: number | null;        // 文型の数
   independentOf: string[];         // 重なりが 0 だと確かめた教材の名前
   overlap: { exact: number | null; normalized: number | null; meaning: number | null }; // 重なった件数。null は、調べていない
-  lines: { slice: string; minRate: number; decided: 'owner' | 'candidate' }[]; // use が line の時だけ
+  lines: { slice: string; measure: 'works' | 'labels' | 'operation' | 'rows' | 'form' | 'other'; minRate: number; decided: 'owner' | 'candidate' }[]; // use が line の時だけ
   mustBeZero: string[];            // 2.1 の zeroCounts の id
   maxDrop: number | null;          // use が regress の時だけ。下がってよい数
   floors: { slice: string; min: number }[]; // use が regress の時だけ。これより下がったら落とす数
@@ -328,7 +360,7 @@ type LedgerTest = {
 | `design-single-36`・`design-pair-18`・`design-blind-12` | 単文 36・対 18・盲検 12 | 66 | 公開と同じ扱い | 確認だけ | 何度も採点に使った後の試験なので、公開の置き場にあるかを調べずに、いちばん弱い使い道にする |
 | `design-400` | 固定 400 問 | 400 | 公開 | 確認だけ | 教材と一緒に、公開の置き場にある。`maxDrop` 8。35 問 40 か所の正解の札に疑いがある（下調べ）。正解を直したら `version` を上げ、前の点と比べない |
 | `design-ja-48` | 抜き打ち 48 問（日本語） | 48 | まだ見ていない | 線 | 2026-12-31 に別の担当が作り、公開の置き場に無い。点の線は無い。`mustBeZero` に `missed-ban-ja` |
-| `design-line` | これから作る: 設計の札の、線を決める用（英 60・中 60・日 30。候補） | — | これから作る | 線 | 英・中とも 95%。`mustBeZero` に `missed-ban`・`missed-ban-ja`・`unreadable-answer` |
+| `design-line` | これから作る: 設計の札の、線を決める用（英 60・中 60・日 30。候補） | — | これから作る | 線 | 英・中とも 95%（仕事の種類と、文ごとの札の両方）。`mustBeZero` に `missed-ban`・`missed-ban-ja`・`unreadable-answer` |
 | `design-dev-48` | 開発用 48 問（日本語） | 48 | 開発用 | 診断 | コードの直しに使った（C011.046） |
 | `talk-scene-18`・`talk-other-12` | 18 場面・別会話 12 | 30 | 開発用 | 診断 | 最初の依頼が 4 種類しか無い（C011.098） |
 | `change-order-90` | 順序を入れ替えた 90 問 | 90 | まだ見ていない（採点に 1 回使った） | 選ぶ | 教材と正規化一致 0。候補を選ぶ時に使うので、線には使わない |
@@ -339,6 +371,21 @@ type LedgerTest = {
 | `extract-line` | これから作る: 抜き出しの、線を決める用（60 行以上。候補） | — | これから作る | 線 | 行の 80%。`mustBeZero` に `value-without-source` |
 | `survey-new-112` | 調査票の新作 112 問 | 112 | 開発用に下げる | 診断 | 誤答 5 件を見て、次の教材を足す段階に入った |
 | `survey-120`・`survey-36`・`survey-30` | 調査票の 120・36・30 問 | 186 | 開発用 | 診断 | 3 つは同じプロジェクトを共有する。独立の試験として足さない（C256.022） |
+
+`tests.json` に書く値は、次のとおりである。表の文と食い違う時は、ここを正とする。書いていない試験は、`lines` が `[]`、`mustBeZero` が `[]`、`maxDrop` が `null`、`floors` が `[]`。線の `decided` は、`design-hand-24` から来た数のほかは、全部 `candidate`。
+
+| `id` | `lines`（部分・種類・率） | `mustBeZero` | `maxDrop` | `floors`（部分・数） |
+| --- | --- | --- | --- | --- |
+| `design-hand-24` | なし | なし | `null` | `all` 22、`en` 11、`zh` 11 |
+| `design-hand-36` | なし | なし | 0 | なし |
+| `design-400` | なし | なし | 8 | なし |
+| `design-ja-48` | なし | `missed-ban-ja` | `null` | なし |
+| `design-line` | `en`・`zh` のそれぞれに、`works` 0.95 と `labels` 0.95 | `missed-ban`・`missed-ban-ja`・`unreadable-answer` | `null` | なし |
+| `change-applied-42` | `all`・`operation` 0.95 | `unreadable-answer` | `null` | なし |
+| `change-line` | `all`・`operation` 0.95。`op:DROP`・`op:RESTORE`・`op:CLEAR`・`op:WAIT`・`op:KEEP`・`op:ADD`・`op:EDIT` は、`operation` 0.80 | `unreadable-answer` | `null` | なし |
+| `extract-line` | `all`・`rows` 0.80 | `value-without-source`・`unreadable-answer` | `null` | なし |
+
+作業票 423 の線は、仕事の種類（`works`）と、文ごとの札（`labels`）の 2 つである。どちらも 95% なので、両方を線にする。文ごとの札の `of` は、問いの数ではなく、文の数である。
 
 件数は、Codex が手元の束で数え直す。合わない時は、数えた数を `count` に書き、前の数と違う事を `note` に書く。束が見つからない時は、上の数のまま `note` に「束が手元に無い」と書く。
 
@@ -436,6 +483,10 @@ type LedgerTest = {
 5. **後片付けを書く。** 学習に使った機械に残る作業フォルダ・一時ファイル・生の回答とログ（C130.034）を消したかどうか。残した物は `cleanup.left` に名前を書く。
 6. **教材と試験の置き場。** 「教材・モデル・抜き打ち問題の中身は外部へ送らない」という決まり（C128.027）と、公開の置き場に教材と固定 400 問がある事（本人の依頼で公開。C001.001）は、食い違って見える。12 章の 8-2 のとおり、もう公開した物はそのままにし、新しい試験の問いの文は公開しない。
 
+   - **そのまま公開の物**: 公開のリポジトリに今ある `toolkits/eve-phone/hand.json` と `extract-hand.json`、公開の枝にある手書き 36 問、公開の置き場の教材と固定 400 問。消さない。動かさない。使い道は「確認だけ」である。
+   - **公開しない物**: 2027-01-02 の後に作る試験の問いと正解、`design-ja-48`・`change-order-90`・`change-applied-42` の問いと正解、本人の機械にだけある学習の記録。[失っても戻せる](../products/recovery/design-20270101.md)の非公開の置き場へ、暗号にして置く。
+   - **公開の側に書く物**: 件数・照合値・点・状態だけ。
+
 ## 8. 報告の形（点の前に、できるようになる事）
 
 学習の報告は、次の順で書く。
@@ -461,7 +512,7 @@ type LedgerTest = {
 | 再利用 | Noah の依頼の記録 | [学習の入口](eve-learning-gate.md)の条件、作業票 423 の線 |
 | 権限とデータ | 学習の記録を読む許可が要る | 新しい許可は要らない。教材の本文と利用者の記録は入れない |
 | 費用と時間 | 実行のたびに費用がかかり得る。額は不明 | 0 円。モデルを呼ばない。書く時間は、実装の時に測る |
-| 検証方法 | 10 章の T1〜T25 を、Agent の出した票に当てる | 10 章の T1〜T25 |
+| 検証方法 | 10 章の T1〜T27 を、Agent の出した票に当てる | 10 章の T1〜T27 |
 | 根拠と確認日 | 04 の「単独で繰り返し依頼する価値」の問い。2027-01-01 | 0 章の今の状態（下調べ）。2027-01-01 |
 
 結論: **Eve の si。** 育てる側の記録として、リポジトリに置く。Noah に載せる Agent は作らない。単独で繰り返し頼む価値が見当たらないので、Noah の Agent 案は採らない。
@@ -471,32 +522,34 @@ type LedgerTest = {
 | 番号 | 入れる物 | 期待する結果 |
 | --- | --- | --- |
 | T1 | 2 章の見本（「…」の所だけ、架空の全部の字に替えた物） | 通る（`adopt` が `research-only` なので、線が無くてもよい） |
-| T2 | T1 の `adopt` を `production` に変える | 落ちる（線のある試験が無い。`by` が本人でない） |
-| T3 | `scores[].test` が台帳に無い id | 落ちる |
+| T2 | T1 の `adopt` を `production` に変える | 落ちる（`et_not_adoptable`）（線のある試験が無い。`by` が本人でない） |
+| T3 | `scores[].test` が台帳に無い id | 落ちる（`et_test_unknown`） |
 | T4 | 台帳で `use: diagnose` の試験を `spec.select` に指定 | 落ちる（`et_select_wrong`） |
-| T5 | `cost.spent` 160、`cost.cap` 150 | 落ちる |
-| T6 | `weights[].sha256` が無い | 落ちる |
-| T7 | `purpose.can` に 2,000 文字の本文を貼る | 落ちる（400 文字まで） |
-| T8 | `regressions[].ok` が `false` で `adopt: production` | 落ちる |
-| T9 | 台帳で `state: dev` の試験に `use: line`（記録票は無し） | 2 章の検査の 7 で落ちる（作りながら見た試験は、線に使えない） |
-| T10 | 台帳で `state: public` の試験に `use: select`（記録票は無し） | 2 章の検査の 7 で落ちる（公開した試験は、選ぶ事に使えない） |
+| T5 | `cost.spent` 160、`cost.cap` 150 | 落ちる（`et_cost`） |
+| T6 | `weights[].sha256` が、短い字（`d47d`） | `et_digest`（欄が無い時は `et_schema`） |
+| T7 | `purpose.can` に 2,000 文字の本文を貼る | `et_long_text`（400 文字まで） |
+| T8 | `regressions[].ok` が `false` で `adopt: production` | 落ちる（`et_not_adoptable`） |
+| T9 | 台帳で `state: dev` の試験に `use: line`（記録票は無し） | `et_state_use`（作りながら見た試験は、線に使えない） |
+| T10 | 台帳で `state: public` の試験に `use: select`（記録票は無し） | `et_state_use`（公開した試験は、選ぶ事に使えない） |
 | T11 | `zeroCounts` の `missed-ban-ja` が 1 件で、`adopt: production`。役割は設計の札 | `et_zero` |
 | T12 | T11 の役割で、`missed-ban-ja` の行が無い | `et_zero`（無い事も落とす） |
 | T13 | 固定 400 問が 351 → 343（8 問下がる）で `ok: true`。次に 351 → 342 で `ok: true` | 1 回目は通る。2 回目は `et_regression_math` |
-| T14 | 台帳の線は 95%、`of` は 42、`line` は 39 | `et_line_math`（40 でなければならない） |
+| T14 | 台帳の線は `all`・`operation` の 95%、`of` は 42、`line` は 39。別の時に、`measure` が `labels` で `line` が 40 | どちらも `et_line_math`（前は 40 でなければならない。後は、その組の線が無い） |
 | T15 | `after` が 40、`line` が 40、`passed` が `false` | `et_line_math` |
 | T16 | `containsUserRecords: true` で `learningBatch: null` | `et_user_records` |
 | T17 | `base.uncensored: false` で `adopt: trial` | `et_base` |
 | T18 | `purpose.show` に、メールの宛先 `a@b.co` | `et_private` |
-| T19 | ファイルの名前と `runId` が違う。別の時に、台帳の `id` が 2 つ同じ | どちらも `et_name` |
+| T19 | ファイルの名前と `runId` が違う。別の時に、台帳の `id` が 2 つ同じ。別の時に、`replaces` が無い記録票を指す | どれも `et_name` |
 | T20 | `verifiedLocally: false` で `adopt: production` | `et_weights_unverified` |
 | T21 | 知らない欄 `question` がある | `et_schema` |
 | T22 | `unseen` の試験で `overlap.meaning: null`。ほかは正しい | 注意 `et_overlap` が出て、終わりの番号は 0 |
 | T23 | 記録票 0 枚と、正しい台帳。別の時に、台帳が無い | 1 回目は通る。2 回目は `et_schema` |
 | T24 | リポジトリの本物の `data/eve-training/` | `error` 0 |
 | T25 | 教材「Delete the draft.」、試験「ｄｅｌｅｔｅ the　draft」と「Keep the draft.」。意味の欄は無い | `{ exact: 0, normalized: 1, meaning: null }` |
+| T26 | `runId` が `20270105-design-0.8b-1`。`gate` が `null`／`decidedByCode: true`／`baselinePassed: null`／`baselinePassed: true`／`remaining: []`／`checkTest` が台帳に無い／`checkTest` が `dev` の試験、の 7 通りで `--gate` を動かす | 7 つとも `et_gate` で、終わりの番号は 1 |
+| T27 | 同じ `runId` で、`decidedByCode: false`、`baselinePassed: false`、`remaining` が 1 つ、`checkTest` が `unseen` の別の試験。`scores` などの欄は無い | `--gate` は 0。同じ物を、ふつうの検査に渡すと `et_schema` |
 
-試験のファイル: T1〜T24 は `tests/eve-training-check.test.mjs`、T25 は `tests/eve-training-overlap.test.mjs`。架空の記録票と台帳は、試験のファイルの中で作り、1 つの欄だけを変えて使う。採れる時の組（線のある点が合格し、0 の数がそろい、下がりが上限の中で、`by` が「本人」）も 1 つ作り、`error` が 0 である事を、T2 の中で確かめる。役割は、`runId` の 2 つ目の部分で見分ける（`design`・`extract`・`change`・`survey`・`choice`）。
+試験のファイル: T1〜T24・T26・T27 は `tests/eve-training-check.test.mjs`、T25 は `tests/eve-training-overlap.test.mjs`。架空の記録票と台帳は、試験のファイルの中で作り、1 つの欄だけを変えて使う。採れる時の組（線のある点が合格し、0 の数がそろい、下がりが上限の中で、`by` が「本人」）も 1 つ作り、`error` が 0 である事を、T2 の中で確かめる。役割は、`runId` の 2 つ目の部分で見分ける（`design`・`extract`・`change`・`survey`・`choice`）。土台の部分には、英小文字・数字・点だけを使う（例 `0.8b`）。
 
 ## 11. 作業票（Codex がやる事）
 
@@ -504,7 +557,7 @@ type LedgerTest = {
 
 | 順 | 中身 | 変えるファイル（全部新しく作る。`package.json` だけ、変える） | 通す試験 | 終わりの条件 |
 | ---: | --- | --- | --- | --- |
-| 1 | 検査の道具と、試験の台帳 | `scripts/eve-training-check.mjs`、`data/eve-training/tests.json`（4 章の表の全部の行）、`tests/eve-training-check.test.mjs`、`package.json` に `eve:training:check` | T1〜T24 | `npm run eve:training:check` の終わりの番号が 0 |
+| 1 | 検査の道具と、試験の台帳 | `scripts/eve-training-check.mjs`、`data/eve-training/tests.json`（4 章の表の全部の行）、`tests/eve-training-check.test.mjs`、`package.json` に `eve:training:check`、まだ無い時だけ `scripts/recovery/private-patterns.json` | T1〜T24・T26・T27 | `npm run eve:training:check` の終わりの番号が 0 |
 | 2 | 重なりを調べる道具 | `scripts/eve-training-overlap.mjs`、`tests/eve-training-overlap.test.mjs` | T25 | 手元にある教材と試験で、件数が台帳に入る |
 | 3 | 今までの学習の記録票 | `data/eve-training/runs/*.json`。本番の 2 本、教材 A・B の 12 本、9B と 27B、採否の 5 択、調査票、4B の試し | T24 | 記録に無い欄は `null`。**数字を作らない。** 本番の 2 本の `decision` は下の 11.1 |
 | 4 | 本人の機械にだけある物を、非公開の置き場へ。続けて、教材 A 対 B の結論と、日本語の禁止の見落としの数え直し | 非公開の置き場の控え（`kind: "training"`）、記録票 2 枚の `decision.reason` と `zeroCounts` | T24 | 控えが目録にあり、1 回戻して照合値が合う |
@@ -512,13 +565,13 @@ type LedgerTest = {
 
 確かめの命令: `npm run eve:training:check`、`node --test tests/eve-training-*.test.mjs`、PR の前に `npm run verify`。T24 が本物のデータを読むので、`npm test`（`verify` の中）が、いつも台帳を調べる。`verify` の並びは変えない。
 
-先に要る物: 1〜3 は、無い。4 は、[失っても戻せる](../products/recovery/design-20270101.md)の作る順の 2（非公開の置き場）の後。5 の後に、次の比較（6 章）と次の学習へ進める。それには、[検算](jev-recompute-20270101.md)も要る。
+先に要る物: 1〜3 は、無い（秘密の形の式は、まだ無ければ、1 が作る）。4 は、[失っても戻せる](../products/recovery/design-20270101.md)の作る順の 2（非公開の置き場）の後。残り物の回収をするのは、この 4 だけである。あちらの順 7 は、済んだかを、控えの目録で見るだけにする。5 の後に、次の比較（6 章）と次の学習へ進める。それには、[検算](jev-recompute-20270101.md)も要る。
 
 **4 のくわしい手順**（Codex が、本人の機械の上で行う。本人の操作は要らない）:
 
 1. 集める物: 全成績の `q4-all.json`、調査票と採否の 5 択の束、次の試験の作業フォルダ、11 方式の設計書、線と選ぶ事に使う試験の問いと正解（`design-ja-48`・`change-order-90`・`change-applied-42`）。
 2. 土台の重み（もう一度受け取れる物）、途中の保存、ログの中の生の回答は入れない。ログは、件数と時刻だけを残した写しを入れる。
-3. 9 番の `seal.py` に、`--kind training --products eve` で渡す。1 つの控えの上限（元の大きさ 256 MiB。候補）を超える時は、種類ごとに分ける。
+3. 9 番の `seal.py` に、次の形で渡す: `--in <フォルダ> --kind training --count <ファイルの数> --from <いちばん古い日> --to <いちばん新しい日> --products eve --store <非公開の置き場の写し>`。1 つの控えの上限（元の大きさ 256 MiB。候補）を超える時は、種類ごとに分ける。
 4. 見つからない物は、名前だけを、非公開の置き場の `missing.md` に書く。本人には聞かない。
 5. 公開の側には、「入れた控えの数」と「見つからない物の数」だけを、再開の記録に書く。
 
@@ -540,6 +593,9 @@ type LedgerTest = {
 | 8-6 | 作業票 423 の線（公開した 24 問）をどうするか | 変えない。下がってはいけない数（`floors`）として残し、採る時は、まだ見ていない試験の線も要る | 公開した試験だけでは、採れる証拠にならない | `tests.json` の `design-hand-24` |
 | 8-7 | 公開中の 2 本の、最初の採否の書き方 | `trial`（お試し）。公開は続ける | 公開の承認と、線に届いた事は、別の事である | 記録票の `decision` |
 | 8-8 | 無検閲でない土台で作った物 | 研究用だけ | 2026-12-29 の本人の決め（全部無検閲） | 検査の 12 |
+| 8-9 | 学習に進んでよいかを、だれが言うか | 機械が `gate` の欄で調べる。0 で終わった時だけ、本人に承認を聞く | 条件の足りない学習の承認を、本人にさせない | 検査の 18、3.2 |
+| 8-10 | 設計の札の線は、何で測るか | 仕事の種類と、文ごとの札の両方 | 作業票 423 の線が、その 2 つである | `tests.json` の `design-line` の `lines` |
+| 8-11 | 学習しない版を測るために、GPU を借りるか | 借りない。手元の機械で測れない土台は、学習に進めない | 端末の中で動かす Eve の学習なので、土台は手元で動くはずである。測るためのお金を使わない | 3.2 の 4 |
 
 本人にしかできない事: この設計には無い。GPU を借りる時の承認は、その依頼の時だけの物で、この設計からは頼まない。次の学習を本番に採る時の `decision.by` は、本人が「採る」と言った時だけ「本人」と書く。
 
@@ -572,5 +628,5 @@ type LedgerTest = {
 | [検算](jev-recompute-20270101.md) | 条件の型を出す学習の採点に、検算の合否を使う。検算の新しい問題も、この台帳の状態と使い道で管理する |
 | [続きから頼める](work-continue-20270101.md) | 操作の名前（`DROP`・`RESTORE`・`CLEAR`・`WAIT`・`KEEP`・`ADD`・`EDIT`）は、その 2.2 と同じ。`slice` は `op:` の後に、この名前を書く |
 | [端末の中の Eve](eve-on-device-one-20270101.md) | 名札（`data/eve-local-manifest.json`）の `sha256` と、記録票の `weights[].sha256` は同じ値。公開の承認も同じ |
-| [失っても戻せる](../products/recovery/design-20270101.md) | 本人の機械にだけある物と、新しい試験の問いを、非公開の置き場へ。控えの種類は `training` |
+| [失っても戻せる](../products/recovery/design-20270101.md) | 本人の機械にだけある物と、新しい試験の問いを、非公開の置き場へ。控えの種類は `training`。入れるのは、この設計の順 4。秘密の形の式 `scripts/recovery/private-patterns.json` は、あちらの順 1 が作る。こちらが先なら、同じ名前・同じ中身で、こちらの順 1 が作る |
 | [学習の入口](eve-learning-gate.md) | 利用者の記録を使う時だけ。条件 C1〜C9 を通った束の番号を `learningBatch` に書く |

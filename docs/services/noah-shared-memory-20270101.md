@@ -1,12 +1,13 @@
-# みんなのメモリ（仮称）— みんなの端末に少しずつ預け、出した人だけが読める記憶
+# みんなのメモリ（仮称）— みんなの端末に少しずつ預け、決めた人がそろった時だけ読める記憶
 
 2027-01-01　作成: Claude。2027-01-02 仕上げ: Claude。実装する人: Codex。[穴の地図](eve-design-gaps-20270101.md)の 11 番。
 
-**何を作るか（3 文）。** 大事な文章を、端末の中で暗号にして、3 つの片に分け、本人の端末 3 台に 1 つずつ置く。どの 1 台をなくしても、残りの 2 台で読み戻せる。その次に、同じ部品を、本人が招いた 5〜8 人の端末へ広げ、預かった人には読めない書庫にする。
+**何を作るか（3 文）。** 大事な文章を、端末の中で暗号にして、3 つの片に分け、本人の端末 3 台に 1 つずつ置く。どの 1 台をなくしても、残りの 2 台で読み戻せる。その次に、同じ部品を、本人が招いた 5〜8 人の端末へ広げ、預かった 1 人では読めない書庫にする（読める条件と、守れない事は 3.10）。
 
 - **もとの言葉**: 本人（2027-01-01 06:49）の依頼から 2 か所を、そのまま引く。「みんなのパソコンとか携帯にちょっとずつデータを保存して」「そのみんなの情報を合わせたら、それぞれが鍵みたいになって、なんか初めて情報が見れるみたいな。」。2 回目の依頼は 2027-01-01 15:33（0 章の 3）。仕上げの依頼は 2027-01-02 01:48「全部任せるから完璧な設計書にして」。
-- **減らす手間**: [6 種](eve-effort-ledger-20270101.md)のうち「探す」と「手続き」。端末をなくした後に、鍵や文章を探し回る手間と、控えを作る手続きを減らす。測る物は、預ける時に押す回数（候補の線: 3 台で合わせて 5 回まで）、戻す時に押す回数（候補の線: 2 回まで）、戻すまでの秒。数え方は 12.9。
+- **減らす手間**: [6 種](eve-effort-ledger-20270101.md)のうち「探す」と「手続き」。端末をなくした後に、鍵や文章を探し回る手間と、控えを作る手続きを減らす。測る物は、預ける時に押す回数（候補の線: 3 台で合わせて 5 回まで。**押す回数のほかに、QR を読む 2 回と、4 桁の見比べ 2 回がある**）、戻す時に押す回数（候補の線: 2 回まで。ほかに、QR を読む 1 回）、戻すまでの秒。数え方は 12.9。
 - **証拠の段**: [設計した](eve-effort-ledger-20270101.md#ladder)。**コードは無い。参加者の端末は、今は何も保存していない。**
+- **第 2 歩の門**: 第 1 歩（順 1〜順 7）は、この設計のまま作ってよい。**第 2 歩（順 8〜順 10）のコードは、次の 3 つがそろうまで main に入れない。**別の目でのもう 1 回の点検、悪い案内役の試験、法務の答えの 3 つである（9 章の「第 2 歩の門」）。2027-01-02 の点検で、第 2 歩の暗号の作りに、大きい穴が見つかった。直したが、AI の担当が書いて、AI の担当が点検しただけである。
 - **確かめた所**: main `fa2cf9b63`（2027-01-02）。
 - **数字は全部「候補」で、変えるのは本人。** 変える所は、12.2・13.2 の定数の表にある。
 - 長い設計書なので、04 の書式の 1 枚（100 行以内）は、Codex が作る順の S1 の PR で、下の 10 項目から切り出す。
@@ -14,9 +15,9 @@
 出典の「C＋数字」は、2027-01-01 の引き継ぎ資料のチャット番号と発言番号。「検算」は、この文書を書く時に計算し直した物。「みんなのメモリ」は AI が付けた仮の名前で、本人が決めた名前ではない（C368.006）。
 
 - 本人が言う一言: 「みんなのパソコンとか携帯にちょっとずつデータを保存して」（2027-01-01 06:49 の依頼の一部）
-- Goal（Eveが作る）: 目的＝遺したい言葉や記録を、参加した人の端末に少しずつ預け、端末が消えても戻せるようにする。預かりに参加した人だけが読める / 入力＝本人が預ける文章（文字だけ。1 冊 8 MiB まで。第 2 歩の初めは 256 KiB まで）、預かる側の空き容量 / 期待成果＝預けた本を、元の端末が無くても読み戻せる / 予算上限＝0 円 / 要る権限＝預ける時と読む時の本人の操作、端末の保存領域
+- Goal（Eveが作る）: 目的＝遺したい言葉や記録を、参加した人の端末に少しずつ預け、端末が消えても戻せるようにする。預かりに参加していて、持ち主の許しと鍵の分け前がそろった人だけが読める / 入力＝本人が預ける文章（文字だけ。1 冊 8 MiB まで。第 2 歩の初めは 256 KiB まで）、預かる側の空き容量 / 期待成果＝預けた本を、元の端末が無くても読み戻せる / 予算上限＝0 円 / 要る権限＝預ける時と読む時の本人の操作、端末の保存領域
 - Eveがつなぐもの: Noah の[みんなの計算](../products/compute.md)の画面（タブに 1 つ足す。端末の名簿は使わない。12.1）。暗号と照合値はブラウザの道具、符号と鍵の分け方は広く知られた式（12.3）。新しい Agent は作らない。
-- AMCの工程: 1. 本を暗号にして片に分ける（担当: 本人の端末。合格条件: 端末の外へ平文と鍵が出ない）。2. 片を、別々の端末に預ける（担当: 案内役。合格条件: 第 2 歩からは、同じ群に 2 片以上を置かない）。3. 預かりを確かめる（担当: 預かる端末どうし。合格条件: 決めた回数の抜き打ちに正しく応える）。4. 読む（担当: 読む人の端末。合格条件: 片と鍵の分け前が要る数だけそろい、照合値が合う）。5. 直す（担当: 読んだ端末と案内役。合格条件: 欠けた片を作り直して別の端末に預ける）。6. 復元の練習（担当: Jev。合格条件: 元の端末といつもの案内役を使わずに 1 冊を読み戻す）。
+- AMCの工程: 1. 本を暗号にして片に分ける（担当: 本人の端末。合格条件: 端末の外へ平文と鍵が出ない）。2. 片を、別々の端末に預ける（担当: 案内役。合格条件: 第 2 歩からは、同じ群に 2 片以上を置かない）。3. 預かりを確かめる（担当: 預かる端末どうし。合格条件: 決めた回数の抜き打ちに正しく応える）。4. 読む（担当: 読む人の端末。合格条件: 片と鍵の分け前が要る数だけそろい、照合値が合う）。5. 直す（担当: 読んだ端末と案内役。合格条件: 片を持たない群があれば、欠けた片を作り直して預ける。無ければ、新しい版で預け直す）。6. 復元の練習（担当: Jev。合格条件: 元の端末といつもの案内役を使わずに 1 冊を読み戻す）。
 - Jevの合格条件: 預かる端末が読めた平文の数 0。案内役のサーバーに残った平文と鍵の数 0。預かりに参加していない人が開けた本の数 0。片が決めた数まで欠けた時に、戻せなかった本の数 0。第 2 歩から後で、同じ群に 2 片以上を置いた本の数 0。本人の鍵が取り消した後に、2 本目の道で開いた本の数 0。取り消した版を開いた数 0。照合値が合わない片を使って本を組み立てた数 0。
 - 出力先: スマホと PC の画面（Noah の `/noah/shared-compute` のタブに 1 つ足す。新しいページは作らない）。
 - Wallet: 無料。お金は動かない。出した量と読める量の交換は、ポイントにもお金にもしない。
@@ -41,7 +42,7 @@
 | | 使う物（製品） | 原理の研究 |
 | --- | --- | --- |
 | 問い | 預けた本が消えないか。出した人が読めるか | 保存する事そのものが、読むのに欠かせない物になるか。運営も最初の参加者もいなくなって、残るか |
-| 使う部品 | 広く使われている暗号と符号。第 1 歩は案内役（サーバー）がいない。第 2 歩からいる | 新しい組み合わせ。案内役を無くす |
+| 使う部品 | 広く使われている暗号と符号。第 1 歩は案内役（サーバー）がいない。第 2 歩からいる | 組み合わせを調べる（新しいかは、まだ言えない）。案内役を無くす |
 | 合格の線 | この文書の Jev の合格条件と 8 章の試験 | 5 章の「言ってよい条件」 |
 | 終わる時 | 本人が、別の端末で 1 冊を読み戻した | 小さな例より大きい例で、同じ条件の先行手法に勝つ数がある。別の人が計算し直して同じ数になる |
 
@@ -75,7 +76,7 @@
 | --- | --- | --- | --- |
 | 第 1 歩. 自分の端末の輪 | 本人の端末 3 台。3 片に分け、どの 2 片でも戻せる（候補）。サーバーには何も預けない（作り方は 12 章） | 分ける・預ける・戻すの一周。最初に預ける本は、[復元鍵の控え](../products/recovery/design-20270101.md)（鍵が 1 台の Mac にしか無い問題を、自分で使って解く） | どの 1 台を使わなくても、残りの 2 台で戻せた |
 | 第 2 歩. 招いた人の書庫 | 本人が招いた 5〜8 人（作り方は 13 章） | 「本人の鍵と、鍵の持ち手 5 人のうち 3 人」で開く。預かる人は読めない | 元の端末と、いつもの案内役を使わずに 1 冊を戻せた |
-| 第 3 歩. みんなの書庫 | みんなの計算の参加者 | 「出した人が読める」決まり。知らない人の端末 | 始める条件: みんなの計算の受付が開き、15 章の問いの答えが出て、本人が開けると決めた。**この文書は、第 3 歩の作り方を書かない** |
+| 第 3 歩. みんなの書庫 | みんなの計算の参加者 | 「出した人が読める」決まり。知らない人の端末 | 始める条件: 第 2 歩の門（9 章）を通り、第 2 歩が終わり、みんなの計算の受付が開き、15 章の問いの答えが出て、本人が開けると決めた。**この文書は、第 3 歩の作り方を書かない** |
 
 本人の望み（要約: 見ようと思えば、だれでも見られる。ただし、自分も鍵の一部を出し、出さない人は見られない。C368.001）は、第 3 歩の形である。第 1 歩と第 2 歩は、その練習になる。
 
@@ -101,8 +102,8 @@ flowchart LR
   - 2 本目（本人の鍵が無くなった時と、本人がいなくなった時）: 鍵の持ち手 5 人のうち 4 人。本人が初めに「使う」と決めた本だけに作る。既定は、作らない。
 - **2 本目は、すぐには開かない。** 開けたいという知らせから、決めた日数（候補: 30 日）が過ぎるまで待つ。知らせは、本人の端末にも届ける。その間なら、本人の鍵で取り消せる。
 - 日数を数えるのは、鍵の持ち手の端末それぞれである。案内役は、時刻を決めない。案内役が、早く開けられないようにするためである。
-- 弱い所もある。持ち手 4 人が組めば、本人抜きで読める。持ち手の端末の時計が狂うと、日数がずれる。2 本目を作らない本は、本人の鍵を失うと読めなくなる。
-- 読む時は、案内役や持ち手の端末で、元の鍵を組み立てない。読む人の端末だけが開ける形で受け取り、その端末のメモリの中だけで組み立てて、読み終わったら捨てる（C370.016 の考え方。手順は 13.6）。
+- 弱い所もある。持ち手 4 人が組めば、本人抜きで読める。持ち手の端末の時計が狂うと、日数がずれる。**案内役が、取り消しや知らせを届けない事は、防げない。** だから、取り消しの札は、案内役を通さずに渡せるリンクでも出す（13.6 の 4）。2 本目を作らない本は、本人の鍵を失うと読めなくなる。
+- 読む時は、案内役や持ち手の端末で、元の鍵を組み立てない。読む人の端末だけが開ける形で受け取り（その端末が本物かは、本人の端末が出す「読む許し」で確かめる。13.6 の 2）、その端末のメモリの中だけで組み立てて、読み終わったら捨てる（C370.016 の考え方。手順は 13.6）。
 - 数（256 KiB・8 片中 4 片・5 人中 3 人）は朝の版の仮の値（C368.009）で、候補である。変える所は 12.2 と 13.2 の定数。3.4 の実測が出たら、Codex が、`piecesFor` の出した数を作業票に書き、本人が定数を変えるかを決める。それまでは、この値で進める。
 
 ### 3.3 置き方の決まり（一緒に落ちる端末に、まとめて置かない）
@@ -148,7 +149,7 @@ flowchart LR
 
 | 場面 | 決まり |
 | --- | --- |
-| 預かる人が端末をなくした | その人の片は「欠け」として、ほかの片から作り直し、別の端末に預ける。その人が鍵の持ち手だった時は、本人が新しい版で預け直し、古い版をやめる |
+| 預かる人が端末をなくした | その人の片は「欠け」とする。片を持たない群があれば、作り直して預ける。無ければ、本人の端末が次に開いた時に、残った群の数で新しい版を預け直す（13.6 の 6）。その人が鍵の持ち手だった時は、本人が新しい版で預け直し、古い版をやめる |
 | 預かる人がやめたい | やめる前に、片を次の人へ渡す。渡さずに消えた時は「なくした」と同じに扱う |
 | 本の持ち主が端末をなくした | 1 つなら、残りの 2 つで本人の鍵を戻し、新しい鍵に替えて、本を新しい版で預け直す（13.6 の 5。押すのは 1 回）。3 つのうち 2 つをなくした時は、2 本目の道で読む。その道を作っていない本は読めない。だから、初めの預けの前に、3 つの置き場所が全部そろった事を確かめる（1 つでも欠けていれば預けを始めない） |
 | 本の持ち主がいなくなった | 持ち主が初めに 2 本目の道を「使う」と決めた本だけ、鍵の持ち手 5 人のうち 4 人で開ける。開けたいという知らせから 30 日（候補）待つ。決めていない本は、開かないまま預かり続ける |
@@ -158,7 +159,7 @@ flowchart LR
 
 - 預かる人は、中身を読めない。何を預かっているかも分からない。これが、預かる人を守る線になる。
 - 置けるのは、持ち主が自分で書いた文章と、持ち主が権利を持つ記録。他人の個人情報、他人の著作物、違法な物は置けない。持ち主が預ける時に 1 回確かめる。
-- 第 3 歩（知らない人どうし）を開く前に、規約と法務の確認が要る。「みんなの計算」の規約は下書きで、法務の確認の前である（C373.010）。ここは本人と専門家が決める。足す問いの文は 15 章。
+- 第 2 歩を main に入れる前と、第 3 歩（知らない人どうし）を開く前に、規約と法務の確認が要る。「みんなの計算」の規約は下書きで、法務の確認の前である（C373.010）。ここは本人と専門家が決める。足す問いの文は 15 章。
 
 ### 3.8 運営がいなくなっても読めるようにする
 
@@ -180,17 +181,29 @@ flowchart LR
 
 借りるのは「弱まる印・近くでの強め・別々の場所の控え・候補と正本の区別・決めた数での修復」。人気、あいまいな補い、控えの数を、正しさの代わりにしない。
 
+### 3.10 だれが読めて、だれが読めないか（正直な線）
+
+| だれ | 読めるか |
+| --- | --- |
+| 第 1 歩の端末 1 台 | 読めない。2 台そろえば読める |
+| 第 2 歩の、預かる 1 人 | 読めない |
+| 鍵の持ち手が組んだ時 | 2 本目の道を作った本は、4 人で読める。作っていない本は、5 人全員でも読めない。本人の鍵の分け前が 2 つ加われば、3 人で読める |
+| 案内役（保存した物から） | **読めない。** ただし、暗号文・行き先・時刻のほかに、本の大きさ・版・照合値・だれの端末があるかを見る |
+| 画面を配る側 | **悪い画面を配れば、打った文は読める。** ブラウザで暗号にする作りでは、ここは防げない。保存した読み出しの道具（12.7）は、後から書き換えられない |
+
+案内役ができて、防げない事は 3 つある。箱を届けない事、知らせや取り消しを隠す事、古い名簿や古い本の目録を返す事。どれも、文を読めるようにはしない。ただし、2 本目の道の取り消しを隠されると、持ち手 4 人が、本人の取り消しを知らずに開ける。
+
 ## 4. 本人に見える流れ（見本）
 
-下の 3 つは、第 2 歩の見本である。第 1 歩の見本と文の一覧は 12.9。人の名前・日付・本の題は、全部架空。
+下の 3 つは、第 2 歩の見本である。第 1 歩の見本と文の一覧は 12.9。第 1 歩で預ける時は、押すのが 5 回、QR を読むのが 2 回、4 桁の見比べが 2 回である。人の名前・日付・本の題は、全部架空。
 
 **預ける時**
 
 > **「祖母のレシピ帳」を預けます**
 >
-> この端末で暗号にして、8 つの片に分けます。片は 1 つだけでは何も読めません。預かる人も読めません。
+> この端末で暗号にして、8 つの片に分けます。片は 1 つだけでは何も読めません。預かる人も、1 人では読めません。
 >
-> 読めるのは、あなたと、あなたが選んだ 5 人のうち 3 人がそろった時だけです。
+> 読めるのは、あなたの鍵と、あなたが選んだ 5 人のうち 3 人がそろった時だけです。
 >
 > 先に、あなたの鍵の置き場所を 3 つ決めます（端末・紙・信頼する人）。
 >
@@ -198,7 +211,7 @@ flowchart LR
 
 **預かりの状態（いつ見ても同じ場所）**
 
-> **祖母のレシピ帳**　8 片中 7 片が元気です。1 片を作り直しています。
+> **祖母のレシピ帳**　元気な片 7 / 8
 >
 > 最後に戻す練習をした日: 12 月 28 日（戻せました）
 >
@@ -255,7 +268,7 @@ flowchart LR
 
 どの部品にも先例がある。新しさがあるとすれば、組み合わせと、運営なしで続く事にある。
 
-| 部品 | 何を足すか | 近い先例（題名と発表先は検索で確かめた。中身の照合は、作る順の S6 で Codex が行う） |
+| 部品 | 何を足すか | 近い先例（題名と発表先は検索で確かめた。中身の照合は、作る順の順 6 で Codex が行う） |
 | --- | --- | --- |
 | A. 全部そろわないと何も読めない形に包んでから、片に分ける | 別に鍵を預ける所が要らなくなる。片を集める事が、そのまま鍵を集める事になる。5.3 の 1 に効く | [AONT-RS](https://www.usenix.org/conference/fast11/aont-rs-blending-security-and-performance-dispersed-storage-systems)（Resch・Plank、FAST 2011） |
 | B. 鍵の分け前を、期ごとに配り直す。その期に「預かっている証拠」を出せた人だけが、新しい分け前を受け取る | やめた人の古い分け前は使えなくなる。預かり続けた人だけが、次の期に足された本を読める。5.3 の 2 に効く | [Proactive Secret Sharing](https://www.doi.org/10.1007/3-540-44750-4_27)（Herzberg ほか、CRYPTO 1995）。元の鍵を組み立てずに参加者を入れ替える方法（C370.027） |
@@ -264,7 +277,7 @@ flowchart LR
 
 引き継ぎ資料の先行研究の一覧に、上の表の A・B・C の 4 つは出ていない。**「保存する行為自体が鍵になる」にいちばん近いのは A と C なので、新しさを言う前に、この 4 つと比べる。**
 
-比べる相手に、Filecoin も足す（Proof-of-Replication と Proof-of-Spacetime。Protocol Labs の白書、2017 年）。預かり続けている事を証明させる所が、B と C に近い。名前と年だけを確かめた。中身の比べは、作る順の S6 で行う。
+比べる相手に、Filecoin も足す（Proof-of-Replication と Proof-of-Spacetime。Protocol Labs の白書、2017 年）。預かり続けている事を証明させる所が、B と C に近い。名前と年だけを確かめた。中身の比べは、作る順の順 6 で行う。
 
 正直に書く線:
 
@@ -276,7 +289,7 @@ flowchart LR
 
 | 言い方 | 言ってよい条件 |
 | --- | --- |
-| 「小さな例で成り立つ」 | 別の人が、定義だけから計算し直して同じ数になる（この文書で計算し直したのは、20 通りのうち 20 と、20 通りのうち 8 の 2 つと、3.4 の確率の表と、12 章・13 章に「検算」と書いた数だけ。16 と 19 は、記録と下調べの数で、計算し直していない） |
+| 「小さな例で成り立つ」 | 別の人が、定義だけから計算し直して同じ数になる（この文書で計算し直したのは、20 通りのうち 20 と、20 通りのうち 8 の 2 つと、3.4 の確率の表と、12 章・13 章に「検算」と書いた数だけ。19 は、記録と下調べの数で、計算し直していない） |
 | 「先行手法より良い」 | 同じ故障・同じ通信量・同じ保存量で比べた数がある。比べる相手は、そのままの複製、符号と別の修復、作り直しの通信を減らす符号、読む時に直す方式、5.4 の A〜C、Filecoin |
 | 「秘密も守る」 | 片を 1 つ持つ人に漏れる情報の量を、数で示してある |
 | 「新しい原理」 | 3 人・6 人より大きい例が 2 つ以上あり、上の 3 つを満たす。先行研究の照合に、5.4 の 4 つが入っている |
@@ -291,7 +304,7 @@ flowchart LR
 ## 6. ほかとのつなぎ
 
 - **みんなの計算**: 引き継ぐのは「出した人が使える」という考え方と、画面の場所だけ。端末の名簿は使わない（12.1、10 章の 7）。みんなの計算の受付が開くまで、第 3 歩は始めない。
-- **手間の通帳**: 預ける時間を `procedure`、戻す時間を `search` として書く（12.9）。中身は書かない。
+- **手間の通帳**: 預ける時間を `memory-keep`（`procedure`）、戻す時間を `memory-restore`（`search`）として書く（12.9）。中身は書かない。
 - **復元**: 第 1 歩で、[復元鍵の控え](../products/recovery/design-20270101.md)を最初の本にする。紙とパスワードの置き場の 2 つに足す、3 つ目の控えである（12.11）。本人が毎日困っている事（会話と成果が消える）を、この仕組みの最初の客にする。
 - **Eve**: Eve の本体の必須の機能にしない（引き継ぎ資料の注記）。Eve は、預ける・読むの操作を言葉で助けるだけ。
 - **生き物の手本**: 種の保管庫（戻せるかを定期に試す）、アリの道しるべ、DNA の修復を使う。菌の網は「別々の控え」とは言えない（共通の原因で一度に落ちる。C370.013）。
@@ -308,14 +321,14 @@ flowchart LR
 | 再利用 | みんなの計算の画面と、QR を作る部品（12.1） | 相談の画面 |
 | 権限とデータ | 端末の保存領域。中身は読めない | 預ける文章を読む（本人の端末の中だけ） |
 | 費用と時間 | 利用者は 0 円。案内役のサーバーの費用と、集まるまでの時間は不明（3.4 で測る） | 0 円。押す操作ではモデルを呼ばない。言葉を読む時だけ、モデルを呼ぶ事がある |
-| 検証方法 | 8 章の M1〜M32 | 預ける・読むの操作が、Noah の画面で押した時と同じ結果になるかを見る |
+| 検証方法 | 8 章の M1〜M45 | 預ける・読むの操作が、Noah の画面で押した時と同じ結果になるかを見る |
 | 根拠と確認日 | みんなの計算の記録（2026-12-25）と、12.1 で読んだコード。2027-01-02 | 引き継ぎ資料の注記（Eve の本体の必須の機能にしない）。2027-01-02 |
 
 結論: **分担**。土台は Noah の機能（みんなの計算の隣）。実装の管理先も Noah にする。Eve は、預ける・読むを言葉で助ける。Agent は作らない。入出力: Eve は「預ける本・開ける人・控えの作り方」を本人と決め、Noah の機能に渡す。失敗時は Noah の画面の状態に戻る。
 
 ## 8. 試験（架空の本で確かめる）
 
-試験の本は、12.4 の見本の本を使う。「見本の片」は、その 3 つの入れ物の事である。**本物の鍵と文章を、試験に入れない。** M1〜M15 の番号と中身は変えない。
+試験の本は、12.4 の見本の本を使う。「見本の片」は、その 3 つの入れ物の事である。**本物の鍵と文章を、試験に入れない。** M1〜M32 の番号は変えない。2027-01-02 の点検で足した試験は M33〜M45。
 
 | 番号 | 場面 | 期待する結果 |
 | --- | --- | --- |
@@ -340,8 +353,8 @@ flowchart LR
 | M19 | 大きさの境目: 本文が空／空白 3 つ／JSON が 262,144 バイト／262,145 バイト／8 MiB ちょうど／8 MiB＋1 バイト | `empty`／`empty`／区間 1／区間 2／区間 32 で戻せる／`too_large` |
 | M20 | 片のリンク: 見本の片 1／本文 500 字の本／`#piece=` が壊れている | 967 字で QR になる／`pieceLink` は `null` でファイルになる／`null` を返し、画面は何も置かない。どれも、`fetch` に渡る URL に `#piece` が入らない |
 | M21 | 端末の保存: 同じ片を 2 回／中身が違う片を同じ鍵で／2 つのタブで同時に／`put` が失敗する | `same`／`conflict`（前の物が残る）／1 行だけ／`storage_failed`（「置けました」と出ない） |
-| M22 | `NOAH_MEMORY` が無い・`off`・`ON`（大文字）。`on` で一覧が空。`on` で一覧に本人 | 404 とタブ無し（3 つとも）。`receive: true, deposit: false`。`deposit: true` |
-| M23 | `toolkits/noah-memory/reader.html` と `public/noah-memory-reader.json` を作り直して、置いてある物と比べる。中に `http`・`fetch`・`import(` が無いかを見る | 1 字も違わない。0 件。通信を止める札がある。JSON の中の HTML は、`reader.html` と同じ。`mainPageStatus('/noah-memory-reader.json')` は `null`（通る） |
+| M22 | `NOAH_MEMORY` が無い・`off`・`ON`（大文字）。`on` で一覧が空。`on` で一覧に本人 | 口は 404。タブ無しで、画面は口を呼ばない（3 つとも）。`receive: true, deposit: false`。`deposit: true` |
+| M23 | `toolkits/noah-memory/reader.html` を作り直して、main にある物と比べる。`--site` の JSON を、一時の場所に作る。中に `http`・`fetch`・`import(` が無いかを見る | 1 字も違わない。0 件。通信を止める札がある。JSON の中の HTML は、`reader.html` と同じ。`mainPageStatus('/noah-memory-reader.json')` は `null`（通る） |
 | M24 | 紙の控え: 見本の 3 行を読む／2 行めの 2 字めの `D` を `C` に／`o` と `l` と小文字と空白で打つ／2 行だけ | `x` は 2、分け前 2 と同じ／`row` は 2／そろえて読める（`0` と `1` になる）／`row` は 3 |
 | M25 | 端末が 3 台無い人: 携帯＋紙／携帯＋信頼する人／紙＋信頼する人／信頼する人だけ／信頼する人＋紙＋持ち手 2 人 | 3 通りとも `O` が戻る／`need_owner_key`／`need_holders`（`need` は 1） |
 | M26 | 群の数が 4・5・6・7・8・9 | `too_few_groups`／5 片で 2／6 片で 3／7 片で 3／8 片で 4／8 片で 4 |
@@ -349,31 +362,52 @@ flowchart LR
 | M28 | 版 1 の片が 3 台、版 2 の片が 1 台にある。その後、版 2 が 2 台になり、練習に合格する | 初めは版 1 で戻せる。次は版 2 で戻せ、版 1 の片は `old_version`。`pruneOld` の後、版 1 の片は 0。合格の前は、版 1 を消さない |
 | M29 | 応える割合の道具に、架空の 2 日分を渡す: 3 時は 3 台とも応えない、12 時は 3 台とも応える | 3 時の割合 0、`worstRate` 0、`pieces` 1,000。ファイルの行の欄は `at`・`device`・`ms` の 3 つだけ |
 | M30 | 触って分かる図で、20 通りを全部押す | 5.2 の 6 つは 20 通り読める。そのまま写した 6 つは 8 通り読める |
-| M31 | 招きの確かめ: 正しい乱数／案内役が公開鍵を替えた | 送る／`invite_changed`。替えた端末へは、片も分け前も 1 つも出ない |
+| M31 | 招きの確かめ: 正しい乱数／案内役が公開鍵を替えた | 送る／`invite_changed`（M40・M41 も見る）。替えた端末へは、片も分け前も 1 つも出ない |
 | M32 | 画面を 390 px と 1280 px で開く。6 言語 | はみ出し 0。44 px より小さい押す所 0。キーが無い文 0 |
+| M33 | 悪い案内役: 読む人の公開鍵を、自分の物に替える（読む人 → 本人、本人 → 持ち手、の 2 か所で） | `ask_changed`。分け前・`A`・片は 1 つも出ない |
+| M34 | 読む許しの期限が切れた／別の版の許しを使う／別の人あての許しを使う | どれも `ask_changed` で、何も出ない |
+| M35 | 悪い案内役: 知らせ（`knock`）を自分で作る／持ち手の知らせの公開鍵を替える | 日数が始まらない。分け前は出ない |
+| M36 | 悪い案内役: 取り消しを届けない。本人が、取り消しのリンクを、持ち手 2 人に直接渡す／1 人だけに渡す／札を 1 字変える | 30 日の後も、分け前は 3 つで、開かない／4 つそろい、開く（この設計の限り。3.10）／変わらない |
+| M37 | 悪い案内役: 本の目録の、待つ日数を 0 に／`cancelHash` を別の値に／`second` を `null` から作る／`holderShareSha256` の 1 つを替える | どれも `invite_changed`。端末は置かない |
+| M38 | 群が 5 つで、JSON が 262,144 バイトの本 | 片は 131,080 バイト、base64url で 174,774 字。箱の上限（196,608 字）に入る |
+| M39 | 1 台が欠ける: 片を持たない群がある／8 群 8 片で、無い／5 群 5 片で、無い | その群へ作り直した片を送る／片を送らず、`元気な片 7 / 8`。本人の端末が開くと、群 7 の形（7 片・3）で新しい版を預け直す／預け直さず、`too_few_groups` |
+| M40 | 閉じる箱: 用途・本の番号・版・番号 `x` のどれか 1 つを変えて開ける／同じ中身を 2 回閉じる | どれも開かない（`open_failed`）／`epk` も中身も違う |
+| M41 | 招きのリンクを 2 人が使う | 2 人目は `invite_used`。1 人目の行は変わらない |
+| M42 | 新しい携帯: 正しい公開鍵／途中で公開鍵を替える | 4 桁が同じで、`O` が戻り、名簿が開く／4 桁が違う。そのまま押しても、新しい携帯では `return_changed` |
+| M43 | `deposit` を、同じ本・同じ版・同じ照合値で 2 回／同じ版で照合値が違う／中身が同じ本を、新しい版で | 1 つのまま `same`／`version_used` で、何も入らない／入る |
+| M44 | メモリのタブを開く | `/api/noah/shared-compute` と `/api/noah/shared-compute/plan` への呼び出しが 0。未ログインでも、本文の欄が消えない |
+| M45 | 片の形: `k` が 1・`n` が 9・`index` が 0・`share` が 31 バイト・`plainBytes` が 8,388,609・`chunks` が 1 つ多い・片が 1 バイト短い・余分な欄・base64url の余りのビットが 0 でない／題が 61 字 | どれも `piece_format`／`too_large` |
 
-試験のファイル: `tests/noah-memory-codec.test.mjs`（M1・M2・M10・M12・M16）、`tests/noah-memory-book.test.mjs`（M5・M13・M17・M18・M19・M20）、`tests/noah-memory-ui.test.mjs`（M21・M22・M28・M32。画面の試験台は `tests/fixtures/noah/screen.mjs`。新しい部品が読むファイルを、この試験台の一覧に足す）、`tests/noah-memory-tools.test.mjs`（M8・M11・M23・M29・M30）、`tests/noah-memory-guild.test.mjs`（M3・M4・M6・M7・M9・M14・M15・M24・M25・M26・M27・M31）。IndexedDB は、試験の中の小さい代わりの物で動かす（`lib/noah-memory-store.ts` は、DB を開く関数を引数で受け取れる形にする）。
+試験のファイル: `tests/noah-memory-codec.test.mjs`（M1・M2・M10・M12・M16）、`tests/noah-memory-book.test.mjs`（M5・M13・M17・M18・M19・M20・M45）、`tests/noah-memory-ui.test.mjs`（M21・M22・M28・M32・M44。画面の試験台は `tests/fixtures/noah/screen.mjs`。新しい部品が読むファイルを、この試験台の一覧に足す）、`tests/noah-memory-tools.test.mjs`（M8・M11・M23・M29・M30）、`tests/noah-memory-guild.test.mjs`（M3・M4・M6・M7・M9・M14・M15・M24・M25・M26・M27・M31・M33〜M43）。IndexedDB は、試験の中の小さい代わりの物で動かす（`lib/noah-memory-store.ts` は、DB を開く関数を引数で受け取れる形にする）。
 
 ## 9. 作る順
 
 [作業票 481](../../codex/tasks/481-noah-shared-memory.md)。1 行が 1 つの PR である。設定は、全部閉じたまま入れる。どの PR も、`npm run typecheck`・`npm run lint:product`・その行の試験（`node --experimental-strip-types --test <ファイル>`）・`npm run verify` を通す。
 
+**第 2 歩の門。** **第 2 歩（順 8〜順 10）のコードは、次の 3 つがそろうまで main に入れない。**
+
+1. 13 章の作り（鍵・分け前・読む許し・取り消し・知らせ・新しい携帯）を、この設計書を書いた担当でも、点検した担当でもない目で、もう 1 回点検した記録。見つかった穴と、直した事を、作業票 481 に書く。
+2. 第 2 歩の試験の全部。悪い案内役の試験（M33〜M37・M42）を含む。コードと試験は、main に入れない作業用のブランチの上で作る。
+3. 15 章の法務の問いの答え。
+
+そろうまで、設定 `NOAH_MEMORY_GUILD` は、本人にも開けない。動かしてよいのは、運営の試しの書庫だけで、手元の環境で、架空の文だけを預ける。本番の D1 に、第 2 歩の表を作らない。
+
 | 順 | 作る物 | 変えるファイル | 通す試験 | 終わりの条件 |
 | --- | --- | --- | --- | --- |
-| S1 | 計算の芯と、本の形 | 新: `lib/noah-memory-rules.ts`・`lib/noah-memory-codec.ts`・`lib/noah-memory-book.ts`・`docs/noah/memory-format.md`・04 の書式の 1 枚 | M1・M2・M5・M10・M12・M13・M16〜M20 | 見本の値が 1 字も違わない。画面はまだ無い |
-| S2 | 読み出しの道具と、触って分かる図 | 新: `toolkits/noah-memory/build.mjs`・`toolkits/noah-memory/six-pieces.mjs`（5 で割った余りの計算。`readable(rows)` が、選んだ 3 つで読めるかを返す）・`toolkits/noah-memory/six-pieces.html`（それを束ねた 1 枚）・`toolkits/noah-memory/reader.html`・`public/noah-memory-reader.json` | M8・M11・M23・M30 | 通信を切った PC で、見本の片 2 つから本文が出る |
-| S3 | 端末の保存と、画面 | 新: `lib/noah-memory-store.ts`・`lib/noah-memory-server.ts`・`lib/noah-i18n-memory.ts`・`components/noah-memory.tsx`・`components/noah-memory.module.css`・`app/api/noah/shared-memory/route.ts`。変: `components/noah-shared-compute.tsx`（タブ）・`lib/noah-i18n.ts`・`tests/fixtures/noah/screen.mjs`・`data/repo-areas.json` | M21・M22・M28・M32 と `npm run noah:design:check`・`npm run map:check` | 設定が閉のまま main にある。今ある 4 つのタブの動きが変わらない |
-| S4 | 応える割合の道具 | 新: `toolkits/noah-memory/answer-rate.mjs` | M29 | 本人の端末 3 台の 7 日分の表が、作業票にある（中身と住所は書かない） |
-| S5 | 本人の端末 3 台で一周 | コードは変えない。本人が `NOAH_MEMORY` を開けた後 | M13 を実機で 3 通り | 架空の本と、復元鍵の控えが、どの 2 台でも戻せた記録が 1 行ある（12.11） |
-| S6 | 先行研究との比べ | 新: `docs/noah/memory-prior-work.md` | 無い（読む仕事） | 5.4 の 4 つと Filecoin の中身を読み、5.5 の「先行手法より良い」の行の比べる相手ごとに、数か「同じ条件の数は無い」を書いた。午後の版の直し残し（読む時に直す方式と控えの方式を分ける、論文の題名の取り違え。C371.018）も直した |
-| S7 | 本文の控え | コードは変えない | 無い | 本人の手元にだけある設計書の本文（朝の版 5 つ、午後の版 6 つ）が、暗号のまま、[復元](../products/recovery/design-20270101.md)の非公開の置き場にある。Codex が、本人の機械の上で行う。本人の操作は要らない |
-| S8 | 第 2 歩の計算と、紙の控え | 新: `lib/noah-memory-guild.ts`・`lib/noah-memory-paper.ts`。変: `lib/noah-memory-rules.ts`・`docs/noah/legal-questions.md`（15 章の 4 つ） | M3・M4・M9・M14・M15・M24・M25・M26 | サーバー無しで、模擬の 9 台の間で一周する |
-| S9 | 案内役 | 新: migration 1 つ・`lib/noah-memory-guild-store.ts`・`lib/noah-memory-guild-api.ts`。変: `app/api/noah/shared-memory/route.ts` | M6・M7・M27・M31 と `npm run database:check` | `NOAH_MEMORY_GUILD` が閉のまま。今ある表の定義が変わらない |
-| S10 | 第 2 歩の画面 | 変: `components/noah-memory.tsx`・`lib/noah-i18n-memory.ts` | M32（第 2 歩の見本の画面も）と、M3・M14・M24 の文 | 架空の 6 人で、預ける・読む・携帯をなくす・やめるの 4 つが、画面だけで通る |
+| 順 1 | 計算の芯と、本の形 | 新: `lib/noah-memory-rules.ts`・`lib/noah-memory-codec.ts`・`lib/noah-memory-book.ts`・`docs/noah/memory-format.md`・04 の書式の 1 枚 | M1・M2・M5・M10・M12・M13・M16〜M20・M45 | 見本の値が 1 字も違わない。画面はまだ無い |
+| 順 2 | 読み出しの道具と、触って分かる図 | 新: `toolkits/noah-memory/build.mjs`・`toolkits/noah-memory/six-pieces.mjs`（5 で割った余りの計算。`readable(rows)` が、選んだ 3 つで読めるかを返す）・`toolkits/noah-memory/six-pieces.html`（それを束ねた 1 枚）・`toolkits/noah-memory/reader.html`・`public/noah-memory-reader.json`（作る物。git に入れない）。変: `package.json`（`predev`・`prebuild`）・`.gitignore` | M8・M11・M23・M30 | 通信を切った PC で、見本の片 2 つから本文が出る |
+| 順 3 | 端末の保存と、画面 | 新: `lib/noah-memory-store.ts`・`lib/noah-memory-server.ts`・`lib/noah-i18n-memory.ts`・`components/noah-memory.tsx`・`components/noah-memory.module.css`・`app/api/noah/shared-memory/route.ts`。変: `components/noah-shared-compute.tsx`（タブ）・`app/noah/shared-compute/page.tsx`（`memoryOpen`）・`lib/noah-i18n.ts`・`tests/fixtures/noah/screen.mjs`・`data/repo-areas.json` | M21・M22・M28・M32・M44 と `npm run noah:design:check`・`npm run map:check` | 設定が閉のまま main にある。今ある 4 つのタブの動きが変わらない |
+| 順 4 | 応える割合の道具 | 新: `toolkits/noah-memory/answer-rate.mjs` | M29 | 本人の端末 3 台の 7 日分の表が、作業票にある（中身と住所は書かない） |
+| 順 5 | 本人の端末 3 台で一周 | コードは変えない。本人が `NOAH_MEMORY` を開けた後 | M13 を実機で 3 通り | 架空の本と、復元鍵の控えが、どの 2 台でも戻せた記録が 1 行ある（12.11） |
+| 順 6 | 先行研究との比べ | 新: `docs/noah/memory-prior-work.md`。変: `docs/noah/legal-questions.md`（15 章の 4 つ） | 無い（読む仕事） | 5.4 の 4 つと Filecoin の中身を読み、5.5 の「先行手法より良い」の行の比べる相手ごとに、数か「同じ条件の数は無い」を書いた。午後の版の直し残し（読む時に直す方式と控えの方式を分ける、論文の題名の取り違え。C371.018）も直した |
+| 順 7 | 本文の控え | コードは変えない | 無い | 本人の手元にだけある設計書の本文（朝の版 5 つ、午後の版 6 つ）が、暗号のまま、[復元](../products/recovery/design-20270101.md)の非公開の置き場にある。Codex が、本人の機械の上で行う。本人の操作は要らない |
+| 順 8 | 第 2 歩の計算と、紙の控え | 新: `lib/noah-memory-guild.ts`・`lib/noah-memory-paper.ts`。変: `lib/noah-memory-rules.ts` | M3・M4・M9・M14・M15・M24・M25・M26・M33〜M40・M42 | サーバー無しで、模擬の 9 台の間で一周する |
+| 順 9 | 案内役 | 新: migration 1 つ（一緒に直す物は 13.5）・`lib/noah-memory-guild-store.ts`・`lib/noah-memory-guild-api.ts`。変: `app/api/noah/shared-memory/route.ts` | M6・M7・M27・M31・M41・M43 と、`npm run schema:check`・`npm run database:check`。M33・M35・M37 は、口を通してもう一度 | `NOAH_MEMORY_GUILD` が閉のまま。今ある表の定義が変わらない |
+| 順 10 | 第 2 歩の画面 | 変: `components/noah-memory.tsx`・`lib/noah-i18n-memory.ts` | M32（第 2 歩の見本の画面も）と、M3・M14・M24 の文 | 架空の 6 人で、預ける・読む・携帯をなくす・やめるの 4 つが、画面だけで通る |
 
-- S1〜S4 と S7 は、ほかの設計書を待たない。S5 は、[失っても戻せる](../products/recovery/design-20270101.md)の鍵の紙ができた後に行う。
-- S8 は、S5 の記録がある後に始める。S6 の結果は、S8 を止めない（研究と製品は別。1 章）。
-- 第 1 歩が終わった、と言うのは S5 まで済んだ時。第 2 歩が終わった、と言うのは、本人が招いた 5 人以上で、元の端末といつもの案内役を使わずに 1 冊を戻した時。
+- 順 1〜順 4 と順 7 は、ほかの設計書を待たない。順 5 は、[失っても戻せる](../products/recovery/design-20270101.md)の鍵の紙ができた後に行う。
+- 順 8 のブランチは、順 5 の記録がある後に始める。**順 8〜順 10 を main に入れるのは、上の門を通った後だけ。** 順 6 の、先行研究の結果は、順 8 を止めない（研究と製品は別。1 章）。順 6 で足す法務の問いは、答えが出るまで、順 8〜順 10 を main に入れる事を止める。
+- 第 1 歩が終わった、と言うのは順 5 まで済んだ時。第 2 歩が終わった、と言うのは、本人が招いた 5 人以上で、元の端末といつもの案内役を使わずに 1 冊を戻した時。
 
 **戻し方。** 設定を閉じれば、タブと口は消える。端末に置いた片と、案内役の行は残る。置いた片は、設定が閉じていても、読み出しの道具で読める。表は消さない。**戻せない物が 1 つある: 読んだ人の手元の文。**
 
@@ -395,12 +429,19 @@ flowchart LR
 | 10 | 第 2 歩の 1 冊の上限 | 初めは 256 KiB。形は 8 MiB まで使える | 新しい置き場を足さずに、今ある D1 で始められる | `MEMORY_GUILD_BOOK_MAX_BYTES` |
 | 11 | 本人の鍵を、本ごとに作るか | 1 人に 1 つ。本ごとの分は、計算で作る | 本が増えるたびに、紙を書き直させない | 13.1 |
 | 12 | 取り消しを、何で確かめるか | 本人の鍵から作る札の、照合値 | 署名の鍵を、もう 1 つ持たせない | 13.2 |
+| 13 | 第 2 歩を、いつ main に入れるか | 9 章の門の 3 つがそろった後。それまで `NOAH_MEMORY_GUILD` は、本人にも開けない | 点検で、暗号の作りに穴が見つかった。ほかの人の大事な文を預かる前に、証拠がもう 1 つ要る | 9 章の「第 2 歩の門」 |
+| 14 | 読む人の端末が本物かを、だれが確かめるか | 本人の端末。本人は［この人に読ませる］を 1 回押す。持ち手は押さない | 案内役が、読む人になりすませないようにする | 13.6 の 2、`MEMORY_PERMIT_HOURS` |
+| 15 | 知らせの鍵を、乱数で作るか、本人の鍵から作るか | 本人の鍵 `O` から作る | 本人の端末が、後からでも知らせを確かめられる。しまう物が増えない | `bookSecrets` |
+| 16 | 招いた人の確かめ済みの一覧を、どこに控えるか | 本人の鍵で閉じて、案内役に置く | 携帯をなくしても、招き直さずに預け直せる | 表 `noah_memory_vaults` |
+| 17 | 欠けた片の置き先が無い時 | 欠けたままにし、本人の端末が次に開いた時に、新しい版で預け直す | 「同じ群に 2 片以上置かない」を破らない。本人は何も押さない | 13.6 の 6 |
+| 18 | 端末が 3 台無い人が、預ける時と読ませる時に、本人の鍵をどうそろえるか | 紙の控えの QR を、そのたびに 1 回読む。携帯に鍵をそのまま置かない | 携帯を拾った人に、本人の鍵を渡さない | 13.1 |
 
-**本人にしかできない事**（第 1 歩を使う時だけ。まとめて 1 回）
+**本人にしかできない事**（第 1 歩では 1 行めだけ。まとめて 1 回）
 
 | 何を | なぜ本人か | 何分 |
 | --- | --- | --- |
-| 設定 `NOAH_MEMORY` を開け、手元の端末 3 台で、QR を読んで 1 回ずつ押す | 端末は本人の手元にある。設定を開けるのは本人 | 約 5 分（見込み。まだ測っていない） |
+| 設定 `NOAH_MEMORY` を開け、手元の端末 3 台で預ける（押す 5 回、QR を読む 2 回、4 桁の見比べ 2 回）。`NOAH_MEMORY_OWNER_SCOPES` に入れる値は、Codex が用意する | 端末は本人の手元にある。設定を開けるのは本人 | 約 5 分（見込み。まだ測っていない） |
+| （第 2 歩へ進む時だけ）15 章の 4 つの問いを、専門家へ送る | 外の人への問い合わせ（`AGENTS.md` §6） | 文は用意してある |
 
 ## 11. やらない事
 
@@ -547,6 +588,8 @@ export function pieceLink(box: MemoryPieceBox, origin: string): string | null   
 export function readPieceLink(hash: string): MemoryPieceBox | null   // '#piece=…' だけを読む。ほかは null
 ```
 
+- **`readPieceBox` の検査。** 次のどれか 1 つでも違えば `piece_format`（形の名前が知らない版の時だけ `unsupported`）。欄は上の型の物だけで、余分が無い。`n` は 2〜8、`k` は 2〜`n`、`index` は 1〜`n` の整数。`version` は 1 以上の整数。`plainBytes` は 1〜8,388,608、`chunks` は `ceil(plainBytes / 262144)`。`pieceSha256` と `shareSha256` の数は `n`。`share` は 32 バイト。片の長さは、区間ごとの `ceil((区間のバイト数 ＋ 16) / k)` の合計。base64url は、決まった字だけで、余りのビットが 0。
+- **題の長さ。** 画面の欄は 60 字で止める（`maxLength`）。`sealBook` に 61 字以上が来た時は `too_large`。
 - `random` を呼ぶ順は固定する: 本の番号（16。渡された時は呼ばない）→ 本の鍵（32）→ 鍵の分け方の乱数（32）。試験で同じ答えを出すためである。本番では `crypto.getRandomValues` を渡す。
 - `bookDigest` は、次を `|` でつないだ UTF-8 の SHA-256 である: `noah-memory-book/1`、`id`、`version`、`createdAt`、`k`、`n`、`plainBytes`、`chunks`、`keyCheck`、`pieceSha256` を `,` でつないだ物、`shareSha256` を `,` でつないだ物。
 - 片のリンクの形は `https://avoado.si/noah/shared-compute?view=memory#piece=<入れ物の JSON の base64url>`。JSON の欄の順は、上の型の順。
@@ -561,7 +604,7 @@ export function readPieceLink(hash: string): MemoryPieceBox | null   // '#piece=
 4. 片の照合値が合わない物は `piece_changed`、鍵の分け前の照合値が合わない物は `share_changed` として外す。
 5. 残りが `k` 個に足りなければ `need_more`。`need` は、あと何個か。
 6. 鍵を戻し、`keyCheck` と比べる。違えば `key_mismatch`。
-7. 片をつなぎ、区間ごとに暗号を解く。1 区間でも失敗したら `open_failed`。**途中まで解けた文は返さない。**
+7. 片をつなぎ、区間ごとに暗号を解く。`joinPieces` が返した物の頭から（区間のバイト数 ＋ 16）バイトだけを使い、後ろに足した 0 は捨てる。1 区間でも失敗したら `open_failed`。**途中まで解けた文は返さない。**
 8. JSON を読み、`v` が 1 で、`title` と `text` が文字なら返す。違えば `open_failed`。
 
 **見本の値（検算。試験 M17 は、この値と 1 字ずつ比べる）。** 中身は架空である。
@@ -621,12 +664,12 @@ export async function pruneOld(bookId: string, keepFrom: number): Promise<number
 1. `/noah/shared-compute?view=memory` を開く。「みんなの計算」の隣のタブである。
 2. 題と本文を入れる（貼る・打つ・文字のファイルを 1 つ選ぶ）。本文は、どこへも送らない。
 3. ［3 つに分ける］を押す。`sealBook` が 3 つの入れ物を作る。**作った直後に、1 と 2、1 と 3、2 と 3 の 3 通りで `openBook` を動かし、元の文と同じかを比べる。** 1 通りでも違えば、何も保存せず `seal_check_failed` を出す。
-4. 1 つめを、この端末に保存する。
+4. 1 つめを、この端末に保存する。`persist()` が `false` の時は、［ファイルに保存して置く］を出す。この時だけ、押す回数が 1 回増える。
 5. 2 つめを出す。リンクが 1,200 字以内なら QR、超えたらファイル（名前は `memory-<4 桁>-2.json`）。もう 1 台の携帯のカメラで QR を読むと、その携帯で同じ画面が開く。携帯の画面に 4 桁が出る。4 桁が同じなら、携帯で［この端末に置く］を押す。`persist()` が認められない端末では、［ファイルに保存して置く］に変わる。
 6. 預けた端末で［3 つめへ］を押し、3 台目で同じ事をする。
 7. ［終わる］を押すと、預けた端末のメモリから、本文・鍵・2 つめ・3 つめを捨てる。元のファイルは消さない。
 
-押す回数は、預けた端末で 3 回（分ける・3 つめへ・終わる）、ほかの 2 台で 1 回ずつ。合わせて 5 回。
+押す回数は、預けた端末で 3 回（分ける・3 つめへ・終わる）、ほかの 2 台で 1 回ずつ。合わせて 5 回。押す回数のほかに、QR を読むのが 2 回、4 桁の見比べが 2 回ある。
 
 **戻す（元の端末が無い時）**
 
@@ -645,7 +688,7 @@ export async function pruneOld(bookId: string, keepFrom: number): Promise<number
 
 | 場面 | 動き |
 | --- | --- |
-| 本文が空（空白だけも同じ） | ［3 つに分ける］を押せない。理由は `empty` |
+| 題か本文が空（空白だけも同じ） | ［3 つに分ける］を押せない。理由は `empty` |
 | JSON のバイト数が 8 MiB を超える | `too_large`。分けない |
 | 同じ片をもう一度受け取る | `same`。「もう置いてあります」と出し、行を増やさない |
 | 2 つのタブで同時に保存する | IndexedDB の 1 つの処理の中で「読んで、無ければ書く」をする。後の方は `same` |
@@ -657,7 +700,7 @@ export async function pruneOld(bookId: string, keepFrom: number): Promise<number
 
 ### 12.7 読み出しの道具と、手順書（運営がいなくなっても読める）
 
-- `toolkits/noah-memory/build.mjs`（新しく作る）が、`lib/noah-memory-codec.ts` と `lib/noah-memory-book.ts` を、今ある `esbuild` で 1 つの HTML に束ね、`toolkits/noah-memory/reader.html` と、同じ中身を `{"html": "…"}` の形にした `public/noah-memory-reader.json` の 2 つに書く。`public` に `.html` を直接置かない。本番の入口（`services/sky-web/main-page-policy.mjs` の `mainPageStatus`）が、一覧に無い `.html` を 404 にするからである（この関数で確かめた。`.json` は通る。`public/eve-eleven.json` と同じ形）。画面は JSON を読み、`memory-reader.html` という名前のファイルにして渡す。HTML に通信を止める札（`default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'`）を付ける。
+- `toolkits/noah-memory/build.mjs`（新しく作る）が、`lib/noah-memory-codec.ts` と `lib/noah-memory-book.ts` を、今ある `esbuild` で 1 つの HTML に束ね、`toolkits/noah-memory/reader.html` と、同じ中身を `{"html": "…"}` の形にした `public/noah-memory-reader.json` の 2 つに書く。**`reader.html` は main に入れる。`public/noah-memory-reader.json` は git に入れない。** `.gitignore` に足し、`package.json` の `predev` と `prebuild` の、`node toolkits/eve-eleven/build.mjs --site` の隣で `node toolkits/noah-memory/build.mjs --site` を動かして、毎回作る。`--site` は JSON だけを書く。何も付けない時は、`reader.html` だけを書く。`public` に `.html` を直接置かない。本番の入口（`services/sky-web/main-page-policy.mjs` の `mainPageStatus`）が、一覧に無い `.html` を 404 にするからである（この関数で確かめた。`.json` は通る。`public/eve-eleven.json` と同じやり方。これも git に入っておらず、ビルドが作る）。画面は JSON を読み、`memory-reader.html` という名前のファイルにして渡す。HTML に通信を止める札（`default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'`）を付ける。
 - 道具がする事は 1 つ: 片のファイルを 2 つ以上選ぶか、片のリンクを貼ると、本文を出す。保存も通信もしない。インターネットが無い PC でも、ファイルを開けば動く。
 - 預ける画面の終わりに、［読み出しの道具も保存する］を置く（任意）。
 - 手順書は `docs/noah/memory-format.md`（新しく作る）。12.3 の式、12.4 の形、見本の値を、3 ページ以内で書く。コードを見ずに、別の人が同じ道具を作れる事を目指す。公開のリポジトリに置くので、**本物の片と鍵は 1 つも書かない。**
@@ -685,7 +728,7 @@ export function summarize(rows: readonly AnswerRow[]): {
 
 ### 12.9 画面
 
-**置き場所。** 今ある画面 `/noah/shared-compute`（`components/noah-shared-compute.tsx`）のタブ `SHARED_COMPUTE_TABS` の最後に、1 つ足す。キーは `memory`、行き先は `/noah/shared-compute?view=memory#memory-title`。新しいページは作らない。[画面構成の正本](../structure/04-eve-noa-amc-sky.md#frontend-page-composition)の「並行して使う機能はページ内のタブで切り替える」に合う。中身は新しい部品 `components/noah-memory.tsx` と `components/noah-memory.module.css`。押す所は 44 px 以上。色と余白は `DESIGN.md` の段だけを使い、ほかの部品は `noah-unified.module.css` の物を使う。390 px では 1 列、1280 px でも 1 列（QR の横に 4 桁を置く）。
+**置き場所。** 今ある画面 `/noah/shared-compute`（`components/noah-shared-compute.tsx`）のタブ `SHARED_COMPUTE_TABS` の最後に、1 つ足す。キーは `memory`、行き先は `/noah/shared-compute?view=memory#memory-title`。新しいページは作らない。**`NoahSharedCompute` の読み込みの `useEffect` は、今は `activeWorkShareView` が無い時に、`/api/noah/shared-compute` と `/plan` を呼ぶ。** だから、`view === 'memory'` の時も、そこで止める。中身は `NoahMemory` だけを出し、`NoahComputePool` を出さない。`WORK_SHARE_VIEWS` は変えない。`aria-current` も `memory` を見る。`app/noah/shared-compute/page.tsx` は、サーバーの側で `readMemoryConfig` を読み、`memoryOpen` を渡す（`export const dynamic = 'force-dynamic'`。渡されない時は `false`）。閉じている時、タブは出さず、画面は `/api/noah/shared-memory` を呼ばない。[画面構成の正本](../structure/04-eve-noa-amc-sky.md#frontend-page-composition)の「並行して使う機能はページ内のタブで切り替える」に合う。中身は新しい部品 `components/noah-memory.tsx` と `components/noah-memory.module.css`。押す所は 44 px 以上。色と余白は `DESIGN.md` の段だけを使い、ほかの部品は `noah-unified.module.css` の物を使う。390 px では 1 列、1280 px でも 1 列（QR の横に 4 桁を置く）。
 
 見本（中身は架空）:
 
@@ -719,7 +762,7 @@ export function summarize(rows: readonly AnswerRow[]): {
 >
 > ［写す］　［ファイルに保存］
 
-**文の一覧。** 新しいファイル `lib/noah-i18n-memory.ts` に `NOAH_MEMORY_MESSAGES` を作る。形は `lib/noah-i18n-pool.ts` と同じで、**キーは日本語の文そのもの**、値は英語・簡体字・韓国語・スペイン語・アラビア語の 5 つ。`lib/noah-i18n.ts` の一覧に足す。ほかの言語は、画面を作る PR（S3）で、同じキーに 5 つとも入れる。
+**文の一覧。** 新しいファイル `lib/noah-i18n-memory.ts` に `NOAH_MEMORY_MESSAGES` を作る。形は `lib/noah-i18n-pool.ts` と同じで、**キーは日本語の文そのもの**、値は英語・簡体字・韓国語・スペイン語・アラビア語の 5 つ。`lib/noah-i18n.ts` の一覧に足す。ほかの言語は、画面を作る PR（順 3）で、同じキーに 5 つとも入れる。
 
 | キー（日本語の文） |
 | --- |
@@ -741,7 +784,7 @@ export function summarize(rows: readonly AnswerRow[]): {
 
 14 章の「本人に見せる文」の列も、同じファイルにキーとして入れる。
 
-**手間の数え方。** [手間の通帳](eve-effort-ledger-20270101.md)の `lib/eve-effort.ts` が main に入っていれば、預ける時間を `procedure`、戻す時間を `search` として書く。まだ無ければ、書かない（第 1 歩は、手間の通帳を待たない）。中身・題・4 桁は、通帳に書かない。
+**手間の数え方。** [手間の通帳](eve-effort-ledger-20270101.md)の `lib/eve-effort.ts` が main に入っていれば、預ける時間を `memory-keep`（種類は `procedure`）、戻す時間を `memory-restore`（種類は `search`）という名前の出来事で書く。仕事の番号は乱数で、本の番号を使わない。`rated` は偽。まだ無ければ、書かない（第 1 歩は、手間の通帳を待たない）。中身・題・4 桁・本の番号は、通帳に書かない。
 
 ### 12.10 設定と、サーバーの口
 
@@ -767,12 +810,14 @@ export function readMemoryConfig(env: Record<string, unknown>): { owners: readon
 [失っても戻せる](../products/recovery/design-20270101.md)の鍵の控えは、紙と、パスワードの置き場の 2 つが先である。**第 1 歩は、その 2 つに代わる物ではなく、3 つ目の控えである。** 順番は次のとおり。
 
 1. 架空の本で、M13 の 3 通りを、本人の端末 3 台で 1 回ずつ通す。
-2. 復元鍵を本文にして預ける。Codex が、本人の PC の上で題を「控え」と入れ、本文の欄を開いておく。鍵を貼るのは、画面の外に鍵を出さないため、その PC の中で行う。鍵・片・QR を、記録・チャット・リポジトリ・画面の写真に残さない。
+2. 復元鍵を本文にして預ける。Codex が、本人の PC の上で題を「控え」と入れ、本文の欄を開いておく。鍵は、本人の PC の中の小さい命令が、画面にも記録にも出さずに、本文の欄へ入れる。できない時は、本人が 1 回貼る。鍵・片・QR を、記録・チャット・リポジトリ・画面の写真に残さない。
 3. 戻す練習をし、`drills` の 1 行（日付・使った番号・合格）だけを、復元の練習の記録に写す。
 
 ## 13. 第 2 歩の作り方（招いた人の書庫）
 
 <a id="step2"></a>
+
+**この章のコードは、9 章の「第 2 歩の門」を通るまで、main に入れない。**
 
 第 1 歩の部品（12.3〜12.5）を、そのまま使う。新しく作るのは、本人の鍵、鍵の持ち手、案内役、2 本目の道の 4 つである。**設計は、招いた人の書庫で止める。** だれでも入れる形は、15 章の問いの答えが出た後に、別の版として書く。
 
@@ -786,7 +831,8 @@ B  = K XOR A
 ```
 
 - **1 本目の道**: `B` を、鍵の持ち手 5 人に「5 人のうち 3 人」で分ける。`A` は、本人の鍵 `O` からしか出ない。だから、持ち手が 5 人そろっても、`O` が無ければ `K` にならない。本人だけでも、持ち手が 3 人そろわなければ `K` にならない。
-- **2 本目の道（選んだ本だけ）**: `K` を、同じ 5 人に「5 人のうち 4 人」で、もう 1 組分ける。
+- **2 本目の道（選んだ本だけ）**: `K` を、同じ 5 人に「5 人のうち 4 人」で、もう 1 組分ける。**`B` の分け前と `K` の分け前の乱数は、別々に新しく引く。** 同じ乱数を使うと、2 つの組の差から、中身が漏れうる。
+- **同じ版で、本を 2 回閉じない。** `A` は、本の番号と版だけで決まる。同じ版で `K` を 2 つ作ると、2 つの `B` の差から、2 つの `K` の差が分かる。送り直す時は、前に作った箱をそのまま送る。作り直す時は、版を必ず 1 上げる。
 - **本人の鍵 `O` は、3 つのうち 2 つで使える形に分ける。** 1 回だけ分ければ、後の本にもそのまま使える。本が増えても、紙を書き直さない。
 
 本人がすでに 3 台の端末を持つ時は、3 つとも端末に置く。**端末が 3 台無い人は、次の 3 つのうち 2 つで使う。**
@@ -797,9 +843,11 @@ B  = K XOR A
 | 2 | 紙の控え | `O` の分け前 2 を書き写した字（13.3） | 同じく読めない |
 | 3 | 本人が信頼する 1 人の端末 | `O` の分け前 3、`O` の照合値 | 同じく読めない |
 
-**信頼する 1 人が読めない理由は 3 つ重なっている。** (a) 分け前が 1 つでは、`O` について何も分からない（12.3）。(b) `O` が 2 つそろっても、本を開くには、持ち手 5 人のうち 3 人の分け前が要る。(c) 片も、4 つ（13.4 の表の `k`）集めなければならない。この人には、本の題も、どの本があるかも見せない。見せるのは「○○さんの鍵の控えを 1 つ持っています（これだけでは何も読めません）」の 1 行だけである。**信頼する 1 人は、鍵の持ち手 5 人とは別の人にする。** 同じ人が両方を持つと、守りが薄くなるためである。
+**信頼する 1 人が読めない理由は 3 つ重なっている。** (a) 分け前が 1 つでは、`O` について何も分からない（12.3）。(b) `O` が 2 つそろっても、本を開くには、持ち手 5 人のうち 3 人の分け前が要る。(c) 片も、4 つ（13.4 の表の `k`）集めなければならない。この人には、本の題も、どの本があるかも見せない。見せるのは「○○さんの鍵の控えを 1 つ持っています（これだけでは何も読めません）」の 1 行だけである。**信頼する 1 人は、鍵の持ち手 5 人とは別の人にする。** 同じ人が両方を持つと、守りが薄くなるためである。だから、端末が 3 台無い人は、持ち手 5 人のほかに、もう 1 人が要る。合わせて 6 人で、この 1 人は `MEMORY_GUILD_MIN` の数にも、群の数にも入れない。
 
-正直に書く弱い所: 信頼する 1 人と、紙を見つけた人が組めば、`O` はそろう。その時も、持ち手 3 人の協力が要る。本人の携帯をなくしたら、`O` を新しくし、全部の本を新しい版で預け直す（13.5 の手順 5）。古い分け前どうしでは古い `O` が戻ってしまうので、分け直すだけでは足りない。
+**本人の鍵をそろえる時。** 預ける時・読ませる時・取り消す時に、`O` が要る。端末が 3 台ある人は、もう 1 台の自分の端末で 1 回押す（分け前を、その端末の公開鍵で閉じて送る。用途は `owner-share`）。3 台無い人は、紙の控えの QR を 1 回読む。`O` は、使い終わったら捨てる。端末に、そろった `O` を保存しない。
+
+正直に書く弱い所: 信頼する 1 人と、紙を見つけた人が組めば、`O` はそろう。その時も、持ち手 3 人の協力が要る。本人の携帯をなくしたら、`O` を新しくし、全部の本を新しい版で預け直す（13.6 の 5）。古い分け前どうしでは古い `O` が戻ってしまうので、分け直すだけでは足りない。
 
 ### 13.2 型と定数
 
@@ -807,38 +855,82 @@ B  = K XOR A
 
 | 定数 | 値 | 意味 |
 | --- | ---: | --- |
-| `MEMORY_GUILD_MIN` / `MEMORY_GUILD_MAX` | 5 / 8 | 招く人の数 |
+| `MEMORY_GUILD_MIN` / `MEMORY_GUILD_MAX` | 5 / 8 | 招く人の数（信頼する 1 人は数えない） |
 | `MEMORY_HOLDERS` / `MEMORY_HOLDERS_NEED` | 5 / 3 | 鍵の持ち手の数と、1 本目の道で要る数 |
 | `MEMORY_SECOND_NEED` / `MEMORY_SECOND_WAIT_DAYS` | 4 / 30 | 2 本目の道で要る数と、待つ日数 |
 | `MEMORY_GUILD_BOOK_MAX_BYTES` | 262,144 | 第 2 歩の最初の 1 冊の上限（1 区間）。日本語で約 8 万 7 千字 |
 | `MEMORY_CHECKS` / `MEMORY_CHECK_DAYS` | 60 / 7 | 抜き打ちの問いの数と、聞く間隔 |
 | `MEMORY_RELAY_DAYS` | 7 | 受け渡しの箱に置く日数 |
 | `MEMORY_LOST_DAYS` | 30 | 応えない片を「欠け」とみなす日数 |
+| `MEMORY_PERMIT_HOURS` | 24 | 読む許しの期限。持ち手の画面は、いつも開いているとは限らないので、1 日待つ |
+| `MEMORY_RELAY_MAX_CHARS` | 196,608 | 箱 1 つの中身の上限。SQL の `CHECK` と同じ数 |
 
-第 2 歩の最初の上限を 1 区間にする理由: 片 1 つが約 64 KiB になり、今ある D1 の 1 行に入る。新しい置き場を足さずに始められる。8 MiB までの本は、応える割合の実測の後に広げる。
+第 2 歩の最初の上限を 1 区間にする理由: 片 1 つが約 64 KiB（8 人の時）〜128 KiB（5 人の時）になり、今ある D1 の 1 行に入る。base64url では、いちばん大きい時で 174,774 字である（検算）。新しい置き場を足さずに始められる。8 MiB までの本は、応える割合の実測の後に広げる。
 
 ```ts
 // lib/noah-memory-guild.ts（新しく作る。通信も保存もしない計算だけ）
+type Random = (bytes: number) => Uint8Array
 export type OwnerKeyShare = { format: 'noah-memory-owner/1'; x: 1 | 2 | 3; share: string; check: string }
   // share は 32 バイトの base64url。check は SHA-256("noah-memory/1 owner-key" ＋ O) の base64url
-export type GuildBook = MemoryBook & {
+export type GuildBook = MemoryBook & {       // shareSha256 は、第 2 歩では空の配列
   holders: { n: 5; k: 3 }
   second: { n: 5; k: 4; waitDays: number } | null    // 2 本目の道を作らない本は null
-  cancelHash: string       // 取り消しの札の照合値（下）
-  revokeHash: string       // 版をやめる札の照合値（下）
+  cancelHash: string         // 取り消しの札の照合値（下）
+  revokeHash: string         // 版をやめる札の照合値（下）
+  holderShareSha256: string[]          // B の分け前の照合値。並びは x = 1〜5
+  secondShareSha256: string[] | null   // K の分け前の照合値。並びは x = 1〜5。second が null なら null
 }
-export type Member = { deviceId: string; group: string; publicKey: string }   // publicKey は P-256 の生の 65 バイトの base64url
+export type GuildPiece = { format: 'noah-memory-guild-piece/1'; bookId: string; version: number; index: number; data: string }
+export type HolderShare = { format: 'noah-memory-holder/1'; bookId: string; version: number; x: number
+  first: string              // B の分け前
+  second: string | null      // K の分け前
+  knockKey: string | null }  // 知らせの鍵。second がある時だけ
+export type Member = { deviceId: string; group: string; publicKey: string }   // publicKey は P-256 の生の 65 バイトの base64url。並びは招いた順
+export type Permit = { bookId: string; version: number; readerKey: string; expiresAt: number; mac: string }   // 読む許し
 export type Knock = { bookId: string; version: number; firstSeenAt: number; lastNow: number; cancelled: boolean }
+export type Parcel = { epk: string; body: string }
+export type WrapPurpose = 'holder-share' | 'read-share' | 'owner-a' | 'owner-share'
+export type WrapInfo = { purpose: WrapPurpose; id: string; version: number; x: number }   // id は本の番号。owner-share だけは書庫の番号で、version は 0
+
 export function guildShape(groups: number): { n: number; k: number } | { code: 'too_few_groups' }
 export function placePieces(members: readonly Member[], n: number): { index: number; deviceId: string }[] | { code: 'too_few_groups' }
-export function secondPathOpen(knock: Knock, now: number, waitDays: number): boolean
-export async function bookSecrets(ownerKey: Uint8Array, bookId: string, version: number): Promise<{ a: Uint8Array; cancel: Uint8Array; revoke: Uint8Array }>
-export async function wrapFor(publicKey: string, bytes: Uint8Array, info: string): Promise<{ epk: string; body: string }>
-export async function unwrapWith(privateKey: CryptoKey, parcel: { epk: string; body: string }, info: string): Promise<Uint8Array>
+  // 渡された並びで、群ごとに最初の 1 台を選ぶ。前から n 個に、1〜n を付ける
+export async function bookSecrets(ownerKey: Uint8Array, bookId: string, version: number): Promise<{ a: Uint8Array; cancel: Uint8Array; revoke: Uint8Array; knock: Uint8Array }>
+export async function splitOwnerKey(ownerKey: Uint8Array, random: Random): Promise<OwnerKeyShare[]>   // 3 つのうち 2 つ
+export async function joinOwnerKey(shares: readonly OwnerKeyShare[]): Promise<{ ok: true; ownerKey: Uint8Array } | { ok: false; code: 'need_owner_key' | 'key_mismatch'; need: number }>
+export async function sealGuildBook(input: { title: string; text: string }, options: { id?: string; version: number; now: number; groups: number; second: boolean; ownerKey: Uint8Array; random: Random }): Promise<{ book: GuildBook; pieces: GuildPiece[]; shares: HolderShare[] }>
+  // random の順: 本の番号（渡された時は呼ばない）→ K → B の分け方（64）→ K の分け方（96。second の時だけ）
+export async function openGuildBook(input: { book: GuildBook; pieces: readonly GuildPiece[]; revoked: boolean
+  path: { kind: 'first'; a: Uint8Array | null; shares: readonly { x: number; share: string }[] } | { kind: 'second'; shares: readonly { x: number; share: string }[] } }): Promise<OpenResult>
+export async function guildDigest(book: GuildBook): Promise<string>   // 16 進 64 字
+export async function macFor(secret: Uint8Array, text: string): Promise<string>        // HMAC-SHA256 の base64url
+export async function macOk(secret: Uint8Array, text: string, mac: string): Promise<boolean>   // crypto.subtle.verify で比べる
+export async function makePermit(inviteSecret: Uint8Array, toDevice: string, permit: Omit<Permit, 'mac'>): Promise<Permit>
+export async function permitOk(inviteSecret: Uint8Array, toDevice: string, permit: Permit, want: { bookId: string; version: number; now: number }): Promise<boolean>
+export function secondPathOpen(knock: Knock, now: number, waitDays: number): boolean   // 取り消されておらず、max(now, lastNow) − firstSeenAt が waitDays × 86,400,000 以上
+export async function wrapFor(publicKey: string, bytes: Uint8Array, info: WrapInfo): Promise<Parcel>
+export async function unwrapWith(privateKey: CryptoKey, publicKey: string, parcel: Parcel, info: WrapInfo): Promise<Uint8Array>   // 開けない時は Error('open_failed')
 ```
 
-- **取り消しの札と、版をやめる札。** 本人の鍵 `O` から、`HKDF(O, 本の番号, "noah-memory/1 cancel|<版>")` と `HKDF(O, 本の番号, "noah-memory/1 revoke|<版>")` を作り、その SHA-256 だけを本の目録に書く。取り消す時は、札そのものを見せる。見た端末は、SHA-256 が目録と同じかだけを確かめる。`O` を持つ人にしか、札は作れない。見本の値: 本の番号と鍵を 12.4 の見本と同じ 32 バイト（`O` = `00 … 1f`）にすると、`A` は `a949cb6c…7b41b3`、取り消しの札の照合値は `ef433500…7cf2dbddb`、版をやめる札の照合値は `03acd0ce…cd33f3b899`。
-- **端末どうしで鍵の分け前を渡す時**は、受け取る端末の公開鍵で閉じる（P-256 の ECDH → HKDF-SHA256、情報は `noah-memory/1 wrap|<用途>` → AES-256-GCM）。秘密の半分は、取り出せない形で、その端末の IndexedDB に置く（形は `lib/noah-identity-signer.ts` と同じ）。送るたびに新しい使い捨ての鍵を作る。
+- **`openGuildBook` の順。** (1) `revoked` なら `revoked`。(2) 1 本目の道で `a` が無ければ `need_owner_key`。(3) 分け前の照合値が合わない物は `share_changed` として外す。足りなければ `need_holders`（`need` は、あと何人か）。(4) `B` と `A` から `K` を作る（2 本目の道は、`K` がそのまま出る）。`keyCheck` と違えば `key_mismatch`。(5) 片は、12.4 の `openBook` の手順 3〜8 と同じ。
+- **`guildDigest`** は、次を `|` でつないだ UTF-8 の SHA-256 である: `noah-memory-guild/1`、`bookDigest(book)`（`shareSha256` の所は空の字）、`5,3`、`5,4,<waitDays>`（`second` が無い時は `none`）、`cancelHash`、`revokeHash`、`holderShareSha256` を `,` でつないだ物、`secondShareSha256` を `,` でつないだ物（無い時は `none`）。**第 2 歩の確かめは、いつも、この値に付ける。** `bookDigest` だけでは、案内役が、待つ日数や札の照合値を替えられる。この値の見本は、試験の中で、Node の `crypto` を使う別の計算で作って比べる。
+- **端末の確かめの文字。** HMAC-SHA256 に入れる文字は、必ず用途の名前から始める。使い回しを防ぐためである。
+
+| 用途 | 鍵 | 文字 |
+| --- | --- | --- |
+| 招かれた端末 → 本人 | 招きの乱数 | `noah-memory/1 join\|<書庫>\|<招きの番号>\|<端末の番号>\|<公開鍵>` |
+| 本の目録・名簿の箱（本人 → 招いた人） | その人の招きの乱数 | `noah-memory/1 book\|<端末の番号>\|<guildDigest>` |
+| 本人の鍵の分け前（本人 → 信頼する 1 人） | その人の招きの乱数 | `noah-memory/1 owner-share\|<端末の番号>\|<分け前の箱の JSON の SHA-256>` |
+| 読みたい（読む人 → 本人） | 読む人の招きの乱数 | `noah-memory/1 read\|<端末の番号>\|<本の番号>\|<版>\|<使い捨ての公開鍵>` |
+| 読む許し（本人 → 片を持つ人・持ち手） | 受け取る人の招きの乱数 | `noah-memory/1 permit\|<受け取る端末の番号>\|<本の番号>\|<版>\|<使い捨ての公開鍵>\|<期限。ms>` |
+| 知らせ（持ち手 → ほかの持ち手・本人） | 知らせの鍵 | `noah-memory/1 knock\|<端末の番号>\|<本の番号>\|<版>\|<使い捨ての公開鍵>` |
+
+- **取り消しの札と、版をやめる札。** 本人の鍵 `O` から、`HKDF(O, 本の番号, "noah-memory/1 cancel|<版>")` と `HKDF(O, 本の番号, "noah-memory/1 revoke|<版>")` を作り、その SHA-256 だけを本の目録に書く。同じ形で、知らせの鍵は `HKDF(O, 本の番号, "noah-memory/1 knock|<版>")`。これは目録に書かず、持ち手の箱の中だけに入れる。取り消す時は、札そのものを見せる。見た端末は、SHA-256 が目録と同じかだけを確かめる。`O` を持つ人にしか、札は作れない。見本の値: 本の番号と鍵を 12.4 の見本と同じ 32 バイト（`O` = `00 … 1f`）にすると、`A` は `a949cb6c…7b41b3`、取り消しの札の照合値は `ef433500…7cf2dbddb`、版をやめる札の照合値は `03acd0ce…cd33f3b899`。
+- **端末どうしで鍵の分け前を渡す時**は、受け取る端末の公開鍵で閉じる。手順は次のとおり。
+  1. P-256 の使い捨ての鍵の組を、**箱 1 つごとに新しく**作る。その公開鍵が `epk`（生の 65 バイトの base64url）。
+  2. 閉じる鍵 ＝ HKDF-SHA256(ECDH の 32 バイト、塩 ＝ SHA-256(`epk` の 65 バイト ＋ 受け取る端末の公開鍵の 65 バイト)、情報 ＝ `noah-memory/1 wrap|<用途>|<id>|<版>|<x>`、32 バイト)。
+  3. AES-256-GCM で閉じる。初期値は、0 が 12 バイト。付ける情報（AAD）は、2 の情報と同じ文字。**使い捨ての鍵が箱ごとに新しいので、同じ鍵と同じ初期値の組は出ない。同じ使い捨ての鍵で、2 つ閉じない。**
+  4. 端末の長く使う鍵の秘密の半分は、取り出せない形で、その端末の IndexedDB に置く（置き方は `lib/noah-identity-signer.ts` と同じ。用途は `deriveBits`）。読む人の使い捨ての鍵の秘密の半分も、読み終わるか、期限が切れるまで、同じ形で置く。終わったら消す。
 
 ### 13.3 紙の控えの形
 
@@ -877,26 +969,44 @@ export async function unwrapWith(privateKey: CryptoKey, parcel: { epk: string; b
 
 ### 13.5 案内役（サーバー）
 
-案内役が持つのは、暗号文と、行き先と、時刻だけである。**平文・本の鍵・`O`・`A`・`B`・取り消す前の札・本の題は、送らない。**
+案内役が持つのは、暗号文・行き先・時刻と、本の目録（本の大きさ・版・照合値）と、だれの端末があるかである。**平文・本の鍵・`O`・`A`・`B`・取り消す前の札・本の題は、送らない。**
 
-足すだけの migration。ファイルは `drizzle-main/<main の次の番号>_noah_memory.sql`（今の最後は `0153_eve_telegram.sql`）。2 回流しても同じになる。今ある表は、1 つも変えない。
+足すだけの migration を、1 本にする。**番号は決めない。** ファイルの名前は `<次の番号>_noah_memory.sql` で、`<次の番号>` は、PR を出す時の main の最後の次である（今の最後は `0153`）。`drizzle/` と `drizzle-main/` の**両方**に、同じ中身で置く。2 回流しても同じになる。今ある表は、1 つも変えない。一緒に直す物:
+
+- `drizzle/meta/_journal.json` と `drizzle-main/meta/_journal.json`（`when` は、今の最後の値より大きくする）
+- `db/schema.ts`
+- `data/database-status.json`
+- `tests/database-status.test.mjs` と `tests/migration-union.test.mjs` の一覧（今ある行は変えない）
+
+確かめは `npm run schema:check` と `npm run database:check`。本番の D1 へは、9 章の門を通って main に入った後に、`AGENTS.md` §6 の「足す migration」の 4 つの条件で当てる。
 
 ```sql
 CREATE TABLE IF NOT EXISTS noah_memory_members (
   guild_id TEXT NOT NULL,
   device_id TEXT NOT NULL,
   owner_scope TEXT NOT NULL,
-  role TEXT NOT NULL CHECK(role IN ('keeper','guest','trusted')),
+  role TEXT NOT NULL CHECK(role IN ('owner','keeper','trusted')),
   group_tag TEXT NOT NULL,
   public_key TEXT NOT NULL,
   token_hash TEXT NOT NULL,
+  invite_id TEXT NOT NULL,
+  invite_mac TEXT NOT NULL,
   joined_at INTEGER NOT NULL,
+  confirmed_at INTEGER,
   last_answer_at INTEGER NOT NULL DEFAULT 0,
   left_at INTEGER,
   PRIMARY KEY (guild_id, device_id)
 );
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS noah_memory_members_owner ON noah_memory_members(owner_scope, guild_id);
+--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS noah_memory_members_invite ON noah_memory_members(guild_id, invite_id);
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS noah_memory_vaults (
+  guild_id TEXT PRIMARY KEY NOT NULL,
+  body TEXT NOT NULL CHECK(length(body) <= 65536),
+  updated_at INTEGER NOT NULL
+);
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS noah_memory_books (
   guild_id TEXT NOT NULL,
@@ -928,8 +1038,8 @@ CREATE TABLE IF NOT EXISTS noah_memory_relay (
   guild_id TEXT NOT NULL,
   to_device TEXT NOT NULL,
   from_device TEXT NOT NULL,
-  kind TEXT NOT NULL CHECK(kind IN ('piece','share','ask','answer','knock','cancel','revoke')),
-  body TEXT NOT NULL CHECK(length(body) <= 131072),
+  kind TEXT NOT NULL CHECK(kind IN ('book','piece','share','owner-share','read','permit','answer','knock','cancel','revoke')),
+  body TEXT NOT NULL CHECK(length(body) <= 196608),
   created_at INTEGER NOT NULL,
   expires_at INTEGER NOT NULL,
   taken_at INTEGER
@@ -962,34 +1072,70 @@ CREATE TABLE IF NOT EXISTS noah_memory_receipts (
 CREATE INDEX IF NOT EXISTS noah_memory_receipts_book ON noah_memory_receipts(book_id, version, at);
 ```
 
-口は、第 1 歩の `app/api/noah/shared-memory/route.ts` に `POST` を足す。設定 `NOAH_MEMORY_GUILD`（既定は閉。`on` の時だけ開く。開けるのは本人）が閉じている間は 404。処理は `lib/noah-memory-guild-api.ts`、表の読み書きは `lib/noah-memory-guild-store.ts`（どちらも新しく作る）。
+口は、第 1 歩の `app/api/noah/shared-memory/route.ts` に `POST` を足す。設定 `NOAH_MEMORY_GUILD`（既定は閉。`on` の時だけ開く。開けるのは本人で、9 章の門を通った後）が閉じている間は 404。処理は `lib/noah-memory-guild-api.ts`、表の読み書きは `lib/noah-memory-guild-store.ts`（どちらも新しく作る）。
 
-| `action` | する人 | 中身 | 動き |
+**3 つの役（`role`）。** `owner` は本人の端末。`keeper` は、招かれて片を預かる人の端末（鍵の持ち手も、読む人も、この役）。`trusted` は、本人の鍵の分け前 1 つだけを預かる、信頼する 1 人の端末。`owner` の行は、`invite_id` を `owner:<端末の番号>`、`invite_mac` を空の字にする。`owner` と `trusted` は、群に数えない。
+
+**する人の確かめ。** `open`・`invite` は、本人確認（`requestUser`）があり、`NOAH_MEMORY_OWNER_SCOPES` にある人だけ。`join`・`rejoin` は、本人確認がある人だけ（`owner_scope` に、その人の利用者の印を入れる）。招かれた人は、一覧に無くてよい。ほかの全部は、端末の番号と、その端末だけの合言葉で確かめる（形は今の `authenticateDevice` と同じ。表は別）。その端末の書庫の外の物は、404 にする。返事の形は、うまくいった時は `200 { ok: true, … }`、だめな時は `4xx { error: <14 章の符号> }`。
+
+| `action` | する人 | 送る物 | 動きと、返す物 |
 | --- | --- | --- | --- |
-| `open` | 本人 | 書庫の番号、端末の公開鍵 | 書庫を作る。本人の端末を `keeper` で入れる |
-| `join` | 招かれた人の端末 | 書庫の番号、公開鍵、札、招きの確かめ | 端末を足す。返すのは、その端末だけの合言葉（1 回だけ。表には SHA-256 だけ） |
-| `deposit` | 本人の端末 | 本の目録、置き場所、受け渡しの箱、抜き打ちの問い | 1 つの `batch` で全部入れる。1 つでも入らなければ、全部入らない |
-| `inbox` | どの端末も | — | 自分あての箱を、古い順に 10 個まで |
-| `taken` | 受け取った端末 | 箱の番号、片の照合値 | 照合値が目録と同じ時だけ `held` にし、箱の中身を空の字にする |
-| `check` | 預かる端末 | 本・版・番号・答え | 答えの SHA-256 を比べ、`ok` か `wrong` を書く |
-| `ask` / `answer` | 読む端末／持つ端末 | 閉じた箱 | 中身を見ずに渡す |
-| `knock` / `cancel` / `revoke` | 持ち手／本人 | 本・版（`cancel` と `revoke` は札） | 全部の持ち手へ、同じ箱を配る。札の照合はしてよいが、**日数は数えない** |
-| `leave` | 預かる端末 | 渡す片 | 13.6 の「やめたい」 |
+| `open` | 本人 | 書庫の番号、端末の番号、公開鍵 | 書庫を作り、本人の端末を `owner` で入れる。`{ token }` |
+| `rejoin` | 本人の新しい携帯 | 書庫の番号、端末の番号、公開鍵 | 同じ `owner_scope` の `owner` の行がある時だけ、`owner` の行を足す。`{ token }` |
+| `join` | 招かれた人の端末 | 書庫の番号、招きの番号、端末の番号、公開鍵、役、`invite_mac` | 端末を足す。招きの番号が使われていれば `invite_used`。`{ token }`（1 回だけ。表には SHA-256 だけ） |
+| `confirm` | `owner` | 端末の番号 | 本人の端末が `invite_mac` を確かめた後に、`confirmed_at` を書く。`confirmed_at` が無い端末あての箱は、受け付けない |
+| `vault` | `owner` | 閉じた名簿 | 表 `noah_memory_vaults` の 1 行を替える |
+| `deposit` | `owner` | 本の目録、置き場所、受け渡しの箱、抜き打ちの問い | 1 つの `batch` で全部入れる。1 つでも入らなければ、全部入らない。同じ本・版・照合値なら `{ same: true }`。照合値が違えば `version_used` |
+| `state` | `owner` と `keeper` | 本の番号と版（無ければ、書庫の全部） | `{ books: [{ bookId, version, book, digest, revokedAt, places: [{ kind, idx, deviceId, state }] }], members: [{ deviceId, role, group, publicKey, inviteId, inviteMac, confirmedAt, lastAnswerAt }], vault }`。`members` の確かめの欄と `vault` は、`owner` にだけ返す |
+| `inbox` | どの端末も | — | 自分あての箱を、古い順に 10 個まで。`{ boxes: [{ id, kind, from, body, createdAt }] }` |
+| `taken` | 受け取った端末 | 箱の番号、片の照合値（片の時だけ） | 片は、照合値が目録と同じ時だけ `held`。箱の中身を空の字にする |
+| `check` | `keeper` | 本・版・番号・答え | 答えの SHA-256 を比べ、`ok` か `wrong` を書く。`{ result }` |
+| `send` | どの端末も | 相手の端末、`kind`、`body` | 中身を見ずに渡す。`kind` は `owner-share`・`read`・`permit`・`answer`・`knock` |
+| `cancel` / `revoke` | `owner` | 本・版・札 | 全部の持ち手へ、同じ箱を配る。`revoke` は、SHA-256 が目録と合う時だけ `revoked_at` も書く。**日数は数えない** |
+| `leave` | `keeper` | 置いてある片の番号 | `left_at` を書く。片の移し方は 13.6 の 6 と同じ |
 
-- **招きの確かめ。** 招くリンクは `#invite=<書庫の番号>.<乱数 16 バイト>`。`#` の後ろなので、案内役には届かない。招かれた端末は、公開鍵を、その乱数で作った HMAC-SHA256 と一緒に送る。本人の端末が HMAC を確かめてから、初めてその端末へ物を閉じて送る。案内役が、公開鍵をこっそり替える事を防ぐ。同じ乱数で、本の目録にも HMAC を付けて送る。合わない目録は、端末が置かない（`invite_changed`）。
-- **端末の確かめ。** `inbox` から後は、端末の番号と、その端末だけの合言葉で確かめる（形は今の `authenticateDevice` と同じ。表は別）。
-- **送った結果が分からない時。** `deposit` は、本の番号と版が鍵なので、2 回送っても 1 つである。画面は、もう一度送る前に、同じ本の番号と版で `inbox` の隣の状態を読む。番号を変えて送り直さない（`reconcileTelegramPoolSubmission` と同じ考え方）。
+**箱の中身（`body` の JSON）。** `mac` の文字は、13.2 の表のとおり。
+
+| `kind` | `body` | 受け取った端末がする事 |
+| --- | --- | --- |
+| `book` | `{ book: GuildBook, mac }` | `mac` を確かめる。違えば `invite_changed` で、後の片も分け前も置かない |
+| `piece` | `GuildPiece` | `book` の後だけ受ける。照合値が合えば置く。片は閉じない（もう暗号文である） |
+| `share` | `Parcel`（中は `HolderShare`。用途 `holder-share`） | 開けて、2 つの分け前の照合値を目録と比べてから、端末に置く |
+| `owner-share` | `{ parcel: Parcel, mac: string \| null }`（中は `OwnerKeyShare`。用途 `owner-share`） | 信頼する 1 人は `mac` を確かめて置く。返す時と、本人の端末どうしでは `mac` は `null` で、受け取った端末が、そろえた後に `check` を見る |
+| `read` | `{ bookId, version, readerKey, mac }` | 本人の端末だけが受ける。`mac` が合う時だけ［この人に読ませる］を出す |
+| `permit` | `{ permit: Permit, a: Parcel \| null, book: GuildBook \| null, bookMac: string \| null }` | 片を持つ人と持ち手は、`permitOk` なら返す。読む人には、`a`（用途 `owner-a`）と目録が入る |
+| `answer` | `{ bookId, version, piece: GuildPiece \| null, share: Parcel \| null }`（用途 `read-share`） | 読む端末だけが受ける。分け前の照合値と、片の照合値を目録と比べる |
+| `knock` | `{ bookId, version, readerKey, mac }` | 知らせの鍵で `mac` を確かめる。違えば捨てる |
+| `cancel` / `revoke` | `{ bookId, version, tag }` | SHA-256 が目録の値と同じ時だけ、効く |
+
+- **招きの確かめ。** 招くリンクは `#invite=<書庫の番号>.<招きの番号>.<乱数 16 バイト>`。**1 人に 1 つで、1 回だけ使える。** `#` の後ろなので、案内役には届かない。リンクは、案内役を通さずに、本人が相手へ直接渡す。招かれた端末は、公開鍵を、その乱数で作った確かめと一緒に送る。本人の端末が確かめてから（`confirm`）、初めてその端末へ物を閉じて送る。案内役が、公開鍵をこっそり替える事を防ぐ。同じ乱数で、本の目録にも確かめを付けて送る。合わない目録は、端末が置かない（`invite_changed`）。
+- **確かめ済みの名簿。** 本人の端末は、招いた人ごとの端末の番号・群・公開鍵・招きの乱数を、`HKDF(O, 書庫の番号, "noah-memory/1 members")` の鍵で閉じて、`vault` に置く。AES-256-GCM で、初期値は毎回 `crypto.getRandomValues` の新しい 12 バイト、付ける情報は `noah-memory/1 members|<書庫の番号>`。`body` は、初期値と暗号文をつないだ物の base64url。中に日付を入れ、読んだ時に画面に出す。置くのは、`O` がそろっている時（預ける時）である。
+- **送った結果が分からない時。** `deposit` は、本の番号と版が鍵なので、2 回送っても 1 つである。画面は、もう一度送る前に、同じ本の番号と版で `state` を読む。作った箱は、`deposit` が済むまで、端末の IndexedDB に置き、送り直す時は同じ物を送る。番号を変えて送り直さない（`reconcileTelegramPoolSubmission` と同じ考え方）。
 - **期限の切れた箱**は、`inbox` が呼ばれた時に、その書庫の分だけを消す。消すのは、渡し終わったか 7 日を過ぎた箱の行だけ。
-- **抜き打ちの確かめ。** 預ける時に、本人の端末が、片ごとに 60 個の問いを作る。問いは 16 バイトの乱数、答えは SHA-256(乱数 ＋ 片)。案内役には、乱数と、答えの SHA-256 だけを渡す。だから、案内役は、片を持たずに答え合わせができる。預かる端末は、片を持っていなければ答えられない。同じ問いは 2 回使わない。60 個を使い切る前（残り 10 個）に、次に本人か読む人が片を集めた時、新しい問いを足す。7 日に 1 回なら、約 1 年もつ。
+- **抜き打ちの確かめ。** 預ける時に、本人の端末が、片ごとに 60 個の問いを作る。問いは 16 バイトの乱数、答えは SHA-256(乱数 ＋ 片)。案内役には、乱数と、答えの SHA-256 だけを渡す。だから、案内役は、片を持たずに答え合わせができる。預かる端末は、片を持っていなければ答えられない。同じ問いは 2 回使わない。60 個を使い切る前（残り 10 個）に、次に本人の端末が片を集めた時、新しい問いを足す。問いの行は、`json_each(?)` を使う 1 つの文で、まとめて入れる（手本は `lib/noah-compute-pool-store.ts`）。8 片なら 480 行になり、1 行に 1 つの文では、1 回の `batch` が大きくなり過ぎるためである。7 日に 1 回なら、約 1 年もつ。
 
 ### 13.6 動き
 
-1. **預ける。** 本人の端末で 12.4 の手順 1〜5（`n`・`k` は 13.4）をし、`B`（と、選んだ本は `K`）を分け、持ち手の端末ごとに閉じる。片は閉じない（もう暗号文である）。片と鍵の分け前は、別の箱で送る。
-2. **読む（1 本目の道）。** 読む人の端末が、使い捨ての公開鍵を付けて `ask` を出す。片を持つ端末は片を、持ち手は、その公開鍵で閉じた分け前を返す。本人の鍵 `O` は、本人の端末の中だけで 2 つそろえ、`A` を、読む端末の公開鍵で閉じて渡す。**`K` が組み上がるのは、読む人の端末のメモリの中だけ**である。案内役・持ち手の端末・本人のほかの端末では組み上がらない。読み終わったら捨てる。
-3. **読む（2 本目の道）。** 持ち手の 1 人が［開けたいと知らせる］を押すと、`knock` が、全部の持ち手と、本人の端末へ届く。持ち手の端末は、**自分が初めて知った時刻**を自分で書く（`firstSeenAt`）。自分の時計で 30 日が過ぎ、取り消しの札が届いていない時だけ、`K` の分け前を、読む端末の公開鍵で閉じて渡す。時計が前に戻った時は、前に見た時刻（`lastNow`）を今とみなし、日数を増やさない。箱に書いてある案内役の時刻は、読まない。
-4. **取り消す。** 本人の端末が取り消しの札を出す。持ち手の端末は、SHA-256 が `cancelHash` と同じなら、その知らせを `cancelled` にし、後から同じ本・同じ版で知らせが来ても開かない。版をやめる札なら、その版の分け前を消す。
-5. **本人の携帯をなくした。** 新しい携帯で、紙の 3 行を打つ。信頼する 1 人へ［鍵の控えを返してください］を送る（その人は 1 回押す）。2 つそろえば `O` が戻る。戻った後に、**新しい `O` を作り、全部の本を新しい版で預け直し、古い版をやめる札を出す。** 紙は 1 枚だけ書き直す。これは 1 つのボタン［新しい鍵に替える］で、続けて行う。
-6. **直す。** 30 日応えない片は `lost` にする。次に `k` 個の片を集めた端末が、暗号文のまま欠けた片を作り直し、別の群の端末へ送る。鍵は要らない。持ち手がいなくなった時は、分け前だけを作り直せない。本人が、新しい版で預け直す。
+1. **預ける。** 本人の端末で `O` をそろえ、`sealGuildBook` を動かす（12.4 の手順 1〜5。`n`・`k` は 13.4）。持ち手の端末ごとに、`HolderShare` を閉じる。片は閉じない。目録・片・鍵の分け前は、別の箱で送る。
+2. **読む（1 本目の道）。**
+   1. 読む人の端末が、使い捨ての鍵の組を作り、`read` を本人の端末へ送る。読む人が本人の時は、この手順を飛ばす。
+   2. 本人の端末が、読む人の招きの乱数で `mac` を確かめる。合えば、人の名前と本を出し、本人が［この人に読ませる］を 1 回押す。読む人が本人の時は、［読む］が、この 1 回になる。
+   3. 本人の端末が `O` をそろえ、片を持つ人と持ち手の 1 人ずつに、その人の招きの乱数で作った読む許しを送る。読む人には、`A` を、その使い捨ての公開鍵で閉じて送る。
+   4. 片を持つ人と持ち手の端末は、画面が開いている時に、許しを確かめ、自動で返す。**持ち手は押さない。** 許しが合わない時と、期限（`MEMORY_PERMIT_HOURS`）が過ぎた時は、何も返さず、`ask_changed` を画面に出す。
+   5. **`K` が組み上がるのは、読む人の端末のメモリの中だけ**である。案内役・持ち手の端末・本人のほかの端末では組み上がらない。読み終わったら捨てる。画面に出した文は、その人の手元に残る。
+3. **読む（2 本目の道）。** 読めるのは、鍵の持ち手だけである。持ち手の 1 人が［開けたいと知らせる］を押すと、知らせの鍵の確かめが付いた `knock` が、全部の持ち手と、本人の端末へ届く。確かめが合わない知らせは捨て、日数を始めない。片も、持ち手の端末から集める。持ち手 5 人は、`placePieces` が選ぶ端末と同じ並びの初めの 5 台なので、どの人も片を 1 つずつ持っている。持ち手の端末は、**自分が初めて知った時刻**を自分で書く（`firstSeenAt`）。自分の時計で 30 日が過ぎ、取り消しの札が届いていない時だけ、`K` の分け前を、知らせに付いた公開鍵で閉じて渡す。時計が前に戻った時は、前に見た時刻（`lastNow`）を今とみなし、日数を増やさない。箱に書いてある案内役の時刻は、読まない。本人の端末は、知らせの鍵を `O` から作り直せるが、`O` をそろえるまでは「まだ確かめていない知らせ」と出す。
+4. **取り消す。** 本人の端末が取り消しの札を出す。道は 2 つある。案内役を通す `cancel` と、**案内役を通さずに、持ち手へ直接渡すリンク `#cancel=<本の番号>.<版>.<札>`** である。持ち手の端末は、SHA-256 が `cancelHash` と同じなら、その知らせを `cancelled` にし、後から同じ本・同じ版で知らせが来ても開かない。リンクを持ち手 2 人に渡せば、残りは 3 人なので、案内役が `cancel` を届けなくても開かない。画面は「2 人に直接送ると、より確かです」と出す。取り消した後に、2 本目の道をもう一度使えるようにするには、新しい版で預け直す。版をやめる札なら、その版の分け前を消す。
+5. **本人の携帯をなくした。**
+   1. 新しい携帯で本人確認をし、`rejoin` で端末を足す。紙の 3 行を打つか、紙の QR を読む。
+   2. 新しい携帯が、`#return=<書庫の番号>.<端末の番号>.<新しい公開鍵>` の QR とリンクと、4 桁（SHA-256(公開鍵の 65 バイト) の 16 進の頭 8 桁を、10,000 で割った余り）を出す。本人が、**案内役を通さずに**、信頼する 1 人へ、見せるか送る。
+   3. その人の画面にも、同じ 4 桁が出る。電話か対面で、4 桁が同じかを聞き、その人が 1 回押す。分け前は、リンクの公開鍵で閉じて返す。
+   4. 2 つそろえば `O` が戻る。`check` が合わない時は `return_changed`。`O` で、`vault` の確かめ済みの名簿を開く。名簿の公開鍵だけを使い、案内役が返す公開鍵は使わない。
+   5. **新しい `O` を作り、全部の本を新しい版で預け直し、古い版をやめる札を、古い `O` で出す。** 名簿も、新しい `O` で閉じ直す。紙は 1 枚だけ書き直す。5 は 1 つのボタン［新しい鍵に替える］で、続けて行う。
+6. **直す。** 30 日応えない片は `lost` にする。次の順で決める。
+   1. 片を持たない群がある時: 次に `k` 個の片を集めた本人の端末が、暗号文のまま欠けた片を作り直し、その群の端末へ送る。鍵は要らない。
+   2. 無い時（群の数と片の数が同じなので、代わりの人を招くまでは、ふつうこちら）: 片は欠けたままにし、`元気な片 {m} / {n}` を出す。本人の端末が次に開き、`O` がそろった時に、残った群の数で `guildShape` を引き直し、新しい版で預け直す。
+   3. 残った群が 4 つ以下の時: 預け直さず、`too_few_groups` を出す。今の版は、読める間は、そのまま残す。
+   4. 鍵の持ち手がいなくなった時は、分け前だけを作り直せない。2 と同じに、新しい版で預け直す。
 
 ### 13.7 画面（第 2 歩）
 
@@ -1003,11 +1149,23 @@ CREATE INDEX IF NOT EXISTS noah_memory_receipts_book ON noah_memory_receipts(boo
 >
 > どれか 1 つをなくしても、大丈夫です。
 
+> **この人に読ませますか**
+>
+> ○○さんが「祖母のレシピ帳」を読みたいと言っています。読んだ後の文は、取り戻せません。
+>
+> **［この人に読ませる］**　［やめる］
+
+> **取り消しました**
+>
+> このリンクを、鍵の持ち手 2 人に直接送ると、より確かです。
+>
+> ［リンクを写す］
+
 > **○○さんの鍵の控えを、1 つ持っています**
 >
 > これだけでは、何も読めません。○○さんが携帯をなくした時に、1 回だけ押してもらいます。
 
-文は `lib/noah-i18n-memory.ts` に足す。キーは上の見本と 4 章の見本の文。4 章の「8 つの片」と「8 片中 7 片」は、`{n}` にして、13.4 の数を入れる。
+文は `lib/noah-i18n-memory.ts` に足す。キーは上の見本と 4 章の見本の文。4 章の「8 つの片」と「元気な片 7 / 8」の数は、`8 つ` を `{n} つ`、`元気な片 {m} / {n}` というキーにして、13.4 の数を入れる。本の題は `{title}`、人の名前は `{name}`。
 
 ## 14. 理由の符号（1 つの表）
 
@@ -1016,7 +1174,7 @@ CREATE INDEX IF NOT EXISTS noah_memory_receipts_book ON noah_memory_receipts(boo
 | 符号 | 意味 | 本人に見せる文 | 次の一手 |
 | --- | --- | --- | --- |
 | `empty` | 題か本文が空 | `題と本文を入れてください。` | 欄へ戻る |
-| `too_large` | 上限を超えた | `長すぎます。1 冊は {max} までです。` | 分けて預ける |
+| `too_large` | 本か題が上限を超えた | `長すぎます。{max} までにしてください。` | 分けて預ける |
 | `seal_check_failed` | 分けた直後の確かめが合わない | `正しく分けられませんでした。何も置いていません。` | もう一度押す |
 | `random_unavailable` | 乱数を作れない | `このブラウザでは、安全な鍵を作れません。` | 別のブラウザで開く |
 | `piece_format` | 片として読めない | `みんなのメモリの片ではありません。` | 別のファイルを選ぶ |
@@ -1039,16 +1197,20 @@ CREATE INDEX IF NOT EXISTS noah_memory_receipts_book ON noah_memory_receipts(boo
 | `second_cancelled` | 取り消された | `持ち主が取り消しました。` | 終わり |
 | `revoked` | やめた版 | `この版は、持ち主がやめました。` | 新しい版を使う |
 | `invite_changed` | 招きの確かめが合わない | `招かれた端末を確かめられませんでした。リンクを作り直してください。` | 招き直す |
+| `invite_used` | 招きの番号が、もう使われた | `このリンクは、もう使われています。新しいリンクをもらってください。` | 招き直す |
+| `ask_changed` | 読む人の公開鍵か、読む許しが合わない・期限切れ | `読む人の端末を確かめられませんでした。何も渡していません。` | 読む人が、もう一度頼む |
+| `return_changed` | 返ってきた本人の鍵の分け前が合わない | `返ってきた鍵の控えが合いません。4 桁を、電話か対面で見比べてください。` | もう一度頼む |
+| `version_used` | 同じ版で、中身が違う本が来た | `この版は、もう預けてあります。新しい版で預け直します。` | 自動で版を 1 上げて、作り直す |
 
 ## 15. 法務の確認（`docs/noah/legal-questions.md` に足す問いの文）
 
-下の 4 つを、[弁護士と税理士への質問](../noah/legal-questions.md)に、今の最後の番号（Q68）の次から足す。足すのは、第 2 歩（S8）の PR。**聞くのは本人で、Claude と Codex は問い合わせを送らない。** 答えが出るまで、だれでも入れる形（第 3 歩）は始めない。第 2 歩は、本人が顔を知っている 5〜8 人だけで、お金を動かさずに試す。
+下の 4 つを、[弁護士と税理士への質問](../noah/legal-questions.md)に足す。**番号は決めない。** 足す時の、最後の次の番号から付ける（今の最後は Q68）。[最初の 1 円](noah-first-yen-20270101.md)の設計書が先に 4 つ足していたら、その次から付ける。この文書では、下の太い字の短い名前で呼ぶ。足すのは、順 6 の PR である。**聞くのは本人で、Claude と Codex は問い合わせを送らない。** 4 つの答えが出るまで、第 2 歩のコードを main に入れない（9 章の門の 3）。第 3 歩も始めない。答えが出た後も、第 2 歩は、本人が顔を知っている 5〜8 人だけで、お金を動かさずに試す。
 
 1. **ほかの人の端末に、暗号にした物を預かってもらう事（弁護士）**
    - 始めたい事: 利用者の文章を暗号にして分け、別の利用者の端末に少しずつ預ける。預かる人は、中身を読めない。
    - 分からない事: 預かる人と、つなぐ会社に、どんな責任や届け出が生じるか。預かる人へ、始める前に何を伝えればよいか。
-   - 分かっている事実: 会社のサーバーが持つのは、暗号文・行き先・時刻だけである（この設計の 13.5）。法律の条文は、出どころなし（調べていない）。
-   - 答えで変わる事: 参加の同意の文。第 3 歩を開けられるか。
+   - 分かっている事実: 会社のサーバーが持つのは、暗号文・行き先・時刻と、本の大きさ・版・照合値と、だれの端末があるかである（この設計の 13.5）。画面も、同じ会社が配る。法律の条文は、出どころなし（調べていない）。
+   - 答えで変わる事: 参加の同意の文。第 2 歩と第 3 歩を開けられるか。
 2. **違法な物が預けられた時（弁護士）**
    - 始めたい事: 中身を読めない作りのまま、だれでも預けられるようにする。
    - 分からない事: 違法な物や、他人の権利を侵す物が預けられたと知らされた時、会社と預かる人が、何をしなければならないか。中身を読めない事が、責任にどう働くか。
