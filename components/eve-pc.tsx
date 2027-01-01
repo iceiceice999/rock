@@ -8,6 +8,17 @@ function savedSettings({ id, model, autoModel }: PcRegistration) {
   return { id, model, autoModel };
 }
 
+export function PcReview({ selected, review, className = styles.pcReview }: {
+  selected: string; review: EveChatMessage[]; className?: string;
+}) {
+  return <>
+      <p><b>{pcName(selected)}</b> に直近の{review.length}件と回答形式の指示を送ります。
+        {['codex', 'claude'].includes(selected) ? 'ログイン中のアカウントで提供元に送信し、本人の利用枠を使います。' : 'このPCで起動したモデルに渡します。'}</p>
+      <div className={className}>{review.map((message, i) =>
+        <p key={i}><b>{message.role === 'user' ? 'あなた' : 'Eve'}</b>{'\n'}{message.content}</p>)}</div>
+  </>;
+}
+
 export function PcDialog({ owner, link, selected, choose, connect, close, review, submit, ready }: {
   owner: string; link?: PcLink; selected?: string; choose: (model?: string) => void;
   connect: (link?: PcLink) => void; close: () => void; review?: EveChatMessage[]; submit: () => void;
@@ -160,10 +171,7 @@ export function PcDialog({ owner, link, selected, choose, connect, close, review
     <header><strong id="eve-pc-title">{review ? '送る内容の確認' : 'このPCで相談'}</strong>
       <button type="button" onClick={close}>{review ? '編集に戻る' : '閉じる'}</button></header>
     {review && selected ? <>
-      <p><b>{pcName(selected)}</b> に直近の{review.length}件と回答形式の指示を送ります。
-        {['codex', 'claude'].includes(selected) ? 'ログイン中のアカウントで提供元に送信し、本人の利用枠を使います。' : 'このPCで起動したモデルに渡します。'}</p>
-      <div className={styles.pcReview}>{review.map((message, i) =>
-        <p key={i}><b>{message.role === 'user' ? 'あなた' : 'Eve'}</b>{'\n'}{message.content}</p>)}</div>
+      <PcReview selected={selected} review={review} />
       <button type="button" className={styles.primary} onClick={submit}>確認して送信</button>
     </> : <>
       {notice && <output>{notice}</output>}
