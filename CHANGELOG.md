@@ -1,5 +1,6 @@
 ## 2027-01-01
 - Eveのゲーム制作で書式が合わない工程の自動再試行とモデルの応答記録を追加。ゲームの依頼から不要なAgent候補を除外（[PR #621](https://github.com/iceiceice999/rock/pull/621)）。
+- [制作画面とゲームの復元資料](docs/products/recovery/README.md)に取得版6件と会話の進捗を追加。
 - [携帯向け試験版の記録](docs/products/recovery/2027-01-01.md)に取得版と復元手順を追加。記録の統合は開発用PRの統合や実機確認を意味しない。
 - [PR #614](https://github.com/iceiceice999/rock/pull/614) でEveのゲーム制作に連鎖・足場ジャンプ・探索RPGを加え、端末内での生成、Eve作品の設定の移植、工程ごとのモデル選択、配信先別の試験と修正を改善。
 - EveのTelegram更新（PR #609）の公開に必要な復元資料を、暗号化したままSitesの1ファイル上限に合わせて分割。復元コマンドは従来どおり。

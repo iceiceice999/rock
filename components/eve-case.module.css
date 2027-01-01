@@ -11,3 +11,10 @@
 .case p { margin-bottom: 0; }
 .note { padding: 16px; border: 1px solid var(--noah-theme-line, #e1d8ce); border-radius: 20px; }
 .case small { display: block; font-size: 13px; color: var(--noah-theme-muted, #6b625a); }
+.case summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
+.case summary::before { content: '＋'; margin-right: 8px; }
+.case details[open] > summary::before { content: '−'; }
+.draft { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; overflow-wrap: anywhere; }
+.draft input, .case input[type=file] { box-sizing: border-box; display: block; width: 100%; font: inherit; min-height: 44px; }
+.draft input { border: 1px solid var(--noah-theme-line, #e1d8ce); background: var(--noah-theme-panel, #fff); color: inherit; padding: 8px 12px; border-radius: 12px; }
+.draft button, .case input::file-selector-button { min-height: 44px; }

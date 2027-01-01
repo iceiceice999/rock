@@ -118,7 +118,7 @@ void test('通信も保存もしない', () => {
 });
 
 const file = (name, text) => ({ name, arrayBuffer: async () => new TextEncoder().encode(text).buffer });
-void test('画面: 2 つの CSV を選ぶと、合った額・決まらない物・読めない行が出る。通信はしない', async () => {
+void test('画面: 2 つの CSV を選ぶと、入金候補の合計・決まらない物・読めない行が出る。通信はしない', async () => {
   const ui = screen({ fetch: () => assert.fail('通信しない') });
   const page = ui.mount('components/noah-deposit-match.tsx', {});
   const pick = async (at, ...files) => {
@@ -126,16 +126,18 @@ void test('画面: 2 つの CSV を選ぶと、合った額・決まらない物
     await page.flush();
   };
   await pick(0, file('uriba.csv', sales('2026/12/20,X,5000,N1', '2026/12/20,Y,800,N2', 'あす,Z,900,N3')));
-  assert.doesNotMatch(page.text(), /確かめられた額/u, '片方だけでは、照らさない');
+  assert.doesNotMatch(page.text(), /入金候補の合計/u, '片方だけでは、照らさない');
   await pick(1, file('ginko.csv', bank('2026/12/21,D1,,5000')));
   const text = page.text();
-  assert.match(text, /口座に入ったと確かめられた額 [¥￥]5,000/u);
+  assert.match(text, /入金候補の合計 [¥￥]5,000/u);
+  assert.match(text, /入金の候補（1）/u);
+  assert.doesNotMatch(text, /口座に入ったと確かめられた額/u);
   assert.match(text, /まだ入金が見つからない物（1）/u);
   assert.match(text, /uriba\.csv · 4 行目 · 日付が読めません/u);
   // 金額の列を外すと、照合の結果を消す（古い数字を残さない）。
   const amount = page.find('select')[1];
   await page.change(amount, '');
-  assert.doesNotMatch(page.text(), /確かめられた額/u);
+  assert.doesNotMatch(page.text(), /入金候補の合計/u);
   assert.match(page.text(), /列を選んでください/u);
   await pick(1, file('a.csv', bank('2026/12/21,D1,,5000')), file('b.csv', '取引日,入金額\n2026/12/21,1'));
   assert.match(page.text(page.find('p').find((node) => node.props.role === 'alert')), /見出しの違うファイル/u);
