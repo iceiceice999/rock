@@ -83,3 +83,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [ゲーム制作の追加資料](game-20270101-0940.fernet)は取得版の復元用。展開後に inventory.json の照合値を確認する。
 
 [調査資料の追記](research-20270101-0941.fernet)は取得版の復元用。展開後に inventory.json の照合値を確認する。
+
+[7種類のゲームの更新版](game-20270101-0950.fernet)は取得版の復元用。展開後に inventory.json の照合値を確認する。
