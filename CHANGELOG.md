@@ -1,5 +1,6 @@
 ## 2027-01-01
 - Eveに[仕事メモとゲームの見本](docs/products/eve.md)を追加。条件を切り替え、依頼文を送る前に確認できる（[PR #629](https://github.com/iceiceice999/rock/pull/629)）。
+- [PR #624](https://github.com/iceiceice999/rock/pull/624) で、Eve のゲーム制作は起動時に実行先が決まってから制作を受け付けるように変更。iOSの試験はシミュレーターの起動完了を待ってからインストールする。
 - Eveのゲーム制作で書式が合わない工程の自動再試行とモデルの応答記録を追加。ゲームの依頼から不要なAgent候補を除外（[PR #621](https://github.com/iceiceice999/rock/pull/621)）。
 - [制作画面とゲームの復元資料](docs/products/recovery/README.md)に取得版6件と会話の進捗を追加。
 - [携帯向け試験版の記録](docs/products/recovery/2027-01-01.md)に取得版と復元手順を追加。記録の統合は開発用PRの統合や実機確認を意味しない。

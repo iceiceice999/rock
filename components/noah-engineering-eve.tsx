@@ -521,7 +521,8 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const [buildingId, setBuildingId] = useState<string | null>(null);
   /** 「2 つの Agent を合わせる」（NOAH_GENE_MERGE）。閉じている間は、何も描かない。 */
   const [geneOpen, setGeneOpen] = useState(false);
-  const [ready, setReady] = useState(false), [confirmation, setConfirmation] = useState(false);
+  const [cloudAvailable, setReady] = useState<boolean>(), [confirmation, setConfirmation] = useState(false);
+  const ready = cloudAvailable === true;
   const composerReady = !!chat && (browserLocal || (!browserBlocksCloud && (ready || !!webChoice || !!chat.pcModel)));
   const composerRefusal = browserBlocksCloud ? null : neurons.refusal;
   const [pendingTools, setPendingTools] = useState<{ chat: string; design?: string; tools: McpChoice[] }>();
@@ -699,7 +700,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           setError('選んだモデルを確認できません。モデルを選び直してください。');
         }
       } finally { if (!controller.signal.aborted) setBusy(false); }
-    })().catch(() => { if (!controller.signal.aborted) { if (early) setTap(null); setError('Eveに接続できません。接続を確認して画面を読み直してください。'); } });
+    })().catch(() => { if (!controller.signal.aborted) { if (early) setTap(null); setReady(value => value ?? false); setError('Eveに接続できません。接続を確認して画面を読み直してください。'); } });
     return () => { mounted.current = false; controller.abort(); };
   }, [starter, loadDirectory, oneTap.open, oneTap.extensionId]);
   useEffect(() => {
@@ -1496,7 +1497,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     }
   }
   const buildLanding = buildHome && !chat?.messages.length;
-  const gameEntry = <EveGameEntry locale={locale} ownerScope={chat?.owner} local={browserBlocksCloud || !!chat?.pcModel}
+  const gameEntry = <EveGameEntry locale={locale} pending={inside.state === 'checking' || (cloudAvailable === undefined && !browserBlocksCloud)} ownerScope={chat?.owner} local={!ready || browserBlocksCloud || !!chat?.pcModel}
     access={chat && ready && !chat.pcModel && !browserBlocksCloud ? {
       owner: chat.owner, cloudReady: ready,
       allowed: () => mounted.current && !!current.current && current.current.owner === chat.owner &&
