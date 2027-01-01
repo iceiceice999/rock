@@ -196,7 +196,10 @@ void test('one job can pause, others complete or report missing evidence or budg
     await approve(dirs[i]);
   }
   stopGoalCycle(dirs[0]);
-  const results = await runJobs(dirs);
+  const progress = [];
+  const results = await runJobs([...dirs, dirs[0] + '/.'], undefined, (n, total) => progress.push([n, total]));
+  assert.deepEqual(progress, [0,1,2,3,4,5].map(n => [n,5]));
+  assert.equal(results.pop().phase, 'paused');
   assert.deepEqual(results.map(r => r.phase),['paused','handoff','handoff','handoff','awaiting_owner_acceptance']);
   assert.equal(json(join(dirs[1],'result.json')).doubts.length,2);
   assert.equal(json(join(dirs[2],'result.json')).spent,1);
