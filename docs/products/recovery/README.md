@@ -225,3 +225,7 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Noahの検証専用ブラウザーでの確認](noah-browser-synthetic-1280-20270102-0420.fernet)を復元して確認する。
 
 [Noahの検証専用ブラウザーでの確認](noah-browser-synthetic-390-20270102-0420.fernet)を復元して確認する。
+
+[Eveガードレールの厳密な採点と再現資料](eve-guardrails-strict-20270102-0430.fernet)を復元して確認する。
+
+[Noah公開画面の検証結果と再試験](noah-validation-20270102-0430.fernet)を復元して確認する。
