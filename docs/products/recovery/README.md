@@ -149,3 +149,19 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eve移植のビルド更新](eve-port-builds-20270101-2000.fernet)を復元して確認する。
 
 [Eveの機能監査と検収研究](eve-audit-study-20270101-2010.fernet)を追加。
+
+[Eveの検収研究一式](eve-study-20270101-2020.fernet)を復元して確認する。
+
+[Eveの研究報告と検証パッケージ](eve-paper-20270101-2030.fernet)を追加。
+
+[Eveの移植と11本の対象内パッチ](eve-port-patch-20270101-2040.fernet)と[Eve検収の最終研究資料](eve-study-final-20270101-2040.fernet)を追加。
+
+[EveとTelegramの検査記録](eve-validation-20270101-2100.fernet)を追加。
+
+[Eve本番画面と移植の検証記録](eve-production-qa-20270101-2110.fernet)を復元して確認する。
+
+[Eve v478の公開記録](eve-release-v478-20270101-2140.fernet)を復元して確認する。
+
+[Eve v478の公開確認と配信データ照合](eve-v478-verification-20270101-2150.fernet)を復元して確認する。
+
+[Eveの公開試験の検査記録](eve-public-check-20270101-2320.fernet)を追加。
