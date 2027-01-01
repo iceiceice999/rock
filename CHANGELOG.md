@@ -1,5 +1,6 @@
 ## 2027-01-01
-- Eveの相談画面で、投稿先を先に選び、同じ原稿から創作漫画と短編動画を端末で作れるようにした。[使い方](docs/products/eve.md)・[投稿条件](docs/services/eve-design-rulebook.md)。
+- [PR #638](https://github.com/iceiceice999/rock/pull/638) で、Eveの相談画面から、投稿先を先に選び、同じ原稿から創作漫画と短編動画を端末で作れるようにした。[使い方](docs/products/eve.md)・[投稿条件](docs/services/eve-design-rulebook.md)。
+- Eveに[仕事メモとゲームの見本](docs/products/eve.md)を追加。条件を切り替え、依頼文を送る前に確認できる（[PR #629](https://github.com/iceiceice999/rock/pull/629)）。
 - [PR #625](https://github.com/iceiceice999/rock/pull/625) の公開版477で、端末内のZIP・根拠付きCSV・オフライン再起動を確認し、[検証手順と限界](docs/services/eve-design-rulebook.md)を記録。
 - [Eveの端末内実行](toolkits/eve-local-noah/README.md)で、次の公開時にも作業票422の3ファイルを照合して配備し、部品不足のアーカイブを検査で止めるようにした（[PR #625](https://github.com/iceiceice999/rock/pull/625)の配布対策）。
 - [PR #633](https://github.com/iceiceice999/rock/pull/633) で、EveのiOS用ビルド時に起動画面を指定し、シミュレーターの画面の広さに合わせてゲームを表示するようにした。

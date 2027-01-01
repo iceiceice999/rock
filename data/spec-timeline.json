@@ -165,6 +165,21 @@
       "date": "2027-01-01",
       "time": null,
       "area": "eve",
+      "title": "中国語圏向けの固定題材見本入口",
+      "detail": "仕事メモと小さなゲームを固定キーで見せ、条件を変えた依頼文をコピーまたは本人確認後に通常のEve入力欄へ渡す。送信・実行・個人入力のURL化はしない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2027-01-01 実装依頼に基づく決定。Eveの中国語圏向け配布実験では、仕"
+      },
+      "status": "code",
+      "use": "not-default",
+      "evidence": "app/eve/try/page.tsx, components/eve-public-try.tsx",
+      "id": "2027-01-01-eve-7ecd69"
+    },
+    {
+      "date": "2027-01-01",
+      "time": null,
+      "area": "eve",
       "title": "Eveの11項目を端末内で個別に実行する",
       "detail": "実行IDと結果を保存し、未確認と実測を分ける。端末内の試験版。",
       "source": {
