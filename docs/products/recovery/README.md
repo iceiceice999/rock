@@ -81,3 +81,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Support Studio の更新版](studio-20270101-0931.fernet)は2027年1月1日の完了回答に添付された版。以前の版も保持している。
 
 [ゲーム制作の追加資料](game-20270101-0940.fernet)は取得版の復元用。展開後に inventory.json の照合値を確認する。
+
+[調査資料の追記](research-20270101-0941.fernet)は取得版の復元用。展開後に inventory.json の照合値を確認する。
