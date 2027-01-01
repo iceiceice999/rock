@@ -138,7 +138,11 @@ void test('live voice sends only final speech, gates Agent starts, reports progr
       if (url.startsWith('/api/noah/eve-chat') && method === 'GET') return { body: { ownerScope: owner, available: true } };
       if (url === '/api/noah/eve-chat' && method === 'POST') {
         posts.push(body);
-        return { body: { ownerScope: owner, reply, plan: null, candidates: [] } };
+        const plan = body.assist ? {
+          name:'会議係', summary:'メモを整理',input:'議事録',outcome:'作業一覧',acceptance:'10行以内',
+          steps:[{agentId:null,role:'抽出',output:'担当者'}],
+        } : null;
+        return { body: { ownerScope: owner, reply, plan, candidates: [] } };
       }
       if (url.startsWith('/api/noah/personal-agents')) return { body: { ownerScope: owner, agents: [] } };
       return { status: 404, body: { ownerScope: owner, error: `unexpected ${method} ${url}` } };
@@ -201,6 +205,31 @@ void test('live voice sends only final speech, gates Agent starts, reports progr
   assert.equal(posts.length, 1, 'a final result from a stopped voice generation is ignored');
   assert.equal(page.find('textarea').find(node => node.props.id === 'eve-question').props.value, draft);
   assert.equal([...saved.values()].at(-1)?.draft, draft, 'the existing composer draft survives the voice turn and finish');
+
+  await press('ボイスモード');
+  const addressed = page.find('input').find(node=>node.props.type==='checkbox' && node.props.checked===false);
+  assert.ok(addressed);
+  addressed.props.onChange({target:{checked:true}});
+  page.render();
+  await page.flush();
+  await page.click('話し始める');
+  const say = async text => { sessions.at(-1).options.onText(text); page.render(); await page.flush(); };
+  await say('隣の人の会話');
+  assert.equal(posts.length,1);
+  await say('エヴァ、会議メモを整理するエージェントを作って');
+  assert.equal(posts.length,2);
+  assert.equal(posts.at(-1).assist,true);
+  assert.match(posts.at(-1).messages.at(-1).content,/^会議メモを整理するエージェントを作って[\s\S]*acceptance/u);
+  assert.match(page.text(), /確認して作成/u);
+  await say('エヴァ、やっぱり期限も入れて');
+  assert.equal(posts.at(-1).assist,true);
+  assert.match(posts.at(-1).messages.at(-2).content,/会議係/u);
+  await say('エヴァ、ところで空はなぜ青いの？');
+  assert.equal(posts.at(-1).consult,true);
+  assert.match(page.text(), /確認して作成/u);
+  assert.equal(ui.calls.filter(c=>c.method==='POST' && c.url.includes('/personal-agents')).length,0);
+  await press('ボイスモードを終了');
+  assert.equal([...saved.values()].at(-1)?.draft,draft);
 });
 
 void test('a selected PC opens voice, asks for review, then sends only to that PC after confirmation', async () => {

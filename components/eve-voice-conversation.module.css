@@ -53,3 +53,6 @@
   .dialog .controls { gap:4px; }
   .dialog .controls button { font-size:15px; padding:8px; gap:4px; }
 }
+.dialog details summary { min-height:44px; align-content:center; color:var(--noah-theme-link); cursor:pointer; }
+.dialog .body > .pick { justify-content:center; font-size:15px; }
+.dialog .review output { color:var(--noah-theme-link); }
