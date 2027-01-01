@@ -348,9 +348,15 @@ if (import.meta.main) {
   terminal?.once('close', () => cancel.abort());
   const signal = AbortSignal.any([cancel.signal, AbortSignal.timeout(200000)]);
   try {
-    console.log(await oneShotOperation(args, signal, {
-      question:terminal ? prompt => terminal.question(prompt, { signal }) : undefined,
-    }));
+    if (terminal) {
+      const { withSpace } = await import('./eve-space.mjs');
+      console.log(await withSpace('comet', '回答を準備中', display => oneShotOperation(args, signal, {
+        question:prompt => display.pause(() => terminal.question(prompt, { signal })),
+        trace:row => display.log(JSON.stringify(row)),
+      })));
+    } else {
+      console.log(await oneShotOperation(args, signal));
+    }
   } catch (error) {
     if (!error?.held && !signal.aborted) throw error;
     console.error(signal.aborted ? '処理を中止しました。' : error.message);
