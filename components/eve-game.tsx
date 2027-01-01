@@ -42,6 +42,7 @@ export function EveGameStudio({ ownerScope, access, local = false, close, append
   const [original, setOriginal] = useState<GameSpec>();
   const [trials, setTrials] = useState<Trials>();
   const [done, setDone] = useState<string[]>([]);
+  const [retried, setRetried] = useState<number[]>([]);
   const [status, setStatus] = useState('');
   const [confirm, setConfirm] = useState(false);
   const [working, setWorking] = useState(false);
@@ -101,7 +102,7 @@ export function EveGameStudio({ ownerScope, access, local = false, close, append
     builder.clear();
     controller.current?.abort();
     controller.current = null;
-    setDone([]); setWorking(false); setConfirm(false); setFailed(false); setStatus(''); setBuilt(undefined); setTrials(undefined);
+    setDone([]); setRetried([]); setWorking(false); setConfirm(false); setFailed(false); setStatus(''); setBuilt(undefined); setTrials(undefined);
     checkpoint.current = { answers: [], models: [] };
   }
   function verify(kind: Genre, spec: GameSpec, signal: AbortSignal) {
@@ -142,6 +143,7 @@ export function EveGameStudio({ ownerScope, access, local = false, close, append
       const base = original ?? (access ? await runGame({ owner: access.owner, target: destination, genre: kind, idea },
         access, state, step => {
           if (step.completed && !job.signal.aborted) setDone([...state.models]);
+          if (step.basis === 'retry' && !step.completed && !job.signal.aborted) setRetried(list => list.includes(step.index) ? list : [...list, step.index]);
           const basis=step.basis==='history'?' · 実績から選択':step.basis==='retry'?' · 別の候補':'';
           if (!job.signal.aborted) setStatus((step.index+1) + ' / 4　' + stages[step.index] + ' · ' + step.model.replace('@cf/openai/','') + basis + (step.completed ? ' ✓' : '…'));
         }, job.signal, permission) : localGame(destination,kind,idea));
@@ -207,6 +209,13 @@ export function EveGameStudio({ ownerScope, access, local = false, close, append
     try {
       const markup = wrap ? await html.text() : undefined;
       const files = projectFiles(project, markup, built);
+      if (built && !source && checkpoint.current.attempts?.length) {
+        files['inference.json'] = JSON.stringify({
+          format:'eve-game-inference/1', target, genre:selected, selectedSeed:built.seed,
+          attempts:checkpoint.current.attempts.map(row=>({...row,stage:stages[row.index]})),
+        }, null, 2);
+        files['README.md'] += '\n\n## モデルの応答記録\ninference.json に工程別の送信先、応答の所要時間と書式判定を記録しました。workerModel がある場合のみ、実行側が報告したモデルと照合済みです。';
+      }
       if (built && trials) {
         const playtest=JSON.parse(files['playtest.json']);
         files['playtest.json']=JSON.stringify({...playtest, attempts:trials.attempts, selectedSeed:built.seed,
@@ -242,7 +251,7 @@ export function EveGameStudio({ ownerScope, access, local = false, close, append
           </div>}
           {!source && <div className={css.brief}>
             <input aria-label="作りたいゲーム" value={idea} maxLength={180} onChange={e=>setIdea(e.target.value)} placeholder="任意のアイデア　例　夜の森で宝石を集めたい"/>
-            <p>{access?'配信先を選ぶと、希望と制作条件をEveの無料クラウドに送り、3工程を実行します。ファイルや会話履歴は送りません。':'この端末でキーワードから種類と配置を決めて試作します。クラウドには送りません。'}</p>
+            <p>{access?'配信先を選ぶと、希望と制作条件をEveの無料クラウドに送り、3工程を実行します。形式が合わない工程だけ別の候補で1回再試行します。ファイルや会話履歴は送りません。':'この端末でキーワードから種類と配置を決めて試作します。クラウドには送りません。'}</p>
           </div>}
           <div className={css.targets}>
             {choices.map(id => <button key={id} type="button" onClick={() => { setTarget(id); open('project'); void build(id,chooseGenre(id,idea,genre)); }}>
@@ -319,9 +328,9 @@ export function EveGameStudio({ ownerScope, access, local = false, close, append
           <output className={css.message}>{message}</output>
           <details className={css.details}><summary>開発手順とモデルの自動選択<ChevronDown size={18}/></summary>
             <ol>{project.steps.map(step => <li key={step}>{step}</li>)}</ol>
-            {built && built.models.map((m,i) => <div className={css.model} key={stages[i]}><span>{stages[i]}</span><strong>{m.replace('@cf/openai/','')} ✓</strong></div>)}
+            {built && built.models.map((m,i) => <div className={css.model} key={stages[i]}><span>{stages[i]}{retried.includes(i) ? '（再試行）' : ''}</span><strong>{m.replace('@cf/openai/','')} ✓</strong></div>)}
             {!built && !access && project.models.map(m => <div className={css.model} key={m.name}><span>{m.name}</span><strong>{m.model?.replace('@cf/openai/','') ?? '候補なし'}</strong></div>)}
-            {!built && access && done.map((m,i) => <div className={css.model} key={stages[i]}><span>{stages[i]}</span><strong>{m.replace('@cf/openai/','')} ✓</strong></div>)}
+            {!built && access && done.map((m,i) => <div className={css.model} key={stages[i]}><span>{stages[i]}{retried.includes(i) ? '（再試行）' : ''}</span><strong>{m.replace('@cf/openai/','')} ✓</strong></div>)}
             <p>{original?'保存されたルールをそのまま検査します。モデルは呼び出しません。':source?'移植手順と見本を端末内で用意します。':access?'無料で使えるモデルを工程ごとに選びます。同じ配信先・種類・工程の記録がそろうと、書式の合格率、次に平均応答時間を優先します。直近30日分の成否と所要時間などをこの端末に記録します。':'端末内のルールで生成し、モデルは呼び出していません。'}</p>
           </details>
           <details className={css.details}><summary>SDK・権利・公開条件<ChevronDown size={18}/></summary>

@@ -89,7 +89,8 @@ void test('runGame selects from scoped history without adding history to its req
   const request = async (_url, init) => {
     if (init.method !== 'POST') return Response.json({ ownerScope: owner, models: candidates });
     const payload = JSON.parse(init.body);
-    assert.deepEqual(Object.keys(payload), ['id','model','messages','confirm']);
+    assert.deepEqual(Object.keys(payload), ['id','model','game','messages','confirm']);
+    assert.equal(payload.game,true);
     return Response.json({ ownerScope: owner, reply: replies[posts.push(payload.model) - 1] });
   };
   await runGame(input, access, { answers: [], models: [], selection }, step => progress.push(step),

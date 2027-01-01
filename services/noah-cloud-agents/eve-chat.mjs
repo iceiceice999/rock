@@ -169,7 +169,12 @@ async function inferEve(body, env, ctx, model, input, parse) {
   if (cap > NOAH_FREE_CLOUD_LIMITS.jobNeurons) return json({ error: 'chat_too_large' }, 400);
   return withEveLease(body, env, ctx, async (rpc, expired) => {
     const result = await runInference(env, rpc, expired, model, input, cap, parse);
-    return result instanceof Response ? result : result ? json(result) : json({ error: 'invalid_reply' }, 502);
+    if (result instanceof Response) return result;
+    if (!result) return json({ error: 'invalid_reply' }, 502);
+    if (body.action === 'chat' && body.model !== undefined) {
+      return json({ ...result, inference: { requestId: body.id, model } });
+    }
+    return json(result);
   });
 }
 

@@ -7,6 +7,8 @@ import { mergeNoahMarketplaceDirectory } from '../lib/noah-marketplace-directory
 import { ownerScopeFor, OWNER_SCOPE_HEADER } from '../lib/owner-intent.ts';
 import { NoahAgentError } from '../lib/noah-agent-upload.ts';
 import { createNoahBrowserSessions } from '../lib/noah-browser-session.ts';
+import { NOAH_CLOUD_MODEL, NOAH_CLOUD_REASONING_MODEL } from '../lib/noah-cloud-contract.ts';
+import { eveChat } from '../services/noah-cloud-agents/eve-chat.mjs';
 const id = '44444444-4444-4444-8444-444444444444', project = 'project-' + 'a'.repeat(64);
 const plan = { name: 'メモ整理', summary: 'メモから担当者別のタスクを作る', input: '会議のメモ', outcome: '担当者別のタスク', acceptance: '各タスクに担当者がある', steps: [{ agentId: project, role: 'メモを整理', output: 'タスク一覧' }] };
 const candidates = [{ id: project, name: 'Memory', summary: 'meeting notes' }];
@@ -76,6 +78,85 @@ void test('stateless API checks owner/origin/delegation before sending bounded c
   assert.match(coached.messages.at(-1).content, /会議メモを整理$/);
   assert.ok(validEveMessages(coached.messages));
   assert.deepEqual(coached.candidates, sent.candidates);
+});
+
+void test('game inference links a validated reply to dispatch and only accepts a matching worker report', async () => {
+  const owner = 'game-test-owner', scope = await ownerScopeFor(owner), model = NOAH_CLOUD_REASONING_MODEL;
+  const body = { id, messages: [{ role: 'user', content: 'Memoryゲームを作る' }], model };
+  const answer = { reply: '風の谷道|ミナ|木の実|3', plan: null };
+  const workerReport = { requestId: id, model };
+  let workerReply = answer, workerStatus = 200, directoryReads = 0;
+  const calls = [];
+  const api = createEveChatApi({ authenticate: async () => owner, available: true,
+    directory: async () => { directoryReads++; return [{ card: { id: project, name: 'Memoryゲーム', summary: 'catalog entry' } }]; },
+    authorize: async () => {}, runtime: async input => { calls.push(input); return Response.json(workerReply, { status: workerStatus }); },
+  });
+  const request = payload => api(new Request('https://noah.test/api/noah/eve-chat', { method: 'POST',
+    headers: { Origin: 'https://noah.test', 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: scope },
+    body: JSON.stringify(payload),
+  }));
+  assert.equal((await request({ ...body, game: true, model: undefined })).status, 400);
+  assert.equal((await request({ ...body, game: 'true' })).status, 400);
+  assert.equal((await request({ ...body, game: true, consult: true })).status, 400);
+  assert.equal(calls.length, 0);
+
+  const legacy = await request({ ...body, game: true });
+  assert.equal(legacy.status, 200);
+  assert.deepEqual((await legacy.json()).inference, { requestId: id, dispatchedModel: model });
+  assert.equal(calls[0].action, 'chat');
+  assert.equal(calls[0].id, id);
+  assert.equal(calls[0].model, model);
+  assert.equal('game' in calls[0], false);
+  assert.deepEqual(calls[0].candidates, []);
+
+  workerReply = { ...answer, plan: { ...plan, steps: [{ ...plan.steps[0], agentId: null }] }, inference: workerReport };
+  const verified = await request({ ...body, game: true });
+  assert.equal(verified.status, 200);
+  const verifiedData = await verified.json();
+  assert.deepEqual(verifiedData.inference, { requestId: id, dispatchedModel: model, workerModel: model });
+  assert.equal(verifiedData.plan, null);
+  assert.equal(directoryReads, 0);
+
+  workerReply = { ...answer, plan, inference: workerReport };
+  const consultation = await (await request(body)).json();
+  assert.equal('inference' in consultation, false);
+  assert.equal(consultation.plan.name, plan.name);
+  assert.equal(calls.at(-1).candidates[0].id, project);
+  assert.equal(directoryReads, 1);
+
+  for (const report of [null, { ...workerReport, requestId: crypto.randomUUID() }, { ...workerReport, model: NOAH_CLOUD_MODEL }]) {
+    workerReply = { ...answer, inference: report };
+    const unverified = await request({ ...body, game: true });
+    assert.equal(unverified.status, 502);
+    assert.equal('inference' in await unverified.json(), false);
+  }
+  workerReply = { reply: '', plan: null, inference: workerReport };
+  const invalid = await request({ ...body, game: true });
+  assert.equal(invalid.status, 502);
+  assert.equal('inference' in await invalid.json(), false);
+  workerStatus = 503;
+  const rejected = await request({ ...body, game: true });
+  assert.equal(rejected.status, 503);
+  assert.equal('inference' in await rejected.json(), false);
+});
+
+void test('the worker reports the model passed to AI.run after a valid answer to explicit-model chat', async () => {
+  const model = NOAH_CLOUD_REASONING_MODEL, modelCalls = [];
+  const input = { action: 'chat', owner: 'a'.repeat(64), id, model, candidates: [], messages: [{ role: 'user', content: 'ゲームを作る' }] };
+  let content = JSON.stringify({ reply: 'ゲームを作る', plan: null, inference: { requestId: 'hallucinated', model: NOAH_CLOUD_MODEL } });
+  const env = { NOAH_CLOUD_MODE: 'free', BUDGET: { getByName: () => ({ fetch: async () => Response.json({ ok: true }) }) },
+    AI: { run: async selected => { modelCalls.push(selected); return { choices: [{ finish_reason: 'stop', message: { content } }] }; } },
+  };
+  const ctx = { waitUntil() {} };
+  const response = await eveChat(input, env, ctx);
+  assert.equal(response.status, 200);
+  assert.deepEqual(modelCalls, [model]);
+  assert.deepEqual((await response.json()).inference, { requestId: id, model });
+  assert.equal('inference' in await (await eveChat({ ...input, model: undefined }, env, ctx)).json(), false);
+  content = '{';
+  const invalid = await eveChat(input, env, ctx);
+  assert.equal(invalid.status, 502);
+  assert.equal('inference' in await invalid.json(), false);
 });
 
 void test('Eve finds actual Noah tools from natural article and CSV requests, keeps their normal detail destinations', async () => {
