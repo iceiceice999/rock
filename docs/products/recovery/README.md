@@ -111,3 +111,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eveの配布先別ゲームと検証資料](eve-platform-releases-20270101-1635.fernet)を復元して確認する。
 
 [Eve検収の更新版と再現実験](eve-verifier-20270101-1638.fernet)を復元して確認する。
+
+[Eveゲームの模擬障害からの復旧記録](eve-game-recovery-20270101-1645.fernet)と[Eve検収の補足実装](eve-verifier-tools-20270101-1645.fernet)を追加。
