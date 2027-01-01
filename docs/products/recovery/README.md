@@ -95,3 +95,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [起動用ファイルと試験資料](game-20270101-1020.fernet)は取得版の復元用。展開後に inventory.json の照合値を確認する。
 
 [調査と試用画面の途中版](research-20270101-1040.fernet)は取得版の復元用。展開後に inventory.json の照合値を確認する。
+
+[調査資料の更新分](research-20270101-1050.fernet)は 1040 版に重ねて復元する。
