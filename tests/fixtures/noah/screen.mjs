@@ -18,6 +18,8 @@ import * as eveSupportActions from '../../../lib/eve-support-actions.ts';
 import * as eveExtractUI from '../../../lib/eve-extract-ui.ts';
 import * as eveBrowserWork from '../../../toolkits/eve-local-noah/site.mjs';
 import * as eveBrowser from '../../../lib/eve-in-browser.ts';
+import * as telegramDevice from '../../../lib/eve-telegram-device-client.ts';
+import * as telegramPool from '../../../lib/eve-telegram-pool-client.ts';
 import * as noahHands from '../../../lib/noah-hands.ts';
 import * as registrationContract from '../../../lib/noah-registration-contract.ts';
 import * as identityPermit from '../../../lib/noah-identity-permit.ts';
@@ -350,6 +352,11 @@ export function screen(options = {}) {
       if (id === '@/lib/eve-support') return load('lib/eve-support.ts');
       if (id === '@/lib/eve-support-actions') return eveSupportActions;
       if (id === '@/lib/eve-in-browser') return eveBrowser;
+      if (id === '@/lib/eve-telegram-device-client') return {
+        ...telegramDevice,
+        createEveTelegramDeviceClient: options => telegramDevice.createEveTelegramDeviceClient({ ...options, fetch: context.fetch }),
+      };
+      if (id === '@/lib/eve-telegram-pool-client') return telegramPool;
       if (id === '@/lib/eve-extract-ui') return eveExtractUI;
       if (id === '@/lib/eve-phone') return load('lib/eve-phone.ts');
       if (id === '@/lib/noah-hands') return noahHands;
