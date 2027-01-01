@@ -1,5 +1,5 @@
 ## 2027-01-02
-- [Eveのボイスモード](docs/products/eve.md)でAgentを作成・試運転し、別の話をしながら依頼を修正できるようにした（[作業票483](codex/tasks/483-eve-voice.md)、作業ブランチ `codex/eve-voice-build-0102`）。
+- [Eveのボイスモード](docs/products/eve.md)でAgentを作成・試運転し、別の話をしながら依頼を修正できるようにした（[作業票483](codex/tasks/483-eve-voice.md)、[PR #645](https://github.com/iceiceice999/rock/pull/645)）。
 - [Eveの相談画面](docs/products/eve.md)に、雲が動く青い丸で会話しながら複数のAgentに仕事を頼めるボイスモードを追加。[PC選択時の対応](https://github.com/iceiceice999/rock/commit/f6c969bf1f1)では1回ずつ内容を確認して送信する（[作業票483](codex/tasks/483-eve-voice.md)、[PR #642](https://github.com/iceiceice999/rock/pull/642)）。
 
 ## 2027-01-01

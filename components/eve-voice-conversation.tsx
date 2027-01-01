@@ -12,7 +12,7 @@ import { EveVoiceOrb } from './noah-eve-voice-orb';
 import { useVoiceJobs, VoiceWorkReview } from './eve-voice-jobs';
 import css from './eve-voice-conversation.module.css';
 
-type Turn = {text:string; design:boolean; version:number};
+type Turn = {text:string; design:boolean; aside:boolean; version:number};
 type Online = {available:boolean; ownerScope:string|null; disclosure:string; maxSessionSeconds:number|null};
 type Props = VoiceBuildProps & {
   pc?: {
@@ -60,7 +60,7 @@ export function EveVoiceConversation({chat,local,pc,busy,disabled,error,confirma
   const drafting = useRef(false);
   const active = phase === 'listening' || phase === 'muted';
   const muted = phase === 'muted';
-  const now = {jobs,working,review,confirmation:confirming,lastUser,builder,amend,amending,preferred};
+  const now = {jobs,working,review,confirmation:confirming,lastUser,builder,amend,amending};
   const latest = useRef(now);
   useEffect(() => { latest.current = now; });
 
@@ -128,11 +128,11 @@ export function EveVoiceConversation({chat,local,pc,busy,disabled,error,confirma
     if (value.length > 3000) { setNotice('長い発言は送信していません。短く分けてください。'); return; }
     const aside = /^(?:ところで|別件|別の(?:話|相談|質問)|話(?:は|が|を)変わ|話を変え|それとは別|関係ないけど|雑談|ちなみに)/u.test(value);
     const change = aside ? null : voiceAmendment(value);
-    const creation = /(?:エージェント|agents?|担当|自動化).*(?:作って|つくって|作りたい|つくりたい|設計して|組み立てて|作成して|作れる)/iu.test(value);
+    const creation = !aside && /(?:エージェント|agents?|担当|自動化).*(?:作って|つくって|作りたい|つくりたい|設計して|組み立てて|作成して|作れる)/iu.test(value);
     const approval = /^(?:うん|はい|いいよ|オッケー|そのまま|それで|これで|お願い|開始|実行|進めて|やって|承認|頼む|送信|動かして|試して)(?:して|ください|お願い|いいよ|実行して|進めて|やって|動かして|試して)?[。！!、\s]*$/u.test(value);
     const run = /^(?:この|その|今の|さっきの)(?:担当|エージェント|agent)(?:に|で)[、,\s]*(.*)$/iu.exec(value);
     if (!state.confirmation && state.review===null && !state.working && state.builder.ready && !creation &&
-        (run || /^(?:それで|これで)?(?:実行して|動かして|やってみて)[。！!]*$/u.test(value))) {
+        (run || /^(?:それで|これで|(?:作った|この|その|さっきの)(?:担当|エージェント|Agent)を)?(?:実行して|動かして|やってみて)[。！!]*$/u.test(value))) {
       openRequest(run?.[1] || '',state.builder.ready); return;
     }
     if (state.confirmation || (approval && (state.review !== null || state.amending || state.builder.design))) {
@@ -158,7 +158,7 @@ export function EveVoiceConversation({chat,local,pc,busy,disabled,error,confirma
       setReview(null); setPreferred(undefined);
     }
     const version = state.builder.version.current;
-    setQueue(previous=>[...previous,{text:value,design,version}]);
+    setQueue(previous=>[...previous,{text:value,design,aside,version}]);
   }
   function start(allowWhisperDownload=false,cloud=false) {
     if (cloud && (localJobs || !online?.available || online.ownerScope!==chat.owner || addressed)) return;
@@ -212,7 +212,7 @@ export function EveVoiceConversation({chat,local,pc,busy,disabled,error,confirma
         const reply = await ask(turn.text,turn.design);
         if (turn.version === latest.current.builder.version.current && turn.design) drafting.current=false;
         if (!reply || reply === 'confirm') setQueue([]);
-        else if (reply.plan && turn.version===latest.current.builder.version.current) latest.current.builder.replace(reply);
+        else if (!turn.aside && reply.plan && turn.version===latest.current.builder.version.current) latest.current.builder.replace(reply);
       }
       catch { drafting.current=false; setQueue([]); setNotice('応答を確認できませんでした。'); }
       finally { sending.current=false; setInFlight(false); }

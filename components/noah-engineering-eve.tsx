@@ -867,7 +867,11 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         }
         pending.current = { id: crypto.randomUUID(), ...((voiceDesign ?? starting.assist) ? { assist: true } : auto === undefined ? { consult: true } : {}), ...(starting.models?.design ? { model: starting.models.design } : {}), messages: eveChatContext(next.messages.filter(item => !item.webModel).map(item => ({ role: item.role, content: item.plan ? JSON.stringify({ reply: item.content, plan: item.plan }) : item.content }))) };
         // 設計案の書き方の頼みは、送る文にだけ付ける。会話の記録と画面には、本人の言葉だけを残す。
-        if (auto !== undefined || voiceDesign) pending.current.messages[pending.current.messages.length - 1].content = eveOneTapRequest(draftText.trim(), locale);
+        if (auto !== undefined || voiceDesign) {
+          const turns = pending.current.messages;
+          turns[turns.length - 1].content = eveOneTapRequest(draftText.trim(), locale);
+          pending.current.messages = eveChatContext(turns);
+        }
         // 自動の送信は、待つ間に本人が書いた文を消さない。消すのは、いま送った文と同じ時だけ。
         if (auto) putDraft(keptDraft(auto.text)); else if (spoken === undefined) setDraft('');
       }
