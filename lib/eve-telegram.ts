@@ -1,3 +1,4 @@
+import { telegramDeviceApi, type TelegramTurn as Turn } from './eve-telegram-device.ts';
 import type { NoahSnsCipher } from './noah-sns-accounts.ts';
 import { boundedNoahBody } from './noah-bounded-body.ts';
 import { NoahAgentError } from './noah-agent-upload.ts';
@@ -11,10 +12,6 @@ type Deps = TelegramLinkDeps & {
   cipher: NoahSnsCipher; bot: ReturnType<typeof telegramBot>; consult: TelegramConsult;
   usage?: (owner: string) => Promise<{ used: number; limit: number } | null>;
   later: (task: Promise<void>) => void;
-};
-type Turn = {
-  seq: number; job: string; link: string; phase: string; thread: string | null;
-  reply_id: number | null; input: string | null; result: string | null; expires_ms: number;
 };
 function matches(value: string | null, secret: string) {
   if (!value || value.length !== secret.length || secret.length < 32) return false;
@@ -63,9 +60,16 @@ export function eveTelegram(deps: Deps) {
   async function currentContext(owner: string, turn: Turn) {
     const blank = { previous: null, thread: turn.job, expires: turn.expires_ms };
     const last = await latestThread(turn.link);
-    if (!last || !last.thread || last.phase !== 'done' || last.expires_ms <= now() || !last.result) return blank;
+    if (!last || !last.thread || last.expires_ms <= now() || !last.result) return blank;
     const result = await openResult(owner, last);
     if (result.implicit === false) return blank;
+    // Losing the Telegram edit cannot revoke a choice to keep inference local.
+    // Drop an unseen answer and any buttons until explicitly recovered via /last.
+    if (last.phase !== 'done') {
+      if (!result.context?.local) return blank;
+      const previous: Previous = { seq: last.seq, result: { text: '', context: { local: true, history: [], sources: [] } } };
+      return { previous, thread: last.thread, expires: last.expires_ms };
+    }
     const previous: Previous = { seq: last.seq, result };
     return { previous, thread: last.thread, expires: last.expires_ms };
   }
@@ -183,11 +187,17 @@ export function eveTelegram(deps: Deps) {
       if (pending) await deliver(pending);
       return;
     }
-    // Meter/help reads must not change threads, even if sent as a reply.
-    const detached = ['/new', '/help', '/start', '/usage'].includes(command);
-    const { previous, thread, expires } = detached
-      ? { previous: null, thread: turn.job, expires: turn.expires_ms }
-      : await context(link.owner, turn, event);
+    // A fresh thread can keep the preferred device, never prior content.
+    // While waiting, a reply aimed at an older cloud answer cannot redirect
+    // a private follow-up or displace the in-flight ticket.
+    const reset = ['/new', '/cloud'].includes(command);
+    const detached = ['/help', '/start', '/usage'].includes(command);
+    const current = detached ? null : await currentContext(link.owner, turn);
+    const waiting = current?.previous?.result.device;
+    const stick = (waiting && waiting.until > now()) || (current?.previous?.result.context?.local && !event.callback);
+    const { previous, thread, expires } = detached || reset
+      ? { previous: current?.previous ?? null, thread: turn.job, expires: turn.expires_ms }
+      : current && (stick || (!event.callback && !event.replyTo)) ? current : await context(link.owner, turn, event);
     const claimed = event.callback ? await claimButton(link.owner, turn.link, previous, event) : true;
     const selected = event.callback && !claimed ? null : previous;
     const result = await telegramDialog(event, turn.seq, selected, now(), async (history, sources, question, confirmed) => {
@@ -278,5 +288,9 @@ export function eveTelegram(deps: Deps) {
       return new Response(null, { status: 503 });
     }
   }
-  return { webhook, sweep, drain };
+  const device = telegramDeviceApi({
+    db, botId, now, cipher, active, latestThread, openResult,
+    complete: row => deps.later(deliver(row).then(() => drain(row.link)).catch(() => undefined)),
+  });
+  return { webhook, sweep, drain, device };
 }

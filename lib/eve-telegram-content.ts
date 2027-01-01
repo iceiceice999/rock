@@ -3,7 +3,11 @@ import { NOAH_FREE_CLOUD_LIMITS } from './noah-cloud-contract.ts';
 import type { TelegramUsage } from './eve-telegram-consult.ts';
 
 export const telegramHelp = [
-  'そのまま送ると、Eveの無料クラウド枠で1通ずつお答えします。',
+  '通常はEveの無料クラウド枠で1通ずつお答えします。',
+  '/local 質問　自分の端末で相談。WebのEveの「履歴と設定」でTelegramの受け取りをオンにしてください。',
+  '/local だけ送ると、この相談を端末に切り替えます。相談の期限が切れると通常に戻ります。',
+  '/cloud　今の会話を引き継がず、クラウドで新しい相談を開始',
+  '/pool　公開できるCSVや出典を、みんなの計算で整理する方法',
   '分けて書くときは /batch から。「まとめて相談」を押すまでAIは使いません。取り消しは /cancel です。',
   '案内を比べるときは2件転送するか、1件ずつ「/add 本文」と送ってください。資料の追加と原文の確認には枠を使いません。',
   '/usage  今日の枠を確認',
@@ -51,7 +55,7 @@ export function telegramUsageText(usage: TelegramUsage | null) {
     `使用済み ${number(used)} / ${number(limit)} ニューロン\n残り ${number(left)} ニューロン`,
     `受付時に1件分として${number(reserve)}を一時的に確保します。`,
     left < reserve ? '今は1件分を確保できません。' : '同時に進めている仕事や全体の混雑、件数の上限によっては、受付を待つ場合があります。',
-    '日別枠は毎朝9時（日本時間）に更新されます。/usage と /last では枠を使いません。',
+    '日別枠は毎朝9時（日本時間）に更新されます。/usage と /last では枠を使いません。端末で相談するには /local を送ってください。',
   ].join('\n\n');
 }
 
@@ -67,5 +71,6 @@ export function telegramRejection(kind: 'owner' | 'global' | 'busy', question: s
     ? '次の更新より先に相談の期限が来るため、更新後は質問と資料を送り直してください。'
     : '自動では送りません。再開するには「もう一度相談」を押してください。';
   return [notice, busy ? '' : `日別枠の更新は${telegramClock(reset)}です。`,
-    `保留中の質問\n${preview}`, `有効期限は${telegramClock(expires)}です。${timing}`].filter(Boolean).join('\n\n');
+    `保留中の質問\n${preview}`, `有効期限は${telegramClock(expires)}です。${timing}`,
+    'この質問を自分の端末で続けるには /local を送ってください。'].filter(Boolean).join('\n\n');
 }
