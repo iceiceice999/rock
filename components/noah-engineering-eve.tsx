@@ -15,6 +15,7 @@ import { useSearchParams } from 'next/navigation';
 import { MessageCircle, FolderOpen, Bot, ListChecks, Newspaper, FilePenLine, SlidersHorizontal, History, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, Plus, Download, Mic, Square } from 'lucide-react';
 import { engineeringEveDraft, engineeringStarters, type EngineeringStarter } from '@/lib/noah-engineering-eve';
 import { eveChatFromSearch, eveChatHref, eveChatToOpen, noahPushUrl, noahReplaceUrl } from '@/lib/noah-back-navigation';
+import { evePublicTryFromSearch } from '@/lib/eve-public-try';
 import type { NoahEngineeringStep } from '@/lib/noah-engineering';
 import type { NoahLocale } from '@/lib/noah-i18n';
 import { OWNER_SCOPE_HEADER, readOwnerScope } from '@/lib/owner-intent';
@@ -67,6 +68,7 @@ import { noahIsEarnPhrase } from '@/lib/noah-wish';
 import wish from './noah-wish.module.css';
 import { EveInBrowserSwitch, useEveInBrowser } from './eve-in-browser';
 import EveTelegramLink from './eve-telegram-link';
+import EvePublicTry from './eve-public-try';
 import styles from './noah-engineering-eve.module.css';
 
 const eventTime = () => Date.now();
@@ -322,7 +324,19 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
 }) {
   const { locale, t } = useNoahLocale();
   // 会話ごとに履歴の1段を持たせる（spec-128）。戻ると前の会話、さらに戻るとEveの前の画面へ戻る。
-  const urlChat = eveChatFromSearch(useSearchParams().toString());
+  const searchParams = useSearchParams();
+  const search = searchParams.toString();
+  const urlChat = eveChatFromSearch(search);
+  const urlPublicTry = evePublicTryFromSearch(search);
+  // The normal startup adds an internal eveChat parameter to the URL. Keep a
+  // public try card that was opened with its fixed key, but never accept a
+  // private/chat-bearing URL as a public entry on its own.
+  const [publicTry, setPublicTry] = useState(urlPublicTry);
+  const tryParam = searchParams.get('try');
+  useEffect(() => {
+    // oxlint-disable-next-line react/react-compiler -- Preserve the fixed public key across the internal eveChat URL rewrite.
+    setPublicTry(current => urlPublicTry ?? (tryParam === current ? current : null));
+  }, [tryParam, urlPublicTry]);
   const [chat, setChat] = useState<EveLocalChat | null>(null);
   const [connection, setConnection] = useState<PcLink>();
   const [startupPc, setStartupPc] = useState<(PcAutoChoice & { chatId: string })>();
@@ -1758,6 +1772,13 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         <button type="button" disabled={busy || trialBusy || !!storageError} onClick={() => importFile.current?.click()}>{t('書き出したJSONを選ぶ')}</button>
       </div>
     </form>}
+    {publicTry && <EvePublicTry key={publicTry} tryKey={publicTry} currentDraft={draft} draftWasEdited={editedDraft !== null}
+      onHandoff={value => {
+        if (storageError || draft.trim() || editedDraft !== null) return false;
+        editDraft(value);
+        requestAnimationFrame(() => question.current?.focus());
+        return true;
+      }} />}
     {!buildLanding && !latest && reactions}
     {buildLanding && <div className={`${wish.heroHead} ${styles.buildHead}`}>
       <span className={styles.eveStage} data-eve-listening={voiceState === 'listening' ? '' : undefined}><NoahEveFigure label="Eve" /><EveThread shape={thread} moving={busy} /><span className={styles.voiceMotion} aria-hidden="true" /></span>
