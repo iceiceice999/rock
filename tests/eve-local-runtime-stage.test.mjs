@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { checkRuntimeManifest } from '../scripts/stage-eve-local-runtime.mjs';
 import { WLLAMA, WLLAMA_COMPAT } from '../toolkits/noah-llm-trial/build.mjs';
@@ -97,3 +97,13 @@ void test('a missing or altered release file stops the entire copy before the fi
   writeFileSync(join(output,'a.gguf'),'a');
   assert.throws(()=>stageEveRelease(output,undefined,pins),/Incomplete/);
 });
+
+void test('a release adapter cannot be substituted with a symbolic link on macOS or Linux',
+  {skip:process.platform==='win32'}, async t=>{
+    const {stageEveRelease} = await import('../scripts/stage-eve-release.mjs');
+    const {dir} = fixture(t);
+    writeFileSync(join(dir,'original'),'x');
+    symlinkSync('original', join(dir,'linked.gguf'));
+    const pin={name:'linked.gguf',bytes:1,sha:createHash('sha256').update('x').digest('hex')};
+    assert.throws(()=>stageEveRelease(join(dir,'output'),dir,[pin]),{code:'ELOOP'});
+  });

@@ -1,6 +1,6 @@
 /** Keep the three approved task 422 adapters out of Git and out of development builds. */
 import {createHash} from 'node:crypto';
-import {existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync} from 'node:fs';
+import {closeSync, constants, existsSync, fstatSync, lstatSync, openSync, mkdirSync, readFileSync, readdirSync, writeFileSync} from 'node:fs';
 import {homedir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -13,11 +13,20 @@ const approved = [
 
 function readVerified(directory, {name, bytes, sha}) {
   const file = join(directory, name);
-  const info = lstatSync(file);
-  if (!info.isFile() || info.size !== bytes) throw Error('Invalid Eve release file: ' + name);
-  const data = readFileSync(file);
-  if (createHash('sha256').update(data).digest('hex') !== sha) throw Error('Eve release digest mismatch: ' + name);
-  return data;
+  // Pin the file descriptor for both checks and the copy. Reject links and never
+  // block waiting on a pipe in place of an adapter.
+  const fd = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+  try {
+    const info = fstatSync(fd);
+    if (!info.isFile() || info.size !== bytes) throw Error('Invalid Eve release file: ' + name);
+    const data = readFileSync(fd);
+    if (data.length !== bytes || createHash('sha256').update(data).digest('hex') !== sha) {
+      throw Error('Eve release digest mismatch: ' + name);
+    }
+    return data;
+  } finally {
+    closeSync(fd);
+  }
 }
 
 // Production builds may already have the pins from public/eve-local. Never replace
