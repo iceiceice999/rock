@@ -288,6 +288,7 @@ const ALLOWED = {
   'esimgo-provider.ts': { writes: 2, why: '運営が回線の会社へ注文する' },
   'llm-providers.ts': { writes: 6, why: 'モデルに文を作らせる' },
   'eve-browser-session.ts': { writes: 3, why: '連携を許可した PC への状態確認・推論、OpenRouter の認証交換と文章生成。人への投稿や配信はしない' },
+  'eve-live-online.ts': { writes: 1, why: '本人が同意した音声通話の接続情報をOpenAIと交換する。人への送信や公開投稿はしない' },
   'eve-telegram-bot.ts': { writes: 1, why: '専用Botに届いた本人の個人DMの中で確認・回答する。第三者への送信や公開投稿はしない' },
   'noah-eve.ts': { writes: 1, why: 'モデルに文を作らせる' },
   'noah-registration-native.ts': { writes: 1, why: '登録の実行。手から来る時は registration.start、画面から来る時は本人が押す' },
@@ -320,6 +321,12 @@ void test('Eve のブラウザー連携から書ける先は手元の窓口、�
   assert.ok(source.includes("const PC = 'http://127.0.0.1:49732'"));
   assert.ok(source.includes("const ROUTER = 'https://openrouter.ai/api/v1'"));
   assert.ok(source.includes("path: '/status'|'/ask'"));
+});
+void test('Eveのオンライン音声は固定の接続先だけに送信し、転送を拒否する', () => {
+  const source = readFileSync(new URL('eve-live-online.ts', LIB), 'utf8');
+  assert.deepEqual(unnamedWrites(source).map(call => call.trim()), ['await fetcher(EVE_LIVE_ONLINE_ENDPOINT, {']);
+  assert.ok(source.includes("const EVE_LIVE_ONLINE_ENDPOINT = 'https://api.openai.com/v1/live/sessions' as const;"));
+  assert.ok(source.includes("redirect: 'error'"));
 });
 void test('EveのTelegramは専用のBot APIで個人DMへの応答だけを行う', () => {
   const source = readFileSync(new URL('eve-telegram-bot.ts', LIB), 'utf8');
