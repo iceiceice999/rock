@@ -68,6 +68,7 @@ void test('Eve から Noah の一覧へ、一覧から新規相談を作らず E
       assert.equal(link.props['aria-label'], 'エヴァ');
     } else {
       assert.equal(link.props['aria-label'], 'Agent一覧');
+      assert.equal(link.props.prefetch, false, 'a change of account must not reuse a prefetched directory');
       assert.doesNotMatch(shell.text(header), /Noah|Nöah/);
       const current = shell.nodes(header).find(node => node.props['aria-current'] === 'page' && node.type === 'span');
       const logo = shell.nodes(current).find(node => node.props['aria-hidden'] === 'true');
