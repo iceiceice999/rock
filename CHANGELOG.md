@@ -1,4 +1,5 @@
 ## 2027-01-01
+- [PR #625](https://github.com/iceiceice999/rock/pull/625) の公開版477で、端末内のZIP・根拠付きCSV・オフライン再起動を確認し、[検証手順と限界](docs/services/eve-design-rulebook.md)を記録。
 - [Eveの端末内実行](toolkits/eve-local-noah/README.md)で、次の公開時にも作業票422の3ファイルを照合して配備し、部品不足のアーカイブを検査で止めるようにした（[PR #625](https://github.com/iceiceice999/rock/pull/625)の配布対策）。
 - [PR #633](https://github.com/iceiceice999/rock/pull/633) で、EveのiOS用ビルド時に起動画面を指定し、シミュレーターの画面の広さに合わせてゲームを表示するようにした。
 - [Eveの相談欄とノアの端末内実行](toolkits/eve-local-noah/README.md)を接続。②⑤の切り替え、変更確認、資料照合、ZIP・PDFなどの保存とオフライン再起動を追加。作業票422、[PR #625](https://github.com/iceiceice999/rock/pull/625)。
