@@ -6,7 +6,7 @@ import { noahCloudRuntime } from './noah-cloud-api';
 import { noahSettingAllows, readNoahSetting } from './noah-setting-scope';
 import { noahIsOperator, type NoahOperatorConfig } from './noah-operator';
 import { telegramLinks } from './eve-telegram-link';
-import { createTelegramConsult, telegramUsage } from './eve-telegram-consult';
+import { createTelegramConsult, TelegramConsultError, telegramUsage } from './eve-telegram-consult';
 import { telegramBot } from './eve-telegram-bot';
 import { eveTelegram } from './eve-telegram';
 
@@ -24,28 +24,30 @@ export function eveTelegramServer() {
   const cipher = noahSnsCipher(config.EVE_TELEGRAM_KEY, 'eve-telegram-v1');
   const configured = db && cipher && /^[1-9]\d{3,15}:[\w-]{30,100}$/.test(token)
     && /^[A-Za-z][A-Za-z0-9_]{1,28}bot$/i.test(username) && /^[\w-]{32,256}$/.test(secret);
-  const enabled = configured && setting && noahProfileStore().available &&
-    config.NOAH_CLOUD_MODE === 'free' && /^https:\/\/noah-free-cloud-agents\.[a-z0-9-]+\.workers\.dev$/.test(config.NOAH_CLOUD_URL ?? '')
+  const enabled = configured && setting && noahProfileStore().available;
+  const cloudReady = config.NOAH_CLOUD_MODE === 'free' && /^https:\/\/noah-free-cloud-agents\.[a-z0-9-]+\.workers\.dev$/.test(config.NOAH_CLOUD_URL ?? '')
     && (config.NOAH_CLOUD_KEY?.length ?? 0) >= 32;
   const allows = async (owner: string) => !!enabled && noahSettingAllows(setting, owner, who => noahIsOperator(who, config));
   const runtime = noahCloudRuntime({ url: config.NOAH_CLOUD_URL, key: config.NOAH_CLOUD_KEY, timeoutMs: 19_000 });
   const shared = { db: db!, botId, username, secret, now: Date.now, allows };
+  const authenticate = (request: Request) => requestUser(request, { allowDeviceSession: false, allowEsimCloudIdentity: false });
   function link(request: Request) {
     if (!db || (!token && !setting && !config.EVE_TELEGRAM_KEY)) return Response.json({ available: false, state: 'none' },
       { status: request.method === 'GET' ? 200 : 404, headers: { 'Cache-Control': 'private, no-store' } });
     // The web account, never a runner, a device token or a temporary browser identity.
-    return telegramLinks(shared).linkApi(request, req => requestUser(req, { allowDeviceSession: false, allowEsimCloudIdentity: false }));
+    return telegramLinks(shared).linkApi(request, authenticate);
   }
   const service = configured && cipher ? eveTelegram({
     ...shared, cipher, bot: telegramBot(token), later: waitUntil,
-    usage: owner => telegramUsage(owner, runtime),
-    consult: createTelegramConsult({
+    usage: cloudReady ? owner => telegramUsage(owner, runtime) : undefined,
+    consult: cloudReady ? createTelegramConsult({
       authorize: noahProfileStore().authorize,
       runtime,
-    }),
+    }) : async () => { throw new TelegramConsultError('クラウドを利用できません。/local 質問 で自分の端末に依頼できます。'); },
   }) : null;
   return {
     link,
+    device: (request: Request) => service?.device(request, authenticate) ?? new Response(null, { status: 404 }),
     webhook: (request: Request) => service?.webhook(request) ?? new Response(null, { status: 404 }),
     sweep: async () => {
       if (service) return service.sweep();

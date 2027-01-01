@@ -4,6 +4,7 @@
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 - 2027-01-01 [Eve 11項目の端末内実装](../../toolkits/eve-eleven/VERIFICATION.md) — 専用テスト済み。実機・公開連携は未確認。
 
+- ✅ [Telegramから本人の端末とみんなの計算を選ぶ](../../docs/services/eve-telegram.md)（2027-01-01、[PR #626](https://github.com/iceiceice999/rock/pull/626)）
 - ✅ [Eve ターミナルの宇宙アニメーション](../../docs/services/eve-language.md#space)（2027-01-01、実装 [PR #631](https://github.com/iceiceice999/rock/pull/631)。検証範囲は[作業記録](../../docs/products/recovery/2027-01-01.md#eve-space)）
 
 - ✅ [EveのTelegram相談をまとめて送り、枠の確認と回答の再表示を可能にする](../../docs/services/eve-telegram.md)（2027-01-01、[PR #609](https://github.com/iceiceice999/rock/pull/609)）

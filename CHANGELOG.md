@@ -1,5 +1,6 @@
 ## 2027-01-01
 - Eve 11項目の[エージェント](toolkits/eve-eleven/README.md)と実測記録を追加。制作画面から開き、端末内で実行・保存。
+- [EveのTelegram相談](docs/services/eve-telegram.md)を本人の端末で続ける機能と、公開用のCSVや出典を自分のブラウザまたはみんなの計算で整理する機能を追加（[PR #626](https://github.com/iceiceice999/rock/pull/626)）。
 - Eve の[ターミナル](docs/services/eve-language.md#space)で、入力と出力を妨げずに処理時間や件数を6種類の宇宙の絵で表示（[PR #631](https://github.com/iceiceice999/rock/pull/631)）。
 - [PR #624](https://github.com/iceiceice999/rock/pull/624) で、Eve のゲーム制作は起動時に実行先が決まってから制作を受け付けるように変更。iOSの試験はシミュレーターの起動完了を待ってからインストールする。
 - Eveのゲーム制作で書式が合わない工程の自動再試行とモデルの応答記録を追加。ゲームの依頼から不要なAgent候補を除外（[PR #621](https://github.com/iceiceice999/rock/pull/621)）。
