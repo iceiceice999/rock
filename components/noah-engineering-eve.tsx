@@ -1,6 +1,7 @@
 'use client';
 /* oxlint-disable next/no-html-link-for-pages -- Draft navigation keeps the editor's native lifecycle. */
 import EveEleven from './eve-eleven';
+import { EveStoryEntry } from './eve-story-entry';
 import { EveGameEntry } from './eve-game';
 import { PcDialog } from './eve-pc';
 import { askPc, pcAutoChoice, pcContext, pcName, PcDisconnected, resumeAutoPc, type PcAutoChoice, type PcLink } from '@/lib/eve-pc';
@@ -16,6 +17,7 @@ import { useSearchParams } from 'next/navigation';
 import { MessageCircle, FolderOpen, Bot, ListChecks, Newspaper, FilePenLine, SlidersHorizontal, History, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, Plus, Download, Mic, Square } from 'lucide-react';
 import { engineeringEveDraft, engineeringStarters, type EngineeringStarter } from '@/lib/noah-engineering-eve';
 import { eveChatFromSearch, eveChatHref, eveChatToOpen, noahPushUrl, noahReplaceUrl } from '@/lib/noah-back-navigation';
+import { evePublicTryFromSearch } from '@/lib/eve-public-try';
 import type { NoahEngineeringStep } from '@/lib/noah-engineering';
 import type { NoahLocale } from '@/lib/noah-i18n';
 import { OWNER_SCOPE_HEADER, readOwnerScope } from '@/lib/owner-intent';
@@ -69,6 +71,7 @@ import wish from './noah-wish.module.css';
 import { EveBrowserWork } from './eve-browser-work';
 import { EveInBrowserSwitch, useEveInBrowser } from './eve-in-browser';
 import EveTelegramLink from './eve-telegram-link';
+import EvePublicTry from './eve-public-try';
 import styles from './noah-engineering-eve.module.css';
 
 const eventTime = () => Date.now();
@@ -324,7 +327,19 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
 }) {
   const { locale, t } = useNoahLocale();
   // 会話ごとに履歴の1段を持たせる（spec-128）。戻ると前の会話、さらに戻るとEveの前の画面へ戻る。
-  const urlChat = eveChatFromSearch(useSearchParams().toString());
+  const searchParams = useSearchParams();
+  const search = searchParams.toString();
+  const urlChat = eveChatFromSearch(search);
+  const urlPublicTry = evePublicTryFromSearch(search);
+  // The normal startup adds an internal eveChat parameter to the URL. Keep a
+  // public try card that was opened with its fixed key, but never accept a
+  // private/chat-bearing URL as a public entry on its own.
+  const [publicTry, setPublicTry] = useState(urlPublicTry);
+  const tryParam = searchParams.get('try');
+  useEffect(() => {
+    // oxlint-disable-next-line react/react-compiler -- Preserve the fixed public key across the internal eveChat URL rewrite.
+    setPublicTry(current => urlPublicTry ?? (tryParam === current ? current : null));
+  }, [tryParam, urlPublicTry]);
   const [chat, setChat] = useState<EveLocalChat | null>(null);
   const [connection, setConnection] = useState<PcLink>();
   const [startupPc, setStartupPc] = useState<(PcAutoChoice & { chatId: string })>();
@@ -1491,6 +1506,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     }
   }
   const buildLanding = buildHome && !chat?.messages.length;
+  const storyEntry = <EveStoryEntry locale={locale} disabled={busy || trialBusy || voiceState !== 'idle' || !!storageError || madeElsewhere} />;
   const gameEntry = <EveGameEntry locale={locale} pending={inside.state === 'checking' || (cloudAvailable === undefined && !browserBlocksCloud)} ownerScope={chat?.owner} local={!ready || browserBlocksCloud || !!chat?.pcModel}
     access={chat && ready && !chat.pcModel && !browserBlocksCloud ? {
       owner: chat.owner, cloudReady: ready,
@@ -1675,7 +1691,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           event.currentTarget.value = '';
         }}/></label>
       </div>;
-  const roleTable = chat && !browserBlocksCloud && <EveRoleTable key={chat.owner} owner={chat.owner} models={chat.models ?? {}} agentMode={chat.assist}
+  const roleTable = chat && !browserBlocksCloud && <EveRoleTable key={'role:' + chat.owner} owner={chat.owner} models={chat.models ?? {}} agentMode={chat.assist}
     disabled={busy || trialBusy || confirmation || !!storageError} onChange={chooseRoles} shelf={shelf} />;
   const candidates=(latest?.candidates??[]).filter(item=>latest?.plan?.steps.some(step=>step.agentId===item.id));
   const manualDesign = device.models.find(model => model.id === eveManualModel && usable(model));
@@ -1723,7 +1739,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const utilities=<details className={styles.utilities}>
     <summary><History size={16} aria-hidden="true" />{t('履歴と設定')}</summary>
     {toolbar}{agentLinks}
-    {chat && <EveTelegramLink key={chat.owner} inside={inside} pageBusy={busy || localBlocked} onBusy={setTelegramBusy} />}
+    {chat && <EveTelegramLink key={'telegram:' + chat.owner} inside={inside} pageBusy={busy || localBlocked} onBusy={setTelegramBusy} />}
     {buildHome && <>
       <nav className={styles.historyLinks} aria-label="Noah">
         <a href={NOAH_DISCOVER_HREF}><Bot size={19} />{t('Agent一覧')}</a>
@@ -1767,6 +1783,13 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         <button type="button" disabled={busy || trialBusy || !!storageError} onClick={() => importFile.current?.click()}>{t('書き出したJSONを選ぶ')}</button>
       </div>
     </form>}
+    {publicTry && <EvePublicTry key={publicTry} tryKey={publicTry} currentDraft={draft} draftWasEdited={editedDraft !== null}
+      onHandoff={value => {
+        if (storageError || draft.trim() || editedDraft !== null) return false;
+        editDraft(value);
+        requestAnimationFrame(() => question.current?.focus());
+        return true;
+      }} />}
     {!buildLanding && !latest && reactions}
     {buildLanding && <div className={`${wish.heroHead} ${styles.buildHead}`}>
       <span className={styles.eveStage} data-eve-listening={voiceState === 'listening' ? '' : undefined}><NoahEveFigure label="Eve" /><EveThread shape={thread} moving={busy} /><span className={styles.voiceMotion} aria-hidden="true" /></span>
@@ -1880,7 +1903,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         question.current?.focus();
       }} />}
     {coaching}
-    {buildHome && !importOpen && !confirmation && chat?.owner && <EveEleven key={chat.owner} owner={chat.owner} inside={inside} />}
+    {buildHome && !importOpen && !confirmation && chat?.owner && <EveEleven key={'eleven:' + chat.owner} owner={chat.owner} inside={inside} />}
     {buildHome && !importOpen && !confirmation && <EveSocialActions disabled={!chat || coachingDisabled} onDraft={(instruction, choices) => {
       if (!chat || coachingDisabled) return;
       const prior = choices.find(choice => draft.startsWith(choice + '\n'));
@@ -2006,6 +2029,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       <NoahNeuronsOutText refusal={composerRefusal} place="send" />
       {buildLanding && !draft.trim() && !voiceOptions && !chat?.assist && <ul className={`${wish.chips} ${styles.buildExamples}`} aria-label={t('相談の例')}>
         {gameEntry && <li>{gameEntry}</li>}
+        <li>{storyEntry}</li>
         {examples.map((example, index) => {
           const Icon = starterIcons[index];
           return <li key={example}><button type="button" title={t(example)} disabled={busy || voiceState !== 'idle'} onClick={() => { editDraft(t(example)); question.current?.focus(); }}><Icon size={17} aria-hidden="true" />{locale === "ja" ? starterTitles[index] : t(example)}</button></li>; })}
@@ -2016,9 +2040,9 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       request={draft} edit={editDraft} eve={inside.eve} reset={inside.reset} onBusy={setLocalWorkBusy}
       disabled={localExtracting || busy || trialBusy || confirmation || voiceState !== 'idle' || !!storageError} />}
     {buildLanding && agentTools}
-    {(!buildLanding && !!chat?.messages.length || !!chat?.assist || (buildLanding && !!draft.trim())) && !importOpen && !voiceOptions && <div className={styles.examples}>{gameEntry}</div>}
+    {(!buildLanding && !!chat?.messages.length || !!chat?.assist || (buildLanding && !!draft.trim())) && !importOpen && !voiceOptions && <div className={styles.examples}>{gameEntry}{storyEntry}</div>}
     {buildLanding && !importOpen && <div className={styles.buildUtilities}>{utilities}</div>}
-    {!buildLanding && !chat?.assist && !chat?.messages.length && <div className={styles.examples}>{gameEntry}{examples.map(example => <button key={example} type="button" disabled={busy} onClick={() => editDraft(t(example))}>{t(example)}</button>)}</div>}
+    {!buildLanding && !chat?.assist && !chat?.messages.length && <div className={styles.examples}>{gameEntry}{storyEntry}{examples.map(example => <button key={example} type="button" disabled={busy} onClick={() => editDraft(t(example))}>{t(example)}</button>)}</div>}
     {(chat?.messages.length ?? 0) >= 100 && <output>{t('この会話は長くなりました。書き出して、新しい相談を始めてください。')}</output>}
     {!buildLanding && (!coaching || !chat?.assist) ? roleTable : null}
     <details className={styles.privacy}><summary>{browserBlocksCloud ? t('履歴も返答も、この端末の中だけ') : chat?.pcModel ? '履歴はこの端末に保存・相談は選択したPCのモデルへ' : t('履歴はこの端末に保存・返答はクラウドで生成')}</summary>
