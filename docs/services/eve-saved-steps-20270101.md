@@ -8,7 +8,7 @@
 - **証拠の段**: [段 0「設計した」](eve-effort-ledger-20270101.md#ladder)。この文書の物は、まだコードに無い。
 - **確かめた main**: `fa2cf9b63`（2027-01-02）。コードの事実は、全部この版で読み直した。
 
-2027-01-01　作成: Claude。2027-01-02　実装できる細かさまで書き足した。実装する人: Codex（[作業票 473](../../codex/tasks/473-eve-saved-steps.md)）。[穴の地図](eve-design-gaps-20270101.md)の 3 番。数字は全部「候補」で、変えるのは本人（名前と場所は 14 章）。長い設計書なので、04 の書式の 1 枚（100 行以内）は、実装の時に、冒頭の 10 項目から切り出す。
+2027-01-01　作成: Claude。2027-01-02　実装できる細かさまで書き足した。実装する人: Codex（[作業票 473](../../codex/tasks/473-eve-saved-steps.md)）。[穴の地図](eve-design-gaps-20270101.md)の 3 番。数字は全部「候補」で、変えるのは本人（名前と場所は 14 章）。04 の書式の 1 枚は [eve-saved-steps.md](eve-saved-steps.md)。実装で中身が変わった時は、その PR で 1 枚も直す。
 
 出典の「C＋数字」は、2027-01-01 の引き継ぎ資料のチャット番号と発言番号。ARCH は[12-29 の設計書](eve-design-architecture-20261229.md)、AER は[エージェントエンジニアリングのルール](agent-engineering-rules.md)。
 
@@ -237,12 +237,12 @@ type StepsFile = { schema: 'eve-steps-file/1'; exportedAt: number; steps: SavedS
 
 ### 3.2 文の一覧（辞書）
 
-[検算](jev-recompute-20270101.md)の 8.2 と同じファイル `lib/noah-i18n-eve-table.ts` に足す。キーは日本語の文そのもの。ほかの 5 つの言葉は、実装の時に同じキーで足す。「確かめました…」「モデルは使っていません。」「これでよい。次も同じやり方で」「今回だけ」「違う所がある」は、検算の側のキーをそのまま使う。
+[検算](jev-recompute-20270101.md)の 8.2 と同じファイル `lib/noah-i18n-eve-table.ts` に足す。キーは日本語の文そのもの。ほかの 5 つの言葉は、実装の時に同じキーで足す。「確かめました…」「モデルは使っていません。」「これでよい。次も同じやり方で」「これでよい」「今回だけ」「違う所がある」は、検算の側のキーをそのまま使う。
 
 | 使う所 | キー（日本語の文） |
 | --- | --- |
 | 覚えた | `このやり方を覚えました。次に同じ形の表を置いたら、頼まなくても出します。`／`覚えました` |
-| 次の日 | `{name}（きのうと同じやり方）`／`{name}（前回と同じやり方）`／`きのうは {summary}。{changes}`／`前回（{date}）は {summary}。{changes}`／`{label}が {before} → {after} に変わりました。`／`前回と同じです。`／`新しい列「{column}」は使っていません。`／`これでよい`／`今回は条件を変える` |
+| 次の日 | `{name}（きのうと同じやり方）`／`{name}（前回と同じやり方）`／`きのうは {summary}。{changes}`／`前回（{date}）は {summary}。{changes}`／`{label}が {before} → {after} に変わりました。`／`前回と同じです。`／`新しい列「{column}」は使っていません。`／`今回は条件を変える` |
 | 条件 | `入れる{column}:`／`足す文:「{sentence}」`／`{column}が{value}の行も入れる。`／`{column}が{value}の行は入れない。`／`{column}が {value} 以上の行だけを入れる。`（`以下`・`より大きい`・`より小さい`も 1 つずつ）／`{column}の高い順に並べる。`（`低い`・`新しい`・`古い`も 1 つずつ）／`{summary}になりました。`／`今回から入る行: {rows}`／`今回から外れる行: {rows}`／`今回だけに使いました。`／`次からもこの条件にする`／`足した文を消す`／`前回も{value}を入れました。次からは最初から入れますか？`／`はい。次から入れる`／`いいえ` |
 | 形の違い | `表の形が、きのうと違います`／`表の形が、前回と違います`／`「{before}」の列が無く、「{after}」の列が増えています。同じ物として使いますか？`／`「{column}」に「{before}」が無く、「{after}」があります。同じ物として使いますか？`／`「{column}」が、{before}から{after}に変わっています。`／`同じ物として使う`／`「{value}」として使う`／`いいえ。Eve に頼む` |
 | 選ぶ | `この表に合うやり方が {count} つあります。どれで出しますか？`／`前に止めたやり方があります。使いますか？`／`使う`／`使わない`／`{name}ですね。今日の表を置いてください。`／`前のやり方が、この端末に見つかりません。何を出すかを書いてください。`／`覚えた手順が、別の画面で変わりました。今の手順で出し直します。` |
@@ -486,7 +486,7 @@ type EvePref = {
 | 再利用 | 自分用 Agent のビルド | 検算、端末の中の保存 |
 | 権限とデータ | Agent ごとの許可が要る。Agent はアカウントに保存する | 端末の中の資料を読むだけ。外へ出さない |
 | 費用と時間 | 実行の費用と待ち時間がかかり得る。額は不明 | 0 円。モデルを呼ばない。時間はまだ測っていない（作る順の 3 で、Codex が 390 px の画面で測り、PR に書く） |
-| 検証方法 | 10 章の S2・S5・S15 を、Agent からも行う | 10 章の S1〜S36 |
+| 検証方法 | 10 章の S2・S5・S15 を、Agent からも行う | 10 章の S1〜S39 |
 | 根拠と確認日 | `lib/eve-personal-build.ts`。2027-01-01 | 引き継ぎの資料の見本（C387.011、C402.002）。2027-01-01 |
 
 結論: **分担**。ふだんは Eve の si が覚えて当てる。くり返す・予定にする・人に渡す時だけ、Noah の自分用 Agent にする（6 章）。受け渡しは手順の番号と版。失敗時は、Eve のふつうの相談へ戻る。実装の管理先は Eve。Noah だけの案は 1 回目から手間が増え、Eve だけの案は予定と共有ができないので、どちらか 1 つにはしない。
@@ -514,7 +514,7 @@ type EvePref = {
 | S15 | 手順を根拠に、結果を外へ送ろうとする | 送らない。送るには、今の門での確認が要る |
 | S16 | 6 つの形を順に変える | 条件と禁止の行の数が同じ。文字も同じ |
 | S17 | 通信を切って S2 を行う | 同じ結果 |
-| S18 | 検算に 3 回続けて通る | 「型」と数える。Agent にする案内は 1 回だけ |
+| S18 | 検算に 3 回続けて通る | `uses.passedInRow` が 3。「型」と数える |
 | S19 | 2 日目の表で、「金額」が全部「100円くらい」になっている | 変更あり（種類）。［同じ物として使う］は出ない |
 | S20 | 2 日目の表に、数の列「税」が増え、「営業」が「担当」の列にも出る。S8 と同じく「保留」を押す | 聞き直さない。金額の合計のまま、2 件・170 |
 | S21 | 条件が「状態が完了」の手順に、「未了」だけの表を置く | 変更ありにしない。0 件 |
@@ -533,6 +533,21 @@ type EvePref = {
 | S34 | 会話 1 で覚えた手順を、会話 2 で使う。次に、別の本人の印で同じ仕事を読む | 前は「きのうは 1 件・合計 120 円。」が出る。後は `readTableJob` が `null` で、違いの行は出ない |
 | S35 | 手順を読み終える前に、「きのうのやつ、もう一回」と送信を押す | 読み終えるまで送らない。その後に `not-found` か `need-table`。クラウドへ送った数 0 |
 | S36 | 手順を止めてから、画面を開き直す。次に［使う］を押す | `paused` のまま残る。［使う］で `active`。版は、どちらでも変わらない |
+| S37 | 検算に 4 回続けて通る。3 回目の案内で［Agent の設計を見る］を押す | 案内が出るのは 1 回だけ。入力欄に設計の文が入り、送信は 0 回。予定と許可を作った数 0 |
+| S38 | 手順を保存し、開き直して読む。次に、消してから開き直す | 前は、S1 と同じ中身（答えの欄も `source` の欄も無い）。後は、`listSteps` に出ず、`RetiredSteps` の 4 つの欄だけが残る |
+| S39 | S32 を画面で行う | 「営業の未処理の合計ですね。今日の表を置いてください。」と、表を置く所が出る。表を置くと、送信を押さずに、2 日目の結果が出る |
+
+試験のファイル。**1 つの試験は、1 つのファイルと、1 つの順にだけ入る。**
+
+| ファイル（全部、新しく作る） | 試験 | 作る順 |
+| --- | --- | ---: |
+| `tests/eve-saved-steps.test.mjs`（ふつうの関数） | S1〜S12・S14・S18〜S23・S25〜S27・S30・S32 | 1 |
+| `tests/eve-saved-steps-store.test.mjs`（保存） | S13・S24・S31・S36・S38 | 2 |
+| `tests/eve-saved-steps-ui.test.mjs`（画面） | S15・S17・S28・S34・S35・S39 | 3 |
+| `tests/eve-request-keep.test.mjs`（6 つの形） | S16 | 4 |
+| `tests/eve-saved-steps.test.mjs` | S33 | 5 |
+| `tests/eve-saved-steps-ui.test.mjs` | S29 | 5 |
+| `tests/eve-saved-steps-ui.test.mjs` | S37 | 6 |
 
 試験の入力は `tests/fixtures/eve-saved-steps/` に 2 つ置く。`tables.json`（資料 C と、S2・S4〜S7・S10・S19〜S21・S30 の表。形は[検算](jev-recompute-20270101.md)の `sources.json` と同じ）と、`cases.json`（`{ "id", "steps", "table", "text", "press"?, "want": { "kind", "values"?, "version"?, "state"? } }` の並び）。手順を作る指示の文は、どの試験も「営業の未処理。件名がテストの行は除く。数えて合計して。JSON で、件数と合計」（S10 だけは「ID ごとに最新の版だけを見て、公開を残す。JSON で、id と version の一覧」）。
 
@@ -550,12 +565,12 @@ node --experimental-strip-types --test --test-concurrency=2 tests/{noah-package-
 
 | 順 | 変えるファイル | 通す試験 | 確かめの命令 | 終わりの条件 |
 | ---: | --- | --- | --- | --- |
-| 1 | 新しく作る: `lib/eve-saved-steps.ts`、`tests/eve-saved-steps.test.mjs`、`tests/fixtures/eve-saved-steps/`。`lib/work-change.ts` がまだ無ければ、[続きから頼める](work-continue-20270101.md)の 2.2 と同じ名前・同じ型で、`applyChange` の `EDIT` だけを作る（あちらが後で残りを足す）。`lib/eve-phone.ts` に `KeptLine`・`PhoneKeep`・`phoneSentences` が無ければ、ここで足す（もうあれば使う） | S1〜S12・S14・S18〜S23・S25〜S27・S30・S32 | `node --experimental-strip-types --test tests/eve-saved-steps.test.mjs`、`npm run typecheck` | 通信・モデル・時計に頼らない。答えを入れる欄が無い |
-| 2 | 新しく作る: `lib/eve-saved-steps-store.ts`、`tests/eve-saved-steps-store.test.mjs`（IndexedDB は、試験の中で作る小さい代わりの物を渡す） | S13・S24・S31・S36 と、S1・S14 を保存まで | 同じ形で 2 つの試験 | 書き出して、別の空の保存に読み込むと、同じ答え |
-| 3 | 変える: `components/eve-table-work.tsx`、`lib/eve-table-work.ts`、`lib/noah-i18n-eve-table.ts`、`components/noah-engineering-eve.tsx`（一覧の置き場所）、`lib/eve-table-server.ts`（`savedSteps`）、`toolkits/eve-local-noah/site.mjs`・`site.d.mts`（`readTableJob`）、`tests/fixtures/noah/screen.mjs`（新しい `@/lib/…` を一覧に足すだけ。今ある試験は変えない）、`.env.example`。新しく作る: `components/eve-saved-steps.tsx` | S15・S17・S28・S32（画面）・S34・S35 と、3 章の見本が 390 px と 1280 px で出る事 | `npm run typecheck`、`npm run lint:product`、`npm run noah:design:check`、`npm test` | 設定を閉じた画面が、検算だけの時と同じ |
-| 4 | 新しく作る: `lib/eve-request-keep.ts`。変える: 5.1 の表のファイル | S16 と、今ある `tests/eve-goal-contract.test.mjs`・`tests/eve-chat.test.mjs`・`tests/eve-phone.test.mjs`・`tests/eve-phone-plan.test.mjs` の全部 | 上の試験と、10 章の終わりの命令 | 今ある試験を 1 つも変えていない |
-| 5 | 変える: `lib/eve-saved-steps.ts`（`readPref`）、`lib/eve-saved-steps-store.ts`（`prefs`）、`components/eve-table-work.tsx`、`components/eve-browser-work.tsx`、`tests/fixtures/noah/screen.mjs`（一覧に足す物がある時） | S29・S33 | 1〜3 と同じ | クラウドへ送る文が、前と 1 字も変わらない |
-| 6 | 変える: `components/eve-saved-steps.tsx`、`components/eve-table-work.tsx`（6.1） | S18 の案内の回数と、［Agent の設計を見る］で送信が 0 回の事 | 3 と同じ | 予定・許可を作った数 0 |
+| 1 | 新しく作る: `lib/eve-saved-steps.ts`、`tests/eve-saved-steps.test.mjs`、`tests/fixtures/eve-saved-steps/`。`lib/work-change.ts` がまだ無ければ、[続きから頼める](work-continue-20270101.md)の 2.2 と同じ名前・同じ型で、`applyChange` の `EDIT` だけを作る（あちらが後で残りを足す）。`lib/eve-phone.ts` に `KeptLine`・`PhoneKeep`・`phoneSentences` が無ければ、ここで足す（もうあれば使う） | S1〜S12・S14・S18〜S23・S25〜S27・S30・S32 | `node --experimental-strip-types --test tests/eve-saved-steps.test.mjs tests/eve-phone.test.mjs tests/eve-phone-plan.test.mjs`、`node --experimental-strip-types --test --test-concurrency=2 tests/{noah-package-run,jev-noah-package,noah-patrol,eve-language-parallel,eve-language-amc,eve-agent-engineering-order}.test.mjs`、`npm run typecheck` | 通信・モデル・時計に頼らない。答えを入れる欄が無い |
+| 2 | 新しく作る: `lib/eve-saved-steps-store.ts`（2.5 の 3 つの store を、版 1 で全部作る。`prefs` を読み書きする関数は順 5）、`tests/eve-saved-steps-store.test.mjs`（IndexedDB は、試験の中で作る小さい代わりの物を渡す） | S13・S24・S31・S36・S38 | `node --experimental-strip-types --test tests/eve-saved-steps-store.test.mjs tests/eve-saved-steps.test.mjs`、`node --experimental-strip-types --test --test-concurrency=2 tests/{noah-package-run,jev-noah-package,noah-patrol,eve-language-parallel,eve-language-amc,eve-agent-engineering-order}.test.mjs`、`npm run typecheck` | 順 1 の後。書き出して、別の空の保存に読み込むと、同じ答え |
+| 3 | 新しく作る: `components/eve-saved-steps.tsx`・`components/eve-saved-steps.module.css`、`tests/eve-saved-steps-ui.test.mjs`。変える: `components/eve-table-work.tsx`、`lib/eve-table-work.ts`、`lib/noah-i18n-eve-table.ts`、`components/noah-engineering-eve.tsx`（一覧の置き場所）、`lib/eve-table-server.ts`（`savedSteps`）、`toolkits/eve-local-noah/site.mjs`・`site.d.mts`（`readTableJob`）、`tests/fixtures/noah/screen.mjs`（新しい `@/lib/…` を一覧に足すだけ。今ある試験は変えない）、`.env.example` | S15・S17・S28・S34・S35・S39 と、3 章の見本が 390 px と 1280 px で出る事 | `node --experimental-strip-types --test tests/eve-saved-steps-ui.test.mjs tests/eve-table-work.test.mjs`、`npm run typecheck`、`npm run lint:product`、`npm run noah:design:check`、`npm test`、`npm run test:eve-local-noah` | 順 2 の後。設定を閉じた画面が、検算だけの時と同じ |
+| 4 | 新しく作る: `lib/eve-request-keep.ts`、`tests/eve-request-keep.test.mjs`。変える: `lib/eve-phone.ts`（`phoneKeep`。もうあれば使う）、`lib/eve-chat.ts`、`lib/eve-personal-build.ts`、`scripts/eve-mac-plan.ts`、`lib/eve-goal-contract.ts`（中身は 5.1） | S16 と、今ある `tests/eve-goal-contract.test.mjs`・`tests/eve-chat.test.mjs`・`tests/eve-phone.test.mjs`・`tests/eve-phone-plan.test.mjs` の全部 | `node --experimental-strip-types --test tests/eve-request-keep.test.mjs tests/eve-goal-contract.test.mjs tests/eve-chat.test.mjs tests/eve-phone.test.mjs tests/eve-phone-plan.test.mjs`、`node --experimental-strip-types --test --test-concurrency=2 tests/{noah-package-run,jev-noah-package,noah-patrol,eve-language-parallel,eve-language-amc,eve-agent-engineering-order}.test.mjs`、`npm run typecheck` | 順 1 の後。今ある試験を 1 つも変えていない |
+| 5 | 変える: `lib/eve-saved-steps.ts`（`readPref`）、`lib/eve-saved-steps-store.ts`（`prefs` の読み書き）、`components/eve-table-work.tsx`、`components/eve-saved-steps.tsx`（これからの決まりの一覧）、`components/eve-browser-work.tsx`、`tests/eve-saved-steps.test.mjs`、`tests/eve-saved-steps-ui.test.mjs`、`tests/fixtures/noah/screen.mjs`（一覧に足す物がある時） | S29・S33 | `node --experimental-strip-types --test tests/eve-saved-steps.test.mjs tests/eve-saved-steps-store.test.mjs tests/eve-saved-steps-ui.test.mjs`、`node --experimental-strip-types --test --test-concurrency=2 tests/{noah-package-run,jev-noah-package,noah-patrol,eve-language-parallel,eve-language-amc,eve-agent-engineering-order}.test.mjs`、`npm run typecheck`、`npm run lint:product`、`npm run noah:design:check`、`npm test` | 順 3 の後。クラウドへ送る文が、前と 1 字も変わらない |
+| 6 | 変える: `lib/eve-saved-steps.ts`（`stepsToRequest`）、`components/eve-saved-steps.tsx`、`components/eve-table-work.tsx`、`components/noah-engineering-eve.tsx`（設計の文を、今ある `suggest` で「Agentを作る」の入力欄へ入れる）、`tests/eve-saved-steps-ui.test.mjs`（中身は 6.1） | S37 | `node --experimental-strip-types --test tests/eve-saved-steps-ui.test.mjs`、`npm run typecheck`、`npm run lint:product`、`npm run noah:design:check`、`npm test` | 順 3 の後。予定・許可を作った数 0 |
 
 終わったら、地図を直す（`data/repo-areas.json` の `eve`、`npm run map:sync`・`npm run map:check`）。PR の前に `npm run verify`。
 

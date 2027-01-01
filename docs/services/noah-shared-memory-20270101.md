@@ -10,7 +10,7 @@
 - **第 2 歩の門**: 第 1 歩（順 1〜順 7）は、この設計のまま作ってよい。**第 2 歩（順 8〜順 10）のコードは、次の 3 つがそろうまで main に入れない。**別の目でのもう 1 回の点検、悪い案内役の試験、法務の答えの 3 つである（9 章の「第 2 歩の門」）。2027-01-02 の点検で、第 2 歩の暗号の作りに、大きい穴が見つかった。直したが、AI の担当が書いて、AI の担当が点検しただけである。
 - **確かめた所**: main `fa2cf9b63`（2027-01-02）。
 - **数字は全部「候補」で、変えるのは本人。** 変える所は、12.2・13.2 の定数の表にある。
-- 長い設計書なので、04 の書式の 1 枚（100 行以内）は、Codex が作る順の S1 の PR で、下の 10 項目から切り出す。
+- 04 の書式の 1 枚は [noah-shared-memory.md](noah-shared-memory.md)。実装で中身が変わった時は、その PR で 1 枚も直す。
 
 出典の「C＋数字」は、2027-01-01 の引き継ぎ資料のチャット番号と発言番号。「検算」は、この文書を書く時に計算し直した物。「みんなのメモリ」は AI が付けた仮の名前で、本人が決めた名前ではない（C368.006）。
 
@@ -394,7 +394,7 @@ flowchart LR
 
 | 順 | 作る物 | 変えるファイル | 通す試験 | 終わりの条件 |
 | --- | --- | --- | --- | --- |
-| 順 1 | 計算の芯と、本の形 | 新: `lib/noah-memory-rules.ts`・`lib/noah-memory-codec.ts`・`lib/noah-memory-book.ts`・`docs/noah/memory-format.md`・04 の書式の 1 枚 | M1・M2・M5・M10・M12・M13・M16〜M20・M45 | 見本の値が 1 字も違わない。画面はまだ無い |
+| 順 1 | 計算の芯と、本の形 | 新: `lib/noah-memory-rules.ts`・`lib/noah-memory-codec.ts`・`lib/noah-memory-book.ts`・`docs/noah/memory-format.md`・04 の書式の 1 枚（もうある。実装に合わせて直す） | M1・M2・M5・M10・M12・M13・M16〜M20・M45 | 見本の値が 1 字も違わない。画面はまだ無い |
 | 順 2 | 読み出しの道具と、触って分かる図 | 新: `toolkits/noah-memory/build.mjs`・`toolkits/noah-memory/six-pieces.mjs`（5 で割った余りの計算。`readable(rows)` が、選んだ 3 つで読めるかを返す）・`toolkits/noah-memory/six-pieces.html`（それを束ねた 1 枚）・`toolkits/noah-memory/reader.html`・`public/noah-memory-reader.json`（作る物。git に入れない）。変: `package.json`（`predev`・`prebuild`）・`.gitignore` | M8・M11・M23・M30 | 通信を切った PC で、見本の片 2 つから本文が出る |
 | 順 3 | 端末の保存と、画面 | 新: `lib/noah-memory-store.ts`・`lib/noah-memory-server.ts`・`lib/noah-i18n-memory.ts`・`components/noah-memory.tsx`・`components/noah-memory.module.css`・`app/api/noah/shared-memory/route.ts`。変: `components/noah-shared-compute.tsx`（タブ）・`app/noah/shared-compute/page.tsx`（`memoryOpen`）・`lib/noah-i18n.ts`・`tests/fixtures/noah/screen.mjs`・`data/repo-areas.json` | M21・M22・M28・M32・M44 と `npm run noah:design:check`・`npm run map:check` | 設定が閉のまま main にある。今ある 4 つのタブの動きが変わらない |
 | 順 4 | 応える割合の道具 | 新: `toolkits/noah-memory/answer-rate.mjs` | M29 | 本人の端末 3 台の 7 日分の表が、作業票にある（中身と住所は書かない） |

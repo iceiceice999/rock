@@ -9,7 +9,7 @@
 - **証拠の段**: [設計した](eve-effort-ledger-20270101.md#ladder)。この文書で足す物は、まだコードに無い。今ある制作の仕組みは[製品の記録](../products/eve.md)と[決定](../structure/07-decisions-from-minutes.md)が正本。
 - **確かめた所**: main `fa2cf9b63`（2027-01-02）。今の状態は 0 章、夜に入った物は 14 章。
 - **数字は全部「候補」で、変えるのは本人。** 変える所は、15.1 の定数の表にある。無料の枠の数だけは、今ある `NOAH_FREE_CLOUD_LIMITS` が正本である。
-- 長い設計書なので、04 の書式の 1 枚（100 行以内）は、Codex が作る順の G1 の PR で、下の 10 項目から切り出す。
+- 04 の書式の 1 枚は [eve-game-heart.md](eve-game-heart.md)。実装で中身が変わった時は、その PR で 1 枚も直す。
 
 出典の「C＋数字」は、2027-01-01 の引き継ぎ資料のチャット番号と発言番号。「コードで確認」は、main `fa2cf9b63` を読んだ結果。「検算」は、この文書を書く時に、今ある関数を動かして出した数。依頼の録音（C135.001）には、ほかの人の声も入っている。だれの言葉かを分けられないので、この文書は、録音の言葉をそのまま引かず、趣旨だけを書く。
 
@@ -381,7 +381,7 @@ export function finishGame(answers: readonly string[], models: readonly string[]
 
 | 順 | 作る物 | 変えるファイル | 通す試験 | 終わりの条件 |
 | --- | --- | --- | --- | --- |
-| 順 1 | 試験 2 つ（5 章）と、進み具合の直し | 新: `lib/eve-game-heart.ts`（`choiceResults`・`choiceOk`・`worldResults`・`pathResults`）・04 の書式の 1 枚。変: `lib/eve-game-trials.ts`（合格の前に `choiceOk` を見る）・`components/eve-game.tsx`（H24） | H4・H14・H24 | 今ある 7 つの型が、全部そのまま通る |
+| 順 1 | 試験 2 つ（5 章）と、進み具合の直し | 新: `lib/eve-game-heart.ts`（`choiceResults`・`choiceOk`・`worldResults`・`pathResults`）・04 の書式の 1 枚（もうある。実装に合わせて直す）。変: `lib/eve-game-trials.ts`（合格の前に `choiceOk` を見る）・`components/eve-game.tsx`（H24） | H4・H14・H24 | 今ある 7 つの型が、全部そのまま通る |
 | 順 2 | モデルの証拠と、使った量（7.1） | 変: `services/noah-cloud-agents/eve-chat.mjs`・`lib/eve-chat-api.ts`・`lib/eve-game-engine.ts`・`components/eve-game.tsx` | H7・H11 | 古い中継でも、今のとおり動く |
 | 順 3 | 設定の入口と、あと何本（7.2）、途中で足りない時の仕上げ | 新: `lib/eve-game-left.ts`。変: `lib/eve-game-heart.ts`（`GAME_HEART_LIMITS`・`EVE_GAME_TEXT`）・`services/noah-cloud-agents/worker.mjs`・`lib/eve-chat-api.ts`・`app/api/noah/eve-chat/route.ts`・`components/noah-engineering-eve.tsx`・`components/eve-game.tsx`・`lib/eve-game-engine.ts` | H8・H12・H13・H18 の「あと何本」・H23・H25・H28 | 設定が閉のまま main にある |
 | 順 4 | 音・次の面・細部の点検（4 章） | 新: `lib/eve-game-sound.ts`・`lib/eve-game-own.ts`（型 `Sprite`・`OwnCue`・`GameSound`・`GameOwn` だけ。`GameExtra` が使う）。変: `lib/eve-game-heart.ts`・`lib/eve-game-preview.ts`・`lib/eve-game-world-view.ts`・`lib/eve-game-trials.ts`・`lib/eve-game-package.ts`・`components/eve-game.tsx` | H1・H15・H16 の決まった音・H18・H26 | 点検の 8 項目に、全部の型で数が出る |
