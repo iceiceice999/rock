@@ -119,7 +119,8 @@ void test('an explicit list request uses a slow first page once, with a hard dea
 });
 
 void test('the anonymous list survives an isolate change without restarting its one-minute lifetime', async () => {
-  let now = 100, calls = 0, entry, write;
+  let now = 100, calls = 0, entry;
+  const writes = [];
   const openCache = async () => ({
     match: async () => entry?.clone(),
     put: async (request, response) => {
@@ -133,10 +134,11 @@ void test('the anonymous list survives an isolate change without restarting its 
       return Response.json(pageFor(request.headers.get('cookie')));
     };
     return cookie => noahHomeFirstPage({ url:'https://avoado.si/noah', cookie, discover:true },
-      { api, openCache, now: () => now, waitUntil: promise => { write = promise; } });
+      { api, openCache, now: () => now, waitUntil: promise => writes.push(promise) });
   };
   const first = await worker()(null);
-  await write;
+  assert.equal(writes.length, 1);
+  await Promise.all(writes);
   assert.equal(entry.headers.get('cache-control'), 'max-age=60');
   const other = worker();
   now += 59_000;

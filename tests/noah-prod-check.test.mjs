@@ -175,7 +175,7 @@ void test('an invisible streaming template is ignored and a single lost frame is
     checkVisibility: () => shown,
     getBoundingClientRect: () => ({ width: 125, height: 165 }),
   };
-  runInNewContext(`(${watchFirstCard})('article a')`, {
+  runInNewContext(`(${watchFirstCard.toString()})('article a')`, {
     window, document: { querySelector: () => card },
     requestAnimationFrame: callback => { next = callback; },
     performance: { now: () => now },
