@@ -77,6 +77,20 @@
   "points": [
     {
       "date": "2027-01-01",
+      "time": "23:53",
+      "area": "eve",
+      "title": "Eveで雲が動く青い丸を見ながら会話し、複数のAgentに依頼する",
+      "detail": "本人が確認した文を担当別に並行実行し、進捗を声で聞く。音声を終了しても仕事は続く。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "Eveのボイスモードでは青い丸"
+      },
+      "status": "code",
+      "evidence": "components/eve-voice-conversation.tsx",
+      "id": "2027-01-01-eve-2ad5ed"
+    },
+    {
+      "date": "2027-01-01",
       "time": "22:10",
       "area": "eve",
       "title": "投稿先を選んで漫画と短編動画を作る",

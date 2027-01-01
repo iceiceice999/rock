@@ -25,7 +25,7 @@ type SpeechWindow = Window & {
 type Handlers = {
   level?: (value: number) => void;
   heard(text: string, final: boolean, alternatives?: string[]): void;
-  ended(message?: string): void;
+  ended(message?: string, reason?: 'ended' | 'timeout' | 'error'): void;
   offerInstall?(quality: Quality): void;
   finishing?(): void;
 };
@@ -142,21 +142,21 @@ export async function startEveDictation(browser: Window, signal: AbortSignal, ha
   signal.throwIfAborted();
   if (dictation !== 'available' && standard !== 'available') throw Error(unprepared(tag));
 
-  let closed = false, stopping = false, hasText = false;
-  let timer = setTimeout(stop, limitMs);
+  let closed = false, stopping = false, hasText = false, limitReached = false;
+  let timer = setTimeout(() => { limitReached = true; stop(); }, limitMs);
   function detach() {
     engine.onresult = null;
     engine.onerror = null;
     engine.onend = null;
     try { engine.abort(); } catch { /* 既に終了している。 */ }
   }
-  function close(message?: string) {
+  function close(message?: string, reason?: 'ended' | 'timeout' | 'error') {
     if (closed) return;
     closed = true;
     clearTimeout(timer);
     signal.removeEventListener('abort', cancel);
     detach();
-    if (!signal.aborted) handlers.ended(message ?? (hasText ? undefined : NOAH_VOICE_TEXT.failed));
+    if (!signal.aborted) handlers.ended(message ?? (hasText ? undefined : NOAH_VOICE_TEXT.failed), reason);
   }
   function cancel() { close(); }
   function stop() {
@@ -164,7 +164,7 @@ export async function startEveDictation(browser: Window, signal: AbortSignal, ha
     stopping = true;
     clearTimeout(timer);
     // stop() の後にも語尾の確定結果が来る。end が来ない場合も入力欄を戻す。
-    timer = setTimeout(close, 1800);
+    timer = setTimeout(() => close(undefined, limitReached ? 'timeout' : 'error'), 1800);
     handlers.finishing?.();
     try { engine.stop(); } catch { close(); }
   }
@@ -186,7 +186,7 @@ export async function startEveDictation(browser: Window, signal: AbortSignal, ha
       if (choices.length) handlers.heard(primary, true, choices);
       else handlers.heard(primary, final);
     };
-    current.onend = () => { if (current === engine) close(); };
+    current.onend = () => { if (current === engine) close(undefined, limitReached ? 'timeout' : 'ended'); };
     current.onerror = ({ error }) => {
       if (closed || current !== engine) return;
       // 一部の端末は開始後に語彙ヒントを拒否する。発話前に限り、同じ制限時間内で一度だけやり直す。
@@ -195,9 +195,13 @@ export async function startEveDictation(browser: Window, signal: AbortSignal, ha
         try { engine = localEngine(Recognizer, tag); listen(engine, false); } catch { close(NOAH_VOICE_TEXT.failed); }
         return;
       }
-      if (error === 'not-allowed' || error === 'service-not-allowed') close('マイクの使用を許可してから、もう一度お試しください。');
-      else if (error === 'audio-capture') close('マイクを使えません。接続と入力設定を確認してください。');
-      else close();
+      if (error === 'no-speech' || (error === 'aborted' && stopping)) {
+        close(undefined, limitReached ? 'timeout' : 'ended');
+        return;
+      }
+      if (error === 'not-allowed' || error === 'service-not-allowed') close('マイクの使用を許可してから、もう一度お試しください。', 'error');
+      else if (error === 'audio-capture') close('マイクを使えません。接続と入力設定を確認してください。', 'error');
+      else close(undefined, 'error');
     };
     current.start();
   };

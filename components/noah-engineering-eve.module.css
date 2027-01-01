@@ -527,3 +527,18 @@ ul.buildExamples li button:hover { color: var(--noah-theme-text, #29251f); }
     100% { opacity: 0; transform: scale(1.13); }
   }
 }
+
+.consultation button.liveTrigger {
+  background: var(--noah-theme-raised); border: none; border-radius: 999px; min-width: 44px;
+  gap: 8px; padding: 8px 12px; font-size: 15px; white-space: nowrap;
+}
+.consultation .buildComposer > div.well:has(> .liveTrigger) { grid-template-columns: minmax(0,1fr) auto auto auto auto; }
+.well .liveTrigger { grid-area: 2/4; }
+.well:has(.liveTrigger) > [data-noah-slap] { grid-area: 2/5; }
+.composer .conversationField > .liveTrigger { grid-area: 2/1; justify-self: end; margin-inline-end: 96px; }
+.composer .conversationField:has(.liveTrigger) > :is(.composerModel,.quick) { padding-inline-end: 152px; }
+.conversationField .liveTrigger span { display:none; }
+@media (max-width: 600px) {
+  .well button.liveTrigger span, .well button[data-eve-voice] span { display:none; }
+  .consultation .buildComposer .well button[data-eve-voice], .consultation .well button.liveTrigger { width: 44px; min-width:44px; padding: 0; }
+}
