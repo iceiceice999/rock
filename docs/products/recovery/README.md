@@ -123,3 +123,9 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eve検収の研究・設計・試作の更新](eve-verifier-20270101-1800.fernet)を復元して確認する。
 
 [Eveの試遊版と配布先別の検証メモ](eve-live-trials-20270101-1810.fernet)を追加。
+
+[Eveに絞った引き継ぎ資料](eve-only-handoff-20270101-1820.fernet)と[Eveの検収ラボ最終版](eve-verifier-final-20270101-1820.fernet)を追加。
+
+[Eveの匿名比較試験用の画面](eve-anonymous-pilot-20270101-1830.fernet)と[EveのTelegram試遊デモ](eve-telegram-demo-20270101-1830.fernet)を追加。
+
+[Eve匿名比較試験の手順と判断基準](eve-pilot-method-20270101-1840.fernet)を追加。
