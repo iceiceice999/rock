@@ -87,3 +87,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [7種類のゲームの更新版](game-20270101-0950.fernet)は取得版の復元用。展開後に inventory.json の照合値を確認する。
 
 [7種類のゲームを試せるHTML](game-20270101-1000.fernet)は取得版の復元用。展開後に inventory.json の照合値を確認する。
+
+[ゲーム7種類の更新版と確認資料](screens-20270101-1010.fernet)は取得版の復元用。展開後に inventory.json の照合値を確認する。
