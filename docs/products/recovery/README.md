@@ -159,3 +159,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eve本番画面と移植の検証記録](eve-production-qa-20270101-2110.fernet)を復元して確認する。
 
 [Eve v478の公開記録](eve-release-v478-20270101-2140.fernet)を復元して確認する。
+
+[Eve v478の公開確認と配信データ照合](eve-v478-verification-20270101-2150.fernet)を復元して確認する。
