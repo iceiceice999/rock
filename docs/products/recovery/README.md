@@ -171,3 +171,57 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eveの公開経路の検証記録](eve-public-check-20270101-2330.fernet)を復元して確認する。
 
 [Eveの公開経路の対処と検査](eve-route-check-20270101-2340.fernet)を追加。
+
+[Eveの公開経路の応答測定と再現資料](eve-public-security-20270102-0010.fernet)を追加。
+
+[Eve公開試験の再現スクリプト](eve-release-procedure-20270102-0030.fernet)を復元して確認する。
+
+[Eve公開試験の再現スクリプト](eve-release-procedure-20270102-0040.fernet)を復元して確認する。
+
+[Eve v483の公開画面検査](eve-v483-check-20270102-0100.fernet)を追加。
+
+[Eve v483の本番確認集計](eve-v483-smoke-20270102-0110.fernet)を復元して確認する。
+
+[Eve v483の検査報告](eve-v483-summary-20270102-0130.fernet)を追加。
+
+[Eveの公開準備手順](eve-ready-procedure-20270102-0140.fernet)を復元して確認する。
+
+[Eveの入力欄の受け入れ検証](eve-input-ready-20270102-0150.fernet)を復元して確認する。
+
+[Eve入力欄の受け入れ検査](eve-ready-acceptance-20270102-0205.fernet)と[Eveガードレール研究設計](eve-guardrails-design-20270102-0205.fernet)を追加。
+
+[Eveガードレール研究設計](eve-guardrails-design-20270102-0210.fernet)を追加。
+
+[Eveガードレール研究資料](eve-guardrails-research-20270102-0220.fernet)を追加。
+
+[Eveの研究設計と公開手順の追加](eve-design-procedure-20270102-0230.fernet)を復元して確認する。
+
+[Eveの公開評価資料と再計算](eve-benchmark-analysis-20270102-0240.fernet)を復元して確認する。
+
+[Eveの判定方法と研究設計](eve-guardrails-decisions-20270102-0250.fernet)を追加。
+
+[Eveガードレールの評価監査](eve-guardrails-audit-20270102-0300.fernet)を復元して確認する。
+
+[Eveガードレールの比較と独立照合](eve-guardrails-verification-20270102-0310.fernet)を復元して確認する。
+
+[Eveガードレールの再発確認と独立検証](eve-guardrails-recurrence-20270102-0320.fernet)を追加。
+
+[Eveガードレールの主要検証と草稿](eve-guardrails-core-20270102-0330.fernet)を復元して確認する。
+
+[Eveガードレールの訂正評価と追加草稿](eve-guardrails-feedback-20270102-0340.fernet)を復元して確認する。
+
+[Eveガードレールの評価と学習設計](eve-guardrails-training-20270102-0350.fernet)を追加。
+
+[Eveガードレールの試験順序と事例](eve-guardrails-order-20270102-0400.fernet)を復元して確認する。
+
+[Noah公開画面の未ログイン確認](noah-signed-out-evidence-20270102-0405.fernet)を復元して確認する。
+
+[Eveの独立採点と評価資料](eve-guardrails-review-20270102-0410.fernet)を復元して確認する。
+
+[Noah公開画面の確認資料追加分](noah-signed-out-evidence-20270102-0410.fernet)を復元して確認する。
+
+[Eveガードレールの対応比較と再採点](eve-guardrails-paired-20270102-0420.fernet)を追加。
+
+[Noahの検証専用ブラウザーでの確認](noah-browser-synthetic-1280-20270102-0420.fernet)を復元して確認する。
+
+[Noahの検証専用ブラウザーでの確認](noah-browser-synthetic-390-20270102-0420.fernet)を復元して確認する。
