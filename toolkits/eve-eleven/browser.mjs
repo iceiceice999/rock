@@ -2,14 +2,26 @@ import measured from './records/structured-report.json'
 import challenge from './records/structured.json'
 import {calendar} from './calendar.mjs'
 import {names,ids,examples,execute,help,validate} from './agents.mjs'
+import {attachDeviceAdapter} from './device.mjs'
 const el=id=>document.getElementById(id),node=(tag,label)=>{const n=document.createElement(tag);if(label!=null)n.textContent=label;return n}
 const hints=['工程同士の依存と停止理由を指定。残せる成果と保留する工程を分けます。','4つの回答を読み込み、金額・例外処理と採点根拠を比較します。実モデルへの接続はPC版で行います。','「青木は原稿を1月10日まで。」の形式で入力してください。ここでは規則で抽出します。','出典と本文を入力し、日付や版の違いを照合。URLだけの資料は未確認として残します。','保存済みの資料と下書きを区別し、次に確認する質問を1つに絞ります。','円単位で試算。手数料と作者の配分は1万分率です。1000 は 10% に相当します。','案件と提供できる実績から3つの下書きを作り、匿名で採点。実際の応募は行いません。','','公開告知の本文を比較。再掲候補と、まだ読めていない資料を区別します。','','']
 const jp={action:'操作',summary:'状況',title:'題名',notes:'会議メモ',id:'識別子',target:'対象',text:'本文',body:'本文',subject:'調査対象',order:'注文番号',sales:'売上（円）',cost:'直接費（円）',feeBps:'手数料率（万分率）',authorBps:'作者配分（万分率）',events:'入出金',amount:'金額',type:'種類',facts:'確認済みの実績',brief:'募集条件',materials:'資料',url:'参照先',publicationDate:'日付',publisher:'発行者',state:'状態',kind:'種類',eventId:'イベント番号',recipientId:'宛先',publishAt:'予約時刻（時差付き）',hour:'時刻（日本時間・時）',adapterResult:'模擬応答',completedArtifacts:'完成済み',draftArtifacts:'下書き',name:'名称',source:'根拠',status:'判定',assignee:'担当',task:'作業',due:'期限',fee:'手数料',profit:'利益',operator:'運営分',author:'作者分',gross:'売上',loss:'損失',phase:'入金状況',net:'差引着金',received:'入金額',estimate:'試算',adjusted:'再計算',pending:'確認待ち',reason:'理由',version:'版',nextAt:'次回（日本時間）',singleQuestion:'確認したいこと',duplicateOf:'重複元',nearDuplicateOf:'転載候補',groundedExcerpt:'本文の抜粋',error:'要確認',model:'モデル',total:'得点',rank:'順位',score:'点数',weeks:'停止する週数',key:'キー',csv:'CSV',completed:'確定済み',question:'質問',mode:'方式',runId:'実行ID',answers:'モデル別の回答',steps:'工程',failures:'停止の種類',outputs:'確定出力'}
 const status={done:'処理済み',partial:'一部確認待ち',failed:'処理失敗',pending:'確認待ち',blocked:'保留'}
-const pretty=x=>JSON.stringify(x,null,2),key='eve.eleven.1'
+const pretty=x=>JSON.stringify(x,null,2),key='eve.eleven.1'+(document.querySelector('main').dataset.scope?'.'+document.querySelector('main').dataset.scope:'')
 const read=()=>JSON.parse(localStorage.getItem(key)||'{"states":{},"recent":[]}')
 const lock=fn=>navigator.locks?navigator.locks.request(key,fn):fn()
 let id='03',payload,current,request
+const hosted=window.parent!==window && location.href==='about:srcdoc'
+function infer({model,prompt,schema}){
+ return new Promise((resolve,reject)=>{
+  const request=crypto.randomUUID()
+  const timer=setTimeout(()=>finish({error:'端末内モデルの時間切れ'}),180000)
+  function finish(data){clearTimeout(timer);window.removeEventListener('message',receive);if(data.error)reject(Error(data.error));else resolve(data)}
+  function receive(e){if(e.source===parent&&e.origin===window.origin&&e.data?.type==='eve-eleven-answer'&&e.data.request===request)finish(e.data)}
+  window.addEventListener('message',receive)
+  parent.postMessage({type:'eve-eleven-infer',request,model,prompt:prompt+(schema?'\nこの形式のJSONだけを返す。'+JSON.stringify(schema):'')},window.origin)
+ })
+}
 function save(file,body,type='application/json'){
  const a=node('a');a.href=URL.createObjectURL(new Blob([body],{type}));a.download=file;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
@@ -50,6 +62,10 @@ function select(i){
  let x=structuredClone(examples[i])
  if(i==='01')x=x.input||x
  if(i==='02'){action('実測した4回答を読み込む',()=>load({csv:challenge.csv,modelIds:challenge.modelIds,answers:Object.fromEntries(measured.result.comparisons.map(r=>[r.model,r.answer]))}));x.answers=Object.fromEntries(x.modelIds.map(m=>[m,'']));delete x.rubric}
+ if(i==='03'&&hosted){
+  action('端末内モデルで設計・抽出',()=>load({...x,notes:payload.notes,mode:'local-model',designModel:'eve-design-local',executionModel:'eve-extract-local'}))
+  action('規則で抽出',()=>load({...x,notes:payload.notes}))
+ }
  if(i==='08'){x.publishAt=new Date(Date.now()+86400000).toISOString();x.id='x-'+Date.now()}
  if(i==='10'){el('description').textContent='「本人宛を有効にする」を選択して実行し、新規から信号を登録します。異なるイベントIDで無信号が3回続いた場合に画面内で通知します。';x.eventId=crypto.randomUUID();delete x.consent;action('本人宛を有効にする',()=>load({action:'consent',recipientId:'owner'}))}
  if(i==='11'){x.hour=9;delete x.weeks}
@@ -120,7 +136,7 @@ async function launch(agent,input,auto=false){
   if(auto&&!data.states[agent])return
   const old=data.recent.find(r=>r.runId===job)
   if(old)return old
-  const {state,...report}=await execute(agent,input,data.states[agent]||{},{now:new Date().toISOString(),runId:job})
+  const {state,...report}=await execute(agent,input,data.states[agent]||{},{now:new Date().toISOString(),runId:job,...(hosted?{infer}:{})})
   const notices=report.result.notifications||[]
   data.states[agent]=state
   if(!auto||notices.length)data.recent=[report,...data.recent].slice(0,25)
@@ -129,6 +145,11 @@ async function launch(agent,input,auto=false){
   history();return report
  })
 }
+const eveDevice=attachDeviceAdapter({onEvent:event=>{
+ const ten=read().states['10']?.ten
+ if(ten?.recipients?.owner?.consent!==true)return
+ return launch('10',{action:'event',eventId:event.eventId,kind:event.kind,sensorId:event.sensorId,recipientId:'owner'})
+}})
 function fail(e){el('alert').textContent='保存・実行できませんでした。'+e.message}
 el('run').onclick=async()=>{
  el('run').disabled=true;el('alert').textContent='';el('answer').hidden=true

@@ -1,5 +1,8 @@
-// Run from this directory with esbuild available on PATH.
-import {execFileSync} from 'node:child_process'
+import {buildSync} from 'esbuild'
 import {readFileSync,writeFileSync} from 'node:fs'
-const js=execFileSync('esbuild',['browser.mjs','--bundle','--target=safari16','--format=iife','--charset=utf8'],{encoding:'utf8'})
-writeFileSync(process.argv[2]||'Eve.html',readFileSync('index.html','utf8').replace('/*BUNDLE*/',()=>js.replace(/<\/script/gi,'<\\/script')))
+import {fileURLToPath} from 'node:url'
+const site=process.argv[2]==='--site'
+const js=buildSync({entryPoints:[fileURLToPath(new URL('browser.mjs',import.meta.url))],bundle:true,target:'safari16',format:'iife',charset:'utf8',write:false,minify:site}).outputFiles[0].text
+let html=readFileSync(new URL('index.html',import.meta.url),'utf8').replace('/*BUNDLE*/',()=>js.replace(/<\/script/gi,'<\\/script'))
+if(site)writeFileSync('public/eve-eleven.json',JSON.stringify({html:html.replace("connect-src 'none'","connect-src 'self'")}))
+else writeFileSync(process.argv[2]||'Eve.html',html)
