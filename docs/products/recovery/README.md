@@ -197,3 +197,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eveの公開評価資料と再計算](eve-benchmark-analysis-20270102-0240.fernet)を復元して確認する。
 
 [Eveの判定方法と研究設計](eve-guardrails-decisions-20270102-0250.fernet)を追加。
+
+[Eveガードレールの評価監査](eve-guardrails-audit-20270102-0300.fernet)を復元して確認する。
