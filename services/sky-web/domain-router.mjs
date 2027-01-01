@@ -153,6 +153,7 @@ function columbiaSkyDestination(source) {
 export function routesToSky(path) {
   if (isPath(path, '/api/preorders') || isPath(path, '/api/admin'))
     return false;
+  if (path === '/eve/try') return true;
   if (path === '/sw.js') return true;
   // The legacy install entry is handled by the service's fixed-target page.
   if (path === '/install' || path === '/install/') return true;
