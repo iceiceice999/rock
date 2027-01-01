@@ -99,3 +99,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [調査資料の更新分](research-20270101-1050.fernet)は 1040 版に重ねて復元する。
 
 [検収設計と試作の復元用ファイル](eve-jev-20270101-1530.fernet)を復元して確認する。
+
+[Eveの11項目を再検証した記録](eve-validation-20270101-1540.fernet)を復元して確認する。
