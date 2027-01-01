@@ -79,3 +79,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [比較実験と会話の取得版](research-20270101-0911.fernet)に実験コード、検証資料、比較画面と会話の追加分を収録。展開後に README.md で採点と判定の区別を確認する。
 
 [Support Studio の更新版](studio-20270101-0931.fernet)は2027年1月1日の完了回答に添付された版。以前の版も保持している。
+
+[ゲーム制作の追加資料](game-20270101-0940.fernet)は取得版の復元用。展開後に inventory.json の照合値を確認する。
