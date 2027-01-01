@@ -17,6 +17,7 @@ import { loadEveRules, rulesWarning } from './eve-rules.mjs';
 import { crewEngine, readCrew } from '../lib/eve-crew.ts';
 import { describeEveRules } from '../lib/eve-rules.ts';
 import { PLAN_SCHEMA } from './amc-backward-plan.mjs';
+import { withSpace } from './eve-space.mjs';
 import {
   approveGoalCycle, createGoalCycle, goalCycleStatus, readCycleJson, readGoalCycle,
   resumeGoalCycle, runGoalCycle, stopGoalCycle, writeCycleJson,
@@ -26,6 +27,11 @@ const mode = 'eve-local';
 const artifact = 'result.json';
 const isTeam = source => /^\s*(?:#[^\n]*\n\s*)*eve\s+2\b/u.test(source);
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+
+function batchOutcome(results) {
+  if (results.some(r => ['error', 'handoff'].includes(r.phase))) return 'error';
+  return results.every(r => r.phase === 'accepted') ? 'done' : 'review';
+}
 
 function contract(request) {
   const { source, data, replay, model } = request;
@@ -214,7 +220,7 @@ export function companyReport(directories) {
   return report;
 }
 
-export async function runJobs(directories, options) {
+export async function runJobs(directories, options, onProgress) {
   const results = [];
   // A repeated path or alias in this batch is the same job. Keep one result
   // per argument without competing for the same supervisor lock.
@@ -229,6 +235,8 @@ export async function runJobs(directories, options) {
     }
   }
   const queue = [...jobs];
+  let completed = 0;
+  if (queue.length > 1) onProgress?.(0, queue.length);
   let next = 0;
   async function dispatch() {
     while (next < queue.length) {
@@ -241,6 +249,7 @@ export async function runJobs(directories, options) {
         result = { phase:'error', reason:error.message };
       }
       for (const i of indices) results[i] = { directory:directories[i], ...result };
+      if (queue.length > 1) onProgress?.(++completed, queue.length);
     }
   }
   // Leave a second slot for independent work during inference.
@@ -309,10 +318,12 @@ async function main([command, directory, ...args]) {
     const standing = args[1] === '--model' ? undefined : standingRules();
     const crew = chosen ?? announced(standing?.crew);
     const model = crew ? undefined : args[2] ?? 'auto';
-    let designer;
-    const source = await designTeam(args[0],model,{crew,picture:designsPictures(crew,standing?.picture),onEngine:e=>{designer=e;},
-      onSwitch:row=>{designer={...designer,switched:row.message}; console.error(row.message);}});
-    await draft(directory,{source,...(crew ? {crew} : {model}),designer,...identity},standingOptions(standing));
+    await withSpace('moon', '仕事を設計中', async display => {
+      let designer;
+      const source = await designTeam(args[0],model,{crew,picture:designsPictures(crew,standing?.picture),onEngine:e=>{designer=e;},
+        onSwitch:row=>{designer={...designer,switched:row.message}; display.log(row.message);}});
+      return draft(directory,{source,...(crew ? {crew} : {model}),designer,...identity},standingOptions(standing));
+    }, () => 'review');
   } else if (command === 'init') {
     if (!args.length) throw Error(help);
     const source = read(args.shift());
@@ -344,8 +355,9 @@ async function main([command, directory, ...args]) {
     console.error('書き直しの下書きを作りました。書き直す担当 ' + redo.length + ' 人、引き継ぐ担当 ' + carried.length + ' 人。採用は approve で行います。');
     directory = args[0];
   } else if (command === 'run') {
-    const results = await runJobs([directory,...args]);
-    if (results.some(r => ['error','handoff'].includes(r.phase))) process.exitCode = 1;
+    const results = await withSpace('saturn', '仕事を実行中', display =>
+      runJobs([directory,...args], undefined, display.progress), batchOutcome);
+    if (batchOutcome(results) === 'error') process.exitCode = 1;
     else if (results.some(r => !['accepted','awaiting_owner_acceptance'].includes(r.phase))) process.exitCode = 3;
     return console.log(JSON.stringify(results,null,2));
   } else {
