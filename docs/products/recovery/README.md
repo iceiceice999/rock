@@ -211,3 +211,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eveガードレールの訂正評価と追加草稿](eve-guardrails-feedback-20270102-0340.fernet)を復元して確認する。
 
 [Eveガードレールの評価と学習設計](eve-guardrails-training-20270102-0350.fernet)を追加。
+
+[Eveガードレールの試験順序と事例](eve-guardrails-order-20270102-0400.fernet)を復元して確認する。
