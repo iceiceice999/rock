@@ -14,3 +14,9 @@
 PC指定時もボイスモードで既存の送信確認を行い、会話の下書きを残す。390pxと1280pxの独立したブラウザで模擬音声を使い、PCが切れている場合の未送信、再接続への移動、マイクの終了、端末の2件の並行抽出を確認。PCの実アカウントを使う推論は行っていない。
 
 `f6c969bf1f1` の対象試験は上記に `tests/sky-domain-router.test.mjs` を加えた61件が成功。型検査、変更した画面と試験の静的検査、地図、設計台帳、画面の段も成功。
+
+## 2027-01-02　会話から作成と変更まで
+
+- 作成前の設計訂正、通常作成と例文の確認、一括作成時のサーバー照合、試験中の別件相談、合格後に担当を指定した依頼とその変更を扱う。受理中の編集は旧処理の結果で選択を上書きしない。停止と完了が重なれば新しい依頼を送らない。
+- 検査は `node --experimental-strip-types --test tests/eve-live-voice.test.mjs tests/eve-live-online*.test.mjs tests/eve-voice-{build,conversation,designer,work}.test.mjs tests/noah-engineering-eve.test.mjs tests/eve-studio.test.mjs`、`npm run typecheck`、`npm run noah:design:check`。Chromium 390px・1280pxで音声認識とクラウド応答を試験用に差し替え、設計変更、試運転中の別件、依頼、停止後の変更、別件の相談と受領まで確認。各幅で相談4回、試験と仕事の開始は合計3回、停止1回、画面エラー0件。実マイクと課金を伴う推論は未確認。
+- [PR #645](https://github.com/iceiceice999/rock/pull/645) でPCの確認送信を取り込んだ版 `9acb4f2d1d0` は対象60件、型検査、静的検査、設計、地図、年表、画面の検査に成功。全体検査の結果と公開状況はPRで確認する。

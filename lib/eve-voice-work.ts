@@ -38,16 +38,39 @@ export function personalVoiceAgents(data: unknown, owner: string): VoiceAgent[] 
 
 export function voiceCommand(text: string) {
   const words = text.trim().normalize('NFKC').replace(/[。.!?！？\s]+$/u, '');
-  if (/^(?:いまの|今の|仕事の|作業の|エージェントの)?(?:進捗|進み具合|状況)(?:は|を教えて|どう|はどう|を聞かせて)?$/u.test(words))
+  if (/^(?:(?:いま|今)(?:の)?|仕事の|作業の|エージェントの|任せた仕事の)?(?:進捗|進み具合|状況|状態)(?:は|を)?(?:教えて|聞かせて|どう|どうなってる|どうなっています|どんな感じ)?(?:ですか)?$/u.test(words) ||
+      /^(?:今|いま)(?:の)?(?:仕事|作業|依頼)(?:の)?(?:進捗|進み具合|状況|状態)(?:は|を)?(?:教えて|聞かせて|どう|どうなってる|どうなっています|どんな感じ)?(?:ですか)?$/u.test(words) ||
+      /^(?:(?:いま|今)(?:の)?(?:仕事|作業|依頼|任せた仕事)?(?:は|が)?)?(?:どうなってる|どうなった|どうなっています|どこまで(?:進んだ|進んでる|進みました)|どんな感じ)(?:の|ですか)?$/u.test(words))
     return { type: 'status' as const };
   const match = /^(?:エージェント|agents?)(?:に(?!ついて|関して|よる|なる)|で(?!す|き|は))(?:分担して|任せて|頼んで|お願い|依頼して)?[。、,:\s]*([\s\S]*)$/iu.exec(words);
   return match ? { type:'review' as const, request:match[1].trim() } : { type:'chat' as const };
 }
 
+/** Detect a spoken correction and return the replacement text for a full review. */
+export function voiceAmendment(text: string): string | null {
+  let words = text.trim().normalize('NFKC').replace(/[。.!?！？\s]+$/u, '');
+  if (!words) return null;
+  let marked = false;
+  if (/^やっぱり(?=.+(?:にして|に変えて|を加えて|追加して|をお願い|直して|含めて|作って|やめて|だけで)(?:ください)?$)/u.test(words)) {
+    words = words.slice(4).replace(/^[、,：:\s]+/u,'');
+    marked = true;
+  }
+  while (/^(?:やっぱり|違う)(?:[、,：:\s]+|$)/u.test(words)) {
+    words = words.replace(/^(?:やっぱり|違う)(?:[、,：:\s]+|$)/u, '').trim();
+    marked = true;
+  }
+  const explicit = /^(?:さっきの|先ほどの|今の|いまの)(?:依頼|仕事|指示)(?:を|は)[、,：:\s]*([\s\S]+?)\s*(?:に|へ)\s*(?:変更(?:して|してください)?|変えて(?:ください)?)$/u.exec(words);
+  if (explicit) words = explicit[1];
+  else if (!marked) return null;
+  words = words.trim().replace(/^[、,：:\s「『"“]+|[」』"”]+$/gu, '').trim();
+  return words && words.length <= 3000 ? words : null;
+}
+
 export type VoiceJob = {
   id: string; agent: VoiceAgent; jobId?: string;
   state: 'starting' | 'running' | 'returned' | 'failed' | 'rejected' | 'unconfirmed' | 'stopping' | 'cancelled';
-  text?: string; error?: string;
+  /** The full request exists only in this view's memory; voiceTickets deliberately omits it. */
+  request?: string; text?: string; error?: string;
 };
 export const voiceJobLabels = {
   failed:'失敗しました', rejected:'受け付けられませんでした', starting:'受付を確認中', running:'進行中', returned:'結果を受け取りました', unconfirmed:'結果を確認できません',
@@ -120,9 +143,55 @@ export function createVoiceWork(run: Run, stop: Stop, changed: (jobs: VoiceJob[]
       if (active.size || !input.trim() || input.length > 3000 || !agents.length ||
         agents.length > NOAH_CLOUD_LIMITS.concurrent || new Set(agents.map(a =>
           a.kind === 'personal' ? a.id : a.kind === 'design' ? a.model : a.task)).size !== agents.length) return false;
-      const jobs = agents.map(agent => ({id:crypto.randomUUID(), agent, state:'starting' as const}));
+      const request = input.trim();
+      const jobs = agents.map(agent => ({id:crypto.randomUUID(), agent, request, state:'starting' as const}));
       for (const job of jobs) rows.set(job.id, job);
-      for (const job of jobs) launch(job, input.trim());
+      for (const job of jobs) launch(job, request);
+      return true;
+    },
+    replace(id: string, input: string) {
+      const previous = rows.get(id);
+      const request = input.trim();
+      if (!previous || previous.state !== 'running' || !request || request.length > 3000 ||
+          (previous.agent.kind !== 'local' && !previous.jobId)) return false;
+      const oldController = active.get(id);
+      const controller = new AbortController();
+      oldController?.abort();
+      active.set(id, controller);
+      const patch = (change: Partial<VoiceJob>) => {
+        if (controller.signal.aborted) return;
+        rows.set(id, {...rows.get(id)!, ...change});
+        changed([...rows.values()]);
+      };
+      patch({state:'stopping', error:undefined});
+      void (async () => {
+        try {
+          const result = await stop(previous, controller.signal);
+          if (controller.signal.aborted) return;
+          if (result.state !== 'cancelled') {
+            patch({state:'returned', text:result.text, error:'変更前に完了したため、新しい依頼は送っていません。'});
+            return;
+          }
+          patch({state:'cancelled', jobId:undefined});
+          const cloudActive = [...rows.values()].filter(row => row.id !== id && row.agent.kind !== 'local' && voiceJobActive(row)).length;
+          if (previous.agent.kind !== 'local' && cloudActive >= NOAH_CLOUD_LIMITS.concurrent) {
+            const blocked: VoiceJob = {id:crypto.randomUUID(), agent:previous.agent, request, state:'rejected', error:'クラウドの同時実行枠が埋まったため変更後の依頼を開始できません。状況を確認してから再度依頼してください。'};
+            rows.set(blocked.id, blocked);
+            changed([...rows.values()]);
+            return;
+          }
+          const next: VoiceJob = {id:crypto.randomUUID(), agent:previous.agent, request, state:'starting'};
+          rows.set(next.id, next);
+          changed([...rows.values()]);
+          launch(next, request);
+        } catch (error) {
+          const failure = error as {terminal?:string};
+          const state = failure?.terminal === 'cancelled' ? 'cancelled' : failure?.terminal ? 'failed' : 'unconfirmed';
+          patch({state, error:state === 'cancelled' ? undefined : error instanceof Error ? error.message : '停止を確認できません。状況を再確認してください。'});
+        } finally {
+          if (active.get(id) === controller) active.delete(id);
+        }
+      })();
       return true;
     },
     check(id: string) {

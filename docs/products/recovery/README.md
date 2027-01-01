@@ -10,6 +10,8 @@
 
 ## 作業を再開する
 
+- [2027-01-02 · Eveの音声から作成と指示変更](2027-01-02.md)
+
 - ゲーム制作は [Eve の配信先別ビルド](../eve.md) と [制作画面の追加](https://github.com/iceiceice999/rock/pull/601) を照合する。生成、ブラウザ試験、接続PCでの試験、配信を別々に確認する。
 - Support Studio は [設計](../../structure/04-eve-noa-amc-sky.md#eve-support-studio) と [実装と試験](https://github.com/iceiceice999/rock/pull/605) を読む。公開環境の確認は別に行う。
 - Noah の検索と Eve の設計に使う調査は [採用した130件の反映](https://github.com/iceiceice999/rock/pull/598) と下の調査資料から辿る。
