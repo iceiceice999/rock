@@ -19,6 +19,7 @@ import { eveAdvanceRun, eveNewRun, eveRunSummary, eveSubmitOwner } from '../lib/
 import { evePartVersion, EVE_PART_FILES } from '../lib/eve-part-registry.ts';
 import { eveLocalLlm } from '../lib/eve-part-llm.ts';
 import { evePartRunners } from './eve-parts.mjs';
+import { withSpace } from './eve-space.mjs';
 
 const [command] = process.argv.slice(2);
 const { values } = parseArgs({
@@ -76,6 +77,19 @@ function report(c, run) {
   for (const t of sum.ownerTurns) console.log(`  本人の番 ${t.id}「${t.label}」: ${t.ask?.reason ?? ''}\n    返す形: ${t.ask?.give ?? ''}`);
 }
 
+function advanceOutcome(c, run) {
+  const sum = eveRunSummary(c, run);
+  if (sum.failed > 0 || sum.refused > 0) return 'error';
+  if (sum.owner > 0 || sum.waiting > 0) return 'review';
+  return 'done';
+}
+
+const advance = (c, run, path) => withSpace('landing', '仕事を実行中', async () => {
+  const result = await eveAdvanceRun(c, run, deps);
+  save(path, result, c);
+  return result;
+}, result => advanceOutcome(c, result));
+
 if (command === 'start') {
   const c = eveCombinationFile(values.combination ?? '');
   if (!c) throw new Error('組み合わせ（--combination）がありません。');
@@ -83,8 +97,7 @@ if (command === 'start') {
   const ledger = eveDemandLedger(JSON.parse(read('data/eve-demand/ledger.json')).entries, Date.now());
   const path = resolve(root, values.dir, `${values['run-id']}.json`);
   let run = eveNewRun(c, values['run-id'], { テーマ: values.theme, 需要の台帳: ledger.entries }, Date.now());
-  run = await eveAdvanceRun(c, run, deps);
-  save(path, run, c);
+  run = await advance(c, run, path);
   report(c, run);
 } else if (command === 'owner' || command === 'continue' || command === 'status') {
   if (!values.run) throw new Error('--run（回の記録の JSON）が要ります。');
@@ -97,8 +110,7 @@ if (command === 'start') {
     run = await eveSubmitOwner(c, run, values.step ?? '', given, Date.now());
   }
   if (command !== 'status') {
-    run = await eveAdvanceRun(c, run, deps);
-    save(path, run, c);
+    run = await advance(c, run, path);
   }
   report(c, run);
 } else {

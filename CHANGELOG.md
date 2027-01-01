@@ -1,5 +1,8 @@
 ## 2027-01-01
 - 設計の足りない所を洗い出し、入口の 1 枚と 12 本の設計書を追加（[穴の地図](docs/services/eve-design-gaps-20270101.md)。設計だけで、コード・設定・本番は変えていない。作業票 470〜482）。
+- [EveのTelegram相談](docs/services/eve-telegram.md)を本人の端末で続ける機能と、公開用のCSVや出典を自分のブラウザまたはみんなの計算で整理する機能を追加（[PR #626](https://github.com/iceiceice999/rock/pull/626)）。
+- Eve の[ターミナル](docs/services/eve-language.md#space)で、入力と出力を妨げずに処理時間や件数を6種類の宇宙の絵で表示（[PR #631](https://github.com/iceiceice999/rock/pull/631)）。
+- [PR #624](https://github.com/iceiceice999/rock/pull/624) で、Eve のゲーム制作は起動時に実行先が決まってから制作を受け付けるように変更。iOSの試験はシミュレーターの起動完了を待ってからインストールする。
 - Eveのゲーム制作で書式が合わない工程の自動再試行とモデルの応答記録を追加。ゲームの依頼から不要なAgent候補を除外（[PR #621](https://github.com/iceiceice999/rock/pull/621)）。
 - [制作画面とゲームの復元資料](docs/products/recovery/README.md)に取得版6件と会話の進捗を追加。
 - [携帯向け試験版の記録](docs/products/recovery/2027-01-01.md)に取得版と復元手順を追加。記録の統合は開発用PRの統合や実機確認を意味しない。

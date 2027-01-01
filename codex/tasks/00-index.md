@@ -16,6 +16,9 @@
 - [480 初めての 1 回と、次の朝](480-eve-first-morning.md)（未着手。設計だけ。2027-01-01）
 - [481 みんなのメモリ（仮称）](481-noah-shared-memory.md)（未着手。設計だけ。2027-01-01）
 - [482 ゲーム制作（その人らしさから作り、心が動いたかを確かめる）](482-eve-game-heart.md)（未着手。設計だけ。2027-01-01）
+- ✅ [Telegramから本人の端末とみんなの計算を選ぶ](../../docs/services/eve-telegram.md)（2027-01-01、[PR #626](https://github.com/iceiceice999/rock/pull/626)）
+- ✅ [Eve ターミナルの宇宙アニメーション](../../docs/services/eve-language.md#space)（2027-01-01、実装 [PR #631](https://github.com/iceiceice999/rock/pull/631)。検証範囲は[作業記録](../../docs/products/recovery/2027-01-01.md#eve-space)）
+
 - ✅ [EveのTelegram相談をまとめて送り、枠の確認と回答の再表示を可能にする](../../docs/services/eve-telegram.md)（2027-01-01、[PR #609](https://github.com/iceiceice999/rock/pull/609)）
 - [426 Noah と Eve に採用した130件を統合](426-noah-eve-skill-fit.md)（2026-12-31、✅ PR #598）
 - ✅ [325 給付検索の案内](325-noah-benefit-finder.md)を本番のルーターに追加（2026-12-31、[PR #597](https://github.com/iceiceice999/rock/pull/597)）

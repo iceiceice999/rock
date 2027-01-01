@@ -77,6 +77,21 @@
   "points": [
     {
       "date": "2027-01-01",
+      "time": "18:20",
+      "area": "eve",
+      "title": "Telegramで自分の端末とみんなの計算を選ぶ",
+      "detail": "会話は本人の端末で生成できる。公開資料のCSVと出典の整理は確認してからみんなの計算に渡す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "EveのTelegram相談で自分の端末とみんなの計算を使えるようにする"
+      },
+      "status": "code",
+      "use": "gated",
+      "evidence": "lib/eve-telegram-device.ts",
+      "id": "2027-01-01-eve-6c7fef"
+    },
+    {
+      "date": "2027-01-01",
       "time": "04:39",
       "area": "eve",
       "title": "Telegramの相談をまとめ、枠不足や配信失敗から再開する",
@@ -103,6 +118,20 @@
       "status": "code",
       "evidence": "components/eve-game.tsx, lib/eve-game-world.ts, tests/eve-game-trials.test.mjs",
       "id": "2027-01-01-eve-31804a"
+    },
+    {
+      "date": "2027-01-01",
+      "time": null,
+      "area": "eve",
+      "title": "Eve の端末コマンドに宇宙の進行表示を追加",
+      "detail": "待ち時間と処理件数を区別する。対話中だけ表示し、入力やファイル出力を妨げない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "Eve をターミナルで使う人向けに、宇宙のドット絵で待ち時間を示す"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-space.mjs",
+      "id": "2027-01-01-eve-3df1f0"
     },
     {
       "date": "2027-01-01",
