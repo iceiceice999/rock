@@ -78,6 +78,21 @@ def audit(archive, root):
         raise ValueError("Archive file set differs from the accepted build")
     if not required.issubset(names) or observed_sql != set(expected_sql):
         raise ValueError("Archive is incomplete or lacks the exact migration lineage")
+    # The runtime is intentionally buildable on CI without the approved weights.
+    # Do not let such a build replace the working phone download URLs in production.
+    if any(name.endswith("/eve-local/engine.js") for name in file_names):
+        approved = {"eve-design-lora-v2.gguf", "eve-extract-lora.gguf", "eve-design-lora.gguf"}
+        models = [name for name in file_names if "/eve-local/" in name and name.lower().endswith(".gguf")]
+        if len(models) != len(approved) or {PurePosixPath(name).name for name in models} != approved:
+            raise ValueError("The public Eve runtime requires all three task 422 adapters and no other model")
+        routes = json.loads((dist / "server/asset-map.json").read_text())
+        for name in models:
+            asset = PurePosixPath(name)
+            route = "/eve-local/" + asset.name
+            with (root / name).open("rb") as stream:
+                storage = "/_site-assets/" + digest(stream) + route
+            if name != "dist/client" + storage or routes.get(route, {}).get("storage") != storage:
+                raise ValueError("Eve adapter is not available at its public route: " + route)
     with archive.open("rb") as stream:
         checksum = digest(stream)
     return {"schema": "rockstaros.sites-package-inspection/1", "status": "PASS",
