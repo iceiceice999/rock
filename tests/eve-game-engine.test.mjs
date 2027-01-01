@@ -254,3 +254,74 @@ void test('abort before or during a request propagates and sends no later stages
     assert.equal(calls, 2);
   }
 });
+
+function recordedReplies(replies, mutate = (info) => info) {
+  const requests = [];
+  const request = async (_url, init) => {
+    if (init.method !== 'POST') return jsonResponse({ ownerScope: OWNER, models:[MODEL_20B, MODEL_120B] });
+    const body = JSON.parse(init.body);
+    assert.equal(body.game, true);
+    requests.push(body);
+    const reply = replies[requests.length - 1];
+    const inference = mutate({requestId:body.id, dispatchedModel:body.model, workerModel:body.model},requests.length);
+    return jsonResponse({ ownerScope:OWNER, reply, inference });
+  };
+  return { requests, request };
+}
+
+void test('production-style format failure on the last stage retries just that stage and exports checked receipts',async () => {
+  const { request, requests } = recordedReplies([REPLIES[0],REPLIES[1],'RESTART / BOUNDARY','「BOUNDARY」']);
+  const checkpoint = { answers:[], models:[] };
+  const stages = [];
+  const result = await runGame(INPUT,accessHarness().access,checkpoint,row => stages.push(row),new AbortController().signal,true,request);
+  assert.equal(result.test,'boundary');
+  assert.deepEqual(requests.map(r=>r.model),[MODEL_20B,MODEL_120B,MODEL_20B,MODEL_120B]);
+  assert.deepEqual(checkpoint.attempts.map(r=>[r.index,r.valid]),[[0,true],[1,true],[2,false],[2,true]]);
+  assert.deepEqual(checkpoint.attempts.map(r=>r.requestId),requests.map(r=>r.id));
+  assert.equal(stages.at(-1).basis,'retry');
+  assert.equal(checkpoint.answers.length,3);
+  assert.equal(checkpoint.lastInvalid,undefined);
+  assert.ok(!JSON.stringify(requests[3]).includes('RESTART / BOUNDARY'));
+  assert.ok(!JSON.stringify(checkpoint.attempts).includes(INPUT.idea));
+  assert.ok(!JSON.stringify(checkpoint.attempts).includes(OWNER));
+});
+
+void test('automatic correction stops after one alternate and rechecks the free allowance before sending',async () => {
+  for (const enough of [true,false]) {
+    const {request,requests} = recordedReplies(['海辺|ネコ|波|9','山間|小鳥|葉|7']);
+    const state = {answers:[],models:[]};
+    const access = accessHarness({ remaining:()=>enough||!requests.length }).access;
+    await assert.rejects(runGame(INPUT,access,state,()=>{},new AbortController().signal,false,request),enough?/数値/u:/無料枠/u);
+    assert.equal(requests.length,enough?2:1);
+    assert.equal(state.answers.length,0);
+  }
+});
+
+void test('mismatched receipts, refusals and untrusted content cannot trigger automatic handoff', async () => {
+  for (const [reply,mutate,pattern] of [
+    [REPLIES[0],r=>({...r,requestId:'other'}),/一致しない/u],
+    [REPLIES[0],r=>({...r,dispatchedModel:MODEL_120B}),/一致しない/u],
+    [REPLIES[0],r=>({...r,workerModel:MODEL_120B}),/一致しない/u],
+    ['I cannot help with this.',r=>r,/引き受け/u],
+    ['I’m unable to generate that game.',r=>r,/引き受け/u],
+    ['このゲームの制作には協力しかねます。',r=>r,/引き受け/u],
+    ['申し訳ありません。その演出はできかねます。',r=>r,/引き受け/u],
+    ['この回答は自然文です。',r=>r,/出力形式/u],
+    ['<script>bad</script>',r=>r,/出力形式/u],
+  ]) {
+    const {request,requests} = recordedReplies([reply],mutate);
+    const state = {answers:[],models:[]};
+    await assert.rejects(runGame(INPUT,accessHarness().access,state,()=>{},new AbortController().signal,false,request),pattern);
+    assert.equal(requests.length,1);
+    assert.equal(state.answers.length,0);
+    assert.equal(state.lastInvalid, undefined);
+  }
+});
+
+void test('old worker and current API explicitly record dispatch without claiming worker metadata', async () => {
+  const {request} = recordedReplies(REPLIES,r=>({...r,workerModel:undefined}));
+  const state = {answers:[],models:[]};
+  await runGame(INPUT,accessHarness().access,state,()=>{},new AbortController().signal,false,request);
+  assert.equal(state.attempts.length,3);
+  assert.ok(state.attempts.every(item=>item.dispatchedModel===item.model&&!('workerModel' in item)));
+});

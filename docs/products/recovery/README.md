@@ -121,3 +121,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eve検収の研究・設計・試作の更新](eve-verifier-20270101-1750.fernet)を復元して確認する。
 
 [Eve検収の研究・設計・試作の更新](eve-verifier-20270101-1800.fernet)を復元して確認する。
+
+[Eveの試遊版と配布先別の検証メモ](eve-live-trials-20270101-1810.fernet)を追加。

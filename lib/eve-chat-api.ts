@@ -63,13 +63,14 @@ export function createEveChatApi(deps: Dependencies) {
       if (request.headers.get(OWNER_SCOPE_HEADER) !== ownerScope) return json({ error: '利用者が変わりました。画面を読み直してください。' }, 409);
       if (!request.headers.get('content-type')?.startsWith('application/json')) return json({ error: 'JSONで送信してください。' }, 415);
       const body = JSON.parse(new TextDecoder().decode(await boundedNoahBody(request, 20000)));
-      if (!body || !noahCloudId(body.id) || !validEveMessages(body.messages) || (body.assist !== undefined && typeof body.assist !== 'boolean') || (body.consult !== undefined && typeof body.consult !== 'boolean') || (body.assist && body.consult) || Object.keys(body).some(key => !['id', 'messages', 'confirm', 'assist', 'consult', 'model'].includes(key)) || (body.model !== undefined && !isEveCloudBuildModel(body.model))) return json({ error: '相談は短く分けて送信してください。' }, 400);
+      if (!body || !noahCloudId(body.id) || !validEveMessages(body.messages) || (body.assist !== undefined && typeof body.assist !== 'boolean') || (body.consult !== undefined && typeof body.consult !== 'boolean') || (body.assist && body.consult) || Object.keys(body).some(key => !['id', 'messages', 'confirm', 'assist', 'consult', 'model', 'game'].includes(key)) || (body.model !== undefined && !isEveCloudBuildModel(body.model))) return json({ error: '相談は短く分けて送信してください。' }, 400);
+      if (body.game !== undefined && (body.game !== true || !isEveCloudBuildModel(body.model) || body.assist || body.consult)) return json({ error: 'ゲームの工程には有効なモデルを指定してください。' }, 400);
       if (!deps.available) return json({ error: 'Eveのクラウドを準備中です。入力は端末に残ります。' }, 503);
       const messages = eveModeMessages(body.messages, body);
       if (!validEveMessages(messages)) return json({ error: '相談を短くして送信してください。' }, 400);
       try { await deps.authorize(owner, NOAH_EVE_HERMES_PROJECT, 'run', await noahCloudDigest(JSON.stringify(NOAH_CLOUD_PROFILES.hermes)), body.confirm === true); }
       catch (error) { if (error instanceof NoahAgentError && error.status === 409) return json({ error: error.message, confirmationRequired: true }, 409); throw error; }
-      const candidates = eveChatCandidates(await deps.directory(), body.messages.filter((m: { role: string }) => m.role === 'user').map((m: { content: string }) => m.content).join(' ').slice(-6000), body.messages.at(-1)!.content);
+      const candidates = body.game === true ? [] : eveChatCandidates(await deps.directory(), body.messages.filter((m: { role: string }) => m.role === 'user').map((m: { content: string }) => m.content).join(' ').slice(-6000), body.messages.at(-1)!.content);
       const response = await deps.runtime({ action: 'chat', owner: await noahCloudDigest(owner), id: body.id, messages, candidates, ...(body.model ? { model: body.model } : {}) });
       if (!response.ok) {
         // ニューロンの残りで断られた時は、本当の理由（戻る時刻つき）をそのまま渡す。ほかの理由（同時に動く数など）は、今までの文。
@@ -77,8 +78,19 @@ export function createEveChatApi(deps: Dependencies) {
         if (noahNeuronsOut(reason)) return json({ error: reason }, 429);
         if (response.status !== 429) await response.body?.cancel();
         return json({ error: response.status === 429 ? 'クラウドの利用枠が埋まっています。時間をおいて再送できます。会話はこの端末に残っています。' : '返答を受け取れませんでした。時間をおいてもう一度送信してください。' }, response.status === 429 ? 429 : 503); }
-      const result = parseEveChatReply(await response.json(), candidates);
+      const rawReply = await response.json() as { inference?: unknown } | null;
+      const result = parseEveChatReply(rawReply, candidates);
       if (!result) return json({ error: '設計案を読み取れませんでした。もう一度送信してください。' }, 502);
+      if (body.game === true) {
+        const reported = rawReply?.inference;
+        if (reported !== undefined && (!reported || typeof reported !== 'object' || !('requestId' in reported)
+          || reported.requestId !== body.id || !('model' in reported) || reported.model !== body.model)) {
+          return json({ error: 'ゲームのモデルを照合できませんでした。' }, 502);
+        }
+        // The deployed worker may predate inference metadata. In that case only dispatch and reply are known.
+        const inference = { requestId: body.id, dispatchedModel: body.model, ...(reported !== undefined ? { workerModel: body.model } : {}) };
+        return json({ reply: result.reply, plan: null, candidates, ownerScope, inference });
+      }
       if (result.plan) {
         const { hands, ...plan } = result.plan;
         const chosen: readonly string[] | undefined = await deps.hands?.(owner) ? eveChatHands(body.messages, hands) : undefined;
