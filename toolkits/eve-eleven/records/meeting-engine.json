@@ -1,0 +1,49 @@
+{
+  "id": "03",
+  "runId": "meeting-engine-1",
+  "at": "2027-01-01T09:27:39.363Z",
+  "result": {
+    "status": "done",
+    "agentId": "03",
+    "runId": "meeting-engine-1",
+    "at": "2027-01-01T09:27:39.363Z",
+    "definition": {
+      "text": "{\"fields\":[\"chores\",\"date\",\"meeting\",\"reason\"],\"instructions\":\n\"青木:1月10日\\n森:1月12日\\n未定:[\"\n    \t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t}",
+      "generated": true
+    },
+    "csv": "担当,作業,期限,根拠\n青木,原稿,1月10日,青木は原稿を1月10日まで。\n森,テスト結果,1月12日,森はテスト結果を1月12日まで。\n未定,会議室予約,,担当未定の作業は会議室予約。",
+    "rows": [
+      {
+        "assignee": "青木",
+        "task": "原稿",
+        "due": "1月10日",
+        "source": "青木は原稿を1月10日まで。",
+        "grounded": true
+      },
+      {
+        "assignee": "森",
+        "task": "テスト結果",
+        "due": "1月12日",
+        "source": "森はテスト結果を1月12日まで。",
+        "grounded": true
+      },
+      {
+        "assignee": "未定",
+        "task": "会議室予約",
+        "due": "",
+        "source": "担当未定の作業は会議室予約。",
+        "grounded": true
+      }
+    ],
+    "verifiedSourceGrounded": true,
+    "sourceHashInput": "青木は原稿を1月10日まで。森はテスト結果を1月12日まで。担当未定の作業は会議室予約。期限は書かれていない。",
+    "execution": {
+      "mode": "local-model",
+      "designModel": "eve-design",
+      "executionModel": "qwen-9",
+      "networkPolicy": "offline-required",
+      "inferCalls": 2
+    },
+    "rejected": []
+  }
+}

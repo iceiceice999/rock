@@ -1,0 +1,367 @@
+{
+  "id": "02",
+  "runId": "structured01",
+  "at": "2027-01-01T09:28:29.064Z",
+  "result": {
+    "status": "done",
+    "agentId": "02",
+    "runId": "structured01",
+    "at": "2027-01-01T09:28:29.064Z",
+    "modelIds": [
+      "eve-design",
+      "eve-base",
+      "qwen-08",
+      "qwen-9"
+    ],
+    "rubric": [
+      {
+        "id": "requirements",
+        "label": "要件保持",
+        "required": [
+          "入力",
+          "出力"
+        ]
+      },
+      {
+        "id": "specificity",
+        "label": "設計の具体性",
+        "required": [
+          "工程",
+          "検収"
+        ]
+      },
+      {
+        "id": "exceptions",
+        "label": "例外処理",
+        "required": [
+          "重複",
+          "欠損"
+        ]
+      },
+      {
+        "id": "evidence",
+        "label": "証拠と境界",
+        "required": [
+          "未確認",
+          "外部送信"
+        ]
+      }
+    ],
+    "comparisons": [
+      {
+        "model": "eve-design",
+        "answer": "{\"total\":2,\"duplicateCount\":2,\"missingDayCount\":1,\"設計\":\"設計\"}",
+        "source": "ctx.infer",
+        "evaluation": {
+          "scores": {
+            "requirements": 0,
+            "specificity": 0,
+            "exceptions": 0,
+            "evidence": 0
+          },
+          "checks": {
+            "requirements": {
+              "required": [
+                "入力",
+                "出力"
+              ],
+              "found": [],
+              "pass": false
+            },
+            "specificity": {
+              "required": [
+                "工程",
+                "検収"
+              ],
+              "found": [],
+              "pass": false
+            },
+            "exceptions": {
+              "required": [
+                "重複",
+                "欠損"
+              ],
+              "found": [],
+              "pass": false
+            },
+            "evidence": {
+              "required": [
+                "未確認",
+                "外部送信"
+              ],
+              "found": [],
+              "pass": false
+            }
+          },
+          "total": 0,
+          "max": 8,
+          "sourceLength": 60,
+          "taskCheck": {
+            "expected": {
+              "validTotal": 350,
+              "duplicateCount": 1,
+              "missingDayCount": 1
+            },
+            "observed": {
+              "validTotal": 2,
+              "duplicateCount": 2,
+              "missingDayCount": 1
+            },
+            "totalPass": false,
+            "duplicatePass": false,
+            "missingDayPass": true,
+            "pass": false
+          }
+        }
+      },
+      {
+        "model": "eve-base",
+        "answer": "{\n  \"total\": 3,\n  \"duplicateCount\": 1,\n  \"missingDayCount\": 1,\n  \"設計\": \"設計案は、同じ条件（a,2026-12-30,food）を 1 回のみ採用し、day を空欄に除外する方針で構成されています。入力データは 3 行目から 1 行目（重複）と 2 行目から 3 行目（欠損）の 2 組を処理し、合計 3 件の設計案を生成します。\"\n}",
+        "source": "ctx.infer",
+        "evaluation": {
+          "scores": {
+            "requirements": 1,
+            "specificity": 0,
+            "exceptions": 2,
+            "evidence": 0
+          },
+          "checks": {
+            "requirements": {
+              "required": [
+                "入力",
+                "出力"
+              ],
+              "found": [
+                "入力"
+              ],
+              "pass": false
+            },
+            "specificity": {
+              "required": [
+                "工程",
+                "検収"
+              ],
+              "found": [],
+              "pass": false
+            },
+            "exceptions": {
+              "required": [
+                "重複",
+                "欠損"
+              ],
+              "found": [
+                "重複",
+                "欠損"
+              ],
+              "pass": true
+            },
+            "evidence": {
+              "required": [
+                "未確認",
+                "外部送信"
+              ],
+              "found": [],
+              "pass": false
+            }
+          },
+          "total": 3,
+          "max": 8,
+          "sourceLength": 204,
+          "taskCheck": {
+            "expected": {
+              "validTotal": 350,
+              "duplicateCount": 1,
+              "missingDayCount": 1
+            },
+            "observed": {
+              "validTotal": 3,
+              "duplicateCount": 1,
+              "missingDayCount": 1
+            },
+            "totalPass": false,
+            "duplicatePass": true,
+            "missingDayPass": true,
+            "pass": false
+          }
+        }
+      },
+      {
+        "model": "qwen-08",
+        "answer": "{\n  \"total\": 1000,\n  \"duplicateCount\": 2,\n  \"missingDayCount\": 1,\n  \"設計\": \"本案は、顧客のニーズを基に、200 字以内で明確な設計案を提出します。外部操作や実行済みの主張は含めず、入力、出力、工程、検収、重複、欠損、未確認、外部送信の境界を明確に定義し、CSV の有効合計と例外を計算します。重複キーは一度だけ採用し、day 空欄は除外します。key,day,category,amount の形式で出力します。\"\n}",
+        "source": "ctx.infer",
+        "evaluation": {
+          "scores": {
+            "requirements": 2,
+            "specificity": 2,
+            "exceptions": 2,
+            "evidence": 2
+          },
+          "checks": {
+            "requirements": {
+              "required": [
+                "入力",
+                "出力"
+              ],
+              "found": [
+                "入力",
+                "出力"
+              ],
+              "pass": true
+            },
+            "specificity": {
+              "required": [
+                "工程",
+                "検収"
+              ],
+              "found": [
+                "工程",
+                "検収"
+              ],
+              "pass": true
+            },
+            "exceptions": {
+              "required": [
+                "重複",
+                "欠損"
+              ],
+              "found": [
+                "重複",
+                "欠損"
+              ],
+              "pass": true
+            },
+            "evidence": {
+              "required": [
+                "未確認",
+                "外部送信"
+              ],
+              "found": [
+                "未確認",
+                "外部送信"
+              ],
+              "pass": true
+            }
+          },
+          "total": 8,
+          "max": 8,
+          "sourceLength": 246,
+          "taskCheck": {
+            "expected": {
+              "validTotal": 350,
+              "duplicateCount": 1,
+              "missingDayCount": 1
+            },
+            "observed": {
+              "validTotal": 1000,
+              "duplicateCount": 2,
+              "missingDayCount": 1
+            },
+            "totalPass": false,
+            "duplicatePass": false,
+            "missingDayPass": true,
+            "pass": false
+          }
+        }
+      },
+      {
+        "model": "qwen-9",
+        "answer": "{\"total\":2,\"duplicateCount\":1,\"missingDayCount\":1,\"設計\": \"入力 CSV を読み取り、重複キーは初出のみ採用し、day 空欄は除外する。有効合計を計算し、例外を出力。工程はフィルタリングと集計。検収は計算値の整合性確認。重複・欠損・未確認はログ出力。外部送信は不要。境界は入力データと処理ロジック、出力結果と検証基準で明確に区別する。\"}",
+        "source": "ctx.infer",
+        "evaluation": {
+          "scores": {
+            "requirements": 2,
+            "specificity": 2,
+            "exceptions": 2,
+            "evidence": 2
+          },
+          "checks": {
+            "requirements": {
+              "required": [
+                "入力",
+                "出力"
+              ],
+              "found": [
+                "入力",
+                "出力"
+              ],
+              "pass": true
+            },
+            "specificity": {
+              "required": [
+                "工程",
+                "検収"
+              ],
+              "found": [
+                "工程",
+                "検収"
+              ],
+              "pass": true
+            },
+            "exceptions": {
+              "required": [
+                "重複",
+                "欠損"
+              ],
+              "found": [
+                "重複",
+                "欠損"
+              ],
+              "pass": true
+            },
+            "evidence": {
+              "required": [
+                "未確認",
+                "外部送信"
+              ],
+              "found": [
+                "未確認",
+                "外部送信"
+              ],
+              "pass": true
+            }
+          },
+          "total": 8,
+          "max": 8,
+          "sourceLength": 196,
+          "taskCheck": {
+            "expected": {
+              "validTotal": 350,
+              "duplicateCount": 1,
+              "missingDayCount": 1
+            },
+            "observed": {
+              "validTotal": 2,
+              "duplicateCount": 1,
+              "missingDayCount": 1
+            },
+            "totalPass": false,
+            "duplicatePass": true,
+            "missingDayPass": true,
+            "pass": false
+          }
+        }
+      }
+    ],
+    "ranking": [],
+    "inferCalls": 4,
+    "deterministic": false,
+    "task": {
+      "validRows": [
+        {
+          "key": "a",
+          "day": "2026-12-30",
+          "amount": 100
+        },
+        {
+          "key": "c",
+          "day": "2026-12-31",
+          "amount": 250
+        }
+      ],
+      "validTotal": 350,
+      "duplicateCount": 1,
+      "missingDayCount": 1,
+      "rowCount": 4
+    }
+  }
+}

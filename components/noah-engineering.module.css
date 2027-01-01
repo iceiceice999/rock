@@ -91,3 +91,7 @@
 /* 棚は、相談が始まる前だけ（作業票 418）。始まったら、チャットだけにする。 */
 .page:not(:has([data-eve-build-home])) .shelf { display: none; }
 .shelf > summary { min-height: 44px; padding-block: 12px; cursor: pointer; border-top: 1px solid var(--line); }
+.elevenOpen { min-height: 44px; padding: 8px 16px; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 12px; font: inherit; cursor: pointer; }
+.elevenDialog { width: 100%; height: 100dvh; max-width: 100%; max-height: 100%; padding: 0; border: 0; }
+.elevenDialog[open] { display: flex; flex-direction: column; align-items: flex-start; }
+.elevenDialog iframe { border: 0; width: 100%; flex: 1; min-height: 0; }
