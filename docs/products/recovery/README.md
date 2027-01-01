@@ -235,3 +235,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Noah公開画面の再試験](noah-validation-repeat-20270102-0440.fernet)を復元して確認する。
 
 [Eveの作業ノート配布キットと研究資料](eve-note-kit-and-study-20270102-0445.fernet)を復元して確認する。
+
+[Eve研究資料の検証](eve-study-validation-20270102-0450.fernet)を追加。
