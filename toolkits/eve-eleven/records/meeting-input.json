@@ -1,0 +1,7 @@
+{
+  "title": "作成済みAgentを端末内モデルで実行",
+  "designModel": "eve-design",
+  "executionModel": "qwen-9",
+  "mode": "local-model",
+  "notes": "青木は原稿を1月10日まで。森はテスト結果を1月12日まで。担当未定の作業は会議室予約。期限は書かれていない。"
+}
