@@ -167,6 +167,7 @@ export function screen(options = {}) {
     return value;
   };
   const hooks = {
+    startTransition(update) { (options.transition ?? (run => run()))(update); },
     useState(initial) {
       const instance = current, index = instance.cursor++;
       if (!(index in instance.slots)) instance.slots[index] = { value: typeof initial === 'function' ? initial() : initial };
