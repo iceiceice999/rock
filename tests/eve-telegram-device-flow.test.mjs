@@ -460,3 +460,24 @@ void test('poolLocalFinish accepts a browser result only before shared-pool subm
     action: 'poolLocalFinish', version, ticket: pending.body.job.ticket, reply: '再送結果',
   })).body?.ok, true);
 });
+
+void test('an overlapping read-only Telegram command cannot discard the device answer', async () => {
+  const f = fixture();
+  const version = await f.pair();
+  await f.submit(f.message('/local 読み取りと重なった質問'));
+  const { body: { job } } = await f.device({ action: 'claim', version });
+  let release, began;
+  const started = new Promise(resolve => { began = resolve; });
+  const gate = new Promise(resolve => { release = resolve; });
+  const original = f.bot.send.bind(f.bot);
+  f.bot.send = async (...args) => { began(); await gate; return original(...args); };
+  const reading = f.submit(f.message('/usage'));
+  await started;
+  const saving = f.device({ action: 'finish', version, ticket: job.ticket, reply: '元の回答' });
+  setTimeout(() => release(), 35);
+  await reading;
+  assert.equal((await saving).body.ok, true);
+  await f.flush();
+  assert.equal(f.edits.filter(edit => edit.text === '元の回答').length, 1);
+  assert.equal(f.questions.length, 0);
+});

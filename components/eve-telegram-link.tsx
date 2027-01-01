@@ -215,7 +215,7 @@ export default function EveTelegramLink({ inside, pageBusy = false, onBusy }: Ev
 
   return <section className={styles.composer} data-eve-telegram-link="">
     <h3>{t('TelegramでEveを使う')}</h3>
-    {view.available && <p className={styles.note}>{t('Telegramでの相談もWebと同じ無料クラウド枠を使います。')}</p>}
+    {view.available && <p className={styles.note}>{t('通常の相談はWebと同じ無料クラウド枠を使います。自分の端末で答える /local と、公開資料を整理する /pool では、この枠を使いません。')}</p>}
     {view.state === 'none' && <>
       <p className={styles.note}>{t('Telegramの本人確認済みDMから、Eveとの相談を続けられます。')}</p>
       <button type="button" className={styles.primary} disabled={busy} onClick={() => void mutate('begin')}>{t('Telegramとの連携を始める')}</button>
@@ -244,11 +244,11 @@ export default function EveTelegramLink({ inside, pageBusy = false, onBusy }: Ev
       <p>{t('Telegramと連携しています。')}</p>
       {view.label && <p className={styles.note}>{t('確認相手')}: {view.label}</p>}
       {view.available && <p className={styles.note}>{t('DMで /batch を送ると、何通かまとめて相談できます。利用量は /usage、前の返事は /last で確認できます。')}</p>}
-      {view.available && view.version && inside && <EveTelegramPool
+      {view.available && view.version && inside && <EveTelegramPool key={view.version}
         ownerScope={view.ownerScope}
         version={view.version}
       />}
-      {view.available && view.version && inside && <EveTelegramDevice
+      {view.available && view.version && inside && <EveTelegramDevice key={view.version + inside.state}
         ownerScope={view.ownerScope}
         version={view.version}
         inside={inside}

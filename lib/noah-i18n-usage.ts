@@ -1,11 +1,11 @@
 // 残りの枠（右上の円と、利用状況の画面の「残りの枠」）の文言（spec-129）。日本語の元の文の後に、英語・中国語・韓国語・スペイン語・アラビア語。
 export const NOAH_USAGE_MESSAGES = {
-  'Telegramでの相談もWebと同じ無料クラウド枠を使います。': [
-    'Telegram and the web share the same free cloud allowance.',
-    'Telegram 咨询和网页版共用免费云端额度。',
-    'Telegram 상담은 웹과 같은 무료 클라우드 한도를 사용합니다.',
-    'Las consultas de Telegram y la web comparten el mismo cupo gratuito en la nube.',
-    'تستخدم محادثات Telegram والويب الحصة السحابية المجانية نفسها.',
+  '通常の相談はWebと同じ無料クラウド枠を使います。自分の端末で答える /local と、公開資料を整理する /pool では、この枠を使いません。': [
+    'Regular chats share the free web cloud allowance. /local answers on your device and /pool processes public material without using that allowance.',
+    '普通咨询与网页版共用免费云端额度。使用 /local 在本机回答或使用 /pool 整理公开资料均不占用该额度。',
+    '일반 상담은 웹과 같은 무료 클라우드 한도를 사용합니다. 기기에서 답하는 /local 과 공개 자료를 정리하는 /pool 은 이 한도를 사용하지 않습니다.',
+    'Las consultas normales comparten el cupo gratuito de la web. /local responde en tu dispositivo y /pool organiza material público sin usar ese cupo.',
+    'تستخدم المحادثات العادية الحصة السحابية المجانية نفسها على الويب. لا تستهلك الإجابات على جهازك عبر /local ولا تنظيم المواد العامة عبر /pool هذه الحصة.',
   ],
   'DMで /batch を送ると、何通かまとめて相談できます。利用量は /usage、前の返事は /last で確認できます。': [
     'Send /batch in a DM to group messages into one request. Use /usage to check your usage or /last to see the last reply.',

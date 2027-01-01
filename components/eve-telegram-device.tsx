@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { useEveInBrowser } from './eve-in-browser';
+import { EVE_BROWSER_MB } from '@/lib/eve-in-browser';
 import { createEveTelegramDeviceClient } from '@/lib/eve-telegram-device-client';
 import { useNoahLocale } from './noah-locale';
 import styles from './noah-engineering-eve.module.css';
@@ -84,7 +85,14 @@ export default function EveTelegramDevice({ ownerScope, version, inside, pageBus
       {enabled ? t('この端末でTelegramの相談への応答をオフにする') : t('この端末でTelegramの相談への応答をオンにする')}
     </button> : <>
       <p className={styles.note}>{t('Telegramの相談を端末内で答えるには、先に「この端末の中だけで使う（お試し）」をオンにしてください。')}</p>
-      <button type="button" disabled={preparing || pageBusy} onClick={toggle}>{t('端末内モデルを準備する')}</button>
+      {inside.state === 'getting' ? <>
+        <output>{t('端末内モデルを準備しています。準備が終わったら、この設定をオンにできます。')}</output>
+        <progress max={1} value={inside.progress} aria-label={t('エヴァの準備')} />
+      </> : <>
+        <p className={styles.note}>{t('最初の1回だけ受け取ります。Wi-Fiがおすすめです。')} {EVE_BROWSER_MB} MB</p>
+        {inside.error && <p role="alert">{t(inside.error)}</p>}
+        <button type="button" disabled={preparing || pageBusy} onClick={toggle}>{t('端末内モデルを準備する')}</button>
+      </>}
     </>}
     {enabled && localReady && <p className={styles.note} aria-live="polite">{t('この端末でTelegramの相談への応答をオンにしています。')}</p>}
     {error && <p role="alert" className={styles.error}>{error}</p>}

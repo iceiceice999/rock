@@ -87,7 +87,18 @@ export function telegramDeviceApi({ db, botId, now, cipher, active, latestThread
       const label = action === 'poolLocalFinish' ? '自分の端末で整理しました。\n\n'
         : action === 'poolFinish' ? 'みんなの計算で整理しました。\n\n' : '';
       const result = telegramDeviceAnswer(row.seq, saved, finish ? label + reply.trim() : null);
-      const changed = await change(row, result, true);
+      let changed = await change(row, result, true);
+      // A simultaneous /usage or /last can transiently occupy the queue.
+      // Retry only the conditional save, with the same ticket and answer.
+      // Invalidation, a competing writer or a different thread ends the wait.
+      for (const delay of [120, 350, 900, 1800]) {
+        if (changed) break;
+        const latest = await latestThread(link.id);
+        if (latest?.seq !== row.seq || latest.phase !== 'done' || latest.result !== row.result || job.until <= now()) return conflict();
+        await new Promise(resolve => setTimeout(resolve, delay));
+        if ((await active(link.id))?.owner !== owner) return conflict();
+        changed = await change(row, result, true);
+      }
       if (!changed) return conflict();
       complete(changed);
       return respond({ ok: true });
