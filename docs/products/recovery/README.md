@@ -133,3 +133,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eveの画面確認](eve-ui-verification-20270101-1850.fernet)と[EveのTelegramソース](eve-telegram-source-20270101-1850.fernet)を追加。
 
 [Eveの新しい11本の実装・調査・検証](eve-eleven-20270101-1900.fernet)を復元して確認する。
+
+[Eve試遊版の配布ファイル](eve-platform-package-20270101-1910.fernet)と[11本の端末対応資料](eve-eleven-device-20270101-1910.fernet)を追加。
