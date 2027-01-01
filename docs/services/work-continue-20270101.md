@@ -78,10 +78,10 @@ type ContinueView = {
 
 | 画面 | 今の語を作る所 | 変える事 |
 | --- | --- | --- |
-| `/noah/activity` の一覧（`components/noah-work-list.tsx`）、仕事の詳細（`components/noah-task-detail.tsx`）、`components/noah-agent-office.tsx` | `noahWorkState`（`lib/noah-work-view.ts`） | `noahWorkState` の中で `continueView('ask', …)` を呼ぶ。設定が閉の間は、今の語をそのまま返す。語が変わるのは、`unknown` と、相手を呼んだ後の `stopped` の 2 つだけ。相手を呼んだかは、`noahAskView`（`lib/noah-ask-store.ts`）が返す物に `called`（`tool_calls` が 1 以上か）を足して見る |
+| `/noah/activity` の一覧（`components/noah-work-list.tsx`）、仕事の詳細（`components/noah-task-detail.tsx`）、`components/noah-agent-office.tsx` | `noahWorkState`（`lib/noah-work-view.ts`） | `noahWorkState` の中で `continueView('ask', …)` を呼ぶ。語が変わるのは、`unknown` と、相手を呼んだ後の `stopped` の 2 つだけ。相手を呼んだかは、`noahAskView(row, open)`（`lib/noah-ask-store.ts`）が返す物に足す `called`（`tool_calls` が 1 以上か）で見る。**`called` を足すのは、`EVE_WORK_CONTINUE` がその人に開いている時だけ**で、呼ぶ側の `lib/noah-ask.ts` が `open` を渡す。`noahWorkState` は、`called` の欄が無ければ、今の語をそのまま返す。だから、左の 3 つの画面の部品は変えない |
 | `/noah/activity` のいちばん上（新しい部品 `components/noah-unsettled.tsx`） | 無い | 4.5 の一覧 |
-| Eve のボイスモードの仕事の一覧（`components/eve-voice-jobs.tsx` の `useVoiceJobs`） | `voiceJobLabels` | `unconfirmed` の 1 語だけ、表の語に替える |
-| 端末の中の仕事（`components/eve-browser-work.tsx`） | 成果の一覧に時刻だけ | 中断した物に「途中で止まりました」を付ける |
+| Eve のボイスモードの仕事の一覧（`components/eve-voice-jobs.tsx` の `useVoiceJobs`） | `voiceJobLabels` | `lib/eve-voice-work.ts` の `voiceJobLabels` の `unconfirmed` の 1 語だけ、「結果を確認中」に替える。`components/eve-voice-jobs.tsx` は変えない。設定に関係なく変わる |
+| 端末の中の仕事（`components/eve-browser-work.tsx`） | 成果の一覧に時刻だけ | `toolkits/eve-local-noah/site.mjs` に `stateLocal(scope, id)`（`'running' \| 'saved' \| 'interrupted' \| null` を返す。読むだけ）を足し、中断した物に「途中で止まりました」を付ける。中断した物には、開く押す所を出さない。設定に関係なく変わる |
 | Telegram の札の 1 通 | `lib/eve-telegram-content.ts` の文 | 6 章と 7 章 |
 
 ## 2. 依頼の版
@@ -207,6 +207,8 @@ type WorkRequest = {
 | `{ jobId, change }` | 依頼の版の変更。`revision` は送らない（`baseVersion` で見る） |
 | `{ jobId, take }` | 担当の端末の交代（5 章） |
 
+`change`・`requestVersion`・`result` を受けるのは、10 章の順 3 から。`holder` と `take` を受けるのは、順 6 からである。順 6 が入るまで、この 2 つは、今の `objectInput` が知らない欄として断る。
+
 - 今の `command` は、結果の文を持たない（`parseWorkCommand` の `record` は、工程・道具・結果の種類・時間だけ）。だから、文は `command` の中ではなく、隣の `result: { text: string }` で運ぶ。2,000 字まで。超えたら `work_change_bad`（400）。
 - `late` に残す時、`text` は `result.text`（無ければ空の文字）。`sha256` は、`command` から `id` を除いた物の JSON と、`result.text` を、改行でつないだ物の照合値である。同じ `sha256` がもう `late` にあれば、足さない。
 - `late` に入れない時（ふつうに記録できた時）、`result` は読まずに捨てる。今ある記録の動きは変えない。
@@ -219,7 +221,7 @@ type WorkChange = { baseVersion: number; ops: ChangeOp[]; from?: 'web' | 'telegr
 | --- | --- | --- |
 | `lib/work-change.ts` | 新しく作る（純粋。通信なし） | `applyChange(items, ops)` → `{ items, changed, empty }`（`empty` は 2.2）。`readChangeWords(text, items)` → `{ ops: ChangeOp[], choose?: number[] }` か `null`（`choose` は、並べて選んでもらう行の番号。無い時は、並べない）。`requestFromJob(job)` → `Promise<WorkRequest>`。`nextRequest(request, change, at)` → `Promise<WorkRequest \| 'same'>`。上限を超えたら `work_change_bad`・`work_change_full` を投げる。`impactOf(before, after, steps)` → 工程ごとの 3 つの語。型と、上限の数 `WORK_CHANGE_LIMITS`（`{ text: 400, items: 30, itemChars: 1000, ops: 10, history: 50, late: 20, lateChars: 2000, tries: 3 }`） |
 | `lib/work-change-server.ts` | 新しく作る | `applyWorkChange(owner, jobId, change, deps)` → `{ job }` か `{ code, job }`。`deps` は `{ store: workStore, now, open, from }` |
-| `app/api/work-jobs/route.ts` | 変える（`PATCH` と `failure`） | `PATCH` は、本文に `change` がある時だけ `applyWorkChange` を呼ぶ。`requestVersion`・`result`・`holder`・`take` も、ここで読む（2.5・5 章）。`failure` は、`WorkError` に `code` があれば返す |
+| `app/api/work-jobs/route.ts` | 変える（`PATCH` と `failure`） | `PATCH` は、本文に `change` がある時だけ `applyWorkChange` を呼ぶ。`requestVersion`・`result`（順 3）と、`holder`・`take`（順 6）も、ここで読む（2.5・5 章）。`failure` は、`WorkError` に `code` があれば返す |
 | `lib/workflow.ts` | 変える | `WorkJob` に `request?`。`WorkError` の 3 番目の引数に、あっても無くてもよい `code` |
 | `lib/eve-telegram.ts` | 変える（作る順の 7） | 札の 1 通への返信を `readChangeWords` で操作に直し、`applyWorkChange` を呼ぶ |
 
@@ -435,7 +437,7 @@ END;
 5. 門（`handGate`）・委任状・ブレーキ・相手の決まり・数の上限・任せ方を、ふつうの応募と同じに、もう一度全部通す。**どの門も、出し直しだからといって、ゆるめない。** 任せ方が「たずねる」の人には、ふつうの応募と同じに聞く。
 6. `claim` が、印の付いた鍵で行を足す。trigger が、答えに「使った時刻」を書く。`claim` が `false` で、読み直すと `reissueOf` が無くなっていた時（答えが変わった、先に使われた）の理由は `already`。
 7. 箱・採点・報告は、新しい `call_id` で、ふつうの応募と同じに流れる。
-8. また `unknown` になったら、その行（`~r1`）が新しい「分からない 1 件」になる。答えは、もう一度要る。**出し直しは 2 回まで**（候補。`NOAH_HAND_REISSUE.max`）。
+8. また `unknown` になったら、その行（`~r1`）が新しい「分からない 1 件」になる。答えは、もう一度要る。**出し直しは 2 回まで**（候補。`HAND_REISSUE.max`）。
 
 数の上限に当たった時（始めの 7 日は 1 つの売り場で 24 時間に 1 件）は、行が入らないので、答えは使われない。次の回に、2 の行でまた見える。募集を読んでから 14 日を過ぎた時は、今のとおり `not_read` で止まる。
 
@@ -462,7 +464,7 @@ END;
 
 | ファイル | 新しく作る／変える | 中身 |
 | --- | --- | --- |
-| `lib/noah-hand-reissue.ts` | 新しく作る | `NOAH_HAND_REISSUE`（`{ mark: '~r', max: 2, hands: ['earn.proposal.send'] }`）。`handReissueKey(targetKey, n)` → 鍵か `null`（回数の上限・長さの上限を超えた時）。`handTargetBase(targetKey)` → 印を外した鍵（**印を外す関数は、これ 1 つだけ**）。`handIssueTarget(db, owner, hand, target)` → `{ targetKey, previous, reissueOf }`。`confirmNotBoxed(db, owner, now)` → 足した数。`reissueReady(db, owner, agentId)` → 募集の番号の一覧 |
+| `lib/noah-hand-reissue.ts` | 新しく作る | 定数 `HAND_REISSUE`（設定 `NOAH_HAND_REISSUE` とは別の物。`{ mark: '~r', max: 2, hands: ['earn.proposal.send'] }`）。`handReissueKey(targetKey, n)` → 鍵か `null`（回数の上限・長さの上限を超えた時）。`handTargetBase(targetKey)` → 印を外した鍵（**印を外す関数は、これ 1 つだけ**）。`handIssueTarget(db, owner, hand, target)` → `{ targetKey, previous, reissueOf }`。`confirmNotBoxed(db, owner, now)` → 足した数。`reissueReady(db, owner, agentId)` → 募集の番号の一覧 |
 | `lib/work-confirmations.ts` | 新しく作る | `addConfirmation(db, { ownerId, route, recordId, answer, again, source, now })`、`latestConfirmations(db, owner, route, ids)`。表が無い時は「無い」と答える |
 | `lib/noah-hands-runner.ts` | 変える | 下の `reissue` の口と、`HandExecutor` の `viaBox`。`prepare` に 1 行。`act` で、`handTarget` の後に `deps.reissue?.issue(…)` を呼び、返った鍵を `previous`・`application`・`claim`・負けた後の読み直しに使う。`deps.reissue` が無い時は、今のまま |
 | `lib/noah-hands-store.ts` | 変える | `claim` は、守りの trigger の誤り（`reissue needs an unused confirmation`）を受けたら、投げずに `false` を返す。`application` は、印の付いた鍵も受ける（今の引数のまま通る） |
@@ -545,6 +547,8 @@ type UnsettledItem = {
 
 今のパッケージの実行（`lib/noah-package-run.ts`）は、結果が分からない後の「もう一度」（`noahRunRetry`）で、回の番号が進み（`noahRunAskId`）、相手には別の操作に見える。02 の 8.1「未確定の操作に別番号を振らない」と食い違う。直し方: `lib/noah-package-run-api.ts` の `retry` の所で、最後の回が `unknown` か、相手を呼んだ後の `stopped` の時は、本文に `separate: true` が無ければ 409（`outcome_unsettled`）を返す。`components/noah-package-run.tsx` は、その時だけ、上の言い方の押す所を出す。答えが `absent` の時は、`separate` が無くても通す。
 
+**この決まりが効くのは、設定 `EVE_WORK_CONTINUE` が開いている人だけである。** 閉じている人には、409 も、新しい押す所も出さない。今の「もう一度」が、そのまま動く。`separate` の欄も、開いている人の本文だけで受ける。
+
 ## 5. 端末の交代
 
 02 の 8.2 を、そのまま実装する。
@@ -595,16 +599,22 @@ END;
 ## 6. 入口をまたぐ（Web・Telegram・Mac・携帯）
 
 1. **仕事は 1 つ。** どの入口で始めても、アカウントの仕事の台帳の 1 件になる。入口は `history[].from` に残る。
-2. **相談は、仕事ではない。** ふつうの相談から、自動で仕事を起こさない。仕事にする時は、本人の確認を 1 回取り、今ある Work につなぐ（C008.072）。
-3. **Telegram では、「確認しています…」の 1 通が、その仕事の札になる。** その 1 通に返信すると、その仕事への変更になる。進み具合と結果は、同じ 1 通を書き換える。札と仕事のつながりは、今ある行（`eve_telegram_turns`）の暗号の中身（`result.context.work = { jobId, version }`）に持つ。表は足さない。24 時間で札は消え、仕事は Work に残る。
+2. **相談は、仕事ではない。** ふつうの相談から、自動で仕事を起こさない。仕事にする時は、本人の確認を 1 回取り、今ある Work につなぐ（C008.072）。**Telegram から新しい仕事を作る押す所は、この作業票では作らない。** 今ある仕事の種類は、種類ごとに要る入力が違い、Telegram の 1 通だけではそろわないためである。新しい仕事は、今ある画面から作る。作る時は、種類ごとの入力を決めた別の作業票にする。
+3. **Telegram では、`/work` の返事の 1 通が、その仕事の札になる。** `EVE_WORK_CONTINUE` が開いている人だけに効く。閉じている人には、今の `/work`（知らない合図への案内）のまま。
+   1. `/work` と送ると、終わっていない仕事を、新しい順に 5 件まで、押す所にして並べる（題は 40 字まで）。0 件なら「進めている仕事はありません。」。
+   2. 1 件を押すと、同じ 1 通が札になる。題、今の状態（`continueView`）、項目と、そのわきの印（動く・待つ・やめた）、押す所［今の様子］が出る。
+   3. 札に返信した文は、`readChangeWords` で操作に直し、`applyWorkChange` を呼ぶ。札を、新しい版で書き直す。
+   4. 読めない文は、モデルに聞かず、何も変えない。「どれをやめますか？」と、項目ごとの［1 をやめる］を出す。ふつうの相談としても送らない。
+   5. 進み具合は、［今の様子］を押した時と、変更した時に書き直す。自動では書き直さない。
+   札と仕事のつながりは、今ある行（`eve_telegram_turns`）の暗号の中身（`result.context.work = { jobId, version }`）に持つ。表は足さない。24 時間で札は消え、仕事は Work に残る。
 4. **Telegram の合図**（今ある合図に、意味を足すだけ）:
 
 | 合図 | 今（`lib/eve-telegram.ts`） | これから |
 | --- | --- | --- |
 | `/cancel` | クラウドで動いている間は、列（`accept`）の後ろに並ぶ。先の返事が届いた後に「取り消す相談はありません」。端末の依頼（`/local`）を待っている間だけ、すぐ取り消せる（PR #626） | `webhook` が、列に入れる前に `cancelRunning(link)` を呼ぶ。動いている 1 件があれば、その場で止め、札を「止めました」に書き換える。列に並べない（書き込みは 7 章の「止める時の書き込み」）。動いている物が無い時は、今のまま列に入れる（まとめ・保留の取消は、今の道がする） |
 | `/stop` | 全部やめる（連携の解除）。「Eveが確認しています…」が残る | 札は書き換えない（今ある試験「revoke during model execution…」が、解除の後の書き換え 0 回を確かめているため）。`links.remove` の前に、`thinking`・`late`・`queued` の行があるかを読む。あった時だけ、解除の 1 通の終わりに「作りかけの返事は、届きません。」を足す |
-| 発言の書き直し | 何も起きない。何も言わない（`parseTelegramUpdate` が読まない） | 新しい関数 `parseTelegramEdit` が読む。まだ始まっていない時（`queued`）は、書き直した文で進める。始まっている時は、1 行で知らせる（「書き直しは、次の 1 通で送ってください」）。Bot の受け取りの種類に `edited_message` を足す登録（`scripts/eve-telegram-webhook.mjs` の `allowed`）は、この項を入れる時に、Codex が、今ある手順の `--check` の後に 1 回する |
-| 札の 1 通への返信 | `context` は `done` だけを探す。動いている物・切れた物への返信は「期限切れ」になる事がある | 動いている物・切れた物も探す。動いている物への返信は、その仕事への変更（`applyWorkChange`）にする |
+| 発言の書き直し | 何も起きない。何も言わない（`parseTelegramUpdate` が読まない） | 新しい関数 `parseTelegramEdit` が読む。まだ始まっていない時（`queued`）は、書き直した文で進める。始まっている時は、1 行で知らせる（「書き直しは、次の 1 通で送ってください」）。Bot の受け取りの種類に `edited_message` を足す登録（`scripts/eve-telegram-webhook.mjs` の `allowed`）は、今ある試験が `message`・`callback_query` の 2 つだけである事を確かめているので、初めの値は変えない。`configureEveWebhook` に 4 番目の引数 `{ edits?: boolean }` を足し、真の時だけ `edited_message` を加える。命令は `--apply-dedicated-bot-with-edits`。順 7 が本番に入った後に、Codex が、`--check` の後に 1 回する |
+| 札の 1 通への返信 | `context` は `done` だけを探す。動いている物・切れた物への返信は「期限切れ」になる事がある | 切れた物（`lost`）も探す。動いている相談への返信は、今のとおり列に並び、前の返事の後に、その続きとして進む。`/work` の札への返信は、その仕事への変更（`applyWorkChange`）にする |
 
 5. 携帯の中だけの仕事（PR #625 の保存。状態は動いている・保存した・中断した）も、`continueView` で同じ見せ方にする。
 
@@ -669,7 +679,7 @@ END;
 | 再利用 | Noah の依頼と手の記録 | 仕事の台帳、`explicitChange`、`reviseComposition`、送信箱の照会、Telegram の相談 |
 | 権限とデータ | ほかの Agent の仕事を読む許可が要る | 変更の前に認めた範囲のまま。アカウントに置くのは、短い依頼の文・項目・条件・禁止 |
 | 費用と時間 | 実行のたびに費用と待ち時間がかかり得る。額は不明 | 押す時と、はっきりした言い方は 0 円。読めない時だけ、モデルを 1 回呼ぶ |
-| 検証方法 | 9 章の C1〜C63 を、Agent からも行う | 9 章の C1〜C63 |
+| 検証方法 | 9 章の C1〜C66 を、Agent からも行う | 9 章の C1〜C66 |
 | 根拠と確認日 | 02 の 8 章（仕事全体に Job ID を使う）。2027-01-02 | main `fa2cf9b63` のコードと、4.3・4.4 の表。2027-01-02 |
 
 結論: **Eve の si。** 本人の言葉を操作の名前に直す所が、Eve の si である。状態を持つのは Work（仕事の台帳）である。Noah・Eve・Telegram は、同じ `continueView` を使う。Noah の Agent 案は、共通の状態を Agent の 1 つに閉じ込めるので採らない。
@@ -723,7 +733,7 @@ END;
 | C41 | 「書くのをやめて」（合う項目は 2 だけ）と、「するのをやめて」（合う項目が無い） | 前は `DROP 2`。後は何も変えず、行を並べて聞く |
 | C42 | 端末の中の `explicitChange` が読める文の表（30 文）を、`readChangeWords` にも渡す | 操作と番号が全部同じ（足した型の文は除く） |
 | C43 | 2 つの画面から、同じ版へ、同時に `change` を送る | 1 つだけ通る。もう 1 つは 409 で、今の版が返る。消えた変更の数 0（画面が、打った操作を残す） |
-| C44 | 「頼む」が相手を呼んだ後に `stopped`。パッケージの実行で［もう一度］ | `separate` が無ければ 409（`outcome_unsettled`）。相手を呼んだ数は増えない |
+| C44 | 「頼む」が相手を呼んだ後に `stopped`。パッケージの実行で［もう一度］。`EVE_WORK_CONTINUE` が開の人と、閉の人 | 開の人は、`separate` が無ければ 409（`outcome_unsettled`）で、相手を呼んだ数は増えない。閉の人は、今のまま、もう一度動く。新しい押す所は出ない |
 | C45 | Telegram の最初の 1 通が送れない。10 分後に、本人が別の文を送る | 前の質問、後の質問の順に、両方に答える。本人の打ち直し 0 |
 | C46 | Telegram で、本人が今日 12 件を使い切った後に頼む | 「戻る時刻」の入った文と［もう一度相談］。混雑の文は出ない |
 | C47 | Telegram の遅い返事の道に、鍵が違う・封が違う・もう終わった行の返事を送る | 401・400・409。札は変わらない |
@@ -741,8 +751,11 @@ END;
 | C59 | Mac が「分からない」と報告して、`unknown` になる（箱は `done`） | 24 時間を待たない。すぐ、4 つの押す所が出る |
 | C60 | `NOAH_HAND_REISSUE` が閉。箱に行が無い `unknown` の応募が 1 件 | 一覧に出ない。本人に聞いた数 0 |
 | C61 | 箱から渡した `unknown` の行・`sent` の行・別の本人の行に、`record` の答えを入れようとする | どれも入らない（`a record answer needs an unknown call that never left`） |
-| C62 | `{ jobId, revision, command, change }`、`{ jobId, change, take }`、2,001 字の `result.text` | 1 つ目と 2 つ目は 400（`work_change_mixed`）。3 つ目は 400（`work_change_bad`）。何も変わらない |
+| C62 | `{ jobId, revision, command, change }` と、2,001 字の `result.text` | 1 つ目は 400（`work_change_mixed`）。2 つ目は 400（`work_change_bad`）。何も変わらない |
 | C63 | もとの文が 1 行で 900 字。それに `EDIT 1` で 1 文を足す。足した後が 1,000 字の時と、1,001 字の時 | 最初の版は、1 番の項目に 900 字が全部入る。文の前に改行が 1 つ入る。1,000 字は通り、1,001 字は `work_change_bad`。`applyChange` だけを呼んだ時は、どちらも通る |
+| C64 | `{ jobId, change, take }` と、`{ jobId, revision, command, take }` | どちらも 400（`work_change_mixed`）。担当も依頼の版も変わらない |
+| C65 | Telegram で `/work` →1 件を押す → 札に「2 番をやめて」と返信 → 札に「ありがとう」と返信。別に、設定が閉の人が `/work` を送る | 札が版 2 で書き直される。`history[].from` は `telegram`。次の返信では何も変わらず、項目ごとの押す所が出る。クラウドを呼んだ回数 0。閉の人には、仕事の一覧が出ない |
+| C66 | `edited_message` を、`queued` の行と、`done` の行へ届ける。`configureEveWebhook` を、引数なしと `{ edits: true }` で呼ぶ | 前は、書き直した文で 1 回だけ答える。後は「書き直しは、次の 1 通で送ってください」。登録する種類は、引数なしなら今の 2 つ、`edits` なら 3 つ |
 
 仕事の台帳に触る変更なので、PR の前に、今ある継続と検収の試験を回し、結果を PR に付ける（[エージェントエンジニアリングのルール](agent-engineering-rules.md)）。
 
@@ -757,12 +770,12 @@ node --experimental-strip-types --test --test-concurrency=2 tests/{noah-package-
 | 順 | 中身 | 変えるファイル | 通す試験（ファイル） | 終わりの条件・先に要る物 |
 | ---: | --- | --- | --- | --- |
 | 1 | Telegram の直し（7 章と、6 章の `/cancel`・`/stop`） | `lib/eve-telegram.ts`・`-dialog.ts`・`-consult.ts`・`-content.ts`・`-server.ts`、新しい `lib/eve-telegram-late.ts` と `app/api/eve/telegram/late/route.ts`、`services/noah-cloud-agents/eve-chat.mjs`・`worker.mjs` | C20〜C23・C45〜C47・C49・C54〜C57（新しい `tests/eve-telegram-late.test.mjs`）。今ある `tests/eve-telegram*.test.mjs` は変えずに全部通す | 2 つの PR に分ける。先に 2〜5 番と受け口、後に 1 番のクラウドの側。受け口が本番にある事を確かめてから、クラウドを配る |
-| 2 | `applyChange` と言葉の読み方（2.2・2.3） | 新しい `lib/work-change.ts` | C1〜C9・C40〜C42（新しい `tests/work-change.test.mjs`） | 通信とモデルに頼らない。PR #594 の直しは、ここへ合流させる（条件と禁止を原文のまま別に持つ形。[端末内 Eve の一本化](eve-on-device-one-20270101.md)の 4 章）。合流の後に、#594 を閉じるかを PR の本文に書く |
-| 3 | `WorkRequest` と、版の変更を書く入口（2.1・2.4・2.5） | `lib/workflow.ts`、新しい `lib/work-change-server.ts`、`app/api/work-jobs/route.ts`、`components/noah-task-detail.tsx`（行ごとの［やめる］［待つ］［戻す］） | C10・C11・C19・C24〜C27・C30・C43・C62・C63（新しい `tests/work-change-server.test.mjs`。C24 は `tests/work-job-view.test.mjs` に足す）。上の継続と検収の試験、`npm run test:api` | 設定 `EVE_WORK_CONTINUE` は閉 |
-| 4 | `continueView`、答えの表、本人の一覧（1 章・4.3・4.5） | 新しい `lib/work-continue-view.ts`・`lib/work-confirmations.ts`・`lib/work-unsettled.ts`・`app/api/noah/unsettled/route.ts`・`components/noah-unsettled.tsx`、`components/noah-work-page.tsx`、`lib/noah-work-view.ts`、migration `<次の番号>_work_owner_confirmations.sql`（2 か所）と、4.4 に書いた「一緒に直す物」 | C13・C33・C35・C36・C38・C39・C59〜C61（新しい `tests/work-continue-view.test.mjs`・`tests/work-confirmations.test.mjs`・`tests/noah-unsettled-ui.test.mjs`） | `npm run schema:check`・`npm run database:check` も通す。本番の D1 へは `AGENTS.md` §6 の 4 つの条件で当てる |
-| 5 | 応募の出し直しと、「もう一度」の決まり（4.4・4.6） | 4.4 の表のファイル、`lib/noah-package-run-api.ts`・`components/noah-package-run.tsx`、`toolkits/noah-coconala/dove.mjs` | C12・C14〜C16・C28・C29・C31・C32・C34・C37・C44・C50〜C53・C58（新しい `tests/noah-hand-reissue.test.mjs` と、`toolkits/noah-coconala/test/` に 1 本）。今ある `tests/noah-hand*.test.mjs` は変えずに全部通す。`npm run test:noah-coconala` | 4 の後。設定 `NOAH_HAND_REISSUE` は閉。本人の Mac の道具を新しくするのは Codex（本人の操作は要らない）。新しくした後に、設定を開けてよい |
-| 6 | `work_holders` と交代（5 章） | 新しい `lib/work-holder.ts`・`lib/work-device.ts`、`app/api/work-jobs/route.ts`、`components/noah-task-detail.tsx`、migration `<次の番号>_work_holders.sql`（2 か所）と、一緒に直す物 | C17・C18・C48（新しい `tests/work-holder.test.mjs`） | 3 の後 |
-| 7 | Telegram の 1 通を仕事の札にする（6 章の残り） | `lib/eve-telegram.ts`・`lib/eve-telegram-bot.ts`（`parseTelegramEdit`）・`scripts/eve-telegram-webhook.mjs` | C11・C30 を Telegram の入口からも通す（`tests/eve-telegram-work.test.mjs`）。今ある `tests/eve-telegram-bot.test.mjs` の「edited は読まない」は変えない（`parseTelegramUpdate` はそのまま） | 1 と 3 の後 |
+| 2 | 依頼の版の、純粋な関数の全部（2.1〜2.4）: `requestFromJob`・`applyChange`・`nextRequest`・`impactOf`・`readChangeWords` と、型と、上限の数 | 新しい `lib/work-change.ts`。`lib/workflow.ts`（`WorkError` に、あっても無くてもよい `code` を足すだけ。`nextRequest` が投げる符号のため）。`lib/eve-phone.ts`（`KeptLine` が無ければ足す） | C1〜C9・C40〜C42（新しい `tests/work-change.test.mjs`） | 通信とモデルに頼らない。PR #594 の直しは、ここへ合流させる（条件と禁止を原文のまま別に持つ形。[端末内 Eve の一本化](eve-on-device-one-20270101.md)の 4 章）。合流の後に、#594 を閉じるかを PR の本文に書く |
+| 3 | 版を仕事に持たせる所と、版の変更を書く入口（2.5）。純粋な関数は、順 2 の物を使う | `lib/workflow.ts`（`WorkJob` に `request?`）、新しい `lib/work-change-server.ts`、`app/api/work-jobs/route.ts`、`components/noah-task-detail.tsx`（行ごとの［やめる］［待つ］［戻す］）、新しい文の辞書 `lib/noah-i18n-work-continue.ts` と、それを読む `lib/noah-i18n.ts`、`.env.example`（`EVE_WORK_CONTINUE`） | C10・C11・C19・C24〜C27・C30・C43・C62・C63（新しい `tests/work-change-server.test.mjs`。C24 は `tests/work-job-view.test.mjs` に足す）。上の継続と検収の試験、`npm run test:api` | 2 の後。設定 `EVE_WORK_CONTINUE` は閉。本人に開けてもらうのは、順 5 が main に入った後（一覧の答えの先が、そろうため） |
+| 4 | `continueView`、答えの表、本人の一覧（1 章・4.3・4.5） | 新しい `lib/work-continue-view.ts`・`lib/work-confirmations.ts`・`lib/work-unsettled.ts`・`app/api/noah/unsettled/route.ts`・`components/noah-unsettled.tsx`、`components/noah-work-page.tsx`、`lib/noah-work-view.ts`・`lib/noah-ask-store.ts`・`lib/noah-ask.ts`（`called`）、`lib/eve-voice-work.ts`（1 語）、`components/eve-browser-work.tsx`・`toolkits/eve-local-noah/site.mjs`（`stateLocal`）、`lib/noah-i18n-work-continue.ts`、migration `<次の番号>_work_owner_confirmations.sql`（2 か所）と、4.4 に書いた「一緒に直す物」 | C13・C33・C35・C36・C38・C39・C59〜C61（新しい `tests/work-continue-view.test.mjs`・`tests/work-confirmations.test.mjs`・`tests/noah-unsettled-ui.test.mjs`） | **この順では、［出ている］［出ていない］［わからない］は、答えを残し、一覧から外すだけである。**［出ていない。もう一度出す］は出さず、`absent-again` を送られたら 400 を返す。返信と納品も、答えを残すだけ。出し直しと、「あなたが送る」一覧へ回す事は、順 5 が入ってから動く。`npm run schema:check`・`npm run database:check` と `npm run test:eve-local-noah` も通す。本番の D1 へは `AGENTS.md` §6 の 4 つの条件で当てる |
+| 5 | 応募の出し直しと、「もう一度」の決まり（4.4・4.6） | 4.4 の表のファイル、`lib/work-unsettled.ts`・`components/noah-unsettled.tsx`（`absent-again` を受ける・押す所を出す）、`lib/noah-i18n-hands-after.ts`（`owner_absent` の文）、`lib/noah-i18n-work-continue.ts`、`.env.example`（`NOAH_HAND_REISSUE`）、`lib/noah-package-run-api.ts`・`components/noah-package-run.tsx`、`toolkits/noah-coconala/dove.mjs` | C12・C14〜C16・C28・C29・C31・C32・C34・C37・C44・C50〜C53・C58（新しい `tests/noah-hand-reissue.test.mjs` と、`toolkits/noah-coconala/test/` に 1 本）。今ある `tests/noah-hand*.test.mjs` は変えずに全部通す。`npm run test:noah-coconala` | 4 の後。設定 `NOAH_HAND_REISSUE` は閉。本人の Mac の道具を新しくするのは Codex（本人の操作は要らない）。新しくした後に、設定を開けてよい |
+| 6 | `work_holders` と交代（5 章） | 新しい `lib/work-holder.ts`・`lib/work-device.ts`、`app/api/work-jobs/route.ts`、`components/noah-task-detail.tsx`、migration `<次の番号>_work_holders.sql`（2 か所）と、一緒に直す物、`lib/noah-i18n-work-continue.ts` | C17・C18・C48・C64（新しい `tests/work-holder.test.mjs`） | 3 の後 |
+| 7 | Telegram の `/work` の札と、発言の書き直し（6 章の残り） | `lib/eve-telegram.ts`・`-dialog.ts`（`/work`・札・`Context` の `work`。`cloneContext` にも足す）・`-content.ts`（文）・`-server.ts`（仕事の置き場と `applyWorkChange` を渡す）・`lib/eve-telegram-bot.ts`（`parseTelegramEdit`）、`scripts/eve-telegram-webhook.mjs` | C65・C66。C11・C30 を Telegram の入口からも通す（新しい `tests/eve-telegram-work.test.mjs`）。今ある `tests/eve-telegram-bot.test.mjs` の「edited は読まない」と、`tests/eve-telegram-webhook.test.mjs` は変えない | 1 と 3 と 4 の後（札の状態に `continueView` を使うため） |
 
 [穴の地図](eve-design-gaps-20270101.md)の 5 章の順では、依頼の版は、[検算](jev-recompute-20270101.md)（作業票 472）の後に作る。上の順 1 は、検算を待たない。
 
@@ -774,7 +787,7 @@ node --experimental-strip-types --test --test-concurrency=2 tests/{noah-package-
 | 2 | Telegram の相談を、24 時間で消すままにするか | そのまま | 仕事にした物は Work に残る。長く持つほど、漏れた時の害が増える | `lib/eve-telegram.ts` の `day` |
 | 3 | 結果が分からない操作の一覧を、`/noah/activity` のいちばん上に出すか | 出す。0 件の時は何も出さない | 本人に探させない | 4.5（`components/noah-work-page.tsx` の置き場所） |
 | 4 | 今ある trigger を置き換えて、同じ行を戻すか | 戻さない。元の行は残し、新しい行を足す | 「分からなかった」という事実を消さない。足すだけの migration で済み、本人の許可が要らない | 4.4 |
-| 5 | 出し直しは何回までか | 2 回 | 2 回とも分からない相手は、本人が見た方が早い | `NOAH_HAND_REISSUE.max`（trigger は 9 回まで通す作りなので、migration は要らない） |
+| 5 | 出し直しは何回までか | 2 回 | 2 回とも分からない相手は、本人が見た方が早い | `HAND_REISSUE.max`（trigger は 9 回まで通す作りなので、migration は要らない） |
 | 6 | 「出ていない」と「もう一度出す」を、別の問いにするか | しない。1 回で押せる | 押す回数を 1 回にする | 4.5 の押す所 |
 | 7 | 箱に入る前に止まった応募と、渡す前に箱が閉じた応募も、本人に聞くか | 聞かない。記録から「出ていない」と分かるので、ふつうの応募として、もう一度だけ出す。門は全部通す。本人が自分で送る箱の行は、聞く | 決められる事は聞かない。箱を通らない役がつながった時は、働かない（`viaBox`） | `confirmNotBoxed`（設定 `NOAH_HAND_REISSUE` を閉じれば止まる） |
 | 8 | Mac が答えを持っているかもしれない間、いつまで聞かずに待つか | 24 時間 | 夜に閉じた Mac が、次の日に開く長さ | `WORK_UNSETTLED.askAfterMs` |
@@ -787,6 +800,8 @@ node --experimental-strip-types --test --test-concurrency=2 tests/{noah-package-
 | 15 | Mac が自分で「分からない」と言った時も、24 時間待つか | 待たない。すぐ聞く | Mac も知らないので、待っても答えは来ない | 4.5 |
 | 16 | Telegram で返事を受け取れなかった後、次の 1 通を断るか | 断らない。新しい質問として進める | 打ち直させない | `pending.why` |
 | 17 | `/stop` の時に、札を書き換えるか | 書き換えない。解除の 1 通に 1 文を足す | 今ある試験が、解除の後の書き換え 0 回を確かめている | 6 章の表 |
+| 18 | 結果が分からない後の「もう一度」を、だれに止めるか | `EVE_WORK_CONTINUE` が開いている人だけ | 今ある動きを変えない | 4.6 |
+| 19 | Telegram から、新しい仕事を作れるようにするか | しない。今ある仕事を札にして、変えるだけ | 種類ごとに要る入力が違い、1 通ではそろわない | 6 章の 2 |
 
 **本人にしかできない事は、この設計には無い。** 設定を開ける事は、ほかの設計と同じに、本人が決める（11 章）。
 
@@ -800,7 +815,7 @@ node --experimental-strip-types --test --test-concurrency=2 tests/{noah-package-
 
 | 設定 | 既定 | だれが開けるか | 開けた時に変わる事 | 閉じた時 |
 | --- | --- | --- | --- | --- |
-| `EVE_WORK_CONTINUE` | 閉 | 本人。値は `readNoahSetting`（`lib/noah-setting-scope.ts`）の形（`on`・`operator`・`owner-v1:…`） | `change` を受ける。状態の語が 1 章の表になる。一覧（4.5）と、担当の端末（5 章）が出る | 前と同じ画面と入口に戻る。`request` は残るが、読まれない |
+| `EVE_WORK_CONTINUE` | 閉 | 本人。値は `readNoahSetting`（`lib/noah-setting-scope.ts`）の形（`on`・`operator`・`owner-v1:…`） | `change` を受ける。状態の語が 1 章の表になる（声の仕事と、端末の中の仕事の 2 つの語は、設定に関係なく替わる）。一覧（4.5）と、担当の端末（5 章）が出る。結果が分からない後の「もう一度」を、409 で 1 度止める（4.6）。Telegram の `/work` が効く | 前と同じ画面と入口に戻る。`request` は残るが、読まれない |
 | `NOAH_HAND_REISSUE` | 閉 | 本人（同じ形）。`NOAH_HANDS`・`NOAH_DOVE`・`NOAH_STANDING` が開いている範囲の中だけで効く。Mac の道具を新しくした後に開ける | 「もう一度出す」が出る。応募の出し直しが動く | 出し直しは出ない。元の鍵で見るので、今のとおり `already` で止まる |
 
 Telegram の直し（7 章）は、今ある `EVE_TELEGRAM` の範囲だけで効く。
@@ -808,7 +823,7 @@ Telegram の直し（7 章）は、今ある `EVE_TELEGRAM` の範囲だけで�
 | 数（全部、候補） | 値 | 定数 |
 | --- | --- | --- |
 | 依頼の文・項目・履歴の上限 | 400 字・30 個（1 つ 1,000 字）・50 個 | `WORK_CHANGE_LIMITS`（`lib/work-change.ts`） |
-| 出し直しの回数 | 2 | `NOAH_HAND_REISSUE.max`（`lib/noah-hand-reissue.ts`） |
+| 出し直しの回数 | 2 | `HAND_REISSUE.max`（`lib/noah-hand-reissue.ts`） |
 | 一覧に出す日数・件数、Mac を待つ時間 | 30 日・20 件・24 時間 | `WORK_UNSETTLED`（`lib/work-unsettled.ts`） |
 | Telegram で遅い返事を待つ時間 | 19 秒の後、60 秒 | `timeoutMs`（`lib/eve-telegram-server.ts`）・`TELEGRAM_LATE_MS`（`lib/eve-telegram-late.ts`） |
 
@@ -816,7 +831,7 @@ Telegram の直し（7 章）は、今ある `EVE_TELEGRAM` の範囲だけで�
 
 ## 12. 理由の符号と、本人に見せる文
 
-画面の文は、新しい `lib/noah-i18n-work-continue.ts`（`NOAH_WORK_CONTINUE_MESSAGES`）に置き、`lib/noah-i18n.ts` から読む。キーは、下の日本語の文そのもの（今ある辞書と同じ形）。英語・中国語・韓国語・スペイン語・アラビア語は、実装の時に、同じキーで足す。Telegram の文は `lib/eve-telegram-content.ts` に置く。`owner_absent` の文「出ていないと、あなたが確かめた物です。相手の画面から送ってください。」は、今ある `WHY_TEXT`（`components/noah-hands-after.tsx`）と、その部品が今使っている辞書に足す。
+画面の文は、新しい `lib/noah-i18n-work-continue.ts`（`NOAH_WORK_CONTINUE_MESSAGES`）に置き、`lib/noah-i18n.ts` から読む。キーは、下の日本語の文そのもの（今ある辞書と同じ形）。英語・中国語・韓国語・スペイン語・アラビア語は、実装の時に、同じキーで足す。Telegram の文は `lib/eve-telegram-content.ts` に置く。`/work` の文は「進めている仕事はありません。」「今の様子」「{no} をやめる」「書き直しは、次の 1 通で送ってください」。`owner_absent` の文「出ていないと、あなたが確かめた物です。相手の画面から送ってください。」は、今ある `WHY_TEXT`（`components/noah-hands-after.tsx`）と、その部品が今使っている辞書に足す。
 
 | 符号（HTTP） | 意味 | 本人に見せる文 | 次の一手 |
 | --- | --- | --- | --- |

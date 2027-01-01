@@ -61,7 +61,7 @@
 
 ### 2.1 型と保存先
 
-置き場所は端末の中（IndexedDB の新しい DB `eve-own-ledger-v1`、版 1）。**端末の外へ出さない。** 型は `lib/eve-own-ledger.ts` に置く。
+置き場所は端末の中（IndexedDB の新しい DB `eve-own-ledger-v1`、版 1）。**端末の外へ出さない。** 型（`OwnField`・`OwnStage`・`OwnItem`・`OwnSource`・`OwnAnswer`・`OwnSeen`）と、数の定数 `OWN_LIMITS`（`{ items: 300, seen: 1000, sameName: 0.6 }`）は、`lib/eve-own-read.ts` に置く（10.1 の順 1 で作る）。順 2 の機会の台帳も、順 4 の保存も、これを読む。保存の関数は `lib/eve-own-ledger.ts` に置く。
 
 ```ts
 export type OwnField =
@@ -193,7 +193,7 @@ export type OwnSeen = {
 | `readWho(sentence)`・`readStage(sentence)` | 文 1 つ | `OwnItem['who']`・`OwnStage` |
 | `readOwnFound(sentence)` | 文 1 つ | 読めた値と、根拠の文。分野も名前も読めなければ `null` |
 | `mergeOwnItem(items, found)` | 今の行、読めた値 | 合わせた後の行の並び |
-| `liveActivityText(turns)` | 発言の並び | 今の 11 件の当て方へ渡す文。ほかの人の話の文と、やめた文を落とす。やめた文と分野が同じか、名前が重なる、前の文も落とす。10 章の単位 1 は、これだけで効く |
+| `liveActivityText(turns)` | 発言の並び | 今の 11 件の当て方へ渡す文。ほかの人の話の文と、やめた文を落とす。やめた文と分野が同じか、名前が重なる、前の文も落とす。10 章の順 1 は、これだけで効く |
 
 `lib/eve-own-ledger.ts` の `eveOwnLedger(factory: IDBFactory = indexedDB)`:
 
@@ -320,7 +320,7 @@ export type ChanceCatalog = { schema: 'eve-chances/1'; collectedOn: string | nul
 
 **確かめていない事。** 一覧の検索の条件の名前と値、回数の上限、利用の条件（出典の書き方）は、上のページに書いていない。この設計を書いた環境からは、API につながらなかった（接続が切れた）。公開のほかの実装では、`keyword`・`sort=acceptance_end_datetime`・`order=ASC`・`acceptance=1` を使っている。引き継ぎ資料は「出典を出す条件つきで使える」と書いている（C193.004）。
 
-**Codex が最初に確かめる事**（単位 3 の初め。通信できる所で）:
+**Codex が最初に確かめる事**（順 3 の初め。通信できる所で）:
 
 ```sh
 curl -sS -m 30 -G 'https://api.jgrants-portal.go.jp/exp/v1/public/subsidies' \
@@ -394,7 +394,7 @@ export type ChanceMatch = {
 **既読は組で覚える。** `seenKey(候補の番号, 版, 本人の行の番号)`。組が変わった時（条件が変わって版が進んだ、新しい作品の行ができた）は、もう一度光ってよい。今の `read` に入っている番号は、初めて動く時に、その時にある組の全部を「もう見た」にする（直した日に、前の物がいっせいに光らないため）。
 
 - **今の 11 件（`rule: 'cue'`）は、本人の台帳の行を持たない。** 行の番号の代わりに、`SupportIdea.sources` の 1 つずつから作った `cue:<source>:<id>` を使う（見本: `cue:eve:chat-1`）。候補と出どころの組ごとに 1 つの鍵ができる。まだ見ていない鍵が 1 つでもあれば、光ってよい。シートを開いた時は、その候補の全部の鍵を「見た」にする。同じ相談に言葉が足されても、番号は同じなので、光り直さない。
-- **保存する所は、途中で替わる。** 単位 1 では、今の設定（`eve.support.v1.<本人の印>`）に `seen`（鍵と時刻と答えの並び）と `hiddenAt`（見送った時刻）を足す。単位 4 で本人の台帳ができた後、初めて開いた時に、2 つを IndexedDB の `seen` へ 1 回だけ写す。写した物を読み直して、数が合った時だけ、設定に `seenMoved: true` を書く。localStorage の方は消さない。写せない時は、今までの場所を読み続ける。
+- **保存する所は、途中で替わる。** 順 1 では、今の設定（`eve.support.v1.<本人の印>`）に `seen`（鍵と時刻と答えの並び）と `hiddenAt`（見送った時刻）を足す。順 4 で本人の台帳ができた後、初めて開いた時に、2 つを IndexedDB の `seen` へ 1 回だけ写す。写した物を読み直して、数が合った時だけ、設定に `seenMoved: true` を書く。localStorage の方は消さない。写せない時は、今までの場所を読み続ける。
 
 **並べ方。** `lit` の物が先。その中は、締切が近い → 本人の残りの手間（`apply.minutes` と、残りの問い 1 つにつき 1 分）が少ない → 上限の額が大きい。金額の通貨が違う時は、額で並べない。最後は候補の番号の順。
 
@@ -505,10 +505,12 @@ Eve が先に見つける仕組みは 6 つある。今のコードで、本人�
 8. **理由を必ず付ける。** 開いた時に「なぜ今」が 1 行で出る（「締切まで 18 日です」「新しい募集です」「条件が変わりました」）。根拠の文は、1 つ下の層にある。
 9. **数で急かさない。** 件数の印、赤い色、点滅は出さない（今ある決まり）。多色の光は、Support Studio だけ（[DESIGN.md](../../DESIGN.md)）。
 
-純粋な関数を、新しい `lib/eve-notice.ts` に置く。
+純粋な関数を、新しい `lib/eve-notice.ts` に置く。**数の定数 `NOTICE_LIMITS` だけは、別の新しい `lib/eve-notice-limits.ts` に置く。** 見送りの 30 日は順 1 で要り、知らせは順 7 で作るためである。`lib/eve-notice.ts` は、それを読んで、そのまま外へ出す。
 
 ```ts
+// lib/eve-notice-limits.ts（順 1）
 export const NOTICE_LIMITS = Object.freeze({ perDay: 1, urgentHours: 72, declinedDays: 30, leadHours: 72, jitterHours: 48, ringHours: 48, lateRingHours: 24 }); // どれも候補
+// lib/eve-notice.ts（順 7）
 export type NoticeSource = 'support' | 'need-build' | 'morning'; // morning は、本人がその場で頼んだ朝の知らせ。差し出しではないので、noticeBudget に渡さない
 export type NoticeItem = { key: string; source: NoticeSource; closesAt: number | null; ownerMinutes: number; amountMinor: number | null; currency: string | null; sensitive: boolean };
 export type NoticePast = { key: string; at: number; urgent: boolean; answer: 'none' | 'opened' | 'declined' | 'opened-form'; answeredAt: number | null };
@@ -732,7 +734,7 @@ CREATE INDEX IF NOT EXISTS eve_notices_day ON eve_notices(owner, local_day, stat
 | N39 | 予約した後に「受け取らない」を選び、もう一度「この端末で」を選んで、同じ候補を `book` する。別に、`sent` の行へ `book` する | 前は `booked` に戻る。行は 1 つ。後は `sent` のまま | `tests/eve-notice-api.test.mjs` |
 | N40 | `EVE_NOTICE` が開。「Eve が作って届ける」を、道の行が無い人・「受け取らない」の人・夜 23 時で、道の行が無い人に通す | 1 人目は、今と同じプッシュが 1 回。2 人目は 0 回。3 人目は、次の朝 7 時の後に 1 回 | `tests/eve-notice-api.test.mjs` |
 | N41 | `source: 'morning'` で `book`。その日に `support` も 1 件ある。別に、道が `none` の人と、`source: 'need-build'` で送る | 朝の知らせも `support` も、1 回ずつ鳴る（枠に数えない）。道が `none` は 409。`need-build` は 400 | 同上 |
-| N42 | localStorage に `seen` が 2 つと `hiddenAt` が 1 つある端末で、単位 4 の後に初めて開く。次に、IndexedDB に書けない端末で開く | 前は IndexedDB に 3 つ写り、光り直さない。もう一度開いても、増えない。後は、今までの場所を読み、光り直さない | `tests/eve-support-seen.test.mjs` |
+| N42 | localStorage に `seen` が 2 つと `hiddenAt` が 1 つある端末で、順 4 の後に初めて開く。次に、IndexedDB に書けない端末で開く | 前は IndexedDB に 3 つ写り、光り直さない。もう一度開いても、増えない。後は、今までの場所を読み、光り直さない | `tests/eve-support-seen.test.mjs` |
 | N43 | `cue` の候補で、出どころの相談が `chat-1`。見た後に、`chat-1` へ言葉が足される。次に、新しい `chat-2` でも当たる | 足されただけでは光らない。`chat-2` ができた時は、もう一度光る | 同上 |
 | N44 | `sw.js` の `push` と `notificationclick`。期限の内の `ring`（`support`・`morning`）、期限の切れた `ring`、読めない DB。`data.path` に知らない値 | 前の 2 つは、それぞれの文と行き先。次の 2 つは、今の文と `/noah/activity`。知らない値は `/noah/activity` | `tests/eve-notice-sw.test.mjs` |
 
@@ -742,19 +744,19 @@ CREATE INDEX IF NOT EXISTS eve_notices_day ON eve_notices(owner, local_day, stat
 
 ### 10.1 作る順
 
-[作業票 475](../../codex/tasks/475-eve-quiet-notice.md)。1 つずつ、main に入れられる単位にする。どの単位も、PR の前に `npm run typecheck`・`npm run lint:product`・`npm run noah:design:check`・`npm run map:check` を通し、最後に `npm run verify` を通す。下の「試験」は `node --experimental-strip-types --test <ファイル>` で動かす。
+[作業票 475](../../codex/tasks/475-eve-quiet-notice.md)。1 つずつ、main に入れられる大きさに分ける（下の表の「順」）。どの順も、PR の前に `npm run typecheck`・`npm run lint:product`・`npm run noah:design:check`・`npm run map:check` を通し、最後に `npm run verify` を通す。下の「試験」は `node --experimental-strip-types --test <ファイル>` で動かす。
 
 | 順 | する事 | 変えるファイル | 通す試験 | 終わりの条件 |
 | ---: | --- | --- | --- | --- |
-| 1 | 今の Support Studio の直し: やめた事とほかの人の話で光らない。制度ごとの確かめ日と版を持つ（この時は、期限の条件をまだ有効にしない）。既読を組で覚える。見送りは 30 日。初めて光る前の 1 行 | 新: `lib/eve-own-read.ts`。変: `lib/eve-support-activity.ts`（`chatActivity` と `textFor` の前に `liveActivityText` を通す）・`lib/eve-support.ts`（`SupportIdea` に `version` と `checkedOn`）・`components/eve-support-studio.tsx`（`Preferences` に `seen`・`hiddenAt`・`told`）・`components/noah-shell.tsx`・`components/noah-surface-context.ts`・`components/noah-engineering-eve.tsx` | N2・N3（手がかりの側）・N8・N9（`cue` の鍵で）・N14（見送り）・N19（`readEveSupport` の側）・N21・N22・N37・N43 | 設定なしで効く。今ある 3 本の試験が、そのまま通る |
+| 1 | 今の Support Studio の直し: やめた事とほかの人の話で光らない。制度ごとの確かめ日と版を持つ（この時は、期限の条件をまだ有効にしない）。既読を組で覚える。見送りは 30 日。初めて光る前の 1 行 | 新: `lib/eve-own-read.ts`（型と `OWN_LIMITS` も）・`lib/eve-notice-limits.ts`・`lib/eve-support-text.ts`。変: `lib/noah-i18n-engineering-eve.ts`（★ 許しの 1 行）・`lib/eve-support-activity.ts`（`chatActivity` と `textFor` の前に `liveActivityText` を通す）・`lib/eve-support.ts`（`SupportIdea` に `version` と `checkedOn`）・`components/eve-support-studio.tsx`（`Preferences` に `seen`・`hiddenAt`・`told`）・`components/noah-shell.tsx`・`components/noah-surface-context.ts`・`components/noah-engineering-eve.tsx` | N2・N3（手がかりの側）・N8・N9（`cue` の鍵で）・N14（見送り）・N19（`readEveSupport` の側）・N21・N22・N37・N43 | 設定なしで効く。今ある 3 本の試験が、そのまま通る |
 | 2 | 機会の台帳の形へ、今の 11 件を移す（3.1） | 新: `lib/eve-chance.ts`・`data/eve-chances/curated.json`・`data/eve-chances/README.md`。変: `lib/eve-support.ts`・`data/repo-areas.json`（`npm run map:sync`） | N7・N23・N24 | 画面に出る物が、11 件とも前と同じ（確かめ日だけ、行ごとになる） |
-| 3 | 集める係と、在庫の見張り（3.2〜3.4）。先に 3.3 の命令で確かめる | 新: `scripts/eve-chance-collect.mjs`・`.github/workflows/eve-chances.yml`・`lib/eve-chance-api.ts`・`app/api/eve/chances/route.ts`。変: `.env.example`（`EVE_CHANCES`） | N6・N16（issue の側）・N25・N26・N27（入口の側） | `EVE_CHANCES_ACTIVE` を開けた後、2 日続けて `collectedOn` が進む。**そこで初めて、古さの条件が効く** |
-| 4 | 本人の台帳（2 章）と照らし方（4.1） | 新: `lib/eve-own-ledger.ts`・`lib/eve-chance-match.ts`。変: `components/eve-support-studio.tsx`・`lib/eve-telegram-device-client.ts`（受け取った発言を渡す口 `onMessages`） | N1・N2・N3（台帳の側）・N4・N5・N9（台帳の行で）・N10（答えの側）・N18・N19（`ownLedger.read` の側）・N28・N29・N30・N42 | `EVE_CHANCES` が閉の間は、今の 11 件だけ |
-| 5 | 1 つ下の層の根拠の文と、1 回に 1 点の問い（4.2）。フォルダを覚える。覚えた事を消す | 変: `components/eve-support-studio.tsx`・`components/eve-support-studio.module.css`・`components/eve-support-print.tsx`。新: `lib/eve-support-text.ts` | N10（画面）・N16（画面）・N27（画面）・N31 | 390 px と 1280 px で見本と見比べた |
-| 6 | 下書き（5 章） | 新: `lib/eve-chance-draft.ts`。変: `components/eve-support-studio.tsx` | N17・N32・N33 | 下書きに、根拠の無い文が 0 |
-| 7 | 知らせの共通の決まり（6 章） | 新: `lib/eve-notice.ts`・`lib/eve-notice-store.ts`・`lib/eve-notice-api.ts`・`lib/eve-notice-server.ts`・`app/api/eve/notice/route.ts`・`components/eve-notice-setting.tsx`・migration `<次の番号>_eve_notices.sql`（2 か所）と一緒に直す物。変: `app/api/noah/automation/tick/route.ts`・`lib/eve-need-builder.ts`（渡す `notify` を包むだけ）・`lib/eve-telegram-server.ts`（`notify`）・`public/sw.js`・`components/noah-engineering-eve.tsx`・`lib/noah-i18n-engineering-eve.ts`・`.env.example`（`EVE_NOTICE`） | N11〜N13・N14（知らせの側）・N15・N19（予約の側）・N20・N34〜N36・N38〜N41・N44 | `EVE_NOTICE` は閉じたまま入れる。migration は `AGENTS.md` §6 の 4 つの条件で当てる |
+| 3 | 集める係と、在庫の見張り（3.2〜3.4）。先に 3.3 の命令で確かめる | 新: `scripts/eve-chance-collect.mjs`・`.github/workflows/eve-chances.yml`・`lib/eve-chance-api.ts`・`app/api/eve/chances/route.ts`。変: `.env.example`（`EVE_CHANCES`） | N6・N16（issue の側）・N25・N26・N27（入口の側） | `EVE_CHANCES` は閉じたまま入れる。main に入った後、Codex が `EVE_CHANCES_ACTIVE` を開けてよい（10.2 の 17）。開けた後、2 日続けて `collectedOn` が進む。**そこで初めて、古さの条件が効く** |
+| 4 | 本人の台帳（2 章）と照らし方（4.1） | 新: `lib/eve-own-ledger.ts`・`lib/eve-chance-match.ts`。変: `components/eve-support-studio.tsx`（台帳に書く・照らす・`GET /api/eve/chances` を読む）・`lib/eve-support-text.ts`・`lib/eve-support.ts`（`category` に `'work'`）・`lib/eve-telegram-device-client.ts`（受け取った発言を渡す口 `onMessages`）・`components/eve-telegram-device.tsx`（その口を `ownLedger.read` につなぐ）・`tests/fixtures/noah/screen.mjs`（口の一覧に足す物がある時） | N1・N2・N3（台帳の側）・N4・N5・N9（台帳の行で）・N10（答えの側）・N18・N19（`ownLedger.read` の側）・N28・N29・N30・N42 | `EVE_CHANCES` が閉の間は、今の 11 件だけ |
+| 5 | 1 つ下の層の根拠の文と、1 回に 1 点の問い（4.2）。読む物ごとの切り替え・フォルダを覚える・覚えた事を消す（2.3・7 章） | 変: `components/eve-support-studio.tsx`・`components/eve-support-studio.module.css`・`components/eve-support-print.tsx`・`lib/eve-support-text.ts` | N10（画面）・N16（画面）・N27（画面）・N31 | 390 px と 1280 px で見本と見比べた |
+| 6 | 下書き（5 章） | 新: `lib/eve-chance-draft.ts`。変: `components/eve-support-studio.tsx`・`lib/eve-support-text.ts`。押した事を[手間の通帳](eve-effort-ledger-20270101.md)へ渡すのは、1 番の部品 `components/eve-effort.tsx` が main にある時だけ。無ければ、渡さない | N17・N32・N33 | 下書きに、根拠の無い文が 0 |
+| 7 | 知らせの共通の決まり（6 章） | 新: `lib/eve-notice.ts`・`lib/eve-notice-store.ts`・`lib/eve-notice-api.ts`・`lib/eve-notice-server.ts`・`app/api/eve/notice/route.ts`・`components/eve-notice-setting.tsx`・migration `<次の番号>_eve_notices.sql`（2 か所）と一緒に直す物。変: `app/api/noah/automation/tick/route.ts`・`lib/eve-need-builder.ts`（渡す `notify` を包むだけ）・`lib/eve-telegram-server.ts`（`notify`）・`public/sw.js`・`components/noah-engineering-eve.tsx`・`lib/noah-i18n-engineering-eve.ts`・`components/eve-support-studio.tsx`（枠を通して光らせる、道の差し出しの 1 行、予約・取り消し・光った日の 3 つを送る）・`lib/eve-own-ledger.ts`（`meta` の `salt` と `ring`）・`lib/eve-support-text.ts`・`.env.example`（`EVE_NOTICE`）・`tests/fixtures/noah/screen.mjs`（口の一覧に足す物がある時） | N11〜N13・N14（知らせの側）・N15・N19（予約の側）・N20・N34〜N36・N38〜N41・N44 | `EVE_NOTICE` は閉じたまま入れる。migration は `AGENTS.md` §6 の 4 つの条件で当てる |
 
-先に要る物: 単位 1〜3 は、ほかの設計書を待たない（2027-02-12 に光れる制度が 0 になる前に、3 まで入れる）。単位 4 の「保存した手順の名前を読む」は、[3 番](eve-saved-steps-20270101.md)が main に入っていれば動き、無ければ読まないだけである。[穴の地図](eve-design-gaps-20270101.md)の作る順では、5 番全体は 3 番の後に置かれている。**急ぐのは単位 1〜3 なので、先に出してよい。**
+先に要る物: 順 1〜3 は、ほかの設計書を待たない（2027-02-12 に光れる制度が 0 になる前に、3 まで入れる）。順 4 の「保存した手順の名前を読む」は、[3 番](eve-saved-steps-20270101.md)が main に入っていれば動き、無ければ読まないだけである。[穴の地図](eve-design-gaps-20270101.md)の作る順では、5 番全体は 3 番の後に置かれている。**急ぐのは順 1〜3 なので、先に出してよい。**
 
 公開した後は、`npm run noah:prod:check -- https://avoado.si --out=<Git の外の dir>` で確かめる。ここまで済んだら「本番で最後まで通した」（段 5）、本人が見たら「できた」（段 6）と言う。
 
@@ -780,10 +782,11 @@ CREATE INDEX IF NOT EXISTS eve_notices_day ON eve_notices(owner, local_day, stat
 | 14 | 道をまだ選んでいない人の、「Eve が作って届ける」の知らせ | 今と同じプッシュで鳴らす。枠と夜の決まりだけを足す | 今ある知らせを消さない | 6.3 の `eveNoticeGate` の表 |
 | 15 | 本人が頼んだ朝の知らせを、差し出しの枠に数えるか | 数えない。夜の決まりは守る | Eve が先に見つけた物ではなく、本人が頼んだ物だから | 6.3 の 8 |
 | 16 | 締切の近い募集を見つけた時、いつまでに鳴らせなければやめるか | 予約した時刻の 24 時間後。締切を越える予約は、しない | 終わった募集で鳴らさない | `NOTICE_LIMITS.lateRingHours` |
+| 17 | 集める係の変数 `EVE_CHANCES_ACTIVE` を、だれが開けるか | Codex が、順 3 が main に入った後に開けてよい。利用者に見える `EVE_CHANCES` と `EVE_NOTICE` を開けるのは、本人である | 公開のページを読んで、確かめ日を書くだけの、運用の見張りである（今ある `noah-keepalive.yml` と同じ扱い）。利用者の画面は、`EVE_CHANCES` が閉じている間、何も変わらない | GitHub Actions の変数 `EVE_CHANCES_ACTIVE` |
 
-本人にしかできない事は、無い。`EVE_CHANCES` と `EVE_NOTICE` を開けるかどうかは本人が決めるが、開けなくても、単位 1 と 2 は効く。
+本人にしかできない事は、無い。利用者に見える `EVE_CHANCES` と `EVE_NOTICE` を開けるかどうかは、本人が決める。開けなくても、順 1 と 2 は効く。集める係の `EVE_CHANCES_ACTIVE` は、順 3 が main に入った後に、Codex が開けてよい（上の 17）。だから、本人が `EVE_CHANCES` を開けた時には、確かめた日の付いた台帳が、もうそろっている。2027-02-12 より前に、順 3 までを入れる。
 
-**設定**（どれも既定は閉。書き方は今ある `readNoahSetting` と同じ: `on`・`operator`・`owner-v1:…`。開けるのは本人）:
+**設定**（どれも既定は閉。書き方は今ある `readNoahSetting` と同じ: `on`・`operator`・`owner-v1:…`。開けるのは本人。`EVE_CHANCES_ACTIVE` だけは、値が `true` の変数で、Codex が開けてよい。上の 17）:
 
 | 設定 | 開けた時に変わる事 | 閉じると |
 | --- | --- | --- |
@@ -797,7 +800,7 @@ CREATE INDEX IF NOT EXISTS eve_notices_day ON eve_notices(owner, local_day, stat
 
 ### 11.1 画面の文
 
-Support Studio の中の文は、今も辞書を使わず、日本語と英語を並べて持つ。同じ形で、新しい `lib/eve-support-text.ts` に `[日本語, 英語]` で置く。Eve の相談の画面に出る文（★）は、`lib/noah-i18n-engineering-eve.ts` に日本語をキーにして足す。ほかの言語は、実装の時に同じキーで足す。押す所は 44 px 以上。余白・字・角・色は `DESIGN.md` の段だけ。
+Support Studio の中の文は、今も辞書を使わず、日本語と英語を並べて持つ。同じ形で、新しい `lib/eve-support-text.ts`（順 1 で作る）に `[日本語, 英語]` で置く。文は、その文を使う順で足す。Eve の相談の画面に出る文（★）は、`lib/noah-i18n-engineering-eve.ts` に日本語をキーにして足す。ほかの言語は、実装の時に同じキーで足す。押す所は 44 px 以上。余白・字・角・色は `DESIGN.md` の段だけ。
 
 | 場所 | 文 |
 | --- | --- |
@@ -840,7 +843,7 @@ Support Studio の中の文は、今も辞書を使わず、日本語と英語�
 - Support Studio の中に、申請の進み具合・支払い・外部接続の欄を作らない。
 - 「もらえます」「受け取れます」「必ず」を、画面に書かない（給付の申請もれと同じ）。
 
-戻し方: 設定を閉じれば、その時点で、今の 11 件と今の光り方に戻る。単位 1 の直しは設定が無いので、戻す時は PR を取り消す（localStorage に足した 3 つの欄は、前のコードが読み飛ばす）。端末の台帳は、［覚えた事を全部消す］で消える。R2 の台帳は、次の集める係が上書きする。**戻せない物**: もう鳴らした知らせ。足した 2 つの表は、空にはできるが、消すには本人の許可が要る（`AGENTS.md` §6）。
+戻し方: 設定を閉じれば、その時点で、今の 11 件と今の光り方に戻る。順 1 の直しは設定が無いので、戻す時は PR を取り消す（localStorage に足した 3 つの欄は、前のコードが読み飛ばす）。端末の台帳は、［覚えた事を全部消す］で消える。R2 の台帳は、次の集める係が上書きする。**戻せない物**: もう鳴らした知らせ。足した 2 つの表は、空にはできるが、消すには本人の許可が要る（`AGENTS.md` §6）。
 
 | 相手の設計書 | 使う物・渡す物 |
 | --- | --- |

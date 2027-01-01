@@ -77,6 +77,7 @@ export type EarnCandidate = {
   balance: { yen: number; at: number } | null;           // 売り場の残高。本人が売り場の画面で見て入れた数
   evidence: { kind: 'sent' | 'order' | 'payout' | 'bank'; by: 'record' | 'owner' | 'reviewer'; at: number }[];
   quietUntil: number | null;     // 見送った物を、次に出してよい時刻
+  resumedAt: number | null;      // 止めた道を、本人が［この道を続ける］で戻した時刻（7 章）
   revision: number;              // 書くたびに 1 進む
   createdAt: number; updatedAt: number;
 };
@@ -175,6 +176,7 @@ CREATE TABLE IF NOT EXISTS noah_earn_candidates (
   balance_at INTEGER,
   evidence TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(evidence) AND json_type(evidence) = 'array' AND length(evidence) <= 2000),
   quiet_until INTEGER,
+  resumed_at INTEGER,
   check_at INTEGER NOT NULL DEFAULT 0,
   revision INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1),
   created_at INTEGER NOT NULL,
@@ -225,12 +227,13 @@ ON CONFLICT (owner_id, ref_kind, ref_venue, ref_id) DO UPDATE SET
 
 | 入口 | 書く所（関数） | 候補 |
 | --- | --- | --- |
-| 手が募集を読んだ時 | `lib/noah-hands-executors.ts` の `earn.sources.read` の役が返す `postings` のうち、`propose` の物。`putPostings` を呼ぶ所の隣で `earnStore.found` | `posting`・`client-choice`。手取りの見込みは、`floorYen` から売り場の手数料が分かる時だけ |
-| 応募の文ができた時 | `createProposalDispatchExecutor`（`lib/noah-hands-dispatch.ts`）が箱に入れた後。`lib/noah-hands-server.ts` で組み立てる時に、後ろに付ける | `textAt: 'hands'`。本人が送る箱なら `owner-turn`・`owner-press` |
+| 手が募集を読んだ時 | `lib/noah-hands-server.ts` の組み立てで、`earn.sources.read` の役を `withEarnFound(executor, earnStore)`（`lib/noah-earn-sync.ts`）で包む。役が返した `postings` のうち、`propose` の物を `earnStore.found` に渡す。`lib/noah-hands-executors.ts` と `lib/noah-hands-runner.ts` は変えない | `posting`・`client-choice`。手取りの見込みは、`floorYen` から売り場の手数料が分かる時だけ |
+| 応募の文ができた時 | `createProposalDispatchExecutor`（`lib/noah-hands-dispatch.ts`）が箱に入れた後。`lib/noah-hands-server.ts` で組み立てる時に、`withEarnBoxed(executor, earnStore)`（`lib/noah-earn-sync.ts`）で包む。今ある役の印（4 番の `viaBox`）は、そのまま写す | `textAt: 'hands'`。本人が送る箱なら `owner-turn`・`owner-press` |
 | 運営が仕事を受けた時 | `lib/noah-work-share-api.ts` の `accept` の後 | `order`・`buyer-already` |
 | Agent を売りに出した時 | `lib/sky-commerce.ts` の `saveOffer` の後（`mode` が `live` の時だけ） | `listing`・`buyer-choice` |
-| Eve の相談で見つけた・作った時 | 相談の画面が `POST /api/noah/earn-candidates` の `found` を呼ぶ。本人の画面に「候補に入れました」と 1 行 | どの種類でも |
-| 担当の AI（運営本人の候補） | `scripts/noah-earn-candidates.mjs`（新）。本人の機械の上で、本人の名義で、同じ口を呼ぶ | どの種類でも |
+| 担当の AI（運営本人の候補） | `scripts/noah-earn-candidates.mjs`（新）。本人の機械の上で、本人の名義で、同じ口の `found` と `ready` を呼ぶ | どの種類でも |
+
+**Eve の相談の画面から台帳へ書く入口は、この作業票では作らない。** 相談の文から、決める人・手取り・締切を、確かに読む仕組みが、まだ無いためである。まちがった候補が並ぶと、本人の手間が増える。最初の 1 円には、上の 5 つの入口で足りる。作る時は、Eve の返事に候補の形（`found` の本文と同じ）を足し、`components/noah-engineering-eve.tsx` から呼ぶ、別の作業票にする。だから、`textAt: 'device'` の候補は、今は、担当の AI の道具が入れた物だけである。
 
 台帳の設定 `NOAH_EARN_CANDIDATES` が閉じている時、上のどの所も、何も書かず、D1 を読まない。書けなかった時も、元の仕事（募集を読む・応募を箱に入れる）は、そのまま進む。
 
@@ -280,7 +283,6 @@ export const NOAH_EARN_LIMITS = Object.freeze({
   todayItems: 3,           // 「今日の 1 回」に並べる数
   replyDays: 7,            // 返事を待つ日数
   tryStop: 10,             // 1 本の道で、受注 0 のまま出したら、止める数
-  emptyDays: 3,            // 候補が 0 件の日が、これだけ続いたら、枠を広げる案を出す
   ownerMinutesPerDay: 5,   // 本人の手間が、1 日にこの分を超えたら、新しい本人の番を作らない
   declinedDays: 30,        // 見送った候補を、次に出すまでの日数
   liveRows: 500, keepDays: 180,
@@ -324,20 +326,34 @@ export const NOAH_EARN_LIMITS = Object.freeze({
 - Mac から 1 件ずつ出す売り場（`owner-device`）は、ここに並ばない。Dove が送る。
 - 並べるのは `rankEarnCandidates` の上から 3 件。残りは「ほかに {count} 件」と 1 行。見出しの {count} は、用意ができた物の全部の数である（20 件なら「20 件あります」「ほかに 17 件」）。
 - 応募の箱（`textAt: 'hands'`）の文は、今ある `GET /api/noah/hands?agentId=…` の `proposals` から読む。［送った］［送らない］は、今ある `proposal.report` を呼ぶ。どちらにも `agentId` と `callId` が要る。だから、`GET` の返事の候補に、`hand: { agentId, callId }` を付ける（`EarnCandidateView`）。`syncEarnCandidates` が、同じ募集（`handTargetBase` を通した番号）の、`skipped` でない、いちばん新しい手の記録から引く。`proposal.report` が 404 を返した時（もう片付いている）は、誤りを出さず、読み直す。**同じ応募を出す道を、2 つ作らない。** 今ある「あなたが送る応募」の一覧も、そのまま残る。どちらで押しても、同じ行が 1 回だけ進む。
-- `textAt: 'device'` の文は、作った端末だけにある。ほかの端末では「この文は、作った端末の Eve の相談にあります」と出し、［文をコピーして開く］を出さない。
-- 押した後の続き（返事を待つ、納める物を作る）は、Eve が進める。
+- `textAt: 'device'` の文は、作った端末だけにある。［文をコピーして開く］を出さず、「この文は、作った端末の Eve の相談にあります」と出す。募集の頁が分かる時（`ref` が `posting` で、売り場の表に頁がある）は、［開く］を出す。その後に［送った］［送らない］。
+- **納める物を作る所は、この作業票では新しく作らない。** 手で受けた仕事は、今ある納品の手（`earn.delivery.submit`）が作り、今ある「あなたが送る」一覧に並ぶ。ほかの仕事は、本人がいつもの Eve の相談で頼む。台帳に相手の文も資料も無いので、台帳からは作れないためである。作る時は、依頼の資料を端末の中で渡す、別の作業票にする。
 
 **どこまで進んだかを、Eve が読めない時。** 売り場の公式の口は、まだ 1 つもつながっていない。だから、返事・受注・検収・残高は、Eve には見えない。出した候補の行に、次の 1 つだけを聞く押す所を出す。聞くのは、前の段が進んだ後に 1 回だけで、急かさない。
 
 | 今の段 | 出す問い | 押す所 |
 | --- | --- | --- |
 | `sent` | 返事は来ましたか？ | ［来た］［断られた］ |
-| `replied` | 受ける事になりましたか？ | ［なった］［ならなかった］ |
-| `contracted` | （納める物を Eve が作り、［文をコピーして開く］） | ［納めた］ |
+| `replied` | 受ける事になりましたか？ | ［なった］［ならなかった］［電話や面談を求められた］ |
+| `contracted` | 納めましたか？ | ［納めた］ |
 | `delivered` | 受け取ってもらえましたか？ | ［受け取られた］［直しの依頼が来た］ |
 | `accepted` | 売り場の残高はいくらですか？ | 数を 1 つ入れる |
 
 本人の答えで進むのは、段だけである。**入金の証拠にはならない**（6 章）。
+
+押した答えの符号と、段の動き。純粋な関数 `earnAnswer(candidate, answer, now)` が決める。今の段と合わない答えは 409・`stale`。
+
+| 押す所 | `answer` | 次の段・理由 |
+| --- | --- | --- |
+| ［送った］（`textAt` が `hands` でない候補） | `sent` | `sent`・`waiting-reply`。証拠 `{ kind: 'sent', by: 'owner' }` |
+| ［送らない］（同上） | `unsent` | `stopped`・`owner-declined` |
+| ［来た］ | `replied` | `replied`。`no-reply` で止まった物も、ここへ戻る |
+| ［断られた］［ならなかった］ | `refused` | `stopped`・`not-chosen` |
+| ［なった］ | `contracted` | `contracted` |
+| ［電話や面談を求められた］ | `person-needed` | `owner-turn`・`person-needed`。受けると決めたら［なった］、受けないなら［ならなかった］ |
+| ［納めた］ | `delivered` | `delivered` |
+| ［受け取られた］ | `accepted` | `accepted` |
+| ［直しの依頼が来た］ | `redo` | `contracted` |
 
 ### 4.4 止まる理由の語（決まった語だけ）
 
@@ -364,23 +380,24 @@ export const NOAH_EARN_LIMITS = Object.freeze({
 | `no-reply` | 7 日、返事が無かった | 7 日、返事がありませんでした。 | 止める。後から返事が来たら、［来た］で戻せる | — |
 | `not-chosen` | 断られた・選ばれなかった | 今回は、選ばれませんでした。 | 止める | — |
 | `person-needed` | 受けた後に、人が要る条件が出た（今ある語は `person_needed`） | 電話や面談を求められました。受けるかは、あなたが決めます。 | 本人が決める | 本人 |
-| `route-paused` | 同じ道で 10 件出して、受注 0 | この道は、いったん止めました。見直しの案が 1 つあります。 | 7 章 | 本人 |
+| `route-paused` | 同じ道で 10 件出して、受注 0 | 10 件出しましたが、まだ決まっていません。この道は、いったん止めました。 | 7 章 | 本人 |
 | `owner-declined` | 本人が見送った | 見送りました。 | 30 日は出さない | — |
 
 今ある門の印（`HandGateReason`）からは、関数 `earnReasonOf(印)` が直す: `content`・`not_read`・`unbound`・`closed`・`not_in_design` → `not-ready`、`no_mandate`・`expired`・`revoked`・`out_of_scope`・`new_destination`・`owner_confirm`・`changed`・`design_changed` → `outside-limits`、`registration_missing`・`person_only` → `owner-identity`、`rule_silent` → `owner-press`、`rule_forbidden`・`unverified` → `venue-rule-unknown`、`owner_denied`・`trust_denied` → `owner-declined`、`trust_wait` → `outside-limits`、`brake` → `brake`、`cap` → `venue-quota`（同じ募集の人数で止まった時は `person-limit`）、`already` → 前の行の段に合わせる（`unknown` なら `result-unknown`）。
 
 ### 4.5 返事が来た時
 
-- 返事の文は、本人が Eve の相談に貼るか、売り場の口がつながった時に Eve が読む。Eve は答えの下書きを作る。送るのは、4.1 の出し方のとおり。手を通す返信は、今ある `noah_hand_after_items` の一覧に入る。
-- 打合せ・電話・顔出しを求められたら、`person-needed` にして止める。受けるかは本人が決める。
-- 値段や条件の変更を求められたら、枠の中かを見る。枠の外なら、本人の番にする（`outside-limits`）。
+**返事への答えの下書きは、この作業票では新しく作らない。** 今ある道が 2 つあり、最初の 1 円には、それで足りるためである。① 売り場の口がつながった売り場では、今ある返信の手（`earn.reply.send`）が文を作り、今ある `noah_hand_after_items` の一覧に入る。② ほかの売り場では、本人が返事の文を Eve の相談に貼り、いつものように答えを頼む。台帳には、返事の文を置かない。台帳の候補から 1 回で下書きを出す作りは、売り場の口が 1 つつながった時に、別の作業票で作る。
+
+- 打合せ・電話・顔出しを求められた時は、本人が［電話や面談を求められた］を押す。`person-needed` で止める。受けるかは本人が決める。
+- 値段や条件が変わった事は、Noah からは見えない。受けるかは、本人が売り場の画面で決め、［なった］か［ならなかった］を押す。
 
 ### 4.6 結果が分からない応募
 
 [続きから頼める](work-continue-20270101.md)の 4.4（出し直し）と 4.5（本人の一覧）の決まりに合わせる。元の記録は書き換えない。出し直しは、新しい行を足す。
 
 1. 手の記録（`noah_hand_calls`）が `unknown` になったら、候補を `owner-turn`・`result-unknown` にする（下の 5 の時を除く）。Eve は、自動で出し直さない。
-2. 本人に聞く所は、4 番の「結果が分からない操作」の一覧（`/noah/activity` のいちばん上。`components/noah-unsettled.tsx`）の 1 か所だけ。「今日の 1 回」には、「出たかどうか分からない応募が 1 件あります　［確かめる］」と出し、そこへ移る。**同じ問いを、2 か所で聞かない。**
+2. 本人に聞く所は、4 番の「結果が分からない操作」の一覧（`/noah/activity` のいちばん上。`components/noah-unsettled.tsx`）の 1 か所だけ。「今日の 1 回」には、「出たかどうか分からない応募が 1 件あります　［確かめる］」と出し、そこへ移る（4 番がまだ無い間の動きは、11.1）。**同じ問いを、2 か所で聞かない。**
 3. 本人の Mac が出した応募は、Mac が答えを持っている事がある。4 番の決まりで、24 時間は「あなたの Mac がつながれば、自動で確かめます」と待つ。その間、候補は `result-unknown` のまま、本人の番には数えない。
 4. 本人の答えは、4 番の表 `work_owner_confirmations` に残る。候補は、いちばん新しい答えを読む。
 5. **本人に聞かずに、「出ていない」と分かる事もある。** 箱に入る前に止まった応募と、渡す前に箱が閉じた応募は、記録から分かる（4 番の 4.4 の「記録から分かる条件」）。本人の Mac が「送る前に止まった」と報告した時も、分かる。その時、`NOAH_HAND_REISSUE` が開いていれば、候補は本人の番にせず、`prepared` にする。閉じていれば、出たかどうかは聞かずに、下の 6 の文を出す。
@@ -393,7 +410,7 @@ export const NOAH_EARN_LIMITS = Object.freeze({
 | ［出ていない］（出し直せない時の、1 つの押す所） | `owner-turn`・`owner-press`。「売り場の画面から、あなたが送れます。」と出す |
 | ［わからない］ | `result-unknown` のまま。Eve は出し直さない。締切を過ぎたら `deadline-passed` で止める |
 
-6. 出し直した物も分からなくなったら、また本人に聞く。出し直しは、4 番の上限（`NOAH_HAND_REISSUE.max`。2 回。候補）まで。超えた時と、設定 `NOAH_HAND_REISSUE` が閉じている時は、出し直さず、「売り場の画面から、あなたが送れます。」と出す（4 番の 12 章と同じ文）。
+6. 出し直した物も分からなくなったら、また本人に聞く。出し直しは、4 番の上限（`HAND_REISSUE.max`。2 回。候補）まで。超えた時と、設定 `NOAH_HAND_REISSUE` が閉じている時は、出し直さず、「売り場の画面から、あなたが送れます。」と出す（4 番の 12 章と同じ文）。
 7. **応募の鍵との関係。** 応募の鍵（`noah_hand_applications`）は、同じ本人・同じ売り場・同じ番号に 1 行だけで、消せない。出し直しの行では、`applicationKey` が、印の付いた番号（`0001~r1`）を別の番号として読むので、2 行目が入る。だから、候補の側で応募の記録・鍵・入金を引く時は、**4 番の `handTargetBase`（`lib/noah-hand-reissue.ts`）で印を外した番号で比べる。** 同じ募集の応募は、出し直しを含めて 1 件と数える。段は、いちばん新しい行で決める。
 8. 始めの 7 日は、1 つの売り場に 24 時間で 1 件しか出せない。結果が分からない応募も、この数に入る（今ある決まり）。だから、出し直しは次の日になる事がある。その時は `venue-quota` と出す。
 
@@ -477,17 +494,21 @@ export const NOAH_EARN_LIMITS = Object.freeze({
 >
 > 入金（確かめ済み）0 円　確かめ中 0 件
 
-売り場の残高は、払い出しの証拠ではない。だから、この見本の「確かめ中」は 0 件である。残高は、本人が入れた数である。「○月○日に、あなたが入れた数」と、日付を付ける。最低の額を確かめていない売り場では、「払い出しの最低の額は、まだ確かめていません」と出し、「あと ○円」を出さない。確かめた最低の額は、`NOAH_EARN_PAYOUTS`（売り場の印 → 円・確かめた日・出どころの URL）に 1 行ずつ足す。初めの 1 行は `akira`（3,000 円。`noah-akira-v1.rules.json` から読む）だけである。
+売り場の残高は、払い出しの証拠ではない。だから、この見本の「確かめ中」は 0 件である。残高は、本人が入れた数である。「○月○日に、あなたが入れた数」と、日付を付ける。最低の額を確かめていない売り場では、「払い出しの最低の額は、まだ確かめていません」と出し、「あと ○円」を出さない。確かめた最低の額は、`lib/noah-earn-candidates.ts` の定数 `NOAH_EARN_PAYOUTS: Readonly<Record<string, { yen: number; checkedOn: string; sourceUrl: string }>>`（鍵は売り場の印）に 1 行ずつ足す。初めの 1 行は `akira` だけである。額 3,000 円は写さず、今ある `lib/noah-akira-config.ts` の規則の `payoutMinMinor` から読む。`checkedOn` は `2026-12-06`、`sourceUrl` は、リポジトリの中の `docs/contracts/noah-akira-v1.rules.json` の場所を書く。表に無い売り場は `null`（確かめていない）。
 
 ## 7. 続ける・見直す・やめる
 
 | 出来事 | する事 | 数を変える所 |
 | --- | --- | --- |
-| 1 本の道（同じ売り場・同じ `decider`）で、10 件出して受注 0 | その道の、まだ出していない候補を `route-paused` にし、出した文と値段を見直す案を 1 つ出す。［この道を続ける］で、次の 10 件まで戻す | `tryStop` |
-| 候補が 0 件の日が 3 日続く | 枠を広げる案を 1 つ、1 文で差し出す（売り場を 1 つ足す、など）。[静かな知らせ](eve-quiet-notice-20270101.md)の枠は使わない。「初回の売上」を開いた時に出す | `emptyDays` |
+| 1 本の道（同じ売り場・同じ `decider`）で、10 件出して受注 0 | その道の、まだ出していない候補を `route-paused` にする。見直しは「値段か文を変えてから、続けられます。」と 1 行だけ出す（文を作り直す事はしない）。［この道を続ける］で、止めた候補を前の段へ戻し、その道の全部の候補の `resumedAt` に今の時刻を書く。数えるのは、その時刻より後に出した分だけなので、次の 10 件まで動く | `tryStop` |
 | 本人の手間が、1 日 5 分を超えた | その日は、新しい本人の番を並べない。もう並んでいる物は消さない。「続きは明日にします」と 1 行 | `ownerMinutesPerDay` |
 | 返事待ちが 7 日 | `no-reply` で止めて、枠を空ける | `replyDays` |
-| 印 3 が付いた | 同じ道を、同じやり方でもう一度（[保存した手順](eve-saved-steps-20270101.md)の考え）。次の人が同じ道を通れるよう、道を Agent にする | — |
+| 印 3 が付いた | その候補を `paid` にする。ほかの動きは足さない | — |
+
+**この作業票では作らない物。**
+
+- **枠を広げる案（候補が 0 件の日が続いた時）。** 最初の 1 円に要らない。「候補が 0 件の日」の記録も、どの売り場を足せるかの材料も、まだ無い。作る時は、台帳が 30 日動いた後に、その記録を見て、別の作業票にする。
+- **通った道を Agent にする事。** 最初の入金が 1 件も無い今、どの道を形にするかを決められない。作る時は、印 3 が付いた道を、[保存した手順](eve-saved-steps-20270101.md)に残し、今ある Agent の作り方（まず Eve で作る）で、別の作業票にする。
 
 本人の手間は、端末の中の `eve-effort-v1` の `events`（[手間の通帳](eve-effort-ledger-20270101.md)の 2.3）から、関数 `ownerSecondsToday(events, now)` が足す。`chosen` は入れない。記録が無い端末（1 番がまだの時、別の端末）では `null` で、この決まりは働かない。**サーバーへは送らない。**
 
@@ -505,10 +526,10 @@ export const NOAH_EARN_LIMITS = Object.freeze({
 | 再利用 | 手、Dove、売り場の表、委任状、手の表の入金、最初の入金の台帳 | 相談、抜き出し、本人が確かめた自己紹介の文 |
 | 権限とデータ | 委任状の範囲。サーバーに、候補（種類の名前・番号・見込み）、応募の鍵、入金の証拠を持つ | 相談の言葉と、本人が選んだ資料だけ。送る権限は持たない |
 | 費用と時間 | 本人の払いは 0 円。台帳を読む時に、モデルを呼ばない | 本人の払いは 0 円。文を作る時は、モデルの計算がかかる。時間は測っていない |
-| 検証方法 | 10 章の Y1〜Y40 を、架空の候補で確かめる | 架空の相談から、候補と出す文ができるかを見る |
+| 検証方法 | 10 章の Y1〜Y44 を、架空の候補で確かめる | 架空の相談から、候補と出す文ができるかを見る |
 | 根拠と確認日 | Agent の手・Dove・稼ぐ売り場の設計書と、main `fa2cf9b63` のコード。2027-01-02 | 0 章の、35 時間の記録。2027-01-01 |
 
-結論: **分担**。台帳・出す・追う・入金は Noah（今ある手と Dove に足す）。見つける・用意するは Eve の si。受け渡しは、候補の番号。失敗時は、止まる理由の語を付けて台帳に残す。片方だけにしないのは、Noah だけでは本人の言葉から文を作れず、Eve だけでは外へ出す門が無いためである。実装の管理先は、台帳と門が Noah、見つける所と文が Eve である。
+結論: **分担**。台帳・出す・追う・入金は Noah（今ある手と Dove に足す）。見つける・用意するは Eve の si。ただし、Eve の相談から台帳へ書く入口は、この作業票では作らない（2.5）。受け渡しは、候補の番号。失敗時は、止まる理由の語を付けて台帳に残す。片方だけにしないのは、Noah だけでは本人の言葉から文を作れず、Eve だけでは外へ出す門が無いためである。実装の管理先は、台帳と門が Noah、見つける所と文が Eve である。
 
 ## 9. 法と表示（専門家と本人が決める事）
 
@@ -537,21 +558,21 @@ export const NOAH_EARN_LIMITS = Object.freeze({
 | Y7 | 本人が、3 件で［文をコピーして開く］と［送った］を押す | 出した証拠が 3 つ（`by: 'owner'`）。Noah の中で押した数は 6。打った文字は 0。Noah から売り場への通信は 0 | `tests/noah-earn-today.test.mjs` |
 | Y8 | 売り場の本人確認が、まだ終わっていない | `owner-identity`。「まだ出せない物」に 1 行 | 同上 |
 | Y9 | 出して 8 日、返事が無い | `stopped`・`no-reply`。6 日目までは `sent`・`waiting-reply` で「あと 1 日」 | `tests/noah-earn-sync.test.mjs` |
-| Y10 | 返事で、電話を求められる | `owner-turn`・`person-needed`。納品の文は作らない | 同上 |
+| Y10 | 返事が来た候補で［電話や面談を求められた］を押す | `owner-turn`・`person-needed`。合わせ直しても、段は変わらない。手を呼んだ数 0 | 同上 |
 | Y11 | 本人が「入金があった」と言うだけ（売り場の残高 500 円を入れる・`reportBank`） | 印 3 は付かない。合計 0 円。確かめ中 0 件 | `tests/noah-earn-money.test.mjs` |
 | Y12 | 払い出しの記録か、銀行の記録がある（担当者が照らした `payout`） | 印 3 が付く | 同上 |
 | Y13 | 同じ入金が、手の表と最初の入金の台帳の両方にある（500 円） | 合計は 500 円。1,000 円ではない。確かめ中 0 件 | 同上 |
 | Y14 | 売り場の残高が 500 円、払い出しの最低額が 3,000 円。払い出しの記録も、銀行の記録も無い | 印 2 も印 3 も付かない。「あと 2,500 円で、払い出せます」。「最初の 1 円」ではない | 同上 |
 | Y15 | 足した文（`lib/noah-i18n-first-earning.ts` の新しいキーの、6 つの言葉全部）と、画面の文を全部調べる | 「稼げる」「確実」「必ず」「保証」と、ほかの言葉の同じ意味の語が 0 | `tests/noah-earn-today.test.mjs` |
 | Y16 | 止まっている候補を全部調べる。理由の語の無い `stopped` を書く。表に無い語を書く | 理由の語が無い行 0。1 つ目は表の CHECK が、2 つ目は書く所が断る | `tests/noah-earn-candidates-store.test.mjs` |
-| Y17 | 同じ売り場・同じ `decider` で、10 件出して受注 0 | まだ出していない候補が `route-paused`。見直しの案が 1 つ出る。別の売り場の候補は止まらない | `tests/noah-earn-sync.test.mjs` |
+| Y17 | 同じ売り場・同じ `decider` で、10 件出して受注 0 | まだ出していない候補が `route-paused`。別の売り場の候補は止まらない。［この道を続ける］の後は、前の段へ戻り、次の 9 件では止まらず、10 件で、また止まる | `tests/noah-earn-sync.test.mjs` |
 | Y18 | 本人の手間が、その日 5 分を超える（端末の記録で 301 秒） | 新しい本人の番を並べない。「続きは明日にします」。300 秒では並べる。記録が無い時も並べる | `tests/noah-earn-today.test.mjs` |
 | Y19 | 払い出しの記録だけがある入金 | 印 3 が付く。「確かめ中」に 1 件と出る。合計は増えない | `tests/noah-earn-money.test.mjs` |
 | Y20 | 自分の品の売上が 1 件ある（`sky_commerce_orders` の `live`・`paid`） | 「確かめ中」に 1 件と出る。合計は増えない。同じ注文が `akira_test` なら 0 件 | 同上 |
 | Y21 | Y19 の入金（手を通った受注）に、銀行の記録がそろう | 合計に 1 回だけ足される。「確かめ中」から 1 件減る。`pay_why` が空になる | 同上 |
 | Y22 | 同じ品（`listingId` が `sample-item-1`）と、同じ下書き（`draftId` が `sample-draft-1`）が、2 回ずつ見つかる | 台帳は、品が 1 行、提案が 1 行。別の本人の同じ `ref` は、別の行 | `tests/noah-earn-candidates-store.test.mjs` |
 | Y23 | 台帳が作る番号。「絵本の 表紙」と「絵本の　表紙」（全角の空白） | 同じ番号。元の言葉は、表のどの列にも無い | `tests/noah-earn-candidates.test.mjs` |
-| Y24 | 応募が `unknown` になる。本人はまだ答えていない | `owner-turn`・`result-unknown`。新しい手の記録 0。「今日の 1 回」に［確かめる］が 1 つ。問いそのものは出ない | `tests/noah-earn-sync.test.mjs` |
+| Y24 | 応募が `unknown` になる。本人はまだ答えていない | `owner-turn`・`result-unknown`。新しい手の記録 0。「今日の 1 回」に［確かめる］が 1 つ（4 番の一覧が無い間は、件数の 1 行だけ）。問いそのものは出ない | `tests/noah-earn-sync.test.mjs` |
 | Y25 | Y24 で［出ていない。もう一度出す］ | `prepared`。応募の鍵に `0001` と `0001~r1` の 2 行があっても、候補は 1 行で、応募は 1 件と数える | 同上 |
 | Y26 | Y24 で［出ている］ | `sent`。7 日の待ちは、元の記録の時刻から数える | 同上 |
 | Y27 | 出し直しが 2 回とも `unknown` で、3 回目に［出ていない］ | 出し直さない。`owner-turn`・`owner-press`。「売り場の画面から、あなたが送れます。」 | 同上 |
@@ -563,28 +584,42 @@ export const NOAH_EARN_LIMITS = Object.freeze({
 | Y33 | 送信箱（`noah-outbox`）に、保存した Agent の無い営業の文を入れようとする | 今のとおり 404 で断られる。候補の側は、送信箱を呼ばない | 今ある `tests/noah-outbox.test.mjs` と、`tests/noah-earn-candidates-api.test.mjs` |
 | Y34 | 「初回の売上」を 390 px と 1280 px で開く。候補 0 件・3 件・20 件 | 横のはみ出し 0、44 px より小さい押す所 0。20 件の時も、並ぶのは 3 件と「ほかに 17 件」。見出しは「20 件あります」 | ブラウザでの確かめ |
 | Y35 | 応募の箱にある候補を `GET` で読む。同じ募集に、元の行と `~r1` の行がある | `hand` は `~r1` の行の `agentId` と `callId`。`textAt` が `device` の候補は `null` | `tests/noah-earn-sync.test.mjs` |
-| Y36 | 応募が `unknown` で、箱に行が無い。別の候補は、渡す前に箱が閉じた（`taken_at` が空で `device_id` がある） | `NOAH_HAND_REISSUE` が開なら、どちらも `prepared` で、本人の番に並ばない。閉なら、`owner-turn`・`owner-press`。どちらでも「分からない応募」の数 0 | 同上 |
+| Y36 | 応募が `unknown` で、箱に行が無い。別の候補は、渡す前に箱が閉じた（`taken_at` が空で `device_id` がある） | 出し直しの設定が開なら、どちらも `prepared` で、本人の番に並ばない。閉なら、`owner-turn`・`owner-press`。どちらでも「分からない応募」の数 0 | 同上 |
 | Y37 | Mac が「送る前に止まった」と報告した・採点で止まった・登録が外れて閉じた（どれも手の記録は `failed`） | 3 つとも `stopped`・`closed-unsent` | 同上 |
 | Y38 | Y24 で［出ていない。もう出さない］ | `stopped`・`owner-declined`。30 日は並ばない | 同上 |
 | Y39 | 売り場の表に無い相手の募集を `found` で送る。`foundBy` に 41 字の名前を入れて送る | どちらも 400・`bad-input`。行は 0 | `tests/noah-earn-candidates-api.test.mjs` |
 | Y40 | 売り場の残高 280 円を入れただけの候補 | 「確かめ中」0 件。合計 0 円 | `tests/noah-earn-money.test.mjs` |
+| Y41 | 4.3 の答えの表の全部の行。`sent` の段に `accepted` を送る | 表のとおり。合わない答えは 409・`stale` で、何も変わらない。`no-reply` で止まった候補は［来た］で `replied` に戻る | `tests/noah-earn-candidates.test.mjs`・`tests/noah-earn-candidates-api.test.mjs` |
+| Y42 | 順 1 だけが入った形（入金・合わせる役・最初の 1 回の部品が無い）で `GET` する | 200。`money` は `null`、`firstTime` は空、`unsettled` は 0、`hand` は全部 `null`。候補は、台帳の段のまま並ぶ | `tests/noah-earn-candidates-api.test.mjs` |
+| Y43 | 4 番の部品が無い形で、応募が `unknown`。箱から渡した物と、箱に行が無い物 | 渡した物は `owner-turn`・`result-unknown`。「出たかどうか分からない応募が 1 件あります」だけが出て、［確かめる］も「あなたが送れます」も出ない。箱に無い物は `owner-turn`・`owner-press` | `tests/noah-earn-sync.test.mjs` |
+| Y44 | 手の設定が開で、`earn.sources.read` が、出してよい募集 2 つと見送る募集 1 つを返す。応募が本人の箱に入る。別に、台帳の書き込みが投げる | 候補は 2 行。箱に入った物は `owner-turn`・`owner-press`・`textAt: 'hands'`。書き込みが投げても、手の返す物は 1 字も変わらない | `tests/noah-earn-sync.test.mjs` |
 
 ## 11. 作る順と、決めた事
 
 ### 11.1 作る順
 
-[作業票 476](../../codex/tasks/476-noah-first-yen.md)。どの単位も、PR の前に `npm run typecheck`・`npm run lint:product`・`npm run noah:design:check`・`npm run map:check` を通し、最後に `npm run verify` を通す。下の試験は `node --experimental-strip-types --test <ファイル>` で動かす。設定 `NOAH_EARN_CANDIDATES` は閉じたまま入れる。
+[作業票 476](../../codex/tasks/476-noah-first-yen.md)。どの順も、PR の前に `npm run typecheck`・`npm run lint:product`・`npm run noah:design:check`・`npm run map:check` を通し、最後に `npm run verify` を通す。下の試験は `node --experimental-strip-types --test <ファイル>` で動かす。設定 `NOAH_EARN_CANDIDATES` は閉じたまま入れる。
 
 | 順 | する事 | 変えるファイル | 通す試験 | 終わりの条件 |
 | ---: | --- | --- | --- | --- |
-| 1 | 候補の台帳と、並べ方・止まる理由の語（2 章・4.2・4.4） | 新: `lib/noah-earn-candidates.ts`・`lib/noah-earn-candidates-store.ts`・`lib/noah-earn-candidates-api.ts`・`lib/noah-earn-candidates-server.ts`・`app/api/noah/earn-candidates/route.ts`・migration `<次の番号>_noah_earn_candidates.sql`（2 か所）と一緒に直す物・`scripts/noah-earn-candidates.mjs`。変: `.env.example`・`data/repo-areas.json`（`npm run map:sync`） | Y1〜Y4・Y6・Y16・Y22・Y23・Y28〜Y30・Y33・Y39 | 閉じた設定で、今ある試験が全部通る |
-| 2 | 入金を「確かめ済み」と「確かめ中」に分け、照らせない入金を出す（6 章） | 新: `lib/noah-earn-money.ts`。変: `lib/noah-hands-after-store.ts`（`paymentTotal(ownerId)` を足す）・`lib/noah-hands-after-server.ts`（`pay_why` を書く後ろの 1 つ）・`lib/noah-first-earning-api.ts`（`receipt` の本文に、省ける `candidateId`） | Y11〜Y14・Y19〜Y21・Y31・Y40 | 合計が `noah_hand_payments` だけから出る |
-| 3 | 「最初にまとめて 1 回」と「今日の 1 回」の画面（5 章・4.3） | 新: `components/noah-earn-today.tsx`・`components/noah-earn-today.module.css`。変: `components/noah-first-earning.tsx`（いちばん上に置く）・`components/noah-work-page.tsx`（1 行とリンク）・`lib/noah-i18n-first-earning.ts` | Y5・Y7・Y8・Y15・Y18・Y32・Y34 | 390 px と 1280 px で見本と見比べた |
-| 4 | 手とつなぐ（2.5）。返事・止める・見直す・結果が分からない応募（4.5・4.6・7 章） | 新: `lib/noah-earn-sync.ts`。変: `lib/noah-hands-server.ts`（組み立てで後ろに付ける）・`lib/noah-work-share-api.ts`・`lib/sky-commerce.ts`（`saveOffer` の後）・`app/api/noah/automation/tick/route.ts` | Y9・Y10・Y17・Y24〜Y27・Y35〜Y38 | Y25〜Y27 は、4 番の出し直し（`NOAH_HAND_REISSUE`）が main に入った後。無い間は、［出ていない］の後に「売り場の画面から、あなたが送れます。」と出す |
-| 5 | 9 章の 4 つを、質問の表に足す | `docs/noah/legal-questions.md` | リンクの検査 | 4 つの問いが、質問の表にある |
-| 6 | 運営本人の今の候補を、台帳へ移す | 変えるファイルは無い。`scripts/noah-earn-candidates.mjs` を本人の機械で動かす | — | 設定を本人に開けた後。締切のある物から、本人の 1 回に並ぶ。中身は、公開のリポジトリに書かない |
+| 1 | 候補の台帳と、並べ方・止まる理由の語・答えの段（2 章・4.2・4.3 の答えの表・4.4）。口は、12.1 の「順ごとの `GET`」の順 1 の形 | 新: `lib/noah-earn-candidates.ts`（`NOAH_EARN_LIMITS`・`NOAH_EARN_PAYOUTS` も）・`lib/noah-earn-candidates-store.ts`・`lib/noah-earn-candidates-api.ts`・`lib/noah-earn-candidates-server.ts`・`app/api/noah/earn-candidates/route.ts`・migration `<次の番号>_noah_earn_candidates.sql`（2 か所）と一緒に直す物・`scripts/noah-earn-candidates.mjs`。変: `.env.example`・`data/repo-areas.json`（`npm run map:sync`） | Y1〜Y4・Y6・Y16・Y22・Y23・Y28〜Y30・Y33・Y39・Y41・Y42 | 閉じた設定で、今ある試験が全部通る |
+| 2 | 入金を「確かめ済み」と「確かめ中」に分け、照らせない入金を出す（6 章） | 新: `lib/noah-earn-money.ts`。変: `lib/noah-earn-candidates-server.ts`（`money` をつなぐ）・`lib/noah-hands-after-store.ts`（`paymentTotal(ownerId)` を足す）・`lib/noah-hands-after-server.ts`（`pay_why` を書く後ろの 1 つ）・`lib/noah-first-earning-api.ts`（`receipt` の本文に、省ける `candidateId`） | Y11〜Y14・Y19〜Y21・Y31・Y40 | 合計が `noah_hand_payments` だけから出る |
+| 3 | 手とつなぐ（2.5）。段を合わせる・待つ・止める・見直す（4.5・7 章・12.2 の表のうち、4 番の部品を使わない所） | 新: `lib/noah-earn-sync.ts`。変: `lib/noah-earn-candidates-server.ts`（`GET` の前に合わせる）・`lib/noah-hands-server.ts`（2 つの役を包む）・`lib/noah-work-share-api.ts`・`lib/sky-commerce.ts`（`saveOffer` の後）・`app/api/noah/automation/tick/route.ts` | Y9・Y10・Y17・Y36（設定が閉の側）・Y37・Y43・Y44 | 4 番を待たない。4 番の部品が無い間の動きは、下の表 |
+| 4 | 「最初にまとめて 1 回」・「今日の 1 回」・「最初の入金まで」の画面（5 章・4.3・6 章） | 新: `components/noah-earn-today.tsx`・`components/noah-earn-today.module.css`。変: `components/noah-first-earning.tsx`（いちばん上に置く）・`components/noah-work-page.tsx`（1 行とリンク）・`lib/noah-earn-candidates-server.ts`（`firstTime` をつなぐ）・`lib/noah-i18n-first-earning.ts` | Y5・Y7・Y8・Y15・Y18・Y32・Y34 | 3 の後（［文をコピーして開く］に、順 3 の `hand` が要る）。390 px と 1280 px で見本と見比べた |
+| 5 | 結果が分からない応募を、4 番とつなぐ（4.6） | 変: `lib/noah-earn-candidates-server.ts`（4 番の 3 つの部品を渡す）・`components/noah-earn-today.tsx`（［確かめる］） | Y24〜Y27・Y35・Y36（設定が開の側）・Y38 | 3 と 4 の後。4 番の作る順の、順 4 と順 5 が main に入った後 |
+| 6 | 9 章の 4 つを、質問の表に足す | `docs/noah/legal-questions.md` | リンクの検査 | 4 つの問いが、質問の表にある |
+| 7 | 運営本人の今の候補を、台帳へ移す | 変えるファイルは無い。`scripts/noah-earn-candidates.mjs` を本人の機械で動かす | — | 4 の後で、設定を本人に開けた後。締切のある物から、本人の 1 回に並ぶ。中身は、公開のリポジトリに書かない |
 
-先に要る物: 単位 1〜3 は、ほかの設計書を待たない。単位 4 の出し直しは[続きから頼める](work-continue-20270101.md)の 4.4・4.5、Y18 は[手間の通帳](eve-effort-ledger-20270101.md)の `eve-effort-v1` を使う（無い間は、働かないだけ）。
+先に要る物: 順 1〜4 は、ほかの設計書を待たない。Y18 は[手間の通帳](eve-effort-ledger-20270101.md)の `eve-effort-v1` の形を、架空の記録で使う（実際の記録が無い間は、働かないだけ）。
+
+**順 5 の試験が、4 番（[続きから頼める](work-continue-20270101.md)）のどの順を待つか。**
+
+| 4 番の物 | 4 番の順 | 待つ試験 | 無い間の動き（順 3・4） |
+| --- | ---: | --- | --- |
+| 答えの表 `work_owner_confirmations`（`latestConfirmations`）と、本人の一覧 | 4 | Y24・Y26 | 答えは「無い」と読む。箱から渡した `unknown` は `result-unknown`。件数の 1 行だけを出し、［確かめる］を出さない。「あなたが送れます」とも言わない（もう出ているかもしれないため） |
+| 印を外す関数 `handTargetBase`、上限 `HAND_REISSUE`、設定 `NOAH_HAND_REISSUE` | 5 | Y25・Y27・Y35・Y36（開の側）・Y38 | 印の付いた行は、まだ 1 つも無いので、番号をそのまま使う。設定は閉と読む。箱に行が無い `unknown` は `owner-press`（記録から、出ていないと分かるため。箱の表は今もある） |
+
+`syncEarnCandidates` は、この 3 つを引数 `reissue: { base(targetKey): string; answers(owner, callIds): Promise<Map<string, { answer: string; again: boolean; used: boolean }>>; open(owner): Promise<boolean>; max: number } | null` で受ける。順 3 では、いつも `null` を渡す。順 5 が、4 番の関数を渡す。4 番が無い間に、4 番のファイルを読み込む行を書かない。
 
 実際に応募を送る事、売り場に登録する事、本番の決済の鍵を使う事は、本人の明示の許しが要る（`AGENTS.md` §6）。この作業票は、そこまでを含まない。本番の D1 へ migration を当てる事は、§6 の 4 つの条件で、その都度の許可なしに行える。
 
@@ -608,6 +643,9 @@ export const NOAH_EARN_LIMITS = Object.freeze({
 | 12 | 結果が分からない応募を、どこで聞くか | 4 番の一覧の 1 か所だけ | 同じ問いを 2 か所で聞かない | 4.6 |
 | 13 | 売り場で進んだ段を、どう知るか | 口がつながるまで、押すだけの問いを 1 つずつ。押さなくても、7 日で止まる | 打たせない。読めない物を、読めたと言わない | 4.3 の表 |
 | 14 | 記録か Mac から「出ていない」と分かる応募を、本人に聞くか | 聞かない。用意ができた候補へ戻す | 決められる事は聞かない（4 番の決めの 7 と同じ） | 12.2 の表 |
+| 15 | Eve の相談の画面から、候補を台帳へ入れるか | この作業票では入れない | 決める人・手取り・締切を、確かに読む仕組みが、まだ無い | 2.5 |
+| 16 | 返事の下書き・納める物・枠を広げる案・道を Agent にする事を、作るか | この作業票では作らない | 今ある道で足りるか、材料がまだ無い。最初の 1 円を先に通す | 4.3・4.5・7 章 |
+| 17 | 止めた道を、本人が続けた後、いつまた止めるか | 続けた時刻より後に 10 件出して、受注が 0 の時 | 押したすぐ後に、また止まらない | `tryStop`・`resumedAt` |
 
 ### 11.3 本人にしかできない事
 
@@ -623,13 +661,23 @@ export const NOAH_EARN_LIMITS = Object.freeze({
 
 | 操作 | 本文 | 返す物・決まり |
 | --- | --- | --- |
-| `GET` | — | `{ open, ownerScope, today: EarnCandidateView[], blocked: EarnCandidateView[], moving: EarnCandidateView[], more: number, firstTime: OwnerStep[], money: EarnMoney, unsettled: number }`。読む前に、その本人の候補を `syncEarnCandidates` で合わせる |
+| `GET` | — | `{ open, ownerScope, today: EarnCandidateView[], blocked: EarnCandidateView[], moving: EarnCandidateView[], more: number, progress: EarnProgress, firstTime: OwnerStep[], money: EarnMoney \| null, unsettled: number }`。読む前に、その本人の候補を `syncEarnCandidates` で合わせる（順 3 から） |
 | `found` | `ref`・`kind`・`label`・`decider`・`net`・`deadline`・`ai`・`foundBy`。`listing`・`proposal`・`order` で今ある id が無い時は、`ref` の代わりに `selfKey`（見分ける言葉） | 2.4 の文。500 件なら 409・`full` |
 | `ready` | `id`・`revision`・`ready`・`textAt: 'device'` | 用意ができた印。全部そろえば `prepared` |
 | `step` | `id`・`revision`・`what` | 本人の番を 1 つ閉じる |
 | `report` | `id`・`revision`・`answer`（4.3 の押す所と、`sent`・`unsent`） | 段を進める。`textAt: 'hands'` の `sent`・`unsent` は 409・`use-hands`（今ある `proposal.report` を呼ぶ） |
 | `balance` | `id`・`revision`・`yen`（0〜10 億の整数） | 売り場の残高。証拠にはしない |
 | `decline`・`resume` | `id`・`revision` | 見送る（30 日）。止めた道を続ける |
+
+**順ごとの `GET`。** 形は、初めから同じである。まだ無い部分は、空で返す。`createEarnCandidatesApi(deps)` は、`sync?`・`money?`・`firstTime?` を、あっても無くてもよい部品として受ける。画面は、空の所を出さない。
+
+| 欄 | 順 1 | いつ、本当の値になるか |
+| --- | --- | --- |
+| `today`・`blocked`・`moving`・`more`・`progress` | 台帳の行を、`earnToday` と `earnProgress` で分けた物。段は、台帳のまま | 順 3 で、手の記録に合わせた段になる |
+| 候補の `hand` | 全部 `null` | 順 3 |
+| `money` | `null` | 順 2 |
+| `firstTime` | 空の並び | 順 4 |
+| `unsettled` | 0 | 順 3（`result-unknown` の候補の数） |
 
 設定が閉の時は、どれも 404。誤りの返し方:
 
@@ -654,10 +702,14 @@ export const NOAH_EARN_LIMITS = Object.freeze({
 | | `earnPayable(candidate)` | `'ok'`・`'below-minimum'`・`'unknown'` |
 | | `earnCanSend(candidate, context)` | 4.2。`{ way: 'auto' \| 'owner' \| 'no', reason }` |
 | | `earnReasonOf(gateReason)` | 4.4 の終わりの対応 |
+| | `earnAnswer(candidate, answer, now)` | 4.3 の答えの表 → 次の候補。合わない時は `null` |
+| | `earnProgress(list)` | `EarnProgress`＝`{ sent, replied, contracted, delivered }`。その段まで進んだ事のある候補の数（`sent` は、証拠 `sent` のある物） |
 | | `earnToday(list, { now, ownerSeconds })` | 「今日の 1 回」に並べる物・まだ出せない物・残りの数 |
 | | `ownerSecondsToday(events, now)` | 端末の記録 → 今日の秒。無ければ `null` |
 | `lib/noah-earn-candidates-store.ts` | `createEarnStore({ db })` | `found`・`list`・`get`・`update(owner, id, revision, change)`・`due(now, limit)`・`payWhy(owner, ref, why)`・`addEvidence`・`sweep(now)` |
-| `lib/noah-earn-sync.ts` | `syncEarnCandidates({ db, owner, now })` | 手の記録・応募の鍵・返信と納品・本人の答え・入金を読み、段と理由を合わせる。今ある表には書かない。返す物は `EarnCandidateView[]` |
+| `lib/noah-earn-candidates-server.ts` | `earnFirstTime(owner, candidates)` | 5 章の表の、済んでいない物の並び（`OwnerStep[]`）。候補に要る物だけ |
+| `lib/noah-earn-sync.ts` | `withEarnFound(executor, store)`・`withEarnBoxed(executor, store)` | 2.5。役の返す物を、そのまま返す。台帳の書き込みが投げても、投げない |
+| | `syncEarnCandidates({ db, owner, now, reissue })` | 手の記録・応募の鍵・返信と納品・本人の答え・入金を読み、段と理由を合わせる。今ある表には書かない。返す物は `EarnCandidateView[]` |
 | | `noahEarnTick(now)` | 毎分の合図から。`check_at` が来た候補を 50 件まで合わせる。次に見るのは 1 時間後 |
 | `lib/noah-earn-money.ts` | `earnMoney({ db, owner, ownerScope })` | `{ confirmedYen, confirmedCount, checking, marks: { sold, payable, paid }, unmatched: { why, count }[] }` |
 
@@ -694,9 +746,9 @@ export const NOAH_EARN_LIMITS = Object.freeze({
 
 | 場所 | 文 |
 | --- | --- |
-| 今日の 1 回 | 用意ができた応募が {count} 件あります／あなたが押すのは、売り場の決まりで、本人の操作が要るためです。／手取りの見込み {amount}／締切 {date}／決めるのは: {who}／文をコピーして開く／頁に貼って、送ってください。／送った／送らない／見送る／まだ出せない物が {count} 件／ほかに {count} 件／続きは明日にします／この文は、作った端末の Eve の相談にあります |
+| 今日の 1 回 | 用意ができた応募が {count} 件あります／あなたが押すのは、売り場の決まりで、本人の操作が要るためです。／手取りの見込み {amount}／締切 {date}／決めるのは: {who}／文をコピーして開く／頁に貼って、送ってください。／送った／送らない／見送る／まだ出せない物が {count} 件／ほかに {count} 件／続きは明日にします／値段か文を変えてから、続けられます。／この道を続ける／この文は、作った端末の Eve の相談にあります |
 | 決める人 | 検収の決まり／もう決まっている買い手／来た人／依頼した人／審査 |
-| 進み具合 | 出した／返事／受けた／納めた／売り場の残高／口座／返事は来ましたか？／来た／断られた／受ける事になりましたか？／なった／ならなかった／納めた／受け取ってもらえましたか？／受け取られた／直しの依頼が来た／売り場の残高はいくらですか？ |
+| 進み具合 | 出した／返事／受けた／納めた／売り場の残高／口座／返事は来ましたか？／来た／断られた／受ける事になりましたか？／なった／ならなかった／電話や面談を求められた／納めましたか？／納めた／受け取ってもらえましたか？／受け取られた／直しの依頼が来た／売り場の残高はいくらですか？ |
 | 最初にまとめて 1 回 | 最初に、あなたにしかできない事が {count} つあります（合わせて約 {minutes} 分）／開く／読む／既定のままにする／変える／済んだ／済んだ後は、売り場があなたの操作を求めた時だけ、知らせます。 |
 | 入金 | 最初の入金まで／入金（確かめ済み）{amount}／確かめ中 {count} 件／あと {amount} で、払い出せます。／払い出しの最低の額は、まだ確かめていません／{date} に、あなたが入れた数 |
 | 分からない応募 | 出たかどうか分からない応募が {count} 件あります／確かめる／売り場の画面から、あなたが送れます。／送る前に止まりました。応募は出ていません。 |
