@@ -22,6 +22,14 @@ const runtimeBase = { SKY_LINUX_BILLING_ENABLED: 'true', SKY_PAYMENTS_MODE: 'tes
   SKY_STRIPE_WEBHOOK_SECRET: 'whsec_Fixture', SKY_PAYMENT_ORIGIN: 'http://127.0.0.1:5198', SKY_LINUX_CUSTOMERS_JSON: JSON.stringify({ buyer: 'cus_Fixture' }) };
 const AMOUNT = 1701;
 
+// 1日は「寄港日なし」の印。実行日のUTC日付を使うと毎月1日に「開いている」試験が閉じてしまう。
+// 表の作成と判定が同じ時刻を見るよう、テストの Date だけを候補日の正午に固定する。
+const nativeDate = Date;
+test.beforeEach((t) => {
+  if (Date !== nativeDate) return; // 子テストは親の時計を使う。
+  t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 10, 12) });
+});
+
 class Statement {
   constructor(sqlite, sql, values = []) { Object.assign(this, { sqlite, sql, values }); }
   bind(...values) { return new Statement(this.sqlite, this.sql, values); }
@@ -164,6 +172,16 @@ void test('port-day-8: outside the port day no transfer leaves through this path
     assert.equal(f.posts().length, 0);
     assert.equal(f.allocation().transferRequestedAt, null);
   });
+});
+
+void test('port-day-8: day 1 means no port day even during the first day of the month', async (t) => {
+  t.mock.timers.setTime(Date.UTC(2027, 0, 1, 6));
+  const f = await fixture(t, { portDay: null });
+  f.sqlite.prepare('INSERT INTO noah_port_days (month, day, announced_at) VALUES (?, 1, ?)').run('2027-01', Date.now());
+  await f.handler.reconcile('buyer', f.invoiceId, true);
+  assert.equal(f.posts().length, 0);
+  assert.equal(f.allocation().transferRequestedAt, null);
+  assert.equal(f.transfers.length, 0);
 });
 
 void test('port-day-8: on the port day the creator is paid once; asking twice, or by webhook again, sends nothing more', async (t) => {
