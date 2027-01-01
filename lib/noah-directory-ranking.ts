@@ -47,8 +47,7 @@ export async function noahDirectoryRecommendationScores(db: IntakeDb, owner: str
   return scores;
 }
 
-/** Use the existing pin policy on canonical project identities, not source popularity. */
-export async function rankNoahDirectory(entries: DirectoryEntry[], db: IntakeDb, personal: string[], scores?: ReadonlyMap<DirectoryEntry, number>) {
+async function readRankingFacts(entries: DirectoryEntry[], db: IntakeDb) {
   type Fact = { id: string; votes: number; hot: number; level: number; ran: number; fresh: number };
   const facts = new Map<string, Fact>();
   const ids = [...new Set(entries.flatMap(entry => entry.families))];
@@ -69,6 +68,16 @@ export async function rankNoahDirectory(entries: DirectoryEntry[], db: IntakeDb,
     const batches = group.length === 1 ? [await group[0].all<Fact>()] : await db.batch<Fact>(group);
     for (const rows of batches) for (const row of rows.results) facts.set(row.id, row);
   }
+  return facts;
+}
+
+/** Public facts do not depend on the two private recommendation reads. */
+export async function rankNoahDirectory(
+  entries: DirectoryEntry[], db: IntakeDb,
+  boardPicksForOwner: string[] | Promise<string[]>,
+  scoresForOwner?: ReadonlyMap<DirectoryEntry, number> | Promise<ReadonlyMap<DirectoryEntry, number> | undefined>,
+) {
+  const [facts, personal, scores] = await Promise.all([readRankingFacts(entries, db), boardPicksForOwner, scoresForOwner]);
   const key = (entry: DirectoryEntry) => entry.card.feedbackId ?? entry.card.id;
   const candidate = (entry: DirectoryEntry): NoahPinCandidate => ({id:key(entry),provider:entry.card.provider,topic:entry.card.topic});
   const byId = new Map(entries.map(entry => [key(entry), entry]));
