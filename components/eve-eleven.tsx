@@ -35,7 +35,7 @@ export default function EveEleven({ inside, owner }: { inside: Inside; owner?: s
     try {
       const response = await fetch('/eve-eleven.json', {cache:'no-cache'});
       if (!response.ok) throw Error();
-      const { html } = await response.json();
+      const { html } = await response.json() as { html?: unknown };
       if (!dialog.current?.open || typeof html !== 'string') return;
       setSource(html.replace('<main>', () => '<main data-scope="' + encodeURIComponent(owner || 'browser') + '">'));
     } catch { setError('読み込めませんでした。閉じて再度お試しください。'); }

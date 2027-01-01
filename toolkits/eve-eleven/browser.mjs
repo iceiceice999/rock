@@ -3,6 +3,7 @@ import challenge from './records/structured.json'
 import {calendar} from './calendar.mjs'
 import {names,ids,examples,execute,help,validate} from './agents.mjs'
 import {attachDeviceAdapter} from './device.mjs'
+import {createSocialAdapters} from './social.mjs'
 const el=id=>document.getElementById(id),node=(tag,label)=>{const n=document.createElement(tag);if(label!=null)n.textContent=label;return n}
 const hints=['工程同士の依存と停止理由を指定。残せる成果と保留する工程を分けます。','4つの回答を読み込み、金額・例外処理と採点根拠を比較します。実モデルへの接続はPC版で行います。','「青木は原稿を1月10日まで。」の形式で入力してください。ここでは規則で抽出します。','出典と本文を入力し、日付や版の違いを照合。URLだけの資料は未確認として残します。','保存済みの資料と下書きを区別し、次に確認する質問を1つに絞ります。','円単位で試算。手数料と作者の配分は1万分率です。1000 は 10% に相当します。','案件と提供できる実績から3つの下書きを作り、匿名で採点。実際の応募は行いません。','','公開告知の本文を比較。再掲候補と、まだ読めていない資料を区別します。','','']
 const jp={action:'操作',summary:'状況',title:'題名',notes:'会議メモ',id:'識別子',target:'対象',text:'本文',body:'本文',subject:'調査対象',order:'注文番号',sales:'売上（円）',cost:'直接費（円）',feeBps:'手数料率（万分率）',authorBps:'作者配分（万分率）',events:'入出金',amount:'金額',type:'種類',facts:'確認済みの実績',brief:'募集条件',materials:'資料',url:'参照先',publicationDate:'日付',publisher:'発行者',state:'状態',kind:'種類',eventId:'イベント番号',recipientId:'宛先',publishAt:'予約時刻（時差付き）',hour:'時刻（日本時間・時）',adapterResult:'模擬応答',completedArtifacts:'完成済み',draftArtifacts:'下書き',name:'名称',source:'根拠',status:'判定',assignee:'担当',task:'作業',due:'期限',fee:'手数料',profit:'利益',operator:'運営分',author:'作者分',gross:'売上',loss:'損失',phase:'入金状況',net:'差引着金',received:'入金額',estimate:'試算',adjusted:'再計算',pending:'確認待ち',reason:'理由',version:'版',nextAt:'次回（日本時間）',singleQuestion:'確認したいこと',duplicateOf:'重複元',nearDuplicateOf:'転載候補',groundedExcerpt:'本文の抜粋',error:'要確認',model:'モデル',total:'得点',rank:'順位',score:'点数',weeks:'停止する週数',key:'キー',csv:'CSV',completed:'確定済み',question:'質問',mode:'方式',runId:'実行ID',answers:'モデル別の回答',steps:'工程',failures:'停止の種類',outputs:'確定出力'}
@@ -11,6 +12,9 @@ const pretty=x=>JSON.stringify(x,null,2),key='eve.eleven.1'+(document.querySelec
 const read=()=>JSON.parse(localStorage.getItem(key)||'{"states":{},"recent":[]}')
 const lock=fn=>navigator.locks?navigator.locks.request(key,fn):fn()
 let id='03',payload,current,request
+const social=createSocialAdapters({baseUrl:window.origin,origin:window.origin})
+let socialDraft=null
+let telegramVersion=''
 const hosted=window.parent!==window && location.href==='about:srcdoc'
 function infer({model,prompt,schema}){
  return new Promise((resolve,reject)=>{
@@ -54,7 +58,10 @@ function load(value){
  el('alert').textContent=''
 }
 function select(i){
+ deviceControls.hidden=!['10','11'].includes(i)
  id=i;current=null;el('answer').hidden=true;el('advanced').open=false
+ socialDraft=null
+ telegramVersion=''
  el('mobile').value=id;el('title').textContent=names[Number(i)-1];el('index').textContent='AGENT　'+id+' / 11'
  document.querySelectorAll('nav button').forEach((b,j)=>b.setAttribute('aria-current',String(j===Number(i)-1)))
  el('description').textContent=hints[Number(i)-1]||help[i]
@@ -89,6 +96,53 @@ function select(i){
    action('編集',()=>load({...x,id:payload.id||x.id,action:'edit'}))
    action('照会',()=>load({action:'reconcile',id:payload.id||x.id,mockId:'mock:'+(payload.id||x.id)+':v1',adapterResult:'success'}))
    action('模擬再認証',()=>load({action:'reauth',id:payload.id||x.id,target:x.target,authId:'demo'}))
+   if(hosted){
+   const xAccount=async()=>{
+    const result=await social.x.accounts()
+    const accounts=(result.accounts||[]).filter(a=>a.provider==='x'&&a.status==='active'&&a.sending==='on')
+    if(accounts.length!==1)throw Error('Noahで送信中のXアカウントを1件だけ接続してください。')
+    return accounts[0]
+   }
+   socialAction('X接続を確認',async()=>({url:social.x.connectUrl(),note:'このURLを開く操作は本人が行います。'}))
+   socialAction('X下書きをNoahへ保存',async()=>{
+    const account=await xAccount(),source=payload?.body?payload:x,date=new Date(source.publishAt||x.publishAt)
+    if(Number.isNaN(date.getTime()))throw Error('Xの予約時刻を確認してください。')
+    const result=await social.x.createDraft({accountId:account.accountId,body:source.body||x.body||'新しい読み物を公開しました。',imageRefs:Array.isArray(source.imageRefs)?source.imageRefs:[],localTime:date.toISOString().slice(0,16),timeZone:'UTC'})
+    socialDraft=result?.post||null
+    return result
+   })
+   socialAction('X予約を確定',async()=>{
+    if(!socialDraft?.id||!socialDraft.snapshotSha256)throw Error('先にXの下書きを保存して、中身を確認してください。')
+    if(!confirm('保存した下書きを実際にXで予約しますか？\n'+JSON.stringify(socialDraft)))throw Error('確定を取り消しました。')
+    const scheduled=await social.x.schedule({id:socialDraft.id,revision:socialDraft.revision,snapshotSha256:socialDraft.snapshotSha256,confirm:true})
+    socialDraft=scheduled.post||null;return scheduled
+   })
+   socialAction('X予約を取消',async()=>{
+    if(!socialDraft?.id)throw Error('取消するX予約をこの画面で選んでください。')
+    const cancelled=await social.x.cancel({id:socialDraft.id,revision:socialDraft.revision});socialDraft=null;return cancelled
+   })
+   socialAction('X予約の一覧',()=>social.x.posts())
+   }
+
+ }
+ if(i==='09'&&hosted){
+   socialAction('Telegram連携の状態',()=>social.telegram.status())
+   socialAction('Telegram連携を開始',async()=>{
+    const result=await social.telegram.begin();telegramVersion=result?.version||'';return result
+   })
+   socialAction('Telegram確認番号を入力',async()=>{
+    const state=await social.telegram.status(),version=state?.version||telegramVersion
+    if(!version)throw Error('先にTelegram連携を開始してください。')
+    const code=window.prompt('Telegramに届いた6桁の確認番号を入力してください。')
+    if(code===null)throw Error('確認番号の入力をキャンセルしました。')
+    return social.telegram.confirm({version,code})
+   })
+   socialAction('Telegram連携を解除',async()=>{
+    const state=await social.telegram.status()
+    if(!state?.version)throw Error('解除するTelegram連携がありません。')
+    if(!confirm('Telegram連携を解除しますか？'))throw Error('解除を取り消しました。')
+    return social.telegram.revoke({version:state.version})
+   })
  }
  if(i==='06'){action('未入金から開始',()=>load({...x,events:[]}));action('入金する',()=>load({order:payload.order,events:[x.events[0]]}));action('返金額を確定',()=>load({order:payload.order,events:[{...x.events[2],amount:200}]}))}
  load(x)
@@ -121,6 +175,16 @@ function display(item){
   if(r.contradictions)rows({相違点:r.contradictions})
  }
 }
+function socialRecord(result){
+ const report={id,runId:'social-'+crypto.randomUUID(),at:new Date().toISOString(),result:{status:'done',...result}}
+ display(report);return report
+}
+function socialAction(label,fn){
+ action(label,()=>void (async()=>{
+  const selected=id;el('alert').textContent=''
+  try{const result=await fn();if(id===selected)socialRecord(result)}catch(e){fail(e)}
+ })())
+}
 function history(){
  const box=el('recent');box.replaceChildren()
  for(const item of read().recent){
@@ -141,7 +205,10 @@ async function launch(agent,input,auto=false){
   data.states[agent]=state
   if(!auto||notices.length)data.recent=[report,...data.recent].slice(0,25)
   localStorage.setItem(key,JSON.stringify(data))
-  if(notices.length)el('notice').textContent=notices.map(n=>n.title+'　'+n.body).join('\n')
+  if(notices.length){
+   el('notice').textContent=notices.map(n=>n.title+'　'+n.body).join('\n')
+   for(const notice of notices)globalThis.eveDevice?.notify(notice)
+  }
   history();return report
  })
 }
@@ -150,6 +217,16 @@ const eveDevice=attachDeviceAdapter({onEvent:event=>{
  if(ten?.recipients?.owner?.consent!==true)return
  return launch('10',{action:'event',eventId:event.eventId,kind:event.kind,sensorId:event.sensorId,recipientId:'owner'})
 }})
+const deviceControls=node('div');deviceControls.id='deviceControls';deviceControls.className='row';deviceControls.setAttribute('aria-label','端末センサーと通知の操作')
+const deviceStatus=node('small','端末: 権限未確認');deviceStatus.id='deviceStatus';deviceControls.append(deviceStatus)
+const deviceButton=(label,handler)=>{const b=node('button',label);b.onclick=async()=>{b.disabled=true;try{await handler()}catch(e){deviceStatus.textContent='端末: '+e.message}finally{b.disabled=false}};deviceControls.append(b);return b}
+const refreshDeviceStatus=()=>{const s=eveDevice.status();deviceStatus.textContent='端末: モーション '+(s.motion?'稼働中':'停止')+' / 通知 '+s.notificationPermission}
+deviceButton('本人同意を有効化',async()=>{const r=await launch('10',{action:'consent',recipientId:'owner',label:'本人'});deviceStatus.textContent='端末: 本人同意 '+(r.result.status==='done'?'有効':'保留')})
+deviceButton('モーションを許可して開始',async()=>{const p=await eveDevice.requestMotionPermission();if(!p.granted)throw Error('モーション権限が許可されませんでした');const started=eveDevice.startMotion();if(!started.started)throw Error(started.reason||'モーションを開始できません');refreshDeviceStatus()})
+deviceButton('通知を許可',async()=>{const p=await eveDevice.requestNotificationPermission();deviceStatus.textContent='端末: 通知 '+p.permission;if(!p.granted)throw Error('通知権限が許可されませんでした')})
+deviceButton('監視を停止',async()=>{eveDevice.stopMotion();await eveDevice.disconnectBluetooth();const r=await launch('10',{action:'stop'});deviceStatus.textContent='端末: 監視停止 '+(r.result.status==='done'?'済み':'保留')})
+deviceButton('監視を再開',async()=>{const r=await launch('10',{action:'resume'});if(r.result.status!=='done')throw Error('再開できません');const started=eveDevice.startMotion();deviceStatus.textContent='端末: 監視再開 '+(started.started?'済み':'権限を確認してください')})
+document.querySelector('main').insertBefore(deviceControls,document.querySelector('section'))
 function fail(e){el('alert').textContent='保存・実行できませんでした。'+e.message}
 el('run').onclick=async()=>{
  el('run').disabled=true;el('alert').textContent='';el('answer').hidden=true
