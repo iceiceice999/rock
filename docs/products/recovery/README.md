@@ -137,3 +137,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eve試遊版の配布ファイル](eve-platform-package-20270101-1910.fernet)と[11本の端末対応資料](eve-eleven-device-20270101-1910.fernet)を追加。
 
 [Eveの11本の画面更新](eve-eleven-ui-20270101-1920.fernet)を復元して確認する。
+
+[Eveの移植・Telegram・11本の更新](eve-port-and-integration-20270101-1930.fernet)を復元して確認する。
