@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createVoiceWork, cloudVoiceAgents, localVoiceAgents, personalVoiceAgents, readVoiceTickets, voiceCommand, voiceTickets } from '../lib/eve-voice-work.ts';
+import { createVoiceWork, cloudVoiceAgents, localVoiceAgents, personalVoiceAgents, readVoiceTickets, voiceAmendment, voiceCommand, voiceTickets } from '../lib/eve-voice-work.ts';
 import { extractVoiceLines } from '../lib/eve-voice-extract.ts';
 
 const owner = 'owner-v1:' + 'a'.repeat(64);
@@ -157,10 +157,10 @@ void test('reload reads only valid routing tickets and rechecks the same remote 
 void test('session ticket serialization never stores the owner prompt or returned text', () => {
   const privatePrompt = '本人の会議メモに含まれる秘密の文章です';
   const rows = [
-    { id: 'local-1', agent: localVoiceAgents[0], state: 'returned', text: privatePrompt },
-    { id: 'remote-1', agent: cloudVoiceAgents[0], jobId: id(21), state: 'returned', text: privatePrompt },
-    { id: 'remote-2', agent: { kind: 'personal', id: id(22), name: '自分用Agent' }, jobId: id(23), state: 'unconfirmed', error: privatePrompt },
-    { id: 'remote-3', agent: cloudVoiceAgents[1], jobId: id(24), state: 'failed', text: privatePrompt },
+    { id: 'local-1', agent: localVoiceAgents[0], state: 'returned', request:privatePrompt, text: privatePrompt },
+    { id: 'remote-1', agent: cloudVoiceAgents[0], jobId: id(21), state: 'returned', request:privatePrompt, text: privatePrompt },
+    { id: 'remote-2', agent: { kind: 'personal', id: id(22), name: '自分用Agent' }, jobId: id(23), state: 'unconfirmed', request:privatePrompt, error: privatePrompt },
+    { id: 'remote-3', agent: cloudVoiceAgents[1], jobId: id(24), state: 'failed', request:privatePrompt, text: privatePrompt },
   ];
   const encoded = voiceTickets(rows);
   assert.equal(encoded.includes(privatePrompt), false);
@@ -195,9 +195,106 @@ void test('on-device extraction returns only matching source lines without addin
 
 void test('voice commands distinguish explicit delegation and progress from ordinary conversation', () => {
   assert.deepEqual(voiceCommand('進捗は？'), { type: 'status' });
+  assert.deepEqual(voiceCommand('任せた仕事の進捗を教えて'), { type: 'status' });
+  assert.deepEqual(voiceCommand('今どこまで進んでる？'), { type: 'status' });
+  assert.deepEqual(voiceCommand('今の仕事の状況は？'), { type: 'status' });
+  assert.deepEqual(voiceCommand('どうなってる？'), { type: 'status' });
   assert.deepEqual(voiceCommand('エージェントに任せて、議事録から期限を抜き出して'), {
     type: 'review', request: '議事録から期限を抜き出して',
   });
   assert.deepEqual(voiceCommand('エージェントについて説明して'), { type: 'chat' });
   assert.deepEqual(voiceCommand('Agents can help with this'), { type: 'chat' });
+});
+
+void test('spoken amendment phrases return reviewed replacement text and leave ordinary chat alone', () => {
+  assert.equal(voiceAmendment('やっぱり、金曜までに全員向けの週報を作って。'), '金曜までに全員向けの週報を作って');
+  assert.equal(voiceAmendment('さっきの依頼を、金曜までに全員向けの週報を作る内容に変更'), '金曜までに全員向けの週報を作る内容');
+  assert.equal(voiceAmendment('今の仕事を見積書の修正に変えて'), '見積書の修正');
+  assert.equal(voiceAmendment('違う、見積書の修正を担当して'), '見積書の修正を担当して');
+  assert.equal(voiceAmendment('仕事の進捗を教えて'), null);
+  assert.equal(voiceAmendment('やっぱり'), null);
+  assert.equal(voiceAmendment('やっぱり表にして。'),'表にして');
+  assert.equal(voiceAmendment('やっぱり空が好き'),null);
+});
+
+void test('amending stops the selected running job first, then starts a new job for the same agent with the full replacement', async () => {
+  const calls = [];
+  const stopped = [];
+  const h = harness((job, prompt, _signal, update) => {
+    calls.push({ id:job.id, agent:job.agent, prompt });
+    update({jobId:`remote-${calls.length}`,state:'running'});
+    return new Promise(() => {});
+  }, async job => {
+    stopped.push(job.jobId);
+    return {state:'cancelled'};
+  });
+  assert.equal(h.work.start([cloudVoiceAgents[0]], '元の依頼全文'), true);
+  await until(() => h.jobs()[0]?.state === 'running', 'original job to run');
+  const original = h.jobs()[0];
+  assert.equal(original.request, '元の依頼全文');
+  assert.equal(h.work.replace(original.id, '変更後の依頼全文をそのまま確認して送る'), true);
+  await until(() => h.jobs().length === 2 && h.jobs()[1].state === 'running', 'replacement job to run after stop');
+  assert.deepEqual(stopped, ['remote-1']);
+  assert.equal(h.jobs()[0].state, 'cancelled');
+  assert.notEqual(h.jobs()[1].id, original.id);
+  assert.equal(h.jobs()[1].agent, original.agent);
+  assert.equal(h.jobs()[1].request, '変更後の依頼全文をそのまま確認して送る');
+  assert.deepEqual(calls.map(call => call.prompt), ['元の依頼全文', '変更後の依頼全文をそのまま確認して送る']);
+});
+
+void test('amendment never resends after a returned or unconfirmed stop result', async () => {
+  const returnedCalls = [];
+  const returned = harness((job, prompt, _signal, update) => {
+    returnedCalls.push({job,prompt});
+    update({jobId:'remote-returned',state:'running'});
+    return new Promise(() => {});
+  }, async () => ({state:'returned',text:'元の依頼の結果'}));
+  assert.equal(returned.work.start([cloudVoiceAgents[0]], '元の依頼全文'), true);
+  await until(() => returned.jobs()[0]?.state === 'running', 'original job to run before return race');
+  assert.equal(returned.work.replace(returned.jobs()[0].id, '変更後の全文'), true);
+  await until(() => returned.jobs()[0]?.state === 'returned', 'returned stop result');
+  await tick();
+  assert.equal(returnedCalls.length, 1);
+  assert.equal(returned.jobs()[0].jobId,'remote-returned');
+  assert.match(returned.jobs()[0].error,/新しい依頼は送っていません/u);
+
+  const uncertainCalls = [];
+  const uncertain = harness((job, prompt, _signal, update) => {
+    uncertainCalls.push({job,prompt});
+    update({jobId:'remote-unknown',state:'running'});
+    return new Promise(() => {});
+  }, async () => { throw Error('停止結果が不明です。'); });
+  assert.equal(uncertain.work.start([cloudVoiceAgents[0]], '元の依頼全文'), true);
+  await until(() => uncertain.jobs()[0]?.state === 'running', 'second original job to run');
+  assert.equal(uncertain.work.replace(uncertain.jobs()[0].id, '変更後の全文'), true);
+  await until(() => uncertain.jobs()[0]?.state === 'unconfirmed', 'unknown stop result');
+  await tick();
+  assert.equal(uncertainCalls.length, 1);
+});
+
+void test('finished and unknown jobs cannot be amended into a new submission', async () => {
+  const h = harness(async (job, _prompt, _signal, update) => {
+    update({jobId:'remote-finished',state:'running'});
+    return '完了';
+  });
+  assert.equal(h.work.start([cloudVoiceAgents[0]], '元の依頼全文'), true);
+  await until(() => h.jobs()[0]?.state === 'returned', 'original job to finish');
+  assert.equal(h.work.replace(h.jobs()[0].id, '明示的な新規依頼'), false);
+  assert.equal(h.jobs().length, 1);
+});
+
+void test('amendment keeps the two-cloud-job limit when other jobs already fill the slots', async () => {
+  let calls = 0;
+  const saved = [
+    {id:'target',agent:cloudVoiceAgents[0],jobId:'remote-target',state:'running'},
+    {id:'other-1',agent:cloudVoiceAgents[0],jobId:'remote-other-1',state:'running'},
+    {id:'other-2',agent:cloudVoiceAgents[1],jobId:'remote-other-2',state:'running'},
+  ];
+  let rows = saved;
+  const work = createVoiceWork(async () => { calls++; return 'unexpected'; }, async () => ({state:'cancelled'}), next => { rows = next; }, saved);
+  assert.equal(work.replace('target','確認済みの置換全文'), true);
+  await until(() => rows.some(row => row.state === 'rejected'), 'replacement blocked by cloud limit');
+  assert.equal(rows.find(row => row.id === 'target').state, 'cancelled');
+  assert.match(rows.find(row => row.state === 'rejected').error, /同時実行枠/u);
+  assert.equal(calls, 0);
 });
