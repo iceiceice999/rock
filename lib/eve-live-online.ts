@@ -107,6 +107,9 @@ export async function createEveLiveOnlineAnswer(
   try {
     response = await fetcher(EVE_LIVE_ONLINE_ENDPOINT, {
       method: 'POST',
+      redirect: 'error',
+      credentials: 'omit',
+      cache: 'no-store',
       headers: {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',

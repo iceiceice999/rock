@@ -35,7 +35,11 @@ void test('server uses the GPT-Live endpoint and returns no API key', async () =
   };
   const answer = await createEveLiveOnlineAnswer(sdp, 'secret-test-key', fetcher);
   assert.equal(requestUrl, EVE_LIVE_ONLINE_ENDPOINT);
+  assert.equal(requestUrl, 'https://api.openai.com/v1/live/sessions');
   assert.equal(requestInit.method, 'POST');
+  assert.equal(requestInit.redirect, 'error');
+  assert.equal(requestInit.credentials, 'omit');
+  assert.equal(requestInit.cache, 'no-store');
   assert.equal(requestInit.headers.Authorization, 'Bearer secret-test-key');
   const payload = JSON.parse(requestInit.body);
   assert.equal(payload.session.model, 'gpt-live-1.2');
