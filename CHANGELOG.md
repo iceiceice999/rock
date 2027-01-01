@@ -1,4 +1,5 @@
 ## 2027-01-01
+- [PR #629](https://github.com/iceiceice999/rock/pull/629) の公開見本を本番再配備前に点検。公開版 v481 で `/eve/try?try=...` が404になった原因を、外側ルーターの `MAIN_PAGE_PATHS` 未登録（canonical host では Vinext への振り分けも不足）と特定し、`avoado.si` と `sky-marketplace.noellesugar1.chatgpt.site` の本番相当ビルドで `work-note` / `game-idea` は200、不正キーと未登録パスは404と確認した。Sites・本番の再配備はまだ行っていない。
 - [PR #638](https://github.com/iceiceice999/rock/pull/638) で、Eveの相談画面から、投稿先を先に選び、同じ原稿から創作漫画と短編動画を端末で作れるようにした。[使い方](docs/products/eve.md)・[投稿条件](docs/services/eve-design-rulebook.md)。
 - Eveに[仕事メモとゲームの見本](docs/products/eve.md)を追加。条件を切り替え、依頼文を送る前に確認できる（[PR #629](https://github.com/iceiceice999/rock/pull/629)）。
 - [PR #625](https://github.com/iceiceice999/rock/pull/625) の公開版477で、端末内のZIP・根拠付きCSV・オフライン再起動を確認し、[検証手順と限界](docs/services/eve-design-rulebook.md)を記録。

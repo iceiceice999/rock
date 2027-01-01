@@ -259,6 +259,41 @@ void test('avoado.si unifies the old OS home and Sky under Noah', async () => {
   );
 });
 
+void test('public Eve try pages reach Vinext on canonical and generated hosts', async () => {
+  const keys = new Set(['work-note', 'game-idea']);
+  const forwarded = [];
+  const app = withMiniSite({
+    fetch: async (request) => {
+      const url = new URL(request.url);
+      forwarded.push(url.href);
+      const key = url.searchParams.get('try');
+      if (url.pathname !== '/eve/try' || !keys.has(key) || url.searchParams.has('text'))
+        return new Response('vinext-404', { status: 404 });
+      return new Response(`vinext:${key}`);
+    },
+  }, () => {
+    throw new Error('public Eve try pages must not reach the Mini proxy');
+  });
+
+  for (const host of ['avoado.si', 'sky-marketplace.noellesugar1.chatgpt.site']) {
+    for (const key of keys) {
+      const response = await app.fetch(new Request(`https://${host}/eve/try?try=${key}`));
+      assert.equal(response.status, 200, `${host} ${key}`);
+      assert.equal(await response.text(), `vinext:${key}`);
+    }
+    const invalid = await app.fetch(new Request(`https://${host}/eve/try?try=unknown`));
+    assert.equal(invalid.status, 404, `${host} invalid key`);
+    assert.equal(await invalid.text(), 'vinext-404', `${host} invalid key reaches app`);
+    const extra = await app.fetch(new Request(`https://${host}/eve/try?try=work-note&text=private`));
+    assert.equal(extra.status, 404, `${host} private query`);
+    assert.equal(await extra.text(), 'vinext-404', `${host} private query reaches app`);
+    const unknown = await app.fetch(new Request(`https://${host}/eve/not-registered`));
+    assert.equal(unknown.status, 404, `${host} unknown path`);
+  }
+  assert.equal(forwarded.length, 8, 'only valid and app-invalid Eve try requests reach Vinext');
+  assert.ok(forwarded.every((url) => new URL(url).pathname === '/eve/try'));
+});
+
 void test('Columbia keeps its campus Home while shared Sky and work routes use the main origin', async () => {
   const seen = [];
   let miniCalls = 0;
