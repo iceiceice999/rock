@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob:; img-src data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Eve ｜ 端末で100問を検査する</title>
+<link rel="stylesheet" href="./ui.css">
+</head><body data-build="VERSION">
+<header><div class="mark">eve<span>✳</span></div><div class="dot">端末内だけで検査</div></header>
+<main><a hidden id="home" href="./index.html">Eveに戻る</a><h1>同じ100問を試す</h1>
+<p class="lede">全問を端末内で計算します。テスト資料だけを使い、メールや予定は模擬環境で扱います。各問は単発のため、途中変更のB-Dは呼びません。</p>
+<p id="info"></p>
+<label class="file">端末のモデルを選ぶ<input id="models" type="file" multiple accept=".gguf"></label>
+<label>問題ファイル（Eve-100.json）<input type="file" accept=".json" id="input"></label>
+<p>充電し、画面を開いたままお待ちください。発熱時は停止してください。再開時は同じ問題ファイルを選ぶと未処理の依頼から続けられます。</p>
+<progress id="progress" value="0" max="100" style="width:100%"></progress><p id="count"></p>
+<p id="status" role="status"></p>
+<button disabled id="start">検査を開始・再開</button><button id="stop" class="light" hidden>停止</button>
+<button disabled id="export" class="light">成果物と記録をZIPで保存</button><a hidden id="download" download="Eve-device-results.zip">ZIPをもう一度保存</a>
+<button id="reset" disabled class="quiet">この検査記録を消す</button></main>
+<script type="module" src="./app.js"></script></body></html>

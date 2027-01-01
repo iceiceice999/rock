@@ -17,3 +17,5 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;background:white;bo
 footer{margin-top:36px;font-size:12px} [hidden]{display:none!important}
 
 .edit-line{font-size:14px;padding:8px 14px;border-radius:9px;background:#e2efe9;color:var(--leaf);margin-top:4px;display:block;min-height:44px;width:auto}.removed .edit-line{background:#f4e8dd;color:#884625}
+.presets{display:flex;gap:6px;flex-wrap:wrap}.presets button{width:auto;margin:0;padding:8px 12px;font-size:14px;min-height:44px;border:1px solid #bdd7c8;border-radius:24px;background:#f1f7f3;color:var(--leaf)}
+#tablePreview{overflow:auto;max-height:44vh}table{border-collapse:collapse;background:#fffefa;width:100%;font-size:14px}td,th{padding:8px;border:1px solid #d9ded7;text-align:left;min-width:86px}th{position:sticky;top:0;background:#e2efe9}td:last-child{min-width:140px}

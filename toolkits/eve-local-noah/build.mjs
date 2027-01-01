@@ -20,3 +20,33 @@ const text=f=>readFileSync(f,'utf8')
 const version=hash([...assets,'app.js'].map(n=>hash(readFileSync(join(dist,n)))).join('')+JSON.stringify(pins)+text('sw.js')).slice(0,20)
 writeFileSync('dist/sw.js',text('sw.js').replace('VERSION',version))
 console.log('built PWA',version)
+
+// The portable edition has no HTTP origin, install step or external dependencies.
+// Keep model weights separate so they are streamed in chunks, not duplicated as strings.
+const resources=['engine.js','wllama.wasm','wllama-compat.wasm'].map(name=>{
+ // Module workers cannot be loaded from opaque file origins on some mobile
+ // browsers. The pinned engine emits a self-contained worker (no import/export).
+ let bytes=readFileSync(join(dist,name))
+ if(name==='engine.js'){
+   const script=bytes.toString(),pattern='new Worker(e,{type:"module"})'
+   if(script.split(pattern).length!==2)throw Error('Review portable worker compatibility before changing engine version')
+   bytes=Buffer.from(script.replace(pattern,'new Worker(e)'))
+ }
+ const data=bytes.toString('base64')
+ return '<script type="application/octet-stream" id="embedded-'+name+'">'+data+'</script>'
+}).join('\n')
+const checker=await build({entryPoints:['device-check.mjs'],bundle:true,platform:'browser',target:'es2022',format:'iife',minify:true,write:false,legalComments:'eof'})
+writeFileSync(join(dist,'verify.js'),checker.outputFiles[0].text)
+writeFileSync(join(dist,'check.html'),text('device-check.html').replace('VERSION',version+'-'+hash(checker.outputFiles[0].text).slice(0,12)).replace('./app.js','./verify.js'))
+for (const [page,code,name] of [['index.html',text('dist/app.js'),'Eve-Noah'],['device-check.html',checker.outputFiles[0].text,'Eve-Check']]){
+const executable=code.replace(/<\/script/gi,'<\\/script')
+const integrity=createHash('sha256').update(executable).digest('base64')
+const standalone=text(page).replace('VERSION',version+'-'+hash(code).slice(0,12))
+ .replace('<link rel="manifest" href="./manifest.webmanifest">','')
+ .replace('<link rel="stylesheet" href="./ui.css">',()=>'<style>'+text('ui.css')+'</style>')
+ .replace("script-src 'self' blob:", "script-src 'sha256-"+integrity+"' blob:")
+ .replace("connect-src 'self' blob:", "connect-src blob:")
+ .replace('<script type="module" src="./app.js"></script>',()=>resources+'\n<script>'+executable+'</script>')
+if(standalone.includes('src="./app.js"')||!standalone.includes('id="embedded-engine.js"'))throw Error('Portable page is incomplete')
+writeFileSync(join(dist,name+'.html'),standalone)
+}

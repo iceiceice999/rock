@@ -87,3 +87,18 @@ test('explicit reminder can be excluded despite time being labelled as a conditi
  assert.deepEqual(active(m),[d.lines[0],d.lines[2]])
  await assert.rejects(change(d,'x',constant('DROP 3')))
 })
+
+import {explicitChange,localChange} from './dialogue.mjs'
+test('local changes work without a network or adapter and keep protected lines',async()=>{
+ const d=await design(['一覧を作って。','夜8時に通知を設定して。','送信しないで。'],constant('[["write"],"rule","no"]'))
+ const x=localChange(d,'やっぱり通知だけやめて。')
+ assert.deepEqual(x.removed,[2])
+ assert.equal(x.method,'local')
+ assert.equal(explicitChange(x,'２番を戻して'),'RESTORE 2')
+ assert.equal(explicitChange(d,'１番目の作業を取り消して。'),'DROP 1')
+ assert.equal(explicitChange(d,'いったん保留'),'WAIT')
+ assert.equal(explicitChange(d,'全部キャンセルして'),'CLEAR')
+ for (const s of ['やっぱり','1番と2番を取り消して','3番だけやめて','一覧を取り消さないで','「通知だけやめて」と書いて','通知と一覧をやめて','通知をやめていい？'])assert.equal(explicitChange(d,s),null,s)
+ const y=await design(['通知を設定して。','朝は通知を設定して。'],constant('[["chores"],["chores"]]'))
+ assert.equal(explicitChange(y,'通知をやめて'),null)
+})

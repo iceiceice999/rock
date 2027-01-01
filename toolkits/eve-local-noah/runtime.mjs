@@ -44,6 +44,16 @@ export async function removeWeights(){
  for(const w of Object.values(weights)) await (await browserModelStore(w.sha)).reset()
 }
 async function asset(name){
+ const inline=document.getElementById('embedded-'+name)
+ if(inline){
+   const encoded=inline.textContent,blocks=[]
+   for(let i=0;i<encoded.length;i+=262144){
+     const chunk=atob(encoded.slice(i,i+262144)),out=new Uint8Array(chunk.length)
+     for(let j=0;j<chunk.length;j++)out[j]=chunk.charCodeAt(j)
+     blocks.push(out)
+   }
+   return URL.createObjectURL(new Blob(blocks,{type:name.endsWith('.wasm')?'application/wasm':'text/javascript'}))
+ }
  const response=await fetch('./'+name,{credentials:'omit',redirect:'error'})
  if(!response.ok)throw Error('端末用の実行ファイルがありません。')
  return URL.createObjectURL(await response.blob())

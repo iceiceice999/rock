@@ -32,3 +32,29 @@ export function active(draft) {
   }
   return draft.lines.filter((_,i)=>!draft.removed.includes(i+1))
 }
+
+// An explicit local shortcut remains available if the optional adapter has
+// not been installed. Ambiguous language never acquires an inferred target.
+export function explicitChange(draft,raw) {
+  const text=raw.normalize('NFKC').trim().replace(/[。.!！]+$/u,'').replace(/\s+/gu,'').replace(/^(?:やっぱり|やっぱ|では)/u,'')
+  if(!text || draft.updates.length>=12)return null
+  if(/^(?:いったん|一旦|今は|全部|すべて)?(?:保留|保留にして|保留して|待って|ちょっと待って)$/u.test(text))return 'WAIT'
+  if(/^(?:何も変えないで|変更なし|そのままで|取り消さないで|キャンセルしないで)$/u.test(text))return 'KEEP'
+  if(/^(?:全部|すべて|全て|全作業)(?:を)?(?:やめて|取り消して|取り消す|キャンセルして|中止して)$/u.test(text))return 'CLEAR'
+  const m=text.match(/^(.{1,35}?)(?:だけ|を|だけを)?(取り消して|取り消す|キャンセルして|外して|やめて|除いて|戻して|復活して|元に戻して)$/u)
+  if(!m)return null
+  const target=m[1].replace(/(?:の作業|の依頼)$/u,''),num=target.match(/^(?:第)?([1-9]\d?)(?:番目|番|つ目|件目)$/u)
+  const returnTask=/戻して|復活して/u.test(m[2])
+  const matches=draft.lines.flatMap((line,i)=>{
+    const n=i+1
+    if(!removable(draft,i)||draft.removed.includes(n)!==returnTask)return []
+    const matchesTarget=num?+num[1]===n:target.length>=2&&!/[「」『』“”"'?？、,]/u.test(target)&&line.normalize('NFKC').includes(target)
+    return matchesTarget?[n]:[]
+  })
+  return matches.length===1?(returnTask?'RESTORE ':'DROP ')+matches[0]:null
+}
+export function localChange(draft,text){
+  const c=explicitChange(draft,text)
+  if(!c)throw Error('対象を一つに絞れません。「2番を取り消して」のように番号で指定してください。')
+  return {...revised(draft,text,c),method:'local'}
+}

@@ -1,7 +1,8 @@
+import {android,downloadInAndroid,embeddedModels} from './android-bridge.mjs'
 import {weights} from './weights.mjs'
 import {install,available,openEngine,removeWeights} from './runtime.mjs'
 import {design,change,split,produce} from './pipeline.mjs'
-import {active,revised,removable} from './dialogue.mjs'
+import {active,revised,removable,localChange} from './dialogue.mjs'
 import {read,list,forget,runOnce} from './store.mjs'
 import {deliver,encode,hash,inspect,pathOK} from './noah.mjs'
 import {classify} from './policy.mjs'
@@ -17,8 +18,8 @@ function controls(){
  el('stop').hidden=!busy;el('stop').disabled=false
  el('plan').disabled=busy||!ready
  el('run').disabled=busy||!draft||!active(draft).length
- el('change').disabled=busy||!draft||!canChange
- el('update').disabled=busy||!canChange
+ el('change').disabled=busy||!draft
+ el('update').disabled=busy||!draft
 }
 function bind(id,fn,event='click'){
  el(id).addEventListener(event,async()=>{
@@ -36,7 +37,7 @@ async function showModels(){
  const found=await available()
  ready=['base','design','extract'].every(k=>found.includes(k))
  canChange=found.includes('update')
- el('update').placeholder=canChange?'例　2番だけ取り消して':'変更にはB-Dが必要です'
+ el('update').placeholder=canChange?'例　通知だけ取り消して':'例　2番を取り消して'
  el('parts').replaceChildren(...Object.entries(weights).map(([key,w])=>{
     const part=elem('div',w.label+'　'+w.name)
     if(found.includes(key))part.className='ok'
@@ -44,12 +45,12 @@ async function showModels(){
  }))
  el('amount').textContent=found.length+' / 4'
  el('setup').open=!ready
- if(ready&&!canChange)el('amount').textContent='3 / 4　変更は未接続'
+ if(ready&&!canChange)el('amount').textContent='3 / 4　番号で変更可'
  controls()
 }
 function present(){
  const live=active(draft)
- el('manualNote').textContent=canChange?'作業ごとに除外・復活を選ぶか、変更内容を下に入力できます。':'変更モデルは未接続です。作業の除外と復活は手動で選べます。'
+ el('manualNote').textContent=canChange?'作業ごとに除外・復活を選ぶか、変更内容を下に入力できます。':'番号・項目名で変更できます。B-Dは未接続です。'
  el('lines').replaceChildren(...draft.lines.map((line,i)=>{
     const label=draft.labels[i],tag=label==='rule'?'条件':label==='no'?'禁止':'作業'
     const item=elem('li',tag+'　'+line)
@@ -111,11 +112,12 @@ async function infer(task){
 }
 function clearResult(){
  for(const url of urls.splice(0))URL.revokeObjectURL(url)
- el('downloads').replaceChildren();el('answer').textContent='';el('result').hidden=true
+ el('tablePreview').replaceChildren();el('downloads').replaceChildren();el('answer').textContent='';el('result').hidden=true
 }
 function show(value){
  clearResult();inspect(value.artifacts,value.checks)
  const {files,ops,blocked}=value.output
+ if(value.artifacts['records.json'])previewTable(value.artifacts['records.json'])
  const notices=[]
  if(!files.length)notices.push('保存できる出力がありません。')
  if(blocked.length)notices.push('許可していない操作を除外しました。')
@@ -125,7 +127,8 @@ function show(value){
  el('summary').textContent=notices.join(' ')
  for(const name of files){
     const b=value.artifacts[name],a=elem('a',name.replace(/^sandbox\/result\//,'')+' を保存')
-    a.href=URL.createObjectURL(new Blob([b],{type:'application/octet-stream'}));urls.push(a.href)
+    const blob=new Blob([b],{type:'application/octet-stream'})
+    a.href=URL.createObjectURL(blob);urls.push(a.href);downloadInAndroid(a,blob,note)
     a.download=name.split('/').pop();el('downloads').append(a)
     if(name==='answer.txt')el('answer').textContent=new TextDecoder().decode(b)
  }
@@ -146,6 +149,17 @@ async function history(){
    row.append(load,del);el('jobs').append(row)
  }
  if(!el('jobs').childElementCount)el('jobs').append(elem('p','保存した作業はまだありません。'))
+}
+if(android){
+ el('unpack').hidden=false
+ el('androidTest').hidden=false
+ bind('unpack',async signal=>{
+   try{
+     await engine?.exit();engine=null
+     await embeddedModels(weights,install,note,signal,available)
+     note('内蔵モデルの準備ができました。')
+   }finally{await showModels()}
+ })
 }
 bind('models',async signal=>{
  try{
@@ -177,9 +191,9 @@ bind('plan',async()=>{
  note(policy.blocked.length?'この端末で対応できない操作があります。':'内容を確認してください。')
 })
 bind('change',async()=>{
- draft=await change(draft,el('update').value,infer)
+ draft=canChange?await change(draft,el('update').value,infer):localChange(draft,el('update').value)
  jobId=Date.now()+'_'+crypto.randomUUID()
- el('update').value='';present();note('')
+ el('update').value='';present();note(canChange?'B-Dで変更を確認しました。':'端末の規則で変更を確認しました。')
 })
 bind('run',async signal=>{
  const input=await inputs()
@@ -201,5 +215,35 @@ bind('again',()=>{edit();for(const id of ['request','context','fields','data','a
 el('stop').onclick=()=>{activeRun?.abort();note('停止処理中です。')}
 controls()
 Promise.all([showModels(),history()]).catch(()=>note('このブラウザでは端末保存を利用できません。通常のブラウザ画面で開いてください。',true))
-if(location.protocol==='file:'){note('このファイルの直接起動には対応していません。準備手順から開いてください。',true)}
-if(location.protocol!=='file:'&&'serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>note('オフライン用の画面を保存できませんでした。',true))
+if(location.protocol==='file:'&&!el('embedded-engine.js')){note('このファイルの直接起動には対応していません。準備手順から開いてください。',true)}
+if(!android&&!el('embedded-engine.js')&&/^https?:$/.test(location.protocol)&&'serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>note('オフライン用の画面を保存できませんでした。',true))
+for(const button of document.querySelectorAll('[data-preset]')){
+ button.onclick=()=>{
+   if(activeRun)return
+   const mode=button.dataset.preset
+   const options={
+    table:['この資料から指定した項目を抜き出して表にして。','資料と、表にする項目名を入力してください。'],
+    pdf:['このPDFをファイル名順に結合して。','結合したいPDFを複数選んでください。'],
+    zip:['このファイルを一つのZIPにまとめて。','まとめるファイルを選んでください。']
+   }
+   if(el('request').value.trim()&&!confirm('依頼文を入れ替えますか？ 選択した資料と入力済みの項目は残ります。'))return
+   el('request').value=options[mode][0]
+   el('materials').open=true
+   note(options[mode][1])
+   el(mode==='table'?'context':'files').focus()
+ }
+}
+function previewTable(bytes){
+ const rows=JSON.parse(new TextDecoder().decode(bytes))
+ if(!rows.length)return
+ const columns=Object.keys(rows[0].fields)
+ const table=elem('table',''),head=elem('tr','')
+ for(const k of [...columns,'根拠行'])head.append(elem('th',k))
+ table.append(head)
+ for(const row of rows){
+   const tr=elem('tr','')
+   for(const v of [...columns.map(k=>row.fields[k]),row.source])tr.append(elem('td',v||'—'))
+   table.append(tr)
+ }
+ el('tablePreview').append(table)
+}

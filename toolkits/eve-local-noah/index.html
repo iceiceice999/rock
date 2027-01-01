@@ -19,12 +19,14 @@
 <details id="setup" open>
 <summary>端末の準備 <span id="amount">0 / 4</span></summary>
 <div class="inside">
-<p>初回は4個のGGUFファイルを選択します。合計約545 MiBです。B-Dがない場合は、共通モデルと②・⑤で新規依頼と手動での作業変更を扱えます。次回は保存したモデルを読み込みます。</p>
+<p>初回は models 内のGGUFファイルをまとめて選びます。共通モデルと②・⑤で依頼を実行できます。B-Dを追加すると会話による変更をモデルで判断します。次回からは端末に保存したものを使います。</p>
 <div id="parts"></div>
+<button hidden id="unpack">内蔵モデルで始める</button>
 <label class="file">モデルを選ぶ<input id="models" type="file" multiple accept=".gguf"></label>
 <button class="quiet" id="clearModels">保存したモデルを消す</button>
 </div></details>
 <section id="compose">
+<div class="presets" aria-label="よく使う依頼"><button type="button" data-preset="table">表にする</button><button type="button" data-preset="pdf">PDFを結合</button><button type="button" data-preset="zip">ZIPにする</button></div>
 <label for="request">依頼</label>
 <textarea id="request" rows="4" placeholder="例　このPDFをファイル名順に結合して。"></textarea>
 <details id="materials">
@@ -37,10 +39,11 @@
 <label for="files">端末から追加（最大32個、合計40 MiB）</label>
 <input type="file" multiple id="files">
 <p id="names"></p>
+<details><summary>さらに細かく指定</summary>
 <label for="data">補足データ（任意のJSONオブジェクト）</label>
 <textarea id="data" rows="2" placeholder='{"list":["電池"]}'></textarea>
 <label for="api">プログラムの入出力仕様（任意）</label>
-<textarea id="api" rows="2"></textarea>
+<textarea id="api" rows="2"></textarea></details>
 </div></details>
 <button id="plan">担当と作業を確認する</button>
 </section>
@@ -59,9 +62,10 @@
 <div id="status" role="status" aria-live="polite"></div>
 <button id="stop" hidden class="light">処理を止める</button>
 <section id="result" hidden><h2>保存したファイル</h2><p id="summary"></p>
-<div id="downloads"></div><pre id="answer"></pre>
+<div id="tablePreview"></div><div id="downloads"></div><pre id="answer"></pre>
 <button class="light" id="again">新しい依頼</button></section>
 <details id="history"><summary>端末の保存履歴</summary><div id="jobs" class="inside"></div></details>
+<a hidden id="androidTest" href="./check.html">端末で100問を検査する</a>
 <footer>原文・生成物は外部送信しません。プログラムは内容を確認してから使用してください。ブラウザのデータ消去で保存内容は失われます。</footer>
 </main>
 <script type="module" src="./app.js"></script>
