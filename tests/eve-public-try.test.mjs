@@ -28,6 +28,24 @@ void test('public try choices change the request and an empty edit stays empty',
   assert.equal(evePublicTryDraft('work-note', '朝のメモ', '', 'review-5'), null);
 });
 
+void test('public try keeps the fixed sample and blocks stateful controls before hydration', () => {
+  const ui = screen({ serverSnapshot: true });
+  const page = ui.mount('components/eve-public-try.tsx', {
+    tryKey: 'work-note', currentDraft: '', draftWasEdited: false,
+    entryHref: '/noah/engineering?try=work-note',
+  });
+
+  assert.equal(page.find('section')[0].props['aria-busy'], true);
+  assert.match(page.text(), /準備中…/u);
+  assert.match(page.text(), /元のメモ/u);
+  assert.match(page.text(), /仕上がりの例/u);
+  assert.equal(page.find('fieldset')[0].props.disabled, true);
+  assert.equal(page.find('textarea').every(node => node.props.readOnly === true), true);
+  assert.equal(page.find('button', '依頼文をコピー')[0].props.disabled, true);
+  assert.equal(page.find('button', '見本リンクをコピー')[0].props.disabled, true);
+  assert.equal(page.find('a', 'Eveの入力欄で見本を確認').length, 1);
+});
+
 void test('public try hands off a choice without sending and protects an existing draft', async () => {
   let handed = '';
   const ui = screen();
@@ -35,6 +53,7 @@ void test('public try hands off a choice without sending and protects an existin
     tryKey: 'game-idea', currentDraft: '', draftWasEdited: false,
     onHandoff: value => { handed = value; return true; },
   });
+  await page.tick(0);
   assert.match(page.text(), /元のメモ/u);
   assert.match(page.text(), /仕上がりの例/u);
   assert.match(page.text(), /見本です。まだ送信していません/u);
@@ -58,6 +77,7 @@ void test('public try hands off a choice without sending and protects an existin
     tryKey: 'work-note', currentDraft: '', draftWasEdited: false,
     entryHref: '/noah/engineering?try=work-note',
   });
+  await publicPage.tick(0);
   assert.equal(publicPage.find('a', 'Eveの入力欄で見本を確認').length, 1);
   assert.equal(publicPage.find('button', 'Eveの入力欄へ引き継ぐ').length, 0);
   await publicPage.click('依頼文をコピー');

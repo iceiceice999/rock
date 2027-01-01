@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { evePublicTryChoice, evePublicTryDraft, evePublicTryHref, evePublicTrySpec, type EvePublicTryKey } from '@/lib/eve-public-try';
 import styles from './noah-engineering-eve.module.css';
 
@@ -17,6 +17,19 @@ function fixedTryLink(key: EvePublicTryKey) {
   return new URL(evePublicTryHref(key), window.location.origin).toString();
 }
 
+function subscribeHydration() {
+  return () => undefined;
+}
+
+function useHydrationReady() {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setMounted(true), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return useSyncExternalStore(subscribeHydration, () => mounted, () => false);
+}
+
 function RequestField({ draft, choice }: { draft: string | null; choice: ReturnType<typeof evePublicTryChoice> }) {
   return <div className={styles.publicTryCopyField}>
     <label htmlFor="eve-public-try-request">Eveへ渡す依頼文（必要ならタップして全選択）</label>
@@ -31,6 +44,7 @@ function RequestField({ draft, choice }: { draft: string | null; choice: ReturnT
 
 export default function EvePublicTry({ tryKey, currentDraft, draftWasEdited, onHandoff, entryHref }: Props) {
   const spec = evePublicTrySpec(tryKey);
+  const hydrated = useHydrationReady();
   const [choiceId, setChoiceId] = useState(spec.choices[0]?.id ?? '');
   const [input, setInput] = useState(spec.input);
   const [condition, setCondition] = useState(spec.condition);
@@ -88,12 +102,14 @@ export default function EvePublicTry({ tryKey, currentDraft, draftWasEdited, onH
     }
   }
 
-  return <section className={styles.publicTry} data-eve-public-try={tryKey} aria-labelledby={`eve-public-try-${tryKey}`}>
+  return <section className={styles.publicTry} data-eve-public-try={tryKey} aria-labelledby={`eve-public-try-${tryKey}`} aria-busy={!hydrated || undefined}>
     <header>
       <p className={styles.publicTryKicker}>Eveの使い方を一例で見る</p>
       <h2 id={`eve-public-try-${tryKey}`}>{spec.title}</h2>
       <p>{spec.description}</p>
     </header>
+
+    {!hydrated && <output className={styles.publicTryNotice} aria-live="polite">準備中…</output>}
 
     {edited
       ? <div className={styles.publicTryEdited}>
@@ -108,7 +124,7 @@ export default function EvePublicTry({ tryKey, currentDraft, draftWasEdited, onH
           <small className={styles.publicTrySampleNote}>見本です。まだ送信していません</small>
         </div>}
 
-    <fieldset className={styles.publicTryChoices}>
+    <fieldset className={styles.publicTryChoices} disabled={!hydrated}>
       <legend>{tryKey === 'work-note' ? '明日、何分使えそう？' : 'どんな操作で遊ぶ？'}</legend>
       <div>
         {spec.choices.map(option => <button key={option.id} type="button" aria-pressed={choice.id === option.id}
@@ -119,11 +135,11 @@ export default function EvePublicTry({ tryKey, currentDraft, draftWasEdited, onH
     </fieldset>
 
     <div className={styles.publicTryActions}>
-      {entryHref && <button type="button" className={styles.primary} disabled={!draft} onClick={() => { if (draft) void copyText(draft, '依頼文をコピーしました。Eveの入力欄で確認してから使えます。', 'コピーできませんでした。依頼文を選んでコピーしてください。', true); }}>依頼文をコピー</button>}
+      {entryHref && <button type="button" className={styles.primary} disabled={!hydrated || !draft} onClick={() => { if (draft) void copyText(draft, '依頼文をコピーしました。Eveの入力欄で確認してから使えます。', 'コピーできませんでした。依頼文を選んでコピーしてください。', true); }}>依頼文をコピー</button>}
       {entryHref
         ? <a href={entryHref} target="_blank" rel="noreferrer">Eveの入力欄で見本を確認</a>
-        : <button type="button" className={styles.primary} disabled={!canHandoff} onClick={handoff}>Eveの入力欄へ引き継ぐ</button>}
-      {!entryHref && <button type="button" disabled={!draft} onClick={() => { if (draft) void copyText(draft, '依頼文をコピーしました。Eveの入力欄で確認してから使えます。', 'コピーできませんでした。依頼文を選んでコピーしてください。', true); }}>依頼文をコピー</button>}
+        : <button type="button" className={styles.primary} disabled={!hydrated || !canHandoff} onClick={handoff}>Eveの入力欄へ引き継ぐ</button>}
+      {!entryHref && <button type="button" disabled={!hydrated || !draft} onClick={() => { if (draft) void copyText(draft, '依頼文をコピーしました。Eveの入力欄で確認してから使えます。', 'コピーできませんでした。依頼文を選んでコピーしてください。', true); }}>依頼文をコピー</button>}
     </div>
     {entryHref && <p className={styles.note}>このリンクは固定見本だけをEveの入力欄で開きます。ここで編集した本文・条件は含まれないため、編集後は先に依頼文をコピーしてください。</p>}
     {notice && <output className={styles.publicTryNotice} aria-live="polite">{notice}</output>}
@@ -138,10 +154,10 @@ export default function EvePublicTry({ tryKey, currentDraft, draftWasEdited, onH
       <summary>自分のメモや希望を変える</summary>
       <div className={styles.publicTryFields}>
         <label>{spec.inputLabel}
-          <textarea rows={4} maxLength={1000} value={input} onChange={event => { setInput(event.target.value); editedFieldChanged(); }} />
+          <textarea rows={4} maxLength={1000} readOnly={!hydrated} value={input} onChange={event => { setInput(event.target.value); editedFieldChanged(); }} />
         </label>
         <label>{spec.conditionLabel}
-          <textarea rows={3} maxLength={500} value={condition} onChange={event => { setCondition(event.target.value); editedFieldChanged(); }} />
+          <textarea rows={3} maxLength={500} readOnly={!hydrated} value={condition} onChange={event => { setCondition(event.target.value); editedFieldChanged(); }} />
         </label>
       </div>
     </details>
@@ -152,7 +168,7 @@ export default function EvePublicTry({ tryKey, currentDraft, draftWasEdited, onH
         <label>編集内容はリンクに含みません
           <input readOnly value={shareLink} aria-label="再訪用の見本リンク" onFocus={event => event.currentTarget.select()} />
         </label>
-        <button type="button" onClick={() => void copyText(shareLink, '見本リンクをコピーしました。編集内容はリンクに含まれません。', 'コピーできませんでした。上のリンクを選んでコピーしてください。')}>見本リンクをコピー</button>
+        <button type="button" disabled={!hydrated} onClick={() => void copyText(shareLink, '見本リンクをコピーしました。編集内容はリンクに含まれません。', 'コピーできませんでした。上のリンクを選んでコピーしてください。')}>見本リンクをコピー</button>
       </div>
     </details>
 

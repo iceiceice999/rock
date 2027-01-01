@@ -3,7 +3,7 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
-- ✅ [Eveの仕事メモとゲームの見本を実装](../../docs/products/eve.md)（2027-01-01、[PR #629](https://github.com/iceiceice999/rock/pull/629)）。見本の表示、依頼文のコピー、通常の入力欄にある下書きの保護。公開版 v481 の `/eve/try` 404 は外側ルーターの未登録が原因と特定し、`avoado.si` と `sky-marketplace.noellesugar1.chatgpt.site` の本番相当ビルドで2つの固定キー、不正キー、未登録パスを確認した。本番再配備前の記録であり、公開反映済みとは扱わない。
+- ✅ [Eveの仕事メモとゲームの見本を実装](../../docs/products/eve.md)（2027-01-01、[PR #629](https://github.com/iceiceice999/rock/pull/629)、水和時の入力保護は[PR #646](https://github.com/iceiceice999/rock/pull/646)）。見本の表示、依頼文のコピー、通常の入力欄にある下書きの保護。公開版 v481 の `/eve/try` 404 は外側ルーターの未登録が原因と特定し、`avoado.si` と `sky-marketplace.noellesugar1.chatgpt.site` の本番相当ビルドで2つの固定キー、不正キー、未登録パスを確認した。本番再配備前の記録であり、公開反映済みとは扱わない。初期化を遅らせても見本を先に表示し、操作可能になるまで編集・コピー・引き継ぎを止めて入力中のメモを上書きしない保護を対象テストで確認した。本番再検査は未実施。
 - ✅ [422 既存Eveでノアに作業を渡すWeb実装](../../toolkits/eve-local-noah/README.md)（2027-01-01、[PR #625](https://github.com/iceiceice999/rock/pull/625)）。B-D実重みと実機の検査は別。
 - ✅ [Telegramから本人の端末とみんなの計算を選ぶ](../../docs/services/eve-telegram.md)（2027-01-01、[PR #626](https://github.com/iceiceice999/rock/pull/626)）
 - ✅ [Eve ターミナルの宇宙アニメーション](../../docs/services/eve-language.md#space)（2027-01-01、実装 [PR #631](https://github.com/iceiceice999/rock/pull/631)。検証範囲は[作業記録](../../docs/products/recovery/2027-01-01.md#eve-space)）
