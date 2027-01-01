@@ -1,0 +1,18 @@
+export type LocalTask = { skill: 'base' | 'design' | 'extract' | 'update'; prompt: string; grammar?: string; stop?: string[]; n_predict: number };
+export type Infer = (task: LocalTask) => Promise<string>;
+export type Draft = {lines: string[]; labels: (string[] | 'rule' | 'no')[]; agents:{role: string; work: string}[]; removed:number[]; waiting:boolean; command?:string};
+export type LocalInput = { source: Record<string,Uint8Array>; fields:string[]; context:string; api:string; data:Record<string,unknown> };
+export type LocalOutput = { artifacts:Record<string,Uint8Array>; output:{files:string[];records:number};messages:string[] };
+export const updatePart:{name:string;sha:string;bytes:number};
+export function importParts(files:File[],signal:AbortSignal,progress:(s:string)=>void):Promise<void>;
+export function importUpdate(file:File,signal:AbortSignal,progress:(s:string)=>void):Promise<void>;
+export function planLocal(text:string,infer:Infer):Promise<Draft>;
+export function editLocal(draft:Draft,text:string,infer:Infer,model:boolean):Promise<Draft>;
+export function toggleLocal(draft:Draft,num:number):Draft;
+export function active(draft:Draft):string[];
+export function removable(draft:Draft,i:number):boolean;
+export function collectInput(files:File[],body:string,fields:string,api:string,signal:AbortSignal):Promise<LocalInput>;
+export function newId(scope:string):string;
+export function historyLocal(scope:string):Promise<string[]>;
+export function reopenLocal(scope:string,id:string,remove?:boolean):Promise<LocalOutput|null>;
+export function executeLocal(id:string,draft:Draft,input:LocalInput,infer:Infer,signal:AbortSignal,temporary?:boolean):Promise<LocalOutput>;
