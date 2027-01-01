@@ -1,5 +1,6 @@
 ## 2027-01-01
 - 設計の足りない所を洗い出し、入口の 1 枚と 12 本の設計書を追加（[穴の地図](docs/services/eve-design-gaps-20270101.md)。設計だけで、コード・設定・本番は変えていない。作業票 470〜482。[PR #634](https://github.com/iceiceice999/rock/pull/634)）。
+- [PR #625](https://github.com/iceiceice999/rock/pull/625) の公開版477で、端末内のZIP・根拠付きCSV・オフライン再起動を確認し、[検証手順と限界](docs/services/eve-design-rulebook.md)を記録。
 - [PR #633](https://github.com/iceiceice999/rock/pull/633) で、EveのiOS用ビルド時に起動画面を指定し、シミュレーターの画面の広さに合わせてゲームを表示するようにした。
 - [Eveの相談欄とノアの端末内実行](toolkits/eve-local-noah/README.md)を接続。②⑤の切り替え、変更確認、資料照合、ZIP・PDFなどの保存とオフライン再起動を追加。作業票422、[PR #625](https://github.com/iceiceice999/rock/pull/625)。
 - [EveのTelegram相談](docs/services/eve-telegram.md)を本人の端末で続ける機能と、公開用のCSVや出典を自分のブラウザまたはみんなの計算で整理する機能を追加（[PR #626](https://github.com/iceiceice999/rock/pull/626)）。
