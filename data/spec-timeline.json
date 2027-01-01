@@ -123,6 +123,20 @@
       "date": "2027-01-01",
       "time": null,
       "area": "eve",
+      "title": "Eve の端末コマンドに宇宙の進行表示を追加",
+      "detail": "待ち時間と処理件数を区別する。対話中だけ表示し、入力やファイル出力を妨げない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "Eve をターミナルで使う人向けに、宇宙のドット絵で待ち時間を示す"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-space.mjs",
+      "id": "2027-01-01-eve-3df1f0"
+    },
+    {
+      "date": "2027-01-01",
+      "time": null,
+      "area": "eve",
       "title": "Support Studio を一枚の準備シートへ整える",
       "detail": "Eveで見つけた支援の上限額、立替や手数料、期限を一度に見せる。制度ごとに用意した問い合わせ文は一度でコピーでき、会話の題名も資料名も入らない。 期限の保存、見送りの取り消し、翌日の再表示にも対応。",
       "source": {
