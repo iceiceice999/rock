@@ -83,7 +83,7 @@
 ### 順 6 — ［あしたの朝に知らせる］（3.2）
 
 - 変えるファイル: `components/eve-first-result.tsx`、`lib/eve-first-marks.ts`（定数 `EVE_MORNING_RING_HOUR` を足す）、`tests/eve-morning-card.test.mjs`、`tests/fixtures/noah/screen.mjs`（一覧に足す物がある時）
-- 足す型と関数: ［あしたの朝に知らせる］を、`EveFirstResult` に足す。知らせの道を本人がもう選んでいる時だけ出し、押した時だけ予約する。予約は `source: 'morning'`。鳴らす時刻 `ringAt` は、端末の時刻で次の日の 9:00（`EVE_MORNING_RING_HOUR`）。`expiresAt` は、その 12 時間後。知らせの文（「きのうの続きが、Eve にあります。」）と行き先（`/noah/engineering`）は、[勝手に気づく](../../docs/services/eve-quiet-notice-20270101.md)の 6.3 の表が正である。成果の文は送らない。差し出しの枠には数えない。夜の決まりは守る。
+- 足す型と関数: ［あしたの朝に知らせる］を、`EveFirstResult` に足す。`EVE_NOTICE` が開いていて、知らせの道を本人がもう選んでいる時だけ出し、押した時だけ予約する（`EVE_NOTICE` が閉じている時と、道を選んでいない時は、この押す所を出さない。受入 F30）。予約は `source: 'morning'`。鳴らす時刻 `ringAt` は、端末の時刻で次の日の 9:00（`EVE_MORNING_RING_HOUR`）。`expiresAt` は、その 12 時間後。知らせの文（「きのうの続きが、Eve にあります。」）と行き先（`/noah/engineering`）は、[勝手に気づく](../../docs/services/eve-quiet-notice-20270101.md)の 6.3 の表が正である。成果の文は送らない。差し出しの枠には数えない。夜の決まりは守る。
 - 通す試験: F32（`tests/eve-morning-card.test.mjs`）
 - 確かめの命令: `node --experimental-strip-types --test tests/eve-morning-card.test.mjs`、`npm run typecheck`、`npm run lint:product`、`npm run noah:design:check`、`npm test`
 - 終わりの条件: 順 3 と、[勝手に気づく](../../docs/services/eve-quiet-notice-20270101.md)の 6.3 の道（`source: 'morning'` を受ける所まで）が main に入った後。それまでは、この押す所を作らない
