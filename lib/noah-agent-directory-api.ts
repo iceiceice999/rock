@@ -75,11 +75,10 @@ export function createNoahDirectoryApi(deps: PinsApiDependencies & { directory: 
       const instants=chosen.filter(entry=>entry.instant).sort((a,b)=>NOAH_INSTANT_IDS.indexOf(a.instant!)-NOAH_INSTANT_IDS.indexOf(b.instant!));
       const selected=instants.length ? chosen.filter(entry=>!entry.instant) : chosen;
       const recommend = !searching && order === 'hot' && selected.length > 0;
-      const [scores, personal] = recommend && owner ? await Promise.all([
-        noahDirectoryRecommendationScores(deps.db, owner, (deps.now ?? Date.now)(), listed, selected),
-        store.personal(owner),
-      ]) : [undefined, []];
-      const rankedOthers = recommend ? await rankNoahDirectory(selected, deps.db, personal, scores) : selected;
+      const rankedOthers = recommend ? await rankNoahDirectory(
+        selected, deps.db, owner ? store.personal(owner) : [],
+        owner ? noahDirectoryRecommendationScores(deps.db, owner, (deps.now ?? Date.now)(), listed, selected) : undefined,
+      ) : selected;
       const homeDefault = order === 'hot' && !source && !topic && !q;
       // 検索した時と、おすすめ順で絞った時は、小さな Agent を前に。出た順で絞っていない時は、後ろ（今の並びのまま）。ホームの既定は、下の先頭の列が決める。
       const ranked = !instants.length ? rankedOthers

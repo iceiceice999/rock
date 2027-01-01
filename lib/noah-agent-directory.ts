@@ -23,7 +23,7 @@ export type DirectoryEntry = { firstParty?: 'business-training' | 'wordpress-mai
   instant?: NoahInstantId;
   /** 検索だけに使う言葉（漢字と言い換え。空白で区切る）。画面には出さない。 */
   searchWords?: string };
-export type DirectoryDependencies = { db: IntakeDb; bucket?: Pick<R2Bucket, 'get'>; listed: boolean; showGeneratedPins?: boolean; now?: () => number };
+export type DirectoryDependencies = { db: IntakeDb; bucket?: Pick<R2Bucket, 'get'>; listed: boolean; showGeneratedPins?: boolean | Promise<boolean>; now?: () => number };
 // Exact project URLs only: a shared host or a similar name never establishes identity.
 export function noahProjectUrl(value: unknown): string | null {
   try {
@@ -50,7 +50,7 @@ export function noahFamilyUrl(row: Pick<Family, 'repository' | 'record_json' | '
 }
 export async function readNoahDirectory(deps: DirectoryDependencies, target?: { id: string; family: string | null }): Promise<DirectoryEntry[]> {
   const now = (deps.now ?? Date.now)();
-  const [rows, snapshots] = await Promise.all([
+  const [rows, snapshots, showGeneratedPins] = await Promise.all([
     deps.listed ? deps.db.prepare(`SELECT f.id,c.name,c.summary,c.summary_ja,c.external_key,c.repository,c.record_json,c.first_seen_at,k.connect_json
       FROM noah_intake_families f JOIN noah_intake_candidates c ON c.id=f.representative_id
       LEFT JOIN noah_intake_checks k ON k.candidate_id=f.representative_id
@@ -74,9 +74,10 @@ export async function readNoahDirectory(deps: DirectoryDependencies, target?: { 
       if (!snapshot) return null;
       try { return parseCollectionSnapshot(snapshot, now); } catch { return null; }
     })),
+    deps.showGeneratedPins,
   ]);
   const familyPins = new Map<string, NoahPin>();
-  if (deps.showGeneratedPins && deps.listed) {
+  if (showGeneratedPins && deps.listed) {
     const column = await deps.db.prepare("SELECT name FROM pragma_table_info('noah_intake_candidates') WHERE name='pin_json'").first();
     if (column) {
       const pins = (await deps.db.prepare(`SELECT f.id,c.pin_json FROM noah_intake_families f
@@ -140,7 +141,7 @@ export async function readNoahDirectory(deps: DirectoryDependencies, target?: { 
     // Two sources can cite the same URL. Keep both searchable while displaying the link once.
     if (entry.card.sources.length < item.sources.length) entry.collectionSources = [...new Set(item.sources.map(s => s.source))];
     entry.card.run = item.run;
-    if (deps.showGeneratedPins && item.pin) entry.card.pin = item.pin;
+    if (showGeneratedPins && item.pin) entry.card.pin = item.pin;
     if (item.run === 'phone' && item.familyId && !entry.families.length) {
       entry.families.push(item.familyId);
       entry.card.id = item.familyId;
