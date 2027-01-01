@@ -71,3 +71,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 ## 2027年1月1日　制作画面とゲームの取得版
 
 [復元用ファイル](studio-20270101-0849.fernet)には、[Support Studio](https://github.com/iceiceice999/rock/pull/607) と [7種類のゲーム制作](https://github.com/iceiceice999/rock/pull/614) の画面、見本、実行用ファイルを合わせて6件収録。展開先の inventory.json で個別ファイルの SHA-256 を確認する。各配信先の試験条件は[当日の記録](2027-01-01.md)を参照。取得時点のファイルと本番配信版の一致は未確認。
+
+[同日の設計資料と添付図](design-20270101-0904.fernet)は設計段階の記録。実装・配信・実機検証は別途確認する。
