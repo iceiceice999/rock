@@ -27,7 +27,7 @@
 | 設計書 12 本 | `docs/services/` の `eve-effort-ledger`・`jev-recompute`・`eve-saved-steps`・`work-continue`・`eve-quiet-notice`・`noah-first-yen`・`eve-on-device-one`・`eve-training-ledger`・`eve-first-morning`・`noah-shared-memory`・`eve-game-heart`（どれも `-20270101.md`）と、`docs/products/recovery/design-20270101.md` | 設計した |
 | 04 の書式の 1 枚（10 本） | `docs/services/` の、上と同じ名前で日付の無い物（8 番と 9 番は、運用の手順なので無い） | 設計した |
 | 作業票 13 枚 | `codex/tasks/470`〜`482`（2027-01-02 に、仕上がった設計書から書き直した） | 未着手 |
-| 記録 | 名前の正本、ルールブックの追記、製品の記録、変更の履歴、作業票の索引。決定の記録（07）と年表には、別の PR で 5 行と 5 点を足す | — |
+| 記録 | 名前の正本、ルールブックの追記、製品の記録、変更の履歴、作業票の索引。決定の記録（07）と年表の 5 行と 5 点は、別の PR（[#649](https://github.com/iceiceice999/rock/pull/649)）に入れてある | — |
 
 - コード・設定・本番・DB は、変えていない。
 - main への入り方と、検査の結果は、PR の本文に書いた。2027-01-01 の分は [PR #637](https://github.com/iceiceice999/rock/pull/637)。2027-01-02 の分は [PR #648](https://github.com/iceiceice999/rock/pull/648)。
