@@ -4,6 +4,8 @@
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
 - ✅ [Eveの仕事メモとゲームの見本を実装](../../docs/products/eve.md)（2027-01-01、[PR #629](https://github.com/iceiceice999/rock/pull/629)）。見本の表示、依頼文のコピー、通常の入力欄にある下書きの保護。
+- ✅ [Eve ターミナルの宇宙アニメーション](../../docs/services/eve-language.md#space)（2027-01-01、実装 [PR #631](https://github.com/iceiceice999/rock/pull/631)。検証範囲は[作業記録](../../docs/products/recovery/2027-01-01.md#eve-space)）
+
 - ✅ [EveのTelegram相談をまとめて送り、枠の確認と回答の再表示を可能にする](../../docs/services/eve-telegram.md)（2027-01-01、[PR #609](https://github.com/iceiceice999/rock/pull/609)）
 - [426 Noah と Eve に採用した130件を統合](426-noah-eve-skill-fit.md)（2026-12-31、✅ PR #598）
 - ✅ [325 給付検索の案内](325-noah-benefit-finder.md)を本番のルーターに追加（2026-12-31、[PR #597](https://github.com/iceiceice999/rock/pull/597)）

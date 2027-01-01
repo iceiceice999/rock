@@ -59,6 +59,8 @@ Eveの相談、Agent Engineering、工程と検収、開発資金の画面の説
 
 ## 新しい記録（上が新しい）
 
+- 2027-01-01　[ターミナル版の待ち時間](../services/eve-language.md#space)に月や彗星など6種類のドット絵を追加。見本は `npm run eve -- space`。実行中は経過秒数か処理件数を表示し、入力時は絵を消します。
+
 - 2027-01-01　[ゲーム制作](https://avoado.si/noah/engineering?lang=ja&eveStart=new&game=1)で実行先を確認中は入力・配信先の操作を待ち、実行先と送る内容がわかってから受け付ける。接続失敗時は端末内で試作できる。iOSシミュレーターの起動と準備待ちを一つの処理にまとめた。
 
 - 2027-01-01　[ゲーム制作](https://avoado.si/noah/engineering?lang=ja&eveStart=new&game=1)で、返答の形式が合わなかった工程だけ別のモデルで1回再試行します。新規制作のZIPにある `inference.json` で、応答した工程ごとの送信先、時間、形式の合否と再試行を確認できます。`workerModel` は実行側がモデルを報告した場合だけ付きます。無料枠が足りない時は作業を止め、その画面から再開できます。

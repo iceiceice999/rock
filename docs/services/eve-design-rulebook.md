@@ -548,9 +548,16 @@ main 995e3e9 に #561 #533 #548 #551 #539 #558 #534 #557 #563 #536 を統合。�
 
 - 本人の実装依頼：中国語圏の配布調査で、初めての人が文字入力なしに Eve の使い道を理解でき、必要なら自分の条件へ変えて依頼文を作れる固定見本を用意する。通常の入力中の文、認証・保存先の条件、送信前確認は守る。
 - 対象と目的：仕事メモ（`work-note`）と小さなゲーム（`game-idea`）を `/eve/try` の固定キーで開く。見本の例と本人が渡す依頼文を区別し、編集本文・履歴・会話ID・個人入力をURLへ出さず、ここでは送信・実行しない。
-- 参照した版：`iceiceice999/rock` の実装基点 `origin/main` `b6d450da0af2e1cf0b85753f1f6b379d4db17f47`、提出した [PR #629](https://github.com/iceiceice999/rock/pull/629)（未マージ）、`AGENTS.md`、`docs/products/recovery/policy.md`、`docs/structure/04-eve-noa-amc-sky.md`、`docs/structure/07-decisions-from-minutes.md`、旧試作の固定版 `47536ba07af45db3cf3c7f7dbae4faf279d20d4c` の実装と対象テスト。
+- 参照した版：`iceiceice999/rock` の実装基点 `origin/main` `b6d450da0af2e1cf0b85753f1f6b379d4db17f47`、今回の統合対象main `c1ec040d3113e5cdd68a55afb3a7e01d92b9aed5`、提出した [PR #629](https://github.com/iceiceice999/rock/pull/629)（未マージ）、`AGENTS.md`、`docs/products/recovery/policy.md`、`docs/structure/04-eve-noa-amc-sky.md`、`docs/structure/07-decisions-from-minutes.md`、旧試作の固定版 `47536ba07af45db3cf3c7f7dbae4faf279d20d4c` の実装と対象テスト。
 - 既存の適用条項：公開ページは公開可能な固定例に限り、通常のEve画面の保存・本人確認・送信前確認・既存下書き保護を変更しない。端末保存、push、main統合、配布、実機確認を分ける。画面は既存のデザイン段と390px／1280pxの確認に従う。
 - 再利用する物／組み合わせる物／変更する物：既存のEve composerとURL解析、既存CSS変数・操作域、見本2題の固定データを再利用する。`app/eve/try/page.tsx`、`components/eve-public-try.tsx`、`lib/eve-public-try.ts`、通常画面の固定キー連携、`tests/eve-public-try.test.mjs` を追加・変更する。任意入力のURL化、外部送信、保存先のガード緩和は行わない。
 - 探索の停止理由と方法：旧実装の2コミットを最新mainへそのまま適用すると記録・設計・年表で競合したため、コード・対象テスト・本件の記録だけを最新mainへ手動再適用し、年表は最新版から生成する。追加の公開題材や外部サービスは今回の目的を変えるため探さない。
-- 確認結果：固定キー、選択による依頼文差、空欄保持、既存下書き保護、送信しない引き継ぎを対象テスト3件で確認した。`app/eve/**`をEve担当へ登録し、`map:check`、`amc:owners`、`release:check`、`bot:check`、`design:check`、`noah:design:check`、対象lint、`git diff --check`を通過した。Eve全体試験は最新mainの再統合前に停止し、611件中393 pass・218 cancelled（fail 0）だったため、合格判定には使わない。main反映、Sites、本番、実機、実際の配布反応は未確認として残す。
-- 次に確かめること：最新`origin/main`の再統合後、PR #629の年表競合を解消し、Eve全体試験を再実行して結果を更新する。push、merge、deployはこの段階で行わない。
+- 確認結果：固定キー、選択による依頼文差、空欄保持、既存下書き保護、送信しない引き継ぎを対象テスト3件で確認した。`app/eve/**`をEve担当へ登録し、前回CIで指摘されたページ未登録をrepo mapへ反映した。統合後は`tests/eve-public-try.test.mjs`と`tests/eve-game-builder.test.mjs`の14件が通過し、`map:check`、`amc:owners`、`release:check`、`bot:check`、`design:check`、`noah:design:check`、対象lint、`git diff --check`も確認した。Eve全体試験は別担当が実行中のため、この記録では合格判定に使わない。main反映、Sites、本番、実機、実際の配布反応は未確認として残す。
+- 次に確かめること：統合後のCI完了を確認し、Eve全体試験と公開前のtree照合を更新する。push、GitHub側merge、Sites save/deployはこの段階で行わない。
+
+## 2027-01-01 — Eve のターミナルで待ち時間を伝える
+
+- 本人の依頼は、[参考動画](https://x.com/benjix/status/2138686546173894884)にある6種類の表示を、ターミナルを使う人にとって扱いやすくすること。7.03秒の動画で同時進行と完了時の変化を確認した。
+- 参照版は rock の `6f029899`。§1・§3・§8に従い、既存の Eve 言語、単発依頼、AMC、組み合わせ実行の待ち時間だけを対象にした。画面、権限、推論先、合格条件は維持する。
+- 実装判断として、見本では6種類を並べ、実用時は1種類に絞った。複数の仕事では実件数を数え、推論だけの時は経過時間を使う。短い処理、入力中、パイプ、自動実行に絵は不要。動きの停止にも対応する。
+- 外部の実装や映像素材を取り込まず、Node 標準機能と点字文字で描画した。追加の通信・有料サービス・依存関係なし。端末のフォントと色の対応で見え方は変わる。[実装](https://github.com/iceiceice999/rock/commit/cd3d0efb06e5c504a483faf023999bd127b68886)と[検証記録](../products/recovery/2027-01-01.md#eve-space)。
