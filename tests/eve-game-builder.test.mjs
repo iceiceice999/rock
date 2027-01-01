@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { executeGame, inputFromManifest, repair, validateJob } from '../scripts/eve-game/core.mjs';
 import { gameServer } from '../scripts/eve-game/server.mjs';
 import { playablesPage, youtube } from '../scripts/eve-game/youtube.mjs';
+import { installOnFreshSimulator, launchSimulatorApp } from '../scripts/eve-game/ios.mjs';
 import { switchBuild } from '../scripts/eve-game/switch.mjs';
 
 const spec={title:'月の庭',hero:'ミナ',prize:'星',palette:2,goal:6,pace:1900,seed:111,
@@ -161,4 +162,48 @@ void test('loopback checks origin, one-time PIN, expiry, single active game, val
   const next=await (await send('pair',{code})).json();
   now+=1800001;
   assert.equal((await send('start',input,next.access)).status,403);
+});
+
+void test('iOS starts the job simulator and waits for boot readiness before installing the normal build', async () => {
+  const calls = [];
+  let notify;
+  const boot = new Promise(resolve => { notify = resolve; });
+  const ctx = { dir: tmpdir(), run: async (program, args, options) => {
+    assert.equal(program, '/usr/bin/xcrun');
+    calls.push([args, options.timeout]);
+    if (args[1] === 'bootstatus') await boot;
+  } };
+  const started = installOnFreshSimulator(ctx, 'job-1', '/normal/EveGame.app');
+  assert.deepEqual(calls, [[['simctl', 'bootstatus', 'job-1', '-b'], 360000]]);
+  notify();
+  await started;
+  assert.deepEqual(calls.slice(1), [[['simctl', 'install', 'job-1', '/normal/EveGame.app'], 240000]]);
+  const failed = [];
+  await assert.rejects(installOnFreshSimulator({ ...ctx, run: async (_, args) => {
+    failed.push(args[1]);
+    throw Error('unavailable');
+  } }, 'job-2', '/normal/EveGame.app'), /unavailable/);
+  assert.deepEqual(failed, ['bootstatus']);
+});
+
+void test('only a timed-out iOS launch may retry once on its own simulator', async () => {
+  const timeout = { killed:true, signal:'SIGTERM' };
+  const calls = [];
+  const ctx = { dir:tmpdir(), run:async (_, args, options) => {
+    calls.push([args, options.timeout]);
+    if (calls.length === 1) throw Object.assign(Error('late'), timeout);
+    return {stdout:'com.noelle.evegame.localtest: 10'};
+  } };
+  assert.match(await launchSimulatorApp(ctx, 'job-3', true), /: 10/);
+  assert.deepEqual(calls.map(([, ms]) => ms), [300000, 120000]);
+  for (const [args] of calls) assert.deepEqual(args, ['simctl','launch','--terminate-running-process','job-3','com.noelle.evegame.localtest','-eve-test']);
+  for (const [meta, attempts] of [[{},1],[{ ...timeout, code:'ABORT_ERR' },1],[timeout,2]]) {
+    let count=0;
+    await assert.rejects(launchSimulatorApp({ ...ctx, run:async (_, args) => {
+      count++;
+      assert.ok(!args.includes('-eve-test'));
+      throw Object.assign(Error('fail'),meta);
+    } },'job-3'),/fail/);
+    assert.equal(count,attempts);
+  }
 });
