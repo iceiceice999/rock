@@ -159,6 +159,7 @@
       "design": ["docs/structure/04-eve-noa-amc-sky.md", "docs/jev-ecosystem-integration-design.md", "docs/llm-evaluation-architecture.md"],
       "paths": [
         "docs/jev-*.md",
+        "docs/services/jev-*.md",
         "docs/llm-evaluation-architecture.md",
         "lib/jev-*",
         "components/jev-*",
@@ -302,6 +303,7 @@
       "summary": "仕事の受付から成果・受領票まで。状態の遷移と、本人ごとの保存。",
       "design": ["docs/structure/04-eve-noa-amc-sky.md", "docs/sky-work-loop.md"],
       "paths": [
+        "docs/services/work-*.md",
         "lib/work-*",
         "lib/workflow.ts",
         "lib/receipt-signature.ts",
@@ -1251,6 +1253,7 @@
       "paths": [
         ".github/**",
         "docs/release-*.md",
+        "docs/products/recovery/design-*.md",
         "docs/security-incident-response.md",
         "docs/git-consolidation.md",
         "docs/validation.md",
