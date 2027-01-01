@@ -50,7 +50,7 @@ export function readNoahArchive(bytes: Uint8Array): NoahArchiveFile[] {
   if (ranges.some((r, i) => i > 0 && ranges[i - 1][1] > r[0])) throw invalid();
   for (const entry of entries) {
     const compressed = bytes.subarray(entry.offset, entry.offset + entry.compressed);
-    entry.bytes = entry.method === 0 ? compressed : inflateSync(compressed, new Uint8Array(entry.expanded));
+    entry.bytes = entry.method === 0 ? compressed : inflateSync(compressed, { out: new Uint8Array(entry.expanded) });
     if (entry.bytes.length !== entry.expanded || noahCrc32(entry.bytes) !== entry.crc) throw invalid();
   }
   return entries.map(({ name, bytes: content, attrs, os }) => ({ name, bytes: content, attrs, os }));
