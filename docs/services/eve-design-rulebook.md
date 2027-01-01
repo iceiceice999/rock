@@ -543,9 +543,9 @@ main 995e3e9 に #561 #533 #548 #551 #539 #558 #534 #557 #563 #536 を統合。�
 
 - 本人の実装依頼：中国語圏の配布調査で、初めての人が文字入力なしに Eve の使い道を理解でき、必要なら自分の条件へ変えて依頼文を作れる固定見本を用意する。通常の入力中の文、認証・保存先の条件、送信前確認は守る。
 - 対象と目的：仕事メモ（`work-note`）と小さなゲーム（`game-idea`）を `/eve/try` の固定キーで開く。見本の例と本人が渡す依頼文を区別し、編集本文・履歴・会話ID・個人入力をURLへ出さず、ここでは送信・実行しない。
-- 参照した版：`iceiceice999/rock` の実装基点 `origin/main` `b6d450da0af2e1cf0b85753f1f6b379d4db17f47`、`AGENTS.md`、`docs/products/recovery/policy.md`、`docs/structure/04-eve-noa-amc-sky.md`、`docs/structure/07-decisions-from-minutes.md`、旧試作の固定版 `47536ba07af45db3cf3c7f7dbae4faf279d20d4c` の実装と対象テスト。
+- 参照した版：`iceiceice999/rock` の実装基点 `origin/main` `b6d450da0af2e1cf0b85753f1f6b379d4db17f47`、提出した [PR #629](https://github.com/iceiceice999/rock/pull/629)（未マージ）、`AGENTS.md`、`docs/products/recovery/policy.md`、`docs/structure/04-eve-noa-amc-sky.md`、`docs/structure/07-decisions-from-minutes.md`、旧試作の固定版 `47536ba07af45db3cf3c7f7dbae4faf279d20d4c` の実装と対象テスト。
 - 既存の適用条項：公開ページは公開可能な固定例に限り、通常のEve画面の保存・本人確認・送信前確認・既存下書き保護を変更しない。端末保存、push、main統合、配布、実機確認を分ける。画面は既存のデザイン段と390px／1280pxの確認に従う。
 - 再利用する物／組み合わせる物／変更する物：既存のEve composerとURL解析、既存CSS変数・操作域、見本2題の固定データを再利用する。`app/eve/try/page.tsx`、`components/eve-public-try.tsx`、`lib/eve-public-try.ts`、通常画面の固定キー連携、`tests/eve-public-try.test.mjs` を追加・変更する。任意入力のURL化、外部送信、保存先のガード緩和は行わない。
 - 探索の停止理由と方法：旧実装の2コミットを最新mainへそのまま適用すると記録・設計・年表で競合したため、コード・対象テスト・本件の記録だけを最新mainへ手動再適用し、年表は最新版から生成する。追加の公開題材や外部サービスは今回の目的を変えるため探さない。
-- 確認結果：固定キー、選択による依頼文差、空欄保持、既存下書き保護、送信しない引き継ぎを対象テストで確認する。lint、型、設計・年表、実ブラウザの390px／1280pxは別検査。main反映、Sites、本番、実機、実際の配布反応は未確認として残す。
-- 次に確かめること：専用worktreeの対象検査結果と、本人が次に許可する場合だけPR作成条件を再確認する。push、PR、merge、deployはこの段階で行わない。
+- 確認結果：固定キー、選択による依頼文差、空欄保持、既存下書き保護、送信しない引き継ぎを対象テスト3件で確認した。`app/eve/**`をEve担当へ登録し、`map:check`、`amc:owners`、`release:check`、`bot:check`、`design:check`、`noah:design:check`、対象lint、`git diff --check`を通過した。Eve全体試験は最新mainの再統合前に停止し、611件中393 pass・218 cancelled（fail 0）だったため、合格判定には使わない。main反映、Sites、本番、実機、実際の配布反応は未確認として残す。
+- 次に確かめること：最新`origin/main`の再統合後、PR #629の年表競合を解消し、Eve全体試験を再実行して結果を更新する。push、merge、deployはこの段階で行わない。

@@ -368,6 +368,7 @@
         "components/zema-*",
         "components/chat-*",
         "app/chat/**",
+        "app/eve/**",
         "app/zema/**",
         "app/studio/**",
         "app/api/eve/**",
