@@ -3,7 +3,7 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
-- ✅ [422 既存Eveでノアに作業を渡すWeb実装](../../toolkits/eve-local-noah/README.md)（2027-01-01）。B-D実重みと実機の検査は別。
+- ✅ [422 既存Eveでノアに作業を渡すWeb実装](../../toolkits/eve-local-noah/README.md)（2027-01-01、[PR #625](https://github.com/iceiceice999/rock/pull/625)）。B-D実重みと実機の検査は別。
 - ✅ [EveのTelegram相談をまとめて送り、枠の確認と回答の再表示を可能にする](../../docs/services/eve-telegram.md)（2027-01-01、[PR #609](https://github.com/iceiceice999/rock/pull/609)）
 - [426 Noah と Eve に採用した130件を統合](426-noah-eve-skill-fit.md)（2026-12-31、✅ PR #598）
 - ✅ [325 給付検索の案内](325-noah-benefit-finder.md)を本番のルーターに追加（2026-12-31、[PR #597](https://github.com/iceiceice999/rock/pull/597)）
