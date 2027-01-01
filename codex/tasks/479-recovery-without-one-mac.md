@@ -54,7 +54,7 @@
 | ---: | --- | --- | --- | --- | --- |
 | 1 | 戻す道具、束ねる道具、鍵を作る命令 | `docs/products/recovery/restore.py`、＋`scripts/recovery/seal.py`・`requirements.txt`・`catalog.mjs`・`conversations.mjs`・`keys.mjs`（`fingerprint`・`paperText`・`readPaperText`・命令 `new`・`register`）、まだ無い時だけ ＋`private-patterns.json`、＋`.github/workflows/recovery.yml`（`tools` だけ）、`data/repo-areas.json`、＋`tests/recovery-catalog.test.mjs`・`recovery-keys.test.mjs`・`recovery-status.test.mjs`・`tests/test_recovery_tools.py` | R1〜R3・R7〜R10・R16・R17・R19〜R21・R25・R26・R28・R29・R33 | `node --experimental-strip-types --test tests/recovery-*.test.mjs`、`python3 -m unittest -v tests/test_recovery_tools.py`、`npm run map:check` | rock の main に入る。[今ある控え](../../docs/products/recovery/README.md)を 1 つ、古い呼び方で戻せる |
 | 2 | 非公開の置き場を作り、行き先を替える（12 章） | 非公開の置き場（＋`README.md`・`restore.py`・`requirements.txt`・`catalog.json`・`conversations.json`・`missing.md`）、Mac の保存の処理（行き先・会話の一覧）、`docs/products/recovery/.gitignore`・`policy.md`・`README.md` | 新しい試験は無い。14 章の 1 を確かめる | `node scripts/recovery/catalog.mjs check --store <置き場>`、`npm run repository:check` | 新しい控えが 1 つ、`k2` で非公開の置き場に入り、戻せる。公開の側に、新しい `.fernet` が増えない |
-| 3 | 鍵の紙（本人の約 3 分） | `scripts/recovery/keys.mjs`（命令 `sheet`）、＋`scripts/recovery/keys-page.mjs`、`tests/recovery-keys.test.mjs`（足す） | R18・R32。14 章の 4 も確かめる | `node --experimental-strip-types --test tests/recovery-keys.test.mjs` | `k1` と `k2` の、`paperCheckedAt` と `secondCopyAt` が全部入る |
+| 3 | 鍵の紙（本人の約 3 分） | `scripts/recovery/keys.mjs`（命令 `sheet`）、＋`scripts/recovery/keys-page.mjs`（`clearCopiedIfSame` も、ここに置く）、`tests/recovery-keys.test.mjs`（足す） | R18・R32。14 章の 4 も確かめる | `node --experimental-strip-types --test tests/recovery-keys.test.mjs` | `k1` と `k2` の、`paperCheckedAt` と `secondCopyAt` が全部入る |
 | 4 | 状態の 1 行と、見張り | ＋`scripts/recovery/status.mjs`・`watch.mjs`、`tests/recovery-status.test.mjs`（足す）。main に入った後に、状態の issue、**Mac の保存の処理**（うまく終わるたびに `status.mjs write` を動かす所と、見張りが動いているかを見る所。8 章）、その後に非公開の置き場の ＋`watch.mjs`・`watch.yml` | R11・R15・R24・R34・R35。14 章の 2・3・6 も確かめる | `node --experimental-strip-types --test tests/recovery-status.test.mjs` | Mac の保存の処理が 1 回終わり、issue の 2 行目の時刻が進む。予定の見張りが 1 回動き、試しの知らせが GitHub の受信箱に入った記録がある |
 | 5 | 公開の側の軽い検査 | ＋`scripts/recovery/classify-pr.mjs`・`public-check.mjs`、＋`.github/workflows/recovery-scope.yml`、`recovery.yml`（`records` を足す）、`ci.yml`・`spider-regressions.yml`、`docs/products/recovery/policy.md`（12.3 の、この順の分）、＋`tests/recovery-public.test.mjs` | R4〜R6・R14・R22・R23・R27・R30・R31。14 章の 5 も確かめる | `node --experimental-strip-types --test tests/recovery-public.test.mjs tests/verify-coverage.test.mjs tests/spider-codeql-workflow.test.mjs` | 再開の記録だけの PR が、1 時間より短い時間で全部の検査を終える |
 | 6 | 最初の戻す練習（7.3）と、毎月の回（7.2） | ＋`docs/products/recovery/drills.md`、非公開の置き場の ＋`drills/drills.json`、**Mac の保存の処理**（毎回の終わりに `status.mjs drill` を見て、`due` なら次の回を始める所）、要る時は記録の直し | R12・R13 | 7.3 の命令 | 点が書いてある。紙の鍵で 2 つ戻した。`status.mjs drill` が `due: false` を返す |
@@ -372,13 +372,14 @@ npm run verify
 
 ### 順 3 — 鍵の紙（本人の約 3 分）
 
-**変えるファイル**: `scripts/recovery/keys.mjs`（命令 `sheet`）、＋`scripts/recovery/keys-page.mjs`、`tests/recovery-keys.test.mjs`（足す）
+**変えるファイル**: `scripts/recovery/keys.mjs`（命令 `sheet`）、＋`scripts/recovery/keys-page.mjs`（`clearCopiedIfSame` も、ここに置く）、`tests/recovery-keys.test.mjs`（足す）
 
 `node scripts/recovery/keys.mjs sheet --ids k1,k2` が、本人の機械の中だけで開く 1 ページを出す。Codex が、この命令を動かす。命令は、その機械のふだんのブラウザを自分で開く。標準出力には「開きました」だけを出す。アドレスも鍵も出さない。通信は、その機械の中（`127.0.0.1`）だけである。アドレスには、1 回だけ使える長い乱数を付ける。
 
 **本物の鍵の画面を、AI は開かない・読まない・写真に撮らない。**
 
 - Codex も Claude も、ブラウザの道具で、この画面を開かない。画面の写真を撮らない。文字を読まない。鍵のファイルを `cat` などで出さない。読むと、鍵が AI との会話に残り、会話の控えにも入るためである。`AGENTS.md` §9 の「画面を開いて確かめる」は、この画面には当てない。
+- **本物の鍵の回の間は、手を出さない。** `sheet --ids …` を動かしてから、その命令が終わるまで、Codex も Claude も、本人の機械の画面の写真を撮らない（机の全体の写真も撮らない）。写し取りの領域（クリップボード）を読まない。マウスとキーボードを動かさない。命令が終わるのを待つだけにする。終わった後に、控えの目録の `paperCheckedAt` と `secondCopyAt` を見る。入っていない物があれば、`<home>/sheet.json` の番号を見て、本人へ 1 行で続きを頼む（「鍵の紙が、途中です。続きから開けます。」）。
 - 見た目の確かめ（390px・1280px・QR）と試験は、その場で作った使い捨ての鍵で行う。使い捨ての鍵で出す時は、`sheet --throwaway` を使う。この時だけ、命令はアドレスを出し、画面のいちばん上に「これは試しの鍵です。使えません。」を出す。`<home>/keys/` の鍵は読まない。
 - 鍵の字を、最初の HTML に入れない。［1］と［3］を押した時に、その 1 回の応答だけで渡す。
 - サーバーは、全部の応答に `Cache-Control: no-store` を付ける。`Host` が `127.0.0.1:<番号>` でない要求と、`Origin` が違う要求は、断る。
@@ -389,7 +390,7 @@ npm run verify
 >
 > この鍵があれば、機械が壊れても、会話と成果物を戻せます。紙は 1 枚です。約 3 分で終わります。
 >
-> ［1. 印刷する］
+> ［1. 印刷する］　紙に印刷してください。PDF には保存しないでください。
 >
 > ［2. 印刷した紙を、カメラに見せる］　まだです
 >
@@ -415,12 +416,12 @@ npm run verify
 
 動き:
 
-1. ［1］はブラウザの印刷を開く。印刷の画面には、ボタンと説明を出さない（印刷用の見た目に分ける）。
+1. ［1］はブラウザの印刷を開く。印刷の画面には、ボタンと説明を出さない（印刷用の見た目に分ける）。印刷の画面を閉じたら、ページの中の鍵の字を消す。本人が印刷の画面で「PDF に保存」を選んだかどうかは、ページからは分からない。選ぶと、鍵が平文のファイルで機械に残る。だから、［1］の横の文で、先に伝える。印刷できない時の道は、下の 7 の［印刷できない］である。
 2. ［2］はカメラを開き、QR を読む。読めた字を、機械の中の小さなサーバーへ送る。サーバーは、指紋と、元の鍵との一致を確かめ、「k2 を読めました」「k1 を読めました」と出す。2 つとも読めたら、練習用の鍵の置き場（`<ROCK_RECOVERY_HOME>/drill/keys/`）へ、**紙から読んだ字で**鍵のファイルを書く。最初の練習は、このファイルを使う。
 3. カメラで読めないブラウザの時は、［2］の下に入力の欄を出す。文は「カメラで読めません。紙の k2 の字を、打ってください。空白は要りません。」。違う時は「字が違います。〇組目を見てください。」と出す。サーバーが元の鍵と比べて、違う組の番号だけを返す。
-4. ［3］は、2 つの鍵の字（QR に入れる字と同じ形の 2 行）を、写し取りの領域へ入れる。60 秒たったら、写し取りの領域を空にする。
-5. ［2］が終わると `paperCheckedAt`、［4］を押すと `secondCopyAt` を、控えの目録の `keys[]` に書く。場所は書かない。書く時は、`seal.py` と同じ `<home>/lock` を取り、目録を直し、commit し、送る。送れない時は、commit を手元に残す。次の `seal.py` が、先に送る。ページは「終わりました。この画面は閉じてよいです。」と出し、サーバーを止める。
-6. 途中で閉じたら、できた所の番号だけを `<home>/sheet.json` に残す。鍵の字は書かない。開き直す時は、`sheet` をもう一度動かす。新しいアドレスで、残りだけを出す。10 分、操作が無ければ、サーバーを止める。
+4. ［3］は、2 つの鍵の字（QR に入れる字と同じ形の 2 行）を、写し取りの領域へ入れ、「写しました。60 秒で消えます。写し取りの履歴を残すアプリを使っている時は、その履歴からも消してください。」と出す。60 秒たったら、**機械の中のサーバーが**、写し取りの領域を空にする。本人は、貼るためにパスワードの置き場へ移っている。ブラウザは、前に出ていないページに、写し取りの領域を書かせない。だから、ページには任せない。macOS では、サーバーが `clearCopiedIfSame` を呼ぶ。この関数は、`pbpaste` で今の中身を読み、入れた 2 行と同じ時だけ、`pbcopy` で空にする（本人がほかの物を写していたら、消さない）。`pbpaste` が無い機械では、ページが空にしてみて、できなかった時は「写し取りの領域を、自分で空にしてください。」と出す。
+5. ［2］が終わると `paperCheckedAt`、［4］を押すと `secondCopyAt` を、控えの目録の `keys[]` に書く。場所は書かない。書く時は、`seal.py` と同じ `<home>/lock` を取り、目録を直し、commit し、送る。送れない時は、commit を手元に残す。次の `seal.py` が、先に送る。ページは、中の鍵の字を全部消してから、「終わりました。この画面は閉じてよいです。」と出し、サーバーを止める。
+6. 途中で閉じたら、できた所の番号だけを `<home>/sheet.json` に残す。鍵の字は書かない。開き直す時は、`sheet` をもう一度動かす。新しいアドレスで、残りだけを出す。10 分、操作が無ければ、サーバーを止める。ページも、同じ 10 分の時計を持ち、自分で鍵の字を消す。
 7. ［印刷できない］を押すと、1 つの鍵の 16 組を画面に出す。「紙に、手で書き写してください。書いたら［次へ］を押してください。」と出す。［次へ］を押すと字を消し、紙を見て打つ欄（上の 3）を出す。合えば、次の鍵へ進む。2 つで約 10 分かかる。
 
 押す所は 44 px 以上。色・字・余白は [DESIGN.md](../../DESIGN.md) の段だけを使う。この画面は本人の機械の中だけの物で、製品の画面ではない。だから、製品の辞書（`lib/noah-i18n-*.ts`）には足さない。文は `scripts/recovery/keys-page.mjs` に、まとめて持つ。
@@ -430,7 +431,7 @@ npm run verify
 | 番号 | 場面 | 期待する結果 | 場所 |
 | --- | --- | --- | --- |
 | R18 | 紙の字の 5 組目を 1 字だけ変えて打つ | 「字が違います。5 組目を見てください。」。鍵のファイルは作られない | 鍵 |
-| R32 | `sheet --throwaway` のページを取る。別の時に、`Host` を変えて取る | 最初の HTML に、鍵の字は無い。全部の応答に `no-store` がある。`Host` が違えば断る。`<home>/keys/` を読んだ数 0 | 鍵 |
+| R32 | `sheet --throwaway` のページを取る。別の時に、`Host` を変えて取る | 最初の HTML に、鍵の字は無い。全部の応答に `no-store` がある。`Host` が違えば断る。`<home>/keys/` を読んだ数 0。［3］の 60 秒の後に、サーバーが、写し取りの領域を空にする命令を 1 回呼ぶ。中身がほかの字に変わっていた時は、呼ばない（試験では、時計と、`pbpaste`・`pbcopy` を呼ぶ所を差し替えて数える） | 鍵 |
 
 | 番号 | 確かめる事 | 確かめ方 | 違った時 |
 | ---: | --- | --- | --- |
@@ -881,7 +882,7 @@ node scripts/recovery/catalog.mjs check --store <置き場>
 | `scripts/recovery/catalog.mjs` | 新しく作る | `checkCatalog(now, before, files): Problem[]`、`importLegacy(rockDir, commit): Row[]`、命令 `check`・`import-legacy` |
 | `scripts/recovery/status.mjs` | 新しく作る | `renderStatus(state): string`、`checkStatusBody(body): Problem[]`、`drillState(records, now): { due: boolean; overdue: boolean; next: 'eve' \| 'noah' \| 'rock' }`（7.2）、命令 `write`・`drill`（次の練習を JSON で出す） |
 | `scripts/recovery/watch.mjs` | 新しく作る | `decideWatch(input)`（全文は 13.1）。同じ物を、非公開の置き場へ写す |
-| `scripts/recovery/keys.mjs`・`keys-page.mjs` | 新しく作る | `fingerprint(raw): string`、`paperText(id, raw): string`、`readPaperText(text): {id, raw}`、命令 `new`・`register`・`sheet`。QR は、今ある部品 `qrcode-generator`（`package.json` にある 2.0.4）で描く。この部品は、`sheet` を動かした時だけ `await import()` で読む。ほかの関数と試験は、Node の標準の部品だけで動く |
+| `scripts/recovery/keys.mjs`・`keys-page.mjs` | 新しく作る | `fingerprint(raw): string`、`paperText(id, raw): string`、`readPaperText(text): {id, raw}`、`clearCopiedIfSame(text, run): boolean`（`run('pbpaste')` で写し取りの領域を読み、`text` と同じ時だけ `run('pbcopy', '')` を呼んで真を返す。命令が無い機械では偽。試験は `run` を差し替える）、命令 `new`・`register`・`sheet`。QR は、今ある部品 `qrcode-generator`（`package.json` にある 2.0.4）で描く。この部品は、`sheet` を動かした時だけ `await import()` で読む。ほかの関数と試験は、Node の標準の部品だけで動く |
 | `scripts/recovery/classify-pr.mjs` | 新しく作る | `classifyPr(files, changedFiles): boolean`、`otherAuthors(opener, commits): string[]`（全文は 13.3） |
 | `scripts/recovery/public-check.mjs` | 新しく作る | `checkPublicRecords(files, read, keys): Problem[]`、命令 `--files <一覧> --root <場所>`（workflow）と `--staged --keyring <鍵の置き場>`（手元。6 章） |
 | `.github/workflows/recovery-scope.yml`・`recovery.yml` | 新しく作る | 全文は 13.2 と 13.4 |
