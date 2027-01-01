@@ -76,6 +76,8 @@ Webにある端末内の履歴は同期しない。DMの会話は相談の開始
 
 [Telegramの開始リンク](https://core.telegram.org/bots/features#deep-linking) と [Webhook](https://core.telegram.org/bots/api#setwebhook) を使う。秘密ヘッダー、個人チャット、送信者、ボタンの元Botと元メッセージを照合する。暗号化してD1に受け付けてから成功を返す。同じBotと更新番号、同じ連携とメッセージ番号を二重に受けない。失敗時は署名付きの既存の定期処理が引き継ぐ。送信済みか分からない新規投稿や推論は繰り返さない。結果を保存できた場合は同じメッセージの編集だけを最大2回再試行する。
 
+配備時は[作業票422](../../codex/tasks/422-eve-in-page-local.md)を確認する。端末用の配布物はGit管理外。ビルド前の public/eve-local とビルド後の dist/client/eve-local にモデル部品3点、実行用のJSとWASMがあることを確認し、公開後にも配布先から取得した部品のSHA-256を照合する。
+
 ## 本人限定の試行（2026-12-31）
 
 [本番のEve](https://avoado.si/noah/engineering)で本人の個人DMを連携した。専用Botで日本語の相談、2件の比較、希望の追加、下書き、以前の回答への返信、解除と再連携まで確認済み。公開時の版と検査は[開発記録](eve-design-rulebook.md)を参照。

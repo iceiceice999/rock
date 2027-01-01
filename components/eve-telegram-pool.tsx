@@ -23,14 +23,33 @@ import base from './noah-shared-compute.module.css';
 import styles from './noah-engineering-eve.module.css';
 
 type EveTelegramPoolProps = { version: string; ownerScope: string };
-type Phase = 'idle' | 'reading' | 'empty' | 'review' | 'closed' | 'insufficient' | 'starting' | 'waiting' | 'done' | 'declined' | 'failed' | 'error';
-type Poll = (job: TelegramPoolJob, controller: AbortController, token: number) => Promise<void>;
+type Phase =
+  | 'idle'
+  | 'reading'
+  | 'empty'
+  | 'review'
+  | 'closed'
+  | 'insufficient'
+  | 'starting'
+  | 'waiting'
+  | 'done'
+  | 'declined'
+  | 'failed'
+  | 'error';
+type Poll = (
+  job: TelegramPoolJob,
+  controller: AbortController,
+  token: number,
+) => Promise<void>;
 
 const POLL_MS = 5_000;
 const CSV_LABEL = 'CSVを整える';
 const CITE_LABEL = '出典を整える';
 
-function messageOf(error: unknown, fallback = 'みんなの計算を続けられませんでした。') {
+function messageOf(
+  error: unknown,
+  fallback = 'みんなの計算を続けられませんでした。',
+) {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
@@ -39,16 +58,28 @@ function costOf(quote: PoolEstimate | null) {
 }
 
 function sourceLabel(job: TelegramPoolJob | null) {
-  return job?.kind === 'csv' ? CSV_LABEL : job?.kind === 'cite' ? CITE_LABEL : '公開本文';
+  return job?.kind === 'csv'
+    ? CSV_LABEL
+    : job?.kind === 'cite'
+      ? CITE_LABEL
+      : '公開本文';
 }
 
 function statusLabel(result: PoolResult) {
-  if (result.state === 'pending') return result.status === 'open' ? '参加端末で計算中です。' : '計算の状態を確認しています。';
+  if (result.state === 'pending')
+    return result.status === 'open'
+      ? '参加端末で計算中です。'
+      : '計算の状態を確認しています。';
   if (result.state === 'unavailable') return result.reason;
-  return result.state === 'failed' ? result.reason : '検収済みの結果を確認できませんでした。';
+  return result.state === 'failed'
+    ? result.reason
+    : '検収済みの結果を確認できませんでした。';
 }
 
-export default function EveTelegramPool({ version, ownerScope }: EveTelegramPoolProps) {
+export default function EveTelegramPool({
+  version,
+  ownerScope,
+}: EveTelegramPoolProps) {
   const [expanded, setExpanded] = useState(false);
   const [phase, setPhase] = useState<Phase>('idle');
   const [job, setJob] = useState<TelegramPoolJob | null>(null);
@@ -87,7 +118,11 @@ export default function EveTelegramPool({ version, ownerScope }: EveTelegramPool
 
   // A changed link or account must never continue a pending request from the old owner.
   useEffect(() => {
-    if (identityRef.current.ownerScope === ownerScope && identityRef.current.version === version) return;
+    if (
+      identityRef.current.ownerScope === ownerScope &&
+      identityRef.current.version === version
+    )
+      return;
     identityRef.current = { ownerScope, version };
     const reset = window.setTimeout(() => {
       stop();
@@ -106,75 +141,129 @@ export default function EveTelegramPool({ version, ownerScope }: EveTelegramPool
     return () => window.clearTimeout(reset);
   }, [ownerScope, stop, version]);
 
-  const finish = useCallback(async (current: TelegramPoolJob, controller: AbortController, token: number, reply: string) => {
-    if (!mountedRef.current || operationRef.current !== token) return;
-    try {
-      await finishTelegramPool(ownerScope, version, current.ticket, reply, controller.signal);
-      if (mountedRef.current && operationRef.current === token) {
-        setPhase('done');
-        setBusy(false);
-        setNotice('検収済みの結果をTelegramへ返しました。');
-      }
-    } catch (failure) {
-      if (mountedRef.current && operationRef.current === token && !controller.signal.aborted) {
-        setPhase('error');
-        setBusy(false);
-        setError(messageOf(failure, 'Telegramへの返事を保存できませんでした。状態を更新してください。'));
-      }
-    }
-  }, [ownerScope, version]);
-
-  const fail = useCallback(async (current: TelegramPoolJob, controller: AbortController, token: number, reason: string) => {
-    if (!mountedRef.current || operationRef.current !== token) return;
-    if (failRef.current.has(current.ticket)) {
-      setPhase('failed');
-      setBusy(false);
-      setError(reason);
-      return;
-    }
-    failRef.current.add(current.ticket);
-    try {
-      await failTelegramPool(ownerScope, version, current.ticket, controller.signal);
-    } catch {
-      // The original failure is more useful than a second network error. The next read can recover.
-    }
-    if (mountedRef.current && operationRef.current === token) {
-      setPhase('failed');
-      setBusy(false);
-      setError(reason);
-    }
-  }, [ownerScope, version]);
-
-  const poll = useCallback(async (current: TelegramPoolJob, controller: AbortController, token: number) => {
-    if (!mountedRef.current || operationRef.current !== token) return;
-    try {
-      const result = await readTelegramPoolResult(ownerScope, current.requestId, controller.signal);
+  const finish = useCallback(
+    async (
+      current: TelegramPoolJob,
+      controller: AbortController,
+      token: number,
+      reply: string,
+    ) => {
       if (!mountedRef.current || operationRef.current !== token) return;
-      if (result.state === 'done') {
-        await finish(current, controller, token, result.reply);
-        return;
+      try {
+        await finishTelegramPool(
+          ownerScope,
+          version,
+          current.ticket,
+          reply,
+          controller.signal,
+        );
+        if (mountedRef.current && operationRef.current === token) {
+          setPhase('done');
+          setBusy(false);
+          setNotice('検収済みの結果をTelegramへ返しました。');
+        }
+      } catch (failure) {
+        if (
+          mountedRef.current &&
+          operationRef.current === token &&
+          !controller.signal.aborted
+        ) {
+          setPhase('error');
+          setBusy(false);
+          setError(
+            messageOf(
+              failure,
+              'Telegramへの返事を保存できませんでした。状態を更新してください。',
+            ),
+          );
+        }
       }
-      if (result.state === 'failed') {
-        await fail(current, controller, token, result.reason);
-        return;
-      }
-      if (result.state === 'unavailable') {
-        setPhase('error');
+    },
+    [ownerScope, version],
+  );
+
+  const fail = useCallback(
+    async (
+      current: TelegramPoolJob,
+      controller: AbortController,
+      token: number,
+      reason: string,
+    ) => {
+      if (!mountedRef.current || operationRef.current !== token) return;
+      if (failRef.current.has(current.ticket)) {
+        setPhase('failed');
         setBusy(false);
-        setError(statusLabel(result));
+        setError(reason);
         return;
       }
-      setPhase('waiting');
-      setBusy(false);
-      timerRef.current = window.setTimeout(() => void pollRef.current(current, controller, token), POLL_MS);
-    } catch (failure) {
-      if (!controller.signal.aborted && mountedRef.current && operationRef.current === token) {
-        setPhase('error');
-        setBusy(false);
-        setError(messageOf(failure));
+      failRef.current.add(current.ticket);
+      try {
+        await failTelegramPool(
+          ownerScope,
+          version,
+          current.ticket,
+          controller.signal,
+        );
+      } catch {
+        // The original failure is more useful than a second network error. The next read can recover.
       }
-    }
-  }, [fail, finish, ownerScope]);
+      if (mountedRef.current && operationRef.current === token) {
+        setPhase('failed');
+        setBusy(false);
+        setError(reason);
+      }
+    },
+    [ownerScope, version],
+  );
+
+  const poll = useCallback(
+    async (
+      current: TelegramPoolJob,
+      controller: AbortController,
+      token: number,
+    ) => {
+      if (!mountedRef.current || operationRef.current !== token) return;
+      try {
+        const result = await readTelegramPoolResult(
+          ownerScope,
+          current.requestId,
+          controller.signal,
+        );
+        if (!mountedRef.current || operationRef.current !== token) return;
+        if (result.state === 'done') {
+          await finish(current, controller, token, result.reply);
+          return;
+        }
+        if (result.state === 'failed') {
+          await fail(current, controller, token, result.reason);
+          return;
+        }
+        if (result.state === 'unavailable') {
+          setPhase('error');
+          setBusy(false);
+          setError(statusLabel(result));
+          return;
+        }
+        setPhase('waiting');
+        setBusy(false);
+        timerRef.current = window.setTimeout(
+          () => void pollRef.current(current, controller, token),
+          POLL_MS,
+        );
+      } catch (failure) {
+        if (
+          !controller.signal.aborted &&
+          mountedRef.current &&
+          operationRef.current === token
+        ) {
+          setPhase('error');
+          setBusy(false);
+          setError(messageOf(failure));
+        }
+      }
+    },
+    [fail, finish, ownerScope],
+  );
 
   useEffect(() => {
     pollRef.current = poll;
@@ -203,7 +292,11 @@ export default function EveTelegramPool({ version, ownerScope }: EveTelegramPool
     setNotice('');
     setError('');
     try {
-      const current = await readTelegramPool(expectedOwner, version, controller.signal);
+      const current = await readTelegramPool(
+        expectedOwner,
+        version,
+        controller.signal,
+      );
       if (!mountedRef.current || operationRef.current !== token) return;
       if (!current) {
         setPhase('empty');
@@ -221,7 +314,10 @@ export default function EveTelegramPool({ version, ownerScope }: EveTelegramPool
         void poll(current, controller, token);
         return;
       }
-      const currentBoard = await readSharedPool(expectedOwner, controller.signal);
+      const currentBoard = await readSharedPool(
+        expectedOwner,
+        controller.signal,
+      );
       if (!mountedRef.current || operationRef.current !== token) return;
       setBoard(currentBoard);
       if (!currentBoard.open || currentBoard.accepting === false) {
@@ -230,10 +326,17 @@ export default function EveTelegramPool({ version, ownerScope }: EveTelegramPool
         setNotice('みんなの計算は現在、新しい依頼を受け付けていません。');
         return;
       }
-      const currentQuote = await estimateTelegramPool(expectedOwner, current, controller.signal);
+      const currentQuote = await estimateTelegramPool(
+        expectedOwner,
+        current,
+        controller.signal,
+      );
       if (!mountedRef.current || operationRef.current !== token) return;
       setQuote(currentQuote);
-      if (currentBoard.points && currentQuote.normal.total > currentBoard.points.total) {
+      if (
+        currentBoard.points &&
+        currentQuote.normal.total > currentBoard.points.total
+      ) {
         setPhase('insufficient');
         setBusy(false);
         setNotice('計算枠が足りないため、提出できません。');
@@ -242,7 +345,11 @@ export default function EveTelegramPool({ version, ownerScope }: EveTelegramPool
       setPhase('review');
       setBusy(false);
     } catch (failure) {
-      if (!controller.signal.aborted && mountedRef.current && operationRef.current === token) {
+      if (
+        !controller.signal.aborted &&
+        mountedRef.current &&
+        operationRef.current === token
+      ) {
         setPhase('error');
         setBusy(false);
         setError(messageOf(failure));
@@ -252,7 +359,8 @@ export default function EveTelegramPool({ version, ownerScope }: EveTelegramPool
 
   const consentVersion = board?.jobConsentVersion;
   const submit = useCallback(async () => {
-    if (busy || phase !== 'review' || !job || !consentVersion || !publicConsent) return;
+    if (busy || phase !== 'review' || !job || !consentVersion || !publicConsent)
+      return;
     if (submitRef.current.has(job.requestId)) return;
     stop();
     const controller = new AbortController();
@@ -265,8 +373,18 @@ export default function EveTelegramPool({ version, ownerScope }: EveTelegramPool
     setError('');
     setNotice('提出を確認しています。');
     try {
-      await startTelegramPool(ownerScope, version, job.ticket, controller.signal);
-      await submitTelegramPool(ownerScope, job, consentVersion, controller.signal);
+      await startTelegramPool(
+        ownerScope,
+        version,
+        job.ticket,
+        controller.signal,
+      );
+      await submitTelegramPool(
+        ownerScope,
+        job,
+        consentVersion,
+        controller.signal,
+      );
       if (!mountedRef.current || operationRef.current !== token) return;
       const submitted = { ...job, submitted: true };
       setJob(submitted);
@@ -275,13 +393,32 @@ export default function EveTelegramPool({ version, ownerScope }: EveTelegramPool
       setBusy(false);
       void poll(submitted, controller, token);
     } catch (failure) {
-      if (!controller.signal.aborted && mountedRef.current && operationRef.current === token) {
+      if (
+        !controller.signal.aborted &&
+        mountedRef.current &&
+        operationRef.current === token
+      ) {
         setPhase('error');
         setBusy(false);
-        setError(messageOf(failure, '提出できませんでした。依頼は再送せず、状態を確認してください。'));
+        setError(
+          messageOf(
+            failure,
+            '提出できませんでした。依頼は再送せず、状態を確認してください。',
+          ),
+        );
       }
     }
-  }, [busy, consentVersion, job, ownerScope, phase, poll, publicConsent, stop, version]);
+  }, [
+    busy,
+    consentVersion,
+    job,
+    ownerScope,
+    phase,
+    poll,
+    publicConsent,
+    stop,
+    version,
+  ]);
 
   const decline = useCallback(async () => {
     if (busy || !job || job.submitted) return;
@@ -292,7 +429,12 @@ export default function EveTelegramPool({ version, ownerScope }: EveTelegramPool
     setBusy(true);
     setError('');
     try {
-      await failTelegramPool(ownerScope, version, job.ticket, controller.signal);
+      await failTelegramPool(
+        ownerScope,
+        version,
+        job.ticket,
+        controller.signal,
+      );
       if (mountedRef.current && operationRef.current === token) {
         setJob(null);
         setQuote(null);
@@ -305,7 +447,11 @@ export default function EveTelegramPool({ version, ownerScope }: EveTelegramPool
         setNotice('Telegramの依頼を取り下げました。');
       }
     } catch (failure) {
-      if (mountedRef.current && operationRef.current === token && !controller.signal.aborted) {
+      if (
+        mountedRef.current &&
+        operationRef.current === token &&
+        !controller.signal.aborted
+      ) {
         setBusy(false);
         setError(messageOf(failure, '依頼を取り下げられませんでした。'));
       }
@@ -313,7 +459,8 @@ export default function EveTelegramPool({ version, ownerScope }: EveTelegramPool
   }, [busy, job, ownerScope, stop, version]);
 
   const runLocally = useCallback(async () => {
-    if (busy || !localAvailable || !job || job.submitted || !localConsent) return;
+    if (busy || !localAvailable || !job || job.submitted || !localConsent)
+      return;
     stop();
     const controller = new AbortController();
     const token = operationRef.current;
@@ -328,14 +475,24 @@ export default function EveTelegramPool({ version, ownerScope }: EveTelegramPool
         return runTelegramPoolLocally(job);
       });
       controller.signal.throwIfAborted();
-      await finishTelegramPoolLocally(ownerScope, version, job.ticket, reply, controller.signal);
+      await finishTelegramPoolLocally(
+        ownerScope,
+        version,
+        job.ticket,
+        reply,
+        controller.signal,
+      );
       if (mountedRef.current && operationRef.current === token) {
         setPhase('done');
         setBusy(false);
         setNotice('このブラウザで処理した結果をTelegramへ返しました。');
       }
     } catch (failure) {
-      if (!controller.signal.aborted && mountedRef.current && operationRef.current === token) {
+      if (
+        !controller.signal.aborted &&
+        mountedRef.current &&
+        operationRef.current === token
+      ) {
         setPhase('error');
         setBusy(false);
         setError(messageOf(failure, 'このブラウザで処理できませんでした。'));
@@ -346,43 +503,147 @@ export default function EveTelegramPool({ version, ownerScope }: EveTelegramPool
   if (!readOwnerScope(ownerScope) || !version) return null;
   const cost = costOf(quote);
   const title = `みんなの計算で依頼を確認`;
-  const localChoice = job && !job.submitted && localAvailable && ['review', 'closed', 'insufficient', 'error'].includes(phase)
-    ? <div className={styles.confirm}>
-      <p className={styles.note}>参加端末へ送らず、このブラウザ内の固定プログラムだけで処理できます。結果の本文だけをTelegramへ返します。</p>
-      <label className={styles.dispatchConsent}><input type="checkbox" checked={localConsent} disabled={busy} onChange={event => setLocalConsent(event.target.checked)} />このブラウザだけで処理し、結果の本文をTelegramへ返すことを確認しました。</label>
-      <button type="button" className={common.primary} disabled={busy || !localConsent} onClick={() => void runLocally()}>このブラウザで処理する</button>
-    </div>
-    : null;
+  const localChoice =
+    job &&
+    !job.submitted &&
+    localAvailable &&
+    ['review', 'closed', 'insufficient', 'error'].includes(phase) ? (
+      <div className={styles.confirm}>
+        <p className={styles.note}>
+          参加端末へ送らず、このブラウザ内の固定プログラムだけで処理できます。結果の本文だけをTelegramへ返します。
+        </p>
+        <label className={styles.dispatchConsent}>
+          <input
+            type="checkbox"
+            checked={localConsent}
+            disabled={busy}
+            onChange={(event) => setLocalConsent(event.target.checked)}
+          />
+          このブラウザだけで処理し、結果の本文をTelegramへ返すことを確認しました。
+        </label>
+        <button
+          type="button"
+          className={common.primary}
+          disabled={busy || !localConsent}
+          onClick={() => void runLocally()}
+        >
+          このブラウザで処理する
+        </button>
+      </div>
+    ) : null;
 
-  return <section className={styles.composer} data-eve-telegram-pool="">
-    {!expanded ? <button type="button" className={common.secondary} onClick={() => void read()} disabled={busy}>{title}</button> : <>
-      <button type="button" className={common.secondary} onClick={() => void read()} disabled={busy} aria-expanded="true">{title}</button>
-      {phase === 'reading' && <output aria-live="polite">依頼と費用を確認しています…</output>}
-      {phase === 'empty' && <p className={styles.note}>{notice}</p>}
-      {job && <div className={styles.confirm}>
-        <p><strong>{sourceLabel(job)}</strong>{job.submitted ? ' · 提出済み' : ''}</p>
-        <p className={styles.note}>Telegramから受け取った公開本文だけを、固定された共有計算プログラムに渡します。一般相談、履歴、資料、認証情報は送信しません。</p>
-        <pre className={base.chainResult}>{job.source}</pre>
-        {quote && <p><strong>費用: {cost?.toLocaleString('ja-JP')} 枠</strong>（標準速度）</p>}
-        {phase === 'review' && <>
-          <label className={styles.dispatchConsent}><input type="checkbox" checked={publicConsent} disabled={busy} onChange={event => setPublicConsent(event.target.checked)} />この本文をNoahと第三者の参加端末へ送り、端末の持ち主が読めることを確認しました。</label>
-          <div className={styles.actions}>
-            <button type="button" className={common.primary} disabled={busy || !publicConsent || cost === null} onClick={() => void submit()}>標準速度で提出する</button>
-            <button type="button" className={common.secondary} disabled={busy} onClick={() => void decline()}>依頼を取り下げる</button>
-          </div>
-        </>}
-        {phase === 'closed' && <>
-          <p className={styles.note}>{notice}</p>
-          <button type="button" className={common.secondary} disabled={busy} onClick={() => void decline()}>依頼を取り下げる</button>
-        </>}
-        {phase === 'insufficient' && <p className={styles.note}>{notice}</p>}
-        {localChoice}
-        {phase === 'starting' && <output aria-live="polite">提出を確認しています…</output>}
-        {(phase === 'waiting' || (phase === 'error' && job.submitted)) && <output aria-live="polite">{notice || '検収済みになるまで状態を確認します。'}</output>}
-        {phase === 'done' && <output aria-live="polite">{notice}</output>}
-      </div>}
-      {phase === 'declined' && <p className={styles.note}>{notice}</p>}
-      {error && <p role="alert" className={styles.error}>{error}</p>}
-    </>}
-  </section>;
+  return (
+    <section className={styles.composer} data-eve-telegram-pool="">
+      {!expanded ? (
+        <button
+          type="button"
+          className={common.secondary}
+          onClick={() => void read()}
+          disabled={busy}
+        >
+          {title}
+        </button>
+      ) : (
+        <>
+          <button
+            type="button"
+            className={common.secondary}
+            onClick={() => void read()}
+            disabled={busy}
+            aria-expanded="true"
+          >
+            {title}
+          </button>
+          {phase === 'reading' && (
+            <output aria-live="polite">依頼と費用を確認しています…</output>
+          )}
+          {phase === 'empty' && <p className={styles.note}>{notice}</p>}
+          {job && (
+            <div className={styles.confirm}>
+              <p>
+                <strong>{sourceLabel(job)}</strong>
+                {job.submitted ? ' · 提出済み' : ''}
+              </p>
+              <p className={styles.note}>
+                Telegramから受け取った公開本文だけを、固定された共有計算プログラムに渡します。一般相談、履歴、資料、認証情報は送信しません。
+              </p>
+              <pre className={base.chainResult}>{job.source}</pre>
+              {quote && (
+                <p>
+                  <strong>費用: {cost?.toLocaleString('ja-JP')} 枠</strong>
+                  （標準速度）
+                </p>
+              )}
+              {phase === 'review' && (
+                <>
+                  <label className={styles.dispatchConsent}>
+                    <input
+                      type="checkbox"
+                      checked={publicConsent}
+                      disabled={busy}
+                      onChange={(event) =>
+                        setPublicConsent(event.target.checked)
+                      }
+                    />
+                    この本文をNoahと第三者の参加端末へ送り、端末の持ち主が読めることを確認しました。
+                  </label>
+                  <div className={styles.actions}>
+                    <button
+                      type="button"
+                      className={common.primary}
+                      disabled={busy || !publicConsent || cost === null}
+                      onClick={() => void submit()}
+                    >
+                      標準速度で提出する
+                    </button>
+                    <button
+                      type="button"
+                      className={common.secondary}
+                      disabled={busy}
+                      onClick={() => void decline()}
+                    >
+                      依頼を取り下げる
+                    </button>
+                  </div>
+                </>
+              )}
+              {phase === 'closed' && (
+                <>
+                  <p className={styles.note}>{notice}</p>
+                  <button
+                    type="button"
+                    className={common.secondary}
+                    disabled={busy}
+                    onClick={() => void decline()}
+                  >
+                    依頼を取り下げる
+                  </button>
+                </>
+              )}
+              {phase === 'insufficient' && (
+                <p className={styles.note}>{notice}</p>
+              )}
+              {localChoice}
+              {phase === 'starting' && (
+                <output aria-live="polite">提出を確認しています…</output>
+              )}
+              {(phase === 'waiting' ||
+                (phase === 'error' && job.submitted)) && (
+                <output aria-live="polite">
+                  {notice || '検収済みになるまで状態を確認します。'}
+                </output>
+              )}
+              {phase === 'done' && <output aria-live="polite">{notice}</output>}
+            </div>
+          )}
+          {phase === 'declined' && <p className={styles.note}>{notice}</p>}
+          {error && (
+            <p role="alert" className={styles.error}>
+              {error}
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  );
 }
