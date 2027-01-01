@@ -169,3 +169,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eveの公開経路の検証記録](eve-public-check-20270101-2330.fernet)を復元して確認する。
 
 [Eveの公開経路の対処と検査](eve-route-check-20270101-2340.fernet)を追加。
+
+[Eveの公開経路の応答測定と再現資料](eve-public-security-20270102-0010.fernet)を追加。
