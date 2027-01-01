@@ -173,3 +173,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eveの公開経路の応答測定と再現資料](eve-public-security-20270102-0010.fernet)を追加。
 
 [Eve公開試験の再現スクリプト](eve-release-procedure-20270102-0030.fernet)を復元して確認する。
+
+[Eve公開試験の再現スクリプト](eve-release-procedure-20270102-0040.fernet)を復元して確認する。
