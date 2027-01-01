@@ -102,3 +102,11 @@ test('local changes work without a network or adapter and keep protected lines',
  const y=await design(['通知を設定して。','朝は通知を設定して。'],constant('[["chores"],["chores"]]'))
  assert.equal(explicitChange(y,'通知をやめて'),null)
 })
+
+void test('reject nonstandard SVG namespaces before parsing or offering a download',async()=>{
+  const order={roles:['image'],lines:['図を作って。'],labels:[['image']],data:{}}
+  for(const ns of ['http://example.org/2000/svg','http://www.w3.org/2000/svg-more','http://www-w3-org/2000/svg']){
+    const {output}=await deliver({order,outputs:{art:'<svg xmlns="'+ns+'"><rect width="1" height="1"/></svg>'}})
+    assert.deepEqual(output.files,[])
+  }
+})

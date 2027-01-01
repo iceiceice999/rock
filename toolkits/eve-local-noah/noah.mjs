@@ -23,7 +23,7 @@ export function pathOK(name){
 }
 function svg(s){
  const xml=s.slice(s.indexOf('<svg'),s.lastIndexOf('</svg>')+6)
- if(!xml.startsWith('<svg')||/<!|<\?|url\s*\(|javascript:|data:|https?:\/\/(?!www.w3.org\/2000\/svg)/iu.test(xml))return ''
+ if(!xml.startsWith('<svg')||/<!|<\?|url\s*\(|javascript:|data:|https?:\/\/(?!www\.w3\.org\/2000\/svg["'])/iu.test(xml))return ''
  const root=new DOMParser().parseFromString(xml,'image/svg+xml').documentElement
  if(root.localName!=='svg'||root.querySelector('parsererror')||!root.querySelector('rect,circle,path,ellipse,polygon,polyline,line'))return ''
  const nodes=[root,...root.querySelectorAll('*')]
