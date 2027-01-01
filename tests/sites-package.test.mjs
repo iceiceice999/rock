@@ -39,3 +39,16 @@ void test('package guard rejects metadata, altered bytes, wrong identity, missin
   };
   for(const [name,mutate] of Object.entries(cases))await t.test(name,()=>{const f=fixture();try{mutate(f);const r=f.run();assert.equal(r.status,1,r.stdout);assert.match(r.stderr,/Sites package check failed:/);}finally{f.close();}});
 });
+
+void test('a complete runtime with missing task 422 adapters is not a publishable Site',()=>{
+  const f=fixture();
+  try{
+    const runtime='dist/client/_site-assets/fixture/eve-local/engine.js';
+    mkdirSync(join(f.root,runtime,'..'),{recursive:true});
+    writeFileSync(join(f.root,runtime),'runtime');
+    f.put(runtime,'runtime');
+    const r=f.run();
+    assert.equal(r.status,1,r.stdout);
+    assert.match(r.stderr,/all three task 422 adapters/);
+  }finally{f.close();}
+});

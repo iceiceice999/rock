@@ -11,7 +11,7 @@
     "eve": "node --experimental-strip-types scripts/eve-language.mjs",
     "sky:monthly:sandbox": "node --experimental-strip-types scripts/start-sky-monthly-sandbox.mjs",
     "prebuild": "node scripts/local-web-state.mjs && node scripts/generate-private-modules.mjs && node --experimental-strip-types scripts/build-noah-locale-tables.mjs && node scripts/build-noah-offline.mjs && node scripts/stage-eve-local-runtime.mjs && node scripts/eve-game/bundle.mjs && node toolkits/eve-eleven/build.mjs --site",
-    "build": "vinext build && node scripts/stage-noah-research-index.mjs && node scripts/stage-sky-domain-router.mjs && node scripts/stage-sites-migration-lineage.mjs && node scripts/stage-public-asset-retirements.mjs && node scripts/stage-secure-assets.mjs",
+    "build": "vinext build && node scripts/stage-eve-release.mjs && node scripts/stage-noah-research-index.mjs && node scripts/stage-sky-domain-router.mjs && node scripts/stage-sites-migration-lineage.mjs && node scripts/stage-public-asset-retirements.mjs && node scripts/stage-secure-assets.mjs",
     "site:prepare-package": "node scripts/prepare-sites-package-lineage.mjs",
     "start": "node scripts/start-local-web.mjs",
     "noah:check:domain": "node --experimental-strip-types scripts/check-noah-domain.mjs",
