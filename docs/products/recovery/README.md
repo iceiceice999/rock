@@ -177,3 +177,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eve公開試験の再現スクリプト](eve-release-procedure-20270102-0040.fernet)を復元して確認する。
 
 [Eve v483の公開画面検査](eve-v483-check-20270102-0100.fernet)を追加。
+
+[Eve v483の本番確認集計](eve-v483-smoke-20270102-0110.fernet)を復元して確認する。
