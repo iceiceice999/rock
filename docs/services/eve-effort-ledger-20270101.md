@@ -74,7 +74,7 @@
 | 伝える（`tell`） | 本人が送った回数、打った文字数、話した秒、選んだファイルの数 | 打った時: 最初の 1 字から、送るまでの秒。話した時: 話していた秒（2.1.1）。押しただけの時（見本の札など）: 0 秒、1 回。1 回は 120 秒まで（席を外した時間を入れない） |
 | 待つ（`wait`） | 仕事が動いている間、その画面を前に出していた秒 | 画面が見えていて（`document.hidden` が偽）、仕事が「動いている」の間だけ。画面を閉じて待った時間は手間に入れず、「かかった時間」として別に残す |
 | 確かめる（`check`） | 結果を見てから、採用・保存・直しを押すまでの秒。送る前の確かめ、はい／いいえに答えた回数 | 結果か問いが出てから、次の操作まで。読み上げを聞いた秒も入れる。1 回は 300 秒まで |
-| 直す（`fix`） | 受け取った後に、同じ仕事へ送った直しの回数と秒 | 受け取りの後の、同じ仕事への送信。打った秒・話した秒は、`tell` ではなく `fix` に入れる（二重に数えない） |
+| 直す（`fix`） | 出た物（実行の前の内容、または結果）を、本人が変えた回数と秒 | 受け取りの前でも後でも、同じに数える。除く・戻す・変える・条件を変える・直しを送る、のどれか。打った秒・話した秒は、`tell` ではなく `fix` に入れる（二重に数えない） |
 | 探す（`search`） | 結果や続きにたどり着くまでに開いた画面の数。「進捗は？」と聞いた回数 | 仕事の知らせから、結果が見えるまでの画面の移動 |
 | 手続き（`procedure`） | ログイン、許可の窓、本人確認、支払いの認証、接続コードの入力の回数と秒 | それぞれの窓が出てから閉じるまで。1 回は 300 秒まで |
 
@@ -93,7 +93,7 @@ Eve の側の失敗も、別の欄で数える。本人のせいではない。
 
 - **秒は、本人が話していた秒である。** マイクを入れて待っていた時間、Eve が話している時間、文字にする時間は入れない。1 回の発言ごとに、`tell` を 1 つ書く（上限 120 秒）。
 - **`via` は `'voice'`。`amount.spoken` に、確定した文の字の数を入れる。** `amount.chars` は打った字だけの欄なので、声の時は入れない（打つ手間と、話す手間を混ぜない）。
-- ブラウザの聞き取りの時: 最初の途中の文字（`onPartial` の最初の 1 回）から、確定した文（`onText`）まで。途中の文字が 1 度も来ない時は、秒を「測っていない」（`null`）にし、字の数だけを書く。
+- ブラウザの聞き取りの時: 最初の途中の文字（**空でない** `onPartial` の最初の 1 回。今のコードは、確定した時と止めた時に、空の字でも呼ぶ）から、確定した文（`onText`）まで。途中の文字が 1 度も来ない時は、秒を「測っていない」（`null`）にし、字の数だけを書く。
 - 端末の中の Whisper の時: 音の大きさ（`level`）が 0 より大きくなった最初から、最後まで。終わりを見分けるための無音（0.85 秒）は入れない。
 - この秒は、`createEveLiveVoice`（`lib/eve-live-voice.ts`）が知っている。あっても無くてもよい引数 `onSpoken?(seconds: number | null)` を足し、`onText` のすぐ前に 1 回呼ぶ。渡さない時は、今のまま動く。入力欄のマイク（`toggleVoice`）は、もう受けている `level` から、同じ決まりで数える。
 - 音・文は、どこにも書かない。書くのは、秒と字の数だけである。
@@ -109,7 +109,7 @@ Eve の側の失敗も、別の欄で数える。本人のせいではない。
 | store | 鍵 | 索引 | 中身 |
 | --- | --- | --- | --- |
 | `events` | `id` | `job`（`owner`・`jobId`・`at`） | 出来事 1 つに 1 行（`EffortEvent`） |
-| `summaries` | `owner`・`jobId` | `ended`（`owner`・`endedAt`） | 仕事 1 件に 1 行（`EffortSummary`） |
+| `summaries` | `owner`・`jobId` | `started`（`owner`・`startedAt`） | 仕事 1 件に 1 行（`EffortSummary`） |
 | `weeks` | `owner`・`week` | 無し | 週の合計（`EffortWeek`）。90 日より古い分は、ここにだけ残る |
 
 ```ts
@@ -127,7 +127,22 @@ type EffortEvent = {
   via?: 'type' | 'voice' | 'press'   // 伝える・直すの時だけ。打った・話した・押しただけ
   amount?: { chars?: number; spoken?: number; files?: number; screens?: number }   // 打った字・話して確定した字・渡したファイル・開いた画面の数
   step?: string          // 工程の番号。無ければ仕事全体
-  fault?: EffortFault    // Eve の側の失敗の時だけ
+  fault?: EffortFault    // Eve の側の失敗の時だけ。kind は、送り直しが 'tell'、ほかは 'check'。seconds と count は 0（手間の合計を変えない）
+}
+
+// 出来事からは分からない事。書く役が、仕事ごとに 1 つ持ち、変わるたびに直して effortSummary に渡す
+type EffortMeta = {
+  owner: string
+  jobId: string
+  workKind: string
+  entry: EffortSummary['entry']
+  rated: boolean
+  asked: number            // Eve が問いを出した回数
+  startedAt: number        // 最初の「伝える」の時刻（打ち始め・話し始め・押した時）
+  shownAt: number | null   // 結果が初めて見えた時刻。まだなら null
+  endedAt: number | null   // 採用・不採用・放置が決まった時刻。まだなら null
+  decision: 'adopted' | 'rejected' | 'abandoned' | null   // 最後に決まった事
+  stage: string
 }
 
 type EffortSummary = {
@@ -137,14 +152,15 @@ type EffortSummary = {
   entry: 'saved' | 'direct' | 'one-question' | 'samples' | 'design'   // 5 章の入口
   rated: boolean         // 採用の押す所がある仕事か。偽の仕事は、割合の分母に入れない
   startedAt: number      // 最初の「伝える」の時刻
-  endedAt: number | null // 受け取った時刻。まだなら null
+  shownAt: number | null // 結果が初めて見えた時刻。まだなら null。放置を見分けるのに使う
+  endedAt: number | null // 採用・不採用・放置が決まった時刻。まだなら null
   unwantedSeconds: number                 // chosen を除いた合計（null は足さない）
   chosenSeconds: number
   byKind: Record<EffortKind, { seconds: number; count: number }>
   unmeasured: EffortKind[]                // 秒が null の出来事があった種類。画面で「測っていない所があります」と出す
   faults: Record<EffortFault, number>
   asked: number          // Eve が聞いた回数
-  elapsedSeconds: number // 頼んでから受け取るまで
+  elapsedSeconds: number | null // 頼んでから（startedAt）、結果が見えるまで（shownAt）。まだなら null
   outcome: 'adopted' | 'adopted-after-fix' | 'rejected' | 'abandoned' | 'open'
   firstTry: boolean      // 2.4
   stage: string          // 3 章の段の数字（'0'〜'8'）。仕事 1 件では、本番の画面で採用した時が '6'
@@ -163,30 +179,50 @@ type EffortWeek = {
 }
 ```
 
+**`effortSummary(events, meta)` の決まり。**
+
+- `meta` と同じ `owner`・`jobId` の出来事だけを使う。同じ `id` の出来事は 1 回だけ数える。
+- `byKind` は、種類ごとの `seconds`（`null` は足さない）と `count` の合計。`faults` は、`fault` がある出来事の数。
+- `outcome`: `decision` が `adopted` で `fix` の回数が 0 なら `adopted`、1 以上なら `adopted-after-fix`。`rejected`・`abandoned` はそのまま。`null` なら `open`。
+- `firstTry`: `outcome` が `adopted` で、`asked` が 0、`fix` の回数が 0、`faults` の 4 つが全部 0 の時だけ真。
+- ほかの欄は、`meta` の値を写す。
+
+**`effortWeekly(summaries, now)`** は、`now` が入る週（月曜から）に `startedAt` がある行を足す。`finished` は、`rated` が真で、`outcome` が `open` でない行の数。`unwantedSeconds` と `faults` は、`rated` が偽の行も、`open` の行も足す。
+
+**`measuredMinutes(summaries, workKind)`** は、採用した行（直して採用を含む）で、`unmeasured` が空の物だけを使う。5 件より少なければ `null`。
+
 - `amount` は、分を測れない時に、量を残すための欄である。数だけを書き、中身は書かない。
 - 残す期間は 90 日（候補）。それより古い `events` と `summaries` は、週の合計を `weeks` に書いた後に消す。消すのは、画面を開いた時に 1 日 1 回。
-- `abandoned`（放置）は、受け取りの知らせから 7 日（候補）何も押されなかった仕事。`rated` が偽の仕事には付けない。
+- `abandoned`（放置）は、結果が見えてから（`shownAt`）7 日（候補）何も押されなかった仕事。`sweep` が、画面を開いた時に付ける。`rated` が偽の仕事には付けない。
 - 数は、全部 1 か所に置く: `EFFORT_LIMITS = { tellMax: 120, checkMax: 300, procedureMax: 300, keepDays: 90, abandonDays: 7, measuredMin: 5 }`（`lib/eve-effort.ts`）。
 
 #### 2.3.1 仕事 1 件の決め方と、出来事を書く所（今の部品）
 
 今の Eve の相談の画面は、2027-01-01 の夜に変わった（PR #625 端末の中の実行、#628 の 11 本の Agent、#638 の漫画と動画、#642・#643 のボイスモード）。下は、`fa2cf9b63` の部品の名前である。
 
+**仕事の番号は、依頼ごとに 1 つ。最後まで変えない。** 今ある番号は、途中で替わる物（`EveBrowserWork` の `preview.id` は、1 つ除くたびに `newId` で替わる）と、動き出すまで無い物（`trialText` の `onJob`、会話の `EveLocalMessage.id`）がある。だから、下の表で「乱数」と書いた仕事は、通帳のための乱数（`crypto.randomUUID()`）を、書いてある時に作る。今ある番号へは、結ばない。
+
 | 仕事の種類（`workKind`） | 部品 | 仕事の番号（`jobId`） | 始まり（伝える） | 動いている（待つ） | 確かめる | 採用・直し | `rated` |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `talk`（ふつうの相談） | `components/noah-engineering-eve.tsx` | 本人の発言の `EveLocalMessage.id` | `submitDraft`。中で `send`（クラウド）・`sendInside`（端末の中）・`PcDialog` から `sendToPc`（PC）に分かれる | `busy` の間 | クラウドの確かめ（`confirmation` が真になってから `confirmSend`・`editAgain` まで）、PC の確かめ（`PcDialog` が開いてから `submit` まで） | 採用の押す所が無い | 偽 |
-| `agent-trial`（Agent の試運転） | `components/eve-studio.tsx` の `EveTrial` | 試運転の依頼の番号（`trialText` の `onJob`） | ［接続して…］の `run` | `pending` の間 | 結果の文が出てから | 採用＝［結果を確認して採用］。直し＝［Eveに修正を依頼…］ | 真 |
+| `talk`（ふつうの相談） | `components/noah-engineering-eve.tsx` | `submitDraft` で作る乱数 | `submitDraft`。中で `send`（クラウド）・`sendInside`（端末の中）・`PcDialog` から `sendToPc`（PC）に分かれる | `busy` の間 | クラウドの確かめ（`confirmation` が真になってから `confirmSend`・`editAgain` まで）、PC の確かめ（`PcDialog` が開いてから `submit` まで） | 採用の押す所が無い | 偽 |
+| `agent-trial`（Agent の試運転） | `components/eve-studio.tsx` の `EveTrial` | `run` の始めに作る乱数。比べる時（2 つのモデル）も 1 つ。直しを頼んだ後の `run` は、同じ番号のまま | ［接続して…］の `run` | `pending` の間 | 結果の文が出てから | 採用＝［結果を確認して採用］。直し＝［Eveに修正を依頼…］ | 真 |
 | `agent-build`（1 回押しで作る） | `components/noah-engineering-eve.tsx` の `runTap`・`tapTurn` | `tapWork` の会話の番号 | 札で来た時は押しただけ。質問に答えた時は `tell` | `tap.state` が `running` の間 | `tap.state` が `ask`・`confirm` の間（問いは `asked` に 1） | 採用＝`markPassed` が通った時。作り直し（`remakes`）は Eve がするので、本人の `fix` に入れない | 真 |
-| `local-file`（端末の中で仕上げる） | `components/eve-browser-work.tsx` の `EveBrowserWork` | `preview.id`（`newId` が作る番号） | ファイルと資料の入力から、［担当と作業を確認する］の `prepare` まで | `busy` の間（`prepare`・`execute`） | 「実行する内容」が出てから［この端末で実行する］まで。`Results` が出てから次の操作まで | 採用＝`Results` の［保存する］の最初の 1 回。直し＝`revise`（除く・戻す・［変更を反映する］） | 真 |
+| `local-file`（端末の中で仕上げる） | `components/eve-browser-work.tsx` の `EveBrowserWork` | `prepare` を押した時に作る乱数。`clear`（［編集に戻る］［依頼に戻る］）を押すまで同じ | ファイルと資料の入力から、［担当と作業を確認する］の `prepare` まで | `busy` の間（`prepare`・`execute`） | 「実行する内容」が出てから［この端末で実行する］まで。`Results` が出てから次の操作まで | 採用＝`Results` の［保存する］の最初の 1 回。直し＝`revise`（除く・戻す・［変更を反映する］） | 真 |
 | `extract`（文章から抜き出す） | `components/eve-in-browser.tsx` の `EveExtractionPanel` | 開いた時に作る乱数 | 原文の最初の 1 字から `run` まで | `busy` の間 | 結果の表が出てから | 採用＝［CSVを書き出す］。直し＝欄を変えて、もう一度 `run` | 真 |
-| `voice-talk`（声の相談） | `components/eve-voice-conversation.tsx` の `EveVoiceConversation` | `ask` が足した、本人の発言の `EveLocalMessage.id` | `receive`（話した時と、下の欄に打った時） | `busy` か `inFlight` の間 | 読み上げ（`onSpeaking` が真の間）。PC の確かめ（`pcReview` が出てから `confirmPc`・［編集に戻る］まで）。クラウドの確かめ（`confirmation`） | 採用の押す所が無い | 偽 |
+| `voice-talk`（声の相談） | `components/eve-voice-conversation.tsx` の `EveVoiceConversation` | `receive` で作る乱数（1 回の発言に 1 つ） | `receive`（話した時と、下の欄に打った時） | `busy` か `inFlight` の間 | 読み上げ（`onSpeaking` が真の間）。PC の確かめ（`pcReview` が出てから `confirmPc`・［編集に戻る］まで）。クラウドの確かめ（`confirmation`） | 採用の押す所が無い | 偽 |
 | `voice-agent`（声で Agent に任せる） | `components/eve-voice-jobs.tsx` の `VoiceWorkReview`・`useVoiceJobs` | `VoiceJob.id` | 「エージェントに、…」の発言。2 件に分けた時は、1 件目にだけ書く（二重に数えない） | `voiceJobActive` の間 | `VoiceWorkReview` が出てから［…件開始］まで。［結果を見る］を開いてから | 採用の押す所が無い | 偽 |
-| `game`（ゲーム） | `components/eve-game.tsx` の `EveGameStudio` | 制作の画面を開いた時の乱数 | 案の最初の 1 字から `build` まで | `working` の間 | 試しに遊ぶ時間は `chosen`（2.2） | 採用＝`download`。［この工程から再開］は Eve の側の失敗の後なので、`procedure` に 1 回 | 真 |
+| `game`（ゲーム） | `components/eve-game.tsx` の `EveGameStudio` | 制作の画面を開いた時の乱数 | 案の最初の 1 字から `build` まで | `working` の間 | 試しに遊ぶ時間は `chosen`（2.2） | 採用＝設定 `EVE_GAME_HEART` が閉の時は `download` を、開の時は『見せたい』を押した事を `adopted` とする。［この工程から再開］は Eve の側の失敗の後なので、`procedure` に 1 回 | 真 |
 | `story`（漫画・動画） | `components/eve-story-editor.tsx` の `EveStoryEditor` | 開いた時の乱数 | 無し（編集そのものが `chosen`） | `busy` の間 | 無し | 採用＝`output` | 真 |
 | `noah-ask`・`tool:<道具の名前>`（Noah の依頼） | `components/noah-task-detail.tsx`・`components/noah-result-content.tsx` | 依頼の `id` | 依頼を出す欄の送信 | 詳細の画面が前にあり、`finishedAt` が空の間 | `NoahResultContent` が出てから | 採用＝［保存］・［写す］・［共有］の最初の 1 回 | 真 |
-| `saved-steps`・`recompute` | [保存した手順](eve-saved-steps-20270101.md)・[検算](jev-recompute-20270101.md)が作る画面 | その仕事の番号 | 表を置く | 無し（すぐ出る） | 結果が出てから | 採用＝［これでよい。次も同じやり方で］・［今回だけ］。不採用＝［違う所がある］ | 真 |
+| `saved-steps`・`recompute` | [保存した手順](eve-saved-steps-20270101.md)・[検算](jev-recompute-20270101.md)が作る画面（`components/eve-table-work.tsx`） | 表を置いた時か、送信を押した時に作る乱数。条件を変えて計算し直しても同じ（`TableResult.id` は替わるので使わない） | 表を置く（選んだファイルの数）、依頼の文 | 無し（すぐ出る） | 結果が出てから | 採用＝［これでよい。次も同じやり方で］・［これでよい］・［今回だけ］・［このまま受け取る］。直し＝［今回は条件を変える］と［違う所がある］の後の計算し直し、［3 行目を直す］。不採用＝［違う所がある］（その後に採用すれば、採用に替わる） | 真 |
+| `unsettled`（結果が分からない操作に答える） | [続きから頼める](work-continue-20270101.md)の一覧 | その操作の記録の番号 | 無し | 無し | 答えを押した 1 回（`check`） | 無し | 偽 |
+| `notice`（気づきの差し出し） | [勝手に気づく](eve-quiet-notice-20270101.md)の画面 | 候補の番号 | 無し | 無し | ［下書きを見る］［ページを開く］を押した 1 回ずつ（`check`）。候補が見えるまでに開いた画面の数は `search` | 無し | 偽 |
+| `memory-keep`（預ける）・`memory-restore`（戻す） | [みんなのメモリ（仮称）](noah-shared-memory-20270101.md)の画面 | 画面を開いた時に作る乱数 | 無し | 無し | 預ける時間は `procedure`、戻す時間は `search` | 無し | 偽 |
+| `procedure`（どの仕事にも入らない手続き） | 下の「手続き」の窓 | `procedure:<端末の日付>` | 無し | 無し | 窓が出てから閉じるまで（`procedure`） | 無し | 偽 |
 
-**手続き**は、どの種類でも、次の窓で書く: `EveInBrowserSwitch` の受け取り（押した 1 回だけ。受け取りを待つ秒は、画面が前にある間だけ `wait`）、`PcDialog` の接続コードの入力、ボイスモードの［約1.1 GBを取得して開始］、`EveTelegramLink` の確認番号の入力、ログインの画面。
+終わりの 4 行は、それぞれの設計書の画面が main に入った時に、そちらの PR でつなぐ。中身・相手・題は書かない。
+
+**手続き**は、どの種類でも、次の窓で書く。進んでいる仕事があれば、その番号に、無ければ `procedure:<端末の日付>` に付ける: `EveInBrowserSwitch` の受け取り（押した 1 回だけ。受け取りを待つ秒は、画面が前にある間だけ `wait`）、`PcDialog` の接続コードの入力、ボイスモードの［約1.1 GBを取得して開始］、`EveTelegramLink` の確認番号の入力、ログインの画面。
 
 **探す**は、`search` を次の 2 つで書く: 知らせか `/noah/activity` から詳細が開くまでの、画面の移動の数（`amount.screens`）。ボイスモードの「進捗は？」（`voiceCommand` が `status` を返した時。1 回、話した秒）。
 
@@ -202,18 +238,42 @@ type EffortWeek = {
 | --- | --- | --- |
 | `lib/eve-effort.ts` | 新しく作る（純粋。時計も保存も持たない） | `effortSummary(events, meta)` → `EffortSummary`。`effortWeekly(summaries, now)` → `EffortWeek`。`measuredMinutes(summaries, workKind)` → `{ minutes, jobs }` か `null`。`effortCut(kind, seconds)` → 上限で切った秒。`effortNote(summary, previous)` → 2.6 の 1 行の材料か `null` |
 | `lib/eve-effort-store.ts` | 新しく作る（端末の中） | `eveEffortStore(factory)` → `{ add(event), summary(row), recent(owner, days), week(owner, week), sweep(owner, now), exportAll(owner), clear(owner) }`。手本は `eveLocalStore`（`lib/eve-chat-local.ts`）。どの書き込みも、失敗したら黙って終わる（投げない） |
-| `components/eve-effort.tsx` | 新しく作る | `EveEffortProvider`（手本は `components/eve-one-tap.tsx`）。`useEveEffort()` → 書く役 `{ open, begin(jobId, { workKind, entry }), typing(), sent(jobId, { via, chars, spoken, seconds, files }), busy(jobId, on), shown(jobId), answered(jobId), adopted(jobId), rejected(jobId), procedure(name, on), search(jobId, screens), fault(jobId, name), chosen(jobId, on) }`。設定が閉の時は、何もしない役を返す。`EveEffortNote`（結果の下の 1 行）と `EveEffortWeek`（週の 1 行） |
+| `components/eve-effort.tsx` | 新しく作る | `EveEffortProvider`（手本は `components/eve-one-tap.tsx`）。`useEveEffort()` → 書く役（下の型 `EffortWriter`）。設定が閉の時は、何もしない役を返す。`EveEffortNote`（結果の下の 1 行）と `EveEffortWeek`（週の 1 行） |
 | `lib/eve-effort-server.ts` | 新しく作る | `eveEffortConfigFor(request)` → `{ open }`。手本は `eveOneTapConfigFor`（`lib/eve-one-tap-server.ts`） |
 | `app/noah/layout.tsx` | 変える | `EveOneTapRoot` の中で `eveEffortConfigFor` も読み、`EveEffortProvider` を内側に置く |
 | 2.3.1 の表の部品 | 変える | 表の操作の所で、書く役を 1 行ずつ呼ぶ。今の動き・文・並びは変えない |
 | `lib/eve-live-voice.ts` | 変える | `EveLiveVoiceOptions` に `onSpoken?` |
+| `tests/fixtures/noah/screen.mjs` | 変える | 新しい `@/lib/…` を一覧に足すだけ。足さないと、今ある画面の試験が落ちる。今ある試験は変えない |
+
+```ts
+type Via = 'type' | 'voice' | 'press'
+type EffortWriter = {
+  open: boolean                                                        // 設定が開いているか
+  begin(jobId: string, start: { workKind: string; entry: EffortSummary['entry']; rated: boolean }): void   // 同じ番号で 2 回呼んでも 1 つ
+  typing(): void                                                       // 欄が空から 1 字になった時
+  sent(jobId: string, x: { via: Via; chars?: number; spoken?: number; seconds?: number | null; files?: number }): void   // tell。打った時の秒は typing から計る。無ければ 0 秒
+  fixed(jobId: string, x?: { via?: Via; chars?: number; spoken?: number; seconds?: number | null }): void   // fix。押しただけなら 0 秒・1 回
+  busy(jobId: string, on: boolean): void                               // wait の計り
+  shown(jobId: string): void                                           // 内容か結果か問いが見えた。check の計りを始める
+  answered(jobId: string): void                                        // 問い・確かめに答えた。check を 1 つ書く
+  result(jobId: string): void                                          // 結果が見えた。shownAt を書き、check の計りを始める
+  asked(jobId: string, question?: string): void                        // Eve が問いを出した。asked に 1。文は、画面の中で前の問いと比べるだけ。同じなら re-ask
+  adopted(jobId: string): void                                         // 採用。check を閉じる
+  rejected(jobId: string): void                                        // 不採用。check を閉じ、false-done を書く
+  search(jobId: string, x: { screens?: number; seconds?: number | null }): void
+  procedure(name: string, on: boolean, jobId?: string): void           // 番号が無ければ procedure:<端末の日付>。name は窓の名前で、通帳には書かない
+  fault(jobId: string, name: EffortFault): void
+  chosen(jobId: string, on: boolean): void
+  entry(jobId: string, entry: EffortSummary['entry']): void            // 始め方が後で分かった時に直す
+}
+```
 
 書く順番と、境目の動き:
 
 1. 本人が打ち始めた時に `typing()`。欄が空から 1 字になった時だけ、始まりの時刻を覚える。欄を空にしたら忘れる。見本の札や声で入った文では呼ばない。
-2. 送った時に `begin` と `sent`。同じ仕事に、受け取った後の送信なら、`tell` ではなく `fix` になる。ふつうの相談では、次の発言は新しい仕事である（直しと見分けられないため。だから `rated` を偽にする）。
+2. 送った時に `begin` と `sent`。同じ仕事で、出た物を変えた時は、`sent` ではなく `fixed` を呼ぶ。ふつうの相談では、次の発言は新しい仕事である（直しと見分けられないため。だから `rated` を偽にする）。
 3. 画面が隠れた時（`visibilitychange`）は、`wait`・`check` の計りを止め、戻ったら続ける。`pagehide` の時は、計りかけを書いて終わる。
-4. 採用・不採用・放置が決まった時に `effortSummary` を 1 回計算し、`summaries` に書く。後から直しが来たら、同じ行を書き直す。
+4. `summaries` の行は、その仕事の最初の出来事を書いた時に `outcome: 'open'` で書く（送る事が無い手続きや差し出しも、行がある）。その後は、結果が見えた時・直した時・採用・不採用・`pagehide` の時に、`effortSummary` を計算し直して、同じ行を書き直す。**採用の押す所が無い仕事も、受け取ってから押していない仕事も、行がある。** だから、相談の秒が週の合計に入り（E19）、放置を見分けられる（E10）。画面を開いた時の `sweep` が、`rated` が真で `open` のまま `shownAt` から 7 日たった行を `abandoned` に直す。
 5. 保存が開けない時（プライベートの窓など）は、その画面では何も書かず、何も出さない。仕事は今のまま進む。
 6. 同じ仕事を 2 つのタブで開いた時は、前に出ている方だけが書く（隠れた画面は計らない）。同じ採用を 2 回押しても、`adopted` は 1 回。
 7. 本人が替わった時（`ownerScope` が変わった時）は、前の人の行を読まない。
@@ -257,7 +317,7 @@ type EffortWeek = {
 
 Eve の側の失敗があった時は、隠さずに 1 行で言い、次にどうするかを言う。
 
-> 同じ事を 2 回聞きました。次からは聞きません（締切は「金曜の 17 時」と覚えました）。
+> 同じ事を 2 回聞きました。次からは聞きません（締切は金曜の 17 時と覚えました）。
 
 測れなかった種類がある時は、開いた中に 1 行を足す。
 
@@ -403,7 +463,7 @@ Eve の側の失敗があった時は、隠さずに 1 行で言い、次にど�
 | 再利用 | Noah の依頼の記録。画面の出来事は、新しく集める必要がある | AER の手間の式、`eveNextQuestion`、今の画面 |
 | 権限とデータ | 画面の出来事を Agent に渡す許可が要る | 新しい許可は要らない。端末の中の時刻・秒・回数・量だけ |
 | 費用と時間 | 実行のたびに費用と待ち時間がかかり得る。額は不明 | 0 円。モデルを呼ばない。書く時間は、実装の時に測る |
-| 検証方法 | 8 章の E1〜E24 と同じ出来事を渡し、同じ数になるかを見る | 8 章の E1〜E24 |
+| 検証方法 | 8 章の E1〜E28 と同じ出来事を渡し、同じ数になるかを見る | 8 章の E1〜E28 |
 | 根拠と確認日 | AER の「動くたびに、本人が使った分数を工程ごとに報告する」。2027-01-02 | 同じ決まりと、`lib/sky-recipe-planner.ts` の 2 つの欄、2.3.1 の部品。2027-01-02 |
 
 結論: **Eve の si**（端末の中の記録）。Noah の画面でも、同じ関数を使う。Agent は作らない。Noah の Agent 案は、頼む手間が増えるので採らない。
@@ -424,8 +484,8 @@ Eve の側の失敗があった時は、隠さずに 1 行で言い、次にど�
 
 | 番号 | 出来事 | 期待する結果 |
 | --- | --- | --- |
-| E1 | 送る 1 回（20 秒）→ 結果を開く → 15 秒後に採用 | 手間 35 秒。`firstTry` は真。`outcome` は `adopted` |
-| E2 | E1 の後に、直しを 1 回送る → 採用 | `firstTry` は偽。`adopted-after-fix` |
+| E1 | 送る 1 回（20 秒）→ 結果が出る → 15 秒後に採用 | 手間 35 秒。`firstTry` は真。`outcome` は `adopted` |
+| E2 | E1 の後に、直しを 1 回送る → 採用 | `firstTry` は偽。`adopted-after-fix`。行は 1 つのまま |
 | E3 | 入力を始めて 10 分放置 → 送る | 伝えるは 120 秒で切る |
 | E4 | 仕事が動く 90 秒のうち、画面を見ていたのは 20 秒 | 待つは 20 秒。かかった時間は 90 秒 |
 | E5 | Eve が同じ問いを 2 度出す | `re-ask` が 1。`firstTry` は偽 |
@@ -433,7 +493,7 @@ Eve の側の失敗があった時は、隠さずに 1 行で言い、次にど�
 | E7 | 絵を選ぶのに 40 秒（自分でやりたい分） | `chosenSeconds` 40。手間に足さない |
 | E8 | 「できた」と出した後に、検収が不合格 | `false-done` が 1 |
 | E9 | 終わった仕事が 0 件の週 | 割合を出さない（「まだ無い」） |
-| E10 | 受け取りの知らせから 7 日、何も押さない | `abandoned`。分母に入る |
+| E10 | 結果が見えてから 7 日、何も押さない | `abandoned`。分母に入る |
 | E11 | 設定が閉じている | 書いた行 0。出した表示 0 |
 | E12 | 通帳の全部の行を調べる | 依頼の文・ファイルの名前が 0 |
 | E13 | ボイスモードで、12 秒話して頼む（マイクを入れて 40 秒待った後。確定した文は 31 字） | `tell` が 1 つ。12 秒。`via` は `voice`。`amount` は `{ spoken: 31 }`。`chars` は無い |
@@ -448,8 +508,12 @@ Eve の側の失敗があった時は、隠さずに 1 行で言い、次にど�
 | E22 | IndexedDB が開けない | 例外 0。仕事は今のまま進む。1 行は出ない |
 | E23 | 91 日前の仕事がある | `events` と `summaries` から消え、`weeks` の合計は変わらない |
 | E24 | 別の本人で開く | 前の人の行を読んだ数 0。週の 1 行に、前の人の数が入らない |
+| E25 | 保存した手順で出して、［これでよい］を押す。別の時に、［今回は条件を変える］で値を 1 つ足してから［これでよい］ | 前は `entry` が `saved`、`tell` の秒 0、`adopted`。後は `fix` が 1 回、`adopted-after-fix`、行は 1 つ |
+| E26 | ふつうの相談を 1 回送り（20 秒）、返事を読んで画面を閉じる | `summaries` に 1 行。`outcome` は `open`。週の `unwantedSeconds` は 20 秒以上、`finished` は 0 |
+| E27 | 端末の中で仕上げる仕事で、作業を 3 回除いたり戻したりする（`preview.id` は 3 回替わる） | 仕事の行は 1 つ。`fix` は 3 回 |
+| E28 | 仕事が無い時に、接続コードの入力の窓を 30 秒出す。次に、`re-ask` を 1 つ書く | 前は `jobId` が `procedure:<端末の日付>`、`procedure` が 30 秒・1 回。後は `faults` が 1 で、秒と回数は変わらない |
 
-試験のファイル: 計算と保存は `tests/eve-effort.test.mjs`（E1〜E12・E14・E15・E19〜E24）、声は `tests/eve-effort-voice.test.mjs`（E13・E14・E16・E17）、画面のつなぎは `tests/eve-effort-ui.test.mjs`（E11・E18・E21・E22）。今ある `tests/eve-voice-conversation.test.mjs`・`tests/eve-browser-work.test.mjs`・`tests/eve-chat-ui*.test.mjs` は変えずに全部通す。
+試験のファイル: 計算と保存は `tests/eve-effort.test.mjs`（E1〜E10・E12・E14・E15・E19〜E24・E26・E28。E11 は画面の試験だけ）、声は `tests/eve-effort-voice.test.mjs`（E13・E14・E16・E17）、画面のつなぎは `tests/eve-effort-ui.test.mjs`（E9・E11・E18・E19・E21・E22・E24・E25・E27）。今ある `tests/eve-voice-conversation.test.mjs`・`tests/eve-browser-work.test.mjs`・`tests/eve-chat-ui*.test.mjs` は変えずに全部通す。
 
 ## 9. 作業票、作る順、決めた事
 
@@ -457,12 +521,13 @@ Eve の側の失敗があった時は、隠さずに 1 行で言い、次にど�
 
 | 順 | 中身 | 変えるファイル | 通す試験 | 終わりの条件・先に要る物 |
 | ---: | --- | --- | --- | --- |
-| 1 | 計算と保存 | 新しい `lib/eve-effort.ts`・`lib/eve-effort-store.ts` | E1〜E10・E12・E14・E15・E19・E20・E22〜E24（`tests/eve-effort.test.mjs`） | 通信 0。ほかを待たない |
-| 2 | 書く役と設定。打つ相談・端末の中の仕上げ・抜き出し・試運転・1 回押しにつなぐ | 新しい `components/eve-effort.tsx`・`lib/eve-effort-server.ts`、`app/noah/layout.tsx`、2.3.1 の表の部品 | E11・E18・E22（`tests/eve-effort-ui.test.mjs`） | 1 の後。設定が閉の時、画面の HTML が前と 1 字も変わらない |
-| 3 | 声・ゲーム・漫画と動画・Noah の依頼につなぐ | `lib/eve-live-voice.ts`、`components/eve-voice-conversation.tsx`・`eve-voice-jobs.tsx`・`eve-game.tsx`・`eve-story-editor.tsx`・`noah-task-detail.tsx`・`noah-result-content.tsx` | E7・E13〜E17（`tests/eve-effort-voice.test.mjs`） | 2 の後 |
-| 4 | 結果の下の 1 行と、週の 1 行（2.6） | `components/eve-effort.tsx`、2.6 の置き場所の部品、新しい `lib/noah-i18n-eve-effort.ts` と `lib/noah-i18n.ts` | E9・E19・E21・E24 を画面でも | `npm run noah:design:check`。390px と 1280px で、はみ出し 0・44px より小さい押す所 0 |
+| 1 | 計算と保存 | 新しい `lib/eve-effort.ts`・`lib/eve-effort-store.ts` | E1〜E10・E12・E14・E15・E19〜E24・E26・E28（`tests/eve-effort.test.mjs`。E21 は、`effortNote` の計算だけ） | 通信 0。ほかを待たない |
+| 2 | 書く役と設定。打つ相談・端末の中の仕上げ・抜き出し・試運転・1 回押しにつなぐ | 新しい `components/eve-effort.tsx`・`lib/eve-effort-server.ts`、`app/noah/layout.tsx`、2.3.1 の表の `talk`・`agent-trial`・`agent-build`・`local-file`・`extract` の部品、`tests/fixtures/noah/screen.mjs` | E11・E18・E22・E27（`tests/eve-effort-ui.test.mjs`） | 1 の後。設定が閉の時、画面の HTML が前と 1 字も変わらない |
+| 3 | 声・ゲーム・漫画と動画・Noah の依頼につなぐ | `lib/eve-live-voice.ts`、`components/eve-voice-conversation.tsx`・`eve-voice-jobs.tsx`・`eve-game.tsx`・`eve-story-editor.tsx`・`noah-task-detail.tsx`・`noah-result-content.tsx`、`tests/fixtures/noah/screen.mjs`（一覧に足す物がある時） | E7・E13〜E17（`tests/eve-effort-voice.test.mjs`） | 2 の後 |
+| 4 | 結果の下の 1 行と、週の 1 行（2.6） | `components/eve-effort.tsx`、2.6 の置き場所の部品、新しい `lib/noah-i18n-eve-effort.ts` と `lib/noah-i18n.ts`、`tests/fixtures/noah/screen.mjs`（一覧に足す物がある時） | E9・E19・E21・E24 を画面でも | `npm run noah:design:check`。390px と 1280px で、はみ出し 0・44px より小さい押す所 0 |
 | 5 | [できているかの表](../products/eve.md)に、足りない行と、3.1 の表を足す | `docs/products/eve.md` | — | `npm run map:check` |
-| 6 | 選ぶ式へ、実測を渡す（2.5） | `lib/eve-pain-intake.ts`、`components/noah-pain-entrance.tsx` | E20 と、`measured` を渡さない時に今の答えが変わらない事（今ある `evePainPlan` の試験を、変えずに通す） | 2 の後。[検算](jev-recompute-20270101.md)と[保存した手順](eve-saved-steps-20270101.md)が入ったら、その 2 つの画面もつなぐ |
+| 6 | 選ぶ式へ、実測を渡す（2.5） | `lib/eve-pain-intake.ts`、`components/noah-pain-entrance.tsx`、`tests/fixtures/noah/screen.mjs`（一覧に足す物がある時） | E20 と、`measured` を渡さない時に今の答えが変わらない事（今ある `evePainPlan` の試験を、変えずに通す） | 2 の後 |
+| 7 | 検算と、保存した手順の画面につなぐ | `components/eve-table-work.tsx`、`components/eve-saved-steps.tsx` | E25（`tests/eve-effort-ui.test.mjs`） | 2 の後で、[検算](jev-recompute-20270101.md)と[保存した手順](eve-saved-steps-20270101.md)が main に入った後 |
 
 `AGENTS.md` §5 の 1 文は、もう足した（2027-01-02）。作業票 471 の「やる事の 6」は終わっている。
 
@@ -477,6 +542,8 @@ Eve の側の失敗があった時は、隠さずに 1 行で言い、次にど�
 | 5 | 採用の押す所が無い仕事（ふつうの相談・声）を、割合に入れるか | 分母に入れない。手間の秒には入れる | 入れると、読んで終わった相談が「放置」になる | 2.3.1 の `rated` の列 |
 | 6 | 測るために、［採用］の押す所を相談の返事に足すか | 足さない | 測るために本人の手間を増やさない | — |
 | 7 | 11 本の Agent と Telegram を測るか | 測らない。「測っていない」と書く | 枠の中と、端末の外は、正しく測れない | 2.3.1 の「測っていない物」 |
+| 8 | 受け取る前に、内容を変えた分を「直す」に入れるか | 入れる。受け取りの前でも後でも同じ | 本人が変えた手間は、どちらでも同じ 1 回である | 2.1 の「直す」 |
+| 9 | ゲームの採用を、何で決めるか | 設定 `EVE_GAME_HEART` が閉の時は `download`、開の時は『見せたい』 | ゲーム制作の設計と、同じ物を数える | 2.3.1 の `game` の行 |
 
 本人にしかできない事は、この設計には無い。
 
@@ -499,7 +566,8 @@ Eve の側の失敗があった時は、隠さずに 1 行で言い、次にど�
 | 「伝える」「待つ」「確かめる」「直す」「探す」「手続き」 | 開いた中 |
 | 「{name} {seconds} 秒（{count} 回）」「聞き返し {count} 回」「直し {count} 回」 | 開いた中 |
 | 「測っていない所があります（{names}）。0 秒という意味ではありません。」 | 開いた中 |
-| 「同じ事を 2 回聞きました。次からは聞きません。」 | `re-ask` の時 |
+| 「次に同じ資料が来たら、頼まなくても出せます。」 | 開いた中。保存した手順を覚えた仕事だけ |
+| 「同じ事を 2 回聞きました。次からは聞きません。」「同じ事を 2 回聞きました。次からは聞きません（{fact}と覚えました）。」 | `re-ask` の時。後の文は、下の条件の時だけ |
 | 「送った文が届かず、もう一度送ってもらいました。」 | `re-send` の時 |
 | 「「できた」と出した後に、合わない所が見つかりました。直してから、もう一度出します。」 | `false-done` の時 |
 | 「調べる所を、あなたに戻してしまいました。続きは Eve が調べます。」 | `sent-away` の時 |
@@ -507,6 +575,7 @@ Eve の側の失敗があった時は、隠さずに 1 行で言い、次にど�
 | 「今週: まだ、終わった仕事がありません。」 | 分母が 0 の週 |
 | 「この記録は、この端末の中だけにあります。」「書き出す」「消す」「この端末の、時間の記録を全部消しますか？ 戻せません。」 | 週の 1 行の下 |
 | 「（見込み）」「（あなたの {count} 件の実測）」 | 2.5 |
+| 「書き出せませんでした。もう一度押してください。」 | ［書き出す］に失敗した時 |
 
 `re-ask` の時に「何と覚えたか」（2.6 の見本の「金曜の 17 時」）を出すのは、[保存した手順](eve-saved-steps-20270101.md)か仕事の記録に、その事実がある時だけである。通帳には、その中身を書かない。
 
@@ -516,14 +585,14 @@ Eve の側の失敗があった時は、隠さずに 1 行で言い、次にど�
 
 | 設計書 | 渡す物・受ける物 |
 | --- | --- |
-| [2 検算](jev-recompute-20270101.md) | 不合格に変わった時に `false-done`。採用の 3 つの押す所が、`adopted`・`rejected` になる |
+| [2 検算](jev-recompute-20270101.md) | 不合格に変わった時に `false-done`。［これでよい。次も同じやり方で］［これでよい］［今回だけ］［このまま受け取る］が `adopted`、［違う所がある］が `rejected`、条件を変えた計算し直しが `fix` になる |
 | [3 保存した手順](eve-saved-steps-20270101.md) | 手順で作った仕事は、`entry` が `saved` |
-| [4 続きから頼める](work-continue-20270101.md) | 読めた変更は `fix`、同じ文のやり直しは `re-send`。結果が分からない操作に答える 1 回は `check`。見せる状態の「完了」と、3 章の段は、別の物 |
-| [5 勝手に気づく](eve-quiet-notice-20270101.md) | 光った数ではなく、本人が押した回数を数える |
+| [4 続きから頼める](work-continue-20270101.md) | 読めた変更は `fix`、同じ文のやり直しは `re-send`。結果が分からない操作に答える 1 回は `check`（`workKind` は `unsettled`）。見せる状態の「完了」と、3 章の段は、別の物 |
+| [5 勝手に気づく](eve-quiet-notice-20270101.md) | 光った数ではなく、本人が押した回数を数える（`workKind` は `notice`。［下書きを見る］［ページを開く］が `check`） |
 | [6 最初の 1 円](noah-first-yen-20270101.md) | 1 件あたりの本人の手間に、`unwantedSeconds` を使う。段 8 の証拠は、あちらの台帳 |
 | [7 端末の中の Eve を 1 本に](eve-on-device-one-20270101.md) | 携帯の実機の受入で測る秒は、製品の速さである。通帳の `wait` とは別に書く |
 | [8 学習と試験の台帳](eve-training-ledger-20270101.md) | 「本人の秒」は `unwantedSeconds`。`stage` は 3 章の段 |
 | [9 失っても戻せる](../products/recovery/design-20270101.md) | 再開の記録に、段の名前を使う。通帳は端末の中だけなので、控えに入れない |
-| [10 初めての 1 回と、次の朝](eve-first-morning-20270101.md) | 到達の印は、別の DB（`eve-first-marks-v1`）。通帳の設定が閉じていても付く |
-| [11 みんなのメモリ（仮称）](noah-shared-memory-20270101.md) | 段の言い方だけを使う |
-| [12 ゲーム制作](eve-game-heart-20270101.md) | 楽しい決め事の時間は `chosen` |
+| [10 初めての 1 回と、次の朝](eve-first-morning-20270101.md) | 到達の印は、別の DB（`eve-first-marks-v1`）。通帳の設定が閉じていても付く。見本の頁（`/eve/try`）にいた秒は、測らない |
+| [11 みんなのメモリ（仮称）](noah-shared-memory-20270101.md) | 段の言い方と、預ける時間・戻す時間の記録（`memory-keep` の `procedure`、`memory-restore` の `search`） |
+| [12 ゲーム制作](eve-game-heart-20270101.md) | 楽しい決め事の時間は `chosen`。採用は、設定 `EVE_GAME_HEART` が閉の時は `download`、開の時は『見せたい』 |

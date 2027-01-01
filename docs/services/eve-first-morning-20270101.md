@@ -25,7 +25,7 @@
 ## 0. 今の状態（main `fa2cf9b63`）
 
 1. **固定の見本が、本番で開く。** [PR #629](https://github.com/iceiceice999/rock/pull/629) で、仕事のメモ（`/eve/try?try=work-note`）と小さなゲーム（`/eve/try?try=game-idea`）の見本が main に入った。公開版 481 では、外側の道の一覧（`MAIN_PAGE_PATHS`）に `/eve/try` が無く、404 になった。[PR #640](https://github.com/iceiceice999/rock/pull/640) が道を足した。2027-01-02 02:04 に読んだ本番では、2 つとも 200、決めていないキーは 404 だった。携帯の実機で見た記録と、人が使った記録は、まだ無い。
-2. **見本の入口は、見せるだけである。** 元のメモ、条件の選択（5 分・15 分・30 分／片手タップ・左右キー）、仕上がりの例、依頼文の写しがある。「見本です。まだ送信していません」と出る。送信・実行・保存はしない。URL に入るのは、決まったキー（と言葉の指定）だけである。これは 2027-01-01 の決定で、[04 の「Eveの固定題材見本入口」](../structure/04-eve-noa-amc-sky.md)が正本である。
+2. **見本の入口は、見せるだけである。** 元のメモ、条件の選択（5 分・15 分・30 分／片手タップ・左右キー）、仕上がりの例、依頼文の写しがある。「見本です。まだ送信していません」と出る。送信・実行はしない。本人が書いた文は、保存しない。URL に入るのは、決まったキー（と言葉の指定）だけである。これは 2027-01-01 の決定で、[04 の「Eveの固定題材見本入口」](../structure/04-eve-noa-amc-sky.md)が正本である。
 3. **見本から成果までの道は、つながっている。** 押す所は次のとおり。
 
 | 順 | 画面 | 本人がする事 | 裏で起きる事 |
@@ -66,7 +66,8 @@
 `lib/eve-public-try.ts` の関数に、終わりの引数 `locale: 'ja' | 'zh-CN' = 'ja'` を足す（`evePublicTrySpec`・`evePublicTryChoice`・`evePublicTryDraft`・`evePublicTryHref`）。何も渡さない時の答えは、今と同じ。今ある試験は変えない。
 
 - `/eve/try` は、`lang=zh-CN` の時だけ中国語で出す。ほかの値と、無い時は日本語。`EvePublicTry` に `locale` を渡す。
-- 通常の画面は、`useNoahLocale()` の言葉を渡す（中国語の人には中国語）。
+- 通常の画面の見本の枠は、URL の `lang` が `zh-CN` なら中国語にする。無い時は、`useNoahLocale()` が `zh-CN` の時だけ中国語、ほかは日本語にする。`useNoahLocale()` は URL を見ないので、リンクの `lang` を先に見ないと、中国語の見本から来た人に日本語が出る。画面のほかの所の言葉の設定は、変えない。
+- `app/eve/try/page.tsx` の `metadata` は `generateMetadata` に替え、中国語の時は、題を「通过一个例子了解 Eve」、説明を「可以用固定示例查看交给 Eve 的请求内容。」にする。`<main>` に `lang="zh-CN"` を付ける。日本語の時は、今と同じ。
 - 配るリンクは `https://avoado.si/eve/try?try=work-note&lang=zh-CN`。引き継ぎのリンクにも `&lang=zh-CN` を付ける（`evePublicTryFromSearch` は、今も `try` と `lang` だけを受ける）。
 
 中国語の見本（全文）:
@@ -152,8 +153,8 @@ Eve の返事のいちばん新しい物（設計案ではない物）の下に�
 | 戻り方 | 出す時 | 中身 |
 | --- | --- | --- |
 | 自分に送る | いつも | 共有の窓を開く（`navigator.share`）。入るのは `https://avoado.si/noah/engineering` と、「Eve の続き」という題だけ。成果の中身は入れない。共有の窓が無い時は、リンクを写す |
-| ホーム画面に置く | iPhone と iPad を除く携帯だけ | 「ブラウザのメニューから『ホーム画面に追加』を選びます。」と 1 行で言う |
-| あしたの朝に知らせる | 本人が知らせの道を開けている時だけ | [静かな知らせ](eve-quiet-notice-20270101.md)の 6.3。初めての人には出さない |
+| ホーム画面に置く | iPhone と iPad を除く携帯だけ（`navigator.userAgent` に `Android` がある時だけ。iPad は、Mac と名のる事があるため） | 「ブラウザのメニューから『ホーム画面に追加』を選びます。」と 1 行で言う |
+| あしたの朝に知らせる | 本人が知らせの道を開けている時だけ | [静かな知らせ](eve-quiet-notice-20270101.md)の 6.3 の道で、`source: 'morning'` を付けて予約する。差し出しの枠には数えない。夜の決まりは守る。`EVE_NOTICE` が閉じている時・道を選んでいない時は、この押す所を出さない |
 
 **iPhone と iPad に「ホーム画面に置く」を出さない理由。** Safari で開いた頁と、ホーム画面に置いた入口は、端末の中の保存が別になる（[WebKit の記録](https://bugs.webkit.org/show_bug.cgi?id=181849)）。置いた入口から開くと、きのうの続きが出ない。戻り方を案内して、続きが無い、という事になる。実機で「出る」と確かめるまでは、出さない（12 章の決めの 7）。
 
@@ -203,7 +204,7 @@ Eve の返事のいちばん新しい物（設計案ではない物）の下に�
 | できた | 前の会話を開き、入力欄に「「（一手）」ができました。次の一手を、1 つだけ決めてください。」を入れる。**送るのは本人** |
 | まだ | 同じく「「（一手）」は、まだできていません。同じ目的のまま、5 分でできる小さい形にしてください。」を入れる |
 | 続きから話す | 前の会話を開き、入力欄に移る |
-| 遊ぶ | ゲーム制作の画面を、残した設定から開く（`EveGameStudio` に足す `restored`。モデルを呼ばない） |
+| 遊ぶ | ゲーム制作の画面を、残した設定から開く（4.2。モデルを呼ばない） |
 | 表を置く | 保存した手順の、表を置く所へ移る |
 | 閉じる | その 1 枚は、もう出さない |
 
@@ -220,6 +221,8 @@ Eve の返事のいちばん新しい物（設計案ではない物）の下に�
 6. 別の端末で開いた時は、何も出ない。「きのうの続きは、きのうの端末にあります」とは言わない（聞かれた時だけ答える）。
 7. もとの会話が端末に無い時は、新しい相談を開いて、同じ文を入れる。
 8. 通信が切れた時の画面（`EveOffline`）には出さない。あの画面は、履歴を読まない決まりである。
+9. `eveFirstMorning` は、読むと同時に「今日見せた」を書く。だから、2 と 5 と 8 のどれにも当たらない時だけ呼ぶ。見せていない日を、数えないためである。
+10. 表の人の 1 枚は、`stepsId` の手順が、保存した手順の `listSteps` にある時だけ出す。消した手順なら、`eveFirstClose` を呼び、出さない。
 
 ### 4.1 「最初の一手」の取り出し方（モデルを呼ばない）
 
@@ -230,6 +233,24 @@ Eve の返事のいちばん新しい物（設計案ではない物）の下に�
 3. 無ければ `null`。
 
 取り出した文は、先頭の印・`**`・`「」` を外し、60 字で切る。`null` の時は、「メモの人」の 1 枚ではなく、「ふつうに相談した人」の 1 枚を出す。分からない物を、一手だと言わない。
+
+### 4.2 残したゲームを開く
+
+10 番は、いつも `kept.game` を書く。中身は、次の形の字（JSON）である。
+
+```ts
+JSON.stringify({ format: 'eve-game/1', target, genre, title: spec.title, spec })   // target と genre は、作った時に選んでいた物
+```
+
+`EveGameEntry` と `EveGameStudio`（どちらも `components/eve-game.tsx`）に、あっても無くてもよい `restored?: { target: Target; genre: Genre; spec: GameSpec }` を足す。`EveGameEntry` は、渡されたら自分で開き、`EveGameStudio` へ渡す。`EveGameStudio` は、その種類と配信先を選んだ状態にし、`spec` を `built` に入れて出す。作り直しも、モデルの呼び出しもしない。
+
+［遊ぶ］を押した時の順:
+
+1. 設定 `EVE_GAME_HEART` が開いていて、`kept.workId` の作品が `eve-game-works-v1` にあれば、それを開く（素材・面・『見せたい』が戻る）。[ゲーム制作](eve-game-heart-20270101.md)の関数 `openKeptGame(owner, kept, heart)` が、この 1 と 2 をまとめて行う。あちらが main に入った後は、それを呼ぶ。入る前は、2 だけを `components/eve-game.tsx` の中で行う。
+2. 無ければ、`kept.game` を読む。`genre` と `target` が、今ある `genreKeys`・`targetKeys` にあるかを見て、`restoreEveSpec` で `spec` を戻し、`restored` で開く。
+3. 読めなければ、`first-game-broken`（8.1）。
+
+`workId` は、[ゲーム制作](eve-game-heart-20270101.md)がまだ main に無い時と、`EVE_GAME_HEART` が閉の時は `null` である。だから、この設計は、あちらを待たずに作れる。1 をつなぐのは、2 つのうち後から main に入る PR である。
 
 ## 5. 到達の印（どこで離れたかを見る）
 
@@ -273,7 +294,8 @@ export type EveKept = {
   title: string;          // 会話・ゲーム・手順の名前。40 字まで
   chatId: string | null;  // もとの会話。ゲームと表は null
   firstStep: string | null;   // 4.1 で取り出した一手
-  game: string | null;    // ゲームの設定（eve-game/1 の JSON。16,384 字まで。restoreEveSpec が読める形）
+  game: string | null;    // ゲームの設定（4.2 の形の JSON。16,384 字まで）。ゲームなら、いつも書く
+  workId: string | null;  // ゲーム制作の GameWork の id。まだ無い時と、EVE_GAME_HEART が閉の時は null
   stepsId: string | null; // 保存した手順の番号
   day: string; at: number;
   shownDays: string[];    // 見せた日。4 つ目からは足さない
@@ -323,7 +345,7 @@ export function morningOf(items: readonly EveKept[], owner: string, today: strin
 | `eveFirstBefore(oldestChatAt)` | 印 1 より前の会話があれば `before` を残す（前から使っている端末の印） |
 | `eveFirstChoice(value?)` | 2.1 の条件を、書く・読んで消す |
 | `eveFirstKeep(item): Promise<boolean>` | `kept` に残す。同じ `id` は置き換える。残せなければ `false`（画面は「この端末には残せません。写して持ち帰ってください」と出す） |
-| `eveFirstMorning(owner, now): Promise<EveKept \| null>` | `morningOf` の答えを返し、今日を `shownDays` に足す |
+| `eveFirstMorning(owner, now): Promise<EveKept \| null>` | `morningOf` の答えを返し、今日を `shownDays` に足す。1 枚を出せる時だけ呼ぶ（4 章の決まりの 9） |
 | `eveFirstClose(owner, id, how)` | もう出さない印を付ける |
 | `eveFirstUnsent(): Promise<{ mark, entry }[]>` | 送っていない印を返し、同じ取引で `sent` を真にする（7 章） |
 | `eveFirstShare(value?)` | 「見た」「送らない」を、書く・読む |
@@ -344,7 +366,8 @@ export function morningOf(items: readonly EveKept[], owner: string, today: strin
 | Eve の返事が来た | `send` が `{ message }` を返す所（つないだほかのモデルの返事も）・`sendInside` の返事の保存の後・`sendToPc` の保存の後 | `eveFirst('result')` |
 | 端末の中のファイルができた | `EveBrowserWork` の `execute`。`output.files` に、実行記録のほかの物がある時だけ | `eveFirst('result')` |
 | ゲームができた | `EveGameStudio` の `build`。`setTrials(result)` の後 | 始めに `eveFirst('start')`、できた時に `eveFirst('result')` |
-| 検算に通った | [検算](jev-recompute-20270101.md)の結果の画面（入った後） | `eveFirst('result')` |
+| 検算に通った | [検算](jev-recompute-20270101.md)の結果の画面 `components/eve-table-work.tsx`（入った後。作る順の 5） | `eveFirst('result')` |
+| 検算の結果を採用した | 同じ部品の［これでよい］［今回だけ］（入った後。作る順の 5） | `eveFirst('adopt')` |
 | 返事を写した・これでよい | `EveFirstResult`（3.1）、`EveSourcedDraftView` の［写す］ | `eveFirst('adopt')`、`eveFirstKeep(…)`（`EveFirstResult` だけ） |
 | ファイルを保存した | `EveBrowserWork` の `Results` の［保存する］ | `eveFirst('adopt')` |
 | 設計案を下書きに保存した | `savePlan` の成功 | `eveFirst('adopt')` |
@@ -493,11 +516,16 @@ export type EveFirstDay = {
 | この端末には残せません。写して持ち帰ってください。 | This device cannot save it. Copy it to keep it. | 本机无法保存。请复制后带走。 |
 | 自分に送る | Send to myself | 发送给自己 |
 | Eve の続き | Continue with Eve | 继续使用 Eve |
+| あしたの朝に知らせる | Tell me tomorrow morning | 明天早上提醒我 |
+| リンクを写しました。 | Link copied. | 已复制链接。 |
 | ブラウザのメニューから「ホーム画面に追加」を選びます。 | In the browser menu, choose “Add to Home screen”. | 在浏览器菜单中选择“添加到主屏幕”。 |
 | きのうの続き | Continue from last time | 接着上次继续 |
 | きのうの最初の一手は「{step}」でした。できましたか？ | Your first step was “{step}”. Did you do it? | 上次的第一步是“{step}”。完成了吗？ |
+| 前の続き | Continue from last time | 接着上次继续 |
+| 前の最初の一手は「{step}」でした。できましたか？ | Your first step was “{step}”. Did you do it? | 上次的第一步是“{step}”。完成了吗？ |
 | 「{title}」の続きから話せます。 | You can continue “{title}”. | 可以从“{title}”继续。 |
 | 「{title}」を、もう一回遊べます。 | You can play “{title}” again. | 可以再玩一次“{title}”。 |
+| このゲームは開けませんでした。新しく作れます。 | This game could not be opened. You can make a new one. | 无法打开这个游戏。可以重新制作。 |
 | 「{title}」を覚えています。同じ形の表を置けば、頼まなくても出します。 | Eve remembers “{title}”. Drop a table of the same shape to get the result. | Eve 记住了“{title}”。放入同样格式的表格就会直接给出结果。 |
 | できた | Done | 完成了 |
 | まだ | Not yet | 还没有 |
@@ -512,7 +540,7 @@ export type EveFirstDay = {
 | 送らない | Do not send | 不发送 |
 | 送りません。 | Nothing will be sent. | 不会发送。 |
 
-「きのう」は、見出しの呼び名である。3 日前の成果でも、日本語は「前の続き」に替える（1 日前だけ「きのうの続き」「きのうの最初の一手は」。2 日より前は「前の続き」「前の最初の一手は」）。この 2 つも、キーに足す。
+「きのう」は、見出しの呼び名である。3 日前の成果でも、日本語は「前の続き」に替える（1 日前だけ「きのうの続き」「きのうの最初の一手は」。2 日より前は「前の続き」「前の最初の一手は」）。
 
 ### 8.1 失敗の符号
 
@@ -538,7 +566,7 @@ export type EveFirstDay = {
 | 再利用 | 試行の経路とカード | 見本の入口、通常の画面、端末の中の会話、ホームの数の仕組み、ゲーム制作 |
 | 権限とデータ | 接続の許し。頼んだ物が、相手のサーバーへ行く | 権限は増えない。見本は端末の中。相談は、今ある送信の決まりのまま。運営へ送るのは 7 章の数だけ |
 | 費用と時間 | 相手のサーバーの計算がかかる。作る時間は不明 | 足す物は 0 円（相談は今の無料の枠）。作る時間は不明 |
-| 検証方法 | 今の試行の数え方 | 10 章の F1〜F26 と、到達の印 |
+| 検証方法 | 今の試行の数え方 | 10 章の F1〜F30 と、到達の印 |
 | 根拠と確認日 | 300 人の試行の文書。2027-01-02 | 0 章の記録と、main のコード。2027-01-02 |
 
 結論: **Eve の si**。初めての体験は、Eve の最初の画面の事である（2026-12-29 の決め）。Agent 案を採らないのは、最初の成果の前に、選ぶ・つなぐ手間が入るためである。
@@ -555,7 +583,7 @@ export type EveFirstDay = {
 | F4 | 書きかけの文がある時に、見本を引き継ぐ。次の日の 1 枚の［できた］を押す | どちらも上書きしない。後の方は 1 行が出る | 今ある試験と `tests/eve-morning-card.test.mjs`（新） |
 | F5 | 設定を開けて、返事の下の［これでよい］を押す | 1 行に替わる。`kept` が 1 つ。押さなければ、`kept` は 0 で、会話は残る | `tests/eve-morning-card.test.mjs` |
 | F6 | 次の日（端末の日付）に開く | 1 枚だけ出る。会話が開いていても、いちばん上に出る | 同 |
-| F7 | 同じ日の夜に開く（日本時間 8:50 に残し、9:10 に開く。UTC では日が変わる） | 出ない | `tests/eve-first-marks.test.mjs`（新） |
+| F7 | 同じ日の朝に、もう一度開く（日本時間 8:50 に残し、9:10 に開く。UTC では日が変わる） | 出ない | `tests/eve-first-marks.test.mjs`（新） |
 | F8 | 別の日に 3 回見せて、押されなかった後に、また開く。別に、残した 4 日後に初めて開く | 前の物は出ない。後の物は出る。同じ日に 5 回開いても 1 回と数える | 同 |
 | F9 | 別の端末で開く。同じ端末を、別の持ち主で開く | どちらも出ない | 同 |
 | F10 | 2 つの画面で、同時に印 4 に届く。次に、送る途中で通信が切れる | 印は 1 つ。送るのは 1 回。切れた分は送り直さない | 同 |
@@ -566,15 +594,19 @@ export type EveFirstDay = {
 | F15 | 見本と次の日の 1 枚の、全部の押す所を押す | 依頼の送信 0、課金・登録の画面への移動 0 | 同 |
 | F16 | 保存が使えないブラウザで、［これでよい］を押す | 「この端末には残せません。」。相談は続けられる | 同 |
 | F17 | 見本の頁で `draft-30` を選び、通常の画面を開く | 「30分で下書き」が選ばれている。もう一度開くと、最初の条件。URL は `try` だけ | `tests/eve-first-try.test.mjs` |
-| F18 | `/eve/try?try=work-note&lang=zh-CN` | 画面と依頼文が中国語。日本語の字（かな）が 0。`lang` が無い時は、今と 1 字も変わらない | 同 |
+| F18 | `/eve/try?try=work-note&lang=zh-CN` | 画面と依頼文が中国語。日本語の字（かな）が 0。`lang` が無い時は、今と 1 字も変わらない。ブラウザの言葉が日本語でも、引き継いだ先の枠と依頼文は中国語 | 同 |
 | F19 | 一手の取り出し。「最初の一手：見積書を開く」「1. 資料を読む」「よく考えましょう。」 | 「見積書を開く」「資料を読む」`null` | `tests/eve-first-marks.test.mjs` |
 | F20 | 印 4 が 1 月 2 日。その後に初めて起きた事が、1 月 3 日に開く／1 月 9 日に採用する／2 月 1 日に採用する（3 つは別の端末） | 新しく付くのは、5／5・6・7／5・6・7・8。時計が 1 月 1 日に戻った時は、何も付かない | 同 |
 | F21 | 前から使っている端末（印 1 より前の会話がある） | 印は付く。送った数 0 | `tests/eve-first-count.test.mjs` |
-| F22 | ゲームを受け取り、次の日に［遊ぶ］ | 同じ題・同じ配置で開く。モデルの呼び出し 0。壊れた設定なら `first-game-broken` | `tests/eve-morning-card.test.mjs` |
+| F22 | ゲームを受け取り、次の日に［遊ぶ］（`workId` は `null`） | 同じ種類・同じ配信先・同じ題・同じ配置で開く。モデルの呼び出し 0。壊れた設定なら `first-game-broken` | `tests/eve-morning-card.test.mjs` |
 | F23 | 見本の頁を 1 回開く（設定が開／閉） | 印 0 の数が 1／0。数える所が失敗しても、頁は 200 | `tests/eve-first-count.test.mjs` |
 | F24 | 運営の画面 | Eve の数は別の表。Noah の 4 つの数と、到達の確定は、今と同じ。3 は「5 より少ない」。分母 29 では「まだ少ない」 | 同 |
 | F25 | `EVE_FIRST_MORNING` が閉 | 返事の下の 2 つも、次の日の 1 枚も出ない。今ある画面の試験が全部通る | `tests/eve-morning-card.test.mjs` |
 | F26 | iPhone の Safari の名のりで、［これでよい］の後 | 「ホーム画面に置く」は出ない。［自分に送る］は出て、共有の中身に成果の文が無い | 同 |
+| F27 | `workId` があるのに、`EVE_GAME_HEART` が閉か、`eve-game-works-v1` に作品が無い | `kept.game` から開く。F22 と同じ。作品がある時に、そちらを開く事は、ゲーム制作も main にある時だけ試す | 同 |
+| F28 | 次の日に、見本の枠が出ている画面を 3 日続けて開く。4 日目に、枠の無い画面を開く | 3 日は 1 枚を出さず、`shownDays` は空のまま。4 日目に 1 枚が出る | 同 |
+| F29 | 検算で `pass` の結果が出て、［これでよい。次も同じやり方で］を押す。次の日に開く。別に、手順を消してから開く | 印 3 と 4 が付き、表の人の 1 枚が出る。手順を消した時は出ない | 同 |
+| F30 | `EVE_NOTICE` が閉、または知らせの道を選んでいない時に、［これでよい］の後を見る。次に、両方がある時に押す | 前は［あしたの朝に知らせる］が出ない。後は、予約の本文に `source: 'morning'` があり、成果の文は無い | 同 |
 
 ### 10.2 作る順
 
@@ -584,9 +616,9 @@ export type EveFirstDay = {
 | ---: | --- | --- | --- | --- | --- |
 | 1 | 到達の印（5 章）と、選んだ条件の引き渡し（2.1） | ＋`lib/eve-first-marks.ts`、`components/eve-public-try.tsx`、`components/noah-engineering-eve.tsx`、`components/eve-browser-work.tsx`、`components/eve-sourced-draft.tsx`、`components/eve-game.tsx`、`tests/fixtures/noah/screen.mjs` | F1〜F3・F7〜F10・F17・F19・F20 | `npm run typecheck`、対象の試験 | 手元のブラウザで、見本から返事まで進み、印 1〜3 が端末の中にある |
 | 2 | 中国語の見本（2.2） | `lib/eve-public-try.ts`、`components/eve-public-try.tsx`、`app/eve/try/page.tsx` | F18 と、今ある `tests/eve-public-try.test.mjs` | 同、`npm run noah:design:check` | 390px と 1280px で、はみ出し 0 |
-| 3 | 返事の下の 2 つと、次の日の 1 枚（3・4 章） | ＋`components/eve-first-result.tsx`、＋`components/eve-morning-card.tsx`（＋同じ名前の `.module.css`）、`components/noah-engineering-eve.tsx`、`components/eve-game.tsx`（`restored`）、`lib/eve-chat-api.ts`、`app/api/noah/eve-chat/route.ts`、`lib/noah-i18n-engineering-eve.ts` | F4〜F6・F14〜F16・F22・F25・F26 | 同 | 端末の日付を 1 日進めて、1 枚が出る |
+| 3 | 返事の下の 2 つと、次の日の 1 枚（3・4 章） | ＋`components/eve-first-result.tsx`、＋`components/eve-morning-card.tsx`（＋同じ名前の `.module.css`）、`components/noah-engineering-eve.tsx`、`components/eve-game.tsx`（`restored`）、`lib/eve-chat-api.ts`、`app/api/noah/eve-chat/route.ts`、`lib/noah-i18n-engineering-eve.ts`、`tests/fixtures/noah/screen.mjs`（一覧に足す物がある時） | F4〜F6・F14〜F16・F22・F25〜F28・F30（知らせの道がまだ main に無い間は、F30 の「出ない」だけ。「押す」は、道が入った PR で足す） | 同 | 端末の日付を 1 日進めて、1 枚が出る |
 | 4 | 数え方と、運営の画面（6・7 章） | ＋`lib/eve-first-count.ts`、＋`lib/eve-first-count-server.ts`、＋`app/api/noah/eve-first/route.ts`、＋`components/eve-first-share.tsx`、`app/eve/try/page.tsx`、`lib/noah-trial-api.ts`、`lib/noah-trial-server.ts`、`components/noah-trial-review.tsx`、`lib/noah-data-inventory.ts`、`docs/noah/trial-300.md`（7 章に「Eve の数は別」の 1 行） | F11〜F13・F21・F23・F24 と、今ある `tests/noah-trial.test.mjs`・`tests/noah-data-inventory.test.mjs` | 同 | 設定を閉じた本番で、口が 404 |
-| 5 | 表の人の 1 枚（4 章の 4 つ目） | `components/eve-morning-card.tsx`、保存した手順の画面 | F6 を、表で | 同 | [作業票 472](../../codex/tasks/472-jev-recompute.md)と [473](../../codex/tasks/473-eve-saved-steps.md)が main に入った後 |
+| 5 | 表の人の 1 枚（4 章の 4 つ目）と、検算の結果の印 | `components/eve-morning-card.tsx`、`components/eve-table-work.tsx`（結果が `pass` で `eveFirst('result')`。［これでよい］［今回だけ］で `eveFirst('adopt')`。［これでよい。次も同じやり方で］で、さらに `eveFirstKeep({ kind: 'table', stepsId, … })`） | F29 と、F6 を表で | 同 | [作業票 472](../../codex/tasks/472-jev-recompute.md)と [473](../../codex/tasks/473-eve-saved-steps.md)が main に入った後 |
 
 順 1〜4 は、ほかの設計書を待たない。全部の PR で、入れる前に `npm run verify` を通す。入れた後に、本番で、見本から返事までを 1 回通す（送る文は、固定の見本のまま）。
 
@@ -624,6 +656,8 @@ export type EveFirstDay = {
 | 10 | 数の置き場 | R2 の JSON。D1 の表は足さない | 人を見分けない数だけで、同じ作りがもうある | 7.6 |
 | 11 | 中国語の文を足すか | 足す（2 つの見本だけ） | 中国語圏に配る見本が、日本語しか無い | 2.2 |
 | 12 | 次の日の 1 枚を、いつも出すか | 本人が［写す］か［これでよい］を押した物だけ | 本人が認めていない物を「続き」と言わない | 3.1 |
+| 13 | 残したゲームを、どこから開くか | いつも自分の `kept.game` を書く。ゲーム制作の作品（`workId`）があれば、そちらを先に開く | ゲーム制作の設計を待たずに作れる。素材や面があれば、それも戻る | 4.2 |
+| 14 | 朝の知らせを、いつ差し出すか | 知らせの道を、本人がもう選んでいる時だけ。押した時だけ予約する | 勝手に知らせない | 3.2 |
 
 本人にしかできない事は、無い。設定を開けるかどうかは、作った後に、本人がいつでも決められる。
 
@@ -642,9 +676,9 @@ export type EveFirstDay = {
 
 | 相手 | 使う物・渡す物 | 順番 |
 | --- | --- | --- |
-| [手間の通帳](eve-effort-ledger-20270101.md) | 別の DB。通帳の設定と関係なく印が付く。見本から成果までの秒は、通帳が測る | どちらが先でもよい |
-| [検算](jev-recompute-20270101.md)・[保存した手順](eve-saved-steps-20270101.md) | 表の人の 1 枚。手順の番号（`stepsId`） | 順 5 だけが、後 |
+| [手間の通帳](eve-effort-ledger-20270101.md) | 別の DB。通帳の設定と関係なく印が付く。見本の頁にいた秒は、どちらも測らない。通常の画面で送った後の秒は、通帳が測る | どちらが先でもよい |
+| [検算](jev-recompute-20270101.md)・[保存した手順](eve-saved-steps-20270101.md) | 表の人の 1 枚。手順の番号（`stepsId`）で `listSteps` から手順を引き、消えていれば出さない。検算の結果の画面が、印 3 と 4 を付ける | 順 5 だけが、後 |
 | [端末の中の Eve](eve-on-device-one-20270101.md) | 受け取りと同意は、あちらの決まり。端末の返事も、印 3 に数える | どちらが先でもよい |
-| [ゲーム制作](eve-game-heart-20270101.md) | 残したゲームを開く道（`restored`）。「もう一回」の数え方は、あちらが持つ | どちらが先でもよい |
-| [勝手に気づく](eve-quiet-notice-20270101.md) | 朝の知らせは、あちらの 6.3 の道だけ | 知らせは、あちらの後 |
+| [ゲーム制作](eve-game-heart-20270101.md) | 残したゲームを開く道（`restored`）と、`GameWork` の `id`（`workId`）。4.2 の順で開く。「もう一回」の数え方は、あちらが持つ | どちらが先でもよい |
+| [勝手に気づく](eve-quiet-notice-20270101.md) | 朝の知らせは、あちらの 6.3 の道だけ。`source: 'morning'` を付けて予約する。差し出しの枠には数えない | 知らせは、あちらの後 |
 | [300 人の試行](../noah/trial-300.md) | 運営の画面に、表を 1 つ並べる | — |
