@@ -77,6 +77,57 @@
   "points": [
     {
       "date": "2027-01-02",
+      "time": "01:48",
+      "area": "ops",
+      "title": "設計書 12 本の問いを、一任で Claude が決めた",
+      "detail": "残っていた問いを決め、その 1 本だけで作れる所まで仕上げた。決めた事は各設計書の表にある。本人は、いつでも変えられる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2027-01-02 本人指示（01:48）「全部任せるから完璧な設計書にして」"
+      },
+      "status": "docs",
+      "evidence": "docs/services/eve-design-gaps-20270101.md",
+      "also": [
+        "eve"
+      ],
+      "id": "2027-01-02-ops-ec8e28"
+    },
+    {
+      "date": "2027-01-02",
+      "time": null,
+      "area": "eve",
+      "title": "「端末の中だけ」の間は、受け取り中も外へ送らない",
+      "detail": "作業票 422 の「準備中はクラウドも利用できる」を置き換える。今の main の作りと同じ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2027-01-02 本人の一任にもとづく決定。「この端末の中だけ」のスイッチを"
+      },
+      "status": "code",
+      "evidence": "components/eve-in-browser.tsx",
+      "also": [
+        "compute"
+      ],
+      "id": "2027-01-02-eve-b3c345"
+    },
+    {
+      "date": "2027-01-02",
+      "time": null,
+      "area": "eve",
+      "title": "相談の履歴は、端末の外へ保存しない",
+      "detail": "仕事には、本人が確かめた短い依頼の文だけを持たせる。2026-12-08 からの決定待ちを閉じる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2027-01-02 本人の一任にもとづく決定。相談の履歴は、端末の外へ保存しな"
+      },
+      "status": "docs",
+      "evidence": "docs/services/work-continue-20270101.md",
+      "also": [
+        "chat"
+      ],
+      "id": "2027-01-02-eve-bb527a"
+    },
+    {
+      "date": "2027-01-02",
       "time": null,
       "area": "noah-find",
       "title": "一覧の最初のカードを維持し、初回表示は中央値2.5秒以内を目標にする",
@@ -89,6 +140,40 @@
       "use": "open",
       "evidence": "components/noah-shell.tsx",
       "id": "2027-01-02-noah-find-0ed190"
+    },
+    {
+      "date": "2027-01-02",
+      "time": null,
+      "area": "ops",
+      "title": "暗号の控えは、新しい分から非公開の置き場へ",
+      "detail": "公開のリポジトリには、平文の再開の記録だけを置く。公開の履歴の古い控えは消さない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2027-01-02 本人の一任にもとづく決定。暗号にした控えは、新しい分から、"
+      },
+      "status": "docs",
+      "evidence": "docs/products/recovery/design-20270101.md",
+      "also": [
+        "safety"
+      ],
+      "id": "2027-01-02-ops-fc792d"
+    },
+    {
+      "date": "2027-01-02",
+      "time": null,
+      "area": "safety",
+      "title": "無検閲の土台は、注意と同意を記録してから受け取る",
+      "detail": "注意の 5 行と 18 歳以上の 1 行を見せ、同意の 1 回を端末に記録する。運営へは送らない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2027-01-02 本人の一任にもとづく決定。全員に出る端末の中の Eve の"
+      },
+      "status": "docs",
+      "evidence": "docs/services/eve-on-device-one-20270101.md",
+      "also": [
+        "eve"
+      ],
+      "id": "2027-01-02-safety-9fe12c"
     },
     {
       "date": "2027-01-01",
@@ -6765,7 +6850,7 @@
       "area": "eve",
       "title": "相談履歴をブラウザー外へ保存するかは未決",
       "detail": "それまで別端末で相談を続ける機能は作らない。",
-      "status": "none",
+      "status": "replaced",
       "evidence": "",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
