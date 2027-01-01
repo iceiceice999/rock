@@ -67,3 +67,51 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 基本分の manifest.json は初回選別時の表。追加分の inventory.json で上書きされた収録先と SHA-256 を確認する。大容量の外部資料集4本は照合値と原本の場所のみ。非公開情報を含む資料や見つからなかったファイルも未収録。受領したデータやプログラムは内容を確認してから使用する。
 
 会話はゲーム制作画面の参照先を調べた記録を追加し、Codex 16件・ChatGPT 4件。終了を確認したモデル評価は最終回答を含む。作業中の記録は後続の保存で更新する。
+
+## 2027年1月1日　制作画面とゲームの取得版
+
+[復元用ファイル](studio-20270101-0849.fernet)には、[Support Studio](https://github.com/iceiceice999/rock/pull/607) と [7種類のゲーム制作](https://github.com/iceiceice999/rock/pull/614) の画面、見本、実行用ファイルを合わせて6件収録。展開先の inventory.json で個別ファイルの SHA-256 を確認する。各配信先の試験条件は[当日の記録](2027-01-01.md)を参照。取得時点のファイルと本番配信版の一致は未確認。
+
+[同日の設計資料と添付図](design-20270101-0904.fernet)は設計段階の記録。実装・配信・実機検証は別途確認する。
+
+## 2027年1月1日　09時11分の追記
+
+[比較実験と会話の取得版](research-20270101-0911.fernet)に実験コード、検証資料、比較画面と会話の追加分を収録。展開後に README.md で採点と判定の区別を確認する。
+
+[Support Studio の更新版](studio-20270101-0931.fernet)は2027年1月1日の完了回答に添付された版。以前の版も保持している。
+
+[ゲーム制作の追加資料](game-20270101-0940.fernet)は取得版の復元用。展開後に inventory.json の照合値を確認する。
+
+[調査資料の追記](research-20270101-0941.fernet)は取得版の復元用。展開後に inventory.json の照合値を確認する。
+
+[7種類のゲームの更新版](game-20270101-0950.fernet)は取得版の復元用。展開後に inventory.json の照合値を確認する。
+
+[7種類のゲームを試せるHTML](game-20270101-1000.fernet)は取得版の復元用。展開後に inventory.json の照合値を確認する。
+
+[ゲーム7種類の更新版と確認資料](screens-20270101-1010.fernet)は取得版の復元用。展開後に inventory.json の照合値を確認する。
+
+[試用画面の確認資料](screens-20270101-1013.fernet)は取得版の復元用。展開後に inventory.json の照合値を確認する。
+
+[起動用ファイルと試験資料](game-20270101-1020.fernet)は取得版の復元用。展開後に inventory.json の照合値を確認する。
+
+[調査と試用画面の途中版](research-20270101-1040.fernet)は取得版の復元用。展開後に inventory.json の照合値を確認する。
+
+[調査資料の更新分](research-20270101-1050.fernet)は 1040 版に重ねて復元する。
+
+[検収設計と試作の復元用ファイル](eve-jev-20270101-1530.fernet)を復元して確認する。
+
+[Eveの11項目を再検証した記録](eve-validation-20270101-1540.fernet)を復元して確認する。
+
+[潮待ちの試遊・研究資料](shiomachi-20270101-1550.fernet)と .fernet.part2 を同じフォルダに置いて復元する。
+
+[追加回収したEveの資料と検収設計](eve-supplement-20270101-1555.fernet)を復元して確認する。
+
+[潮待ちの広告と模擬決済資料](shiomachi-commerce-20270101-1618.fernet)と[Eveの検収資料](eve-verifier-20270101-1618.fernet)を追加。
+
+[Eveの配布先別ゲームと検証資料](eve-platform-releases-20270101-1635.fernet)を復元して確認する。
+
+[Eve検収の更新版と再現実験](eve-verifier-20270101-1638.fernet)を復元して確認する。
+
+[Eveゲームの模擬障害からの復旧記録](eve-game-recovery-20270101-1645.fernet)と[Eve検収の補足実装](eve-verifier-tools-20270101-1645.fernet)を追加。
+
+[潮待ち用に生成した音声の元データ](shiomachi-audio-source-20270101-1655.fernet)と[Eve検収の確認記録](eve-review-20270101-1655.fernet)を追加。
