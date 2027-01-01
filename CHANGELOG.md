@@ -1,5 +1,5 @@
 ## 2027-01-02
-- [Eveの相談画面](docs/products/eve.md)に、雲が動く青い丸で会話しながら複数のAgentに仕事を頼めるボイスモードを追加（[作業票483](codex/tasks/483-eve-voice.md)）。
+- [Eveの相談画面](docs/products/eve.md)に、雲が動く青い丸で会話しながら複数のAgentに仕事を頼めるボイスモードを追加（[作業票483](codex/tasks/483-eve-voice.md)、[PR #642](https://github.com/iceiceice999/rock/pull/642)）。
 
 ## 2027-01-01
 - [PR #638](https://github.com/iceiceice999/rock/pull/638) で、Eveの相談画面から、投稿先を先に選び、同じ原稿から創作漫画と短編動画を端末で作れるようにした。[使い方](docs/products/eve.md)・[投稿条件](docs/services/eve-design-rulebook.md)。
