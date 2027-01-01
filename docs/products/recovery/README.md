@@ -107,3 +107,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [追加回収したEveの資料と検収設計](eve-supplement-20270101-1555.fernet)を復元して確認する。
 
 [潮待ちの広告と模擬決済資料](shiomachi-commerce-20270101-1618.fernet)と[Eveの検収資料](eve-verifier-20270101-1618.fernet)を追加。
+
+[Eveの配布先別ゲームと検証資料](eve-platform-releases-20270101-1635.fernet)を復元して確認する。
