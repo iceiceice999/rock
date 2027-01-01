@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { startTransition, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { markNoahBrowserStarted, startNoahBrowser } from '@/lib/noah-browser-start';
 import { noahOpensBeforeSession } from '@/lib/noah-open-pages';
 import { useNoahLocale } from './noah-locale';
@@ -68,11 +68,14 @@ export default function NoahBrowserAccess({ children }: { children: ReactNode })
   useEffect(() => {
     if (account || ready || offline || navigator.onLine === false) return;
     const controller = new AbortController();
-    const timeout = window.setTimeout(() => { setFailed(true); controller.abort(); }, 15_000);
+    const fail = () => startTransition(() => setFailed(true));
+    const timeout = window.setTimeout(() => { fail(); controller.abort(); }, 15_000);
     void startNoahBrowser(fetch, controller.signal).then(() => {
       markNoahBrowserStarted();
-      if (!controller.signal.aborted) setReady(true);
-    }).catch(() => { if (!controller.signal.aborted) setFailed(true); }).finally(() => window.clearTimeout(timeout));
+      // Keep the server-rendered feed visible while React attaches its
+      // handlers. The session promise above still releases actions immediately.
+      if (!controller.signal.aborted) startTransition(() => setReady(true));
+    }).catch(() => { if (!controller.signal.aborted) fail(); }).finally(() => window.clearTimeout(timeout));
     return () => { controller.abort(); window.clearTimeout(timeout); };
   }, [account, attempt, offline, ready]);
 
