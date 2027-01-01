@@ -170,6 +170,21 @@
       "date": "2027-01-01",
       "time": null,
       "area": "eve",
+      "title": "Eveの11項目を端末内で個別に実行する",
+      "detail": "実行IDと結果を保存し、未確認と実測を分ける。端末内の試験版。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2027-01-01 本人依頼。Eveの11項目を中国語調査に基づいて個別に動か"
+      },
+      "status": "code",
+      "use": "gated",
+      "evidence": "toolkits/eve-eleven/agents.mjs",
+      "id": "2027-01-01-eve-84d730"
+    },
+    {
+      "date": "2027-01-01",
+      "time": null,
+      "area": "eve",
       "title": "Support Studio を既存の EVE メニューに統合",
       "detail": "許可した記録だけで支援候補を見つけ、候補の変化だけを文言の背後と右上の花の細い外周に弱い多色の光で示す。暗い表示・明るい表示の両方で使い、独立検索、赤、件数の煽り、個人の支払い・状態編集・外部接続は対象外。",
       "source": {

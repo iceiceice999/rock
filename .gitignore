@@ -101,3 +101,4 @@ toolkits/eve-phone/ios/*.xcodeproj/
 # Generated offline compiler bridge (predev and prebuild)
 /public/eve-game-runner.mjs
 /Eve-Builds/
+/public/eve-eleven.json

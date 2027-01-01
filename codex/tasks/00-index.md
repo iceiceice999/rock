@@ -20,6 +20,7 @@
 - ✅ [Telegramから本人の端末とみんなの計算を選ぶ](../../docs/services/eve-telegram.md)（2027-01-01、[PR #626](https://github.com/iceiceice999/rock/pull/626)）
 - ✅ [Eve ターミナルの宇宙アニメーション](../../docs/services/eve-language.md#space)（2027-01-01、実装 [PR #631](https://github.com/iceiceice999/rock/pull/631)。検証範囲は[作業記録](../../docs/products/recovery/2027-01-01.md#eve-space)）
 
+- [Eveの11エージェント](../../toolkits/eve-eleven/VERIFICATION.md)（2027-01-01、[PR #628](https://github.com/iceiceice999/rock/pull/628)）。実装と個別試験。実機受入は別に記録。
 - ✅ [EveのTelegram相談をまとめて送り、枠の確認と回答の再表示を可能にする](../../docs/services/eve-telegram.md)（2027-01-01、[PR #609](https://github.com/iceiceice999/rock/pull/609)）
 - [426 Noah と Eve に採用した130件を統合](426-noah-eve-skill-fit.md)（2026-12-31、✅ PR #598）
 - ✅ [325 給付検索の案内](325-noah-benefit-finder.md)を本番のルーターに追加（2026-12-31、[PR #597](https://github.com/iceiceice999/rock/pull/597)）
