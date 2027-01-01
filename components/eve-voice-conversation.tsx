@@ -168,7 +168,7 @@ export function EveVoiceConversation({chat,local,busy,disabled,error,confirmatio
           {confirmation && <div className={css.review}>
             <strong>この相談をクラウドへ送信してよいですか？</strong><p>{lastUser}</p>
             <div className={css.controls}><button type="button" disabled={busy} onClick={()=>{edit();finish();}}>編集に戻る</button>
-              <button type="button" disabled={busy} className={css.main} onClick={confirm}>確認して送信</button></div>
+              <button type="button" disabled={busy} className={css.main} onClick={()=>{setNotice('');confirm();}}>確認して送信</button></div>
           </div>}
           {review !== null && !confirmation && <VoiceWorkReview key={String(local || disabled)} owner={chat.owner} local={local || disabled} request={review} start={(agents,text)=>work.start(agents,text)} close={()=>{setReview(null);setNotice('');}} />}
           {board}

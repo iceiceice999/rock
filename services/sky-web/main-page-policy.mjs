@@ -66,6 +66,7 @@ export const MAIN_PAGE_PATHS = [
   '/noah/review/stats/internal',
   '/noah/review/teikibin', '/noah/review/pins', '/noah/review/fund', '/noah/review/support',
   '/os/eve/combinations',
+  '/eve/try',
   '/signin-with-chatgpt',
 ];
 

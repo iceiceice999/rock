@@ -1,5 +1,11 @@
 # Eve 開発・設計ルールブック（追記型）
 
+## 2027-01-01 — #629 公開見本の公開ホスト振り分けを再検証
+
+- 公開版 v481 の `https://avoado.si/eve/try?try=work-note` と `https://avoado.si/eve/try?try=game-idea` は404だった。原因は、公開見本の実装とVinextのページが存在する一方で、外側のドメインルーターの `MAIN_PAGE_PATHS` に `/eve/try` が登録されておらず、アプリへ渡る前に未許可ページとして止まっていたこと。canonical hostでは、許可後もMiniへ流さないよう、`/eve/try` だけを `routesToSky` の対象にする必要があった。`/eve` 全体の許可、認証・保存先ガードの緩和、URLへの私的入力の追加は行わない。
+- main `86b9732e7fc3e460a2b4f4c5267e3abe96a19afb` を基点に、本番相当のビルドとローカルWorkerで `avoado.si` と生成host `sky-marketplace.noellesugar1.chatgpt.site` を確認した。両ホストの固定キー `work-note` / `game-idea` は期待する見本本文を含むHTTP 200、不正キーはアプリ側のHTTP 404、未登録の `/eve/not-registered` は外側のHTTP 404、余分な `text` クエリもアプリ側のHTTP 404になった。対象router/policy 32件、Eve見本3件、ビルドも成功した。
+- これは v481 の404原因と対象hostの再検証を残す本番再配備前の記録である。Sitesへの保存、GitHubへの書込み、本番の再配備・公開、実利用者のデータでの確認はこの記録では行っていない。
+
 ## 2027-01-01 — Eve のモデル配信を公開のたびに維持する
 
 - [本番のEve](https://avoado.si/noah/engineering)を携帯のブラウザ内で使うための対応。[PR #625](https://github.com/iceiceice999/rock/pull/625) の公開版477で配信していた3本が、次の公開版478でいずれも404になった。Git管理外の重みが別の作業場所でのビルドに引き継がれていなかった。[#628統合版](https://github.com/iceiceice999/rock/commit/72b5653dd7a0f98a9fe2210c34c6bc07240d03f3)のソースを維持し、公開版479に3本を戻した。
