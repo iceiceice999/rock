@@ -18,6 +18,7 @@ import { NOAH_CLOUD_ACTIVITY_HREF, NOAH_PROFILE_DATA_HREF } from '@/lib/noah-man
 import { OWNER_SCOPE_HEADER } from '@/lib/owner-intent';
 import EveInvent from './eve-invent';
 import NoahCharacterTile from './noah-character';
+import NoahDepositMatch from './noah-deposit-match';
 import { useNoahLocale } from './noah-locale';
 import { noteStandingFlag } from './noah-standing-pump';
 import wish from './noah-wish.module.css';
@@ -408,6 +409,17 @@ function EveEarnButtonPaper({
   </section>;
 }
 
+function EveEarnDeposit() {
+  const [open, setOpen] = useState(false);
+  return <>
+    <p>入金の報告は本人の申告です。承認や Wallet への入金は行いません。</p>
+    <button type="button" className={styles.act} aria-expanded={open} onClick={() => setOpen((shown) => !shown)}>
+      {open ? '照合を閉じて読み込んだ明細を消す' : '売上と入金の CSV を照らす'}
+    </button>
+    {open && <NoahDepositMatch />}
+  </>;
+}
+
 function EveEarnButtonFlow({ view, initialButton, sendId }: { view: OpenView; initialButton: EarnButtonView | null; sendId?: string }) {
   const { t, locale } = useNoahLocale();
   const [current, setCurrent] = useState(view);
@@ -582,6 +594,7 @@ function EveEarnButtonFlow({ view, initialButton, sendId }: { view: OpenView; in
               {turn.publication && typeof button.revision === 'number' && <a className={styles.buttonLink} download="eve-publication.zip"
                 href={`/api/eve/earn?action=publication&${new URLSearchParams({ revision: String(button.revision), runId: turn.runId, stepId: turn.stepId })}`}>{t('公開用の一式を受け取る')}</a>}
               {turn.field === 'note' ? <button type="button" className={styles.act} disabled={busy} onClick={() => void answer(turn)}>{t('済んだ')}</button> : <>
+                {locale === 'ja' && turn.field === 'result' && <EveEarnDeposit key={ownerScope} />}
                 <label><span>{t({ affiliateUrl: '広告リンク', url: '公開したページの URL', csv: '成果の CSV', result: '試した結果' }[turn.field])}</span>
                   {turn.field === 'result'
                     ? <select value={value} disabled={busy} onChange={(event) => setAnswers((old) => ({ ...old, [key]: event.target.value }))}>
