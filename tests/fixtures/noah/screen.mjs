@@ -491,6 +491,7 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-character') return characterFaces;
       if (id === '@/lib/noah-home-signals') return homeSignals;
       if (id === '@/lib/noah-engineering-eve') return engineeringEve;
+      if (id === '@/lib/eve-public-try') return load('lib/eve-public-try.ts');
       if (id === '@/lib/noah-handoff') return noahHandoff;
       if (id === '@/lib/noah-hands-registration') return noahHandsRegistration;
       if (id === '@/lib/noah-life') return characterLife;

@@ -80,7 +80,7 @@ Eveの相談、Agent Engineering、工程と検収、開発資金の画面の説
 - 2027-01-01　[ゲーム制作](https://avoado.si/noah/engineering?lang=ja&eveStart=new&game=1)で実行先を確認中は入力・配信先の操作を待ち、実行先と送る内容がわかってから受け付ける。接続失敗時は端末内で試作できる。iOSシミュレーターの起動と準備待ちを一つの処理にまとめた。
 
 - 2027-01-01　[ゲーム制作](https://avoado.si/noah/engineering?lang=ja&eveStart=new&game=1)で、返答の形式が合わなかった工程だけ別のモデルで1回再試行します。新規制作のZIPにある `inference.json` で、応答した工程ごとの送信先、時間、形式の合否と再試行を確認できます。`workerModel` は実行側がモデルを報告した場合だけ付きます。無料枠が足りない時は作業を止め、その画面から再開できます。
-
+- 2027-01-01　中国語圏の配布調査で使う固定見本を、公開題材キーだけの `/eve/try?try=work-note` と `/eve/try?try=game-idea` に分離した。仕事メモと小さなゲームの2例で、条件を選ぶと仕上がりの例とEveへ渡す依頼文が変わる。ここでは送信・実行せず、依頼文のコピーか、通常のEve入力欄を本人が確認して使う。編集内容はURLへ入れず、通常画面の入力中の文は上書きしない。対象テスト3件に合格。[PR #629](https://github.com/iceiceice999/rock/pull/629)として提出済みだが、main、Sites、本番、実機の確認はしていない。
 - 2027-01-01　[ゲームを作る](https://avoado.si/noah/engineering?lang=ja&eveStart=new&game=1) で連鎖、足場ジャンプ、探索RPGを含む7種類に対応。端末だけでも試作でき、新しい3種類では検査済みの別の配置も遊べます。EveのZIPにある eve-game.json を選んで権利を確認すると、保存済みのルールと配置を使って別の配信先のコードを作れます。既存のPC用ランナーは制作画面から取り直してください。
 - 2027-01-01　[Telegramの個人相談](../services/eve-telegram.md)で、一度に何通も書くときは `/batch` でまとめてから相談する。`/usage` で今日の無料クラウド枠、`/last` で保存済みの返事を確認できる。どちらも新たにAIを呼ばない。本人限定の範囲は変えない。[PR #609](https://github.com/iceiceice999/rock/pull/609)
 
