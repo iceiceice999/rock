@@ -131,3 +131,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eve匿名比較試験の手順と判断基準](eve-pilot-method-20270101-1840.fernet)を追加。
 
 [Eveの画面確認](eve-ui-verification-20270101-1850.fernet)と[EveのTelegramソース](eve-telegram-source-20270101-1850.fernet)を追加。
+
+[Eveの新しい11本の実装・調査・検証](eve-eleven-20270101-1900.fernet)を復元して確認する。
