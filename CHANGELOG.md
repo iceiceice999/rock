@@ -1,6 +1,7 @@
 ## 2027-01-02
 - [Noah](docs/products/noah.md)のAgent一覧で、最初のカードが表示された後の読み込み画面への戻りを修正。公開用の先頭ページを再利用し、本番検査で途中の消失も確認する（作業票251、[PR #644](https://github.com/iceiceice999/rock/pull/644)）。
 - [Eveの相談画面](docs/products/eve.md)に、雲が動く青い丸で会話しながら複数のAgentに仕事を頼めるボイスモードを追加（[作業票483](codex/tasks/483-eve-voice.md)、[PR #642](https://github.com/iceiceice999/rock/pull/642)）。
+- [Eveの相談画面](docs/products/eve.md)に、雲が動く青い丸で会話しながら複数のAgentに仕事を頼めるボイスモードを追加。[PC選択時の対応](https://github.com/iceiceice999/rock/commit/f6c969bf1f1)では1回ずつ内容を確認して送信する（[作業票483](codex/tasks/483-eve-voice.md)、[PR #642](https://github.com/iceiceice999/rock/pull/642)）。
 
 ## 2027-01-01
 - [PR #629](https://github.com/iceiceice999/rock/pull/629) の公開見本を本番再配備前に点検。公開版 v481 で `/eve/try?try=...` が404になった原因を、外側ルーターの `MAIN_PAGE_PATHS` 未登録（canonical host では Vinext への振り分けも不足）と特定し、`avoado.si` と `sky-marketplace.noellesugar1.chatgpt.site` の本番相当ビルドで `work-note` / `game-idea` は200、不正キーと未登録パスは404と確認した。Sites・本番の再配備はまだ行っていない。
