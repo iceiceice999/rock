@@ -185,3 +185,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eveの公開準備手順](eve-ready-procedure-20270102-0140.fernet)を復元して確認する。
 
 [Eveの入力欄の受け入れ検証](eve-input-ready-20270102-0150.fernet)を復元して確認する。
+
+[Eve入力欄の受け入れ検査](eve-ready-acceptance-20270102-0205.fernet)と[Eveガードレール研究設計](eve-guardrails-design-20270102-0205.fernet)を追加。
