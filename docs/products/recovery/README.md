@@ -2,7 +2,7 @@
 
 [保存のタイミングと復元手順](policy.md)
 
-[失っても戻せる（鍵の控え・保存の道・戻す練習の設計書）](design-20270101.md)（2027-01-01。設計だけで、まだ無い。作業票 479）
+[失っても戻せる（非公開の置き場・鍵の控え・戻す練習の設計書）](design-20270101.md)（2027-01-01 作成、2027-01-02 仕上げ。設計だけで、まだ無い。作業票 479。この設計では、切り替えの後の暗号の控えを、本人の非公開のリポジトリに置く。今は、まだ下の形のままである）
 
 [製品別の記録](../README.md) · [Eve](../eve.md) · [Noah](../noah.md) · [開発と検証](../development.md)
 
@@ -219,3 +219,9 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eveの独立採点と評価資料](eve-guardrails-review-20270102-0410.fernet)を復元して確認する。
 
 [Noah公開画面の確認資料追加分](noah-signed-out-evidence-20270102-0410.fernet)を復元して確認する。
+
+[Eveガードレールの対応比較と再採点](eve-guardrails-paired-20270102-0420.fernet)を追加。
+
+[Noahの検証専用ブラウザーでの確認](noah-browser-synthetic-1280-20270102-0420.fernet)を復元して確認する。
+
+[Noahの検証専用ブラウザーでの確認](noah-browser-synthetic-390-20270102-0420.fernet)を復元して確認する。

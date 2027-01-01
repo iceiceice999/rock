@@ -1,15 +1,23 @@
 # 保存した手順 — 同じ仕事を、次は頼まれなくても、モデルを呼ばずに終える
 
-2027-01-01　作成: Claude。実装する人: Codex。もとの言葉: 本人（2027-01-01 15:36「革命的なサービスを作りたい」「めっちゃ軽くてローカルで動くめっちゃ賢いeveが必要」C387.001。同日 18:55 の指示）。[穴の地図](eve-design-gaps-20270101.md)の 3 番。**設計段階。この文書の物は、まだコードに無い。** 数字は全部「候補」で、変えるのは本人。長い設計書なので、04 の書式の 1 枚（100 行以内）は、実装の時に、冒頭の 10 項目から切り出す。
+一度うまくいった仕事の「条件・計算・出す形・確かめ方」を、端末に覚える。次に同じ形の表を置いたら、頼まなくても、モデルを呼ばずに答えを出し、もう一度確かめる。前回の答えは覚えない。
 
-出典の「C＋数字」は、2027-01-01 の引き継ぎ資料のチャット番号と発言番号。「rock で確認」は、下調べが main `9db0de8` を読んだ結果。ARCH は[12-29 の設計書](eve-design-architecture-20261229.md)、AER は[エージェントエンジニアリングのルール](agent-engineering-rules.md)。
+- **どの言葉から来たか**: 本人（2027-01-01 15:36「革命的なサービスを作りたい」「めっちゃ軽くてローカルで動くめっちゃ賢いeveが必要」C387.001）と、同日 18:55 の指示。2027-01-02 01:48「全部任せるから完璧な設計書にして」で、残っていた問いも決めた（11.1）。
+- **減らす手間**: [6 種](eve-effort-ledger-20270101.md)のうち「伝える」「待つ」「確かめる」。
+- **何で測るか**: 手間の通帳の `entry` が `saved` の仕事で、「伝える」の回数（目標は 0 回）と、「確かめる」の秒。あわせて、手順で作った仕事でモデルを呼んだ数（0）。
+- **証拠の段**: [段 0「設計した」](eve-effort-ledger-20270101.md#ladder)。この文書の物は、まだコードに無い。
+- **確かめた main**: `fa2cf9b63`（2027-01-02）。コードの事実は、全部この版で読み直した。
+
+2027-01-01　作成: Claude。2027-01-02　実装できる細かさまで書き足した。実装する人: Codex（[作業票 473](../../codex/tasks/473-eve-saved-steps.md)）。[穴の地図](eve-design-gaps-20270101.md)の 3 番。数字は全部「候補」で、変えるのは本人（名前と場所は 14 章）。04 の書式の 1 枚は [eve-saved-steps.md](eve-saved-steps.md)。実装で中身が変わった時は、その PR で 1 枚も直す。
+
+出典の「C＋数字」は、2027-01-01 の引き継ぎ資料のチャット番号と発言番号。ARCH は[12-29 の設計書](eve-design-architecture-20261229.md)、AER は[エージェントエンジニアリングのルール](agent-engineering-rules.md)。
 
 - 本人が言う一言: 「きのうのやつ、今日の表でもう一回」（何も言わずに、新しい表を置くだけでもよい）
 - Goal（Eveが作る）: 目的＝一度うまくいった仕事の「条件・計算・出す形・確かめ方」を端末に残し、次に同じ形の資料が来たら、モデルを呼ばずに答えを出して確かめる / 入力＝新しい資料、保存した手順 / 期待成果＝答え、前回との違い、検算の結果 / 予算上限＝0 円 / 要る権限＝端末の中の資料を読むだけ。外へは何も出さない
-- Eveがつなぐもの: [検算](jev-recompute-20270101.md)の条件の型、目標の契約 `eveGoal`（`lib/eve-goal-contract.ts`）、Web の設計案 `EveChatPlan`（`lib/eve-chat.ts`）、パッケージの記憶（`lib/noah-package-memory.ts`）、自分用 Agent（`lib/eve-personal-build.ts`）、端末の中の保存（[PR #625](https://github.com/iceiceice999/rock/pull/625) の `toolkits/eve-local-noah/store.mjs`）。新しい Agent は作らない。
+- Eveがつなぐもの: [検算](jev-recompute-20270101.md)の条件の型、目標の契約 `eveGoal`（`lib/eve-goal-contract.ts`）、Web の設計案 `EveChatPlan`（`lib/eve-chat.ts`）、パッケージの記憶（`lib/noah-package-memory.ts`）、自分用 Agent（`lib/eve-personal-build.ts`）、端末の中の成果の保存（[PR #625](https://github.com/iceiceice999/rock/pull/625) で main に入った `toolkits/eve-local-noah/store.mjs`）。新しい Agent は作らない。
 - AMCの工程: 1. 仕事が検算に通り、本人が成果を採用して、覚える事を認めたら、手順を `active`（使う）で残す（担当: Eve。合格条件: 答え・合格・許可・受領を入れない）。2. 新しい資料が来たら、形を照らす（担当: コード。合格条件: 4 章の 3 つのどれかに必ず分ける）。3. 手順で計算する（担当: コード。合格条件: モデルを呼んだ数 0）。4. Jev が検算する。5. 前回との違いを出す。
 - Jevの合格条件: 前回の答え・合格・許可・受領を、今回の根拠に使った数 0。入力の形が変わったのに、黙って前の手順を当てた数 0。検算できる型の再実行で、モデルを呼んだ数 0。本人が消した手順を使った数 0。手順の中に、資料の行の中身を保存した数 0。形を変える時に、禁止と条件の行が減った数 0。外へ送る操作を、保存した手順だけを根拠に実行した数 0。
-- 出力先: スマホと PC の画面（いつもの相談の欄。一覧は Eve の相談の画面の折りたたみ「履歴と設定」の中）。ファイル（書き出し）。
+- 出力先: スマホと PC の画面（いつもの相談の欄。入力欄のすぐ下。一覧は、同じ画面の折りたたみ「履歴と設定」の中）。ファイル（書き出し）。
 - Wallet: 無料。
 - hardware profile 依存: 全部。携帯の中だけで動く（通信なし）。
 - 失敗時: 形が合わない時は、どこが違うかを出し、ふつうの道（Eve に頼む）へ戻す。検算に落ちた時は、その手順を止め、違いを出す。
@@ -20,8 +28,10 @@
 1. **引き継ぎの資料の結論は、ここにある。** 引き継ぎの資料の冒頭の文は「EVEが利用者の代わりに覚えるべきなのは、前回の答えよりも、どの条件で何を確かめれば終わるかだ。」である。一度認めた手順と検査を端末に残せば、次の日の資料は、モデルを 1 回も呼ばずに処理できる（C387.011、C402.002）。
 2. **動く物は、見本だけ。** 引き継ぎ資料の 1 枚の HTML は、条件を 1 つ（「未処理だけ」か「保留も含む」）だけ端末に残し、表を置くたびに計算し直す。初日 120 円、保留を含めて 170 円、次の日 180 円、最新の版が重なれば保留、全部が対象外なら 0 円、と出る。[証拠の段](eve-effort-ledger-20270101.md#ladder)は「手元で動いた（代用品）」。
 3. **リポジトリには、近い物が 9 つ以上ある。1 つの仕組みになっていない**（下調べ。1 章の表）。
-4. **決まっていない事**: 保存する物の名前と型、一覧の場所、版の上げ方、いつ「うまくいった」とするか、資料が合わない時の見せ方、どれを正本にするか、携帯の中（通信なし）での保存と再実行。
+4. **決まっていなかった事を、この文書で決めた**: 保存する物の名前と型、一覧の場所、版の上げ方、いつ「うまくいった」とするか、資料が合わない時の見せ方、どれを正本にするか、携帯の中（通信なし）での保存と再実行。
 5. **すでにある決まり**: 再利用するのは方法と確かめ方。次の実行への同意・課金の許可・本人の受領は、再利用しない（ARCH 9.1）。保存された過去の合格だけを、実行の成功として扱わない（[04](../structure/04-eve-noa-amc-sky.md)）。記憶の再利用に、認証情報・承認・個人の情報を入れない（`lib/noah-package-memory.ts`）。
+6. **PR #625 の保存は、仕事の成果の保存で、手順の保存ではない。** IndexedDB `eve-noah-local-v1`（版 1。store は `jobs`。`toolkits/eve-local-noah/store.mjs`）に、仕事ごとの成果のファイルと照合値を残す。鍵は `site-v1-<本人と会話の照合値>-<時刻>_<番号>`（`site.mjs` の `newId`）で、**会話ごとに分かれる**。だから、別の会話で使う手順を、そこへは入れられない。通信が切れた状態で開き直した画面は、本人を確かめられないので、履歴を読まない。
+7. **表の仕事を、その保存に残す形は、[検算](jev-recompute-20270101.md)の 11.1 が決めた。** 手順は、そこの仕事の番号を指す。
 
 ## 1. 近い物との関係（正本を 1 つに決める）
 
@@ -57,7 +67,7 @@ type SavedSteps = {
   from: { jobId: string; at: number; requestSha256: string }   // どの仕事から生まれたか
   input: {
     kind: 'inline-table' | 'csv' | 'json-rows' | 'text-lines'
-    columns: { name: string; as: 'text' | 'number' | 'date'; alias?: string[] }[]
+    columns: SavedColumn[]        // 列の名前と種類、同じ物として使う別名（2.4）
     fingerprint: string           // 列の名前と型から作る照合値。行の中身は入れない
   }
   rule: Omit<RecomputeRule, 'source'>   // 検算の条件の型（条件・計算・並べ方・出す形）。元の資料の欄は持たない
@@ -65,14 +75,14 @@ type SavedSteps = {
   ownerPart: string[]             // 本人が自分でやる部分（あれば）
   changes: { at: number; by: 'owner'; jobId: string; column: string; value: string; sentence: string; removedAt: number | null }[]   // 変えた記録（4.3）
   state: 'active' | 'paused' | 'retired'   // 使う・止めている・やめた
-  scope: 'device' | 'account'
-  uses: { count: number; passedInRow: number; lastAt: number | null; lastJobId: string | null }
+  scope: 'device' | 'account'     // いつも device（11.1 の 3-1）
+  uses: SavedUses                 // 使った回数と、前回の仕事の番号（2.4）
 }
 
-type KeptLine = { line: number; text: string }   // 指示の文の何行目か（1 から）と、その行の原文。1 字も変えない
+type KeptLine = { line: number; text: string }   // 指示の文の何文目か（1 から）と、その文の原文。1 字も変えない
 ```
 
-- `RecomputeRule` は[検算](jev-recompute-20270101.md)の型。`KeptLine` は新しく作る型で、[続きから頼める](work-continue-20270101.md)も同じ物を使う。
+- `RecomputeRule` は[検算](jev-recompute-20270101.md)の型。`KeptLine` は新しく作る型で、[続きから頼める](work-continue-20270101.md)と[端末の中の Eve](eve-on-device-one-20270101.md)も同じ物を使う（置き場所は `lib/eve-phone.ts`。2.4）。
 - `rule.request.text` は、指示の文だけである。依頼に書き込まれた表の行は `source` の側に分けるので、手順には入らない。本人が押して足した 1 文も、ここに入る（4.3）。
 - **`rule` は `source` を持たない。** やり直す時に、新しい資料から `SourceRef` を作り直す。古い資料の照合値と行の数を、次の日へ持ち越さない。
 - **手順は、答えを持たない。** 前回との違いは、`lastJobId` が指す前回の仕事の成果（使った記録）と比べて出す。前回の成果も、合格の根拠にしない。古い結果を新しい資料に当てた時は、検算が不合格にする。
@@ -91,9 +101,68 @@ type KeptLine = { line: number; text: string }   // 指示の文の何行目か�
 
 ### 2.3 置き場所
 
-- 携帯と PC のブラウザの中（IndexedDB の新しい DB `eve-saved-steps-v1`。store `steps`。鍵は本人と手順の番号）。通信しない。
-- 書き出しと読み込み: 1 つのファイル（`名前.eve-steps.json`）。別の端末へ持って行ける。[失っても戻せる](../products/recovery/design-20270101.md)の対象にする。
-- アカウントへの保存は、最初は作らない（11 章の聞く事 1）。
+- 携帯と PC のブラウザの中（IndexedDB の新しい DB `eve-saved-steps-v1`、版 1。store `steps`。鍵は本人と手順の番号。くわしくは 2.5）。通信しない。仕事の成果を残す `eve-noah-local-v1`（PR #625）とは、別の DB にする。あちらは会話ごとに分かれ、仕事を消すと中身も消えるからである。
+- 書き出しと読み込み: 1 つのファイル（`名前.eve-steps.json`）。別の端末へ持って行ける。本人が、書き出したファイルを作業の会話に置いた時だけ、[失っても戻せる](../products/recovery/design-20270101.md)の控えに入る。手順は端末の中にあり、書き出さない限り、控えには入らない。
+- アカウントへの保存は、作らない（11.1 の 3-1）。
+
+### 2.4 型の細かい決まり
+
+```ts
+// 2.1 の型に足す欄
+type SavedColumn = {
+  name: string                              // 手順が使う名前（初めの表の名前）
+  as: 'text' | 'number' | 'date'            // 検算の columnType が決めた種類
+  alias?: string[]                          // 同じ物として使う、別の列の名前
+  values?: { from: string; to: string }[]   // 同じ物として使う、別の値（from が新しい表の値、to が手順の値）
+}
+type SavedUses = {
+  count: number                 // 使った回数
+  passedInRow: number           // 続けて検算に通った回数
+  changedInRow: number          // 続けて「今回は条件を変える」を押した回数
+  lastAt: number | null
+  lastJobId: string | null      // 前回の仕事の番号
+  once: { sentence: string; inRow: number; askAfter: number | null } | null   // 続けて「今回だけ」に足した同じ文。askAfter は、次に聞いてよい時刻
+}
+type RetiredSteps = { schema: 'eve-saved-steps/1'; id: string; state: 'retired'; at: number }   // 消した後に残る物は、これだけ
+type StepsFile = { schema: 'eve-steps-file/1'; exportedAt: number; steps: SavedSteps[] }        // 書き出しのファイル
+```
+
+- `input.kind` は記録だけで、照らす時に比べない。きのうは貼った表、今日は CSV、でも使える。
+- `input.columns` は `SavedColumn[]`、`uses` は `SavedUses` である。`KeptLine` の型は 1 つだけにする。置き場所は `lib/eve-phone.ts` である。`lib/eve-phone.ts` に無ければ、この PR で足す（型の中身は、どの設計書でも同じ）。もうあれば、足さずに使う。関数 `phoneSentences` も同じ扱いにする（中身は[端末の中の Eve](eve-on-device-one-20270101.md)の 4.3）。`line` は、文の番号（1 から）。**先に改行で分け、1 行ずつを `phoneSentences` に渡し、番号は通しで付ける。** 改行のまま渡すと、足した 1 文が前の文とつながり、原文と違う字になる。
+- **名前の作り方**（`stepsName(rule)`）: `eq`・`in` の値を、指示の文の順に 2 つまで「の」でつなぎ、終わりに計算の名前を付ける。計算の名前は、合計 → 件数 → 最大 → 最小 → 行 の順で、最初にある 1 つ。例:「営業の未処理の合計」。値が無い時は「金額の合計」のように列の名前を使う。40 字で切る。同じ名前があれば、終わりに「 2」を付ける。
+- **条件と禁止**（`keep`）: 指示の文を文に分け、`ne`・`not-in`・`not-contains` の語がある文を `prohibitions`、ほかの条件・選び方・並べ方の語がある文を `constraints` に、原文のまま入れる。1 つの文が両方に入ってもよい。
+- **`input.fingerprint`**: 手順が使う列だけを、`[名前, 種類]` の組にして名前の順に並べ、JSON の照合値を取る。同じなら、4.1 の列の照らしを省ける。値の照らしは、省かない。
+- 読み込む時（`parseSavedSteps(value)`）は、知らない欄が 1 つでもあれば読まない。中の `rule` は `readRecomputeRule` と同じ決まりで読む。
+
+### 2.5 保存の形（IndexedDB）
+
+`lib/eve-saved-steps-store.ts` に置く。`toolkits/eve-local-noah/store.mjs` と同じ書き方（1 つの transaction の中で、読んで、変えて、書く）にする。ブラウザの部品だけを使う。
+
+| DB `eve-saved-steps-v1`（版 1） | 鍵 | 中身 |
+| --- | --- | --- |
+| store `steps` | `[owner, id]` | `{ owner, id, value: SavedSteps \| RetiredSteps }` |
+| store `prefs` | `[owner, id]` | `{ owner, id, value: EvePref }`（7 章） |
+| store `marks` | `[owner, name]` | `{ owner, name, at }`。最初の 1 回だけ出す文の印（`learned`・`agent-offer:<手順の番号>`） |
+
+`owner` は、本人の印（相談の記録の `chat.owner`）の照合値（`hash(encode(owner))`）。**会話の番号は入れない。** だから、どの会話からでも使える。3 つの store の全部に、`owner` の索引 `byOwner` を付ける。
+
+| 関数 | 返す物と、決まり |
+| --- | --- |
+| `listSteps(owner)` | その本人の、消していない手順。形が合わない物は飛ばし、数を返す（画面は「読めない手順が 1 つあります」） |
+| `saveSteps(owner, steps, expectedVersion)` | 今ある版が `expectedVersion` と違えば `steps_changed`。何も書かない。新しく覚える時の `expectedVersion` は `null` |
+| `touchSteps(owner, id, { uses, state }, jobId)` | `uses` と、`state`（`active` か `paused`）だけを書く。版は進めない。同じ `jobId` では 1 回だけ（2 つの画面で数えすぎない） |
+| `retireSteps(owner, id)` | `RetiredSteps` に置き替える |
+| `readMark` / `writeMark` | 印 |
+
+- 手順は、1 人 50 個まで（定数 `EVE_STEPS_MAX`）。51 個目を覚える時は、いちばん長く使っていない物を、勝手に消さず、「覚えた手順がいっぱいです」と言い、一覧を開く。
+- 本人の印が読めない時（通信が切れた状態で開き直した画面）は、保存した手順を読まない。今の「履歴を読まず」の決まりに合わせる。書き出したファイルを選んだ時だけ、その画面の間だけ使える。
+- 保存できない時（空きが無い、止められている）は、成果はそのまま出し、「この端末に覚えられませんでした」と 1 行で言う。
+
+### 2.6 書き出しと読み込み
+
+ファイルの名前は `<手順の名前>.eve-steps.json`。中身は `StepsFile`。書き出す前に、`uses.lastJobId` と `from.jobId` を空にする（別の端末に、その仕事は無い）。中に入るのは、条件の語と列の名前までで、行の中身は入らない。
+
+読み込みは、次の順に見る。① 1 MiB までの JSON か。② `parseSavedSteps` を全部通るか。1 つでもだめなら、全部を読まない（`steps_bad_file`）。③ 同じ番号と同じ中身があれば、何もしない。④ 同じ番号で中身が違う、または消した番号なら、新しい番号を付けて足す（名前の終わりに「（読み込み）」）。⑤ 状態は `active`。ただし、`paused` だった物は `paused` のまま。
 
 ## 3. 本人に見える流れ（見本）
 
@@ -111,13 +180,23 @@ type KeptLine = { line: number; text: string }   // 指示の文の何行目か�
 
 > **営業の未処理の合計（きのうと同じやり方）**
 >
-> 1 件・合計 180 円　（きのうは 1 件・120 円。合計が 120 → 180 に変わりました）
+> 1 件・合計 180 円
+>
+> きのうは 1 件・合計 120 円。合計が 120 → 180 に変わりました。
 >
 > 確かめました（元の資料 4 行から計算し直して、同じ答えです）。モデルは使っていません。
 >
 > ［これでよい］　［今回は条件を変える］
 
 この［これでよい］は、今日の成果の採用である。手順の承認ではない。
+
+**「きのうのやつ、今日の表でもう一回」とだけ頼んだ時（まだ表を置いていない）**
+
+> 営業の未処理の合計ですね。今日の表を置いてください。
+>
+> ［表のファイルを置く（CSV・JSON・文）］
+
+送らずに、ここで待つ。表を置くと、送信を押さなくても、上の「2 日目」と同じ結果が出る。文を打ち直す必要は無い。
 
 **条件を変える時（押すだけで選べる物は、押すだけにする）**
 
@@ -147,6 +226,32 @@ type KeptLine = { line: number; text: string }   // 指示の文の何行目か�
 
 > 営業の未処理の合計　使った回数 4　最後に使った日 1 月 4 日　［止める］［消す］［書き出す］
 
+### 3.1 画面の細かい決まり
+
+- **置き場所**は、[検算](jev-recompute-20270101.md)の 8.3 と同じ、Eve の相談の画面の入力欄のすぐ下（`components/eve-table-work.tsx`）。一覧だけ、折りたたみ「履歴と設定」の中（`components/noah-engineering-eve.tsx` の `utilities`）に、新しい部品 `components/eve-saved-steps.tsx` の `EveSavedStepsList` を置く。新しいページは作らない。
+- **「このやり方を覚えました」の 1 行は、この端末で最初の 1 回だけ。** 出したら、印 `learned` を書く（11.1 の 3-2）。2 つ目の手順からは、［これでよい。次も同じやり方で］を押すと、その押す所が「覚えました ✓」に替わるだけにする。
+- **前回との違い**は、前回の使った日が、端末の日付で 1 日前なら「きのうは」、ほかは「前回（1 月 2 日）は」。`{summary}` は、検算の `tableHeadline` の字である。数が同じなら「前回と同じです。」。前回の仕事が消えていれば、この行を出さない。
+- **「今回は条件を変える」**を押すと、条件の列ごとに、今の値と、足す文が並ぶ。足せる値は、元の資料のその列にある値だけ。1 つの列で 12 個（定数 `EVE_STEPS_VALUES`）まで。多い時は、字で絞る欄を出す。数の条件には、数を打つ欄を 1 つ出す。
+- 今ある `eq`・`in` の条件の列では「〜の行も入れる。」、`ne`・`not-in` の条件の値では「〜の行も入れる。」（除くのをやめる）、ほかの列の値では「〜の行は入れない。」を出す。
+- 押す所は 44 px 以上。色・字・余白・角は `DESIGN.md` の段だけ。390 px では、押す所を縦に並べる。
+
+### 3.2 文の一覧（辞書）
+
+[検算](jev-recompute-20270101.md)の 8.2 と同じファイル `lib/noah-i18n-eve-table.ts` に足す。キーは日本語の文そのもの。ほかの 5 つの言葉は、実装の時に同じキーで足す。「確かめました…」「モデルは使っていません。」「これでよい。次も同じやり方で」「これでよい」「今回だけ」「違う所がある」は、検算の側のキーをそのまま使う。
+
+| 使う所 | キー（日本語の文） |
+| --- | --- |
+| 覚えた | `このやり方を覚えました。次に同じ形の表を置いたら、頼まなくても出します。`／`覚えました` |
+| 次の日 | `{name}（きのうと同じやり方）`／`{name}（前回と同じやり方）`／`きのうは {summary}。{changes}`／`前回（{date}）は {summary}。{changes}`／`{label}が {before} → {after} に変わりました。`／`前回と同じです。`／`新しい列「{column}」は使っていません。`／`今回は条件を変える` |
+| 条件 | `入れる{column}:`／`足す文:「{sentence}」`／`{column}が{value}の行も入れる。`／`{column}が{value}の行は入れない。`／`{column}が {value} 以上の行だけを入れる。`（`以下`・`より大きい`・`より小さい`も 1 つずつ）／`{column}の高い順に並べる。`（`低い`・`新しい`・`古い`も 1 つずつ）／`{summary}になりました。`／`今回から入る行: {rows}`／`今回から外れる行: {rows}`／`今回だけに使いました。`／`次からもこの条件にする`／`足した文を消す`／`前回も{value}を入れました。次からは最初から入れますか？`／`はい。次から入れる`／`いいえ` |
+| 形の違い | `表の形が、きのうと違います`／`表の形が、前回と違います`／`「{before}」の列が無く、「{after}」の列が増えています。同じ物として使いますか？`／`「{column}」に「{before}」が無く、「{after}」があります。同じ物として使いますか？`／`「{column}」が、{before}から{after}に変わっています。`／`同じ物として使う`／`「{value}」として使う`／`いいえ。Eve に頼む` |
+| 選ぶ | `この表に合うやり方が {count} つあります。どれで出しますか？`／`前に止めたやり方があります。使いますか？`／`使う`／`使わない`／`{name}ですね。今日の表を置いてください。`／`前のやり方が、この端末に見つかりません。何を出すかを書いてください。`／`覚えた手順が、別の画面で変わりました。今の手順で出し直します。` |
+| 一覧 | `覚えた手順`／`使った回数 {count}`／`最後に使った日 {date}`／`止める`／`もう一度使う`／`消す`／`書き出す`／`手順のファイルを読み込む`／`この手順を消しますか？ 消すと、戻せません。`／`覚えた手順は、まだありません。`／`覚えた手順がいっぱいです。使っていない物を消してください。`／`読めない手順が {count} つあります。`／`この端末に覚えられませんでした。`／`このファイルは、手順として読めません。` |
+| Agent にする | `このやり方は、続けて 3 回合いました。決めた日に動く Agent にできます。`／`Agent の設計を見る`／`今はしない` |
+| 好み | `これからの決まりとして覚えました:「{text}」`／`取り消す`／`これからの決まり` |
+
+足す文の型は、辞書で訳しても、**指示の文に入れるのは、いつも日本語の型**である（読む側が日本語だけを読むため）。ほかの言葉の画面では、訳した文の下に、入る文を小さく見せる。
+
 ## 4. 新しい資料との照らし方
 
 ### 4.1 3 つに分ける（モデルを呼ばない）
@@ -166,7 +271,7 @@ type KeptLine = { line: number; text: string }   // 指示の文の何行目か�
 1. 入力を読み、4.1 で分ける。新しい資料から `SourceRef` を作り、手順の `rule` に足す。
 2. [検算](jev-recompute-20270101.md)の計算（1 本目の式）で答えを作る。
 3. 同じ検算の 2 本目の式で確かめる。合格・不合格・保留は、検算の決まりのとおり。
-4. 前回の仕事の成果（使った記録）と比べ、数の違いを 1 行で言う。行ごとの違いは、前回の成果に行が残っている時だけ、押した時に開く。残っていない時は、数の違いだけを出す。
+4. 前回の仕事の成果（使った記録）と比べ、数の違いを 1 行で言う。前回の仕事は、`readTableJob(owner, lastJobId)`（`toolkits/eve-local-noah/site.mjs` に足す）で読む。今の `reopenLocal` は、その会話の仕事しか読めないからである。`readTableJob` は、保存した `receipt.json` が `eve-table-receipt/1` で、中の `ownerSha256` が今の本人の印の照合値と同じ時だけ、`{ table, rule, receipt }` を返す。違う時・無い時は `null`。前回の数は、その `table` と `rule` から、`computeRecompute` で出し直す（`answer.json` は頼まれた形なので、計算ごとの数が取れない）。`null` の時は、違いの行を出さない。行ごとの違いは、前回の成果に行が残っている時だけ、押した時に開く。残っていない時は、数の違いだけを出す。
 5. `uses` を書き直す。検算に通ったら `passedInRow` を 1 足す。通らなかったら 0 に戻す。
 
 ### 4.3 条件を変える
@@ -176,11 +281,12 @@ type KeptLine = { line: number; text: string }   // 指示の文の何行目か�
 1. **押せる値は、元の資料のその列に実際にある値だけ。** モデルが作った値は出さない。数のしきい値を変える時は、本人が数を打つ。
 2. **足す文は、コードが決まった文の型で作る。** 例:「状態が保留の行も入れる。」「状態が完了の行は入れない。」「金額が 100 以上の行だけを入れる。」「金額の高い順に並べる。」。押す前に、押す所の上に小さく見せる。
 3. **押した事が、その 1 文を本人の言葉として認めた事になる。** もう 1 回の確認は求めない。
-4. **足した文は、指示の文（`rule.request.text`）の終わりに入る。** 条件の型は、依頼の 1 つの項目（[続きから頼める](work-continue-20270101.md)の `RequestItem`）から作る。指示の文は、その項目の `text` である。操作は `EDIT no`（`no` は、その項目の番号。項目が 1 つの依頼なら 1 番）で、新しい `text` は、今の `text` の終わりに、足す 1 文を付けた物にする。依頼の版（`WorkRequest.version`）が 1 つ進む。
+4. **足した文は、指示の文（`rule.request.text`）の終わりに入る。** 条件の型は、依頼の 1 つの項目（[続きから頼める](work-continue-20270101.md)の `RequestItem`）から作る。指示の文は、その項目の `text` である。操作は `EDIT no`（`no` は、その項目の番号。項目が 1 つの依頼なら 1 番）で、新しい `text` は、今の `text` の終わりに、改行を 1 つはさんで、足す 1 文を付けた物にする（[検算](jev-recompute-20270101.md)の `appendOwnerSentence`）。依頼の版（`WorkRequest.version`）が 1 つ進む。
 5. **条件の型の語（`Quote`）は、足した文の中の位置を持つ。** だから、検算の検査 L1（指示の文と同じ字）と L3（指示の文に無い数を使わない）を、そのまま通る。
 6. **後の文が、前の文の同じ列の条件を変える時は、後の文に従う。** 例: 「未処理」と「保留」は、1 つの `in` になる。前の文の語も、その部品の `words` に残す。
-7. **取り消す時は、足した 1 文を消す。** 反対の文は足さない。操作は、同じ `EDIT no` で、新しい `text` は、`changes` に残した文（`sentence`）と同じ文字を、終わりから探して除いた物にする。依頼の版は、この時も 1 つ進む。
-8. **端末の中だけの仕事には、`WorkRequest` が無い。** その時は、同じ形の小さな記録（版の番号と、項目と、今の文）を、端末の中の仕事の記録に持つ。計算は、同じ関数 `applyChange` を使う。アカウントへは送らない。
+7. **取り消す時は、足した 1 文を消す。** 反対の文は足さない。操作は、同じ `EDIT no` で、新しい `text` は、`changes` に残した文（`sentence`）と同じ文字を、終わりから探し、前の改行ごと除いた物にする（`removeOwnerSentence`）。依頼の版は、この時も 1 つ進む。
+8. **端末の中だけの仕事には、`WorkRequest` が無い。** その時は、同じ形の小さな記録（版の番号と、項目と、今の文）を、端末の中の仕事の記録に持つ。計算は、同じ関数 `applyChange`（`lib/work-change.ts`）を使う。アカウントへは送らない。この記録は `{ version, items, text }` で、項目はいつも 1 番の 1 つ。端末の中だけの仕事は、`applyChange` をそのまま使い、この設計の上限（3,000 字。定数 `EVE_STEPS_TEXT_CHARS`）を自分で見る。仕事の `rule.json`（検算の 11.1）に一緒に入れる。
+9. **足した後の文は、全部を読み直して、条件の型を作り直す。** この時、`knownFrom(今の条件の型)` を `proposeRecomputeRule` に渡す。前に決まった列と値は、次の日の表に値が無くても、数の列が増えても、聞き直さない。
 
 - 言葉で言われた変更も、言われた文をそのまま指示の文の終わりに足す。Eve が新しい条件の型の案を出し、検算の検査を全部通った案だけを使う。
 - どちらも、結果と「今回から入る行・外れる行」を出す。
@@ -194,9 +300,76 @@ type KeptLine = { line: number; text: string }   // 指示の文の何行目か�
 | --- | --- |
 | 本人が「今回は条件を変える」を 3 回続けて押した | `paused`（止める）。次は聞いてから使う |
 | 再実行の検算が不合格になった | `paused`。違いを出す |
-| 資料を読む許可が取り消された | `paused`（ARCH 9.2。出力が同じでも、再利用を止める） |
+| 資料を読む許可が取り消された | `paused`（ARCH 9.2。出力が同じでも、再利用を止める）。今回の範囲では、資料は本人がその場で置く物だけなので、起きない。接続した資料を読む形（6 章の続き）で使う |
 | 本人が消した | `retired`。中身を消し、番号だけ残す |
 | 検算に 3 回続けて通った | 「型」として数える（[Eve — 案件ごとの担当](eve-case.md)の「続けて 3 回合格」）。Agent にする案内を、1 文で 1 回だけ出す（6 章） |
+
+### 4.5 関数（`lib/eve-saved-steps.ts`。ふつうの関数。通信・時計・乱数を使わない。時刻と番号は引数で受ける）
+
+| 関数 | 返す物 | 呼ぶ所 |
+| --- | --- | --- |
+| `buildSteps({ id, jobId, at, rule, table })` | `SavedSteps`（`active`。版 1） | ［これでよい。次も同じやり方で］を押した時（`EveTableWork`） |
+| `parseSavedSteps(value)` | `SavedSteps` か `null` | 保存から読む時、ファイルを読む時 |
+| `matchSteps(steps, table)` | 下の `StepsMatch` | 表を置いた時 |
+| `pickSteps(list, tables: readonly SourceTable[], text)` | `{ kind: 'run', steps } \| { kind: 'ask', steps, match } \| { kind: 'choose', list } \| { kind: 'paused', steps } \| { kind: 'need-table', steps } \| { kind: 'not-found' } \| { kind: 'none' }` | `prepareTable` の前 |
+| `viewThrough(steps, table)` | 別名を当てた `SourceTable`（列の名前と値を、手順の言葉に読み替えた写し） | 計算の直前 |
+| `stepsRule(steps, table)` | `RecomputeRule`（手順の `rule` に、`viewThrough` の後の表から作った `SourceRef` を足した物）。検算にも、同じ表を渡し、`approved: true` を付ける | 計算の直前 |
+| `withSentence(steps, sentence, table)` / `withoutSentence(...)` | `{ ok: true; rule } \| { ok: false; reason }` | 条件を変える時 |
+| `keepSentence(steps, sentence, jobId, at)` / `dropSentence(...)` | 版を 1 進めた `SavedSteps` | ［次からもこの条件にする］［足した文を消す］ |
+| `compareRuns(before, after)` | `{ from, before, after }[]`（計算ごとの数）と、行の増減 | 前回との違い |
+| `afterRun(steps, { jobId, at, passed, changed, sentence })` | 新しい `uses` と `state` | 計算の後 |
+| `offerSentence(uses, now)` | 1 文で差し出す文か `null`。`once.inRow` が `EVE_STEPS_OFFER_AFTER` 以上で、`askAfter` が `null` か `now` 以下の時だけ返す | 計算の後 |
+| `declineOffer(uses, now)` | 新しい `uses`。`inRow` を 0、`askAfter` を `now` ＋ `EVE_STEPS_SNOOZE_DAYS` 日にする | ［いいえ］を押した時 |
+
+**手順は、先に読んでおく。** `take`（検算の 14 章）は待たない関数だが、IndexedDB から読むには待ちが要る。だから、相談の画面が開いた時に `listSteps(owner)` で読み、`useEveTableWork` の中に持つ。覚えた・変えた・止めた・消した後と、画面が前に戻った時に、読み直す。まだ読み終えていない時に、表か「もう一度」の言い方で送信が押されたら、`take` は `true` を返して送らせず、読み終えてから続ける。読めなかった時は、手順が 0 個として進める。
+
+```ts
+type StepsMatch =
+  | { kind: 'same'; unused: string[] }                                                  // 一致。unused は、使っていない新しい列
+  | { kind: 'changed'; what: 'column'; column: string; choices: string[] }              // 列が無い。choices は、置き換えの候補
+  | { kind: 'changed'; what: 'type'; column: string; before: string; after: string }    // 種類が変わった
+  | { kind: 'changed'; what: 'value'; column: string; value: string; choices: string[] } // 値が無く、よく似た値がある
+  | { kind: 'other' }                                                                   // 対象外
+```
+
+`matchSteps` の手順（上から順に。最初に決まった物を返す）:
+
+1. 手順が使う列を集める（条件・選び方・計算・並べ方・出す列）。別名も、あると数える。
+2. 使う列のうち、新しい表にある物が半分より少なければ `other`（定数 `EVE_STEPS_COLUMN_SHARE` = 0.5）。1 つも無い時も `other`。
+3. 無い列が 1 つ以上あれば `changed`（`column`）。候補は、手順に無かった列で、種類が同じ物。その中に、条件の値を持つ列があれば、それを先にする。3 つまで。候補が無ければ［同じ物として使う］を出さず、［いいえ。Eve に頼む］だけを出す。
+4. ある列の種類が違えば `changed`（`type`）。この時は、押す所は［いいえ。Eve に頼む］だけ。数が文字に変わった表を、同じ物として計算できないためである。
+5. 文字の条件の値（`eq`・`ne`・`in`・`not-in`）を 1 つずつ見る。その列に同じ値があれば次へ。無くて、よく似た値があれば `changed`（`value`）。よく似た値も無ければ、次へ（0 件は正しい結果である）。
+6. 全部済めば `same`。
+
+**よく似た値**（`nearValue(a, b)`）は、次のどれか。空白を全部取り、全角と半角、英字の大小をそろえると同じ。1 字だけ長く、短い方（2 字以上）を中に含む（「営業」と「営業部」）。3 字以上の同じ長さで、1 字だけ違う（「未処理」と「未処置」）。**2 字どうしの 1 字違い（「完了」と「未了」）は、似た値にしない。** 意味が逆の事が多いからである。
+
+`pickSteps` の手順（上から順に。最初に決まった物を返す）:
+
+1. 依頼の文を見る。次の 3 つのどれでもなければ、新しい依頼である。`none` を返し、`prepareTable` へ進む。① 空。② 「もう一度」の言い方（きのう/昨日/前/前回/この前/いつも ＋ の ＋ やつ/やり方/手順、もう一回、もう一度、同じやり方で、同じように、今日の表で）とつなぎの語だけ。③ 手順の `rule.request.text` と同じ文。**ほかの言葉が 1 つでもあれば、手順を使わない。**
+2. 表が 0 の時: 空の文なら `none`。ほかは、止めた物を含めて手順が 1 つ以上あれば `need-table`（③は同じ文の手順、②は使った日がいちばん新しい手順）。手順が 0 個なら `not-found`。
+3. 表が 2 つ以上の時は `none`（検算の側が、表を選んでもらう。選んだ後に、もう一度ここを通る）。
+4. `active` の手順で、`same` の物が 1 つなら `run`。2 つ以上なら `choose`。
+5. 0 なら、`changed` の物が 1 つの時だけ `ask`。2 つ以上なら、使った日がいちばん新しい 1 つで `ask`。
+6. それも無く、`paused` の手順が `same` なら `paused`。
+7. ほかは、②の文なら `not-found`、①と③の文なら `none`。
+
+`need-table` と `not-found` の時は、**クラウドへも、端末のモデルへも送らない。** 画面に 4.6 の文を出して止まる。
+
+### 4.6 理由の符号と、次の一手
+
+検算の符号（[検算](jev-recompute-20270101.md)の 5.4）は、そのまま使う。ここで足すのは、次だけである。
+
+| 符号 | 意味 | 本人に見せる文 | 次の一手 |
+| --- | --- | --- | --- |
+| `steps_changed_shape` | 表の形が変わった | 表の形が、きのうと違います（3 章） | ［同じ物として使う］［いいえ。Eve に頼む］ |
+| `steps_many` | 合う手順が 2 つ以上 | この表に合うやり方が 2 つあります。どれで出しますか？ | 名前を押す |
+| `steps_paused` | 止めている手順が合う | 前に止めたやり方があります。使いますか？ | ［使う］［使わない］。［使う］で `active` に戻る |
+| `steps_not_found` | 「もう一度」と言われたが、手順が無い | 前のやり方が、この端末に見つかりません。何を出すかを書いてください。 | 依頼の欄へ |
+| `steps_need_table` | 「もう一度」と言われ、手順はあるが、表が無い | 営業の未処理の合計ですね。今日の表を置いてください。 | ［表のファイルを置く（CSV・JSON・文）］。置いたら、すぐ計算する |
+| `steps_changed` | 別の画面で、手順が先に変わった | 覚えた手順が、別の画面で変わりました。今の手順で出し直します。 | 読み直して、1 回だけやり直す |
+| `steps_full` | 50 個ある | 覚えた手順がいっぱいです。使っていない物を消してください。 | 一覧を開く |
+| `steps_bad_file` | 読めないファイル | このファイルは、手順として読めません。 | 選び直す |
+| `steps_not_saved` | 端末に書けない | この端末に覚えられませんでした。 | 成果はそのまま使える |
 
 ## 5. 形を変えても、禁止と条件を落とさない
 
@@ -217,6 +390,21 @@ type KeptLine = { line: number; text: string }   // 指示の文の何行目か�
 - 試験: どの形からどの形へ変えても、条件の行の数と禁止の行の数が減らない。文字が 1 字も変わらない。
 - ARCH の D1（`Requirement`）が入ったら、この 2 つの欄はそこから作る。
 
+### 5.1 どのファイルの、何を変えるか
+
+型は `keep: { constraints: KeptLine[]; prohibitions: KeptLine[] }` の 1 つだけ。**どの形でも、あっても無くてもよい欄として足す。無い時の動きと試験は、変わらない。**
+
+| 形 | ファイルと関数 | 変える事 |
+| --- | --- | --- |
+| 携帯の設計書 | `lib/eve-phone.ts` の `phoneKeep(lines, labels)` | [端末の中の Eve](eve-on-device-one-20270101.md)の 4 章が作る。ここでは使うだけ。先にこちらを作る時は、同じ名前と型で作る |
+| Web の設計案 | `lib/eve-chat.ts` の `EveChatPlan` と `parseEveChatReply` | 同上（`keep?`）。`lib/eve-personal-build.ts` の `evePersonalPlan` も、`keep` をそのまま運ぶ |
+| Mac の設計書（6 欄） | `scripts/eve-mac-plan.ts` の `Design`・`validDesign`・`exportDesign`・`handoff` | `Design` は 6 欄のまま。`validDesign` は、7 つ目の名前が `keep` の時だけ認める。`exportDesign` は `plan.keep` に写す。`handoff` は、終わりに「## 守る条件（原文）」「## してはいけない事（原文）」を足す |
+| Eve 言語 | 新しい `lib/eve-request-keep.ts` の `keepToEveComments(keep)`・`keepFromEveSource(source)` | ソースの頭に、`# 条件 3: …`・`# 禁止 5: …` の注釈として入れる。`compileEve` は、注釈を読み飛ばすので、変えない |
+| 目標の契約 | `lib/eve-goal-contract.ts` の `eveGoal`・`goalRequest` | `eveGoal` は、先に `keep` を取り出し、残りを今のまま調べる。`goalRequest` は、`keep` がある時だけ「守る条件」「してはいけない事」を足す。長さの上限は、足した後の文で調べる（超えたら断る。切らない） |
+| 保存した手順 | `lib/eve-saved-steps.ts` | 2.1 の `keep` |
+
+形から形へ変える関数は、`lib/eve-request-keep.ts` の `carryKeep(from, to)` の 1 つにまとめる。写す前と後で、行の数・番号・文字が全部同じかを調べ、違えば止める（`Error('KEEP_LOST')`）。黙って進まない。
+
 ## 6. 手順を Agent にする
 
 Noah に載せる Agent は、まず Eve で作る（`AGENTS.md` §3）。保存した手順は、その最短の道になる。
@@ -225,6 +413,19 @@ Noah に載せる Agent は、まず Eve で作る（`AGENTS.md` §3）。保存
 - Eve が、手順と目標の契約（いつ動くか・どこで終わるか）から、自分用 Agent を組む。Agent は、手順の番号と版を指す。
 - Agent になった後も、許可・予算・外へ出す操作は、今の門（Broker・Wallet・任せ方）で毎回確かめる。手順の承認を、その許可に使わない。
 - 人に渡す時は、値を抜いた形（どの列を、どう選び、どう足すか）だけを渡す。本人の資料と語は渡さない。
+
+### 6.1 最初に作る範囲
+
+1. 手順が「型」になった時（4.4）、結果の下に 1 回だけ、1 文を出す。
+
+> このやり方は、続けて 3 回合いました。決めた日に動く Agent にできます。　［Agent の設計を見る］　［今はしない］
+
+2. ［今はしない］を押すか、画面を閉じたら、印 `agent-offer:<手順の番号>` を書き、二度と出さない。一覧からは、いつでも始められる。
+3. ［Agent の設計を見る］は、`stepsToRequest(steps): string` が作った文を、Eve の「Agentを作る」の入力欄に入れる（今ある `suggest`）。**自動では送らない。** 文は、名前・指示の文・条件と禁止（原文）・出す形・「手順 `<番号>` 版 `<版>`」でできている。資料の中身は入れない。
+4. 送れば、その文はクラウドへ行く（今の「Agentを作る」と同じ）。「この端末の中だけで使う」が入っている時は、送らずに、今の端末の中の設計へ進む。
+5. 保存した後の Agent の試し・許可・予定は、今ある流れのまま。**手順の側からは、予定も許可も作らない。**
+
+Agent の中で、モデルを呼ばずに手順を動かす仕組みは、今回は作らない。サーバーで動く Agent は、端末の中の手順を読めないからである。作るのは、次の 2 つがそろった時で、決めるのは本人である。① 手順から Agent にした人が 10 人（候補）を超えた。② 手順をアカウントに置いてよいと、本人が決めた（11.1 の 3-1 を変える時）。
 
 ## 7. 好みと決まりの記憶（手順とは別に持つ）
 
@@ -240,20 +441,42 @@ Noah に載せる Agent は、まず Eve で作る（`AGENTS.md` §3）。保存
 - 入れない物: 認証情報、承認、個人の情報。
 - PC の決まりのファイル（[EVE.md](eve-rules.md)）は、機械の設定のまま変えない。
 
+### 7.1 型と、作る所・使う所
+
+```ts
+type EvePref = {
+  id: string
+  text: string                       // 本人の言葉のまま。120 字まで
+  kind: 'default' | 'ban'            // 既定・禁止（「〜しないで」）
+  workKind: 'table' | 'text' | 'all' // どの種類の仕事に効くか
+  at: number                         // 言った日
+  from: 'said' | 'agreed'            // 本人が言った／Eve の 1 文に「はい」と答えた
+}
+```
+
+- **見つける言い方**（`readPref(text)`。`lib/eve-saved-steps.ts`）: 文の頭が「これから」「次から」「今後」「毎回」「いつも」で、そのすぐ後に「は」「も」「、」のどれかが、**必ず**ある物だけ。「いつもの資料を要約して」を、決まりと読まないためである。その文の残りが `text`。その 1 文だけの時は、覚えて終わり、送らない。後ろに別の文がある時は、残りの文を、ふつうの依頼として進める。終わりが「ないで」「しない」「禁止」なら `ban`。その依頼が表の仕事なら `table`、文章の仕事なら `text`、「全部」「どれも」があれば `all`。
+- 作った時は、聞き直さずに覚え、1 行だけ出す。
+
+> これからの決まりとして覚えました:「CSV で」　［取り消す］
+
+- **使う所**は、端末の中の 2 つだけ。① 表の仕事で、依頼に形の文が無い時だけ、形の決まり（「CSV で」など）を、足す 1 文と同じやり方で指示の文の終わりに足してから読む。足すと読めなくなる時（数える仕事に「CSV で」など）は、足さずに読む。② 「ノアで仕上げる」の `planLocal` に渡す文の終わりに足す。「実行する内容」の一覧に出るので、本人が見て外せる。**クラウドへ送る相談には、足さない**（端末の外へ、勝手に出さない）。
+- 依頼の文と食い違う時は、依頼の文が勝つ。
+- 11 個目を覚える時は、いちばん古い物を見せて、替えるかを聞く。
+
 ## 8. 検収の結果を、次に戻す
 
 | Jev の理由 | Eve が次にする事 |
 | --- | --- |
 | `rule_uncovered`（条件にできない部分がある） | その部分だけを 1 問で聞く。答えは「確かめ済みの事実」に入れる |
 | `source_unreadable_row` | その行を出し、直してもらう。直した値は、その資料だけに効く |
-| `rows_mismatch` など（成果が違う） | 作る役へ、違う所だけを渡して 1 回作り直す（答えの数は渡さない）。それでも違う時、検算できる型なら、コードの計算の結果を採る（記録は `maker: 'code'`。[検算](jev-recompute-20270101.md)の 9 章） |
+| `rows_mismatch` など（成果が違う） | 作る役へ、違う所だけを渡して 1 回作り直す（答えの数は渡さない）。それでも違う時、検算できる型なら、コードの答えを、モデルの試みとは別の欄 `codeAnswer` に出す（`maker: 'code'`。[検算](jev-recompute-20270101.md)の 6 章の 8） |
 | `latest_tie` | どちらの行が新しいかを、押すだけで選んでもらう |
 | 再実行で不合格 | 手順を止め、前回との違いを出す（4.4） |
 | 同じ工程で、同じ理由の不合格が続く | その工程のモデルの選び方の記録に残す（今あるゲームの工程の選び直しと同じ考え） |
 
 ## 9. Noah の Agent 案／Eve の si 案（[04 の比較](../structure/04-eve-noa-amc-sky.md#eve-placement)）
 
-成果: 2 回目から、頼まなくても、同じやり方で答えが出て、確かめてある。確認日 2027-01-01。
+成果: 2 回目から、頼まなくても、同じやり方で答えが出て、確かめてある。確認日 2027-01-02。
 
 | | Noah の Agent 案 | Eve の si 案 |
 | --- | --- | --- |
@@ -262,8 +485,8 @@ Noah に載せる Agent は、まず Eve で作る（`AGENTS.md` §3）。保存
 | 弱点 | Agent を作る・選ぶ・頼む手間が増える。1 回しか使わない仕事には重い | 端末が替わると無くなる（書き出しで補う） |
 | 再利用 | 自分用 Agent のビルド | 検算、端末の中の保存 |
 | 権限とデータ | Agent ごとの許可が要る。Agent はアカウントに保存する | 端末の中の資料を読むだけ。外へ出さない |
-| 費用と時間 | 実行の費用と待ち時間がかかり得る。額は不明 | 0 円。モデルを呼ばない。時間は、実装の時に測る |
-| 検証方法 | 10 章の S2・S5・S15 を、Agent からも行う | 10 章の S1〜S18 |
+| 費用と時間 | 実行の費用と待ち時間がかかり得る。額は不明 | 0 円。モデルを呼ばない。時間はまだ測っていない（作る順の 3 で、Codex が 390 px の画面で測り、PR に書く） |
+| 検証方法 | 10 章の S2・S5・S15 を、Agent からも行う | 10 章の S1〜S39 |
 | 根拠と確認日 | `lib/eve-personal-build.ts`。2027-01-01 | 引き継ぎの資料の見本（C387.011、C402.002）。2027-01-01 |
 
 結論: **分担**。ふだんは Eve の si が覚えて当てる。くり返す・予定にする・人に渡す時だけ、Noah の自分用 Agent にする（6 章）。受け渡しは手順の番号と版。失敗時は、Eve のふつうの相談へ戻る。実装の管理先は Eve。Noah だけの案は 1 回目から手間が増え、Eve だけの案は予定と共有ができないので、どちらか 1 つにはしない。
@@ -291,7 +514,44 @@ Noah に載せる Agent は、まず Eve で作る（`AGENTS.md` §3）。保存
 | S15 | 手順を根拠に、結果を外へ送ろうとする | 送らない。送るには、今の門での確認が要る |
 | S16 | 6 つの形を順に変える | 条件と禁止の行の数が同じ。文字も同じ |
 | S17 | 通信を切って S2 を行う | 同じ結果 |
-| S18 | 検算に 3 回続けて通る | 「型」と数える。Agent にする案内は 1 回だけ |
+| S18 | 検算に 3 回続けて通る | `uses.passedInRow` が 3。「型」と数える |
+| S19 | 2 日目の表で、「金額」が全部「100円くらい」になっている | 変更あり（種類）。［同じ物として使う］は出ない |
+| S20 | 2 日目の表に、数の列「税」が増え、「営業」が「担当」の列にも出る。S8 と同じく「保留」を押す | 聞き直さない。金額の合計のまま、2 件・170 |
+| S21 | 条件が「状態が完了」の手順に、「未了」だけの表を置く | 変更ありにしない。0 件 |
+| S22 | 表を置き、依頼の欄に「この表を要約して」と書く | 手順を使わない。今の道へ |
+| S23 | 表を置かずに「きのうのやつ、もう一回」と送る。手順は 0 個 | `steps_not_found`。クラウドへ送った数 0 |
+| S24 | 同じ手順を、2 つの画面で同時に変える | 後の方は `steps_changed`。読み直して、1 回だけやり直す。版は 1 ずつ進む |
+| S25 | 「今回は条件を変える」を 3 回続けて押す／再実行の検算が不合格になる | どちらも `paused`。次は「前に止めたやり方があります」と聞く |
+| S26 | 同じ「保留を入れる」を、今回だけで 2 回続ける → 1 文の差し出しに「いいえ」 | 30 日は出さない。31 日目に、また 2 回続いたら出す（時刻は引数で渡す） |
+| S27 | 手順の全部の字を調べる（資料 C で作った物） | 行の中身（`A`・`120`・`129` など）が無い。あるのは、指示の文にある語と、列の名前だけ |
+| S28 | 設定 `EVE_SAVED_STEPS` が閉じている（`EVE_RECOMPUTE` は開いている） | DB `eve-saved-steps-v1` を開いた数 0。押す所は［これでよい］と［違う所がある］だけ |
+| S29 | 「これからは CSV で」の後に、形の文が無い「営業の行を出して」を送る | 成果が CSV。指示の文の終わりに、足した文が見える。クラウドへの送信 0 |
+| S30 | 「営業」と「営業部」を同じ物とした後に、「営業部」の表を置く | 聞かずに計算する。見せる行の中身は、元の表の字（営業部）のまま |
+| S31 | 壊れた手順のファイル、知らない欄があるファイル、消した番号のファイルを読み込む | 順に、読まない・読まない・新しい番号で足す |
+| S32 | 手順が 1 つある。表を置かずに「きのうのやつ、今日の表でもう一回」と送り、その後に S2 の表を置く | `need-table`。送った数 0。表を置くと、送信を押さずに 1 件・180 が出る |
+| S33 | 「いつもの資料を要約して」と「毎回同じ失敗をする人への助言を書いて」を送る | 決まりとして覚えた数 0。どちらも、ふつうの依頼として進む |
+| S34 | 会話 1 で覚えた手順を、会話 2 で使う。次に、別の本人の印で同じ仕事を読む | 前は「きのうは 1 件・合計 120 円。」が出る。後は `readTableJob` が `null` で、違いの行は出ない |
+| S35 | 手順を読み終える前に、「きのうのやつ、もう一回」と送信を押す | 読み終えるまで送らない。その後に `not-found` か `need-table`。クラウドへ送った数 0 |
+| S36 | 手順を止めてから、画面を開き直す。次に［使う］を押す | `paused` のまま残る。［使う］で `active`。版は、どちらでも変わらない |
+| S37 | 検算に 4 回続けて通る。3 回目の案内で［Agent の設計を見る］を押す | 案内が出るのは 1 回だけ。入力欄に設計の文が入り、送信は 0 回。予定と許可を作った数 0 |
+| S38 | 手順を保存し、開き直して読む。次に、消してから開き直す | 前は、S1 と同じ中身（答えの欄も `source` の欄も無い）。後は、`listSteps` に出ず、`RetiredSteps` の 4 つの欄だけが残る |
+| S39 | S32 を画面で行う | 「営業の未処理の合計ですね。今日の表を置いてください。」と、表を置く所が出る。表を置くと、送信を押さずに、2 日目の結果が出る |
+
+試験のファイル。**1 つの試験は、1 つのファイルと、1 つの順にだけ入る。**
+
+| ファイル（全部、新しく作る） | 試験 | 作る順 |
+| --- | --- | ---: |
+| `tests/eve-saved-steps.test.mjs`（ふつうの関数） | S1〜S12・S14・S18〜S23・S25〜S27・S30・S32 | 1 |
+| `tests/eve-saved-steps-store.test.mjs`（保存） | S13・S24・S31・S36・S38 | 2 |
+| `tests/eve-saved-steps-ui.test.mjs`（画面） | S15・S17・S28・S34・S35・S39 | 3 |
+| `tests/eve-request-keep.test.mjs`（6 つの形） | S16 | 4 |
+| `tests/eve-saved-steps.test.mjs` | S33 | 5 |
+| `tests/eve-saved-steps-ui.test.mjs` | S29 | 5 |
+| `tests/eve-saved-steps-ui.test.mjs` | S37 | 6 |
+
+試験の入力は `tests/fixtures/eve-saved-steps/` に 2 つ置く。`tables.json`（資料 C と、S2・S4〜S7・S10・S19〜S21・S30 の表。形は[検算](jev-recompute-20270101.md)の `sources.json` と同じ）と、`cases.json`（`{ "id", "steps", "table", "text", "press"?, "want": { "kind", "values"?, "version"?, "state"? } }` の並び）。手順を作る指示の文は、どの試験も「営業の未処理。件名がテストの行は除く。数えて合計して。JSON で、件数と合計」（S10 だけは「ID ごとに最新の版だけを見て、公開を残す。JSON で、id と version の一覧」）。
+
+2027-01-02 に、S1〜S8・S10・S12・S20 の型と答えを、検算の 4.5 と同じ小さな試作で確かめた。期待のとおりだった。これは設計の確かめで、試験の合格ではない。
 
 記憶に触る変更なので、PR の前に、今ある継続と検収の試験を回し、結果を PR に付ける（AER の決まり）。
 
@@ -299,26 +559,96 @@ Noah に載せる Agent は、まず Eve で作る（`AGENTS.md` §3）。保存
 node --experimental-strip-types --test --test-concurrency=2 tests/{noah-package-run,jev-noah-package,noah-patrol,eve-language-parallel,eve-language-amc,eve-agent-engineering-order}.test.mjs
 ```
 
-## 11. 作業票と、聞く事
+## 11. 作る順と、決めた事
 
-[作業票 473](../../codex/tasks/473-eve-saved-steps.md)。[検算](jev-recompute-20270101.md)の作業票 472 の 1〜3 が先。順番:
+[作業票 473](../../codex/tasks/473-eve-saved-steps.md)。先に要る物は、[検算](jev-recompute-20270101.md)の 13 章の 1〜5 である。**どれも、設定を閉じたまま入れる。**
 
-1. `lib/eve-saved-steps.ts`（型、照らし方、再実行、版）と `tests/eve-saved-steps.test.mjs`（S1〜S14・S17・S18）。
-2. 端末の中の保存と、書き出し・読み込み。PR #625 の保存の作りに合わせる。
-3. 画面（3 章）。新しいページは作らない。390 px と 1280 px。
-4. 条件と禁止の 2 つの欄を、6 つの形に足す（5 章。S16）。
-5. 好みと決まりの記憶（7 章）。
-6. 手順を Agent にする道（6 章）。設定は閉じたまま入れる（`EVE_SAVED_STEPS`）。
+| 順 | 変えるファイル | 通す試験 | 確かめの命令 | 終わりの条件 |
+| ---: | --- | --- | --- | --- |
+| 1 | 新しく作る: `lib/eve-saved-steps.ts`、`tests/eve-saved-steps.test.mjs`、`tests/fixtures/eve-saved-steps/`。`lib/work-change.ts` がまだ無ければ、[続きから頼める](work-continue-20270101.md)の 2.2 と同じ名前・同じ型で、`applyChange` の `EDIT` だけを作る（あちらが後で残りを足す）。`lib/eve-phone.ts` に `KeptLine`・`PhoneKeep`・`phoneSentences` が無ければ、ここで足す（もうあれば使う） | S1〜S12・S14・S18〜S23・S25〜S27・S30・S32 | `node --experimental-strip-types --test tests/eve-saved-steps.test.mjs tests/eve-phone.test.mjs tests/eve-phone-plan.test.mjs`、`node --experimental-strip-types --test --test-concurrency=2 tests/{noah-package-run,jev-noah-package,noah-patrol,eve-language-parallel,eve-language-amc,eve-agent-engineering-order}.test.mjs`、`npm run typecheck` | 通信・モデル・時計に頼らない。答えを入れる欄が無い |
+| 2 | 新しく作る: `lib/eve-saved-steps-store.ts`（2.5 の 3 つの store を、版 1 で全部作る。`prefs` を読み書きする関数は順 5）、`tests/eve-saved-steps-store.test.mjs`（IndexedDB は、試験の中で作る小さい代わりの物を渡す） | S13・S24・S31・S36・S38 | `node --experimental-strip-types --test tests/eve-saved-steps-store.test.mjs tests/eve-saved-steps.test.mjs`、`node --experimental-strip-types --test --test-concurrency=2 tests/{noah-package-run,jev-noah-package,noah-patrol,eve-language-parallel,eve-language-amc,eve-agent-engineering-order}.test.mjs`、`npm run typecheck` | 順 1 の後。書き出して、別の空の保存に読み込むと、同じ答え |
+| 3 | 新しく作る: `components/eve-saved-steps.tsx`・`components/eve-saved-steps.module.css`、`tests/eve-saved-steps-ui.test.mjs`。変える: `components/eve-table-work.tsx`、`lib/eve-table-work.ts`、`lib/noah-i18n-eve-table.ts`、`components/noah-engineering-eve.tsx`（一覧の置き場所）、`lib/eve-table-server.ts`（`savedSteps`）、`toolkits/eve-local-noah/site.mjs`・`site.d.mts`（`readTableJob`）、`tests/fixtures/noah/screen.mjs`（新しい `@/lib/…` を一覧に足すだけ。今ある試験は変えない）、`.env.example` | S15・S17・S28・S34・S35・S39 と、3 章の見本が 390 px と 1280 px で出る事 | `node --experimental-strip-types --test tests/eve-saved-steps-ui.test.mjs tests/eve-table-work.test.mjs`、`npm run typecheck`、`npm run lint:product`、`npm run noah:design:check`、`npm test`、`npm run test:eve-local-noah` | 順 2 の後。設定を閉じた画面が、検算だけの時と同じ |
+| 4 | 新しく作る: `lib/eve-request-keep.ts`、`tests/eve-request-keep.test.mjs`。変える: `lib/eve-phone.ts`（`phoneKeep`。もうあれば使う）、`lib/eve-chat.ts`、`lib/eve-personal-build.ts`、`scripts/eve-mac-plan.ts`、`lib/eve-goal-contract.ts`（中身は 5.1） | S16 と、今ある `tests/eve-goal-contract.test.mjs`・`tests/eve-chat.test.mjs`・`tests/eve-phone.test.mjs`・`tests/eve-phone-plan.test.mjs` の全部 | `node --experimental-strip-types --test tests/eve-request-keep.test.mjs tests/eve-goal-contract.test.mjs tests/eve-chat.test.mjs tests/eve-phone.test.mjs tests/eve-phone-plan.test.mjs`、`node --experimental-strip-types --test --test-concurrency=2 tests/{noah-package-run,jev-noah-package,noah-patrol,eve-language-parallel,eve-language-amc,eve-agent-engineering-order}.test.mjs`、`npm run typecheck` | 順 1 の後。今ある試験を 1 つも変えていない |
+| 5 | 変える: `lib/eve-saved-steps.ts`（`readPref`）、`lib/eve-saved-steps-store.ts`（`prefs` の読み書き）、`components/eve-table-work.tsx`、`components/eve-saved-steps.tsx`（これからの決まりの一覧）、`components/eve-browser-work.tsx`、`tests/eve-saved-steps.test.mjs`、`tests/eve-saved-steps-ui.test.mjs`、`tests/fixtures/noah/screen.mjs`（一覧に足す物がある時） | S29・S33 | `node --experimental-strip-types --test tests/eve-saved-steps.test.mjs tests/eve-saved-steps-store.test.mjs tests/eve-saved-steps-ui.test.mjs`、`node --experimental-strip-types --test --test-concurrency=2 tests/{noah-package-run,jev-noah-package,noah-patrol,eve-language-parallel,eve-language-amc,eve-agent-engineering-order}.test.mjs`、`npm run typecheck`、`npm run lint:product`、`npm run noah:design:check`、`npm test` | 順 3 の後。クラウドへ送る文が、前と 1 字も変わらない |
+| 6 | 変える: `lib/eve-saved-steps.ts`（`stepsToRequest`）、`components/eve-saved-steps.tsx`、`components/eve-table-work.tsx`、`components/noah-engineering-eve.tsx`（設計の文を、今ある `suggest` で「Agentを作る」の入力欄へ入れる）、`tests/eve-saved-steps-ui.test.mjs`（中身は 6.1） | S37 | `node --experimental-strip-types --test tests/eve-saved-steps-ui.test.mjs`、`npm run typecheck`、`npm run lint:product`、`npm run noah:design:check`、`npm test` | 順 3 の後。予定・許可を作った数 0 |
 
-聞く事（既定案つき。返事が無ければ既定案で進める）:
+終わったら、地図を直す（`data/repo-areas.json` の `eve`、`npm run map:sync`・`npm run map:check`）。PR の前に `npm run verify`。
 
-1. **手順を、アカウントにも保存するか。** 既定案: しない。端末の中と、書き出しのファイルだけ。相談の履歴を端末の外へ保存するかが、まだ決まっていないため（[年表](../timeline/eve.md)の 2026-12-08 の点）。
-2. **「このやり方を覚えました」の 1 行を出すか。** 既定案: 最初の 1 回だけ出す。
-3. **何も言わずに表を置いた時、すぐ計算してよいか。** 既定案: よい（端末の中で読むだけ。外へ出さない）。
+### 11.1 決めた事
+
+2027-01-02、本人の一任（「全部任せるから完璧な設計書にして」）で、Claude が決めた。本人は、いつでも変えられる。
+
+| 番号 | 問い | 決め | 理由 | 変えたい時に変える所 |
+| --- | --- | --- | --- | --- |
+| 3-1 | 手順を、アカウントにも保存するか | しない。端末の中と、書き出しのファイルだけ（`scope` は、いつも `device`） | 端末の中を先にし、外へ出す物は既定で閉じる | 2.3。`scope` の `account` は、型に席だけある |
+| 3-2 | 「このやり方を覚えました」の 1 行を出すか | この端末で最初の 1 回だけ出す | 覚えた事を知らせる。くり返すと、読む手間になる | 3.1。印 `learned` |
+| 3-3 | 何も言わずに表を置いた時、すぐ計算してよいか | よい。端末の中で読むだけ。外へ出さない | 頼む手間が 0 になる | 4.5 の `pickSteps` の 4 |
+| 3-4 | どの会話の手順を使うか | 本人の全部の会話で使う | 会話ごとに分けると、次の日に見つからない | 2.5 の鍵 |
+| 3-5 | 通信が切れた状態で開き直した画面で、手順を読むか | 読まない。ファイルを選んだ時だけ | 本人を確かめられない。今の成果の履歴と同じ決まり | 2.5 |
+| 3-6 | 似た値の、2 字どうしの 1 字違い | 似た値にしない | 「完了」と「未了」のように、逆の意味が多い | 4.5 の `nearValue` |
+| 3-7 | 値が変わった時（「営業」→「営業部」）の覚え方 | 条件の文は変えず、読み替え（`values`）を足す | 条件の文は本人の言葉なので、書き換えない。検査 L1 もそのまま通る | 2.4 の `SavedColumn` |
+| 3-8 | 手順から Agent にする範囲 | 設計の文を入力欄に入れる所まで。送るのは本人 | サーバーの Agent は、端末の手順を読めない。許しと予定は、今の門のまま | 6.1 |
+| 3-9 | 好みの決まりを、クラウドの相談にも足すか | 足さない | 本人が見ていない文を、外へ送らない | 7.1 |
+| 3-10 | 「もう一度」と言われて、表がまだ無い時 | 手順の名前を言い、表を置いてもらう。送らない。置いたらすぐ計算する | 同じ事を 2 回言わせない。意味の分からない文を、外へ送らない | 4.5 の `pickSteps` の 2 |
+| 3-11 | 別の会話の、前回の仕事を読んでよいか | 読む。同じ端末の、同じ本人の、表の仕事だけ | 手順を全部の会話で使うので、前回との違いも出せるようにする | 4.2 の `readTableJob` |
+
+本人にしかできない事は、この設計書には無い。設定を開ける事だけが、本人の番である（13 章）。
 
 やらない事:
 
 - 前回の答え・合格・許可・受領を、次に持ち越さない。
 - 「保存しますか？」と聞かない。
-- 資料の行の中身を、手順に入れない。
+- 資料の行の中身を、手順に入れない（本人が指示の文に書いた語は、条件として入る）。
 - 新しい D1 の表を作らない。
+- 文章の仕事の手順は、今回は保存しない（2.1 の終わり）。
+
+## 12. 境界ごとの動き
+
+| 場面 | 動き |
+| --- | --- |
+| 表が空、行が 0 | `source_missing`。手順は止めない（`passedInRow` も変えない） |
+| 読めない行・同点がある | 検算の保留のとおり、1 問を出す。本人が直した欄は、その日の表だけに効く。手順は止めない |
+| 同じ表を 2 回置いた | 2 回とも計算する。`uses.count` は仕事の番号ごとに 1 |
+| 前回の仕事を、本人が消した | 前回との違いを出さない。手順は使える |
+| 手順を使っている間に、別の画面で消した | 今の計算は出す。`uses` は書かない。次からは使わない |
+| ブラウザのデータを消した | 手順も消える。書き出したファイルから戻す |
+| 別の人が、同じ端末でサインインした | `owner` が違うので、見えない |
+| 設定を閉じた | 手順を読まず、書かない。中身は残る。開けば、また使える |
+| 古い画面が、新しい形の手順を読んだ | 知らない欄があるので読まない。消しもしない |
+
+## 13. 設定・守る事・戻し方
+
+| 設定 | 既定 | 開け方 | 開けた時に変わる事 |
+| --- | --- | --- | --- |
+| `EVE_SAVED_STEPS` | 空（閉） | `on`・`operator`・`owner-v1:…`（[検算](jev-recompute-20270101.md)の 15 章と同じ）。**`EVE_RECOMPUTE` が開いている人だけに効く。** 開けるのは本人 | ［これでよい。次も同じやり方で］［今回だけ］、表を置いただけの計算、一覧、好みの決まり、Agent の案内 |
+
+- 読む所は `lib/eve-table-server.ts` の `eveTableOpenFor`。画面へは `EveTableOpenProvider` が渡す。
+- 守る事: 手順は、仕事のやり方の控えである。同意・許可・受け取り・合格ではない。手順だけを根拠に、外へ送る・買う・公開する・予定を作る事をしない。
+- **戻し方**: 設定を空にすれば、検算だけの画面に戻る。作った DB は端末の中に残り、じゃまをしない。本人が一覧の［消す］で 1 つずつ消せる。消した物は戻せない（消す前に 1 回だけ確かめる）。5.1 の `keep` は、無くてもよい欄なので、そのままでも前の動きと同じである。
+
+## 14. 数字の一覧（全部、候補）
+
+| 名前（定数） | 数 | 置く所 |
+| --- | ---: | --- |
+| `EVE_STEPS_MAX`（手順の数） | 50 | `lib/eve-saved-steps.ts` |
+| `EVE_STEPS_NAME_CHARS` | 40 | 同上 |
+| `EVE_STEPS_TEXT_CHARS`（指示の文の長さ） | 3,000 | 同上 |
+| `EVE_STEPS_COLUMN_SHARE` | 0.5 | 同上 |
+| `EVE_STEPS_VALUES`（1 つの列で押せる値） | 12 | `components/eve-table-work.tsx` |
+| `EVE_STEPS_PAUSE_AFTER`（続けて条件を変えた回数） | 3 | `lib/eve-saved-steps.ts` |
+| `EVE_STEPS_OFFER_AFTER` / `EVE_STEPS_SNOOZE_DAYS`（差し出し） | 2 回 / 30 日 | 同上 |
+| 「型」と数える回数 | 3 | 今ある `EVE_CASE_PATTERN_PASSES`（`lib/eve-case.ts`）を使う。新しい数を作らない |
+| `EVE_PREF_CHARS` / `EVE_PREF_MAX` | 120 / 10 | `lib/eve-saved-steps.ts` |
+| `EVE_STEPS_FILE_BYTES` | 1 MiB | `lib/eve-saved-steps-store.ts` |
+
+## 15. ほかの設計書との関係
+
+| 相手 | 渡す物・使う物 |
+| --- | --- |
+| [2 検算](jev-recompute-20270101.md) | 使う: `RecomputeRule`・`SourceTable`・`columnType`・`proposeRecomputeRule`（`known` つき）・`knownFrom`・`ownerSentence`・`appendOwnerSentence`・`removeOwnerSentence`・`computeRecompute`・`runTable`・`tableHeadline`・画面の部品。条件の型・理由の符号・押す所の文は、あちらが正 |
+| [1 理念の物差し](eve-effort-ledger-20270101.md) | 手順で出した仕事の `entry` は `saved`。新しく読めた仕事は `direct` |
+| [4 続きから頼める](work-continue-20270101.md) | `RequestItem`・`ChangeOp`・`applyChange`（`lib/work-change.ts`）。足す文のはさみ方は、検算の 4.4。`applyChange` は長さを見ない。端末の中だけの仕事の上限（3,000 字）は、こちらで見る |
+| [7 端末の中の Eve](eve-on-device-one-20270101.md) | `KeptLine`・`PhoneKeep`・`phoneSentences`（どれも `lib/eve-phone.ts`）・`phoneKeep`・`EveChatPlan.keep`。手順の DB は、重みの受け取り直しで消えない |
+| [9 失っても戻せる](../products/recovery/design-20270101.md) | 本人が、書き出したファイル（2.6）を作業の会話に置いた時だけ、控えに入る。手順は端末の中にあり、書き出さない限り、控えには入らない |
+| [10 初めての 1 回と、次の朝](eve-first-morning-20270101.md) | 次の朝の 1 枚は、自分の記録 `kept` の `stepsId` で、`listSteps` から手順を引く。消した手順なら、1 枚を出さない |
+| [案件ごとの担当](eve-case.md) | 「続けて 3 回合格」の数え方をそろえる |
