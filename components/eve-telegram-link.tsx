@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { OWNER_SCOPE_HEADER, readOwnerScope } from '@/lib/owner-intent';
 import { useNoahLocale } from './noah-locale';
+import EveTelegramDevice from './eve-telegram-device';
+import EveTelegramPool from './eve-telegram-pool';
+import type { useEveInBrowser } from './eve-in-browser';
 import styles from './noah-engineering-eve.module.css';
 
 type LinkState = 'none' | 'waiting' | 'confirm' | 'linked';
@@ -53,7 +56,13 @@ function errorMessage(value: unknown, fallback: string) {
   return fallback;
 }
 
-export default function EveTelegramLink() {
+type EveTelegramLinkProps = {
+  inside?: ReturnType<typeof useEveInBrowser>;
+  pageBusy?: boolean;
+  onBusy?: (busy: boolean) => void;
+};
+
+export default function EveTelegramLink({ inside, pageBusy = false, onBusy }: EveTelegramLinkProps) {
   const { t } = useNoahLocale();
   const [view, setView] = useState<LinkView | null>();
   const [telegramUrl, setTelegramUrl] = useState('');
@@ -206,7 +215,7 @@ export default function EveTelegramLink() {
 
   return <section className={styles.composer} data-eve-telegram-link="">
     <h3>{t('TelegramでEveを使う')}</h3>
-    {view.available && <p className={styles.note}>{t('Telegramでの相談もWebと同じ無料クラウド枠を使います。')}</p>}
+    {view.available && <p className={styles.note}>{t('通常の相談はWebと同じ無料クラウド枠を使います。自分の端末で答える /local と、公開資料を整理する /pool では、この枠を使いません。')}</p>}
     {view.state === 'none' && <>
       <p className={styles.note}>{t('Telegramの本人確認済みDMから、Eveとの相談を続けられます。')}</p>
       <button type="button" className={styles.primary} disabled={busy} onClick={() => void mutate('begin')}>{t('Telegramとの連携を始める')}</button>
@@ -235,6 +244,17 @@ export default function EveTelegramLink() {
       <p>{t('Telegramと連携しています。')}</p>
       {view.label && <p className={styles.note}>{t('確認相手')}: {view.label}</p>}
       {view.available && <p className={styles.note}>{t('DMで /batch を送ると、何通かまとめて相談できます。利用量は /usage、前の返事は /last で確認できます。')}</p>}
+      {view.available && view.version && inside && <EveTelegramPool key={view.version}
+        ownerScope={view.ownerScope}
+        version={view.version}
+      />}
+      {view.available && view.version && inside && <EveTelegramDevice key={view.version + inside.state}
+        ownerScope={view.ownerScope}
+        version={view.version}
+        inside={inside}
+        pageBusy={pageBusy}
+        onBusy={onBusy}
+      />}
       <button type="button" disabled={busy} onClick={() => void mutate('revoke')}>{t('連携を解除')}</button>
     </div>}
     {error && <p role="alert" className={styles.error}>{error}</p>}

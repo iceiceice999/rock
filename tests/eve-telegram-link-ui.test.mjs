@@ -4,10 +4,15 @@ import { screen } from './fixtures/noah/screen.mjs';
 import { OWNER_SCOPE_HEADER, ownerScopeFor } from '../lib/owner-intent.ts';
 
 const scope = await ownerScopeFor('eve-telegram-ui');
+const telegramDeviceModules = {
+  '@/components/eve-telegram-device': { default: () => null },
+  '@/components/eve-telegram-pool': { default: () => null },
+};
+const screenWithTelegramModules = (options = {}) => screen({ ...options, modules: { ...telegramDeviceModules, ...options.modules } });
 
 void test('Telegram link starts with the owner scope and keeps the returned t.me URL', async () => {
   const calls = [];
-  const ui = screen({ fetch: async request => {
+  const ui = screenWithTelegramModules({ fetch: async request => {
     calls.push(request);
     if (request.method === 'GET') return { body: { available: true, ownerScope: scope, state: 'none' } };
     assert.equal(request.headers[OWNER_SCOPE_HEADER], scope);
@@ -27,7 +32,7 @@ void test('Telegram link starts with the owner scope and keeps the returned t.me
 
 void test('Telegram confirmation requires the six-digit code and shows the private consent warning', async () => {
   let posted;
-  const ui = screen({ fetch: async request => {
+  const ui = screenWithTelegramModules({ fetch: async request => {
     if (request.method === 'GET') return { body: { available: true, ownerScope: scope, state: 'confirm', version: 'v2', label: 'Telegram ID 末尾 1234' } };
     posted = request;
     return { body: { available: true, ownerScope: scope, state: 'linked', version: 'v3', label: 'Telegram ID 末尾 1234' } };
@@ -52,7 +57,7 @@ void test('Telegram confirmation requires the six-digit code and shows the priva
 
 void test('a linked Telegram account remains revocable when availability is false, while 401 hides the control', async () => {
   let posted;
-  const ui = screen({ fetch: async request => {
+  const ui = screenWithTelegramModules({ fetch: async request => {
     if (request.method === 'GET') return { body: { available: false, ownerScope: scope, state: 'linked', version: 'v4', label: 'Telegram ID 末尾 4321' } };
     posted = request;
     return { body: { available: false, ownerScope: scope, state: 'none' } };
@@ -65,14 +70,14 @@ void test('a linked Telegram account remains revocable when availability is fals
   assert.deepEqual(posted.body, { action: 'revoke', version: 'v4' });
   assert.equal(page.find('section').length, 0);
 
-  const hidden = screen({ fetch: async () => ({ status: 401, body: {} }) }).mount('components/eve-telegram-link.tsx');
+  const hidden = screenWithTelegramModules({ fetch: async () => ({ status: 401, body: {} }) }).mount('components/eve-telegram-link.tsx');
   await hidden.flush();
   assert.equal(hidden.text(), '');
 });
 
 void test('a stale confirmation refreshes immediately and discards the old code', async () => {
   const methods = [];
-  const ui = screen({ fetch: async request => {
+  const ui = screenWithTelegramModules({ fetch: async request => {
     methods.push(request.method);
     if (request.method === 'POST') return { status: 409, body: {} };
     return { body: { available: true, ownerScope: scope, state: 'confirm', version: 'v' + methods.length } };
@@ -85,4 +90,24 @@ void test('a stale confirmation refreshes immediately and discards the old code'
   assert.deepEqual(methods, ['GET', 'POST', 'GET']);
   assert.equal(page.find('button', '同意して連携する')[0].props.disabled, true);
   assert.match(page.text(), /最新の状態/);
+});
+
+void test('linked and available renders the shared pool and local device adapters with the same owner/version', async () => {
+  let pool, device;
+  const ui = screenWithTelegramModules({
+    modules: {
+      '@/components/eve-telegram-pool': { default: props => { pool = props; return null; } },
+      '@/components/eve-telegram-device': { default: props => { device = props; return null; } },
+    },
+    fetch: async request => request.method === 'GET'
+      ? { body: { available: true, ownerScope: scope, state: 'linked', version: 'linked-v' } }
+      : { body: {} },
+  });
+  const page = ui.mount('components/eve-telegram-link.tsx', { inside: { state: 'on' }, pageBusy: false });
+  await page.flush();
+  assert.equal(pool.ownerScope, scope);
+  assert.equal(pool.version, 'linked-v');
+  assert.equal(device.ownerScope, scope);
+  assert.equal(device.version, 'linked-v');
+  assert.equal(device.inside.state, 'on');
 });
