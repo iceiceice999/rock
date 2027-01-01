@@ -16,6 +16,7 @@
 - [480 初めての 1 回と、次の朝](480-eve-first-morning.md)（未着手。設計だけ。2027-01-01）
 - [481 みんなのメモリ（仮称）](481-noah-shared-memory.md)（未着手。設計だけ。2027-01-01）
 - [482 ゲーム制作（その人らしさから作り、心が動いたかを確かめる）](482-eve-game-heart.md)（未着手。設計だけ。2027-01-01）
+- ✅ [422 既存Eveでノアに作業を渡すWeb実装](../../toolkits/eve-local-noah/README.md)（2027-01-01、[PR #625](https://github.com/iceiceice999/rock/pull/625)）。B-D実重みと実機の検査は別。
 - ✅ [Telegramから本人の端末とみんなの計算を選ぶ](../../docs/services/eve-telegram.md)（2027-01-01、[PR #626](https://github.com/iceiceice999/rock/pull/626)）
 - ✅ [Eve ターミナルの宇宙アニメーション](../../docs/services/eve-language.md#space)（2027-01-01、実装 [PR #631](https://github.com/iceiceice999/rock/pull/631)。検証範囲は[作業記録](../../docs/products/recovery/2027-01-01.md#eve-space)）
 
