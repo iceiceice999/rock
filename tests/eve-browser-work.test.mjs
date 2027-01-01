@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { EveInBrowser, eveBrowserAdapterSelection } from '../lib/eve-in-browser.ts';
 import { newId, reopenLocal, importUpdate, collectInput, planLocal, editLocal, active, toggleLocal } from '../toolkits/eve-local-noah/site.mjs';
 const signal = new AbortController().signal;
-test('site: choose one adapter, including optional B-D, and always clear it for generation', async () => {
+void test('site: choose one adapter, including optional B-D, and always clear it for generation', async () => {
   const engine = new EveInBrowser(), seen = [];
   engine.open = async () => ({
     tokenize: async () => [1],
@@ -17,14 +17,14 @@ test('site: choose one adapter, including optional B-D, and always clear it for 
   assert.deepEqual(eveBrowserAdapterSelection('base').map(x=>x.scale),[0,0]);
   assert.ok(seen.every(o=>o.temperature===0 && o.seed===1 && o.max_tokens===8 && o.stop[0]==='end'));
 });
-test('site: reject truncated adapter and a wrong account before opening any local database',async()=>{
+void test('site: reject truncated adapter and a wrong account before opening any local database',async()=>{
   await assert.rejects(importUpdate(new File(['partial'],'B-D.gguf'),signal,()=>{}),/完全/);
   const id = newId('a');
   assert.notEqual(id,newId('a'));
   await assert.rejects(reopenLocal('b',id),/この会話/);
   await assert.rejects(reopenLocal('b',id,true),/この会話/);
 });
-test('site: model-free changes cannot suppress constraints or guess an ambiguous target',async()=>{
+void test('site: model-free changes cannot suppress constraints or guess an ambiguous target',async()=>{
   const draft=await planLocal('メモを書いて。メモをまとめて。送らないで。',async()=> '[["write"],["write"],"no"]');
   const forbidden = ()=>assert.fail('unexpected inference');
   await assert.rejects(editLocal(draft,'メモを取り消して',forbidden,false));
@@ -39,7 +39,7 @@ test('site: model-free changes cannot suppress constraints or guess an ambiguous
   assert.equal(calls,1);
   assert.deepEqual(active(updated),draft.lines.slice(1));
 });
-test('site: inputs preserve evidence and reject duplicates, paths, invalid UTF-8 and empty extraction',async()=>{
+void test('site: inputs preserve evidence and reject duplicates, paths, invalid UTF-8 and empty extraction',async()=>{
   const file=new File(['商品 茶 数量 3'],'一覧.txt');
   const data=await collectInput([file],'見積','品名、数量','',signal);
   assert.deepEqual(data.fields,['品名','数量']);
