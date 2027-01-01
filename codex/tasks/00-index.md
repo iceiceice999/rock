@@ -2,6 +2,7 @@
 
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
+- 2027-01-01 [Eve 11項目の端末内実装](../../toolkits/eve-eleven/VERIFICATION.md) — 専用テスト済み。実機・公開連携は未確認。
 
 - ✅ [EveのTelegram相談をまとめて送り、枠の確認と回答の再表示を可能にする](../../docs/services/eve-telegram.md)（2027-01-01、[PR #609](https://github.com/iceiceice999/rock/pull/609)）
 - [426 Noah と Eve に採用した130件を統合](426-noah-eve-skill-fit.md)（2026-12-31、✅ PR #598）

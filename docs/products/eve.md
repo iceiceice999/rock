@@ -4,6 +4,10 @@
 
 Eveの相談、Agent Engineering、工程と検収、開発資金の画面の説明と、確認の記録を置く場所です。READMEには、入口の説明と画像だけを置きます。
 
+## 11項目の端末内試験版（2027-01-01）
+
+[入力と使い方](../../toolkits/eve-eleven/README.md)・[実測結果](../../toolkits/eve-eleven/VERIFICATION.md)。PCの実行記録とブラウザーの保存は独立。試験版から外部へ投稿・応募・決済しない。
+
 ## ゲームを配信先別にビルドする（2027-01-01）
 
 [制作画面](https://avoado.si/noah/engineering?lang=ja&eveStart=new&game=1)の「PCでビルド・テスト・自動修正を使う」を開き、接続プログラムを保存する。開発用PCの保存先で Node.js 22 以降を使って `node eve-game-runner.mjs` を実行し、そのPCのブラウザで接続コードを入力する。接続後に配信先を選ぶと、工程ごとに選んだモデルで仕様を作ってブラウザで確かめ、PCでビルドとテストを始める。制作後からの接続もできる。

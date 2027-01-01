@@ -1,0 +1,10 @@
+{
+  "modelIds": [
+    "eve-design",
+    "eve-base",
+    "qwen-08",
+    "qwen-9"
+  ],
+  "csv": "key,day,category,amount\na,2026-12-30,food,100\na,2026-12-30,food,100\nb,,book,250\nc,2026-12-31,book,250",
+  "runModels": true
+}
