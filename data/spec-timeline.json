@@ -77,6 +77,20 @@
   "points": [
     {
       "date": "2027-01-01",
+      "time": "22:10",
+      "area": "eve",
+      "title": "投稿先を選んで漫画と短編動画を作る",
+      "detail": "同じ原稿から画像と動画を端末に保存。投稿先の変更で原稿を消さず、自動送信はしない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2027-01-01 本人指示。Eveで成人向けの漫画と動画を作る。"
+      },
+      "status": "code",
+      "evidence": "components/eve-story-editor.tsx",
+      "id": "2027-01-01-eve-94eeb7"
+    },
+    {
+      "date": "2027-01-01",
       "time": "18:20",
       "area": "eve",
       "title": "Telegramで自分の端末とみんなの計算を選ぶ",
