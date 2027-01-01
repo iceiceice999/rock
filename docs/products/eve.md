@@ -8,6 +8,10 @@ Eveの相談、Agent Engineering、工程と検収、開発資金の画面の説
 
 [使い方と検査](../../toolkits/eve-local-noah/README.md)。対象は [Eve](https://avoado.si/noah/engineering) の端末内モード。専用アプリの導入は不要。依頼と資料を確認してから成果物を作成し、端末に保存する。配信するモデルは[作業票422](../../codex/tasks/422-eve-in-page-local.md)の3本をGit外で照合する。B-Dは完全なファイルを選んだ時だけ使い、未登録時は明示的な変更に限定する。外部サービスの更新は行わない。
 
+## 制作画面の11エージェント（2027-01-01）
+
+[入力と使い方](../../toolkits/eve-eleven/README.md)・[実測結果](../../toolkits/eve-eleven/VERIFICATION.md)。PCの実行記録とブラウザーの保存は独立。制作画面の「11のエージェントを使う」から開く。担当表は規則抽出と準備済みの端末内モデルを選択できる。自動で応募・決済はしない。
+
 ## ゲームを配信先別にビルドする（2027-01-01）
 
 [制作画面](https://avoado.si/noah/engineering?lang=ja&eveStart=new&game=1)の「PCでビルド・テスト・自動修正を使う」を開き、接続プログラムを保存する。開発用PCの保存先で Node.js 22 以降を使って `node eve-game-runner.mjs` を実行し、そのPCのブラウザで接続コードを入力する。接続後に配信先を選ぶと、工程ごとに選んだモデルで仕様を作ってブラウザで確かめ、PCでビルドとテストを始める。制作後からの接続もできる。

@@ -1,5 +1,6 @@
 'use client';
 /* oxlint-disable next/no-html-link-for-pages -- Draft navigation keeps the editor's native lifecycle. */
+import EveEleven from './eve-eleven';
 import { EveGameEntry } from './eve-game';
 import { PcDialog } from './eve-pc';
 import { askPc, pcAutoChoice, pcContext, pcName, PcDisconnected, resumeAutoPc, type PcAutoChoice, type PcLink } from '@/lib/eve-pc';
@@ -1900,6 +1901,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         question.current?.focus();
       }} />}
     {coaching}
+    {buildHome && !importOpen && !confirmation && chat?.owner && <EveEleven key={chat.owner} owner={chat.owner} inside={inside} />}
     {buildHome && !importOpen && !confirmation && <EveSocialActions disabled={!chat || coachingDisabled} onDraft={(instruction, choices) => {
       if (!chat || coachingDisabled) return;
       const prior = choices.find(choice => draft.startsWith(choice + '\n'));

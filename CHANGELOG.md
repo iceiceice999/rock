@@ -6,6 +6,7 @@
 - Eve の[ターミナル](docs/services/eve-language.md#space)で、入力と出力を妨げずに処理時間や件数を6種類の宇宙の絵で表示（[PR #631](https://github.com/iceiceice999/rock/pull/631)）。
 - [PR #624](https://github.com/iceiceice999/rock/pull/624) で、Eve のゲーム制作は起動時に実行先が決まってから制作を受け付けるように変更。iOSの試験はシミュレーターの起動完了を待ってからインストールする。
 - Eveのゲーム制作で書式が合わない工程の自動再試行とモデルの応答記録を追加。ゲームの依頼から不要なAgent候補を除外（[PR #621](https://github.com/iceiceice999/rock/pull/621)）。
+- Eve 11項目の[エージェント](toolkits/eve-eleven/README.md)と実測記録を追加。制作画面から開き、端末内で実行・保存。
 - [制作画面とゲームの復元資料](docs/products/recovery/README.md)に取得版6件と会話の進捗を追加。
 - [携帯向け試験版の記録](docs/products/recovery/2027-01-01.md)に取得版と復元手順を追加。記録の統合は開発用PRの統合や実機確認を意味しない。
 - [PR #614](https://github.com/iceiceice999/rock/pull/614) でEveのゲーム制作に連鎖・足場ジャンプ・探索RPGを加え、端末内での生成、Eve作品の設定の移植、工程ごとのモデル選択、配信先別の試験と修正を改善。
