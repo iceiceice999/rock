@@ -1,0 +1,8 @@
+# 483　Eveのボイスモードと並行作業
+
+2027-01-01 に依頼、翌日に実装。[相談画面の設計](../../docs/structure/04-eve-noa-amc-sky.md#eve-live-voice)と[音声設計](../../docs/eve-voice-system-design.md)から再開する。
+
+- 相談画面で波形を押すと、雲が動く青い丸と話し始める操作が見える。OSの動きを減らす指定では雲を止める。
+- 確定文を既存の会話で処理し、端末内の日本語の声で読む。ミュート、割り込み、終了と画面を離れた時の停止を確認する。
+- 担当と本文の確認後に2件を並行して開始する。仕事中に別の相談ができ、進捗を声で聞ける。片方を停止でき、音声終了後にもう片方の結果を受け取れる。再読込時は同じ仕事番号を照会する。
+- 検査は `node --experimental-strip-types --test tests/eve-live-voice.test.mjs tests/eve-voice-work.test.mjs tests/eve-voice-conversation.test.mjs tests/noah-engineering-eve.test.mjs tests/eve-studio.test.mjs` と `npm run verify`。前者は37件成功。390pxと1280pxのChromiumで音声とクラウドの応答を試験用に置換し、端末の抽出処理を実行。送信前の確認、別の相談、個別停止、終了後の受領、再読込時の照会、入力途中の下書き保持を確認。実マイクの精度と有償の推論は未確認。

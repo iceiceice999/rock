@@ -1,0 +1,103 @@
+.orb {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 50%;
+  background: linear-gradient(
+    180deg,
+    #2b60e8 0%,
+    #2c6beb 38%,
+    #5795f1 57%,
+    #a4c7fa 69%,
+    #edf4ff 84%,
+    #d6e3ff 100%
+  );
+}
+
+.cloudHaze,
+.cloudMiddle,
+.cloudWisps,
+.cloudClose {
+  transform-box: fill-box;
+  transform-origin: left center;
+  will-change: transform;
+  animation-name: cloud-drift;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.cloudHaze {
+  fill: #deecff;
+  opacity: 0.24;
+  animation-duration: 68s;
+}
+
+.cloudMiddle {
+  fill: #eef5ff;
+  opacity: 0.82;
+  animation-duration: 54s;
+}
+
+.cloudWisps {
+  fill: #ffffff;
+  opacity: 0.44;
+  filter: blur(1.6px);
+  animation-duration: 46s;
+}
+
+.cloudClose {
+  opacity: 0.96;
+  animation-duration: 62s;
+  transition: opacity 300ms ease-out;
+}
+
+.speaking .cloudHaze {
+  animation-duration: 46s;
+}
+
+.speaking .cloudMiddle {
+  animation-duration: 36s;
+}
+
+.speaking .cloudWisps {
+  animation-duration: 31s;
+}
+
+.speaking .cloudClose {
+  animation-duration: 42s;
+  opacity: 1;
+}
+
+.paused .cloudHaze,
+.paused .cloudMiddle,
+.paused .cloudWisps,
+.paused .cloudClose {
+  animation-play-state: paused;
+}
+
+.paused .cloudClose {
+  transition: none;
+}
+
+@keyframes cloud-drift {
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cloudHaze,
+  .cloudMiddle,
+  .cloudWisps,
+  .cloudClose {
+    animation: none;
+    transform: none;
+    transition: none;
+  }
+}

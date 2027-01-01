@@ -26,7 +26,7 @@ export function example(plan: EveChatPlan) {
 
 /** 試す相手。設計案をモデルで試す時は trialModel、作った自分用 Agent そのものを試す時は personalAgentId。 */
 type TrialTarget = {trialModel: Model} | {personalAgentId: string};
-async function trialRequest(owner: string, who: TrialTarget, signal: AbortSignal, action?: Record<string,unknown>, jobId?: string) {
+export async function trialRequest(owner: string, who: TrialTarget, signal: AbortSignal, action?: Record<string,unknown>, jobId?: string) {
   const target = {projectId:NOAH_EVE_HERMES_PROJECT,...who};
   const url = '/api/noah/cloud-agents' + (action ? '' : '?' + new URLSearchParams({...target,...(jobId ? {jobId} : {})}));
   const response = await fetch(url, {cache:'no-store', signal:AbortSignal.any([signal,AbortSignal.timeout(30000)]),
@@ -67,8 +67,9 @@ export async function trialText({owner,who,signal,plan,prompt,jobId,onJob,onStar
     job=(await trialRequest(owner,who,signal,undefined,jobId)).job;
   }
   if(!job || job.id!==jobId || job.state!=='returned' || !job.result?.text?.trim()){
-    if(job && !['running','queued','unknown'].includes(job.state)) onJob(undefined);
-    throw Error(job?.error || '結果を確認できませんでした。');
+    const terminal = job?.id === jobId && ['failed','cancelled','returned'].includes(job.state);
+    if(terminal) onJob(undefined);
+    throw Object.assign(Error(job?.error || '結果を確認できませんでした。'), {terminal:terminal ? job?.state : undefined});
   }
   return job.result.text;
 }
