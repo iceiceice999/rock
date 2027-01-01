@@ -48,11 +48,17 @@ export function prepareDictationAudio(input: Float32Array) {
 }
 
 // Reuse the recorder stream. Never open a second microphone just to draw a meter.
-function monitorInput(stream: MediaStream, report?: (level: number) => void) {
-  if (!report || typeof AudioContext === 'undefined') return;
+function audioContextConstructor() {
+  if (typeof AudioContext !== 'undefined') return AudioContext;
+  return (globalThis as typeof globalThis & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+}
+
+function monitorInput(stream: MediaStream, report?: (level: number) => void, activity?: (rms: number) => void) {
+  const Audio = audioContextConstructor();
+  if ((!report && !activity) || !Audio) return;
   let audio: AudioContext | undefined;
   try {
-    audio = new AudioContext();
+    audio = new Audio();
     const analyser = audio.createAnalyser();
     analyser.fftSize = 1024;
     audio.createMediaStreamSource(stream).connect(analyser);
@@ -64,11 +70,19 @@ function monitorInput(stream: MediaStream, report?: (level: number) => void) {
       let energy = 0;
       for (const sample of frame) energy += sample * sample;
       const rms = Math.sqrt(energy / frame.length);
-      report(rms < 0.003 ? 0 : Math.min(1, Math.sqrt(rms * 6)));
+      if (report) report(rms < 0.003 ? 0 : Math.min(1, Math.sqrt(rms * 6)));
+      activity?.(rms);
     }, 80);
     return () => { clearInterval(timer); void audio?.close().catch(() => {}); };
   } catch { void audio?.close().catch(() => {}); return; }
 }
+
+export type EveWhisperListenOptions = {
+  /** Stop after speech has been followed by this much silence. */
+  autoEndSilenceMs?: number;
+  /** Require this much above-threshold audio before silence can end the turn. */
+  speechOnsetMs?: number;
+};
 
 export class EveWhisper {
   private worker?: Worker;
@@ -120,9 +134,10 @@ export class EveWhisper {
     progress?.(100);
   }
 
-  async listen(signal: AbortSignal, handlers: Parameters<typeof startEveDictation>[2], limitMs = 30_000, language = 'auto', context = false, progress?: (percent: number) => void, deviceId = '') {
+  async listen(signal: AbortSignal, handlers: Parameters<typeof startEveDictation>[2], limitMs = 30_000, language = 'auto', context = false, progress?: (percent: number) => void, deviceId = '', options: EveWhisperListenOptions = {}) {
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined' || typeof OfflineAudioContext === 'undefined')
       throw Error(NOAH_VOICE_TEXT.unsupported);
+    if (options.autoEndSilenceMs !== undefined && !audioContextConstructor()) throw Error(NOAH_VOICE_TEXT.unsupported);
     signal.throwIfAborted();
     // 通話用の補正で短い音が変わらないよう、書き取りでは元の音に近い入力を求める。
     const stream = await navigator.mediaDevices.getUserMedia({ audio: {
@@ -191,7 +206,22 @@ export class EveWhisper {
         } catch { if (!signal.aborted) handlers.ended(NOAH_VOICE_TEXT.failed); }
       };
       recorder.start();
-      unmeter = monitorInput(stream, handlers.level);
+      let aboveThresholdMs = 0;
+      let sawSpeech = false;
+      let lastActiveAt = 0;
+      unmeter = monitorInput(stream, handlers.level, options.autoEndSilenceMs === undefined ? undefined : rms => {
+        const now = Date.now();
+        if (rms >= 0.006) {
+          aboveThresholdMs += 80;
+          if (sawSpeech || aboveThresholdMs >= (options.speechOnsetMs ?? 200)) {
+            sawSpeech = true;
+            lastActiveAt = now;
+          }
+        } else {
+          aboveThresholdMs = 0;
+          if (sawSpeech && now - lastActiveAt >= options.autoEndSilenceMs!) stop();
+        }
+      });
       timer = setTimeout(stop, limitMs);
       return stop;
     } catch {

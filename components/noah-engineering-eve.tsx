@@ -1,5 +1,6 @@
 'use client';
 /* oxlint-disable next/no-html-link-for-pages -- Draft navigation keeps the editor's native lifecycle. */
+import { EveVoiceConversation } from './eve-voice-conversation';
 import EveEleven from './eve-eleven';
 import { EveStoryEntry } from './eve-story-entry';
 import { EveGameEntry } from './eve-game';
@@ -14,7 +15,7 @@ import { useEveWebModels } from './noah-eve-web-models';
 import { webModelName } from '@/lib/eve-browser-session';
 import { hasPersonalMarks } from '@/lib/eve-rules';
 import { useSearchParams } from 'next/navigation';
-import { MessageCircle, FolderOpen, Bot, ListChecks, Newspaper, FilePenLine, SlidersHorizontal, History, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, Plus, Download, Mic, Square } from 'lucide-react';
+import { AudioLines, MessageCircle, FolderOpen, Bot, ListChecks, Newspaper, FilePenLine, SlidersHorizontal, History, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronDown, Plus, Download, Mic, Square } from 'lucide-react';
 import { engineeringEveDraft, engineeringStarters, type EngineeringStarter } from '@/lib/noah-engineering-eve';
 import { eveChatFromSearch, eveChatHref, eveChatToOpen, noahPushUrl, noahReplaceUrl } from '@/lib/noah-back-navigation';
 import { evePublicTryFromSearch } from '@/lib/eve-public-try';
@@ -364,6 +365,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const [error, setError] = useState(''), [storageError, setStorageError] = useState('');
   const [importOpen, setImportOpen] = useState(false), [designText, setDesignText] = useState('');
   const [voiceState, setVoiceState] = useState<'idle' | 'starting' | 'listening' | 'finishing' | 'installing'>('idle');
+  const [liveChat, setLiveChat] = useState('');
   const [voiceNotice, setVoiceNotice] = useState('');
   const [voiceProgress, setVoiceProgress] = useState<number | null>(null);
   const [inputDevices, setInputDevices] = useState<MediaDeviceInfo[]>([]);
@@ -818,14 +820,14 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   }
 
   /** auto は、1 回押しで作る流れが送る言葉。押した 1 回が、送る事の承諾になる（押す所のすぐ上に、送る事を書いてある）。 */
-  async function send(confirmed = false, auto?: { text: string; consent: boolean }): Promise<{ message?: EveLocalMessage; error?: Error; confirm?: true } | undefined> {
+  async function send(confirmed = false, auto?: { text: string; consent: boolean }, spoken?: string): Promise<{ message?: EveLocalMessage; error?: Error; confirm?: true } | undefined> {
     if (!inside.allowsCloud() || (trialBusy && auto === undefined) || sending.current || !current.current || storageError) return;
     // 自動の送信は、始めた会話の中だけ。読み込みなどで会話が替わっていたら、何も送らない。
     if (auto && current.current.id !== tapChat.current) return;
-    const draftText = auto?.text ?? draft;
+    const draftText = spoken ?? auto?.text ?? draft;
     if (!confirmed && (!draftText.trim() || draftText.length > 3000 || current.current.messages.length >= 100)) return;
     // ニューロンが足りない時は、送らずに跳ね返す。書いた文は、入力欄に残る。1 回押しの流れでは、理由を流れに返し、そこで止める。
-    const external = !auto && !confirmed && !current.current.assist && !current.current.models?.design &&
+    const external = spoken === undefined && !auto && !confirmed && !current.current.assist && !current.current.models?.design &&
       !current.current.messages.some(item => item.plan) && webModels.select(draftText.trim());
     if (!external && !ready) return;
     if (external && hasPersonalMarks(draftText) && !window.confirm(t('個人情報や鍵が含まれていないか確認してください。今回の文だけを送ります。') + '\n' + external.name)) return;
@@ -840,7 +842,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       if (!confirmed) {
         void noahNeedRemember({ source: 'eve-talk', text: draftText.trim(), at: eventTime() });
         const message: EveLocalMessage = { id: crypto.randomUUID(), role: 'user', content: draftText.trim() };
-        const next = { ...starting, title: starting.messages.length ? starting.title : draftText.trim().slice(0, 40), draft: auto ? keptDraft(auto.text) : '', messages: [...starting.messages, message] };
+        const next = { ...starting, title: starting.messages.length ? starting.title : draftText.trim().slice(0, 40), draft: spoken !== undefined ? draft : auto ? keptDraft(auto.text) : '', messages: [...starting.messages, message] };
         if (external) message.webModel = external.name;
         if (!await persist(next)) return;
         if (external) {
@@ -867,12 +869,12 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         // 設計案の書き方の頼みは、送る文にだけ付ける。会話の記録と画面には、本人の言葉だけを残す。
         if (auto !== undefined) pending.current.messages[pending.current.messages.length - 1].content = eveOneTapRequest(draftText.trim(), locale);
         // 自動の送信は、待つ間に本人が書いた文を消さない。消すのは、いま送った文と同じ時だけ。
-        if (auto) putDraft(keptDraft(auto.text)); else setDraft('');
+        if (auto) putDraft(keptDraft(auto.text)); else if (spoken === undefined) setDraft('');
       }
-      if (!pending.current || !inside.allowsCloud()) return;
+      if (!pending.current || !inside.allowsCloud() || current.current?.id !== starting.id || current.current.owner !== starting.owner) return;
       const response = await fetch('/api/noah/eve-chat', { method: 'POST', headers: { 'Content-Type': 'application/json', [OWNER_SCOPE_HEADER]: starting.owner }, body: JSON.stringify({ ...pending.current, confirm: confirmed || !!auto?.consent }), signal: AbortSignal.timeout(60000) });
       const result = await response.json() as { error?: string; confirmationRequired?: boolean; ownerScope?: string; reply: string; plan: EveChatPlan | null; candidates: EveChatCandidate[]; plannedHands?: string[] };
-      if (!mounted.current) return;
+      if (!mounted.current || current.current?.id !== starting.id || current.current.owner !== starting.owner) return;
       if (result.confirmationRequired) { setConfirmation(true); return { confirm: true }; }
       setConfirmation(false);
       if (!response.ok) throw Object.assign(new Error(result.error || '返答を受け取れませんでした。'), { status: response.status });
@@ -890,7 +892,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       const reason = err instanceof Error && err.name !== 'TimeoutError' ? err.message : '返答を受け取れませんでした。もう一度送信できます。';
       if (!neurons.refused(auto ? 'tap' : 'send', reason) && auto === undefined) setError(reason);
       // Keep the question in history and restore it for editing; a retry gets a new admission ID.
-      if (auto === undefined) setDraft(starting.draft || pending.current?.messages.at(-1)?.content || draft);
+      if (auto === undefined && spoken === undefined) setDraft(starting.draft || pending.current?.messages.at(-1)?.content || draft);
       pending.current = null; setConfirmation(false);
       return { error: err instanceof Error ? err : undefined };
     } finally { sending.current = false; if (mounted.current) setBusy(false); }
@@ -1181,25 +1183,25 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     }
   }
   /** この端末の中のエヴァに聞く。会話の文は、どこへも送らない。 */
-  async function sendInside() {
+  async function sendInside(spoken?: string) {
     if (localBlocked) return;
-    const start = current.current, words = draft.trim();
-    if (!start || sending.current || busy || trialBusy || storageError || !words || draft.length > 3000 || start.messages.length >= 100) return;
+    const start = current.current, words = (spoken ?? draft).trim();
+    if (!start || sending.current || busy || trialBusy || storageError || !words || words.length > 3000 || start.messages.length >= 100) return;
     sending.current = true;
     const controller = new AbortController();
     pcStop.current = controller;
     setPcWaiting(true); setBusy(true); setError('');
     try {
       const asked = [...start.messages, { id: crypto.randomUUID(), role: 'user' as const, content: words }];
-      if (!await persist({ ...start, title: start.messages.length ? start.title : words.slice(0, 40), draft: '', messages: asked })) return;
-      putDraft('');
+      if (!await persist({ ...start, title: start.messages.length ? start.title : words.slice(0, 40), draft: spoken === undefined ? '' : draft, messages: asked })) return;
+      if (spoken === undefined) putDraft('');
       const result = start.assist ? await inside.eve().design(words, controller.signal, locale)
         : await inside.eve().talk(eveChatContext(asked.map(item => ({ role: item.role, content: item.content }))), { signal: controller.signal });
       if (!mounted.current || current.current?.id !== start.id || current.current.owner !== start.owner) return;
       await persist({ ...current.current, messages: [...current.current.messages, { id: crypto.randomUUID(), role: 'assistant', content: result.reply, plan: result.plan, candidates: [] }] });
     } catch (err) {
       if (mounted.current && !controller.signal.aborted) setError(err instanceof Error ? err.message : '返答を受け取れませんでした。もう一度送信できます。');
-      if (mounted.current && !draftNow.current) putDraft(words);
+      if (spoken === undefined && mounted.current && !draftNow.current) putDraft(words);
     } finally {
       pcStop.current = null; sending.current = false;
       if (mounted.current) { setPcWaiting(false); setBusy(false); }
@@ -1506,6 +1508,11 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     }
   }
   const buildLanding = buildHome && !chat?.messages.length;
+  const liveKey = chat && JSON.stringify([chat.owner, chat.id, inside.state, chat.pcModel]);
+  const liveBlocked = !chat || !!storageError || localBlocked || trialBusy || !!tap || importOpen ||
+    voiceState !== 'idle' || (!browserLocal && (browserBlocksCloud || !!chat.pcModel)) || chat.messages.length >= 100;
+  const liveDisabled = liveBlocked || (!browserLocal && !ready);
+  if (liveChat && liveChat !== liveKey) setLiveChat('');
   const storyEntry = <EveStoryEntry locale={locale} disabled={busy || trialBusy || voiceState !== 'idle' || !!storageError || madeElsewhere} />;
   const gameEntry = <EveGameEntry locale={locale} pending={inside.state === 'checking' || (cloudAvailable === undefined && !browserBlocksCloud)} ownerScope={chat?.owner} local={!ready || browserBlocksCloud || !!chat?.pcModel}
     access={chat && ready && !chat.pcModel && !browserBlocksCloud ? {
@@ -1920,6 +1927,18 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       <button type="button" disabled={busy} onClick={webModels.stop}>{t('キャンセル')}</button>
     </div>}
     {webModels.notice && <p role="alert" className={styles.error}>{t(webModels.notice)}</p>}
+    {chat && liveKey && <EveVoiceConversation key={liveKey} chat={chat} local={browserLocal}
+      open={liveChat === liveKey} close={()=>setLiveChat('')} busy={busy} disabled={liveDisabled}
+      confirmation={confirmation} confirm={confirmSend} edit={editAgain} error={storageError || error}
+      ask={async text => {
+        if (liveDisabled || busy || chat.id !== current.current?.id || chat.owner !== current.current.owner) return;
+        if (browserLocal) await sendInside(text);
+        else if (inside.allowsCloud()) {
+          const reply = await send(false, undefined, text);
+          if (!reply?.message) return false;
+        }
+        return true;
+      }} />}
     {confirmation ? <div className={styles.confirm}><p>{t('この相談をクラウドへ送信してよいですか？')}</p><button type="button" disabled={busy} onClick={confirmSend}>{t('確認して送信')}</button><button type="button" disabled={busy} onClick={editAgain}>{t('編集に戻る')}</button></div> :
     <form data-agent-mode={chat?.assist || undefined} className={buildLanding ? `${wish.form} ${styles.buildComposer}` : styles.composer} onSubmit={event => { event.preventDefault(); submitDraft(); }}>
       <label className={styles.srOnly} htmlFor="eve-question">{t('Eveに相談する')}</label>
@@ -1951,6 +1970,11 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           }} />
         <>
           {voiceState === 'listening' && <VoiceCountdown />}
+          <button type="button" className={styles.liveTrigger} aria-label={locale === 'ja' ? 'ボイスモード' : 'Voice mode'} aria-haspopup="dialog"
+            title={chat?.pcModel && !browserLocal ? '選択中のPCは、送る前に内容の確認が必要です。' : 'ボイスモード'}
+            disabled={liveBlocked || busy} onClick={()=>{if (liveKey) { clearReview(); setVoiceOptions(false); setLiveChat(liveKey); }}}>
+            <AudioLines size={20} aria-hidden/><span>{locale === 'ja' ? 'ボイスモード' : 'Voice'}</span>
+          </button>
           <button type="button" className={styles.audioSetup} hidden={voiceState === 'listening'} disabled={voiceState !== 'idle'} aria-label={t('音声入力の設定')} title={t('音声入力の設定')} aria-expanded={voiceOptions}
             onClick={() => { if (!voiceOptions) currentVoiceSettings(); setVoiceOptions(!voiceOptions); }}>
             <SlidersHorizontal size={18} aria-hidden="true" />

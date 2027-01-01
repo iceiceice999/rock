@@ -90,6 +90,8 @@ import * as wishStore from '../../../lib/noah-wish-store.ts';
 import * as wishVoice from '../../../lib/noah-wish-voice.ts';
 import * as eveSoniox from '../../../lib/eve-soniox.ts';
 import * as eveDictation from '../../../lib/eve-dictation.ts';
+import * as liveVoice from '../../../lib/eve-live-voice.ts';
+import * as voiceWork from '../../../lib/eve-voice-work.ts';
 import * as eveWhisper from '../../../lib/eve-whisper.ts';
 import * as eveVoiceLanguage from '../../../lib/eve-voice-language.ts';
 import * as eveVoiceContext from '../../../lib/eve-voice-context.ts';
@@ -485,6 +487,8 @@ export function screen(options = {}) {
       if (id === './eve-dictation.ts') return options.modules?.['@/lib/eve-dictation'] ?? eveDictation;
       if (id === './eve-soniox.ts') return eveSoniox;
       if (id === '@/lib/eve-dictation') return eveDictation;
+      if (id === '@/lib/eve-live-voice') return liveVoice;
+      if (id === '@/lib/eve-voice-work') return voiceWork;
       if (id === '@/lib/eve-whisper') return eveWhisper;
       if (id === '@/lib/eve-voice-language') return eveVoiceLanguage;
       if (id === '@/lib/eve-voice-context') return eveVoiceContext;
