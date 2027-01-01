@@ -247,6 +247,7 @@ void test('Eveのゲーム開発は既存の入力欄に工程別の候補を渡
     '@/lib/owner-intent': intent, './noah-ready-detail': { default: () => null },
   } });
   const page = ui.mount('components/noah-engineering-eve.tsx', { emptyDraft: true, buildHome: true });
+  assert.match(page.text(), /漫画・動画を作る/);
   await page.click('ゲームを作る');
   assert.equal(page.find('dialog').length, 1);
   await page.click('Steam');
@@ -266,6 +267,7 @@ void test('English Eve exposes the Japanese game studio without changing the hos
     '@/lib/owner-intent': intent, './noah-ready-detail': { default: () => null },
   } });
   const page = ui.mount('components/noah-engineering-eve.tsx', { emptyDraft: true, buildHome: true });
+  assert.ok(page.text().includes('Comics & video (Japanese)'));
   await page.click('Make a game (Japanese)');
   assert.equal(page.find('dialog').length, 1);
   assert.match(page.text(), /Steam/);
