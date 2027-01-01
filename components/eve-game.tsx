@@ -237,7 +237,7 @@ export function EveGameStudio({ pending = false, ownerScope, access, local = fal
   return <div className={css.studio} ref={root} lang="ja" dir="ltr">
     <div className={css.top}>
       <div className={css.word}><Gamepad2 size={24} aria-hidden="true"/><strong>Eve</strong><span>ゲーム開発</span></div>
-      <div className={css.end}><small role="status"><LockKeyhole size={14}/>{pending ? '実行先を確認中' : access ? 'Eve 無料クラウド' : 'この端末のみ'}</small>{close && <button type="button" className={css.icon} aria-label="ゲーム開発を閉じる" onClick={close}><X size={20}/></button>}</div>
+      <div className={css.end}><small aria-live="polite"><LockKeyhole size={14}/>{pending ? '実行先を確認中' : access ? 'Eve 無料クラウド' : 'この端末のみ'}</small>{close && <button type="button" className={css.icon} aria-label="ゲーム開発を閉じる" onClick={close}><X size={20}/></button>}</div>
     </div>
     <div className={css.center}>
       <div className={css.body}>
