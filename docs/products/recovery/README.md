@@ -191,3 +191,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eveガードレール研究設計](eve-guardrails-design-20270102-0210.fernet)を追加。
 
 [Eveガードレール研究資料](eve-guardrails-research-20270102-0220.fernet)を追加。
+
+[Eveの研究設計と公開手順の追加](eve-design-procedure-20270102-0230.fernet)を復元して確認する。
