@@ -24,7 +24,7 @@
 | 入口の 1 枚 | `docs/services/eve-design-gaps-20270101.md` | 設計した |
 | 設計書 12 本 | `docs/services/` の `eve-effort-ledger`・`jev-recompute`・`eve-saved-steps`・`work-continue`・`eve-quiet-notice`・`noah-first-yen`・`eve-on-device-one`・`eve-training-ledger`・`eve-first-morning`・`noah-shared-memory`・`eve-game-heart`（どれも `-20270101.md`）と、`docs/products/recovery/design-20270101.md` | 設計した |
 | 作業票 13 枚 | `codex/tasks/470`〜`482` | 未着手 |
-| 記録 | 決定の 1 行、年表の点、名前の正本、ルールブックの追記、製品の記録、変更の履歴 | — |
+| 記録 | 名前の正本、ルールブックの追記、製品の記録、変更の履歴、作業票の索引。決定の記録（07）と年表には、足していない。中身は提案なので、本人が採否を決めた時に、決定 1 つに 1 行と 1 点を足す | — |
 
 - コード・設定・本番・DB は、変えていない。
 - main への入り方と、検査の結果は、この文書を入れた [PR #634](https://github.com/iceiceice999/rock/pull/634) の本文に書いた。

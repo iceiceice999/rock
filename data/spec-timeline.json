@@ -77,25 +77,6 @@
   "points": [
     {
       "date": "2027-01-01",
-      "time": "18:55",
-      "area": "eve",
-      "title": "設計の足りない所の地図と、12 本の設計書",
-      "detail": "入口の 1 枚。根は 3 つ（手間を測る物差し、最後の 1 歩、覚える物）。12 本は提案で、採否と数字は本人が決める。作業票 470〜482",
-      "source": {
-        "file": "docs/structure/07-decisions-from-minutes.md",
-        "key": "2027-01-01 本人指示（18:55）。Eve・Noah・Rock の設計の足りない所を洗い"
-      },
-      "status": "docs",
-      "evidence": "docs/services/eve-design-gaps-20270101.md",
-      "also": [
-        "ops",
-        "earn",
-        "compute"
-      ],
-      "id": "2027-01-01-eve-31fa33"
-    },
-    {
-      "date": "2027-01-01",
       "time": "18:20",
       "area": "eve",
       "title": "Telegramで自分の端末とみんなの計算を選ぶ",

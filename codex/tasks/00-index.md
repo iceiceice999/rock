@@ -3,19 +3,6 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
-- [470 設計の足りない所の地図と、12 枚の票（全体の票）](470-design-gaps-20270101.md)（未着手。設計だけ。2027-01-01。設計書は [PR #634](https://github.com/iceiceice999/rock/pull/634)）
-- [471 理念の物差し（手間の通帳と、「できた」と言う段）](471-eve-effort-ledger.md)（未着手。設計だけ。2027-01-01）
-- [472 検算（Jev が元の資料から計算し直す）](472-jev-recompute.md)（未着手。設計だけ。2027-01-01）
-- [473 保存した手順](473-eve-saved-steps.md)（未着手。設計だけ。2027-01-01）
-- [474 続きから頼める](474-work-continue.md)（未着手。設計だけ。2027-01-01）
-- [475 勝手に気づく](475-eve-quiet-notice.md)（未着手。設計だけ。2027-01-01）
-- [476 最初の 1 円](476-noah-first-yen.md)（未着手。設計だけ。2027-01-01）
-- [477 端末の中の Eve を 1 本にする](477-eve-on-device-one.md)（未着手。設計だけ。2027-01-01）
-- [478 学習と試験の台帳](478-eve-training-ledger.md)（未着手。設計だけ。2027-01-01）
-- [479 失っても戻せる](479-recovery-without-one-mac.md)（未着手。設計だけ。2027-01-01）
-- [480 初めての 1 回と、次の朝](480-eve-first-morning.md)（未着手。設計だけ。2027-01-01）
-- [481 みんなのメモリ（仮称）](481-noah-shared-memory.md)（未着手。設計だけ。2027-01-01）
-- [482 ゲーム制作（その人らしさから作り、心が動いたかを確かめる）](482-eve-game-heart.md)（未着手。設計だけ。2027-01-01）
 - ✅ [422 既存Eveでノアに作業を渡すWeb実装](../../toolkits/eve-local-noah/README.md)（2027-01-01、[PR #625](https://github.com/iceiceice999/rock/pull/625)）。B-D実重みと実機の検査は別。
 - ✅ [Telegramから本人の端末とみんなの計算を選ぶ](../../docs/services/eve-telegram.md)（2027-01-01、[PR #626](https://github.com/iceiceice999/rock/pull/626)）
 - ✅ [Eve ターミナルの宇宙アニメーション](../../docs/services/eve-language.md#space)（2027-01-01、実装 [PR #631](https://github.com/iceiceice999/rock/pull/631)。検証範囲は[作業記録](../../docs/products/recovery/2027-01-01.md#eve-space)）
@@ -221,6 +208,22 @@
 ✅ mii・Cardputer ADVの状態表示とEve音声入力の実装（37433c53134）。実機の音声操作は未確認。
 
 ✅ mii・Noah軽量版の再起動後の保存と[障害記録](../../systems/rock-star-os/targets/avocado-mini/noah-lite/troubleshooting.md)（5358c42d124）。電池運転と元の仕事への同期は保留。
+
+設計だけの票（2027-01-01。中身は提案で、採否は本人が決める）:
+
+- [470 設計の足りない所の地図と、12 枚の票（全体の票）](470-design-gaps-20270101.md)（未着手。設計だけ。2027-01-01。設計書は [PR #634](https://github.com/iceiceice999/rock/pull/634)）
+- [471 理念の物差し（手間の通帳と、「できた」と言う段）](471-eve-effort-ledger.md)（未着手。設計だけ。2027-01-01）
+- [472 検算（Jev が元の資料から計算し直す）](472-jev-recompute.md)（未着手。設計だけ。2027-01-01）
+- [473 保存した手順](473-eve-saved-steps.md)（未着手。設計だけ。2027-01-01）
+- [474 続きから頼める](474-work-continue.md)（未着手。設計だけ。2027-01-01）
+- [475 勝手に気づく](475-eve-quiet-notice.md)（未着手。設計だけ。2027-01-01）
+- [476 最初の 1 円](476-noah-first-yen.md)（未着手。設計だけ。2027-01-01）
+- [477 端末の中の Eve を 1 本にする](477-eve-on-device-one.md)（未着手。設計だけ。2027-01-01）
+- [478 学習と試験の台帳](478-eve-training-ledger.md)（未着手。設計だけ。2027-01-01）
+- [479 失っても戻せる](479-recovery-without-one-mac.md)（未着手。設計だけ。2027-01-01）
+- [480 初めての 1 回と、次の朝](480-eve-first-morning.md)（未着手。設計だけ。2027-01-01）
+- [481 みんなのメモリ（仮称）](481-noah-shared-memory.md)（未着手。設計だけ。2027-01-01）
+- [482 ゲーム制作（その人らしさから作り、心が動いたかを確かめる）](482-eve-game-heart.md)（未着手。設計だけ。2027-01-01）
 
 ## 00 番台: リポの整理（先にやる）
 
