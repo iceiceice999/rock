@@ -42,7 +42,7 @@ test('constructing adapters performs no network work and exposes same-origin rou
   const adapters = createSocialAdapters({ fetch, baseUrl: ORIGIN });
   assert.equal(calls.length, 0);
   assert.equal(adapters.x.connectUrl(), `${ORIGIN}${endpoints.xConnect}`);
-  assert.equal(adapters.x.connectUrl().startsWith(ORIGIN), true);
+  assert.equal(new URL(adapters.x.connectUrl()).origin, ORIGIN);
 });
 
 test('09 prepares only caller-provided Telegram materials, without fetching or claiming access', () => {

@@ -1872,7 +1872,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         question.current?.focus();
       }} />}
     {coaching}
-    {buildHome && !importOpen && !confirmation && <EveEleven key={chat?.owner} owner={chat?.owner ?? undefined} inside={inside} />}
+    {buildHome && !importOpen && !confirmation && chat?.owner && <EveEleven key={chat.owner} owner={chat.owner} inside={inside} />}
     {buildHome && !importOpen && !confirmation && <EveSocialActions disabled={!chat || coachingDisabled} onDraft={(instruction, choices) => {
       if (!chat || coachingDisabled) return;
       const prior = choices.find(choice => draft.startsWith(choice + '\n'));
