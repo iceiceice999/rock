@@ -44,7 +44,7 @@ export default function EveEleven({ inside, owner }: { inside: Inside; owner?: s
     <button type="button" onClick={open} className={styles.elevenOpen}>11のエージェントを使う</button>
     <dialog ref={dialog} className={styles.elevenDialog} aria-label="Eveのエージェント" onClose={() => setSource('')}>
       <button type="button" className={styles.elevenOpen} onClick={() => dialog.current?.close()}>Eveに戻る</button>
-      {source ? <iframe ref={frame} title="11のエージェント" srcDoc={source} /> : <p role="status">{error || '読み込み中…'}</p>}
+      {source ? <iframe ref={frame} title="11のエージェント" srcDoc={source} /> : <output>{error || '読み込み中…'}</output>}
     </dialog>
   </>;
 }
