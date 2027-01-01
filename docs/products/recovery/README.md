@@ -117,3 +117,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [潮待ち用に生成した音声の元データ](shiomachi-audio-source-20270101-1655.fernet)と[Eve検収の確認記録](eve-review-20270101-1655.fernet)を追加。
 
 [Eveの検収・再現実験の更新](eve-verifier-20270101-1708.fernet)と[配布先別の復旧試験結果](eve-platform-results-20270101-1708.fernet)を追加。
+
+[Eve検収の研究・設計・試作の更新](eve-verifier-20270101-1750.fernet)を復元して確認する。
