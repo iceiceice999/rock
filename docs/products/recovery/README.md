@@ -157,3 +157,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [EveとTelegramの検査記録](eve-validation-20270101-2100.fernet)を追加。
 
 [Eve本番画面と移植の検証記録](eve-production-qa-20270101-2110.fernet)を復元して確認する。
+
+[Eve v478の公開記録](eve-release-v478-20270101-2140.fernet)を復元して確認する。
