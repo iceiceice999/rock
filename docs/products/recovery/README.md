@@ -188,4 +188,6 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 
 [Eve入力欄の受け入れ検査](eve-ready-acceptance-20270102-0205.fernet)と[Eveガードレール研究設計](eve-guardrails-design-20270102-0205.fernet)を追加。
 
-[Eve入力欄の受け入れ検査](eve-ready-acceptance-20270102-0210.fernet)と[Eveガードレール研究設計](eve-guardrails-design-20270102-0210.fernet)を追加。
+[Eveガードレール研究設計](eve-guardrails-design-20270102-0210.fernet)を追加。
+
+[Eveガードレール研究資料](eve-guardrails-research-20270102-0220.fernet)を追加。

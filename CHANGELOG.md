@@ -1,4 +1,5 @@
 ## 2027-01-02
+- [Noah](docs/products/noah.md)のAgent一覧で、最初のカードが表示された後の読み込み画面への戻りを修正。公開用の先頭ページを再利用し、本番検査で途中の消失も確認する（作業票251、[PR #644](https://github.com/iceiceice999/rock/pull/644)）。
 - [Eveの相談画面](docs/products/eve.md)に、雲が動く青い丸で会話しながら複数のAgentに仕事を頼めるボイスモードを追加。[PC選択時の対応](https://github.com/iceiceice999/rock/commit/f6c969bf1f1)では1回ずつ内容を確認して送信する（[作業票483](codex/tasks/483-eve-voice.md)、[PR #642](https://github.com/iceiceice999/rock/pull/642)）。
 
 ## 2027-01-01

@@ -146,11 +146,16 @@ export function createNoahBoardsStore(deps: BoardsDependencies) {
 
   /** 本人へのおすすめの候補: フォローした公開ボードに新しく入った物（15 件まで）と、本人の保存から Pixie で行き着く物（15 件まで）。 */
   async function personal(owner: string): Promise<string[]> {
-    const followed = (await prepare(`SELECT p.family_id AS id, MAX(p.created_at) AS at FROM noah_board_follows w JOIN noah_board_pins p ON p.board_id = w.board_id
-      JOIN noah_boards b ON b.id = w.board_id WHERE w.follower_id = ? AND b.visibility = 'public' GROUP BY p.family_id ORDER BY at DESC LIMIT 15`, owner).all<{ id: string }>()).results.map((row) => row.id);
-    const queries = (await prepare('SELECT family_id, MAX(created_at) AS saved_at FROM noah_board_pins WHERE owner_id = ? GROUP BY family_id ORDER BY saved_at DESC LIMIT ?', owner, NOAH_PIN_RANK.personalQueries)
-      .all<{ family_id: string; saved_at: number }>()).results.map((row) => ({ familyId: row.family_id, savedAt: Number(row.saved_at) }));
-    const mine = new Set((await prepare('SELECT DISTINCT family_id FROM noah_board_pins WHERE owner_id = ? LIMIT 2000', owner).all<{ family_id: string }>()).results.map((row) => row.family_id));
+    const [following, saved, own] = await Promise.all([
+      prepare(`SELECT p.family_id AS id, MAX(p.created_at) AS at FROM noah_board_follows w JOIN noah_board_pins p ON p.board_id = w.board_id
+        JOIN noah_boards b ON b.id = w.board_id WHERE w.follower_id = ? AND b.visibility = 'public' GROUP BY p.family_id ORDER BY at DESC LIMIT 15`, owner).all<{ id: string }>(),
+      prepare('SELECT family_id, MAX(created_at) AS saved_at FROM noah_board_pins WHERE owner_id = ? GROUP BY family_id ORDER BY saved_at DESC LIMIT ?', owner, NOAH_PIN_RANK.personalQueries)
+        .all<{ family_id: string; saved_at: number }>(),
+      prepare('SELECT DISTINCT family_id FROM noah_board_pins WHERE owner_id = ? LIMIT 2000', owner).all<{ family_id: string }>(),
+    ]);
+    const followed = following.results.map(row => row.id);
+    const queries = saved.results.map(row => ({ familyId: row.family_id, savedAt: Number(row.saved_at) }));
+    const mine = new Set(own.results.map(row => row.family_id));
     const walked = queries.length ? noahPixieScores(queries, await edges(queries.map((query) => query.familyId), owner), now(), mine).slice(0, 15).map((row) => row.familyId) : [];
     return [...new Set([...followed.filter((id) => !mine.has(id)), ...walked])];
   }
