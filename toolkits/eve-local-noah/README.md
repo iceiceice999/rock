@@ -13,3 +13,11 @@
 - リポジトリ直下で npm ci の後に node --experimental-strip-types --test tests/eve-browser-work.test.mjs tests/eve-in-browser.test.mjs tests/noah-engineering-eve.test.mjs toolkits/eve-local-noah/*.test.mjs を実行。承認済みの旧②・新②・⑤は作業票422と照合してビルド時だけ public/eve-local に置く。未配置のまま配備すると再度404になる。
 - 2027-01-01 の100問は同じ4見本、同じ採点対象、同じノアの試験用環境。EveはMacのChrome内のWASMで設計100、抽出76、共通モデル128、変更0回。旧9Bの生成結果を再利用し再検査。完全達成は17対47。双方14、Eveのみ3、9Bのみ33、双方未達50。自動検査とモデル名を伏せたAI評価。試験用の資料と模擬操作を含む。実機、本番の実操作、B-Dを含む会話の得点ではない。
 - 元の試験版は [PR #612](https://github.com/iceiceice999/rock/pull/612)。ここではWeb用の実行経路に限って分離。実行を止める場合は端末内モードをオフにする。配備の切り戻し時も公開承認のある3ファイル以外を配布しない。
+
+## 公開時に端末用モデルを引き継ぐ
+
+[作業票422](../../codex/tasks/422-eve-in-page-local.md) の新②・⑤・旧②の3本を、配備するマシンの `~/.local/share/rock/eve-approved/422/` に保管する。別の場所を使う時は `EVE_APPROVED_ADAPTER_DIR` で指定する。3本以外のファイルは保管場所からコピーしない。モデルをGitに入れない。
+
+- `npm run build` は資産の移動前にファイル名、サイズ、SHA-256を照合し、ビルド出力に不足分を追加する。あらかじめ `public/eve-local/` に置いた承認済みファイルも使える。開発サーバーには保管場所からコピーしない。
+- 保管場所も3本もない環境では、開発・CI用に実行部品だけでビルドできる。部分的なセットや改変があれば停止する。
+- Macでは `COPYFILE_DISABLE=1` で梱包し、公開前に `python3 scripts/check-sites-package.py <アーカイブ> --root <ビルドしたディレクトリ>` で3本と配布経路を検査する。公開後も `/eve-local/` の各ファイルを実際に取得して作業票のサイズとSHA-256に一致することを確認する。B-Dは端末から選ぶ部品で、公開対象に含めない。
