@@ -78,6 +78,20 @@
     {
       "date": "2027-01-02",
       "time": null,
+      "area": "eve",
+      "title": "ボイスモードでAgentを作成し、仕事中も話せる",
+      "detail": "会話と実行を分け、話して設計案を修正。確認後に作成・試運転し、実行中は対象と変更後の文を確認して停止後に引き継ぐ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "Eveで自然に話しながらAgentを作って動かし"
+      },
+      "status": "code",
+      "evidence": "components/eve-voice-conversation.tsx",
+      "id": "2027-01-02-eve-341d9f"
+    },
+    {
+      "date": "2027-01-02",
+      "time": null,
       "area": "noah-find",
       "title": "一覧の最初のカードを維持し、初回表示は中央値2.5秒以内を目標にする",
       "detail": "390pxで新規ブラウザ3回。前の相談や保存先の準備が済むときにもカードを消さない。",

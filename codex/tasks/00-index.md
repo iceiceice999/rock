@@ -225,7 +225,7 @@
 - [480 初めての 1 回と、次の朝](480-eve-first-morning.md)（未着手。設計だけ。2027-01-01）
 - [481 みんなのメモリ（仮称）](481-noah-shared-memory.md)（未着手。設計だけ。2027-01-01）
 - [482 ゲーム制作（その人らしさから作り、心が動いたかを確かめる）](482-eve-game-heart.md)（未着手。設計だけ。2027-01-01）
-- ✅ [483 Eveのボイスモードと並行作業](483-eve-voice.md)（2027-01-02、[PR #642](https://github.com/iceiceice999/rock/pull/642)で第484版を公開。[PC選択時の対応](https://github.com/iceiceice999/rock/commit/f6c969bf1f1)で音声送信の確認を追加）
+- ✅ [483 Eveのボイスモードと並行作業](483-eve-voice.md)（作成と変更は [PR #645](https://github.com/iceiceice999/rock/pull/645)）（2027-01-02、[PR #642](https://github.com/iceiceice999/rock/pull/642)で第484版を公開。[PC選択時の対応](https://github.com/iceiceice999/rock/commit/f6c969bf1f1)で音声送信の確認を追加）
 
 ## 00 番台: リポの整理（先にやる）
 
