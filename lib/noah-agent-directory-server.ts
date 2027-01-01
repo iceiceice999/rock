@@ -19,7 +19,7 @@ export async function noahAgentDirectory(target?: { id?: string; family?: string
     NOAH_PINS_PUBLIC?: string;
   };
   const listed = noahAllowed(parseNoahFlags(config), 'list', target?.reviewer === true);
-  const showGeneratedPins = target?.showGeneratedPins === true || await noahGeneratedPinsPublic(config.BUCKET, config);
+  const showGeneratedPins = target?.showGeneratedPins === true || noahGeneratedPinsPublic(config.BUCKET, config);
   const scoped = Boolean(target?.id || target?.family);
   const lookup = target?.id ? { id: target.id, family: target.family ?? null } : undefined;
   const [collected, revenue, verified, marketplace] = await Promise.all([

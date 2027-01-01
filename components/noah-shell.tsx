@@ -140,6 +140,13 @@ export default function NoahShell({ children, mode = 'local' }: { children: Reac
   const showEveDevelopment = groupedMenu && (pathname === '/noah/engineering' || pathname.startsWith('/noah/engineering/'));
   const eveChatPage = groupedMenu && pathname === EVE_HOME_HREF &&
     !['step', 'mode', 'personal', 'manage', 'mii'].some(key => searchParams.has(key));
+  // Warm the view code only. Prefetching the full route could reuse another
+  // account's cards after a session change in a different tab.
+  useEffect(() => {
+    if (!eveChatPage || !browserReady || !idle || navigator.onLine === false) return;
+    if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    void import('./noah-home').catch(() => undefined);
+  }, [eveChatPage, browserReady, idle]);
   // Theme, idle and return-link updates can arrive before the feed has
   // hydrated. Only notify its consumers when their actual data changes.
   const openDetail = useCallback((href: string, card: NoahDetailPreview) => setOpening({ href, card }), []);
