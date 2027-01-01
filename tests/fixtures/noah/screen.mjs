@@ -90,6 +90,7 @@ import * as wishStore from '../../../lib/noah-wish-store.ts';
 import * as wishVoice from '../../../lib/noah-wish-voice.ts';
 import * as eveSoniox from '../../../lib/eve-soniox.ts';
 import * as eveDictation from '../../../lib/eve-dictation.ts';
+import * as voiceBuild from '../../../lib/eve-voice-build.ts';
 import * as liveVoice from '../../../lib/eve-live-voice.ts';
 import * as voiceWork from '../../../lib/eve-voice-work.ts';
 import * as eveWhisper from '../../../lib/eve-whisper.ts';
@@ -487,6 +488,8 @@ export function screen(options = {}) {
       if (id === './eve-dictation.ts') return options.modules?.['@/lib/eve-dictation'] ?? eveDictation;
       if (id === './eve-soniox.ts') return eveSoniox;
       if (id === '@/lib/eve-dictation') return eveDictation;
+      if (id === '@/lib/eve-voice-build') return voiceBuild;
+      if (id === '@/lib/eve-live-online-client') return { createEveOnlineVoice: () => { throw Error('Use a test voice transport'); } };
       if (id === '@/lib/eve-live-voice') return liveVoice;
       if (id === '@/lib/eve-voice-work') return voiceWork;
       if (id === '@/lib/eve-whisper') return eveWhisper;

@@ -76,6 +76,20 @@
   ],
   "points": [
     {
+      "date": "2027-01-02",
+      "time": null,
+      "area": "eve",
+      "title": "ボイスモードでAgentを作成し、仕事中も話せる",
+      "detail": "会話と実行を分け、話して設計案を修正。確認後に作成・試運転し、実行中は対象と変更後の文を確認して停止後に引き継ぐ。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "Eveで自然に話しながらAgentを作って動かし"
+      },
+      "status": "code",
+      "evidence": "components/eve-voice-conversation.tsx",
+      "id": "2027-01-02-eve-341d9f"
+    },
+    {
       "date": "2027-01-01",
       "time": "23:53",
       "area": "eve",
