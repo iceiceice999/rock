@@ -251,3 +251,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eveの改訂研究PDFと出典](eve-study-revised-20270102-1130.fernet)を追加。
 
 [Eveの採点・確認用の追加資料](eve-study-qa-20270102-1135.fernet)を復元して確認する。
+
+[Eveの再現資料と照合](eve-study-reproducibility-20270102-1140.fernet)を復元して確認する。
