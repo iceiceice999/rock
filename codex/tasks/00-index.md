@@ -3,7 +3,7 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
-- [EveのHModeで端末内検査から対処を相談する](../../docs/structure/04-eve-noa-amc-sky.md#eve-hmode)（2027-01-02、作業枝）。
+- ✅ [EveのHModeで端末内検査から対処を相談する](../../docs/structure/04-eve-noa-amc-sky.md#eve-hmode)（2027-01-02、[PR #670](https://github.com/iceiceice999/rock/pull/670)）。
 
 - ✅ [Eve 端末の表示を検索し、実行中に使う](../../docs/services/eve-language.md#kit)（2027-01-02、[PR #657](https://github.com/iceiceice999/rock/pull/657)）。
 
