@@ -121,21 +121,57 @@ model.config.use_cache = False
 opt = torch.optim.AdamW(weights, lr=a.lr, weight_decay=0.01)
 if saved: opt.load_state_dict(saved["opt"])
 
+# GPU のメモリからあふれると、Windows は遅い PC のメモリへ回し、30 倍遅くなる。あふれる前に止め、束を小分けにして続ける。
+# 小分けにしても、足し合わせた結果は同じ。だから、途中から続けられる。
+part = a.batch
+if gpu:
+    room, whole = torch.cuda.mem_get_info(); share = min(0.92, max(0.4, (room + torch.cuda.memory_reserved() - (1 << 30)) / whole))
+    torch.cuda.set_per_process_memory_fraction(share); print(f"GPU memory limit {share:.2f} of {whole >> 20} MB", flush=True)
+def spread(items, learn):
+    """束の損失の平均（答えの文字の数で重みを付ける）。メモリが足りなければ、小分けを半分にして最初から数え直す。"""
+    global part
+    while True:
+        words = sum(len(y) for _, y in items); total = 0.0
+        try:
+            for i in range(0, len(items), part):
+                some = items[i:i + part]; loss = model(**batch(some)).loss * (sum(len(y) for _, y in some) / words)
+                if learn: loss.backward()
+                total += loss.item()
+            return total
+        except torch.OutOfMemoryError:
+            if part == 1: raise
+            loss = None
+        opt.zero_grad(); torch.cuda.empty_cache(); part = max(1, part // 2); print(f"GPU memory is tight: {part} at a time", flush=True)
+
 def check():
     model.eval(); total = 0.0
     with torch.no_grad():
-        for i in range(0, len(valid), a.batch): total += model(**batch(valid[i:i + a.batch])).loss.item() * len(valid[i:i + a.batch])
+        for i in range(0, len(valid), a.batch): total += spread(valid[i:i + a.batch], False) * len(valid[i:i + a.batch])
     model.train(); return total / max(1, len(valid))
 
+# GPU の失敗の後に終われず固まる事がある。失敗したらすぐ終え、5 分動かない時も終える。台本が、最後の保存から続ける。
+import math, sys, threading, traceback
+beat = [time.time()]
+def watch():
+    while True:
+        time.sleep(10)
+        if time.time() - beat[0] > 300: print("GPU が答えません。最後の保存から続けます。", flush=True); os._exit(4)
+def crash(kind, error, trace):
+    traceback.print_exception(kind, error, trace)
+    try: free, whole = torch.cuda.mem_get_info(); print(f"GPU memory free {free >> 20} MB / {whole >> 20} MB, this run peak {torch.cuda.max_memory_reserved() >> 20} MB", flush=True)
+    except Exception: pass
+    sys.stdout.flush(); sys.stderr.flush(); os._exit(3)
+sys.excepthook = crash; threading.Thread(target=watch, daemon=True).start()
 model.train(); start = time.time(); first = done
 for step in range(done + 1, a.steps + 1):
     for g in opt.param_groups: g["lr"] = a.lr * min(1, step / 20) * max(0.05, 1 - step / a.steps)
     at = (step - 1) * a.batch
-    loss = model(**batch([train[(at + i) % len(train)] for i in range(a.batch)])).loss
-    if not torch.isfinite(loss): raise SystemExit("損失が数でなくなった。--lr を半分にして、新しい --out でやり直す。")
-    loss.backward(); torch.nn.utils.clip_grad_norm_(weights, 1.0); opt.step(); opt.zero_grad()
-    if step % 10 == 0 or step == first + 1: print(f"step {step}/{a.steps} loss {loss.item():.4f} {(time.time() - start) / (step - first):.2f}s/step", flush=True)
+    began = time.time(); loss = spread([train[(at + i) % len(train)] for i in range(a.batch)], True)
+    if not math.isfinite(loss): raise SystemExit("損失が数でなくなった。--lr を半分にして、新しい --out でやり直す。")
+    torch.nn.utils.clip_grad_norm_(weights, 1.0); opt.step(); opt.zero_grad()
+    if step % 10 == 0 or step == first + 1: print(f"step {step}/{a.steps} loss {loss:.4f} {(time.time() - start) / (step - first):.2f}s/step (now {time.time() - began:.2f}s)", flush=True)
+    beat[0] = time.time()
     if step % a.save == 0 or step == a.steps:
-        v = check(); print(f"valid {step} {v:.4f}", flush=True)
+        v = check(); beat[0] = time.time(); print(f"valid {step} {v:.4f}", flush=True)
         if v < best: best = v; model.save_pretrained(os.path.join(a.out, "best"))
         keep(step, best)

@@ -2,6 +2,7 @@
 #   python helper.py gpu                        GPU で本当に計算できるかを確かめる
 #   python helper.py pack <学習の出力> <渡す先>   育てた差分だけを、チャットに添付できる大きさにまとめる
 #   python helper.py report <渡す先>             点数を読み、結果.txt を書く
+#   python helper.py parts <渡す先>              2 つの部品（抜き出し・設計）の点数を、前と比べて書く
 import json, os, sys, zipfile
 
 
@@ -55,4 +56,46 @@ def report(dest):
     print(text)
 
 
-{"gpu": gpu, "pack": pack, "report": report}[sys.argv[1]](*sys.argv[2:])
+def again(dest):  # ⑤ を、お手本を増やして学習し直した時
+    def read(name):
+        try:
+            with open(os.path.join(dest, name), encoding="utf-8") as f: return json.load(f)["sum"]
+        except (OSError, ValueError, KeyError): return {}
+    def show(name, key, n, only=None):
+        got = [s for k, s in read(name).items() if only is None or k in only]
+        return f"{sum(s[key] for s in got)}/{sum(s[n] for s in got)}" if got else "測れず"
+    both = lambda name, key, n, only=None: f"前の⑤ {show(name + '-before.json', key, n, only)} → 新しい⑤ {show(name + '-after.json', key, n, only)}"
+    text = "\n".join(["⑤ 抜き出し。お手本を増やした結果", "", "手で書いた 24 問（全部合った数）: " + both("extract-hand", "all", "n"), "手で書いた 24 問の、1 行ずつ: " + both("extract-hand", "itemsOk", "items"),
+        "学習に一度も出していない種類: " + both("extract-test", "all", "n", ("new",)), "学習に出した種類の、初めて見る文章: " + both("extract-test", "all", "n", ("en", "zh", "ja")),
+        "", "このファイルの写真か中身を、Claude に送ってください。前の⑤は消していません。"]) + "\n"
+    with open(os.path.join(dest, "結果.txt"), "w", encoding="utf-8-sig", newline="\r\n") as f: f.write(text)
+    print(text)
+
+
+def parts(dest):
+    def read(name):
+        try:
+            with open(os.path.join(dest, name), encoding="utf-8") as f: return json.load(f)["sum"]
+        except (OSError, ValueError, KeyError): return None
+    def score(name, key, n="n"):
+        got = read(name)
+        return None if got is None else (sum(s[key] for s in got.values()), sum(s[n] for s in got.values()))
+    show = lambda pair: "測れず" if pair is None else f"{pair[0]}/{pair[1]}"
+    lines = ["エヴァの土台（0.8B 無検閲）に足す部品の結果", "", "⑤ 頼まれた項目を、文章から抜き出す"]
+    for name, title in (("extract-hand", "手で書いた、初めて見る 24 問（全部合った数）"), ("extract-test", "先生が書いた、学習に出していない文章（全部合った数）")):
+        lines.append(f"  {title}: 学習前 {show(score(name + '-before.json', 'all'))} → 学習後 {show(score(name + '-after.json', 'all'))}")
+    lines.append(f"  手で書いた 24 問の、1 行ずつ: 学習前 {show(score('extract-hand-before.json', 'itemsOk', 'items'))} → 学習後 {show(score('extract-hand-after.json', 'itemsOk', 'items'))}")
+    new = [(read(f"extract-test-{when}.json") or {}).get("new") for when in ("before", "after")]
+    if all(new): lines.append(f"  そのうち、学習に一度も出していない種類の項目: 学習前 {new[0]['all']}/{new[0]['n']} → 学習後 {new[1]['all']}/{new[1]['n']}")
+    lines += ["", "② 依頼を担当に分ける（設計）"]
+    for name, title in (("design-hand", "前と同じ 24 問（合格の線は 22）"), ("design-hand2", "今日新しく書いた 36 問（日本語 12 問を含む）")):
+        lines.append(f"  {title}: 前の物 {show(score(name + '-v1.json', 'works'))} → 新しい物 {show(score(name + '-v2.json', 'works'))}")
+    pair = [(read(f"design-hand2-{v}.json") or {}).get("ja") for v in ("v1", "v2")]
+    if all(pair): lines.append(f"  そのうち日本語: 前の物 {pair[0]['works']}/{pair[0]['n']} → 新しい物 {pair[1]['works']}/{pair[1]['n']}")
+    lines += ["", "このファイルの写真か中身を、Claude に送ってください。使う方は、点数を見て決めます。前の物は消していません。"]
+    text = "\n".join(lines) + "\n"
+    with open(os.path.join(dest, "結果.txt"), "w", encoding="utf-8-sig", newline="\r\n") as f: f.write(text)
+    print(text)
+
+
+{"gpu": gpu, "pack": pack, "report": report, "parts": parts, "again": again}[sys.argv[1]](*sys.argv[2:])

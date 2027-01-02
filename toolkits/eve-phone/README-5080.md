@@ -82,3 +82,21 @@ If CUDA reports an out-of-memory error, keep the run folder and log. Follow task
 ## What has not been verified here
 
 This Linux work environment does not expose the Windows workstation, its RTX 5080, the local teacher server, or the workstation's existing processes. It cannot run this training job. No GPU job or model download was started from this environment. The actual 5080 run and final held-out evaluation remain pending on the Windows machine.
+
+## 2026-12-30 の結果（設計の直しと、抜き出し）
+
+本人の RTX 5080 で、`one-paste.ps1`（`EVE_TASK=more`、`da92db66`）を最後まで動かした。採点は、公開の土台 Q4_K_M に部品を足した形。
+
+| 試験 | 前 | 後 |
+|---|---|---|
+| 設計 前と同じ手書き 24 問（線は 22） | 20 | 22（英 11/12、中 11/12。内訳は Codex の報告） |
+| 設計 新しい手書き 36 問 | 30 | 33（日本語は 9→11/12、英語は 11→10/12） |
+| 抜き出し 手書き 24 問（全部の欄と行が合った数） | 2 | 13 |
+| 抜き出し 手書き 24 問の行 | 13/39 | 31/39 |
+| 抜き出し 先生が書いた、学習に出していない文章 | 33/159 | 118/159 |
+| 抜き出し そのうち、学習に出していない種類 | 24/99 | 72/99 |
+
+- 「前」は、設計は前の部品、抜き出しは学習なしの土台に例を 2 つ見せた点。
+- 抜き出しは 900 歩まで進め、検証の損失が一番小さい 500 歩（0.0874）を使った。その後は 0.0975〜0.1063 で、良くならなかった。次に良くするには、歩数ではなく、お手本の数と質を増やす。
+- 途中で 1 歩 26〜30 秒まで遅くなった。GPU のメモリからあふれていた。上限を決めて小分けにした後は、約 0.6 秒。
+- 部品は `Eve-parts-2` の `eve-design-lora-v2.gguf` と `eve-extract-lora.gguf`。大きさと SHA-256 は、隣の `.sha256` を正とする。まだ Claude の側では受け取っていない。
