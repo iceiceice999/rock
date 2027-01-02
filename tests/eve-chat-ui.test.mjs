@@ -4,20 +4,21 @@ import { screen } from './fixtures/noah/screen.mjs';
 import * as chatProtocol from '../lib/eve-chat.ts';
 import * as voiceContext from '../lib/eve-voice-context.ts';
 import * as local from '../lib/eve-chat-local.ts';
+import * as actionAgent from '../lib/eve-action-agent.ts';
 import * as guidance from '../lib/noah-engineering-eve.ts';
 import * as intent from '../lib/owner-intent.ts';
 import { NOAH_HAND_LEDGER } from '../lib/noah-hands.ts';
 import { NOAH_LOCALES, noahTranslate } from '../lib/noah-i18n.ts';
 const scope = await intent.ownerScopeFor('eve-test');
 const plan = { name: '議事録', summary: '担当者のタスクを整理', input: 'メモ', outcome: 'タスク', acceptance: '担当者がある', steps: [{ agentId: null, role: '整理', output: '一覧' }] };
-function setup({ web, launch, search, session, mcp, inventory, saved = [], failedSave = false, failedReply = false, confirm = false, replyPlan = plan, starter, locale, buildHome, startEveDictation, eveVoiceContext } = {}) {
+function setup({ web, launch, search, session, localStorage, width, mcp, inventory, saved = [], failedSave = false, failedReply = false, confirm = false, replyPlan = plan, starter, locale, buildHome, startEveDictation, eveVoiceContext } = {}) {
   const storage = new Map(saved.map(c => [c.id, c]));
-  const ui = screen({ now: Date.now(), search, storage: session, locale, hostname: inventory ? 'localhost' : undefined,
+  const ui = screen({ now: Date.now(), search, storage: session, locale, width, hostname: inventory ? 'localhost' : undefined,
     pathname: launch && "/noah/engineering", navigationType: launch?.type, document: launch?.document,
     hostElement: launch && (tag => tag === "textarea" ? { selectionStart: 0, selectionEnd: 0 } : null),
     matchMedia: launch && (() => ({ matches: !!launch.installed })),
-    localStorage: (launch || eveVoiceContext) && { getItem: key => session?.[key] ?? null },
-    modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol,
+    localStorage: localStorage ?? ((launch || eveVoiceContext) && { getItem: key => session?.[key] ?? null }),
+    modules: { '@/lib/noah-engineering-eve': guidance, '@/lib/owner-intent': intent, '@/lib/eve-chat': chatProtocol, '@/lib/eve-action-agent': actionAgent,
     ...(web && { '@/components/noah-eve-web-models': { useEveWebModels: () => web } }),
     ...(startEveDictation && { '@/lib/eve-stt-provider': {
       eveWhisperSttProvider: engine => ({ id: 'whisper', sendsAudioOnline: false,
@@ -31,6 +32,7 @@ function setup({ web, launch, search, session, mcp, inventory, saved = [], faile
     if (inventory && url.startsWith('/__noah/models')) return inventory(method, body, headers, url);
     if (method === 'GET') return { body: { ownerScope: scope, available: true } };
     assert.equal(headers[intent.OWNER_SCOPE_HEADER], scope);
+    if (url === '/api/eve/need-requests?requireBuilder=1') return { body: { recorded: true, builder: true, ownerScope: scope } };
     if (url === '/api/noah/personal-agents') {
       assert.equal(body.confirm, true);
       assert.deepEqual(JSON.parse(JSON.stringify(body.plan)), plan);
@@ -95,6 +97,44 @@ void test('a clarification keeps the pasted design editable and creates no agent
   assert.ok(!ui.calls.some(request => request.url === '/api/noah/personal-agents'));
 });
 
+void test('an explicit CSV action goal is local-only at phone and desktop widths, then trials, adopts, reuses and removes a scoped recipe', async () => {
+  const first = '商品名と価格を抜き出して、重複を除き、価格の安い順にCSVにして\n品名,単価,店舗\n水,120,A\n茶,100,B\n水,120,C';
+  const second = '商品名と価格を抜き出して、重複を除き、価格の安い順にCSVにして\n品名,単価,店舗\n傘,90,C\n水,120,A';
+  for (const width of [390, 1280]) {
+    const values = new Map();
+    const localStorage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, String(value)), removeItem: key => values.delete(key) };
+    const { ui, page } = setup({ buildHome: true, width, localStorage });
+    await page.flush();
+    await page.change(page.find('textarea')[0], first);
+    await page.submit(page.find('form')[0]);
+    await page.flush();
+    assert.equal(ui.calls.filter(request => request.method === 'POST').length, 0, `local action posted at ${width}px`);
+    assert.match(page.text(), /Agentの組み合わせ案/);
+    assert.match(page.text(), /外部には送信しません/);
+    await page.click('この案を試す');
+    await page.flush();
+    assert.match(page.text(), /商品名,価格/);
+    assert.equal(page.find('button', 'このAgentを採用して保存').length, 1);
+    await page.click('このAgentを採用して保存');
+    await page.flush();
+    assert.match(page.text(), /この端末に保存しました/);
+    await page.change(page.find('textarea')[0], second);
+    await page.submit(page.find('form')[0]);
+    await page.flush();
+    assert.equal(ui.calls.filter(request => request.method === 'POST').length, 0, `reused action posted at ${width}px`);
+    assert.match(page.text(), /保存済みAgentの再利用案/);
+    assert.equal(page.find('button', '新しい入力で試す').length, 1);
+    await page.click('新しい入力で試す');
+    await page.flush();
+    assert.match(page.text(), /傘,90/);
+    assert.equal(page.find('button', 'このAgentを採用して保存').length, 0);
+    await page.click('保存した版を削除');
+    await page.flush();
+    assert.equal(values.size, 0);
+    assert.equal(page.find('[data-eve-action-agent]').length, 0);
+  }
+});
+
 void test('club agenda link opens an editable conversation, keeps earlier work, and resumes local edits', async () => {
   const earlier = { ...local.newEveChat(scope), draft: 'A different unfinished question' };
   const starter = 'club-agenda';
@@ -127,7 +167,7 @@ void test('examples never send; submitted turns persist, follow-up includes plan
   await page.submit(page.find('form')[0]); await page.flush();
   assert.match(page.text(), /案を作りました/); assert.match(page.text(), /まだ確認していません/);
   assert.equal([...storage.values()][0].messages.length, 2);
-  await page.change(page.find('textarea')[0], '出力はCSVにしてください');
+  await page.change(page.find('textarea').find(node => node.props.id === 'eve-question'), '出力はCSVにしてください');
   await page.submit(page.find('form')[0]); await page.flush();
   const second = ui.calls.filter(c => c.method === 'POST')[1].body;
   assert.equal(second.messages.length, 3); assert.match(second.messages[1].content, /議事録/);
@@ -504,10 +544,10 @@ void test('manual model requires a versioned opt-in and local trial never submit
 void test('timeline returns to the saved design, with only the selected model sent on explicit Build', async () => {
   const { ui, page, storage } = setup({ buildHome: true });
   await page.flush();
-  await page.change(page.find('textarea')[0], '会議の担当者を決める');
+  await page.change(page.find('textarea').find(node => node.props.id === 'eve-question'), '会議の担当者を決める');
   await page.submit(page.find('form')[0]);
   await page.flush();
-  await page.change(page.find('textarea')[0], '未送信のメモ');
+  await page.change(page.find('textarea').find(node => node.props.id === 'eve-question'), '未送信のメモ');
   await page.click('モデルを繋ぐ');
   await page.flush();
   const url = new URL(ui.visits.at(-1), 'https://noah.test');
@@ -528,7 +568,7 @@ void test('timeline returns to the saved design, with only the selected model se
   assert.equal(back.pathname, '/noah/engineering');
   const restored = setup({ saved, search: back.search, session: Object.fromEntries(timeline.storage), buildHome: true });
   await restored.page.flush();
-  assert.equal(restored.page.find('textarea')[0].props.value, '未送信のメモ');
+  assert.equal(restored.page.find('textarea').find(node => node.props.id === 'eve-question').props.value, '未送信のメモ');
   assert.equal(restored.ui.storage.has(key), false);
   assert.ok(restored.ui.calls.every(call => call.method === 'GET'));
   await restored.page.click('この設計で自分用Agentを作る');
@@ -593,11 +633,11 @@ void test('published feedback uses an owned release, hides deleted and own voice
 void test('creation assistant is chat-local, preserves user input and only requests advice on submit', async () => {
   const { ui, page, storage } = setup({buildHome: true});
   await page.flush();
-  await page.change(page.find('textarea')[0], '会議を整理');
+  await page.change(page.find('textarea').find(node => node.props.id === 'eve-question'), '会議を整理');
   await page.press(page.find('button').find(button => button.props['aria-label'] === 'Agentを作る'));
   await page.click('質問から始める');
   assert.ok(ui.calls.every(call => call.method === 'GET'));
-  assert.match(page.find('textarea')[0].props.value, /^会議を整理\n.*一問ずつ/);
+  assert.match(page.find('textarea').find(node => node.props.id === 'eve-question').props.value, /^会議を整理\n.*一問ずつ/);
   await page.submit(page.find('form')[0]); await page.flush();
   assert.equal(ui.calls.at(-1).body.assist, true);
   assert.ok(page.find('details', '設計の詳細と合格条件')[0].props.open);
@@ -613,7 +653,7 @@ void test('creation assistant is chat-local, preserves user input and only reque
   assert.match(ui.calls.at(-1).body.messages[1].content, /議事録/);
   assert.match(ui.calls.at(-1).body.messages[2].content, /具体的な入力例と期待する出力例.*正常.*入力不足.*矛盾/);
   await page.press(page.find('button').find(button => button.props['aria-label'] === 'ふつうに相談'));
-  await page.change(page.find('textarea')[0], '普通の相談');
+  await page.change(page.find('textarea').find(node => node.props.id === 'eve-question'), '普通の相談');
   await page.submit(page.find('form')[0]); await page.flush();
   assert.equal(ui.calls.at(-1).body.assist, undefined);
   assert.equal(ui.calls.at(-1).body.consult, true);
@@ -764,4 +804,25 @@ void test('no replay to cloud on a failed browser consult',async()=>{
   assert.match(page.text(),/再送していません/);
   assert.doesNotMatch(page.text(),/private error/);
   assert.equal(page.find('textarea')[0].props.value,'write a function');
+});
+
+void test('担当のいない工程は提案だけを表示し、本人が編集して送るまで依頼を作らない', async () => {
+  const { ui, page } = setup();
+  await page.flush();
+  await page.click('会議メモから担当者別のタスクを作りたい');
+  await page.submit(page.find('form')[0]); await page.flush();
+  const requests = () => ui.calls.filter(call => call.url.startsWith('/api/eve/need-requests'));
+  assert.equal(requests().length,0);
+  await page.press(page.find('button','担当の候補がない工程をEveに作ってもらう')[0]);
+  await page.flush();
+  const field = page.find('textarea').find(item => item.props.value.includes('整理'));
+  assert.ok(field);
+  await page.change(field,'日報の中から未完了の仕事をまとめて');
+  assert.equal(requests().length,0);
+  await page.click('この一文を送って試作を頼む'); await page.flush();
+  assert.equal(requests().length,1);
+  assert.equal(requests()[0].body.brief,'日報の中から未完了の仕事をまとめて');
+  assert.equal(requests()[0].body.sensitive,true);
+  assert.equal('messages' in requests()[0].body,false);
+  assert.match(page.text(),/Eveに頼みました/);
 });

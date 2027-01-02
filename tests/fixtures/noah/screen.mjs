@@ -121,6 +121,8 @@ import * as noahNeedRoute from '../../../lib/noah-need-route.ts';
 import * as noahNeedSources from '../../../lib/noah-need-sources.ts';
 import * as noahNeedStore from '../../../lib/noah-need-store.ts';
 import * as eveNeedCells from '../../../lib/eve-need-cells.ts';
+import * as eveActionGap from '../../../lib/eve-action-gap.ts';
+import * as eveActionAgent from '../../../lib/eve-action-agent.ts';
 import * as eveNeedOffer from '../../../lib/eve-need-offer.ts';
 import * as evePainIntake from '../../../lib/eve-pain-intake.ts';
 // 予測市場の詳細の式（task 276。通信も保存もしない）。本物をそのまま渡す。
@@ -515,6 +517,8 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-need-sources') return noahNeedSources;
       if (id === '@/lib/noah-need-store') return noahNeedStore;
       if (id === '@/lib/eve-need-cells') return eveNeedCells;
+      if (id === '@/lib/eve-action-gap') return eveActionGap;
+      if (id === '@/lib/eve-action-agent') return eveActionAgent;
       if (id === '@/lib/eve-need-offer') return eveNeedOffer;
       if (id === '@/lib/eve-pain-intake') return evePainIntake;
       // 道具の名前を読みやすくする式（自分の記録の一覧。W-noah-data-commons-2）。通信も保存もしないので、本物をそのまま渡す。
