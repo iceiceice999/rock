@@ -2,6 +2,7 @@
 // Short-lived loopback bridge for Eve story frames.  It never stores prompts,
 // pairing codes, or generated images and never accepts an upstream URL.
 import { createServer } from 'node:http';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { timingSafeEqual } from 'node:crypto';
 import { createInterface } from 'node:readline/promises';
 import { stdin as input, stdout as output } from 'node:process';
@@ -79,15 +80,58 @@ function writeJson(response, status, body, origin) {
   response.end(body === undefined ? undefined : JSON.stringify(body));
 }
 
+// The local 4B model took longer than a single compatibility request on a busy Mac.
+// Keep the model's job ID on this machine and never follow a returned URL.
+const NATIVE = 'http://127.0.0.1:8129/sdcpp/v1';
+export async function compactPicture(prompt, signal, transport = fetch) {
+  const response = await transport(NATIVE+'/img_gen', {
+    method:'POST', redirect:'error', signal, headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ prompt, width:256, height:256, batch_count:1,
+      sample_params:{sample_method:'euler',sample_steps:4,guidance:{txt_cfg:1,distilled_guidance:3.5}},
+      output_format:'png', preview:'none' }),
+  });
+  if (response.status !== 202) throw Error(PNG_REPLY);
+  const {id} = await response.json();
+  if (typeof id !== 'string' || !/^job_[a-zA-Z0-9_-]{1,100}$/u.test(id)) throw Error(PNG_REPLY);
+  const path=NATIVE+'/jobs/'+id;
+  let done=false;
+  try {
+    for (;;) {
+      signal.throwIfAborted();
+      const status=await transport(path, {signal,redirect:'error'});
+      if (!status.ok) throw Error(PNG_REPLY);
+      const job=await status.json();
+      if (job.id !== id || job.kind !== 'img_gen') throw Error(PNG_REPLY);
+      if (job.status === 'completed') {
+        done=true;
+        const images=job.result?.images;
+        const value=Array.isArray(images) && images.length===1 && images[0]?.b64_json;
+        if (typeof value!=='string' || value.length>4_000_000) throw Error(PNG_REPLY);
+        const bytes=Buffer.from(value,'base64');
+        if (bytes.toString('base64')!==value || pngSize(bytes)!=='256x256') throw Error(PNG_REPLY);
+        return bytes;
+      }
+      if (!['running','queued','processing'].includes(job.status)) throw Error(PNG_REPLY);
+      await sleep(2000,undefined,{signal});
+    }
+  } finally {
+    if (!done) {
+      try { await transport(path+'/cancel',{method:'POST',redirect:'error',signal:AbortSignal.timeout(3000)}); }
+      catch { /* Cancellation is best effort. Do not retry a generation. */ }
+    }
+  }
+}
+
 function validateOptions({ code, port, model, size, ttlMs, timeoutMs, maxFrames, allowDevOrigin, allowedOrigins }) {
   if (typeof code !== 'string' || !PAIRING_CODE.test(code)) throw Error('一時コードの形を確認してください。');
   // Port 0 is only for an owning test harness; the command-line bridge uses
   // the fixed 8130 default.  Both paths still bind to 127.0.0.1.
   if (!Number.isInteger(port) || (port !== 0 && (port < 1024 || port > 65535)) || port === 8129) throw Error('ブリッジの番号を確認してください。');
   const draw = { port: SD_SERVER_PORT, model, size };
-  if (!isDraw(draw)) throw Error('絵のモデル設定を確認してください。');
-  if (!Number.isInteger(ttlMs) || ttlMs < MIN_TTL_MS || ttlMs > MAX_TTL_MS) throw Error('ペアリングの期限を確認してください。');
-  if (!Number.isInteger(timeoutMs) || timeoutMs < MIN_TIMEOUT_MS || timeoutMs > MAX_TIMEOUT_MS) throw Error('絵の待ち時間を確認してください。');
+  const compact = size==='256x256' && model===STORY_PAINTER_DEFAULT_MODEL;
+  if (!compact && !isDraw(draw)) throw Error('絵のモデル設定を確認してください。');
+  if (!Number.isInteger(ttlMs) || ttlMs < MIN_TTL_MS || ttlMs > (compact ? 65*60_000 : MAX_TTL_MS)) throw Error('ペアリングの期限を確認してください。');
+  if (!Number.isInteger(timeoutMs) || timeoutMs < MIN_TIMEOUT_MS || timeoutMs > (compact ? 900_000 : MAX_TIMEOUT_MS)) throw Error('絵の待ち時間を確認してください。');
   if (!Number.isInteger(maxFrames) || maxFrames < 1 || maxFrames > STORY_PAINTER_MAX_FRAMES) throw Error('絵の枚数を確認してください。');
   if (typeof allowDevOrigin !== 'boolean') throw Error('開発用の接続設定を確認してください。');
   const origins = new Set(allowedOrigins ?? [STORY_PAINTER_ORIGIN]);
@@ -170,7 +214,9 @@ export function createStoryPainterBridge({
         const prompt = model === STORY_PAINTER_DEFAULT_MODEL
           ? body.brief + ' <sd_cpp_extra_args>{"sample_params":{"sample_steps":4}}</sd_cpp_extra_args>'
           : body.brief;
-        const bytes = await paintPicture(draw, prompt, signal, fetch, timeoutMs);
+        const bytes = size === '256x256'
+          ? await compactPicture(body.brief, signal)
+          : await paintPicture(draw, prompt, signal, fetch, timeoutMs);
         signal.throwIfAborted();
         if (!Buffer.isBuffer(bytes) || bytes.length > 20_000_000 || pngSize(bytes) !== size) return writeJson(response, 502, { error: PNG_REPLY }, origin);
         frames++;
@@ -234,12 +280,13 @@ function cli() {
     return index < 0 ? undefined : args[index + 1];
   };
   const number = (name, fallback) => option(name) === undefined ? fallback : Number(option(name));
+  const compact = args.includes('--compact');
   const bridge = startStoryPainterBridge({
     model: option('--model') ?? STORY_PAINTER_DEFAULT_MODEL,
-    size: option('--size') ?? STORY_PAINTER_DEFAULT_SIZE,
-    ttlMs: number('--ttl-ms', STORY_PAINTER_TTL_MS),
-    timeoutMs: number('--timeout-ms', STORY_PAINTER_TIMEOUT_MS),
-    maxFrames: number('--max-frames', STORY_PAINTER_MAX_FRAMES),
+    size: compact ? '256x256' : option('--size') ?? STORY_PAINTER_DEFAULT_SIZE,
+    ttlMs: number('--ttl-ms', compact ? 65*60_000 : STORY_PAINTER_TTL_MS),
+    timeoutMs: number('--timeout-ms', compact ? 900_000 : STORY_PAINTER_TIMEOUT_MS),
+    maxFrames: number('--max-frames', compact ? 4 : STORY_PAINTER_MAX_FRAMES),
     allowDevOrigin: args.includes('--dev'),
   });
   return bridge;

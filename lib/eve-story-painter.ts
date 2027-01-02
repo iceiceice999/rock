@@ -9,8 +9,8 @@
 export const STORY_PAINTER_BRIDGE_PORT = 8130;
 export const STORY_PAINTER_BRIDGE_URL = `http://127.0.0.1:${STORY_PAINTER_BRIDGE_PORT}/story/frame`;
 export const STORY_PAINTER_SIZE = '1024x1024';
-export const STORY_PAINTER_SIZES = ['512x512', '768x768', '1024x1024', '1024x768', '768x1024'] as const;
-export const STORY_PAINTER_TIMEOUT_MS = 280_000;
+export const STORY_PAINTER_SIZES = ['256x256', '512x512', '768x768', '1024x1024', '1024x768', '768x1024'] as const;
+export const STORY_PAINTER_TIMEOUT_MS = 910_000;
 export const STORY_PAINTER_MAX_BYTES = 20_000_000;
 export const STORY_PAINTER_MAX_REPLY_CHARS = 40_000_000;
 
@@ -142,12 +142,13 @@ export async function paintStoryFrame(code: string, brief: string, signal: Abort
     });
   } catch {
     if (signal.aborted) throw abortReason(signal);
-    if (deadline.aborted) throw Error('絵のモデルが、280 秒の内に答えませんでした。');
+    if (deadline.aborted) throw Error('作画が15分以内に終わりませんでした。PCの負荷を確認してください。');
     throw Error('このPCの作画ツールと接続できません。起動と接続コードを確認してください。');
   }
   checkParent(signal);
   if (!response.ok) {
     await response.body?.cancel().catch(() => {});
+    if (response.status === 504) throw Error('画像モデルが制限時間内に応答しませんでした。');
     if (response.status === 401 || response.status === 408) throw Error('一時コードの有効期限が切れました。');
     throw Error('このPCの作画ツールと接続できません。起動と接続コードを確認してください。');
   }
@@ -157,7 +158,8 @@ export async function paintStoryFrame(code: string, brief: string, signal: Abort
   try { body = JSON.parse(await responseText(response)); } catch { throw Error(FAILURE); }
   if (!object(body) || !Array.isArray(body.data) || body.data.length !== 1 || !object(body.data[0])) throw Error(FAILURE);
   const bytes = base64Bytes(body.data[0].b64_json);
-  if (!STORY_PAINTER_SIZES.includes(storyPngSize(bytes) as typeof STORY_PAINTER_SIZES[number])) throw Error(FAILURE);
+  const size=storyPngSize(bytes);
+  if (!STORY_PAINTER_SIZES.some(allowed=>allowed===size) || (body.size ?? STORY_PAINTER_SIZE)!==size) throw Error(FAILURE);
   checkParent(signal);
   const blob = new Blob([bytes.buffer as ArrayBuffer], { type: 'image/png' });
   return new File([blob], 'eve-story-frame.png', { type: 'image/png', lastModified: 0 });

@@ -229,7 +229,7 @@ export default function EveStoryEditor({ close, initialBrief = '', access }: { c
     {cloud && <p>送信前に依頼文を確認します。絵・動画・相談履歴は送りません。</p>}
     <label className={css.check}><input type="checkbox" checked={pcArt} onChange={e=>setPcArt(e.target.checked)}/>このPCの画像モデルで原画を描く</label>
     {pcArt ? <label>作画用の接続コード<input autoComplete="off" type="password" value={pairCode} onChange={e=>setPairCode(e.target.value)} maxLength={128}/>
-      このPCで作画ツールを起動して、一時コードを入力します。依頼と台詞から4枚を順に描きます。
+      このPCで作画ツールを起動して、一時コードを入力します。依頼と台詞から4枚を順に描きます。Macの軽量設定では原画は256×256で、1枚に数分かかります。画面を開いたままお待ちください。
       </label> : <p>標準では台本に合わせて人物や背景を図形で描きます。動画は無音の短編です。</p>}
     {!cloud && installed === false && <p>初回に端末用のエヴァ（約533 MB）を取得します。入力した文は外部に送りません。</p>}
     {destination==='fantia' && <p className={css.caution}>生成した作品本体はFantiaの限定投稿・販売に使えません。</p>}

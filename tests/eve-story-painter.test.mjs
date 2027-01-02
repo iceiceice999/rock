@@ -2,7 +2,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, request as httpRequest } from 'node:http';
 import { deflateSync, crc32 } from 'node:zlib';
-import { createStoryPainterBridge, SD_SERVER_PORT, STORY_PAINTER_ORIGIN, STORY_PAINTER_PATH } from '../scripts/eve-story-painter.mjs';
+import { compactPicture, createStoryPainterBridge, SD_SERVER_PORT, STORY_PAINTER_ORIGIN, STORY_PAINTER_PATH } from '../scripts/eve-story-painter.mjs';
 import { paintStoryFrame, STORY_PAINTER_BRIDGE_URL, STORY_PAINTER_SIZE, storyPngSize } from '../lib/eve-story-painter.ts';
 
 function chunk(type, data) {
@@ -179,4 +179,27 @@ void test('browser client preserves an explicit abort and rejects malformed imag
     globalThis.fetch = async () => Response.json({ data: [{ b64_json: 'A'.repeat(27_000_000) }] });
     await assert.rejects(paintStoryFrame(CODE, BRIEF, new AbortController().signal), /返事を確かめられません/u);
   } finally { globalThis.fetch = originalFetch; }
+});
+
+void test('compact Mac job accepts exactly one verified 256 frame and never follows poll URLs',async()=>{
+  const id='job_local_12';
+  const frame=png('256x256');
+  const calls=[];
+  const transport=async(url,init)=>{
+    calls.push(url);
+    assert.equal(init.redirect,'error');
+    if (init.method==='POST') {
+      const body=JSON.parse(init.body);
+      assert.equal(body.width,256);
+      assert.equal(body.sample_params.sample_steps,4);
+      return Response.json({id,poll_url:'https://example.org/forbidden'},{status:202});
+    }
+    return Response.json({id,kind:'img_gen',status:'completed',result:{images:[{b64_json:frame.toString('base64')}]}});
+  };
+  const signal=new AbortController().signal;
+  assert.deepEqual(await compactPicture(BRIEF,signal,transport),frame);
+  assert.deepEqual(calls,['http://127.0.0.1:8129/sdcpp/v1/img_gen','http://127.0.0.1:8129/sdcpp/v1/jobs/'+id]);
+  await assert.rejects(compactPicture(BRIEF,signal,async()=>Response.json({id:'../../'},{status:202})));
+  const bridge=createStoryPainterBridge({code:CODE,size:'256x256',timeoutMs:900_000,ttlMs:65*60_000,maxFrames:4,port:0});
+  await bridge.close();
 });
