@@ -59,7 +59,7 @@ function render({ cached = false, agreed = false, prepare } = {}) {
   } };
 }
 
-test('opening the panel never starts a download, and declining does not change Web or start polling', async () => {
+void test('opening the panel never starts a download, and declining does not change Web or start polling', async () => {
   const { page, events } = render();
   await page.flush();
   assert.match(page.text(), /528 MB/);
@@ -73,7 +73,7 @@ test('opening the panel never starts a download, and declining does not change W
   assert.equal(page.find('button', start)[0].props['aria-checked'], false);
 });
 
-test('Telegram prepares only the talk engine, leaves Web off and releases it on stop', async () => {
+void test('Telegram prepares only the talk engine, leaves Web off and releases it on stop', async () => {
   const { page, events, client, props } = render();
   await page.flush();
   await page.click(start);
@@ -93,7 +93,7 @@ test('Telegram prepares only the talk engine, leaves Web off and releases it on 
   assert.equal(client().isReady(), false);
 });
 
-test('cached consent is required even on a prepared device; storage change disables the session', async () => {
+void test('cached consent is required even on a prepared device; storage change disables the session', async () => {
   const { page, events, client, withdraw } = render({ cached: true });
   await page.flush();
   await page.click(start);
@@ -106,7 +106,7 @@ test('cached consent is required even on a prepared device; storage change disab
   assert.equal(page.find('button', stop).length, 0);
 });
 
-test('cached talk model is reused, Web mode can change without a new claim loop', async () => {
+void test('cached talk model is reused, Web mode can change without a new claim loop', async () => {
   const { page, events, client, props } = render({ cached: true, agreed: true });
   await page.flush();
   await page.click(start);
@@ -121,7 +121,7 @@ test('cached talk model is reused, Web mode can change without a new claim loop'
   assert.match(page.text(), /ページを更新/);
 });
 
-test('interrupted downloads never start a receiver on late completion', async () => {
+void test('interrupted downloads never start a receiver on late completion', async () => {
   let resolve, signal;
   const { page, events } = render({ agreed: true, prepare(options) {
     signal = options.signal;
@@ -138,7 +138,7 @@ test('interrupted downloads never start a receiver on late completion', async ()
   assert.deepEqual(events, ['prepare']);
 });
 
-test('space errors show recovery instructions without any fallback', async () => {
+void test('space errors show recovery instructions without any fallback', async () => {
   const { page, events } = render({ agreed: true, prepare() { throw Object.assign(new Error('secret'), { name: 'QuotaExceededError' }); } });
   await page.flush();
   await page.click(start);
@@ -147,7 +147,7 @@ test('space errors show recovery instructions without any fallback', async () =>
   assert.deepEqual(events, ['prepare']);
 });
 
-test('consent is scoped to the version of the notice and base, without any user identity', () => {
+void test('consent is scoped to the version of the notice and base, without any user identity', () => {
   const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   let value;
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {

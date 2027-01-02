@@ -172,7 +172,7 @@ void test('a dropped claim response reuses the receipt on the next poll before o
   assert.notEqual(receipts[2], receipts[1]);
 });
 
-test('a Web request racing the claim defers delivery and uses the same receipt', async () => {
+void test('a Web request racing the claim defers delivery and uses the same receipt', async () => {
   const time = clock(), claims = [], statuses = [];
   let free = true, replies = 0;
   const client = createEveTelegramDeviceClient({
@@ -203,7 +203,7 @@ test('a Web request racing the claim defers delivery and uses the same receipt',
   assert.deepEqual(statuses, ['generating', 'saved']);
 });
 
-test('claim failures back off, recover automatically, then stop on stale identity', async () => {
+void test('claim failures back off, recover automatically, then stop on stale identity', async () => {
   for (const invalid of [401, 403, 409]) {
     const time = clock(), delays = [], statuses = [];
     const states = [503, 503, 503, 503, 200, invalid];
@@ -224,7 +224,7 @@ test('claim failures back off, recover automatically, then stop on stale identit
   }
 });
 
-test('a lost finish is distinguished from a failed local answer', async () => {
+void test('a lost finish is distinguished from a failed local answer', async () => {
   for (const empty of [true, false]) {
     const time = clock(), actions = [], statuses = [];
     const client = createEveTelegramDeviceClient({
