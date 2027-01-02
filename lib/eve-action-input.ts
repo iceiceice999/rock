@@ -26,7 +26,11 @@ const groups = [
   ['数量', '個数', '件数', 'qty', 'quantity'],
 ] as const;
 const key = (s: string) => s.normalize('NFKC').trim().toLowerCase();
-const group = (s: string) => groups.findIndex(entries => entries.some(w => key(w) === key(s)));
+// 「価格 / 价格」「商品名（商品名称）」は同じ意味の併記だけを許す。
+const group = (s: string) => {
+  const names = key(s).replace(/^([^()]+)\(([^()]+)\)$/u, '$1/$2').split('/').map(key);
+  return groups.findIndex(entries => names.every(name => entries.some(w => key(w) === name)));
+};
 function invalid(message: string): never { throw new ActionInputError(message); }
 
 /** CRLF・引用符中の改行・二重引用符を保ち、閉じ忘れや列ずれを黙って補わない。 */
@@ -161,6 +165,8 @@ export function parseActionInput(text: string): ActionInput | null {
   if (!selection.length) columns.forEach((name,i) => { selection.push(i); labels.push(name); });
   const price = selection.findIndex(i => group(columns[i]) === 1);
   const item = selection.findIndex(i => group(columns[i]) === 0);
+  if ((asc || desc || conflicts) && selection.filter(i => group(columns[i]) === 1).length > 1) invalid('金額の列が複数あります。並べ替えや比較に使う列を一つ指定してください。');
+  if (conflicts && selection.filter(i => group(columns[i]) === 0).length > 1) invalid('商品の列が複数あります。同じ商品かどうかを確かめる列を一つ指定してください。');
   if ((asc || desc || conflicts) && price < 0) invalid('価格の列が必要です。金額と通貨を確認してください。');
   if (conflicts && item < 0) invalid('価格の違いを確かめるには、商品名と価格の列が必要です。');
   return { source, format: format === 'list' && selection.length > 1 ? 'table' : format, table, selection, labels,

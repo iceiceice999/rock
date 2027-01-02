@@ -91,6 +91,9 @@
 .history { display: grid; gap: 4px; font-size: .8125rem; margin-top: 12px; color: var(--noah-theme-muted, #6b625a); }
 .history select { width: 100%; min-width: 0; }
 .messages:empty { display: none; }
+.messages [data-eve-action-agent] { min-width: 0; overflow-wrap: anywhere; }
+.messages [data-eve-action-output] { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }
+.messages [data-eve-action-gap] :is(textarea, select) { display: block; width: 100%; min-width: 0; max-width: 100%; }
 .messages { display: grid; gap: 24px; margin-block: 24px; }
 .messages article { min-width: 0; overflow-wrap: anywhere; line-height: 1.75; }
 .messages article > strong { font-size: .8125rem; }

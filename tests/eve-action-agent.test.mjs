@@ -153,3 +153,39 @@ test('元の順を保つ依頼と価格が同じ行の順序も確認する', ()
     assert.equal(jevActionResult(input,table,'商品名,価格\r\n米,10\r\n茶,10'),false);
   }
 });
+
+test('監査の依頼そのままで日中併記の商品表を照合し、価格の不一致を明示する', () => {
+  const task = 'この日中二言語の商品一覧から、重複を除いた比較表と、根拠が食い違う商品の確認票を作って\n';
+  const input = '商品名（商品名称）,価格/价格,根拠／来源\n茶,20元,甲\n茶,20元,甲\n茶,22元,乙\n水,15元,丙';
+  const tested = ok(trial(plan(task+input,'o',store())));
+  assert.deepEqual(tested.output.split('\n').slice(2),['| 茶 | 20元 | 甲 | 価格が不一致 |','| 茶 | 22元 | 乙 | 価格が不一致 |','| 水 | 15元 | 丙 |  |']);
+  assert.equal(tested.receipt.rowsIn,4);
+  assert.equal(tested.receipt.rowsOut,3);
+  assert.equal(tested.receipt.costYen,0);
+  assert.equal(plan(task + input.replace('価格/价格','価格/店名'),'o',store()).status,'blocked');
+  assert.equal(plan(task + '商品名,価格,单价\n茶,1,2','o',store()).status,'blocked');
+});
+
+test('一度採用した版だけを別の入力で試し直し、再採用するまで現在の版を保持する', async () => {
+  const { restoreEveActionAgent: restore } = await import('../lib/eve-action-agent.ts');
+  const s = store();
+  const headers = Array.from({length:21},(_,i) => '列' + (i+10));
+  const row = Array.from({length:21},(_,i) => String(i)).join(',');
+  const command = headers.slice(0,20).join('、') + 'だけを抽出してCSVにして\n' + headers.join(',') + '\n';
+  const first = adopt(ok(trial(plan(command + row,'o',s))),'o',s);
+  const updated = ok(trial(plan(command + Array(440).fill(row).join('\n'),'o',s)));
+  assert.equal(updated.receipt.retries,1);
+  assert.equal(updated.previousVersion,first.version);
+  const saved = adopt(updated,'o',s);
+  const next = plan(command + row,'o',s);
+  assert.equal(next.previousVersion,first.version);
+  assert.throws(() => restore(next,'someone',s));
+  const previous = restore(next,'o',s);
+  assert.equal(previous.output,'');
+  assert.equal(previous.version,first.version);
+  assert.equal(plan(command+row,'o',s).version,saved.version);
+  assert.throws(() => adopt(previous,'o',s));
+  adopt(ok(trial(previous)),'o',s);
+  assert.equal(plan(command+row,'o',s).version,first.version);
+  assert.throws(() => restore(saved,'o',s));
+});

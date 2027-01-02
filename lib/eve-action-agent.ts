@@ -14,6 +14,8 @@ export type EveActionPreview = {
   status: 'draft' | 'ready' | 'blocked' | 'saved' | 'reused';
   message: string; output: string; missing: string[]; rejected: string[];
   built: string[]; reused: boolean; queries?: string[]; outputFormat?: ActionInput['format'];
+  previousVersion?: string;
+  receipt?: { version: string; rowsIn: number; rowsOut: number; retries: number; elapsedMs: number; costYen: 0 };
 };
 
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -51,10 +53,11 @@ function planRequest(text: string, owner: string, store: Store): EveActionPrevie
     input.conflicts ? 'review' : 'normal',input.price,input.item,input.table.columns.length,...input.selection].join('.');
   const key = 'eve:action:1:' + encodeURIComponent(owner) + ':' + id;
   const previous = store.getItem(key);
-  let saved: Recipe | undefined;
+  let saved: Recipe | undefined, prior: unknown;
   if (previous && previous.length < 8192) {
     try {
-      const { revision, ...old } = JSON.parse(previous) as Recipe & { revision: string };
+      const { revision, priorVersion, ...old } = JSON.parse(previous) as Recipe & { revision: string; priorVersion?: unknown };
+      prior = priorVersion;
       if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u.test(revision)) throw new Error('action_revision');
       if (old?.schema === 'eve-action/1' && old.owner === owner && old.id === id && Array.isArray(old.route)) saved = old;
     } catch { /* 破損した記録は命令にせず、新しい下書きを検査する。 */ }
@@ -91,7 +94,9 @@ function planRequest(text: string, owner: string, store: Store): EveActionPrevie
   const session: Session = { input, recipe: active, key, store, previous, tools: ordered };
   const name = input.conflicts ? '商品価格の照合' : input.source === 'url' ? 'URLの整理'
     : input.order ? '価格の比較' : input.distinct ? '重複の整理' : '表の組み替え';
-  return show(session,{ id, version, name, outputFormat: input.format, steps: ordered.map(t => t.label), status: reuse ? 'reused' : 'draft',
+  const previousVersion = reuse && adapter?.batched && prior === previousPlan(session)?.recipe.version ? prior : undefined;
+  return show(session,{ id, version, name, previousVersion: typeof previousVersion === 'string' ? previousVersion : undefined,
+    outputFormat: input.format, steps: ordered.map(t => t.label), status: reuse ? 'reused' : 'draft',
     message: (reuse ? 'この端末に保存した手順を使えます。' : 'この端末で手順を組みました。') +
       input.table.rows.length + '件を試せます。外部には送信しません。', output: '', missing: [], rejected, built, reused: Boolean(reuse) });
 }
@@ -105,11 +110,35 @@ function current(session: Session, owner: string, store: Store) {
   return session.recipe.owner === owner && store === session.store && store.getItem(session.key) === session.previous;
 }
 
+/** 元の部品は現在の台帳から作り直し、保存先の処理内容や過去の合格を信用しない。 */
+function previousPlan(session: Session): Session | undefined {
+  if (!session.recipe.adapter?.batched) return;
+  const adapter = { ...session.recipe.adapter, batched: false };
+  const original = makeFieldAdapter(adapter,session.input);
+  const tools = session.tools.map(t => t.tool === 'map-batches' ? original : t);
+  if (!tools.includes(original)) return;
+  const route = tools.map(binding), version = '1.' + route.map(step => step.version).join('.');
+  return { ...session, tools, recipe: { ...session.recipe, adapter, route, version } };
+}
+
+/** 前の版を試せる下書きに戻す。再試験して採用し直すまで、現在の保存版はそのまま。 */
+export function restoreEveActionAgent(preview: EveActionPreview, owner: string, store: Store): EveActionPreview {
+  const session = sessions.get(preview);
+  if (!session || !preview.previousVersion || !['saved','reused'].includes(preview.status) || !current(session,owner,store)) throw new Error('action_not_current');
+  const prior = previousPlan(session);
+  if (!prior || prior.recipe.version !== preview.previousVersion) throw new Error('action_version_unavailable');
+  sessions.delete(preview);
+  return show(prior,{ ...preview, version: prior.recipe.version, previousVersion: undefined, receipt: undefined,
+    status: 'draft', steps: prior.tools.map(t => t.label), reused: false, output: '', built: [], rejected: [],
+    message: '以前の版を今回の入力で試せます。採用するまで保存した版は変わりません。' });
+}
+
 export function trialEveActionAgent(preview: EveActionPreview): EveActionPreview {
   const session = sessions.get(preview);
   if (!session || !(preview.status === 'draft' || (preview.status === 'reused' && !preview.output))) return blocked('依頼をもう一度確認してください。');
   try {
     if (!current(session,session.recipe.owner,session.store)) return blocked('保存した版が変わりました。もう一度依頼してください。');
+    const started = performance.now();
     const { input, tools } = session;
     let table = input.table, material = 'input';
     let active = session, tested = preview;
@@ -127,7 +156,7 @@ export function trialEveActionAgent(preview: EveActionPreview): EveActionPreview
         const revised = [...tools.slice(0,index),...next], route = revised.map(binding);
         const version = '1.' + route.map(step => step.version).join('.');
         active = { ...session, tools: revised, recipe: { ...session.recipe, adapter, route, version } };
-        tested = { ...preview, version, steps: revised.map(t => t.label), reused: false,
+        tested = { ...preview, version, previousVersion: preview.reused ? preview.version : undefined, steps: revised.map(t => t.label), reused: false,
           built: [...preview.built, '変換を分割し、読み込み済みのデータから再開しました。'],
           rejected: [...preview.rejected, '一括変換では出力が上限を超えました。'] };
         table = replacement.run(table);
@@ -139,6 +168,8 @@ export function trialEveActionAgent(preview: EveActionPreview): EveActionPreview
     if (!jevActionResult(input,table,output)) return blocked('元の行・並び・形式と結果が一致しないか、出力が64KBを超えたため採用できません。');
     sessions.delete(preview);
     return show(active, { ...tested, output, status: tested.reused ? 'reused' : 'ready',
+      receipt: { version: tested.version, rowsIn: input.table.rows.length, rowsOut: table.rows.length,
+        retries: active === session ? 0 : 1, elapsedMs: Math.round(performance.now() - started), costYen: 0 },
       message: '元の' + input.table.rows.length + '件と結果の' + table.rows.length + '件を照合しました。' +
         (tested.reused ? '保存済みの手順を新しい入力で実行しました。' : '保存するのは手順だけです。') });
   } catch (error) { return blocked(localMessage(error)); }
@@ -148,7 +179,7 @@ export function adoptEveActionAgent(preview: EveActionPreview, owner: string, st
   const session = sessions.get(preview);
   if (!session || preview.status !== 'ready' || !preview.output || !current(session,owner,store)) throw new Error('action_not_ready');
   // 別のタブで削除・再採用された同じ版を、古い画面から消せないようにする。
-  const saved = JSON.stringify({ ...session.recipe, revision: crypto.randomUUID() });
+  const saved = JSON.stringify({ ...session.recipe, priorVersion: preview.previousVersion, revision: crypto.randomUUID() });
   store.setItem(session.key,saved);
   if (store.getItem(session.key) !== saved) throw new Error('action_readback_failed');
   sessions.delete(preview);

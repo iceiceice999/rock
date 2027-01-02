@@ -28,7 +28,7 @@ import { NOAH_UNFILTERED_CONSENT, NOAH_UNFILTERED_NOTICE, noahModel } from '@/li
 import { eveManualModel, eveCloudBuildModels, eveLocalBuildModels, evePersonalBuildId, evePersonalReviewPlan, isEveCloudBuildModel, isEveLocalBuildModel, readEveDeviceBuild, readEveExportPlan, type EveBuildModel, type EveCloudBuildModel, type EveLocalBuildModel } from '@/lib/eve-personal-build';
 import { NOAH_HAND_LEDGER, isHandName } from '@/lib/noah-hands';
 import { eveChatContext, eveChatWorkload, parseEveChatReply, type EveChatReply, validEveMessages, evePlanDraft, eveCandidateHref, type EveChatCandidate, type EveChatPlan } from '@/lib/eve-chat';
-import { planEveActionAgent, trialEveActionAgent, adoptEveActionAgent, discardEveActionAgent, type EveActionPreview } from '@/lib/eve-action-agent';
+import { planEveActionAgent, trialEveActionAgent, adoptEveActionAgent, discardEveActionAgent, restoreEveActionAgent, type EveActionPreview } from '@/lib/eve-action-agent';
 import { eveDesignModel, eveDesignModelSavable, eveDesignModelsWith, eveLocalStore, newEveChat, type EveRoleModels, type EveLocalChat, type EveLocalSummary, type EveLocalMessage } from '@/lib/eve-chat-local';
 import type { startEveDictation } from '@/lib/eve-dictation';
 import { eveWhisperSttProvider } from '@/lib/eve-stt-provider';
@@ -855,8 +855,8 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     const output = preview?.output;
     if (!output || typeof document === 'undefined' || typeof URL === 'undefined' || typeof Blob === 'undefined') { setError('出力を保存できません。'); return; }
     try {
-      const format = preview.outputFormat ?? 'csv';
-      const extension = format === 'table' ? 'md' : format;
+      const format = preview.outputFormat ?? 'list';
+      const extension = format === 'table' ? 'md' : format === 'list' ? 'txt' : format;
       const mime = format === 'json' ? 'application/json;charset=utf-8'
         : format === 'table' ? 'text/markdown;charset=utf-8'
         : format === 'list' ? 'text/plain;charset=utf-8' : 'text/csv;charset=utf-8';
@@ -878,6 +878,12 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     if (!store) { setError('保存設定を確認できないため、Agentを保存できません。'); return; }
     try { setActionAgent({ owner: active.owner, chatId: active.chatId, preview: adoptEveActionAgent(active.preview, active.owner, store) }); }
     catch { setError('Agentを保存できませんでした。保存設定を確認してください。'); }
+  }
+  function actionAgentRestore() {
+    const active = actionAgent, store = actionStore();
+    if (!active || !store || active.owner !== ownerScope || active.chatId !== chat?.id) return;
+    try { setActionAgent({ ...active, preview: restoreEveActionAgent(active.preview, active.owner, store) }); }
+    catch { setError('保存されていた版を確認できません。現在の版は変更していません。'); }
   }
   function actionAgentDiscard() {
     const active = actionAgent;
@@ -1848,11 +1854,12 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const actionPreview = actionAgent && actionAgent.owner === ownerScope && actionAgent.chatId === chat?.id ? actionAgent.preview : null;
   const actionOutputLabel = actionPreview?.outputFormat === 'json' ? 'JSON'
     : actionPreview?.outputFormat === 'table' ? '表'
-    : actionPreview?.outputFormat === 'list' ? '一覧' : 'CSV';
+    : actionPreview?.outputFormat === 'csv' ? 'CSV' : '一覧';
   const actionPanel = actionPreview && <section className={styles.plan} data-eve-action-agent>
     <h3>{actionPreview.reused ? '保存済みAgentの再利用案' : 'Agentの組み合わせ案'}</h3>
     <p>{actionPreview.message}</p>
     {actionPreview.version && <small className={styles.note}>手順の版 {actionPreview.version}</small>}
+    {actionPreview.receipt && <p className={styles.note}>照合済み · やり直し {actionPreview.receipt.retries}回 · 処理時間 {actionPreview.receipt.elapsedMs}ms · 外部利用料 {actionPreview.receipt.costYen}円</p>}
     {!!actionPreview.steps.length && <details className={styles.fold} open><summary>工程 · {actionPreview.steps.length}</summary>
       <ol>{actionPreview.steps.map((step, index) => <li key={index}>{step}</li>)}</ol>
     </details>}
@@ -1869,6 +1876,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       {!!actionPreview.output && <><button type="button" disabled={busy || trialBusy || !!storageError} onClick={actionAgentCopy}>出力をコピー</button><button type="button" disabled={busy || trialBusy || !!storageError} onClick={actionAgentDownload}>{actionOutputLabel}を保存</button></>}
       {(actionPreview.status === 'draft' || (actionPreview.status === 'reused' && !actionPreview.output)) && <button type="button" disabled={busy || trialBusy || !!storageError} onClick={actionAgentTrial}>{actionPreview.reused ? '新しい入力で試す' : 'この案を試す'}</button>}
       {actionPreview.status === 'ready' && <button type="button" className={styles.primary} disabled={busy || trialBusy || !!storageError} onClick={actionAgentAdopt}>このAgentを採用して保存</button>}
+      {actionPreview.previousVersion && (actionPreview.reused || actionPreview.status === 'saved') && <button type="button" disabled={busy || trialBusy || !!storageError} onClick={actionAgentRestore}>以前の版を試す</button>}
       {(actionPreview.reused || actionPreview.status === 'saved') && <button type="button" disabled={busy || trialBusy || !!storageError} onClick={actionAgentDiscard}>保存した版を削除</button>}
     </div>
     <small className={styles.note}>この組み合わせの設計・試運転・保存は、このブラウザーの中だけで行います。通常のEve相談はそのまま続けられます。</small>
