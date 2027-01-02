@@ -273,3 +273,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eve実装・Telegram・ゲーム試算の途中版](eve-implementation-and-games-checkpoint-20270102-1400.fernet)を復元して確認する。
 
 [Eve実装とゲーム試算の確認](eve-implementation-and-game-qa-20270102-1450.fernet)を追加。
+
+[Eveの実装用パッチと検証資料](eve-implementation-delivery-20270102-1515.fernet)を復元して確認する。
