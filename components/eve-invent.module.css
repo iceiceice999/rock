@@ -14,3 +14,10 @@
 .invent dt { color: var(--noah-theme-muted, #6b625a); }
 .invent dd { margin: 0; }
 .invent small { display: block; font-size: 13px; color: var(--noah-theme-muted, #6b625a); }
+.media { min-width: 0; overflow-wrap: anywhere; }
+.media > * + *, .media article > * + * { margin-top: 12px; }
+.media fieldset { display: grid; min-width: 0; gap: 12px; margin: 0; padding: 12px 0; border: 0; }
+.media label { display: grid; gap: 4px; min-width: 0; font-size: 13px; }
+.media summary { cursor: pointer; padding-block: 12px; min-height: 44px; box-sizing: border-box; }
+.media input:not([type=checkbox]) { width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box; background: var(--noah-theme-panel); color: inherit; padding: 8px; border: 1px solid var(--noah-theme-line); border-radius: 12px; font: inherit; }
+.media button { min-height: 44px; }

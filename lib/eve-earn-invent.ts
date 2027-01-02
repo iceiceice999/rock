@@ -7,6 +7,7 @@
  * - 同時に動く考えた商売は 1 つ。3 つの枠（EVE_EARN_LIMIT）の外では進まない。
  * - 結果で替えるのは 1 つだけ（inventNext）。本人が押すまで、次を始めない。
  */
+import { mediaKnownProblem, type MediaOutcome } from './eve-invent-media.ts';
 import { EVE_VERIFIED } from './eve-combination-catalog.ts';
 import type { EarnHistory } from './eve-earn-selection.ts';
 import { INVENT_RUN_PROBLEM_MAX, INVENT_ROUTES, inventIdeas, inventNext, inventRunnable, type InventIdea, type InventNext, type InventRoute } from './eve-invent.ts';
@@ -57,6 +58,14 @@ const resultOf = ({ run }: Past): EveInventResult | null => {
   const step = run.steps.result, value = (step?.output as { result?: unknown } | undefined)?.result;
   return step?.state === 'done' && eveInventResult(value) ? value : null;
 };
+/** 過去の自由記入・出典は返さない。既知の課題と試行結果だけを次の候補に反映する。 */
+export function eveInventMediaResults(history: readonly Past[]): MediaOutcome[] {
+  return history.filter(h => eveInvents(h.row.blueprintId) && h.row.state === 'finished')
+    .sort((a, b) => a.row.updatedAt - b.row.updatedAt).flatMap(h => {
+      const problem = askOf(h)?.problem, result = resultOf(h);
+      return problem && mediaKnownProblem(problem) && result ? [{ problem, key: keyOf(h.row.blueprintId), result }] : [];
+    }).slice(-256);
+}
 export type EveInventFollow = { runId: string; key: string; act: InventNext['act']; text: string; ask: EveInventAsk; idea: InventIdea | null };
 /**
  * 一番新しい結果から、次の一手を 1 つ。始める物がある時だけ idea を付ける。同じ困りごとで前に試した案は、出し直さない。
