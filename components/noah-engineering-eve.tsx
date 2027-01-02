@@ -1,6 +1,8 @@
 'use client';
 /* oxlint-disable next/no-html-link-for-pages -- Draft navigation keeps the editor's native lifecycle. */
 import { EveActionGap } from './eve-action-gap';
+import EveDayGoal from './eve-day-goal';
+import { suggestDayGoal } from '@/lib/eve-day-goal';
 import { EveVoiceConversation } from './eve-voice-conversation';
 import EveEleven from './eve-eleven';
 import { EveStoryEntry, storyRequest } from './eve-story-entry';
@@ -368,6 +370,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   // Local-only action-agent previews. The owner is kept beside the preview so a
   // tab/account switch can never expose or mutate a previous owner's recipe.
   const [actionAgent, setActionAgent] = useState<{ owner: string; chatId: string; preview: EveActionPreview } | null>(null);
+  const [dayRequest, setDayRequest] = useState<{ owner: string; chatId: string; aim: NonNullable<ReturnType<typeof suggestDayGoal>> } | null>(null);
   const [importOpen, setImportOpen] = useState(false), [designText, setDesignText] = useState('');
   const [voiceState, setVoiceState] = useState<'idle' | 'starting' | 'listening' | 'finishing' | 'installing'>('idle');
   const [liveChat, setLiveChat] = useState('');
@@ -910,6 +913,12 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     const localAction = !confirmed && auto === undefined && spoken === undefined && !voiceDesign && !starting.assist && !external;
     if (localAction) {
       setActionAgent(null);
+      const aim = suggestDayGoal(draftText, new Date());
+      if (aim) {
+        setDayRequest({ owner: starting.owner, chatId: starting.id, aim });
+        setDraft('');
+        return;
+      }
       const preview = planLocalActionAgent(draftText, starting.owner);
       if (preview) {
         setActionAgent({ owner: starting.owner, chatId: starting.id, preview });
@@ -2105,6 +2114,9 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           return reply?.confirm ? 'confirm' : reply?.message;
         }
       }} />}
+    {chat && !chat.assist && !storageError && <EveDayGoal key={JSON.stringify([chat.owner, chat.id])}
+      owner={chat.owner} chatId={chat.id} dismiss={() => setDayRequest(null)}
+      request={dayRequest?.owner === chat.owner && dayRequest.chatId === chat.id ? dayRequest.aim : null} />}
     {confirmation ? <div className={styles.confirm}><p>{t('この相談をクラウドへ送信してよいですか？')}</p><button type="button" disabled={busy} onClick={confirmSend}>{t('確認して送信')}</button><button type="button" disabled={busy} onClick={editAgain}>{t('編集に戻る')}</button></div> :
     <form data-agent-mode={chat?.assist || undefined} className={buildLanding ? `${wish.form} ${styles.buildComposer}` : styles.composer} onSubmit={event => { event.preventDefault(); submitDraft(); }}>
       <label className={styles.srOnly} htmlFor="eve-question">{t('Eveに相談する')}</label>

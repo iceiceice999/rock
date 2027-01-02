@@ -135,6 +135,42 @@ void test('an explicit CSV action goal is local-only at phone and desktop widths
   }
 });
 
+void test('明日の打ち合わせ候補を30分で決めたい opens a local day panel at phone and desktop widths', async () => {
+  const message = '明日の打ち合わせ候補を30分で決めたい';
+  for (const width of [390, 1280]) {
+    const { ui, page } = setup({ buildHome: true, width });
+    await page.flush();
+    await page.change(page.find('textarea')[0], message);
+    await page.submit(page.find('form')[0]);
+    await page.flush();
+    assert.equal(ui.calls.filter(request => request.method === 'POST').length, 0, `day goal posted at ${width}px`);
+    assert.equal(page.find('h3', '二人で話せる').length, 1, `day panel missing at ${width}px: ${page.text()}`);
+    assert.match(page.text(), /二人で話せる/u);
+
+    const field = placeholder => page.find('input').find(node => node.props.placeholder === placeholder);
+    const mine = field('10:00-12:00、14:00-16:00');
+    const peer = field('11:00-12:00');
+    assert.ok(mine && peer, `availability controls missing at ${width}px`);
+    await page.change(mine, '10:00-12:00');
+    await page.flush();
+    await page.change(field('11:00-12:00'), '10:30-12:30');
+    await page.flush();
+    const availability = page.find('form').find(form => page.text(form).includes('空き時間を反映'));
+    assert.ok(availability, `availability form missing at ${width}px`);
+    await page.submit(availability);
+    await page.flush();
+    assert.match(page.text(), /最も早い候補/u);
+    await page.click('この候補を選ぶ');
+    await page.flush();
+    assert.match(page.text(), /候補を選びました。予定は登録していません/u);
+    assert.equal(ui.calls.filter(request => request.method === 'POST').length, 0, `day controls posted at ${width}px`);
+
+    await page.click('新しい相談');
+    await page.flush();
+    assert.equal(page.find('h3', '二人で話せる').length, 0, `day panel remained after chat change at ${width}px`);
+  }
+});
+
 void test('club agenda link opens an editable conversation, keeps earlier work, and resumes local edits', async () => {
   const earlier = { ...local.newEveChat(scope), draft: 'A different unfinished question' };
   const starter = 'club-agenda';

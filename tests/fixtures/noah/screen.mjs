@@ -519,6 +519,7 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-need-sources') return noahNeedSources;
       if (id === '@/lib/noah-need-store') return noahNeedStore;
       if (id === '@/lib/eve-need-cells') return eveNeedCells;
+      if (id === '@/lib/eve-day-goal') return load('lib/eve-day-goal.ts');
       if (id === '@/lib/eve-action-gap') return eveActionGap;
       if (id === '@/lib/eve-action-agent') return eveActionAgent;
       if (id === '@/lib/eve-need-offer') return eveNeedOffer;

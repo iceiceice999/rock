@@ -545,3 +545,10 @@ ul.buildExamples li button:hover { color: var(--noah-theme-text, #29251f); }
   .well button.liveTrigger span, .well button[data-eve-voice] span { display:none; }
   .consultation .buildComposer .well button[data-eve-voice], .consultation .well button.liveTrigger { width: 44px; min-width:44px; padding: 0; }
 }
+
+.plan[data-eve-day-goal] { box-sizing: border-box; inline-size: 100%; min-width: 0; max-width: 720px; margin: 16px auto; overflow-wrap: anywhere; text-align: start; }
+.plan[data-eve-day-goal] form { display: grid; gap: 12px; margin-block: 16px; min-width: 0; }
+.plan[data-eve-day-goal] label { display: grid; min-width: 0; gap: 4px; }
+.plan[data-eve-day-goal] :is(input, select) { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; border: 1px solid var(--noah-theme-line, #e1d8ce); border-radius: 12px; background: var(--noah-theme-panel, #fff); color: inherit; font: inherit; padding: 8px 12px; }
+.plan[data-eve-day-goal] :is(summary, button) { min-height: 44px; align-content: center; cursor: pointer; }
+.plan[data-eve-day-goal] button:disabled { cursor: default; }
