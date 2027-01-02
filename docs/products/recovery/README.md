@@ -311,3 +311,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eve収益設計調査の完了記録](eve-income-promises-completion-20270102-2132.fernet)を追加。
 
 [Eve収益設計の完成報告と付録](eve-income-promises-notion-20270102.fernet)を復元して確認する。
+
+[Eve作品運用と媒体調査の更新](eve-creator-operations-20270102-2147.fernet)を復元して確認する。
