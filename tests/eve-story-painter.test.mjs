@@ -22,7 +22,7 @@ function png(size = STORY_PAINTER_SIZE) {
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     chunk('IHDR', header),
-    chunk('IDAT', deflateSync(Buffer.from([0, 0, 0, 0]))),
+    chunk('IDAT', deflateSync(Buffer.alloc(height*(1+3*width)))),
     chunk('IEND', Buffer.alloc(0)),
   ]);
 }
@@ -31,6 +31,7 @@ const BRIEF = 'A fictional adult character in a fully clothed midnight-blue coat
 const CODE = 'temporary-story-code-01';
 let upstream;
 let upstreamPort;
+const nativeFetch=globalThis.fetch;
 let calls;
 
 function listen(server, port = 0) {
@@ -72,11 +73,19 @@ before(async () => {
     response.writeHead(200, { 'content-type': 'application/json' });
     response.end(JSON.stringify({ created: 1, data: [{ b64_json: png().toString('base64') }] }));
   });
-  upstreamPort = await listen(upstream, SD_SERVER_PORT);
-  assert.equal(upstreamPort, SD_SERVER_PORT);
+  upstreamPort = await listen(upstream);
+  // Never bind or make test requests to the owner's running model server.
+  globalThis.fetch = (url,init) => {
+    const target = new URL(url);
+    if (target.port === String(SD_SERVER_PORT)) {
+      assert.equal(target.origin, 'http://127.0.0.1:' + SD_SERVER_PORT);
+      target.port = String(upstreamPort);
+    }
+    return nativeFetch(target,init);
+  };
 });
 
-after(async () => close(upstream));
+after(async () => { globalThis.fetch=nativeFetch; await close(upstream); });
 
 test('loopback bridge pairs by code, forwards one safe brief, and returns a verified PNG', async () => {
   const bridge = createStoryPainterBridge({ code: CODE, port: 0, ttlMs: 60_000, maxFrames: 2 });

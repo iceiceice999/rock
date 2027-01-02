@@ -169,7 +169,7 @@ export function createStoryPainterBridge({
         signal.throwIfAborted();
         if (!Buffer.isBuffer(bytes) || bytes.length > 20_000_000 || pngSize(bytes) !== size) return writeJson(response, 502, { error: PNG_REPLY }, origin);
         frames++;
-        return writeJson(response, 200, { created: Math.floor(clock() / 1000), output_format: 'png', data: [{ b64_json: bytes.toString('base64') }] }, origin);
+        return writeJson(response, 200, { created: Math.floor(clock() / 1000), output_format: 'png', size, data: [{ b64_json: bytes.toString('base64') }] }, origin);
       } catch {
         if (signal.aborted && stop.signal.aborted) return;
         if (signal.aborted && task.signal.aborted) return;
