@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { OWNER_SCOPE_HEADER, readOwnerScope } from '@/lib/owner-intent';
+import { noahStaffSignInHref } from '@/lib/noah-navigation';
 import { useNoahLocale } from './noah-locale';
 import EveTelegramDevice from './eve-telegram-device';
 import EveTelegramPool from './eve-telegram-pool';
@@ -69,6 +70,9 @@ export default function EveTelegramLink({ inside, pageBusy = false, onBusy }: Ev
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [hidden, setHidden] = useState(false);
+  const [signedOut, setSignedOut] = useState(false);
+  const [targeted, setTargeted] = useState(false);
+  const section = useRef<HTMLElement | null>(null);
   const [error, setError] = useState('');
   const viewRef = useRef<LinkView | null>(null);
   const mounted = useRef(true);
@@ -98,6 +102,7 @@ export default function EveTelegramLink({ inside, pageBusy = false, onBusy }: Ev
       const data = await response.json().catch(() => ({}));
       if (!mounted.current || readId.current !== currentRead) return;
       if (response.status === 401) {
+        setSignedOut(true);
         hiddenRef.current = true;
         setHidden(true);
         return;
@@ -186,6 +191,7 @@ export default function EveTelegramLink({ inside, pageBusy = false, onBusy }: Ev
       const data = await response.json().catch(() => ({}));
       if (!mounted.current) return;
       if (response.status === 401) {
+        setSignedOut(true);
         hiddenRef.current = true;
         setHidden(true);
         return;
@@ -211,9 +217,29 @@ export default function EveTelegramLink({ inside, pageBusy = false, onBusy }: Ev
     }
   }, [applyView, code, refresh, t]);
 
+  // A fixed fragment carries no account, message or authorization data.
+  // Navigation can only show the panel. It never starts a download or a claim.
+  useEffect(() => {
+    const locate = () => {
+      const match = window.location.hash === '#eve-telegram';
+      setTargeted(match);
+      if (!match || !section.current) return;
+      const details = section.current.closest('details');
+      if (details) details.open = true;
+      section.current.scrollIntoView({ block: 'nearest' });
+    };
+    locate();
+    window.addEventListener('hashchange', locate);
+    return () => window.removeEventListener('hashchange', locate);
+  }, [signedOut, targeted, view?.state, view?.available]);
+
+  if (signedOut && targeted) return <section id="eve-telegram" ref={section} className={styles.composer}>
+    <h3>{t('TelegramでEveを使う')}</h3>
+    <a className={styles.personalLink} href={noahStaffSignInHref('/noah/engineering#eve-telegram')}>{t('ChatGPTでログイン')}</a>
+  </section>;
   if (hidden || view === undefined || view === null || (!view.available && view.state !== 'linked')) return null;
 
-  return <section className={styles.composer} data-eve-telegram-link="">
+  return <section id="eve-telegram" ref={section} className={styles.composer} data-eve-telegram-link="">
     <h3>{t('TelegramでEveを使う')}</h3>
     {view.available && <p className={styles.note}>{t('通常の相談はWebと同じ無料クラウド枠を使います。自分の端末で答える /local と、公開資料を整理する /pool では、この枠を使いません。')}</p>}
     {view.state === 'none' && <>
@@ -248,7 +274,7 @@ export default function EveTelegramLink({ inside, pageBusy = false, onBusy }: Ev
         ownerScope={view.ownerScope}
         version={view.version}
       />}
-      {view.available && view.version && inside && <EveTelegramDevice key={view.version + inside.state}
+      {view.available && view.version && inside && <EveTelegramDevice key={JSON.stringify([view.ownerScope, view.version])}
         ownerScope={view.ownerScope}
         version={view.version}
         inside={inside}
