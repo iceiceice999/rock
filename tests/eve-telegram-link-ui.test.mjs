@@ -111,3 +111,19 @@ void test('linked and available renders the shared pool and local device adapter
   assert.equal(device.version, 'linked-v');
   assert.equal(device.inside.state, 'on');
 });
+
+void test('only the explicit settings fragment shows a sign-in link to an anonymous visitor', async () => {
+  const ui = screenWithTelegramModules({ fetch: async () => ({ status: 401, body: {} }) });
+  ui.location().hash = '#eve-telegram';
+  const page = ui.mount('components/eve-telegram-link.tsx');
+  await page.flush();
+  const link = page.find('a', 'ChatGPTでログイン')[0];
+  const url = new URL(link.props.href, 'https://avoado.si');
+  assert.equal(url.pathname, '/signin-with-chatgpt');
+  assert.equal(url.searchParams.get('return_to'), '/noah/engineering#eve-telegram');
+  assert.equal(page.find('button').length, 0);
+  ui.location().hash = '';
+  ui.dispatch(new Event('hashchange'));
+  await page.flush();
+  assert.equal(page.text(), '');
+});

@@ -171,3 +171,76 @@ void test('a dropped claim response reuses the receipt on the next poll before o
   assert.equal(receipts[0], receipts[1]);
   assert.notEqual(receipts[2], receipts[1]);
 });
+
+test('a Web request racing the claim defers delivery and uses the same receipt', async () => {
+  const time = clock(), claims = [], statuses = [];
+  let free = true, replies = 0;
+  const client = createEveTelegramDeviceClient({
+    ownerScope: scope, version, canClaim: () => free,
+    setTimeout: time.setTimeout, clearTimeout: time.clearTimeout,
+    onStatus: value => statuses.push(value),
+    fetch: async (_url, init) => {
+      const body = JSON.parse(init.body);
+      if (body.action === 'finish') return response({ ok: true });
+      claims.push(body.receipt);
+      if (claims.length === 1) free = false;
+      return response({ job: { ticket: 'unchanged', messages } });
+    },
+    talk: async () => { replies++; return { reply: '一度だけ' }; },
+  });
+  await settle();
+  assert.equal(replies, 0);
+  time.timers.shift()();
+  await settle();
+  assert.equal(claims.length, 1);
+  free = true;
+  time.timers.shift()();
+  await settle();
+  client.stop();
+  assert.equal(claims.length, 2);
+  assert.equal(claims[0], claims[1]);
+  assert.equal(replies, 1);
+  assert.deepEqual(statuses, ['generating', 'saved']);
+});
+
+test('claim failures back off, recover automatically, then stop on stale identity', async () => {
+  for (const invalid of [401, 403, 409]) {
+    const time = clock(), delays = [], statuses = [];
+    const states = [503, 503, 503, 503, 200, invalid];
+    const client = createEveTelegramDeviceClient({
+      ownerScope: scope, version,
+      setTimeout(fn, ms) { delays.push(ms); return time.setTimeout(fn); },
+      clearTimeout: time.clearTimeout,
+      fetch: async () => response({ job: null }, states.shift()),
+      onStatus: value => statuses.push(value),
+      talk: () => assert.fail('no generation'),
+    });
+    await settle();
+    for (let n = 0; n < 5; n++) { time.timers.shift()(); await settle(); }
+    assert.deepEqual(delays, [14000, 28000, 56000, 60000, 7000]);
+    assert.deepEqual(statuses.slice(-2), ['waiting', 'disconnected']);
+    assert.equal(time.timers.length, 0);
+    client.stop();
+  }
+});
+
+test('a lost finish is distinguished from a failed local answer', async () => {
+  for (const empty of [true, false]) {
+    const time = clock(), actions = [], statuses = [];
+    const client = createEveTelegramDeviceClient({
+      ownerScope: scope, version, setTimeout: time.setTimeout, clearTimeout: time.clearTimeout,
+      fetch: async (_url, init) => {
+        const { action } = JSON.parse(init.body);
+        actions.push(action);
+        if (action === 'finish') throw Error('lost');
+        return response({ job: { ticket: 'one', messages } });
+      },
+      talk: async () => ({ reply: empty ? ' ' : '回答' }),
+      onStatus: state => statuses.push(state),
+    });
+    await settle();
+    client.stop();
+    assert.deepEqual(actions, ['claim', empty ? 'fail' : 'finish']);
+    assert.deepEqual(statuses, ['generating', empty ? 'failed' : 'unconfirmed']);
+  }
+});
