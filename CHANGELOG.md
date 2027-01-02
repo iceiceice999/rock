@@ -1,4 +1,5 @@
 ## 2027-01-02
+- [Eve の日程調整の試作（PR #669）](https://github.com/iceiceice999/rock/pull/669)を通常の相談欄に追加。候補が埋まったとき、空き時間を入れ直さずに次の候補を選べる。
 - Eveの[作品と仕事](docs/services/eve-creator-operations.md#business-mix)で、収入構成と事業別の残額、eSIMの有料更新、検収1件あたりの実費と操作時間を比較できるようにした（[PR #666](https://github.com/iceiceice999/rock/pull/666)）。
 - Eve の[番組や記事から探す](docs/services/eve-invent.md#media)を「新しい商売を考える」に追加。発言を端末で照合し、需要と採算から見本を選ぶ（[実装 090bd2559](https://github.com/iceiceice999/rock/commit/090bd2559bb4dffa63b79cbf36337f86f5f67c18)）。
 - [Eveの漫画・動画](docs/products/eve.md)に、短い依頼から4場面の台本を作り、同じ原稿で漫画と無音動画を保存する機能を追加。端末の作画モデルは一時接続する。投稿先の制約と未送信を明示した。
