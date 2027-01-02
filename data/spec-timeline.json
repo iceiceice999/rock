@@ -172,6 +172,20 @@
     {
       "date": "2027-01-02",
       "time": null,
+      "area": "eve",
+      "title": "自律監督で決定・訂正・停止を分ける",
+      "detail": "端末内で初稿と修正案を同じ依頼で検査し、採否と理由を保存する。最新版を選ぶ順番と取り消しの撤回は入力の全条件を読める場合だけ自動で確かめる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2027-01-02 Eveの初稿と修正案の検収"
+      },
+      "status": "code",
+      "evidence": "lib/eve-local-run.ts",
+      "id": "2027-01-02-eve-d412fc"
+    },
+    {
+      "date": "2027-01-02",
+      "time": null,
       "area": "noah-find",
       "title": "一覧の最初のカードを維持し、初回表示は中央値2.5秒以内を目標にする",
       "detail": "390pxで新規ブラウザ3回。前の相談や保存先の準備が済むときにもカードを消さない。",

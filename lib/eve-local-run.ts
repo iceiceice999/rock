@@ -2,6 +2,7 @@
 import type { EveChatPlan } from './eve-chat.ts';
 import { chooseEngineWithReason, type EngineCandidate, type EngineChoice } from './eve-engine-router.ts';
 import { evaluateJevLocal, type JevLocalCritic, type JevLocalVerdict } from './jev-local-acceptance.ts';
+import { decideEveText, type EveTextReview } from './eve-local-decision.ts';
 
 export type EveLocalStepStatus = 'pending' | 'routing' | 'authorizing' | 'running' | 'executed' |
   'accepted' | 'rejected' | 'unverified' | 'blocked' | 'failed' | 'cancelled' | 'uncertain';
@@ -15,10 +16,13 @@ export type EveLocalStepRequest = {
   index: number;
   attempt: number;
   input: string;
+  goal: { outcome: string; acceptance: string };
   step: EveChatPlan['steps'][number];
   model: string;
   previous: EveLocalArtifact[];
   feedback: string | null;
+  /** Untrusted same-step evidence, separate from verified predecessor artifacts. */
+  revision?: Pick<EveTextReview, 'operationId' | 'output' | 'reason'>;
   authorization?: Extract<EveLocalAuthorization, { allowed: true }>;
 };
 export type EveLocalExecution = {
@@ -37,10 +41,13 @@ export type EveLocalStepState = {
   receipt: EveLocalExecution['receipt'] | null;
   verdict: JevLocalVerdict | null;
   reason: string | null;
+  reviews: EveTextReview[];
+  selectedOperationId: string | null;
 };
 export type EveLocalRunState = {
   schema: 'eve-local-run/1';
   id: string;
+  goal: EveLocalStepRequest['goal'];
   status: 'running' | 'accepted' | 'needs-review' | 'failed' | 'cancelled';
   steps: EveLocalStepState[];
   output: string;
@@ -116,16 +123,18 @@ async function bounded<T>(work: (signal: AbortSignal) => Promise<T>, parent: Abo
 }
 
 /** Pure text steps may be remade once after Jev rejects them. Effects always require a fresh explicit action. */
-export async function runEveLocalPlan(input: EveLocalRunInput, deps: EveLocalRunDependencies): Promise<EveLocalRunState> {
+export async function runEveLocalPlan(source: EveLocalRunInput, deps: EveLocalRunDependencies): Promise<EveLocalRunState> {
+  const input = { ...source };
   validate(input, deps);
   if (active.has(input.id)) throw Error('LOCAL_RUN_ALREADY_ACTIVE');
-  active.add(input.id);
   // Freeze the contract so model/provider callbacks cannot rewrite acceptance during execution.
   const plan = clone(input.plan);
   const dependencies = plan.steps.map((_, i) => [...(input.dependencies?.[i] ?? (i ? [i - 1] : []))]);
+  const goal = { outcome: plan.outcome, acceptance: plan.acceptance };
   const state: EveLocalRunState = {
-    schema: 'eve-local-run/1', id: input.id, status: 'running', output: '', verdict: null, reason: null,
-    steps: plan.steps.map((_, index) => ({ index, status: 'pending', attempts: 0, operationId: null, engine: null, output: null, receipt: null, verdict: null, reason: null })),
+    schema: 'eve-local-run/1', id: input.id, goal, status: 'running', output: '', verdict: null, reason: null,
+    steps: plan.steps.map((_, index) => ({ index, status: 'pending', attempts: 0, operationId: null, engine: null,
+      output: null, receipt: null, verdict: null, reason: null, reviews: [], selectedOperationId: null })),
   };
   const publish = async () => { await deps.save?.(clone(state)); deps.onState?.(clone(state)); };
   const timeoutMs = input.timeoutMs ?? 120000;
@@ -137,6 +146,7 @@ export async function runEveLocalPlan(input: EveLocalRunInput, deps: EveLocalRun
   const terminal = new Set(plan.steps.map((_, i) => i).filter(i => !dependencies.some(list => list.includes(i))));
   const visibleArtifacts = () => state.steps.filter(step => terminal.has(step.index) && (step.status === 'accepted' ||
     (step.status === 'unverified' && textDrafts.has(step.index))));
+  active.add(input.id);
   try {
     await publish();
     for (const [index, step] of plan.steps.entries()) {
@@ -159,11 +169,15 @@ export async function runEveLocalPlan(input: EveLocalRunInput, deps: EveLocalRun
         .map(s => ({ step: s.index, model: s.engine!.model!, output: s.output!, verification: s.status === 'accepted' ? 'accepted' : 'unverified' }));
       for (let attempt = 1; attempt <= (input.maxAttempts ?? 1); attempt++) {
         input.signal?.throwIfAborted();
+        const prior: EveTextReview | undefined = current.reviews[attempt - 2];
+        effect = null;
+        current.output = current.receipt = current.verdict = current.reason = null;
         current.attempts = attempt;
         current.operationId = `${input.id}:${index}:${attempt}`;
         const request: EveLocalStepRequest = {
           runId: input.id, operationId: current.operationId, index, attempt, input: input.input,
-          step: clone(step), model, previous: clone(previous), feedback: current.verdict?.reason ?? null,
+          goal: { ...goal }, step: clone(step), model, previous: clone(previous), feedback: prior?.reason ?? null,
+          ...(prior ? { revision: { operationId: prior.operationId, output: prior.output, reason: prior.reason } } : {}),
         };
         current.status = 'authorizing'; await publish();
         const auth = await call(signal => deps.authorize(clone(request), signal));
@@ -173,6 +187,9 @@ export async function runEveLocalPlan(input: EveLocalRunInput, deps: EveLocalRun
           current.status = 'blocked'; current.reason = auth?.allowed === false ? auth.reason : 'execution_binding_not_authorized'; await publish(); break;
         }
         effect = auth.effect;
+        if (attempt > 1 && effect !== 'text-only') {
+          current.status = 'blocked'; current.reason = 'revision_requires_text_only'; await publish(); break;
+        }
         if (effect === 'external' && state.steps.slice(0, index).some(s => s.status !== 'accepted')) {
           current.status = 'blocked'; current.reason = 'external_action_requires_verified_predecessors'; await publish(); break;
         }
@@ -192,17 +209,29 @@ export async function runEveLocalPlan(input: EveLocalRunInput, deps: EveLocalRun
             current.receipt?.executor !== auth.bindingId || current.receipt?.status !== 'succeeded')) {
           current.status = 'uncertain'; current.reason = 'external_receipt_required'; await publish(); break;
         }
-        current.verdict = await call(signal => evaluateJevLocal({
-          input: input.input, task: step.role, acceptance: step.output, output: result.output, scope: 'step',
-        }, { critic: deps.critic, signal }));
+        // A sole terminal step can still be repaired before delivery. Never grade a partial branch as a whole.
+        const complete = terminal.size === 1 && terminal.has(index);
+        const output = current.output;
+        current.verdict = await call(signal => evaluateJevLocal(complete ? {
+          input: input.input, task: plan.outcome, acceptance: plan.acceptance, stepAcceptance: step.output, output, scope: 'request',
+        } : { input: input.input, task: step.role, acceptance: step.output, output, scope: 'step' },
+        { critic: deps.critic, signal }));
         current.status = current.verdict.verdict === 'pass' ? 'accepted' : current.verdict.verdict === 'fail' ? 'rejected' : 'unverified';
-        if (current.status === 'unverified' && effect === 'text-only') textDrafts.add(index);
-        current.reason = current.verdict.reason; await publish();
-        if (current.status !== 'rejected' || effect !== 'text-only') break;
+        current.reason = current.verdict.reason;
+        if (effect !== 'text-only') { await publish(); break; }
+        const decision = decideEveText(prior, current.verdict, attempt < (input.maxAttempts ?? 1));
+        current.reviews.push({ operationId: request.operationId, output, verdict: current.verdict, ...decision });
+        current.reason = decision.reason;
+        if (decision.decision === 'accept' || decision.decision === 'draft') current.selectedOperationId = request.operationId;
+        if (decision.decision === 'draft') textDrafts.add(index);
+        if (decision.decision === 'stop') current.status = 'rejected';
+        await publish();
+        if (decision.decision !== 'revise') break;
       }
     }
     state.output = visibleArtifacts().map(step => step.output).join('\n\n');
-    if (state.output) state.verdict = await call(signal => evaluateJevLocal({ input: input.input, task: plan.outcome,
+    if (terminal.size === 1) state.verdict = state.steps[terminal.values().next().value!].verdict;
+    else if (state.output) state.verdict = await call(signal => evaluateJevLocal({ input: input.input, task: plan.outcome,
       acceptance: plan.acceptance, output: state.output, scope: 'request' }, { critic: deps.critic, signal }));
     const allAccepted = state.steps.every(step => step.status === 'accepted');
     state.status = state.steps.some(step => step.status === 'failed') ? 'failed'

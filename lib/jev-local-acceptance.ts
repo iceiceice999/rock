@@ -1,10 +1,13 @@
 /** Jev's local acceptance boundary. No transport, permission, or execution authority. */
 import { jevTrialVerdict, JEV_TRIAL_ACCEPTANCE_MAX } from './jev-trial.ts';
+import { checkLocalObjective, localObjectiveCriterion } from './jev-local-objective.ts';
 
 export type JevLocalRequest = {
   input: string;
   task: string;
   acceptance: string;
+  /** Only when a single step produces the entire deliverable. Both criteria must hold. */
+  stepAcceptance?: string;
   output: string;
   /** A partial step must not be rejected merely because the whole request is not finished. */
   scope?: 'step' | 'request';
@@ -21,7 +24,8 @@ export type JevLocalVerdict = {
   reason: string;
   authority: 'advisory-only';
   /** These predicates describe their exact scope; generated criteria are not request completeness. */
-  checks: { generatedAcceptance: 'pass' | 'fail' | 'unknown'; originalRequest: 'pass' | 'fail' | 'unknown' };
+  checks: { generatedAcceptance: 'pass' | 'fail' | 'unknown'; originalRequest: 'pass' | 'fail' | 'unknown';
+    stepAcceptance?: 'pass' | 'fail' | 'unknown' };
   modelReview?: JevLocalAssessment;
 };
 /** Must invoke a separate Jev role, not return the author's own claimed status. */
@@ -44,16 +48,24 @@ export async function evaluateJevLocal(
   options: { critic?: JevLocalCritic; signal: AbortSignal },
 ): Promise<JevLocalVerdict> {
   options.signal.throwIfAborted();
-  const rules = jevTrialVerdict(request.acceptance, request.output);
-  const original = request.input.length <= JEV_TRIAL_ACCEPTANCE_MAX
-    ? jevTrialVerdict(request.input, request.output) : { verdict: 'unknown' as const };
-  const checks = { generatedAcceptance: rules.verdict, originalRequest: original.verdict };
+  const objective = checkLocalObjective(request.input, request.output);
+  const original: JevLocalVerdict['verdict'] = objective ? (objective.passed ? 'pass' : 'fail')
+    : request.input.length <= JEV_TRIAL_ACCEPTANCE_MAX ? jevTrialVerdict(request.input, request.output).verdict : 'unknown';
+  // Only the exact criterion derived from a fully recognized input can reuse that proof.
+  const criterion = objective && localObjectiveCriterion(request.input);
+  const check = (value: string) => criterion && value === criterion ? { verdict: original } : jevTrialVerdict(value, request.output);
+  const rules = check(request.acceptance);
+  const step = request.stepAcceptance === undefined ? null : check(request.stepAcceptance);
+  const checks = { generatedAcceptance: rules.verdict, originalRequest: original,
+    ...(step ? { stepAcceptance: step.verdict } : {}) };
   const result = (verdict: JevLocalVerdict['verdict'], basis: JevLocalVerdict['basis'], reason: string, modelReview?: JevLocalAssessment): JevLocalVerdict =>
     ({ verdict, basis, reason, authority: 'advisory-only', checks, ...(modelReview ? { modelReview } : {}) });
   if (!request.output.trim()) return result('fail', 'rules', 'empty_output');
+  if (original === 'fail' && request.scope !== 'step')
+    return result('fail', 'rules', objective?.reason ?? 'original_request_rule_failed');
   if (rules.verdict === 'fail') return result('fail', 'rules', 'acceptance_rule_failed');
-  if (original.verdict === 'fail' && request.scope !== 'step') return result('fail', 'rules', 'original_request_rule_failed');
-  if (rules.verdict === 'pass' && original.verdict === 'pass')
+  if (step?.verdict === 'fail') return result('fail', 'rules', 'step_acceptance_rule_failed');
+  if (rules.verdict === 'pass' && original === 'pass' && (!step || step.verdict === 'pass'))
     return result('pass', 'rules', 'original_request_and_acceptance_rules_passed');
   if (!options.critic) return result('unknown', 'unverified', 'original_request_not_fully_verified');
   const judged = assessment(await options.critic({ ...request }, options.signal));

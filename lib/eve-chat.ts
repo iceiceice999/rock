@@ -36,10 +36,18 @@ function guidedContext(messages: EveChatMessage[], task: string) {
   const context = (hints: string) => eveChatContext([...messages.slice(0, -1),
     { role: 'user', content: task + hints + '\n\n' + request }]);
   const base = context('');
+  // Preserve a valid long request in full when the extra framing would exceed the API limit.
+  if (!validEveMessages(base)) return eveChatContext(messages);
   const hints = eveSkillHints(request);
-  if (!hints) return base;
-  const guided = context(hints);
-  return guided.length === base.length && validEveMessages(guided) ? guided : base;
+  const guided = hints ? context(hints) : base;
+  const safe = guided.length === base.length && validEveMessages(guided) ? guided : base;
+  if (!safe.some(message => message.role === 'assistant')) return safe;
+  // A question about a prior answer is not by itself a change to the goal.
+  const review = /[ぁ-んァ-ヶ]/u.test(request)
+    ? '\n前の答えを問われたら依頼と根拠を再確認する。疑問だけで結論を変えない。本人の明示的な条件変更は優先し、新しい根拠や見落としがあれば該当部分を直す。今の結論を一つ示し、変更時は理由を添える。'
+    : '\nRecheck the original goal and evidence when challenged. Doubt alone is no reason to reverse. Respect explicit goal changes. Correct errors on the evidence, give one current conclusion and explain any change.';
+  const revised = context((safe === guided ? hints || '' : '') + review);
+  return revised.length === safe.length && validEveMessages(revised) ? revised : safe;
 }
 // One design turn, without a separate model call for routing or rewriting the goal.
 export function eveAgentModeMessages(messages: EveChatMessage[]) {
