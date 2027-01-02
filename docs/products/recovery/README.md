@@ -293,3 +293,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eve Deskの配布物と検証記録](eve-desk-delivery-20270102-1749.fernet)を復元して確認する。
 
 [Eveの収益化と事業調査の途中版](eve-income-research-20270102-1827.fernet)を復元して確認する。
+
+[Eve収益化の調査と実装確認](eve-income-research-checkpoint-20270102-1850.fernet)を追加。
