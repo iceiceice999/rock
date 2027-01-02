@@ -285,3 +285,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eve実装の検収とCI記録](eve-implementation-qa-20270102-1558.fernet)を復元して確認する。
 
 [ゲーム試算とEve実装の検査資料](eve-game-and-guardrails-tests-20270102-1601.fernet)を復元して確認する。
+
+[Eveの6配信先ゲームと実装資料](eve-six-games-and-implementation-20270102-1633.fernet)を復元して確認する。
