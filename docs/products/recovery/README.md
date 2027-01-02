@@ -267,3 +267,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [EveガードレールとTelegramの実装途中版](eve-implementation-checkpoint-20270102-1310.fernet)を復元して確認する。
 
 [Eveのゲーム広告の再計算試作](eve-game-recalculation-20270102-1315.fernet)を復元して確認する。
+
+[Eve実装の再実行と連携確認](eve-implementation-replay-20270102-1350.fernet)を追加。
