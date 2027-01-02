@@ -1,4 +1,5 @@
 ## 2027-01-02
+- Eveの相談と漫画・動画制作に[作品と仕事](docs/services/eve-creator-operations.md)を追加。届け先、依頼案、検収・入金の記録、会社からの還元試算を端末内で扱う。
 
 - Eve の[端末表示](docs/services/eve-language.md#kit)に検索と保存を追加。331項目を試せて、192種類を待ち時間に選べる（[PR #657](https://github.com/iceiceice999/rock/pull/657)）。
 - [EveのTelegram端末応答](docs/services/eve-telegram.md)をWebの回答設定から分離。相談用の本体だけで生成し、初回の注意・中断・受取状態を連携欄に表示する（[実装 3f17d7c0](https://github.com/iceiceice999/rock/commit/3f17d7c0329e90c9321e62879376bc6801a4ef73)）。

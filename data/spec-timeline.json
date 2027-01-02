@@ -111,6 +111,21 @@
       "date": "2027-01-02",
       "time": null,
       "area": "eve",
+      "title": "Creator Operationsを既存画面に統合する",
+      "detail": "作品の届け先と除外理由、問い合わせからの依頼案、検収と本人確認の入金メモ、会社事業の還元試算を端末で扱う。外部への投稿・契約・決済は含まない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2027-01-02 実装依頼。Eveの相談と制作画面に「作品と仕事」を統合する。"
+      },
+      "status": "code",
+      "evidence": "components/eve-creator-operations.tsx",
+      "id": "2027-01-02-eve-003391",
+      "use": "partial"
+    },
+    {
+      "date": "2027-01-02",
+      "time": null,
+      "area": "eve",
       "title": "ボイスモードでAgentを作成し、仕事中も話せる",
       "detail": "会話と実行を分け、話して設計案を修正。確認後に作成・試運転し、実行中は対象と変更後の文を確認して停止後に引き継ぐ。",
       "source": {
