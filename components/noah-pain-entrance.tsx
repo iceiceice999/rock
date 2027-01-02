@@ -7,6 +7,7 @@ import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { EVE_PAIN_MAX_CHARS, EVE_PAIN_NONE, NOAH_PAIN_DRAFT_KEY, NOAH_PAIN_DRAFT_MAX_CHARS, evePainCardKey, evePainPlan } from '@/lib/eve-pain-intake';
 import { engineeringEveHref } from '@/lib/noah-engineering-eve';
+import { noahPainEveHref, noahPainEvePut, noahPainEveTab } from '@/lib/noah-pain-eve-handoff';
 import { noahBrowserStarted } from '@/lib/noah-browser-start';
 import { useNoahBrowserReady } from './noah-browser-ready';
 import { NOAH_BRIDGE_TAG, noahBridgeMessage, noahHandoffTake } from '@/lib/noah-handoff';
@@ -36,6 +37,7 @@ const EPOCH_TIMEOUT_MS = 2_000;
 
 /** Eve に作ってもらう相談の入口（URL には段と言語だけを載せ、困りごとの文は載せない）。 */
 const EVE_CREATE_HREF = engineeringEveHref('create', 'ja');
+const EVE_CREATE_PAIN_HREF = noahPainEveHref(EVE_CREATE_HREF);
 
 /**
  * 困りごとから選ぶ（task 153）。話した文から、合う部品のカードを選び、「自分でやると 1 回◯分 → この道だと◯分」を出す。
@@ -157,6 +159,11 @@ export default function NoahPainEntrance({ cards, openData = false }: { cards: N
     setCopied('');
   }
 
+  /** Keep the unmatched pain text in a one-shot session handoff for the direct Eve composer. */
+  function keepPainForEve() {
+    noahPainEvePut(noahPainEveTab(), asked, Date.now());
+  }
+
   /** 困りごとの文を写す（Eve の相談の欄に、本人が貼る）。写せない端末では、自分で選んで写してもらう。 */
   async function copyPain() {
     try { await navigator.clipboard.writeText(asked); setCopied(oneTap ? t('写しました。') : '写しました。Eve の欄に貼ってください。'); }
@@ -262,18 +269,18 @@ export default function NoahPainEntrance({ cards, openData = false }: { cards: N
 
       {plan && <section className={styles.task} aria-labelledby="pain-result" aria-live="polite">
         <h2 id="pain-result" ref={resultHeading} tabIndex={-1}>道</h2>
-        {!plan.matches.length && <p className={own.lead}>{makeAnswer?.kind === 'unavailable' ? 'まだ合う道具がありません。この操作には公式の受け口がありません。下の代わりの道を使ってください。' : <>まだ合う道具がありません。言い方を変えてみるか、困りごとを Eve に相談してください{!makeAnswer && <>（<Link href={EVE_CREATE_HREF}>Eve に相談する</Link>）</>}。</>}</p>}
+        {!plan.matches.length && <p className={own.lead}>{makeAnswer?.kind === 'unavailable' ? 'まだ合う道具がありません。この操作には公式の受け口がありません。下の代わりの道を使ってください。' : <>まだ合う道具がありません。言い方を変えてみるか、困りごとを Eve に相談してください{!makeAnswer && <>（<Link href={EVE_CREATE_PAIN_HREF} onClick={keepPainForEve}>Eve に相談する</Link>）</>}。</>}</p>}
         {makeAnswer && <div className={own.makeNotice} data-noah-make-answer={makeAnswer.kind} data-tone={makeAnswer.kind === 'unavailable' ? 'error' : 'warning'}>
           <strong>{t(makeAnswer.kind === 'wait' ? '作るのに少し待つ' : 'できない')}</strong>
           <p>{t(makeAnswer.reason)} {makeAnswer.kind === 'wait' ? t(makeAnswer.timeEstimate) : makeAnswer.kind === 'unavailable' ? t(makeAnswer.alternative) : ''}</p>
-          {makeAnswer.kind === 'wait' && !plan.declined && (oneTap ? makeNow : <Link className={styles.primary} href={EVE_CREATE_HREF}>{t('Eve に作ってもらう')}</Link>)}
+          {makeAnswer.kind === 'wait' && !plan.declined && (oneTap ? makeNow : <Link className={styles.primary} href={EVE_CREATE_PAIN_HREF} onClick={keepPainForEve}>{t('Eve に作ってもらう')}</Link>)}
           {makeAnswer.kind === 'unavailable' && <Link className={styles.secondary} href="/noah/inbox">{t(makeAnswer.alternative)}</Link>}
         </div>}
         {plan.declined && <div className={own.declined}>
           <p className={own.lead}>{makeAnswer?.kind === 'unavailable' ? 'この操作には公式の受け口がありません。下の代わりの道を使ってください。' : oneTap ? t('合う道具は、まだ棚にありません。この困りごとは、Eve に作ってもらえます。') : '合う道具は、まだ棚にありません。この困りごとは、Eve に作ってもらう候補にできます。開いた先の Eve の欄に、困りごとの文を貼ってください。'}</p>
           {oneTap && makeAnswer?.kind !== 'unavailable' && makeNow}
           <div className={styles.actions}>
-            {!oneTap && makeAnswer?.kind !== 'unavailable' && <Link className={styles.primary} href={EVE_CREATE_HREF}>Eve に作ってもらう相談をする</Link>}
+            {!oneTap && makeAnswer?.kind !== 'unavailable' && <Link className={styles.primary} href={EVE_CREATE_PAIN_HREF} onClick={keepPainForEve}>Eve に作ってもらう相談をする</Link>}
             <button type="button" className={styles.secondary} onClick={() => void copyPain()}>困りごとの文を写す</button>
             <button type="button" className={styles.secondary} onClick={() => choose(null)}>候補に戻る</button>
           </div>

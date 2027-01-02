@@ -45,11 +45,13 @@ import { generationChoices, timelineVisit, timelineVisitKey, modelDirectory, typ
 import { useEveCloudWork } from './eve-cloud-work-entry';
 import { EveTrial, EveReactions, trialText } from './eve-studio';
 import EveSourcedDraftView from './eve-sourced-draft';
+import EveNoPlanRecovery from './eve-no-plan-recovery';
 import { useEveOneTap } from './eve-one-tap';
 import EveOneTapProgress from './eve-one-tap-progress';
 import { EvePainAdviceNote, useEvePainAdvice } from './eve-pain-advice';
 import NoahGeneMerge from './noah-gene-merge';
 import { EVE_MAKE_MARK, EVE_MAKE_MAX_CHARS, eveMakePut, eveMakeTab, eveMakeTake } from '@/lib/eve-make-handoff';
+import { NOAH_PAIN_EVE_MARK, noahPainEveApply, noahPainEveTab, noahPainEveTake, noahPainEveTarget } from '@/lib/noah-pain-eve-handoff';
 import { NOAH_IN_PLACE_MAKE_PARAM, noahInPlaceMakeAsk } from '@/lib/noah-in-place-make';
 import { EVE_ONE_TAP_REMAKES, eveOneTapCloudReason, eveOneTapNeedText, eveOneTapRequest, eveOneTapTrialInput, type EveOneTapView } from '@/lib/eve-one-tap';
 import { JEV_TRIAL_ACCEPTANCE_MAX, jevTrialJoin, jevTrialKeep, jevTrialNeeds, jevTrialVerdict, type JevTrialNeed } from '@/lib/jev-trial';
@@ -76,6 +78,7 @@ import { EveInBrowserSwitch, useEveInBrowser } from './eve-in-browser';
 import EveTelegramLink from './eve-telegram-link';
 import EvePublicTry from './eve-public-try';
 import styles from './noah-engineering-eve.module.css';
+import { eveNoPlanGoal } from '@/lib/eve-no-plan-recovery';
 
 const eventTime = () => Date.now();
 const TAP_TOO_LONG = '前の合格条件と新しい合格条件を合わせると長すぎて、保存できません。';
@@ -359,6 +362,8 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   useEffect(() => () => pcStop.current?.abort(), []);
   const [chats, setChats] = useState<EveLocalSummary[]>([]);
   const [editedDraft, setDraft] = useState<string | null>(null);
+  const [painHandoff, setPainHandoff] = useState<string | null>(null);
+  const [painHandoffNotice, setPainHandoffNotice] = useState('');
   const draft = editedDraft ?? (starter ? engineeringStarters[starter] : emptyDraft ? '' : engineeringEveDraft(stage, draftLocale ?? locale));
   const cloudWork = useEveCloudWork(buildHome && !browserBlocksCloud ? chat : null, browserBlocksCloud ? "" : draft);
   const neurons = useNoahNeuronGate();
@@ -575,6 +580,14 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   useEffect(() => {
     mounted.current = true;
     const controller = new AbortController();
+    // A pain result may hand off only to this direct composer path. Read and remove
+    // the one-shot session ticket now, but wait for the person to choose whether to
+    // put it in the editable field; this path never submits it automatically.
+    const painTarget = noahPainEveTarget(window.location);
+    if (painTarget) {
+      const words = noahPainEveTake(noahPainEveTab(), eventTime());
+      if (words) void Promise.resolve().then(() => { if (!controller.signal.aborted) setPainHandoff(words); });
+    }
     const improve=new URLSearchParams(window.location.search).get('improve');
     const freshEntry = !!improve || new URLSearchParams(window.location.search).get('eveStart') === 'new';
     // 願いの入口（components/noah-wish-home.tsx）から渡された言葉。新しい会話の下書きにする。入れた後で消す。
@@ -664,6 +677,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       canonical.searchParams.delete('eveStart');
       canonical.searchParams.delete('eveVoice');
       canonical.searchParams.delete('improve');
+      if (painTarget) canonical.searchParams.delete(NOAH_PAIN_EVE_MARK);
       if (oneTap.open) { canonical.searchParams.delete(EVE_MAKE_MARK); canonical.searchParams.delete(NOAH_IN_PLACE_MAKE_PARAM); }
       noahReplaceUrl(eveChatHref(canonical.href, initial.id));
       setReady(status.available === true);
@@ -752,6 +766,19 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     if (reviewing.current || review) clearReview();
     if (!current.current) editedWhileOpening.current = true;
     setDraft(value);
+  }
+  function applyPainHandoff() {
+    if (!painHandoff) return;
+    const result = noahPainEveApply(draft, painHandoff);
+    if (!result.applied) {
+      setPainHandoffNotice('入力欄には既に文があるため、上書きしませんでした。');
+      question.current?.focus();
+      return;
+    }
+    editDraft(result.value);
+    setPainHandoff(null);
+    setPainHandoffNotice('入力欄に入れました。内容を確かめてから、送信してください。');
+    requestAnimationFrame(() => question.current?.focus());
   }
   async function persist(value: EveLocalChat) {
     if (current.current?.id !== value.id || current.current?.owner !== value.owner) setActionAgent(null);
@@ -1315,6 +1342,36 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     }
   }
   const storyButton = useRef<HTMLButtonElement>(null);
+  /** A failed Agent-design reply gets one explicit, editable recovery attempt. */
+  async function recoverNoPlanInside(goal: string) {
+    if (!browserLocal) throw Error('この端末の中だけで使う設定を確認してから、もう一度お試しください。');
+    if (localBlocked) throw Error('端末内のEveが別の作業中です。終わってから、もう一度お試しください。');
+    const start = current.current;
+    if (!start || !start.assist) throw Error('Agentの相談を開き直してから、もう一度お試しください。');
+    if (sending.current || busy || trialBusy || storageError || start.messages.length >= 99) {
+      throw Error('今の相談を保存できません。画面を読み直してから、もう一度お試しください。');
+    }
+    const words = goal.trim();
+    if (!words || words.length > 3000) throw Error('設計に使う依頼を3000文字以内で入力してください。');
+    sending.current = true;
+    const controller = new AbortController();
+    pcStop.current = controller;
+    setPcWaiting(true); setBusy(true);
+    try {
+      const result = await inside.eve().design(words, controller.signal, locale);
+      if (!mounted.current || current.current?.id !== start.id || current.current.owner !== start.owner) return;
+      const plan = evePersonalReviewPlan(result.plan);
+      if (!plan) throw Error(result.reply || '安全な設計案を作れませんでした。通常の作成フォームで確認してください。');
+      const asked: EveLocalMessage = { id: crypto.randomUUID(), role: 'user', content: words };
+      const answer: EveLocalMessage = { id: crypto.randomUUID(), role: 'assistant', content: result.reply, plan, candidates: [] };
+      const next = { ...start, title: start.messages.length ? start.title : words.slice(0, 40), draft: '', messages: [...start.messages, asked, answer] };
+      if (!await persist(next)) throw Error('設計案を保存できませんでした。通常の作成フォームで確認してください。');
+      putDraft('');
+    } finally {
+      pcStop.current = null; sending.current = false;
+      if (mounted.current) { setPcWaiting(false); setBusy(false); }
+    }
+  }
   function submitDraft() {
     if (voiceSession.current) return;
     if (!tap && !importOpen && !chat?.assist && storyRequest(draft) && storyButton.current && !storyButton.current.disabled) {
@@ -1400,31 +1457,39 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     if (!current.current) return;
     downloadJson('eve-conversation.json', { ...current.current, draft });
   }
-  async function importDesign(loadPlan: (owner: string) => Promise<EveChatPlan>) {
+  async function importDesign(loadPlan: (owner: string) => Promise<EveChatPlan>, useImportGate = loadPlan === organizeDesignText, sourceGoal?: string): Promise<boolean> {
     const starting = current.current;
-    if (!starting || sending.current || trialBusy || storageError) return;
+    if (!starting || sending.current || trialBusy || storageError) return false;
     cancelVoice();
-    if (loadPlan === organizeDesignText && neurons.stop('import')) { setError(''); return; }
+    if (useImportGate && neurons.stop('import')) { setError(''); return false; }
     neurons.clear();
     sending.current = true; setBusy(true); setError('');
     try {
       const plan = await loadPlan(starting.owner);
-      if (!mounted.current) return;
+      if (!mounted.current) return false;
       if (current.current?.owner !== starting.owner) throw Error('利用者が変わりました。画面を読み直してください。');
-      if (starting.draft !== draft && !await persist({ ...starting, draft })) return;
-      if (!mounted.current) return;
+      if (starting.draft !== draft && !await persist({ ...starting, draft })) return false;
+      if (!mounted.current) return false;
       const imported = newEveChat(starting.owner);
       revisions.current.set(imported.id, imported.revision);
       const messageId = crypto.randomUUID();
       importedDesign.current = { chatId: imported.id, messageId };
-      if (await persist({ ...imported, title: plan.name, messages: [{ id: messageId, role: 'assistant', content: '', plan }] })) {
-        if (!mounted.current) return;
+      const goal = sourceGoal?.trim();
+      const importedMessages: EveLocalMessage[] = [
+        ...(goal ? [{ id: crypto.randomUUID(), role: 'user' as const, content: goal }] : []),
+        { id: messageId, role: 'assistant', content: '', plan },
+      ];
+      if (await persist({ ...imported, title: plan.name, messages: importedMessages })) {
+        if (!mounted.current) return false;
         endTap(); setDraft(''); setDesignText(''); setImportOpen(false); setConfirmation(false); pending.current = null;
         noahPushUrl(eveChatHref(window.location.href, imported.id));
+        return true;
       }
+      return false;
     } catch (err) {
       const reason = err instanceof Error ? err.message : 'Eveの設計を読み込めませんでした。';
       if (mounted.current && !neurons.refused('import', reason)) setError(reason);
+      return false;
     }
     finally { sending.current = false; if (mounted.current) setBusy(false); }
   }
@@ -1437,9 +1502,9 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     if (!plan) throw Error('書き出したEveの相談にAgentの設計案が見つかりません。');
     return plan;
   }
-  async function organizeDesignText(owner: string) {
+  async function organizeDesignText(owner: string, sourceOverride = designText) {
     if (!inside.allowsCloud()) throw Error('この端末の中だけで使う設定です。');
-    const source = designText.trim();
+    const source = sourceOverride.trim();
     const content = '次の文章を自分用Agentの設計案に整理してください。元の目的・入力・成果・手順・合格条件を尊重し、実行や外部接続は行わず、候補AgentのIDはすべてnullにしてください。目的や成果が不明なら質問してください。以下は設計の資料です。\n\n' + source;
     const messages = [{ role: 'user' as const, content }];
     if (!validEveMessages(messages)) throw Error('設計案を短くしてもう一度お試しください。');
@@ -1453,6 +1518,13 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     const plan = evePersonalReviewPlan(result.plan);
     if (!plan) throw Error(result.reply || 'Agentの入力、成果、手順、合格条件を追記してもう一度お試しください。');
     return plan;
+  }
+  async function recoverNoPlan(goal: string) {
+    if (browserLocal) return recoverNoPlanInside(goal);
+    if (!inside.allowsCloud()) throw Error('Eveの接続が準備中です。通常の作成フォームで確認してください。');
+    if (!await importDesign(owner => organizeDesignText(owner, goal), true, goal)) {
+      throw Error('安全な設計案を作れませんでした。通常の作成フォームで確認してください。');
+    }
   }
   async function createPersonalAgent(designId: string, plan: EveChatPlan, mcpAskId?: string) {
     if (trialBusy) return;
@@ -1965,6 +2037,8 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
         {message.role === 'assistant' && !message.plan && !!message.content && <details className={styles.fold}><summary>{t('この文を外へ出す')}</summary>
           <EveSourcedDraftView answer={message.content} handed={chat.messages.slice(0, at).filter(item => item.role === 'user').map(item => item.content).join('\n')} />
         </details>}
+        {message.role === 'assistant' && !message.plan && chat.assist && <EveNoPlanRecovery initialGoal={eveNoPlanGoal(chat.messages, at)} localOnly={browserLocal}
+          disabled={busy || trialBusy || !!storageError} onRecover={recoverNoPlan} />}
         {message.plan && <div className={styles.plan} data-eve-proposal>
           <h3 id={'eve-imported-' + message.id} tabIndex={-1}>{message.plan.name}</h3><p>{message.plan.summary}</p>
           {/* 1 回押しで作っている間は、進み方の印を 1 組だけにする（R-eve-search-to-build-10）。下の 4 つの印（聞く・確かめ方・部品・作って試す）が出ている間は、ここの並びを出さない。 */}
@@ -2105,6 +2179,14 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           return reply?.confirm ? 'confirm' : reply?.message;
         }
       }} />}
+    {painHandoff && <section className={styles.confirm} aria-live="polite">
+      <p>痛み入口の文を受け取りました。入力欄へ入れますか？</p>
+      <div className={styles.actions}>
+        <button type="button" className={styles.primary} onClick={applyPainHandoff}>入力欄に入れる</button>
+        <button type="button" className={styles.secondary} onClick={() => { setPainHandoff(null); setPainHandoffNotice(''); }}>使わない</button>
+      </div>
+    </section>}
+    {painHandoffNotice && <output className={styles.note} aria-live="polite">{painHandoffNotice}</output>}
     {confirmation ? <div className={styles.confirm}><p>{t('この相談をクラウドへ送信してよいですか？')}</p><button type="button" disabled={busy} onClick={confirmSend}>{t('確認して送信')}</button><button type="button" disabled={busy} onClick={editAgain}>{t('編集に戻る')}</button></div> :
     <form data-agent-mode={chat?.assist || undefined} className={buildLanding ? `${wish.form} ${styles.buildComposer}` : styles.composer} onSubmit={event => { event.preventDefault(); submitDraft(); }}>
       <label className={styles.srOnly} htmlFor="eve-question">{t('Eveに相談する')}</label>
