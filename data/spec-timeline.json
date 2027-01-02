@@ -77,6 +77,21 @@
   "points": [
     {
       "date": "2027-01-02",
+      "time": "12:41",
+      "area": "eve",
+      "title": "Telegramだけを端末で応答する",
+      "detail": "連携したタブで共通モデルを使う。Web版の回答先はそのまま。設計・抽出用の追加ファイルがなくても答えられる。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "Telegramの端末内応答をWeb版の回答先から分ける"
+      },
+      "status": "code",
+      "use": "gated",
+      "evidence": "components/eve-telegram-device.tsx",
+      "id": "2027-01-02-eve-ab69db"
+    },
+    {
+      "date": "2027-01-02",
       "time": "01:48",
       "area": "ops",
       "title": "設計書 12 本の問いを、一任で Claude が決めた",

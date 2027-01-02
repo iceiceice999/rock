@@ -1,8 +1,10 @@
 ## 2027-01-02
 
 - Eve の[端末表示](docs/services/eve-language.md#kit)に検索と保存を追加。331項目を試せて、192種類を待ち時間に選べる（[PR #657](https://github.com/iceiceice999/rock/pull/657)）。
+- [EveのTelegram端末応答](docs/services/eve-telegram.md)をWebの回答設定から分離。相談用の本体だけで生成し、初回の注意・中断・受取状態を連携欄に表示する（[実装 3f17d7c0](https://github.com/iceiceice999/rock/commit/3f17d7c0329e90c9321e62879376bc6801a4ef73)）。
 - Eveの公開見本で初期化を3秒遅らせると操作待ち中のメモが初期値へ戻る問題を再現。見本は先に表示し、水和が終わるまで編集・コピー・引き継ぎを止めて入力中のメモを守る保護を追加し、対象テストで確認した（[PR #646](https://github.com/iceiceice999/rock/pull/646)）。認証・保存先・D1・製品権限は変更せず、本番の再検査は未実施。
 - [Eveの相談画面](docs/products/eve.md)に、雲が動く青い丸で会話しながら複数のAgentに仕事を頼めるボイスモードを追加（[作業票483](codex/tasks/483-eve-voice.md)、[PR #642](https://github.com/iceiceice999/rock/pull/642)）。
+- [Eveの11本](toolkits/eve-eleven/README.md)で入力中の下書きをタブ内で復元。端末内推論の停止、CSVの行別検算、予定一覧からの編集を追加。
 - [Eveのボイスモード](docs/products/eve.md)でAgentを作成・試運転し、別の話をしながら依頼を修正できるようにした（[作業票483](codex/tasks/483-eve-voice.md)、[PR #645](https://github.com/iceiceice999/rock/pull/645)）。
 - [Noah](docs/products/noah.md)の表示用コードをEveで準備し、一覧を開くときの表示許可と順位の照会を並行化（作業票251、[PR #647](https://github.com/iceiceice999/rock/pull/647)）。
 - [Noah](docs/products/noah.md)のAgent一覧で、最初のカードが表示された後の読み込み画面への戻りを修正。公開用の先頭ページを再利用し、本番検査で途中の消失も確認する（作業票251、[PR #644](https://github.com/iceiceice999/rock/pull/644)）。

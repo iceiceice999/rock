@@ -4,6 +4,7 @@
 <title>Eve ｜ 11のエージェント</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#f4f4f5;background:#080808;font:16px/1.6 system-ui,sans-serif}main{max-width:1160px;margin:auto;padding:24px}header,.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid #3b3b41;padding-bottom:16px}strong{font-size:28px;letter-spacing:-1px}em{color:#f47b20;font-style:normal}small,p,summary{color:#b6b6c0;font-size:14px}h1{font-size:28px;line-height:1.35;margin:8px 0}h2{font-size:18px;margin:0 0 12px}button,input,select,textarea{font:inherit;border:0;border-radius:12px;color:inherit;background:#242427;padding:12px;max-width:100%}button,select,summary{cursor:pointer}button:hover{filter:brightness(1.18)}button:disabled{opacity:.5}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid #ffb779;outline-offset:2px}button{font-size:14px;font-weight:600;min-height:44px}section,nav,article{min-width:0}section{display:grid;grid-template-columns:270px minmax(0,1fr);gap:32px;margin-top:24px}nav{display:grid;align-content:start;gap:4px}nav button{text-align:left;background:transparent;padding:12px}nav span{font:14px ui-monospace,monospace;padding-right:12px;color:#b6b6c0}nav [aria-current=true]{background:#f47b20;color:#080808}nav [aria-current=true] span{color:#080808}article{padding:24px;background:#171719;border-radius:20px}#run{background:#f47b20;color:#080808;flex:1}details{padding:12px 0}details details{padding:4px 0 4px 8px;border-left:1px solid #3b3b41;margin-top:4px}summary{padding:4px;color:#ffb779}label{display:grid;gap:4px;font-size:14px;color:#b6b6c0;margin:8px 0}input,textarea,select{font-size:16px;width:100%;color:#f4f4f5;min-width:0}textarea{resize:vertical}#json,pre{font:14px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}#json{min-height:320px}#answer{margin-top:24px;border-top:1px solid #3b3b41;padding-top:16px;overflow-wrap:anywhere}#alert{color:#ffb4ab}#notice{color:#f4d18b;white-space:pre-wrap}#badge{color:#9cdbb1}#recent button{margin:4px;text-align:left}#mobile{display:none}dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);font-size:14px;margin:4px 0}dt,dd{border-top:1px solid #3b3b41;margin:0;padding:8px;white-space:pre-wrap}dt{color:#b6b6c0}footer{margin-top:24px;color:#b6b6c0;font-size:14px}#save{margin-left:auto}[hidden]{display:none!important}@media(max-width:760px){main{padding:16px}section{display:block;margin-top:12px}nav{display:none}#mobile{display:block;margin:12px 0}article{padding:16px}h1{font-size:24px}header{gap:4px}.row{gap:8px}#run{min-width:100%}#save{margin:0}}
+#mobile{min-height:48px}summary{min-height:44px}#progress,#draft{display:block;color:#f4d18b;font-size:14px}#progress:empty,#draft:empty{display:none}#choices{margin-bottom:12px}#summary button{margin:4px 0 16px}#stop{color:#ffb4ab}
 </style>
 <main>
 <header><strong><em>✳</em> Eve</strong><small>11 AGENTS　 /　端末内で処理</small></header>
@@ -12,14 +13,14 @@
 <select id="mobile" aria-label="担当を切り替える"></select>
 <small id="index"></small><h1 id="title"></h1><p id="description"></p>
 <div class="row" id="choices"></div>
-<div id="form"></div>
+<output id="draft"></output><div id="form"></div>
 <details id="advanced"><summary>入力データを編集・読み込み</summary><input type="file" id="upload" accept=".json" aria-label="JSONを開く"><textarea spellcheck="false" id="json" aria-label="入力JSON"></textarea></details>
-<div class="row"><button id="run">実行する　→</button><button id="reset">入力例に戻す</button><button id="save">入力を保存</button></div>
-<div role="alert" id="alert"></div>
+<div class="row"><button id="run">実行する</button><button id="stop" hidden>停止する</button><button id="reset">入力例に戻す</button><button id="save">入力を保存</button></div>
+<output id="progress"></output><div role="alert" id="alert"></div>
 <div id="answer" hidden aria-live="polite"><div class="row"><h2>実行結果</h2><b id="badge"></b></div><div id="summary"></div>
 <div class="row"><button id="download">結果を保存</button><button id="ics" hidden>カレンダー用に保存</button><button id="csv" hidden>CSVを保存</button></div>
 <details><summary>実行記録を表示</summary><pre id="raw"></pre></details></div>
 </article></section>
-<footer><h2>このブラウザーの履歴</h2><div id="recent"></div><p>入力例は架空です。結果と台帳はこのブラウザーに保存され、PC版とは同期しません。外部への投稿・送金・通知は行いません。予約は画面を開いている間に確認します。カレンダーに取り込んだ予約の変更や削除はカレンダー側でも行ってください。</p>
+<footer><h2>このブラウザーの履歴</h2><div id="recent"></div><p>入力例は架空です。結果と台帳はこのブラウザーに保存され、PC版とは同期しません。編集中の入力はこのタブで復元できます。Xの実予約や端末通知には別途操作が必要です。予約は画面を開いている間に確認します。カレンダーに取り込んだ予約の変更や削除はカレンダー側でも行ってください。</p>
 <button id="export">履歴と台帳を保存</button> <button id="erase">端末の記録を消去</button></footer>
 </main><script>/*BUNDLE*/</script></html>

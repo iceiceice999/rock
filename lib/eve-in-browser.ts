@@ -14,6 +14,7 @@ import { buildPhonePlan, phoneGrammar, phoneLang, phoneLines, phonePrompt, phone
 
 import { extractGrammar, extractPrompt, readExtract, type ExtractAsk } from './eve-extract.ts';
 import { checkedExtractInput } from './eve-extract-ui.ts';
+import { eveConsent } from './eve-unfiltered-consent.ts';
 
 export type EveBrowserPart = { name: string; url: string; bytes: number; digest: string };
 export const EVE_BROWSER_BASE: Readonly<EveBrowserPart> = Object.freeze({
@@ -41,6 +42,7 @@ export function eveBrowserAdapterSelection(skill: LocalTask['skill'] | 'talk', w
   return (withUpdate ? ['design', 'extract', 'update'] : ['design', 'extract']).map((role, id) => ({ id, scale: Number(role === skill) }));
 }
 export const EVE_BROWSER_MB = Math.round(TOTAL / 1e6);
+export const EVE_TALK_MB = Math.round(EVE_BROWSER_BASE.bytes / 1e6);
 const CHUNK = 4 * 1024 * 1024, CONTEXT = 2048;
 const EVE_BROWSER_CHOICE = 'eve-in-browser';
 export function eveBrowserSelected(): boolean {
@@ -82,6 +84,16 @@ export async function eveBrowserReady(): Promise<boolean> {
   try {
     const cache = await caches.open(RUNTIME_CACHE);
     return (await Promise.all([...PARTS.map(ready), ...RUNTIME_FILES.map(async name => !!await cache.match(RUNTIME + name))])).every(Boolean);
+  } catch { return false; }
+}
+/** 相談専用に必要な、実行部品と検査済みの共通土台だけを通信なしで調べる。 */
+export async function eveTalkReady(): Promise<boolean> {
+  try {
+    const cache = await caches.open(RUNTIME_CACHE);
+    return (await Promise.all([
+      ready(EVE_BROWSER_BASE),
+      ...RUNTIME_FILES.map(async name => !!await cache.match(RUNTIME + name)),
+    ])).every(Boolean);
   } catch { return false; }
 }
 
@@ -147,6 +159,29 @@ export async function prepareEveBrowser(options: { signal?: AbortSignal; progres
   if (navigator.locks) await navigator.locks.request('eve-browser-parts', { signal: options.signal }, work); else await work();
 }
 
+function eveTalkConsentError(): Error | null {
+  if (eveConsent(EVE_BROWSER_BASE.digest)?.answer === 'agreed') return null;
+  const error = Error('エヴァの端末内モデルを使うには、同意が必要です。');
+  (error as Error & { code?: string }).code = 'needs-consent';
+  return error;
+}
+function requireEveTalkConsent(): void {
+  const error = eveTalkConsentError();
+  if (error) throw error;
+}
+
+/** 相談専用の受け取り。LoRA・Webの選択・Service Worker設定には触れない。 */
+export async function prepareEveTalk(options: { signal?: AbortSignal; progress?: (ratio: number) => void } = {}): Promise<void> {
+  requireEveTalkConsent();
+  const work = async () => {
+    requireEveTalkConsent();
+    for (const name of RUNTIME_FILES) await runtimeFile(name, options.signal);
+    const store = await browserModelStore(EVE_BROWSER_BASE.digest);
+    await downloadEveBrowserPart(EVE_BROWSER_BASE, store, options.signal, bytes => options.progress?.(bytes / EVE_BROWSER_BASE.bytes));
+  };
+  if (typeof navigator !== 'undefined' && navigator.locks) await navigator.locks.request('eve-browser-parts', { signal: options.signal }, work); else await work();
+}
+
 const cut = (text: string, size: number) => text.length <= size ? text : text.slice(0, size - 1).replace(/[\uD800-\uDBFF]$/u, '') + '…';
 const HEAD = {
   ja: { reply: '設計しました。担当と条件を確かめてください。', summary: '依頼を、仕事ごとの担当に分けた設計です。', outcome: '担当ごとの成果', input: '依頼の文', none: '条件は分かりました。何をすればいいか教えてください。' },
@@ -195,6 +230,7 @@ export function eveBrowserDesign(raw: string, answer: string, screen?: string): 
 
 const TALK = 'You are Eve. Answer in the language of the user, briefly and clearly. You run inside this device without the internet: say so when a question needs current facts, and never claim to have searched, sent, or run anything.';
 export class EveInBrowser {
+  private readonly talkOnly: boolean;
   private withUpdate = false;
   private engine: Engine | null = null;
   private opening: Promise<Engine> | null = null;
@@ -202,20 +238,29 @@ export class EveInBrowser {
   private closing = false;
   private running: Promise<unknown> | null = null;
   private closed: Promise<void> | null = null;
+  constructor(talkOnly = false) {
+    this.talkOnly = talkOnly;
+  }
   private async open(): Promise<Engine> {
     if (this.engine) return this.engine;
     this.opening ??= (async () => {
-      if (!await eveBrowserReady()) throw Error('エヴァの頭脳が、まだこの端末に届いていません。');
-      const [base, ...skills] = await Promise.all([EVE_BROWSER_BASE, ...ADAPTERS].map(async part => (await browserModelStore(part.digest)).blob()));
-      this.withUpdate = await hasEveUpdate();
-      if (this.withUpdate) skills.push(await (await browserModelStore(weights.update.sha)).blob());
+      if (this.talkOnly) requireEveTalkConsent();
+      if (!await (this.talkOnly ? eveTalkReady() : eveBrowserReady())) throw Error('エヴァの頭脳が、まだこの端末に届いていません。');
+      const parts = this.talkOnly ? [EVE_BROWSER_BASE] : [EVE_BROWSER_BASE, ...ADAPTERS];
+      const [base, ...skills] = await Promise.all(parts.map(async part => (await browserModelStore(part.digest)).blob()));
+      this.withUpdate = !this.talkOnly && await hasEveUpdate();
+      if (!this.talkOnly && this.withUpdate) skills.push(await (await browserModelStore(weights.update.sha)).blob());
       const [script, wasm, compat] = await Promise.all(RUNTIME_FILES.map(async name => URL.createObjectURL(await (await runtimeFile(name)).blob())));
       try {
         const runtime = await import(/* @vite-ignore */ script);
         const engine: Engine = new runtime.Wllama({ default: wasm }, { logger: runtime.LoggerWithoutDebug, suppressNativeLog: true, cacheManager: {} });
         engine.setCompat({ wasm: compat });
-        try { await engine.loadModel([base], { n_ctx: CONTEXT, n_batch: 64, n_threads: 1, n_gpu_layers: 0,
-          lora_adapters: skills.map(blob => ({ blob, scale: 0 })), lora_init_without_apply: true }); }
+        const modelOptions: Record<string, unknown> = { n_ctx: CONTEXT, n_batch: 64, n_threads: 1, n_gpu_layers: 0 };
+        if (!this.talkOnly) Object.assign(modelOptions, {
+          lora_adapters: skills.map(blob => ({ blob, scale: 0 })),
+          lora_init_without_apply: true,
+        });
+        try { await engine.loadModel([base], modelOptions); }
         catch (error) { await engine.exit().catch(() => {}); throw error; }
         return this.engine = engine;
       } finally { for (const url of [script, wasm, compat]) URL.revokeObjectURL(url); }
@@ -231,6 +276,7 @@ export class EveInBrowser {
   }
   /** Use the same worker and inspected bytes as the existing Eve conversation. */
   localTask(task: LocalTask, signal: AbortSignal): Promise<string> {
+    if (this.talkOnly) return Promise.reject(Error('相談専用のエンジンでは設計・抽出を使えません。'));
     const {skill, prompt, grammar, n_predict, stop} = task;
     return this.alone(async engine => {
       signal.throwIfAborted();
@@ -245,6 +291,7 @@ export class EveInBrowser {
   }
   /** 依頼ごとに片方だけ適用する。抜き出しには学習時の文法と指示文を使う。 */
   runSkill(skill: EveBrowserSkill, prompt: string, options: { signal?: AbortSignal; grammar?: string; maxTokens?: number } = {}) {
+    if (this.talkOnly) return Promise.reject(Error('相談専用のエンジンでは設計・抽出を使えません。'));
     if (skill !== 'design' && skill !== 'extract') return Promise.reject(Error('使う担当が正しくありません。'));
     const maxTokens = options.maxTokens ?? 400;
     if (!prompt.trim() || !Number.isInteger(maxTokens) || maxTokens < 1 || maxTokens > (skill === 'extract' ? 800 : 500)) return Promise.reject(Error('入力か回答の長さが正しくありません。'));
@@ -275,6 +322,10 @@ export class EveInBrowser {
   /** ふつうの相談。古い発言から落として、入る分だけ渡す。 */
   talk(messages: EveChatMessage[], options: { signal?: AbortSignal; onText?: (text: string) => void } = {}): Promise<EveChatReply> {
     if (!messages.length || !messages.at(-1)?.content.trim()) return Promise.reject(Error('相談の文を入力してください。'));
+    if (this.talkOnly) {
+      const error = eveTalkConsentError();
+      if (error) return Promise.reject(error);
+    }
     return this.alone(async engine => {
       const kept = [...messages];
       while (kept.length > 1 && (await engine.tokenize(kept.map(item => item.content).join('\n'))).length > CONTEXT - 700) kept.shift();
@@ -282,8 +333,12 @@ export class EveInBrowser {
       const last = kept.at(-1)!;
       const hints = last.role === 'user' ? eveSkillHints(last.content) : '';
       const include = hints && (await engine.tokenize([TALK + hints, ...kept.map(m => m.content)].join('\n'))).length <= CONTEXT - 700;
-      const stream = await engine.createChatCompletion({ messages: [{ role: 'system', content: include ? TALK + hints : TALK }, ...kept], stream: true, temperature: 0.4, max_tokens: 500,
-        lora: eveBrowserAdapterSelection('talk', this.withUpdate), chat_template_kwargs: { enable_thinking: false }, abortSignal: options.signal });
+      const request: Record<string, unknown> = {
+        messages: [{ role: 'system', content: include ? TALK + hints : TALK }, ...kept], stream: true, temperature: 0.4, max_tokens: 500,
+        chat_template_kwargs: { enable_thinking: false }, abortSignal: options.signal,
+      };
+      if (!this.talkOnly) request.lora = eveBrowserAdapterSelection('talk', this.withUpdate);
+      const stream = await engine.createChatCompletion(request);
       let text = '';
       for await (const part of stream) { options.signal?.throwIfAborted(); text += part.choices?.[0]?.delta?.content ?? ''; options.onText?.(text); }
       options.signal?.throwIfAborted();
@@ -312,4 +367,9 @@ export class EveInBrowser {
       await engine?.exit().catch(() => {});
     })();
   }
+}
+
+/** LoRAを読まず、相談だけを行う専用の実体。 */
+export function createEveTalkEngine(): Pick<EveInBrowser, 'talk' | 'close'> {
+  return new EveInBrowser(true);
 }
