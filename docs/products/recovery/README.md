@@ -261,3 +261,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eveの研究の成果物と完了記録](eve-research-delivery-20270102-1210.fernet)を復元して確認する。
 
 [Eve実装とゲーム再調査の進捗](eve-implementation-and-game-research-20270102-1245.fernet)を復元して確認する。
+
+[Eveの実装手順](eve-implementation-flow-20270102-1250.fernet)を追加。
