@@ -141,6 +141,21 @@
       "date": "2027-01-02",
       "time": null,
       "area": "eve",
+      "title": "本人の作品ごとに販売準備と改稿を引き受ける",
+      "detail": "制作した作品、公開できる一般則、思考から原稿と届け先を用意。許可した版だけ端末内で改稿し、会社経由の本人受取と直接受取を分ける。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2027-01-02 本人指示。作品の完成や話した着想から本人別・作品別に商品化"
+      },
+      "status": "code",
+      "use": "partial",
+      "evidence": "lib/eve-creator-operator.ts",
+      "id": "2027-01-02-eve-19896e"
+    },
+    {
+      "date": "2027-01-02",
+      "time": null,
+      "area": "eve",
       "title": "ボイスモードでAgentを作成し、仕事中も話せる",
       "detail": "会話と実行を分け、話して設計案を修正。確認後に作成・試運転し、実行中は対象と変更後の文を確認して停止後に引き継ぐ。",
       "source": {

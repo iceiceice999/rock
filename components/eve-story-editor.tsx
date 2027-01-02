@@ -24,7 +24,7 @@ function errorText(error: unknown) {
   return error instanceof Error && /[ぁ-んァ-ン一-龠]/.test(error.message) ? error.message : '処理できませんでした。ファイルの形式や端末の空き容量を確認してください。';
 }
 
-export default function EveStoryEditor({ close, initialBrief = '', access }: { close: () => void; initialBrief?:string; access?:StoryAccess }) {
+export default function EveStoryEditor({ close, initialBrief = '', access, capture }: { capture?:(work:Work)=>void; close: () => void; initialBrief?:string; access?:StoryAccess }) {
   const [story, setStory] = useState<Story>(() => ({...newStory(),
     destination:/ファンザ|FANZA/i.test(initialBrief) ? 'fanza' : /ファンティア|Fantia/i.test(initialBrief) ? 'fantia' : 'local',
     format:/動画|アニメ/.test(initialBrief) ? 'film' : 'comic'}));
@@ -130,15 +130,21 @@ export default function EveStoryEditor({ close, initialBrief = '', access }: { c
     const signal=controller.signal;
     setBusy(true); setPlaying(false); setMessage('');setProgress('エヴァを起動中…');
     let previewed=false;
+    let created:Story|undefined;
     try {
       const {buildStory}=await import('../lib/eve-story-build');
       const result=await buildStory(idea.trim(),story,{signal,cloud:cloud||undefined,code:pcArt ? pairCode.trim() : '', allowSetup:installed === false,
         progress:setProgress, preview:(next,drawings,model)=>{
-          previewed=true;setAccepted(true);if (!cloud) setInstalled(true);setDirty(true);setFiles(undefined);
+          created=next;previewed=true;setAccepted(true);if (!cloud) setInstalled(true);setDirty(true);setFiles(undefined);
           setStory(next);setAuthor(model);setImages(drawings);setScript(undefined);setDescription('');setChecked(false);pick(0);
           editor.current?.closest('dialog')?.scrollTo(0,0);
         }});
       setFiles(result);
+      if (created && !signal.aborted) {
+        const product={...blankWork(),title:created.title,origin:created.origin,goal:purpose,adult:true};
+        capture?.({...product,medium:'comic'});
+        if (result.video && result.ext) capture?.({...product,medium:'film',filmExt:result.ext});
+      }
       setMessage(result.video ? '漫画と動画を保存できます。外部には投稿していません。' : '漫画を保存できます。このブラウザでは動画の録画ができません。');
     } catch(error) {
       setMessage((previewed ? '台本と漫画は残っています。' : '') + (signal.aborted ? '制作を中止しました。' : errorText(error)));
@@ -212,7 +218,8 @@ export default function EveStoryEditor({ close, initialBrief = '', access }: { c
         const bytes = zipSync({ ['work.' + ext]: new Uint8Array(await media.arrayBuffer()), 'readme.txt': strToU8(note) }, { level: 0 });
         if (!controller.signal.aborted) save(new Blob([new Uint8Array(bytes)], { type: 'application/zip' }), 'Eve-' + destination + '.zip');
       } else if (!controller.signal.aborted) save(media, name);
-      setMessage(controller.signal.aborted ? '保存を中止しました。' : 'ダウンロードを開始しました。作品は送信していません。');
+      if (!controller.signal.aborted) capture?.({...routeWork,filmExt:film?ext:undefined,rights:false});
+      setMessage(controller.signal.aborted ? '保存を中止しました。' : 'ダウンロードを開始しました。作品は送信していません。'+(capture?' 「作品と仕事」で販売準備を続けられます。':''));
     } catch (error) { setMessage(errorText(error)); }
     finally { job.current = null; setPlaying(false); setBusy(false); }
   }

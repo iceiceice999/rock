@@ -13,9 +13,10 @@ import { defaultWorld, saveKey } from '../lib/eve-game-world-view';
 import { chooseGenre, localGame, playTrials, restoreEveSpec, type Trials } from '../lib/eve-game-trials';
 import { previewGame } from '../lib/eve-game-preview';
 import { EveScene, PlatformMark } from './eve-game-art';
+import { blankWork, type Work } from '../lib/eve-creator-routing';
 import css from './eve-game.module.css';
 
-type StudioProps = { pending?: boolean; ownerScope?:string; access?: GameAccess; local?: boolean; close?: () => void; append?: (text: string) => boolean };
+type StudioProps = { capture?:(work:Work)=>void; pending?: boolean; ownerScope?:string; access?: GameAccess; local?: boolean; close?: () => void; append?: (text: string) => boolean };
 type Screen = 'targets' | 'genre' | 'import' | 'project';
 const genreIcon = { action: Crosshair, puzzle: Puzzle, rhythm: Timer, adventure: Compass, chain: PackageOpen, jump: Mountain, rpg: MapIcon };
 
@@ -26,7 +27,7 @@ function save(blob: Blob, name: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
-export function EveGameStudio({ pending = false, ownerScope, access, local = false, close, append }: StudioProps) {
+export function EveGameStudio({ capture, pending = false, ownerScope, access, local = false, close, append }: StudioProps) {
   const builder = useGameBuilder(access?.owner);
   const [screen, setScreen] = useState<Screen>('targets');
   const [target, setTarget] = useState<Target>('steam');
@@ -155,9 +156,12 @@ export function EveGameStudio({ pending = false, ownerScope, access, local = fal
       if (!original && access && !access.allowed()) throw Error('利用者または接続設定が変わったため停止しました。');
       const spec=result.passing[0];
       setTrials(result); setBuilt(spec);
+      // A passing browser build is the one artifact we have verified at this point.
+      capture?.({...blankWork(),medium:'game',title:spec.title,brief:games[kind].rule,gameBuild:'web',
+        origin:original?'unknown':access?'ai':'unknown'});
       void builder.start({ target:destination, genre:kind, spec });
       const count=result.passing.length;
-      setStatus((original?'元の配置とルールを引き継ぎました。':result.attempts.length>1?count+' / '+result.attempts.length+'案合格。':'')+'ブラウザで操作・クリア・再開を確認しました。');
+      setStatus((original?'元の配置とルールを引き継ぎました。':result.attempts.length>1?count+' / '+result.attempts.length+'案合格。':'')+'ブラウザで操作・クリア・再開を確認しました。'+(capture?' 「作品と仕事」にWeb版の販売準備を追加しました。':''));
     } catch (error) {
       if (job.signal.aborted) return;
       setConfirm(error instanceof ConfirmGame);
@@ -351,7 +355,7 @@ const entryLabels: Record<NoahLocale, string> = {
   ko: '게임 만들기 (일본어)', es: 'Crear un juego (japonés)', ar: 'صنع لعبة (باليابانية)',
 };
 
-export function EveGameEntry({ pending, ownerScope, access, local, disabled, append, locale = 'ja' }: StudioProps & { disabled: boolean; locale?: NoahLocale }) {
+export function EveGameEntry({ capture, pending, ownerScope, access, local, disabled, append, locale = 'ja' }: StudioProps & { disabled: boolean; locale?: NoahLocale }) {
   const [show, setShow] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -368,7 +372,7 @@ export function EveGameEntry({ pending, ownerScope, access, local, disabled, app
   return <>
     <button type="button" disabled={disabled} onClick={() => setShow(true)}><Gamepad2 size={17} aria-hidden="true"/>{entryLabels[locale]}</button>
     {show && createPortal(<dialog ref={dialog} aria-label="Eveのゲーム開発" className={css.dialog} onClose={() => setShow(false)}>
-      <EveGameStudio pending={pending} key={JSON.stringify([ownerScope,access?.owner,pending])} ownerScope={ownerScope} access={access} local={local} append={append} close={() => dialog.current?.close()}/>
+      <EveGameStudio capture={capture} pending={pending} key={JSON.stringify([ownerScope,access?.owner,pending])} ownerScope={ownerScope} access={access} local={local} append={append} close={() => dialog.current?.close()}/>
     </dialog>, document.body)}
   </>;
 }

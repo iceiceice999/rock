@@ -3,6 +3,7 @@
 import { EveActionGap } from './eve-action-gap';
 import { EveVoiceConversation } from './eve-voice-conversation';
 import EveEleven from './eve-eleven';
+import { useCreatorDesk } from './eve-creator-desk';
 import { EveStoryEntry, storyRequest } from './eve-story-entry';
 import { EveGameEntry } from './eve-game';
 import { PcDialog } from './eve-pc';
@@ -68,7 +69,7 @@ import EveThread from './eve-thread';
 import NoahEveFigure from './noah-eve-figure';
 import { eveThreadShape } from '@/lib/eve-thread';
 import { neuronsOutError, NoahNeuronSlap, NoahNeuronsLeft, NoahNeuronsOutText, useNoahNeuronGate } from './noah-neurons-out';
-import { EveEarnInChat } from './eve-earn-plan';
+import { EveEarnInChat, EveEarnWorks } from './eve-earn-plan';
 import { noahIsEarnPhrase } from '@/lib/noah-wish';
 import wish from './noah-wish.module.css';
 import { EveBrowserWork } from './eve-browser-work';
@@ -463,6 +464,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const [deviceError, setDeviceError] = useState('');
   const [preparing, setPreparing] = useState(false);
   const ownerScope = chat?.owner;
+  const creator = useCreatorDesk(ownerScope);
   const setSupportOwner = useNoahSurface()?.setSupportOwner;
   useEffect(() => {
     if (!setSupportOwner || !ownerScope) return;
@@ -1317,6 +1319,11 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const storyButton = useRef<HTMLButtonElement>(null);
   function submitDraft() {
     if (voiceSession.current) return;
+    if (!busy && !trialBusy && !storageError && creator.takeIdea(draft)) {
+      if (creator.ready) { editDraft(''); setError(''); }
+      else setError('本人の記録を開くまで、この相談を送信しません。');
+      return;
+    }
     if (!tap && !importOpen && !chat?.assist && storyRequest(draft) && storyButton.current && !storyButton.current.disabled) {
       storyButton.current.click();
       return;
@@ -1626,7 +1633,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     voiceState !== 'idle' || (!browserLocal && browserBlocksCloud) || chat.messages.length >= 100;
   const liveDisabled = liveBlocked || (!browserLocal && !chat?.pcModel && !ready);
   if (liveChat && liveChat !== liveKey) setLiveChat('');
-  const storyEntry = <EveStoryEntry locale={locale} trigger={storyButton} brief={editedDraft ?? undefined}
+  const storyEntry = <EveStoryEntry desk={creator} locale={locale} trigger={storyButton} brief={editedDraft ?? undefined}
     access={chat && ready && !chat.pcModel && !browserBlocksCloud ? {
       owner: chat.owner,
       allowed: () => mounted.current && !!current.current && current.current.owner === chat.owner &&
@@ -1635,7 +1642,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       refused: reason => { neurons.refused('send', reason); },
     } : undefined}
     disabled={busy || localWorkBusy || trialBusy || voiceState !== 'idle' || !!storageError || madeElsewhere} />;
-  const gameEntry = <EveGameEntry locale={locale} pending={inside.state === 'checking' || (cloudAvailable === undefined && !browserBlocksCloud)} ownerScope={chat?.owner} local={!ready || browserBlocksCloud || !!chat?.pcModel}
+  const gameEntry = <EveGameEntry capture={creator.ready?creator.capture:undefined} locale={locale} pending={inside.state === 'checking' || (cloudAvailable === undefined && !browserBlocksCloud)} ownerScope={chat?.owner} local={!ready || browserBlocksCloud || !!chat?.pcModel}
     access={chat && ready && !chat.pcModel && !browserBlocksCloud ? {
       owner: chat.owner, cloudReady: ready,
       allowed: () => mounted.current && !!current.current && current.current.owner === chat.owner &&
@@ -2027,6 +2034,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
           </>}
         </div>}
         {message.id === earnPhrase && <EveEarnInChat sendId={message.id} />}
+        {message.id === earnPhrase && creator.ready && <EveEarnWorks openWorks={()=>creator.open()} />}
       </article>)}
     </div>
     {tap && <span className={styles.eveStage}><EveThread shape={thread} moving={tap.state === 'running' && tap.done < 4} agent={tapBorn} /></span>}
@@ -2082,7 +2090,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       <button type="button" disabled={busy} onClick={webModels.stop}>{t('キャンセル')}</button>
     </div>}
     {webModels.notice && <p role="alert" className={styles.error}>{t(webModels.notice)}</p>}
-    {chat && liveKey && <EveVoiceConversation key={liveKey} chat={chat} local={browserLocal}
+    {chat && liveKey && <EveVoiceConversation takeIdea={creator.takeIdea} key={liveKey} chat={chat} local={browserLocal}
       open={liveChat === liveKey} close={()=>setLiveChat('')} busy={busy} disabled={liveDisabled}
       pc={!browserLocal && chat.pcModel ? {
         model: chat.pcModel, connected: !!pc?.models.includes(chat.pcModel),
