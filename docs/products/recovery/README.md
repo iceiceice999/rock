@@ -297,3 +297,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eve収益化の調査と実装確認](eve-income-research-checkpoint-20270102-1850.fernet)を追加。
 
 [Eve収益化の実装と検証資料](eve-income-qa-20270102-1907.fernet)を復元して確認する。
+
+[Eve収益化の調査と検証](eve-income-validation-20270102-1933.fernet)を追加。
