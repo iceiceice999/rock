@@ -194,11 +194,12 @@ void test('compact Mac job accepts exactly one verified 256 frame and never foll
       assert.equal(body.sample_params.sample_steps,4);
       return Response.json({id,poll_url:'https://example.org/forbidden'},{status:202});
     }
+    if (calls.length === 2) return Response.json({id,kind:'img_gen',status:'generating'});
     return Response.json({id,kind:'img_gen',status:'completed',result:{images:[{b64_json:frame.toString('base64')}]}});
   };
   const signal=new AbortController().signal;
   assert.deepEqual(await compactPicture(BRIEF,signal,transport),frame);
-  assert.deepEqual(calls,['http://127.0.0.1:8129/sdcpp/v1/img_gen','http://127.0.0.1:8129/sdcpp/v1/jobs/'+id]);
+  assert.deepEqual(calls,['http://127.0.0.1:8129/sdcpp/v1/img_gen','http://127.0.0.1:8129/sdcpp/v1/jobs/'+id,'http://127.0.0.1:8129/sdcpp/v1/jobs/'+id]);
   await assert.rejects(compactPicture(BRIEF,signal,async()=>Response.json({id:'../../'},{status:202})));
   const bridge=createStoryPainterBridge({code:CODE,size:'256x256',timeoutMs:900_000,ttlMs:65*60_000,maxFrames:4,port:0});
   await bridge.close();

@@ -111,7 +111,7 @@ export async function compactPicture(prompt, signal, transport = fetch) {
         if (bytes.toString('base64')!==value || pngSize(bytes)!=='256x256') throw Error(PNG_REPLY);
         return bytes;
       }
-      if (!['running','queued','processing'].includes(job.status)) throw Error(PNG_REPLY);
+      if (!['running','queued','processing','generating'].includes(job.status)) throw Error(PNG_REPLY);
       await sleep(2000,undefined,{signal});
     }
   } finally {
