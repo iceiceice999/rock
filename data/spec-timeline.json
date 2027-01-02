@@ -169,6 +169,23 @@
       "date": "2027-01-02",
       "time": null,
       "area": "eve",
+      "title": "EveのHModeで手元のコードや設定を確認する",
+      "detail": "Spiderがブラウザ内で検査する。「対処をEveに相談」で種類別の件数と検査範囲から、原文を含まない下書きを作る。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "EveにHModeを追加する"
+      },
+      "status": "code",
+      "evidence": "components/spider-workspace.tsx",
+      "also": [
+        "safety"
+      ],
+      "id": "2027-01-02-eve-5e2211"
+    },
+    {
+      "date": "2027-01-02",
+      "time": null,
+      "area": "eve",
       "title": "会話から端末内の担当を組み合わせる",
       "detail": "目的と入力から手順を組み、足りない列変換を作って照合する。本人が採用した手順を別の入力で試せる。中国語調査は検索語とリンクの準備まで。",
       "source": {

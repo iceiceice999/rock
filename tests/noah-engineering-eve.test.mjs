@@ -274,3 +274,51 @@ void test('English Eve exposes the Japanese game studio without changing the hos
   assert.match(page.text(), /Roblox/);
   assert.equal(ui.calls.filter(call => call.method === 'POST').length, 0);
 });
+
+void test('HMode keeps the chat draft separate and stages a summary only on request', async () => {
+  const scope = await intent.ownerScopeFor('eve-hmode');
+  const ui = screen({
+    locale: 'ja',
+    modules: {
+      '@/lib/eve-chat': chat,
+      '@/lib/eve-chat-local': { ...local, eveLocalStore: () => ({
+        list: async () => [], save: async value => ({ ...value, revision: value.revision + 1 }),
+      }) },
+    },
+    fetch: ({ url }) => url === '/api/noah/eve-chat' ? { body: { ownerScope: scope, available: true } } : { status: 503, body: {} },
+  });
+  const page = ui.mount('components/noah-engineering-eve.tsx', { emptyDraft: true, buildHome: true });
+  await page.flush();
+  const question = () => page.find('textarea').find(node => node.props.id === 'eve-question');
+  const mode = () => page.find('button', 'HMode')[0].props['aria-pressed'];
+  const inspector = () => page.find('dynamic-component').find(node => node.props.onConsult);
+  assert.equal(mode(), false);
+  assert.equal(inspector(), undefined);
+  await page.change(question(), '残すメモ');
+  await page.click('HMode');
+  assert.equal(mode(), true);
+  assert.equal(question(), undefined);
+  assert.equal(page.find('button', 'Agentを作る').length, 0);
+  await page.click('HMode');
+  assert.equal(question().props.value, '残すメモ');
+  await page.click('HMode');
+  inspector().props.onConsult('個人情報の候補1件');
+  await page.flush();
+  assert.equal(mode(), false);
+  assert.equal(question().props.value, '残すメモ\n個人情報の候補1件');
+  await page.change(question(), '字'.repeat(3000));
+  await page.click('HMode');
+  await page.click('公開資料を整理する相談文を作る');
+  assert.equal(mode(), true);
+  assert.match(page.text(), /3,000文字/);
+  await page.click('HMode');
+  assert.equal(question().props.value.length, 3000);
+  await page.click('HMode');
+  const previous = inspector().props.onConsult;
+  await page.click('新しい相談');
+  previous('別の会話');
+  await page.flush();
+  assert.equal(mode(), false);
+  assert.equal(question().props.value, '');
+  assert.equal(ui.calls.filter(call => call.method === 'POST').length, 0);
+});
