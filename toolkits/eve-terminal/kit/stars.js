@@ -1,0 +1,46 @@
+// Copyright (c) 2026 Ben Gordon (Benji, @benjix). MIT license. https://github.com/benjilx/cli-kit
+// The files your agent opens, as stars. A line follows it from one to the next, and the ones it changes turn gold
+// Watch it:  node stars.js          a made-up one:  node stars.js --demo
+//   starsRead(cwd)     follows Claude Code in this folder: { next(), over } gives the files it has touched since, as [{ name, edit }]
+//   starsStart()     starsTouch(state, { name, edit })     starsStep(state, dt)     starsLines(state, { done, bg, color })     30 lines, 47 wide
+(function () {
+  'use strict';
+  const { sheet, sheetRun } = require('./sheet.js'), { rnd, clamp, ease, mod, hyp, sin, WHITE, GREEN } = require('./glitch.js').glitchPen;
+  const floor = Math.floor, abs = Math.abs, cos = Math.cos, PI = Math.PI, DIM = [150, 150, 150], GOLD = [255, 206, 74], ICE = [150, 214, 255], ROWS = 26, mix = (a, b, p) => a.map((v, i) => v + (b[i] - v) * p), MOVE = .34;
+  const starsStart = () => ({ t: 0, stars: [], by: new Map(), path: [], queue: [], at: null, reads: 0, edits: 0, n: 0 });
+  const short = n => { const s = n.split(/[\\/]/).pop(); return [...s].length > 16 ? [...s].slice(0, 15).join('') + '…' : s; };
+  function spot(s, label) { // a place with room for its name, not too close and not too far from the last one
+    const w = [...label].length, last = s.stars[s.stars.length - 1], ok = (x, y, k) => s.stars.every(o => abs(o.row - y) >= k || x > o.col + 4 + [...o.label].length || x + 4 + w < o.col); let best = null; for (const k of [2, 1]) { for (let i = 0; i < 90; i++) { const x = 1 + floor(rnd(s.n * 91 + i, 11) * (42 - w)), y = 1 + floor(rnd(s.n * 91 + i, 12) * (ROWS - 2)); if (!ok(x, y, k)) continue; const d = last ? hyp((x - last.col), (y - last.row) * 2) : 0, near = Math.min(99, ...s.stars.map(o => hyp(x - o.col, (y - o.row) * 2))), score = Math.min(near, 14) - abs(d - 19) * .55; if (!best || score > best[2]) best = [x, y, score]; } if (best) return best; } return null;
+  }
+  // two files with the same name get the folder that tells them apart. The rest stay short
+  const bits = n => n.split(/[\\/]/), base = n => bits(n).pop(), WIDE = 22;
+  const up = (n, j) => { const b = bits(n); return j < b.length ? b[b.length - 1 - j] : j === b.length ? '.' : ''; };
+  function folder(name, group) { const deep = bits(name).length; let pick = 1, some = 0; for (let j = 1; j <= deep; j++) { const same = group.filter(n => n !== name && up(n, j) === up(name, j)).length; if (!same) return [up(name, j), j]; if (!some && same < group.length - 1) { some = 1; pick = j; } } return [up(name, pick), pick]; }
+  function titled(name, group, room = WIDE) { const b = short(name), [f, j] = folder(name, group), end = (j > 1 ? '/…/' : '/') + b, r = room - [...end].length, c = [...f]; if (c.length <= r) return f + end; if (r < 3) return null; const head = c.slice(0, r - 1).join(''); return (group.some(n => n !== name && up(n, j) !== f && up(n, j).startsWith(head)) ? '…' + c.slice(1 - r).join('') : head + '…') + end; } // if they start the same, the end is what tells them apart
+  const wide = o => [...o.label].length, clear = (s, o, x, w) => x >= 1 && x + 4 + w <= 47 && s.stars.every(v => v === o || v.row !== o.row || ((v.col > o.col) === (v.col > x) && (x > v.col + 4 + wide(v) || x + 4 + w < v.col)));
+  function rename(s, o, group) { // a longer name has to fit: where it is, or a little to the side, or shorter, or somewhere else
+    const full = titled(o.name, group), w = [...full].length, to = (label, col, row) => { o.old = o.label; o.label = label; if (col !== o.col || row !== o.row) { o.from = [o.col, o.row]; o.moved = s.t; o.col = col; o.row = row; } }; if (full === o.label) return; if (clear(s, o, o.col, w)) return to(full, o.col, o.row);
+    for (let d = 1; d < 46; d++) for (const x of [o.col - d, o.col + d]) if (clear(s, o, x, w)) return to(full, x, o.row);
+    for (let r = w - 1; r > 4; r--) { const l = titled(o.name, group, r); if (l && clear(s, o, o.col, [...l].length)) return to(l, o.col, o.row); }
+    const rest = s.stars.filter(v => v !== o), at = spot({ stars: rest, n: s.n + 50 }, full); if (at) to(full, at[0], at[1]);
+  }
+  function starsTouch(s, { name, edit = false }) { s.queue.push({ name, edit }); if (s.queue.length > 12) s.queue.shift(); return s; }
+  function land(s, { name, edit }) { let o = s.by.get(name); if (!o) { const twins = s.stars.filter(v => base(v.name) === base(name)), group = [name, ...twins.map(v => v.name)]; for (const v of twins) rename(s, v, group); const label = twins.length ? titled(name, group) || short(name) : short(name); let at = spot(s, label); while (!at && s.stars.length) { const old = s.stars.shift(); s.by.delete(old.name); s.path = s.path.filter(l => l.a !== old && l.b !== old); at = spot(s, label); } if (!at) return; o = { name, label, col: at[0], row: at[1], born: s.t + (s.at ? MOVE : 0), gold: null, id: s.n++ }; s.stars.push(o); s.by.set(name, o); s.reads++; } if (edit) { if (o.gold === null) { o.gold = s.t + MOVE; s.edits++; } } o.hit = s.t + (s.at && s.at !== o ? MOVE : 0); if (s.at && s.at !== o) { s.path.push({ a: s.at, b: o, t: s.t }); if (s.path.length > 60) s.path.shift(); } s.at = o; s.edit = edit; s.move = s.t; }
+  function starsStep(s, dt) { s.t += dt; if (s.queue.length && (s.move === undefined || s.t - s.move > MOVE + .04)) land(s, s.queue.shift()); return s; }
+  function starsLines(s, { done = false, bg, color, note = null } = {}) {
+    const g = sheet(47, 30), dot = (x, y, c, k) => { if (y >= 0 && y < ROWS * 4) g.dot(x, y, c, k); }, slid = o => (o.moved === undefined ? 1 : ease(clamp((s.t - o.moved) / MOVE))), mid = o => { const q = slid(o), x = o.col * 2 + 1, y = o.row * 4 + 1.5; if (q >= 1) return [x, y]; const a = o.from[0] * 2 + 1, b = o.from[1] * 4 + 1.5; return [a + (x - a) * q, b + (y - b) * q]; }, u = done ? s.t - (s.end = s.end === undefined ? s.t : s.end) : -1; if (!done) s.end = undefined;
+    for (let i = 0; i < 46; i++) { const k = .3 + .5 * rnd(i, floor(s.t * 1.3 + rnd(i, 5) * 9)); dot(rnd(i, 1) * 94, rnd(i, 2) * ROWS * 4, [70 * k + 40, 76 * k + 40, 96 * k + 40], -1); }
+    s.path.forEach((l, i) => { const [ax, ay] = mid(l.a), [bx, by] = mid(l.b), n = Math.max(1, Math.ceil(hyp(bx - ax, by - ay))), q = ease(clamp((s.t - l.t) / MOVE)), age = s.path.length - 1 - i, c = u >= 0 ? mix([84, 110, 150], [255, 246, 214], .75 * clamp(1 - abs(u * 26 - i * 1.0) / 5)) : mix([58, 74, 102], ICE, clamp(1 - (s.t - l.t) / 1.6) * .8); for (let k = 0; k <= n * q; k++) { if (age > 6 && u < 0 && k % 3 === 2) continue; dot(ax + (bx - ax) * k / n, ay + (by - ay) * k / n, c, 0); } if (q < 1) { const x = ax + (bx - ax) * q, y = ay + (by - ay) * q; for (let v = -1.5; v <= 1.5; v++) for (let w = -1.5; w <= 1.5; w++) if (hyp(v, w) < 1.7) dot(x + w, y + v, WHITE, 6); } });
+    for (const o of s.stars) { const q = s.t - o.born; if (q < 0) continue; const [x, y] = mid(o), gold = o.gold !== null && s.t >= o.gold, hit = clamp(1 - (s.t - o.hit) / .9), now = o === s.at && s.t >= o.hit && u < 0, c = gold ? mix(GOLD, WHITE, hit * .6) : mix(ICE, WHITE, .3 + hit * .7), r = (gold ? 2.3 : 1.35) + 1.2 * hit * clamp(q / .1), ray = gold ? 4 + .7 * sin(s.t * 3 + o.id) : now ? 3 : 0;
+      for (let v = -5; v <= 5; v++) for (let w = -5; w <= 5; w++) { const d = hyp(w, v); if (d <= r || (ray && (abs(w) < .5 || abs(v) < .5) && d < ray)) dot(x + w, y + v, c, gold ? 5 : 4); } const ring = s.t - o.hit; if (ring >= 0 && ring < .45) for (let a = 0; a < 40; a++) dot(x + cos(a / 20 * PI) * (3 + ring * 22), y + sin(a / 20 * PI) * (3 + ring * 22), mix(c, [40, 40, 40], ring / .45), 1);
+      const still = slid(o) >= 1; g.say(still ? o.col + 4 : floor(x / 2) + 4, still ? o.row : floor(y / 4), still ? o.label : o.old, u >= 0 ? (gold ? GOLD : [190, 194, 204]) : now ? WHITE : gold ? mix(GOLD, [40, 40, 40], .3) : mix([150, 156, 170], [40, 40, 40], clamp((s.t - o.hit) / 5) * .35)); }
+    const tail = `${s.reads} ${s.reads === 1 ? 'file' : 'files'}, ${s.edits} changed`; if (done) { g.say(0, 28, '✔', GREEN); g.say(2, 28, 'Done', WHITE); } else if (note || !s.at) g.say(0, 28, (note || 'Waiting for your agent').slice(0, 26), DIM); else { const w = s.edit ? 'Editing' : 'Reading'; g.say(0, 28, w, s.edit ? GOLD : ICE); g.say(8, 28, 8 + wide(s.at) < 46 - tail.length ? s.at.label : short(s.at.name), WHITE); } g.say(47 - tail.length, 28, tail, DIM); return g.lines({ bg, color });
+  }
+  // Claude Code writes down what it does as it goes. This reads only the names of the files
+  function starsRead(cwd = process.cwd()) { throw Error('Unavailable in Eve'); }
+  const SAMPLE = 'README.md package.json app/page.tsx app/layout.tsx cart/Cart.tsx cart/price.ts *cart/price.ts cart/price.test.ts checkout/Pay.tsx *checkout/Pay.tsx lib/stripe.ts lib/tax.ts *lib/tax.ts cart/price.ts db/orders.ts db/schema.ts *db/orders.ts api/refund.ts *api/refund.ts cart/Cart.tsx *cart/Cart.tsx cart/price.test.ts *cart/price.test.ts'.split(' ');
+  const starsSample = () => SAMPLE.map((n, i) => ({ at: -1.45 + i * .385, name: n.replace('*', ''), edit: n[0] === '*' }));
+  async function main(args = process.argv.slice(2)) { throw Error('Unavailable in Eve'); }
+  module.exports = { starsRead, starsStart, starsTouch, starsStep, starsLines, starsSample, main };
+
+})();

@@ -23,6 +23,36 @@
 - AMC で複数の仕事を実行すると、重複を除いた処理件数の割合が出ます。失敗した仕事も処理件数に含むため、成功の判定は最後の結果で確かめてください。承認待ちは「要確認」と表示します。
 - 入力中や送信の確認中は絵が消えます。パイプ、ファイルへの転送、CI では動きません。標準出力には今までどおり結果だけが届きます。見本のコマンドでは絵の名前と設定値を返します。
 
+<a id="kit"></a>
+## 端末の表示を探して試す（2027-01-02）
+
+`npm run eve -- kit` を開き、`/` を押して「地球」「動物」「錯視」などを入力します。Enter で検索を確定し、↑↓ で候補を見比べます。気に入った表示で `s` を押すと、次の仕事から使えます。同じ項目で再び `s` を押すと元に戻ります。
+
+| 操作 | キー |
+| --- | --- |
+| 前後の項目・分類へ移動 | ↑↓・←→ |
+| 検索・検索を解除 | `/`・Esc |
+| 操作を試す・拡大する・戻る | Enter・Esc |
+| 長い画面を見る | Page Up・Page Down |
+| 停止と再開・初めから再生 | Space・`r` |
+| 一覧を閉じる | `q` または Ctrl+C |
+
+```sh
+npm run eve -- kit planets/earth
+npm run eve -- kit illusions --list
+npm run eve -- kit stars --files app.js +test.js readme.md
+npm run eve -- kit charts/line --numbers 3 5 2 7
+npm run eve -- kit effects/wave --text "Hello, Eve"
+npm run eve -- kit animals/cheetah --save
+npm run eve -- kit --reset
+```
+
+- [収録元と内訳](../../toolkits/eve-terminal/)は @benjix の CLI Kit 1.82.0。331 項目のうち、待ち時間に使えるものは 192、キーを操作できるものは 25。「見本」の数字・結果はサンプルです。モニター、転送、削除、承認、ペア入力などを試しても、通信や実ファイルの操作は起きません。
+- 星図の `+` は変更した印。名前だけを渡します。`EVE_SPACE=stars` で `eve run` に渡したファイルも表示できます。名前を画面に出したくない時は別の表示を使います。対象ファイルがない仕事や狭い端末では通常表示に戻ります。
+- グラフは `charts/` に続けて `line`、`columns`、`bars`、`heat`、`ring`、`candles` を指定。ring は 0〜1 の値を1個、candles は数値を4個ずつ渡します。静止画を出す `--once` は入力値の前に置きます。
+- `npm run --silent eve -- kit --json` で全項目の ID と設定・操作の可否を取得できます。`--list` の ★ は待ち表示に使える印です。
+- `s` または `--save` で選んだ ID は `$XDG_CONFIG_HOME/eve/terminal.json`（未指定時は `~/.config/eve/terminal.json`）に保存します。`EVE_SPACE=planets/earth` などの環境変数が優先です。自動再生を止めて開く時は `REDUCE_MOTION=1` を使います。
+
 ## 目的からAgentを設計する（2026-12-25）
 
 Web版では、Eveで「Agentを作る」を選び、「設計に使うモデル」を開く。CodexやClaudeで返答がなかった目的を入力し、「設計だけQwenにする」を選んで送る。Web版は外部アプリの会話を読まない。切替時点では送信せず、Qwenが使えない場合は選択できない。

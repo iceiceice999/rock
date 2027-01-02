@@ -111,6 +111,16 @@ export async function withSpace(theme, title, work, outcome = () => 'done', io =
   const {enabled, plain, depth, theme:preferred} = capabilities(io);
   const out = io.stderr;
   const display = surface(out);
+  const files = [];
+  let custom;
+  if (enabled && !plain && !preferred) {
+    const id = io.env.EVE_SPACE ?? (await import('./eve-kit-settings.mjs')).preference(io.env);
+    if (id) {
+      const { waitTheme, waitFrame } = await import('./eve-kit-wait.mjs');
+      const item = waitTheme(id);
+      if (item) custom = options => waitFrame(item, options);
+    }
+  }
   let start = performance.now();
   let timer, shown = false, count;
   const draw = () => {
@@ -123,7 +133,13 @@ export async function withSpace(theme, title, work, outcome = () => 'done', io =
       const detail = count
         ? count.done + '/' + count.total + '  ' + Math.floor(fraction * 100) + '%'
         : Math.floor(time) + '秒';
-      display.paint(card(preferred ?? theme, title, detail, fraction, time, out.columns ?? 80, out.rows ?? 24, depth, false));
+      const columns = out.columns ?? 80, rows = out.rows ?? 24;
+      let lines;
+      if (custom) {
+        try { lines = custom({title, detail, time, p:fraction, known:!!count, columns, rows, depth, files}); }
+        catch { custom = undefined; } // An optional renderer must never interrupt a job.
+      }
+      display.paint(lines ?? card(preferred ?? theme, title, detail, fraction, time, columns, rows, depth, false));
     }
     shown = true;
   };
@@ -136,6 +152,7 @@ export async function withSpace(theme, title, work, outcome = () => 'done', io =
   }
   schedule();
   const controls = {
+    files(...names) { files.push(...names); },
     progress(done, total) {
       if (Number.isInteger(done) && Number.isInteger(total) && total > 1 && done >= 0 && done < total)
         count = {done, total};
