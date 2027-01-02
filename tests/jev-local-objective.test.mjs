@@ -17,7 +17,7 @@ const finalState = (overrides = {}) => encode({
   ...overrides,
 });
 
-test('N018-like arbitrary IDs select latest per ID before public filtering', () => {
+void test('N018-like arbitrary IDs select latest per ID before public filtering', () => {
   assert.equal(checkLocalObjective(versioned([]), '[]')?.passed, true);
   assert.equal(checkLocalObjective(versioned([]), '[{"id":"extra","version":1}]')?.passed, false);
   const input = versioned([
@@ -42,7 +42,7 @@ test('N018-like arbitrary IDs select latest per ID before public filtering', () 
   ])).passed, true);
 });
 
-test('N018-like checker distinguishes wrong transformation order and over/under selection', () => {
+void test('N018-like checker distinguishes wrong transformation order and over/under selection', () => {
   const records = [
     { id: 'left', version: 1, state: 'public' },
     { id: 'left', version: 2, state: 'draft' },
@@ -66,7 +66,7 @@ test('N018-like checker distinguishes wrong transformation order and over/under 
   assert.equal(extra?.reason, 'output_mismatch');
 });
 
-test('N018-like checker holds unknown input structure and rejects duplicate/type/prose output', () => {
+void test('N018-like checker holds unknown input structure and rejects duplicate/type/prose output', () => {
   const records = [
     { id: 'doc-a', version: 1, state: 'public' },
     { id: 'doc-a', version: 2, state: 'public' },
@@ -97,7 +97,7 @@ test('N018-like checker holds unknown input structure and rejects duplicate/type
   assert.equal(checkLocalObjective(versioned(records), '{"id":"doc-a","id":"doc-b","version":2}')?.reason, 'output_parse_invalid');
 });
 
-test('N006-like arbitrary target uses the last explicit operation, including withdrawal', () => {
+void test('N006-like arbitrary target uses the last explicit operation, including withdrawal', () => {
   const input = finalState({
     targetKey: '対象物', operationKey: '最終操作', target: '仕事Y',
     operations: ['取り消す', '取り消しを撤回'],
@@ -112,7 +112,7 @@ test('N006-like arbitrary target uses the last explicit operation, including wit
   assert.equal(reversed?.reason, 'output_mismatch');
 });
 
-test('N006-like checker rejects unknown/ambiguous conditions and malformed outputs', () => {
+void test('N006-like checker rejects unknown/ambiguous conditions and malformed outputs', () => {
   assert.equal(checkLocalObjective(finalState({ operations: ['撤回'] }), encode({
     対象: '案件X', 操作: '撤回',
   })), null);
