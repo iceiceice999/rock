@@ -134,6 +134,69 @@ void test('an explicit CSV action goal is local-only at phone and desktop widths
     assert.equal(page.find('[data-eve-action-agent]').length, 0);
   }
 });
+void test('an Agent no-plan reply offers an editable recovery that validates before the existing Build path', async () => {
+  const failed = {
+    ...local.newEveChat(scope),
+    assist: true,
+    messages: [
+      { id: 'goal', role: 'user', content: '元の仕事を整理したい' },
+      { id: 'reply', role: 'assistant', content: '提示しますが、まだ設計案はありません。', plan: null, candidates: [] },
+    ],
+  };
+  const { ui, page, storage } = setup({ saved: [failed] });
+  await page.flush();
+  const recovery = page.nodes().find(node => node.props['data-eve-no-plan-recovery'] !== undefined);
+  assert.ok(recovery);
+  assert.match(page.text(), /提示しますが、まだ設計案はありません/);
+  assert.match(page.text(), /勝手な送信・承認・ビルドはしません/);
+  assert.equal(page.find('a', '通常の作成フォームを開く').length, 1);
+  const goal = page.find('textarea').find(node => node.props.maxLength === 3000);
+  assert.equal(goal.props.value, '元の仕事を整理したい');
+  await page.change(goal, '編集した仕事を確認して一覧にしたい');
+  await page.click('入力を確認して設計案を作る');
+  const request = ui.calls.find(call => call.url === '/api/noah/eve-chat' && call.method === 'POST');
+  assert.ok(request);
+  assert.match(request.body.messages[0].content, /編集した仕事を確認して一覧にしたい/);
+  assert.doesNotMatch(request.body.messages[0].content, /提示しますが/);
+  const imported = [...storage.values()].find(chat => chat.messages.some(message => message.plan));
+  assert.ok(imported);
+  assert.equal(imported.messages[0].content, '編集した仕事を確認して一覧にしたい');
+  assert.ok(imported.messages.find(message => message.plan).plan.steps.every(step => step.agentId === null));
+  assert.equal(page.find('button', 'この設計で自分用Agentを作る').length, 1);
+});
+
+void test('an unsafe no-plan recovery stays in review and points to the ordinary form', async () => {
+  const failed = {
+    ...local.newEveChat(scope),
+    assist: true,
+    messages: [
+      { id: 'goal', role: 'user', content: '安全な設計にしたい' },
+      { id: 'reply', role: 'assistant', content: '条件をもう少し教えてください。', plan: null, candidates: [] },
+    ],
+  };
+  const { ui, page, storage } = setup({ saved: [failed], replyPlan: null });
+  await page.flush();
+  await page.click('入力を確認して設計案を作る');
+  assert.equal(ui.calls.filter(call => call.url === '/api/noah/personal-agents').length, 0);
+  assert.equal([...storage.values()].filter(chat => chat.messages.some(message => message.plan)).length, 0);
+  assert.match(page.text(), /安全な設計案を作れませんでした/);
+  assert.equal(page.find('a', '通常の作成フォームを開く')[0].props.href, '/noah/engineering?step=create&lang=ja#engineering-work');
+});
+
+void test('an empty Agent no-plan reply still exposes the recovery editor', async () => {
+  const failed = {
+    ...local.newEveChat(scope),
+    assist: true,
+    messages: [
+      { id: 'goal', role: 'user', content: '空の返答からも復旧したい' },
+      { id: 'reply', role: 'assistant', content: '', plan: null, candidates: [] },
+    ],
+  };
+  const { page } = setup({ saved: [failed] });
+  await page.flush();
+  assert.equal(page.nodes().filter(node => node.props['data-eve-no-plan-recovery'] !== undefined).length, 1);
+  assert.equal(page.find('textarea').find(node => node.props.maxLength === 3000).props.value, '空の返答からも復旧したい');
+});
 
 void test('club agenda link opens an editable conversation, keeps earlier work, and resumes local edits', async () => {
   const earlier = { ...local.newEveChat(scope), draft: 'A different unfinished question' };

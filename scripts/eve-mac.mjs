@@ -33,8 +33,18 @@ export function validGoal(data) {
   );
 }
 
-export async function designAgent(data, signal, runner) {
+const DESIGN_MODELS = new Set(['auto', 'qwen3:4b', 'qwen2.5:1.5b']);
+
+export function designModelFromHeader(value) {
+  if (value === undefined) return 'auto';
+  return typeof value === 'string' && DESIGN_MODELS.has(value) ? value : null;
+}
+
+export async function designAgent(data, signal, runner, designModel = 'auto') {
   if (!validGoal(data)) throw Error('invalid');
+  // Validate an explicit model against the live local inventory before the fixed
+  // earning design can return without invoking the model.
+  if (designModel !== 'auto') await runner.select('plan', signal);
   // Money goals follow the fixed plan. A small model must not invent the sums.
   const earning = earnDesign(data.goal);
   if (earning) return earning;
@@ -384,7 +394,10 @@ const WAIT = {
 
 export function eveMacServer(
   assets,
-  createRunner = (trace) => operationRunner({ localOnly: true }, { trace }),
+  createRunner = (trace, designModel = 'auto') => operationRunner(
+    { localOnly: true, ...(designModel !== 'auto' ? { localModel: designModel } : {}) },
+    { trace },
+  ),
   send = liveSend,
   talk = liveTalk,
   team = macTeam({
@@ -444,6 +457,11 @@ export function eveMacServer(
       transfer = req.url === '/codex';
     if (!PATHS[req.url](data))
       return json(400, { error: '入力の形式と文字数を確認してください。' });
+    const designModel = req.url === '/design'
+      ? designModelFromHeader(req.headers['x-eve-design-model'])
+      : 'auto';
+    if (designModel === null)
+      return json(400, { error: '設計する端末モデルを確認してください。' });
     // A question to Codex may run beside a team. Work on this Mac's model may not.
     if (!light && (busy || (req.url !== '/talk' && team.running())))
       return json(409, { error: '先の依頼が終わるまでお待ちください。' });
@@ -487,12 +505,12 @@ export function eveMacServer(
       }
       const runner = createRunner((selection) => {
         model = selection.model;
-      });
+      }, designModel);
       if (check)
         return json(200, {
           model: (await runner.select('plan', signal)).model,
         });
-      const design = await designAgent(data, signal, runner);
+      const design = await designAgent(data, signal, runner, designModel);
       signal.throwIfAborted();
       const earn = earnBrief(data.goal);
       json(200, { design, model, ...(earn ? { earn } : {}) });

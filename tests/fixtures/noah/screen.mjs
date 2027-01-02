@@ -516,6 +516,8 @@ export function screen(options = {}) {
       if (id === '@/lib/noah-home-signals') return homeSignals;
       if (id === '@/lib/noah-engineering-eve') return engineeringEve;
       if (id === '@/lib/eve-public-try') return load('lib/eve-public-try.ts');
+      if (id === '@/lib/eve-no-plan-recovery') return load('lib/eve-no-plan-recovery.ts');
+      if (id === '@/lib/noah-pain-eve-handoff') return load('lib/noah-pain-eve-handoff.ts');
       if (id === '@/lib/noah-handoff') return noahHandoff;
       if (id === '@/lib/noah-hands-registration') return noahHandsRegistration;
       if (id === '@/lib/noah-life') return characterLife;
@@ -533,6 +535,7 @@ export function screen(options = {}) {
       if (id === '@/lib/eve-action-agent') return eveActionAgent;
       if (id === '@/lib/eve-need-offer') return eveNeedOffer;
       if (id === '@/lib/eve-pain-intake') return evePainIntake;
+      if (id === './eve-pain-intake.ts') return evePainIntake;
       // 道具の名前を読みやすくする式（自分の記録の一覧。W-noah-data-commons-2）。通信も保存もしないので、本物をそのまま渡す。
       if (id === '@/lib/noah-pain-words') return load('lib/noah-pain-words.ts');
       if (id === '@/lib/eve-article' || id === '@/lib/eve-market-terms' || id === '@/lib/eve-market-compare') return load(id.slice(2) + '.ts');
