@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Download, FileCode2, Play, RotateCcw, ShieldCheck, Square } from 'lucide-react';
 import type { ProgramLanguage, ProgramReport } from '@/toolkits/spider-guard/program-inspector.mjs';
-import { MAX_PROGRAM_BYTES, MAX_PROGRAM_LINES } from '@/toolkits/spider-guard/program-inspector.mjs';
+import { MAX_PROGRAM_BYTES, MAX_PROGRAM_FINDINGS, MAX_PROGRAM_LINES } from '@/toolkits/spider-guard/program-inspector.mjs';
 import { acknowledgeSpiderInspection, cancelSpiderInspection, finishSpiderInspection, startSpiderInspection } from '@/lib/spider-workflow';
 import type { WorkJob } from '@/lib/workflow';
 import styles from './spider-workspace.module.css';
@@ -14,7 +14,16 @@ const sampleSource: Record<ProgramLanguage, string> = {
   text: '架空データのサンプルです\npassword = "spider-demo-only"\n担当者: sample@example.com',
 };
 
-export default function SpiderWorkspace() {
+// Only aggregate counts and fixed text may leave the inspection panel.
+function consultationDraft({ counts, coverageLimited, findings }: ProgramReport, sample: boolean) {
+  const { secret, personal, code, total } = counts;
+  if (![secret, personal, code, total].every(n => Number.isSafeInteger(n) && n >= 0 && n <= MAX_PROGRAM_FINDINGS)
+      || total !== secret + personal + code || total !== findings.length || typeof coverageLimited !== 'boolean') return null;
+  const scope = coverageLimited ? '一部を検査できませんでした。' : '対応ルールの範囲で検査しました。';
+  return `Spiderで${sample ? '架空のサンプル' : '手元の入力'}を確認しました。候補は秘密情報${secret}件、個人情報${personal}件、危険な処理${code}件です。${scope}原文や秘密の値を使わず、優先して確認する点と、情報漏えいを防ぐ対処を教えてください。`;
+}
+
+export default function SpiderWorkspace({ onConsult }: { onConsult?: (draft: string) => void } = {}) {
   const [source, setSource] = useState('');
   const [language, setLanguage] = useState<ProgramLanguage>('javascript');
   const [sample, setSample] = useState(false);
@@ -142,8 +151,12 @@ export default function SpiderWorkspace() {
   }
 
   const headline = phase === 'checking' ? '入力を検査しています' : phase === 'error' ? '検査は未完了です' : phase === 'stopped' ? '検査を停止しました' : report ? report.counts.total ? `${report.counts.total}件の確認ポイント` : '対応ルールでは候補が見つかりませんでした' : '送る前に、SPIDERで確認。';
+  const draft = onConsult && report && phase === 'ready' ? consultationDraft(report, sample) : null;
   return (
-    <section className={styles.panel} aria-label="SPIDER セキュリティ検査">
+    <section className={onConsult ? styles.inline : styles.panel} aria-label="SPIDER セキュリティ検査">
+      {onConsult ? <output className={styles.status}><ShieldCheck size={18} aria-hidden="true" />
+        {phase === 'idle' ? 'Spiderがこの端末内で検査します。原文を送信・保存しません。' : headline}
+      </output> : <>
       <header className={styles.hero}>
         <div className={`${styles.spider} ${phase === 'checking' ? styles.checking : ''} ${report?.counts.total ? styles.review : ''}`} aria-hidden="true">
           <svg viewBox="0 0 200 156" fill="none" stroke="currentColor" strokeWidth="1.1">
@@ -155,6 +168,7 @@ export default function SpiderWorkspace() {
         <div><p className={styles.eyebrow}>SPIDER / SECURITY</p><h2 aria-live="polite">{headline}</h2><p>コードやテキストの秘密情報・個人情報・危険な処理の候補を、このブラウザ内で確認します。</p></div>
       </header>
       <p className={styles.privacy}><ShieldCheck size={17} aria-hidden="true" /> 入力は送信・保存しません。画面を閉じると入力と結果は消えます。</p>
+      </>}
       <div className={styles.grid}>
         <section className={styles.editor} aria-label="検査する入力">
           <div className={styles.toolbar}>
@@ -173,19 +187,23 @@ export default function SpiderWorkspace() {
           {sample && <p className={styles.note}>架空データのサンプルです。実際の漏えいや攻撃の記録ではありません。</p>}
           {message && <p className={styles.error} role="alert">{message}</p>}
         </section>
-        <section className={styles.results} aria-label="検査結果">
+        {(!onConsult || report) && <section className={styles.results} aria-label="検査結果">
           <div className={styles.counts}>{([['secret','秘密情報'],['personal','個人情報'],['code','コード']] as const).map(([kind,label]) => <div key={kind}><span>{label}</span><strong>{report ? report.counts[kind] : '—'}</strong></div>)}</div>
           {!report ? <p className={styles.empty}>検査すると、確認すべき行と理由・対処方法がここに表示されます。</p> : <>
             {report.coverageLimited && <output className={styles.error}>一部を検査できませんでした。検査範囲を確認してください。</output>}
             {report.findings.length === 0 && <p className={styles.empty}>検出ゼロは安全の保証ではありません。実行環境や他のファイルも確認してください。</p>}
+            {onConsult && draft && <div className={styles.consult}>
+              <button type="button" onClick={() => onConsult(draft)}>対処をEveに相談</button>
+              <small>候補の種類・件数と検査状況から相談文の下書きを作ります。自動送信しません。</small>
+            </div>}
             <div className={styles.findings}>{report.findings.map((finding) => <article key={finding.id} className={styles.finding}><div className={styles.findingTop}><span>{finding.kind === 'secret' ? '秘密情報' : finding.kind === 'personal' ? '個人情報' : '危険な処理の候補'}</span><button type="button" onClick={() => jump(finding.line, finding.endLine)}>{finding.line}行目を見る</button></div><h3>{finding.title}</h3><p>{finding.why}</p><p className={styles.remediation}>対処：{finding.remediation}</p></article>)}</div>
             <div className={styles.actions}><button type="button" onClick={download}><Download size={16} /> 値を含まないレポート</button>{job?.status === 'review' && <button type="button" onClick={() => setJob(acknowledgeSpiderInspection(job))}>結果を確認しました</button>}</div>
             {job?.status === 'completed' && <output className={styles.note}>この画面での確認が完了しました。安全認定や外部送信の許可ではありません。</output>}
             <details className={styles.limits}><summary>今回の検査範囲</summary><ul>{report.limitations.map((item) => <li key={item}>{item}</li>)}</ul></details>
           </>}
-        </section>
+        </section>}
       </div>
-      <p className={styles.note}>本人が入力した内容の静的検査です。他のアプリ・端末全体の監視や通信遮断は行いません。候補を確認して修正したら、再検査してください。</p>
+      {!onConsult && <p className={styles.note}>本人が入力した内容の静的検査です。他のアプリ・端末全体の監視や通信遮断は行いません。候補を確認して修正したら、再検査してください。</p>}
     </section>
   );
 }

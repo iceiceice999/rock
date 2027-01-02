@@ -545,3 +545,10 @@ ul.buildExamples li button:hover { color: var(--noah-theme-text, #29251f); }
   .well button.liveTrigger span, .well button[data-eve-voice] span { display:none; }
   .consultation .buildComposer .well button[data-eve-voice], .consultation .well button.liveTrigger { width: 44px; min-width:44px; padding: 0; }
 }
+
+.hModeBar, .hModePanel { max-width: 760px; margin: 8px auto; text-align: start; }
+.hModeBar { display: flex; align-items: center; gap: 12px; }
+.hModeBar small { color: var(--noah-theme-muted); font-size: 13px; }
+.hModeBar button { border-radius: 999px; font-size: 15px; font-weight: 600; }
+.hModeBar button[aria-pressed="true"] { color: var(--noah-theme-link); background: var(--noah-theme-raised); border-color: currentColor; }
+.hModePanel > button { margin-top: 12px; font-size: 13px; }

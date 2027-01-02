@@ -3,6 +3,8 @@
 1 タスク = 1 ファイル = 1 PR。番号順が推奨順。各ファイルの「やらないこと」は守る。
 終わったら CHANGELOG.md 先頭に 1 行、ここに ✅ と PR 番号。
 
+- ✅ [EveのHModeで端末内検査から対処を相談する](../../docs/structure/04-eve-noa-amc-sky.md#eve-hmode)（2027-01-02、[PR #670](https://github.com/iceiceice999/rock/pull/670)）。
+
 - ✅ [Eve 端末の表示を検索し、実行中に使う](../../docs/services/eve-language.md#kit)（2027-01-02、[PR #657](https://github.com/iceiceice999/rock/pull/657)）。
 
 - ✅ [Telegramの端末応答をWebの設定から分離](../../docs/services/eve-telegram.md)（2027-01-02、[実装 3f17d7c0](https://github.com/iceiceice999/rock/commit/3f17d7c0329e90c9321e62879376bc6801a4ef73)）

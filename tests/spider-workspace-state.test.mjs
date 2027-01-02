@@ -26,7 +26,7 @@ const compiled = ts.transpileModule(
     },
   },
 ).outputText;
-function harness() {
+function harness(props) {
   const slots = [],
     workers = [],
     effects = [],
@@ -106,7 +106,7 @@ function harness() {
   });
   function render() {
     cursor = 0;
-    tree = exports.default();
+    tree = exports.default(props);
     if (first) {
       first = false;
       for (const fn of effects) fn();
@@ -183,6 +183,52 @@ void test('SPIDER stopped Worker cannot restore a result or download', () => {
   assert.equal(h.find('button', '値を含まないレポート'), undefined);
 });
 
+void test('HMode drafts defensive advice only on request, without file, values or source', async () => {
+  const drafts = [];
+  const h = harness({ onConsult: draft => drafts.push(draft) });
+  const label = '対処をEveに相談';
+  await h.file('# synthetic-private\ncontact = "private-test@example.com"', 'private-test.py');
+  h.button('検査する');
+  assert.equal(h.find('button', label), undefined);
+  h.workers[0].deliver();
+  h.render();
+  assert.deepEqual(drafts, []);
+  h.button(label);
+  assert.equal(drafts.length, 1);
+  assert.match(drafts[0], /手元の入力.*秘密情報0件、個人情報1件、危険な処理0件.*対応ルールの範囲/);
+  assert.doesNotMatch(drafts[0], /private|example|contact|synthetic/);
+  h.fill('updated');
+  assert.equal(h.find('button', label), undefined);
+
+  h.button('サンプルで試す');
+  h.button('検査する');
+  h.workers[1].deliver();
+  h.render();
+  h.button(label);
+  assert.match(drafts[1], /架空のサンプル/);
+  assert.doesNotMatch(drafts[1], /spider-demo-only|password/);
+});
+
+void test('HMode excludes malformed counts and preserves partial coverage without report prose', () => {
+  let draft;
+  const h = harness({ onConsult: text => { draft = text; } });
+  h.fill('synthetic');
+  h.button('検査する');
+  const worker = h.workers[0];
+  const report = detector.inspectProgram('synthetic');
+  report.coverageLimited = true;
+  report.limitations = ['synthetic-private'];
+  report.counts.secret = 'synthetic-private';
+  worker.onmessage({ data: { id: worker.data.id, report } });
+  h.render();
+  assert.equal(h.find('button', '対処をEveに相談'), undefined);
+  report.counts.secret = 0;
+  h.render();
+  h.button('対処をEveに相談');
+  assert.match(draft, /一部を検査できませんでした/);
+  assert.doesNotMatch(draft, /synthetic-private/);
+});
+
 for (const [name, newline] of [
   ['LF', '\n'],
   ['CRLF', '\r\n'],
@@ -196,6 +242,7 @@ for (const [name, newline] of [
     h.button('検査する');
     h.workers[0].deliver();
     h.render();
+    assert.equal(h.find('button', '対処をEveに相談'), undefined);
     let selection;
     // HTML textareas normalize CRLF and CR to LF, even when their assigned value does not.
     const browserValue = h.find('textarea').props.value.replace(/\r\n?/g, '\n');
