@@ -249,3 +249,17 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eveの確認手順と改訂PDF](eve-study-quorum-20270102-0540.fernet)を復元して確認する。
 
 [Eveの改訂研究PDFと出典](eve-study-revised-20270102-1130.fernet)を追加。
+
+[Eveの採点・確認用の追加資料](eve-study-qa-20270102-1135.fernet)を復元して確認する。
+
+[Eveの再現資料と照合](eve-study-reproducibility-20270102-1140.fernet)を復元して確認する。
+
+[Eveの対話設計と根拠](eve-study-dialogue-20270102-1150.fernet)を復元して確認する。
+
+[Eveの対話での判断と出典](eve-dialogue-stance-20270102-1200.fernet)を追加。
+
+[Eveの研究の成果物と完了記録](eve-research-delivery-20270102-1210.fernet)を復元して確認する。
+
+[Eve実装とゲーム再調査の進捗](eve-implementation-and-game-research-20270102-1245.fernet)を復元して確認する。
+
+[Eveの実装手順](eve-implementation-flow-20270102-1250.fernet)を追加。
