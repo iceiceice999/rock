@@ -317,3 +317,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eve作品運用の画面試験](eve-creator-ui-qa-20270102-2157.fernet)を復元して確認する。
 
 [Eve作品運用の画面検証](eve-creator-browser-validation-20270102-2207.fernet)を復元して確認する。
+
+[Eve公開画面と事前検証](eve-release-verification-20270102-2217.fernet)を復元して確認する。
