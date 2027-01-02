@@ -307,3 +307,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eveの作品運用・媒体検証の続き](eve-income-review-20270102-2110.fernet)を復元して確認する。
 
 [Eveの調査資料と作品運用の更新](eve-income-and-media-sources-20270102-2121.fernet)を復元して確認する。
+
+[Eve収益設計調査の完了記録](eve-income-promises-completion-20270102-2132.fernet)を追加。

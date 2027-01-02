@@ -133,7 +133,7 @@ export default function EveCreatorOperations({ close }: { close: () => void }) {
     </section>
     {(active==='log'||active==='work') && <Archive name="作品の記録" save={()=>serializeBook(book)} load={text=>{setBook(readBook(text));setDirty(true);say('');}}/>}
     <div hidden={active!=='jobs'}><CreatorJobs seed={seed} onChange={()=>setDirty(true)} onCompare={n=>{compare({ amount: n });move('money');}}/></div>
-    <div hidden={active!=='money'}><CreatorEconomy income={income} onChange={()=>setDirty(true)}/></div>
+    <div hidden={active!=='money'}><CreatorEconomy openJobs={()=>move('jobs')} income={income} onChange={()=>setDirty(true)}/></div>
   </div>;
 }
 
