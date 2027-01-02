@@ -279,3 +279,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [ゲーム試算とTelegramの照合記録](eve-games-and-telegram-reference-20270102-1518.fernet)を追加。
 
 [Eve実装の監査と検証](eve-implementation-pr-audit-20270102-1532.fernet)を追加。
+
+[ゲーム試算試験とTelegram公開記録](eve-game-qa-and-release-20270102-1535.fernet)を復元して確認する。
