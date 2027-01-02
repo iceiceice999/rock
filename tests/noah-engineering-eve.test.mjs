@@ -54,7 +54,9 @@ void test('browser-local consultation and design persist with no cloud submissio
     await page.submit(page.find('form')[0]);
     assert.match(page.text(), /パンは冷凍できます。/u);
     await page.click('Agentを作る');
-    await page.change(page.find('textarea')[0], request);
+    const composer = page.find('textarea').find(node => node.props.id === 'eve-question');
+    assert.ok(composer, 'the main Eve composer remains distinct from no-plan recovery');
+    await page.change(composer, request);
     assert.equal(submit().props.disabled, false);
     await page.submit(page.find('form')[0]);
     assert.match(page.text(), /設計しました/u);

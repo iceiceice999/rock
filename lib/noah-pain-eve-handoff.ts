@@ -42,17 +42,19 @@ export function noahPainEveTake(storage: PainEveStorage | null, now: number) {
   } catch { return null; }
 }
 
-/** Add only a marker; the typed words remain in sessionStorage and never enter the URL. */
+/** Keep the destination link unchanged; the typed words and the handoff marker remain in sessionStorage. */
 export function noahPainEveHref(href: string) {
-  const url = new URL(href, 'http://noah.invalid');
-  url.searchParams.set(NOAH_PAIN_EVE_MARK, '1');
-  return url.pathname + (url.search ? url.search : '') + url.hash;
+  return href;
 }
 
-export function noahPainEveTarget(location: Pick<Location, 'pathname' | 'search' | 'hash'>) {
+export function noahPainEveTarget(location: Pick<Location, 'pathname' | 'search' | 'hash'>, storage?: PainEveStorage | null) {
   if (location.pathname !== '/noah/engineering' || location.hash !== '#eve-compose') return false;
   const params = new URLSearchParams(location.search);
-  return params.get('step') === 'create' && params.get(NOAH_PAIN_EVE_MARK) === '1';
+  if (params.get('step') !== 'create') return false;
+  // Accept links emitted before the URL was made canonical, but new links are
+  // scoped by the one-shot same-tab ticket instead of a visible query marker.
+  if (params.get(NOAH_PAIN_EVE_MARK) === '1') return true;
+  try { return !!storage?.getItem(NOAH_PAIN_EVE_KEY); } catch { return false; }
 }
 
 export function noahPainEveApply(current: string, pending: string) {

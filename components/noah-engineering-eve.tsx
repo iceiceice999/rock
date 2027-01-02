@@ -583,9 +583,10 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     // A pain result may hand off only to this direct composer path. Read and remove
     // the one-shot session ticket now, but wait for the person to choose whether to
     // put it in the editable field; this path never submits it automatically.
-    const painTarget = noahPainEveTarget(window.location);
+    const painStorage = noahPainEveTab();
+    const painTarget = noahPainEveTarget(window.location, painStorage);
     if (painTarget) {
-      const words = noahPainEveTake(noahPainEveTab(), eventTime());
+      const words = noahPainEveTake(painStorage, eventTime());
       if (words) void Promise.resolve().then(() => { if (!controller.signal.aborted) setPainHandoff(words); });
     }
     const improve=new URLSearchParams(window.location.search).get('improve');
