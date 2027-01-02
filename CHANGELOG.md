@@ -1,4 +1,5 @@
 ## 2027-01-02
+- Eveの[作品と仕事](docs/services/eve-creator-operations.md#business-mix)で、収入構成と事業別の残額、eSIMの有料更新、検収1件あたりの実費と操作時間を比較できるようにした（[PR #666](https://github.com/iceiceice999/rock/pull/666)）。
 - Eve の[番組や記事から探す](docs/services/eve-invent.md#media)を「新しい商売を考える」に追加。発言を端末で照合し、需要と採算から見本を選ぶ（[実装 090bd2559](https://github.com/iceiceice999/rock/commit/090bd2559bb4dffa63b79cbf36337f86f5f67c18)）。
 - [Eveの漫画・動画](docs/products/eve.md)に、短い依頼から4場面の台本を作り、同じ原稿で漫画と無音動画を保存する機能を追加。端末の作画モデルは一時接続する。投稿先の制約と未送信を明示した。
 - Eveの通常相談で、表の読み取り・列の変換・並べ替え・照合を組み合わせ、試運転後に本人が採用して再利用できるようにした。担当候補がない文章作業は本人が確認した一文で試作を依頼できる。中国語調査は検索語の準備まで（[実装 8c7138a79](https://github.com/iceiceice999/rock/commit/8c7138a7920ae2e93ee0de08beadcde7f637cd0a)）。

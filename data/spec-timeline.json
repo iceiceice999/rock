@@ -200,6 +200,20 @@
       "date": "2027-01-02",
       "time": null,
       "area": "eve",
+      "title": "作品と仕事で事業別の収支を比べる",
+      "detail": "費用を一度だけ引き、収入の構成と事業ごとの残額を示す。eSIMの有料更新と検収1件あたりの実費・本人操作時間は任意入力。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2027-01-02 実装依頼。Eve「作品と仕事」で会社の収入構成"
+      },
+      "status": "code",
+      "evidence": "components/eve-creator-mix.tsx",
+      "id": "2027-01-02-eve-b93b98"
+    },
+    {
+      "date": "2027-01-02",
+      "time": null,
+      "area": "eve",
       "title": "相談の履歴は、端末の外へ保存しない",
       "detail": "仕事には、本人が確かめた短い依頼の文だけを持たせる。2026-12-08 からの決定待ちを閉じる。",
       "source": {
