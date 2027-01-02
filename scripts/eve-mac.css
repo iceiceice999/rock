@@ -577,3 +577,46 @@ input[type='radio'] {
     opacity: 0;
   }
 }
+
+/* Agent design and a local, editable sales scenario. */
+
+.eve-goals{--ink:#292822;--dim:#665f53;--border:#d9cebb;box-sizing:border-box;max-width:100%;margin:14px 0 20px;color:var(--ink);text-align:left;font-size:14px;line-height:1.6}
+.eve-goals *{box-sizing:border-box}
+.eve-goals .eg-choice{display:flex;flex-wrap:wrap;gap:8px}
+.eve-goals button.eg-pick,.eve-goals button.eg-action{font:inherit;font-weight:550;min-height:42px;border-radius:12px;padding:9px 15px;border:1px solid var(--border);background:#fdfaf3;color:var(--ink);cursor:pointer;min-width:0}
+.eve-goals button.eg-pick:hover,.eve-goals button.eg-pick[aria-expanded=true]{background:#f6e4d8;border-color:#bd724c}
+.eve-goals button.eg-action{background:#943e1c;color:white;align-self:flex-start;border:0}
+.eve-goals button:disabled{opacity:.5;cursor:default}
+.eve-goals :is(button,input):focus-visible{outline:3px solid #b24812;outline-offset:3px}
+.eve-goals .eg-pane{border:1px solid var(--border);background:#fbf7ed;border-radius:20px;margin-top:12px;padding:clamp(15px,3vw,24px);display:grid;gap:16px}
+.eve-goals .eg-line{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.eve-goals .eg-pane h3,.eve-goals .eg-pane p{color:var(--ink);margin:0;line-height:1.6}
+.eve-goals .eg-pane h3{font-size:18px;letter-spacing:-.025em}
+.eve-goals .eg-pane small,.eve-goals .eg-pane p{color:var(--dim);font-size:13px}
+.eve-goals .eg-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(115px,100%),1fr));gap:10px}
+.eve-goals .eg-fields label{display:grid;gap:5px;font-size:13px;min-width:0;color:var(--dim)}
+.eve-goals .eg-fields input{font:inherit;font-size:16px;min-height:44px;width:100%;padding:9px;border:1px solid var(--border);border-radius:9px;background:white;color:var(--ink);font-variant-numeric:tabular-nums}
+.eve-goals .eg-total{font-variant-numeric:tabular-nums;line-height:1.4;font-weight:600;letter-spacing:-.035em;font-size:clamp(20px,3vw,28px);overflow-wrap:anywhere}
+.eve-goals .eg-pane [role=alert]{color:#923116}
+.eve-goals .eg-track{height:7px;background:#e5dacb;overflow:hidden;border-radius:9px;margin:12px 0 8px}
+.eve-goals progress.eg-track{display:block;width:100%;border:0;accent-color:#603422}
+.eve-goals progress.eg-track.eg-over{accent-color:#b94c1b}
+
+
+        .eve-design-context{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;line-height:1.55;margin:16px 0 8px;text-align:left}
+        .eve-design-context strong{font-size:18px;letter-spacing:-.025em}
+        .eve-design-context label,.eve-design-context span{display:flex;align-items:center;gap:8px;font-size:13px}
+        .eve-design-context select{font:inherit;min-height:38px;border:1px solid #c7b89f;color:#30271d;background:#fbf7ed;border-radius:10px;padding:6px 10px}
+
+
+.eve-goals .eg-pane .eg-total{color:var(--ink)}
+.eve-goals .eg-pane [role=alert]{font-weight:600}
+.eve-goals .eg-fields input{color-scheme:light}
+.eve-goals button.eg-action{color:#fff}
+.eve-design-context select{max-width:100%;color-scheme:light}
+@media(max-width:560px){
+  .eve-design-context label{flex-wrap:wrap}
+  .eve-goals .eg-choice button{flex:1 1 100%;text-align:left}
+  .eve-goals .eg-line{gap:10px}
+  .eve-goals .eg-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

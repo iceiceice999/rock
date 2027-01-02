@@ -209,7 +209,22 @@ export function operationRunner(policy = {}, {
   const select = async (operation, signal) => {
     signal.throwIfAborted();
     if (!isEveOperation(operation)) throw Error('推論の対象外の操作です。');
-    const target = chooseOperationModel(operation, policy, await available(policy, signal), await shelf(Date.now()));
+    const selectedPolicy = policy.localModel
+      ? { ...policy, localOnly: true }
+      : policy;
+    const live = await available(selectedPolicy, signal);
+    const installed = selectedPolicy.localModel
+      ? live.installed.filter(row => row.name === selectedPolicy.localModel)
+      : live.installed;
+    const target = chooseOperationModel(
+      operation,
+      selectedPolicy,
+      { ...live, installed },
+      await shelf(Date.now()),
+    );
+    if (selectedPolicy.localModel &&
+        (target.provider !== 'local' || target.model !== selectedPolicy.localModel))
+      throw Error('指定した端末モデルを選べません。');
     signal.throwIfAborted();
     return target;
   };

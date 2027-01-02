@@ -1,3 +1,4 @@
+import { EveMacGoals } from './eve-mac-goals';
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
@@ -64,11 +65,14 @@ type Reply = {
 async function request<T>(
   path: string,
   data: unknown,
-  signal: AbortSignal,
-): Promise<T> {
+  signal: AbortSignal, designModel = 'auto'): Promise<T> {
   const res = await fetch(path, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'X-Eve-Local': '1' },
+    headers: {
+      'content-type': 'application/json',
+      'X-Eve-Local': '1',
+      ...(path === '/design' && designModel !== 'auto' ? { 'X-Eve-Design-Model': designModel } : {}),
+    },
     body: JSON.stringify(data),
     signal,
     redirect: 'error',
@@ -105,6 +109,7 @@ function App() {
     [models, setModels] = useState<string[]>([]),
     [ruled, setRuled] = useState(false),
     [codex, setCodex] = useState(false),
+    [designModel, setDesignModel] = useState('auto'),
     [designer, setDesigner] = useState('auto'),
     [work, setWork] = useState<'mac' | 'codex' | 'rules'>('mac');
   const [earn, setEarn] = useState<EarnBrief | null>(null),
@@ -240,6 +245,7 @@ function App() {
           '/design',
           { goal },
           controller.signal,
+          designModel,
         );
         controller.signal.throwIfAborted();
         if (reply.model) setModel(reply.model);
@@ -347,6 +353,7 @@ function App() {
   );
   return (
     <main>
+
       <header>
         <strong>Eve</strong>
         <output className="device" data-ready={!!model}>
@@ -391,6 +398,31 @@ function App() {
                 : 'Codexがネットで調べて答えます。'}
             </p>
           </section>
+          <div className="eve-design-context">
+            <strong>{agentMode ? 'エージェントを設計' : 'Codex に相談'}</strong>
+            {agentMode ? (
+              <label>
+                設計用モデル
+                <select value={designModel} disabled={busy} onChange={(event) => setDesignModel(event.target.value)}>
+                  <option value="auto">おまかせ</option>
+                  {models.filter((id) => id === 'qwen3:4b' || id === 'qwen2.5:1.5b').map((id) => (
+                    <option key={id} value={id}>{id}</option>
+                  ))}
+                </select>
+              </label>
+            ) : <span>調べたいことを送ると、Codex に相談します。</span>}
+          </div>
+          {agentMode && (
+            <EveMacGoals
+              disabled={busy}
+              onChoose={(nextGoal) => {
+                if (task.current) return;
+                if (goal.trim() && !window.confirm('入力中の内容をこの例に置き換えますか？')) return;
+                edit(nextGoal);
+                report('');
+              }}
+            />
+          )}
           <form
             className={wish.form}
             onSubmit={(e) => {
@@ -456,7 +488,7 @@ function App() {
               </button>
               {agentMode && models.length > 0 && (
                 <label>
-                  設計するモデル
+                  分担を決めるモデル
                   <select
                     value={designer}
                     disabled={busy}
