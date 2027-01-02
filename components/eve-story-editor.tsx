@@ -5,6 +5,7 @@ import { BookOpen, Clapperboard, Download, FileUp, ImagePlus, Pause, Play, Plus,
 import { cutScript, frameAt, handoffBlock, maxPanels, newStory, origins, platforms, postingText, restoreStory, rules, scenes, shots, type Destination, type Origin, type Panel, type Story } from '../lib/eve-studio';
 import { comic, filmFrame, importDrawing, loadDrawings, png, record, recordingFormat, type Drawings } from '../lib/eve-studio-render';
 import css from './eve-story.module.css';
+import { blankWork, chooseRoutes, describeWork, type Work } from '../lib/eve-creator-routing';
 
 function save(data: Blob, name: string) {
   const url = URL.createObjectURL(data);
@@ -36,6 +37,7 @@ export default function EveStoryEditor({ close }: { close: () => void }) {
   const [dirty, setDirty] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const [purpose, setPurpose] = useState<Work['goal']>('sell');
   const canvas = useRef<HTMLCanvasElement>(null);
   const editor = useRef<HTMLDivElement>(null);
   const job = useRef<AbortController | null>(null);
@@ -45,6 +47,12 @@ export default function EveStoryEditor({ close }: { close: () => void }) {
   const duration = panels.reduce((sum, panel) => sum + panel.seconds, 0);
   const ext = film ? recordingFormat()?.ext ?? '' : 'png';
   const blocked = handoffBlock(story, checked, ext);
+  // The editor has already collected the adult / illustration declaration.
+  // Applying a suggestion resets the separate final rights confirmation.
+  const routeWork: Work = { ...blankWork(), title: story.title, medium: format, origin: story.origin,
+    goal: purpose, adult: true, rights: accepted, brief: description };
+  const plan = chooseRoutes(routeWork, ext);
+  const first = plan.main[0]?.id;
   const frame = playing ? frameAt(panels, elapsed) : { index: selected, progress: .5 };
   const requestClose = () => {
     if (busy) { job.current?.abort(); return; }
@@ -114,6 +122,7 @@ export default function EveStoryEditor({ close }: { close: () => void }) {
         const decoded = await loadDrawings(next.panels);
         if ((dirty || script !== undefined) && !window.confirm('今の原稿を置き換えますか？ 未保存の変更は消えます。')) return;
         setStory(next);
+        setAccepted(false);
         setImages(decoded);
         setChecked(false);
         setDirty(false);
@@ -245,15 +254,34 @@ export default function EveStoryEditor({ close }: { close: () => void }) {
               change({ panels: panels.filter((_, i) => i !== selected) }); pick(Math.max(0, selected - 1));
             }}><Trash2 size={16}/>{removing ? '削除する' : '削除'}</button>
           </div>
-          {destination !== 'local' && <section className={css.stack}>
-            <h3>{platforms[destination]}の投稿準備</h3>
-            <p>公式画面での手動登録です。Eveからは送信しません。</p>
+          <section className={css.stack}>
+            <h3>作品に合う届け先</h3>
+            <div className={css.choices}>
+              <button type="button" aria-pressed={purpose==='sell'} onClick={()=>setPurpose('sell')}>単品販売</button>
+              <button type="button" aria-pressed={purpose==='fans'} onClick={()=>setPurpose('fans')}>継続支援</button>
+            </div>
             <label>作品本体へのAI利用<select value={story.origin} onChange={e => change({ origin: e.target.value as Origin })}>
               {(Object.keys(origins) as Origin[]).map(key => <option key={key} value={key}>{origins[key]}</option>)}
             </select></label>
+            {plan.stop ? <p>{plan.stop}</p> : <>
+              {first === 'fanza' || first === 'fantia' ? <>
+                <p>{platforms[first]}　{plan.main[0].reason}</p>
+                {destination !== first && <button type="button" onClick={() => change({ destination: first })}>{platforms[first]}を選ぶ</button>}
+              </> : <p>この条件に合う候補がありません。端末には保存できます。</p>}
+              {plan.excluded.map(r => r.id === 'fanza' || r.id === 'fantia' ?
+                <p key={r.id}>{platforms[r.id]}を外した理由　{r.blocked}</p> : null)}
+            </>}
+          </section>
+          {destination !== 'local' && <section className={css.stack}>
+            <h3>{platforms[destination]}の投稿準備</h3>
+            <p>公式画面での手動登録です。Eveからは送信しません。</p>
             <a target="_blank" rel="noreferrer" href={rules[destination]}>{platforms[destination]}のAIに関する案内</a>
             {handoffBlock(story, true, ext) ? <p className={css.caution}>{blocked}</p> : <>
               <label>紹介文<textarea rows={3} value={description} maxLength={600} onChange={e => { setDescription(e.target.value); setChecked(false); }}/></label>
+              {!description && <button type="button" onClick={()=>{
+                setDescription(describeWork(routeWork).headline + '。' + panels.length + (film ? 'カットの短編動画です。' : 'コマの短編です。'));
+                setChecked(false);
+              }}>紹介文の下書きを作る</button>}
               <label className={css.check}><input type="checkbox" checked={checked} onChange={e => setChecked(e.target.checked)}/>登場人物の成人性、権利、必要な修正、投稿先の最新の受付条件を確認しました。</label>
               <button type="button" disabled={!!blocked || !ext} onClick={() => void output(true)}>作品と投稿用メモを保存（ZIP）</button>
               {checked && <a target="_blank" rel="noreferrer" href={destination === 'fanza' ? 'https://support.fanza.jp/doujin/article/41312' : 'https://fantia.jp/'}>
