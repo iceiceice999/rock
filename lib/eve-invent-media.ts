@@ -77,9 +77,12 @@ function* cues(s: MediaSource): Generator<Cue> {
     const i = lines[0].includes('-->') ? 0 : 1;
     const match = /^(\S+)\s+-->\s+(\S+)/u.exec(lines[i]);
     if (!match || !(stamp(match[2]) > stamp(match[1]))) continue;
-    const raw = lines.slice(i + 1).join(' ').trim(), speaker = /^<v ([^>]+)>/u.exec(raw)?.[1] ?? s.speaker;
+    // 話者の印が1つの平文だけを扱う。装飾付き・複数話者の行は原音で確認してから直す。
+    const plain = /^(?:<v ([^<>]{1,80})>)?([^<>]+)(?:<\/v>)?$/u.exec(lines.slice(i + 1).join(' ').trim());
+    if (!plain) continue;
+    const speaker = plain[1] ?? s.speaker;
     if (!clean(speaker, 80)) continue;
-    yield { quote: raw.replace(/<[^>]*>/gu, '').trim(), speaker, position: match[1] + '–' + match[2] };
+    yield { quote: plain[2].trim(), speaker, position: match[1] + '–' + match[2] };
   }
 }
 

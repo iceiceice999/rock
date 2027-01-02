@@ -9,7 +9,7 @@
  */
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmod, mkdtemp, mkdir, readdir, readFile, rename, rm, stat, lstat, realpath, writeFile } from 'node:fs/promises';
+import { constants, open, mkdtemp, mkdir, readdir, rename, rm, stat, lstat, realpath, writeFile } from 'node:fs/promises';
 import { isAbsolute, basename, dirname, extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { mediaIdeas, mediaPermitted } from '../lib/eve-invent-media.ts';
@@ -94,27 +94,39 @@ async function privateChildDirectory(parent, name) {
   return path;
 }
 
+// 読み込みに使うファイル記述子で種類と長さを確認する。検査後にパスを開き直さない。
 async function directFile(root, name, maxBytes) {
   if (typeof name !== 'string' || !name || isAbsolute(name) || name.includes('/') || name.includes('\\') || name === '.' || name === '..') {
     throw fail('path');
   }
   const target = resolve(root, name);
   if (dirname(target) !== root || basename(target) !== name || relative(root, target).startsWith('..')) throw fail('path');
-  const info = await lstat(target).catch(() => null);
-  if (!info?.isFile() || info.isSymbolicLink() || info.size > maxBytes) throw fail(info?.isSymbolicLink() ? 'symlink' : 'size');
-  const real = await realpath(target);
-  if (dirname(real) !== root) throw fail('path');
-  return { path: real, info };
+  const file = await open(target, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    const info = await file.stat();
+    if (!info.isFile() || info.size > maxBytes) throw fail('size');
+    const data = Buffer.alloc(info.size + 1);
+    let at = 0;
+    while (at < data.length) {
+      const { bytesRead } = await file.read(data, at, data.length - at, at);
+      if (!bytesRead) break;
+      at += bytesRead;
+    }
+    if (at !== info.size) throw fail('source-changed');
+    return data.subarray(0, at);
+  } finally {
+    await file.close();
+  }
 }
 
-async function jsonFile(root, name, maxBytes, optional = true) {
-  const target = join(root, name);
-  const exists = await lstat(target).catch(() => null);
-  if (!exists) return optional ? [] : fail('missing');
-  const file = await directFile(root, name, maxBytes);
+async function jsonFile(root, name, maxBytes) {
   let value;
-  try { value = JSON.parse((await readFile(file.path, 'utf8'))); } catch { throw fail(`invalid-${name.replace('.json', '')}`); }
-  if (!Array.isArray(value)) throw fail(`invalid-${name.replace('.json', '')}`);
+  try { value = JSON.parse((await directFile(root, name, maxBytes)).toString('utf8')); }
+  catch (error) {
+    if (error.code === 'ENOENT') return [];
+    throw fail('invalid-record');
+  }
+  if (!Array.isArray(value)) throw fail('invalid-record');
   return value;
 }
 
@@ -189,24 +201,25 @@ async function modelFile() {
 
 async function transcribeAudio(input, hash, cacheDir, signal, budget, model) {
   if (budget.calls >= LIMITS.commandCalls) throw fail('command-limit');
-  const format = AUDIO_FORMATS[extname(input.path).toLowerCase()];
+  const format = AUDIO_FORMATS[input.extension];
   if (!format) throw fail('audio-format');
-  const ffprobe = process.env.EVE_MEDIA_FFPROBE || 'ffprobe';
-  budget.calls++;
-  const probe = await command(ffprobe, ['-v', 'error', '-protocol_whitelist', 'file,pipe', '-f', format, '-show_entries', 'format=duration', '-of', 'json', input.path], { signal });
-  let duration;
-  try { duration = Number(JSON.parse(probe.stdout.toString('utf8'))?.format?.duration); } catch { throw fail('audio-probe'); }
-  if (!Number.isFinite(duration) || duration <= 0 || duration > LIMITS.audioSeconds) throw fail('audio-duration');
-
   const tempDir = await mkdtemp(join(cacheDir, '.tmp-'));
   const wav = join(tempDir, 'audio.wav');
   try {
+    // ハッシュを取った音声と同じバイト列を、専用の一時領域からだけ渡す。
+    const snapshot = join(tempDir, 'source' + input.extension);
+    await writeFile(snapshot, input.data, { flag: 'wx', mode: 0o600 });
+    const ffprobe = process.env.EVE_MEDIA_FFPROBE || 'ffprobe';
+    budget.calls++;
+    const probe = await command(ffprobe, ['-v', 'error', '-protocol_whitelist', 'file,pipe', '-f', format, '-show_entries', 'format=duration', '-of', 'json', snapshot], { signal });
+    const duration = Number(JSON.parse(probe.stdout.toString('utf8'))?.format?.duration);
+    if (!Number.isFinite(duration) || duration <= 0 || duration > LIMITS.audioSeconds) throw fail('audio-duration');
     const ffmpeg = process.env.EVE_MEDIA_FFMPEG || 'ffmpeg';
     if (budget.calls >= LIMITS.commandCalls) throw fail('command-limit');
     budget.calls++;
     await command(ffmpeg, [
       '-nostdin', '-hide_banner', '-loglevel', 'error', '-protocol_whitelist', 'file,pipe',
-      '-f', format, '-i', input.path, '-map_metadata', '-1', '-vn', '-ar', '16000', '-ac', '1',
+      '-f', format, '-i', snapshot, '-map_metadata', '-1', '-vn', '-ar', '16000', '-ac', '1',
       '-c:a', 'pcm_s16le', '-t', String(LIMITS.audioSeconds), '-f', 'wav', '-y', wav,
     ], { signal });
     const wavInfo = await stat(wav).catch(() => null);
@@ -216,10 +229,7 @@ async function transcribeAudio(input, hash, cacheDir, signal, budget, model) {
     if (budget.calls >= LIMITS.commandCalls) throw fail('command-limit');
     budget.calls++;
     await command(cli, ['-m', model, '-f', wav, '-l', 'auto', '-ovtt', '-of', prefix, '-np'], { signal });
-    const vtt = `${prefix}.vtt`;
-    const info = await stat(vtt).catch(() => null);
-    if (!info?.isFile() || info.size > LIMITS.textChars * 4) throw fail('transcript-size');
-    const text = await readFile(vtt, 'utf8');
+    const text = (await directFile(tempDir, 'transcript.vtt', LIMITS.textChars * 4)).toString('utf8');
     if (!/^\s*WEBVTT\b/u.test(text) || text.length > LIMITS.textChars) throw fail('transcript-format');
     const cache = join(cacheDir, `${hash}.vtt`);
     const staged = join(tempDir, 'cache.vtt');
@@ -238,12 +248,8 @@ async function descriptorFiles(inbox) {
 }
 
 async function readState(out) {
-  const path = join(out, STATE_FILE);
-  const info = await lstat(path).catch(() => null);
-  if (!info) return [];
-  if (!info.isFile() || info.isSymbolicLink() || info.size > LIMITS.descriptorBytes) return [];
   try {
-    const value = JSON.parse(await readFile(path, 'utf8'));
+    const value = await jsonFile(out, STATE_FILE, LIMITS.descriptorBytes);
     return Array.isArray(value) ? value.filter(row => isObject(row) && typeof row.hash === 'string' && typeof row.cache === 'string') : [];
   } catch { return []; }
 }
@@ -252,10 +258,8 @@ async function writeAtomic(path, value) {
   const prior = await lstat(path).catch(() => null);
   if (prior && (!prior.isFile() || prior.isSymbolicLink())) throw fail('output-file');
   const temp = `${path}.${process.pid}.${Math.random().toString(16).slice(2)}.tmp`;
-  await writeFile(temp, JSON.stringify(value, null, 2) + '\n', { encoding: 'utf8', mode: 0o600 });
-  await chmod(temp, 0o600).catch(() => {});
+  await writeFile(temp, JSON.stringify(value, null, 2) + '\n', { encoding: 'utf8', mode: 0o600, flag: 'wx' });
   await rename(temp, path);
-  await chmod(path, 0o600).catch(() => {});
 }
 
 async function cleanCache(cacheDir, active) {
@@ -267,10 +271,7 @@ async function cleanCache(cacheDir, active) {
   }
 }
 
-async function loadSource(inbox, descriptorName, cacheDir, previous, revoked, signal, budget) {
-  const descriptorFile = await directFile(inbox, descriptorName, LIMITS.descriptorBytes);
-  let raw;
-  try { raw = JSON.parse(await readFile(descriptorFile.path, 'utf8')); } catch { throw fail('descriptor-json'); }
+async function loadSource(inbox, raw, cacheDir, previous, revoked, signal, budget) {
   const base = sourceBase(raw);
   if (revoked.has(base.grant.reference)) throw fail('revoked');
   const input = descriptorInput(raw);
@@ -280,33 +281,32 @@ async function loadSource(inbox, descriptorName, cacheDir, previous, revoked, si
   let sourceFile;
   if (input.hasFile) {
     sourceFile = await directFile(inbox, raw.file, raw.format === 'audio' ? LIMITS.audioBytes : LIMITS.textChars * 4);
-    bytes = Buffer.concat([bytes, await readFile(sourceFile.path)]);
+    bytes = Buffer.concat([bytes, sourceFile]);
   } else {
     text = raw.text;
   }
   const hash = sha256(bytes);
   let cache = '';
   if (base.format === 'audio') {
-    const old = previous.find(row => row.hash === hash && typeof row.cache === 'string');
-    const cachedPath = old ? join(cacheDir, basename(old.cache)) : '';
-    const cached = cachedPath ? await lstat(cachedPath).catch(() => null) : null;
-    if (cached?.isFile() && !cached.isSymbolicLink() && cached.size <= LIMITS.textChars * 4 && old.cache === `${hash}.vtt`) {
-      text = await readFile(cachedPath, 'utf8');
-      cache = basename(cachedPath);
+    const cachedName = `${hash}.vtt`;
+    const cached = previous.some(row => row.hash === hash && row.cache === cachedName)
+      ? await directFile(cacheDir, cachedName, LIMITS.textChars * 4).catch(() => null) : null;
+    if (cached) {
+      text = cached.toString('utf8');
+      cache = cachedName;
       budget.cacheHits++;
     } else {
       const attempts = budget.attempts.get(hash) ?? 0;
       if (attempts >= LIMITS.maxRetries) throw fail('retry-limit');
       budget.attempts.set(hash, attempts + 1);
       if (attempts > 0) budget.retries++;
-      const result = await transcribeAudio(sourceFile, hash, cacheDir, signal, budget, model);
+      const result = await transcribeAudio({ data: sourceFile, extension: extname(raw.file).toLowerCase() }, hash, cacheDir, signal, budget, model);
       text = result.text;
       cache = basename(result.cache);
       budget.transcribed++;
     }
   } else if (input.hasFile) {
-    if (sourceFile.info.size > LIMITS.textChars * 4) throw fail('size');
-    text = await readFile(sourceFile.path, 'utf8');
+    text = sourceFile.toString('utf8');
   }
   if (typeof text !== 'string' || !text.trim() || text.length > LIMITS.textChars) throw fail('text-size');
   const source = { ...base, text };
@@ -331,17 +331,17 @@ async function scan(inbox, out, signal, watch = false, budget = { calls: 0, tran
   for (const name of names) {
     try {
       const file = await directFile(inbox, name, LIMITS.descriptorBytes);
-      const raw = JSON.parse(await readFile(file.path, 'utf8'));
-      descriptors.push({ name, raw });
+      const raw = JSON.parse(file.toString('utf8'));
+      descriptors.push(raw);
       if (raw?.grant?.revoked === true && typeof raw?.grant?.reference === 'string') revoked.add(raw.grant.reference);
     } catch (error) {
       failed.push(errorCode(error, 'descriptor-failed'));
     }
   }
-  for (const { name, raw } of descriptors) {
+  for (const raw of descriptors) {
     try {
       if (revoked.has(raw?.grant?.reference)) throw fail('revoked');
-      const loaded = await loadSource(inbox, name, cacheDir, previous, revoked, signal, budget);
+      const loaded = await loadSource(inbox, raw, cacheDir, previous, revoked, signal, budget);
       sources.push(loaded.source);
       if (loaded.cache) { activeCache.add(loaded.cache); states.push({ hash: loaded.hash, cache: loaded.cache }); }
     } catch (error) {

@@ -128,3 +128,11 @@ void test('記事、簡体字・繁体字・英語の発言を処理し、出典
     assert.ok(!mediaIdeas(packet({ checks: [{ ...check, ...change }] }), EVE_VERIFIED, now).groups[0].picks.some(p => p.ready));
   }
 });
+
+void test('字幕は平文か単一の話者だけ。装飾と重なった発話を切り貼りしない', () => {
+  const run = line => mediaIdeas({ sources: [{ ...source, text: source.text.replace('<v 起業家>' + quote, line) }] }, EVE_VERIFIED, now);
+  assert.equal(run('<v 店長>' + quote + '</v>').groups[0].evidence[0].speaker, '店長');
+  for (const raw of ['<v 店長>' + quote + '<v ゲスト>そうです', '<b>' + quote + '</b>', '毎回書類の<未完の装飾']) {
+    assert.equal(run(raw).groups.length, 0);
+  }
+});
