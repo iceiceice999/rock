@@ -329,3 +329,7 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eve v494の1280px未ログイン画面](eve-v494-page-1280-signed-out-20270102-2237.fernet)を復元して確認する。
 
 [Eve v494の390px検証用ブラウザー画面](eve-v494-page-390-browser-20270102-2237.fernet)を復元して確認する。
+
+[Eve v494の合成入力試験](eve-v494-synthetic-ui-20270102-2247.fernet)を復元して確認する。
+
+[Eveの事業判断・原典・収支試算](eve-business-economics-20270102-2259.fernet)を復元して確認する。
