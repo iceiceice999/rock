@@ -125,14 +125,28 @@
       "date": "2027-01-02",
       "time": null,
       "area": "eve",
+      "title": "Eve の端末で待ち表示を選んで使う",
+      "detail": "表示を名前と分類で探して試し、選んだ表示を端末内に保存する。処理中の時間と件数は実際の仕事から取る。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "Eve の端末で作者が公開した表示をまとめて検索"
+      },
+      "status": "code",
+      "evidence": "scripts/eve-kit.mjs",
+      "id": "2027-01-02-eve-3914ba"
+    },
+    {
+      "date": "2027-01-02",
+      "time": null,
+      "area": "eve",
       "title": "会話から端末内の担当を組み合わせる",
-      "detail": "明示した目標と入力だけで検証済みの工程を組み、不足した列だけを宣言的に補う。中国語の検索は文字の準備と本人が押すリンクまで（作業枝・main・本番・実機は未確認）。",
+      "detail": "目的と入力から手順を組み、足りない列変換を作って照合する。本人が採用した手順を別の入力で試せる。中国語調査は検索語とリンクの準備まで。",
       "source": {
         "file": "docs/structure/07-decisions-from-minutes.md",
         "key": "2027-01-02 実装ルール。Eveの通常相談で本人が"
       },
-      "status": "unchecked",
-      "evidence": "lib/eve-action-agent.ts, lib/eve-action-research.ts",
+      "status": "code",
+      "evidence": "lib/eve-action-agent.ts",
       "id": "2027-01-02-eve-821ab6"
     },
     {
