@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import capabilities from '@/data/noah-business-capabilities.json';
 import { INVENT_TERMS, inventRequest, inventRunnable, type InventIdea } from '@/lib/eve-invent';
-import { mediaIdeas, type MediaPacket, type MediaOutcome, type MediaCheck } from '@/lib/eve-invent-media';
+import { mediaIdeas, mediaPermitted, type MediaPacket, type MediaOutcome, type MediaCheck } from '@/lib/eve-invent-media';
 import styles from './eve-invent.module.css';
 
 type Group = ReturnType<typeof mediaIdeas>['groups'][number];
@@ -63,7 +63,7 @@ export default function EveInventMedia({ quiet, onUse, onRun, results, disabled 
     try {
       const now = Date.now(), r = scan(input, now);
       setCheckedAt(now);
-      setPacket(r.groups.length ? input : null);
+      setPacket(r.groups.length || input.sources.length > r.blocked ? input : null);
       setMessage(r.groups.length ? '' : '使える発言がありません。利用期限・字幕の時刻・課題を確かめてください。');
     } catch { setPacket(null); setMessage('形式や大きさを確認してください。'); }
   }
@@ -115,6 +115,23 @@ export default function EveInventMedia({ quiet, onUse, onRun, results, disabled 
       {message && <output>{message}</output>}
       {report && packet && <>
         <output>{report.groups.length}件の手がかり。利用できない素材 {report.blocked}件。{report.limited && '表示上限に達しました。'}</output>
+        {packet.sources.map((source, index) => mediaPermitted(source, checkedAt) && typeof source.text === 'string'
+          && source.text.length <= 500000 && !packet.sources.some(item => item?.grant?.reference === source.grant.reference && item.grant.revoked)
+          && <details key={index + source.capturedAt}>
+            <summary>文字起こしを直す · {source.speaker}</summary>
+            <form onSubmit={event => {
+              event.preventDefault(); event.stopPropagation();
+              const text = value(new FormData(event.currentTarget), 'correction');
+              if (text === source.text) return;
+              const sources = packet.sources.map((item, i) => i === index ? { ...item, text, capturedAt: new Date().toISOString() } : item);
+              accept({ ...packet, sources, checks: packet.checks?.filter(c => c?.source !== source.url) });
+            }}>
+              <label>原音や記事に合わせて直してください。訂正前の照合は取り消します。
+                <textarea name="correction" rows={5} defaultValue={source.text} maxLength={500000} required disabled={disabled} />
+              </label>
+              <button type="submit" disabled={disabled}>訂正して案を作り直す</button>
+            </form>
+          </details>)}
         {report.groups.map((group, i) => <article key={group.problem + i}>
           <strong>{group.problem || '困りごとを確認してください'}</strong>
           <p>{group.kind}の仮説です。{group.hint}。</p>
@@ -129,7 +146,7 @@ export default function EveInventMedia({ quiet, onUse, onRun, results, disabled 
             <small>{reason}</small>
             {onRun && !inventRunnable(idea) && <small>今は設計まで。「Agentを作る」で試せます。</small>}
             {onRun && inventRunnable(idea) && !ready && <Review disabled={disabled} group={group} idea={idea} save={check => {
-              const checks = (packet.checks ?? []).filter(c => c.problem !== group.problem || c.key !== idea.key || c.verdict === 'reject');
+              const checks = (packet.checks ?? []).filter(c => c && (c.problem !== group.problem || c.key !== idea.key || c.verdict === 'reject'));
               accept({ ...packet, checks: [...checks, check] });
             }} />}
             {(!onRun || ready && inventRunnable(idea)) && <button type="button" disabled={disabled} onClick={() => choose(group, idea)}>

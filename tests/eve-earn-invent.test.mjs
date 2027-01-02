@@ -243,7 +243,8 @@ void test('許諾済みVTT→別ソース・費用・反例→実行候補を、
       return w.engine.start(w.who, await eveEarnCombination(plan, { versionOf: async () => null }), inputs);
     },
   });
-  const send = (body) => flow.act(OWNER, { action: 'earn', sendId: 'media-0001', revision: 4, ...body });
+  let sendNumber = 0;
+  const send = (body) => flow.act(OWNER, { action: 'earn', sendId: `media-${String(++sendNumber).padStart(4, '0')}`, revision: 4, ...body });
   assert.equal(await send({ op: 'button-invent', problem: mediaProblem, quiet: false, key: picked.idea.key }), 'invented');
   assert.equal(started.length, 1);
   assert.equal(started[0].plan.id, `invent:${picked.idea.key.replaceAll('/', ':')}`);

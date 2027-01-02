@@ -9,7 +9,7 @@
  */
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmod, mkdir, readdir, readFile, rename, rm, stat, lstat, realpath, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, mkdir, readdir, readFile, rename, rm, stat, lstat, realpath, writeFile } from 'node:fs/promises';
 import { isAbsolute, basename, dirname, extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { mediaIdeas, mediaPermitted } from '../lib/eve-invent-media.ts';
@@ -193,13 +193,12 @@ async function transcribeAudio(input, hash, cacheDir, signal, budget, model) {
   if (!format) throw fail('audio-format');
   const ffprobe = process.env.EVE_MEDIA_FFPROBE || 'ffprobe';
   budget.calls++;
-  const probe = await command(ffprobe, ['-v', 'error', '-protocol_whitelist', 'file,pipe', '-show_entries', 'format=duration', '-of', 'json', input.path], { signal });
+  const probe = await command(ffprobe, ['-v', 'error', '-protocol_whitelist', 'file,pipe', '-f', format, '-show_entries', 'format=duration', '-of', 'json', input.path], { signal });
   let duration;
   try { duration = Number(JSON.parse(probe.stdout.toString('utf8'))?.format?.duration); } catch { throw fail('audio-probe'); }
   if (!Number.isFinite(duration) || duration <= 0 || duration > LIMITS.audioSeconds) throw fail('audio-duration');
 
-  const tempDir = join(cacheDir, `.tmp-${hash}`);
-  await mkdir(tempDir, { recursive: true, mode: 0o700 });
+  const tempDir = await mkdtemp(join(cacheDir, '.tmp-'));
   const wav = join(tempDir, 'audio.wav');
   try {
     const ffmpeg = process.env.EVE_MEDIA_FFMPEG || 'ffmpeg';
@@ -223,7 +222,9 @@ async function transcribeAudio(input, hash, cacheDir, signal, budget, model) {
     const text = await readFile(vtt, 'utf8');
     if (!/^\s*WEBVTT\b/u.test(text) || text.length > LIMITS.textChars) throw fail('transcript-format');
     const cache = join(cacheDir, `${hash}.vtt`);
-    await writeFile(cache, text, { encoding: 'utf8', mode: 0o600 });
+    const staged = join(tempDir, 'cache.vtt');
+    await writeFile(staged, text, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+    await rename(staged, cache);
     return { text, cache };
   } finally {
     await rm(tempDir, { recursive: true, force: true }).catch(() => {});
@@ -259,10 +260,10 @@ async function writeAtomic(path, value) {
 
 async function cleanCache(cacheDir, active) {
   const entries = await readdir(cacheDir, { withFileTypes: true }).catch(() => []);
+  if (entries.some(entry => entry.isSymbolicLink())) throw fail('cache-symlink');
   for (const entry of entries) {
-    if (entry.isSymbolicLink()) throw fail('cache-symlink');
-    if (entry.name.startsWith('.tmp-') || !active.has(entry.name))
-      await rm(join(cacheDir, entry.name), { recursive: true, force: true }).catch(() => {});
+    if (entry.isFile() && /^[a-f0-9]{64}\.vtt$/u.test(entry.name) && !active.has(entry.name))
+      await rm(join(cacheDir, entry.name), { force: true });
   }
 }
 
@@ -289,7 +290,7 @@ async function loadSource(inbox, descriptorName, cacheDir, previous, revoked, si
     const old = previous.find(row => row.hash === hash && typeof row.cache === 'string');
     const cachedPath = old ? join(cacheDir, basename(old.cache)) : '';
     const cached = cachedPath ? await lstat(cachedPath).catch(() => null) : null;
-    if (cached?.isFile() && !cached.isSymbolicLink()) {
+    if (cached?.isFile() && !cached.isSymbolicLink() && cached.size <= LIMITS.textChars * 4 && old.cache === `${hash}.vtt`) {
       text = await readFile(cachedPath, 'utf8');
       cache = basename(cachedPath);
       budget.cacheHits++;
@@ -297,6 +298,7 @@ async function loadSource(inbox, descriptorName, cacheDir, previous, revoked, si
       const attempts = budget.attempts.get(hash) ?? 0;
       if (attempts >= LIMITS.maxRetries) throw fail('retry-limit');
       budget.attempts.set(hash, attempts + 1);
+      if (attempts > 0) budget.retries++;
       const result = await transcribeAudio(sourceFile, hash, cacheDir, signal, budget, model);
       text = result.text;
       cache = basename(result.cache);
@@ -312,8 +314,9 @@ async function loadSource(inbox, descriptorName, cacheDir, previous, revoked, si
   return { source, hash, cache };
 }
 
-async function scan(inbox, out, signal, watch = false, budget = { calls: 0, transcribed: 0, cacheHits: 0, attempts: new Map() }) {
+async function scan(inbox, out, signal, watch = false, budget = { calls: 0, transcribed: 0, cacheHits: 0, retries: 0, attempts: new Map() }) {
   const cacheDir = await privateChildDirectory(out, CACHE_DIR);
+  if ((await readdir(cacheDir, { withFileTypes: true })).some(entry => entry.isSymbolicLink())) throw fail('cache-symlink');
   const previous = await readState(out);
   const failed = [];
   const sources = [];
@@ -360,7 +363,7 @@ async function scan(inbox, out, signal, watch = false, budget = { calls: 0, tran
   await writeAtomic(join(out, 'packet.json'), packet);
   await writeAtomic(join(out, 'ideas.json'), ideas);
   const attempts = [...budget.attempts.values()].reduce((sum, count) => sum + count, 0);
-  return { sources: sources.length, groups: ideas.groups.length, failed: failed.length, transcribed: budget.transcribed, cacheHits: budget.cacheHits, calls: budget.calls, attempts, retries: Math.max(0, attempts - budget.transcribed), watch };
+  return { sources: sources.length, groups: ideas.groups.length, failed: failed.length, transcribed: budget.transcribed, cacheHits: budget.cacheHits, calls: budget.calls, attempts, retries: budget.retries, watch };
 }
 
 function sleep(ms, signal) {
@@ -381,7 +384,7 @@ export async function runCli(args = process.argv.slice(2), { signal = new AbortC
   const input = options(args);
   const inbox = await ownedDirectory(input.inbox);
   const out = await ownedDirectory(input.out, true, true);
-  const budget = { calls: 0, transcribed: 0, cacheHits: 0, attempts: new Map() };
+  const budget = { calls: 0, transcribed: 0, cacheHits: 0, retries: 0, attempts: new Map() };
   let last = await scan(inbox, out, signal, input.watch, budget);
   let stoppedBy = 'once';
   let scans = 1;
