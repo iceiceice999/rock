@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Download, X } from 'lucide-react';
 import { ideaWork } from '../lib/eve-creator-intake';
-import { draftMaterial, forgetDevice, grant, reviewEdition, revoke } from '../lib/eve-creator-operator';
+import { draftMaterial, forgetDevice, grant, renewEditor, reviewEdition, revoke } from '../lib/eve-creator-operator';
 import { cashTotals, validateCashBook } from '../lib/eve-creator-cash';
 import type { CreatorDesk } from './eve-creator-desk';
 import CreatorCashPanel from './eve-creator-cash';
@@ -64,9 +64,19 @@ export default function EveCreatorOperations({ close, desk }: { desk:CreatorDesk
       say('紹介文と告知文の保存を開始しました。外部には送信していません。');
     } catch { say('保存できませんでした。作品の条件と端末の空き容量を確認してください。'); }
   }
+  function existing(id:Channel) {
+    return book.editions.find(e=>e.id===id && e.work.title.trim()===work.title.trim() &&
+      e.work.medium===work.medium && e.work.by.trim()===work.by.trim() && e.trail.at(-1)?.step!=='取り下げ');
+  }
   function register(id: Channel) {
     try {
       const permitted = [...plan.main, ...plan.promo].map(r => r.id);
+      const saved=existing(id);
+      if (ongoing && !desk.warning && saved) {
+        const renewed=renewEditor(saved,work,owner);
+        setBook({draft:emptyBook().draft,editions:book.editions.map(item=>item===saved?renewed:item)});
+        allow(false);setDirty(true);move('log');return;
+      }
       const next = rememberEdition(book, id, permitted);
       if (ongoing && !desk.warning) {
         const created=next.editions[0];
@@ -89,7 +99,7 @@ export default function EveCreatorOperations({ close, desk }: { desk:CreatorDesk
       {label.url && <a href={label.url} target="_blank" rel="noreferrer">公式の条件を確認 ↗</a>}
       <div className={ui.row}>
         <button type="button" onClick={()=>void makeCopy(row.id)}><Download size={16}/>原稿一式を保存</button>
-        <button type="button" className={row === plan.main[0] ? ui.primary : undefined} onClick={()=>register(row.id)}>{row===plan.main[0]?'この案で担当を作る':'この候補で担当を作る'}<ArrowRight size={16}/></button>
+        <button type="button" className={row === plan.main[0] ? ui.primary : undefined} onClick={()=>register(row.id)}>{ongoing && existing(row.id)?'この版の自動改稿を再度許可する':row===plan.main[0]?'この案で担当を作る':'この候補で担当を作る'}<ArrowRight size={16}/></button>
       </div>
     </article>;
   }
@@ -173,7 +183,7 @@ export default function EveCreatorOperations({ close, desk }: { desk:CreatorDesk
           setBook(b=>({...b, editions:b.editions.map((v,i)=>i===index?reviewed:v)}));setDirty(true);
         }}
         useDraft={()=>{if (!work.title && !work.brief && !work.sample || window.confirm('現在の下書きと入れ替えますか？')) {
-          edit({...entry.work, rights:false, origin:'unknown', invited:false}); move('work');
+          edit({...entry.work, rights:false, origin:'unknown', invited:false,cleared:undefined,affiliateApproved:false}); move('work');
         }}}
         offer={()=>{ suggest(entry.work.title); move('jobs'); }}/>)}
       {book.editions.length>0 && <button type="button" onClick={()=>{
@@ -210,14 +220,14 @@ function Journal({entry, owner, save, offer, useDraft}: {entry: Edition; owner:s
       {entry.editor.until && entry.editor.owner===owner ? <>
         <p>端末内で改稿中 · {new Date(entry.editor.until!).toLocaleDateString('ja-JP')} まで。Eveを開くと再開します。</p>
         <button type="button" onClick={()=>save(revoke(entry))}>自動改稿を解除する</button>
-      </> : <p>自動改稿は停止中です。外部には反映していません。</p>}
+      </> : <p>自動改稿は停止中です。条件を再確認し、同じ媒体で再度許可すると再開できます。</p>}
       {entry.editor.keptBy===owner && <button type="button" onClick={()=>{if(window.confirm('この作品の自動改稿を止めて端末の控えを消しますか？画面の記録は残ります。'))save(forgetDevice(entry));}}>この作品の端末の控えを消す</button>}
     </div>}
     {entry.trail.map(e=><p key={e.step}>{e.step}　{new Date(e.at).toLocaleDateString('ja-JP')}　{e.ref}</p>)}
     {current!=='取り下げ' && <>
       <div className={ui.row}>
         <button type="button" onClick={()=>save({...entry, work:{...entry.work, paused:!stopped}})}>{stopped?'記録を再開':'運用を止める'}</button>
-        {!stopped && <button type="button" onClick={useDraft}>別の届け先を検討</button>}
+        {!stopped && <button type="button" onClick={useDraft}>条件を再確認・別の届け先を検討</button>}
       </div>
       <label>公式画面で確認した番号・照合用の記号<input value={ref} onChange={e=>setRef(e.target.value)} maxLength={64}/></label>
       <div className={ui.row}>

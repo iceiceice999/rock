@@ -20,12 +20,14 @@ export function draftMaterial(w:Work, channel:Channel) {
   const [format, acquisition] = packaging[channel];
   const body = w.brief.trim();
   const intro = w.medium==='method' ? '「'+w.title+'」を、架空の例で試せる手順にまとめました。'
-    : w.medium==='article' ? '「'+w.title+'」について、私が考えたこと。'
+    : w.medium==='article' ? 'この考えを、明日の生活で一度だけ試すとしたら。'
     : w.medium==='affiliate' ? '【広告・PR】この紹介を通じて報酬を受け取る場合があります。'
     : w.medium==='game' ? 'まずは遊び方から。' : w.medium==='novel' ? '物語の入り口' :
       w.medium==='comic' ? '最初の一コマから' : '短い映像の見どころ';
   const main = w.medium==='method' ? ['使うときのルール',body,'架空の例',sample,'自分で試す欄','入力　＿＿　→　計算・手順　＿＿　→　結果　＿＿','当てはまらない条件　＿＿']
-    : w.medium==='article' ? [body, sample && 'たとえば', sample,'あなたなら、この考えをどんな場面で試しますか。']
+    : w.medium==='article' ? [body===w.title?'':body, sample && 'たとえば', sample,
+      'まず、これを試したい場面を一つだけ選ぶ。変えるのは一つに絞って、いつも通りにした日と何が違うかを書き留める。',
+      'うまくいかなかったときは、何が邪魔になったかも残しておく。どんな場面なら役に立ちそうだろう。']
     : [body, sample];
   const promo = chooseRoutes(w).promo.some(r=>r.id===channel);
   const full = [headline, intro, ...main].filter(Boolean).join('\n\n');
@@ -73,6 +75,18 @@ export function grant(e:Edition, owner:string, now:number=Date.now()):Edition {
     !Number.isSafeInteger(now) || !chooseRoutes(e.work).main.concat(chooseRoutes(e.work).promo).some(r=>r.id===e.id))
     throw Error('作品・名義・権利・媒体を確認してください。');
   return {...e,editor:{...e.editor,owner,keptBy:owner,binding:binding(e),until:now+30*86400000}};
+}
+// Re-approval cannot silently swap the work under a receipt or transfer a grant.
+// A portable record has no editor. It needs the same review as a new work.
+export function renewEditor(e:Edition,work:Work,owner:string,now:number=Date.now()):Edition {
+  if (!e.cash || e.work.paused || e.editor?.keptBy && e.editor.keptBy!==owner ||
+    binding(e)!==binding({...e,work})) throw Error('登録時と同じ版の内容を確認してください。');
+  const editor=e.editor ?? assignEditor(work,e.id,e.cash.editionId);
+  if (editor.id!==e.cash.editionId) throw Error('担当と作品の記録が一致しません。');
+  const next=grant({...e,work,editor},owner,now);
+  const reviewed=reviewEdition({...next,work:{...work,rights:false,invited:false}},owner,now);
+  if (!reviewed.editor?.until) throw Error('返品・否認・赤字の記録があります。条件を先に確認してください。');
+  return reviewed;
 }
 export function operating(e:Edition,owner:string,now:number) {
   const a=e.editor;

@@ -3,7 +3,7 @@ import test from 'node:test';
 import { ideaWork } from '../lib/eve-creator-intake.ts';
 import { blankWork, chooseRoutes, advanceEdition } from '../lib/eve-creator-routing.ts';
 import { serializeBook, rememberEdition, readBook } from '../lib/eve-creator-book.ts';
-import { grant, forgetDevice, operating, draftMaterial, reviewEdition, revoke } from '../lib/eve-creator-operator.ts';
+import { grant, forgetDevice, operating, draftMaterial, renewEditor, reviewEdition, revoke } from '../lib/eve-creator-operator.ts';
 import { deviceBook, deviceText } from '../lib/eve-creator-device.ts';
 import { cashTotals } from '../lib/eve-creator-cash.ts';
 
@@ -138,4 +138,23 @@ void test('a recorded refund before view metrics stops work and preserves the pr
   assert.equal(restored.editions[0].cash.entries.length,2);
   assert.equal(operating(restored.editions[0],owner,now),false);
   assert.throws(()=>cashTotals({...e.cash,entries:[{...receipt,status:'pending'},refund]}));
+});
+
+void test('renew only the same approved work and media, preserving every receipt and release step',()=>{
+  const later=now+31*86400000;
+  const initial=publish(start(research));
+  const saved=deviceBook(deviceText({draft:idea,editions:[initial]},owner,now),owner,later).editions[0];
+  assert.equal(operating(saved,owner,later),false);
+  assert.throws(()=>renewEditor(saved,{...research,cleared:undefined},owner,later));
+  assert.throws(()=>renewEditor(saved,{...research,sample:'まったく別の例'},owner,later));
+  assert.throws(()=>renewEditor(saved,research,other,later));
+  assert.throws(()=>renewEditor({...saved,stats:{...stats,orders:1,refunds:1}},research,owner,later));
+  const restarted=renewEditor(saved,research,owner,later);
+  assert.equal(operating(restarted,owner,later),true);
+  assert.deepEqual(restarted.cash,initial.cash);
+  assert.deepEqual(restarted.trail,initial.trail);
+  const portable=readBook(serializeBook({draft:idea,editions:[restarted]})).editions[0];
+  assert.equal(operating(portable,owner,later),false);
+  assert.throws(()=>renewEditor(portable,portable.work,owner,later));
+  assert.equal(renewEditor(portable,research,owner,later).editor.id,initial.cash.editionId);
 });
