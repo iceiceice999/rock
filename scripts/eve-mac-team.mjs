@@ -8,6 +8,7 @@ import { CREW_WORK_LABEL, crewEngine, readCrew } from '../lib/eve-crew.ts';
 import { engineLabel, handoffChars, unsentCause } from '../lib/eve-handoff.ts';
 import { hasPersonalMarks } from '../lib/eve-rules.ts';
 import { approveGoalCycle, stopGoalCycle } from './amc-goal-cycle.mjs';
+import { readAutonomyControl } from './amc-autonomy-store.mjs';
 import { draft, finished, runJobs, status } from './eve-amc.mjs';
 import { liveCrewChat } from './eve-crew.mjs';
 import { fields, sections, validDesign } from './eve-mac-plan.ts';
@@ -20,6 +21,14 @@ export const eveJobsRoot = (home = homedir(), platform = process.platform) => pl
   ? join(home, 'Library', 'Application Support', 'Noah', 'eve-mac', 'jobs')
   : join(home, '.config', 'noah', 'eve-mac', 'jobs');
 const shown = message => Object.assign(Error(message), { shown:true });
+const STOP_REASON = '本人が停止しました。できた担当の成果を保存できます。';
+const ACTIVE_PHASES = new Set(['draft', 'ready', 'executing', 'reviewing', 'retry_pending']);
+const RECOVERY_REASONS = new Map([
+  ['draft', '本人がこの分担を確認してから開始します。'],
+  ['paused', STOP_REASON],
+  ['awaiting_owner_acceptance', '担当全員の検査が済みました。本人の最終確認が必要です。'],
+  ['accepted', '本人が受け入れた分担です。'],
+]);
 
 /** 設計書を、担当が読む 1 行の目標にする。長すぎる時は、短くせずに断る。 */
 export function teamGoal(design) {
@@ -68,8 +77,9 @@ export function macTeam({ root = eveJobsRoot(), load = loadEveRules, ledger = se
     if (!lstatSync(path).isDirectory()) throw Error('job');
     return path;
   };
-  const rows = job => view(job).map(a => ({
-    role:a.role, goal:a.goal, expect:a.expect, status:a.status, attempts:a.attempts, reason:a.reason ?? '',
+  const rows = (job, { stopRequested = false } = {}) => view(job).map(a => ({
+    role:a.role, goal:a.goal, expect:a.expect, status:a.status, attempts:a.attempts,
+    reason:a.reason || (stopRequested && !['done', 'failed', 'blocked'].includes(a.status) ? STOP_REASON : ''),
     work:CREW_WORK_LABEL[a.engine.work] ?? '', model:label(a.engine),
     fallback:a.engine.fallback ? engineLabel(a.engine.fallback.model) : '', outside:outside(a.engine),
     ...(a.switched ? { switched:a.switched } : {}),
@@ -130,8 +140,16 @@ export function macTeam({ root = eveJobsRoot(), load = loadEveRules, ledger = se
     },
     status({ job }) {
       const path = folder(job), now = status(path), done = finished(path);
+      const stopRequested = readAutonomyControl(path) === 'stop';
+      const active = running.has(job);
+      const phase = !active && stopRequested && ACTIVE_PHASES.has(now.phase)
+        ? 'paused'
+        : active ? 'running' : now.phase;
       return {
-        phase:running.has(job) ? 'running' : now.phase, agents:rows(now).map(a => {
+        phase,
+        reason: now.reason || RECOVERY_REASONS.get(phase) || '',
+        ...(stopRequested ? { stopRequested:true } : {}),
+        agents:rows(now, { stopRequested }).map(a => {
           const text = done.find(d => d.role === a.role)?.text;
           return text ? { ...a, text } : a;
         }),
