@@ -13,7 +13,7 @@ const part = (id, consumes, produces, cost = 1, extra = {}) => ({
   cost,
 });
 
-test('plans a novel reversed-order chain and ignores a distractor', () => {
+void test('plans a novel reversed-order chain and ignores a distractor', () => {
   const input = {
     have: ['INPUT'],
     want: 'RESULT',
@@ -34,7 +34,7 @@ test('plans a novel reversed-order chain and ignores a distractor', () => {
   assert.deepEqual(input, before, 'planning must not mutate supplied parts');
 });
 
-test('chooses a cheaper verified alternative and rebuild excludes the failed version', () => {
+void test('chooses a cheaper verified alternative and rebuild excludes the failed version', () => {
   const input = {
     have: ['input'],
     want: 'result',
@@ -50,7 +50,7 @@ test('chooses a cheaper verified alternative and rebuild excludes the failed ver
   assert.deepEqual(rebuilt.rejected, [{ id: 'cheap', reason: 'excluded' }]);
 });
 
-test('reports a missing upstream field before a generated verified part is supplied', () => {
+void test('reports a missing upstream field before a generated verified part is supplied', () => {
   const base = {
     have: ['input'],
     want: 'result',
@@ -70,7 +70,7 @@ test('reports a missing upstream field before a generated verified part is suppl
   assert.deepEqual(completed.missing, []);
 });
 
-test('keeps unverified and unavailable parts out of the route', () => {
+void test('keeps unverified and unavailable parts out of the route', () => {
   const unverified = planEveActions({
     have: ['input'],
     want: 'result',
@@ -84,7 +84,7 @@ test('keeps unverified and unavailable parts out of the route', () => {
   assert.deepEqual(absent, { steps: [], missing: ['answer'], rejected: [] });
 });
 
-test('returns a blocked upstream gap without inventing demand or outbound steps', () => {
+void test('returns a blocked upstream gap without inventing demand or outbound steps', () => {
   const route = planEveActions({
     have: ['rows'],
     want: 'result',
@@ -96,7 +96,7 @@ test('returns a blocked upstream gap without inventing demand or outbound steps'
   assert.equal(Object.hasOwn(route, 'fetch'), false);
 });
 
-test('clones returned parts and rejects invalid duplicate/self-producing definitions', () => {
+void test('clones returned parts and rejects invalid duplicate/self-producing definitions', () => {
   const source = part('make-result', ['input'], 'result');
   const route = planEveActions({ have: ['input'], want: 'result', parts: [source] });
   route.steps[0].consumes.push('tampered');

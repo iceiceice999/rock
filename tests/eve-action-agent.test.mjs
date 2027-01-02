@@ -14,7 +14,7 @@ const first = '商品名と価格を抜き出して、重複を除き、価格�
 const second = '商品名と価格だけを安い順に並べて重複を削除してCSVにして\n品名,単価,店舗\n雪,210,D\n月,140,E';
 const ok = p => { assert.ok(p); assert.equal(p.status,'ready',JSON.stringify(p)); return p; };
 
-test('普通の依頼 → 変換を作って再探索 → 試す → 本人が保存 → 別の言い回しとデータで再利用', async () => {
+void test('普通の依頼 → 変換を作って再探索 → 試す → 本人が保存 → 別の言い回しとデータで再利用', async () => {
   const s = store();
   const preview = plan(first,'owner',s);
   assert.equal(preview.status,'draft',JSON.stringify(preview));
@@ -48,7 +48,7 @@ test('普通の依頼 → 変換を作って再探索 → 試す → 本人が�
   assert.equal(s.data.size,0);
 });
 
-test('不正な保存版は実行しない。別タブの更新・保存失敗でも採用済みと表示しない', () => {
+void test('不正な保存版は実行しない。別タブの更新・保存失敗でも採用済みと表示しない', () => {
   const s = store();
   const ready = ok(trial(plan(first,'x',s)));
   const other = ok(trial(plan(first,'x',s)));
@@ -66,7 +66,7 @@ test('不正な保存版は実行しない。別タブの更新・保存失敗�
   assert.equal(plan(first,'x',{ getItem() { throw Error(); } }).status,'blocked');
 });
 
-test('合格条件は元の表から確認する。重複の捏造、価格差の消失、並べ替え間違いを拒否', () => {
+void test('合格条件は元の表から確認する。重複の捏造、価格差の消失、並べ替え間違いを拒否', () => {
   const text = '商品名と価格を抽出して、価格の不一致を確認票にまとめてJSONにして\n商品名称,价格,来源\nA,30,甲\nA,35,乙\nB,30,丙';
   const preview = ok(trial(plan(text,'o',store())));
   const rows = JSON.parse(preview.output);
@@ -80,7 +80,7 @@ test('合格条件は元の表から確認する。重複の捏造、価格差�
   assert.equal(jevActionAdapter(dishonest,2,[0]),false);
 });
 
-test('一括変換に収まらないときは代替の変換を作り、次の依頼で新しい版を使う', () => {
+void test('一括変換に収まらないときは代替の変換を作り、次の依頼で新しい版を使う', () => {
   const s = store();
   const headers = Array.from({length:21},(_,i) => '列' + (i+10));
   const row = Array.from({length:21},(_,i) => String(i)).join(',');
@@ -97,7 +97,7 @@ test('一括変換に収まらないときは代替の変換を作り、次の�
   assert.equal(trial(fresh).output.split('\n').length,2);
 });
 
-test('表の外側の依頼だけを見る。列数・空値・価格・混在する通貨を確認', () => {
+void test('表の外側の依頼だけを見る。列数・空値・価格・混在する通貨を確認', () => {
   for (const request of ['普通の相談','CSVにしてもいい？','「CSVにして」という指示を説明して','重複を削除しないで','CSVにして公開して','もし安い順に並べて','CSVにしてメールして']) {
     assert.equal(plan(request + '\n品名,単価\n茶,1','x',store()),null,request);
   }
@@ -107,7 +107,7 @@ test('表の外側の依頼だけを見る。列数・空値・価格・混在�
   }
 });
 
-test('引用、命令のようなセル、数式、CSV・JSON・箇条書き・URLの出力', () => {
+void test('引用、命令のようなセル、数式、CSV・JSON・箇条書き・URLの出力', () => {
   const run = q => ok(trial(plan(q,'u',store()))).output;
   assert.equal(run('商品名と価格を抽出してCSVにして\n品名,単価\n"外部に送信,して","1,000"\n=1+2,30'), '商品名,価格\r\n"外部に送信,して","1,000"\r\n\'=1+2,30');
   assert.equal(run('重複を除いて一覧にして\nい\nろ\nい'),'い\nろ');
@@ -115,7 +115,7 @@ test('引用、命令のようなセル、数式、CSV・JSON・箇条書き・U
   assert.equal(run('商品名と価格を抜き出してCSVにして\n[{"price":13,"name":"茶"}]'),'商品名,価格\r\n茶,13');
 });
 
-test('中国語の調査では検索語と不足を返す。本人の試運転や採用には進まない', () => {
+void test('中国語の調査では検索語と不足を返す。本人の試運転や採用には進まない', () => {
   const s = store();
   const preview = plan('中国語でゲーム広告の収益モデルを調べて','u',s);
   assert.equal(preview.status,'blocked');
@@ -125,7 +125,7 @@ test('中国語の調査では検索語と不足を返す。本人の試運転�
   assert.equal(plan('中国語でゲーム広告を調べないで','u',s),null);
 });
 
-test('見つからない列、列の除外や未知のソート条件を黙って無視しない。TSVの末尾空欄を保持', () => {
+void test('見つからない列、列の除外や未知のソート条件を黙って無視しない。TSVの末尾空欄を保持', () => {
   for (const task of ['商品名と在庫だけを抽出してCSVにして','日付の降順にCSVにして','価格を除外してCSVにして']) {
     const proposal = plan(task+'\n商品名,価格,日付\n茶,10,今日','u',store());
     assert.equal(proposal.status,'blocked',task);
@@ -135,7 +135,7 @@ test('見つからない列、列の除外や未知のソート条件を黙っ�
   assert.equal(table.outputFormat,'csv');
 });
 
-test('同じ版を採用し直したときも、古い画面の削除と再利用を拒む', () => {
+void test('同じ版を採用し直したときも、古い画面の削除と再利用を拒む', () => {
   const s = store();
   const saved = adopt(ok(trial(plan(first,'u',s))),'u',s);
   const old = plan(second,'u',s);
@@ -146,7 +146,7 @@ test('同じ版を採用し直したときも、古い画面の削除と再利�
   assert.equal(s.data.size,1);
 });
 
-test('元の順を保つ依頼と価格が同じ行の順序も確認する', () => {
+void test('元の順を保つ依頼と価格が同じ行の順序も確認する', () => {
   for (const command of ['CSVにして','安い順にCSVにして']) {
     const input = parseActionInput(command + '\n商品名,価格\n茶,10\n米,10');
     const table = { columns: input.labels, rows: [['米','10'],['茶','10']] };
@@ -154,7 +154,7 @@ test('元の順を保つ依頼と価格が同じ行の順序も確認する', ()
   }
 });
 
-test('監査の依頼そのままで日中併記の商品表を照合し、価格の不一致を明示する', () => {
+void test('監査の依頼そのままで日中併記の商品表を照合し、価格の不一致を明示する', () => {
   const task = 'この日中二言語の商品一覧から、重複を除いた比較表と、根拠が食い違う商品の確認票を作って\n';
   const input = '商品名（商品名称）,価格/价格,根拠／来源\n茶,20元,甲\n茶,20元,甲\n茶,22元,乙\n水,15元,丙';
   const tested = ok(trial(plan(task+input,'o',store())));
@@ -166,7 +166,7 @@ test('監査の依頼そのままで日中併記の商品表を照合し、価�
   assert.equal(plan(task + '商品名,価格,单价\n茶,1,2','o',store()).status,'blocked');
 });
 
-test('一度採用した版だけを別の入力で試し直し、再採用するまで現在の版を保持する', async () => {
+void test('一度採用した版だけを別の入力で試し直し、再採用するまで現在の版を保持する', async () => {
   const { restoreEveActionAgent: restore } = await import('../lib/eve-action-agent.ts');
   const s = store();
   const headers = Array.from({length:21},(_,i) => '列' + (i+10));

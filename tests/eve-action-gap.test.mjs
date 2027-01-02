@@ -23,7 +23,7 @@ function setup(open = true) {
   return { entries, jobs, sent, send };
 }
 
-test('担当候補が空いた工程だけを提案し、本人の編集後の一文だけを既存の作成列へ渡す', async () => {
+void test('担当候補が空いた工程だけを提案し、本人の編集後の一文だけを既存の作成列へ渡す', async () => {
   const env = setup();
   const gaps = eveActionGaps({ name: '書かない', input: '会話の原文', steps: [
     { agentId:'known', role:'既存の担当', output:'資料' },
@@ -44,7 +44,7 @@ test('担当候補が空いた工程だけを提案し、本人の編集後の�
   assert.doesNotMatch(env.sent[0].init.body,/原文|提出日|既存の担当/);
 });
 
-test('作成を閉じている時や本人が変わった時は一文も保存しない。従来の記録用入口は維持', async () => {
+void test('作成を閉じている時や本人が変わった時は一文も保存しない。従来の記録用入口は維持', async () => {
   const closed = setup(false);
   await assert.rejects(submitEveGap(sentence,owner,closed.send),/自動作成/);
   assert.equal(closed.entries.size,0);
@@ -57,7 +57,7 @@ test('作成を閉じている時や本人が変わった時は一文も保存�
   assert.equal(active.jobs.length,0);
 });
 
-test('長文の切り捨て、応答の本人違い、記録だけの応答を成功にしない', async () => {
+void test('長文の切り捨て、応答の本人違い、記録だけの応答を成功にしない', async () => {
   for (const text of ['', '文'.repeat(201), '行\nふたつ']) assert.throws(() => eveGapRequest(text));
   for (const response of [{ recorded:true, builder:true, ownerScope:'other' },{ recorded:true, ownerScope:owner },{ builder:true, ownerScope:owner }]) {
     await assert.rejects(submitEveGap(sentence,owner,async () => Response.json(response)));
