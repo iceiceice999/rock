@@ -319,3 +319,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eve作品運用の画面検証](eve-creator-browser-validation-20270102-2207.fernet)を復元して確認する。
 
 [Eve公開画面と事前検証](eve-release-verification-20270102-2217.fernet)を復元して確認する。
+
+[Eve公開版v494の未ログイン確認](eve-public-v494-checkpoint-20270102-2227.fernet)を復元して確認する。
