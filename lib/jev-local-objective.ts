@@ -10,7 +10,7 @@ const object = (value: unknown): value is Row => !!value && typeof value === 'ob
 const exact = (value: Row, keys: string[]) => Object.keys(value).length === keys.length &&
   keys.every(key => Object.prototype.hasOwnProperty.call(value, key));
 const label = (value: unknown): value is string => typeof value === 'string' && value.length > 0 &&
-  value.length <= 256 && value.trim() === value && ![...value].some(c => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127);
+  value.length <= 256 && value.trim() === value && !/\p{Cc}/u.test(value);
 const version = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && !Object.is(value, -0);
 
