@@ -17,6 +17,7 @@ import * as eveLocalChat from '../../../lib/eve-chat-local.ts';
 import * as eveSupportActions from '../../../lib/eve-support-actions.ts';
 import * as eveExtractUI from '../../../lib/eve-extract-ui.ts';
 import * as eveBrowserWork from '../../../toolkits/eve-local-noah/site.mjs';
+import * as eveConsent from '../../../lib/eve-unfiltered-consent.ts';
 import * as eveBrowser from '../../../lib/eve-in-browser.ts';
 import * as telegramDevice from '../../../lib/eve-telegram-device-client.ts';
 import * as telegramPool from '../../../lib/eve-telegram-pool-client.ts';
@@ -357,6 +358,7 @@ export function screen(options = {}) {
       if (id === '@/lib/eve-support-activity') return load('lib/eve-support-activity.ts');
       if (id === '@/lib/eve-support') return load('lib/eve-support.ts');
       if (id === '@/lib/eve-support-actions') return eveSupportActions;
+      if (id === '@/lib/eve-unfiltered-consent') return eveConsent;
       if (id === '@/lib/eve-in-browser') return eveBrowser;
       if (id === '@/lib/eve-telegram-device-client') return {
         ...telegramDevice,

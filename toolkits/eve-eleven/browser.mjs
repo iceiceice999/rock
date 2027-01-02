@@ -1,3 +1,4 @@
+import {drafts} from './drafts.mjs'
 import measured from './records/structured-report.json'
 import challenge from './records/structured.json'
 import {calendar} from './calendar.mjs'
@@ -11,16 +12,30 @@ const status={done:'処理済み',partial:'一部確認待ち',failed:'処理失
 const pretty=x=>JSON.stringify(x,null,2),key='eve.eleven.1'+(document.querySelector('main').dataset.scope?'.'+document.querySelector('main').dataset.scope:'')
 const read=()=>JSON.parse(localStorage.getItem(key)||'{"states":{},"recent":[]}')
 const lock=fn=>navigator.locks?navigator.locks.request(key,fn):fn()
-let id='03',payload,current,request
+let id='03',payload,current,request,active,revision=0
+let draft
+try{draft=drafts(sessionStorage,key,ids)}catch{}
+function changed(){
+ request=null;revision++
+ el('answer').hidden=true
+ try{
+  if(!draft)throw Error()
+  draft.write(id,el('json').value)
+  el('draft').textContent='このタブに下書きを保存しました'
+ }catch{el('draft').textContent='下書きを保存できません。「入力を保存」で書き出せます。'}
+}
 const social=createSocialAdapters({baseUrl:window.origin,origin:window.origin})
 let socialDraft=null
 let telegramVersion=''
 const hosted=window.parent!==window && location.href==='about:srcdoc'
-function infer({model,prompt,schema}){
+function infer({model,prompt,schema},signal){
+ signal?.throwIfAborted()
  return new Promise((resolve,reject)=>{
   const request=crypto.randomUUID()
-  const timer=setTimeout(()=>finish({error:'端末内モデルの時間切れ'}),180000)
-  function finish(data){clearTimeout(timer);window.removeEventListener('message',receive);if(data.error)reject(Error(data.error));else resolve(data)}
+  function cancel(){parent.postMessage({type:'eve-eleven-cancel',request},window.origin);finish({error:signal?.aborted?'停止しました':'端末内モデルの時間切れ'})}
+  signal?.addEventListener('abort',cancel,{once:true})
+  const timer=setTimeout(cancel,180000)
+  function finish(data){signal?.removeEventListener('abort',cancel);clearTimeout(timer);window.removeEventListener('message',receive);if(data.error)reject(Error(data.error));else resolve(data)}
   function receive(e){if(e.source===parent&&e.origin===window.origin&&e.data?.type==='eve-eleven-answer'&&e.data.request===request)finish(e.data)}
   window.addEventListener('message',receive)
   parent.postMessage({type:'eve-eleven-infer',request,model,prompt:prompt+(schema?'\nこの形式のJSONだけを返す。'+JSON.stringify(schema):'')},window.origin)
@@ -48,16 +63,21 @@ function field(parent,obj,k,depth=0){
  else if(area)n.rows=k==='notes'?5:3
  else if(typeof value==='number'||value===null&&k==='amount')n.type='number'
  else if(typeof value==='boolean'){n.type='checkbox';n.checked=value}
- n.value=value??'';n.oninput=()=>{obj[k]=n.type==='number'?n.value===''?null:Number(n.value):n.type==='checkbox'?n.checked:n.value;el('json').value=pretty(payload);request=null}
+ n.value=value??'';n.oninput=()=>{obj[k]=n.type==='number'?n.value===''?null:Number(n.value):n.type==='checkbox'?n.checked:n.value;el('json').value=pretty(payload);changed()}
  lab.append(n);parent.append(lab)
 }
-function load(value){
+function load(value,edited=true){
+ if(!value||typeof value!=='object'||Array.isArray(value))throw Error('入力にはJSONオブジェクトが必要です')
  validate(value);payload=structuredClone(value);request=null
  el('form').replaceChildren();el('json').value=pretty(payload)
+ if(edited)changed()
  for(const k of Object.keys(payload))field(el('form'),payload,k)
  el('alert').textContent=''
 }
 function select(i){
+ revision++
+ el('draft').textContent=''
+ if(!active)el('progress').textContent=''
  deviceControls.hidden=!['10','11'].includes(i)
  id=i;current=null;el('answer').hidden=true;el('advanced').open=false
  socialDraft=null
@@ -68,24 +88,41 @@ function select(i){
  el('choices').replaceChildren()
  let x=structuredClone(examples[i])
  if(i==='01')x=x.input||x
- if(i==='02'){action('実測した4回答を読み込む',()=>load({csv:challenge.csv,modelIds:challenge.modelIds,answers:Object.fromEntries(measured.result.comparisons.map(r=>[r.model,r.answer]))}));x.answers=Object.fromEntries(x.modelIds.map(m=>[m,'']));delete x.rubric}
+ if(i==='02'){
+  x.csv=x.input.csv;delete x.input
+  el('description').textContent='CSVだけで合計と行別の判定を確認できます。4回答を読み込むと、各モデルの答えと検算結果を比較します。'
+  const file=node('input');file.type='file';file.accept='.csv,text/csv';file.hidden=true
+  file.onchange=async()=>{
+   const f=file.files[0]
+   if(!f)return
+   try{
+    if(f.size>262144)throw Error('CSVは256KB以内に分けてください')
+    const csv=await f.text()
+    if(id==='02'&&file.isConnected)load({...x,csv})
+   }catch(e){fail(e)}finally{file.value=''}
+  }
+  el('choices').append(file);action('CSVを読み込む',()=>file.click())
+  action('実測した4回答を読み込む',()=>load({csv:challenge.csv,modelIds:challenge.modelIds,answers:Object.fromEntries(measured.result.comparisons.map(r=>[r.model,r.answer]))}));x.answers=Object.fromEntries(x.modelIds.map(m=>[m,'']));delete x.rubric}
  if(i==='03'&&hosted){
   action('端末内モデルで設計・抽出',()=>load({...x,notes:payload.notes,mode:'local-model',designModel:'eve-design-local',executionModel:'eve-extract-local'}))
   action('規則で抽出',()=>load({...x,notes:payload.notes}))
  }
  if(i==='08'){x.publishAt=new Date(Date.now()+86400000).toISOString();x.id='x-'+Date.now()}
  if(i==='10'){el('description').textContent='「本人宛を有効にする」を選択して実行し、新規から信号を登録します。異なるイベントIDで無信号が3回続いた場合に画面内で通知します。';x.eventId=crypto.randomUUID();delete x.consent;action('本人宛を有効にする',()=>load({action:'consent',recipientId:'owner'}))}
- if(i==='11'){x.hour=9;delete x.weeks}
+ if(i==='11'){x.id='weekly-'+crypto.randomUUID();x.hour=9;delete x.weeks}
  if(['08','10','11'].includes(i)){
   action('一覧',()=>load({action:'list'}))
-  action('新規',()=>load(i==='10'?{...x,eventId:crypto.randomUUID()}:x))
+  action('新規',()=>load(i==='10'?{...x,eventId:crypto.randomUUID()}:{...x,id:i+'-'+crypto.randomUUID()}))
   const choices=i==='11'?{edit:'変更',pause:'2週間停止',resume:'再開',delete:'削除',tick:'時刻確認'}:i==='08'?{cancel:'取消',tick:'模擬応答'}:{consent:'宛先追加',revoke:'宛先削除',stop:'停止',resume:'再開'}
   for(const [a,label] of Object.entries(choices))action(label,()=>{
    const target=payload.id||x.id
    const p={action:a}
    if(i==='10'){if(['consent','revoke'].includes(a))p.recipientId='A'}
    else if(a!=='tick')p.id=target
-   if(a==='edit')Object.assign(p,{text:payload.text||x.text,hour:10})
+   if(a==='edit'){
+    const saved=read().states['11']?.eleven?.items.find(v=>v.id===target)
+    Object.assign(p,{text:payload.text||saved?.text||x.text,hour:payload.hour??saved?.hour??10})
+   }
    if(a==='pause')p.weeks=2
    if(a==='tick'&&i==='08'){p.id=target;p.adapterResult='success'}
    load(p)
@@ -145,7 +182,15 @@ function select(i){
    })
  }
  if(i==='06'){action('未入金から開始',()=>load({...x,events:[]}));action('入金する',()=>load({order:payload.order,events:[x.events[0]]}));action('返金額を確定',()=>load({order:payload.order,events:[{...x.events[2],amount:200}]}))}
- load(x)
+ load(x,false)
+ try{
+  draft?.select(i)
+  const raw=draft?.read(i)
+  if(raw!=null){
+   try{load(JSON.parse(raw),false);el('draft').textContent='このタブの下書きを復元しました'}
+   catch{el('json').value=raw;el('advanced').open=true;el('draft').textContent='編集中のJSONを復元しました。内容を確認してください。'}
+  }
+ }catch{el('draft').textContent='下書きを復元できませんでした'}
 }
 function display(item){
  const r=item.result
@@ -161,7 +206,45 @@ function display(item){
   el('summary').append(dl)
  }
  el('ics').hidden=item.id!=='11'||r.item?.state!=='active'
- if(r.task)rows({正解の金額:r.task.validTotal,重複:r.task.duplicateCount,日付欠損:r.task.missingDayCount,検算合格:r.comparisons?.filter(c=>c.evaluation.taskCheck.pass).length||0})
+ if(item.id==='02'&&r.task){
+  const t=r.task,answers=r.comparisons||[],box=el('summary')
+  const reasons={conflicting_duplicate:'同じキーの内容が異なります',invalid_integer_amount:'金額は整数で入力してください',missing_key:'キーが空です',unsafe_accumulated_total:'合計が扱える範囲を超えています',unsafe_integer_amount:'金額が扱える範囲を超えています'}
+  if(t.ok===false){
+   el('badge').textContent='CSVの確認が必要です'
+   rows({該当行:t.firstErrorLine,理由:reasons[t.error]||'CSVの列・引用符・金額を確認してください',詳細:t.error})
+  }else{
+   el('badge').textContent=answers.length===4?'4回答を照合済み':'CSV検算済み'
+   rows({検算合計:t.validTotal.toLocaleString('ja-JP')+'円',採用:t.validRows.length,重複:t.duplicateCount,日付欠損:t.missingDayCount})
+   if(answers.length)rows({検算合格:answers.filter(c=>c.evaluation.taskCheck.pass).length+' / '+answers.length+' 件'})
+   for(const a of answers){
+    const check=a.evaluation.taskCheck
+    rows({モデル:a.model,回答の合計:check.observed?.validTotal??'未記載',検算:check.pass?'一致':'不一致・未記載あり'})
+   }
+  }
+  const details=node('details');details.append(node('summary','行ごとの判定'))
+  for(const d of t.lineDecisions||[]){
+   const label=d.decision==='accepted'?'採用':d.decision==='duplicate'?'重複のため除外':d.decision==='refused'?'要確認':'日付なしで除外'
+   details.append(node('p',d.line+'行目　'+(d.key||'')+'　'+label+(d.amount!=null?'　'+d.amount+'円':'')))
+  }
+  if(t.lineDecisions?.length)box.append(details)
+  return
+ }
+ if(item.id==='11'&&r.items){
+  if(!r.items.length)el('summary').append(node('p','まだ予定がありません。'))
+  for(const entry of r.items){
+   rows({予定:entry.text,時刻:'毎週金曜 '+entry.hour+'時（日本時間）',状態:({active:'有効',paused:'停止中',deleted:'削除済み',canceled:'取消済み'})[entry.state]||entry.state})
+   if(!['active','paused'].includes(entry.state))continue
+   const b=node('button','この予定を選ぶ')
+   b.onclick=()=>{
+    const live=read().states['11']?.eleven?.items.find(x=>x.id===entry.id)
+    if(!live||!['active','paused'].includes(live.state)){fail(Error('最新の一覧を開いてください'));return}
+    load({action:'edit',id:live.id,text:live.text,hour:live.hour})
+    el('title').scrollIntoView()
+   }
+   el('summary').append(b)
+  }
+  return
+ }
  if(r.error||r.reason)rows({reason:r.error||r.reason})
  if(r.estimate){rows(r.estimate);rows({phase:r.phase,received:r.received,net:r.net})}
  else if(r.steps)rows(r.steps)
@@ -193,14 +276,16 @@ function history(){
  }
  if(!box.children.length)box.textContent='まだ記録はありません。'
 }
-async function launch(agent,input,auto=false){
- const job=auto?crypto.randomUUID():(request||=crypto.randomUUID())
+async function launch(agent,input,auto=false,signal){
+ const job=signal?(request||=crypto.randomUUID()):crypto.randomUUID()
  return lock(async()=>{
+  signal?.throwIfAborted()
   const data=read()
   if(auto&&!data.states[agent])return
   const old=data.recent.find(r=>r.runId===job)
   if(old)return old
-  const {state,...report}=await execute(agent,input,data.states[agent]||{},{now:new Date().toISOString(),runId:job,...(hosted?{infer}:{})})
+  const {state,...report}=await execute(agent,input,data.states[agent]||{},{now:new Date().toISOString(),runId:job,...(hosted?{infer:args=>infer(args,signal)}:{})})
+  signal?.throwIfAborted()
   const notices=report.result.notifications||[]
   data.states[agent]=state
   if(!auto||notices.length)data.recent=[report,...data.recent].slice(0,25)
@@ -228,17 +313,27 @@ deviceButton('監視を停止',async()=>{eveDevice.stopMotion();await eveDevice.
 deviceButton('監視を再開',async()=>{const r=await launch('10',{action:'resume'});if(r.result.status!=='done')throw Error('再開できません');const started=eveDevice.startMotion();deviceStatus.textContent='端末: 監視再開 '+(started.started?'済み':'権限を確認してください')})
 document.querySelector('main').insertBefore(deviceControls,document.querySelector('section'))
 function fail(e){el('alert').textContent='保存・実行できませんでした。'+e.message}
+el('stop').onclick=()=>active?.abort()
 el('run').onclick=async()=>{
+ if(active)return
+ const controller=active=new AbortController(),started=revision
+ el('stop').hidden=false
+ el('progress').textContent=names[Number(id)-1]+'を実行中…'
  el('run').disabled=true;el('alert').textContent='';el('answer').hidden=true
  try{
   const agent=id,input=JSON.parse(el('json').value)
   if(agent==='02'&&input.answers)for(const m of Object.keys(input.answers))if(!input.answers[m])delete input.answers[m]
-  const report=await launch(agent,input)
-  if(agent===id){display(report);el('answer').scrollIntoView({block:'nearest'})}
+  const report=await launch(agent,input,false,controller.signal)
+  el('progress').textContent=started===revision?'':'実行時の入力に対する結果を履歴に保存しました'
+  if(agent===id&&started===revision){display(report);el('answer').scrollIntoView({block:'nearest'})}
   request=null
- }catch(e){fail(e)}finally{el('run').disabled=false}
+ }catch(e){
+  el('progress').textContent=''
+  if(controller.signal.aborted){request=null;el('progress').textContent='停止しました。入力はそのまま残っています。'}
+  else fail(e)
+ }finally{active=null;el('run').disabled=false;el('stop').hidden=true}
 }
-el('json').oninput=()=>{request=null}
+el('json').oninput=changed
 el('json').onchange=()=>{try{load(JSON.parse(el('json').value))}catch(e){fail(e)}}
 el('upload').onchange=async e=>{try{load(JSON.parse(await e.target.files[0].text()))}catch(err){fail(err)}}
 el('download').onclick=()=>save('Eve-'+current.id+'-'+current.runId+'.json',pretty(current))
@@ -248,11 +343,11 @@ el('ics').onclick=()=>{try{const r=current.result.item;const live=read().states[
 el('csv').onclick=()=>save('Eve-03.csv','\ufeff'+current.result.csv,'text/csv;charset=utf-8')
 el('save').onclick=()=>save('input-'+id+'.json',el('json').value)
 el('export').onclick=()=>save('eve-records.json',pretty(read()))
-el('erase').onclick=()=>{if(confirm('このブラウザーの履歴、台帳、予約をすべて消去しますか？'))lock(()=>{localStorage.removeItem(key);history();select(id);el('notice').textContent=''})}
-el('reset').onclick=()=>select(id)
+el('erase').onclick=()=>{if(active)return fail(Error('実行を停止してから消去してください'));if(confirm('このブラウザーの履歴、台帳、予約をすべて消去しますか？'))lock(()=>{localStorage.removeItem(key);draft?.clear();history();select(id);el('notice').textContent=''})}
+el('reset').onclick=()=>{draft?.discard(id);select(id)}
 ids.forEach((i,j)=>{const b=node('button');b.append(node('span',i),names[j]);b.onclick=()=>select(i);document.querySelector('nav').append(b);el('mobile').append(new Option(i+'　'+names[j],i))})
 el('mobile').onchange=e=>select(e.target.value)
-select('03')
+try{select(draft?.selected()||'03')}catch{select('03')}
 try{history()}catch(e){fail(e)}
 const tick=()=>launch('11',{action:'tick'},true).catch(fail)
 setInterval(tick,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});tick()

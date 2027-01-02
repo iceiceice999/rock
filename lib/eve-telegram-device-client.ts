@@ -16,7 +16,11 @@ export type EveTelegramDeviceClient = {
   stop: () => void;
 };
 
+export type EveTelegramDeviceStatus =
+  | 'waiting' | 'generating' | 'saved' | 'retrying' | 'failed' | 'unconfirmed' | 'disconnected';
+
 export type EveTelegramDeviceClientOptions = {
+  onStatus?: (status: EveTelegramDeviceStatus) => void;
   ownerScope: string;
   version: string;
   talk: (messages: EveChatMessage[], options: { signal: AbortSignal }) => Promise<TalkResult>;
@@ -70,6 +74,8 @@ export function createEveTelegramDeviceClient(options: EveTelegramDeviceClientOp
   let timer: ReturnType<typeof globalThis.setTimeout> | undefined;
   let active: AbortController | null = null;
   let working = false;
+  let retries = 0;
+  const report = (status: EveTelegramDeviceStatus) => { if (!stopped) options.onStatus?.(status); };
   // Retain the same one-use receipt only until the claim response arrives.
   // It must not survive a page reload or be reused after starting inference.
   let receipt = crypto.randomUUID();
@@ -82,7 +88,7 @@ export function createEveTelegramDeviceClient(options: EveTelegramDeviceClientOp
     timer = wait(() => {
       timer = undefined;
       void poll();
-    }, intervalMs);
+    }, Math.min(60_000, intervalMs * 2 ** retries));
   }
 
   async function post(action: DeviceAction, signal: AbortSignal | undefined, ticket?: string, reply?: string) {
@@ -98,6 +104,10 @@ export function createEveTelegramDeviceClient(options: EveTelegramDeviceClientOp
       signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20_000)]) : AbortSignal.timeout(20_000),
     });
     const data = await readJson(response);
+    if (action === 'claim' && [401, 403, 409].includes(response.status)) {
+      report('disconnected');
+      stopped = true;
+    }
     if (!response.ok) throw Error('telegram-device-request-failed');
     return data;
   }
@@ -122,6 +132,11 @@ export function createEveTelegramDeviceClient(options: EveTelegramDeviceClientOp
       const data = await post('claim', controller.signal);
       const job = readJob(data);
       if (job === undefined) throw Error('telegram-device-invalid-claim');
+      if (retries) report('waiting');
+      retries = 0;
+      // Web may have started using the model while the request was in flight.
+      // Keep the receipt so the same tab can recover its job when free.
+      if (job && !stopped && ready() && !allowed()) return;
       receipt = crypto.randomUUID();
       if (!job) return;
       let phase: 'talk' | 'finish' = 'talk';
@@ -132,27 +147,35 @@ export function createEveTelegramDeviceClient(options: EveTelegramDeviceClientOp
           await fail(job);
           return;
         }
+        report('generating');
         const result = await options.talk(job.messages, { signal: controller.signal });
         controller.signal.throwIfAborted();
         const reply = readReply(result);
-        if (!reply || stopped || !ready()) {
+        if (!reply) throw Error('telegram-device-empty-answer');
+        if (stopped || !ready()) {
           await fail(job);
           return;
         }
         phase = 'finish';
         const finished = await post('finish', controller.signal, job.ticket, reply);
         if (!isRecord(finished) || finished.ok !== true) throw Error('telegram-device-finish-rejected');
+        report('saved');
       } catch {
         // A finish response can be lost after the server accepted the reply;
         // never turn that unknown result into an automatic retry or fail.
         if (phase === 'talk') await fail(job);
+        report(phase === 'talk' ? 'failed' : 'unconfirmed');
         if (!stopped) options.onError?.();
       } finally {
         working = false;
         options.onBusy?.(false);
       }
     } catch {
-      if (!stopped && !controller.signal.aborted) options.onError?.();
+      if (!stopped && !controller.signal.aborted) {
+        retries = Math.min(4, retries + 1);
+        report('retrying');
+        options.onError?.();
+      }
     } finally {
       if (active === controller) active = null;
       schedule();

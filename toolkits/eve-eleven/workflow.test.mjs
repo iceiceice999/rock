@@ -70,6 +70,76 @@ test('02 does not invent missing model answers', async () => {
   assert.equal(out.inferCalls, 0);
 });
 
+test('02 reconciles quoted CSV deterministically for partial and no imported answers', async () => {
+  const csv = [
+    'key,day,category,amount',
+    '"a,1",2027-01-01,"food, lunch",100',
+    '"a,1",2027-01-01,"food, lunch",100',
+    '"b",,"book",250',
+    '"c",2027-01-01,"line 1',
+    'line 2",50',
+  ].join('\n');
+  const modelIds = ['A', 'B', 'C', 'D'];
+  const partial = await run('02', { modelIds, answers: { A: '入力 出力' }, csv }, {}, ctx());
+  assert.equal(partial.status, 'partial');
+  assert.equal(partial.inferCalls, 0);
+  assert.equal(partial.task.validTotal, 150);
+  assert.equal(partial.task.correctedTotal, 150);
+  assert.deepEqual(partial.task.validRows.map((row) => row.key), ['a,1', 'c']);
+  assert.deepEqual(partial.task.lineDecisions.map((row) => row.decision), ['accepted', 'duplicate', 'excluded_missing_day', 'accepted']);
+  assert.equal(partial.task.lineDecisions[3].line, 5);
+
+  const pending = await run('02', { modelIds, csv }, {}, ctx());
+  assert.equal(pending.status, 'pending');
+  assert.equal(pending.inferCalls, 0);
+  assert.equal(pending.task.validTotal, 150);
+  assert.equal(pending.task.lineDecisions.length, 4);
+});
+
+test('02 refuses malformed, non-integer, and conflicting duplicate expense records', async () => {
+  const modelIds = ['A', 'B', 'C', 'D'];
+  for (const [csv, error] of [
+    ['key,day,amount\na,2027-01-01,1.0', 'invalid_integer_amount'],
+    ['key,day,amount\na,2027-01-01,1e3', 'invalid_integer_amount'],
+    ['key,day,amount,amount\na,2027-01-01,100,200', 'duplicate_header'],
+    ['key,day,amount\na,2027-01-01,100,unexpected', 'row_shape_mismatch'],
+    ['key,day,amount\na,2027-01-01,"100', 'unclosed_quote'],
+    ['key,day,amount\na,2027-01-01,100\na,2027-01-01,200', 'conflicting_duplicate'],
+  ]) {
+    const out = await run('02', { modelIds, answers: { A: '入力' }, csv }, {}, ctx());
+    assert.equal(out.status, 'blocked');
+    assert.equal(out.error, error);
+    assert.equal(out.inferCalls, 0);
+    assert.equal(out.task.ok, false);
+    assert.ok(out.task.lineDecisions.some((row) => row.decision === 'refused'));
+  }
+});
+
+test('02 refuses unsafe accumulated totals while excluding missing-day rows', async () => {
+  const max = Number.MAX_SAFE_INTEGER;
+  const csv = [
+    'key,day,amount',
+    `a,2027-01-01,${max}`,
+    `b,,1`,
+    'c,2027-01-01,1',
+  ].join('\n');
+  const safeCsv = [
+    'key,day,amount',
+    `a,2027-01-01,${max}`,
+    'b,,1',
+  ].join('\n');
+  const safe = await run('02', { modelIds: ['A', 'B', 'C', 'D'], answers: { A: '入力' }, csv: safeCsv }, {}, ctx());
+  assert.equal(safe.status, 'partial');
+  assert.equal(safe.task.validTotal, max);
+  assert.equal(safe.task.missingDayCount, 1);
+  assert.equal(safe.task.lineDecisions[1].decision, 'excluded_missing_day');
+
+  const unsafe = await run('02', { modelIds: ['A', 'B', 'C', 'D'], answers: { A: '入力' }, csv }, {}, ctx());
+  assert.equal(unsafe.status, 'blocked');
+  assert.equal(unsafe.error, 'unsafe_accumulated_total');
+  assert.equal(unsafe.inferCalls, 0);
+});
+
 test('03 deterministic mode extracts grounded meeting rows without inference', async () => {
   let calls = 0;
   const notes = '青木は原稿を1月10日まで。森はテスト結果を1月12日まで。担当未定の作業は会議室予約。期限は書かれていない。';
