@@ -5,6 +5,7 @@ import { checkEveAnswer, runEve } from '../lib/eve-language-run.ts';
 import { previewSpace, withSpace } from './eve-space.mjs';
 
 const help = [
+  'npm run eve -- kit [名前]   表示を探す・試す・待ち時間に設定する',
   'npm run eve -- space [moon|eclipse|saturn|black-hole|comet|landing]',
   '待ち時間の表示　EVE_SPACE=plain で静止、off で非表示',
   'node scripts/eve-language.mjs studio OUTPUT.html',
@@ -18,6 +19,7 @@ const help = [
 ].join('\n');
 
 async function main([mode, file, ...args]) {
+  if (mode === 'kit') return (await import('./eve-kit.mjs')).runKit(file === undefined ? [] : [file, ...args]);
   if (mode === 'space') return previewSpace(file === undefined ? [] : [file, ...args]);
   if (mode === '--help') return console.log(help);
   if (mode === 'studio' && file?.endsWith('.html') && !args.length) {
@@ -55,7 +57,7 @@ async function main([mode, file, ...args]) {
       if (!Object.hasOwn(replies,child.name) || attempt > replies[child.name].length) throw Error('模擬回答なし');
       return replies[child.name][attempt-1];
     } : undefined;
-    const result = await withSpace('saturn', '分担して実行中', () => runTeam(source, replay), () => 'review');
+    const result = await withSpace('saturn', '分担して実行中', display => { display.files(file, ...args.slice(1)); return runTeam(source, replay); }, () => 'review');
     if (result.status === 'waiting') process.exitCode = 3;
     return output(result);
   }
@@ -70,9 +72,11 @@ async function main([mode, file, ...args]) {
   }
   if (mode !== 'run' || (args.length !== 1 && args.length !== 3)) throw Error(help);
   const data = json(args[0]);
-  const result = await withSpace('black-hole', '資料を照合中', async () => {
+  const result = await withSpace('black-hole', '資料を照合中', async display => {
+    display.files(file, args[0]);
     let propose;
     if (args[1] === '--replay') {
+      display.files(args[2]);
       propose = replayProposer(program, json(args[2]));
     } else if (args[1] === '--model') {
       const { localProposer } = await import('./eve-language-local.mjs');

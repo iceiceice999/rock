@@ -1,5 +1,7 @@
 ## 2027-01-02
 - [Eveの端末内作業](docs/services/eve-design-rulebook.md)で最初の依頼と完成条件を固定し、初稿と修正案の検査結果と採否を別々に残す。公開版を選ぶ順番と取り消しの撤回を原文から検算し、修正で確認済みの条件が失われた時は提出を止める。修正は文章のみで、外部操作の再実行は許可しない（[PR #659](https://github.com/iceiceice999/rock/pull/659)）。
+
+- Eve の[端末表示](docs/services/eve-language.md#kit)に検索と保存を追加。331項目を試せて、192種類を待ち時間に選べる（[PR #657](https://github.com/iceiceice999/rock/pull/657)）。
 - [EveのTelegram端末応答](docs/services/eve-telegram.md)をWebの回答設定から分離。相談用の本体だけで生成し、初回の注意・中断・受取状態を連携欄に表示する（[実装 3f17d7c0](https://github.com/iceiceice999/rock/commit/3f17d7c0329e90c9321e62879376bc6801a4ef73)）。
 - Eveの公開見本で初期化を3秒遅らせると操作待ち中のメモが初期値へ戻る問題を再現。見本は先に表示し、水和が終わるまで編集・コピー・引き継ぎを止めて入力中のメモを守る保護を追加し、対象テストで確認した（[PR #646](https://github.com/iceiceice999/rock/pull/646)）。認証・保存先・D1・製品権限は変更せず、本番の再検査は未実施。
 - [Eveの相談画面](docs/products/eve.md)に、雲が動く青い丸で会話しながら複数のAgentに仕事を頼めるボイスモードを追加（[作業票483](codex/tasks/483-eve-voice.md)、[PR #642](https://github.com/iceiceice999/rock/pull/642)）。
