@@ -22,7 +22,7 @@ function home(t) {
   return {XDG_CONFIG_HOME:dir};
 }
 
-test('all CLI Kit cards have distinct IDs, draw monochrome and colour frames and accept their controls', async () => {
+void test('all CLI Kit cards have distinct IDs, draw monochrome and colour frames and accept their controls', async () => {
   const index = JSON.parse(await text(['--json']));
   assert.deepEqual(index.map(c => c.id), cards.map(c => c.id));
   assert.equal(new Set(index.map(c => c.id)).size, cards.length);
@@ -43,7 +43,7 @@ test('all CLI Kit cards have distinct IDs, draw monochrome and colour frames and
   }
 });
 
-test('wait choices show the real duration and never display a simulated percentage', () => {
+void test('wait choices show the real duration and never display a simulated percentage', () => {
   for (const item of cards.filter(c => c.wait)) {
     const lines = waitFrame(waitTheme(item.id),{title:'資料を照合中', detail:'4秒', time:4.3,
       p:.4,known:false,columns:80,rows:40,depth:3,files:['a.eve','b.json']});
@@ -54,7 +54,7 @@ test('wait choices show the real duration and never display a simulated percenta
   }
 });
 
-test('plain and redirected results are bounded, inert and free of terminal codes', async () => {
+void test('plain and redirected results are bounded, inert and free of terminal codes', async () => {
   const listing = await text(['錯視','--list']);
   assert.equal(listing.trim().split('\n').length,6);
   assert.match(listing,/illusions\/tunnel/);
@@ -72,7 +72,7 @@ test('plain and redirected results are bounded, inert and free of terminal codes
   assert.equal(clip('\x1b[2Jhello\n\x1b[?25l',12,true),'hello');
 });
 
-test('gallery navigation, search, pause and local selection survive narrow screens', async t => {
+void test('gallery navigation, search, pause and local selection survive narrow screens', async t => {
   const env = home(t);
   const view = gallery({list:cards,state:{}},env);
   for (const key of ['/','地','球','enter']) view.key(key);
@@ -94,7 +94,7 @@ test('gallery navigation, search, pause and local selection survive narrow scree
   await assert.rejects(text(['burn','--save'],env));
 });
 
-test('real jobs respect the preference, overrides and stderr separation', async t => {
+void test('real jobs respect the preference, overrides and stderr separation', async t => {
   const env = home(t);
   await text(['critters/dog','--save'],env);
   const out = [], io = {env,stdin:{isTTY:true},stdout:{isTTY:true},stderr:{
@@ -114,7 +114,7 @@ test('real jobs respect the preference, overrides and stderr separation', async 
   assert.equal(out.length,0);
 });
 
-test('TTY restores raw mode, cursor and alternate screen on quit and Ctrl-C', async t => {
+void test('TTY restores raw mode, cursor and alternate screen on quit and Ctrl-C', async t => {
   for (const end of ['q','\x03']) {
     const io = new EventEmitter();
     io.env = home(t);
@@ -133,7 +133,7 @@ test('TTY restores raw mode, cursor and alternate screen on quit and Ctrl-C', as
   }
 });
 
-test('vendored renderers contain no upstream host or command entry points', () => {
+void test('vendored renderers contain no upstream host or command entry points', () => {
   const dir = new URL('../toolkits/eve-terminal/kit/',import.meta.url);
   for (const name of readdirSync(dir).filter(file => file.endsWith('.js'))) {
     const code = readFileSync(new URL(name,dir),'utf8');
