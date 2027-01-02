@@ -305,7 +305,7 @@ function parseExpenseCsv(csv) {
   return { records, malformed };
 }
 
-const STRICT_INTEGER = /^-?\d+$/;
+const STRICT_INTEGER = /^-?(?:0|[1-9]\d*)$/;
 const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
 
 function expenseRefusal(reason, lineDecisions = [], rowCount = 0, extra = {}) {
@@ -334,6 +334,9 @@ function expenseTask(csv) {
     return expenseRefusal('csv_header_required');
   }
   const header = headerRecord.fields.map((value) => value.toLowerCase());
+  if (new Set(header).size !== header.length) {
+    return expenseRefusal('duplicate_header', [{ line: headerRecord.startLine, decision: 'refused', reason: 'duplicate_header' }], rowCount, { firstErrorLine: headerRecord.startLine });
+  }
   const keyIndex = header.indexOf('key');
   const dayIndex = header.indexOf('day');
   const categoryIndex = header.indexOf('category');
@@ -356,6 +359,11 @@ function expenseTask(csv) {
 
   for (const record of rows) {
     const values = record.fields;
+    if (values.length !== header.length) {
+      lineDecisions.push({ line: record.startLine, decision: 'refused', reason: 'row_shape_mismatch', expectedFields: header.length, actualFields: values.length });
+      fatal ??= { reason: 'row_shape_mismatch', line: record.startLine };
+      continue;
+    }
     const key = values[keyIndex] || '';
     const canonical = JSON.stringify(values);
     const previous = key ? firstByKey.get(key) : null;

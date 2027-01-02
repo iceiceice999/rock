@@ -101,6 +101,8 @@ test('02 refuses malformed, non-integer, and conflicting duplicate expense recor
   for (const [csv, error] of [
     ['key,day,amount\na,2027-01-01,1.0', 'invalid_integer_amount'],
     ['key,day,amount\na,2027-01-01,1e3', 'invalid_integer_amount'],
+    ['key,day,amount,amount\na,2027-01-01,100,200', 'duplicate_header'],
+    ['key,day,amount\na,2027-01-01,100,unexpected', 'row_shape_mismatch'],
     ['key,day,amount\na,2027-01-01,"100', 'unclosed_quote'],
     ['key,day,amount\na,2027-01-01,100\na,2027-01-01,200', 'conflicting_duplicate'],
   ]) {
