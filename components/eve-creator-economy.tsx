@@ -24,11 +24,14 @@ export default function CreatorEconomy({income,onChange,openJobs}:{income:{ amou
   const [rate, setRate] = useState('5');
   const [cost, setCost] = useState(0);
   const [cap, setCap] = useState<number|null>(null);
-  const [pool, update] = useState(base);
+  const [month, setMonth] = useState('');
+  const [months, setMonths] = useState<Record<string, typeof base>>({});
+  const pool = months[month] ?? base;
+  const update = (next: typeof base) => setMonths({ ...months, [month]: next });
   // A new comparison can have the same amount as the last one. Keep the other assumptions.
   if (previous !== income) { remember(income); setPrice(income.amount); setPoolView(false); }
   const rateBps = Math.round(Number(rate)*100);
-  const rows = [price,offer,cost,cap??0].every(valid) && /^\d{1,3}(\.\d{0,2})?$/.test(rate) && rateBps<=10000 ?
+  const rows = [price,offer,cost].every(valid) && (cap === null || valid(cap)) && /^\d{1,3}(\.\d{0,2})?$/.test(rate) && rateBps<=10000 ?
     compareShares({income:price,offer,rateBps,cap,cost}) : null;
   const result = Object.values(pool).every(valid) && pool.people<=1000000 ? allocatePool(pool) : null;
   return <section className={css.flow} aria-label="収支の試算" onChange={onChange}>
@@ -66,15 +69,15 @@ export default function CreatorEconomy({income,onChange,openJobs}:{income:{ amou
     <div hidden={!poolView} className={css.grid}>
       <section className={css.flow}>
         <h3>会社の1か月分</h3>
-        <label>対象月（任意）<input type="month"/></label>
-        <p>個人の売上と未確定の成果報酬を除き、同じ期間の収入と費用を入れてください。すでに差し引いた返金は重ねて入力しません。月を変えても数値は残ります。</p>
+        <label>対象月（任意）<input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label>
+        <p>個人の売上と未確定の成果報酬を除き、同じ期間の収入と費用を入れてください。すでに差し引いた返金は重ねて入力しません。月ごとに入力を分けます。月を戻すと同じ入力が表示されます。画面を閉じると試算は消えます。</p>
         <div className={css.fields}>{(Object.keys(base) as (keyof typeof base)[]).map(k=>
           <Amount key={k} label={keys[k]+(k==='people'?'（人）':'（円）')} max={k==='people'?1000000:999999999} value={pool[k]} set={v=>update({...pool,[k]:v})}/>)}</div>
-        <Renewals revenue={pool.esim}/>
+        <Renewals month={month} revenue={pool.esim}/>
       </section>
       <div className={css.result} aria-live="polite">
         {result ? <>
-          <strong>1人あたりの試算</strong><h2>{yen(result.perPerson)}</h2>
+          <strong>{month ? month + '　' : ''}1人あたりの試算</strong><h2>{yen(result.perPerson)}</h2>
           <div className={css.line}><span>会社の入金</span><span>{yen(result.total)}</span></div>
           <div className={css.line}><span>費用・返金・確保分の控除後</span><span>{yen(result.net)}</span></div>
           <div className={css.line}><span>配分可能額</span><span>{yen(result.available)}</span></div>
@@ -83,7 +86,7 @@ export default function CreatorEconomy({income,onChange,openJobs}:{income:{ amou
           <div className={css.line}><span>目標額に足りない原資</span><span>{yen(result.shortfall)}</span></div>
           <p>原資の範囲で目標額まで均等に分け、端数は残します。対象人数が0人なら分けません。</p>
         </> : <p role="alert">金額は0〜999,999,999円、人数は0〜100万人の整数で入力してください。</p>}
-        <BusinessMix pool={pool} ready={result !== null}/>
+        <BusinessMix month={month} pool={pool} ready={result !== null}/>
       </div>
     </div>
     <ExecutionComparison/>

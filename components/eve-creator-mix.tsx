@@ -5,7 +5,7 @@ import type { PoolAllocationInput } from '../lib/eve-creator-economy';
 import {
   businessMix, costs, perAccepted, renewalBps, streams, type Assignments,
 } from '../lib/eve-creator-mix';
-import { yen } from './eve-creator-shared';
+import { Check, yen } from './eve-creator-shared';
 import css from './eve-creator.module.css';
 import ui from './eve-story.module.css';
 
@@ -32,8 +32,10 @@ type Cost = typeof costs[number];
 type Stream = typeof streams[number];
 type Draft = Partial<Record<Cost, Partial<Record<Stream, string>>>>;
 
-export function BusinessMix({ pool, ready }: {pool: PoolAllocationInput; ready: boolean}) {
-  const [draft, edit] = useState<Draft>({});
+export function BusinessMix({ month, pool, ready }: {month: string; pool: PoolAllocationInput; ready: boolean}) {
+  const [months, save] = useState<Record<string, Draft>>({});
+  const draft = months[month] ?? {};
+  const edit = (next: Draft) => save({ ...months, [month]: next });
   const assigned: Assignments = {};
   const errors: Partial<Record<Cost,string>> = {};
   const visible = costs.filter(k => pool[k] > 0 || streams.some(s => draft[k]?.[s]));
@@ -84,10 +86,13 @@ export function BusinessMix({ pool, ready }: {pool: PoolAllocationInput; ready: 
   </section>;
 }
 
-export function Renewals({ revenue }: {revenue: number}) {
-  const [renewed, setRenewed] = useState('');
-  const [due, setDue] = useState('');
-  const [paid, setPaid] = useState('');
+const blank = { due: '', paid: '', renewed: '', closed: false };
+export function Renewals({ month, revenue }: {month: string; revenue: number}) {
+  const [data, save] = useState<Record<string, typeof blank>>({});
+  const current = data[month] ?? blank;
+  const { due, paid, renewed, closed } = current;
+  const update = (patch: Partial<typeof blank>) =>
+    save({ ...data, [month]: { ...current, closed: false, ...patch } });
   const missing = !due || !paid;
   const invalid = (due && !valid(due)) || (paid && !valid(paid));
   const excess = Number(paid) > Number(due);
@@ -96,23 +101,25 @@ export function Renewals({ revenue }: {revenue: number}) {
     <summary>eSIMの有料更新を確かめる</summary>
     <div className={css.flow}>
       <p>月初に今月の更新対象を固定します。途中で解約した回線も対象に残し、新規契約は含めません。</p>
-      <Count label="今月の更新対象（回線）" value={due} set={setDue}/>
-      <Count label="対象のうち支払済み・取消なし（回線）" value={paid} set={setPaid}/>
+      <Count label="今月の更新対象（回線）" value={due} set={v=>update({due:v})}/>
+      <Count label="対象のうち支払済み・取消なし（回線）" value={paid} set={v=>update({paid:v})}/>
       <output>{invalid ? '半角9桁までの整数を入力してください。' : missing ? '未集計' :
         excess ? '支払済みが更新対象を超えています。' : bps === null ? '更新対象なし' :
-        '有料更新率　'+percent(bps)+'（'+Number(due)+'回線中'+Number(paid)+'回線）'}</output>
-      <Count label="eSIM利用料のうち対象回線の更新入金（円）" value={renewed} set={setRenewed}/>
+        (closed ? '締め後' : '暫定')+'の有料更新率　'+percent(bps)+'（'+Number(due)+'回線中'+Number(paid)+'回線）'}</output>
+      <Count label="eSIM利用料のうち対象回線の更新入金（円）" value={renewed} set={v=>update({renewed:v})}/>
       {renewed && <output>{!valid(renewed) || !Number.isSafeInteger(revenue) || Number(renewed)>revenue ?
         '更新入金は今月のeSIM利用料の範囲で入力してください。' :
         missing || invalid || excess ? '対象と更新数を確認してください。' :
         Number(paid) === 0 && Number(renewed) > 0 ? '更新0件のため入金額を確認してください。' :
         '更新分 '+yen(Number(renewed))+' ／ その他 '+yen(revenue-Number(renewed))+'（再加算なし）'}</output>}
-      <p className={css.caption}>単月の更新率から翌月の入金や将来の利益は見積もりません。</p>
+      {bps !== null && <Check value={closed} set={v=>update({closed:v})}>対象期間を締め、支払済みの回線数を確認した</Check>}
+      <p className={css.caption}>支払待ちや失効は解約と区別してください。単月の更新率から翌月の入金や将来の利益は見積もりません。</p>
     </div>
   </details>;
 }
 
 function Observations({ name }: {name: string}) {
+  const [attempts, setAttempts] = useState('');
   const [accepted, setAccepted] = useState('');
   const [cost, setCost] = useState('');
   const [minutes, setMinutes] = useState('');
@@ -123,6 +130,10 @@ function Observations({ name }: {name: string}) {
   return <section className={css.result} aria-label={name+'の実測'}>
     <h3>{name}</h3>
     <Count label={name+'の検収済み件数'} value={accepted} set={setAccepted}/>
+    <Count label={name+'の全試行件数（任意）'} value={attempts} set={setAttempts}/>
+    {attempts && <output>{!valid(attempts) || !valid(accepted) || Number(accepted)>Number(attempts) ?
+      '検収済み件数と全試行件数を確認してください。' : Number(attempts) === 0 ? '試行なし' :
+      '検収率　'+percent(renewalBps(Number(attempts),Number(accepted)) ?? 0)}</output>}
     <Count label={name+'の実費合計（円）'} value={cost} set={setCost}/>
     <Count label={name+'の本人操作合計（分）'} value={minutes} set={setMinutes}/>
     <output>{invalid ? '各欄に9桁までの整数を入力してください。' : missing ? '未集計' :
@@ -132,10 +143,15 @@ function Observations({ name }: {name: string}) {
 }
 
 export function ExecutionComparison() {
+  const [same, setSame] = useState(false);
+  const [permission, setPermission] = useState(false);
   return <details>
     <summary>端末とクラウドの費用・手間を比べる</summary>
     <div className={css.flow}>
       <p>同じ作業と検収条件で比べます。失敗・再試行・端末提供の対価も実費に含め、本人が操作した時間は待ち時間と分けてください。</p>
+      <Check value={same} set={setSame}>作業内容・期限・品質の基準が同じ</Check>
+      <Check value={permission} set={setPermission}>端末の許諾と停止・撤回、クラウドの課金上限と再試行条件を確認した</Check>
+      {(!same || !permission) && <p className={css.notice}>比較条件を確認するまで方式の選択は保留です。費用が不明な欄は空けてください。</p>}
       <div className={css.grid}><Observations name="端末"/><Observations name="クラウド"/></div>
       <p>端末の提供は任意です。利用範囲、停止方法、料金上限を確認してください。ここでの入力は計算費に加算されず、実行先も切り替わりません。</p>
     </div>
