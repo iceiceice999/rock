@@ -2,9 +2,10 @@ import { noahNextUtcDay } from './noah-allowance.ts';
 import { NOAH_FREE_CLOUD_LIMITS } from './noah-cloud-contract.ts';
 import type { TelegramUsage } from './eve-telegram-consult.ts';
 
+export const telegramSettings = 'https://avoado.si/noah/engineering#eve-telegram';
 export const telegramHelp = [
   '通常はEveの無料クラウド枠で1通ずつお答えします。',
-  '/local 質問　自分の端末で相談。WebのEveの「履歴と設定」でTelegramの受け取りをオンにしてください。',
+  '/local 質問　自分の端末で相談。連携したブラウザで応答をオンにし、タブを開いたままにしてください。\n' + telegramSettings,
   '/local だけ送ると、この相談を端末に切り替えます。相談の期限が切れると通常に戻ります。',
   '/cloud　今の会話を引き継がず、クラウドで新しい相談を開始',
   '/pool　公開できるCSVや出典を、みんなの計算で整理する方法',

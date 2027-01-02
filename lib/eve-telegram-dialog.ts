@@ -10,6 +10,7 @@ import {
   telegramHelp,
   telegramOriginals,
   telegramRejection,
+  telegramSettings,
   telegramUsageText,
 } from './eve-telegram-content.ts';
 
@@ -160,7 +161,7 @@ function preparePool(command: string, context: Context, expires: number): Telegr
   }
   const kind = parsed[1].toLowerCase() === 'csv' ? 'csv' : 'cite';
   const device: DeviceJob = { kind, source, ticket: crypto.randomUUID(), requestId: crypto.randomUUID(), until: expires, submitted: false };
-  return { device, context, text: 'まだ共有していません。WebのEveの「履歴と設定」から、Telegramの依頼を確認してください。\n共有候補は今回の本文だけです。取り消しは /cancel です。' };
+  return { device, context, text: 'まだ共有していません。「みんなの計算で依頼を確認」から、このブラウザでの処理も選べます。\n' + telegramSettings + '\n共有候補は今回の本文だけです。取り消しは /cancel です。' };
 }
 
 export function telegramDeviceMessages({ history, sources }: Context, question: string) {
@@ -244,7 +245,7 @@ export async function telegramDialog(
       const until = Math.min(now + 600_000, contextExpires);
       return {
         context: next, device: { kind: 'local', question, until },
-        text: '自分の端末で回答します。WebのEveを開き、「履歴と設定」でTelegramの受け取りをオンにしてください。\n'
+        text: '自分の端末で回答します。連携したブラウザで応答をオンにし、タブを開いたままにしてください。\n' + telegramSettings + '\n'
           + telegramClock(until) + 'まで待ちます。自動でクラウドに送りません。取り消しは /cancel です。',
       };
     }
@@ -285,7 +286,7 @@ export async function telegramDialog(
     if (held && held.until > now) return runAsk(base, held.question, false);
     if (held) clearTransient(base);
     if (question) return runAsk(base, question, false);
-    return statusForContext(seq, base, '端末で相談します。' + telegramClock(contextExpires) + 'まで有効です。終了後は通常のクラウドに戻ります。'
+    return statusForContext(seq, base, '端末で相談します。' + telegramClock(contextExpires) + 'まで有効です。終了後は通常のクラウドに戻ります。\n端末の設定 ' + telegramSettings
       + (base.batch ? '\n' + batchSummary(base.batch.items) : '\n質問を送ってください。'));
   }
   if (/^\/pool(?:\s|$)/iu.test(command)) {
