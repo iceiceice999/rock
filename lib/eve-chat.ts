@@ -36,6 +36,8 @@ function guidedContext(messages: EveChatMessage[], task: string) {
   const context = (hints: string) => eveChatContext([...messages.slice(0, -1),
     { role: 'user', content: task + hints + '\n\n' + request }]);
   const base = context('');
+  // Preserve a valid long request in full when the extra framing would exceed the API limit.
+  if (!validEveMessages(base)) return eveChatContext(messages);
   const hints = eveSkillHints(request);
   const guided = hints ? context(hints) : base;
   const safe = guided.length === base.length && validEveMessages(guided) ? guided : base;

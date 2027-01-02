@@ -31,7 +31,6 @@ function strictJson(text: string): unknown {
 }
 
 function latest(records: unknown[], ascending: boolean): Objective | null {
-  if (!records.length) return null;
   const seen = new Map<string, Set<number>>();
   const winners = new Map<string, { version: number; state: string }>();
   for (const row of records) {

@@ -187,6 +187,9 @@ void test('restoring both text drafts retains readable evidence but no selection
 void test('connected chat preserves the exact follow-up and separates doubt from a new requirement', () => {
   const prior = [{ role: 'user', content: '元の条件で選んで' }, { role: 'assistant', content: '案Aです。' }];
   for (const mode of [eveConsultMessages, eveAgentModeMessages]) {
+    const long = [{ role: 'user', content: 'あ'.repeat(5900) }];
+    assert.ok(validEveMessages(long));
+    assert.deepEqual(mode(long), long);
     for (const content of ['本当に？', '条件を変更します。公開のものだけにして。', 'Are you sure?']) {
       const result = mode([...prior, { role: 'user', content }]);
       assert.deepEqual(result.slice(0, 2), prior);

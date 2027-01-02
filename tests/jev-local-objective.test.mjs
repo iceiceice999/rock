@@ -18,6 +18,8 @@ const finalState = (overrides = {}) => encode({
 });
 
 test('N018-like arbitrary IDs select latest per ID before public filtering', () => {
+  assert.equal(checkLocalObjective(versioned([]), '[]')?.passed, true);
+  assert.equal(checkLocalObjective(versioned([]), '[{"id":"extra","version":1}]')?.passed, false);
   const input = versioned([
     { id: 'alpha', version: 1, state: 'public' },
     { id: 'alpha', version: 2, state: 'public' },
