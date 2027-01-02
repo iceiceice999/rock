@@ -201,6 +201,21 @@
     {
       "date": "2027-01-02",
       "time": null,
+      "area": "eve",
+      "title": "一言から漫画と短編動画を作る",
+      "detail": "Eveの台本と作画から作品を出力し、外部投稿の受付は別に確認する。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2027-01-02 本人指示。Eveで一文から台本"
+      },
+      "status": "code",
+      "use": "gated",
+      "evidence": "lib/eve-story-director.ts",
+      "id": "2027-01-02-eve-ee0a5c"
+    },
+    {
+      "date": "2027-01-02",
+      "time": null,
       "area": "noah-find",
       "title": "一覧の最初のカードを維持し、初回表示は中央値2.5秒以内を目標にする",
       "detail": "390pxで新規ブラウザ3回。前の相談や保存先の準備が済むときにもカードを消さない。",
