@@ -30,3 +30,4 @@
 @media (max-width: 520px) {
   .fields { grid-template-columns: minmax(0,1fr); }
 }
+.copy { white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { BookOpen, Clapperboard, X } from 'lucide-react';
 import type { NoahLocale } from '../lib/noah-i18n-core';
 import type { StoryAccess } from '../lib/eve-story-cloud';
+import type { CreatorDesk } from './eve-creator-desk';
 import css from './eve-story.module.css';
 
 const labels: Record<NoahLocale, string> = {
@@ -23,7 +24,8 @@ export function storyRequest(text:string) {
     && /(?:作って|つくって|作成して|描いて|書いて|動画にして|漫画にして|制作して|生成して|作りたい|にして)(?:ください|ほしい|くれる)?(?:[。！!、\s]|$)/.test(request);
 }
 
-export function EveStoryEntry({ locale, disabled, brief, trigger, access }: {
+export function EveStoryEntry({ locale, disabled, brief, trigger, access, desk }: {
+  desk:CreatorDesk;
   locale: NoahLocale; disabled: boolean; brief?:string; access?:StoryAccess; trigger?: {current:HTMLButtonElement | null};
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -35,6 +37,7 @@ export function EveStoryEntry({ locale, disabled, brief, trigger, access }: {
     const url = new URL(window.location.href);
     const creator = url.searchParams.get('creator') === '1';
     if ((!creator && url.searchParams.get('studio') !== '1') || url.searchParams.get('game') === '1') return;
+    if (creator && !desk.ready) return;
     const timer = window.setTimeout(() => {
       url.searchParams.delete('studio');
       url.searchParams.delete('creator');
@@ -42,7 +45,12 @@ export function EveStoryEntry({ locale, disabled, brief, trigger, access }: {
       setOpen(creator ? 'creator' : 'studio');
     }, 0);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [desk.ready]);
+  useEffect(() => {
+    if (!desk.request || open) return;
+    const timer=window.setTimeout(()=>setOpen('creator'),0);
+    return ()=>window.clearTimeout(timer);
+  }, [desk.request, open]);
   useEffect(() => {
     if (!open) return;
     const modal = dialog.current;
@@ -55,13 +63,14 @@ export function EveStoryEntry({ locale, disabled, brief, trigger, access }: {
     return () => { live = false; };
   }, [open]);
   const close = () => dialog.current?.close();
-  const View = open === 'creator' ? Operations : Editor;
+
   return <>
     <button type="button" ref={trigger} disabled={disabled} onClick={() => setOpen('studio')}><Clapperboard size={17} aria-hidden="true"/>{labels[locale]}</button>
-    <button type="button" disabled={disabled} onClick={() => setOpen('creator')}><BookOpen size={17} aria-hidden="true"/>{creatorLabels[locale]}</button>
+    <button type="button" disabled={disabled} onClick={() => setOpen('creator')}><BookOpen size={17} aria-hidden="true"/>{creatorLabels[locale]}{desk.book.draft.title || desk.waiting.length ? ' · '+(desk.waiting.length+Number(!!desk.book.draft.title)) : ''}</button>
     {open && createPortal(<dialog lang="ja" dir="ltr" ref={dialog} aria-label={open === 'creator' ? '作品と仕事' : 'Eveの漫画・動画制作'} className={css.dialog}
-      onClose={() => { setOpen(null); setFailed(false); }}>
-      {View ? <View close={close} {...(open === 'studio' ? {initialBrief:brief, access} : {})} /> : <div className={css.shell}>
+      onClose={() => { desk.open(false); setOpen(null); setFailed(false); }}>
+      {open==='creator' && Operations && desk.ready ? <Operations key={desk.owner} desk={desk} close={close} /> :
+        open==='studio' && Editor ? <Editor capture={desk.ready?desk.capture:undefined} initialBrief={brief} access={access} close={close} /> : <div className={css.shell}>
         <button type="button" onClick={close}><X size={18}/>閉じる</button>
         <output>{failed ? '制作画面を開けませんでした。接続を確認して、もう一度お試しください。' : '制作画面を準備しています…'}</output>
       </div>}

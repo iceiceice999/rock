@@ -686,6 +686,11 @@ export default function EveEarnPlanCard({ view, onPick, sendId }: { view: OpenVi
 }
 
 /** Eve の相談の中に出す形。閉じている時は、何も出さない。 */
+export function EveEarnWorks({openWorks}:{openWorks:()=>void}) {
+  return <div className={styles.buttonFlow}><button type="button" onClick={openWorks} className={styles.buttonPrimary}>自分の作品で稼ぐ</button>
+    <p>作品や気づきから、売り場と紹介文を準備します。収入額は問いません。</p></div>;
+}
+
 export function EveEarnInChat({ sendId }: { sendId?: string } = {}) {
   const { view, pick } = useEveEarn(true);
   return view ? <EveEarnPlanCard view={view} onPick={pick} sendId={sendId} /> : null;

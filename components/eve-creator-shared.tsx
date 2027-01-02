@@ -16,7 +16,7 @@ export function Archive({name, save, load}: {name:string; save:()=>string; load:
   const [message, say] = useState('');
   const [busy, setBusy] = useState(false);
   return <div className={ui.stack}>
-    <p>この画面を閉じると記録は消えます。続きは自分の端末に保存したファイルから開けます。</p>
+    <p>{name==='作品の記録'?'保存を許可した作品は、改稿が止まっても端末の控えを消すまで残ります。ファイルから開くと許可は引き継ぎません。確認前の研究の下書きは保存しません。':'この画面を閉じると記録は消えます。続きは自分の端末に保存したファイルから開けます。'}</p>
     <div className={ui.row}>
       <button type="button" disabled={busy} onClick={() => {
         try { downloadFile('Eve-' + name + '.json', save()); say('保存を開始しました。ファイルには入力内容が含まれます。'); }
@@ -24,7 +24,7 @@ export function Archive({name, save, load}: {name:string; save:()=>string; load:
       }}><Download size={16}/>{name}を保存</button>
       <label className={ui.file}><FileUp size={16}/>{name}を開く<input type="file" disabled={busy} accept=".json" onChange={async e => {
         const file = e.target.files?.[0]; e.target.value = '';
-        if (!file || !window.confirm('この欄の記録をファイルの内容で置き換えますか？')) return;
+        if (!file || !window.confirm('この欄の記録をファイルの内容で置き換えますか？ 作品の記録を置き換える場合は、今の自動改稿と端末の控えが消えます。')) return;
         setBusy(true);
         try {
           if (file.size > 4_000_000) throw Error();
