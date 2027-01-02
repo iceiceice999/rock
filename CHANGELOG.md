@@ -1,4 +1,6 @@
 ## 2027-01-02
+
+- Eve の[端末表示](docs/services/eve-language.md#kit)に検索と保存を追加。331項目を試せて、192種類を待ち時間に選べる（[実装 4fc81cb5](https://github.com/iceiceice999/rock/commit/4fc81cb5961692646bbd11c61cf40f53435d49ee)）。
 - Eveの公開見本で初期化を3秒遅らせると操作待ち中のメモが初期値へ戻る問題を再現。見本は先に表示し、水和が終わるまで編集・コピー・引き継ぎを止めて入力中のメモを守る保護を追加し、対象テストで確認した（[PR #646](https://github.com/iceiceice999/rock/pull/646)）。認証・保存先・D1・製品権限は変更せず、本番の再検査は未実施。
 - [Eveの相談画面](docs/products/eve.md)に、雲が動く青い丸で会話しながら複数のAgentに仕事を頼めるボイスモードを追加（[作業票483](codex/tasks/483-eve-voice.md)、[PR #642](https://github.com/iceiceice999/rock/pull/642)）。
 - [Eveのボイスモード](docs/products/eve.md)でAgentを作成・試運転し、別の話をしながら依頼を修正できるようにした（[作業票483](codex/tasks/483-eve-voice.md)、[PR #645](https://github.com/iceiceice999/rock/pull/645)）。
