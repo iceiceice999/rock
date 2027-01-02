@@ -303,3 +303,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eveの媒体審査の実装とテスト](eve-media-review-checkpoint-20270102-1936.fernet)を復元して確認する。
 
 [Eveの作品運用・分配設計と検証](eve-income-checkpoint-20270102-2030.fernet)を追加。
+
+[Eveの作品運用・媒体検証の続き](eve-income-review-20270102-2110.fernet)を復元して確認する。
