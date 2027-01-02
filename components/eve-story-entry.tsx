@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BookOpen, Clapperboard, X } from 'lucide-react';
 import type { NoahLocale } from '../lib/noah-i18n-core';
+import type { StoryAccess } from '../lib/eve-story-cloud';
 import css from './eve-story.module.css';
 
 const labels: Record<NoahLocale, string> = {
@@ -16,7 +17,15 @@ const creatorLabels: Record<NoahLocale, string> = {
   ko: '작품과 일 (일본어)', es: 'Obras y encargos (japonés)', ar: 'الأعمال والطلبات (باليابانية)',
 };
 
-export function EveStoryEntry({ locale, disabled }: { locale: NoahLocale; disabled: boolean }) {
+export function storyRequest(text:string) {
+  const request = text.trim();
+  return request.length <= 280 && /漫画|マンガ|まんが|短編動画|動画|アニメ/.test(request)
+    && /(?:作って|つくって|作成して|描いて|書いて|動画にして|漫画にして|制作して|生成して|作りたい|にして)(?:ください|ほしい|くれる)?(?:[。！!、\s]|$)/.test(request);
+}
+
+export function EveStoryEntry({ locale, disabled, brief, trigger, access }: {
+  locale: NoahLocale; disabled: boolean; brief?:string; access?:StoryAccess; trigger?: {current:HTMLButtonElement | null};
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState<'studio' | 'creator' | null>(null);
   const [Operations, setOperations] = useState<typeof import('./eve-creator-operations').default>();
@@ -48,11 +57,11 @@ export function EveStoryEntry({ locale, disabled }: { locale: NoahLocale; disabl
   const close = () => dialog.current?.close();
   const View = open === 'creator' ? Operations : Editor;
   return <>
-    <button type="button" disabled={disabled} onClick={() => setOpen('studio')}><Clapperboard size={17} aria-hidden="true"/>{labels[locale]}</button>
+    <button type="button" ref={trigger} disabled={disabled} onClick={() => setOpen('studio')}><Clapperboard size={17} aria-hidden="true"/>{labels[locale]}</button>
     <button type="button" disabled={disabled} onClick={() => setOpen('creator')}><BookOpen size={17} aria-hidden="true"/>{creatorLabels[locale]}</button>
     {open && createPortal(<dialog lang="ja" dir="ltr" ref={dialog} aria-label={open === 'creator' ? '作品と仕事' : 'Eveの漫画・動画制作'} className={css.dialog}
       onClose={() => { setOpen(null); setFailed(false); }}>
-      {View ? <View close={close} /> : <div className={css.shell}>
+      {View ? <View close={close} {...(open === 'studio' ? {initialBrief:brief, access} : {})} /> : <div className={css.shell}>
         <button type="button" onClick={close}><X size={18}/>閉じる</button>
         <output>{failed ? '制作画面を開けませんでした。接続を確認して、もう一度お試しください。' : '制作画面を準備しています…'}</output>
       </div>}

@@ -1,3 +1,5 @@
+import type { ArtDirection } from './eve-story-illustration.ts';
+import { readDirection } from './eve-story-director.ts';
 import type { Setting } from './eve-studio-art.ts';
 
 export type Destination = 'local' | 'fanza' | 'fantia';
@@ -8,6 +10,7 @@ export type Panel = {
   line: string;
   seconds: number;
   image?: string;
+  art?: ArtDirection;
 };
 export type Story = {
   title: string;
@@ -15,6 +18,7 @@ export type Story = {
   destination: Destination;
   origin: Origin;
   panels: Panel[];
+  generated?: true;
 };
 
 export const platforms = { local: '未定', fanza: 'FANZA同人', fantia: 'Fantia' };
@@ -58,6 +62,7 @@ export function frameAt(panels: Panel[], elapsed: number) {
 
 export function handoffBlock(story: Story, checked: boolean, ext: string) {
   if (story.destination === 'local') return '投稿先が決まったら、紹介文と確認事項を一緒に保存できます。';
+  if (story.generated && story.origin !== 'ai' && story.origin !== 'mixed') return 'エヴァが生成した原稿にAI利用なしは選べません。';
   if (story.origin === 'unknown') return '作品本体へのAIの利用状況を選んでください。';
   if (story.destination === 'fantia') {
     if (story.origin !== 'human') return 'Fantiaの限定コンテンツ・販売商品本体にはAIを利用できません。端末への保存はできます。';
@@ -98,7 +103,8 @@ export function restoreStory(text: string): Story {
         typeof p.line !== 'string' || p.line.length > 60 || ![2,3,4,5].includes(p.seconds) ||
         (p.image !== undefined && (typeof p.image !== 'string' || p.image.length > 3_800_000 ||
           !/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(p.image)))) throw error;
-    return { scene: p.scene, shot: p.shot, line: p.line, seconds: p.seconds, image: p.image };
+    return { scene: p.scene, shot: p.shot, line: p.line, seconds: p.seconds, image: p.image, ...(p.art === undefined ? {} : { art:readDirection(p.art) }) };
   });
-  return { title: data.title, format: data.format, destination: data.destination, origin: 'unknown', panels };
+  const generated = data.generated === true || panels.some((p:Panel) => p.art);
+  return { title: data.title, format: data.format, destination: data.destination, origin: generated ? 'ai' : 'unknown', panels, ...(generated ? {generated:true} : {}) };
 }

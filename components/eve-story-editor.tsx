@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { BookOpen, Clapperboard, Download, FileUp, ImagePlus, Pause, Play, Plus, Trash2, X } from 'lucide-react';
 import { cutScript, frameAt, handoffBlock, maxPanels, newStory, origins, platforms, postingText, restoreStory, rules, scenes, shots, type Destination, type Origin, type Panel, type Story } from '../lib/eve-studio';
 import { comic, filmFrame, importDrawing, loadDrawings, png, record, recordingFormat, type Drawings } from '../lib/eve-studio-render';
+import type { StoryAccess } from '../lib/eve-story-cloud';
+import type { StoryOutput } from '../lib/eve-story-build';
 import css from './eve-story.module.css';
 import { blankWork, chooseRoutes, describeWork, type Work } from '../lib/eve-creator-routing';
 
@@ -22,8 +24,27 @@ function errorText(error: unknown) {
   return error instanceof Error && /[ぁ-んァ-ン一-龠]/.test(error.message) ? error.message : '処理できませんでした。ファイルの形式や端末の空き容量を確認してください。';
 }
 
-export default function EveStoryEditor({ close }: { close: () => void }) {
-  const [story, setStory] = useState(newStory);
+export default function EveStoryEditor({ close, initialBrief = '', access }: { close: () => void; initialBrief?:string; access?:StoryAccess }) {
+  const [story, setStory] = useState<Story>(() => ({...newStory(),
+    destination:/ファンザ|FANZA/i.test(initialBrief) ? 'fanza' : /ファンティア|Fantia/i.test(initialBrief) ? 'fantia' : 'local',
+    format:/動画|アニメ/.test(initialBrief) ? 'film' : 'comic'}));
+  const [idea,setIdea]=useState(initialBrief);
+  const [pairCode,setPairCode]=useState('');
+  const [useCloud,setUseCloud]=useState<boolean>();
+  const cloud=(useCloud ?? !!access) && access;
+  const [pcArt,setPcArt]=useState(false);
+  const [installed,setInstalled]=useState<boolean>();
+  const [files,setFiles]=useState<StoryOutput>();
+  const [author,setAuthor]=useState('');
+  const [progress,setProgress]=useState('');
+  useEffect(()=>{
+    let live=true;
+    void import('../lib/eve-browser-model').then(m=>m.readVerifiedEveBrowserModel()).then(info=>{
+      if (live) setInstalled(!!info);
+    }).catch(()=>{ if(live) setInstalled(false); });
+    return ()=>{live=false;};
+  },[]);
+  const [reopened, setReopened] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const [checked, setChecked] = useState(false);
   const [description, setDescription] = useState('');
@@ -94,10 +115,36 @@ export default function EveStoryEditor({ close }: { close: () => void }) {
     setChecked(false);
     setRemoving(false);
     setDirty(true);
-    setStory(old => ({ ...old, ...next, ...(source ? { origin: 'unknown' as const } : {}) }));
+    if (next.panels) setFiles(undefined);
+    setStory(old => ({ ...old, ...next, ...(source ? { origin: old.generated ? 'mixed' as const : 'unknown' as const } : {}) }));
   }
   function edit(next: Partial<Panel>) {
     change({ panels: panels.map((p, i) => i === selected ? { ...p, ...next } : p) }, 'image' in next || 'line' in next);
+  }
+  async function create() {
+    if (busy || job.current || !idea.trim() || (!cloud && installed === undefined) || (pcArt && !pairCode.trim())) return;
+    if (accepted && (dirty || script !== undefined) && !window.confirm('今の原稿を新しい作品で置き換えますか？')) return;
+    if (cloud && !window.confirm('この依頼文だけをエヴァの無料クラウド（Cloudflare）に送って台本を作ります。投稿先には送りません。\n\n'+idea.trim())) return;
+    const controller=new AbortController();
+    job.current=controller;
+    const signal=controller.signal;
+    setBusy(true); setPlaying(false); setMessage('');setProgress('エヴァを起動中…');
+    let previewed=false;
+    try {
+      const {buildStory}=await import('../lib/eve-story-build');
+      const result=await buildStory(idea.trim(),story,{signal,cloud:cloud||undefined,code:pcArt ? pairCode.trim() : '', allowSetup:installed === false,
+        progress:setProgress, preview:(next,drawings,model)=>{
+          previewed=true;setAccepted(true);if (!cloud) setInstalled(true);setDirty(true);setFiles(undefined);
+          setStory(next);setAuthor(model);setImages(drawings);setScript(undefined);setDescription('');setChecked(false);pick(0);
+          editor.current?.closest('dialog')?.scrollTo(0,0);
+        }});
+      setFiles(result);
+      setMessage(result.video ? '漫画と動画を保存できます。外部には投稿していません。' : '漫画を保存できます。このブラウザでは動画の録画ができません。');
+    } catch(error) {
+      setMessage((previewed ? '台本と漫画は残っています。' : '') + (signal.aborted ? '制作を中止しました。' : errorText(error)));
+    } finally {
+      job.current=null;setProgress('');setBusy(false);
+    }
   }
   function pick(index: number) {
     setSelected(index);
@@ -122,7 +169,8 @@ export default function EveStoryEditor({ close }: { close: () => void }) {
         const decoded = await loadDrawings(next.panels);
         if ((dirty || script !== undefined) && !window.confirm('今の原稿を置き換えますか？ 未保存の変更は消えます。')) return;
         setStory(next);
-        setAccepted(false);
+        setFiles(undefined);setAuthor('');setIdea('');setPairCode('');setPcArt(false);
+        setAccepted(false);setReopened(true);
         setImages(decoded);
         setChecked(false);
         setDirty(false);
@@ -150,7 +198,9 @@ export default function EveStoryEditor({ close }: { close: () => void }) {
     try {
       const note = withNote ? postingText(story, description, checked, ext) : '';
       let media: Blob;
-      if (film) media = await record(panels, images, controller.signal, setElapsed);
+      if (film && files?.video && files.ext === ext) media = files.video;
+      else if (!film && files) media = files.page;
+      else if (film) media = await record(panels, images, controller.signal, setElapsed);
       else {
         const page = document.createElement('canvas');
         comic(page, panels, images);
@@ -167,6 +217,26 @@ export default function EveStoryEditor({ close }: { close: () => void }) {
     finally { job.current = null; setPlaying(false); setBusy(false); }
   }
 
+  const filename = story.title.replace(/[\\/:*?"<>|]/g, '_').trim() || 'Eve';
+  const generator = <div className={css.generator}>
+    <label>どんな作品にしますか？
+      <textarea rows={3} value={idea} maxLength={280}
+        placeholder="例　雪の駅で十年ぶりに会う元恋人。渡せなかった手紙の話。"
+        onChange={e=>{setIdea(e.target.value);setMessage('');}} />
+    </label>
+    {idea.length>280 && <p>依頼は280文字以内で入力してください。</p>}
+    {access && <label className={css.check}><input type="checkbox" checked={!!cloud} onChange={e=>setUseCloud(e.target.checked)}/>台本にエヴァの無料クラウドを使う</label>}
+    {cloud && <p>送信前に依頼文を確認します。絵・動画・相談履歴は送りません。</p>}
+    <label className={css.check}><input type="checkbox" checked={pcArt} onChange={e=>setPcArt(e.target.checked)}/>このPCの画像モデルで原画を描く</label>
+    {pcArt ? <label>作画用の接続コード<input autoComplete="off" type="password" value={pairCode} onChange={e=>setPairCode(e.target.value)} maxLength={128}/>
+      このPCで作画ツールを起動して、一時コードを入力します。依頼と台詞から4枚を順に描きます。Macの軽量設定では原画は256×256で、1枚に数分かかります。画面を開いたままお待ちください。
+      </label> : <p>標準では台本に合わせて人物や背景を図形で描きます。動画は無音の短編です。</p>}
+    {!cloud && installed === false && <p>初回に端末用のエヴァ（約533 MB）を取得します。入力した文は外部に送りません。</p>}
+    {destination==='fantia' && <p className={css.caution}>生成した作品本体はFantiaの限定投稿・販売に使えません。</p>}
+    <button className={css.primary} type="button" disabled={!idea.trim() || idea.length>280 || (!cloud && installed===undefined) || (pcArt && !pairCode.trim())} onClick={()=>void create()}>
+      {!accepted ? '18歳以上です。条件に同意して' : ''}{!cloud && installed===false ? 'モデルを取得し、' : ''}漫画と動画を作る
+    </button>
+  </div>;
   return <div className={css.shell} ref={editor}>
     <header className={css.header}>
       <h2>漫画・動画を作る</h2>
@@ -190,14 +260,22 @@ export default function EveStoryEditor({ close }: { close: () => void }) {
       </div>
       <p className={css.note}>{destination === 'fantia' ? '限定コンテンツ・販売商品本体にはAIを使えません。' :
         destination === 'fanza' ? 'FANZA同人は、AI区分と最新の受付条件をサークル管理画面で確認してください。' :
-          '投稿先はあとから変えられます。絵とセリフはこの端末で扱います。'}</p>
+          '投稿先はあとから変えられます。作品を外部へ自動投稿することはありません。'}</p>
       {!accepted ? <div className={css.gate}>
         <h3>成人向けのイラスト作品</h3>
         <p>18歳以上の方専用です。登場人物は全員、成人と明確にわかる架空の人物に限ります。実写や実在の人物、権利や同意を確認できない素材は使えません。</p>
-        <button type="button" className={css.primary} onClick={() => { setAccepted(true); setDirty(false); }}>18歳以上です。条件に同意して作る</button>
+        {generator}
+        <button type="button" onClick={() => { setAccepted(true); setDirty(false); }}>18歳以上です。{reopened ? '開いた原稿を編集する' : '見本から自分で編集する'}</button>
         <button type="button" onClick={close}>Eveに戻る</button>
       </div> : <div className={css.work}>
         <section className={css.preview}>
+          {files && <div className={css.ready}>
+            <div className={css.row}>
+              <button type="button" className={css.primary} onClick={()=>save(files.page,filename+'.png')}><Download size={18}/>漫画を保存（PNG）</button>
+              {files.video && files.ext && <button type="button" className={css.primary} onClick={()=>save(files.video!,filename+'.'+files.ext)}><Download size={18}/>動画を保存（{files.ext.toUpperCase()}）</button>}
+            </div>
+            <p>台本　エヴァ（{author}）<br/>作画　{files.painted ? 'このPCの画像モデル' : 'エヴァの作画指示による図形描画'}</p>
+          </div>}
           <canvas ref={canvas} aria-label={film ? '動画のプレビュー' : '漫画のプレビュー。右から左に読みます。'}/>
           <div className={css.bar}>
             {film ? <><button type="button" onClick={() => { setElapsed(0); setPlaying(!playing); }}>
@@ -206,7 +284,7 @@ export default function EveStoryEditor({ close }: { close: () => void }) {
             <span>{film ? '1280 × 720' : '幅1440 px'}</span>
           </div>
           <div className={css.row}>
-            <button type="button" className={css.primary} disabled={!ext} onClick={() => void output(false)}><Download size={18}/>{film ? '動画' : '漫画'}を保存{ext && '（' + ext.toUpperCase() + '）'}</button>
+            {!files && <button type="button" className={css.primary} disabled={!ext} onClick={() => void output(false)}><Download size={18}/>{film ? '動画' : '漫画'}を保存{ext && '（' + ext.toUpperCase() + '）'}</button>}
             <button type="button" onClick={() => {
               save(new Blob([JSON.stringify({ ...story, version: 1 })], { type: 'application/json' }), 'Eve-story.json');
               setDirty(false); setMessage('原稿のダウンロードを開始しました。紹介文と確認内容は含みません。');
@@ -218,6 +296,7 @@ export default function EveStoryEditor({ close }: { close: () => void }) {
           {!ext && <p>動画の保存には録画に対応したブラウザが必要です。原稿は保存できます。</p>}
         </section>
         <section className={css.controls}>
+          <details><summary>一言から新しく作る</summary>{generator}</details>
           <label>作品名<input value={story.title} maxLength={50} onChange={e => change({ title: e.target.value })}/></label>
           <div className={css.bar}><h3>{film ? 'カット' : 'コマ'}を編集</h3>
             <button type="button" onClick={() => setScript(script === undefined ? panels.map(p => p.line).join('\n') : undefined)}>{script === undefined ? '台本から作る' : '台本を閉じる'}</button></div>
@@ -235,7 +314,13 @@ export default function EveStoryEditor({ close }: { close: () => void }) {
             }}><Plus size={18}/></button>}
           </div>
           <label>{film ? '字幕' : 'セリフ'}<textarea rows={2} maxLength={60} value={active.line} onChange={e => edit({ line: e.target.value.replace(/[\r\n]/g, '') })}/></label>
-          {!active.image && <>
+          {active.art && !active.image && <div className={css.stack}>
+            <label>舞台<select value={active.art.place} onChange={e=>edit({art:{...active.art!,place:e.target.value as NonNullable<Panel['art']>['place']}})}>
+              {Object.entries({platform:'駅',beach:'海辺',rooftop:'屋上',cafe:'カフェ',forest:'森',room:'部屋',city:'街',snow:'雪景色'}).map(([key,label])=><option key={key} value={key}>{label}</option>)}
+            </select></label>
+            <div className={css.choices}>{shots.map((shot,i)=><button type="button" key={i} aria-pressed={active.shot===i} onClick={()=>edit({shot:i})}>{shot}</button>)}</div>
+          </div>}
+          {!active.image && !active.art && <>
             <div className={css.choices}>{(Object.keys(scenes) as Panel['scene'][]).map(key => <button type="button" key={key} aria-pressed={active.scene === key} onClick={() => edit({ scene: key })}>{scenes[key]}</button>)}</div>
             <div className={css.choices}>{shots.map((shot, i) => <button type="button" key={i} aria-pressed={active.shot === i} onClick={() => edit({ shot: i })}>{shot}</button>)}</div>
           </>}
@@ -261,7 +346,7 @@ export default function EveStoryEditor({ close }: { close: () => void }) {
               <button type="button" aria-pressed={purpose==='fans'} onClick={()=>setPurpose('fans')}>継続支援</button>
             </div>
             <label>作品本体へのAI利用<select value={story.origin} onChange={e => change({ origin: e.target.value as Origin })}>
-              {(Object.keys(origins) as Origin[]).map(key => <option key={key} value={key}>{origins[key]}</option>)}
+              {(Object.keys(origins) as Origin[]).map(key => <option key={key} value={key} disabled={!!story.generated && (key==='human' || key==='unknown')}>{origins[key]}</option>)}
             </select></label>
             {plan.stop ? <p>{plan.stop}</p> : <>
               {first === 'fanza' || first === 'fantia' ? <>
@@ -284,6 +369,12 @@ export default function EveStoryEditor({ close }: { close: () => void }) {
               }}>紹介文の下書きを作る</button>}
               <label className={css.check}><input type="checkbox" checked={checked} onChange={e => setChecked(e.target.checked)}/>登場人物の成人性、権利、必要な修正、投稿先の最新の受付条件を確認しました。</label>
               <button type="button" disabled={!!blocked || !ext} onClick={() => void output(true)}>作品と投稿用メモを保存（ZIP）</button>
+              {checked && <button type="button" onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText([story.title.trim(),description.trim()].filter(Boolean).join('\n\n'));
+                  setMessage('作品名と入力済みの紹介文をコピーしました。公式画面に貼り付けられます。');
+                } catch { setMessage('コピーできませんでした。入力欄から選択してコピーしてください。'); }
+              }}>作品名と紹介文をコピー</button>}
               {checked && <a target="_blank" rel="noreferrer" href={destination === 'fanza' ? 'https://support.fanza.jp/doujin/article/41312' : 'https://fantia.jp/'}>
                 {destination === 'fanza' ? 'FANZA同人のサークル案内を開く' : 'Fantiaを開く'}
               </a>}
@@ -292,7 +383,7 @@ export default function EveStoryEditor({ close }: { close: () => void }) {
         </section>
       </div>}
     </fieldset>
-    {message && <output className={css.status}>{message}
+    {(message || progress) && <output className={css.status}>{progress || message}
       {busy && <button type="button" onClick={() => job.current?.abort()}>中止</button>}
     </output>}
   </div>;

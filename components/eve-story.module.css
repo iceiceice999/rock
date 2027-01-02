@@ -66,3 +66,11 @@
   .choices { gap: 4px; flex-wrap: wrap; }
   .note { padding: 8px 0 16px; }
 }
+.generator, .ready { display: grid; gap: 12px; margin-bottom: 12px; min-width: 0; }
+.generator { margin-top: 8px; }
+.shell .generator label { color: #f4f4f5; }
+.shell .generator textarea { min-height: 96px; }
+.shell .generator .primary { white-space: normal; }
+.shell .ready p { overflow-wrap: anywhere; }
+.shell summary { cursor: pointer; color: #ffb779; min-height: 44px; padding: 8px 0; }
+.shell .gate { margin: 8px auto; padding: 16px; gap: 12px; }
