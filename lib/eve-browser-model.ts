@@ -168,7 +168,7 @@ export class EveBrowserModel {
     catch (error) { await engine.exit().catch(() => {}); throw error; }
     this.engine = engine;
   }
-  async complete(messages: EveBrowserMessage[], options: { signal?: AbortSignal; maxTokens?: number; onText?: (text: string) => void; format?: unknown } = {}) {
+  async complete(messages: EveBrowserMessage[], options: { signal?: AbortSignal; maxTokens?: number; onText?: (text: string) => void; format?: unknown; creative?: boolean } = {}) {
     if (this.active) throw Error('This model is already running.');
     this.active = true;
     try {
@@ -178,7 +178,7 @@ export class EveBrowserModel {
       const tokens = await engine.tokenize(messages.map(m => m.content).join('\n'));
       if (tokens.length > 950) throw Error('Shorten the input or split the task.');
       let text = '';
-      const stream = await engine.createChatCompletion({ messages, stream: true, temperature: 0.1,
+      const stream = await engine.createChatCompletion({ messages, stream: true, temperature: options.creative ? 0.76 : 0.1,
         max_tokens: options.maxTokens ?? 480, abortSignal: options.signal,
         chat_template_kwargs: { enable_thinking: false }, ...(options.format ? { response_format: options.format } : {}) });
       for await (const chunk of stream) {

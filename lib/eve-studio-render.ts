@@ -1,3 +1,4 @@
+import { illustrate } from './eve-story-illustration.ts';
 import { drawStudioArt } from './eve-studio-art.ts';
 import { frameAt, type Panel } from './eve-studio.ts';
 
@@ -93,13 +94,42 @@ function paint(ctx: Brush, p: Panel, images: Drawings, w: number, h: number, tim
   const image = p.image && images.get(p.image);
   if (image) {
     const scale = Math.min(w / image.width, h / image.height);
+    if (film && p.art) {
+      // Use the whole composition. A defocused copy fills the sides of a square frame.
+      const cover = Math.max(w / image.width, h / image.height);
+      ctx.save();
+      ctx.filter = 'blur(22px) brightness(.48)';
+      ctx.drawImage(image,(w-image.width*cover*1.15)/2,(h-image.height*cover*1.15)/2,image.width*cover*1.15,image.height*cover*1.15);
+      ctx.restore();
+    }
     const iw = image.width * scale, ih = image.height * scale;
-    ctx.fillStyle = '#080808';
-    ctx.fillRect(0, 0, w, h);
+    if (!film || !p.art) { ctx.fillStyle = '#080808'; ctx.fillRect(0, 0, w, h); }
     ctx.drawImage(image, (w - iw) / 2, (h - ih) / 2, iw, ih);
   } else {
     if (p.image) throw Error('差し替えた絵を読み込み中です。');
-    drawStudioArt(ctx, w, h, p.scene, p.shot, time);
+    if (p.art) illustrate(ctx, w, h, p.art, p.shot, time);
+    else drawStudioArt(ctx, w, h, p.scene, p.shot, time);
+  }
+  if (film && image && p.art) {
+    // Particles are drawn over the original picture. Do not stretch or morph the art.
+    const { weather, seed } = p.art;
+    const rain = weather === 'rain', snow = weather === 'snow';
+    ctx.save();
+    ctx.lineWidth = 1.5;
+    for (let n = 0; n < (rain ? 135 : snow ? 86 : 24); n++) {
+      const key = (Math.imul(n + 31, 2654435761) ^ seed) >>> 0;
+      const phase = (key % 101) / 101;
+      const seconds = time * p.seconds;
+      const y = (((key >>> 9) % 997) / 997 + seconds * (rain ? 1.2 : snow ? .12 : -.028) * (1 + phase) + 1) % 1;
+      const x = w * phase + (rain ? -60*y : 15*Math.sin(seconds + n));
+      ctx.globalAlpha = rain ? .35 : snow ? .7 : .09 + .07*Math.cos(seconds * 2 + n);
+      ctx.fillStyle = snow ? '#fff' : '#ffe8b2';
+      ctx.strokeStyle = '#d4e7ff';
+      ctx.beginPath();
+      if (rain) { ctx.moveTo(x, y*h); ctx.lineTo(x-3, y*h+27); ctx.stroke(); }
+      else { ctx.arc(x, y*h, (snow ? 1 : 3) + (key % 4), 0, 2*Math.PI); ctx.fill(); }
+    }
+    ctx.restore();
   }
   dialogue(ctx, p.line, w, h, film);
   ctx.restore();
