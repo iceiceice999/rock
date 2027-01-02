@@ -615,7 +615,7 @@ function EveEarnButtonFlow({ view, initialButton, sendId }: { view: OpenView; in
           {button.invent.next && <article><strong>考えた商売の、次の一手</strong><p>{button.invent.next.text}</p>
             {button.invent.next.idea && <button type="button" className={styles.act} disabled={busy} onClick={() => void act('button-invent-next', { revision: button.revision, runId: button.invent!.next!.runId })}>{button.invent.next.idea}を始める</button>}
           </article>}
-          {!button.invent.busy && <EveInvent disabled={busy} onRun={(pick) => void act('button-invent', { revision: button.revision, ...pick })} />}
+          {!button.invent.busy && <EveInvent results={button.invent.results} disabled={busy} onRun={(pick) => void act('button-invent', { revision: button.revision, ...pick })} />}
         </section>}
       </>}
       {button && state === 'stopped' && <>

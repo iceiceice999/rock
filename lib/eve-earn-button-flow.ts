@@ -5,7 +5,7 @@ import { EVE_GIG_DESIGN, EVE_GIG_PROMISE, type EveButtonMandate } from './eve-ea
 import { eveEarnActive, eveEarnChoices, eveEarnOwned, eveEarnApprovalRows, eveEarnRevokedRows, type EarnHistory } from './eve-earn-selection.ts';
 import { eveCreateOfficial } from './eve-earn-create.ts';
 import { eveEarnAnswer, eveEarnMaterial, eveEarnPublication } from './eve-earn-engine.ts';
-import { eveInventAsk, eveInventFollow, eveInventIdeas, eveInventInputs, eveInventPlan, eveInventWaiting, eveInvents, type EveInventAsk } from './eve-earn-invent.ts';
+import { eveInventAsk, eveInventFollow, eveInventMediaResults, eveInventIdeas, eveInventInputs, eveInventPlan, eveInventWaiting, eveInvents, type EveInventAsk } from './eve-earn-invent.ts';
 import { eveInventAsksResult } from './eve-invent-result.ts';
 import { EVE_EARN_LIMIT } from './eve-earn-plan.ts';
 import type { InventIdea } from './eve-invent.ts';
@@ -27,7 +27,7 @@ export type EarnButtonView = {
   gig?: { sent: number; waiting: number };
   canStop?: true;
   /** 考えた商売。busy: 1 つ動いている（か、順番を待つ）。next: 結果から決めた次の一手。idea がある時だけ、押して始められる。 */
-  invent?: { busy: boolean; tried: string[]; next?: { runId: string; text: string; idea?: string } };
+  invent?: { results?: ReturnType<typeof eveInventMediaResults>; busy: boolean; tried: string[]; next?: { runId: string; text: string; idea?: string } };
   approvals?: { runId: string; revision: number; label: string }[];
 };
 type ButtonStore = Pick<NoahStandingStore, 'earnAgent' | 'stopAgent' | 'purposeReady'>;
@@ -126,7 +126,8 @@ function inventNextPicked(history: readonly EarnHistory[], runId: unknown, now: 
 }
 function inventView(history: readonly EarnHistory[], now: number): NonNullable<EarnButtonView['invent']> {
   const mine = history.filter((h) => eveInvents(h.row.blueprintId)), next = eveInventFollow(history, now);
-  return { busy: mine.some((h) => eveEarnActive(h.row)), tried: [...new Set(mine.map((h) => h.row.blueprintId))],
+  const results = eveInventMediaResults(mine);
+  return { ...(results.length ? { results } : {}), busy: mine.some((h) => eveEarnActive(h.row)), tried: [...new Set(mine.map((h) => h.row.blueprintId))],
     ...(next ? { next: { runId: next.runId, text: next.text, ...(next.idea ? { idea: next.idea.title } : {}) } } : {}) };
 }
 export function eveButtonConsents(db: D1Database) {

@@ -466,6 +466,8 @@ export function screen(options = {}) {
       if (id === '@/lib/eve-make-handoff' || id === './eve-make-handoff.ts') return load('lib/eve-make-handoff.ts');
       if (id === '@/lib/noah-in-place-make') return load('lib/noah-in-place-make.ts');
       if (id === '@/lib/eve-one-tap') return load('lib/eve-one-tap.ts');
+      if (id === '@/lib/eve-invent-media') return load('lib/eve-invent-media.ts');
+      if (id === './eve-invent.ts' || id === './eve-demand.ts' || id === './eve-invent-result.ts') return load('lib/' + id.slice(2));
       if (id === '@/lib/eve-invent') return load('lib/eve-invent.ts');
       if (id === '@/lib/eve-case') return load('lib/eve-case.ts');
       if (id === './sky-gig-desk.ts') return load('lib/sky-gig-desk.ts');
