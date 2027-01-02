@@ -1,4 +1,5 @@
 ## 2027-01-02
+- Eveの[作品と仕事](docs/services/eve-creator-operations.md#business-mix)で、収入構成と事業別の残額、eSIMの有料更新、検収1件あたりの実費と操作時間を比較できるようにした。
 - Eveの通常相談で、表の読み取り・列の変換・並べ替え・照合を組み合わせ、試運転後に本人が採用して再利用できるようにした。担当候補がない文章作業は本人が確認した一文で試作を依頼できる。中国語調査は検索語の準備まで（[実装 8c7138a79](https://github.com/iceiceice999/rock/commit/8c7138a7920ae2e93ee0de08beadcde7f637cd0a)）。
 - Eveの相談と漫画・動画制作に[作品と仕事](docs/services/eve-creator-operations.md)を追加。届け先、依頼案、検収・入金の記録、会社からの還元試算を端末内で扱う（[PR #661](https://github.com/iceiceice999/rock/pull/661)）。
 

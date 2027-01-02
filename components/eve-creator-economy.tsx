@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { allocatePool, compareShares } from '../lib/eve-creator-economy';
+import { BusinessMix, ExecutionComparison, Renewals } from './eve-creator-mix';
 import { Amount, yen } from './eve-creator-shared';
 import css from './eve-creator.module.css';
 import ui from './eve-story.module.css';
@@ -15,7 +16,7 @@ const keys = {ec:'EC売上',affiliate:'確定した紹介報酬',esim:'eSIM利�
 const base = {ec:0,affiliate:0,esim:0,refunds:0,production:0,lines:0,compute:0,common:0,reserve:0,people:1,target:0};
 const valid=(n:number) => Number.isSafeInteger(n) && n>=0 && n<=999999999;
 
-export default function CreatorEconomy({income,onChange}:{income:{ amount: number };onChange:()=>void}) {
+export default function CreatorEconomy({income,onChange,openJobs}:{income:{ amount: number };onChange:()=>void;openJobs:()=>void}) {
   const [poolView, setPoolView] = useState(false);
   const [price, setPrice] = useState(income.amount);
   const [previous, remember] = useState(income);
@@ -36,7 +37,7 @@ export default function CreatorEconomy({income,onChange}:{income:{ amount: numbe
       <button type="button" aria-pressed={poolView} onClick={()=>setPoolView(true)}>会社からの還元</button>
     </div>
     <p>入力した仮の金額で比べます。実際の請求・送金・残高の変更はありません。</p>
-    {!poolView ? <div className={css.grid}>
+    {!poolView && <div className={css.grid}>
       <div className={css.flow}>
         <h3>仕事の条件</h3>
         <div className={css.fields}>
@@ -47,7 +48,7 @@ export default function CreatorEconomy({income,onChange}:{income:{ amount: numbe
         </div>
         <Amount label="会社の費用（円）" value={cost} set={setCost}/>
         <p>通常の仕事と応援は会社取り分0%。販売代行は入金額に、定額発注に手数料を加える案では発注額に料率を掛けます。手数料の端数は1円未満を切り捨てます。</p>
-        <p>ライセンスは売価の全額を権利者へ渡し、会社が費用を負担する仮定です。</p>
+        <p>ライセンスは売価の全額を権利者へ渡す仮定です。決済・審査などの負担は会社の費用に入れてください。販売には別途、利用範囲と許諾の確認が必要です。</p>
       </div>
       <div className={css.result} aria-live="polite">
         <h3>本人と会社に残る額</h3>
@@ -57,14 +58,19 @@ export default function CreatorEconomy({income,onChange}:{income:{ amount: numbe
             <span className={row.net<0?ui.caution:''}>会社　{yen(row.net)}</span></div>
           {price>0&&row.creator<=price&&<progress aria-label={labels[row.key]+'の本人分'} max={price} value={row.creator}/>}
           {row.key!=='license'&&row.key!=='ordinary-support'&&<span className={css.caption}>受発注の差額 {yen(row.gap)}　手数料 {yen(row.fee)}</span>}
+          {row.key==='combined' && <p>会社の費用を引く前は差額と手数料の合計 {yen(row.gap+row.fee)}{price>0?'（入金の'+((row.gap+row.fee)*100/price).toLocaleString('ja-JP',{maximumFractionDigits:2})+'%）':''}。再委託の可否と返品時の負担を確認してください。</p>}
+          {row.key==='license' && <span className={css.caption}>会社負担 {yen(cost)}　権利者には売価の100%</span>}
         </div>) : <p role="alert">金額は0〜999,999,999円の整数、料率は0〜100%で小数第2位まで入力してください。</p>}
       </div>
-    </div> : <div className={css.grid}>
+    </div>}
+    <div hidden={!poolView} className={css.grid}>
       <section className={css.flow}>
         <h3>会社の1か月分</h3>
-        <p>個人の売上と未確定の成果報酬を除き、同じ期間の収入と費用を入れてください。</p>
+        <label>対象月（任意）<input type="month"/></label>
+        <p>個人の売上と未確定の成果報酬を除き、同じ期間の収入と費用を入れてください。すでに差し引いた返金は重ねて入力しません。月を変えても数値は残ります。</p>
         <div className={css.fields}>{(Object.keys(base) as (keyof typeof base)[]).map(k=>
           <Amount key={k} label={keys[k]+(k==='people'?'（人）':'（円）')} max={k==='people'?1000000:999999999} value={pool[k]} set={v=>update({...pool,[k]:v})}/>)}</div>
+        <Renewals revenue={pool.esim}/>
       </section>
       <div className={css.result} aria-live="polite">
         {result ? <>
@@ -77,7 +83,17 @@ export default function CreatorEconomy({income,onChange}:{income:{ amount: numbe
           <div className={css.line}><span>目標額に足りない原資</span><span>{yen(result.shortfall)}</span></div>
           <p>原資の範囲で目標額まで均等に分け、端数は残します。対象人数が0人なら分けません。</p>
         </> : <p role="alert">金額は0〜999,999,999円、人数は0〜100万人の整数で入力してください。</p>}
+        <BusinessMix pool={pool} ready={result !== null}/>
       </div>
-    </div>}
+    </div>
+    <ExecutionComparison/>
+    <details>
+      <summary>反応を次の仕事につなげる</summary>
+      <div className={css.flow}>
+        <p>利用を許可された問い合わせから、誰が・何を・いくらで依頼したいかを整理します。閲覧や反応だけで発注せず、検収条件と権利、支払・取消条件を確認してください。</p>
+        <p>紹介案件では広告表示、掲載者、成果の帰属、再委託の許可を確認し、承認・入金・返品後に残った金額で比べます。</p>
+        <button type="button" onClick={openJobs}>仕事の条件を確認する</button>
+      </div>
+    </details>
   </section>;
 }
