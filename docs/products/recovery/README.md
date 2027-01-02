@@ -291,3 +291,21 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eveの6配信先ゲームの成果物ページ](eve-six-games-index-20270102-1636.fernet)を復元して確認する。
 
 [Eve Deskの配布物と検証記録](eve-desk-delivery-20270102-1749.fernet)を復元して確認する。
+
+[Eveの収益化と事業調査の途中版](eve-income-research-20270102-1827.fernet)を復元して確認する。
+
+[Eve収益化の調査と実装確認](eve-income-research-checkpoint-20270102-1850.fernet)を追加。
+
+[Eve収益化の実装と検証資料](eve-income-qa-20270102-1907.fernet)を復元して確認する。
+
+[Eve収益化の調査と検証](eve-income-validation-20270102-1933.fernet)を追加。
+
+[Eveの媒体審査の実装とテスト](eve-media-review-checkpoint-20270102-1936.fernet)を復元して確認する。
+
+[Eveの作品運用・分配設計と検証](eve-income-checkpoint-20270102-2030.fernet)を追加。
+
+[Eveの作品運用・媒体検証の続き](eve-income-review-20270102-2110.fernet)を復元して確認する。
+
+[Eveの調査資料と作品運用の更新](eve-income-and-media-sources-20270102-2121.fernet)を復元して確認する。
+
+[Eve収益設計調査の完了記録](eve-income-promises-completion-20270102-2132.fernet)を追加。
