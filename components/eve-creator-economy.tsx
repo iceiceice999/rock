@@ -15,16 +15,17 @@ const keys = {ec:'EC売上',affiliate:'確定した紹介報酬',esim:'eSIM利�
 const base = {ec:0,affiliate:0,esim:0,refunds:0,production:0,lines:0,compute:0,common:0,reserve:0,people:1,target:0};
 const valid=(n:number) => Number.isSafeInteger(n) && n>=0 && n<=999999999;
 
-export default function CreatorEconomy({income,onChange}:{income:number;onChange:()=>void}) {
+export default function CreatorEconomy({income,onChange}:{income:{ amount: number };onChange:()=>void}) {
   const [poolView, setPoolView] = useState(false);
-  const [price, setPrice] = useState(income);
+  const [price, setPrice] = useState(income.amount);
   const [previous, remember] = useState(income);
   const [offer, setOffer] = useState(20000);
   const [rate, setRate] = useState('5');
   const [cost, setCost] = useState(0);
   const [cap, setCap] = useState<number|null>(null);
   const [pool, update] = useState(base);
-  if (previous!==income) { remember(income); setPrice(income); setPoolView(false); }
+  // A new comparison can have the same amount as the last one. Keep the other assumptions.
+  if (previous !== income) { remember(income); setPrice(income.amount); setPoolView(false); }
   const rateBps = Math.round(Number(rate)*100);
   const rows = [price,offer,cost,cap??0].every(valid) && /^\d{1,3}(\.\d{0,2})?$/.test(rate) && rateBps<=10000 ?
     compareShares({income:price,offer,rateBps,cap,cost}) : null;

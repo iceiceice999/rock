@@ -20,7 +20,7 @@ export default function EveCreatorOperations({ close }: { close: () => void }) {
   const [book, setBook] = useState(emptyBook);
   const [dirty, setDirty] = useState(false);
   const [seed, suggest] = useState('');
-  const [income, compare] = useState(100000);
+  const [income, compare] = useState({ amount: 100000 });
   const [message, say] = useState('');
   const shell = useRef<HTMLDivElement>(null);
   const work = book.draft;
@@ -30,7 +30,7 @@ export default function EveCreatorOperations({ close }: { close: () => void }) {
     say(''); setDirty(true);
   }
   function move(tab: Tab) {
-    show(tab); say(''); shell.current?.closest('dialog')?.scrollTo(0,0);
+    show(tab); say(''); (shell.current?.closest('dialog') ?? window).scrollTo(0,0);
   }
   function quit() {
     if (!dirty || window.confirm('画面内の入力は消えます。必要な記録は保存しましたか？')) close();
@@ -132,7 +132,7 @@ export default function EveCreatorOperations({ close }: { close: () => void }) {
       }}>画面の作品記録を消す</button>}
     </section>
     {(active==='log'||active==='work') && <Archive name="作品の記録" save={()=>serializeBook(book)} load={text=>{setBook(readBook(text));setDirty(true);say('');}}/>}
-    <div hidden={active!=='jobs'}><CreatorJobs seed={seed} onChange={()=>setDirty(true)} onCompare={n=>{compare(n);move('money');}}/></div>
+    <div hidden={active!=='jobs'}><CreatorJobs seed={seed} onChange={()=>setDirty(true)} onCompare={n=>{compare({ amount: n });move('money');}}/></div>
     <div hidden={active!=='money'}><CreatorEconomy income={income} onChange={()=>setDirty(true)}/></div>
   </div>;
 }

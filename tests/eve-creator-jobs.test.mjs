@@ -48,7 +48,7 @@ function event(store, jobId, input, at) {
   return value(appendEvent(store, jobId, { ...input, at }, at));
 }
 
-test('demand matching remains a candidate and does not create a paid job', () => {
+void test('demand matching remains a candidate and does not create a paid job', () => {
   const candidate = matchDemand(demand({ funding: { mode: 'interest-only' } }), [], NOW);
   assert.equal(candidate.matched, true);
   assert.equal(candidate.status, 'candidate');
@@ -67,7 +67,7 @@ test('demand matching remains a candidate and does not create a paid job', () =>
   assert.equal(matchDemand(demand(), [job], NOW).status, 'duplicate');
 });
 
-test('validation requires an entered buyer, evidence, terms, rights, and price', () => {
+void test('validation requires an entered buyer, evidence, terms, rights, and price', () => {
   matchBlocked(demand({ buyer: { entered: false, key: 'guess' } }), 'BUYER_NOT_ENTERED');
   matchBlocked(demand({ evidenceUrl: '' }), 'EVIDENCE_REQUIRED');
   matchBlocked(demand({ priceYen: 0 }), 'PRICE_INVALID');
@@ -79,7 +79,7 @@ test('validation requires an entered buyer, evidence, terms, rights, and price',
   matchBlocked(demand({ deadline: { at: NOW - 1, timezone: 'Asia/Tokyo' } }), 'DEADLINE_INVALID');
 });
 
-test('fulfilment requires consent and explicit user funding, then never emits a receipt or billing action', () => {
+void test('fulfilment requires consent and explicit user funding, then never emits a receipt or billing action', () => {
   const job = value(createJob({ id: 'job-fulfil', demand: demand() }, NOW));
   let store = storeWithJob(job);
 
@@ -101,7 +101,7 @@ test('fulfilment requires consent and explicit user funding, then never emits a 
   assert.equal(orderBrief(store.jobs[0]).lines.at(-1), '外部操作: なし（応募・請求・送金・公開はこのモジュールから行わない）');
 });
 
-test('stop revokes consent, blocks work, and requires consent before resume', () => {
+void test('stop revokes consent, blocks work, and requires consent before resume', () => {
   const job = value(createJob({ id: 'job-stop', demand: demand() }, NOW));
   let store = storeWithJob(job);
   store = event(store, job.id, { id: 'consent-stop', kind: 'consent-granted', actor: 'user' }, NOW + 1);
@@ -117,7 +117,7 @@ test('stop revokes consent, blocks work, and requires consent before resume', ()
   assert.equal(store.jobs[0].status, 'in-progress');
 });
 
-test('cancellation and return are local states and never imply a refund', () => {
+void test('cancellation and return are local states and never imply a refund', () => {
   const cancelled = value(createJob({ id: 'job-cancel', demand: demand() }, NOW));
   let cancelStore = storeWithJob(cancelled);
   cancelStore = event(cancelStore, cancelled.id, { id: 'consent-cancel', kind: 'consent-granted', actor: 'user' }, NOW + 1);
@@ -137,7 +137,7 @@ test('cancellation and return are local states and never imply a refund', () => 
   assert.match(orderBrief(returnStore.jobs[0]).next[0], /新しい仕事番号/);
 });
 
-test('JSON rehydration rejects tampered completion and preserves normalized state', () => {
+void test('JSON rehydration rejects tampered completion and preserves normalized state', () => {
   const job = value(createJob({ id: 'job-json', demand: demand() }, NOW));
   let store = storeWithJob(job);
   store = event(store, job.id, { id: 'consent-json', kind: 'consent-granted', actor: 'user' }, NOW + 1);
@@ -163,7 +163,7 @@ test('JSON rehydration rejects tampered completion and preserves normalized stat
   assert.equal(rehydrate(null).ok, false);
 });
 
-test('feedback is normalized and produces an actionable trend without storing free text', () => {
+void test('feedback is normalized and produces an actionable trend without storing free text', () => {
   const job = value(createJob({ id: 'job-feedback', demand: demand() }, NOW));
   let store = storeWithJob(job);
   store = event(store, job.id, { id: 'feedback-1', kind: 'feedback', actor: 'user', feedback: 'late' }, NOW + 1);
