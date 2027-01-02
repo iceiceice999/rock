@@ -100,3 +100,15 @@ test('cloud checks ownership, asks for format repair once and never sends any pr
     assert.equal(count,1);
   }
 });
+
+test('adult illustration briefs keep their scene and reject age ambiguity or photographic direction',()=>{
+  const panel=read().panels[0];
+  for(const input of ['架空の成人向け漫画。雪の駅で手紙を渡す','三十歳の二人が駅で別れる話。']) {
+    const brief=imageBrief(input,panel);
+    assert.equal(isStoryBriefAllowed(brief),true);
+    assert.match(brief,/stylized 2D manga/);
+    assert.match(brief,/railway platform/);
+  }
+  for(const input of ['１７歳の登場人物','十七歳の人物','小学生肖像画','a 16 year old character','実写風のモデル'])
+    assert.throws(()=>imageBrief(input,panel));
+});

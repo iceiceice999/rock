@@ -44,6 +44,7 @@ export default function EveStoryEditor({ close, initialBrief = '', access }: { c
     }).catch(()=>{ if(live) setInstalled(false); });
     return ()=>{live=false;};
   },[]);
+  const [reopened, setReopened] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const [checked, setChecked] = useState(false);
   const [description, setDescription] = useState('');
@@ -169,7 +170,7 @@ export default function EveStoryEditor({ close, initialBrief = '', access }: { c
         if ((dirty || script !== undefined) && !window.confirm('今の原稿を置き換えますか？ 未保存の変更は消えます。')) return;
         setStory(next);
         setFiles(undefined);setAuthor('');setIdea('');setPairCode('');setPcArt(false);
-        setAccepted(false);
+        setAccepted(false);setReopened(true);
         setImages(decoded);
         setChecked(false);
         setDirty(false);
@@ -228,7 +229,7 @@ export default function EveStoryEditor({ close, initialBrief = '', access }: { c
     {cloud && <p>送信前に依頼文を確認します。絵・動画・相談履歴は送りません。</p>}
     <label className={css.check}><input type="checkbox" checked={pcArt} onChange={e=>setPcArt(e.target.checked)}/>このPCの画像モデルで原画を描く</label>
     {pcArt ? <label>作画用の接続コード<input autoComplete="off" type="password" value={pairCode} onChange={e=>setPairCode(e.target.value)} maxLength={128}/>
-      このMacで「Eveで原画を描く」を起動して、表示された一時コードを入力します。依頼と台詞から4枚を順に描きます。
+      このPCで作画ツールを起動して、一時コードを入力します。依頼と台詞から4枚を順に描きます。
       </label> : <p>標準では台本に合わせて人物や背景を図形で描きます。動画は無音の短編です。</p>}
     {!cloud && installed === false && <p>初回に端末用のエヴァ（約533 MB）を取得します。入力した文は外部に送りません。</p>}
     {destination==='fantia' && <p className={css.caution}>生成した作品本体はFantiaの限定投稿・販売に使えません。</p>}
@@ -259,12 +260,12 @@ export default function EveStoryEditor({ close, initialBrief = '', access }: { c
       </div>
       <p className={css.note}>{destination === 'fantia' ? '限定コンテンツ・販売商品本体にはAIを使えません。' :
         destination === 'fanza' ? 'FANZA同人は、AI区分と最新の受付条件をサークル管理画面で確認してください。' :
-          '投稿先はあとから変えられます。絵とセリフはこの端末で扱います。'}</p>
+          '投稿先はあとから変えられます。作品を外部へ自動投稿することはありません。'}</p>
       {!accepted ? <div className={css.gate}>
         <h3>成人向けのイラスト作品</h3>
         <p>18歳以上の方専用です。登場人物は全員、成人と明確にわかる架空の人物に限ります。実写や実在の人物、権利や同意を確認できない素材は使えません。</p>
         {generator}
-        <button type="button" onClick={() => { setAccepted(true); setDirty(false); }}>18歳以上です。見本から自分で編集する</button>
+        <button type="button" onClick={() => { setAccepted(true); setDirty(false); }}>18歳以上です。{reopened ? '開いた原稿を編集する' : '見本から自分で編集する'}</button>
         <button type="button" onClick={close}>Eveに戻る</button>
       </div> : <div className={css.work}>
         <section className={css.preview}>

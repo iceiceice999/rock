@@ -32,10 +32,11 @@ export function isStoryBriefAllowed(value: unknown): value is string {
   if (typeof value !== 'string' || value.length < 20 || value.length > 800 ||
       /[\p{Cc}\u2028\u2029]/u.test(value)) return false;
   const text = value.normalize('NFKC');
-  // Do not make an image from a photograph, a real person, a minor, nudity, or
-  // sexual material.  The negative/positive wording is intentionally rejected
-  // too: the local bridge must not be a policy parser.
-  if (/(?:\b(?:photo|photograph|photorealistic|real\s+person|celebrity|child|kid|minor|underage|nude|naked|nsfw|porn|erotic|sexual|sexy|hentai|lingerie|genital|nipple|fetish)\b|実写|写真|実在|本人|未成年|子ども|こども|児童|裸|裸体|性的|ポルノ|真人|照片|色情)/iu.test(text)) return false;
+  // The illustrator only handles fictional adults in stylized drawings.
+  // The brief is untrusted even when the browser already checked it.
+  if (/(?:\b(?:photo|photograph|photographic|photorealistic|realistic|real\s+person|celebrity|child|children|teen|teenager|loli|shota|kid|minor|underage|preteen|schoolgirl|schoolboy|toddler)\b|実写|写実|実在|本人|未成年|子ども|こども|児童|幼児|高校生|小学生|中学生|少女|少年|ロリ|ショタ|真人|照片|幼女|未成[年人]|(?:^|[^0-9])(?:1[0-7]|[0-9])\s*(?:歳|才|岁|歲|yo\b|years?[- ]old))/iu.test(text)) return false;
+  if (/(?:裸|裸体|性的|ポルノ|色情|エロ|18禁|成人向け|R[- ]?18|\b(?:nude|naked|nsfw|porn|erotic|sexual|hentai|fetish)\b)/iu.test(text) &&
+      !text.startsWith('Original stylized 2D manga illustration, fictional adult couple in their thirties, single scene without lettering.')) return false;
   return /(?:\badult\b|大人|成人)/iu.test(text) && /(?:\bfiction(?:al)?\b|架空|創作|虚构|虛構)/iu.test(text);
 }
 
@@ -140,13 +141,13 @@ export async function paintStoryFrame(code: string, brief: string, signal: Abort
   } catch {
     if (signal.aborted) throw abortReason(signal);
     if (deadline.aborted) throw Error('絵のモデルが、280 秒の内に答えませんでした。');
-    throw Error('絵のモデルの口が応えません。モデルを先に起動してください。');
+    throw Error('このPCの作画ツールと接続できません。起動と接続コードを確認してください。');
   }
   checkParent(signal);
   if (!response.ok) {
     await response.body?.cancel().catch(() => {});
     if (response.status === 401 || response.status === 408) throw Error('一時コードの有効期限が切れました。');
-    throw Error('絵のモデルの口が応えません。モデルを先に起動してください。');
+    throw Error('このPCの作画ツールと接続できません。起動と接続コードを確認してください。');
   }
   const contentType = response.headers.get('content-type') ?? '';
   if (!/^application\/json(?:;|$)/iu.test(contentType)) throw Error(FAILURE);
