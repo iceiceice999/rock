@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { report as reinvestment } from '../scripts/eve-reinvestment.mjs';
@@ -212,9 +212,12 @@ await test('応募・仮払い・制作・独立検収・納品・購入者検�
   assert.equal(total.net, payment.bank - payment.direct);
   const base = mkdtempSync(join(tmpdir(), 'order-handoff-'));
   t.after(() => rmSync(base, { recursive: true, force: true }));
-  const { cpSync } = await import('node:fs');
   const copy = join(base, 'avokado-orders');
   cpSync(options.root, copy, { recursive: true });
+  // cpSync は SQLite と台帳ディレクトリの mode を 0644/0755 にするため、
+  // 本番と同じ readJournal の所有者限定チェックを満たす mode に戻す。
+  chmodSync(copy, 0o700);
+  chmodSync(join(copy, 'orders.sqlite'), 0o600);
   writeFileSync(join(copy, 'keys.json'), JSON.stringify(config), {
     mode: 0o600,
   });

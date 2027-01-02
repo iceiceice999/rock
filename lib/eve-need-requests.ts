@@ -206,6 +206,8 @@ export function createEveNeedRequestsApi(deps: {
       if (request.method === 'GET' && !builder && url.searchParams.get('builds') === '1') return json({ ownerScope: scope, builder: false });
       if (request.method === 'GET') return json(await present());
       if (request.headers.get('origin') !== url.origin || request.headers.get('sec-fetch-site') === 'cross-site') return json({ error: '同じNoahから操作してください。' }, 403);
+      // 相談からの工程作成は、作る処理が開いている時だけ受け取る。従来の保存専用の頼みは維持する。
+      if (!builder && url.searchParams.get('requireBuilder') === '1') return json({ builder: false, error: '現在は自動作成を利用できません。' }, 503);
       if (!request.headers.get('content-type')?.startsWith('application/json')) return json({ error: 'JSONで頼んでください。' }, 415);
       const body = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await boundedNoahBody(request, EVE_NEED_REQUEST_LIMITS.bodyBytes)));
       const answer = builder ? eveNeedBuildAnswer(body) : null;
