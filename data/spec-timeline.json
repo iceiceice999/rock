@@ -231,6 +231,21 @@
       "date": "2027-01-02",
       "time": null,
       "area": "eve",
+      "title": "一日で片づく困りごとを目的単位で扱う",
+      "detail": "打ち合わせや集中時間の候補を一つ選ぶ試作。候補が埋まったら、同じ条件で次の時間を探す。本人が選ぶと、その日のうちは同じタブと会話から再開できる。予約や連絡は行わない。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2027-01-02 本人指示。Eve は一日で片づく困りごとを目的単位で扱う"
+      },
+      "status": "code",
+      "use": "partial",
+      "evidence": "lib/eve-day-goal.ts, components/eve-day-goal.tsx, tests/eve-chat-ui.test.mjs, tests/eve-day-goal.test.mjs, tests/eve-day-resume.test.mjs",
+      "id": "2027-01-02-eve-bde4da"
+    },
+    {
+      "date": "2027-01-02",
+      "time": null,
+      "area": "eve",
       "title": "一言から漫画と短編動画を作る",
       "detail": "Eveの台本と作画から作品を出力し、外部投稿の受付は別に確認する。",
       "source": {
