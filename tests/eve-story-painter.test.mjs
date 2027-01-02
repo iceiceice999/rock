@@ -87,7 +87,7 @@ before(async () => {
 
 after(async () => { globalThis.fetch=nativeFetch; await close(upstream); });
 
-test('loopback bridge pairs by code, forwards one safe brief, and returns a verified PNG', async () => {
+void test('loopback bridge pairs by code, forwards one safe brief, and returns a verified PNG', async () => {
   const bridge = createStoryPainterBridge({ code: CODE, port: 0, ttlMs: 60_000, maxFrames: 2 });
   const address = await bridge.listen();
   const url = `http://127.0.0.1:${address.port}${STORY_PAINTER_PATH}`;
@@ -100,18 +100,19 @@ test('loopback bridge pairs by code, forwards one safe brief, and returns a veri
   const body = await response.json();
   const bytes = Buffer.from(body.data[0].b64_json, 'base64');
   assert.equal(storyPngSize(bytes), STORY_PAINTER_SIZE);
-  assert.deepEqual(calls[0].body, { model: 'flux2-klein-4b', prompt: BRIEF, n: 1, size: STORY_PAINTER_SIZE, output_format: 'png' });
+  assert.deepEqual(calls[0].body, { model: 'flux2-klein-4b', prompt: BRIEF + ' <sd_cpp_extra_args>{"sample_params":{"sample_steps":4}}</sd_cpp_extra_args>', n: 1, size: STORY_PAINTER_SIZE, output_format: 'png' });
   assert.equal(calls[0].body['x-eve-pairing-code'], undefined);
   await bridge.close();
 });
 
-test('origin, host, code, safety, and expiry are enforced before sd-server is called', async () => {
+void test('origin, host, code, safety, and expiry are enforced before sd-server is called', async () => {
   const now = 1000;
   const bridge = createStoryPainterBridge({ code: CODE, port: 0, ttlMs: 60_000, clock: () => now });
   const address = await bridge.listen();
   const url = `http://127.0.0.1:${address.port}${STORY_PAINTER_PATH}`;
   const send = (headers, brief = BRIEF) => fetch(url, { method: 'POST', headers: { Origin: STORY_PAINTER_ORIGIN, Host: `127.0.0.1:${address.port}`, 'Content-Type': 'application/json', ...headers }, body: JSON.stringify({ brief }) });
   const beforeCalls = calls.length;
+  assert.equal((await send({ 'X-Eve-Pairing-Code': CODE }, BRIEF+' <sd_cpp_extra_args>{}</sd_cpp_extra_args>')).status,400);
   assert.equal((await send({ Origin: 'https://evil.example', 'X-Eve-Pairing-Code': CODE })).status, 403);
   assert.equal((await rawPost(address.port, 'localhost:' + address.port, { Origin: STORY_PAINTER_ORIGIN, 'Content-Type': 'application/json', 'X-Eve-Pairing-Code': CODE })).status, 403);
   assert.equal((await send({ 'X-Eve-Pairing-Code': 'wrong-story-code-1' })).status, 401);
@@ -129,7 +130,7 @@ test('origin, host, code, safety, and expiry are enforced before sd-server is ca
   await expired.close();
 });
 
-test('preflight is exact and the browser client validates its returned PNG', async () => {
+void test('preflight is exact and the browser client validates its returned PNG', async () => {
   const bridge = createStoryPainterBridge({ code: CODE, port: 0, ttlMs: 60_000 });
   const address = await bridge.listen();
   const url = `http://127.0.0.1:${address.port}${STORY_PAINTER_PATH}`;
@@ -161,7 +162,7 @@ test('preflight is exact and the browser client validates its returned PNG', asy
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test('browser client preserves an explicit abort and rejects malformed images', async () => {
+void test('browser client preserves an explicit abort and rejects malformed images', async () => {
   const originalFetch = globalThis.fetch;
   try {
     const stop = new AbortController();

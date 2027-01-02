@@ -165,7 +165,12 @@ export function createStoryPainterBridge({
       active = true;
       response.once('close', () => task.abort());
       try {
-        const bytes = await paintPicture(draw, body.brief, signal, fetch, timeoutMs);
+        // The distilled 4B model uses four steps. Never accept server settings
+        // from the supplied brief or from the cloud model.
+        const prompt = model === STORY_PAINTER_DEFAULT_MODEL
+          ? body.brief + ' <sd_cpp_extra_args>{"sample_params":{"sample_steps":4}}</sd_cpp_extra_args>'
+          : body.brief;
+        const bytes = await paintPicture(draw, prompt, signal, fetch, timeoutMs);
         signal.throwIfAborted();
         if (!Buffer.isBuffer(bytes) || bytes.length > 20_000_000 || pngSize(bytes) !== size) return writeJson(response, 502, { error: PNG_REPLY }, origin);
         frames++;

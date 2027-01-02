@@ -32,6 +32,8 @@ export function isStoryBriefAllowed(value: unknown): value is string {
   if (typeof value !== 'string' || value.length < 20 || value.length > 800 ||
       /[\p{Cc}\u2028\u2029]/u.test(value)) return false;
   const text = value.normalize('NFKC');
+  // Compatibility servers can interpret angle-bracket instructions as runtime settings.
+  if (/[<>]|sd_cpp_extra_args/i.test(text)) return false;
   // The illustrator only handles fictional adults in stylized drawings.
   // The brief is untrusted even when the browser already checked it.
   if (/(?:\b(?:photo|photograph|photographic|photorealistic|realistic|real\s+person|celebrity|child|children|teen|teenager|loli|shota|kid|minor|underage|preteen|schoolgirl|schoolboy|toddler)\b|実写|写実|実在|本人|未成年|子ども|こども|児童|幼児|高校生|小学生|中学生|少女|少年|ロリ|ショタ|真人|照片|幼女|未成[年人]|(?:^|[^0-9])(?:1[0-7]|[0-9])\s*(?:歳|才|岁|歲|yo\b|years?[- ]old))/iu.test(text)) return false;

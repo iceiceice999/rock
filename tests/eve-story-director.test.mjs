@@ -8,7 +8,7 @@ const sample = {title:'かえり道',place:'platform',time:'night',weather:'snow
   third:{line:'私宛て？',pose:'offer',shot:'detail'},last:{line:'今なら渡せる。',pose:'embrace',shot:'close'}};
 const read = (s=sample, seed=123) => readStoryboard(JSON.stringify(s), seed, 'fantia', 'film');
 
-test('Eve authors individual panels, the filename, and art; the model cannot authorize a destination',()=>{
+void test('Eve authors individual panels, the filename, and art; the model cannot authorize a destination',()=>{
   const story=read({...sample,destination:'fanza',generated:false,origin:'human',url:'https://example.org'});
   assert.equal(story.destination,'fantia');
   assert.equal(story.generated,true);
@@ -25,7 +25,7 @@ test('Eve authors individual panels, the filename, and art; the model cannot aut
   assert.equal(handoffBlock({...story,destination:'fanza'},true,'mp4'),'');
 });
 
-test('restoring generated drawings preserves the exact art but does not accept a claim of human origin',()=>{
+void test('restoring generated drawings preserves the exact art but does not accept a claim of human origin',()=>{
   const story=read();
   const restored=restoreStory(JSON.stringify({...story,version:1,generated:false,origin:'human',checked:true}));
   assert.equal(restored.generated,true);
@@ -36,7 +36,7 @@ test('restoring generated drawings preserves the exact art but does not accept a
   assert.throws(()=>restoreStory(JSON.stringify({...story,version:1})));
 });
 
-test('invalid or repeated output fails closed instead of silently filling the four demo panels',()=>{
+void test('invalid or repeated output fails closed instead of silently filling the four demo panels',()=>{
   assert.throws(()=>read({...sample,second:sample.first,third:sample.first}));
   assert.throws(()=>read({...sample,time:2}));
   assert.throws(()=>read({...sample,first:{...sample.first,pose:'run arbitrary code'}}));
@@ -46,7 +46,7 @@ test('invalid or repeated output fails closed instead of silently filling the fo
   assert.throws(()=>readStoryboard('{"title":',123,'local','comic'));
 });
 
-test('a short request alone is provided as input, never chat history, upload authority, or a scripted response',()=>{
+void test('a short request alone is provided as input, never chat history, upload authority, or a scripted response',()=>{
   assert.equal(directorMessages('  雨の駅で再会  ').at(-1).content,'雨の駅で再会');
   for (const v of ['','高校生の恋','１７歳の話','実写の人物','a'.repeat(281)]) assert.throws(()=>validBrief(v));
 });
@@ -59,7 +59,7 @@ const requestText='雪の駅で十年ぶりに再会する30代。渡せなか�
 const draft='雪の駅|forest|night|rain|ring|待った？|まだ十年だよ。|これ、あの日の手紙。|今度は読むよ。';
 const gate={owner:'example',remaining:()=>true,allowed:()=>true,refused:()=>{}};
 const settings={destination:'fanza',format:'comic'};
-test('explicit places and props take precedence, and illustrations go only through the paired painter',()=>{
+void test('explicit places and props take precedence, and illustrations go only through the paired painter',()=>{
   const story=parseSceneReply(draft,requestText,55,'fanza','comic');
   for (const p of story.panels) {
     assert.equal(p.art.place,'platform');
@@ -72,14 +72,14 @@ test('explicit places and props take precedence, and illustrations go only throu
   assert.equal(second.panels[0].art.place,'beach');
   assert.equal(second.panels[0].art.prop,'camera');
 });
-test('a denied cloud or exhausted budget never sends',async()=>{
+void test('a denied cloud or exhausted budget never sends',async()=>{
   for (const change of [{allowed:()=>false},{remaining:()=>false}]) {
     let called=false;
     await assert.rejects(cloudStory(requestText,settings,{...gate,...change},new AbortController().signal,async()=>{called=true;}));
     assert.equal(called,false);
   }
 });
-test('cloud checks ownership, asks for format repair once and never sends any prior artwork, history or pairing code',async()=>{
+void test('cloud checks ownership, asks for format repair once and never sends any prior artwork, history or pairing code',async()=>{
   let calls=0;
   const result=await cloudStory(requestText,settings,gate,new AbortController().signal,async(url,options)=>{
     assert.equal(url,'/api/noah/eve-chat');
@@ -101,7 +101,7 @@ test('cloud checks ownership, asks for format repair once and never sends any pr
   }
 });
 
-test('adult illustration briefs keep their scene and reject age ambiguity or photographic direction',()=>{
+void test('adult illustration briefs keep their scene and reject age ambiguity or photographic direction',()=>{
   const panel=read().panels[0];
   for(const input of ['架空の成人向け漫画。雪の駅で手紙を渡す','三十歳の二人が駅で別れる話。']) {
     const brief=imageBrief(input,panel);
