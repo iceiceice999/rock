@@ -1,4 +1,5 @@
 ## 2027-01-02
+- [Eveの漫画・動画](docs/products/eve.md)に、短い依頼から4場面の台本を作り、同じ原稿で漫画と無音動画を保存する機能を追加。端末の作画モデルは一時接続する。投稿先の制約と未送信を明示した。
 
 - Eve の[端末表示](docs/services/eve-language.md#kit)に検索と保存を追加。331項目を試せて、192種類を待ち時間に選べる（[PR #657](https://github.com/iceiceice999/rock/pull/657)）。
 - [EveのTelegram端末応答](docs/services/eve-telegram.md)をWebの回答設定から分離。相談用の本体だけで生成し、初回の注意・中断・受取状態を連携欄に表示する（[実装 3f17d7c0](https://github.com/iceiceice999/rock/commit/3f17d7c0329e90c9321e62879376bc6801a4ef73)）。

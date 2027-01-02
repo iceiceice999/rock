@@ -2,7 +2,7 @@
 /* oxlint-disable next/no-html-link-for-pages -- Draft navigation keeps the editor's native lifecycle. */
 import { EveVoiceConversation } from './eve-voice-conversation';
 import EveEleven from './eve-eleven';
-import { EveStoryEntry } from './eve-story-entry';
+import { EveStoryEntry, storyRequest } from './eve-story-entry';
 import { EveGameEntry } from './eve-game';
 import { PcDialog } from './eve-pc';
 import { askPc, pcAutoChoice, pcContext, pcName, PcDisconnected, resumeAutoPc, type PcAutoChoice, type PcLink } from '@/lib/eve-pc';
@@ -1222,8 +1222,13 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       if (mounted.current) { setPcWaiting(false); setBusy(false); }
     }
   }
+  const storyButton = useRef<HTMLButtonElement>(null);
   function submitDraft() {
     if (voiceSession.current) return;
+    if (!tap && !importOpen && !chat?.assist && storyRequest(draft) && storyButton.current && !storyButton.current.disabled) {
+      storyButton.current.click();
+      return;
+    }
     if (reviewing.current || review) clearReview();
     if (!inside.allowsCloud()) {
       if (browserLocal) { if (tap) endTap(); void sendInside(); }
@@ -1528,7 +1533,15 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     voiceState !== 'idle' || (!browserLocal && browserBlocksCloud) || chat.messages.length >= 100;
   const liveDisabled = liveBlocked || (!browserLocal && !chat?.pcModel && !ready);
   if (liveChat && liveChat !== liveKey) setLiveChat('');
-  const storyEntry = <EveStoryEntry locale={locale} disabled={busy || trialBusy || voiceState !== 'idle' || !!storageError || madeElsewhere} />;
+  const storyEntry = <EveStoryEntry locale={locale} trigger={storyButton} brief={editedDraft ?? undefined}
+    access={chat && ready && !chat.pcModel && !browserBlocksCloud ? {
+      owner: chat.owner,
+      allowed: () => mounted.current && !!current.current && current.current.owner === chat.owner &&
+        current.current.id === chat.id && !current.current.pcModel && inside.allowsCloud() && !eveBrowserSelected(),
+      remaining: () => !neurons.stop('send'),
+      refused: reason => { neurons.refused('send', reason); },
+    } : undefined}
+    disabled={busy || localWorkBusy || trialBusy || voiceState !== 'idle' || !!storageError || madeElsewhere} />;
   const gameEntry = <EveGameEntry locale={locale} pending={inside.state === 'checking' || (cloudAvailable === undefined && !browserBlocksCloud)} ownerScope={chat?.owner} local={!ready || browserBlocksCloud || !!chat?.pcModel}
     access={chat && ready && !chat.pcModel && !browserBlocksCloud ? {
       owner: chat.owner, cloudReady: ready,
