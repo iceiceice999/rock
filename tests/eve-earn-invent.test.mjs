@@ -14,6 +14,7 @@ import { eveEarnFiles } from '../lib/eve-earn-files.ts';
 import { eveInventAsk, eveInventFollow, eveInventIdeas, eveInventInputs, eveInventPlan, eveInventWaiting } from '../lib/eve-earn-invent.ts';
 import { EVE_INVENT_RESULTS } from '../lib/eve-invent-result.ts';
 import { inventIdeas, inventKey } from '../lib/eve-invent.ts';
+import { mediaIdeas } from '../lib/eve-invent-media.ts';
 import { eveMakeEyecatch } from '../lib/eve-part-image.ts';
 import { eveNodeRasterizer } from '../lib/eve-part-image-node.ts';
 
@@ -196,4 +197,88 @@ void test('画面: 今すぐ始められる案だけを出し、鍵だけを送�
   assert.equal(posts.length, before);
   await page.click('先生・学校へ、そのまま使える型を始める');
   assert.equal(posts.at(-1).op, 'button-invent-next'); assert.equal(posts.at(-1).runId, 'r');
+});
+
+void test('許諾済みVTT→別ソース・費用・反例→実行候補を、button-inventから4部品・本人4工程・結果の還流まで通す', async (t) => {
+  const mediaUrl = 'https://media.example/podcast/episode-1';
+  const mediaProblem = '店で申請の書類を毎回一から作り直す';
+  const mediaQuote = '店で、申請の書類を毎回一から作り直すのは手間がかかります。';
+  const mediaSource = {
+    url: mediaUrl, speaker: '起業家', capturedAt: '2026-12-27T00:00:00Z',
+    grant: { reference: 'grant-vtt-1', expires: '2027-01-10T00:00:00Z', analyze: true, derive: true }, format: 'vtt',
+    text: `WEBVTT\n\n00:00:00.000 --> 00:00:05.000\n<v 起業家>${mediaQuote}\n\n`,
+  };
+  const mediaDemand = {
+    id: 'gig:template-1', origin: 'gig', outcome: 'employer/template/bought', label: '見本の募集', payer: 'employer', place: '募集サイト',
+    priceYen: 10_000, volumePerWeek: 2, competitors: 0, finance: false,
+    sources: [{ url: 'https://jobs.example/listing/1', checkedAt: '2026-12-27T00:00:00Z' }], checkedAt: '2026-12-27T00:00:00Z',
+  };
+  const mediaCheck = {
+    problem: mediaProblem, key: mediaDemand.outcome, quote: mediaQuote, source: mediaUrl,
+    capturedAt: mediaSource.capturedAt, reference: mediaSource.grant.reference, position: '00:00:00.000–00:00:05.000', speaker: mediaSource.speaker,
+    independent: true, counterexample: '既存の無料フォームで一度に済む場合があり、継続需要はない可能性がある。', verdict: 'reviewed', demand: mediaDemand,
+    costs: { delivery: 100, acquisition: 100, refunds: 0, compute: 0, minutes: 5, perMinute: 100 },
+  };
+  const mediaPacket = { sources: [mediaSource], checks: [mediaCheck] };
+  const media = mediaIdeas(mediaPacket, EVE_VERIFIED, now, false);
+  const picked = media.groups[0].picks.find((item) => item.idea.key === mediaDemand.outcome);
+  assert.equal(media.groups[0].problem, mediaProblem);
+  assert.ok(picked?.ready, '独立需要・費用・反例を通った候補');
+  assert.equal(picked.idea.gaps.length, 0);
+  assert.equal(picked.idea.route, 'listing');
+
+  const w = await world(t, mediaProblem);
+  const started = [];
+  const flow = createEveButtonFlow({
+    db: { prepare: () => ({ all: async () => ({ results: [] }), bind: () => ({ first: async () => ({ 1: 1 }), run: async () => ({}) }) }) },
+    store: { earnAgent: async () => ({ agentId: 'a', button: true, own: false, state: 'on', revision: 4 }), stopAgent: async () => true, purposeReady: async () => true },
+    agent: { buttonStatus: async () => ({ version: 'unused', gig: false }) },
+    mandate: { open: async () => false, missing: async () => [], status: async () => null },
+    open: async () => true, facts: async () => ({ reuse: 'ok', accounts: [] }), history: async () => w.history(),
+    submit: async (_owner, _agent, _revision, runId, stepId, answer) => w.engine.submit(w.who, runId, stepId, answer), now: () => now,
+    invent: async (_owner, _agent, _revision, plan, inputs) => {
+      started.push({ plan, inputs });
+      assert.equal(plan.id, `invent:${picked.idea.key.replaceAll('/', ':')}`);
+      assert.equal(inputs['テーマ'], mediaProblem);
+      return w.engine.start(w.who, await eveEarnCombination(plan, { versionOf: async () => null }), inputs);
+    },
+  });
+  const send = (body) => flow.act(OWNER, { action: 'earn', sendId: 'media-0001', revision: 4, ...body });
+  assert.equal(await send({ op: 'button-invent', problem: mediaProblem, quiet: false, key: picked.idea.key }), 'invented');
+  assert.equal(started.length, 1);
+  assert.equal(started[0].plan.id, `invent:${picked.idea.key.replaceAll('/', ':')}`);
+
+  const seen = [];
+  for (let i = 0; i < 20; i++) {
+    await w.engine.advance(w.who, w.f.time() + 30_000, async () => {});
+    const h = (await w.history()).find((item) => item.row.state !== 'finished' && item.row.state !== 'stopped');
+    if (!h) break;
+    const step = Object.values(h.run.steps).find((item) => item.state === 'owner');
+    if (!step) continue;
+    seen.push(step.id);
+    const answer = step.id === 'result' ? { result: 'unreached' } : { note: '済んだ' };
+    assert.equal(await send({ op: 'button-answer', runId: h.row.id, stepId: step.id, answer }), 'submitted');
+    if (step.id === 'result') break;
+  }
+  assert.deepEqual(seen, ['check', 'agree', 'receive', 'hand', 'result']);
+  assert.deepEqual(w.calls, ['eve-part:keyword-research', 'eve-part:script-writer', 'eve-part:eyecatch-image', 'eve-part:digital-product']);
+  const done = await w.history();
+  assert.equal(done.length, 1);
+  assert.equal(done[0].row.state, 'finished');
+  assert.equal(done[0].run.costYen, 0);
+
+  const follow = eveInventFollow(done, w.f.time());
+  assert.equal(follow.act, 'route');
+  assert.equal(follow.key, picked.idea.key);
+  assert.notEqual(follow.idea, null);
+  assert.notEqual(follow.idea.route, picked.idea.route);
+  const returned = mediaIdeas({ ...mediaPacket, results: [{ problem: mediaProblem, key: picked.idea.key, result: 'unreached' }] }, EVE_VERIFIED, now, false);
+  assert.equal(returned.groups[0].next.act, 'route');
+  assert.match(returned.groups[0].next.text, /届け方だけ/);
+
+  // 結果からの次の一手も、画面の button-invent-next で本人が押した時だけ作る。
+  assert.equal(await send({ op: 'button-invent-next', runId: done[0].row.id }), 'invented');
+  assert.equal(started.length, 2);
+  assert.equal(started[1].plan.id, started[0].plan.id, '同じ商売の印は維持し、届け方だけを替える');
+  assert.notEqual(started[1].inputs['届け方'], started[0].inputs['届け方']);
 });

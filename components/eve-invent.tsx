@@ -2,6 +2,8 @@
 import { useState } from 'react';
 import capabilities from '@/data/noah-business-capabilities.json';
 import { INVENT_RUN_PROBLEM_MAX, INVENT_TERMS, inventIdeas, inventPick, inventRequest, inventRunnable, type InventIdea } from '@/lib/eve-invent';
+import EveInventMedia from './eve-invent-media';
+import type { MediaOutcome } from '@/lib/eve-invent-media';
 import EveMarketSearch from './eve-market-search';
 import styles from './eve-invent.module.css';
 
@@ -13,8 +15,8 @@ const EVIDENCE = { paid: '払われた記録あり', request: '募集あり', hy
  * 端末の中だけで考える。送らない・保存しない。選ぶと、Eve への頼みの文が入力欄に入る（送るのは本人）。
  * onRun がある時は、稼ぐ運転で今すぐ始められる案だけを出し、選んだ案の鍵を渡す（中身は、サーバーがもう一度作る）。
  */
-type Props = { disabled?: boolean } & ({ onUse: (text: string) => void; onRun?: undefined } | { onRun: (pick: { problem: string; quiet: boolean; key: string }) => void; onUse?: undefined });
-export default function EveInvent({ disabled, onUse, onRun }: Props) {
+type Props = { disabled?: boolean; results?: MediaOutcome[] } & ({ onUse: (text: string) => void; onRun?: undefined } | { onRun: (pick: { problem: string; quiet: boolean; key: string }) => void; onUse?: undefined });
+export default function EveInvent({ disabled, onUse, onRun, results }: Props) {
   const [open, setOpen] = useState(false);
   const [problem, setProblem] = useState('');
   const [quiet, setQuiet] = useState(true);
@@ -30,6 +32,7 @@ export default function EveInvent({ disabled, onUse, onRun }: Props) {
   return <section className={styles.invent} data-eve-invent="" aria-label="新しい商売を考える">
     <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>新しい商売を考える</button>
     {open && <>
+    <EveInventMedia disabled={disabled} quiet={quiet} results={results} onUse={onUse} onRun={onRun} />
     <label htmlFor="eve-invent-problem">だれが、何に困っていますか</label>
     <textarea id="eve-invent-problem" rows={2} maxLength={onRun ? INVENT_RUN_PROBLEM_MAX : 200} value={problem} disabled={disabled} placeholder="例：小さな店が、同じ質問に毎日答えている"
       onChange={event => { setProblem(event.target.value); setIdeas(null); }} />

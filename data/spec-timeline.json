@@ -110,6 +110,21 @@
     {
       "date": "2027-01-02",
       "time": null,
+      "area": "earn",
+      "title": "Eve が番組や記事の発言から新しい商売を考える",
+      "detail": "許諾のある発言を端末で採取し、異なる用途と反例・需要・採算を照合して、本人が選んだ案だけを既存の稼ぐ運転に渡す。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2027-01-02 本人指示。Eve は許可を得た番組"
+      },
+      "status": "code",
+      "use": "gated",
+      "evidence": "lib/eve-invent-media.ts",
+      "id": "2027-01-02-earn-9ea959"
+    },
+    {
+      "date": "2027-01-02",
+      "time": null,
       "area": "eve",
       "title": "Creator Operationsを既存画面に統合する",
       "detail": "作品の届け先と除外理由、問い合わせからの依頼案、検収と本人確認の入金メモ、会社事業の還元試算を端末で扱う。外部への投稿・契約・決済は含まない。",
