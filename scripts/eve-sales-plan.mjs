@@ -7,6 +7,7 @@ export function planSales({ target, price, months, weeklyHours, hoursPerJob }) {
   for (const value of [weeklyHours, hoursPerJob]) {
     if (!Number.isFinite(value) || value <= 0) throw new RangeError('作業時間を入力してください。')
   }
+  if (target < 1000 || target > 10_000_000_000) throw new RangeError('目標額は1,000円から100億円までで入力してください。')
   if (weeklyHours > 168) throw new RangeError('週の稼働時間が168時間を超えています。')
   const jobs = Math.ceil(target / price)
   const sales = price * jobs

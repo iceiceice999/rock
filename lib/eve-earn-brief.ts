@@ -29,7 +29,10 @@ export type EarnBrief = { targetYen: number | null; monthly: boolean; counts: { 
 
 export function earnBrief(goal: string): EarnBrief | null {
   if (!isEarnGoal(goal)) return null;
-  const targetYen = earnTarget(goal), monthly = /月(?:に|々|収|\d|額)?|毎月/u.test(goal.normalize('NFKC'));
+  const targetYen = earnTarget(goal);
+  // 「12か月で合計」と「毎月」を区別する。期間の直後に月額の指定があれば残す。
+  const cadence = goal.normalize('NFKC').replace(/[\d一二三四五六七八九十数]+\s*[かカケヶ箇個]\s*月間?/gu, '');
+  const monthly = /毎月|月々|月収|月額|月商|月間|月あたり|月当たり|月に|月\s*\d/u.test(cadence);
   const counts = targetYen ? earnCounts(targetYen) : [];
   return {
     targetYen, monthly, counts,
