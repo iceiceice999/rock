@@ -1,5 +1,6 @@
 'use client';
 /* oxlint-disable next/no-html-link-for-pages -- Draft navigation keeps the editor's native lifecycle. */
+import { EveActionGap } from './eve-action-gap';
 import { EveVoiceConversation } from './eve-voice-conversation';
 import EveEleven from './eve-eleven';
 import { EveStoryEntry, storyRequest } from './eve-story-entry';
@@ -27,6 +28,7 @@ import { NOAH_UNFILTERED_CONSENT, NOAH_UNFILTERED_NOTICE, noahModel } from '@/li
 import { eveManualModel, eveCloudBuildModels, eveLocalBuildModels, evePersonalBuildId, evePersonalReviewPlan, isEveCloudBuildModel, isEveLocalBuildModel, readEveDeviceBuild, readEveExportPlan, type EveBuildModel, type EveCloudBuildModel, type EveLocalBuildModel } from '@/lib/eve-personal-build';
 import { NOAH_HAND_LEDGER, isHandName } from '@/lib/noah-hands';
 import { eveChatContext, eveChatWorkload, parseEveChatReply, type EveChatReply, validEveMessages, evePlanDraft, eveCandidateHref, type EveChatCandidate, type EveChatPlan } from '@/lib/eve-chat';
+import { planEveActionAgent, trialEveActionAgent, adoptEveActionAgent, discardEveActionAgent, restoreEveActionAgent, type EveActionPreview } from '@/lib/eve-action-agent';
 import { eveDesignModel, eveDesignModelSavable, eveDesignModelsWith, eveLocalStore, newEveChat, type EveRoleModels, type EveLocalChat, type EveLocalSummary, type EveLocalMessage } from '@/lib/eve-chat-local';
 import type { startEveDictation } from '@/lib/eve-dictation';
 import { eveWhisperSttProvider } from '@/lib/eve-stt-provider';
@@ -363,6 +365,9 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   const [workBusy, setBusy] = useState(false), [telegramBusy, setTelegramBusy] = useState(false);
   const busy = workBusy || telegramBusy;
   const [error, setError] = useState(''), [storageError, setStorageError] = useState('');
+  // Local-only action-agent previews. The owner is kept beside the preview so a
+  // tab/account switch can never expose or mutate a previous owner's recipe.
+  const [actionAgent, setActionAgent] = useState<{ owner: string; chatId: string; preview: EveActionPreview } | null>(null);
   const [importOpen, setImportOpen] = useState(false), [designText, setDesignText] = useState('');
   const [voiceState, setVoiceState] = useState<'idle' | 'starting' | 'listening' | 'finishing' | 'installing'>('idle');
   const [liveChat, setLiveChat] = useState('');
@@ -636,7 +641,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       // Keep the PC as the destination even when it is offline. Sending still needs a review.
       if (choice) initial = { ...initial, pcModel: choice.model };
       setStartupPc(choice && { ...choice, chatId: initial.id });
-      current.current = initial; setChat(initial); setChats(saved);
+      setActionAgent(null); current.current = initial; setChat(initial); setChats(saved);
       revisions.current.set(initial.id, initial.revision);
       if (!editedWhileOpening.current && (found || (!wanted && resume))) setDraft(initial.draft);
       if (wish && !found && !editedWhileOpening.current) {
@@ -749,6 +754,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     setDraft(value);
   }
   async function persist(value: EveLocalChat) {
+    if (current.current?.id !== value.id || current.current?.owner !== value.owner) setActionAgent(null);
     current.current = value; setChat(value);
     const task = queue.current.then(async () => {
       if (!store.current) throw new Error('端末の保存先を開けません。');
@@ -772,6 +778,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     if (!active) return;
     const next = change(active);
     if (next === active) return;
+    if (current.current?.id !== next.id || current.current?.owner !== next.owner) setActionAgent(null);
     current.current = next; setChat(next);
     const task = queue.current.then(() => store.current?.amend(active.owner, active.id, change));
     queue.current = task.catch(() => {});
@@ -819,16 +826,102 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     catch (error) { setError(error instanceof Error ? error.message : '既存Agentを読み込めませんでした。'); }
   }
 
+  /** The action-agent planner is deliberately local. A storage failure only
+   * removes this optional preview; it never blocks ordinary Eve consultation. */
+  function actionStore(): Storage | null {
+    try { return typeof window === 'undefined' ? null : window.localStorage; }
+    catch { return null; }
+  }
+  function planLocalActionAgent(text: string, owner: string) {
+    const store = actionStore();
+    // Keep the distinction between "not an action goal" and "action storage
+    // unavailable". The latter must become a local blocked preview, never a
+    // fall-through that sends the pasted input to cloud Eve.
+    const inert = {
+      getItem() { throw Error('action_storage_unavailable'); },
+      setItem() { throw Error('action_storage_unavailable'); },
+      removeItem() { throw Error('action_storage_unavailable'); },
+    } as unknown as Storage;
+    try { return planEveActionAgent(text, owner, store ?? inert); }
+    catch { return null; }
+  }
+  function actionAgentCopy() {
+    const output = actionAgent?.preview.output;
+    if (!output || typeof navigator === 'undefined' || !navigator.clipboard) { setError('出力をコピーできません。'); return; }
+    void navigator.clipboard.writeText(output).then(() => setError('')).catch(() => setError('出力をコピーできません。'));
+  }
+  function actionAgentDownload() {
+    const preview = actionAgent?.preview;
+    const output = preview?.output;
+    if (!output || typeof document === 'undefined' || typeof URL === 'undefined' || typeof Blob === 'undefined') { setError('出力を保存できません。'); return; }
+    try {
+      const format = preview.outputFormat ?? 'list';
+      const extension = format === 'table' ? 'md' : format === 'list' ? 'txt' : format;
+      const mime = format === 'json' ? 'application/json;charset=utf-8'
+        : format === 'table' ? 'text/markdown;charset=utf-8'
+        : format === 'list' ? 'text/plain;charset=utf-8' : 'text/csv;charset=utf-8';
+      const url = URL.createObjectURL(new Blob([output], { type: mime }));
+      const link = document.createElement('a'); link.href = url; link.download = 'eve-action-output.' + extension; link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch { setError('出力を保存できません。'); }
+  }
+  function actionAgentTrial() {
+    const active = actionAgent;
+    if (!active || active.owner !== ownerScope || active.chatId !== chat?.id) return;
+    try { setActionAgent({ owner: active.owner, chatId: active.chatId, preview: trialEveActionAgent(active.preview) }); }
+    catch { setError('Agentの試運転を確認できませんでした。'); }
+  }
+  function actionAgentAdopt() {
+    const active = actionAgent;
+    if (!active || active.owner !== ownerScope || active.chatId !== chat?.id || active.preview.status !== 'ready') return;
+    const store = actionStore();
+    if (!store) { setError('保存設定を確認できないため、Agentを保存できません。'); return; }
+    try { setActionAgent({ owner: active.owner, chatId: active.chatId, preview: adoptEveActionAgent(active.preview, active.owner, store) }); }
+    catch { setError('Agentを保存できませんでした。保存設定を確認してください。'); }
+  }
+  function actionAgentRestore() {
+    const active = actionAgent, store = actionStore();
+    if (!active || !store || active.owner !== ownerScope || active.chatId !== chat?.id) return;
+    try { setActionAgent({ ...active, preview: restoreEveActionAgent(active.preview, active.owner, store) }); }
+    catch { setError('保存されていた版を確認できません。現在の版は変更していません。'); }
+  }
+  function actionAgentDiscard() {
+    const active = actionAgent;
+    if (!active || active.owner !== ownerScope || active.chatId !== chat?.id) return;
+    const store = actionStore();
+    if (!store) { setError('保存設定を確認できないため、Agentを削除できません。'); return; }
+    try { discardEveActionAgent(active.preview, active.owner, store); setActionAgent(null); }
+    catch { setError('保存したAgentを削除できませんでした。保存設定を確認してください。'); }
+  }
+
   /** auto は、1 回押しで作る流れが送る言葉。押した 1 回が、送る事の承諾になる（押す所のすぐ上に、送る事を書いてある）。 */
   async function send(confirmed = false, auto?: { text: string; consent: boolean }, spoken?: string, voiceDesign?: boolean): Promise<{ message?: EveLocalMessage; error?: Error; confirm?: true } | undefined> {
-    if (!inside.allowsCloud() || (trialBusy && auto === undefined) || sending.current || !current.current || storageError) return;
+    if ((trialBusy && auto === undefined) || sending.current || !current.current || storageError) return;
     // 自動の送信は、始めた会話の中だけ。読み込みなどで会話が替わっていたら、何も送らない。
     if (auto && current.current.id !== tapChat.current) return;
     const draftText = spoken ?? auto?.text ?? draft;
     if (!confirmed && (!draftText.trim() || draftText.length > 3000 || current.current.messages.length >= 100)) return;
+    const starting = current.current;
+    // This is evaluated before the cloud/browser guards. A recognized action
+    // goal is handled locally and its pasted input never enters chat history or
+    // the later cloud context. A null result leaves the ordinary flow intact.
+    const external = spoken === undefined && !auto && !confirmed && !starting.assist && !starting.models?.design &&
+      !starting.messages.some(item => item.plan) && webModels.select(draftText.trim());
+    const localAction = !confirmed && auto === undefined && spoken === undefined && !voiceDesign && !starting.assist && !external;
+    if (localAction) {
+      setActionAgent(null);
+      const preview = planLocalActionAgent(draftText, starting.owner);
+      if (preview) {
+        setActionAgent({ owner: starting.owner, chatId: starting.id, preview });
+        // A blocked goal stays visible for editing; recognized safe goals use
+        // only the preview and never post the original text to any service.
+        if (preview.status === 'blocked') setDraft(draftText);
+        else setDraft('');
+        return;
+      }
+    }
+    if (!inside.allowsCloud()) return;
     // ニューロンが足りない時は、送らずに跳ね返す。書いた文は、入力欄に残る。1 回押しの流れでは、理由を流れに返し、そこで止める。
-    const external = spoken === undefined && !auto && !confirmed && !current.current.assist && !current.current.models?.design &&
-      !current.current.messages.some(item => item.plan) && webModels.select(draftText.trim());
     if (!external && !ready) return;
     if (external && hasPersonalMarks(draftText) && !window.confirm(t('個人情報や鍵が含まれていないか確認してください。今回の文だけを送ります。') + '\n' + external.name)) return;
     if (!external && neurons.stop(auto ? 'tap' : 'send')) {
@@ -837,7 +930,6 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       return auto ? { error: neuronsOutError() } : undefined;
     }
     sending.current = true; setBusy(true); setError(''); neurons.clear();
-    const starting = current.current;
     try {
       if (!confirmed) {
         void noahNeedRemember({ source: 'eve-talk', text: draftText.trim(), at: eventTime() });
@@ -1283,6 +1375,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
     if (!next && id && history === 'none') next = { ...newEveChat(owner), id };
     if (!next) return;
     revisions.current.set(next.id, next.revision);
+    if (current.current?.id !== next.id || current.current?.owner !== next.owner) setActionAgent(null);
     current.current = next; setChat(next); setDraft(next.draft); setError(''); setConfirmation(false); pending.current = null;
     setTesting(undefined);setReviewed(undefined);endTap();
     if (history === 'push') noahPushUrl(eveChatHref(window.location.href, next.id));
@@ -1771,6 +1864,36 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
   </div>;
   const reactions=chat && <EveReactions key={chat.id+(latest?.id??'')} owner={chat.owner} candidates={candidates}
     disabled={busy||confirmation||!!storageError} onDraft={suggest}/>;
+  const actionPreview = actionAgent && actionAgent.owner === ownerScope && actionAgent.chatId === chat?.id ? actionAgent.preview : null;
+  const actionOutputLabel = actionPreview?.outputFormat === 'json' ? 'JSON'
+    : actionPreview?.outputFormat === 'table' ? '表'
+    : actionPreview?.outputFormat === 'csv' ? 'CSV' : '一覧';
+  const actionPanel = actionPreview && <section className={styles.plan} data-eve-action-agent>
+    <h3>{actionPreview.reused ? '保存済みAgentの再利用案' : 'Agentの組み合わせ案'}</h3>
+    <p>{actionPreview.message}</p>
+    {actionPreview.version && <small className={styles.note}>手順の版 {actionPreview.version}</small>}
+    {actionPreview.receipt && <p className={styles.note}>照合済み · やり直し {actionPreview.receipt.retries}回 · 処理時間 {actionPreview.receipt.elapsedMs}ms · 外部利用料 {actionPreview.receipt.costYen}円</p>}
+    {!!actionPreview.steps.length && <details className={styles.fold} open><summary>工程 · {actionPreview.steps.length}</summary>
+      <ol>{actionPreview.steps.map((step, index) => <li key={index}>{step}</li>)}</ol>
+    </details>}
+    {!!actionPreview.output && <pre className={styles.note} data-eve-action-output>{actionPreview.output}</pre>}
+    {!!actionPreview.built.length && <p className={styles.note}>新しく組み合わせた部分: {actionPreview.built.join('・')}</p>}
+    {!!actionPreview.missing.length && <p className={styles.note}>不足している確認: {actionPreview.missing.join('・')}</p>}
+    {!!actionPreview.rejected.length && <p className={styles.note}>使わない工程: {actionPreview.rejected.join('・')}</p>}
+    {!!actionPreview.queries?.length && <div className={styles.note} data-eve-action-queries><strong>調べる候補（クリックした時だけ検索）</strong><ul>{actionPreview.queries.filter(query => query.trim()).map(query => <li key={query}><a href={'https://www.google.com/search?q=' + encodeURIComponent(query)} target="_blank" rel="noreferrer noopener">{query}</a></li>)}</ul></div>}
+    {actionPreview.reused && <p className={styles.note}>{actionPreview.output
+      ? '保存済みの手順で今回の入力を試し、結果を確認しました。保存版はこのまま維持されます。'
+      : '保存済みの版を候補にしました。新しい入力で、もう一度試して結果を確認できます。'}</p>}
+    {actionPreview.status === 'blocked' && <p className={styles.note}>安全確認が必要なため、この案は送信・保存していません。</p>}
+    <div className={styles.actions}>
+      {!!actionPreview.output && <><button type="button" disabled={busy || trialBusy || !!storageError} onClick={actionAgentCopy}>出力をコピー</button><button type="button" disabled={busy || trialBusy || !!storageError} onClick={actionAgentDownload}>{actionOutputLabel}を保存</button></>}
+      {(actionPreview.status === 'draft' || (actionPreview.status === 'reused' && !actionPreview.output)) && <button type="button" disabled={busy || trialBusy || !!storageError} onClick={actionAgentTrial}>{actionPreview.reused ? '新しい入力で試す' : 'この案を試す'}</button>}
+      {actionPreview.status === 'ready' && <button type="button" className={styles.primary} disabled={busy || trialBusy || !!storageError} onClick={actionAgentAdopt}>このAgentを採用して保存</button>}
+      {actionPreview.previousVersion && (actionPreview.reused || actionPreview.status === 'saved') && <button type="button" disabled={busy || trialBusy || !!storageError} onClick={actionAgentRestore}>以前の版を試す</button>}
+      {(actionPreview.reused || actionPreview.status === 'saved') && <button type="button" disabled={busy || trialBusy || !!storageError} onClick={actionAgentDiscard}>保存した版を削除</button>}
+    </div>
+    <small className={styles.note}>この組み合わせの設計・試運転・保存は、このブラウザーの中だけで行います。通常のEve相談はそのまま続けられます。</small>
+  </section>;
   const utilities=<details className={styles.utilities}>
     <summary><History size={16} aria-hidden="true" />{t('履歴と設定')}</summary>
     {toolbar}{agentLinks}
@@ -1836,6 +1959,7 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
       <p>{t('いつも手間がかかることを一つ教えてください。何を渡し、何を受け取りたいかを一緒に決めます。')}</p>
     </div>}
     <div className={styles.messages} aria-label={t('Eveとの会話')}>
+      {actionPanel}
       {chat?.messages.map((message, at) => <article key={message.id} className={message.role === 'user' ? styles.user : styles.answer}>
         <strong>{message.role === 'user' ? t('あなた') : message.pcModel ? 'Eve · ' + pcName(message.pcModel) : 'Eve'}</strong>{message.role === 'assistant' && message.webModel && <small> · {message.webModel}</small>}<p>{message.content}</p>
         {message.role === 'assistant' && !message.plan && !!message.content && <details className={styles.fold}><summary>{t('この文を外へ出す')}</summary>
@@ -1879,6 +2003,9 @@ export default function NoahEngineeringEve({ stage = 'create', draftLocale, empt
             disabled={busy||!!storageError||confirmation} onSelect={model=>setRunModels(old=>({...old,[message.id]:model}))}
             onDraft={suggest} onReview={ok=>setReviewed(ok?message.id:undefined)} onUsage={row=>void noteUsage(message.id,row)}/>}
           <EvePainAdviceNote route={painAdvice.routeFor(message.id)} />
+          {ownerScope === chat.owner && !madeElsewhere && <EveActionGap key={chat.owner + ':' + chat.id + ':' + message.id}
+            plan={message.plan} owner={chat.owner} disabled={busy || trialBusy || !!storageError || confirmation}
+            allowed={() => current.current?.owner === chat.owner && current.current.id === chat.id && inside.allowsCloud()} />}
           <div className={styles.actions}>
             <button type="button" className={testing!==message.id && reviewed!==message.id ? styles.primary : undefined} aria-expanded={testing===message.id} disabled={busy||trialBusy} onClick={()=>setTesting(testing===message.id?undefined:message.id)}>{t(testing===message.id?'試運転を閉じる':'試してみる')}</button>
             {buildAction(message.id, message.plan)}

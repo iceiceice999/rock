@@ -154,6 +154,20 @@
       "date": "2027-01-02",
       "time": null,
       "area": "eve",
+      "title": "会話から端末内の担当を組み合わせる",
+      "detail": "目的と入力から手順を組み、足りない列変換を作って照合する。本人が採用した手順を別の入力で試せる。中国語調査は検索語とリンクの準備まで。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2027-01-02 実装ルール。Eveの通常相談で本人が"
+      },
+      "status": "code",
+      "evidence": "lib/eve-action-agent.ts",
+      "id": "2027-01-02-eve-821ab6"
+    },
+    {
+      "date": "2027-01-02",
+      "time": null,
+      "area": "eve",
       "title": "「端末の中だけ」の間は、受け取り中も外へ送らない",
       "detail": "作業票 422 の「準備中はクラウドも利用できる」を置き換える。今の main の作りと同じ。",
       "source": {
