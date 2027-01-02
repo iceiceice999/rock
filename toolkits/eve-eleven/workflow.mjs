@@ -226,36 +226,214 @@ function csvFields(line) {
   return fields.map((value) => value.trim());
 }
 
+function parseExpenseCsv(csv) {
+  const records = [];
+  let fields = [];
+  let field = '';
+  let quoted = false;
+  let quoteClosed = false;
+  let line = 1;
+  let startLine = 1;
+  let malformed = null;
+
+  const pushField = () => {
+    fields.push(field.trim());
+    field = '';
+    quoteClosed = false;
+  };
+  const pushRecord = (endLine = line) => {
+    if (fields.length || field.length || !records.length) {
+      pushField();
+      if (!fields.every((value) => value === '')) records.push({ fields, startLine, endLine });
+      fields = [];
+    }
+    startLine = endLine + 1;
+  };
+  const refuse = (reason, atLine = line) => {
+    malformed = { reason, line: atLine };
+  };
+
+  for (let index = 0; index < csv.length && !malformed; index += 1) {
+    const char = csv[index];
+    if (quoted) {
+      if (char === '"') {
+        if (csv[index + 1] === '"') {
+          field += '"';
+          index += 1;
+        } else {
+          quoted = false;
+          quoteClosed = true;
+        }
+      } else {
+        field += char;
+        if (char === '\n') line += 1;
+      }
+      continue;
+    }
+    if (quoteClosed) {
+      if (char === ',') {
+        fields.push(field.trim());
+        field = '';
+        quoteClosed = false;
+      } else if (char === '\r' || char === '\n') {
+        if (char === '\r' && csv[index + 1] === '\n') index += 1;
+        pushRecord(line);
+        if (char === '\r' || char === '\n') line += 1;
+      } else if (!/\s/.test(char)) {
+        refuse('malformed_quoted_field');
+      } else {
+        field += char;
+      }
+      continue;
+    }
+    if (char === '"') {
+      if (field !== '') refuse('malformed_quote');
+      else quoted = true;
+    } else if (char === ',') {
+      fields.push(field.trim());
+      field = '';
+    } else if (char === '\r' || char === '\n') {
+      if (char === '\r' && csv[index + 1] === '\n') index += 1;
+      pushRecord(line);
+      line += 1;
+    } else {
+      field += char;
+    }
+  }
+  if (!malformed && quoted) refuse('unclosed_quote', startLine);
+  if (!malformed && (fields.length || field.length)) pushRecord(line);
+  return { records, malformed };
+}
+
+const STRICT_INTEGER = /^-?(?:0|[1-9]\d*)$/;
+const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
+
+function expenseRefusal(reason, lineDecisions = [], rowCount = 0, extra = {}) {
+  return {
+    ok: false,
+    error: reason,
+    validRows: [],
+    validTotal: null,
+    correctedTotal: null,
+    duplicateCount: 0,
+    missingDayCount: 0,
+    rowCount,
+    lineDecisions,
+    ...extra,
+  };
+}
+
 function expenseTask(csv) {
-  if (!csv || typeof csv !== 'string') return null;
-  const lines = csv.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  if (!lines.length) return null;
-  const header = csvFields(lines[0]).map((value) => value.toLowerCase());
+  if (csv === undefined || csv === null || csv === '') return null;
+  if (typeof csv !== 'string') return expenseRefusal('csv_must_be_string');
+  const parsed = parseExpenseCsv(csv);
+  const [headerRecord, ...rows] = parsed.records;
+  const rowCount = rows.length + (parsed.malformed ? 1 : 0);
+  if (!headerRecord) {
+    if (parsed.malformed) return expenseRefusal(parsed.malformed.reason, [{ line: parsed.malformed.line, decision: 'refused', reason: parsed.malformed.reason }], rowCount, { firstErrorLine: parsed.malformed.line });
+    return expenseRefusal('csv_header_required');
+  }
+  const header = headerRecord.fields.map((value) => value.toLowerCase());
+  if (new Set(header).size !== header.length) {
+    return expenseRefusal('duplicate_header', [{ line: headerRecord.startLine, decision: 'refused', reason: 'duplicate_header' }], rowCount, { firstErrorLine: headerRecord.startLine });
+  }
   const keyIndex = header.indexOf('key');
   const dayIndex = header.indexOf('day');
+  const categoryIndex = header.indexOf('category');
   const amountIndex = header.indexOf('amount');
-  if ([keyIndex, dayIndex, amountIndex].some((value) => value < 0)) return null;
-  const seen = new Set();
+  const missingHeaders = ['key', 'day', 'amount'].filter((name) => header.indexOf(name) < 0);
+  if (missingHeaders.length) {
+    const lineDecisions = [{ line: headerRecord.startLine, decision: 'refused', reason: 'required_columns_missing', missingHeaders }];
+    if (parsed.malformed) lineDecisions.push({ line: parsed.malformed.line, decision: 'refused', reason: parsed.malformed.reason });
+    const reason = parsed.malformed ? parsed.malformed.reason : 'required_columns_missing';
+    return expenseRefusal(reason, lineDecisions, rowCount, { missingHeaders, ...(parsed.malformed ? { firstErrorLine: parsed.malformed.line } : {}) });
+  }
+
+  const lineDecisions = [];
+  const firstByKey = new Map();
   const validRows = [];
   let duplicateCount = 0;
   let missingDayCount = 0;
-  for (const line of lines.slice(1)) {
-    const fields = csvFields(line);
-    const key = fields[keyIndex] || '';
-    if (!key || fields[amountIndex]==='' || !Number.isSafeInteger(Number(fields[amountIndex]))) throw Error('CSVのキーと金額を確認してください');
-    if (seen.has(key)) { duplicateCount += 1; continue; }
-    seen.add(key);
-    if (!fields[dayIndex]) { missingDayCount += 1; continue; }
-    const amount = Number(fields[amountIndex]);
-    if (!Number.isFinite(amount)) continue;
-    validRows.push({ key, day: fields[dayIndex], amount });
+  let total = 0n;
+  let fatal = parsed.malformed ? { ...parsed.malformed } : null;
+
+  for (const record of rows) {
+    const values = record.fields;
+    if (values.length !== header.length) {
+      lineDecisions.push({ line: record.startLine, decision: 'refused', reason: 'row_shape_mismatch', expectedFields: header.length, actualFields: values.length });
+      fatal ??= { reason: 'row_shape_mismatch', line: record.startLine };
+      continue;
+    }
+    const key = values[keyIndex] || '';
+    const canonical = JSON.stringify(values);
+    const previous = key ? firstByKey.get(key) : null;
+    if (previous) {
+      if (previous.canonical !== canonical) {
+        lineDecisions.push({ line: record.startLine, decision: 'refused', reason: 'conflicting_duplicate', key, conflictingWith: previous.line });
+        fatal ??= { reason: 'conflicting_duplicate', line: record.startLine };
+      } else {
+        duplicateCount += 1;
+        lineDecisions.push({ line: record.startLine, decision: 'duplicate', reason: 'same_row_replayed', key, duplicateOf: previous.line });
+      }
+      continue;
+    }
+    if (!key) {
+      lineDecisions.push({ line: record.startLine, decision: 'refused', reason: 'missing_key' });
+      fatal ??= { reason: 'missing_key', line: record.startLine };
+      continue;
+    }
+    const amountText = values[amountIndex] || '';
+    if (!STRICT_INTEGER.test(amountText)) {
+      lineDecisions.push({ line: record.startLine, decision: 'refused', reason: 'invalid_integer_amount', key, value: amountText });
+      fatal ??= { reason: 'invalid_integer_amount', line: record.startLine };
+      continue;
+    }
+    let amountBig;
+    try { amountBig = BigInt(amountText); } catch {
+      lineDecisions.push({ line: record.startLine, decision: 'refused', reason: 'invalid_integer_amount', key, value: amountText });
+      fatal ??= { reason: 'invalid_integer_amount', line: record.startLine };
+      continue;
+    }
+    if (amountBig > MAX_SAFE_BIGINT || amountBig < -MAX_SAFE_BIGINT) {
+      lineDecisions.push({ line: record.startLine, decision: 'refused', reason: 'unsafe_integer_amount', key, value: amountText });
+      fatal ??= { reason: 'unsafe_integer_amount', line: record.startLine };
+      continue;
+    }
+    const amount = Number(amountBig);
+    if (!values[dayIndex]) {
+      firstByKey.set(key, { canonical, line: record.startLine });
+      missingDayCount += 1;
+      lineDecisions.push({ line: record.startLine, decision: 'excluded_missing_day', reason: 'missing_day', key, amount });
+      continue;
+    }
+    const nextTotal = total + amountBig;
+    if (nextTotal > MAX_SAFE_BIGINT || nextTotal < -MAX_SAFE_BIGINT) {
+      lineDecisions.push({ line: record.startLine, decision: 'refused', reason: 'unsafe_accumulated_total', key, value: amountText });
+      fatal ??= { reason: 'unsafe_accumulated_total', line: record.startLine };
+      continue;
+    }
+    firstByKey.set(key, { canonical, line: record.startLine });
+    total = nextTotal;
+    const row = { key, day: values[dayIndex], amount };
+    if (categoryIndex >= 0) row.category = values[categoryIndex] || '';
+    validRows.push(row);
+    lineDecisions.push({ line: record.startLine, decision: 'accepted', key, amount, day: values[dayIndex] });
   }
+  if (parsed.malformed) {
+    lineDecisions.push({ line: parsed.malformed.line, decision: 'refused', reason: parsed.malformed.reason });
+    fatal ??= parsed.malformed;
+  }
+  if (fatal) return expenseRefusal(fatal.reason, lineDecisions, rowCount, { firstErrorLine: fatal.line, duplicateCount, missingDayCount });
   return {
+    ok: true,
+    source: 'deterministic-csv',
     validRows,
-    validTotal: validRows.reduce((sum, row) => sum + row.amount, 0),
+    validTotal: Number(total),
+    correctedTotal: Number(total),
     duplicateCount,
     missingDayCount,
-    rowCount: lines.length - 1,
+    rowCount,
+    lineDecisions,
   };
 }
 
@@ -317,6 +495,9 @@ async function run02(input, state, ctx) {
   if (ids.length !== 4 || new Set(ids).size !== 4) return result('blocked', '02', ctx, { error: 'exactly_four_unique_model_ids_required', modelIds: ids, inferCalls: 0 });
   const answers = input && input.answers;
   const task = expenseTask(input && input.csv);
+  if (task && task.ok === false) {
+    return result('blocked', '02', ctx, { error: task.error, modelIds: ids, inferCalls: 0, task });
+  }
   const rubric = Array.isArray(input.rubric) && input.rubric.length ? input.rubric : DEFAULT_RUBRIC;
   let byModel = answers && typeof answers === 'object' ? (Array.isArray(answers)
     ? answers.reduce((map, item) => { if (item && item.model) map[item.model] = item; return map; }, {})
@@ -344,7 +525,7 @@ async function run02(input, state, ctx) {
       }
     }
   }
-  if ((!answers || input.runModels===true) && !shouldInfer) return result('pending', '02', ctx, { error: 'imported_answers_or_infer_required', modelIds: ids, inferCalls });
+  if ((!answers || input.runModels===true) && !shouldInfer) return result('pending', '02', ctx, { error: 'imported_answers_or_infer_required', modelIds: ids, inferCalls, task });
   const missing = ids.filter((id) => !own(byModel, id)||!answerText(byModel[id]).trim());
   const rows = ids.filter((id) => !missing.includes(id)).map((id) => {
     const answer = byModel[id];
