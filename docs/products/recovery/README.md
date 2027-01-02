@@ -247,3 +247,5 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eveの検査役の評価と改訂PDF](eve-study-gate-audit-20270102-0530.fernet)を復元して確認する。
 
 [Eveの確認手順と改訂PDF](eve-study-quorum-20270102-0540.fernet)を復元して確認する。
+
+[Eveの改訂研究PDFと出典](eve-study-revised-20270102-1130.fernet)を追加。
