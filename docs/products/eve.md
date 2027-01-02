@@ -96,6 +96,8 @@ Eveの相談、Agent Engineering、工程と検収、開発資金の画面の説
 
 ## 新しい記録（上が新しい）
 
+- 2027-01-02　Eveの相談で「作品と仕事」を開くと、届け先と除外理由、公開後の反応、依頼の条件、入金メモと収支の試算を扱える。漫画・動画制作中も原稿を維持して候補を選べる。[設計と確認手順](../services/eve-creator-operations.md)。公開・契約・入金照合・送金は外部で本人が行う。
+
 - 2027-01-02 [端末の表示を探して試す](../services/eve-language.md#kit)。惑星・錯視・動物・ファイルの星図などを使える。操作例は[部品の案内](../../toolkits/eve-terminal/)を参照。[実装 4fc81cb5](https://github.com/iceiceice999/rock/commit/4fc81cb5961692646bbd11c61cf40f53435d49ee)。
 - 2027-01-02　[Telegramの端末応答](../services/eve-telegram.md)をWeb版から独立させた。連携したタブでオンにすると、相談用の共通モデルだけで答える。保存済みの本体を再利用できる。Web版の回答先と、共有計算への参加設定は変わらない。
 
