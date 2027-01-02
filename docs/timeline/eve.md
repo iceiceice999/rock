@@ -2,13 +2,15 @@
 
 <!-- 手で直さない。`npm run timeline:sync` が data/spec-timeline.json から書き直します。 -->
 
-[年表の入口](README.md)　点 199
+[年表の入口](README.md)　点 200
 
 ## 2027-01
 
 ◐ 2027-01-02 01:48　**設計書 12 本の問いを、一任で Claude が決めた**　— 残っていた問いを決め、その 1 本だけで作れる所まで仕上げた。決めた事は各設計書の表にある。本人は、いつでも変えられる。　〔設計書だけ: `docs/services/eve-design-gaps-20270101.md`〕　[出どころ](../structure/07-decisions-from-minutes.md#L2)　（主な分野: 進め方・リポジトリの決まり）<br>
 │<br>
 ● 2027-01-02　**ボイスモードでAgentを作成し、仕事中も話せる**　— 会話と実行を分け、話して設計案を修正。確認後に作成・試運転し、実行中は対象と変更後の文を確認して停止後に引き継ぐ。　〔コードあり: `components/eve-voice-conversation.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L7)<br>
+│<br>
+◌ 2027-01-02　**会話から端末内の担当を組み合わせる**　— 明示した目標と入力だけで検証済みの工程を組み、不足した列だけを宣言的に補う。中国語の検索は文字の準備と本人が押すリンクまで（作業枝・main・本番・実機は未確認）。　〔未確認: `lib/eve-action-agent.ts, lib/eve-action-research.ts`〕　[出どころ](../structure/07-decisions-from-minutes.md#L1524)<br>
 │<br>
 ● 2027-01-02　**「端末の中だけ」の間は、受け取り中も外へ送らない**　— 作業票 422 の「準備中はクラウドも利用できる」を置き換える。今の main の作りと同じ。　〔コードあり: `components/eve-in-browser.tsx`〕　[出どころ](../structure/07-decisions-from-minutes.md#L3)<br>
 │<br>

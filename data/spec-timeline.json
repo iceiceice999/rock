@@ -110,6 +110,20 @@
       "date": "2027-01-02",
       "time": null,
       "area": "eve",
+      "title": "会話から端末内の担当を組み合わせる",
+      "detail": "明示した目標と入力だけで検証済みの工程を組み、不足した列だけを宣言的に補う。中国語の検索は文字の準備と本人が押すリンクまで（作業枝・main・本番・実機は未確認）。",
+      "source": {
+        "file": "docs/structure/07-decisions-from-minutes.md",
+        "key": "2027-01-02 実装ルール。Eveの通常相談で本人が"
+      },
+      "status": "unchecked",
+      "evidence": "lib/eve-action-agent.ts, lib/eve-action-research.ts",
+      "id": "2027-01-02-eve-821ab6"
+    },
+    {
+      "date": "2027-01-02",
+      "time": null,
+      "area": "eve",
       "title": "「端末の中だけ」の間は、受け取り中も外へ送らない",
       "detail": "作業票 422 の「準備中はクラウドも利用できる」を置き換える。今の main の作りと同じ。",
       "source": {
