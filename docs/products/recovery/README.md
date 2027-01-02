@@ -309,3 +309,23 @@ RESTORE=yes python3 restore.py /path/to/key *.fernet
 [Eveの調査資料と作品運用の更新](eve-income-and-media-sources-20270102-2121.fernet)を復元して確認する。
 
 [Eve収益設計調査の完了記録](eve-income-promises-completion-20270102-2132.fernet)を追加。
+
+[Eve収益設計の完成報告と付録](eve-income-promises-notion-20270102.fernet)を復元して確認する。
+
+[Eve作品運用と媒体調査の更新](eve-creator-operations-20270102-2147.fernet)を復元して確認する。
+
+[Eve作品運用の画面試験](eve-creator-ui-qa-20270102-2157.fernet)を復元して確認する。
+
+[Eve作品運用の画面検証](eve-creator-browser-validation-20270102-2207.fernet)を復元して確認する。
+
+[Eve公開画面と事前検証](eve-release-verification-20270102-2217.fernet)を復元して確認する。
+
+[Eve公開版v494の未ログイン確認](eve-public-v494-checkpoint-20270102-2227.fernet)を復元して確認する。
+
+[Eve v494の確認結果と画像照合一覧](eve-v494-check-manifest-20270102-2237.fernet)を復元して確認する。
+
+[Eve v494の1280px検証用ブラウザー画面](eve-v494-page-1280-browser-20270102-2237.fernet)を復元して確認する。
+
+[Eve v494の1280px未ログイン画面](eve-v494-page-1280-signed-out-20270102-2237.fernet)を復元して確認する。
+
+[Eve v494の390px検証用ブラウザー画面](eve-v494-page-390-browser-20270102-2237.fernet)を復元して確認する。
