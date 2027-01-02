@@ -15,6 +15,7 @@ import css from './eve-voice-conversation.module.css';
 type Turn = {text:string; design:boolean; aside:boolean; version:number};
 type Online = {available:boolean; ownerScope:string|null; disclosure:string; maxSessionSeconds:number|null};
 type Props = VoiceBuildProps & {
+  takeIdea?:(text:string)=>boolean;
   pc?: {
     model: string; connected: boolean; reconnect: () => void; cancel?: () => void;
     send: (review: ReturnType<typeof pcContext>, text: string) => Promise<void>;
@@ -26,7 +27,7 @@ type Props = VoiceBuildProps & {
 type Voice = ReturnType<typeof createEveLiveVoice> | ReturnType<typeof createEveOnlineVoice>;
 type Phase = 'preparing' | 'listening' | 'muted' | 'stopped';
 
-export function EveVoiceConversation({chat,local,pc,busy,disabled,error,confirmation,ask,confirm,edit,open,close,...settings}: Props) {
+export function EveVoiceConversation({takeIdea,chat,local,pc,busy,disabled,error,confirmation,ask,confirm,edit,open,close,...settings}: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const voice = useRef<Voice | null>(null);
@@ -118,6 +119,9 @@ export function EveVoiceConversation({chat,local,pc,busy,disabled,error,confirma
   function receive(text: string) {
     const value = text.trim();
     if (!value) return;
+    if (takeIdea?.(value)) {
+      stopAudio(); setHeard(''); setPartial(''); setCaption('作品と仕事で準備します。'); close(); return;
+    }
     const state = latest.current;
     setHeard(value); setPartial(''); setCaption(''); setNotice('');
     const command = voiceCommand(value);

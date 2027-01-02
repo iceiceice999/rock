@@ -6,6 +6,11 @@ import * as toolCatalog from '../../../lib/catalog.ts';
 import * as workspace from '../../../lib/noah-workspace.ts';
 import * as eveParticipant from '../../../lib/noah-eve-participant.ts';
 import * as evePc from '../../../lib/eve-pc.ts';
+import * as eveCreatorBook from '../../../lib/eve-creator-book.ts';
+import * as eveCreatorOperator from '../../../lib/eve-creator-operator.ts';
+import * as eveCreatorRouting from '../../../lib/eve-creator-routing.ts';
+import * as eveCreatorIntake from '../../../lib/eve-creator-intake.ts';
+import * as eveCreatorDevice from '../../../lib/eve-creator-device.ts';
 import * as eveGameWorld from '../../../lib/eve-game-world.ts';
 import * as eveGameWorldView from '../../../lib/eve-game-world-view.ts';
 import * as eveGameTrials from '../../../lib/eve-game-trials.ts';
@@ -387,6 +392,11 @@ export function screen(options = {}) {
       // 工程ごとのモデルと理由・使った計算の式（W-eve-engine-router-4・6・7）。通信も保存もしないので、本物をそのまま渡す。
       if (id === '@/lib/eve-engine-reason') return eveEngineReason;
       if (id === '@/lib/eve-step-engine') return eveStepEngine;
+      if (id === '../lib/eve-creator-book') return eveCreatorBook;
+      if (id === '../lib/eve-creator-operator') return eveCreatorOperator;
+      if (id === '../lib/eve-creator-routing') return eveCreatorRouting;
+      if (id === '../lib/eve-creator-intake') return eveCreatorIntake;
+      if (id === '../lib/eve-creator-device') return eveCreatorDevice;
       if (id === '../lib/eve-game-world') return eveGameWorld;
       if (id === '../lib/eve-game-world-view') return eveGameWorldView;
       if (id === '../lib/eve-game-trials') return eveGameTrials;
