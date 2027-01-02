@@ -61,7 +61,7 @@
   function boardRun(cmds, { out = process.stderr, show = process.stdout, always = false, width } = {}) { throw Error('Unavailable in Eve'); }
 
   // a line like "api: building" or "api<tab>building" is a row and its status
-  const boardLine = line => { const m = /^\s*(.*?)\s*(?:\t|: )\s*(.*?)\s*$/.exec(line); return m && m[1] ? [m[1], m[2]] : null; };
+  const boardLine = undefined;
 
   async function main(args = process.argv.slice(2)) { throw Error('Unavailable in Eve'); }
 

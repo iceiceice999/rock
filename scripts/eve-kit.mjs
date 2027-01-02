@@ -127,9 +127,16 @@ export function gallery(args, env, saved) {
     }
     if ((k === 'pageup' || k === 'pagedown')) {
       offset = Math.max(0, offset + (k === 'pageup' ? -6 : 6));
-    } else if (focus && item?.key) item.key(state,k);
+    } else if (focus && item?.key) {
+      item.key(state,k);
+      if (k === 'tab' && Number.isInteger(state.focus)) offset = Math.max(0, state.focus * 5 - 2);
+    }
     else if (k === 'space') paused = !paused;
-    else if (k === 'enter' && item) { focus = !focus; offset = 0; }
+    else if (k === 'enter' && item) {
+      focus = !focus;
+      offset = 0;
+      if (focus && ['controls/press','controls/chrome'].includes(item.id)) state.focus = 0;
+    }
     else if (focus) {
       if (k === 'down' || k === 'up') offset = Math.max(0, offset + (k === 'down' ? 1 : -1));
     } else if (k === '/') typing = true;
@@ -181,7 +188,7 @@ export function gallery(args, env, saved) {
       }
       lines.push(prefix + pad + (frame[i - top + offset] ?? ''));
     }
-    lines.push(message || (focus ? (item.key ? '操作中  ↑↓←→  Space  Enter' : '拡大表示  ↑↓ スクロール') :
+    lines.push(message || (focus ? (item.key ? '操作中  Tab 選択  ↑↓←→  Space  Enter' : '拡大表示  ↑↓ スクロール') :
       (item.key ? 'Enter 操作する' : 'Enter 拡大') + (item.wait ? '   s ' + (saved === item.id ? '解除' : '待ち時間に使う') : ''))
       + (frame.length > h ? '  PgUp/PgDn' : ''));
     lines.push(typing ? 'Enter 決定   Esc クリア' : focus ? 'Esc 戻る' : '↑↓ 選択   ←→ 分類   / 検索   Space 静止   r 最初から   q 終了');
@@ -210,7 +217,7 @@ async function interactive(view, io) {
   function press(text, key) {
     if (key.ctrl && key.name === 'c') return interrupt();
     if (key.ctrl && key.name === 'd') return finish();
-    if (key.ctrl || key.meta) return;
+    if (key.ctrl || (key.meta && key.name !== 'escape')) return;
     try {
       const k = key.name === 'return' ? 'enter' : key.name === 'space' ? 'space'
         : text && [...text].length === 1 && clean(text) ? text : key.name;

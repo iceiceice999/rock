@@ -89,6 +89,11 @@ void test('gallery navigation, search, pause and local selection survive narrow 
     assert.ok(lines.length <= h);
     assert.ok(lines.every(line => measure(line) < w));
   }
+  const panel = gallery({list:cards.filter(item => item.id === 'controls/press'),state:{}},env);
+  panel.draw(0,80,20,false);
+  panel.key('enter');
+  for (let i = 0; i < 5; i++) panel.key('tab');
+  assert.match(panel.draw(.1,80,20,false).join(' '),/button/);
   await text(['--reset'],env);
   assert.equal(preference(env),undefined);
   await assert.rejects(text(['burn','--save'],env));
@@ -123,6 +128,10 @@ void test('TTY restores raw mode, cursor and alternate screen on quit and Ctrl-C
     io.stdout = Object.assign(new EventEmitter(), {isTTY:true,write(s) { output += s; }});
     const done = runKit([],io);
     assert.equal(io.stdin.isRaw,true);
+    io.stdin.write('\r');
+    assert.match(clean(output), /拡大表示/);
+    io.stdin.emit('keypress', '\x1b', {name:'escape',meta:true});
+    assert.match(clean(output).slice(-90), /終了/);
     io.stdin.write(end);
     await done;
     assert.equal(io.stdin.isRaw,false);

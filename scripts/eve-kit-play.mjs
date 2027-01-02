@@ -17,12 +17,11 @@ const rowsOf = value => {
   }
   return [asText(value)];
 };
-const frame = (value, width, height) => {
-  const h = Math.max(1, Math.floor(height || 24));
+const frame = value => {
   // The gallery owns terminal-width clipping and ANSI sanitizing.  Cards only
   // need to return stable rows here, so a narrow preview never mutates a kit
   // frame or cuts a colour sequence in the middle.
-  const out = rowsOf(value).slice(0, h).map(asText);
+  const out = rowsOf(value).map(asText);
   return out.length ? out : [''];
 };
 const call = (fn, fallback, ...args) => {

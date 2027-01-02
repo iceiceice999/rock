@@ -24,6 +24,8 @@ function include(file) {
       return replace(node, node.text.match(/.{1,120}/g).map(part => JSON.stringify(part)).join(' +\n    '));
     }
     if (ts.isIdentifier(node) && node.text === 'globalThis') return replace(node, '{}');
+    // The board only renders structured data. Leave out the upstream stdin parser.
+    if (ts.isVariableDeclaration(node) && node.name.getText() === 'boardLine') return replace(node.initializer, 'undefined');
     if (ts.isVariableDeclaration(node) && node.name.getText() === 'SHELL') return replace(node.initializer, "''");
     if (ts.isIfStatement(node) && node.expression.getText().includes('require.main')) return replace(node, '');
     if (ts.isFunctionLike(node) && node.body && !ts.isParenthesizedExpression(node.parent) && node.name?.getText() !== 'stackKit') {
